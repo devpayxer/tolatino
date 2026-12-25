@@ -974,7 +974,7 @@ export type MercadoVista = {
   // los dos a la vez (lo decide quién pide la vista).
   reparto: RepartoMerc | null;
   // A-1 · Solo para el panel: cuánto vuelve si no se pudo entregar, si ya pasó su plazo en camino y por qué se canceló.
-  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
+  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; tiendaNo?: "cargos" | "cobrado" | null /* y si no, por qué */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
 };
 export type RepartoMerc = {
   rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string; de: string | null }[]; // de: quien lo escribió (nombre de pila), aunque ya lo lleve otro
@@ -983,6 +983,12 @@ export type RepartoMerc = {
   conRepartidores: boolean;
 };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+/* ¿Se le puede cobrar en la tienda? Y si no, por qué: lleva cargos de la app (se congelan al pedir) o una parte ya se cobró. Lo mismo mira otra-tarjeta › cobrarEnTienda antes de soltar nada. */
+async function deTienda(opId: string, negocio: string): Promise<{ sinCobroTienda: boolean; tiendaNo: "cargos" | "cobrado" | null }> {
+  const r = (await qAcceso<{ cobrado: boolean; cargos: boolean }>({ negocio }, `select exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado, coalesce((${CON_CARGOS_SQL}), false) as cargos from operations o where o.id = $1::bigint`, [opId])).rows[0];
+  return { sinCobroTienda: !!r && !r.cobrado && !r.cargos, tiendaNo: r?.cobrado ? "cobrado" : r?.cargos ? "cargos" : null };
+}
+
 export async function vistaMercado(numero: string, filtro: { userId?: string; negocio?: string; equipo?: boolean }): Promise<MercadoVista | null> { // equipo = To'Latino mirando el panel: sin la nota de cada línea
   if (!NUM.test(numero)) return null;
   await vencerMercado({ numero });
@@ -1011,7 +1017,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   const { esNoEntrega } = await import("./encargo-no-entregado-comun");
   return {
     noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, o.bid) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(o.bid, o.id) : false,
-    sinCobroTienda: panel && o.pay === "app" && o.mode === "pickup" && !(await qAcceso({ negocio: o.bid }, `select 1 from operations o where o.id = $1::bigint and (${CON_CARGOS_SQL} or exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}))`, [o.id])).rowCount,
+    ...(panel && o.pay === "app" && o.mode === "pickup" ? await deTienda(o.id, o.bid) : { sinCobroTienda: false }),
     sinCobro: panel && o.pay === "app" ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,
     cancelado: panel && o.status === "cancelled" && o.cxr ? { m: o.cxr, t: (o.det.cxNeg as { t?: string | null } | undefined)?.t ?? null, noEntrega: esNoEntrega(o.cxr) } : null,
     rechazo: o.status === "declined" && cx ? motivoCxNegTexto(cx.m, cx.t ?? null) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,

@@ -19,7 +19,7 @@ _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus av
 | Viaje, matrícula, fiesta o mesa ya confirmada | Sigue en pie: ponte de acuerdo con el cliente para el pago. |
 
 ## Preguntas frecuentes
-**¿Puedo cobrarle en la tienda si la tarjeta sí funciona?** No. Ese botón sale solo cuando la tarjeta ya no se deja cobrar. Tampoco sale si el pedido lleva cargos de la app o si una parte ya se cobró: ahí queda esperar la otra tarjeta o cancelarlo.
+**¿Puedo cobrarle en la tienda si la tarjeta sí funciona?** No. Ese botón sale solo cuando la tarjeta ya no se deja cobrar. Tampoco sale si el pedido lleva cargos de la app o si una parte ya se cobró: ahí el pedido te dice por qué, y queda esperar la otra tarjeta o cancelarlo.
 
 **¿Quién ve el monto?** Tú y quien lleva los Cobros. El resto del equipo solo lee qué hacer: no entregarlo todavía y avisarte.
 
@@ -45,7 +45,7 @@ _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus av
 | Confirmed trip, enrollment, party or table | It still stands: agree on payment with the customer. |
 
 ### FAQ
-**Can I charge at the store if the card does work?** No. That button only shows when the card can no longer be charged.
+**Can I charge at the store if the card does work?** No. That button only shows when the card can no longer be charged. It is also hidden if the order includes app fees or part of it was already charged: the order tells you why, and you can wait for the other card or cancel it.
 
 **Who sees the amount?** You and whoever handles Payments. The rest of the team only reads what to do: do not hand it over yet and tell you.
 
