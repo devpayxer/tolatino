@@ -19,10 +19,10 @@ const casos = [
   [L, V, 'totalSinRecorte(base, al.map((x) => x.cents))', 'totalSinRecorte(base, al.map((x) => x.cents * n))'], // los extras, por unidad
   [L, V, 'dur: Math.max(15, Math.min(600, dur)), ol, al };', 'dur: Math.max(15, Math.min(600, dur * n)), ol, al };'], // la duración por la cantidad
   [L, V, 'n: cantidadPedida(f.n) };', 'n: f.n === undefined ? 1 : f.n };'], // C-2b: la cantidad cruda (sin Number ni Math.trunc) llega a calcularVisita
-  [L, 'apps/web/lib/visita-garantia.ts', 'if (f.n != null && Number(f.n) !== 1) return no(', 'if (false) return no('], // garantía por varias unidades
+  [L, V, 'if (warr && calc.n !== 1) {', 'if (false) {'], // garantía por varias unidades
   [L, V, 'depositoDe(pol, sd, calc.cents,', 'depositoDe(pol, sd, calc.unit,'], // el depósito sobre una unidad
   [L, V, '$6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)', '1, $4::int, $4::int, 0, $5::jsonb)'], // la línea de la cita con cantidad 1
-  [L, V, 'JSON.stringify(s.name), calc.linea.unit, JSON.stringify(calc.ol.map(', 'JSON.stringify(s.name), calc.cents, JSON.stringify(calc.ol.map('], // el total como precio unitario
+  [L, V, 'warr ? 0 : calc.linea.unit, JSON.stringify(calc.ol.map(', 'warr ? 0 : calc.cents, JSON.stringify(calc.ol.map('], // el total como precio unitario
   [L, V, '...(calc.u ? { n: calc.n, u: calc.u } : {}),', ''], // la cita pierde la cantidad
   [L, C, 'cant: cantidadMedidaDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // la cita del cliente lee la cantidad cruda
   [L, CP, 'cant: cantidadMedidaDe(r.det)', 'cant: { n: Number((r.det as { n?: number })?.n ?? 1), u: null }'], // el panel, igual
@@ -33,8 +33,8 @@ const casos = [
   [L, V, '  if (al.reduce((t, x) => t + x.cents, base) > TOTAL_MAX) return null;\n', ''], // una reserva que no se podría cerrar
   [L, V, 'if (u === "hora") dur += n * 60 - (s.dur ?? 60);', ''], // 10 horas ocupan una en la agenda
   [L, V, 'visto.total !== monto || otroTope || dep > visto.dep', 'visto.total !== monto || otroTope'], // se retiene más depósito del que se vio
-  [L, V, ' : puedeNoSaber(calc.u) || !!vale.cot) {', ' : false) {'], // una pantalla vieja reserva con otro precio
-  [L, V, '...(calc.nose ? { nose: true } : {}),', ''], // nadie sabe que falta la medida
+  [L, V, ' : (puedeNoSaber(calc.u) || !!vale?.cot) && !warr) {', ' : false) {'], // una pantalla vieja reserva con otro precio
+  [L, V, '...(calc.nose && !warr ? { nose: true } : {}),', ''], // nadie sabe que falta la medida
   [L, OT, '|| (n === null && puedeNoSaber(unidadDe(s)))', '|| n === null'], // «no sé» cuántas llantas
   [L, 'apps/web/lib/citas-flujo.ts', 'if (sinPrecio(o.det) && !(await', 'if (false && !(await'], // «Listo» sin que el cliente aprobara una medida
   // 23 dic (Hogar H-2) · las unidades

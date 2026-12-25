@@ -21,8 +21,6 @@ Respondes cada solicitud de visita, prueba de manejo, cita, precalificación u o
 
 ## Qué pasa en cada caso
 - **Tienes 4 horas de tu horario para responder**, y nunca después de una hora antes de la visita. Si no, vence y la hora vuelve a quedar libre.
-- **La persona cambia la hora:** te llega un solo aviso («Cambió la hora») con la nueva y la de antes. Es la misma solicitud y espera tu respuesta en **Esperan tu respuesta**, aunque ya la hubieras
-  confirmado: la hora de antes vuelve a quedar libre. La línea de tiempo lo cuenta. Puede cambiarla hasta 3 veces. Si la cambia mientras contestas, te enseñamos la nueva antes de confirmar.
 - **Si marcas una propiedad Rentada / Vendida (o un carro Vendido) o la ocultas**, las visitas vivas se cancelan solas, sin culpa de nadie, y
   avisamos a cada persona.
 - **Si To'Latino oculta un anuncio tuyo**, sus visitas vivas se cancelan solas y avisamos a cada persona y a ti. Si solo lo **pausa** mientras lo revisa,
@@ -83,8 +81,6 @@ You answer each request for a visit, test drive, appointment, pre-qualification 
 ### What happens in each case
 - **You have 4 hours of your business hours to reply**, and never later than one hour before the visit. If not, it expires and the time becomes
   free again.
-- **The person changes the time:** you get a single notice («Time changed») with the new time and the previous one. It is the same request and it waits under **Awaiting your reply**, even if you had already
-  confirmed it: the previous time is free again. The timeline shows it. They can change it up to 3 times. If they change it while you reply, we show you the new one before you confirm.
 - **If you mark a property Rented / Sold (or a car Sold) or you hide it**, the live visits are cancelled by themselves, with no fault to
   anyone, and we notify each person.
 - **If To'Latino hides one of your listings**, its live visits are cancelled and we tell each person and you. If it is only **paused** during a review, they

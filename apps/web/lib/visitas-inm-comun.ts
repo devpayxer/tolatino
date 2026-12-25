@@ -8,8 +8,6 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 export type { Bi };
 export type RubroVis = "inm" | "dealer";
 export type QueVis = "visita" | "prueba" | "lote" | "cita" | "precal" | "oferta";
-/* Las que toman un cupo de los que abre el negocio; las demás son una hora de su horario. */
-export const CON_CUPO: readonly string[] = ["visita", "prueba", "lote"];
 export const NUM_P = /^D-\d{1,10}$/; // D-8101…: «P-» ya es de los pre-estimados de Auto y Hogar
 
 /* Lo que se pide (btnOf inm L90, dealer L106). «Precalificación» y «oferta» son solo día y hora para que llamen: ningún dato de dinero. */

@@ -77,9 +77,6 @@ export function topesDe(reglas: readonly ReglaDeposito[], negocio: string | null
   if (L.some((r) => !r)) return "cero";
   return casa && !casa.estado ? "zip" : L.map((r) => ({ over: r!.over, num: r!.num, den: r!.den }));
 }
-/* 24 dic (Autos) · En qué formas de cobrar se puede pedir depósito: la pantalla de Citas ofrece estas y el servidor guarda estas. Una que no está aquí se rechaza: si se tirara en silencio, la lista
-   quedaría vacía, y vacía quiere decir «en todos». Fuera, las que nunca lo llevan (depositoDe): grúa, emergencia y plan. */
-export const CON_DEPOSITO: Record<"auto" | "hogar", readonly string[]> = { auto: ["fijo", "desde", "cotiza", "diag", "goma", "insp", "lav"], hogar: ["visita", "fijo", "hora", "area", "pres"] };
 type PolDeposito = { dep: number; kinds: string[]; min: number | null; big: number | null; bigOver: number | null };
 /* Solo si el negocio pide; por forma de cobrar (vacío = todas); un monto más alto desde el precio de «trabajo grande»; nunca en «sin cita» ni grúa, ni más
    que el precio (salvo «desde» y lo que se cotiza, que no tienen el final; la visita de un presupuesto sí lo tiene: `visita`, conVisitaCot), ni más que el tope de cada estado que toca. */

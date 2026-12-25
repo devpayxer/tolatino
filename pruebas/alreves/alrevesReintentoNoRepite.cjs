@@ -64,8 +64,6 @@ const casos = [
   [L + 'llave-pantalla.ts', '{ avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); }', '{ avisado = true; }', 'la hoja dice «listo»'],
   [L + 'visitas.ts', '{ const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } }', '', 'no mira si la llave se cambió'],
   [L + 'visitas.ts', 'await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero });', '', 'no cierra la llave en la transacción'],
-  [L + 'visita-garantia.ts', '{ const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) return await mal(no(cb.es, cb.en)); }', '', 'no mira si la llave se cambió'],
-  [L + 'visita-garantia.ts', 'await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero });', '', 'no cierra la llave en la transacción'],
   [A + '(app)/n/[id]/visita/Visita.tsx', 'const sinLlave = await llave.lista();', 'const sinLlave = null;', 'la pantalla no pide su llave al servidor'],
   [L + 'evt.ts', 'await unoPorUno(c, "evento", a.userId);', '', 'un evento nuevo igual nace'],
 ];

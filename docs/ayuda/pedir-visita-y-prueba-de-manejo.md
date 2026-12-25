@@ -15,17 +15,13 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
 2. **Revisa y envía:** ves lo que pides, el día y el **total**: «Para mudarte» (renta + depósito + lo obligatorio) o «En la puerta» (precio +
    impuesto + placas + cargo del dealer). En Autos marcas **«Sí, tengo licencia vigente»** (nunca te pedimos el número ni la foto: la enseñas en
    persona) y, si quieres, el **carro que das a cambio**. La nota es opcional (200 letras); en Bienes Raíces no hay nota.
-3. **Tu visita:** PENDIENTE → CONFIRMADA → PASÓ. Desde ahí: **Cómo llegar**, **Calendario**, **Mensaje**, **Cambiar la hora** y **Cancelar** (gratis, con un toque).
+3. **Tu visita:** PENDIENTE → CONFIRMADA → PASÓ. Desde ahí: **Cómo llegar**, **Calendario**, **Mensaje** y **Cancelar** (gratis, con un toque).
 - **Iglesias · Pedir fecha:** eliges la fecha que te gustaría y la franja (mañana, tarde o noche); la oficina confirma o te propone otra.
 
 ## Qué pasa en cada caso
 - **Responden en 4 horas** del horario del negocio, y nunca después de una hora antes de tu visita. Si no, queda **SIN RESPUESTA** y la hora
   vuelve a estar libre. Iglesias: 48 horas.
 - **Te proponen otra hora:** **Aceptar** (queda confirmada) o **No me sirve** (se cancela, sin costo). Si no contestas a tiempo, también se cancela sola, sin costo, y te avisamos («Venció la otra hora»), igual que al negocio.
-- **Cambiar la hora, sin cancelar:** en Tu visita toca **Cambiar la hora**, elige otro día u hora y toca **Pedir esta hora**. Es la misma solicitud, con el mismo número. El negocio tiene que confirmar
-  la hora nueva: si todavía no te había contestado, su plazo empieza otra vez; si ya estaba **confirmada**, sueltas esa hora y vuelve a PENDIENTE (si no contesta a tiempo, vence). Si alguien toma la
-  hora nueva antes que tú, **te quedas con la que tenías**. Hasta 3 cambios por visita. No se puede con otra hora propuesta por el negocio (contéstala primero), con una ayuda abierta, con el
-  anuncio en revisión ni a menos de 15 minutos: la pantalla dice por qué.
 - **No se puede:** te avisan «No hay visita a esa hora». Pide otra cuando quieras. Si crees que te rechazaron por quién eres, usa «Creo que me discriminaron» al pie de la propiedad.
 - **Se rentó o se vendió antes:** tu visita se cancela **sin culpa tuya** y te avisamos.
 - **Estamos revisando el anuncio:** tu solicitud queda **en espera** y no enseña la dirección. No vayas hasta que te avisemos: sigue en pie, o se cancela sin culpa tuya.
@@ -51,7 +47,6 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
 - **¿Me piden seguro social, ingresos o crédito?** No en la app. La ficha dice qué papeles piden; se llevan en persona.
 - **¿Cuántas puedo pedir?** Una viva por propiedad o carro, y hasta 5 esperando respuesta.
 - **¿Puedo pedir en un negocio con plan Free?** Sí, hasta 10 solicitudes al mes por negocio; después, llama.
-- **¿Tengo que cancelar para ir a otra hora?** No. Toca **Cambiar la hora** en Tu visita.
 
 ## English
 
@@ -66,17 +61,13 @@ app: today you pay $0, always.**
 2. **Review and send:** you see what you are asking for, the day and the **total**: «TO MOVE IN» (rent + deposit + what is required) or «AT THE DOOR» (price +
    tax + plates + dealer fee). In Cars you check **«Yes, I have a valid license»** (we never ask for the number or the photo: you show it in person) and, if
    you want, the **car you trade in**. The note is optional (200 characters); in Real Estate there is no note.
-3. **Your visit:** PENDING → CONFIRMED → DONE. From there: **Directions**, **Calendar**, **Message**, **Change the time** and **Cancel** (free, with one tap).
+3. **Your visit:** PENDING → CONFIRMED → DONE. From there: **Directions**, **Calendar**, **Message** and **Cancel** (free, with one tap).
 - **Churches · Ask for a date:** you pick the date you would like and the time slot (morning, afternoon or evening); the office confirms or proposes another.
 
 ### What happens in each case
 - **They reply within 4 hours** of the business's hours, and never later than one hour before your visit. If not, it is left **UNANSWERED** and the time is free
   again. Churches: 48 hours.
 - **They propose another time:** **Accept** (it is confirmed) or **That doesn't work for me** (it is canceled, at no cost). If you do not answer in time, it is also canceled on its own, at no cost, and we tell you («The other time expired»), and we tell the business too.
-- **Change the time, without cancelling:** in Your visit tap **Change the time**, pick another day or time and tap **Request this time**. It is the same request, with the same number. The business has to
-  confirm the new time: if it had not replied yet, its time to reply starts over; if it was already **confirmed**, you give up that time and it goes back to PENDING (with no reply in time, it
-  expires). If someone takes the new time before you, **you keep the one you had**. Up to 3 changes per visit. It is not possible while the business has proposed another time (answer it first), with an
-  open help request, while the listing is under review, or less than 15 minutes before: the screen says why.
 - **It cannot be done:** they tell you «There is no visit at that time». Ask for another whenever you want. If you think you were turned down because of who you are, use “I think I was discriminated against” at the bottom of the property.
 - **It was rented or sold before:** your visit is canceled **through no fault of yours** and we tell you.
 - **We are reviewing the listing:** your request goes **on hold** and does not show the address. Do not go until we let you know: it is back on, or it is cancelled through no fault of yours.
@@ -104,4 +95,3 @@ that applies at that moment.
 - **Do they ask me for a social security number, income or credit?** Not in the app. The listing says which papers they ask for; they are brought in person.
 - **How many can I ask for?** One active per property or car, and up to 5 waiting for a reply.
 - **Can I ask a business on the Free plan?** Yes, up to 10 requests a month per business; after that, call.
-- **Do I have to cancel to go at another time?** No. Tap **Change the time** in Your visit.
