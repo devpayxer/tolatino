@@ -23,6 +23,7 @@ const casos = [
   [CO, '${VISTO_RENTA_SQL("r")} as visto', "'' as visto", 'la ficha de la renta'],
   [UI, 'decidirSop(k.id, m, v, clave, cp?.id ?? null, null, h.visto)', 'decidirSop(k.id, m, v, clave, cp?.id ?? null)', '«Resolver» no manda'],
   [UI, 'reponerSop(k.id, m, h.visto)', 'reponerSop(k.id, m)', '«Reponer» no manda'],
+  [AC, 'typeof visto !== "string" || (await EM.vistoEscrito(', '(await EM.vistoEscrito(', 'decidirMano decide'], // sin decir qué se miró, y con el artículo sin ficha, null sería igual a null
   [AC, 'q.business_id)) !== visto) return E2(V.ESCRITO_CAMBIO.es', 'q.business_id)) === null) return E2(V.ESCRITO_CAMBIO.es', 'decidirMano decide'],
   ['apps/web/lib/escrito-a-mano.ts', '${i}.name, ${i}.descr, ', '${i}.name, ', 'no mira .descr'],
   ['apps/web/lib/escrito-a-mano.ts', '${VISTO_ESCRITO_SQL("i")} as visto', "'' as visto", 'la ficha de lo escrito a mano'],
