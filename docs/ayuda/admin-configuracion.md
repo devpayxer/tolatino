@@ -15,7 +15,10 @@ escritorio. Ver: permiso de Sistema. Cambiar: **solo un Admin**. Versión: 14 no
 - **CAMBIADO**: el valor ya no es el de fábrica.
 - **SOLO LECTURA**: el valor ya se lee de aquí, pero todavía no se cambia porque algún texto que ve la persona dice el número (por ejemplo
   «24 h»). La fila dice cuál. Se abre cuando ese texto lea el valor (anotado en LAUNCH-CHECKLIST).
-- **Se cambia en su pantalla**: el tope del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan).
+- **Se cambia en su pantalla**: el techo del cargo del dealer va a Catálogo › Cargo del dealer (al bajarlo, baja a los dealers que lo pasan). Ahí mismo se pone lo
+  de **cada estado**: el tope del cargo (en papel y por vía electrónica), la tasa máxima y el impuesto de carros del estado (y si el carro a cambio lo baja; solo para el estimado de quien compra), con la fecha en que se miró y su fuente. Si falta o venció, los dealers de ese
+  estado no pueden subir su cargo y no sale ningún pago de ejemplo; nunca se usa el dato de otro estado. Los Admins reciben un aviso en enero, a 30 días de vencer,
+  al vencer y si falta.
 - **Auto-ocultar por reportes** se ve aquí y se cambia en Contenido › Auto-moderación, junto con el interruptor de su regla.
 
 ## Cómo se usa
@@ -135,7 +138,7 @@ View route** only with a written reason, which is audited. And the **app pipelin
 many **rejected attempts per minute** it takes before answering «wait» (60) and the **max size** of a file the CI uploads (95 MB).
 
 ## Noche: plazos y el corte de las 6 PM
-- **Noche** ya se cambia aquí: cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
+- **Noche** ya se cambia aquí: cuántas horas tienen el cliente y el local para decir si llegaron a una mesa con depósito sin marcar (`noche_aclarar_h`, 48; si el local dice que no llegaron, el cliente tiene otro plazo igual desde que el aviso le llega), cuánto responde el local una mesa (`noche_responder_min`), cuánto se guarda la mesa (`noche_mesa_guardada_min`), cuánto dura la fila «ahora» (`noche_fila_viva_min`) y el **corte para cancelar gratis** (`noche_corte_min`, 360 = 6 PM; nunca cae a menos de 2 h antes de la llegada).
 - Cada reserva copia el corte al reservar: un cambio solo toca las nuevas. La reserva dice los minutos de verdad que le quedan al local.
 
 **¿Por qué otros plazos siguen en «solo lectura»?** Porque sus textos en pantalla todavía dicen el número escrito («24 h», «30 días»); se abren cuando cada texto lee el valor. Ya se cambian aquí también los de Educación, Niños y Deporte (responder, la oferta de la lista de espera, la baja de una membresía, el borrado de los datos del niño) y los de Visitas e Iglesias (responder, «Pasó», el borrado de lo privado): sus pantallas y avisos dicen el valor de aquí.
@@ -151,6 +154,7 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
   persona decide) y **Urgencias · cuántas puede dejar un negocio antes de no recibir más** (`em_suelta_n`, 3 en 24 horas; 0–10; 0 = sin límite).
   En **Colas › Urgencias de Auto** sale además **Para revisar** (Hogar y grúa): los negocios en pausa o que piden revisión, que se quita con un motivo que queda en el registro (permiso de
   Colas › aprobar), y los «no ha llegado nadie» con la foto del negocio. Nunca la persona ni su dirección.
+- **El estimado sin contestar** (Auto y Hogar): horas para el primer recordatorio (`est_aviso1_h`, 4; 1–12), para el de la hora límite (`est_aviso2_h`, 24; 12–72) y para que el silencio cuente como «no» (`est_silencio_h`, 48; 24–168). El plazo solo vence si el recordatorio salió, y nunca de noche. «No había nadie» y «No pude entrar» usan el mismo plazo que «No llegó» (`cita_nollego_resp_h`). La hora que ya se le dijo a alguien no cambia. En Transacciones, la cita dice hasta cuándo puede contestar el cliente.
 - **Hogar y Auto** (sección nueva): **Pre-estimado con fotos · horas para responder** (`sol_pre_h`, 24 h; 2–72), **Presupuesto a hasta 3 ·
   horas para responder** (`sol_pq_h`, 48 h; 12–120), **Emergencia 24/7 · minutos para que alguien acepte** (`sol_em_min`, 15 min; 5–60) y
   **Apartado en Auto y Hogar · horas que se guarda** (`apartado_h`, 48 h; 12–168; las Tiendas eligen las suyas en su herramienta). Cada
@@ -206,7 +210,10 @@ many **rejected attempts per minute** it takes before answering «wait» (60) an
 - **CHANGED**: the value is no longer the factory one.
 - **READ-ONLY**: the value is already read from here, but it cannot be changed yet because some text the person sees states the number (for
   example «24 h»). The row says which one. It opens once that text reads the value (noted in LAUNCH-CHECKLIST).
-- **Changed on its own screen**: the dealer fee cap goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it).
+- **Changed on its own screen**: the dealer fee ceiling goes to Catalog › Dealer fee (lowering it lowers the dealers who are above it). The rules of **each state** are
+  set there too: the fee cap (on paper and electronic), the maximum rate and the state car tax (and whether a trade-in lowers it; only for the buyer's estimate), with the date they were checked and their source. If one is missing or expired, dealers in
+  that state cannot raise their fee and no payment example shows; another state's is never used. Admins are told in January, 30 days before it expires, when it expires
+  and if it is missing.
 - **Auto-hide by reports** shows here and is changed in Content › Auto-moderation, together with the switch of its rule.
 
 ### How to use it
@@ -304,7 +311,7 @@ The **per-minute caps** of this section (errors per minute and per phone, Wallet
 together**, and what the error cap discards is counted over the last 24 hours (System › Apps).
 
 ### Night: deadlines and the 6 PM cutoff
-- **Night** can now be changed here: how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
+- **Night** can now be changed here: how many hours the customer and the venue have to say whether they arrived at an unmarked table with a deposit (`noche_aclarar_h`, 48; if the venue says they did not arrive, the customer gets another equal period once the notice reaches them), how long the venue has to answer a table request (`noche_responder_min`), how long the table is held
   (`noche_mesa_guardada_min`), how long the «now» queue lasts (`noche_fila_viva_min`) and the **cutoff for free cancellation**
   (`noche_corte_min`, 360 = 6 PM; it never falls below 2 hours before arrival).
 - Each reservation copies the cutoff when it is booked: a change only affects new ones. The reservation shows the minutes the venue really has left.
@@ -325,6 +332,7 @@ notices show the value from here.
   later, the person decides) and **Emergencies · how many a business can drop before getting no more** (`em_suelta_n`, 3 in 24 hours; 0–10; 0 = no limit).
   **Queues › Auto emergencies** also shows **To review** (home and tow): businesses that are paused or ask for a review, lifted with a reason that goes in the log (Queues › approve permission),
   and the «nobody has arrived» reports with the business photo. Never the person or their address.
+- **The unanswered estimate** (Auto and Home): hours until the first reminder (`est_aviso1_h`, 4; 1–12), until the one with the deadline (`est_aviso2_h`, 24; 12–72) and until silence counts as a “no” (`est_silencio_h`, 48; 24–168). The time only runs out if the reminder went out, and never at night. “Nobody home” and “I could not get in” use the same time as “No-show” (`cita_nollego_resp_h`). A time already given to someone does not change. In Transactions, the booking says until when the customer can answer.
 - **Home and Auto** (new section): **Pre-estimate with photos · hours to reply** (`sol_pre_h`, 24 hours; 2–72), **Quote from up to 3 · hours
   to reply** (`sol_pq_h`, 48 hours; 12–120), **24/7 emergency · minutes for someone to accept** (`sol_em_min`, 15 minutes; 5–60) and **Hold in
   Auto and Home · hours it is held** (`apartado_h`, 48 hours; 12–168; Stores choose their own in their tool). Each request and each hold keep

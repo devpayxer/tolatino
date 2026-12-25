@@ -21,6 +21,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pagas solo lo que apruebas; si no apruebas nada, pagas la visita o el diagnóstico, con el precio que viste al reservar. Lo dicen la página del
   servicio, la reserva, tu cita y el estimado.
   - Ejemplo: visita de $99, gratis con el arreglo, y arreglo de $31.80: pagas **$31.80**.
+- **Si no contestas:** a las 4 horas te lo recordamos y a las 24 horas te decimos hasta qué hora puedes contestar; esa hora también está en tu cita. Si llega y no contestaste, cuenta como que no a lo nuevo: con el estimado, no se hace ningún arreglo y pagas solo la visita o el diagnóstico que aceptaste al reservar; con «Algo más», siguen con lo que ya aprobaste. No se te retiene ni se te cobra nada por no contestar. Ningún aviso sale de noche.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene lo que de verdad sube tu total: si la visita ya cubre una parte, la pregunta lo dice.
 - **El botón dice lo que se retiene.** Lo que ibas a pagar en persona sigue en persona: si reservaste un servicio de $45 y apruebas
@@ -45,6 +46,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - El total que ves mientras armas es para mirar; los montos los calcula To'Latino al mandarlo (mano de obra = horas × tu
   tarifa de Tu herramienta; impuesto solo sobre piezas o materiales, con la tasa de tu ciudad).
 - Si nunca tocaste tu tarifa, vale la de fábrica: **$95 la hora**, la misma que ves en Tu herramienta.
+- **Si el cliente no contesta,** tu cita dice hasta cuándo puede hacerlo. Pasada esa hora cuenta como que no: cobras la visita o el diagnóstico y cierras la cita, o sigues con lo que ya aprobó. Mientras espera puedes **Retirar** lo que mandaste (y armar otro), o cancelar si todavía no aprobó nada. Con trabajo aprobado, **No puedo terminarlo** le pide al equipo de To'Latino que decida: mientras lo revisa no se pide, no se aprueba ni se retiene nada nuevo, y el cliente no tiene que contestar. Si al final lo terminas, márcalo y la cita sigue como siempre; lo que esperaba respuesta cuenta como que no.
 - **Lo mínimo que paga el cliente es la visita o el diagnóstico.** Si aprueba algo que cuesta más, se le descuenta entero; si cuesta menos,
   paga la visita y el arreglo va incluido. No se apaga.
 - **Si la das gratis con el arreglo** («Gratis si hacen el arreglo contigo», o el diagnóstico en $0 con su precio «si no hace el arreglo contigo»), no hay
@@ -65,6 +67,11 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El cliente contesta justo cuando se cumple el plazo | Vale lo que llegó primero, nunca los dos. |
+| El recordatorio con la hora límite no salió | El plazo no corre: empieza cuando el aviso sale de verdad. |
+| Hay una Ayuda sin resolver o una disputa | El plazo queda en pausa; al resolverse llega otro recordatorio con otra hora. |
+| El negocio tocó «No puedo terminarlo» | Lo decide el equipo de To'Latino con los dos. Mientras tanto no hay nada que contestar y no se retiene nada nuevo. |
+| El negocio manda otra versión o retira lo que mandó | El plazo de antes ya no vale; la versión nueva empieza el suyo. |
 | El cliente aprueba unas líneas y otras no | Solo se hacen y se cobran las aprobadas. |
 | El cliente no aprueba nada | El botón dice «Pagar solo la visita · $89» (o el diagnóstico). No se hace ningún trabajo y paga solo eso. |
 | Lo que aprueba cuesta menos que la visita | Paga la visita, con el arreglo incluido. |
@@ -121,6 +128,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   approve something, you pay only what you approve; if you approve nothing, you pay the visit or the diagnosis, at the price you saw when booking. The
   service page, the booking, your appointment and the estimate all say so.
   - Example: $99 visit, free with the repair, and a $31.80 repair: you pay **$31.80**.
+- **If you do not answer:** after 4 hours we remind you, and after 24 hours we tell you until what time you can answer; that time is also on your booking. If it passes with no answer, it counts as a no to what is new: with the estimate, no work is done and you pay just the visit or the diagnosis you accepted when booking; with “Something else”, they go on with what you already approved. Nothing is held or charged because you did not answer. No reminder goes out at night.
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, only what really raises your total is held: if the visit already covers part of it, the question says so.
 - **The button says what is held.** What you were going to pay in person stays in person: if you booked a $45 service and approve
@@ -145,6 +153,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - The total you see while building is for reference; the amounts are calculated by To'Latino when it is sent (labor = hours × your rate from Your
   tool; tax only on parts or materials, at your city's rate).
 - If you never changed your rate, the default applies: **$95 an hour**, the same one you see in Your tool.
+- **If the customer does not answer,** your booking says until when they can. After that it counts as a no: you get paid the visit or the diagnosis and close the booking, or go on with what they already approved. While it waits you can **Withdraw** what you sent (and build another one), or cancel if nothing is approved yet. With approved work, **I cannot finish it** asks the To'Latino team to decide: while they review it nothing new is asked, approved or held, and the customer does not have to answer. If you do finish it, mark it and the booking goes on as usual; what was waiting for an answer counts as a no.
 - **The minimum the customer pays is the visit or the diagnosis.** If they approve something that costs more, it is fully credited; if it costs
   less, they pay the visit and the work is included. It can't be turned off.
 - **If you give it free with the repair** («Free if they do the repair with you», or a $0 diagnosis with its «if they do not do the repair with you» price),
@@ -167,6 +176,11 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The customer answers right when the time is up | What arrived first counts, never both. |
+| The reminder with the deadline did not go out | The time does not run: it starts when the notice really goes out. |
+| There is an open help request or a dispute | The time is paused; once resolved, another reminder comes with another time. |
+| The business tapped “I cannot finish it” | The To'Latino team decides with both. Meanwhile there is nothing to answer and nothing new is held. |
+| The business sends another version or withdraws it | The earlier deadline is void; the new version starts its own. |
 | The customer approves some lines and not others | Only the approved ones are done and charged. |
 | The customer approves nothing | The button says «Pay just the visit · $89» (or the diagnosis). No work is done and they pay only that. |
 | What they approve costs less than the visit | They pay the visit, with the work included. |

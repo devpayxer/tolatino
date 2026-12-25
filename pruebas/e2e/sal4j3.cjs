@@ -86,7 +86,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.goto(B + `/n/${S}/consulta?s=${svc}`); await verV(m.getByText('TU SEGURO', { exact: true }));
   await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
   const hoja = m.getByRole('dialog', { name: 'Tu seguro' });
-  await clic(hoja.getByRole('button', { name: 'Agregar otro seguro' }));
+  await verV(hoja.getByText('Seguro del trabajo o privado', { exact: true })); ok(true, '«Agregar otro seguro» abre ya el formulario, de un toque');
   await clic(hoja.getByText('Seguro del trabajo o privado', { exact: true })); await clic(hoja.getByText('Aetna', { exact: true }));
   await clic(m.getByRole('button', { name: 'Guardar seguro' }));
   await verV(radio(/Aetna/)); await elegido(/Aetna/, 'al volver de la hoja queda elegido el nuevo (Aetna)');
@@ -103,14 +103,13 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.goto(B + `/n/${S}/consulta?s=${svc}`); await verV(m.getByText('TU SEGURO', { exact: true }));
   ok((await radio(/No tengo seguro|Sin seguro/).count()) === 1, '«No tengo seguro» guardado: sale una sola vez');
   await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
-  await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByRole('radio', { name: /Sin seguro/ })); await clic(m.getByRole('button', { name: 'Listo' }));
+  await clic(hoja.getByRole('button', { name: 'Tus seguros' })); await clic(hoja.getByRole('radio', { name: /Sin seguro/ })); await clic(m.getByRole('button', { name: 'Listo' }));
   await elegido(/No tengo seguro/, 'elegido en la hoja, queda marcado');
 
   // ── Cierra la hoja mientras guarda y elige otro: al terminar de guardar no se pisa ──
   let suelta; const espera = new Promise((r) => { suelta = r; });
   await m.route('**/consulta?**', async (r) => { if (r.request().method() === 'POST' && /geisinger/.test(r.request().postData() ?? '')) await espera; await r.continue(); });
   await clic(m.getByRole('button', { name: 'Agregar otro seguro' }));
-  await clic(m.getByRole('dialog', { name: 'Tu seguro' }).getByRole('button', { name: 'Agregar otro seguro' }));
   await clic(hoja.getByText('Seguro del trabajo o privado', { exact: true })); await clic(hoja.getByText('Geisinger Health Plan', { exact: true }));
   await clic(m.getByRole('button', { name: 'Guardar seguro' })); await clic(hoja.getByRole('button', { name: 'Cerrar', exact: true }));
   await clic(radio(/Highmark/)); suelta(); await verV(radio(/Geisinger/));

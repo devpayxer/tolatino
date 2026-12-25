@@ -34,10 +34,34 @@ export function guardarCarrito(negocio: string, c: Carrito) { try { if (c.length
 type Mia = { abiertos: { numero: string; st: string; n: number; tot: number; encargo?: string | null }[]; goma: { modelo: string; size: string } | null; pagoLinea?: boolean; encargos?: boolean };
 
 /* Una línea del carrito sigue valiendo si el artículo sigue a la venta y, si tiene tallas, la talla existe. */
+/* 24 dic (TIE-0) · Cuántos quedan de una línea del carrito (0 = se agotó después de agregarla). El servidor lo vuelve a mirar al enviar. */
+export const quedanDe = (V: ArticuloVenta[], l: { item: string; v?: string }): number => { const a = V.find((x) => x.id === l.item); return Math.max(0, (l.v ? a?.tallas.find((t) => t.id === l.v)?.quedan : a?.quedan) ?? 0); };
 export const lineaValida = (V: ArticuloVenta[], l: { item: string; v?: string }) => { const a = V.find((x) => x.id === l.item); return !!a && !a.sinTasa && (a.tallas.length ? a.tallas.some((t) => t.id === l.v) : !l.v); };
 /* C-008 · `c`: el menú «C» de la ficha nueva para las Tiendas (canvas «Menú con fotos»): «Lo más pedido» (`pop`, de verdad: lo que el negocio fija y lo
    más apartado en 30 días), cada artículo en su tarjeta con foto y +, y en el teléfono la barra negra «Ver lo que apartas». El + aparta directo lo que
    no tiene talla ni va en plan; lo demás abre la hoja de siempre. «Ver lo que apartas» lleva al apartado de siempre (pagas al recoger). */
+/* TIE-1 · El botón de una tienda en su ficha, según su subcategoría (lib/tienda-vitrina.ts › cta): «Llamar» donde se va a preguntar, «Ver la tienda» en las demás.
+   En el teléfono, la barra de abajo; en la computadora, la tarjeta de la derecha (las mismas piezas que Servicios: OfBarra y OfRiel). */
+export const desdeTienda = (t: { V: ArticuloVenta[]; local?: VitrinaTienda | null }): number | null => { const p = [...t.V.map((x) => x.precio), ...(t.local?.arts ?? []).map((x) => x.precio)].filter((x) => x > 0); return p.length ? Math.min(...p) : null; };
+export function BarraTienda({ cta, es, tel, desde, desk = false, onVer, onLlamar }: { cta: "llamar" | "ver"; es: boolean; tel: string | null; desde: number | null; desk?: boolean; onVer: () => void; onLlamar: () => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), m = /^\+?1?(\d{3})(\d{3})(\d{4})$/.exec((tel ?? "").replace(/[\s().-]/g, ""));
+  const titulo = desde ? `${E2("Desde ", "From ")}${dinero(desde)}` : E2("La tienda", "The store");
+  const sub = cta === "llamar" ? (m ? `(${m[1]}) ${m[2]}-${m[3]}` : tel ?? "") : E2("PRECIOS A LA VISTA", "PRICES LISTED");
+  const boton = <Button icon={cta === "llamar" ? "phone" : "bag"} block={desk} onClick={cta === "llamar" ? onLlamar : onVer}>{cta === "llamar" ? E2("Llamar", "Call") : E2("Ver la tienda", "See the store")}</Button>;
+  if (desk) return (
+    <div data-screen-label="Ficha · Tienda · columna" className="flex flex-col gap-4 rounded-[22px] border border-ink/10 bg-white p-[22px] shadow-[0_24px_48px_-34px_rgba(11,14,18,.45)]">
+      <div><div className="font-display text-[30px] font-extrabold leading-none tracking-[-0.04em]">{titulo}</div><div className="mt-2 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{sub}</div></div>
+      <div className="flex">{boton}</div>
+      {cta === "llamar" ? <div className="grid"><Button variant="secondary" block onClick={onVer}>{E2("Ver precios", "See prices")}</Button></div> : null}
+    </div>
+  );
+  return (
+    <div data-screen-label="Ficha · barra de la tienda" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-[13px] backdrop-blur-[14px] lg:hidden">
+      <div className="min-w-0 flex-1"><div className="font-display text-[18px] font-extrabold leading-none tracking-[-0.02em]">{titulo}</div><div className="mt-1.5 truncate font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{sub}</div></div>
+      {boton}
+    </div>
+  );
+}
 export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas, plan = null, c = false, pop = [], guardados, sesion = false, abrirInicial, local = null }: { L: ArticuloRenta[]; V: ArticuloVenta[]; negocio: string; es: boolean; mia: Mia; auto: boolean; tienda?: boolean; horas: number; plan?: ReglaPlan | null; c?: boolean; pop?: string[]; guardados?: string[]; sesion?: boolean; abrirInicial?: string; local?: VitrinaTienda | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [carro, setCarro] = useState<Carrito>([]), [hoja, setHoja] = useState<ArticuloVenta | null>(null), [qi, setQi] = useState(0), [ti, setTi] = useState<number | null>(null);
@@ -53,7 +77,8 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
   const mine = fSize === "mine" && mia.goma;
   const ventas = V.filter((x) => !x.size || ((!mine || x.size === mia.goma!.size) && (fCond === "all" || x.cond === fCond)));
   const sinGoma = gomas && !ventas.some((x) => x.size);
-  const nC = carro.reduce((s, l) => s + l.qty, 0), totC = carro.reduce((s, l) => s + (V.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0);
+  // Lo que se agotó después de agregarlo no cuenta en la barra; «Tu apartado» dice cuál es.
+  const carroHay = carro.filter((l) => quedanDe(V, l) > 0), nC = carroHay.reduce((s, l) => s + l.qty, 0), totC = carroHay.reduce((s, l) => s + (V.find((x) => x.id === l.item)?.precio ?? 0) * l.qty, 0);
   // Lo que va en plan se aparta solo (con su acuerdo): al agregarlo se quita lo demás, y al revés.
   const esPlan = (id: string) => V.find((x) => x.id === id)?.k === "plan";
   const agregar = (a: ArticuloVenta, q: number, v?: string, cp?: Record<string, string>) => { const n = { item: a.id, qty: q, ...(v ? { v } : {}), ...(cp && Object.keys(cp).length ? { c: cp } : {}) }; const c = [...carro.filter((l) => llaveLinea(l) !== llaveLinea(n) && esPlan(l.item) === (a.k === "plan") && a.k !== "plan"), n];
@@ -159,18 +184,18 @@ export function TiendaTab({ L, V, negocio, es, mia, auto, tienda = false, horas,
       </div>
       )}
       {/* TIE-0 · S2 y S6 · Lo que se compra en la tienda: con su precio y sin botón de apartar (lib/tienda-vitrina.ts). */}
-      {local?.arts.length ? (
-        <div data-screen-label="Tienda · se compra en la tienda" className="pt-3">
-          <h3 className="font-display text-[18px] font-extrabold leading-none tracking-[-0.03em]">{E2("Se compra en la tienda", "Bought in store")}</h3>
-          <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Esto no se aparta ni se envía: pasa por la tienda.", "These are not held or shipped: stop by the store.")}{local.arts.some((x) => x.edad) ? ` ${E2("Lo de 21+ pide identificación.", "21+ items need ID.")}` : ""}</div>
+      {local ? ([[E2("Se compra en la tienda", "Bought in store"), local.arts.filter((x) => !x.serv), false], [E2("Servicios en la tienda", "In-store services"), local.arts.filter((x) => x.serv), true]] as [string, ArticuloLocal[], boolean][]).map(([titulo, arts, serv]) => arts.length ? (
+        <div key={titulo} data-screen-label={serv ? "Tienda · servicios" : "Tienda · se compra en la tienda"} className="pt-3">
+          <h3 className="font-display text-[18px] font-extrabold leading-none tracking-[-0.03em]">{titulo}</h3>
+          <div className="mt-2 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{serv ? E2("Se hacen en la tienda y se pagan ahí: llama o pasa. No se apartan en la app.", "Done and paid at the store: call or stop by. They are not held in the app.") : E2("Esto no se aparta ni se envía: pasa por la tienda.", "These are not held or shipped: stop by the store.")}{arts.some((x) => x.edad) ? ` ${E2("Lo de 21+ pide identificación.", "21+ items need ID.")}` : ""}</div>
           <div className="mt-3 flex flex-col gap-2.5 lg:grid lg:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-            {local.arts.map((x: ArticuloLocal) => (
+            {arts.map((x) => (
               <div key={x.id} data-local={x.id} className="grid min-w-0">
                 <MenuItemRow lang={es ? "ES" : "EN"} card off name={nm(x.n)} desc={nm(x.d) || undefined} price={dinero(x.precio)} image={x.foto ?? undefined}
-                  tags={[{ label: x.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : E2("SOLO EN LA TIENDA", "IN STORE ONLY"), tone: "neutral" }]} />
+                  tags={[{ label: x.edad ? E2("21+ · SOLO EN LA TIENDA", "21+ · IN STORE ONLY") : serv ? E2("EN LA TIENDA", "IN STORE") : E2("SOLO EN LA TIENDA", "IN STORE ONLY"), tone: "neutral" }]} />
               </div>))}
           </div>
-        </div>) : null}
+        </div>) : null) : null}
       {c && nC > 0 ? (
         <div data-screen-label="Tienda · ver lo que apartas" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/95 px-4 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
           <OrderBar label={`${hayEnc ? E2("Ver tu encargo", "View your special order") : E2("Ver lo que apartas", "View your hold")} · ${nC} ${nC === 1 ? E2("artículo", "item") : E2("artículos", "items")}`} sub={hayEnc ? E2("POR ENCARGO · SE PAGA EN LÍNEA", "MADE TO ORDER · PAID ONLINE") : `${E2("TE LO GUARDAN ", "KEPT FOR ")}${H} H · ${enLinea ? E2("TÚ ELIGES CUÁNDO PAGAS", "YOU CHOOSE WHEN TO PAY") : E2("PAGAS AL RECOGER", "PAY AT PICKUP")}`}

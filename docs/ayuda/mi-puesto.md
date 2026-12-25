@@ -24,6 +24,7 @@ tu ficha. No necesitas abrir un negocio ni ves el panel del mercado.
 | Tocas «Ya no traigo» | Sale de la semana y se avisa a quien lo apartó. |
 | No vas un día | Toca «No voy»: se cancelan los apartados de ese día. «Sí voy» vuelve a ponerte, pero lo cancelado no regresa. |
 | El mercado te quita | Dejas de ver el puesto al momento. |
+| Tenías dos cuentas y To'Latino las unió | Tu puesto pasa a la cuenta que queda, con su lista y sus apartados. Uno que el mercado ya te había quitado no vuelve. |
 | To'Latino oculta tu puesto o un producto | Ves el motivo. |
 | Quieres enlazar tu página | En Ficha, si tienes un negocio tuyo en To'Latino, «Ver su página». |
 
@@ -55,6 +56,7 @@ details. You do not need a business page and you do not see the market’s dashb
 | “Not bringing it” | It leaves this week and whoever reserved it is told. |
 | You skip a day | Tap “I will not go”: that day’s reservations are canceled. “I am going” puts you back, but canceled ones do not return. |
 | The market removes you | You lose access right away. |
+| You had two accounts and To'Latino merged them | Your stall moves to the remaining account, with its list and reservations. One the market had already taken back does not return. |
 | To'Latino hides your stall or an item | You see the reason. |
 | You want to link your page | In Details, if you own a business on To'Latino, “See their page”. |
 

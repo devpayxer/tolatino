@@ -1,5 +1,6 @@
 import "server-only";
 import { CONTRATO_SQL } from "./total-sql";
+import { ES_UNA_CIFRA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { COLAS, slaCase, type Cola } from "./colas";
 import { dbAnalisis } from "./db-analisis";
@@ -75,10 +76,10 @@ export async function confianza(s: Alcance, dias: number) {
     dbAnalisis().query<{ n: number }>(
       `select count(distinct x.target_id)::int as n from sanctions x left join users u on u.id = uuid_o_nulo(x.target_id)
         where x.target_kind = 'user' and x.lifted_at is null and (x.ends_at is null or x.ends_at > now()) and ${scope("u.home_city_id")}`, [s.cities]),
-    dbAnalisis().query<{ queue: Cola; n: number }>(`select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and ${scope("q.city_id")} group by 1 order by 2 desc`, [s.cities]),
+    dbAnalisis().query<{ queue: Cola; n: number }>(`select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and q.subject_kind <> 'baneo_revision' and ${scope("q.city_id")} group by 1 order by 2 desc`, [s.cities]),
     dbAnalisis().query<{ total: number; a_tiempo: number }>(
       `select count(*)::int as total, count(*) filter (where extract(epoch from q.decided_at - q.opened_at) <= ${sla} * 3600)::int as a_tiempo
-         from queue_items q where q.status = 'decided' and q.subject_kind <> 'retencion_legal' and q.decided_at > now() - make_interval(days => $2) and ${scope("q.city_id")}`, [s.cities, dias]),
+         from queue_items q where q.status = 'decided' and q.subject_kind <> 'retencion_legal' and q.subject_kind <> 'baneo_revision' and q.decided_at > now() - make_interval(days => $2) and ${scope("q.city_id")}`, [s.cities, dias]),
     // 9g · Reportes por cada 1,000 operaciones y casos de Soporte (L209): cuántos, nunca de quién (los cobros de un plan ya contratado no son operaciones nuevas).
     dbAnalisis().query<{ reportes: number; operaciones: number; casos: number }>(
       `select (select count(*) from content_reports x where x.created_at > now() - make_interval(days => $2) and ${scope("x.city_id")})::int as reportes,
@@ -106,7 +107,7 @@ export async function saludPro(s: Alcance, dias: number) {
               count(*) filter (where ${CONTRATO_SQL})::int as contrato,
               count(*) filter (where exists (select 1 from written_totals t where t.operation_id = o.id))::int as total,
               round(avg(${RESPUESTA_MIN}) filter (where o.answered_at is not null))::int as resp
-         from operations_cifras o where o.kind = 'appointment' and o.rubro = 'pro' and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
+         from operations_cifras o where o.kind = 'appointment' and o.rubro = 'pro' and not ${ES_UNA_CIFRA_SQL("o")} /* una cita de una vez no contrata nada */ and o.sent_at > now() - make_interval(days => $2) and ${scope("o.city_id")}`, [s.cities, dias]),
     dbAnalisis().query<{ cobro: number; base: number }>(
       `select count(*) filter (where (r.answers->>'cobro')::int = 1)::int as cobro, count(*) filter (where r.answers ? 'cobro')::int as base
          from reviews r join businesses b on b.id = r.business_id where b.category_id = 'NEG-PRO' and r.status = 'visible' and r.created_at > now() - make_interval(days => $2) and ${scope("b.city_id")}`, [s.cities, dias]),
@@ -675,11 +676,12 @@ export async function hogarAuto(s: Alcance, dias: number) {
           and o.status in ('done', 'confirmed') and ${scope("o.city_id")} group by 1`, [s.cities, dias]),
     dbAnalisis().query<{ con: number; aprobado: number; cobrado: number; extra: number }>(
       // 24 dic · Quien aprobó algo que cuesta menos que la visita pagó la visita (lo mínimo): la parte que lo aprobado no cubre cuenta en los dos, con la misma cuenta del cobro (0737).
-      `select count(*)::int as con, coalesce(sum(x.ap + cita_visita_aparte(x.id, false)), 0)::float8 as aprobado, coalesce(sum(x.fin + cita_visita_aparte(x.id, true)), 0)::float8 as cobrado, coalesce(sum(x.extra), 0)::int as extra
+      `select count(*)::int as con, coalesce(sum(x.ap + coalesce(v.aprobado, 0)), 0)::float8 as aprobado, coalesce(sum(x.fin + coalesce(v.cobrado, 0)), 0)::float8 as cobrado, coalesce(sum(x.extra), 0)::int as extra
          from (select l.operation_id as id, coalesce(sum(l.line_total_cents) filter (where l.decision = 'ok'), 0) as ap, coalesce(sum(coalesce(l.final_cents, l.line_total_cents)) filter (where l.decision = 'ok'), 0) as fin,
                       count(*) filter (where l.is_extra and l.decision = 'ok')::int as extra
                  from estimate_lines l join operations o on o.id = l.operation_id
-                where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")} group by 1) x`, [s.cities, dias]),
+                where o.status = 'done' and o.done_at > now() - make_interval(days => $2) and ${scope("o.city_id")} group by 1) x
+         left join citas_visita_aparte v on v.operation_id = x.id`, [s.cities, dias]),
   ]);
   const V = (r: string) => vis.rows.find((x) => x.rubro === r) ?? { rubro: r, visitas: 0, llegaron: 0, en_franja: 0, no_llego: 0 };
   return { sol: sol.rows[0]!, hogar: V("hogar"), auto: V("auto"), est: est.rows[0]! };

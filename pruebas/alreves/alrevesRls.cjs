@@ -47,7 +47,7 @@ const casos = [
   [M70, 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo())) with check', 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check'],
   [M70, 'create policy acceso on phone_messages to tolatino_app using ((select acceso_ve_todo())) with check ((select acceso_ve_todo()));', 'create policy acceso on phone_messages to tolatino_app using (acceso_ve_todo()) with check (acceso_ve_todo());'],
   [M70, 'alter table delivery_messages force row level security;\n', ''],
-  [M70, "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
+  ['packages/db/migrations/1046_vivienda_justa_revision.sql', "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
   [M70, 'alter function chat_messages_vivo() security definer set search_path = public, pg_temp;\n', ''],
   [J, '"chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"', '"zz_chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"'],
   [J, '"support_messages": { "clase": "mensajes", "politica": "soporte_mensaje"', '"support_messages": { "clase": "mensajes", "politica": "compa_mensaje"'],
@@ -268,9 +268,13 @@ const nuevas = [
   ["create or replace function negocio_cuenta_cobro(p_negocio text) returns table (cuenta text, cobra boolean, pausada boolean) language sql stable security definer set search_path = public, pg_temp as $$ select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a where a.business_id = p_negocio $$;", /negocio_cuenta_cobro\(\) responde solo/],
   ["create or replace function zz_exige_elsif(p_b text) returns void language plpgsql stable as $$ begin if p_b is null then return; elsif acceso_negocio() != p_b then raise exception 'zz' using errcode = '42501'; end if; end $$;", /S-21/],
 ];
+// 24 dic · Con 275 casos pasaba de los 25 min del corredor: va en dos partes, un caso sí y otro no (alrevesRlsB.cjs corre la 2). Entre las dos corren TODOS; lo de la base, en la 1.
+const PARTE = globalThis.ALREVES_RLS_PARTE ?? 1, toca = () => cuenta++ % 2 === PARTE - 1; let cuenta = 0;
+if (!fs.existsSync(path.join(__dirname, 'alrevesRlsB.cjs'))) { console.log('  ✗ falta alrevesRlsB.cjs: la otra mitad de los casos no correría'); process.exit(1); }
 let bien = 0, total = 0;
 const guardian = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return { falla: false, out: '', lineas: [] }; } catch (e) { const lineas = String(e.stderr).split('\n').filter((l) => l.includes(`[${G}]`) && !l.startsWith('⚠')); return { falla: true, out: lineas[0] || String(e.stderr).split('\n').find((l) => l.includes('[')) || '', lineas }; } };
 for (const [f, a, b] of casos) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, f);
   if (!fs.existsSync(ruta)) { console.log(`  ✗ ${G}: no existe ${f}`); continue; }
@@ -299,6 +303,7 @@ const interp = [
   ['el patrón viejo con una lista cerrada sin RLS («tabla: "notifications"») pasa', [[ANOTAR_HOY, ANOTAR_VIEJO], [FIRMA, 'async function salirSms(tabla: "notifications",']], null],
 ];
 for (const [que, cambios, esperado] of interp) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, AV), orig = fs.readFileSync(ruta, 'utf8');
   const falta = cambios.find(([a]) => !orig.includes(a));
@@ -347,6 +352,7 @@ const finos = [
   ['S-02 · control: registrarRetencion declara él, y esa misma llamada pasa', 'apps/web/lib/cobros.ts', [['export async function registrarRetencion(', ZZ]], null, null],
 ];
 for (const [que, f, a, b, esperado] of finos) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
   const cambios = Array.isArray(a) ? a : [[a, b]], falta = cambios.find(([x]) => orig.split(x).length !== 2); // cada texto, una sola vez
@@ -357,6 +363,7 @@ for (const [que, f, a, b, esperado] of finos) {
   console.log(`  ${si ? '✓' : '✗'} ${G} (fino): ${que}${si ? '' : ' → ' + (r.lineas.join(' | ') || r.out || '(el guardián no falló)').trim().slice(0, 300)}`); if (si) bien++;
 }
 for (const [sql, esperado] of nuevas) {
+  if (!toca()) continue;
   total++;
   const ruta = path.join(R, NUEVA);
   if (fs.existsSync(ruta)) { console.log(`  ✗ ${G}: ${NUEVA} ya existe (no la piso)`); continue; }
@@ -368,7 +375,8 @@ for (const [sql, esperado] of nuevas) {
 
 // (2) Contra la base, en una transacción que se deshace (nada queda): el dueño siembra, y como tolatino_app (set local role) se mira qué ve cada quien.
 let base = null; try { base = ENT.DB; } catch { base = null; }
-if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
+if (PARTE !== 1) { /* la base la mira la parte 1 */ }
+else if (!base) { total++; console.log(`  ✗ ${G}: sin base de la corrida (PRUEBAS_DB_CONT): la parte contra la base no corrió`); }
 else {
   const [t1, t2, t3] = require('../lib/telefono-libre.cjs').telefonosLibres('570555', 3).map((x) => '+1' + x); // tres libres (la transacción se deshace)
   // Seguridad · S-03 · Quién pide va firmado (lib/acceso-db.ts): aquí se firma igual, con la llave de la base, en una función temporal; y una firma hecha
@@ -750,6 +758,8 @@ rollback;
   const negada = /new row violates row-level security policy/.test(err);
   console.log(`  ${negada ? '✓' : '✗'} base: la persona no puede escribir una fila de otra (with check)${negada ? '' : ' → ' + err.trim().slice(0, 200)}`); if (negada) bien++;
 }
+console.log(`\nparte ${PARTE} de 2 · ${cuenta} casos sembrados entre las dos`);
 console.log(`\n${bien}/${total} al revés`);
 require('../lib/alreves-fin.cjs')(R, { heredar: true });
 if (bien !== total) process.exit(1);
+module.exports = { parte: PARTE, bien, total, cuenta }; // lo comprueba alrevesRlsB.cjs

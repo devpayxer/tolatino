@@ -71,7 +71,9 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   | "plan_visit_lost"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
-  | "entrega_stuck";
+  | "entrega_stuck"
+  /* TIE-0 · S8 (0930) · sin_recoger: algo de una tienda ya pagado que nadie recogió en los días que ella lo guarda (sujeto recoger:<operación>). La abre y la cierra lib/sin-recoger.ts. */
+  | "sin_recoger";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -97,12 +99,13 @@ const QUE: Record<TipoAlerta, Bi> = {
   visit_stuck: { es: "nadie dijo cómo terminó una cita", en: "nobody said how a booking ended" },
   plan_visit_lost: { es: "una visita de un plan que no se pudo reponer", en: "a plan visit that could not be replaced" },
   served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
-  entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
+  entrega_stuck: { es: "un pedido sin cerrar", en: "an order not closed" },
+  sin_recoger: { es: "algo ya pagado que nadie recogió", en: "something paid was never picked up" },
   listo_stuck: { es: "un pedido pasó su hora y sigue abierto", en: "an order is past its time and still open" },
   mesa_disputa: { es: "una garantía de mesa por decidir", en: "a table guarantee to decide" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
-const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", listo_stuck: "/admin/transacciones", mesa_disputa: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", sin_recoger: "/admin/transacciones", listo_stuck: "/admin/transacciones", mesa_disputa: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
@@ -609,9 +612,10 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "listo_stuck" | "mesa_disputa" | "visit_stuck" | "webhook_stuck";
-export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
-  return tx(async (c) => {
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "sin_recoger" | "listo_stuck" | "mesa_disputa" | "visit_stuck" | "webhook_stuck";
+/* con: en la transacción de quien llama (mercado › deberMercado: la deuda se escribe y su alerta se cierra a la vez). */
+export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi, con?: Pick<PoolClient, "query">): Promise<boolean> {
+  const cierra = async (c: Pick<PoolClient, "query">) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
     // lo que el equipo ya resolvió.
     const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = $1 and a.subject_id = $2 for update`, [kind, sujeto])).rows[0];
@@ -620,7 +624,8 @@ export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi)
     if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;
     await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta_sola', null, $2)`, [a.id, `${nota.es} · ${nota.en}`.slice(0, 500)]);
     return true;
-  });
+  };
+  return con ? cierra(con) : tx(cierra);
 }
 /* El barrido: las alertas «sin respuesta» abiertas cuya intención ya no está en camino (la cerró la consulta o el flujo) se cierran solas. */
 /* 9t6 · También: hold_stuck (la renovación dejó de estar en camino), gateway_review (la intención se cerró: por la decisión del equipo o por su flujo) y
@@ -637,7 +642,12 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- 9v · La retención que no se soltó al cancelar (cobros › devolverAlCancelar, sujeto 'liberar:<cobro>'): se cierra sola cuando el cobro deja de estar retenido.
                      -- 25 nov (revisión de 483a3af) · Y lo aceptado que Stripe ya no dejaba cobrar (cobros › cobrarOperacion, sujeto 'cobrar:<cobro>'): igual, cuando el cobro
                      -- deja de estar retenido (se soltó o se cobró). Las demás de hold_stuck con sujeto no: alguien mira en Stripe.
-                     union all select case when z.status = 'held' then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     -- S-130 · Lo aprobado de una cita que venció sin cobrarse (soltado con su monto por cobrar) no la cierra: ese dinero lo resuelve el equipo.
+                     union all select case when z.status = 'held' or (z.status = 'released' and z.kind in ('estimate', 'extra') and z.capture_target_cents > 0) then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     -- S-128 · Lo aprobado que no se cobró por una disputa abierta (estimados › cobrarLiquidacion, sujeto 'disputa:<operación>', una por cita): cuando no queda
+                     -- nada de eso sin cobrar. La retención que venció (soltada con su monto por cobrar) la deja abierta: ese dinero lo resuelve el equipo.
+                     union all select case when exists (select 1 from payments z where z.operation_id = y.id and z.kind in ('estimate', 'extra') and z.status in ('held', 'released') and z.capture_target_cents > 0) then 'pending' else 'released' end
+                       from operations y where a.kind = 'hold_stuck' and a.subject_id ~ '^disputa:[0-9]{1,18}$' and y.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from gateway_refunds z where a.kind = 'extra_refund_stuck' and a.subject_id ~ '^[0-9]{1,18}$' and z.id = a.subject_id::bigint
                      union all select z.status from subscription_charges z where a.kind = 'gateway_review' and a.subject_id ~ '^subscription_charges:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      union all select z.status from offsession_charges z where a.kind = 'gateway_review' and a.subject_id ~ '^offsession_charges:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint

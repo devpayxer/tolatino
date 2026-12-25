@@ -4,6 +4,9 @@
    la acción y los pasos de la hoja. C-005 enciende Belleza; C-006 suma las demás con su adaptador. */
 export type Cfg = { tab: [string, string]; icon: string; title: [string, string]; staffTab: [string, string]; staffTitle: [string, string]; pick: boolean;
   label: [string, string]; cta: [string, string]; s1: [string, string]; s2: [string, string] };
+/* TIE-1b · Una tienda que recibe citas (sastrería, estética canina, vestidos): sus servicios van en la pestaña principal y sus productos, en la suya. */
+export const CFG_TIENDA_CITA: Cfg = { tab: ["SERVICIOS", "SERVICES"], icon: "calendar", title: ["Servicios", "Services"], staffTab: ["EQUIPO", "TEAM"], staffTitle: ["Quién te atiende", "Who helps you"], pick: true,
+  label: ["CON QUIÉN", "WITH WHOM"], cta: ["Reservar", "Book"], s1: ["Servicio y con quién", "Service and who"], s2: ["Día y hora", "Day and time"] };
 export const CFG_FICHA: Record<string, Cfg> = {
   "NEG-BELL": { tab: ["SERVICIOS", "SERVICES"], icon: "scissors", title: ["Servicios", "Services"], staffTab: ["EQUIPO", "TEAM"], staffTitle: ["Equipo", "Team"], pick: true,
     label: ["CON QUIÉN", "WITH WHOM"], cta: ["Booking", "Booking"], s1: ["Servicio y con quién", "Service and who"], s2: ["Día y hora", "Day and time"] },

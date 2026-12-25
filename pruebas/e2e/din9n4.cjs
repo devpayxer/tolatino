@@ -321,12 +321,12 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await panel(); await clic(D.getByRole('button', { name: /^Pedir OK por \$/ }));
       ok(await espera(() => sql(`select (not (details ? 'ok_mas_no'))::text from operations where id = ${O}`), 'true') === 'true', 'el peso nuevo: otra vez el OK por más (el «no» era del peso anterior)');
       mas = Number(sql(`select (details->>'ok_mas')::int from operations where id = ${O}`));
-      // El recordatorio de los 10 min (una vez): el peso se mandó hace 11 minutos.
-      sql(`update operations set details = jsonb_set(details, '{weighed_at}', to_jsonb(now() - interval '11 minutes')) where id = ${O}`);
+      // MER-0b · El recordatorio a los 5 min (una vez): el peso se mandó hace 6 minutos. A los 10 vence (pruebas/e2e/mer0-envio-servidor.cjs).
+      sql(`update operations set details = jsonb_set(details, '{weighed_at}', to_jsonb(now() - interval '6 minutes')) where id = ${O}`);
       await m.goto(B + `/mercado/${N}`); await m.getByText(/THEY ASK YOUR OK FOR/).first().waitFor();
-      ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_rec10' and ref_id = '${N}'`), '1') === '1', 'a los 10 min sin tocar «Looks good, charge»: un recordatorio');
+      ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_rec_mas' and ref_id = '${N}'`), '1') === '1', 'a los 5 min sin tocar «Looks good, charge»: un recordatorio');
       await m.reload(); await m.getByText(/THEY ASK YOUR OK FOR/).first().waitFor();
-      ok(sql(`select count(*) from notifications where tpl = 'merc_rec10' and ref_id = '${N}'`) === '1', 'el recordatorio sale una sola vez');
+      ok(sql(`select count(*) from notifications where tpl = 'merc_rec_mas' and ref_id = '${N}'`) === '1', 'el recordatorio sale una sola vez');
       // «Looks good, charge»: la hoja del banco → se retiene lo que falta → se cobra lo real una vez.
       const real = Number(sql(`select coalesce(sum(final_cents + round(final_cents * tax_pct / 100)), 0)::int + coalesce((select o.delivery_cents + k.servicio + k.pequeno from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, (select sum(z.final_cents)::int from operation_lines z where z.operation_id = o.id)) k where o.id = ${O}), 0) from operation_lines where operation_id = ${O}`));
       // BO, DF · Lo real del mercado lleva el cargo de servicio y el de pedido pequeño sobre lo que recibe, nunca más de los que vio (mercado.ts › totales).
@@ -420,12 +420,11 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await v.goto(B + `/cita/${C}/ayuda`);
       await clic(v.getByRole('button', { name: 'Reservar la visita sin cargo' }));
       await v.waitForURL(new RegExp(`warr=${HN}`), { timeout: 15000 });
-      const bk = v.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]').or(v.locator('body')).first();
-      await v.getByText(/SIN CARGO/i).first().waitFor({ timeout: 15000 });
-      ok(true, 'el Booking del mismo servicio dice «Sin cargo» (sin depósito ni tarjeta)');
+      // 24 dic · La visita sin cargo se reserva en su propia pantalla: lo que cubre ya está puesto, solo se elige cuándo.
+      const cubre = v.locator('[data-pieza="garantia-cubre"]:visible').first(); await cubre.waitFor({ timeout: 15000 });
+      ok(/Visita y diagnóstico/.test(await cubre.innerText()) && /\$0/.test(await cubre.innerText()), 'dice lo que cubre: el mismo servicio, a $0 (sin depósito ni tarjeta)');
       await shot(v, 'f-garantia-booking-390');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500); // 1 · Tu casa → 2 · Franja de llegada
-      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"], .animate-pulse'));
       let hecho = false;
       for (let k = 0; k < 7 && !hecho; k++) {
         const libres = v.locator('[role="radio"][aria-checked="false"]:not([disabled]):not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}(:\d{2})? ?(AM|PM)?–/ });
@@ -435,9 +434,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
         if (vd.length > k + 1) { await vd[k + 1].click(); await v.waitForTimeout(500); }
       }
       ok(hecho, 'una franja de llegada libre');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500);
-      void bk;
-      await clic(v.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita|Confirmar visita)$/ }));
+      await clic(v.getByRole('button', { name: 'Reservar sin cargo' }));
       await v.waitForURL(/\/cita\/C-\d+$/, { timeout: 20000 });
       const C2 = v.url().split('/').pop();
       ok(sql(`select total_cents || '|' || deposit_cents || '|' || pay_mode || '|' || (details->>'warr') || '|' || (free_quota_month is null)::text from operations where number = '${C2}'`) === `0|0|none|${HN}|true`, `visita de garantía ${C2}: $0, sin depósito, ligada a la solicitud ${HN}`);
@@ -469,6 +466,8 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
            select '${CP}', 'appointment', 'hzl', '${H}', ${U(T)}, (select id from business_members where business_id = '${H}' and kind = 'owner'), 'confirmed', greatest(date_trunc('hour', now()) + interval '20 hours', date_trunc('day', now() at time zone 'America/New_York' + interval '1 day') at time zone 'America/New_York'), 120, 0,
                   jsonb_build_object('rubro', 'hogar', 'k', 'plan', 'plan', 'P-9n4', 'sms', true, 'svc', jsonb_build_object('es', 'Mantenimiento', 'en', 'Maintenance')), 0, 0, 0, 'app', now() - interval '1 hour', now() - interval '1 hour', gen_random_uuid(), true`);
+      // Dentro de 20 horas puede caer con el negocio cerrado (de noche, sí): marcada «La atiendo igual», como la deja la app, el recordatorio no depende de la hora en que corre la prueba.
+      sql(`update operations set details = details || jsonb_build_object('igual', jsonb_build_object('ymd', to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD'), 'm', (extract(hour from scheduled_at at time zone 'America/New_York') * 60)::int)) where number = '${CP}'`);
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CP}' and status = 'confirmed'`));
       ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`), '1') === '1', 'la visita de $0 del plan: «Mañana es tu visita» (24 h antes)');
       ok(/entre \d{1,2}:\d{2} (AM|PM) y las \d{1,2}:\d{2} (AM|PM)/.test(sql(`select body from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`)), 'dice la franja de llegada: ' + sql(`select body from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`));

@@ -38,7 +38,8 @@ import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
-import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyPlanes, type CitasData } from "./Citas";
+import { hoyFila } from "./FilaSalud";
+import { citaDetalle, clientesCitas, hoyAyudasCitas, hoyEspera, hoyPlanes, type CitasData } from "./Citas";
 import { hoyEmergencias, hoyRespondidas, solicitudDetalle } from "./Solicitudes";
 import { hoyPausa, urgenciaCitaBloques } from "./Urgencias";
 import { hoyRentas, rentaDetalle } from "./Rentas";
@@ -161,6 +162,7 @@ export type Ctx = {
   go: (sec: Ruta["sec"], sub?: string | null) => void; det: (id: string) => void; closeDet: () => void; ruta: Ruta;
   toast: (t: string) => void; run: (f: () => Promise<Res>, ok?: string | ((r: any) => string | undefined), after?: (r: any) => void) => Promise<boolean>;
   guardaHorario: AlGuardar; // CIT-3 · como run, para lo que escribe un horario: con reservas dentro abre la hoja (Cierre.tsx)
+  vendido?: number; // AUT-83 · centavos cerrados hoy (Hoy, con «Hoy y pedidos»)
   porCerrar?: number; // CIT-3 · reservas por decidir (Hoy)
   porOtra?: boolean; // Belleza pieza A · alguna no es por el horario (quién la tiene, el servicio, el módulo…)
   form: <T>(key: string, base: T) => Form<T>; ui: Record<string, any>; setUi: (p: Record<string, any> | ((z: Record<string, any>) => Record<string, any>)) => void; pending: boolean;
@@ -177,7 +179,7 @@ export type Ctx = {
   notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; act?: ActividadPanel | null; ped?: PedPanel; enc?: EncPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; nav: (href: string) => void; trasp?: TraspPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null;
 };
 
-function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
+function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc, act, cpa, cpaAuto, d, lang, ruta, modoPruebas, compraPro, menu, ped, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, enVivo }: { trasp?: TraspPanel | null; notaEq?: import("@/lib/nota-negocio").NotaNegocio | null; vendido?: number; porCerrar?: number; porOtra?: boolean; pst?: PstPanel; enVivo?: boolean; enc?: EncPanel; act?: ActividadPanel | null; alc?: AlcPanel | null; cpa?: CpaPanel | null; cpaAuto?: AutoPanel | null; d: DatosPanel; lang: "es" | "en"; ruta: Ruta; modoPruebas: boolean; compraPro: boolean; menu?: MenuPanel; ped?: PedPanel; rsv?: RsvPanel; res?: ResPanel; nov?: NovData; cup?: CupData; jobs?: JobsData; cob?: CobrosPanel; reps?: RepPanel[]; plan?: PlanPanel; pat?: PatData; patRes?: { hasta: string; estado: string } | null; msj?: MsjPanel; svc?: SvcPanel; citas?: CitasData; mias?: MiasData; ofi?: OfiPanel; ret?: HerrRetail; mped?: MercPanel; fies?: FiesPanel; via?: ViajesP; noc?: NocPanel; ins?: InsPanel; vis?: VisP; evt?: EvtData; evp?: EvpData; arts?: ArtPanel[]; env?: EnvPanel | null }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const es = lang === "es", E2 = useCallback((a: string, b: string) => dosIdiomas(es, a, b), [es]);
   const router = useRouter(), path = usePathname(), sp = useSearchParams();
@@ -185,6 +187,8 @@ function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cp
   // 9dd-6 · «Lo lleva DoorDash» en vivo: mientras el viaje sigue, el detalle del pedido se vuelve a leer cada 15 s (y solo con la pantalla a la vista).
   const driveVivo = !!ped?.det?.drive?.vivo;
   useEffect(() => { if (!driveVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [driveVivo, router]);
+  const filaVivo = !!citas?.fila; // DO-4 · la fila de hoy se lee otra vez cada 15 s, con la pantalla a la vista
+  useEffect(() => { if (!filaVivo) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaVivo, router]);
   // C-11a · Con gente en la fila de hoy, Hoy se vuelve a leer cada 15 s: alguien se anota, contesta «Voy» o se va.
   const filaViva = !!rsv?.fila && (rsv.fila.filas.length > 0 || (rsv.fila.on && rsv.fila.abierto)) && ruta.sec === "hoy";
   useEffect(() => { if (!filaViva) return; const t = setInterval(() => { if (document.visibilityState === "visible") refrescar(router); }, 15_000); return () => clearInterval(t); }, [filaViva, router]);
@@ -261,7 +265,7 @@ function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cp
   const tel = useEsteTelefono(es, toast);
   // Lo que enseña la hoja de Pro es lo que se manda (planSeguir lo compara): con Pro al día o fallido, lo de su próximo cobro; si no, el precio del ciclo que elige.
   const hojaCents = !plan ? 0 : plan.plan.st === "pro" ? plan.plan.cobro : plan.plan.precios[(ui.planHoja as { ciclo?: "month" | "year" } | null)?.ciclo ?? "month"], hojaPro = usd(hojaCents);
-  const ctx: Ctx = { guardaHorario, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
+  const ctx: Ctx = { guardaHorario, vendido, porCerrar, porOtra, pst, act, ahora, d, es, E2, desk, w, detCol, go, det, closeDet, ruta, toast, run, form, ui, setUi, pending, pickFiles, modoPruebas, compraPro: compraPro && abre(d, "pay") /* E-5 · «Ver Pro» solo a quien puede abrir Cobros y plan */, ver: VP.pide, menu, ped, enc, rsv, res, nov, cup, jobs, cob, reps, plan, pat, patRes, msj, svc, citas, mias: misC, ofi, ret, mped, fies, via, noc, ins, vis, evt, evp, arts, env, alc, nav, cpa, cpaAuto, tel, trasp };
 
   // Secciones → bloques. El editor activo (si hay) pone «Guardar» (acts en escritorio, barra fija en el teléfono).
   const S = useMemo(() => secciones(ctx), [ctx]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -290,7 +294,8 @@ function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cp
   // solo con su parte: sin «Tu página» ni las cifras ni Tu página / Horario / Fotos; sin «Hoy y pedidos» ni Hoy, ni Clientes, ni la campana
   // (guardián panelPartesSinFuga). El servidor tampoco las manda (lib/panel.ts, datosPanel).
   const tiene = (p: string) => d.kind === "owner" || d.partes.includes("all") || d.partes.includes(p);
-  const pagina = tiene("page"), hoyP = d.sells && tiene("ord"), mias = d.partes.includes("own"); // E-6 · solo quien no lleva «Hoy y pedidos»
+  const pagina = tiene("page"), hoyP = (d.sells || d.mods.includes("renta")) && tiene("ord"), mias = d.partes.includes("own"); // E-6 · «mias»: solo quien no lleva «Hoy y pedidos» · S-86 · en un negocio que solo renta, «La recogió» y «La devolvió» se marcan en Hoy
+  const cadaDia = d.sells || d.mods.includes("renta");
   const kpis = !pagina ? [] : [
     { v: d.kpis.views7.toLocaleString("en-US"), k: E2("VISTAS · 7 D", "VIEWS · 7 D") },
     { v: String(d.kpis.contacts7), k: E2("CONTACTOS", "CONTACTS") },
@@ -377,7 +382,7 @@ function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cp
                   {PARTS.filter((p) => p.k === "hor" || p.k === "fotos").map((p) => <span key={p.k}>{navIt(sec === "pag" && ruta.sub === p.k, p.icon, E2(...p.l), () => go("pag", p.k), true)}</span>)}
                 </div> : null}
               </div>
-              {d.sells && (hoyP || mias || msgs || vende || entrega || env || evts || cobra) ? (
+              {cadaDia && (hoyP || mias || msgs || vende || entrega || env || evts || cobra) ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                   <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("CADA DÍA", "EVERY DAY")}</span>
                   {hoyP ? navIt(sec === "hoy", "home", E2("Hoy", "Today"), () => go("hoy")) : null}
@@ -391,7 +396,7 @@ function PanelBase({ trasp = null, notaEq, porCerrar, porOtra, pst, enc, act, cp
                   {cobra ? navIt(sec === "pay", "card", E2("Cobros y plan", "Payouts and plan"), () => go("pay", subCobros(d))) : null}
                 </div>
               ) : null}
-              {d.sells || (!vende && !msgs) ? (
+              {cadaDia || (!vende && !msgs) ? (
                 <div style={{ display: "flex", flexDirection: "column", gap: 1, padding: "0 2px" }}>
                   <span style={{ padding: "6px 10px", font: `700 9px ${MONO}`, letterSpacing: ".16em", color: "rgba(11,14,18,.6)" }}>{E2("TU NEGOCIO", "YOUR BUSINESS")}</span>
                   {d.sells ? null : miasIt}
@@ -702,11 +707,12 @@ function pagina(c: Ctx): (Bloque | null)[] {
   // C-002 · Patrocinio desde Inicio (Tu página), para quien maneja los cobros.
   if (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay")) out.push({ type: "rows", items: [patFila(c, c.patRes ?? null)] });
   if (f.tasks.length) {
+    const svcPro = (p: string) => p === "mod" && d.cat === "NEG-PRO";
     const todas = d.onb || c.ui.allTasks;
     out.push({
       type: "rows", k: d.onb ? E2(`LO QUE SIGUE · TU PÁGINA AL ${f.sc} %`, `WHAT’S NEXT · YOUR PAGE AT ${f.sc} %`) : E2("LO QUE MÁS TE AYUDA AHORA", "WHAT HELPS MOST NOW"),
       link: f.tasks.length > 2 && !d.onb ? E2(`Ver las ${f.tasks.length}`, `See all ${f.tasks.length}`) : undefined, onLink: () => c.setUi({ allTasks: !c.ui.allTasks }),
-      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : undefined })),
+      items: f.tasks.slice(0, todas ? 20 : 2).map((t): Fila => ({ icon: "bolt", ibg: "rgba(255,176,32,.14)", ifg: "var(--tl-pro-ink)", t: es ? t.t[0] : t.t[1], s: (es ? t.g[0] : t.g[1]) || undefined, r: `+${t.p}`, compact: true, chev: HECHOS.has(t.part) || svcPro(t.part) ? undefined : false, onClick: HECHOS.has(t.part) ? () => c.go("pag", t.part) : svcPro(t.part) ? () => c.go("mod", "servicios") : undefined })),
     });
   }
   const cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
@@ -755,6 +761,8 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...hoyAyudas(c));
   out.push(...hoyAyudasCitas(c));
   out.push(...hoyPlanes(c));
+  out.push(...hoyFila(c));
+  out.push(...hoyEspera(c));
   out.push(...hoyFiestas(c));
   out.push(...hoyEvp(c));
   out.push(...hoyViajes(c));
@@ -1071,6 +1079,7 @@ function masBloques(c: Ctx): Bloque[] {
       ...(abre(d, "team") && !abre(d, "page") ? [{ icon: "users", t: E2("Equipo", "Team"), s: E2("Quién trabaja aquí y qué puede hacer cada quien.", "Who works here and what each person can do."), onClick: () => c.go("pag", "equipo") }] : []),
       ...(vende ? [{ icon: "grid", t: E2("Lo que vendes", "What you sell"), onClick: () => c.go("mod") }] : []),
       ...(entrega ? [{ icon: "truck", t: E2("Entrega", "Delivery"), onClick: () => c.go("dlv") }] : []),
+      ...(d.turnos ? [{ icon: "users", t: E2("Turnos", "Turns"), s: E2("La ayuda sin fila: cupos y la lista de hoy.", "Help without a line: spots and today’s list."), onClick: () => location.assign(`/panel/${d.id}/turnos`) }] : []),
       ...(c.env ? [{ icon: "bag", t: E2("Envíos", "Shipments"), onClick: () => c.go("env") }] : []),
       ...(d.evtAplica && (d.kind === "owner" || d.partes.includes("all") || d.partes.includes("evt")) ? [{ icon: "ticket", t: E2("Eventos", "Events"), s: E2("Publica eventos: To’Latino los revisa antes de que salgan.", "Publish events: To’Latino reviews them before they go live."), onClick: () => c.go("evt") }] : []),
       ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay") ? [{ icon: "card", t: E2("Cobros y plan", "Payouts and plan"), onClick: () => c.go("pay", subCobros(d)) }] : []),

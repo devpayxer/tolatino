@@ -1,4 +1,5 @@
 "use server";
+import { respuestaDePedido } from "@/lib/palabra-pedido";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { citaAyudaCliente, pedirAyudaCita, type AccionAyuda, type AyudaCitaIn } from "@/lib/ayuda-cita";
 
@@ -11,7 +12,7 @@ export async function ayudaCitaPedir(numero: string, p: AyudaCitaIn): Promise<R>
   if (!(await mismoOrigen())) return NO;
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
-  const r = await pedirAyudaCita(u.id, String(numero ?? ""), p ?? { reason: "" });
+  const r = respuestaDePedido(String(numero ?? ""), await pedirAyudaCita(u.id, String(numero ?? ""), p ?? { reason: "" }));
   return r.ok ? { ok: true } : r;
 }
 export async function ayudaCitaResponder(numero: string, accion: AccionAyuda, clave: string): Promise<R> {
@@ -19,6 +20,6 @@ export async function ayudaCitaResponder(numero: string, accion: AccionAyuda, cl
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
   if (!["entendido", "aceptar", "revisar", "devuelto", "nodevuelto"].includes(accion)) return { ok: false, msg: { es: "Esa acción no existe.", en: "That action does not exist." } };
-  const r = await citaAyudaCliente(u.id, String(numero ?? ""), accion, String(clave ?? ""));
+  const r = respuestaDePedido(String(numero ?? ""), await citaAyudaCliente(u.id, String(numero ?? ""), accion, String(clave ?? "")));
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
 }

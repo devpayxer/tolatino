@@ -31,7 +31,7 @@ const casos = [
   [N, '&& o.fin >= 0;', '&& o.fin >= -60;', 'desde que termina la franja'],
   [N, 'if (!proponible(o) && !nueva) return YA;', 'if (o.status !== "confirmed") return YA;', 'desde que termina la franja'],
   [N, 'if (!negocioCancela(o) && !deQuienSeFue) return o.status', 'if (o.status !== "confirmed") return o.status', 'con algo aprobado, no'],
-  [L + 'citas-salidas.ts', '(o.detail === "in" || o.detail === "est") && !o.aprobado', '(o.detail === "in" || o.detail === "est")', 'con algo aprobado, no'],
+  [L + 'citas-salidas.ts', '(!o.aprobado && (o.detail === "est"', '((o.detail === "est"', 'con algo aprobado, no'],
   [N, 'pagar: boolean): Promise<SalidasNegocio | null> {\n  if (!NUM.test(numero) || soloLectura()) return null;', 'pagar: boolean): Promise<SalidasNegocio | null> {\n  if (!NUM.test(numero)) return null;', 'al equipo que solo mira'],
   [A, '(c, x) => auditar(c, a, "cita.pasar", { cita: numero, antes: x.de, ahora: x.a })', 'undefined', 'deja su rastro'],
   [A, '(c, x) => auditar(c, a, "cita.retirar", { cita: numero, propuesta: `${x.ymd} ${x.hora}` })', 'undefined', 'deja su rastro'],

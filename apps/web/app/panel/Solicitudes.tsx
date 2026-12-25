@@ -2,6 +2,7 @@
 /* Pre-estimados, presupuestos y piezas en el panel (4e, C-2a). El diseño no trae esta pantalla (plan §1 hueco #3: respuesta
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
+import { rangoCot } from "@/lib/oficios-texto";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo, textoDeCentavos, usd, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
@@ -45,7 +46,7 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
     return [r?.precio != null ? money2(r.precio) : null, cond ? (c.es ? cond.es : cond.en) : null, r?.gar != null ? (r.gar ? E2(`garantía ${r.gar} días`, `${r.gar}-day warranty`) : E2("sin garantía", "no warranty")) : null,
       st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter((z): z is string => !!z);
   }
-  return r?.lo ? [`${money(r.lo)}–${money(r.hi ?? r.lo)}`] : [];
+  return r?.lo ? [rangoCot(r.lo, r.hi ?? r.lo)] : [];
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
@@ -238,7 +239,7 @@ export function emergenciaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.emDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Emergencia no encontrada", "Emergency not found"), onBack: c.closeDet }, { type: "empty", icon: "warning", t: E2("Esa emergencia no es para ti", "That emergency is not for you"), s: E2("Solo la ven los negocios a los que se mandó.", "Only the businesses it was sent to see it.") }], ed: null };
   const auto = x.rubro === "auto";
-  const cierre: Bloque = { type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") };
+  const cierre: Bloque = { type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "cancelled" ? E2("El cliente ya no la necesita: la canceló.", "The customer no longer needs it: they cancelled it.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") };
   const verVisita: Bloque | null = x.cita ? { type: "acts", items: [{ l: E2("Ver la visita", "See the visit"), v: "secondary", icon: "calendar", onClick: () => c.det(`cita:${x.cita}`) }] } : null; // solo si la visita es de este negocio (lo dice el servidor)
   // S-103 · Ya no puede tomarla ni la tiene: su historial (qué pidieron, número, cuándo y en qué quedó); nada de la persona.
   if (!x.vivo) return { blocks: [

@@ -24,6 +24,10 @@ const TODAS: readonly Parte[] = ["ord", "own", "pac", "msg", "cat", "page", "dlv
 export const GRUPOS_AVISO = { pedidos: "ord", citas: "ord", reservas: "ord", eventos: "evt", resenas: "page", mensajes: "msg", inventario: "cat", equipo: "team" } as const;
 /* E-6 · «Mis citas» (own) es una parte de «Hoy y pedidos» (ord): quien tiene ord ya ve todas, así que nunca se guardan juntas, y quien tiene ord puede dar own. */
 export const sinRepetir = (partes: readonly Parte[]): Parte[] => (partes.includes("ord") ? partes.filter((k) => k !== "own") : partes.filter((k) => k !== "pac")); // «pac» se suma a ord: sola no se guarda
+/* S-118 · Quien renta un espacio trabaja por su cuenta: de ese negocio abre sus citas y nada más. «Lo que vendes» trae el depósito y la cuenta de cada silla, y «Tu página», el
+   equipo y sus teléfonos: tampoco. Lo impone la base (equipo_hoy, 1353); esto es lo que se ofrece y lo que se guarda. */
+export const DE_RENTA: ReadonlySet<string> = new Set(["own"]);
+export const partesDeRenta = (partes: readonly Parte[]): Parte[] => [...new Set(partes.map((k) => (k === "ord" ? "own" : k)))].filter((k) => DE_RENTA.has(k)).sort();
 /* «Ver motivo y nota del paciente» (pac): solo en Doctores, se suma a «Hoy y pedidos» y va apagado. ¿Estas partes leen el motivo y la nota de CUALQUIER cita del consultorio? Quien
    atiende lee los de las suyas sin él: eso, la lectura y su registro los pone la cita (Doctores). Las partes, siempre las de HOY (equipo_hoy o accesoPanel). */
 export const CON_PACIENTE = "NEG-SALUD";

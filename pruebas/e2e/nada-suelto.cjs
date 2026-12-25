@@ -41,7 +41,7 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
     g = await F.guardarMirando(n, (c) => ES.empezarSalida(c, luz, due.id)); await ES.terminarSalidas(n); ok(g.dentro.length === 0 && miembro(luz).startsWith('removed'), 'quien no tenía citas sale en el momento');
 
     console.log('Cancelar gratis la que se pasó');
-    const gr = X.cita(n, cli, '', 60, { con: eva, svc: it, dep: 1000 }), DU = B.dueno; X.hace(it, DU); r = await CN.pasarCita(n, gr, DU, due.id); ok(r.ok, 'pasar una de dentro de una hora');
+    const gr = X.cita(n, cli, '', X.sinCruzar(60), { con: eva, svc: it, dep: 1000 }), DU = B.dueno; X.hace(it, DU); r = await CN.pasarCita(n, gr, DU, due.id); ok(r.ok, 'pasar una de dentro de una hora');
     r = await CF.citaCliente(cli.id, gr, 'cancelar', undefined, 'user', 0); ok(r.ok && X.salio(gr) === '1|1000', 'la persona la cancela a última hora y le vuelve todo');
 
     console.log('Las de antes, a nombre de quien ya no está');
@@ -92,7 +92,16 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
     const R = X.negocio('NEG-BELL', 'ns4', due), z = R.id, z1 = X.cita(z, cli, '', { d: 3, h: 10 }); g = await cambia(z, `update businesses set modules_on = '{svc}' where id = $1`);
     sql(`update booking_decisions set what = 'cancelar', reason = 'No podemos atenderte.', by_user = '${due.id}', can_pay = true, tries = 1, decided_at = now(), next_at = now() - interval '1 minute' where operation_id = ${X.deOp(z1)}`);
     await CC.barrerDecisiones(); ok(X.est(z1).startsWith('cancelled') && X.avisos(z1, 'cita_biz_cx') === 1, 'una decisión cortada a la mitad la termina el barrido'); await CC.barrerDecisiones(); ok(X.avisos(z1, 'cita_biz_cx') === 1, 'y no la repite');
-    const z2 = X.cita(z, cli, '', 20 * 60); sql(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) select '${z}', 'own', (scheduled_at at time zone '${TZ}')::date, (scheduled_at at time zone '${TZ}')::date, true, '[]'::jsonb from operations where number = '${z2}'`);
+    { // S-118 · A quien canceló le quitan Cobros antes de que se cumpla: no se devuelve nada y vuelve a quien pueda
+      const enc = persona('Encargada'), mE = X.miembro(z, 'Encargada', { uid: enc.id }), da = (p) => sql(`update business_members set panel_access = '${p}' where id = '${mE}'`), aviso = () => +sql(`select count(*) from notifications where user_id = '${due.id}' and tpl = 'biz_por_decidir'`);
+      sql(`update businesses set modules_on = '{svc,citas}' where id = '${z}'`); const zp = [3, 4, 5].map((d) => X.cita(z, cli, '', { d, h: 15 }, { dep: 2000 })), pago = (q) => sql(`select status || '|' || refunded_cents from payments where operation_id = ${X.deOp(q)}`); await cambia(z, `update businesses set modules_on = '{svc}' where id = $1`);
+      const cortada = (q) => sql(`update booking_decisions set what = 'cancelar', reason = 'No podemos atenderte.', by_user = '${enc.id}', can_pay = true, tries = 1, decided_at = now(), next_at = now() - interval '1 minute' where operation_id = ${X.deOp(q)}`);
+      da('{ord,pay}'); cortada(zp[0]); await CC.barrerDecisiones(); ok(X.est(zp[0]).startsWith('cancelled'), 'con Cobros todavía, el barrido la termina');
+      da('{ord}'); const antes = pago(zp[1]), n0 = aviso(); cortada(zp[1]); await CC.barrerDecisiones(); ok(X.est(zp[1]).startsWith('confirmed') && pago(zp[1]) === antes && X.avisos(zp[1], 'cita_biz_cx') === 0, `sin Cobros ya: ni se cancela ni se devuelve (${pago(zp[1])})`);
+      ok(aviso() === n0 + 1 && /permiso de Cobros/.test(de(await hoy(z), zp[1])?.error?.es ?? ''), 'vuelve a Hoy con el motivo, y la dueña recibe el aviso'); await CC.barrerDecisiones(); ok(aviso() === n0 + 1, 'una sola vez');
+      da('{ord,pay}'); sql(`update users set status = 'suspended', status_until = null where id = '${enc.id}'`); cortada(zp[2]); await CC.barrerDecisiones(); ok(X.est(zp[2]).startsWith('confirmed'), 'con la cuenta suspendida, tampoco');
+      r = await decide(z, zp.slice(1).map((q) => ({ clave: sql(`select clave from booking_decisions where operation_id = ${X.deOp(q)}`), que: 'cancelar' }))); ok(r.every((x) => x.ok) && zp.slice(1).every((q) => X.est(q).startsWith('cancelled')), 'y la dueña las cancela cuando decide'); }
+    const z2 = X.cita(z, cli, '', X.sinCruzar(20 * 60)); sql(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges) select '${z}', 'own', (scheduled_at at time zone '${TZ}')::date, (scheduled_at at time zone '${TZ}')::date, true, '[]'::jsonb from operations where number = '${z2}'`);
     const barre = async () => { const real = Date.now, a = real() + 61_000 * ++vuelta; Date.now = () => a; try { await CF.vencerCitas({}); } finally { Date.now = real; } }; // los recordatorios salen como mucho una vez por minuto
     await barre(); ok(X.avisos(z2, 'cita_rec') === 0 && X.op(z2, `details ? 'rec24'`) === 'f', 'la cita de un día cerrado no recibe su recordatorio');
     L = await hoy(z); r = await decide(z, [{ clave: de(L, z2).clave, que: 'igual' }]); await barre(); ok(r[0].ok && X.avisos(z2, 'cita_rec') === 1, 'con «La atiendo igual», sí');

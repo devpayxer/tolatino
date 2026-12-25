@@ -41,6 +41,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   permiso_arte_corporal: { es: "Permiso de tatuaje o maquillaje permanente", en: "Tattoo or permanent makeup permit" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
   licor: { es: "Licencia de licor", en: "Liquor license" },
+  inspeccion_estado: { es: "Inspector autorizado por el estado", en: "State-authorized inspector" },
   inspeccion_inflables: { es: "Inspección de inflables", en: "Inflatable inspection" },
   alimentos: { es: "Licencia de alimentos", en: "Food license" },
   licencia_transporte_pasajeros: { es: "Permiso de transporte de pasajeros", en: "Passenger transportation permit" },
@@ -53,15 +54,36 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   licencia_comerciante_segunda_mano: { es: "Licencia de comerciante de segunda mano", en: "Secondhand dealer license" },
   ea: { es: "Agente registrado, CPA o abogado ante el IRS", en: "Enrolled agent, CPA or attorney before the IRS" },
   caa: { es: "Agente certificador de ITIN del IRS (CAA)", en: "IRS certifying acceptance agent (CAA)" },
+  pasajeros_en_el_estado: { es: "Permiso para llevar pasajeros dentro del estado", en: "Permit to carry passengers within the state" },
+  pasajeros_entre_estados: { es: "Autoridad para llevar pasajeros entre estados", en: "Authority to carry passengers across states" },
+  carga_en_el_estado: { es: "Permiso de mudanza y carga dentro del estado", en: "Moving and freight permit within the state" },
+  carga_entre_estados: { es: "Autoridad de carga entre estados", en: "Interstate freight authority" },
+  carga_comercial: { es: "Número USDOT de vehículo comercial", en: "Commercial vehicle USDOT number" },
+  envio_al_extranjero: { es: "Licencia de envíos al extranjero", en: "Overseas shipping license" },
+  transporte_escolar: { es: "Autorización de transporte escolar", en: "School transport authorization" },
   inmigracion: { es: "Licencia de abogado o acreditación del Departamento de Justicia", en: "Attorney license or Department of Justice accreditation" },
   abogado: { es: "Licencia de abogado", en: "Attorney license" },
   licencia_mudanza: { es: "Licencia de mudanza", en: "Moving company license" },
   autoridad_corredor_fmcsa: { es: "Autoridad de corredor de carga (FMCSA)", en: "Freight broker authority (FMCSA)" },
+  licencia_dietista: { es: "Licencia de dietista o nutricionista", en: "Dietitian-nutritionist license" },
+  licencia_agencia_cuidado_casa: { es: "Licencia de agencia de cuidado en casa", en: "Home care agency license" },
+  licencia_agencia_salud_casa: { es: "Licencia de agencia de salud en casa", en: "Home health agency license" },
+  licencia_cuidado_adultos_mayores: { es: "Licencia de centro de día para adultos mayores", en: "Older adult daily living center license" },
+  licencia_hospicio: { es: "Licencia de hospicio", en: "Hospice license" },
+  licencia_transporte_medico: { es: "Permiso de transporte médico", en: "Medical transportation permit" },
+  licencia_ambulancia: { es: "Licencia de ambulancia", en: "Ambulance license" },
+  corredor_inmuebles: { es: "Licencia de corredor o agente de bienes raíces", en: "Real estate broker or agent license" },
+  prestamista_hipotecario: { es: "Registro de prestamista de hipotecas (NMLS)", en: "Mortgage lender registration (NMLS)" },
+  avaluo_inmuebles: { es: "Licencia de avaluador de bienes raíces", en: "Real estate appraiser license" },
+  titulo_y_cierre: { es: "Licencia de agente de título", en: "Title agent license" },
 };
 /* Marcas informativas de un sugerido (service_templates.marks), en claro: cada categoría trae las suyas (lib/marcas/<categoría>.ts) y son las de catalog_marks (0535). */
 export { MARCA_ETIQ } from "./marcas/indice";
 /* El botón del negocio patrocinado de la categoría con la MISMA regla que la ficha (n/[id]/Oficios.tsx accionDe): pedir y llamar llaman; piezas llama salvo que el negocio
    tenga tienda; sin citas en línea (o sin teléfono para llamar) queda el botón de siempre (null). Nunca «Pedir ahora»: ese flujo llega con otro mandato. */
+/* TIE-1 · En Tiendas no se cotiza en línea todavía (TIE-5): el botón cambia a «Llamar» donde se va a preguntar (tintorería, lavandería,
+   arreglo de relojes, vendedor móvil) y a «Reservar» donde la tienda ya recibe citas (TIE-1b: `cita`). En lo demás queda «Ver», que abre la tienda, y nunca se ofrece algo que la página no hace. */
+export const ctaTienda = (cta: string | null | undefined, tel: boolean, cita = false): "llamar" | "reservar" | "ver" | null => (!cta ? null : cta === "llamar" && tel ? "llamar" : cta === "reservar" && cita ? "reservar" : "ver");
 export function ctaPatrocinado(cta: string, o: { cita: boolean; tienda: boolean; tel: boolean }): "reservar" | "cotizar" | "llamar" | "piezas" | null {
   if (!o.cita) return null;
   if (cta === "reservar" || cta === "cotizar") return cta;

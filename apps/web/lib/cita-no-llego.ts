@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
-import { DESHACE_SQL, SIFUI_HASTA } from "./ayuda-etapa";
+import { A_DOMICILIO, DESHACE_SQL, SIFUI_HASTA } from "./ayuda-etapa";
 import { cfgSql, valor } from "./config";
 import { llaveCita } from "./cita-razones";
 import { db, tx } from "./db";
@@ -28,29 +28,32 @@ export async function abrirEspera(c: Q, opId: string, de: string | null): Promis
   if (!h) throw new Error("abrirEspera: la cita no quedó como «No llegó»");
   return limiteAviso(h.hasta);
 }
+/* Lo que se le pide que diga: en el local, que sí fue; a domicilio, que sí estuvo; si había avisado que no estaría y dejó cómo entrar (lib/no-pude-entrar.ts), que no fue así. */
+export type DondeEspera = "local" | "casa" | "ausente";
+const SI_NO_ES: Record<DondeEspera, Bi> = { local: { es: "Si sí fuiste", en: "If you did come" }, casa: { es: "Si sí estuviste", en: "If you were there" }, ausente: { es: "Si no fue así", en: "If that is not right" } };
 /* La cola del aviso: hasta cuándo puede contestar y qué pasa con su depósito mientras tanto. */
-export const dineroEspera = (hasta: Bi, queda: number): Bi => queda
-  ? { es: ` Si sí fuiste, dilo en tu cita antes de las ${hasta.es}. Hasta entonces tu depósito de ${usd(queda)} queda detenido; si no dices nada, se lo queda el negocio.`, en: ` If you did come, say so in your booking before ${hasta.en}. Until then your ${usd(queda)} deposit is on hold; if you say nothing, the business keeps it.` }
-  : { es: ` Si sí fuiste, dilo en tu cita antes de las ${hasta.es}. No se te cobra nada.`, en: ` If you did come, say so in your booking before ${hasta.en}. You are not charged anything.` };
+export const dineroEspera = (hasta: Bi, queda: number, donde: DondeEspera): Bi => { const S = SI_NO_ES[donde]; return queda
+  ? { es: ` ${S.es}, dilo en tu cita antes de las ${hasta.es}. Hasta entonces tu depósito de ${usd(queda)} queda detenido; si no dices nada, se lo queda el negocio.`, en: ` ${S.en}, say so in your booking before ${hasta.en}. Until then your ${usd(queda)} deposit is on hold; if you say nothing, the business keeps it.` }
+  : { es: ` ${S.es}, dilo en tu cita antes de las ${hasta.es}. No se te cobra nada.`, en: ` ${S.en}, say so in your booking before ${hasta.en}. You are not charged anything.` }; };
 
 /* «Me equivoqué»: con el candado del negocio y la fila tomados por citaPaso. La cita vuelve a confirmada, en el paso en que estaba, y la cuota del plan gratis también. */
 export async function deshacerNoLlego(c: Q, opId: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const u = await c.query(
-    `update operations o set status = 'confirmed', status_detail = o.details #>> '{nl,de}', done_at = null, details = o.details - 'nl', updated_at = now()
+    `update operations o set status = 'confirmed', status_detail = o.details #>> '{nl,de}', done_at = null, details = o.details - 'nl' - 'ausencia', updated_at = now()
       where o.id = $1::bigint and ${DESHACE_SQL}`, [opId]);
   if (u.rowCount) return { ok: true };
   const m = await valor("cita_nollego_deshacer_min");
   const dijo = (await c.query(`select 1 from help_requests where operation_id = $1::bigint and reason = 'sifui'`, [opId])).rowCount;
-  return { ok: false, msg: dijo ? { es: "El cliente ya dijo que sí fue. Contéstale en la Ayuda: si le das la razón, su depósito vuelve.", en: "The customer already said they came. Answer them in Help: if you agree, their deposit goes back." }
-    : { es: `Solo se puede deshacer durante ${m} minutos. El cliente puede decir «Sí fui» y ahí le contestas.`, en: `It can only be undone for ${m} minutes. The customer can say “I was there” and you reply there.` } };
+  return { ok: false, msg: dijo ? { es: "El cliente ya contestó que no fue así. Míralo en la Ayuda de la cita.", en: "The customer already replied that it was not so. See it in the booking’s Help." }
+    : { es: `Solo se puede deshacer durante ${m} minutos. Si no fue así, el cliente puede decirlo desde su cita.`, en: `It can only be undone for ${m} minutes. If it was not so, the customer can say it from their booking.` } };
 }
 
-/* Cada minuto: dijo «Sí fui» y el negocio no contestó en su plazo. Lo pagado vuelve; la deuda se escribe en la misma transacción que cierra la solicitud y la termina devolucion-sola. */
+/* Cada minuto: dijo «Sí fui» (o «Sí estuve») y el negocio no contestó en su plazo. Las de «No pude entrar» (details.ausencia) las decide el equipo: aquí no se tocan. Lo pagado vuelve; la deuda se escribe en la misma transacción que cierra la solicitud y la termina devolucion-sola. */
 export async function barrerSiFui(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasSiFui");
-  const L = (await db().query<{ id: string; op: string; biz: string; num: string }>(
-    `select h.id::text, h.operation_id::text as op, h.business_id as biz, o.number as num from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'sifui' and ${AYUDA_VENCIDA("h.")} order by h.created_at, h.id limit 100`)).rows;
+  const L = (await db().query<{ id: string; op: string; biz: string; num: string; dom: boolean }>(
+    `select h.id::text, h.operation_id::text as op, h.business_id as biz, o.number as num, ${A_DOMICILIO} as dom from help_requests h join operations o on o.id = h.operation_id
+      where h.status = 'open' and h.reason = 'sifui' and not o.details ? 'ausencia' and ${AYUDA_VENCIDA("h.")} and not cita_en_disputa(o.id) order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const llave = llaveCita("no_atendio", x.num, x.id);
     const si = await tx(async (c) => {
@@ -59,10 +62,11 @@ export async function barrerSiFui(): Promise<number> {
       await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
       await c.query(`select 1 from operations where id = $1::bigint for update`, [x.op]);
       const h = await c.query(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(),
-              resolution = 'El negocio no contestó a tiempo: vale que sí fuiste. Si pagaste en la app, vuelve a ti.' where id = $1::bigint and status = 'open' and reason = 'sifui'`, [x.id]);
+              resolution = $2 where id = $1::bigint and status = 'open' and reason = 'sifui' and not cita_en_disputa(operation_id)`, [x.id, `El negocio no contestó a tiempo: vale que sí ${x.dom ? "estuviste" : "fuiste"}. Si pagaste en la app, vuelve a ti.`]); // S-112
       if (!h.rowCount) return false;
-      await seDebe(c, { opId: x.op, idem: llave, motivo: { es: "Dijo que sí fue y el negocio no contestó", en: "They said they came and the business did not reply" }, por: "policy", actorId: null, kinds: ["deposit"] });
-      await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'noshow_reply', 'system', $2::jsonb)`, [x.op, JSON.stringify({ es: "El negocio no contestó «Sí fui»: vale lo que dijo el cliente", en: "The business did not answer “I was there”: the customer’s word stands" })]);
+      await seDebe(c, { opId: x.op, idem: llave, motivo: x.dom ? { es: "Dijo que sí estuvo y el negocio no contestó", en: "They said they were there and the business did not reply" } : { es: "Dijo que sí fue y el negocio no contestó", en: "They said they came and the business did not reply" }, por: "policy", actorId: null, kinds: ["deposit"] });
+      // Doctores: la línea de tiempo no se borra y su «No llegó» sí (olvidarNoLlego): lo que se resolvió queda en la solicitud.
+      await c.query(`insert into operation_events (operation_id, kind, actor, note) select o.id, 'noshow_reply', 'system', $2::jsonb from operations o where o.id = $1::bigint and o.details->>'rubro' is distinct from 'salud'`, [x.op, JSON.stringify({ es: `El negocio no contestó «${x.dom ? "Sí estuve" : "Sí fui"}»: vale lo que dijo el cliente`, en: "The business did not answer “I was there”: the customer’s word stands" })]);
       return true;
     });
     if (!si) return;
@@ -71,8 +75,8 @@ export async function barrerSiFui(): Promise<number> {
       `select o.user_id::text as uid, b.name as negocio, nullif(u.first_name, '') as cliente, o.details->>'rubro' = 'salud' as sal, to_char(o.scheduled_at at time zone ci.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone ci.timezone, 'FMMM/FMDD') as dia_en
          from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id where o.id = $1::bigint`, [x.op])).rows[0]!;
     const { avisar, avisarNegocio } = await import("./avisos"), con = P.length > 0, t = dineroCliente(P), dia = { es: o.dia, en: o.dia_en };
-    await avisar(o.uid, o.sal ? "sal_sifui_ok" : "cita_sifui_ok", { negocio: o.negocio, dia, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
-    await avisarNegocio(x.biz, o.sal ? "biz_sal_sifui_ok" : "biz_cita_sifui_ok", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: x.num, dia, dinero: con ? dineroNegocio(P) : "" }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
+    await avisar(o.uid, o.sal ? "sal_sifui_ok" : x.dom ? "cita_siestuve_ok" : "cita_sifui_ok", { negocio: o.negocio, dia, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
+    await avisarNegocio(x.biz, o.sal ? "biz_sal_sifui_ok" : x.dom ? "biz_cita_siestuve_ok" : "biz_cita_sifui_ok", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: x.num, dia, dinero: con ? dineroNegocio(P) : "" }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
     await dicho(llave);
   });
   B.fin();

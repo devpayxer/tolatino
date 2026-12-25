@@ -73,7 +73,7 @@ export async function barrerRelevos(numero: string | null = null): Promise<numbe
           or (o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.scheduled_at + make_interval(mins => coalesce(o.duration_min, 30)) < now() - make_interval(hours => ${cfgSql("cita_sinmarcar_h")})))
       order by o.scheduled_at, o.id limit 50`, [numero])).rows;
   for (const x of D) try {
-    const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "", undefined, null, undefined, true);
+    const r = x.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, x.numero, "Quien te iba a atender ya no está disponible.", null, true) : await citaPaso(x.negocio, x.numero, "nopuedo", "", undefined, null, undefined, null, true);
     if (!r.ok) { console.error(`[relevos] ${x.numero}: ${r.msg.es}`); continue; }
     n++;
   } catch (e) { console.error(`[relevos] ${x.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }

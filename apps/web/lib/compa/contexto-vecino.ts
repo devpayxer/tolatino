@@ -1,4 +1,6 @@
 import "server-only";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "../cita-precio";
+import { rangoCot } from "../oficios-texto";
 import { valor } from "../config";
 import { db } from "../db";
 import type { Lang } from "./modelo";
@@ -50,11 +52,11 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
   const [P, O] = await Promise.all([
     db().query<{ nombre: string | null; ciudad: string; ciudad_nombre: string | null; lang: string }>(
       `select u.first_name as nombre, coalesce(u.home_city_id, 'hzl') as ciudad, c.name as ciudad_nombre, u.lang from users u left join cities c on c.id = coalesce(u.home_city_id, 'hzl') where u.id = $1`, [userId]),
-    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean; prop: Limite | null; resp: Limite | null }>(
+    db().query<{ id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; cuando: string; total: number; desde: boolean; hasta: number | null; prop: Limite | null; resp: Limite | null }>(
       `select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid,
-              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok') as desde,
+              to_char(coalesce(o.scheduled_at, o.sent_at) at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
               case when o.kind in ('appointment', 'table') and o.status in ('change_proposed', 'confirmed') then (select ${LIMITE_SQL("p.respond_by", "coalesce(ci.timezone, 'America/New_York')")} from change_proposals p
-                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end as total,
+                where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and p.respond_by > now() order by p.id desc limit 1) end as prop, coalesce(${CITA_APROBADO("o")}, case when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and not ${CITA_DESDE("o")} then (select t.total from cita_total_final(o.id) t) else case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) as total,
               case when o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() and coalesce(o.status_detail, '') <> 'seg' then ${LIMITE_SQL("o.respond_by", "coalesce(ci.timezone, 'America/New_York')")} end as resp
          from operations o join businesses b on b.id = o.business_id left join cities ci on ci.id = o.city_id
         where o.user_id = $1
@@ -70,7 +72,7 @@ export async function contextoVecino(userId: string, lang: Lang): Promise<Contex
     const cancelableGratis = (KINDS_CANCELABLES as readonly string[]).includes(o.kind) && o.status === "pending" && !o.detail && (o.pago == null || o.pago === "held");
     refs.set(ref, { id: o.id, numero: o.number, kind: o.kind, status: o.status, detail: o.detail, pago: o.pago, negocio: o.negocio, negocioId: o.nid, cancelableGratis });
     return { ref, numero: o.number, tipo: (TIPO(es)[o.kind] ?? o.kind), negocio: tapar(o.negocio).texto, estado: o.status === "expired" && o.detail === "sinmarcar" ? dosIdiomas(es, "cerrada: el negocio no marcó cómo terminó", "closed: the business did not mark how it ended") : `${ESTADO(es)[o.status] ?? o.status}${propuesta(o, es)}${o.resp ? dosIdiomas(es, `; el negocio contesta ${antesDe(o.resp, true)}; si no, la solicitud vence`, `; the business replies ${antesDe(o.resp, false)}; otherwise the request expires`) : ""}`,
-      cuando: o.cuando, total: o.total > 0 ? `${o.desde ? (es ? "desde " : "from ") : ""}${usd(o.total)}` : null, cancelable_gratis: cancelableGratis };
+      cuando: o.cuando, total: o.total > 0 ? (o.hasta != null ? rangoCot(o.total, o.hasta) : `${o.desde ? (es ? "desde " : "from ") : ""}${usd(o.total)}`) : null, cancelable_gratis: cancelableGratis };
   });
   const datos = { persona: { nombre: tapar(p?.nombre ?? "").texto || null, idioma: lang, ciudad: p?.ciudad_nombre ?? null }, operaciones: ops };
   return { datos, refs, texto: JSON.stringify(datos), confirmadas: O.rows.some((o) => o.status === "confirmed"), canceladasNum: O.rows.filter((o) => o.status === "cancelled").map((o) => o.number), activasNum: O.rows.filter((o) => o.status !== "cancelled").map((o) => o.number), ciudad: p?.ciudad ?? "hzl", lang };

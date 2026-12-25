@@ -3,11 +3,13 @@ import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { pausaPorEstafa } from "./ayuda-estafa";
+import { MARCA_VIVA } from "./cita-por-asignar";
 import { CATS_CITA, contexto, hm2m, trabaja, type Turno } from "./citas";
 import { tx } from "./db";
 import { enteroONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
 import { horarioMesas } from "./reservas";
+import { CON_CUPO } from "./visitas-inm-comun";
 
 /* 24 dic (CIT-3 y Belleza pieza A; docs/diseno/plan/cierre-con-citas.md y belleza-cierre.md) · Las reservas vivas que un cambio del negocio deja sin resolver: citas, mesas y visitas.
    · Por el horario: lo que ya no cabe. «Cabe» lo contesta la misma cuenta con la que cada motor ofrece horas (citas.ts › trabaja, reservas.ts › horarioMesas y, en las visitas, negocio_rangos_dia
@@ -97,7 +99,7 @@ async function cuentas(c: PoolClient, negocio: string, L: Fila[]): Promise<Recor
       return { cabe: r.cabe, causa: causa(ymd, r.causa) };
     },
     visit(f, ymd, m) {
-      const v = V.get(ymd), cupo = ["visita", "prueba"].includes(String(f.det.what ?? "visita")), cerrado = !!v?.cerrado || (b.hoyNo && ymd === b.hoy);
+      const v = V.get(ymd), cupo = CON_CUPO.includes(String(f.det.what ?? "visita")), cerrado = !!v?.cerrado || (b.hoyNo && ymd === b.hoy);
       // Con cupo, el negocio puso esa fecha a mano: solo un día cerrado entero la deja fuera. Las demás, una hora entera dentro del horario.
       const cabe = !cerrado && (cupo || (v?.r ?? []).some(([a, z]) => { const A = hm2m(a), Z = hm2m(z); return m >= A && m + 60 <= (Z <= A ? 1440 : Z); }));
       return { cabe, causa: causa(ymd) };
@@ -117,7 +119,7 @@ async function sueltas(c: PoolClient, negocio: string, L: Fila[]): Promise<{ de:
     `select id::text, status as st, leaving is not null as saliendo, show_on_page and hidden_by_admin is null as visible, takes_bookings and show_on_page and hidden_by_admin is null as recibe from business_members where business_id = $1`, [negocio])).rows.map((p) => [p.id, p]) : []);
   const I = new Map(svcs.length ? (await c.query<{ id: string; quitado: string | null; sell: boolean }>(`select id::text, extract(epoch from removed_at)::bigint::text as quitado, sell from items where business_id = $1 and id = any($2::bigint[])`, [negocio, svcs])).rows.map((x) => [x.id, x]) : []);
   const H = new Map<string, Set<string>>();
-  if (svcs.length) for (const h of (await c.query<{ i: string; m: string }>(`select item_id::text as i, member_id::text as m from staff_services where item_id = any($1::bigint[])`, [svcs])).rows) H.set(h.i, (H.get(h.i) ?? new Set()).add(h.m));
+  if (svcs.length) for (const h of (await c.query<{ i: string; m: string }>(`select s.item_id::text as i, s.member_id::text as m from staff_services s where s.item_id = any($1::bigint[]) and ${MARCA_VIVA}`, [svcs])).rows) H.set(h.i, (H.get(h.i) ?? new Set()).add(h.m));
   const off = (k: string) => { const p = b.off?.[k]; return p && !pausaPorEstafa(p.reason) ? `${k}:${p.at ?? ""}` : null; };
   return { sinFicha: (f) => { const p = f.mid ? G.get(f.mid) : null; return !!f.mid && f.kind === "appointment" && !(p?.st === "active" && p.visible); }, de: (f) => {
     const out: Suelta[] = [], mas = (tipo: Suelta["tipo"], ...x: unknown[]) => { out.push({ tipo, causa: md5(JSON.stringify([tipo, ...x])) }); };

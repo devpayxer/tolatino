@@ -41,6 +41,16 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 
 **Al publicar tu negocio:** nadie se queda fuera. Los servicios que piden permiso no vienen marcados; si los marcas, se crean sin salir y «Lo que sigue» te dice qué falta.
 
+## Transporte: cada servicio pide el suyo
+En **Lo que vendes › Servicios**, cada viaje, envío o mudanza dice **a qué estado va**. De ahí sale el permiso que pide: dentro de tu estado, a otro estado o a otro país.
+- Si haces varias cosas, marca también **cuál de tus servicios es**. Sin marcarlo, pide los permisos de todos. Después de guardarlo no cambia.
+- Sin el permiso no se puede mostrar: te decimos cuál falta y puedes guardarlo **sin mostrar**.
+- Con el permiso **en revisión**, o si le falta después de publicarlo, sale en tu página y **se reserva llamando**.
+- El permiso tiene que estar vigente **el día del viaje**. Los días después de que vence no se ofrecen; lo ya confirmado sigue igual. Si una reserva espera tu respuesta y la licencia ya no vale para ese día, no se puede confirmar: renuévala o usa «No hay cupo».
+- **Grúa y renta con precio a pedido** se muestran en tu página y se piden llamando.
+
+**Si cambias de tipo de negocio o de especialidad,** cada servicio sigue pidiendo el permiso que ya pedía. Si el tipo nuevo pide menos, escríbenos desde Ayuda: el equipo lo revisa y, si ya no hace falta, lo quita. Mientras tanto ese servicio no sale ni se reserva. Si ya tienes ese permiso verificado, no cambia nada.
+
 **Lo que escribes tú** («Agregar otro», o un servicio, plato, producto o artículo de renta nuevo) sale como siempre. Solo espera si dice tal cual algo que pide licencia, permiso o revisión legal: te lo decimos al guardar, y con tu licencia verificada sale solo. Si solo se parece, sale y una persona del equipo lo mira.
 
 ## Preguntas frecuentes
@@ -49,6 +59,8 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 **¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
 **¿Quién ve el número?** Tú y quien tenga «Tu página» en tu equipo, y el equipo de To’Latino que la revisa.
+**¿Y la inspección del estado de Auto?** No lleva número: la permite la etiqueta **Inspector autorizado por el estado**. La declaras en **Tus licencias**, el equipo la comprueba y tu inspección sale sola. Si el equipo no te encontró en el registro (**No aparece**), corrige lo que haga falta y toca **Declararlo otra vez**: vuelve a su lista. Cuenta como inspección el servicio que la incluye, por su nombre o por una de sus opciones; los arreglos para pasarla, no. La etiqueta se vuelve a comprobar a los 12 meses: te avisamos antes. Si tu estado no tiene programa, no se pide.
+**Mi panel dice «Todavía no comprobamos las reglas de tu estado». ¿Qué hago?** Mientras lo comprobamos, la inspección pide la etiqueta igual. Si tu estado no tiene inspección ni emisiones, escríbenos por **Ayuda y Soporte**: al comprobarlo, tu servicio sale sin pedirte nada.
 **¿Puedo quitar una licencia?** Sí, si no es la única de tu categoría. Lo que la pide deja de salir.
 
 ## English
@@ -92,6 +104,16 @@ Only the license To’Latino finds in the official registry counts. What needs a
 
 **When you list your business:** no one is left out. Services that need a permit don’t come checked; if you check them, they are created without showing and “What’s next” tells you what is missing.
 
+### Transportation: each service needs its own
+In **What you sell › Services**, each trip, shipment or move says **which state it goes to**. That decides the permit it needs: within your state, to another state or to another country.
+- If you do several things, also mark **which of your services it is**. Unmarked, it needs the permits of all of them. It can’t change after saving.
+- Without the permit it can’t be shown: we tell you which one is missing and you can save it **hidden**.
+- With the permit **under review**, or if it goes missing after publishing, it shows on your page and **is booked by phone**.
+- The permit has to be valid **on the day of the trip**. Days after it expires are not offered; what is already confirmed stays the same. If a booking awaits your answer and the license is no longer valid for that day, it can’t be confirmed: renew it or use “No room”.
+- **Towing and rentals with a price on request** show on your page and are requested by phone.
+
+**If you change your business type or specialty,** each service keeps needing the permit it already needed. If the new type needs less, write to us from Help: the team reviews it and, if it’s no longer needed, removes it. Until then that service doesn’t show and can’t be booked. If you already have that permit verified, nothing changes.
+
 **What you type yourself** (“Add another”, or a new service, dish, product or rental item) shows as always. It only waits if it says exactly something that needs a license, a permit or a legal review: we tell you when you save, and once your license is verified it shows on its own. If it is only similar, it shows and someone on the team takes a look.
 
 ### FAQ
@@ -100,4 +122,6 @@ Only the license To’Latino finds in the official registry counts. What needs a
 **Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.
 **Who sees the number?** You and whoever has “Your page” on your team, and the To’Latino team that reviews it.
+**What about the Auto state inspection?** It has no number: the **State-authorized inspector** label allows it. You declare it in **Your licenses**, the team checks it and your inspection shows on its own. If the team didn't find you in the registry (**Not found**), fix what's needed and tap **Declare it again**: it goes back to their list. A service that includes it counts as an inspection, by its name or by one of its options; repairs to pass it don't. The label is checked again after 12 months: we let you know before. If your state has no program, it is not needed.
+**My panel says “We haven't checked your state's rules yet”. What do I do?** While we check, the inspection still asks for the label. If your state has no inspection or emissions program, write to us from **Help and Support**: once we check it, your service shows without asking you for anything.
 **Can I remove a license?** Yes, unless it is the only one in your category. What needs it stops showing.

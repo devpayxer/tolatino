@@ -1,4 +1,6 @@
 import "server-only";
+import { filaCuantos } from "./salud-fila";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { conversionFicha } from "./conversion";
 import { valor } from "./config";
 import { db } from "./db";
@@ -12,13 +14,14 @@ import { ZONA_CASA } from "./zona";
    cuánto acepta de lo que le piden, en cuánto responde (promedio) y cuántas se cancelaron o no se dieron; 30 días: vistas, contactos (toques en
    su ficha), pedidos o citas y la conversión; las vistas de 7 días; lo que tocan en su ficha; si es Free, lo que le queda del mes. Abajo, sus
    operaciones de 90 días por tipo, de a 8 con cursor, cada una a Transacciones. Lee, no escribe; cifras desde la base (índices por negocio). */
-export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; noLlego: boolean; mat: number | null; como: import("./pago-local").ComoPago | null };
+export type FilaOper = { id: string; num: string; k: string; st: EstTx; quien: string; at: string; total: number; desde: boolean; hasta: number | null; noLlego: boolean; mat: number | null; como: import("./pago-local").ComoPago | null };
 export type Oper360 = {
   k90: { ops: number; acepta: number | null; resp: number | null; canc: number; noLlego: number }; // noLlego: citas en que el negocio no llegó (lo marcó el cliente)
   k30: { vistas: number; contactos: number; ops: number; conv: number | null /* null = pocas personas la vieron (lib/conversion.ts) */; vieron: number; pidieron: number };
   dias: { d: string; n: number }[]; toques: { k: string; n: number }[]; free: { quedan: number; cap: number; soloPedidos: boolean } | null;
   cuenta: Record<string, number>; filas: FilaOper[]; siguiente: string | null;
   cx: CxNeg360; tz: string;
+  sal: { espera: number; faltas: number; fila: number } | null; // DO-3 · solo Doctores, y solo conteos: quién espera una hora ahora y las faltas marcadas en 90 días
   plazoCita: number | null; // 23 dic · horas para contestar una cita (booking_policies.expires_h, 1 a 48); null = sin reglas de citas
   plazoMin: number; // si son 24 o más (de reloj), las que siempre tiene con el local abierto (plazo_min_abierto_h)
 };
@@ -26,9 +29,10 @@ export type Oper360 = {
    nunca se guarda ni se edita) y las últimas 10 con su motivo, en qué estado estaba, si tenía DoorDash o repartidor propio y quién lo hizo. */
 export type FilaCxNeg = { num: string; k: string; m: { es: string; en: string }; etapa: string | null; drive: boolean; rep: boolean; quien: string; at: string };
 export type CxNeg360 = { aceptados: number; cancelados: number; tasa: number; citas: number; filas: FilaCxNeg[] }; // citas: citas y visitas aceptadas (ya sumadas en aceptados)
+const SOLTADO = `o.status = 'cancelled' and o.cancelled_by = 'business' and o.details ? 'cxNeg'`;
 /* 23 dic (admin-avisos-5) · También citas y visitas. El motivo de Salud y Profesionales no sale (como en su línea de tiempo). */
 export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
-  const [T, L, C, CL] = await Promise.all([
+  const [T, L, C, CL, H, HL] = await Promise.all([
     db().query<{ aceptados: number; cancelados: number }>(`select aceptados, cancelados from tasa_cancelacion_negocio($1, 30)`, [id]),
     db().query<{ num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string }>(
       `select o.number as num, x.reason, x.reason_text, x.stage, x.had_drive, x.had_driver,
@@ -46,11 +50,22 @@ export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
               to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from operations o where o.business_id = $1 and o.kind in ('appointment', 'visit') and o.status = 'cancelled' and o.cancelled_by = 'business' and o.confirmed_at is not null
         order by o.cancelled_at desc limit 10`, [id]),
+    // TIE-0 · S4 · Los apartados que la tienda soltó ya confirmados (details.cxNeg). «Lo pidió el cliente» se ve en la lista y no cuenta en su tasa.
+    db().query<{ aceptados: number; cancelados: number }>(
+      `select count(*)::int as aceptados, count(*) filter (where ${SOLTADO} and cancel_reason <> 'cliente_pidio')::int as cancelados
+         from operations o where o.business_id = $1 and o.kind = 'hold' and o.confirmed_at is not null and o.sent_at >= now() - interval '30 days'`, [id]),
+    db().query<{ num: string; m: string; t: string | null; quien: string; at: string }>(
+      `select o.number as num, o.details->'cxNeg'->>'m' as m, o.details->'cxNeg'->>'t' as t,
+              coalesce((select nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') from operation_events e join users u on u.id = uuid_o_nulo(e.actor_id)
+                         where e.operation_id = o.id and e.kind = 'cancelled' order by e.at desc, e.id desc limit 1), '—') as quien,
+              to_char(o.cancelled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+         from operations o where o.business_id = $1 and o.kind = 'hold' and ${SOLTADO} order by o.cancelled_at desc limit 10`, [id]),
   ]);
-  const t = T.rows[0], c = C.rows[0]!, aceptados = (t?.aceptados ?? 0) + c.aceptados, cancelados = (t?.cancelados ?? 0) + c.cancelados;
+  const t = T.rows[0], c = C.rows[0]!, h = H.rows[0]!, aceptados = (t?.aceptados ?? 0) + c.aceptados + h.aceptados, cancelados = (t?.cancelados ?? 0) + c.cancelados + h.cancelados;
   const filas: FilaCxNeg[] = [
     ...L.rows.map((r) => ({ num: r.num, k: "order", m: motivoCxNegTexto(r.reason, r.reason_text), etapa: r.stage, drive: r.had_drive, rep: r.had_driver, quien: r.quien, at: r.at })),
     ...CL.rows.map((r) => ({ num: r.num, k: r.k, m: motivoCierreCita(r.razon, r.motivo, r.rub), etapa: null, drive: false, rep: false, quien: r.quien, at: r.at })),
+    ...HL.rows.map((r) => ({ num: r.num, k: "hold", m: motivoCxNegTexto(r.m, r.t), etapa: null, drive: false, rep: false, quien: r.quien, at: r.at })),
   ].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, 10);
   return { aceptados, cancelados, tasa: aceptados ? Math.round((1000 * cancelados) / aceptados) / 10 : 0, citas: c.aceptados, filas };
 }
@@ -85,7 +100,7 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     db().query<FilaOper & { quien: string }>(
       `select o.id::text, o.number as num, o.kind as k, ${EST_TX} as st,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), 'Cliente') as quien,
-              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end, 0) as total, o.local_paid as como,
+              to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and (select b.category_id from businesses b where b.id = o.business_id) = 'NEG-SALUD') then 0 else coalesce(coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end), 0) end as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta, o.local_paid as como,
               coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'enrollment' then coalesce(o.deposit_cents, 0) end as mat -- D8 · de una clase, por la app solo pasa la matrícula
          from operations o left join users u on u.id = o.user_id
@@ -96,6 +111,12 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     conversionFicha(id),
     db().query<{ h: number }>(`select expires_h as h from booking_policies where business_id = $1`, [id]),
   ]);
+  // DO-3 · Doctores: solo cuántas; quiénes son no se le enseña al equipo.
+  const sal = F.rows[0]?.cat !== "NEG-SALUD" ? null : {
+    espera: (await (await import("./salud-espera")).esperasDelConsultorio(id)).reduce((n, x) => n + x.n, 0),
+    fila: await filaCuantos(id),
+    faltas: (await db().query<{ n: number }>(`select count(*)::int as n from operations o where o.business_id = $1 and o.kind = 'appointment' and o.status_detail = 'noshow' and o.sent_at > now() - interval '90 days'`, [id])).rows[0]!.n,
+  };
   const k = K.rows[0]!, f = F.rows[0], cuenta: Record<string, number> = { all: 0 };
   for (const x of C.rows) { cuenta.all! += x.n; for (const [g, ks] of Object.entries(GRUPOS_OPER)) if (ks.includes(x.k)) cuenta[g] = (cuenta[g] ?? 0) + x.n; }
   const mas = L.rows.length > POR, filas = L.rows.slice(0, POR);
@@ -103,6 +124,6 @@ export async function operacion360(id: string, grupo: string, antes: string | nu
     k90: { ops: k.ops, acepta: k.acepta, resp: k.resp, canc: k.canc, noLlego: k.noLlego },
     k30: { vistas: k.vistas, contactos: k.contactos, ops: k.ops30, conv: V.conv, vieron: V.vieron, pidieron: V.pidieron },
     dias: D.rows, toques: T.rows, free: f && f.plan !== "pro" && !(citasSinTope(f.cat) && !f.pedidos) ? { quedan: Math.max(0, f.cap - f.usados), cap: f.cap, soloPedidos: citasSinTope(f.cat) } : null,
-    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
+    cuenta, filas, siguiente: mas ? filas.at(-1)!.id : null, sal, cx: X, tz: f?.tz ?? ZONA_CASA, plazoCita: P.rows[0]?.h ?? null, plazoMin: await valor("plazo_min_abierto_h"),
   };
 }

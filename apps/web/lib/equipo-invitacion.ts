@@ -78,7 +78,7 @@ export async function aceptarEquipo(userId: string, tel: string, codigo: string,
     await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, meta) values ('user', $1, 'equipo.aceptar_codigo', 'business', $2, $3, $5::jsonb, $4::jsonb)`,
       [userId, m.business_id, m.city, JSON.stringify({ member: m.id }), JSON.stringify({ partes })]);
     return { ok: true as const, negocio: { id: m.business_id, nombre: m.negocio }, nombre: m.nombre, member: m.id, city: m.city };
-  }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); throw e; }
+  }); } catch (e) { if (e instanceof FotoNoAdjunta) return no("Esa foto no existe.", "That photo doesn’t exist."); const { CUENTA_UNIDA, esCuentaUnida } = await import("./cuenta-unida"); if (esCuentaUnida(e)) return no(CUENTA_UNIDA.suya.es, CUENTA_UNIDA.suya.en); throw e; }
   if (!r.ok) return r;
   // El dueño se entera (su campana y, si lo tiene encendido, su aviso): Lo que te avisamos › Equipo.
   const { avisarNegocio } = await import("./avisos");

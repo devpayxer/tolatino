@@ -63,6 +63,16 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     await ver.click(); await eq.getByText('Revisar la factura para decidir la ayuda.').filter({ visible: true }).first().click(); await eq.getByRole('button', { name: 'Ver', exact: true }).filter({ visible: true }).first().click();
     ok(await eq.getByText(LIBRE).filter({ visible: true }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), 'con motivo: se lee'); await eq.screenshot({ path: OUT + 'sal-ayuda-abierta-390.png', fullPage: true });
     ok(sql(`select count(*) from audit_entries where action = 'ayuda.foto.vidrio' and target_id = '${HID}' and actor_id = '${E}' and reason is not null`) === '1', 'y queda en la auditoría');
+    console.log('4 · Quién no llegó, y el importe en Negocios 360°');
+    const C3 = cita('confirmed'); sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), details = details || jsonb_build_object('nl', jsonb_build_object('hasta', now() + interval '1 day')) where number = '${C3}'`);
+    const DICE = /No llegó|no llegó a su cita|No había nadie|NO LLEGÓ|\\?"nos\\?"|falto\\?":\\?\{|espFalto\\?":\\?\{/;
+    h = await servido(due, `/panel/${S}/hoy?det=cita:${C3}`); ok(h.includes(C3) && /nos\\?"/.test(h), 'el consultorio sí ve que no llegó');
+    h = await servido(eq, `/panel/${S}/hoy?det=cita:${C3}&${Q}`); ok(nada(h) && h.includes(C3) && !DICE.test(h), `el equipo, en el panel: ni que no llegó (${(h.match(DICE) ?? [''])[0]})`);
+    h = await servido(eq, `/panel/${S}/clientes?f=no&q=${C3}&${Q}`); const FILA = new RegExp(`numero\\\\*":\\\\*"${C3}`); ok(h.startsWith('200') && !FILA.test(h), 'ni por el filtro de las que no se dieron');
+    h = await servido(eq, `/panel/${S}/clientes?f=done&q=${C3}&${Q}`); ok(FILA.test(h) && !DICE.test(h), 'sale con las terminadas, como una más');
+    h = await servido(due, `/panel/${S}/clientes?f=no&q=${C3}`); ok(FILA.test(h), 'y al consultorio sí le sale entre las que no se dieron');
+    h = await servido(eq, `/admin/transacciones?tab=sal&q=${C3}`); ok(nada(h) && h.includes(C3) && !DICE.test(h), `Transacciones: tampoco (${(h.match(DICE) ?? [''])[0]})`);
+    h = await servido(eq, `/admin/negocios/${S}?tab=oper`); ok(nada(h) && h.includes(C3), 'Negocios 360°: la cita, sin su importe');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally { limpiar(); await br.close(); }
   console.log(`${n - mal}/${n}`); if (mal) process.exit(1); console.log('OK sal-equipo');

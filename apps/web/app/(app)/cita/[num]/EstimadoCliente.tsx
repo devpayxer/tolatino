@@ -2,6 +2,7 @@
 /* Tu cita de taller o de hogar · el estimado (diseño neg-auto-flow.js / neg-hogar-flow.js › citaVals: «Cita auto ·
    estimado», «algo más», «dinero», «listo»). Nada se hace ni se cobra sin tu OK: apruebas línea por línea y solo se retiene
    lo aprobado. Los montos vienen del servidor; aquí solo se suman para mostrar lo que marcas antes de aprobar. */
+import { rangoCot } from "@/lib/oficios-texto";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
@@ -18,6 +19,7 @@ import { citaAccion, estimadoDecidir, extraDecidir } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { ReciboCita } from "./ReciboCita";
+import { siNoContesta } from "@/lib/silencio-texto";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,7 +83,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
     </div>
   );
   const xt = e.extras.find((l) => l.dec == null) ?? null, xtL = e.extras.filter((l) => l.dec != null);
-  const tarjetaFila = conTarjeta && (abierto || (paso === "xtra" && xt && mas.retiene > 0)) && (
+  const tarjetaFila = conTarjeta && (abierto || (paso === "xtra" && xt && mas.retiene > 0 && !c.parar)) && (
     <button type="button" onClick={() => setHoja(true)} className="mt-3 flex w-full items-center gap-3 rounded-[14px] border border-ink/10 px-3 py-2.5 text-left" data-screen-label="Cita · tarjeta">
       <span className="grid h-8 w-8 flex-none place-items-center rounded-[10px] bg-ink/5"><Icon name="card" size={15} /></span>
       <span className="min-w-0 flex-1"><span className="block text-[13px] font-bold">{tarjeta ? tarjetaL(tarjeta) : E2("Elige tu tarjeta", "Choose your card")}</span>
@@ -95,6 +97,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
   const porTarjeta = [...vivosDe(false).reduce((M, p) => { const k = p.tarjeta ?? E2("tarjeta", "card"); return M.set(k, (M.get(k) ?? 0) + p.retenido); }, new Map<string, number>())];
   const retenidoL = porTarjeta.length > 1 ? `${E2("Retenido: ", "Held: ")}${porTarjeta.map(([t, n]) => E2(`${dinero(n)} en tu ${t}`, `${dinero(n)} on your ${t}`)).join(E2(" y ", " and "))}` : `${E2("Retenido en tu ", "Held on your ")}${porTarjeta[0]?.[0] ?? E2("tarjeta", "card")}`;
   const depL = d.dep ? E2(`Tu depósito de ${dinero(d.dep)} ya está pagado`, `Your ${dinero(d.dep)} deposit is already paid`) : depRet ? E2(`Tu depósito de ${dinero(depRet)} está retenido y todavía no se cobró`, `Your ${dinero(depRet)} deposit is held and not charged yet`) : "";
+  const bancoL = d.banco ? E2(`Tu banco ya te devolvió ${dinero(d.banco)} del depósito por la disputa: no se descuentan de este total.`, `Your bank already returned ${dinero(d.banco)} of the deposit to you through the dispute: it does not come off this total.`) : "";
   // Sin aprobar nada se paga la base; lo que el depósito pase de ahí vuelve al cerrar (lib/deposito-sobra.ts).
   const sobraNada = Math.max(0, d.dep + d.cobrado - base);
   const garantia = c.garantia ? (() => { const [m, mi] = c.garantia.split("|").map(Number); return `${m} ${E2("meses", "months")}${mi ? ` / ${mi!.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}`; })() : null;
@@ -110,22 +113,26 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
   return (
     <>
       {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {c.esperaEst && (abierto || xt) && (
+        <div data-screen-label="Cita · hasta cuándo contestas" className="flex items-start gap-[9px] rounded-[14px] bg-pro/[.16] px-[13px] py-[11px]"><span className="grid flex-none pt-px"><Icon name="clock" size={15} color="var(--tl-pro-ink)" /></span>
+          <span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-pro-ink">{nm(siNoContesta(c.esperaEst, "cliente"))}</span></div>)}
       {xt && (
         <div data-screen-label="Cita auto · algo más" className="overflow-hidden rounded-[18px] border-[1.5px] border-pro/60 bg-white">
           <div className="h-[150px] bg-photo-bg" style={xt.foto ? { backgroundImage: fotoFondo(xt.foto, 540), backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
           <div className="p-4">
-            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{E2("ALGO MÁS · TU OK", "SOMETHING ELSE · YOUR OK")}</div>
+            <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-pro-ink">{c.parar ? E2("ALGO MÁS · EN REVISIÓN", "SOMETHING ELSE · UNDER REVIEW") : E2("ALGO MÁS · TU OK", "SOMETHING ELSE · YOUR OK")}</div>
             <div className="mt-1.5 flex items-baseline gap-2.5"><span className="min-w-0 flex-1 font-display text-[17px] font-extrabold leading-[1.25] tracking-[-0.02em]">{nm(xt.t)}</span><span className="font-display text-[17px] font-extrabold">{dinero(xt.tot)}</span></div>
             <div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/65">{nm(xt.why)}</div>
             <div className="mt-2 font-mono text-[9.5px] font-semibold leading-[1.6] text-ink/60">{xt.parts.map((p) => `${nm(p.n)} ${dinero(p.cents)}`).join(" · ")}<br />{xt.hrs ? `${E2("Mano de obra ", "Labor ")}${tarifa(xt)}` : E2("Sin mano de obra", "No labor")}</div>
             {sube < xt.tot && <div className="mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2(`Lo que pagas por ${visitaL} ya cubre ${dinero(xt.tot - sube)} de esto: tu total ${sube ? `pasa de ${dinero(totAhora)} a ${dinero(totAhora + sube)}` : `sigue en ${dinero(totAhora)}`}.`, `What you pay for ${visitaL} already covers ${dinero(xt.tot - sube)} of this: your total ${sube ? `goes from ${dinero(totAhora)} to ${dinero(totAhora + sube)}` : `stays at ${dinero(totAhora)}`}.`)}</div>}
-            {conTarjeta && sube > 0 && <div data-screen-label="Cita · lo que se retiene" className="mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{[mas.retiene ? E2(`Se retienen ${dinero(mas.retiene)} en tu tarjeta.`, `${dinero(mas.retiene)} is held on your card.`) : "", sube > mas.retiene ? E2(`Lo que ya pagaste cubre ${dinero(sube - mas.retiene)}.`, `What you already paid covers ${dinero(sube - mas.retiene)}.`) : "",
+            {conTarjeta && sube > 0 && !c.parar && <div data-screen-label="Cita · lo que se retiene" className="mt-2 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{[mas.retiene ? E2(`Se retienen ${dinero(mas.retiene)} en tu tarjeta.`, `${dinero(mas.retiene)} is held on your card.`) : "", sube > mas.retiene ? E2(`Lo que ya pagaste cubre ${dinero(sube - mas.retiene)}.`, `What you already paid covers ${dinero(sube - mas.retiene)}.`) : "",
               enLocal ? E2(`Aparte, ${dinero(enLocal)} los pagas en persona, como antes.`, `Separately, you pay ${dinero(enLocal)} in person, as before.`) : ""].filter(Boolean).join(" ")}</div>}
             {tarjetaFila}
-            <div className="mt-3.5 flex flex-col gap-2">
+            {c.parar ? <div className="mt-3 text-pretty text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2("Por ahora no tienes que contestar: no se hace ni se cobra mientras el equipo de To'Latino lo revisa.", "You do not have to answer for now: it is not done or charged while the To'Latino team reviews it.")}</div>
+            : <div className="mt-3.5 flex flex-col gap-2">
               <div className="grid"><Button size="md" disabled={ocupado || (faltaTarjeta && mas.retiene > 0)} onClick={() => correr(() => extraDecidir(c.numero, true, pm, { linea: xt.id, ...(conTarjeta ? { retiene: mas.retiene } : {}) }), E2("Aprobado: siguen con eso", "Approved: they go ahead"))}>{alSi ? `${E2("Sí, hazlo · +", "Yes, do it · +")}${dinero(alSi)}` : sube ? E2(`Sí, hazlo · tu total pasa a ${dinero(totAhora + sube)}`, `Yes, do it · your total goes to ${dinero(totAhora + sube)}`) : E2(`Sí, hazlo · tu total sigue en ${dinero(totAhora)}`, `Yes, do it · your total stays at ${dinero(totAhora)}`)}</Button></div>
               <div className="grid"><Button variant="secondary" size="md" disabled={ocupado} onClick={() => correr(() => extraDecidir(c.numero, false, null, { linea: xt.id }), E2("Listo: no se hace ni se cobra", "Done: not done or charged"))}>{E2("No, déjalo así", "No, leave it")}</Button></div>
-            </div>
+            </div>}
           </div>
         </div>
       )}
@@ -133,8 +140,8 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
         <div data-screen-label="Cita auto · estimado" className="rounded-[18px] border border-ink/[.08] bg-white p-4">
           <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{auto ? E2("Estimado", "Estimate") : E2("Precio completo", "Full price")}</div>
           <div className="mt-1.5 font-mono text-[9.5px] font-semibold tracking-[0.08em] text-ink/60">{`${auto ? E2("ESTIMADO #", "ESTIMATE #") : E2("PRECIO COMPLETO #", "FULL PRICE #")}${c.numero.replace("C-", "E-")}${est.v > 1 ? ` · V${est.v}` : ""}${c.veh ? ` · ${c.veh.toUpperCase()}` : c.casa ? ` · ${c.casa.toUpperCase()}` : ""}`}</div>
-          {c.pre && (() => { const rep = abierto ? selRep : est.lineas.filter((l) => l.dec === "ok").reduce((n, l) => n + l.tot, 0), inR = rep <= c.pre.hi + 50, extra = (abierto ? selL : est.lineas.filter((l) => l.dec === "ok")).some((l) => l.urg !== "now");
-            const rg = `${dinero(c.pre.lo)}–${dinero(c.pre.hi)}`;
+          {c.pre && (() => { const rep = abierto ? selRep : est.lineas.filter((l) => l.dec === "ok").reduce((n, l) => n + l.tot, 0), mas = c.adds.reduce((n, a) => n + a.cents, 0) /* los extras que eligió también van en el estimado */, inR = rep <= c.pre.hi + mas + 50, extra = (abierto ? selL : est.lineas.filter((l) => l.dec === "ok")).some((l) => l.urg !== "now");
+            const rg = rangoCot(c.pre.lo + mas, c.pre.hi + mas);
             return <div data-screen-label="Cita · contra tu pre-estimado" className={`mt-3 flex items-start gap-[9px] rounded-[13px] px-[13px] py-[11px] ${inR ? "bg-signal/[.14]" : "bg-pro/[.16]"}`}><span className="grid flex-none pt-px"><Icon name={inR ? "check" : "warning"} size={15} color={inR ? "var(--tl-open-text)" : "var(--tl-pro-ink)"} /></span>
               <span className="text-pretty text-[12.5px] font-bold leading-[1.45]" style={{ color: inR ? "var(--tl-open-text)" : "var(--tl-pro-ink)" }}>{inR ? E2(`Dentro de tu pre-estimado (${rg}).`, `Within your pre-estimate (${rg}).`)
                 : extra ? E2(`Pasa tu pre-estimado (${rg}) porque marcaste trabajos recomendados. Puedes quitarlos.`, `Over your pre-estimate (${rg}) because you checked recommended work. You can uncheck it.`)
@@ -193,7 +200,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
         <div data-screen-label="Cita auto · listo" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
           <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{recoge ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
           <div className="mt-2.5">
-            {[[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
+            {[[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.banco ? [[E2("TE LO DEVOLVIÓ TU BANCO", "RETURNED BY YOUR BANK"), dinero(d.banco)]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
               ...(soloVisita ? [] : [[E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de pagar", "Ask before you pay"))]])].map(([k, v]) => (
               <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] gap-2.5 border-t border-ink/[.06] py-[9px]"><span className="font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.12em] text-ink/60">{k}</span><span className="text-pretty text-[13px] font-semibold leading-[1.45]">{v}</span></div>))}
           </div>
@@ -226,8 +233,9 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
             </div>
             <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{d.retenido ? `${retenidoL}${seCobra < d.retenido ? E2(`. Al final se cobran ${dinero(seCobra)} y se sueltan ${dinero(d.retenido - seCobra)}.`, `. At the end ${dinero(seCobra)} is charged and ${dinero(d.retenido - seCobra)} is released.`) : E2(". Se cobra al final solo lo que aprobaste.", ". Only what you approved is charged at the end.")}${enLocal ? (recoge ? E2(` Pagas ${dinero(enLocal)} en el local.`, ` You pay ${dinero(enLocal)} in person.`) : E2(` Pagas ${dinero(enLocal)} al negocio, en persona.`, ` You pay ${dinero(enLocal)} to the business, in person.`)) : ""}`
               : abierto && conTarjeta ? `${depL ? `${depL}${E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.")}` : E2("Todavía no se ha retenido nada.", "Nothing has been held yet.")} ${E2("Al aprobar se retiene en tu tarjeta solo lo que falte.", "When you approve, only what is left is held on your card.")}`
-              : enLocal ? (recoge ? E2(`Pagas ${dinero(enLocal)} en ${who} al terminar.`, `You pay ${dinero(enLocal)} at ${who} when done.`) : E2(`Pagas ${dinero(enLocal)} al negocio, en persona, al terminar.`, `You pay ${dinero(enLocal)} to the business, in person, when done.`)) + (d.dep || d.mostrador ? "" : E2(" No se ha cobrado nada en la app.", " Nothing has been charged in the app.")) : d.mostrador ? E2("Lo de en persona ya está pagado. En la app no se cobra otra vez.", "The in-person part is already paid. The app does not charge it again.") : depL ? `${depL}${d.dep ? (d.vuelve ? E2(" y lo cubre todo. Lo que sobra vuelve a tu tarjeta al cerrar.", " and covers everything. What is left over goes back to your card at closing.") : abierto ? E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.") : E2(" y lo cubre todo.", " and covers everything.")) : "."}` : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
+              : enLocal ? (recoge ? E2(`Pagas ${dinero(enLocal)} en ${who} al terminar.`, `You pay ${dinero(enLocal)} at ${who} when done.`) : E2(`Pagas ${dinero(enLocal)} al negocio, en persona, al terminar.`, `You pay ${dinero(enLocal)} to the business, in person, when done.`)) + (d.dep || d.mostrador || d.banco ? "" : E2(" No se ha cobrado nada en la app.", " Nothing has been charged in the app.")) : d.mostrador ? E2("Lo de en persona ya está pagado. En la app no se cobra otra vez.", "The in-person part is already paid. The app does not charge it again.") : depL ? `${depL}${d.dep ? (d.vuelve ? E2(" y lo cubre todo. Lo que sobra vuelve a tu tarjeta al cerrar.", " and covers everything. What is left over goes back to your card at closing.") : abierto ? E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.") : E2(" y lo cubre todo.", " and covers everything.")) : "."}` : d.banco ? E2("No hay nada más que pagar.", "There is nothing else to pay.") : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
           </>}
+          {bancoL && !cuentaTxt(es, q) && <div data-screen-label="Cita · el banco devolvió el depósito" className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{bancoL}</div>}
           {cuentaTxt(es, q) && <div data-screen-label="Cita · la cuenta" className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{cuentaTxt(es, q)}</div>}
         </div>
       )}

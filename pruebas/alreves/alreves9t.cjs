@@ -22,7 +22,7 @@ const casos = [
   ['buscarPlatosComoLaFicha', VP, "${m}.hidden_by_admin is null and ${m}.takes_bookings`;", "${m}.takes_bookings`;"],
   // (2) las fichas leen de ahí y su puerta sigue
   ['buscarPlatosComoLaFicha', 'apps/web/lib/pedir.ts', 'where i.business_id = $1 and ${PLATO_VIVO("i")}', "where i.business_id = $1 and i.module = 'menu' and i.removed_at is null"],
-  ['buscarPlatosComoLaFicha', 'apps/web/lib/salud-publico.ts', 'from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by', "from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null order by"],
+  ['buscarPlatosComoLaFicha', 'apps/web/lib/salud-publico.ts', 'from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} and (', "from items i where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and ("],
   ['buscarPlatosComoLaFicha', 'apps/web/lib/oficios-publico.ts', 'if (!mods.includes("svc") || off.svc) return null;', 'if (!mods.includes("svc")) return null;'],
   ['buscarPlatosComoLaFicha', 'apps/web/lib/citas.ts', 'servicios: L.filter((s) => !s.extra && s.hacen.length)', 'servicios: L.filter((s) => !s.extra)'],
   // (3) Buscar con todas las reglas

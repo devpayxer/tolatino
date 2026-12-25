@@ -85,7 +85,7 @@ export function Notificaciones({ d, tab, puede, com = false, evt = false, sop = 
     if (!L.length) continue;
     B.push({ type: "group", k: gG[g] }, { type: "rows", cols: desk ? "repeat(auto-fill,minmax(380px,1fr))" : undefined, items: L.map((p) => ({
       key: p.key, icon: p.sms ? "phone" : "bell", t: tx(p.title), s: tx(p.body),
-      m: [`${E2("BANDEJA", "INBOX")}${p.push ? ` · PUSH${p.priv ? E2(" GENÉRICO", " GENERIC") : ""} → ${app[p.app]}` : ""}`, smsModo[p.sms_mode] || null, p.pref ? `${E2("SE APAGA EN", "TURNED OFF IN")} ${pref[p.pref]?.toUpperCase() ?? p.pref}` : null, E2(`${p.n7} EN 7 D`, `${p.n7} IN 7 D`), p.editada ? E2("EDITADA", "EDITED") : null].filter(Boolean).join(" · "),
+      m: [`${E2("BANDEJA", "INBOX")}${p.push ? ` · PUSH${p.priv ? E2(" GENÉRICO", " GENERIC") : ""} → ${app[p.app]}` : ""}`, smsModo[p.sms_mode] || null, p.pref ? `${E2("SE APAGA EN", "TURNED OFF IN")} ${pref[p.pref]?.toUpperCase() ?? p.pref}` : null, p.n7 === null ? E2("NO SE CUENTA", "NOT COUNTED") : E2(`${p.n7} EN 7 D`, `${p.n7} IN 7 D`), p.editada ? E2("EDITADA", "EDITED") : null].filter(Boolean).join(" · "),
       acts: puede ? [{ l: E2("Editar español", "Edit Spanish"), icon: "edit", onClick: () => editar(p, "es") }, { l: E2("Editar inglés", "Edit English"), icon: "edit", onClick: () => editar(p, "en") },
         { l: p.push ? E2("Apagar push", "Turn push off") : E2("Encender push", "Turn push on"), icon: "bell", onClick: () => cambiarPush(p, "push") },
         ...(p.fija ? [] : [{ l: p.priv ? E2("Mostrar texto en el push", "Show text in the push") : E2("Texto genérico", "Generic text"), icon: "lock", onClick: () => cambiarPush(p, "priv") }]),

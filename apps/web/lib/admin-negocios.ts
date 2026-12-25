@@ -8,13 +8,15 @@ import { resumenRetail } from "./retail-comun";
 import { herramientaFiesta } from "./fiestas";
 import { resumenFiesta } from "./fiestas-comun";
 import { herramientaTrans } from "./transporte";
-import { resumenTrans, tituloTrans } from "./transporte-comun";
+import { resumenTrans, tituloHerrTrans } from "./transporte-comun";
 import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
+import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
+import { permisoNombre } from "./permisos-negocio";
 import { telefonoBonito } from "./panel";
 import { esSuNegocio } from "./su-persona";
 import { opcionesEspecialidades } from "./admin-especialidades";
@@ -83,7 +85,7 @@ function armarFiltros(s: Staff, f: FiltrosNeg) {
   if (f.mas.includes("inact")) w.push("not exists (select 1 from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days') and coalesce(b.updated_at, b.created_at) < now() - interval '30 days'");
   if (f.mas.includes("stripe")) w.push("exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
   if (f.mas.includes("nostripe")) w.push("coalesce(s.plan, 'free') = 'pro' and not exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra)");
-  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id))");
+  if (f.mas.includes("lic")) w.push("exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id))");
   const whereCat = wCat.join(" and ");
   if (f.cat) add("b.category_id = $1", f.cat);
   return { w, p, wCat, pCat, whereCat };
@@ -135,7 +137,7 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
             coalesce(s.review_count, 0) as reviews, coalesce(s.profile_strength, 0) as perfil, ${ESTADO_SQL} as estado,
             (select count(*)::int from operations o where o.business_id = b.id and o.kind in ('order', 'market_order', 'hold', 'appointment', 'party', 'private_event', 'table', 'night', 'trip', 'enrollment', 'visit', 'tickets', 'rental', 'plan') and o.sent_at > now() - interval '30 days' and not o.is_test) as pedidos30,
             exists (select 1 from negocio_cuenta_cobro(b.id) z where z.cobra) as stripe,
-            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id)) as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
+            exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id)) as licencia, to_char(b.created_at, 'YYYY-MM-DD') as creado
        from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id left join business_stats_cache s on s.business_id = b.id
       where ${w.join(" and ")} order by b.city_id, b.name, b.id limit ${CSV_MAX}`, p);
   const cab = ["id", "negocio", "ciudad", "categoria", "plan", "verificado", "calificacion", "resenas", "perfil_pct", "estado", "pedidos_30d", "cobros_stripe", "licencia_verificada", "creado"];
@@ -144,11 +146,20 @@ export async function negociosCsv(s: Staff, f: FiltrosNeg): Promise<{ csv: strin
 }
 
 /* El 360° de un negocio: lo que ve el cliente, lo que hizo el dueño, lo que hizo el equipo. */
+/* MER-0b · Si un mercado cobra con tarjeta en la app (su ajuste y su cuenta de cobro) y quién lo cambió por última vez, para su 360°: solo se mira; lo cambia él en su panel. */
+async function tarjetaEnApp(id: string): Promise<{ tarjeta: boolean; cobra: boolean; cambio: { at: string; quien: string | null; a: boolean } | null }> {
+  const r = (await qAcceso<{ tarjeta: boolean; cobra: boolean }>({ negocio: id },
+    `select coalesce((select pay_card from delivery_settings where business_id = $1), false) as tarjeta, coalesce((select charges_enabled from stripe_accounts where business_id = $1), false) as cobra`, [id])).rows[0]!;
+  const k = (await db().query<{ at: string; quien: string | null; a: boolean }>(
+    `select to_char(e.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') as quien, e.after->>'tarjeta' = 'Sí' as a
+       from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id) where e.target_kind = 'business' and e.target_id = $1 and e.action = 'pedidos.tarjeta' order by e.at desc, e.id desc limit 1`, [id])).rows[0] ?? null;
+  return { ...r, cambio: k };
+}
 export async function negocio360(s: Staff, id: string) {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id) || id.length > 80) return null;
   const b = (await db().query<{
     id: string; name: string; cat: string; cat_en: string; cat_id: string; city: string; ciudad: string; subs: string | null; subs_en: string | null; status: string; estado: string;
-    status_reason: string | null; causa: string | null; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
+    status_reason: string | null; causa: string | null; parada: boolean; status_at: string | null; temp_until: string | null; temp_reason: string | null; closed_today: boolean;
     phone: string | null; address: string | null; email: string | null; about: { es: string; en: string } | null; amen: string[]; logo: string | null;
     created: string; updated: string; plan: string; verified: boolean; rating: number | null; reviews: number; perfil: number; origin: string;
     owner_id: string | null; owner: string | null; owner_phone: string | null; trial_until: string | null; trial_days: number | null;
@@ -159,7 +170,7 @@ export async function negocio360(s: Staff, id: string) {
     `select b.id, b.name, c.name->>'es' as cat, b.category_id as cat_id, b.city_id as city, ci.name as ciudad,
             (select string_agg(sc.name->>'es', ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs,
             (select string_agg(coalesce(sc.name->>'en', sc.name->>'es'), ', ' order by array_position(b.subcategory_ids, sc.id)) from subcategories sc where sc.id = any(b.subcategory_ids[1:2])) as subs_en, coalesce(c.name->>'en', c.name->>'es') as cat_en,
-            b.status, b.hidden_cause as causa, ${ESTADO_SQL} as estado, b.status_reason, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
+            b.status, b.hidden_cause as causa, ${ESTADO_SQL} as estado, b.status_reason, b.safety_stop_at is not null as parada, b.status_at, b.temp_closed_until as temp_until, b.temp_closed_reason as temp_reason,
             coalesce(b.closed_on = (now() at time zone ci.timezone)::date, false) as closed_today,
             b.phone, b.address, b.email, b.about, b.amenities as amen, b.logo_url as logo, b.created_at as created, b.updated_at as updated,
             coalesce(s.plan,'free') as plan, coalesce(s.verified,false) as verified, s.rating_avg::float as rating, coalesce(s.review_count,0) as reviews,
@@ -186,7 +197,7 @@ export async function negocio360(s: Staff, id: string) {
     db().query<{ id: string; kind: string; status: string; name: string; role: { es: string } | null; since: number | null; phone: string | null; show: boolean; hidden: boolean; hidden_reason: string | null; causa: string | null;
       panel: boolean; panel_off: string | null; partes: string[]; dicho: boolean; uid: string | null; visto: string | null; seat: number | null; cauto: boolean | null; cdep: number | null }>(
       `select id, kind, status, chair_seat as seat, chair_auto as cauto, chair_deposit_cents as cdep, display_name as name, role, since_year as since, ${telTapado("m")} as phone, show_on_page as show, hidden_by_admin is not null as hidden, hidden_reason, hidden_cause as causa,
-              (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off, panel_access as partes, panel_said_at is not null as dicho, user_id::text as uid, panel_visto_at as visto
+              (user_id is not null and cardinality(panel_access) > 0) as panel, panel_off_reason as panel_off, case when kind = 'renter' then partes_de_renta(panel_access) else panel_access end as partes, panel_said_at is not null as dicho, user_id::text as uid, panel_visto_at as visto
          from business_members m where business_id = $1 and status <> 'removed' order by (kind = 'owner') desc, sort, id`, [id]),
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
@@ -202,10 +213,11 @@ export async function negocio360(s: Staff, id: string) {
               (select count(*)::int from contact_taps where business_id = $1 and at > now() - interval '30 days') as c30`, [id]),
     licenciasTodas(id),
     // Menú (Comida): los platos con su estado, para ocultar uno con motivo (el dueño lo ve en su panel).
-    db().query<{ id: string; name: string; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; sk: string | null; edad: number; tienda: boolean; tallas: string | null }>(
-      `select i.id::text, i.name->>'es' as name, s.name->>'es' as sec, i.price_cents as cents, i.status = 'hidden' as hidden, i.hidden_reason as reason, i.module,
-              i.duration_min as dur, i.is_extra as extra, i.sell as own, i.svc_kind as k, i.svc_attrs as a, i.shop_kind as sk, i.age_min as edad, i.in_store_only as tienda,
-              (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas
+    db().query<{ id: string; name: string; en: string | null; sec: string | null; cents: number; hidden: boolean; reason: string | null; module: string; dur: number | null; extra: boolean; own: boolean; k: string | null; a: Record<string, unknown>; tipo: string | null; sk: string | null; edad: number; tienda: boolean; tallas: string | null; porTipo: string[] | null }>(
+      `select i.id::text, i.name->>'es' as name, i.name->>'en' as en, s.name->>'es' as sec, i.price_cents as cents, i.status = 'hidden' as hidden, i.hidden_reason as reason, i.module,
+              i.duration_min as dur, i.is_extra as extra, i.sell as own, i.svc_kind as k, i.svc_attrs as a, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.shop_kind as sk, i.age_min as edad, i.in_store_only as tienda,
+              (select string_agg(v.label || ' ' || v.stock_left, ' · ' order by v.sort) from item_variants v where v.item_id = i.id and v.removed_at is null) as tallas,
+              case when i.kinds_before <> '{}' and viaje_por_revisar(i.id) then array(select k from viaje_clases_antes(i.id) k where k not in (select viaje_clases_hoy(i.id)) order by k) end as "porTipo"
          from items i left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module in ('menu', 'svc', 'shop') and i.removed_at is null order by i.module, s.sort, i.sort, i.id`, [id]),
     // Pedidos en línea de este mes (mes de la ciudad): los que cuentan para el techo Free y todos.
     db().query<{ off: Record<string, { reason: string; at: string }>; mes: number; free: number; cap: number | null; rmes: number; rpend: number; rsv: boolean; fon: boolean; fviva: number; fhoy: number; fsent: number; fsal: number }>(
@@ -229,12 +241,15 @@ export async function negocio360(s: Staff, id: string) {
     sello: b.verified, correo: b.email_ok, faqs: b.faqs, resenasSinResponder: b.crit ?? 0, equipo: equipo.rows.filter((m) => m.kind !== "owner" && m.status === "active").length,
     aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro: b.plan === "pro",
   });
+  // Ig-2 · Con qué es el lugar se sabe si un «donativo» de su tienda es su precio de caja (igual que en su página y en su panel).
+  const CFe = await import("./fe-comun"), hFe = b.cat_id === "NEG-FE" ? await (await import("./fe")).herramientaFe(id) : null;
   return {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
     fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
     casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
-    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto'), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
+    menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map((k) => ({ k, ...permisoNombre(k) })) ?? null }))
+      .map((x) => (hFe && CFe.cajaAlLeer(hFe, { k: x.k, fe: x.a?.fe as string | undefined, cents: x.cents, tipo: x.tipo, name: { es: x.name, en: x.en ?? "" } }) ? { ...x, a: { ...x.a, fe: "pcaja" } } : x)), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
@@ -245,8 +260,8 @@ export async function negocio360(s: Staff, id: string) {
     herramienta: (await db().query<{ rate: number; warrM: number | null; warrMi: number | null; cut: number | null; h24: boolean; zone: number | null }>(`select t.labor_rate_cents as rate, t.warranty_months as "warrM", t.warranty_miles as "warrMi", t.same_day_cutoff_h as cut, t.h24, b.service_radius_mi as zone from trade_settings t join businesses b on b.id = t.business_id where t.business_id = $1`, [id])).rows[0] ?? null,
     // Tu herramienta de Doctores y Profesionales (4h-2): el mismo resumen que ve el dueño, en solo lectura.
     // Mercados y Tiendas (4n): Tu herramienta en solo lectura.
-    herramientaRetail: rubroRetail(b.cat_id) ? await (async () => { const h = await herramientaRetail(id); return h ? { titulo: h.rubro === "merc" ? "Balanza y pedidos" : "Tallas y apartados", resumen: resumenRetail(h, true) } : null; })() : null,
-    herramientaTrans: b.cat_id === "NEG-TRANS" ? await (async () => { const h = await herramientaTrans(id); return h ? { titulo: tituloTrans(h.kind, true), resumen: resumenTrans(h, true), kind: h.kind, forzado: h.forzado } : null; })() : null,
+    herramientaRetail: rubroRetail(b.cat_id) ? await (async () => { const h = await herramientaRetail(id); return h ? { merc: h.rubro === "merc" ? { pesa: h.pesa, ...(await tarjetaEnApp(id)) } : null, titulo: h.rubro === "merc" ? "Balanza y pedidos" : "Tallas y apartados", resumen: resumenRetail(h, true) } : null; })() : null,
+    herramientaTrans: b.cat_id === "NEG-TRANS" ? await (async () => { const h = await herramientaTrans(id); return h ? { titulo: tituloHerrTrans(h, true), resumen: resumenTrans(h, true), kind: h.kind, forzado: h.forzado } : null; })() : null,
     // Noche (4na · MEM 164 «Super Admin ve "Esta noche" siempre»): el resumen, el tipo y lo que publicó (historial).
     // Educación (4ea): «Grupos y cupos» siempre en solo lectura (summary L306) y cada curso con sus grupos.
     herramientaEdu: b.cat_id === "NEG-EDU" ? await (async () => { const h = await (await import("./edu")).herramientaEdu(id); if (!h) return null;
@@ -262,14 +277,22 @@ export async function negocio360(s: Staff, id: string) {
         bandas: h.bandas.map((b) => `${b.label.es}: ${b.libres}`).join(" · ") }; })() : null,
     // Deporte (4ec): «Membresías y contrato» o «Liga e inscripciones» en solo lectura (summary L308).
     // Iglesias (4ia): «Horarios y ayuda», «La ayuda de hoy» o «Precios y repatriación» en solo lectura (summary L315–317).
-    herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = await (await import("./fe")).herramientaFe(id); if (!h) return null;
-      const C = await import("./fe-comun");
+    // Ig-7 · Sus avisos de velorio: cuántos y en qué estado, sin nombres. Esconder y devolver, con la misma puerta que la cola (acciones-velorio.ts) y nunca los de un negocio suyo.
+    puedeVelorio: !suyo && s.puede("colas", "aprobar") && s.colas.includes("velorio"),
+    velorios: b.cat_id === "NEG-FE" ? await (await import("./velorio")).velorios360(id) : [],
+    herramientaFe: b.cat_id === "NEG-FE" ? await (async () => { const h = hFe; if (!h) return null;
+      const C = CFe;
       return { titulo: h.kind === "tienda" ? "Por contacto" : C.tituloFe(h, true), resumen: C.resumenFe(h, true), kind: h.kind, forzado: h.forzado,
         horarios: h.horarios.map((x) => `${x.label.es} · ${C.cortoFe(x.dow, x.min, true)} · ${C.LANG_FE[x.lang].es}`), linea: C.lineaFe(h.kind, h.subs).es,
         // Ig-1 e Ig-4 · Lo que su página dice de más: fechas, ayuda, transmisión, cuándo confirmó y qué contestó (lo no contestado se cuenta).
         mas: [...h.fechas.map((x) => ({ t: C.fechaFeTexto(x, true), k: "fecha" as const })), ...h.ayudaHor.map((x) => ({ t: `${x.que === "ropa" ? "Ropa" : "Despensa"} · ${C.DIA_FE(true)[x.dow]![1]} ${C.rangoFe(x.min, x.fin, true)}`, k: "ayuda" as const })),
           ...(h.transmision ? [{ t: h.transmision, k: "video" as const }] : []), ...(C.conHorarios(h.kind) ? [{ t: h.confirmado ?? "Sin confirmar", k: "confirmado" as const }] : []),
-          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const }))] }; })() : null,
+          // Ig-6 · Cuántos turnos hubo por día (de 1 a 4 no se guarda el número). Nunca de quién.
+          ...(await (await import("./turnos")).conteoTurnos(id)).map((x) => ({ t: `${x.ymd} · ${x.n ?? "menos de 5"}`, en: `${x.ymd} · ${x.n ?? "fewer than 5"}`, k: "turnos" as const })),
+          ...C.preguntasDe(h).map((q) => ({ t: `${q.q.es} ${C.respuestaFe(h.resp, q.k, true) ?? "Sin contestar"}`, k: "respuesta" as const })),
+          // Ig-2 · La funeraria: su lista de precios, sus piezas sueltas y a qué países repatría.
+          ...(h.kind === "fun" ? [{ t: ((al) => (al ? C.listaTexto(al, h.hoy, true) : "Sin lista: su página dice «Pregunta el precio»"))(C.listaAl(h.preciosAl, [...h.totales, ...h.piezas].filter((x) => x.vende))), k: "lista" as const },
+            ...h.paises.map((x) => ({ t: C.paisTexto(x, true), k: "pais" as const }))] : [])] }; })() : null,
     // Bienes Raíces (4ib): «Propiedades y visitas» y sus variantes en solo lectura (summary L319), cada propiedad con su estado y sus montos
     // (calculados por el servidor), la línea fija y la declaración de mayores por revisar. La dirección exacta no sale aquí.
     herramientaInm: b.cat_id === "NEG-INMUEBLE" ? await (async () => { const h = await (await import("./inmuebles")).herramientaInm(id); if (!h) return null;
@@ -286,7 +309,7 @@ export async function negocio360(s: Staff, id: string) {
       const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
-        cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
+        cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${h.tags == null ? "aparte" : C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
         carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, espera: esp[x.id] ?? 0, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,
     herramientaDep: b.cat_id === "NEG-DEPORTE" ? await (async () => { const h = await (await import("./deporte")).herramientaDeporte(id); if (!h) return null;
@@ -305,7 +328,7 @@ export async function negocio360(s: Staff, id: string) {
     filaOn: !!mods.rows[0]?.fon, filaViva: mods.rows[0]?.fviva ?? 0, filaHoy: mods.rows[0]?.fhoy ?? 0, filaSent: mods.rows[0]?.fsent ?? 0, filaSal: mods.rows[0]?.fsal ?? 0, // C-11a · la fila de hoy: cuántos, nunca quiénes
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
-    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar") },
+    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar"), permisos: s.puede("neg", "editar") && s.puede("cat", "encender") },
     suyo,
     // IV (POR-6) · ¿rige ya lo que pide de depósito? Sin cuenta de cobro activa espera, y el 360° lo dice.
     cobraActiva: await (await import("./cuenta-activa")).cuentaActiva(id),

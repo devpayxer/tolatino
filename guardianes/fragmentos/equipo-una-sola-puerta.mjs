@@ -20,7 +20,7 @@ const CASA = {
   [`${L}equipo-permisos.ts`]: "bloquea la fila de quien actúa; lo que puede sale de equipo_hoy",
   [`${L}sillas.ts`]: "la silla rentada y su propia cuenta de cobro", [`${L}admin-usuarios.ts`]: "la ficha de una persona en el Super Admin",
 };
-const VIEJAS = ["0008_negocios", "0112_puerta", "0113_puerta_sin_conexion", "0163_panel_acceso_equipo", "0260_el_equipo_no_actua_sobre_su_negocio", "0292_links_y_ajustes_con_tope", "0319_puerta_flujo_completo", "0555_partes_vivas", "1240_equipo_hoy"];
+const VIEJAS = ["0008_negocios", "0112_puerta", "0113_puerta_sin_conexion", "0163_panel_acceso_equipo", "0260_el_equipo_no_actua_sobre_su_negocio", "0292_links_y_ajustes_con_tope", "0319_puerta_flujo_completo", "0555_partes_vivas", "1240_equipo_hoy", "1353_equipo_hoy_con_cuenta_activa"];
 const USAN = [
   [`${L}panel.ts`, /from equipo_hoy/g, 2, "entrar al panel y elegir negocio"], [`${L}mensajes.ts`, /equipo_hoy|equipo_hoy_puede\(|\.avisarHilo\(/g, 4, "a quién se avisa, la lista y a quién se le pasa una conversación"],
   [`${L}compa/conversacion.ts`, /\.avisarHilo\(/g, 1, "a quién le pasa El Compa una conversación"], [`${L}compa/contexto-panel.ts`, /from equipo_hoy/g, 1, "El Compa del panel"],
@@ -40,8 +40,12 @@ export function equipoUnaSolaPuerta({ existsSync, falla, sinComent, archivos, re
   const ultima = (re) => { let r = ["", ""]; for (const f of migs) { const t = sql(f), m = [...t.matchAll(re)].pop(); if (m) r = [f, t.slice(m.index, t.indexOf(";", m.index) + 1)]; } return r; };
   const [fv, v] = ultima(/create or replace view equipo_hoy\b/g), [ff, fn] = ultima(/create or replace function equipo_hoy_puede\(/g);
   if (!v || !fn) return falla(G, `${MIG}1240_equipo_hoy.sql`, 0, "falta equipo_hoy o equipo_hoy_puede");
-  if (!/where m\.status = 'active' and m\.user_id is not null and m\.panel_off_at is null and m\.leaving is null and b\.status <> 'merged';$/.test(v)) falla(G, fv, 0, "equipo_hoy: activa, sin estar saliendo (0619), con cuenta, con su acceso puesto y de un negocio vivo");
-  if (!/case when m\.kind = 'owner' then array\['all'\]::text\[\] else coalesce\(m\.panel_access, '\{\}'::text\[\]\) end as partes/.test(v)) falla(G, fv, 0, "equipo_hoy: la dueña, todo; los demás, sus partes");
+  if (!/where m\.status = 'active' and m\.user_id is not null and m\.panel_off_at is null and m\.leaving is null and b\.status <> 'merged' and cuenta_estado\(u\.status, u\.status_until\) in \('active', 'muted'\);$/.test(v)) falla(G, fv, 0, "equipo_hoy: activa, con cuenta, con su acceso puesto, sin estar saliendo, de un negocio vivo y con la cuenta sin suspender");
+  // S-118 · Quien renta un espacio abre solo lo suyo, tenga lo que tenga guardado.
+  if (!v.includes("when m.kind = 'renter' then partes_de_renta(m.panel_access)")) falla(G, fv, 0, "quien renta un espacio abre las citas, los clientes o el dinero de todo el negocio");
+  const [fr, pr] = ultima(/create or replace function partes_de_renta\(/g);
+  if (!/case when x = 'ord' then 'own' else x end as k from unnest\(coalesce\(p, '\{\}'\)\) x\) q where k = 'own';/.test(pr)) falla(G, fr || fv, 0, "las partes de quien renta: solo sus citas");
+  if (!/case when m\.kind = 'owner' then array\['all'\]::text\[\] (?:when m\.kind = 'renter' then partes_de_renta\(m\.panel_access\) )?else coalesce\(m\.panel_access, '\{\}'::text\[\]\) end as partes/.test(v)) falla(G, fv, 0, "equipo_hoy: la dueña, todo; los demás, sus partes");
   if (!/from equipo_hoy e where e\.business_id = p_negocio and e\.user_id = p_persona and e\.partes && \(p_partes \|\| 'all'::text\)/.test(fn)) falla(G, ff, 0, "equipo_hoy_puede: de esa persona, ese negocio y alguna de esas partes, desde equipo_hoy");
   // (2) y (3) la app
   for (const f of archivos.filter((x) => /^(apps\/web|services)\/.*\.(tsx?|mjs|js|cjs)$/.test(x) && existsSync(x))) {

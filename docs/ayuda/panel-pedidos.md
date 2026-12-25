@@ -19,7 +19,7 @@ con efectivo al entregar. Versión: 25 nov 2026. Audiencia: negocio. Tema: panel
   terminadas, no se pudo), búsqueda por nombre o número y «Ver más».
 - **Pedidos en línea:** encender o apagar, cómo va hoy (recibes pedidos, en pausa, cerrado), mucho trabajo y último
   pedido (en Menú › Horarios), **tiempo de preparación** (5–120 min), **pedidos programados**, **aceptar al instante**,
-  **cómo te pagan** (efectivo al recoger; tarjeta cuando conectes tus cobros) y «Así lo ve el cliente».
+  **cómo te pagan** (efectivo al recoger; tarjeta cuando conectes tus cobros) y «Así lo ve el cliente», que nombra las formas de pago que tienes encendidas.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -77,7 +77,7 @@ por SMS y en el teléfono llegan con las notificaciones.
   search by name or number and «See more».
 - **Online orders:** turn on or off, how it is going today (you receive orders, paused, closed), busy and last order (in Menu › Hours),
   **preparation time** (5–120 min), **scheduled orders**, **accept instantly**, **how you get paid** (cash at pickup; card when you connect your
-  payouts) and «This is how the customer sees it».
+  payouts) and «How the client sees it», which names the payment options you have on.
 
 ### What happens in each case
 | Case | What happens |

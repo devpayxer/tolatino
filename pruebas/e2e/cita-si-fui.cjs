@@ -52,6 +52,10 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
     ok(ay(e).endsWith('|1500') && avisos(e, 'cita_sifui_ok') === 1 && avisos(e, 'biz_cita_sifui_ok') === 1 && eventos(e, 'noshow_reply') === 1, 'queda sumado en la solicitud y lo saben los dos');
     ok(/^sifui\|resolved\|system/.test(ay(es)) && avisos(es, 'sal_sifui_ok') === 1 && !/Negocio/.test(aviso(es, 'biz_sal_sifui_ok') + aviso(es, 'sal_sifui_ok')), 'sin depósito también se cierra a su favor, con avisos neutros en Doctores');
 
+    { const x = await falta(Z, { dep: 1500 }); bien(await pide(x), 'sí fui'); vence(x); sql(`insert into disputes (payment_id, stripe_dispute_id, amount_cents, status) select id, 'dp_sifui_${x}', 1500, 'needs_response' from payments where operation_id = ${deOp(x)}`);
+      await barrido('citasSiFui', 'ayudas'); ok(ay(x) === 'sifui|open||0' && pago(x) === 'captured|0', 'con el cobro en disputa en el banco no se cierra ni se devuelve solo (S-112)');
+      sql(`update disputes set status = 'won' where stripe_dispute_id = 'dp_sifui_${x}'`); await barrido('citasSiFui', 'ayudas'); ok(/^sifui\|resolved\|system/.test(ay(x)) && pago(x) === 'refunded|1500', 'cuando el banco termina, sigue su camino'); }
+
     console.log('5 · Su respuesta y el barrido a la vez');
     for (let i = 0; i < 3; i++) {
       const x = await falta(Z, { dep: 1500 }); bien(await pide(x), 'sí fui'); vence(x);
@@ -68,7 +72,7 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
     const m = await falta(Z, { dep: 1500 }); bien(await paso(Z, m, 'deshacer'), 'deshacer'); ok(est(m) === 'confirmed||' && op(m, `details ? 'nl'`) === 'f' && op(m, 'done_at is null') === 't' && avisos(m, 'cita_noshow_fix') === 1 && pago(m) === 'captured|0', 'la cita vuelve a como estaba y se le avisa');
     malo(await pide(m), /Ya pasó el tiempo|sigue abierta|cuando la cita/, 'y ya no hay «Sí fui»'); bien(await paso(Z, m, 'nollego'), 'otra vez'); ok(avisos(m, 'cita_noshow') === 2, 'si vuelve a marcarla, se le avisa otra vez');
     sql(`update operations set done_at = now() - interval '16 minutes' where number = '${m}'`); malo(await paso(Z, m, 'deshacer'), /durante 15 minutos/, 'pasados 15 minutos, no');
-    const n = await falta(Z, { dep: 1500 }); bien(await pide(n), 'sí fui'); malo(await paso(Z, n, 'deshacer'), /ya dijo que sí fue/, 'si ella ya contestó, se le contesta'); ok(est(n) === 'done|noshow|', 'y no cambia nada');
+    const n = await falta(Z, { dep: 1500 }); bien(await pide(n), 'sí fui'); malo(await paso(Z, n, 'deshacer'), /ya contestó que no fue así/, 'si ella ya contestó, se le contesta'); ok(est(n) === 'done|noshow|', 'y no cambia nada');
 
     console.log('8 · Un negocio delicado: el aviso no dice de qué era la cita');
     const T = X.negocio('NEG-NINOS', 'fterapia', Dora), CANC = idDe('citaAccion', 'cita/[num]'); sql(`update businesses set subcategory_ids = '{NEG-NINOS-27}' where id = '${T.id}'`);

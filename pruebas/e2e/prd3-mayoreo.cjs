@@ -31,7 +31,7 @@ const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': avisos, 'apps/web
 // Las acciones REALES del Super Admin (confirmar y quitar), con quien firma puesto a mano.
 let FIRMA = null; const auditado = [];
 const ADM = { ...S, 'apps/web/lib/admin.ts': { auditar: async (c, x) => { auditado.push(x); }, staff: async () => FIRMA }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'next/cache': { revalidatePath: () => undefined }, 'next/server': { after: () => undefined } };
-const M = cargarApp('apps/web/lib/mayoreo.ts', S), C = cargarApp('apps/web/lib/mayoreo-comun.ts', S), CI = cargarApp('apps/web/lib/encargos-ciclo.ts', S), MER = cargarApp('apps/web/lib/mercado.ts', S);
+const M = cargarApp('apps/web/lib/mayoreo.ts', S), C = cargarApp('apps/web/lib/mayoreo-comun.ts', S), CI = cargarApp('apps/web/lib/encargos-ciclo.ts', S), MER = require('../lib/merc-visto.cjs')(cargarApp('apps/web/lib/mercado.ts', S));
 
 const persona = async (n) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Prd3') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
 const PTO = 'POINT(-75.9746 40.9584)';
@@ -65,8 +65,11 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
     let nH = 0; // cada pedido en su franja: el cupo por franja es del mercado
     const cuenta = (ls, o = {}) => { const s = C.sumar(ls.map((l) => ({ q: l.q, unit: l.visto, tax: cat.productos.find((p) => p.id === l.item)?.tax ?? 0 }))), k = cat.cargos, tarj = !o.local; const serv = tarj ? Math.min(k.max, Math.max(k.min, Math.floor((s.sub * k.bp + 5000) / 10000))) : 0;
       return { ...s, serv, peq: tarj && s.sub < k.bajo ? k.pequeno : 0, total: s.sub + s.tax + serv + (tarj && s.sub < k.bajo ? k.pequeno : 0) + (o.envio ?? 0) }; };
+    // MER-0b · Su tope por persona ya cuenta también aquí: lo terminado se manda a ayer (lo que espera respuesta sí cuenta).
+    const ayerDe = (u) => q(`update operations set sent_at = sent_at - interval '25 hours' where user_id = $1 and status <> 'pending' and sent_at > now() - interval '24 hours'`, [u]);
     let otroDia = false; // el tope de solicitudes por persona (8 al día al mismo negocio, tope_persona): lo que sigue a «DF» son más; se corre un día hacia atrás lo ya enviado, que es lo que mira el tope
-    const pedir = async (ls, o = {}) => { if (otroDia) await q(`update operations set sent_at = sent_at - interval '1 day' where kind = 'market_order' and user_id = $1::uuid and sent_at > now() - interval '1 day'`, [o.u ?? U]); return M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
+    const pedir = async (ls, o = {}) => { if (!o.sinAyer) await ayerDe(o.u ?? U); return pedirYa(ls, o); };
+    const pedirYa = async (ls, o = {}) => { if (otroDia) await q(`update operations set sent_at = sent_at - interval '1 day' where kind = 'market_order' and user_id = $1::uuid and sent_at > now() - interval '1 day'`, [o.u ?? U]); return M.crearPedidoMayoreo(o.u ?? U, { negocio: o.b ?? B, clave: o.clave ?? crypto.randomUUID(), lineas: ls, modo: o.modo ?? 'pickup', fecha: o.fecha ?? DIA, hora: o.hora ?? HORAS[nH++ % HORAS.length], pago: o.local ? { tipo: 'local', forma: o.local } : { tipo: 'tarjeta', pm: 'pm_prd3_visa' },
       direccion: o.dir ?? null, regla: 'regla' in o ? o.regla : cat.cargos.regla, total: o.total ?? cuenta(ls, o).total, ordenCompra: o.oc, nota: o.nota }, 'pruebas'); };
     const cola = (n, visto) => ({ item: COLA, q: n, visto: visto ?? (n >= 10 ? 1600 : n >= 5 ? 1700 : 1800) });
     // Los topes por persona (0720) son los de todas las categorías y los prueba tope-persona: aquí se contesta lo que quede esperando y, al empezar cada sección, lo ya enviado pasa a ser de ayer.
@@ -317,10 +320,22 @@ const pago = async (id) => q1(`select status as st, amount_cents as monto, held_
 
     console.log('Cada clase con su tope, sus palabras y la purga');
     await ayer();
-    const U3 = await persona('Tope'), cuatro = []; for (let i = 0; i < 4; i++) cuatro.push((await pedir([cola(10)], { u: U3 })).numero);
-    const quinto = await pedir([cola(10)], { u: U3 }), normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
-    ok(cuatro.every(Boolean) && !quinto.ok && quinto.msg.es.includes('hasta 4 pedidos esperando respuesta') && normal.ok, 'cuatro al por mayor en espera no quitan el sitio de un pedido normal, y el quinto al por mayor no entra');
-    await MER.cancelarMercado(U3, normal.numero); for (const n of cuatro) await cerrar(n);
+    const U3 = await persona('Tope'), tres = []; for (let i = 0; i < 3; i++) tres.push((await pedir([cola(10)], { u: U3 })).numero);
+    const normal = await MER.crearPedidoMercado(U3, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
+    const quinto = await pedir([cola(10)], { u: U3 });
+    ok(tres.every(Boolean) && normal.ok && !quinto.ok && quinto.msg.es.includes('4 pedidos esperando respuesta'), 'tres al por mayor y uno normal en espera entran; el quinto no (el tope por persona es uno solo)', [normal, quinto]);
+    await MER.cancelarMercado(U3, normal.numero); for (const n of tres) await cerrar(n);
+    // MER-0b · El tope del mes de un Gratis es el mismo para el normal y el mayoreo: cuentan los aceptados.
+    const cap = (await q1(`select cfg_int('free_ops_cap') as n`)).n, U5 = await persona('Gratis'), mes = (acep) => q(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, scheduled_at, subtotal_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, free_quota_month)
+      select 'M-5' || lpad((floor(random() * 1e8)::bigint * 100 + g)::text, 11, '0'), 'market_order', b.city_id, $1, $2, $4, 'pickup', now() - interval '2 days', 100, 100, 'local', gen_random_uuid(), true, case when $4 = 'done' then now() end, to_char(now() at time zone c.timezone, 'YYYY-MM') from generate_series(1, $3::int) g, businesses b join cities c on c.id = b.city_id where b.id = $1`, [B, DUENA, cap, acep]);
+    const uno = () => MER.crearPedidoMercado(U5, { negocio: B, clave: crypto.randomUUID(), lineas: [{ item: SUELTO, q: 2 }], modo: 'pickup', sub: 'call', dia: 'man', hora: '10:00', pago: { tipo: 'local' }, regla: null }, 'pruebas');
+    await q(`update business_stats_cache set plan = 'free' where business_id = $1`, [B]);
+    try {
+      await mes('expired'); const s1 = await uno(), s2 = await pedir([cola(10)], { u: U5 }); ok(s1.ok && s2.ok, 'los vencidos no gastan el mes: ni el normal ni el mayoreo', [s1, s2]);
+      await mes('done'); const l1 = await uno(), l2 = await pedir([cola(10)], { u: U5 }); ok(!l1.ok && !l2.ok && /este mes/.test(l1.msg.es) && /este mes/.test(l2.msg.es), 'lleno: los dos dicen que no', [l1, l2]);
+      const ac = await M.pasoMayoreo(B, s2.numero, 'aceptar', DUENA); ok(ac.ok, 'y el que ya estaba enviado se puede aceptar', ac); await MER.cancelarMercado(U5, s1.numero);
+      await q(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'business' where number = $1 and status = 'confirmed'`, [s2.numero]).catch(() => undefined);
+    } finally { await q(`update business_stats_cache set plan = 'pro' where business_id = $1`, [B]); await q(`delete from operations where business_id = $1 and user_id = $2 and number like 'M-5%' and status in ('expired', 'done')`, [B, DUENA]); }
     const hints = [...new Set([...require('fs').readFileSync(require('path').join(ENT.RAIZ, 'packages/db/migrations/0557_mayoreo.sql'), 'utf8').matchAll(/hint = '((?:mayoreo|encargo)_[a-z_]+)'/g)].map((x) => x[1]))], sin = hints.filter((h) => { const t = M.errorMayoreo({ hint: h }); return !t?.es || !t?.en; });
     ok(hints.length > 15 && !sin.length && M.errorMayoreo({ hint: 'mayoreo_otro' }).en.includes('Check it') && M.errorMayoreo({ hint: 'otra_cosa' }) === null && M.errorMayoreo(new Error('x')) === null, `los ${hints.length} rechazos de la base tienen su texto en los dos idiomas; un error de verdad sigue siendo un error ${sin.join(', ')}`);
     ok((await q1(`select convalidated as c from pg_constraint where conname = 'fee_rules_mayoreo_sin_fijo'`)).c === false && (await no(q(`insert into fee_rules (kind, rate_bp, fixed_cents, effective_from, reason) values ('merc', 1000, 50, now() + interval '40 days', 'prueba prd3')`), 'fee_rules_mayoreo_sin_fijo')), 'el monto fijo no entra, y una fila de antes no detendría la migración');

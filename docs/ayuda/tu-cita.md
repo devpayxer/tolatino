@@ -35,6 +35,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Cancelas tarde o no llegas | Se queda con el negocio (o con la silla). |
 | Abriste «Cancelar» cuando era gratis y al tocar ya cuesta | No se cancela nada. La hoja te dice cuánto cuesta ahora y tú decides otra vez. |
 | El negocio marca que no llegaste | Te avisamos y tienes 24 horas para tocar **Sí fui** en tu cita. Hasta entonces tu depósito queda detenido. Si no dices nada, se lo queda el negocio. Esa cita no abre una reseña. |
+| A domicilio, el negocio marca «No había nadie» | Es lo mismo, con el botón **Sí estuve**. Si habías avisado que no estarías y dicen que no pudieron entrar, ves el motivo y la foto, y el botón es **No fue así**: lo revisa y lo decide el equipo de To'Latino. |
 | Dices **Sí fui** | El negocio tiene un plazo para contestar, y tu cita dice cuál. Si te da la razón o no contesta, tu depósito vuelve completo a tu tarjeta. Si dice que no llegaste, decide To'Latino con lo que muestren los dos; si nadie muestra nada, vuelve a ti. |
 | Se equivocaron al marcarlo | El negocio puede corregirlo durante 15 minutos. Te avisamos y tu cita sigue. |
 | El negocio corrige el precio final | Puede hacerlo durante 24 horas si reservaste con «desde». Te avisamos con el precio de antes y el nuevo. La app no cobra ni devuelve nada por eso. Si ya pediste ayuda, no puede subirlo. |
@@ -47,6 +48,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | Te devuelven parte del depósito antes de terminar | Esa parte se paga en persona. Ejemplo: total de $186, depósito de $50 y $20 devueltos: en persona pagas $156. Tú y el negocio leen el mismo número: «En la app se cobraron $50 y volvieron $20 a la tarjeta. En persona: $156 de un total de $186.» |
 | Te devuelven algo después de terminar | No cambia lo que se paga en persona. Con el mismo ejemplo, siguen siendo $136, y tu cita dice cuánto volvió. |
 | La visita cuesta $0 | «Gratis» es la que el negocio marcó así: no lleva depósito. Si dice «Sin cargo de visita» y pide depósito, dice cuánto es, y vuelve entero si no apruebas nada. |
+| Tu banco te devuelve el depósito por una disputa antes de terminar | Ya no se descuenta del total, y la cita se lo dice a los dos. Ejemplo: $186 de total y $50 de depósito que te devolvió el banco. Si ya habías aprobado, a tu tarjeta se le cobran los $136 que aprobaste y $50 se pagan en persona; si apruebas después, la hoja ya enseña los $186. Con la disputa abierta, o si la gana el negocio, el depósito cuenta igual que siempre. Una cita terminada no cambia. |
 | El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
 | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
 | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
@@ -81,7 +83,8 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | «Otra hora» sin horas libres en 14 días | El panel pide usar «No puedo». |
 | Antes de confirmar «Cancelar» o «No, gracias» | La hoja dice lo que se va a pedir, no lo que ya pasó: «Pedimos que se suelte la retención de $X» (si solo estaba retenido) o «Pedimos la devolución de $X» (lo que queda del depósito cobrado). |
 | Después | Tu cita dice lo que de verdad pasó: retención soltada, devuelto, devolución en camino, devolución que no salió (escríbenos en Soporte) o retención que la tarjeta no soltó todavía (la seguimos soltando sola). |
-| El cobro del depósito no se hizo | Tu cita dice «El depósito no se cobró»: no se te cobró nada. |
+| Confirman tu cita y el cobro del depósito tarda | Te avisamos que está confirmada, sin decir que se cobró. Lo seguimos intentando, y cuando se cobra te lo decimos una vez. |
+| El cobro del depósito ya no se puede hacer (por ejemplo, tu banco soltó la retención) | Tu cita **sigue confirmada**. Te avisamos que no se te cobró nada: pagas el total con el negocio. Tu cita dice «El depósito no se cobró». |
 | El negocio responde una solicitud que ya venció | El panel le dice lo que pasó con el depósito (se soltó la retención, o todavía no), nunca «se devolvió» sin mirar. |
 
 ## Preguntas frecuentes
@@ -138,6 +141,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | You opened «Cancel» when it was free and by the time you tap it has a cost | Nothing is canceled. The sheet tells you what it costs now and you decide again. |
 | Your Beauty booking is at your place | It says **At your place** with your address. When you change the time, the place stays the same; for another address, cancel and book again. |
 | The business marks you as a no-show | We let you know and you have 24 hours to tap **I was there** on your booking. Until then your deposit is on hold. If you say nothing, the business keeps it. That booking does not open a review. |
+| At your place, the business marks «Nobody home» | It works the same, with the **I was there** button. If you had said you would be out and they say they could not get in, you see the reason and the photo, and the button is **That is not right**: the To'Latino team reviews it and decides. |
 | You say **I was there** | The business has a time limit to reply, shown on your booking. If they agree or do not reply, your full deposit goes back to your card. If they say you did not come, To'Latino decides with what you both show; if neither shows anything, it goes back to you. |
 | They marked it by mistake | The business can correct it for 15 minutes. We let you know and your booking stands. |
 | The business corrects the final price | They can for 24 hours if you booked with “from”. We tell you the old and the new price. The app charges and refunds nothing for that. If you already asked for help, they cannot raise it. |
@@ -152,6 +156,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | Part of the deposit is refunded before the work is finished | That part is paid in person. Example: $186 total, $50 deposit and $20 refunded: you pay $156 in person. You and the business read the same number: “$50 was charged in the app and $20 went back to the card. In person: $156 of a $186 total.” |
 | Something is refunded after the work is finished | It does not change what is paid in person. In the same example it is still $136, and your booking says how much went back. |
 | The visit costs $0 | “Free” is one the business marked that way: it has no deposit. If it says “No visit charge” and asks for a deposit, it says how much, and it is fully refunded if you approve nothing. |
+| Your bank returns the deposit over a dispute before the work is finished | It is no longer deducted from the total, and the booking tells both sides. Example: $186 total and a $50 deposit your bank returned. If you had already approved, your card is charged the $136 you approved and $50 is paid in person; if you approve afterwards, the sheet already shows $186. While the dispute is open, or if the business wins it, the deposit counts as always. A finished booking does not change. |
 | The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
 | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
 | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
@@ -183,7 +188,8 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | «Another time» with no free times in 14 days | The dashboard asks to use «I can't». |
 | Before you confirm «Cancel» or «No, thanks» | The sheet says what will be requested, not what already happened: «We ask for the $X hold to come off your card» (if it was only held) or «We request a refund of $X» (what is left of the charged deposit). |
 | Afterwards | Your appointment says what really happened: hold released, refunded, refund on its way, refund that did not go through (write to us in Support) or a hold the card has not released yet (we keep releasing it automatically). |
-| The deposit charge did not go through | Your appointment says «The deposit was not charged»: you were not charged. |
+| Your appointment is confirmed and the deposit charge takes a while | We tell you it is confirmed, without saying it was charged. We keep trying, and we tell you once when it goes through. |
+| The deposit can no longer be charged (for example, your bank dropped the hold) | Your appointment **stays confirmed**. We tell you that you were not charged: you pay the full amount to the business. Your appointment says «The deposit was not charged». |
 | The business answers a request that already expired | The dashboard tells them what happened to the deposit (the hold was released, or not yet), never «it was refunded» without checking. |
 
 ### FAQ

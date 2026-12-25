@@ -119,16 +119,21 @@ export type PermisoFoto =
    appointment / trip → la operación · line → la línea del pedido del mercado, o la de un encargo
    (P-2: el negocio, hasta 30 días después de terminar; el equipo nunca: sin operación no hay caso que la abra) · estimate_line → la línea del estimado · help → la ayuda ·
    request → la solicitud (quien la pidió, siempre) y cada negocio cuyo destino sigue vivo (DESTINO_VIVO) · user → todavía de quien la subió, o el
-   daño de una renta (rentals.damage_photo). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
+   daño de una renta (rentals.damage_photo) · la del lugar cuando el negocio no pudo entrar (operations.details.ausencia, 0766). Todas por llave primaria o índice (owner_id numérico → bigint; rentals_dano_foto_idx de 0197): una
    pasada, sin N+1. */
+/* AUT-23 · Cada precio vale 7 días desde que ese negocio lo contestó (reply.hasta); la solicitud, mientras valga alguno (valid_until, el más lejano). Lo contestado antes de guardar esa
+   fecha vale lo que la solicitud. PRECIO_VALE, con alias t: este precio, por su fecha. QUEDA_PRECIO, con alias r: la solicitud tiene todavía alguno. */
+export const PRECIO_VALE = `coalesce((t.reply->>'hasta')::timestamptz > now(), true)`;
+export const QUEDA_PRECIO = `(coalesce(r.valid_until > now(), false) and not coalesce((select bool_and(coalesce((q.reply->>'hasta')::timestamptz <= now(), false)) from request_targets q
+  where q.request_id = r.id and q.status in ('rng', 'see', 'ten', 'con')), false))`;
 /* «Destino vivo» de una solicitud (C-2a, 19 dic), en UN solo lugar: lo leen el detalle y la lista «Respondidas» del panel (lib/solicitudes.ts), el
    cierre del equipo (app/admin/acciones-cotizaciones.ts) y las fotos de la solicitud (aquí). Con alias t = request_targets y r = service_requests.
    Vivo es: el aviso sin responder dentro de su plazo (respond_by); la respuesta de una cotización o un pre-estimado («rng», «hay que verlo») mientras
-   su precio vale (valid_until); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
+   su precio vale (valid_until de la solicitud y PRECIO_VALE, el suyo); la de una pieza («ten», «con») mientras vale su precio (reply.hasta); y el elegido (su cita, su apartado o la
    urgencia que tomó) mientras ese trabajo no se rechazó, canceló ni venció sin respuesta (S-103): lo leen también las urgencias y los avisos guardados
    (lib/solicitud-cerrada.ts). Con esa misma condición salen lo de la persona, su placa y su VIN, y sus fotos. */
 export const DESTINO_VIVO = `((t.status = 'sent' and r.status in ('sent', 'answered') and r.respond_by > now())
-  or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now())
+  or (t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${PRECIO_VALE})
   or (t.status in ('ten', 'con') and r.status = 'answered' and (t.reply->>'hasta')::timestamptz > now())
   or (t.status in ('used', 'taken') and not exists (select 1 from operations ov where ov.id = r.operation_id
        and (ov.status in ('declined', 'cancelled') or (ov.status = 'expired' and ov.status_detail is distinct from 'sinmarcar')))))`;
@@ -149,8 +154,9 @@ const LADOS = `
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
-    union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id
+    union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)
     union all select null::uuid, case when ${FOTO_LUGAR} then t.business_id end, t.fell_op from m join request_targets t on m.owner_kind = 'user' and t.reply_photo = m.id
+    union all select o.user_id, o.business_id, o.id from m join operations o on m.owner_kind = 'user' and o.details ? 'ausencia' and o.details #>> '{ausencia,foto}' = m.id::text
     union all select r.user_id, null::text, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid
     union all select null::uuid, t.business_id, r.operation_id from m join service_requests r on m.owner_kind = 'request' and r.id = m.nid join request_targets t on t.request_id = r.id
       where ${DESTINO_VIVO})`;

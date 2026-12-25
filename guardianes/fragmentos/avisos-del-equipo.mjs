@@ -23,7 +23,9 @@ export function avisosDelEquipo({ existsSync, falla, sinComent, archivos, readFi
   const ultima = (re) => { let r = ["", ""]; for (const f of migs) { const t = sql(f), m = [...t.matchAll(re)].pop(); if (m) r = [f, t.slice(m.index, t.indexOf("$$;", m.index) + 3)]; } return r; };
   const [fe, eq] = ultima(/create or replace function avisos_equipo\(/g), [fv, vi] = ultima(/create or replace function aviso_vive\(/g);
   if (!eq || !vi) return falla(G, `${MIG}1242_avisos_del_equipo.sql`, 0, "falta avisos_equipo o aviso_vive");
-  pide(eq, fe, [["from equipo_hoy q cross join t where q.business_id = p_negocio", "avisos_equipo: el equipo de hoy (equipo_hoy), de ese negocio"],
+  pide(eq, fe, [[/from \(select member_id, business_id, user_id, kind, partes, true as viva from equipo_hoy union all select .*?\) q cross join t where q\.business_id = p_negocio/, "avisos_equipo: el equipo de hoy (equipo_hoy), de ese negocio"],
+    [/array\['all'\]::text\[\], false from business_members m join businesses b on b\.id = m\.business_id join users u on u\.id = m\.user_id where m\.kind = 'owner' and m\.status = 'active' and m\.leaving is null and m\.panel_off_at is null and b\.status <> 'merged' and cuenta_estado\(u\.status, u\.status_until\) = 'suspended'\) q/, "avisos_equipo: lo del dueño con la cuenta suspendida se guarda, y solo lo suyo"],
+    ["bool_or(e.asignada and e.puede and e.viva)", "avisos_equipo: si quien lo lleva es el dueño y está suspendido, lo atienden los demás"],
     ["q.kind = 'owner' or (t.biz_parte is not null and q.partes && array['all', t.biz_parte]) as puede", "avisos_equipo: la dueña, o quien tiene la parte; sin parte, solo la dueña"],
     ["where e.puede and (e.duena or e.asignada or (e.kind <> 'renter' and not (e.suyo and s.hay)))", "avisos_equipo: lo que lleva alguien, a esa persona y a la dueña; quien renta, solo lo suyo"],
     ["p.member_id = e.member_id and p.pref = e.pref and p.off", "avisos_equipo: lo que apagó ESA persona no le llega, y solo a ella"]]);

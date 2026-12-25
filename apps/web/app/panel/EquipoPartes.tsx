@@ -3,7 +3,7 @@
    al invitar (dentro de la invitación) y en la ficha de cada persona (?det=per:…). Solo compone bloques del panel; quién puede dar qué lo decide el servidor (acciones-equipo.ts). */
 import { primerNombre } from "@/lib/nombre";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
-import { cubre, dichas, esParte, partesDelNegocio, sinRepetir, puestoDe, puestos, soloProfesional, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
+import { cubre, DE_RENTA, dichas, esParte, partesDelNegocio, sinRepetir, puestoDe, puestos, soloProfesional, type Negocio2, type ParteDicha } from "@/lib/equipo-partes";
 import { fechaEn } from "@/lib/zona";
 import { equipoPermisos } from "./acciones-equipo";
 import type { Ctx, Sec } from "./Panel";
@@ -33,7 +33,7 @@ export function resumenPartes(c: Ctx, partes: readonly string[], dicho = false):
 
 /* `partes: null` = todavía nadie eligió: solo los puestos (al invitar, y con quien entró sin que se dijera). */
 export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | null; set: (p: string[]) => void; renta?: boolean }): Bloque[] {
-  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2).filter((p) => (p.k !== "own" || !o0.renta) && (p.k !== "pac" || o.partes.includes("ord"))), actual = elige ? null : puestoDe(o.partes, n, E2);
+  const { E2 } = c, o = { ...o0, partes: o0.partes ?? [] }, elige = o0.partes === null, n = negocioDe(c), Fn = o.nombre || E2("Esta persona", "This person"), hay = partesDelNegocio(n, E2).filter((p) => (!o0.renta || DE_RENTA.has(p.k)) && (p.k !== "pac" || o.partes.includes("ord"))), actual = elige ? null : puestoDe(o.partes, n, E2);
   // «Mis citas» y «Hoy y pedidos» se reemplazan: la segunda ya las abre todas.
   const pon = (k: string) => o.set(sinRepetir((o.partes.includes(k) ? o.partes.filter((x) => x !== k) : [...o.partes.filter((x) => !(k === "ord" && x === "own") && !(k === "own" && x === "ord")), k]).filter(esParte)));
   const fila = (p: ParteDicha): Fila => {
@@ -42,14 +42,14 @@ export function partesBloques(c: Ctx, o0: { nombre: string; partes: string[] | n
   };
   const out: Bloque[] = [
     { type: "chips", k: E2("PUESTO", "ROLE"), help: elige ? E2("ELIGE UNO", "PICK ONE") : actual ? E2("LO PUEDES AJUSTAR ABAJO", "ADJUST IT BELOW") : E2("A TU MANERA", "YOUR OWN MIX"),
-      items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k) && (k !== "own" || !o0.renta))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set(sinRepetir([...p.partes, ...o.partes.filter(esParte).filter((k) => !puedeDar(c, k))])) })) },
+      items: puestos(n, E2).filter((p) => p.partes.every((k) => puedeDar(c, k) && (!o0.renta || DE_RENTA.has(k)))).map((p) => ({ l: p.l, v: actual?.k === p.k ? "selected" : "filter", onClick: () => o.set(sinRepetir([...p.partes, ...o.partes.filter(esParte).filter((k) => !puedeDar(c, k))])) })) },
   ];
   if (elige) return out;
   if (n.reservado && soloProfesional(o.partes)) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Solo con «Hoy y pedidos» no se puede guardar: ${Fn} vería las citas de los clientes de todos. Si atiende citas, dale «Mis citas».`, `You cannot save only “Today and orders”: ${Fn} would see everyone’s client appointments. If they take bookings, give them “My bookings”.`) });
   if (actual?.nota) out.push({ type: "note", tone: "info", t: actual.nota });
   out.push({ type: "rows", k: E2("QUÉ PUEDE ABRIR", "WHAT THEY CAN OPEN"), items: hay.filter((p) => !p.aparte).map(fila) });
-  if (o.renta && o.partes.includes("ord")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} renta su espacio, pero con «Hoy y pedidos» ve las citas y los clientes de todo tu negocio, no solo los suyos.`, `${Fn} rents a space, but with “Today and orders” they see appointments and clients for your whole business, not only their own.`) });
-  out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
+  if (o.renta) out.push({ type: "note", tone: "info", icon: "lock", t: E2(`${Fn} renta su espacio: abre solo sus citas y sus clientes. Lo que cobra llega a su cuenta, no a la tuya.`, `${Fn} rents a space: they open only their own bookings and clients. What they charge goes to their account, not yours.`) });
+  if (hay.some((p) => p.aparte)) out.push({ type: "rows", k: E2("APARTE · DALO SOLO A QUIEN MÁS CONFÍAS", "SEPARATE · ONLY FOR THOSE YOU TRUST MOST"), items: hay.filter((p) => p.aparte).map(fila) });
   if (o.partes.includes("pay")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a ver tu dinero y puede cambiar tu plan. La cuenta del banco la cambia solo el dueño.`, `${Fn} will see your money and can change your plan. Only the owner can change the bank account.`) });
   if (o.partes.includes("team")) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${Fn} va a poder invitar y quitar gente de tu equipo. A ti nadie te puede quitar.`, `${Fn} will be able to invite and remove people. Nobody can remove you.`) });
   const no = hay.filter((p) => !o.partes.includes(p.k)).map((p) => p.l), abreL = dichas(o.partes, E2);

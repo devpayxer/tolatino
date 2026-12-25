@@ -103,6 +103,8 @@ export function mensajeDetalle(c: Ctx): Sec {
       };
     }) },
   ];
+  const dia = (es: boolean) => new Date(x.borra!).toLocaleDateString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "long" });
+  if (x.borra) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Lleva casi un año sin mensajes: se borra el ${dia(true)}, si nadie escribe antes. Los mensajes con un consultorio se guardan 12 meses desde el último.`, `It has had no messages for almost a year: it will be deleted on ${dia(false)}, unless someone writes first. Messages with a health office are kept for 12 months after the last one.`) });
   if (x.bloqueado) out.push({ type: "note", tone: "warn", icon: "ban", t: E2("Bloqueaste a esta persona: no te puede escribir.", "You blocked this person: they cannot write to you."), cta: E2("Desbloquear", "Unblock"), onCta: () => c.run(() => mensajeBloquear(d.id, x.id, false), E2("Desbloqueado.", "Unblocked.")) });
   out.push(
     { type: "chips", k: E2("RESPUESTAS RÁPIDAS", "QUICK REPLIES"), items: [E2("Sí, claro.", "Yes, of course."), E2("Te confirmo en un rato.", "I will confirm shortly."), E2("Gracias por escribir.", "Thanks for writing.")].map((q) => ({ l: q, v: "filter", onClick: () => F.set({ txt: q }) })) },

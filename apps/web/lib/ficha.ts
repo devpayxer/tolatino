@@ -157,14 +157,11 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
   const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
   if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
-  const varias = [dl, pk, di].filter(Boolean).length > 1; // KP · con más de una forma, las cortas: «Recoger o comer aquí» (en el teléfono chico, dos líneas)
-  const modos = [dl ? "delivery" : null, pk ? L(varias ? "recoger" : "para recoger", "pickup") : null, di ? L(varias ? "comer aquí" : "para comer aquí", "dine-in") : null].filter(Boolean) as string[];
-  const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
+  const modosTxt = modosFrase(dl, pk, di, lang);
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
     : prox.abre ? (prox.dias === 0 ? L(`Abre a las ${hora12(prox.abre)}`, `Opens at ${hora12(prox.abre)}`) : prox.dias === 1 ? L(`Abre mañana a las ${hora12(prox.abre)}`, `Opens tomorrow at ${hora12(prox.abre)}`) : L(`Abre el ${DIA_LARGO("es")[(b.dow + prox.dias) % 7]!.toLowerCase()} a las ${hora12(prox.abre)}`, `Opens ${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.charAt(0)}${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.slice(1).toLowerCase()} at ${hora12(prox.abre)}`))
     : L("Cerrado", "Closed");
-  const modosTxt = ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
   const hoyCard = {
     ...({ modos: modosTxt } as { modos?: string }), // A-2 · para volver a decir el pago cuando el negocio cobra con tarjeta (hoyConTarjeta)
     ...({ ofrece: { dl, pk, di } } as { ofrece?: { dl: boolean; pk: boolean; di: boolean } }), // C-1 · lo que dice ofrecer, para hoySinPedidos cuando no se puede pedir en la app
@@ -199,6 +196,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
       dateLabel: `${L("HOY", "TODAY")} · ${hoyCorto}`, status: b.open ? L("Abierto", "Open") : L("Cerrado", "Closed"),
       nextLabel: prox.minutos == null ? "" : b.open ? L("Cierra en", "Closes in") : L("Abre en", "Opens in") },
     semana,
+    estadoUS: b.estado,
     direccion: enCasa ? null : b.address?.replace(/, ([A-Z][a-z]+) PA$/, ", $1, PA") ?? null,
     zona: enCasa && b.radius ? L(`Va a domicilio hasta ${b.radius} mi`, `Comes to you up to ${b.radius} mi`) : null,
     direccionMeta: `${b.mi ?? "—"} MI · ${b.ciudad.toUpperCase()}, ${b.estado}`,
@@ -223,6 +221,22 @@ function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang:
   return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
 }
 
+/* «Delivery, recoger o comer aquí. »: cómo atiende, en una frase. KP · Con más de una forma, las cortas: «Recoger o comer aquí» (en el teléfono chico, dos líneas). */
+function modosFrase(dl: boolean, pk: boolean, di: boolean, lang: Lang): string {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), varias = [dl, pk, di].filter(Boolean).length > 1;
+  const modos = [dl ? "delivery" : null, pk ? L(varias ? "recoger" : "para recoger", "pickup") : null, di ? L(varias ? "comer aquí" : "para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
+  return ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
+}
+/* COM-33 · Se pide en la app, pero no todo lo que el negocio dice ofrecer (p. ej. delivery sin forma de cobrarlo): la frase dice solo lo que el menú deja pedir, y sin el costo de un envío que no hay. */
+export function hoyLoQueSePide<H extends { sub: string; modos?: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, puede: { dl: boolean; pk: boolean }, lang: Lang): H {
+  const o = hoy.ofrece;
+  if (!o || !((o.dl && !puede.dl) || (o.pk && !puede.pk))) return hoy;
+  const L = (a: string, b: string) => (lang === "es" ? a : b), n = { dl: o.dl && puede.dl, pk: o.pk && puede.pk, di: o.di }, modos = modosFrase(n.dl, n.pk, n.di, lang);
+  const quita = [...(n.dl ? [] : ["DELIVERY", L("ENVÍO", "FEE")]), ...(n.pk ? [] : [L("RECOGER", "PICKUP")])], cols = hoy.cols.filter((c) => !quita.includes(c.k));
+  return { ...hoy, modos, ofrece: n, sub: `${modos}${hoy.sub.slice((hoy.modos ?? "").length)}`, cols: cols.some((c) => c.k !== L("PAGO", "PAYMENT")) ? cols : [] };
+}
+
 /* A-2 · La tarjeta de HOY no dice «en el local» si el negocio cobra con tarjeta en la app. La página lo sabe con lo que ya cargó (menú, mercado o
    tienda). otra: con qué más se paga (efectivo «siempre», solo al «recoger» o solo en la «entrega»; «local» = se paga en la caja de la tienda; null = solo tarjeta). */
 export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k: string; v: string }[] }>(hoy: H, otra: "siempre" | "recoger" | "entrega" | "local" | null, lang: Lang): H {
@@ -236,17 +250,19 @@ export function hoyConTarjeta<H extends { sub: string; modos?: string; cols: { k
 }
 
 /* C-1 · Ofrece delivery o recoger pero NO puede recibir pedidos en la app (sin el módulo, sin forma de cobro o sin pedidos Free este mes): la tarjeta de HOY
-   lo dice («pide llamando») y no promete costo de envío. Si no ofrece ninguna de las dos, la tarjeta queda como estaba. */
-export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang): H {
-  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl = false, pk = false, di = false } = hoy.ofrece ?? {};
-  if (!dl && !pk) return hoy;
+   lo dice («pide llamando») y no promete costo de envío, tampoco dentro del texto que escribió el negocio («en 45 min · envío hoy $4.99»). Si no ofrece ninguna
+   de las dos, la tarjeta queda como estaba. sinEnvio: un mercado Gratis con el mes lleno tampoco ofrece el envío. */
+export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, conTelefono: boolean, lang: Lang, sinEnvio = false): H {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), { dl: dl0 = false, pk = false, di = false } = hoy.ofrece ?? {}, dl = dl0 && !sinEnvio;
+  if (!dl0 && !pk) return hoy;
   const que = dl && pk ? L("Delivery o recoger", "Delivery or pickup") : dl ? "Delivery" : L("Recoger", "Pickup");
   const como = conTelefono ? L("pide llamando", "call to order") : L("pide en el local", "order in store");
-  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT"));
+  const cols = hoy.cols.filter((c) => c.k !== L("ENVÍO", "FEE") && c.k !== L("PAGO", "PAYMENT") && !(sinEnvio && c.k === "DELIVERY"))
+    .map((c) => ({ ...c, v: c.v.split(" · ").filter((x) => !/env[ií]o|delivery|\$/i.test(x)).join(" · ") })).filter((c) => c.v);
   const local = L("EN EL LOCAL", "DINE-IN");
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
   if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
-  return { ...hoy, sub: `${que}: ${como}. ${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
+  return { ...hoy, sub: `${dl || pk ? `${que}: ${como}. ` : ""}${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */

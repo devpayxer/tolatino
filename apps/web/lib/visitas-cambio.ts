@@ -2,13 +2,14 @@ import "server-only";
 import { db } from "./db";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, type Ctx, type Hueco, type Persona, type Q } from "./citas";
 import { vencerCitas } from "./citas-flujo";
+import { filtroHoy, licenciados } from "./citas-salud";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { moverHora, propuestaAbierta, YA_HAY_PROPUESTA } from "./citas-salidas";
 import { armarDias, DIAS_V, franjas, puedeVisita, type HorasVisita } from "./visitas";
 import { EN, noCabeMover, PLAZO_CAMBIO } from "./plazo-negocio";
 import { cambioTarde, noCambia, noCambiaTxt, type NoCambia } from "./cambio-cita";
 
-/* 22 dic · Cambiar la hora de una cita de Auto o Hogar ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
+/* 22 dic · Cambiar la hora de una cita de Auto, Hogar o Doctores (DO-3, S8) ya hecha, con las mismas reglas que Belleza (lib/citas.ts enviarCita con `cambiar`):
    · pendiente = la misma solicitud con la hora nueva (y su plazo para responder empieza otra vez);
    · confirmada = el negocio acepta o no (citas-flujo › citaCambio) y mientras tanto la hora de antes sigue guardada; si el negocio confirma al instante, cambia ya;
    · una sola petición abierta por cita; su propia hora no cuenta como ocupada; la misma persona del equipo.
@@ -21,7 +22,7 @@ const no = (es: string, en: string, x: { hora?: true } = {}): ResCambio => ({ ok
 const NUM = /^C-\d{1,10}$/, NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const YA = no("Esa cita ya no se puede cambiar desde aquí.", "That booking can no longer be changed here.");
 
-/* La cita SUYA, de ese negocio y de Auto o Hogar. `bloquear`: con la fila tomada (for update), dentro de la transacción que la cambia. */
+/* La cita SUYA, de ese negocio y de Auto, Hogar o Doctores. `bloquear`: con la fila tomada (for update), dentro de la transacción que la cambia. */
 async function suya(c: Q, userId: string, negocio: string, numero: string, bloquear: boolean): Promise<Fila | null> {
   // nosemgrep: tolatino-sql-con-texto-interpolado — lo único que se interpola es « for update of o», fijo aquí; los datos van en $1…$3
   return (await c.query<Fila>(
@@ -31,20 +32,22 @@ async function suya(c: Q, userId: string, negocio: string, numero: string, bloqu
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.mode = 'tr') as dos,
             exists (select 1 from service_requests r where r.number = o.details #>> '{pre,num}' and r.user_id = o.user_id and r.form ? 'flota') as flota
        from operations o join cities ci on ci.id = o.city_id
-      where o.number = $1 and o.user_id = $2 and o.business_id = $3 and o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar')${bloquear ? " for update of o" : ""}`, [numero, userId, negocio])).rows[0] ?? null;
+      where o.number = $1 and o.user_id = $2 and o.business_id = $3 and o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar', 'salud')${bloquear ? " for update of o" : ""}`, [numero, userId, negocio])).rows[0] ?? null;
 }
 const porque = (o: Fila): NoCambia | null => noCambia(o.det, { dos: o.dos, flota: o.flota });
 const aDom = (o: Fila) => o.det.rubro === "hogar" || o.det.dom === true;
 
 /* El negocio de esa cita puede mover horas y la persona que la tiene sigue recibiendo. El tope del mes de Free no cuenta: la cita ya se contó al reservarla. */
 async function agenda(c: Q, o: Fila): Promise<{ ok: true; x: Ctx; per: Persona; libres: (k: number) => Hueco[] } | { ok: false; msg: Bi }> {
-  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
+  const x = await contexto(c, o.biz, ["NEG-AUTO", "NEG-HOGAR", "NEG-SALUD"], { loAceptado: o.status === "confirmed" }); // Decisión DE · lo aceptado se termina
   const off = x ? await puedeVisita(c, x) : "apagado";
   if (!x || (off && off !== "tope")) return { ok: false, msg: { es: "Este negocio no cambia citas en línea por ahora. Llama o escríbele.", en: "This business is not changing bookings online right now. Call or message them." } };
-  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe);
+  // Doctores · la misma regla que al pedirla (citas-salud › preparar): si el consultorio trabaja con personas con licencia, quien tiene la cita tiene que conservar la suya.
+  const salud = o.det.rubro === "salud", lic = salud ? await licenciados(c, o.biz) : null;
+  const per = (await gente(c, x)).find((p) => p.id === o.mid && p.recibe && (!lic?.size || lic.has(p.id)));
   if (!per) return { ok: false, msg: { es: `Quien tiene tu cita ya no recibe citas en línea. Llama o escríbele a ${x.name} para cambiarla.`, en: `Whoever has your booking no longer takes online bookings. Call or message ${x.name} to change it.` } };
   const occ = await ocupadas(c, x, o.id), dom = aDom(o);
-  return { ok: true, x, per, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ); return dom ? franjas(h) : h; } };
+  return { ok: true, x, per, libres: (k) => { const h = huecos(x, [per], k, o.dur, o.buf, occ); return dom ? franjas(h) : salud ? h.filter(filtroHoy(x, k, o.det.tele === true)) : h; } };
 }
 
 export type HorasCambio = (Pick<HorasVisita, "dias" | "sl" | "sig"> & { auto: boolean }) | { no: Bi };

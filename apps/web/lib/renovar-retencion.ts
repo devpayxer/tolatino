@@ -136,6 +136,12 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
   return { resultado: resultado ?? v?.resultado ?? null, quedo };
 }
 
+/* Seguridad · S-86 · ¿La renta ya fijó lo que se cobra del depósito (rentas › fijarCierre)? Se toma la renta primero (el orden de anotar y de fijarCierre: renta, renovación, pagos): la
+   renovación y la captura no se cruzan. Con el cierre fijado se cobra la retención vieja, y la nueva, si salió, se suelta. */
+async function cierreFijado(c: import("pg").PoolClient, x: Renovar): Promise<boolean> {
+  return !!x.renta && !!(await c.query<{ fijo: boolean }>(`select settle_cents is not null as fijo from rentals where id = $1::bigint for update`, [x.renta])).rows[0]?.fijo;
+}
+
 /* La nueva quedó retenida: en UNA transacción, una vez, la nueva se anota (y la renovación queda hecha); después se suelta la vieja en Stripe.
    Si la vieja ya no estaba retenida (la renta volvió o la cita se cerró mientras tanto), la nueva no hace falta: se suelta (dropped).
    26 nov (LAUNCH «el dinero dice lo que pasó» (i), Opus) · La vieja ya NO se marca 'released' en esta transacción (antes de que Stripe la suelte): el libro
@@ -145,10 +151,11 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
 async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: string | null; l4: string | null; pm?: string | null }, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
+    const fijo = await cierreFijado(c, x);
     const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals where id = $1::bigint and status = 'pending' for update`, [id])).rows[0];
     if (!f) return null;
     const v = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' for update`, [x.pago]);
-    if (!v.rowCount) {
+    if (!v.rowCount || fijo) {
       await c.query(`update hold_renewals set status = 'dropped', stripe_pi = $2, last_error = 'ya_no_hacia_falta' where id = $1::bigint and status = 'pending'`, [id, r.pi]);
       if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "hold_renewals", id, f.ciudad, { estado: "soltada: la retención vieja ya no estaba retenida", pi: r.pi });
       return "soltada" as const;
@@ -194,6 +201,8 @@ async function soltarVieja(v: Vieja, por: Bi, primera = true): Promise<Suelta> {
 async function cerrarSin(x: Renovar, id: string, m: Motivo, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
+    // S-86 · Con el cierre de la renta fijado, la vieja se está cobrando: no se suelta. La renovación se cierra sola cuando la vieja deje de estar retenida (barrerRenovaciones).
+    if ((await cierreFijado(c, x)) && (await c.query(`select 1 from payments where id = $1::bigint and status = 'held'`, [x.pago])).rowCount) return null;
     const f = (await c.query<{ ciudad: string | null }>(`update hold_renewals set status = 'failed', last_error = coalesce($2, last_error) where id = $1::bigint and status = 'pending' returning city_id as ciudad`,
       [id, m === "banco" ? (porConsulta ? "consulta_fallido" : null) : m])).rows[0];
     if (!f) return null;

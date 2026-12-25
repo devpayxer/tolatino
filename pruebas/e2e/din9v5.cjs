@@ -76,7 +76,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     for (const N of [N1, N2, N3]) {
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, N.tel); await m.goto(B + `/noche/${N.num}`);
-      const r = await accion(m, 'nocheAccion', [N.num, 'cancelar']);
+      const r = await accion(m, 'nocheAccion', [N.num, 'cancelar', N === N3 ? 2500 : 0]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by from operations where number = '${N.num}'`) === 'cancelled|user', `${N.num}: el cliente canceló`);
       await m.context().close();
     }
@@ -214,7 +214,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     await entrarComo(ma, UA.tel); await ma.goto(B + `/apartado/${AN}`);
     await ma.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
     await ma.getByRole('button', { name: 'Sí, cancelar' }).first().click();
-    await ma.getByText("Listo. No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta: la seguimos soltando sola y el equipo de To'Latino ya tiene el aviso.").first().waitFor();
+    await ma.getByText("Listo: apartado cancelado. No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta: la seguimos soltando sola y el equipo de To'Latino ya tiene el aviso.").first().waitFor();
     ok(sql(`select status from operations where number = '${AN}'`) === 'cancelled' && pago(AN) === 'held|0' && holdStuck(AN) === '1', `${AN}: cancelado, la retención sigue en la tarjeta (${pago(AN)}) y UNA alerta hold_stuck`);
     await ma.getByText('No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta').first().waitFor();
     const ta = await texto(ma);

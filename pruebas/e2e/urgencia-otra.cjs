@@ -1,7 +1,7 @@
 // 24 dic · Urgencias que se caen (Hogar y Auto): si el negocio cancela, la MISMA solicitud sale sola a los demás en el momento y sin él; si no llega a su hora prometida + 15, se pregunta y
 // «Buscar a otro» hace lo mismo; si cancela la persona, no se vuelve a mandar; si no queda nadie, se dice y se dan los teléfonos. Quien la dejó pierde la dirección, cómo entrar, el destino y
 // el teléfono. No hay dinero en la app. Con la ciudad cerca de medianoche y a las 3 AM. Lo que se sirve y lo que queda en la base; nada de textos sueltos.
-const { sql, ok, TXT, RUBROS, montar, cuantas } = require('../lib/urgencia-base.cjs');
+const { B, sql, ok, TXT, RUBROS, montar, cuantas } = require('../lib/urgencia-base.cjs');
 const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
 (async () => {
   const X = await montar(), zona = (id) => sql(`select timezone from cities where id = '${id}'`), HZL = zona('hzl');
@@ -85,6 +85,9 @@ const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
     { const R = RUBROS.auto, eta = sql(`select coalesce(emergency_eta_min::text, 'null') from trade_settings where business_id = '${R.a}'`);
       try { sql(`update cities set timezone = '${aLas(23)}' where id = 'hzl'; update trade_settings set emergency_eta_min = 90 where business_id = '${R.a}'`); const e = await X.pedir('auto'), c = await X.tomada(R.a, e);
         ok(sql(`select ((arrive_by at time zone z.timezone)::date > (scheduled_at at time zone z.timezone)::date)::text from operations o join cities z on z.id = o.city_id where number = '${c}'`) === 'true', 'aceptada pasadas las 11 PM, promete para el día siguiente');
+        const fin = sql(`select to_char(o.arrive_by at time zone z.timezone, 'FMHH12:MI AM') from operations o join cities z on z.id = o.city_id where number = '${c}'`), lee = async (p, u) => { await p.goto(B + u, { waitUntil: 'networkidle' }); return (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' '); };
+        const suya = await lee(X.cl, `/cita/${c}`), delTaller = await lee(X.eq, `/panel/${R.a}/hoy?det=cita:${c}`);
+        ok(suya.includes(`– ${fin}`) && delTaller.includes(`– ${fin}`) && !/11:59 PM/.test(suya + delTaller), `la persona y el taller leen la misma hora de llegada, la prometida (${fin}), no 11:59 PM`);
         ok((await X.cita(c, 'nollego')).ok === false, 'y no se da por tarde al cambiar el día'); await X.cita(c, 'cancelar'); X.limpiar();
         sql(`update cities set timezone = '${aLas(3)}' where id = 'hzl'`); const e3 = await X.pedir('auto'), c3 = await X.tomada(R.a, e3); await X.suelta(R.a, c3);
         ok(sql(`select count(*) from notifications where ref_id in ('${e3}', '${c3}') and tpl in ('biz_em', 'em_ok', 'em_otra') and (push_status = 'silencio' or sms_status = 'silencio')`) === '0' && X.avisosMios('em_otra', e3) === 1, 'a las 3 AM los avisos de la urgencia no se callan');

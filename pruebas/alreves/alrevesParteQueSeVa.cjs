@@ -21,7 +21,7 @@ const casos = [
   [G, M, 'negocio_recibe(p_negocio text) returns boolean language sql stable security definer', 'negocio_recibe(p_negocio text) returns boolean language sql stable'],
   [G, M, 'puerta_sigue(bigint), operations_partes() from public', 'puerta_sigue(bigint) from public'],
   // La puerta.
-  [G, archivoUltimaFn('puerta_puede'), "where d.id = fid and puerta_sigue(d.id) and", "where d.id = fid and"],
+  [G, archivoUltimaFn('puerta_puede'), "puerta_sigue(d.id) and", ""],
   [G, M, "b.status not in ('draft', 'merged')\n       and (", "b.status not in ('draft', 'merged')\n       or ("],
   [G, L + 'puerta.ts', "where puerta_sigue(d.id) and", "where b.status = 'active' and"],
   // Un cobro nuevo que no pregunta; uno de lo aceptado que sí; responder sí sin saber.
@@ -137,7 +137,9 @@ const casos = [
   // El depósito de un negocio que se fue, por motor.
   [G, L + 'citas-salidas.ts', '(!o.ido && vaAlCliente(o.det)', '(vaAlCliente(o.det)'],
   [G, L + 'citas-salidas.ts', 'o.ido ? "a_tiempo"', 'false ? "a_tiempo"'],
-  ...['fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  ...['fiestas-reservas', 'noche-reservas', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  [G, L + 'viajes-salidas.ts', 'o.se_fue ? "sin_servicio" : vencio', 'vencio'],
+  [G, L + 'viajes.ts', ' || s.razon === "sin_servicio"))) {', '))) {'],
   // El plan de quien pide borrarse; la visita que nadie marcó: sin releer, sin plazo, lo empezado, otra llave, una visita gratis, cerrada como hecha.
   [G, PV, 'if (mia.ok && s.st === "paused" && !s.razon) return null;', ''],
   [G, L + 'planes.ts', "s.status <> 'cancelled' and s.pause_reason is distinct from 'cuenta'", "s.status = 'active'"],

@@ -24,6 +24,14 @@ export function dineroDeLaSilla({ readFileSync, existsSync, falla, sinComent }) 
   for (const x of ["cobrosPanel(d.id, acc.yo.id)", "citasVivas(d.id, acc.yo.id)", ": null, acc.yo.id) : undefined, f: fC, q,"]) pide(pg, PG, x, "la página dice quién mira (la sesión, nunca la pantalla)");
   const cb = sinComent(CB);
   pide(cb, CB, 'appointment: { t: ["Cita", "Booking"], det: "cita" }', "la fila de una cita en Cobros abre la cita"); pide(cb, CB, "p.silla && !p.silla.mia ?", "la fila de Cobros dice de quién es el depósito");
+  // (2b) S-118 · La ficha de dinero del Super Admin y el archivo del negocio: tampoco suman lo de las sillas, y dicen de quién es.
+  const AD = `${L}/admin-dinero.ts`, EX = `${L}/datos/exportar.ts`, ad = de(AD, "datosDinero"), ex = sinComent(EX);
+  pide(ad, AD, "created_at > now() - interval '90 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}`", "Super Admin › Dinero: lo cobrado en 90 días suma lo de las sillas");
+  pide(ad, AD, "p.captured_at > now() - interval '50 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "Super Admin › Dinero: los pagos semanales al banco suman lo de las sillas");
+  pide(ad, AD, "case when ${EN_SILLA(\"o\", \"m\")} then coalesce(m.display_name, '—') end as silla", "Super Admin › Dinero: la lista de cobros no dice cuál es de una silla");
+  pide(ex, EX, "where p.business_id = $1 and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "el archivo del negocio lleva entre sus cobros los de las sillas");
+  pide(ex, EX, "filter (where (${EN_SILLA(\"o\", \"m\")}) is not true))::int as total_cents", "el archivo del negocio suma en sus clientes lo que cobró una silla");
+  pide(ex, EX, "end as cobra_quien_renta_silla", "el archivo del negocio no dice qué citas cobra quien renta una silla");
   // (3)
   const c = sinComent(CP), t = sinComent(CT);
   if ((c.match(/SILLA_VISTA\("o", "m", `\$\$\{n\}`\)/g) ?? []).length !== 1 || (c.match(/\$\{COLS\(\d\)\}/g) ?? []).length !== 3) falla(G, CP, 0, "las tres lecturas de citas traen de quién es el depósito");
@@ -31,7 +39,7 @@ export function dineroDeLaSilla({ readFileSync, existsSync, falla, sinComent }) 
   pide(t, CT, "const deOtra = (x: FilaCita): string | null => (x.silla && !x.silla.mia ? x.silla.nombre : null);", "de quién es, según el servidor");
   pide(t, CT, "...notaSilla(c, x),", "el detalle dice quién tiene el depósito");
   for (const l of t.split("\n")) if (/deposit stays with you/.test(l) && !/deOtra\(x\) \? /.test(l)) falla(G, CT, 0, "«se queda contigo» solo sale si el depósito es de quien lee");
-  if ((t.match(/ya está pagado\)/g) ?? []).length !== 3) falla(G, CT, 0, "«el depósito ya está pagado» pasa por depPagado (fuera de Auto y Hogar, que no rentan sillas)");
+  if ((t.match(/ya está pagado\)/g) ?? []).length !== 1) falla(G, CT, 0, "«el depósito ya está pagado» pasa por depPagado, en todos los rubros");
   // (4)
   const a = de(DI, "avisarDeCita");
   pide(a, DI, '${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla', "el aviso de una disputa pregunta de quién es el dinero y si es delicado, con las reglas de la casa");

@@ -14,7 +14,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type Cuentas = Record<string, number>;
 type Estado = { partes: string[]; esperan: Cuentas; caido: boolean; fin: boolean; pide: boolean; audio: "ok" | "bloqueado" | "no" };
 const VACIO: Estado = { partes: [], esperan: {}, caido: false, fin: false, pide: false, audio: "bloqueado" };
-const CADA_SONIDO = 5000, RESPALDO = 15_000, MUDA = 45_000;
+const CADA_SONIDO = 5000, RESPALDO = 15_000, MUDA = 45_000, SIN_RESPUESTA = 12_000;
 const LLAVE = "tl-panel-sonido"; // por aparato
 const suma = (c: Cuentas) => Object.values(c).reduce((a, b) => a + b, 0);
 const aLaVista = () => document.visibilityState === "visible";
@@ -83,15 +83,19 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
 
   /* ── La conexión ── */
   function morir() { parar(); poner({ fin: true }); }
+  /* Lo dice y empieza a refrescar cada 15 s, sin tocar la conexión. */
+  function avisarCaida() {
+    if (!respaldo) respaldo = setInterval(() => { if (aLaVista()) refrescar(T.router); }, RESPALDO + Math.random() * 3000);
+    poner({ caido: true });
+  }
   function caer(en = RESPALDO) {
     if (parado) return;
     en += Math.random() * 5000; // si se cayó el servidor, no vuelven todos los paneles a la vez
     ctl?.abort(); ctl = null;
-    if (!respaldo) respaldo = setInterval(() => { if (aLaVista()) refrescar(T.router); }, RESPALDO + Math.random() * 3000);
     if (reintento) clearTimeout(reintento);
     const otra = () => { if (aLaVista()) void conectar(); else reintento = setTimeout(otra, RESPALDO); };
     reintento = setTimeout(otra, en);
-    poner({ caido: true });
+    avisarCaida();
   }
   function llego(ev: string, d: { partes?: string[]; esperan?: Cuentas; calla?: Cuentas; solos?: Cuentas }) {
     if (ev === "apagada") { morir(); return; }
@@ -114,6 +118,9 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
     const a = ctl = new AbortController();
     visto = Date.now();
     let listo = false;
+    // Una red que ni contesta ni falla dejaba el panel callado para siempre: si a los 12 s no llegó «listo», se dice y empieza el respaldo. La conexión no se corta:
+    // en un teléfono lento todavía puede llegar, y «listo» quita el aviso. Si no llega, `vigila` la abre otra vez.
+    const tope = setTimeout(() => { if (a === ctl && !listo && !parado) avisarCaida(); }, SIN_RESPUESTA);
     try {
       const r = await fetch(`/api/panel/vivo?negocio=${encodeURIComponent(negocio)}`, { signal: a.signal, cache: "no-store", headers: { accept: "text/event-stream" } });
       if (a !== ctl) return;
@@ -138,7 +145,7 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
       }
       // Se acabó su tiempo (10 min): otra vez, sin decir nada. Si no llegó ni «listo», es una caída.
       if (listo) reintento = setTimeout(() => void conectar(), 500); else caer();
-    } catch { if (a === ctl && !a.signal.aborted) caer(); }
+    } catch { if (a === ctl && !a.signal.aborted) caer(); } finally { clearTimeout(tope); }
   }
   const vigila = setInterval(() => { if (!parado && ctl && aLaVista() && Date.now() - visto > MUDA) void conectar(); }, 10_000);
   const sonando = setInterval(() => { insistir(); tocar(); }, 1000);

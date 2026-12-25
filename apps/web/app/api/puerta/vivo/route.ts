@@ -2,6 +2,7 @@ import { yo } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
 import { db } from "@/lib/db";
 import { accesoPuerta, resumenFecha } from "@/lib/puerta";
+import { aparatoDeAhora, estadoAparato } from "@/lib/puerta-aparatos";
 import { escuchar } from "@/lib/puerta-vivo";
 import { escucharPanel } from "@/lib/panel-vivo";
 
@@ -19,15 +20,18 @@ export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, sesion = q.get("sesion"), negocio = q.get("negocio"), fParam = q.get("fecha");
   let fecha: string | null = null, sigue: () => Promise<boolean>, equipo: string | null = null;
   if (sesion) {
-    const ctx = await accesoPuerta(u.id, sesion);
+    const ap = await aparatoDeAhora(), ctx = await accesoPuerta(u.id, sesion, ap);
     if (!ctx) return new Response("", { status: 403 });
     fecha = ctx.fecha; equipo = (await db().query<{ n: string }>(`select e.business_id as n from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint`, [ctx.fecha])).rows[0]?.n ?? null;
-    sigue = async () => !!(await accesoPuerta(u.id, sesion));
+    sigue = async () => !!(await accesoPuerta(u.id, sesion, ap));
   } else if (negocio && fParam && /^\d{1,18}$/.test(fParam)) {
     const a = await accesoPanel(negocio, "evt");
     if (!a || !(await db().query(`select 1 from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint and e.business_id = $2`, [fParam, a.negocio.id])).rowCount) return new Response("", { status: 403 });
+    // S-67 · El Monitor es de la puerta: desde un teléfono que está fuera, tampoco.
+    const ap = await aparatoDeAhora();
+    if ((await estadoAparato(a.negocio.id, u.id, ap)) !== "ok") return new Response("", { status: 403 });
     fecha = fParam;
-    sigue = async () => (await db().query<{ si: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') as si`, [a.negocio.id, u.id])).rows[0]?.si === true;
+    sigue = async () => (await db().query<{ si: boolean }>(`select equipo_hoy_puede($1, $2::uuid, '{evt}') and cuenta_entra($2::uuid) as si`, [a.negocio.id, u.id])).rows[0]?.si === true && (await estadoAparato(a.negocio.id, u.id, ap)) === "ok";
     equipo = a.negocio.id;
   } else return new Response("", { status: 400 });
   const f = fecha, neg = equipo;

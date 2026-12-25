@@ -52,7 +52,7 @@ export const conDolares = (p: Record<string, number>) => ("tope_cents" in p ? { 
 export const textoRegla = (k: ReglaKey, p: Record<string, number>) => REGLAS[k].s.replace(/\{(\w+)\}/g, (_, x) => String(conDolares(p)[x] ?? ""));
 
 /* Cómo se nombra en el Super Admin lo que marcó cada regla (mod_flags.rule_key). */
-export const REGLA_L: Record<string, string> = { phone: "Teléfono", pii: "Dónde vive alguien", spam: "Repetido", hate: "Lenguaje discriminatorio", rev5: "Reseñas en ráfaga", img: "Foto", autohide: "Auto-ocultada", red: "Posible red de cuentas", estafa: "Posible estafa", migra: "Inmigración", autolesion: "Autolesión", evt: "Señal de Eventos", foto1: "Fotos · modelo propio", foto2: "Fotos · segunda opinión", foto3: "Fotos · reportes", foto4: "Fotos · confianza" };
+export const REGLA_L: Record<string, string> = { phone: "Teléfono", pii: "Dónde vive alguien", spam: "Repetido", hate: "Lenguaje discriminatorio", rev5: "Reseñas en ráfaga", img: "Foto", autohide: "Auto-ocultada", red: "Posible red de cuentas", estafa: "Posible estafa", migra: "Inmigración", autolesion: "Autolesión", evt: "Señal de Eventos", vivienda: "Vivienda justa", foto1: "Fotos · modelo propio", foto2: "Fotos · segunda opinión", foto3: "Fotos · reportes", foto4: "Fotos · confianza" };
 export const TIPOS_TERMINO: [string, string][] = [["odio", "Odio"], ["estafa", "Estafa"], ["migra", "Inmigración"], ["autolesion", "Autolesión"]];
 
 /* Límites del día: el valor vive en Configuración (config_keys + platform_config; lib/config.ts); aquí solo la clave y cómo se nombra. */
@@ -85,3 +85,10 @@ export const APELABLE: Record<Apelable, { es: string; en: string; oculto: Bi }> 
   evt_org: { es: "bloqueo de eventos", en: "event block", oculto: { es: "No puedes publicar eventos", en: "You cannot publish events" } },
 };
 export const MIN_APELACION = 20, MAX_APELACION = 500;
+/* KR · «Pedir que lo revisen»: lo que ve quien llega con un número reconocido (lib/huella-baneo.ts), igual al entrar y al cambiar de teléfono. */
+export type RevisionVista = { ficha: string | null; numero: string | null; estado: "open" | "kept" | null; otra: string | null };
+/* En las puertas cortas (la hoja para pedir, publicar un negocio, la lista de espera): dónde se pide. */
+export const REVISION_DONDE = { es: "No pudimos usar este número. Si es tuyo, ve a «Entrar» con él y toca «Pedir que lo revisen».", en: "We couldn’t use this number. If it’s yours, go to “Sign in” with it and tap “Ask for a review”." };
+export const REVISION_ESPERA = { es: "Recibimos tu petición. Una persona del equipo la revisa en 72 h. Vuelve a intentarlo con este número para ver la respuesta.", en: "We received your request. A person on the team reviews it within 72 h. Try again with this number to see the answer." };
+export const revisionNo = (otra: string | null) => { const f = (l: string) => (otra ? new Date(otra).toLocaleDateString(l, { day: "numeric", month: "long", timeZone: "UTC" }) : "");
+  return { es: `Lo revisamos y por ahora este número no se puede usar.${otra ? ` Puedes volver a pedirlo el ${f("es-US")}.` : ""}`, en: `We reviewed it and this number can’t be used for now.${otra ? ` You can ask again on ${f("en-US")}.` : ""}` }; };

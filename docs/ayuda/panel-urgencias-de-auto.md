@@ -20,7 +20,11 @@ Tu negocio debe cumplir todo esto; si falta algo, no te llegan:
 En **Lo que vendes › Servicios**, abre tu servicio de grúa. Verás **Qué urgencias atiendes** con cinco opciones: **Remolque**, **Ponchadura**,
 **Sin gasolina**, **Paso de corriente** y **Abrir el carro**. Toca las que haces; las marcadas se ven resaltadas. Toca otra vez para quitar una. Al
 guardar el servicio, solo te llegan urgencias de esos tipos.
-- **Si no marcas ninguna**, recibes las de tus especialidades (por ejemplo, un negocio de llantas recibe Ponchadura).
+- **Un servicio sugerido ya viene marcado** si es una de esas cinco (remolque, cambio de llanta, gasolina, corriente o abrir el carro). Los demás, como una
+  recuperación tras un accidente o inflar una llanta, vienen sin marcar y no reciben urgencias. Puedes cambiarlo cuando quieras.
+- **Si no marcas ninguna**, no te llegan urgencias con ese servicio, salvo que lo hayas escrito tú, sea tu único servicio de grúa
+  en su especialidad y esa especialidad sea de una sola urgencia (como Remolque). Así un cambio de goma nunca se pide como remolque. Si te falta marcar alguno,
+  la lista de Servicios te lo dice con **Sin urgencias**.
 - Este bloque solo sale en el servicio de grúa; en los demás servicios no hay nada que marcar.
 
 ## Cómo se usa
@@ -96,7 +100,11 @@ Your business must meet all of this; if something is missing, they do not reach 
 In **What you sell › Services**, open your tow service. You will see **Which roadside jobs you take** with five options: **Tow**, **Flat tire**,
 **Out of gas**, **Jump start** and **Car lockout**. Tap the ones you do; the marked ones are highlighted. Tap again to remove one. When you save the
 service, you only get emergencies of those types.
-- **If you mark none**, you get the ones for your specialties (for example, a tire shop gets Flat tire).
+- **A suggested service comes already marked** if it is one of those five (tow, tire change, gas, jump start or lockout). The others, such as an accident
+  recovery or inflating a tire, come unmarked and get no emergencies. You can change it any time.
+- **If you mark none**, you get no emergencies with that service, unless you wrote it yourself, it is your only tow service in its
+  specialty and that specialty covers a single emergency (such as Towing). That way a tire change is never ordered as a tow. If one is missing its mark, the
+  Services list tells you with **No emergencies**.
 - This block only shows on the tow service; other services have nothing to mark.
 
 ### How to use it

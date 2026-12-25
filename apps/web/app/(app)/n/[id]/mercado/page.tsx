@@ -20,7 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // P-3 · El pedido al por mayor: su carrito y sus reglas son aparte.
   if (q.may) {
     const cat = await catalogoMayoreo(id, u?.id ?? null);
-    if (!cat) redirect(`/n/${id}`);
+    if (!cat || cat.lleno) redirect(`/n/${id}`); // con el mes lleno la ficha lo dice: no se arma un pedido que el servidor va a rechazar
     const m = await modoDeNegocio(id);
     const p = m !== "apagado" && cat.formas.tarjeta ? { modo: m, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: u ? await misTarjetas(u.id, m) : [] } : null;
     return <PedidoMayoreo cat={cat} es={lang === "es"} yo={!!u} pago={p} comprador={u ? await compradorDe(u.id) : null} />;

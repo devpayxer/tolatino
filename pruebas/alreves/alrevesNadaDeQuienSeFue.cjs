@@ -29,7 +29,7 @@ const casos = [
   [F, 'if (ok && (await porAsignar(c, o))) return SIN_QUIEN;', '', 'no se confirma sin decir'],
   [F, '    if (await porAsignar(c, o)) return SIN_QUIEN;\n', '', 'no se acepta otra hora'],
   [F, 'if (await porAsignar(c, o)) return SIN_QUIEN; // E-4 · ni', '// E-4 · ni', 'ningún paso de la cita'],
-  ['apps/web/lib/total-escrito.ts', 'if (await sinNadie(c, o.id)) return SIN_QUIEN;\n    if (paso', 'if (paso', 'pasoPro: sin nadie'],
+  ['apps/web/lib/total-escrito.ts', 'if (await sinNadie(c, o.id)) return SIN_QUIEN;\n    if (una && paso', 'if (una && paso', 'pasoPro: sin nadie'],
   ['apps/web/lib/citas-salidas.ts', 'and not ${POR_ASIGNAR}', '', 'no se cierra sola'],
   [R, 'and not exists (select 1 from payments p where p.operation_id = o.id', 'and not exists (select 1 from payments p where false', 'mirando el dinero'],
   [A, 'if (debe) return no(', 'if (false) return no(', 'con una devolución sin salir'],
@@ -41,6 +41,19 @@ const casos = [
   ['apps/web/lib/panel-vivo.ts', 'f(esParte(parte) ? parte : null)', 'f(parte as ParteViva)', 'vuelva a mirar su acceso'],
   [M, 'after update of status, panel_access, panel_off_at, hidden_by_admin on', 'after update of status on', 'paneles abiertos se enteran'],
   [B, '["relevos", async', '["relevosNo", async', 'el barrido manda'],
+  ['apps/web/lib/cita-por-asignar.ts', "eq.id = s.member_id and eq.status = 'active')`", 'eq.id = s.member_id)`', 'MARCA_VIVA: solo cuenta'],
+  ['apps/web/lib/cita-por-asignar.ts', ' and eq.leaving is null', '', 'MARCA_LIBRE: tampoco cuenta'],
+  [N, 'where ${MARCA_VIVA} and s.item_id', 'where s.item_id', 'cuenta la marca de quien ya salió'],
+  ['apps/web/lib/fuera-de-horario.ts', ' and ${MARCA_VIVA}', '', 'cuenta la marca de quien ya salió'],
+  ['apps/web/lib/citas.ts', 'where ${MARCA_LIBRE} and s.item_id = case', 'where s.item_id = case', 'cuenta la marca de quien ya salió'],
+  ['apps/web/lib/citas.ts', 's.item_id = $1::bigint and ${MARCA_LIBRE}) or', 's.item_id = $1::bigint) or', 'haceServicio: sin nadie marcado'],
+  [N, 'M.find((m) => m.kind === "owner" && m.si)', 'M.find((m) => m.kind === "x" && m.si)', 'trae al dueño aunque'],
+  [N, 'return vale ? { no: null, L: [...q.L, D] } : q;', 'return q;', 'el dueño siempre puede tomar'],
+  [N, '!q.fijo && o.det?.rubro', 'o.det?.rubro', 'cobrado por una silla ni lo que pide licencia'],
+  [N, '(actorId === null || (await esDuenoHoy(c, negocio, actorId)))', '(actorId === null || pagar)', 'lo cancela solo el dueño'],
+  [N, 'if (suelta || o.detail === "in"', 'if (o.detail === "in"', 'se suelta en el momento'],
+  [N, 'if (!sinTerminar(o) || !(await porAsignar(c, o))) return null;', 'if (!sinTerminar(o)) return null;', 'solo si quedó sin nadie'],
+  [N, 'cancelar: { puede: soy, no: soy ? null : SOLO_DUENO, ...m }', 'cancelar: { puede: true, no: null, ...m }', 'se lo ofrece solo al dueño'],
 ];
 let bien = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: RZ, stdio: 'pipe' }); return []; } catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); } };

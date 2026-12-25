@@ -18,6 +18,8 @@ const A1 = randomUUID(); // un aparato cualquiera; las que prueban dos ponen el 
 const emite = (t, fin, codigo, aparato = A1, ip = null) => K.emitirCodigo({ tel: t, fin, huella: K.huellaCodigo(t, codigo), aparato, ip, canal: 'pruebas' });
 const envejece = (t) => q(`update otp_codes set created_at = created_at - interval '40 seconds' where phone = $1`, [t]); // entre códigos hay una espera
 const usa = (t, fin, codigo, aparato = A1, ip = null) => D.tx((c) => K.gastarCodigo(c, t, fin, codigo, { aparato, ip }));
+// Lo que pidieron antes ya venció: libera las plazas de vivos sin tocar los cupos ni los intentos.
+const vence = (t) => q(`update otp_codes set expires_at = clock_timestamp() where phone = $1 and used_at is null`, [t]);
 const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes where phone = $1 and used_at is null and expires_at > now()`, [t]))[0].n;
 
 (async () => {
@@ -29,11 +31,14 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     ok(await vivos(a) === 1 && await usa(a, 'login', '111111') === 'codigo_incorrecto', 'con otro pedido, el anterior deja de valer');
     ok(await usa(a, 'bank_change', '222222') === 'codigo_vencido', 'el de entrar no sirve para cambiar el banco');
     ok(await usa(a, 'login', '222222') === 'ok' && await usa(a, 'login', '222222') === 'codigo_vencido', 'el bueno sirve una vez');
-    const v = tel(), v2 = randomUUID(); await emite(v, 'login', '444444'); await envejece(v); await emite(v, 'login', '555555', v2);
-    ok(await vivos(v) === 2 && await usa(v, 'login', '555555') === 'codigo_incorrecto' && await usa(v, 'login', '555555', randomUUID()) === 'codigo_vencido' && await usa(v, 'login', '555555', null) === 'codigo_vencido', 'el código solo vale en el aparato que lo pidió');
-    ok(await usa(v, 'login', '555555', v2) === 'ok' && await vivos(v) === 0 && await usa(v, 'login', '444444') === 'codigo_vencido', 'usar uno apaga también el del otro aparato');
-    const m = tel(), M = [1, 2, 3, 4].map(() => randomUUID()); for (const [i, d] of M.entries()) { await envejece(m); await emite(m, 'login', `70000${i}`, d); }
-    ok(await vivos(m) === 3 && await usa(m, 'login', '700000', M[0]) === 'codigo_vencido' && await usa(m, 'login', '700003', M[3]) === 'ok', 'con cuatro aparatos, tres vivos como mucho');
+    // Un solo código vivo entre los aparatos nuevos de un teléfono: el segundo espera y no le quita nada al primero.
+    const v = tel(), v2 = randomUUID(); await emite(v, 'login', '444444'); await envejece(v); const nuevoV = await emite(v, 'login', '555555', v2);
+    ok(nuevoV?.codigo === 'espera' && nuevoV.vivo === true && nuevoV.seg > 30 && nuevoV.seg <= 600 && await vivos(v) === 1, 'con el de un aparato nuevo vivo, otro aparato nuevo espera: el primero no se apaga');
+    ok(await usa(v, 'login', '444444', randomUUID()) === 'codigo_vencido' && await usa(v, 'login', '444444', null) === 'codigo_vencido', 'el código solo vale en el aparato que lo pidió');
+    ok((await emite(v, 'bank_change', '555555', v2)) === null && await vivos(v) === 2, 'otro fin tiene su plaza aparte');
+    for (let k = 0; k < 5; k++) await usa(v, 'login', '000000'); await envejece(v);
+    ok((await emite(v, 'login', '555555', v2)) === null && await usa(v, 'login', '555555') === 'demasiados' && await usa(v, 'login', '555555', v2) === 'ok', 'uno con sus cinco intentos gastados ya no ocupa plaza');
+    ok(await usa(v, 'login', '444444') === 'codigo_vencido', 'usar uno apaga también el del otro aparato');
 
     console.log('2 · A la vez');
     const c = tel(); await emite(c, 'bank_change', '666666');
@@ -58,7 +63,7 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     // El aparato: 15 fallos entre tres teléfonos y ya no puede con el cuarto; otro aparato sí.
     const d = randomUUID(); for (let i = 0; i < 3; i++) { const t = tel(); await emite(t, 'login', '888888', d); for (let k = 0; k < 5; k++) await usa(t, 'login', '000000', d); }
     const j = tel(), d2 = randomUUID(); await emite(j, 'login', '888888', d); ok(await usa(j, 'login', '888888', d) === 'demasiados', `con ${K.MAX_INTENTOS_APARATO_HORA} fallos en una hora, ese aparato espera aunque cambie de teléfono`);
-    await envejece(j); await emite(j, 'login', '888888', d2); ok(await usa(j, 'login', '888888', d2) === 'ok', 'y otro aparato entra con ese mismo teléfono');
+    await vence(j); await envejece(j); await emite(j, 'login', '888888', d2); ok(await usa(j, 'login', '888888', d2) === 'ok', 'y otro aparato entra con ese mismo teléfono');
     // La red: 30 fallos desde la misma dirección, con aparatos distintos.
     const red = '198.51.100.' + (1 + require('crypto').randomInt(250)); for (let i = 0; i < 6; i++) { const t = tel(), x = randomUUID(); await emite(t, 'login', '888888', x, red); for (let k = 0; k < 5; k++) await usa(t, 'login', '000000', x, red); }
     const r7 = tel(), x7 = randomUUID(); await emite(r7, 'login', '888888', x7, red); ok(await usa(r7, 'login', '888888', x7, red) === 'demasiados', `con ${K.MAX_INTENTOS_RED_HORA} fallos desde una red, un aparato nuevo de esa red espera`);
@@ -66,11 +71,11 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     const x8 = randomUUID(), r8 = tel(); await emite(r8, 'login', '888888', x8, red); ok(await usa(r8, 'login', '888888', x8, '192.0.2.7') === 'demasiados', 'y probarlo desde otra red no lo cambia');
     // Una sola red no se lleva los códigos de un teléfono: 3, y desde otra red todavía sale.
     const s3 = tel(), rA = '198.18.0.' + (1 + require('crypto').randomInt(250)), rB = '198.19.0.' + (1 + require('crypto').randomInt(250)); let deRed = 0;
-    for (let i = 0; i < 5; i++) { await envejece(s3); if (!(await emite(s3, 'login', '888888', randomUUID(), rA))) deRed++; }
-    await envejece(s3); ok(deRed === 3 && (await emite(s3, 'login', '888888', randomUUID(), rB)) === null, 'desde una red salen 3 códigos por teléfono; desde otra, todavía sale');
+    for (let i = 0; i < 5; i++) { await vence(s3); await envejece(s3); if (!(await emite(s3, 'login', '888888', randomUUID(), rA))) deRed++; }
+    await vence(s3); await envejece(s3); ok(deRed === 3 && (await emite(s3, 'login', '888888', randomUUID(), rB)) === null, 'desde una red salen 3 códigos por teléfono; desde otra, todavía sale');
     const s6 = tel(), blo = '2001:db8:' + require('crypto').randomInt(1, 65535).toString(16); let de6 = 0;
-    for (let i = 1; i < 6; i++) { await envejece(s6); if (!(await emite(s6, 'login', '888888', randomUUID(), `${blo}:7::${i}`))) de6++; }
-    await envejece(s6); ok(de6 === 3 && (await emite(s6, 'login', '888888', randomUUID(), `${blo}:8::1`)) === null, 'en IPv6 la red es el bloque /64: cambiar de dirección dentro de él no da más');
+    for (let i = 1; i < 6; i++) { await vence(s6); await envejece(s6); if (!(await emite(s6, 'login', '888888', randomUUID(), `${blo}:7::${i}`))) de6++; }
+    await vence(s6); await envejece(s6); ok(de6 === 3 && (await emite(s6, 'login', '888888', randomUUID(), `${blo}:8::1`)) === null, 'en IPv6 la red es el bloque /64: cambiar de dirección dentro de él no da más');
     // Todo lo que pueden hacer otros en una hora no llega al techo.
     const w = tel(); let fallosW = 0; for (const f of [...Array(7).fill('login'), ...Array(5).fill('claim_call')]) { const x = randomUUID(); await envejece(w); if (await emite(w, f, '888888', x)) continue; for (let k = 0; k < 6; k++) if (await usa(w, f, '000000', x) === 'codigo_incorrecto') fallosW++; }
     ok(fallosW === 40, `otros aparatos, pidiendo todo lo que pueden, fallan ${fallosW}: el teléfono sigue abierto`);
@@ -112,15 +117,47 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     // A la vez de verdad: el otro fallando mientras ella entra.
     await envejece(h); const mio3 = await pide(GH); const Z = await Promise.all([entra(GH, mio3.j.codigoPrueba), ...otro.map((d) => entra(d, '000000')), ...otro.map((d) => entra(d, '000001'))]);
     ok(Z[0].s === 200 && Z.slice(1).every((x) => x.s !== 200), 'a la vez: entra ella y nadie más');
-    // Varios aparatos de la misma cuenta: cada uno su cupo, 10 a la hora entre todos y dos vivos como mucho; uno de fuera cabe sin quitarles el suyo.
+    // Varios aparatos de la misma cuenta: cada uno su cupo, 10 a la hora entre todos; ni entre ellos ni uno de fuera se quitan el código.
     const [uh] = await q(`select id::text from users where phone = $1`, [h]), mios = [1, 2, 3].map(() => randomUUID());
     for (const d of mios) await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3)`, [uh.id, require('crypto').createHash('sha256').update(d).digest('hex'), d]);
     await q(`delete from otp_codes where phone = $1`, [h]);
-    for (const [i, d] of mios.entries()) await emite(h, 'login', `90000${i}`, d);
-    await emite(h, 'login', '900009', randomUUID());
-    ok(await vivos(h) === 3 && (await q(`select count(*)::int as n from otp_codes where phone = $1 and used_at is null and conocido`, [h]))[0].n === 2, 'tres aparatos conocidos y uno de fuera: tres vivos, y el de fuera no quita ninguno');
-    let sal = 3; for (let i = 0; i < 12; i++) { await envejece(h); if (!(await emite(h, 'login', '900010', mios[i % 3]))) sal++; }
-    ok(sal === 10, 'entre todos los aparatos de la cuenta salen 10 a la hora');
+    const V3 = await Promise.all([...mios, randomUUID(), randomUUID()].map((d, i) => emite(h, 'login', `90000${i}`, d))); await envejece(h);
+    const V4 = []; for (const [i, d] of [...mios, randomUUID(), randomUUID()].entries()) { V4.push(await emite(h, 'login', `90001${i}`, d)); await envejece(h); }
+    const [vv] = await q(`select count(*) filter (where conocido)::int as si, count(*) filter (where not conocido)::int as no from otp_codes where phone = $1 and used_at is null and expires_at > now()`, [h]);
+    ok(V3.some((x) => x === null) && vv.si === 2 && vv.no === 1 && V4.some((x) => x?.vivo), `vivos a la vez, 3: 2 de sus aparatos y 1 de fuera (${vv.si} y ${vv.no}); los demás esperan`);
+    const antes = (await q(`select id::text from otp_codes where phone = $1 and used_at is null order by otp_codes.id`, [h])).map((x) => x.id).join(), lleva = await emite(h, 'login', '900019', mios.find((_, i) => V4[i]?.vivo));
+    ok(lleva?.vivo && (await q(`select id::text from otp_codes where phone = $1 and used_at is null order by otp_codes.id`, [h])).map((x) => x.id).join() === antes, 'S-116 · con las plazas llenas no se apaga el de nadie');
+    await q(`delete from otp_codes where phone = $1`, [h]);
+    let sal = 0; for (let i = 0; i < 15; i++) { await vence(h); await envejece(h); if (!(await emite(h, 'login', '900010', mios[i % 3]))) sal++; }
+    ok(sal === 8, `entre todos los aparatos de la cuenta salen 8 a la hora del común (${sal})`);
+    // La vía garantizada: con el cupo común acabado, a cada aparato conocido le queda uno por hora y 3 al día; uno solo no gasta más de la mitad del común.
+    const cuarto = randomUUID(); await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3)`, [uh.id, require('crypto').createHash('sha256').update(cuarto).digest('hex'), cuarto]);
+    const pasa = async (d) => { await vence(h); await envejece(h); return await emite(h, 'login', '900011', d); }, hora = (x = 61) => q(`update otp_codes set created_at = created_at - make_interval(mins => $2) where phone = $1`, [h, x]), gar = async () => (await q(`select count(*)::int as n from otp_codes where phone = $1 and garantizado`, [h]))[0].n;
+    ok((await pasa(cuarto)) === null && await gar() === 1 && await usa(h, 'login', '900011', cuarto) === 'ok', 'con los 8 comunes de la hora gastados por otros, el que no ha pedido recibe el suyo, y sirve');
+    ok((await pasa(cuarto))?.codigo === 'demasiados', 'en esa hora, solo uno');
+    await q(`insert into otp_codes (phone, purpose, code_hash, channel, aparato, conocido, created_at, expires_at) select $1, 'login', repeat('0', 64), 'pruebas', 'z' || (g % 3), true, now() - interval '5 hours', now() - interval '4 hours' from generate_series(1, 24) g`, [h]);
+    let porDia = 1; for (let i = 0; i < 5; i++) { await hora(); if (!(await pasa(cuarto))) porDia++; }
+    ok(porDia === 3 && await gar() === 3, 'con los 24 comunes del día gastados, uno por hora y 3 al día por esa vía');
+    await q(`delete from otp_codes where phone = $1`, [h]); let solo = 0; for (let i = 0; i < 20; i++) { if (i % 4 === 0) await hora(); if (!(await pasa(mios[0]))) solo++; }
+    const [g1] = await q(`select count(*) filter (where not garantizado)::int as comun, count(*) filter (where garantizado)::int as gar from otp_codes where phone = $1`, [h]);
+    ok(g1.comun === 12 && g1.gar <= 3 && solo === g1.comun + g1.gar, `un solo aparato gasta 12 de los 24 comunes del día (${g1.comun}), y luego los suyos garantizados (${g1.gar})`);
+    ok((await pasa(mios[1])) === null && (await q(`select garantizado as g from otp_codes where phone = $1 order by id desc limit 1`, [h]))[0].g === false, 'y a otro de la misma cuenta le queda su parte del común');
+    await q(`delete from sessions where device = $1`, [cuarto]);
+    // S-116 · La vía garantizada, solo para los 5 aparatos usados más recientemente, y 6 al día entre todos los de la cuenta.
+    { const D7 = Array.from({ length: 7 }, () => randomUUID()), lleno = async () => { await q(`delete from otp_codes where phone = $1`, [h]); await q(`insert into otp_codes (phone, purpose, code_hash, channel, aparato, conocido, created_at, expires_at) select $1, 'login', repeat('0', 64), 'pruebas', 'z' || (g % 3), true, now() - interval '5 hours', now() - interval '4 hours' from generate_series(1, 24) g`, [h]); };
+      for (const [i, d] of D7.entries()) await q(`insert into sessions (user_id, token_hash, expires_at, device, last_seen_at) values ($1, $2, now() + interval '1 day', $3, now() + make_interval(mins => $4))`, [uh.id, require('crypto').createHash('sha256').update(d).digest('hex'), d, 10 - i]);
+      await lleno(); const R = []; for (const [i, d] of D7.entries()) { if (i && i % 2 === 0) await hora(); R.push((await pasa(d)) === null); } ok(R.join() === 'true,true,true,true,true,false,false', `solo los 5 más recientes reciben el garantizado (${R.map(Number)})`);
+      await q(`update sessions set signed_out_at = now(), salio_solo = false where device = $1`, [D7[0]]); ok((await pasa(D7[5])) === null && await gar() === 6, 'si se olvida uno de los 5, el siguiente entra en su lugar; y van 6');
+      await hora(); ok((await pasa(D7[1]))?.codigo === 'demasiados' && await gar() === 6, 'con 6 en el día entre todos, ninguno más, aunque a ese aparato le quedaran');
+      ok((await q(`select count(*)::int as n from otp_codes where phone = $1 and conocido and created_at > now() - interval '1 day'`, [h]))[0].n === 30, 'en el día, 30 en total: 24 comunes y 6 garantizados');
+      await lleno(); const S = []; for (const d of D7.slice(1, 6)) S.push((await pasa(d)) === null); ok(S.filter(Boolean).length === 2, `por la vía garantizada, 2 por hora entre todos (${S.map(Number)})`);
+      await lleno(); const S2 = await Promise.all(D7.slice(1, 6).map((d) => emite(h, 'login', '900012', d))); ok(S2.filter((x) => x === null).length === 2 && await vivos(h) === 2, 'cinco a la vez: salen dos, y los dos siguen vivos');
+      const DV = D7.slice(1, 6).filter((_, i) => S2[i] === null);
+      // Los fallos cuentan también por cuenta: 50 en la hora entre sus aparatos conocidos.
+      await q(`update otp_codes set attempts = 0 where phone = $1`, [h]); await q(`insert into otp_codes (phone, purpose, code_hash, channel, aparato, conocido, attempts, used_at, created_at, expires_at) select $1, 'login', repeat('0', 64), 'pruebas', 'y' || g, true, 7, now(), now() - interval '20 minutes', now() - interval '10 minutes' from generate_series(1, 7) g`, [h]);
+      ok(await usa(h, 'login', '000000', DV[0]) === 'codigo_incorrecto' && await usa(h, 'login', '900012', DV[1]) === 'demasiados', 'al llegar la cuenta a 50 fallos en la hora, otro aparato conocido con su código vivo tampoco prueba más');
+      const nu = randomUUID(); await emite(h, 'login', '900013', nu); ok(await usa(h, 'login', '000000', nu) === 'codigo_incorrecto', 'y ese tope no se mezcla con el de los aparatos nuevos');
+      await q(`delete from sessions where device = any($1::uuid[])`, [D7]); }
     await q(`delete from otp_codes where phone = $1`, [h]);
     // Cerrar la sesión: en su aparato sigue siendo suyo; a distancia, deja de serlo en ese momento, y el código que ya había pedido no le guarda nada.
     const conoce = async (d) => { await q(`delete from otp_codes where phone = $1`, [h]); await emite(h, 'login', '900020', d); return (await q(`select conocido from otp_codes where phone = $1`, [h]))[0].conocido; };
@@ -171,6 +208,27 @@ const vivos = async (t) => (await q(`select count(*)::int as n from otp_codes wh
     const una = await salida(), ro = await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94'); ok(ro.ok && !(await conoce(una.d)), 'el equipo olvida un aparato del que la persona ya había salido');
     ok(!(await AU.dispositivoAccion(u.id, una.id, 'cerrar', 'Prueba S-94')).ok, 'y olvidado, no queda nada que cerrar');
     const T9 = [await salida(), await salida()], rt = await AU.cerrarSesiones(u.id, 'Prueba S-94'); ok(rt.ok && !(await conoce(T9[0].d)) && !(await conoce(T9[1].d)) && !(await conoce(GH)), '«Cerrar todas» alcanza también a esos');
+    // «Olvidar» en Privacidad: sale el aparato del que ya salió, una vez; olvidado, vuelve como nuevo; ni el de otra persona ni el de aquí.
+    const ol = await salida(), masV = await ses(ol.d); await q(`update sessions set signed_out_at = now(), salio_solo = true where id = $1`, [masV.id]); const esta = await ses(randomUUID()), lista = async () => (await perfil.aparatosSalidos(uh.id)).filter((x) => [ol.id, masV.id].includes(x.id)).length;
+    ok(await lista() === 1, 'dos salidas del mismo aparato salen en una sola línea');
+    ok(!(await perfil.olvidarAparato(randomUUID(), ol.id, esta.th)).ok && await conoce(ol.d), 'desde otra cuenta no se olvida');
+    const deAqui = await ses(ol.d); ok(await lista() === 0 && !(await perfil.olvidarAparato(uh.id, ol.id, deAqui.th)).ok && await conoce(ol.d), 'el aparato desde donde se pide no sale en la lista ni se olvida'); await q(`update sessions set signed_out_at = now(), salio_solo = true where id = $1`, [deAqui.id]);
+    ok((await perfil.olvidarAparato(uh.id, ol.id, esta.th)).ok && !(await conoce(ol.d)) && await lista() === 0 && !(await perfil.olvidarAparato(uh.id, ol.id, esta.th)).ok, '«Olvidar»: vuelve como nuevo, ya no sale y no queda nada que olvidar');
+    // En la pantalla: más de 20 salen con «Ver más», y «Olvidar» pide confirmar. Capturas en CAP_DIR.
+    { const br = await require('playwright').chromium.launch(), OUT = (process.env.CAP_DIR || ENT.S + '/cap') + '/'; require('fs').mkdirSync(OUT, { recursive: true });
+      try {
+        const de = []; for (let i = 0; i < 22; i++) de.push(await salida()); await q(`update users set first_name = 'Prueba', last_name = 'Aparatos' where id = $1`, [uh.id]);
+        const crudo = require('crypto').randomBytes(32).toString('base64url'), th = require('crypto').createHash('sha256').update(crudo).digest('hex'); await q(`insert into sessions (user_id, token_hash, expires_at, device) values ($1, $2, now() + interval '1 day', $3)`, [uh.id, th, randomUUID()]);
+        for (const [lang, pc] of [['en', true], ['es', false]]) {
+          const cx = await br.newContext(pc ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } : { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }); await cx.addCookies([{ name: 'tl_s', value: crudo, url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]);
+          const m = await cx.newPage(), v = (l) => l.filter({ visible: true }), T = lang === 'es' ? ['Dispositivos donde ya saliste', 'Olvidar', 'Ver más'] : ['Devices you signed out of', 'Forget', 'See more'];
+          await m.goto(ENT.B + '/cuenta/ajustes/privacidad'); const h2 = v(m.getByText(T[0], { exact: true })).first(); await h2.waitFor({ timeout: 20000 }); const bs = v(m.getByRole('button', { name: T[1], exact: true }));
+          ok(await bs.count() === 20, `${lang}: salen 20`); await h2.evaluate((e) => e.scrollIntoView({ block: 'start' })); await m.evaluate(() => scrollBy(0, -140)); await m.screenshot({ path: OUT + `aparatos-${lang}.png` });
+          await v(m.getByText(T[2], { exact: true })).last().click(); const total = (await perfil.aparatosSalidos(uh.id)).length; for (let i = 0; i < 40 && await bs.count() < total; i++) await new Promise((r) => setTimeout(r, 100)); ok(await bs.count() === total && total > 20, `${lang}: «${T[2]}» enseña los ${total}`);
+          if (lang === 'es') { await bs.first().click(); await v(m.getByText(/^¿Olvidar /)).first().waitFor({ timeout: 10000 }); await m.screenshot({ path: OUT + 'aparatos-olvidar.png' }); await bs.last().click();
+            for (let i = 0; i < 60 && (await perfil.aparatosSalidos(uh.id)).length === total; i++) await new Promise((r) => setTimeout(r, 200)); ok((await perfil.aparatosSalidos(uh.id)).length === total - 1, '«Olvidar» quita uno'); }
+        }
+      } finally { await br.close(); } }
     const bl = await salida(); bloqueados.push(bl.d); ok((await AU.dispositivoAccion(u.id, bl.id, 'bloquear', 'Prueba S-94')).ok && (await AU.dispositivoAccion(u.id, bl.id, 'desbloquear', 'Prueba S-94')).ok && !(await conoce(bl.d)), 'bloqueado y desbloqueado, vuelve como nuevo');
     const nv = await salida(), aca = await salida(), h2 = tel(), PT = cargar('apps/web/lib/perfil.ts', { './db': D, './topes': TP, './avisos': { avisarTelefono: async () => undefined }, './cuenta': { normalizarTelefono: (t) => t, consumirCodigo: async () => 'ok', dispositivo: async () => aca.d } });
     const rc = await PT.cambiarTelefono({ id: u.id, phone: h, lang: 'es' }, h2, '000000'), con2 = async (d) => { await q(`delete from otp_codes where phone = $1`, [h2]); await emite(h2, 'login', '900050', d); return (await q(`select conocido from otp_codes where phone = $1`, [h2]))[0].conocido; };

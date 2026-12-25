@@ -1,5 +1,5 @@
 "use client";
-/* 22 dic · «Cambiar la hora» de una cita de Auto o Hogar ya hecha (/n/{negocio}/visita?cambiar=C-…), con las piezas del paso «Día y hora» del Booking
+/* 22 dic · «Cambiar la hora» de una cita de Auto, Hogar (/n/{negocio}/visita?cambiar=C-…) o Doctores (/consulta?cambiar=C-…, DO-3) ya hecha, con las piezas del paso «Día y hora» del Booking
    (APP-NEG-AUTO-BOOKING / APP-NEG-HOGAR-BOOKING) y el aviso amarillo de «Cambiando tu cita» de Belleza. Un solo paso: el día y la hora (o la franja de 2 h); no se vuelve
    a preguntar nada y se dice qué no cambia. Comparado con Fresha y Booksy: solo se elige la hora nueva, con el mismo servicio y precio, y la de antes sigue en pie hasta
    que el negocio responde. Las horas y si se puede las decide el servidor (lib/visitas-cambio.ts). */
@@ -27,7 +27,7 @@ export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const DOW = [E2("DOM", "SUN"), E2("LUN", "MON"), E2("MAR", "TUE"), E2("MIÉ", "WED"), E2("JUE", "THU"), E2("VIE", "FRI"), E2("SÁB", "SAT")];
   const DL = [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")];
-  const router = useRouter(), neg = c.negocio, auto = c.rubro === "auto", franja = !auto || c.dom;
+  const router = useRouter(), neg = c.negocio, auto = c.rubro === "auto" || !!c.salud, franja = !auto || c.dom;
   const [i, setI] = useState(Math.max(0, Math.min(13, c.i))), [hSel, setH] = useState<number | null>(null), [H, setHoras] = useState<HorasCambio | null>(null), [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null), [ocupado, setOcupado] = useState(false);
   const pedir = useCallback((k: number) => horasDeCambio(neg.id, c.numero, k).catch(() => null), [neg.id, c.numero]);
@@ -87,7 +87,7 @@ export function CambiarHora({ c, es }: { c: CitaVista; es: boolean }) {
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{auto ? E2("TU CITA", "YOUR BOOKING") : E2("TU VISITA", "YOUR VISIT")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{neg.nombre}</div></div>
       <div className="px-[15px] py-0.5">{filas.map(([k, v], n) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}</div>
-      <div className="border-t border-ink/[.07] px-[15px] py-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{c.dep > 0 ? E2(`Lo demás sigue igual: el precio, tu depósito de ${dinero(c.dep)} y lo que ya le dijiste al negocio.`, `Everything else stays the same: the price, your ${dinero(c.dep)} deposit and what you already told the business.`) : E2("Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.", "Everything else stays the same: the price and what you already told the business.")}</div>
+      <div className="border-t border-ink/[.07] px-[15px] py-3 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{c.dep > 0 ? E2(`Lo demás sigue igual: el precio, tu depósito de ${dinero(c.dep)} y lo que ya le dijiste al negocio.`, `Everything else stays the same: the price, your ${dinero(c.dep)} deposit and what you already told the business.`) : c.salud?.ninguno ? E2("Lo demás sigue igual: el precio, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: the price, who you see and what you already wrote. Changing it costs nothing.") : c.salud ? E2("Lo demás sigue igual: tu seguro, con quién es y lo que ya escribiste. Nada se cobra por cambiarla.", "Everything else stays the same: your insurance, who you see and what you already wrote. Changing it costs nothing.") : E2("Lo demás sigue igual: el precio y lo que ya le dijiste al negocio.", "Everything else stays the same: the price and what you already told the business.")}</div>
     </div>
   );
   const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;

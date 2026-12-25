@@ -34,7 +34,7 @@ export function resenasBloques(c: Ctx): Sec {
   if (!L) return { blocks: out, ed: null };
   const k = L.k, pro = d.pro, pos = k.n ? Math.round((100 * k.pos) / k.n) : 0;
   out.push({ type: "kpis", cols: c.desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
-    { k: E2("CALIFICACIÓN", "RATING"), v: `★ ${k.avg != null ? k.avg.toFixed(1) : "—"}`, s: `${k.n}${E2(" reseñas", " reviews")}` },
+    { k: E2("CALIFICACIÓN", "RATING"), v: `★ ${k.avg != null ? k.avg.toFixed(1) : "—"}`, s: `${k.n} ${k.n === 1 ? E2("reseña", "review") : E2("reseñas", "reviews")}` },
     { k: E2("SIN RESPONDER", "UNANSWERED"), v: pro ? String(k.norep) : "—", bg: pro && k.norep ? "var(--tl-ink)" : "var(--tl-white)", fg: pro && k.norep ? "var(--tl-white)" : "var(--tl-ink)", bd: pro && k.norep ? "none" : "1px solid rgba(11,14,18,.08)" },
     { k: E2("RECOMIENDAN", "RECOMMEND"), v: `${pos}%`, s: E2("4 o 5 estrellas", "4 or 5 stars") },
     { k: E2("VERIFICADAS", "VERIFIED"), v: `${k.ver}/${k.n}`, s: E2("por pedido o reserva", "from an order or reservation") },

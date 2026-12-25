@@ -35,7 +35,7 @@ const PORQUE = {
 const ACC = W + "app/panel/", PAGAR = '!!(await accesoPanel(id, "pay"))';
 const MOTORES = [
   [I, "cancelarInscNegocio", "acciones-insc.ts", "cancelarInscNegocio"], [I, "cancelarGrupo", "acciones-insc.ts", "cancelarGrupo"],
-  [W + "lib/viajes.ts", "cancelarSalida", "acciones-viajes.ts", "cancelarSalida"], [W + "lib/fiestas-reservas.ts", "cancelarFechaNegocio", "acciones-fiesta.ts", "cancelarFechaNegocio"],
+  [W + "lib/viajes.ts", "cancelarSalida", "acciones-viajes.ts", "cancelarSalida"], [W + "lib/viajes.ts", "negocioCancela", "acciones-viajes.ts", "negocioCancela"], [W + "lib/fiestas-reservas.ts", "cancelarFechaNegocio", "acciones-fiesta.ts", "cancelarFechaNegocio"],
   [W + "lib/noche-reservas.ts", "cancelarNocheNegocio", "acciones-noche.ts", "cancelarNocheNegocio"], [W + "lib/evento-privado.ts", "cancelarEvpNegocio", "acciones-evento-privado.ts", "cancelarEvpNegocio"],
   [W + "lib/envios-cancelar.ts", "cancelarEnvioConDevolucion", "acciones-envios.ts", "cancelarEnvioConDevolucion"],
 ];

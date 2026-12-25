@@ -15,6 +15,7 @@ Algunas especialidades de Comida solo salen en tu página cuando To'Latino compr
 | Caso | Qué pasa |
 |---|---|
 | Al registrarte dijiste **Cocino en mi casa** | El permiso de comida casera se pide para **todo** lo que vendes, sea cual sea tu especialidad. Si tu especialidad pide otro permiso, necesitas los dos. |
+| Te mudaste a un local | Escríbenos. Cuando lo anotamos, abre **Tu página › Dirección y mapa**, escribe la dirección del local y toca **Es mi local: mostrarla**. Solo el dueño puede hacerlo. Hasta entonces tu calle no sale en tu página y el permiso de comida casera se sigue pidiendo. |
 | Lo mandaste y está **en revisión** | Lo que lo pide todavía no sale ni se vende. Lo demás de tu negocio sigue igual. |
 | Queda **verificado** | Lo que lo pide sale en tu página en ese momento. |
 | Ya vendías esos platos antes de que se pidiera el permiso | Siguen saliendo y vendiéndose igual. Solo lo nuevo lo pide. |

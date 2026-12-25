@@ -20,7 +20,7 @@ const casos = [
   [AS, 'extra ? [] : opcionesDeBelleza(p?.opts)', 'extra ? [] : (p?.opts as never)', 'por opcionesDeBelleza'],
   [V, '!mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al))', 'false', 'compara los nombres'],
   [V, 'rubro === "hogar" && calc.ol.length > 0)', 'false)', 'compara los nombres'],
-  [V, 'warr ? deGarantia(s, q) : s, qc', 's, qc', 'la medida o las horas no salen de la pantalla', 'llantaPorCantidad'],
+  [V, 'calcularVisita(s, qc,', 'calcularVisita(s, q,', 'la medida o las horas no salen de la pantalla', 'llantaPorCantidad'],
   [N + 'visita/Visita.tsx', 'u: uni0, o: nombresElegidos(', 'u: uni0, p: nombresElegidos(', 'manda los nombres'],
   [L + 'citas.ts', 'optIdx: await eleccionVigente(r.det)', 'optIdx: Object.entries(d.sel ?? {}).map(([g, k]) => `${g}-${k}`).join(",")', 'solo si hoy se llama igual'],
   [AC, 'insert into items (business_id, module, ', 'insert into items (business_id, svc_opts, module, ', 'solo al guardarlo en su editor'],

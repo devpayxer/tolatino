@@ -7,17 +7,28 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type { Bi };
 export type RubroVis = "inm" | "dealer";
-export type QueVis = "visita" | "prueba" | "cita" | "precal" | "oferta";
+export type QueVis = "visita" | "prueba" | "lote" | "cita" | "precal" | "oferta";
+/* Las que toman un cupo de los que abre el negocio; las demás son una hora de su horario. */
+export const CON_CUPO: readonly string[] = ["visita", "prueba", "lote"];
 export const NUM_P = /^D-\d{1,10}$/; // D-8101…: «P-» ya es de los pre-estimados de Auto y Hogar
 
+/* n: su nombre dentro de una frase («Tu visita al lote», «Cancelar la…»); t es el título y la opción del menú. */
 /* Lo que se pide (btnOf inm L90, dealer L106). «Precalificación» y «oferta» son solo día y hora para que llamen: ningún dato de dinero. */
-export const QUE: Record<QueVis, { t: Bi; num: Bi; dia: Bi; pedir: Bi; paso: Bi; gratis: Bi }> = {
-  visita: { t: { es: "Visita", en: "Visit" }, num: { es: "VISITA #", en: "VISIT #" }, dia: { es: "Día de la visita", en: "Visit day" }, pedir: { es: "Pedir visita", en: "Request visit" }, paso: { es: "Pasó la visita", en: "Visit happened" }, gratis: { es: "Ver la propiedad es gratis.", en: "Viewing is free." } },
-  prueba: { t: { es: "Prueba de manejo", en: "Test drive" }, num: { es: "PRUEBA DE MANEJO #", en: "TEST DRIVE #" }, dia: { es: "Día de la prueba", en: "Test drive day" }, pedir: { es: "Prueba de manejo", en: "Test drive" }, paso: { es: "Pasó la prueba", en: "Test drive happened" }, gratis: { es: "La prueba de manejo es gratis.", en: "The test drive is free." } },
-  cita: { t: { es: "Cita", en: "Appointment" }, num: { es: "CITA #", en: "APPOINTMENT #" }, dia: { es: "Día de la cita", en: "Appointment day" }, pedir: { es: "Pedir cita", en: "Book" }, paso: { es: "Pasó la cita", en: "Appointment happened" }, gratis: { es: "Pedir la cita es gratis.", en: "Booking is free." } },
-  precal: { t: { es: "Precalificación", en: "Pre-qualification" }, num: { es: "PRECALIFICACIÓN #", en: "PRE-QUALIFICATION #" }, dia: { es: "Cuándo te llaman", en: "When they call you" }, pedir: { es: "Pedir precalificación", en: "Get pre-qualified" }, paso: { es: "Pasó la llamada", en: "Call happened" }, gratis: { es: "Precalificar es gratis y no te compromete.", en: "Pre-qualifying is free and commits you to nothing." } },
-  oferta: { t: { es: "Oferta en efectivo", en: "Cash offer" }, num: { es: "OFERTA #", en: "OFFER #" }, dia: { es: "Cuándo te llaman", en: "When they call you" }, pedir: { es: "Pedir oferta", en: "Get an offer" }, paso: { es: "Pasó la llamada", en: "Call happened" }, gratis: { es: "La oferta es gratis y no te compromete.", en: "The offer is free and commits you to nothing." } },
+export const QUE: Record<QueVis, { t: Bi; n: Bi; num: Bi; dia: Bi; pedir: Bi; paso: Bi; gratis: Bi }> = {
+  visita: { t: { es: "Visita", en: "Visit" }, n: { es: "visita", en: "visit" }, num: { es: "VISITA #", en: "VISIT #" }, dia: { es: "Día de la visita", en: "Visit day" }, pedir: { es: "Pedir visita", en: "Request visit" }, paso: { es: "Pasó la visita", en: "Visit happened" }, gratis: { es: "Ver la propiedad es gratis.", en: "Viewing is free." } },
+  prueba: { t: { es: "Prueba de manejo", en: "Test drive" }, n: { es: "prueba de manejo", en: "test drive" }, num: { es: "PRUEBA DE MANEJO #", en: "TEST DRIVE #" }, dia: { es: "Día de la prueba", en: "Test drive day" }, pedir: { es: "Prueba de manejo", en: "Test drive" }, paso: { es: "Pasó la prueba", en: "Test drive happened" }, gratis: { es: "La prueba de manejo es gratis.", en: "The test drive is free." } },
+  // AUT-45 · Un carro que no puede ir por la calle (salvage, bote, cuatrimoto…) no se maneja: se ve en el lote, sin moverlo.
+  lote: { t: { es: "Verlo en el lote", en: "See it on the lot" }, n: { es: "visita al lote", en: "lot visit" }, num: { es: "VERLO EN EL LOTE #", en: "SEE IT ON THE LOT #" }, dia: { es: "Día para verlo", en: "Day to see it" }, pedir: { es: "Verlo en el lote", en: "See it on the lot" }, paso: { es: "Ya lo viste", en: "You saw it" }, gratis: { es: "Verlo es gratis.", en: "Seeing it is free." } },
+  cita: { t: { es: "Cita", en: "Appointment" }, n: { es: "cita", en: "appointment" }, num: { es: "CITA #", en: "APPOINTMENT #" }, dia: { es: "Día de la cita", en: "Appointment day" }, pedir: { es: "Pedir cita", en: "Book" }, paso: { es: "Pasó la cita", en: "Appointment happened" }, gratis: { es: "Pedir la cita es gratis.", en: "Booking is free." } },
+  precal: { t: { es: "Precalificación", en: "Pre-qualification" }, n: { es: "precalificación", en: "pre-qualification" }, num: { es: "PRECALIFICACIÓN #", en: "PRE-QUALIFICATION #" }, dia: { es: "Cuándo te llaman", en: "When they call you" }, pedir: { es: "Pedir precalificación", en: "Get pre-qualified" }, paso: { es: "Pasó la llamada", en: "Call happened" }, gratis: { es: "Precalificar es gratis y no te compromete.", en: "Pre-qualifying is free and commits you to nothing." } },
+  oferta: { t: { es: "Oferta en efectivo", en: "Cash offer" }, n: { es: "oferta en efectivo", en: "cash offer" }, num: { es: "OFERTA #", en: "OFFER #" }, dia: { es: "Cuándo te llaman", en: "When they call you" }, pedir: { es: "Pedir oferta", en: "Get an offer" }, paso: { es: "Pasó la llamada", en: "Call happened" }, gratis: { es: "La oferta es gratis y no te compromete.", en: "The offer is free and commits you to nothing." } },
 };
+/* AUT-45 · Lo que dice de no moverlo, en cada pantalla. */
+export const SIN_MOVERLO: Bi = { es: "Este vehículo no puede ir por la calle: se ve en el lote, sin moverlo.", en: "This vehicle is not street legal: you see it on the lot, without driving it." };
+export const noCircula = (x: { title: string; street: boolean }) => x.title === "salvage" || !x.street;
+/* AUT-49 · Lo que la persona tiene delante al enviar. El servidor lo compara con lo de ahora: si cambió, no se guarda y se le enseña lo nuevo. Nunca se guarda como «lo que viste» algo que no vio. */
+export const vistoDe = (c: { rent: unknown; dep: unknown; appFee: unknown; fees: unknown; moveIn: unknown; price: unknown; cuota: unknown; downPct: unknown; puerta: unknown; est: unknown; bhph: unknown; titulo: unknown; svcCents: unknown }) =>
+  JSON.stringify([c.rent, c.dep, c.appFee, c.fees, c.moveIn, c.price, c.cuota, c.downPct, c.puerta, c.est, c.bhph, c.titulo, c.svcCents]);
 /* Quién responde (VOCS who). */
 export const QUIEN: Record<RubroVis, Bi> = { inm: { es: "la agencia", en: "the agency" }, dealer: { es: "el dealer", en: "the dealer" } };
 /* Solo día y hora para que llamen (§4ie): nada de dinero, ni ingresos, ni crédito. */
@@ -63,3 +74,9 @@ export const ESTADO_VIS: Record<string, Bi> = {
 export type Franja = "manana" | "tarde" | "noche";
 export const FRANJAS: [Franja, string, string, number][] = [["manana", "En la mañana", "Morning", 540], ["tarde", "En la tarde", "Afternoon", 840], ["noche", "En la noche", "Evening", 1080]];
 export const franjaL = (f: string | null | undefined, es: boolean) => { const x = FRANJAS.find((z) => z[0] === f); return x ? (es ? x[1] : x[2]) : ""; };
+
+/* 23 dic (Br-2; bienes-raices-completa.md §5, regla 4) · Por qué un negocio de Bienes Raíces rechaza o cancela: solo esto, nunca texto libre. «Otra hora» es su propio botón. «Ya se rentó»
+   vale para una propiedad y la saca para todos; en una cita (precalificación, oferta), solo «no puedo ese día». */
+export type MotivoInm = "rentada" | "dia";
+export const MOTIVO_INM: Record<MotivoInm, Bi> = { rentada: { es: "Ya se rentó o se vendió", en: "It’s already rented or sold" }, dia: { es: "No puedo ese día", en: "I can’t that day" } };
+export const motivoInm = (m: unknown, que: QueVis): m is MotivoInm => m === "dia" || (m === "rentada" && que === "visita");

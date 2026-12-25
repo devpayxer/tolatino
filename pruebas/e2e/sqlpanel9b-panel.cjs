@@ -101,9 +101,10 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
 
     console.log('   · Licencias');
     const S9 = await P.negocio('NEG-SALUD', dueno); BS = S9.id; saludes.push(BS);
-    ok((await A.licenciaAgregar(BS, 'md')).ok && (await A.licenciaAgregar(BS, 'pac')).ok, 'agregar dos licencias del catálogo (médico y asistente)');
+    noOk(await A.licenciaAgregar(BS, 'md'), 'la de médico es de la persona: a nombre del consultorio no entra (1073)');
+    ok((await A.licenciaAgregar(BS, 'rph')).ok && (await A.licenciaAgregar(BS, 'pa_doh_laboratorio')).ok, 'agregar dos licencias del negocio del catálogo (farmacia y laboratorio)');
     const lic = await filas(`select id::text, kind, status from licenses where business_id = $1 order by licenses.id`, [BS]);
-    igual(lic.map((x) => `${x.kind}/${x.status}`), ['md/review', 'pac/review'], 'quedan en revisión');
+    igual(lic.map((x) => `${x.kind}/${x.status}`), ['rph/review', 'pa_doh_laboratorio/review'], 'quedan en revisión');
     ok((await A.licenciaQuitar(BS, lic[0].id)).ok, 'quitar una (queda otra)');
     igual((await q1(`select status from licenses where id = $1::bigint`, [lic[0].id])).status, 'withdrawn', 'queda «withdrawn» (nada se borra)');
     igual(await n1(`select count(*)::int as n from queue_items where queue = 'lic' and subject_id = $1 and status = 'open'`, [lic[0].id]), 0, 'su caso en la cola «lic» ya no está abierto');
@@ -222,7 +223,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     console.log('   · Ids de otro negocio y partes del panel que no tocan');
     const O = await P.negocio('NEG-BELL', otra), B2 = O.id, OS = await P.negocio('NEG-SALUD', otra); saludes.push(OS.id);
     await P.sesion(otra);
-    await A.licenciaAgregar(OS.id, 'md');
+    await A.licenciaAgregar(OS.id, 'rph');
     await P.sesion(dueno);
     const licB2 = (await q1(`select id::text from licenses where business_id = $1`, [OS.id])).id;
     const fotoB2 = await media('business', B2, `/medios/n/sql9b-b2-${B2}.jpg`);

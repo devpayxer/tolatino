@@ -24,6 +24,12 @@ const casos = [
   [G, L + 'disputas.ts', 'CITA_FIN, { resultado }, `disputa-fin-', 'CITA_ABRE, { resultado }, `disputa-fin-'],
   [G, M, 'el cobro de la cita #{num}', 'el cobro del pedido #{num}'],
   [G, M, 'Hay un cobro en disputa con el banco.', 'Hay un cobro de {monto} en disputa con el banco.'],
+  [G, L + 'admin-dinero.ts', "created_at > now() - interval '90 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}`", "created_at > now() - interval '90 days'`"],
+  [G, L + 'admin-dinero.ts', "interval '50 days' and not ${PAGO_DE_SILLA(\"p.operation_id\")}", "interval '50 days'"],
+  [G, L + 'admin-dinero.ts', "case when ${EN_SILLA(\"o\", \"m\")} then coalesce(m.display_name, '—') end as silla", 'null as silla'],
+  [G, L + 'datos/exportar.ts', ' and not ${PAGO_DE_SILLA("p.operation_id")}', ''],
+  [G, L + 'datos/exportar.ts', ' filter (where (${EN_SILLA("o", "m")}) is not true)', ''],
+  [G, L + 'datos/exportar.ts', 'end as cobra_quien_renta_silla', 'end as otra'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

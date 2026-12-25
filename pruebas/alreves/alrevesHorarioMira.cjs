@@ -22,6 +22,8 @@ const casos = [
   [G, 'apps/web/lib/ficha.ts', ' and leaving is null', ''], // sigue en la página
   [G, 'apps/web/lib/citas.ts', ' and m.leaving is null and b.svc_model', ' and b.svc_model'],
   [G, C, 'z.clave === f.clave', 'true'], // cumple sin mirar que siga en pie
+  [G, C, 'const paga = f.pagar && (await sigueCobrando(f));', 'const paga = f.pagar;'], // S-118 · quien ya no tiene Cobros sigue moviendo dinero
+  [G, C, "select equipo_hoy_puede($1, $2::uuid, array['pay']) or", 'select true or'],
   [G, C, 'if (!salidasDe(x, pagar).includes(d.que)', 'if (!salidasDe(x, true).includes(d.que)'], // sin mirar el permiso
   [G, F, "hashtext('mesa:' || $1)", "hashtext('mesas:' || $1)"],
   [G, 'apps/web/app/panel/mirando.ts', 'lista: ord ? L.lista : null', 'lista: L.lista'],

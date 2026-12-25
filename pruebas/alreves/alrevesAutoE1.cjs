@@ -42,7 +42,7 @@ const casos = [
   [D, AC, "coalesce(r.unit, 'u'), r.sk, false,", "coalesce(r.unit, 'u'), r.sk, true,"], // el alta lo deja a la venta (todo módulo)
   [D, AC, '  const ids = s0 ? await ponerFilas(', '  await c.query(`insert into items (business_id, module, sell) values ($1, $2, true)`, [negocio, mod]);\n  const ids = s0 ? await ponerFilas('], // «Agregar» del panel lo deja a la venta
   [D, AA, '  await insertarFilas(c, x.negocio, filas, ', '  await c.query("select 1", []); void (c, x.negocio, filas, '], // Auto crea sus filas por otro camino
-  [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);', 'precio = true;'], // «tener precio» sin precio
+  [D, OF, 'precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0) ||', 'precio = true ||'], // «tener precio» sin precio
   [D, OF, '  if (cat !== "NEG-AUTO") return precio;\n', ''], // F · Transporte y Fiestas: «cotiza» con su precio nunca podría salir (le pide el rango de Auto)
   [D, VP, "'svc' and ${CON_PRECIO_CATALOGO(i)} and ", "'svc' and "], // svc · la ficha y Buscar muestran un servicio a $0
   // 22 dic · Las solicitudes, los planes, la zona y El Compa: un servicio sin precio tampoco se ofrece ni da un estimado de $0
@@ -102,9 +102,18 @@ const casos = [
   // 22 dic · CZ (0531): «Gratis» lo marca el negocio, nunca un $0 a secas
   [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = v.v.cents === 0 && puedeGratis(rub, v.v.k);'], // un $0 a secas queda «Gratis» sin que el dueño lo marque
   [D, AO, 'gratis = marca && v.v.cents === 0 && puedeGratis(rub, v.v.k);', 'gratis = marca;'], // cualquier forma, y con precio
-  [D, VP, ' and not ${i}.is_free)`;', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\'))`;'], // un presupuesto a $0 sale sin la marca
+  [D, VP, ' and not ${i}.is_free and not ((', ' and not (coalesce(${i}.svc_kind, \'\') = \'pres\') and not (('], // un presupuesto a $0 sale sin la marca
   [D, AC, 'unit, shop_kind, sell, sort, subcategory_id, template_id, is_extra,\n', 'unit, shop_kind, sell, is_free, sort, subcategory_id, template_id, is_extra,\n'], // el alta la marca sola
-  [D, M24, ' and not i.is_free))', ' and i.svc_kind <> \'pres\'))'], // la fuerza cuenta un presupuesto a $0 sin la marca
+  [D, M24, ' and not i.is_free and not ((', ' and i.svc_kind <> \'pres\' and not (('], // la fuerza cuenta un presupuesto a $0 sin la marca
+  // 24 dic · KE: solo en Doctores, «se cotiza» y «gratis con tu seguro» con algún seguro salen sin precio. Un defecto por límite, en la regla, en el panel y en la base.
+  [D, VP, " and bk.category_id = 'NEG-SALUD')))`;", ")))`;"], // otra categoría
+  [D, VP, " and bk.category_id = 'NEG-SALUD')))`;", " and bk.category_id in ('NEG-SALUD', 'NEG-HOGAR'))))`;"], // una más
+  [D, VP, " and (${i}.svc_attrs->'seg'->>0) is not null)", ")"], // sin motivo: «gratis con tu seguro» sin ningún seguro
+  [D, VP, "(coalesce(${i}.svc_kind, '') = 'cotiza' or (", "(coalesce(${i}.svc_kind, '') in ('cotiza', 'cons', 'proc') or ("], // precio 0 a secas: una consulta o un precio fijo
+  [D, OF, '(cat === "NEG-SALUD" && (k === "cotiza"', '((k === "cotiza"'], // el panel, en otra categoría
+  [D, OF, 'Array.isArray(x.seg) && x.seg[0] != null', 'true'], // el panel, sin motivo
+  [D, OF, '(cat === "NEG-SALUD" && (k === "cotiza"', '(cat === "NEG-SALUD" && (k === "cons" || k === "cotiza"'], // el panel, una consulta a $0
+  [D, M24, " and bk.category_id = 'NEG-SALUD')", ")"], // la fuerza, en otra categoría
   [D, M36, 'if new.price_cents > 0 or new.module', 'if new.price_cents < 0 or new.module'], // con precio sigue «Gratis»: bajarlo a $0 lo publica sin que el dueño lo diga
   [D, M36, "'$[*].o[*].p ? (@ != 0)'", "'$[*].o[*].p ? (@ > 999999)'"], // una opción con precio deja «Gratis» puesto: la página dice gratis y cobra la opción
   [D, M36, "    new.deposit_cents := 0;\n", ''], // lo gratis guarda depósito
@@ -125,13 +134,13 @@ const casos = [
   [D, 'apps/web/lib/inscripciones.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat', 'coalesce(i.deposit_cents, 0) as mat'], // un curso gratis retiene
   // DG (0536) · el tope del depósito, por estado
   [D, 'apps/web/lib/visitas.ts', "    const auto = pol.auto, ymd = fecha(x.hoy, i);", "    const auto = pol.auto, ymd = fecha(x.hoy, i), tope = Math.floor(calc.cents / 3);"], // vuelve un tope escrito en el motor
-  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, s, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = depositoVer(op, sDep, total, auto ? null : v.casa);', '  let dep = depositoVer(op, sDep, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
   [D, 'apps/web/lib/total-servicio.ts', 'if (L.some((r) => !r)) return "cero";', 'if (L.some((r) => !r)) return [];'], // un estado sin regla queda sin tope
   [D, 'apps/web/lib/total-servicio.ts', 'r.on && !!e && r.scope === e', 'r.scope === e'], // una regla apagada sigue contando
   [D, 'apps/web/lib/oficios-publico.ts', 'e?.neg, casa ? { estado: e?.casa } : null', 'e?.neg'], // el estado de la casa del cliente no cuenta
   [D, 'apps/web/lib/visitas.ts', 'await topesDeposito(c, negocio, casa?.id ?? null)', '[]'], // se retiene sin mirar la regla
   // 22 dic · la revisión de P: el código postal de ningún estado, «Gratis» en mesas y cursos, y el precio que cambió
-  [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && !warr && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
+  [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
   [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', ': zipM || compatCasa', ': compatCasa'], // la pantalla no lo dice al elegir la casa
   [D, M36, ' order by c.id limit 1), estado_de_zip3(p_zip))', ' order by c.id limit 1))'], // un vecino fuera de las ciudades de la app, sin estado
   [D, AS, '{ ...sinCobros(p?.a), dep: 0, plan_n: 0 }', 'sinCobros(p?.a)'], // una mesa o un curso «Gratis» no se guarda
@@ -163,8 +172,8 @@ const casos = [
   [P, 'apps/web/app/admin/acciones-negocios.ts', 'if (casa) return E2(', 'if (false) return E2('], // H-3 · el equipo escribe la calle de su casa
   [P, AD, "category_id in ('NEG-AUTO', 'NEG-HOGAR')", "category_id = 'NEG-AUTO'"], // H-3 · Hogar guarda la calle de su casa
   [P, AD, 'const address = b.casa ? null : `${calle}, ${zip}`;', 'const address = `${calle}, ${zip}`;'], // «Dirección y mapa» guarda su casa
-  [P, AD, "(category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa')) as casa", "false as casa"], // no distingue al taller a domicilio
-  [P, AD, 'works_from_home = works_from_home or $5::boolean, ', ''], // no lo deja «desde casa»
+  [P, AD, "(category_id in ('NEG-AUTO', 'NEG-HOGAR') and works_from_home or operation = 'casa') as casa", "false as casa"], // no distingue al taller a domicilio
+  [P, AD, "works_from_home = works_from_home or ($5::boolean and category_id <> 'NEG-FOOD'), ", ''], // no lo deja «desde casa»
   [A, AA, 'export const _no = 1;', 'export const _no = 1;', false], // (relleno, se reemplaza abajo)
 ];
 casos[casos.length - 1] = [A, AA, 'import "server-only";', 'import "server-only";\n// un comentario', false]; // control: un comentario no cae

@@ -417,27 +417,6 @@ export async function filtrosTodos(cat: string): Promise<ResAdm> {
   }, E2("Todos salen en la página.", "All of them show on the page."));
 }
 
-/* Catálogo › Seguros: ocultar o volver a mostrar un seguro. Los consultorios que lo tenían lo conservan guardado y vuelve
-   solo si se muestra otra vez; sus filtros (medicaid, seguro…) se recalculan ahora. */
-export async function seguroVisible(key: string, mostrar: boolean, motivo: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (typeof key !== "string" || !/^[a-z0-9_]{2,40}$/.test(key)) return no(E2("Ese seguro no existe.", "That insurance does not exist."));
-  const m = limpio(motivo, 300);
-  if (m.length < 3) return no(E2("Escribe el motivo.", "Write the reason."));
-  return hacer(async (c, s) => {
-    const x = (await c.query<{ es: string; hidden: boolean }>(`select name->>'es' as es, hidden from insurers where key = $1 for update`, [key])).rows[0];
-    if (!x) return E2("Ese seguro no existe.", "That insurance does not exist.");
-    if (x.hidden === !mostrar) return mostrar ? E2("Ya sale.", "It already shows.") : E2("Ya está oculto.", "It is already hidden.");
-    await c.query(`update insurers set hidden = $2, updated_at = now() where key = $1`, [key, !mostrar]);
-    const negs = (await c.query<{ id: string }>(`select business_id as id from health_settings where $1 = any(insurers)`, [key])).rows;
-    for (const b of negs) await recalcularFiltrosSP(c, b.id);
-    await auditar(c, { actor: s.id, action: mostrar ? "catalogo.seguro.mostrar" : "catalogo.seguro.ocultar", targetKind: "insurer", targetId: key,
-      before: { seguro: x.es, estado: mostrar ? "oculto" : "visible" }, after: { estado: mostrar ? "visible" : "oculto", consultorios: String(negs.length) }, reason: m });
-    return null;
-  }, mostrar ? E2("Sale otra vez en Tu herramienta y en las fichas.", "It shows again in Your tool and on the listings.") : E2("Oculto: ya no sale en Tu herramienta ni en las fichas.", "Hidden: it no longer shows in Your tool or on the listings."));
-}
-
-
 /* Catálogo › Vivienda justa (4ib · §3): solo un Admin agrega o apaga frases (cada cambio con su motivo en la auditoría; nada se borra). La
    frase nueva frena los anuncios desde el próximo guardado. Las de fábrica no se apagan (lib/vivienda-justa.ts). */
 const SOLO_ADMIN = "Solo un Admin cambia la lista de vivienda justa.";

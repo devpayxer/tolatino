@@ -26,6 +26,7 @@ import { siVendePro } from "./pro-cta";
 
 import { cajaDinero, centavosDe, leerDinero, leerDolares, malEscrito, noSiMal, tecleo, textoDeCentavos, usd as money, type CambioPrecio } from "@/lib/dinero-comun";
 import { DEP_DESDE_MAX, depositoCita, montoDe } from "@/lib/monto";
+import { CON_DEPOSITO } from "@/lib/total-servicio";
 import { dosIdiomas, enGuardado } from "@/lib/dos-idiomas";
 import { ETIQUETAS_EDITABLES, FILTRO_ETIQUETA } from "@/lib/esp-etiquetas-comun";
 import { noche24 } from "./Urgencias";
@@ -107,10 +108,14 @@ export function oficiosBloques(c: Ctx): Sec {
   // E-1 · «Pon el precio»: los servicios que creó el alta (o que quedaron sin precio) no salen en la página hasta tener precio.
   const sinP = X.servicios.filter((s) => s.sinPrecio && s.adm == null).length;
   if (sinP) out.push({ type: "note", tone: "info", icon: "info", t: sinP === 1 ? E2("Pon el precio a 1 servicio: sin precio no sale en tu página ni se reserva.", "Set the price of 1 service: without a price it does not show on your page or get booked.") : E2(`Pon el precio a ${sinP} servicios: sin precio no salen en tu página ni se reservan.`, `Set the price of ${sinP} services: without a price they do not show on your page or get booked.`) });
+  // AUT-75 · Con 24 horas, un servicio de grúa suyo sin marcar no recibe urgencias: se dice cuál es y se abre para marcarlo.
+  const sU = X.tool.h24 && c.d.pro ? X.servicios.filter((s) => s.sinUrg) : [];
+  if (sU.length) out.push({ type: "note", tone: "warn", icon: "info", t: sU.length === 1 ? E2(`«${sU[0]!.name.es}» no recibe urgencias: falta marcar para qué es. Ábrelo y toca las que atiende.`, `“${sU[0]!.name.en || sU[0]!.name.es}” gets no emergencies: it is missing what it is for. Open it and tap the ones it covers.`)
+    : E2(`${sU.length} servicios de grúa no reciben urgencias: falta marcar para qué es cada uno. Abre cada uno y toca las que atiende.`, `${sU.length} tow services get no emergencies: they are missing what each one is for. Open each one and tap the ones it covers.`) });
   const nF = X.servicios.filter((s) => s.fuera && !s.oculto && s.adm == null).length;
   if (nF) out.push({ type: "note", tone: "info", icon: "info", t: PLAN_FUERA(E2) });
   out.push(...sugeridosBloques(c));
-  const row = (s: Oficio): Fila => ({ key: s.id, ...(s.foto ? { img: `url("${s.foto}")` } : { imgIni: (s.name.es || "?").slice(0, 1).toUpperCase() }), imgW: "44px", t: s.name.es || E2("Sin nombre", "Untitled"), s: `${detalleL(X.rubro, s, es)}${s.sub && espNombre(X, s.sub, es) && (X.espec.length > 1 || !X.espec.some((e) => e.id === s.sub)) ? ` · ${espNombre(X, s.sub, es)}` : ""}`, r: precioLista(s, es),
+  const row = (s: Oficio): Fila => ({ key: s.id, ...(s.foto ? { img: `url("${s.foto}")` } : { imgIni: (s.name.es || "?").slice(0, 1).toUpperCase() }), imgW: "44px", t: s.name.es || E2("Sin nombre", "Untitled"), s: `${s.sinUrg && X.tool.h24 && c.d.pro ? `${E2("Sin urgencias", "No emergencies")} · ` : ""}${detalleL(X.rubro, s, es)}${s.sub && espNombre(X, s.sub, es) && (X.espec.length > 1 || !X.espec.some((e) => e.id === s.sub)) ? ` · ${espNombre(X, s.sub, es)}` : ""}`, r: s.sinPrecio ? undefined : precioLista(s, es),
     tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.sinPrecio ? E2("PON EL PRECIO", "SET THE PRICE") : s.oculto ? E2("OCULTO", "HIDDEN") : s.fuera ? E2("NO SALE TODAVÍA", "NOT SHOWN YET") : s.a.pm ? E2("EL PRECIO DEPENDE DE LA MEDIDA", "PRICE DEPENDS ON THE SIZE") : null, tone: s.adm != null ? "danger" : s.sinPrecio ? "action" : "neutral", dim: s.oculto || s.adm != null, tgOn: !s.oculto,
     // E-1 (cambio 2) · Sin precio no se muestra: el interruptor lleva a ponerle precio (el servidor tampoco lo dejaría mostrar).
     onTg: () => s.sinPrecio && s.oculto ? c.det(`of:${s.id}`) : c.guardaHorario(() => servicioVisible(c.d.id, s.id, s.oculto), s.oculto ? E2(`«${s.name.es}» ya sale en tu página.`, `“${s.name.es}” now shows on your page.`) : E2(`«${s.name.es}» oculto: no sale ni se reserva.`, `“${s.name.es}” hidden: not shown or booked.`)),
@@ -248,7 +253,7 @@ export function oficioDetalle(c: Ctx, id: string): Sec {
   // H-1b (P3) · Un plan es de una visita y un cobro cada mes. Otra frecuencia solo sale si este plan ya la tenía (no se puede poner de nuevo).
   if (d.k === "plan" && (a0.fr ?? "mes") !== "mes") out.push({ type: "chips", k: E2("SE COBRA", "BILLED"), items: ([["mes", E2("Cada mes", "Monthly")], [a0.fr!, { temp: E2("Por temporada", "Per season"), semana: E2("Cada semana", "Every week"), quincena: E2("Cada dos semanas", "Every two weeks"), nevada: E2("Por nevada", "Per snowfall") }[a0.fr as "temp"]]] as [string, string][]).map(([k, l]) => ({ l, v: d.fr === k ? "selected" : "filter", onClick: () => setF({ fr: k }) })) });
   if (d.k === "plan") out.push({ type: "note", tone: "info", icon: "info", t: s0?.fuera && d.fr === (a0.fr ?? "mes") ? PLAN_FUERA(E2) : d.fr === "temp" ? E2("Sale en tu página con «Llamar»: el cliente no lo contrata en la app.", "It shows on your page with “Call”: clients do not sign up in the app.") : E2("El cliente lo contrata en la app: una visita y un cobro cada mes.", "Clients sign up in the app: one visit and one charge every month.") });
-  if (auto && d.k === "grua") out.push({ type: "chips", k: E2("QUÉ URGENCIAS ATIENDES", "WHICH ROADSIDE JOBS YOU TAKE"), help: E2("Si no marcas ninguna, recibes las de tus especialidades.", "If you mark none, you get the ones for your specialties."),
+  if (auto && d.k === "grua") out.push({ type: "chips", k: E2("QUÉ URGENCIAS ATIENDES", "WHICH ROADSIDE JOBS YOU TAKE"), help: E2("Marca para qué es este servicio. Sin marcar, no te llegan urgencias con él, salvo que lo hayas escrito tú, sea el único de grúa de su especialidad y esa especialidad sea de una sola urgencia.", "Mark what this service is for. Unmarked, you get no emergencies with it, unless you wrote it yourself, it is your only tow service in its specialty and that specialty covers a single emergency."),
     items: X.urgAuto.map((t) => { const on = d.urg.includes(t.k); return { l: es ? t.es : t.en, v: on ? "selected" : "filter", onClick: () => setF({ urg: on ? d.urg.filter((y) => y !== t.k) : [...d.urg, t.k] }) }; }) });
   if (d.k !== "grua") {
     const MS = [15, 20, 30, 45, 60, 90, 120, 180, 240];
@@ -444,7 +449,7 @@ export function citasOficioBloques(c: Ctx): Sec {
     // 23 dic (DS) · El depósito no paga la ida: si no se aprueba nada, vuelve completo.
     out.push({ type: "note", tone: "info", icon: "info", t: X.rubro === "auto" ? E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la revisión, ponle precio al diagnóstico.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the check, set a price on the diagnosis.")
       : E2("Lo que sobre del depósito vuelve al cliente al cerrar. Si no aprueba nada, vuelve completo: para cobrar la ida, pon un cargo de visita.", "What is left of the deposit goes back to the client at closing. If they approve nothing, all of it goes back: to charge for the trip, set a visit fee.") });
-    const KS = formas(c, X.rubro).filter(([k]) => (X.rubro === "auto" ? ["fijo", "diag", "lav", "goma", "insp"] : ["visita", "fijo", "hora", "area", "pres"]).includes(k));
+    const KS = formas(c, X.rubro).filter(([k]) => CON_DEPOSITO[X.rubro].includes(k));
     out.push({ type: "chips", k: E2("SOLO EN · VACÍO = EN TODOS", "ONLY ON · EMPTY = ALL"), items: KS.map(([k, l]) => ({ l, v: d.kinds.includes(k) ? "selected" : "filter", onClick: () => F.set({ kinds: d.kinds.includes(k) ? d.kinds.filter((x) => x !== k) : [...d.kinds, k] }) })) },
       { type: "rows", items: [{ icon: "dollar", t: E2("Más depósito en trabajos grandes", "Bigger deposit on big jobs"), s: d.big ? E2("Desde el precio que pongas, el depósito es otro.", "From the price you set, the deposit is different.") : E2("Apagado.", "Off."), tgOn: d.big, onTg: () => F.set({ big: !d.big }) }] });
     if (d.big) out.push(cajaDinero(E2, { k: E2("TRABAJO GRANDE · DESDE", "BIG JOB · FROM"), val: d.bigOver, cero: false, enteros: true, ph: "1000", onChange: (v) => F.set({ bigOver: v }) }), porQue("bigOver"),

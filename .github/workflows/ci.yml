@@ -122,7 +122,7 @@ jobs:
   rapida:
     name: verificación · señal rápida (tipos · guardianes · textos)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 25 dic: hasta 11 min medidos
     steps:
       # 22 nov · Con el commit anterior: migracionReversible busca en HEAD~1 quién lee lo que una migración borra o renombra. Con un solo commit
       # (lo de antes) HEAD~1 no existía y esa mitad no corría aquí, solo en el carril «al revés»; ahora el guardián falla si en el CI no lo ve.
@@ -202,7 +202,7 @@ jobs:
     needs: cambios
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 25 dic: normal 10-13 min; con una máquina lenta pasó de 15 y se cortó sin fallo (51765216890, 51770035908)
     steps:
       - uses: actions/checkout@v4
       # Las imágenes primero, sin node_modules ni .next del anfitrión en el contexto (como las construye el servidor desde su copia).
@@ -385,7 +385,8 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/sg" && "$RUNNER_TEMP/sg/bin/pip" install -q semgrep==1.185.0
           # 9t · La prueba de las reglas (semgrep/tolatino.ts): lo que tienen que cazar sale y lo que no, no. Una regla que deja de ver algo falla aquí.
           "$RUNNER_TEMP/sg/bin/semgrep" --test --metrics=off --disable-version-check semgrep/
-          "$RUNNER_TEMP/sg/bin/semgrep" scan --config semgrep/ --error --metrics=off --disable-version-check --json-output="$RUNNER_TEMP/semgrep.json" apps packages services scripts
+          # 25 dic · 60 s por archivo y regla (de fábrica, 5): acciones-colas.ts (205 KB) tarda ~4 s con la máquina libre y en la 51759153865 quedó sin leer. Solo mira más: nada se excluye.
+          "$RUNNER_TEMP/sg/bin/semgrep" scan --config semgrep/ --error --timeout 60 --metrics=off --disable-version-check --json-output="$RUNNER_TEMP/semgrep.json" apps packages services scripts
           # 9t · Lo que Semgrep no pudo leer (un tipo o una expresión que su lector no entiende) no lo revisó: cuenta como rojo, no como limpio.
           node -e 'const e = require(process.argv[1]).errors ?? []; for (const x of e) console.error([].concat(x.type)[0], x.path ?? "", String(x.message ?? "").slice(0, 300)); if (e.length) { console.error(`Semgrep no pudo leer ${e.length} parte(s): lo que no lee no lo revisa.`); process.exit(1); }' "$RUNNER_TEMP/semgrep.json"
 
