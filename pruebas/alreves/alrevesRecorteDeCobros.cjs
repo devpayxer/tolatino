@@ -62,6 +62,8 @@ casos.push( // S-151 · Eventos y Envíos
   [SC, 'x.fechas.map((f) => ({ ...f, monto: 0 }))', 'x.fechas', 'un evento viaja sin lo cobrado'],
   [PN + 'acciones-eventos.ts', 'if (!(await accesoPanel(a.negocio.id, "pay"))) return []; // S-151 · solo se abre para devolver', '', 'para devolverlos, piden Cobros'],
   [PN + 'EventosPanel.tsx', 'if (conC) out.push({ type: "kv"', 'out.push({ type: "kv"', 'el evento no dice lo cobrado'],
+  [SC, '({ ...b, devuelto: 0, estado: null })', '({ ...b, devuelto: 0 })', 'un evento viaja sin lo cobrado'],
+  [PN + 'EventosPanel.tsx', 'tag: conC ? (b.estado', 'tag: true ? (b.estado', 'el evento no dice lo cobrado'],
   [PN + 'EventosCambios.tsx', 'if (K.cancelacion && !conC) out.push(', 'if (false) out.push(', 'no dice cuánto se devolvió'],
   [PN + 'Envios.tsx', '...(!tieneCobros(c) ? [] : [{ icon: "wallet"', '...(false ? [] : [{ icon: "wallet"', 'Envíos no ofrece'],
 );

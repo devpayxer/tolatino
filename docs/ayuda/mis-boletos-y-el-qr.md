@@ -5,7 +5,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Mi cuenta › Boletos**: **Próximos** y **Pasados**, una fila por orden con la fecha, cuántos boletos y **CON QR** (o **USADO** ·
-  **DEVUELTO** · **ANULADO**). Tocar abre la orden con todos los QR.
+  **DEVUELTO** · **DEVUELTO EN PARTE** · **ANULADO**). Si se devolvió solo una parte, la fila dice cuántos boletos. Tocar abre la orden con todos los QR.
 - **El boleto**: el QR grande, el código humano (**TL-XXX-0000**), a nombre de quién y su estado. **Toca el código para verlo grande. Sube
   el brillo.** Si el portero no puede leerlo, dile el código.
 - **Tu QR es la entrada; no hace falta imprimir.** El QR va **firmado por To'Latino**: la puerta lo verifica sin conexión y nadie puede
@@ -43,7 +43,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
 ### What it does
 - **My account › Tickets**: **Upcoming** and **Past**, one row per order with the date, how many tickets and **WITH QR** (or **USED** ·
-  **REFUNDED** · **VOID**). Tapping opens the order with all the QRs.
+  **REFUNDED** · **PARTLY REFUNDED** · **VOID**). If only some were refunded, the row says how many. Tapping opens the order with all the QRs.
 - **The ticket**: the big QR, the human code (**TL-XXX-0000**), whose name it is under and its status. **Tap the code to see it big. Turn up the
   brightness.** If the door staff cannot read it, tell them the code.
 - **Your QR is your entry; you do not need to print it.** The QR is **signed by To'Latino**: the door checks it offline and nobody can make

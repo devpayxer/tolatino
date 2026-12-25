@@ -135,8 +135,8 @@ export function mensajeSinCobros(m: Bi): Bi {
 }
 
 /* S-151 · Un evento: lo vendido, los precios, el aforo y quién compró sí se ven; lo cobrado, la comisión, lo devuelto y lo que llega, no. Los pagos por fecha ni se leen. */
-export function ventasSinCobros<K extends { bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number }, T extends { kpi: K; compradores: { devuelto: number }[] }>(x: T): T {
-  return { ...x, kpi: { ...x.kpi, bruto: 0, comision: 0, descuentos: 0, extras: 0, depositos: 0, neto: 0 }, compradores: x.compradores.map((b) => ({ ...b, devuelto: 0 })) };
+export function ventasSinCobros<K extends { bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number }, T extends { kpi: K; compradores: { devuelto: number; estado: unknown }[] }>(x: T): T {
+  return { ...x, kpi: { ...x.kpi, bruto: 0, comision: 0, descuentos: 0, extras: 0, depositos: 0, neto: 0 }, compradores: x.compradores.map((b) => ({ ...b, devuelto: 0, estado: null })) };
 }
 /* Lo de después de comprar: cortesías y transferencias sí; las devoluciones no, y de una ayuda no se dice qué pasó con su pago. */
 export const despuesSinCobros = <T extends { devoluciones: unknown[]; ayudas: { motivo: string }[] }>(x: T): T => ({ ...x, devoluciones: [], ayudas: x.ayudas.map((a) => ({ ...a, motivo: "" })) });
