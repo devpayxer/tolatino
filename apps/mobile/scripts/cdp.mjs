@@ -6,6 +6,8 @@
         node cdp.mjs <puerto> eval "<expresión>"      → imprime el resultado
    Sin dependencias (WebSocket de Node 22). */
 const [puerto, op, arg] = process.argv.slice(2);
+// 25 dic · Una app congelada (otra app delante) no contesta: a los 30 s se dice y se sale, en vez de esperar cinco minutos sin explicación.
+const tope = setTimeout(() => { console.error("✗ cdp: el WebView no contestó en 30 s (la app está congelada o detrás de otra)"); process.exit(1); }, 30_000);
 const L = await (await fetch(`http://127.0.0.1:${puerto}/json`)).json();
 const p = L.find((x) => x.type === "page");
 if (!p) { console.error("✗ sin página en el WebView"); process.exit(1); }
@@ -22,4 +24,5 @@ const evaluar = async (expression) => {
 if (op === "titulo") console.log(JSON.stringify({ titulo: await evaluar("document.title"), url: await evaluar("location.href"), texto: await evaluar("document.body.innerText.slice(0, 400)") }));
 else if (op === "ir") { await evaluar(`location.href = location.origin + ${JSON.stringify(arg)}`); await new Promise((r) => setTimeout(r, 6000)); console.log("ok"); }
 else if (op === "eval") console.log(JSON.stringify(await evaluar(arg)));
+clearTimeout(tope);
 ws.close();
