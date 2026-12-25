@@ -1027,7 +1027,7 @@ export async function barrerApartados(f: { negocio?: string; userId?: string; nu
   B.fin();
 }
 /* {que} de biz_apartado con lo que pasó con el dinero detrás (la plantilla pone el punto final). */
-const conDinero = (q: Bi, L: Array<import("./devolucion-cancelar").DevCancelar>): Bi => { if (!L.length) return q; const d = dineroNegocio(L), sin = (t: string) => t.replace(/\.$/, ""); return { es: sin(`${q.es}.${d.es}`), en: sin(`${q.en}.${d.en}`) }; };
+const conDinero = (q: Bi, L: Array<import("./devolucion-cancelar").DevCancelar>): Bi & { sin?: Bi } => { if (!L.length) return q; const d = dineroNegocio(L), corta = (t: string) => t.replace(/\.$/, ""); return { es: corta(`${q.es}.${d.es}`), en: corta(`${q.en}.${d.en}`), sin: q }; };
 export const horaApartado = horaL;
 export const diaApartado = (f: string) => { const d = s2d(f); return `${DIA[d.getUTCDay()]} ${d.getUTCDate()} ${MES[d.getUTCMonth()]}`; };
 /* Ficha › Tienda: los apartados abiertos de la persona en esta tienda (la tarjeta «Tu apartado») y la medida de goma de su

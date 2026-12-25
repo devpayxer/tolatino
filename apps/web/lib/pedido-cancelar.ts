@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { db, tx } from "./db";
 import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
@@ -205,7 +206,7 @@ async function avisarTarde(A: typeof import("./avisos"), o: Op, numero: string, 
   await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: `#${numero}`, motivo: mot, dinero: con(din) }, { href: `/pedido/${numero}`, ref, unaVez: `ord_cx_tarde:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref, unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
   const sinPago = motivo.es === SIN_PAGO_L.es, motNeg = sinPago ? { es: mi(MOTIVO_TARDE_L.sin_pago.es), en: mi(MOTIVO_TARDE_L.sin_pago.en) } : mot; // «tu tarjeta» es la de quien pidió
-  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: motNeg, dinero: con(dinNeg), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
+  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: motNeg, dinero: soloCobros(con(dinNeg)), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: `/panel/${o.bid}/hoy?det=ped:${numero}`, ref, unaVez: `biz_cx_tarde:${o.id}` }).catch(() => undefined);
 }
 /* A-1 · Los avisos de Mercados y del equipo: el número con su forma (#1051, M-…). Al cliente, al repartidor que lo tenía y, si canceló el equipo, al negocio. */
@@ -215,7 +216,7 @@ async function avisarA1(A: typeof import("./avisos"), o: Op, numero: string, q: 
   const din = dineroAlCancelarVarios(L), ref: [string, string] = ["order", numero], cli = q.k === "equipo" ? "cx_equipo" : "merc_cx_neg";
   await A.avisar(o.uid, cli, { negocio: o.negocio, num, motivo, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } }, { href: o.merc ? `/mercado/${numero}` : `/pedido/${numero}`, ref, unaVez: `${cli}:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_cx", { negocio: o.negocio, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${o.id}` }).catch(() => undefined);
-  if (q.k === "equipo") await A.avisarNegocio(o.bid, "biz_cx_equipo", { num, motivo, dinero: dinNeg }, { href: `/panel/${o.bid}/hoy?det=${o.merc ? "merc" : "ped"}:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
+  if (q.k === "equipo") await A.avisarNegocio(o.bid, "biz_cx_equipo", { num, motivo, dinero: soloCobros(dinNeg) }, { href: `/panel/${o.bid}/hoy?det=${o.merc ? "merc" : "ped"}:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
 }
 
 export async function cancelarAceptadoNegocio(x: { negocio: string; numero: string; userId: string; motivo: unknown; texto: unknown; puedeDrive: boolean }): Promise<ResCxNeg> {

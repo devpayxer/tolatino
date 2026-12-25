@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ANTES_DE_SQL, REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./cobro-revisado";
 import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
@@ -197,7 +198,7 @@ export async function decir(idem: string, L: DevCancelar[], yo = false): Promise
   // Sin dinero del que hablar no se dice nada: '-infinity' la saca del barrido sin darla por dicha, y el aviso de quien la cerró sale igual (voyADecirlo, avisarNormal, terminarPendientes).
   if (!L.length) { await db().query(`update refund_dues set told_at = '-infinity' where idem_key = $1 and told_at is null`, [idem]); return; }
   const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
-  const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
+  const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: soloCobros(dineroNegocio(L)) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
   if (!uno || !otro) return;
   await dicho(idem);
 }

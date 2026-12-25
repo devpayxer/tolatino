@@ -123,7 +123,7 @@ async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio
    misma pregunta que despacho_aceptar (repartidor_ocupado: tramos y pedidos) con el mismo candado por persona (despacho:<persona>, primero que nada: dos
    toques a la vez, uno a un tramo y otro a un pedido, no se cuelan). Y los candados en el orden de todos (asignarRepartidor, ofrecer): primero el pedido,
    después la oferta; antes era al revés y un «Asignar» del panel a la vez se podía trabar con este toque. Guardián unViajeALaVez. */
-export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { cambio?: AvisoPase[]; aviso?: { negocio: string; vars: Record<string, string> } }> {
+export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { cambio?: AvisoPase[]; aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio } }> {
   if (!ID.test(ofertaId) || !UUIDT.test(String(userId))) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);

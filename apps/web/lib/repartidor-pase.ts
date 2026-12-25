@@ -14,7 +14,7 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as
 type No = ReturnType<typeof no>;
 const ID = /^\d{1,18}$/;
 const PASE_MIN = 30; // lo que espera una petición sin respuesta
-export type AvisoPase = { a: "persona" | "negocio"; id: string; tpl: string; vars: Record<string, string | Bi>; numero: string };
+export type AvisoPase = ({ a: "persona"; vars: Record<string, string | Bi> } | { a: "negocio"; vars: import("./aviso-dinero").VarsNegocio }) & { id: string; tpl: string; numero: string };
 const candado = (c: PoolClient, uid: string) => c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [uid]);
 
 /* Por qué ESA persona no puede llevar este pedido ahora (null = puede). La misma vara al pedirlo y al confirmarlo. */

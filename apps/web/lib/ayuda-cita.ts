@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ES_UNA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
@@ -517,9 +518,9 @@ async function avisarPersona(negocio: string, numero: string, t: { salio: number
   const h = (await db().query<{ num: string; cliente: string | null }>(`select h.number as num, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where o.number = $1`, [numero])).rows[0];
   if (!h) return;
   const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente || { es: "El cliente", en: "The customer" }, num: h.num, tarjeta: t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : "",
+  await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente || { es: "El cliente", en: "The customer" }, num: h.num, tarjeta: soloCobros(t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : ""),
     persona: { es: `${t.vuelve ? ` Ya te había pagado en persona: devuélvele ${money(t.vuelve)}.` : ""}${t.persona ? ` En persona te paga ${money(t.persona)} menos; si ya te pagó, devuélveselos.` : ""}`,
-      en: `${t.vuelve ? ` They had already paid you in person: give back ${money(t.vuelve)}.` : ""}${t.persona ? ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` : ""}` } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
+      en: `${t.vuelve ? ` They had already paid you in person: give back ${money(t.vuelve)}.` : ""}${t.persona ? ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` : ""}`, sin: { es: `${t.persona ? ` En persona te paga ${money(t.persona)} menos.` : ""}${t.vuelve || t.persona ? " Si ya te había pagado, avísale a quien lleva Cobros." : ""}`, en: `${t.persona ? ` They pay you ${money(t.persona)} less in person.` : ""}${t.vuelve || t.persona ? " If they had already paid, tell whoever handles Payments." : ""}` } } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
 }
 
 /* ── El negocio ── */

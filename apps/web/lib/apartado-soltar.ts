@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { qAcceso, ponerAcceso, type Acceso } from "./acceso-db";
 import { auditar, type Staff } from "./admin";
@@ -132,7 +133,7 @@ export async function planSoltado(op: string): Promise<PlanSoltado> {
 async function avisar(q: Quien, o: Op, numero: string, motivo: Bi, cli: Bi, tie: Bi): Promise<boolean> {
   const A = await import("./avisos"), ref: [string, string] = ["apartado", numero], tpl = q.k === "equipo" ? "cx_equipo" : "merc_cx_neg", esp = (t: Bi): Bi => ({ es: ` ${t.es}`, en: ` ${t.en}` });
   const uno = await A.avisar(o.uid, tpl, { negocio: o.bname, num: numero, motivo, dinero: esp(cli) }, { href: `/apartado/${numero}`, ref, sinSms: !o.sms, unaVez: `${tpl}:${o.id}` }).catch(() => false);
-  const otro = q.k !== "equipo" || await A.avisarNegocio(o.biz, "biz_cx_equipo", { num: numero, motivo, dinero: esp(tie) }, { href: `/panel/${o.biz}/hoy?det=apt:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => false);
+  const otro = q.k !== "equipo" || await A.avisarNegocio(o.biz, "biz_cx_equipo", { num: numero, motivo, dinero: soloCobros(esp(tie)) }, { href: `/panel/${o.biz}/hoy?det=apt:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => false);
   return uno !== false && otro !== false;
 }
 /* Cada minuto, justo antes de barrerDeudas (lib/barrido.ts): el apartado soltado cuyo aviso no llegó a quedar (el proceso cayó, o falló el envío). Manda el MISMO aviso, con su

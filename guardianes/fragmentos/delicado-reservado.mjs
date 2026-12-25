@@ -61,7 +61,7 @@ export function delicadoReservado({ existsSync, readFileSync, falla, sinComent, 
   if (!/if \(!b \|\| b\.cat === "NEG-SALUD" \|\| b\.cat === "NEG-FE"\) return p\[0\];/.test(de) || !/return b\.cat === "NEG-PRO" \|\| b\.delicado !== false \? p\[1\] : tpl;/.test(de)) falla(G, D, 0, "Doctores, Iglesias o sin saber de quién es, el neutro; Profesionales y los delicados, sin el texto; los demás, el de siempre");
   const claves = new Set(mapa.map((x) => x[0]));
   // Los del equipo del negocio (avisarNegocio y avisarHilo) ya dicen de qué negocio son: es su primer dato, y avisarNegocio lo pasa siempre.
-  if (!/const mas = \{ \.\.\.resto, [^;]*deNegocio: negocio \};/.test(fn(a, "avisarNegocio")) || !/avisar\(u\.id, tpl, u\.cobros \? v : sinCobros\(v\), \{ \.\.\.mas, equipo: /.test(fn(a, "avisarNegocio")) || !/await avisar\(tambien, tpl, sinCobros\(v\), mas\)/.test(fn(a, "avisarNegocio")) || !/return avisarNegocio\(negocio, tpl, v, /.test(fn(a, "avisarHilo"))) falla(G, A, 0, "el aviso al equipo del negocio dice de qué negocio es (deNegocio)");
+  if (!/const mas = \{ \.\.\.resto, [^;]*deNegocio: negocio \};/.test(fn(a, "avisarNegocio")) || !/avisar\(u\.id, laDe\(u\.id, u\.cobros\), u\.cobros \? v : sinCobros\(v\), \{ \.\.\.mas, equipo: /.test(fn(a, "avisarNegocio")) || !/await avisar\(tambien, tpl, sinCobros\(v\), mas\)/.test(fn(a, "avisarNegocio")) || !/return avisarNegocio\(negocio, tpl, v, /.test(fn(a, "avisarHilo"))) falla(G, A, 0, "el aviso al equipo del negocio dice de qué negocio es (deNegocio)");
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) || f === D || !existsSync(f)) continue;
     const t = readFileSync(f, "utf8");

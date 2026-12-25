@@ -41,7 +41,7 @@ const casos = [
   [L + 'inscripciones.ts', '"biz_insc_cx", { dinero: conSin(', '"biz_insc_cx", { dinero: ((x: Bi, _: Bi) => x)(', 'no le llega el monto'],
   [O, 'and ${CON_CARGOS_SQL}`, [x.o.id])).rowCount)', 'and false`, [x.o.id])).rowCount)', 'no pasa a la tienda'],
   [O, 'and ${YA_COBRADO_SQL} limit 1`, [x.o.id])).rowCount)', 'and false limit 1`, [x.o.id])).rowCount)', 'no se cobra en la tienda'],
-  [L + 'avisos.ts', 'await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {', 'await avisar(u.id, tpl, v, {', 'no le llega el monto'],
+  [L + 'avisos.ts', 'await avisar(u.id, laDe(u.id, u.cobros), u.cobros ? v : sinCobros(v), {', 'await avisar(u.id, laDe(u.id, u.cobros), v, {', 'no le llega el monto'],
   [L + 'avisos.ts', "array['all', 'pay']) as cobros", "array['all', 'pay', 'ord']) as cobros", 'no le llega el monto'],
   [D, 'sin: { es: " El cobro ya está confirmado."', 'sin: { es: ` Se cobraron ${m}.`', 'no le llega el monto'],
   [D, 'num: deQue(o), dice: { es: `el banco', 'num: o.num, dice: { es: `el banco', 'no le llega el monto'],

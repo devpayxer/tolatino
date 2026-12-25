@@ -42,7 +42,7 @@ export function razonesDeCita({ existsSync, falla, sinComent, archivos, readFile
   if (tablas.length !== 1) mal(tablas.at(-1) ?? S, "refund_dues se crea en una sola migración: hay una sola lista de lo que se debe");
   // (5)
   const nv = fn(NA, "devolverNoAtendida");
-  if (!orden(cl, "const L = deuda ? await saldar(deuda) : [];", "await avisarSuDinero(deuda, L)", '"biz_cita_nollego", { dinero: dineroNegocio(L) }', "await dicho(deuda)", '"biz_cita_cx"', "await dicho(deuda)")) mal(F, "el aviso de la cancelación dice lo que pasó con el dinero y después se marca dicho");
+  if (!orden(cl, "const L = deuda ? await saldar(deuda) : [];", "await avisarSuDinero(deuda, L)", '"biz_cita_nollego", { dinero: soloCobros(dineroNegocio(L)) }', "await dicho(deuda)", '"biz_cita_cx"', "await dicho(deuda)")) mal(F, "el aviso de la cancelación dice lo que pasó con el dinero y después se marca dicho");
   if (!orden(ne, "await saldar(deuda!)", '"cita_biz_cx"', "await dicho(deuda!)")) mal(N, "el aviso de la cancelación del negocio dice lo que pasó con el dinero y después se marca dicho");
   if (!orden(nv, 'llaveCita("no_atendio", o.num, o.hid)', "await saldar(deuda)", '"cita_noatendio"', '"biz_cita_noatendio"', "await dicho(deuda)")) mal(NA, "los avisos de «No me atendieron» dicen lo que pasó con el dinero y después se marca dicho");
   // (6)

@@ -191,6 +191,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales. Y el freno de los reintentos de cobro (S-130, lib/cobro-freno.ts).
     { const x = /(?:^|\/)(dinero-silla|operacion-delicada|cobro-freno)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
+    // 25 dic (S-149) · Lo que un aviso del negocio dice del dinero (lib/aviso-dinero.ts): solo cuentas de texto, sin importaciones; la real.
+    if (/(^|\/)aviso-dinero$/.test(m)) return cargar('apps/web/lib/aviso-dinero.ts');
     // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
     // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
     if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;

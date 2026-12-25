@@ -1,5 +1,6 @@
 import "server-only";
 import { lineaCobro, type CobroPlan } from "./plan-cobro-texto";
+import { soloCobros } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { LOGO_NEG } from "./foto-se-ve";
@@ -1416,7 +1417,7 @@ async function avisarNoDada(id: string): Promise<void> {
   const s = d.pid ? (await db().query<{ sub: string }>(`select s.id::text as sub from plan_subscriptions s join operations v on v.details->>'plan' = (select number from operations where id = s.operation_id) where v.id = $1::bigint and s.user_id = v.user_id`, [id])).rows[0] : null;
   const dev = (s && d.pid ? await (await import("./cobros")).devDeLaLlave(d.pid, llaveVisita({ sub: s.sub, pid: d.pid })) : null) ?? { e: "en_camino" as const, monto: 0 };
   await av.avisar(d.uid, "plan_visita_dev", { negocio: d.negocio, plan, dia: diaMes(d.dia), dinero: DC.dineroAlCancelar(dev) }, { href: `/cita/${d.numero}`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
-  await av.avisarNegocio(d.biz, "biz_plan_visita_dev", { cita: d.numero, plan, dia: diaMes(d.dia), dinero: DC.dineroAlNegocio(dev) }, { href: `/panel/${d.biz}/hoy`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
+  await av.avisarNegocio(d.biz, "biz_plan_visita_dev", { cita: d.numero, plan, dia: diaMes(d.dia), dinero: soloCobros(DC.dineroAlNegocio(dev)) }, { href: `/panel/${d.biz}/hoy`, ref: ["appointment", d.numero], unaVez: `plan_visita_dev:${id}` });
 }
 /* Decisión DE · Los planes de quien pidió borrar su cuenta (todos, si no se dice quién): en pausa por la cuenta desde que lo pide, también los que ya estaban en pausa por otra razón. */
 export async function pararPlanesDe(persona: string | null): Promise<void> {

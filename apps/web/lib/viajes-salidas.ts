@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { VIAJE_MARCADO } from "./ayuda-etapa";
@@ -132,7 +133,7 @@ export async function cerrarViaje(c: PoolClient, x: { id: string; actor: "user" 
 /* ── El barrido ── */
 export type AvisosViaje = {
   cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, unaVez?: string) => Promise<unknown>;
-  negocio: (numero: string, tpl: string, extra?: Record<string, string | Bi>, unaVez?: string) => Promise<unknown>;
+  negocio: (numero: string, tpl: string, extra?: import("./aviso-dinero").VarsNegocio, unaVez?: string) => Promise<unknown>;
 };
 const HORAS = (k: string) => `make_interval(hours => ${k})`;
 const SIN_AYUDA = `not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
@@ -167,7 +168,7 @@ export async function barrerSalidasViaje(a: AvisosViaje): Promise<void> {
     const d = await devolverEntero(x.id, x.number, x.razon, null), t = dineroAlCancelar(d);
     if (x.razon === "a_tiempo" || x.razon === "gracia") {
       await a.cliente(x.number, "viaje_cx", { dinero: dineroAlCancelarCliente(d) }, `viaje_reparado:${x.number}`); await a.negocio(x.number, "biz_viaje_cx", {}, `viaje_reparado:${x.number}`);
-    } else if (x.razon === "no_llego") await a.negocio(x.number, "biz_viaje_nollego", { dinero: dineroAlNegocio(d) }, `viaje_reparado:${x.number}`);
+    } else if (x.razon === "no_llego") await a.negocio(x.number, "biz_viaje_nollego", { dinero: soloCobros(dineroAlNegocio(d)) }, `viaje_reparado:${x.number}`);
     else await a.cliente(x.number, x.razon === "sin_servicio" ? "viaje_sin_servicio" : x.razon === "salida" ? "viaje_cancelada" : x.razon === "equipo" ? "viaje_equipo_cx" : "viaje_neg_cx", { motivo: x.motivo ?? "", dinero: t }, `viaje_reparado:${x.number}`);
   });
   await porTandas(B, 50, restoTarde, (x) => x.id, async (x) => {

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
 import { POR_ASIGNAR } from "./cita-por-asignar";
@@ -238,7 +239,7 @@ export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; per
 /* ── El barrido ── */
 export type Avisos = {
   cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, o?: { unaVez?: string }) => Promise<void>;
-  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>, o?: { unaVez?: string }) => Promise<void>;
+  negocio: (numero: string, tpl: string, extra?: import("./aviso-dinero").VarsNegocio, o?: { unaVez?: string }) => Promise<void>;
 };
 const HORA = 3600_000;
 let ultimaHora = 0; // la pasada por hora de lo que nadie marcó
@@ -416,7 +417,7 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   if (que !== "vencida") return; // al equipo la pasa cita-silencio › pasarAlEquipo, en esta misma vuelta
   const L = await saldar(llaveSalida(x.number)), t = L.length ? dineroCliente(L) : null;
   await a.cliente(x.number, hablada ? "cita_hablada" : "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : t ? { es: ` ${sinRepetir(t.es)}`, en: ` ${sinRepetir(t.en)}` } : "" });
-  await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: L.length ? dineroNegocio(L) : "" });
+  await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: soloCobros(L.length ? dineroNegocio(L) : "") });
   if (rep) await (await import("./planes")).avisarReposicion(x.number, rep, "otro");
   await dicho(llaveSalida(x.number));
 }
