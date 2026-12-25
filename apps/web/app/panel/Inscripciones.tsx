@@ -30,7 +30,7 @@ function fila(c: Ctx, x: FilaInsc): Fila {
   const [tag, tone] = x.estado === "pending" ? [venceL(c, x.vence), "action"] : x.estado === "change_proposed" ? [E2("ESPERA A LA PERSONA", "AWAITING CLIENT"), "ink"]
     : x.detalle === "cancel_req" ? [E2("PIDE LA BAJA", "WANTS TO CANCEL"), "action"] : x.detalle === "started" ? [E2("EN CURSO", "IN PROGRESS"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "signal"];
   return { key: x.numero, icon: "calendar", t: `${x.cliente} · ${nm(c, x.svc)}`,
-    s: [x.numero, x.grupo ? nm(c, x.grupo) : "", empiezaL(x.grupo ? nm(c, x.grupo) : "", x.inicio, c.es), paraL(c, x.para), x.mat ? `${E2("matrícula", "fee")} ${usdI(x.mat)}` : ""].filter(Boolean).join(" · "),
+    s: [x.numero, x.grupo ? nm(c, x.grupo) : "", empiezaL(x.grupo ? nm(c, x.grupo) : "", x.inicio, c.es), x.tapada ? "" : paraL(c, x.para), x.mat ? `${E2("matrícula", "fee")} ${usdI(x.mat)}` : ""].filter(Boolean).join(" · "),
     tag, tone, chev: true, onClick: () => c.det(`insc:${x.numero}`) };
 }
 
@@ -62,6 +62,7 @@ export function inscripcionesBloques(c: Ctx): Sec {
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ESPERAN", "PENDING"), v: String(P.esperan.length) }, { k: E2("ACTIVAS", "ACTIVE"), v: String(P.activas.length) }, { k: E2("EN ESPERA", "WAITLIST"), v: String(P.espera.length) }] });
   if (P.esperan.length) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), items: P.esperan.map((x) => fila(c, x)) });
   if (P.bajas.length) out.push({ type: "rows", k: E2("PIDEN LA BAJA", "WANT TO CANCEL"), items: P.bajas.map((x) => fila(c, x)) });
+  if (P.gruposTapados) out.push({ type: "note", tone: "info", icon: "lock", t: E2("Los grupos y lo que se pidió son privados: aquí solo los ve el negocio.", "Groups and what was requested are private: only the business sees them here.") });
   // Grupos: inscritos y cupos; empezó / terminó / no abre.
   if (P.grupos.length) {
     out.push({ type: "group", k: E2("GRUPOS", "GROUPS") });
@@ -99,7 +100,7 @@ export function inscripcionesBloques(c: Ctx): Sec {
     }
   }
   if (P.espera.length) out.push({ type: "rows", k: E2("LISTA DE ESPERA · POR ORDEN DE LLEGADA", "WAITLIST · IN ORDER OF ARRIVAL"), items: P.espera.map((w): Fila => ({ key: `w${w.id}`, icon: "clock", t: `${w.cliente} · ${nm(c, w.svc)}`,
-    s: `${w.grupo ? nm(c, w.grupo) : E2("Sin grupo todavía", "No group yet")}${w.libres != null ? ` · ${E2(`${w.libres} cupos libres`, `${w.libres} seats left`)}` : ""}`,
+    s: w.tapada ? E2("Privado: solo lo ve el negocio", "Private: only the business sees it") : `${w.grupo ? nm(c, w.grupo) : E2("Sin grupo todavía", "No group yet")}${w.libres != null ? ` · ${E2(`${w.libres} cupos libres`, `${w.libres} seats left`)}` : ""}`,
     ...(w.estado === "offered" ? { tag: E2(`CUPO OFRECIDO · ${P.plazos.oferta} H`, `SPOT OFFERED · ${P.plazos.oferta} H`), tone: "action" } : { acts: [{ l: E2("Ofrecer el cupo", "Offer the spot"), v: "secondary", off: c.pending, onClick: () => c.run(() => inscOfrecer(c.d.id, w.id), E2(`Le ofrecimos el cupo: tiene ${P.plazos.oferta} horas para tomarlo.`, `We offered the spot: they have ${P.plazos.oferta} hours to take it.`)) }] }) })) });
   if (P.activas.length) out.push({ type: "rows", k: E2("ACTIVAS", "ACTIVE"), items: P.activas.slice(0, 60).map((x) => fila(c, x)) });
   if (!P.esperan.length && !P.activas.length && !P.grupos.length && !P.espera.length) out.push({ type: "empty", icon: "users", t: E2("Todavía no hay inscripciones", "No enrollments yet"), s: E2("Cuando alguien se inscriba desde tu página, lo ves aquí y en Hoy.", "When someone enrolls from your page, you see it here and in Today.") });
@@ -117,7 +118,8 @@ export function inscDetalleBloques(c: Ctx): Sec {
     { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
     x.noRecibe ? { type: "note", tone: "warn", icon: "shield", t: nm(c, x.noRecibe), cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : null,
-    { type: "kv", items: [
+    x.tapada ? { type: "note", tone: "info", icon: "lock", t: E2("Lo que se pidió en esta inscripción es privado: aquí solo lo ve el negocio.", "What was requested in this enrollment is private: only the business sees it here.") } : null,
+    { type: "kv", items: x.tapada ? [{ k: E2("PERSONA", "PERSON"), v: x.cliente }] : [
       { k: fe ? E2("SERVICIO", "SERVICE") : E2("INSCRIPCIÓN", "ENROLLMENT"), v: nm(c, x.svc) }, ...(x.grupo ? [{ k: x.fecha ? E2("FECHA QUE PIDE", "REQUESTED DATE") : E2("GRUPO", "GROUP"), v: x.fecha ? nm(c, x.grupo) : [nm(c, x.grupo), empiezaL(nm(c, x.grupo), x.inicio, es)].filter(Boolean).join(" · ") }] : []),
       { k: E2("PARA", "FOR"), v: paraL(c, x.para) }, ...(x.nivel ? [{ k: E2("NIVEL", "LEVEL"), v: { cero: E2("Desde cero", "From zero"), algo: E2("Sabe algo", "Knows some"), medio: E2("Intermedio", "Intermediate") }[x.nivel] }] : []),
       ...(x.equipo ? [{ k: E2("EQUIPO", "TEAM"), v: x.equipo }] : []),
@@ -132,7 +134,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
     { k: E2("NOMBRE", "NAME"), v: x.ninoPanel.nombre }, { k: E2("EDAD O GRADO", "AGE OR GRADE"), v: x.ninoPanel.edad != null ? E2(`${x.ninoPanel.edad} años`, `${x.ninoPanel.edad} years`) : x.ninoPanel.grado ?? "—" },
     ...(x.ninoPanel.escuela ? [{ k: E2("ESCUELA", "SCHOOL"), v: x.ninoPanel.escuela }] : []), ...(x.ninoPanel.nota ? [{ k: E2("NOTA", "NOTE"), v: x.ninoPanel.nota }] : []), ...(x.tutor ? [{ k: E2("TUTOR", "GUARDIAN"), v: E2(`Lo confirmó el ${fechaCorta(x.tutor.slice(0, 10), true)}`, `Confirmed on ${fechaCorta(x.tutor.slice(0, 10), false)}`) }] : [])] });
   if (x.ninoPanel) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`Solo tú y tu equipo lo ven. Cada vista queda registrada y se borra a los ${x.plazos.purga} días de terminar. El acta, las vacunas y quién puede recogerlo se entregan en persona.`, `Only you and your team see this. Each view is logged and it is deleted ${x.plazos.purga} days after it ends. Birth certificate, vaccines and pickup list are handed in person.`) });
-  if (x.estado === "pending") {
+  if (x.estado === "pending" && !x.tapada) {
     const otro = ui.iOtro === x.numero;
     out.push({ type: "acts", items: [
       { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !!x.noRecibe, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
@@ -150,8 +152,8 @@ export function inscDetalleBloques(c: Ctx): Sec {
   }
   if (x.sigue) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`¿Sigue viniendo? Si nadie contesta antes del ${fechaCorta(x.sigue, true)}, la inscripción se cierra sola, el cupo queda libre y ${x.plazos.purga} días después se borran los datos del niño.`, `Still coming? If no one answers before ${fechaCorta(x.sigue, false)}, the enrollment closes on its own, the spot opens up and the child’s data is deleted ${x.plazos.purga} days later.`) },
     { type: "acts", items: [{ l: E2("Sí, sigue viniendo", "Yes, still coming"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscSigueNeg(c.d.id, x.numero), E2("Listo: sigue inscrito.", "Done: still enrolled.")) }] });
-  if (x.estado === "confirmed" && x.detalle === "cancel_req") out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
-  if (x.estado === "confirmed" && x.detalle !== "cancel_req") {
+  if (x.estado === "confirmed" && x.detalle === "cancel_req" && !x.tapada) out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
+  if (x.estado === "confirmed" && x.detalle !== "cancel_req" && !x.tapada) {
     const k = `icx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, empezo = !x.inicio || x.inicio <= x.hoy, memb = x.k === "mes" || x.k === "semana";
     const falta = notaCobros(c, hayQueDevolver({ status: x.estado, pay: x.pago, amount: x.monto, refunded: x.devuelto }));
     if (mot == null && memb && ui.itf === x.numero) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Termina la inscripción de ${x.cliente} desde hoy, le avisamos y su cupo queda libre. Úsalo cuando ya no viene. No se puede deshacer.`, `${x.cliente}’s enrollment ends today, we let them know and their spot opens up. Use it when they no longer come. It cannot be undone.`) },

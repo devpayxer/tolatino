@@ -19,6 +19,7 @@ import { avisoAusente, llamoAlCliente } from "./no-pude-entrar";
 import { laHora, limiteAviso, type Limite } from "./plazo-txt";
 import { armarDias, franjas, type HorasVisita } from "./visitas";
 import { soloLectura } from "./vista-equipo";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* 23 dic (Citas · salidas, B4 de docs/diseno/plan/citas-dinero-salidas.md; reglas 8, 9 y 10) · El negocio con una cita CONFIRMADA que no empezó. Vale para Auto, Hogar, Belleza,
    Doctores y Profesionales. El permiso (ord; cancelar con dinero, además pay) lo mira la acción (app/panel/acciones-citas.ts) y llega aquí ya resuelto.
@@ -228,7 +229,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     if (otra && nueva && !(await cambiarPersona(c, { id: o.id, a: otra, conHora: true, por: { evento: "reassigned", actor: "member", id: actorId, nota: { es: `Ahora atiende ${con}`, en: `Now with ${con}` } } }))) return YA;
     hasta = await abrirPropuesta(c, { id: o.id, ymd, m, member: a, tz: o.tz, actorId });
     const d = diaCorto(ymd), hora = `${horaL(m)}${otra ? ` · ${con}` : ""}`;
-    delicada = o.det?.rubro === "salud";
+    delicada = o.det?.rubro === "salud" || (await c.query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false; // S-99
     if (nueva) await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
     solicitud = nueva;
     await ev(c, o.id, "change_proposed", "member", actorId, nueva ? { es: `Propuso el ${d.es} a las ${hora}`, en: `Proposed ${d.en} at ${hora}` } : { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });

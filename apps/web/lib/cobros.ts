@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela, type Liberacion, type ModoPago, type Retencion } from "./pagos/pasarela";
 import { soloLectura } from "./vista-equipo";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Cobros con tarjeta de un pedido (Payment). Reglas (Super Admin › Planes › Comisiones, dash2-pay.js):
@@ -1794,7 +1795,7 @@ export type CobrosPanel = {
      9dd-6 (revisión, A) · devuelto y la comisión en proporción cuentan SOLO las devoluciones que salen de la transferencia del negocio: las de keep_transfer
      (pedido perdido, culpa de DoorDash, y toda devolución después de un recobro de Drive) las paga To'Latino; el negocio conserva su transferencia y su
      comisión se cobró entera. Lo que al negocio le toca de una devolución tras un recobro se le revierte aparte (drive: driveDev), una sola vez. */
-  semana: { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number;
+  semana: null /* S-99 */ | { n: number; cobrado: number; comision: number; servicio: number; devuelto: number; neto: number; martes: string; arrastre: number; pasa: number;
     /* 9dd-6 (BV) · DoorDash: lo que se le recobró al negocio esta semana (reverso de su transferencia: costo del viaje + propina entera, R = C + P) menos lo
        que se le devolvió (transferencia nueva). Sale de su transferencia en Stripe, así que «Te llega» lo resta (como el resumen de pago de Square/DoorDash). */
     drive: number;
@@ -1802,7 +1803,7 @@ export type CobrosPanel = {
        (el cliente recibió todo de To'Latino; a ti se te descuenta solo lo que una devolución normal te habría quitado). Esas devoluciones no salen en
        «devuelto» (no tocaron tu transferencia): salen aquí, una sola vez. */
     driveDev: number };
-  cobros: { num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: SillaVista | null /* S-105 · el depósito es de quien renta la silla */ }[];
+  cobros: { tapada: boolean /* S-99 */; num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: SillaVista | null /* S-105 · el depósito es de quien renta la silla */ }[];
   tasa: number;
   /* IV (POR-7) · La comisión de cada cosa que ESTE negocio cobra (lib/cobro-panel.ts); la pone la página del panel. */
   tasas?: Array<import("./cobro-panel").TasaCobro>;
@@ -1840,8 +1841,18 @@ export async function arrastreDeViajes(negocio: string): Promise<number> {
 }
 /* S-105 · El depósito que está en la cuenta de quien renta la silla no es dinero del negocio: no entra en la semana ni en el arrastre. En la lista queda su fila, con de quién es; su comisión,
    su tarjeta y su disputa solo las recibe esa persona (`mira`: quien abre la pantalla). Guardián dineroDeLaSilla. */
+const RESERVADA_PANEL = `(coalesce(o.details->>'rubro', '') = 'salud' or ${OPERACION_DELICADA("o")})`; // Seguridad · S-99
+/* Seguridad · S-99 · Si las cifras de la semana salen en la vista del equipo. Lo dice una consulta propia, nunca la lista de cobros, que se corta en 30. */
+async function semanaTapada(negocio: string, arrastre: number): Promise<boolean> {
+  if (!soloLectura()) return false;
+  return (await qAcceso<{ si: boolean }>({ negocio },
+    `select exists (select 1 from payments p join operations o on o.id = p.operation_id join businesses b on b.id = p.business_id join cities c on c.id = b.city_id
+       where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and ${RESERVADA_PANEL} is not false
+         and ($2::boolean or p.captured_at at time zone c.timezone >= date_trunc('week', now() at time zone c.timezone))) as si`, [negocio, arrastre > 0])).rows[0]?.si !== false;
+}
 export async function cobrosPanel(negocio: string, mira: string | null = null): Promise<CobrosPanel> {
   await repararPagos(negocio).catch(() => undefined);
+  const reservada = soloLectura() ? RESERVADA_PANEL : "false"; // Seguridad · S-99
   const [a, s, L, f, viajes, arrastre, dd] = await Promise.all([
     qAcceso<{ status: string; bank: string | null; req: string[]; paused: boolean; why: string | null; sim: boolean; acct: string }>({ negocio },
       `select status, bank_last4 as bank, requirements as req, payouts_paused as paused, paused_reason as why, simulated as sim, stripe_account_id as acct from stripe_accounts where business_id = $1`, [negocio]),
@@ -1854,9 +1865,9 @@ export async function cobrosPanel(negocio: string, mira: string | null = null): 
          from payments p cross join lateral (select p.refunded_cents - least(p.refunded_cents, coalesce(sum(k.amount_cents), 0))::int as dev from refunds k where k.payment_id = p.id and k.keep_transfer and k.status = 'done') kt, c, w where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at at time zone c.tz >= w.ini and p.transfer_group is null and not ${PAGO_DE_SILLA("p.operation_id")}
           -- 24 dic (1144) · Lo que cobró la cuenta de un dueño anterior esta semana le llega a él, no a este banco.
           and not cuenta_de_dueno_anterior($1, p.cuenta_cobro)`, [negocio]),
-    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null; silla: SillaVista | null }>({ negocio }, 
-      `select o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, (p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as comision, (p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as servicio,
-              p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.card_brand as brand, p.card_last4 as l4,
+    qAcceso<{ num: string; tipo: string; quien: string; monto: number; comision: number; servicio: number; devuelto: number; estado: string; at: string; brand: string | null; l4: string | null; disputa: string | null; silla: SillaVista | null; reservada: boolean; dia: string }>({ negocio }, 
+      `select ${reservada} is not false as reservada, o.number as num, o.kind as tipo, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, p.amount_cents as monto, (p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as comision, (p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int as servicio,
+              p.refunded_cents as devuelto, p.status as estado, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, to_char(p.created_at at time zone zona_negocio($1), 'YYYY-MM-DD') as dia, p.card_brand as brand, p.card_last4 as l4,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa, ${SILLA_VISTA("o", "m", "$2")} as silla
          from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id left join business_members m on m.id = o.member_id
         where p.business_id = $1 and p.transfer_group is null and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) order by p.id desc limit 30`, [negocio, mira]), // 6e: los boletos (cobro de la plataforma) van en PAGOS DE EVENTOS
@@ -1879,11 +1890,16 @@ export async function cobrosPanel(negocio: string, mira: string | null = null): 
   const drive = dd.rows[0]?.dd ?? 0;
   const neto = k.cobrado - k.devuelto - k.comision - viajes.neto - drive; // k.comision = todo el application_fee (comisión + cargo de servicio del cliente)
   const queda = neto - arrastre;
+  const tapada = await semanaTapada(negocio, arrastre); // Seguridad · S-99
+  if (soloLectura()) L.rows.sort((x, y) => (x.dia === y.dia ? Number(x.reservada) - Number(y.reservada) : x.dia < y.dia ? 1 : -1)); // Seguridad · S-99
   return {
     modo: x ? pasarela.modoDe(x.acct) : pasarela.modo(), // 9 dic (modo por cuenta) · el de SU cuenta; sin cuenta, el de lo nuevo
     cuenta: x ? { estado: x.status as CobrosPanel["cuenta"]["estado"], banco: x.bank, pide: x.req ?? [], pausado: x.paused, motivo: x.why, simulado: x.sim } : { estado: "none", banco: null, pide: [], pausado: false, motivo: null, simulado: false, anterior: await (await import("./cuenta-cobro-dueno")).huboCuentaAnterior(negocio) },
-    semana: { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
-    cobros: L.rows.map((r) => { const ajena = !!r.silla && !r.silla.mia; return { num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: ajena ? 0 : r.comision, servicio: ajena ? 0 : r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: !ajena && r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: ajena ? null : r.disputa, silla: r.silla }; }),
+    semana: tapada ? null : { n: k.n, cobrado: k.cobrado, comision: k.comision - k.servicio, servicio: k.servicio, devuelto: k.devuelto, driveDev: dd.rows[0]?.dev ?? 0, neto: Math.max(0, queda), martes: k.martes, arrastre, pasa: Math.max(0, -queda), drive },
+    cobros: L.rows.map((r) => {
+      // Seguridad · S-99 · En la vista del equipo. Guardián inscripcionReservadaAlEquipo.
+      if (r.reservada) return { tapada: true, num: "", tipo: "", quien: "", monto: 0, comision: 0, servicio: 0, devuelto: 0, estado: r.estado, at: r.dia, tarjeta: null, disputa: null, silla: null };
+      const ajena = !!r.silla && !r.silla.mia; return { tapada: false, num: r.num, tipo: r.tipo, quien: r.quien, monto: r.monto, comision: ajena ? 0 : r.comision, servicio: ajena ? 0 : r.servicio, devuelto: r.devuelto, estado: r.estado, at: r.at, tarjeta: !ajena && r.brand && r.l4 ? `${r.brand.toUpperCase()} ·· ${r.l4}` : null, disputa: ajena ? null : r.disputa, silla: r.silla }; }),
     tasa: f.rows[0]?.r ?? 1000,
     viajes,
   };
@@ -1935,6 +1951,8 @@ export const VENDIDO_SQL = `
              and not (o.kind = 'appointment' and coalesce(o.details->>'cuenta', (select 'silla' from business_members m where m.id = o.member_id and m.kind = 'renter'), '') = 'silla')
              and (o.status = 'done' and o.done_at > now() - interval '26 hours' and (o.done_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date
                or o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and not o.mayoreo and p.pagado > 0 and o.cancelled_at > now() - interval '26 hours' and (o.cancelled_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date)) x`;
-export async function vendidoHoy(negocio: string): Promise<{ cents: number; n: number }> {
+export async function vendidoHoy(negocio: string): Promise<{ cents: number | null; n: number }> {
+  // Seguridad · S-99
+  if (soloLectura() && (await qAcceso<{ si: boolean }>({ negocio }, `select exists (select 1 from operations o where o.business_id = $1 and o.kind not in ('plan', 'quote', 'tickets') and greatest(o.done_at, o.cancelled_at) > now() - interval '26 hours' and ${RESERVADA_PANEL} is not false) as si`, [negocio])).rows[0]?.si !== false) return { cents: null, n: 0 };
   return (await qAcceso<{ cents: number; n: number }>({ negocio }, VENDIDO_SQL, [negocio])).rows[0] ?? { cents: 0, n: 0 };
 }
