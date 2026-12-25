@@ -1,0 +1,125 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { OTRA_TARJETA_SQL, porDecir } from "./cobro-dicho";
+import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
+import { db } from "./db";
+import { alNoRetener, CAPTURA_TERMINAL } from "./deposito-comun";
+import { usd } from "./dinero-comun";
+import { guardia } from "./guardia-retencion";
+import { pasarela, type Verificar } from "./pagos/pasarela";
+import { bancoPide } from "./pagos/verificacion";
+import { tarjetaParaCobrar } from "./tarjeta-viva";
+
+/* 25 dic (dinero) · Un pedido que sigue en pie y cuya retención el banco ya no deja cobrar tiene salida:
+     · pagarConOtra: la persona elige otra tarjeta y se retiene en ella lo mismo que estaba retenido (nunca más). El cobro es el MISMO renglón del libro, con su nueva retención; la de antes
+       queda escrita en la línea de tiempo del pedido.
+     · cobrarEnTienda: si se recoge, el negocio lo pasa a pagarse en la tienda (sin los cargos de la app).
+     · cancelar, que ya existía.
+   Las dos sueltan primero la retención vieja: si el banco resulta haberla cobrado, no se retiene otra ni se manda a pagar otra vez. Prueba: pruebas/e2e/no-se-entrega-sin-cobro.cjs. */
+type Bi = { es: string; en: string };
+export type ResOtra = { ok: true; monto: number } | { ok: false; msg: Bi; tarjeta?: true; verificar?: Verificar; cambio?: true };
+const no = (es: string, en: string, x: { tarjeta?: true; cambio?: true } = {}): Extract<ResOtra, { ok: false }> => ({ ok: false, msg: { es, en }, ...x });
+const NUM = /^[A-Z]-\d{1,10}$/;
+type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; codigo: string | null; obo: string | null };
+type Op = { id: string; num: string; uid: string; biz: string; city: string; kind: string; mode: string; otra: boolean; detail: string | null };
+const leer = async (c: Pick<PoolClient, "query">, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> => {
+  // Primero los cobros y después la operación, como todo lo que mueve dinero.
+  const w = donde === "user_id" ? "o.user_id = $2::uuid" : "o.business_id = $2";
+  const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order')`, [numero, quien])).rows[0]?.id;
+  if (!id) return null;
+  const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, failure_code as codigo, stripe_on_behalf_of as obo
+      from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by id for update`, [id])).rows;
+  const o = (await c.query<Op>(`select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, o.city_id as city, o.kind, o.mode, o.status_detail as detail, ${OTRA_TARJETA_SQL} as otra from operations o where o.id = $1::bigint for update of o`, [id])).rows[0]!;
+  return { o, P };
+};
+const muertas = (P: Fila[]) => P.filter((p) => CAPTURA_TERMINAL.has(p.codigo ?? ""));
+const evento = (c: Pick<PoolClient, "query">, op: string, kind: string, actor: "user" | "member", id: string, nota: Bi) =>
+  c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, id, JSON.stringify(nota)]);
+/* La retención vieja, suelta de verdad en el banco. Falso: no se sabe, o resultó cobrada (el barrido lo anota y el equipo ya tiene su alerta). */
+const vieja = async (pi: string): Promise<boolean> => (await pasarela.liberar(pi).catch(() => ({ ok: false }))).ok;
+const EN_REVISION = no("Tu banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "Your bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
+
+/* Lo que hay que volver a retener de un pedido (0: nada). La pantalla de la persona lo enseña con «Elegir otra tarjeta». */
+export async function faltaTarjeta(quien: { usuario: string } | { negocio: string }, numero: string): Promise<number> {
+  if (!NUM.test(numero)) return 0;
+  const u = "usuario" in quien;
+  return Number((await qAcceso<{ n: number }>(quien, `select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int as n from operations o join payments p on p.operation_id = o.id
+      where o.number = $1 and ${u ? "o.user_id = $2::uuid" : "o.business_id = $2"} and ${OTRA_TARJETA_SQL} and p.kind in ('full', 'extra', 'deposit') and p.status = 'held' and p.failure_code = any($3::text[])`,
+    [numero, u ? quien.usuario : quien.negocio, [...CAPTURA_TERMINAL]])).rows[0]?.n ?? 0);
+}
+
+export async function pagarConOtra(userId: string, numero: string, pm: unknown, visto: unknown): Promise<ResOtra> {
+  if (!NUM.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
+  if (typeof pm !== "string" || !/^pm_[A-Za-z0-9_]{3,80}$/.test(pm)) return no("Elige la tarjeta con que pagas.", "Choose the card you pay with.", { tarjeta: true });
+  const tv = await tarjetaParaCobrar(userId, pm);
+  if (!tv.ok) return { ok: false, msg: tv.mensaje, tarjeta: true };
+  const c = await db().connect(), gd = guardia(c);
+  let total = 0, cobros: string[] = [], aviso: Op | null = null, muertoEra = "";
+  try {
+    await c.query("begin");
+    await ponerAcceso(c, { usuario: userId });
+    await c.query(`select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))`, [numero]);
+    const x = await leer(c, numero, "user_id", userId);
+    if (!x) { await c.query("rollback"); return no("Ese pedido no existe.", "That order does not exist."); }
+    const M = muertas(x.P), p0 = M[0];
+    if (!x.o.otra || !p0) { await c.query("rollback"); return no("Este pedido ya cambió: no hace falta otra tarjeta. No se cobró nada ahora.", "This order already changed: no other card is needed. Nothing was charged now.", { cambio: true }); }
+    total = M.reduce((s, p) => s + p.monto, 0);
+    if (visto !== total) { await c.query("rollback"); return no(`Ahora son ${usd(total)}. Míralo y vuelve a tocar. No se cobró nada.`, `It is now ${usd(total)}. Check it and tap again. Nothing was charged.`, { cambio: true }); }
+    const cta = await cuentaDeOperacion(c, x.o.id);
+    if (!cta?.cobra) { await c.query("rollback"); return no("El negocio no está cobrando con tarjeta ahora. Escríbele para acordar el pago.", "The business is not taking cards right now. Message them to agree on payment."); }
+    for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }
+    // Una sola retención por lo que falta. Se queda en el primer renglón; los demás (lo de más del mercado) quedan soltados.
+    const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), base = `otra-${x.o.id}-${p0.id}-`, idem = `${base}${pm.slice(-24)}`;
+    const cliente = await pasarela.cliente(userId, pm).catch(() => null);
+    const ret = await pasarela.retener({ centavos: total, comision: fee, destino: cta.cuenta, pm, cliente, pago: base, idem: `otra-${x.o.id}-${p0.id}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.o.biz, ciudad: x.o.city },
+      meta: { order: numero, business_id: x.o.biz, kind: "otra_tarjeta" }, ...(p0.obo ? { aNombreDe: p0.obo } : {}) });
+    if (!ret.ok) { await c.query("rollback"); return { ok: false, msg: alNoRetener(ret, { es: "No se cobró nada.", en: "Nothing was charged." }), tarjeta: true }; }
+    const suya = { pi: ret.pi, que: { es: `${numero}: otra tarjeta (se retuvo y no se guardó)`, en: `${numero}: another card (held and not saved)` }, monto: total, persona: userId, negocio: x.o.biz, ciudad: x.o.city, llave: p0.obo ? `${idem}-a-${p0.obo}` : idem };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+    await gd.tomar(suya);
+    for (const p of M.slice(1)) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+    const u = await c.query(`update payments set stripe_payment_intent = $2, amount_cents = $3, held_cents = $3, fee_cents = $4, service_cents = least(service_cents, $4), card_brand = $5, card_last4 = $6, payment_method = $7, card_fingerprint = $8,
+        simulated = $9, held_at = now(), failure_code = null, hold_checked_at = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`,
+      [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi]);
+    if (!u.rowCount) throw new Error("otra tarjeta: el cobro cambió");
+    await c.query(`update operations set pay_status = 'held', updated_at = now() where id = $1::bigint`, [x.o.id]);
+    await evento(c, x.o.id, "otra_tarjeta", "user", userId, { es: `Pagó con otra tarjeta: ${usd(total)} retenidos (la de antes: ${p0.pi})`, en: `Paid with another card: ${usd(total)} held (the earlier one: ${p0.pi})` });
+    if (p0.pk === "deposit") await porDecir(c, x.o.id);
+    await gd.guardar();
+    cobros = M.map((p) => p.id); aviso = x.o; muertoEra = p0.pk;
+  } catch (e) {
+    await gd.fallo();
+    throw e;
+  } finally { c.release(); }
+  const A = await import("./dinero-alertas"), hecho: Bi = { es: "Cerrada sola: la persona eligió otra tarjeta y lo retenido vuelve a estar en pie.", en: "Closed by itself: the person chose another card and the hold stands again." };
+  for (const id of cobros) await A.cerrarAlertaSola("hold_stuck", `cobrar:${id}`, hecho).catch(() => undefined);
+  const o = aviso as Op, plan = muertoEra === "deposit" && o.kind === "hold";
+  if (plan) { await (await import("./layaway")).activarPlan(o.id, { usuario: userId }); return { ok: true, monto: total }; } // el abono se cobra ya y el plan empieza (avisa a los dos)
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: o.num, monto: usd(total) }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  return { ok: true, monto: total };
+}
+
+/* Un pedido del mercado que se recoge y cuya tarjeta ya no se deja cobrar pasa a pagarse en la tienda. Los cargos de la app no van. (El apartado pagado en línea ya lo hace al entregarlo.) */
+export async function cobrarEnTienda(negocio: string, numero: string, actorId: string): Promise<{ ok: true; monto: number } | { ok: false; msg: Bi }> {
+  if (!NUM.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
+  type R = { ok: true; o: Op; ids: string[]; monto: number } | { ok: false; msg: Bi };
+  const r = await txAcceso({ negocio }, async (c): Promise<R> => {
+    const x = await leer(c, numero, "business_id", negocio);
+    if (!x || x.o.kind !== "market_order") return no("Ese pedido no existe.", "That order does not exist.");
+    const M = muertas(x.P);
+    if (!x.o.otra || !M.length || M.length !== x.P.length) return no("La tarjeta de este pedido sí se puede cobrar, o el pedido ya cambió. Actualiza la pantalla.", "This order’s card can be charged, or the order already changed. Refresh the screen.");
+    if (x.o.mode !== "pickup") return no("Este pedido se entrega: pide otra tarjeta o cancélalo.", "This order is delivered: ask for another card or cancel it.");
+    if (!["pesado", "listo"].includes(x.o.detail ?? "")) return no("Primero pesa el pedido y manda el total.", "First weigh the order and send the total.");
+    for (const p of M) if (!(await vieja(p.pi))) return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
+    await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = any($1::bigint[]) and status = 'held'`, [M.map((p) => p.id)]);
+    await c.query(`update operations set pay_mode = 'local', pay_status = 'released', service_fee_cents = 0, small_order_fee_cents = 0, updated_at = now() where id = $1::bigint`, [x.o.id]);
+    const monto = (await (await import("./mercado")).totalesDe(c, x.o.id)).real;
+    await evento(c, x.o.id, "a_caja", "member", actorId, { es: `La tarjeta no se dejó cobrar: se paga en la tienda (${usd(monto)})`, en: `The card could not be charged: paid at the store (${usd(monto)})` });
+    return { ok: true, o: x.o, ids: M.map((p) => p.id), monto };
+  });
+  if (!r.ok) return r;
+  const R = (await import("./cobros")).refDe("market_order", r.o.num);
+  await (await import("./avisos")).avisar(r.o.uid, "cobro_tienda", { num: r.o.num, monto: usd(r.monto) }, { href: R.href, ref: R.ref }).catch(() => undefined);
+  return { ok: true, monto: r.monto };
+}

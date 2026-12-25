@@ -219,7 +219,7 @@ export async function alertarNoSeCobra(opId: string, pid: string, amt: number, c
   try {
     const o = (await db().query<{ num: string; st: string; biz: string | null; city: string | null }>(`select o.number as num, o.status as st, o.business_id as biz, o.city_id as city from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o || !["confirmed", "done"].includes(o.st)) return;
-    await (await import("./dinero-alertas")).alertar("hold_stuck", `cobrar:${pid}`, { monto: amt, negocio: o.biz, ciudad: o.city, detalle: {
+    await (await import("./dinero-alertas")).alertarOReabrir("hold_stuck", `cobrar:${pid}`, { monto: amt, negocio: o.biz, ciudad: o.city, detalle: {
       es: `${o.num}: lo retenido (${money(amt)}) ya no se deja cobrar (Stripe: ${codigo}). No se cobró nada y el barrido ya no lo reintenta: resuélvelo con el negocio y la persona.`,
       en: `${o.num}: the hold (${money(amt)}) can no longer be charged (Stripe: ${codigo}). Nothing was charged and the sweep no longer retries it: sort it out with the business and the person.` } });
   } catch (e) { console.error(`[cobrar] operación ${opId}: la alerta cobrar:${pid} no se anotó (el barrido lo reintenta): ${String((e as Error)?.message ?? e).slice(0, 200)}`); }

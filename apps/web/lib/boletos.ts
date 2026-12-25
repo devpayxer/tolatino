@@ -14,6 +14,8 @@ import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { guardia } from "./guardia-retencion";
+import { nadaSalio } from "./deposito-comun";
 
 /* 6c · Boletos, mesas, extras y códigos: apartar, comprar en nuestra hoja, el boleto y Mis boletos (fase6-eventos.md §3 y §4 6c).
    El servidor decide TODO: precio, existencias, apartado, código, comisión y quién ve qué. El teléfono manda ids y cantidades
@@ -424,8 +426,8 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
   const cfg = await valores("evt_apartado_min", "evt_boletos_persona_fecha_max");
   const dev = await dispositivo(false);
   const c = await db().connect();
-  // 26 nov · suelta: de quién es la autorización y cuánto, para soltarla por cobros › soltarSuelta si la orden no se guarda.
-  let pi: string | null = null, convertido = false, suelta: import("./cobros").ContextoSuelta | null = null;
+  const gd = guardia(c);
+  let pi: string | null = null, convertido = false;
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -473,17 +475,17 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // 1) Autorizar la tarjeta (no cobra todavía).
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
     const ret = await pasarela.retenerPlataforma({ centavos: h.total, pm, cliente, idem: `${holdId}-${pm.slice(-24)}-${h.intento}`, grupo: `evt-${h.eid}`, meta: { hold: holdId, event_id: h.eid, business_id: v.biz }, usuario: { id: userId, negocio: v.biz, ciudad: h.city } });
-    if (!ret.ok) throw no(`No se cobró nada y tus boletos siguen guardados. ${ret.mensaje.es}`, `Nothing was charged and your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true });
+    if (!ret.ok) throw nadaSalio(ret) ? no(`No se cobró nada y tus boletos siguen guardados. ${ret.mensaje.es}`, `Nothing was charged and your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true })
+      : no(`Tus boletos siguen guardados. ${ret.mensaje.es}`, `Your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true });
     pi = ret.pi;
-    suelta = { que: { es: `Boletos del apartado ${holdId} (se autorizó la tarjeta y la orden no se guardó)`, en: `Tickets of hold ${holdId} (the card was authorized and the order was not saved)` }, monto: h.total, persona: userId, negocio: v.biz, ciudad: h.city };
+    // 9k · 3-D Secure (L759): la verificación queda a su nombre; la hoja la completa y «Pagar» vuelve a enviar este mismo apartado (la llave con el mismo
+    // intento encuentra la retención verificada). No se suelta lo retenido ni cuenta como otro intento.
+    const vf = ret.estado === "accion" ? (await import("./pagos/verificacion")).pideVerificar(ret) : null;
+    // De quién es la autorización y cuánto: si la orden no se guarda, se suelta con el candado del apartado puesto (guardia-retencion).
+    if (!vf) await gd.tomar({ pi, que: { es: `Boletos del apartado ${holdId} (se autorizó la tarjeta y la orden no se guardó)`, en: `Tickets of hold ${holdId} (the card was authorized and the order was not saved)` }, monto: h.total, persona: userId, negocio: v.biz, ciudad: h.city, llave: `${holdId}-${pm.slice(-24)}-${h.intento}` });
     await db().query(`update ticket_holds set payment_intent = $2, pi_released_at = null where id = $1::uuid and status = 'held'`, [holdId, pi]);
-    if (ret.estado === "accion") {
-      // 9k · 3-D Secure (L759): la verificación queda a su nombre; la hoja la completa y «Pagar» vuelve a enviar este mismo apartado (la llave con el
-      // mismo intento encuentra la retención verificada). No se suelta lo retenido ni cuenta como otro intento.
-      const vf = (await import("./pagos/verificacion")).pideVerificar(ret);
-      if (vf) { pi = null; throw no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf }); }
-      throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
-    }
+    if (vf) { pi = null; throw no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf }); }
+    if (ret.estado === "accion") throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
     // 2) La orden y los boletos, con el apartado bloqueado y todavía vivo.
     h = await leerH(true);
     if (!h || h.st !== "held") throw no("Se acabaron mientras pagabas. No se cobró nada.", "They sold out while you were paying. Nothing was charged.", { vencido: true, agotado: true });
@@ -536,7 +538,7 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     if (h.wl) await c.query(`update waitlist set status = 'converted' where id = $1::bigint and status = 'offered'`, [h.wl]);
     await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind) select id, operation_id, city_id, 'emitido', $2, 'user' from tickets where operation_id = $1::bigint`, [op, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'tickets_sold', 'user', $2)`, [op, userId]);
-    await c.query("commit");
+    await gd.guardar();
     convertido = true;
     // 3) Capturar. Si falla, los boletos se anulan, la existencia vuelve y se libera la autorización: nada se cobra sin boleto ni boleto sin cobro.
     const cap = await pasarela.capturarPlataforma(pi, h.total);
@@ -549,12 +551,12 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     await despuesDeVender(op).catch(() => undefined);
     return { ok: true, numero };
   } catch (e) {
-    let sol: import("./cobros").Suelta | null = null;
+    let sol: { e: "liberada" | "cobrada" } | null = null;
     if (!convertido) {
-      await c.query("rollback").catch(() => undefined);
-      // 26 nov (LAUNCH (1)) · Por cobros › soltarSuelta: la que no se suelta (o ya estaba cobrada) alerta al equipo de dinero; solo la soltada se marca soltada
-      // (antes se marcaba pi_released_at aunque Stripe no la hubiera soltado).
-      if (pi) sol = await (await import("./cobros")).soltarSuelta(pi, suelta ?? { que: { es: `Boletos del apartado ${holdId} (la orden no se guardó)`, en: `Tickets of hold ${holdId} (the order was not saved)` }, monto: 0, persona: userId });
+      // 26 nov (LAUNCH (1)) · La que no se suelta (o ya estaba cobrada) alerta al equipo de dinero; solo la soltada se marca soltada.
+      await gd.fallo();
+      const st = pi ? (await pasarela.intento(pi).catch(() => null))?.estado : null;
+      sol = st === "canceled" ? { e: "liberada" } : st === "succeeded" ? { e: "cobrada" } : null;
       if (pi && sol?.e === "liberada") await db().query(`update ticket_holds set pi_released_at = now(), pay_attempts = pay_attempts + 1 where id = $1::uuid and operation_id is null`, [holdId]).catch(() => undefined);
     }
     // Cobrada (tiene su alerta): nunca «No se cobró nada».

@@ -16,6 +16,9 @@ const BUSQUEDA_S = 120; // la búsqueda de Stripe tarda hasta ~1 min en ver lo n
 export const ESPERA_BANCO = { es: "Tu banco no contestó el intento anterior. Estamos viendo qué pasó: espera un par de minutos y vuelve a pagar. No se te cobra dos veces.",
   en: "Your bank did not answer the previous attempt. We are checking what happened: wait a couple of minutes and pay again. You will not be charged twice." };
 
+export const BANCO_MUDO = { es: "Tu banco no contestó y todavía no sabemos si retuvo el dinero. Si lo retuvo, se suelta solo: no se te cobra dos veces. Vuelve a intentarlo en un momento.",
+  en: "Your bank did not answer and we do not know yet whether it held the money. If it did, the hold is released on its own: you will not be charged twice. Try again in a moment." };
+
 type Pago = { idem: string; pago?: string; pm: string; centavos: number; destino?: string; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
 type Mirar = { intento(pi: string): Promise<{ estado: string } | null>; buscar(ref: string, pm: string): Promise<Consulta>; soltar(pi: string, x: { monto: number; persona: string }): Promise<boolean>; simulada(pm: string): boolean };
 export type Intento = { id: string | null; idem: string; meta: Record<string, string> };
@@ -99,6 +102,8 @@ async function cerrar(id: string, st: "no" | "soltado", pi: string | null) {
    misma llave) y lo que contestó el banco llega igual a quien llamó: una retención hecha nunca se pierde por no poder anotarla. */
 export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion> {
   if (!i.id) return r;
+  // Sin un «sí» ni un «no» del banco no se dice que no se cobró: puede haber quedado retenido. Aquí, para todos los que retienen (el barrido de card_attempts lo suelta).
+  if (!r.ok && !r.definitivo && !NADA_SALIO.has(r.codigo) && r.codigo !== "otro_monto") r = { ...r, sinSaber: true, mensaje: BANCO_MUDO };
   try {
     if (r.ok) await db().query(`update card_attempts set status = $2, payment_intent = $3 where id = $1::bigint and status not in ('no', 'soltado')`, [i.id, r.estado, r.pi]);
     else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar(i.id, "no", null);

@@ -11,6 +11,9 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
+import { cobrarYDecir, NO_SALGA, porDecir, retencionMuerta } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
@@ -68,7 +71,7 @@ type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol del pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
-export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
+export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; sinCobro?: true /* el banco ya no deja cobrar: no sale */; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
   edad?: true; opciones?: { linea: number; item: string }; /* P-1 · qué línea del cuerpo (posición) hay que volver a elegir */ alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NUM = /^M-\d{1,10}$/;
@@ -201,8 +204,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   const edad = await edadAlPedir(userId, p.edad, p.negocio, lineas.map((l) => String(l?.item ?? "")));
   if (edad && !edad.ok) return { ...no(edad.msg.es, edad.msg.en), edad: true };
   if (edad?.resultado === "menor") return { ...no(edad.msg?.es ?? "", edad.msg?.en ?? ""), alcohol: { motivo: "edad", items: edad.alcohol } };
-  let retenido: Retenida | null = null;
   const c = await db().connect();
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId }); // quién pide, como en comida (lib/pedir.ts)
@@ -310,14 +313,15 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total: retener, subtotal: subt, pm, userId, numero: num, tipo: "merc", alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); return { ...no(ret.mensaje.es, ret.mensaje.en), ...(noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }) }; }
-      retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${num} (se retuvo y no se guardó)`, en: `Market order ${num} (held and not saved)` }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city };
+      const suya: Retenida = { pi: ret.pi, que: { es: "Pedido del mercado (se retuvo y no se guardó)", en: "Market order (held and not saved)" }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: la hoja verifica y la pantalla vuelve a enviar con la misma clave (la retención verificada se reusa).
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) { retenido = null; return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v }; }
-        await soltarSuelta(ret.pi, retenido); return { ...no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el mercado.", "Your bank asks for an extra verification. Try another card or pay at the market."), tarjeta: true };
+        if (v) return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v };
+        await soltarSuelta(ret.pi, suya); return { ...no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el mercado.", "Your bank asks for an extra verification. Try another card or pay at the market."), tarjeta: true };
       }
+      await gd.tomar(suya);
     }
     const fecha = d.f, min = Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
     const op = (await c.query<{ id: string }>(
@@ -346,13 +350,11 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'sent', 'user', $2, $3::jsonb)`, [op.id, userId,
       JSON.stringify(ret?.ok ? { es: `Se retuvieron ${money(retener)} (estimado + 10 % de lo que va por peso)`, en: `${money(retener)} held (estimate + 10% of by-weight items)` } : { es: "Paga en el mercado al recoger", en: "Pays at the market at pickup" })]);
     await cerrarLlave(c, userId, p.clave, "mercado", p.negocio, { numero: num }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     await avisar(num, "biz_merc", { modo: modo === "delivery" ? { es: "envío", en: "delivery" } : { es: "recoger", en: "pickup" }, cuando: { es: `${dia === "hoy" ? "hoy" : "mañana"} ${fr.l}`, en: `${dia === "hoy" ? "today" : "tomorrow"} ${fr.l}` }, n: String(L.length) });
     return { ok: true, numero: num, ...(vio.bajo ? { mensaje: { es: `El precio bajó: ahora ${conTarjeta ? "se retienen" : "son"} ${money(conTarjeta ? retener : est)}.`, en: `The price went down: ${conTarjeta ? "the hold is" : "it is"} now ${money(conTarjeta ? retener : est)}.` } } : {}) };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(e, "cliente"); // Decisión DE · la base no deja nacer el pedido (operations_partes); lo retenido ya se soltó
     if (fuera) return { ok: false, msg: fuera };
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
@@ -420,6 +422,7 @@ export type Totales = { est: number; real: number; sub: number; tax: number; env
   retenido: number; devuelto: number;
   /* MER-0a · Lo de más ya soltado en la base que la pasarela todavía no soltó, y lo retenido de más que sigue vivo. */
   soltando: number; viva: number };
+export { totales as totalesDe };
 async function totales(c: Q, opId: string): Promise<Totales> {
   const r = (await c.query<{ svc: number; peq: number; vioSvc: number; vioPeq: number; anotado: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; xviva: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; sol: number; dev: number }>(
     `select z.*, k.servicio as svc, k.pequeno as peq from (
@@ -1165,7 +1168,7 @@ async function noAprobado(numero: string, userId: string): Promise<ResM> {
 /* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido y tarjeta (la misma llave al volver de la hoja); si cambió el monto, la pasarela suelta lo de antes. */
 async function retenerMas(userId: string, opId: string, numero: string, mas: number): Promise<ResM> {
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -1199,17 +1202,16 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     const aNombreDe = await vendedorDeOperacion(c, opId);
     const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: cuenta, pm: p.pm, cliente, pago: `merc-mas-${opId}-`, idem: `merc-mas-${opId}-${linea}-${p.pm.slice(-24)}`, /* la misma de arriba */ usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
       ...(aNombreDe ? { aNombreDe } : {}) });
-    if (!ret.ok) { await c.query("rollback"); return { ...no(`${ret.mensaje.es} No se cobró nada: pídele al mercado que corte menos.`, `${ret.mensaje.en} Nothing was charged: ask the market to cut less.`), tarjeta: true }; }
-    retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${numero} (se retuvo lo de más con su OK y no se guardó)`, en: `Market order ${numero} (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city };
-    if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada: pídele al mercado que corte menos.", en: "Nothing was charged: ask the market to cut less." }); return { ...no(d.es, d.en), tarjeta: true }; }
+    const demas: Retenida = { pi: ret.pi, que: { es: `Pedido del mercado (se retuvo lo de más con su OK y no se guardó)`, en: `Market order (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city, llave: aNombreDe ? `${idem}-a-${aNombreDe}` : idem };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, demas); }
+    await gd.tomar(demas);
     await registrarRetencion(c, { opId, userId, negocio: p.biz, city: p.city, total: mas, comision: fee, r: ret, pm: p.pm, kind: "extra", seq });
     await ev(c, opId, "extra_held", "user", userId, { es: `Se retuvieron ${money(mas)} más con su OK`, en: `${money(mas)} more held with their OK` });
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     throw e;
   } finally { c.release(); }
 }
@@ -1274,6 +1276,12 @@ export type PasoMerc = "aceptar" | "rechazar" | "mandar" | "mas" | "listo" | "ca
 export async function pasoMercado(negocio: string, numero: string, paso: PasoMerc, actorId: string, motivo?: unknown): Promise<ResM> {
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ negocio });
+  // Con un «no» claro del banco no sale ni se entrega (si solo no contesta, sí: el barrido lo cobra). Se pregunta antes de tomar los candados.
+  if (paso === "listo" || paso === "camino" || paso === "entregado") {
+    const v = (await db().query<{ id: string; recoge: boolean }>(`select id::text, mode = 'pickup' as recoge from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
+    const mu = v ? await retencionMuerta(v.id) : null;
+    if (v && mu?.muerta) { const m = NO_SALGA(mu.monto, v.recoge); return { ...no(m.es, m.en), sinCobro: true }; }
+  }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
     await ponerAcceso(c, { negocio });
@@ -1391,7 +1399,9 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     await c.query(`update operations set status = 'done', status_detail = 'done', stage = $2, done_at = now(), updated_at = now() where id = $1::bigint`, [o.id, o.mode === "delivery" ? "delivered" : "picked_up"]);
     await ev(c, o.id, o.mode === "delivery" ? "delivered" : "picked_up", "member", actorId, o.mode === "delivery" ? { es: "Entregado", en: "Delivered" } : { es: "Lo recogió", en: "Picked up" });
     // Si el cliente no tocó «Está bien», se cobra lo real al recoger o entregar (nunca más de lo retenido).
-    despues = async () => { await liquidarMercado(o.id, { negocio }); };
+    await porDecir(c, o.id);
+    // El monto cobrado lo dice «Pedido cobrado» al liquidar; aquí se le dice al negocio lo que de verdad pasó.
+    if (o.pay === "app") despues = async () => { const d = await cobrarYDecir(o.id, () => liquidarMercado(o.id, { negocio }), async () => undefined); if (d.e !== "sin") dice = { es: `Listo.${d.negocio.es}`, en: `Done.${d.negocio.en}` }; };
     return { ok: true };
   }).catch((e: unknown): ResM => {
     suelta = []; // la transacción no quedó: nada se soltó en la base

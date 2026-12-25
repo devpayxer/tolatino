@@ -296,6 +296,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["avisoComision", async () => (await import("./comision-aviso")).avisarCambiosDeComision()],
         // ADM-40 · Y el de una comisión programada que se anuló, a quien recibió el primero.
         ["avisoComisionAnulada", async () => (await import("./comision-aviso")).avisarComisionesAnuladas()],
+        ["retencionesVivas", async () => (await import("./cobro-dicho")).vigilarRetenciones()],
+        ["cobrosPorDecir", async () => (await import("./cobro-dicho")).barrerCobrosPorDecir()],
         ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["tarjetasDesligar", async () => (await import("./tarjeta-depende")).barrerDesligues()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],

@@ -1,0 +1,146 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { qAcceso } from "./acceso-db";
+import { db } from "./db";
+import { CAPTURA_TERMINAL, depositoCobrado, pagoDicho } from "./deposito-comun";
+import { usd } from "./dinero-comun";
+
+/* 25 dic (dinero) · Lo que se dice de un cobro sale de la base DESPUÉS de intentarlo, nunca de lo que se pidió. Lo usan los que cobran al confirmar (viajes, mudanzas, eventos privados,
+   inscripciones, fiestas) y los que cobran al enviar o entregar (apartados con envío, mercado). Las citas tienen el suyo (cita-deposito.ts) y el local de noche también (cobroDicho).
+     · se cobró → se dice con su monto real;
+     · el banco no contesta → «todavía no confirma»; la marca details.cobroPorDecir sigue y barrerCobrosPorDecir avisa una vez cuando se cobre (o cuando ya no se pueda);
+     · ya no se puede cobrar → a los dos, una vez: a la persona, que no se le cobró nada; al negocio, que no cuente con ese dinero y qué puede hacer.
+   Y el vigilante: una operación en pie cuya retención el banco ya soltó. No mueve dinero ni cancela nada: UNA alerta al equipo (cobrar:<cobro>, la misma de siempre) y un aviso a cada parte.
+   Los avisos genéricos solo dicen el número y el monto (una inscripción puede ser de un menor). Prueba: pruebas/e2e/cobro-dicho.cjs. */
+type Bi = { es: string; en: string };
+type Leido = { id: string; num: string; kind: string; st: string; detail: string | null; mode: string | null; uid: string; biz: string; marca: string | null; pid: string | null; pi: string | null; pago: string | null; monto: number | null; codigo: string | null; pk: string | null; otra: boolean; cita: boolean; dicho: boolean; tienda: boolean };
+export type EstadoCobro = "cobrado" | "despues" | "nunca" | "sin";
+export type Dicho = { e: EstadoCobro; monto: string; cliente: Bi; negocio: Bi };
+const NADA: Bi = { es: "", en: "" };
+const DET: Record<string, string> = { trip: "viaje", enrollment: "insc", party: "fiesta", private_event: "evp", hold: "apt", market_order: "merc", night: "noche", appointment: "cita" };
+/* Lo que la persona puede pagar con otra tarjeta desde su pantalla (otra-tarjeta.ts): un pedido del mercado, o un apartado con envío o pagado en línea, que sigue en pie y no ha salido.
+   También el abono de un plan que la tienda ya aceptó. Las cuotas, un encargo y un pedido al por mayor tienen su propio camino. */
+export const OTRA_TARJETA_SQL = `(o.pay_mode = 'app' and o.status in ('pending', 'change_proposed', 'confirmed') and (o.kind = 'market_order' and not coalesce(o.mayoreo, false)
+  or o.kind = 'hold' and o.status = 'confirmed' and exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status = 'pending')
+  or o.kind = 'hold' and o.stage is distinct from 'on_the_way' and o.details->>'como' in ('envio', 'pagado') and not exists (select 1 from operation_encargos en where en.operation_id = o.id)))`;
+const leer = async (opId: string): Promise<Leido | null> => (await qAcceso<Leido>({ sistema: "cobros" },
+  `select o.id::text, o.number as num, o.kind, o.status as st, o.status_detail as detail, o.mode, o.user_id::text as uid, o.business_id as biz, o.details->>'cobroPorDecir' as marca,
+          p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, p.amount_cents as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' or o.details->>'como' = 'pagado') as tienda
+     from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, z.id desc limit 1) p on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
+const estado = (o: Leido): EstadoCobro => { const p = pagoDicho(o.st, o.pago, o.codigo); return !p ? "sin" : depositoCobrado(p) ? "cobrado" : p === "held" ? "despues" : "nunca"; };
+const frase = (o: Leido): Dicho => {
+  const e = estado(o), m = usd(o.monto ?? 0);
+  if (e === "cobrado") return { e, monto: m, cliente: { es: ` Se cobraron ${m} en tu tarjeta.`, en: ` ${m} was charged to your card.` }, negocio: { es: ` Se cobraron ${m}.`, en: ` ${m} was charged.` } };
+  if (e === "despues") return { e, monto: m, cliente: { es: ` Tu banco todavía no confirma el cobro de ${m}: siguen retenidos y te avisamos cuando se cobren.`, en: ` Your bank has not confirmed the ${m} charge yet: it is still on hold and we will tell you when it is charged.` },
+    negocio: { es: ` El banco todavía no confirma el cobro de ${m}: lo seguimos intentando y te avisamos.`, en: ` The bank has not confirmed the ${m} charge yet: we keep trying and will tell you.` } };
+  if (e === "nunca") return { e, monto: m, cliente: { es: " No se pudo cobrar tu tarjeta: no se te cobró nada.", en: " Your card could not be charged: you were not charged anything." }, negocio: { es: ` Los ${m} no se pudieron cobrar.`, en: ` The ${m} could not be charged.` } };
+  return { e, monto: "", cliente: NADA, negocio: NADA };
+};
+export const cobroDe = async (opId: string): Promise<Dicho> => { const o = await leer(opId); return o ? frase(o) : { e: "sin", monto: "", cliente: NADA, negocio: NADA }; };
+
+/* En la MISMA transacción que confirma (o que marca el envío): si el proceso se corta antes de decirlo, el barrido lo dice. */
+export async function porDecir(c: Pick<PoolClient, "query">, opId: string): Promise<void> {
+  await c.query(`update operations o set details = coalesce(o.details, '{}'::jsonb) || jsonb_build_object('cobroPorDecir', 'nuevo') where o.id = $1::bigint and o.pay_status = 'held'`, [opId]);
+}
+const quitar = (id: string) => db().query(`update operations set details = details - 'cobroPorDecir' where id = $1::bigint and details ? 'cobroPorDecir'`, [id]);
+
+/* Después de confirmar: se intenta el cobro, se lee lo que quedó y `avisa` lo dice con esas palabras. Un cobro que falla nunca deja sin aviso. */
+export async function cobrarYDecir(opId: string, cobra: () => Promise<unknown>, avisa: (d: Dicho) => Promise<unknown>): Promise<Dicho> {
+  await cobra().catch((e) => console.error(`[cobro] operación ${opId}: el cobro no terminó (el barrido lo reintenta): ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  const d = await cobroDe(opId);
+  await avisa(d);
+  if (d.e === "despues") await db().query(`update operations set details = details || jsonb_build_object('cobroPorDecir', 'espera') where id = $1::bigint and details ? 'cobroPorDecir'`, [opId]);
+  else if (d.e !== "nunca") await quitar(opId);
+  else await decirPendiente(opId);
+  return d;
+}
+const enlaces = (o: Leido) => ({ c: async () => { const R = (await import("./cobros")).refDe(o.kind, o.num); return { href: R.href, ref: R.ref }; }, n: async () => ({ href: `/panel/${o.biz}/hoy?det=${DET[o.kind] ?? "ped"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }) });
+/* La retención ya no sirve: un aviso a cada parte, una vez por retención y por momento (antes de aceptar, o ya aceptada). true = le quedó a los dos. */
+async function avisarSinRetencion(o: Leido): Promise<boolean> {
+  const av = await import("./avisos"), L = enlaces(o), antes = o.st === "pending" || o.st === "change_proposed", otra = o.otra && ["full", "extra", "deposit"].includes(o.pk ?? ""), m = usd(o.monto ?? 0);
+  const unaVez = `ret_no:${o.pi ?? o.pid}:${antes ? "antes" : "ya"}`;
+  const c = await av.avisar(o.uid, otra ? "cobro_otra" : antes ? "cobro_solto" : "cobro_no", { num: o.num, monto: m }, { ...(await L.c()), unaVez });
+  const recoge = o.tienda, sigue: Bi = otra ? { es: `No lo entregues todavía: le pedimos otra tarjeta. También puedes ${recoge ? "cobrarle en la tienda o " : ""}cancelarlo.`, en: `Do not hand it over yet: we asked for another card. You can also ${recoge ? "charge them at the store or " : ""}cancel it.` }
+    : antes ? { es: "Si aceptas, ese dinero no te llega por la app: ponte de acuerdo antes.", en: "If you accept, that money will not reach you through the app: agree on payment first." }
+    : o.st === "done" ? { es: "Ya está cerrado y ese dinero no te va a llegar por la app.", en: "It is already closed and that money will not reach you through the app." }
+    : { es: "Sigue en pie: ponte de acuerdo con la persona para el pago.", en: "It still stands: agree on payment with the person." };
+  const n = await av.avisarNegocio(o.biz, "biz_cobro_no", { num: o.num, monto: m, sigue }, { ...(await L.n()), unaVez });
+  return c !== false && n !== false;
+}
+
+/* Lo que quedó por decir de una operación: cuando ya se cobró, o cuando ya no se puede. Se quita la marca solo si a cada uno le quedó su aviso. */
+export async function decirPendiente(opId: string): Promise<void> {
+  const o = await leer(opId);
+  if (!o?.marca) return;
+  // Se canceló o se cerró mientras tanto: su salida ya dice qué pasó con el dinero.
+  if (o.st !== "confirmed" && o.st !== "done") { await quitar(o.id); return; }
+  const e = estado(o);
+  if (e === "despues") return;
+  if (e === "sin") { await quitar(o.id); return; }
+  if (e === "nunca") { if (await avisarSinRetencion(o)) await quitar(o.id); return; }
+  // El mercado dice «Pedido cobrado» al liquidar (mercado › liquidarMercado, settled_at); si lo anotó el aviso de Stripe, no lo dijo nadie.
+  const av = await import("./avisos"), L = enlaces(o), callado = !o.dicho, unaVez = `cobro_si:${o.pid}`, v = { num: o.num, monto: usd(o.monto ?? 0) };
+  const c = !callado || await av.avisar(o.uid, "cobro_hecho", v, { ...(await L.c()), unaVez }), n = await av.avisarNegocio(o.biz, "biz_cobro_hecho", v, { ...(await L.n()), unaVez });
+  if (c !== false && n !== false) await quitar(o.id);
+}
+export async function barrerCobrosPorDecir(): Promise<void> {
+  const L = (await db().query<{ id: string }>(
+    `select id::text from operations where details ? 'cobroPorDecir' and updated_at between now() - interval '30 days' and now() - interval '2 minutes' order by updated_at limit 100`)).rows;
+  const B = new (await import("./barrido-uno")).Fallos("cobros.por-decir");
+  await B.cada(L, (x) => x.id, (x) => decirPendiente(x.id));
+  B.fin();
+}
+
+/* ── ¿Sigue viva la retención? ── */
+type Held = { id: string; pi: string; monto: number; codigo: string | null };
+/* El banco ya no la deja cobrar: queda anotado en su cobro, el equipo tiene UNA alerta y cada parte su aviso. No se suelta, no se cobra y no se cancela nada. */
+async function anotarMuerta(opId: string, p: Held, codigo: string): Promise<void> {
+  const o = await leer(opId);
+  if (o && ["pending", "change_proposed", "confirmed"].includes(o.st)) {
+    const city = (await db().query<{ city: string | null }>(`select city_id as city from operations where id = $1::bigint`, [opId])).rows[0]?.city ?? null, m = usd(p.monto);
+    await (await import("./dinero-alertas")).alertarOReabrir("hold_stuck", `cobrar:${p.id}`, { monto: p.monto, negocio: o.biz, ciudad: city, detalle: {
+      es: `${o.num}: sigue en pie y el banco ya soltó lo retenido (${m}; ${codigo}). No se cobró nada y no se canceló nada: se les avisó a la persona y al negocio.`,
+      en: `${o.num}: it still stands and the bank already released the hold (${m}; ${codigo}). Nothing was charged and nothing was cancelled: the person and the business were told.` } });
+    // La cita confirmada que todavía no dijo su depósito lo dice ella (cita-deposito.ts).
+    if (!o.cita && !(await avisarSinRetencion({ ...o, pid: p.id, pi: p.pi, monto: p.monto }))) throw new Error(`${o.num}: el aviso de la retención que ya no sirve no les quedó a los dos`);
+  }
+  // Al final: si algo de arriba falla, la próxima vuelta lo repite (la alerta y los avisos salen una sola vez).
+  await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and failure_code is distinct from $2`, [p.id, codigo]);
+}
+/* Antes de enviar o entregar: ¿el banco dijo un «no» claro? Si solo no contesta, no es un «no» (muerta: false) y se sigue. */
+export async function retencionMuerta(opId: string): Promise<{ muerta: boolean; monto: number }> {
+  const L = (await qAcceso<Held>({ sistema: "cobros" }, `select id::text, stripe_payment_intent as pi, coalesce(held_cents, amount_cents) as monto, failure_code as codigo from payments where operation_id = $1::bigint and kind in ('full', 'extra') and status = 'held' order by id`, [opId])).rows;
+  const { pasarela } = await import("./pagos/pasarela");
+  let monto = 0;
+  for (const p of L) {
+    const codigo = CAPTURA_TERMINAL.has(p.codigo ?? "") ? p.codigo! : ((x) => (x && (x.estado === "canceled" || x.estado === "requires_payment_method") ? x.estado : null))(await pasarela.intento(p.pi).catch(() => null));
+    if (!codigo) continue;
+    monto += p.monto;
+    if (codigo !== p.codigo) await anotarMuerta(opId, p, codigo).catch((e) => console.error(`[retencion] cobro ${p.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  }
+  return { muerta: monto > 0, monto };
+}
+const enUnRato = (pid: string) => qAcceso({ sistema: "cobros" }, `update payments set hold_checked_at = now() - interval '5 hours 45 minutes' where id = $1::bigint and status = 'held'`, [pid]);
+/* El vigilante: cada retención de algo en pie se mira a los 3 minutos y después cada 6 horas (si el banco no contesta, otra vez en 15 minutos). */
+export async function vigilarRetenciones(): Promise<void> {
+  const L = (await qAcceso<Held & { op: string }>({ sistema: "cobros" },
+    `update payments p set hold_checked_at = now() from (
+        select x.id from payments x join operations o on o.id = x.operation_id
+         where x.status = 'held' and x.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and x.stripe_payment_intent is not null and o.status in ('pending', 'change_proposed', 'confirmed')
+           and not (coalesce(x.failure_code, '') = any($1::text[])) and x.held_at < now() - interval '3 minutes' and (x.hold_checked_at is null or x.hold_checked_at < now() - interval '6 hours')
+         order by x.hold_checked_at nulls first, x.id limit 40 for update of x skip locked) z
+      where p.id = z.id returning p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as monto, p.failure_code as codigo`, [[...CAPTURA_TERMINAL]])).rows;
+  const { pasarela } = await import("./pagos/pasarela"), B = new (await import("./barrido-uno")).Fallos("cobros.vigilar");
+  await B.cada(L, (x) => `cobro ${x.id}`, async (x) => {
+    const r = await pasarela.intento(x.pi).catch(() => null);
+    if (!r) return void (await enUnRato(x.id));
+    if (r.estado === "canceled" || r.estado === "requires_payment_method") await anotarMuerta(x.op, x, r.estado).catch(async (e) => { await enUnRato(x.id); throw e; });
+  });
+  B.fin();
+}
+/* Al enviar, el cobro contestó un «no» claro: el aviso a cada parte (la alerta ya la puso quien cobró). */
+export async function avisarSinCobro(opId: string): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion(o); }
+/* Lo que lee el negocio cuando quiere entregar o enviar algo que ya no se puede cobrar, y qué puede hacer. */
+export const NO_SALGA = (monto: number, recoge: boolean): Bi => ({
+  es: `La tarjeta ya no deja cobrar ${usd(monto)}: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta${recoge ? "; también puedes cobrarle en la tienda o cancelarlo" : "; si no la pone, cancélalo"}.`,
+  en: `The card can no longer be charged ${usd(monto)}: do not hand it over or ship it yet. We already asked for another card${recoge ? "; you can also charge them at the store or cancel it" : "; if they do not add one, cancel it"}.` });

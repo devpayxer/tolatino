@@ -5,7 +5,10 @@ import { sinCobro } from "./encendido-pendiente";
 import { textoParte, textoParteFuera } from "./partes-vivas";
 import { descifrar } from "./cifrado";
 import { soloLectura } from "./vista-equipo";
-import { cobrarOperacion, comision, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { cobrarOperacion, comision, registrarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "./acceso-db";
@@ -108,7 +111,8 @@ export async function mandarPrecio(negocio: string, numero: string, cents: numbe
 export async function aceptarPrecio(userId: string, numero: string, version: number, pm: string | null, ip: string | null, clave: string): Promise<ResE> {
   if (!NUM_V.test(numero) || !/^[0-9a-f-]{36}$/.test(String(clave))) return no("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
   const c = await db().connect();
-  let retenido: Retenida | null = null, opId = "";
+  const gd = guardia(c);
+  let opId = "";
   try {
     await c.query("begin");
     const vivo = await articuloALaVista(c, numero);
@@ -140,9 +144,10 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada.`, `${tv.mensaje.en} Nothing was charged.`); }
       const cliente = await pasarela.cliente(userId, p).catch(() => null);
       const ret = await pasarela.retener({ centavos: t.cents, comision: fee, destino: x.cuenta, pm: p, cliente, idem: `precio-${numero}-${clave}-${p.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
-      if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada.`, `${ret.mensaje.en} Nothing was charged.`, { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Mudanza ${numero} (se retuvo el precio aceptado y no se guardó)`, en: `Move ${numero} (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city };
-      if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada.", en: "Nothing was charged." }); return no(d.es, d.en, { tarjeta: true }); }
+      const suya: Retenida = { pi: ret.pi, que: { es: `Mudanza (se retuvo el precio aceptado y no se guardó)`, en: `Move (accepted price held and not saved)` }, monto: t.cents, persona: userId, negocio: x.id, ciudad: x.city, llave: `precio-${numero}-${clave}-${p.slice(-24)}` };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
       await registrarRetencion(c, { opId: o.id, userId, negocio: x.id, city: x.city, total: t.cents, comision: fee, r: ret, pm: p, kind: "full" });
     }
     await c.query(`update written_totals set status = 'accepted', accepted_at = now(), accepted_ip = $2, accepted_extras = '{}' where id = $1::bigint`, [t.id, ip ? String(ip).slice(0, 64) : null]);
@@ -150,18 +155,16 @@ export async function aceptarPrecio(userId: string, numero: string, version: num
       [o.id, t.cents, x.cuenta ? "app" : "local"]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó el precio cerrado: ${money(t.cents)} (versión ${t.v})`, en: `Accepted the fixed price: ${money(t.cents)} (version ${t.v})` });
     await cerrarLlave(c, userId, clave, "viaje_precio", numero, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await porDecir(c, opId);
+    await gd.guardar();
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
     c.release();
   }
-  await cobrarOperacion(opId);
-  await avisar(numero, "negocio", "biz_precio_ok").catch(() => undefined);
+  await cobrarYDecir(opId, () => cobrarOperacion(opId), (d) => avisar(numero, "negocio", "biz_precio_ok_din", { dinero: d.negocio }).catch(() => undefined));
   return ok1;
 }
 export async function rechazarPrecio(userId: string, numero: string): Promise<ResE> {

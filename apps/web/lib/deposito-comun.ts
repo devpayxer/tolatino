@@ -10,3 +10,7 @@ export const depositoCobrado = (pago: string | null): boolean => pago === "captu
 export async function fotosListas(c: { query: (sql: string, v: unknown[]) => Promise<{ rowCount: number | null }> }, userId: string, fotos: string[]): Promise<boolean> {
   return !fotos.length || (await c.query(`select id from media where id = any($1::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible' for update`, [fotos, userId])).rowCount === fotos.length;
 }
+/* Al retener, el «no» que no deja nada en la tarjeta (el banco dijo que no, o no se le llegó a preguntar) y el «no se sabe». Solo con el primero se dice que no se cobró nada. */
+type NoRetuvo = { codigo: string; mensaje: { es: string; en: string }; sinSaber?: true };
+export const nadaSalio = (r: NoRetuvo): boolean => !r.sinSaber && !["sin_respuesta", "red", "otro_monto"].includes(r.codigo);
+export const alNoRetener = (r: NoRetuvo, mas: { es: string; en: string }): { es: string; en: string } => (nadaSalio(r) ? { es: `${r.mensaje.es} ${mas.es}`, en: `${r.mensaje.en} ${mas.en}` } : r.mensaje);

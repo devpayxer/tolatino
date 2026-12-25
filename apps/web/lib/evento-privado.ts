@@ -11,7 +11,10 @@ import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
@@ -397,7 +400,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
   const pmOk = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
   if (!pmOk) return no("Elige la tarjeta del depósito.", "Choose the card for the deposit.", { tarjeta: true });
   const c = await db().connect();
-  let retenido: Retenida | null = null, opId = "", ya = false;
+  const gd = guardia(c);
+  let opId = "", ya = false, suya: Retenida | null = null;
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -421,9 +425,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada; la propuesta sigue.`, `${tv.mensaje.en} Nothing was charged; the proposal still stands.`); }
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
     const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${numero}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
-    if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada; la propuesta sigue.`, `${ret.mensaje.en} Nothing was charged; the proposal still stands.`, { tarjeta: true }); }
-    retenido = { pi: ret.pi, que: { es: `Evento privado ${numero} (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event ${numero} (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
-    if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return no(d.es, d.en, { tarjeta: true }); }
+    suya = { pi: ret.pi, que: { es: `Evento privado (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave: `evp-${numero}-${pmOk.slice(-24)}` };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+    await gd.tomar(suya);
     await registrarRetencion(c, { opId: o.id, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: pmOk, kind: "deposit" });
     // La aceptación: la base vuelve a revisar última versión, vigencia y estado; una sola con depósito por solicitud.
     await c.query(`insert into private_event_acceptances (quote_id, operation_id, kind, user_id, ip, payment_id) values ($1::bigint, $2::bigint, 'quote', $3, $4, (select id from payments where stripe_payment_intent = $5))`,
@@ -434,14 +439,14 @@ export async function aceptarEvp(userId: string, numero: string, version: number
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
     await cerrarLlave(c, userId, clave, "evento_privado_ok", numero, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await porDecir(c, opId);
+    await gd.guardar();
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;
+    await gd.fallo();
+    const cobrada = suya ? (await pasarela.intento(suya.pi).catch(() => null))?.estado === "succeeded" : false;
     const x = deLaBase(err);
     // 26 nov · Si Stripe ya la había cobrado (tiene su alerta), «No se cobró nada» sería falso: se quita.
-    if (x) return s?.e === "cobrada" ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
+    if (x) return cobrada ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
     if (/private_event_acceptances_deposito_uq|payments_operation_kind_seq_key/.test(String((err as Error)?.message))) return no("Este depósito ya se pagó.", "This deposit is already paid.");
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
@@ -449,9 +454,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     c.release();
   }
   if (ya) return { ok: true };
-  await cobrarOperacion(opId);
-  await avisarEvp(numero, "cliente", "evp_ok").catch(() => undefined);
-  await avisarEvp(numero, "negocio", "evp_biz_ok").catch(() => undefined);
+  await cobrarYDecir(opId, () => cobrarOperacion(opId), async (d) => {
+    await avisarEvp(numero, "cliente", "evp_ok_din", { dinero: d.cliente }).catch(() => undefined);
+    await avisarEvp(numero, "negocio", "evp_biz_ok_din", { dinero: d.negocio }).catch(() => undefined);
+  });
   return { ok: true };
 }
 export type CambioIn = { nota: string; personas?: number | null; fecha?: string | null; m?: number | null };

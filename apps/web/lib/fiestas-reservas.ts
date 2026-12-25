@@ -9,7 +9,9 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
 import { contexto, type Ctx } from "./citas";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, soltarVerificacion, SWEEP, type Retenida, soltarOtroMonto } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarVerificacion, SWEEP, type Retenida, soltarOtroMonto } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
@@ -149,7 +151,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
   const m = Math.floor(Number(f.m)), g = f.g == null ? null : Math.floor(Number(f.g));
   if (g != null && !(g >= 1 && g <= 2000)) return no("¿Cuántos invitados?", "How many guests?");
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
@@ -247,8 +249,9 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `fiesta-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { party: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Fiesta ${numero} (se retuvo el depósito y no se guardó)`, en: `Party ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
-      if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      const suya: Retenida = { pi: ret.pi, que: { es: `Fiesta (se retuvo el depósito y no se guardó)`, en: `Party (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave: idem };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
     }
     // El paquete se copia al enviar: si el negocio cambia el precio o lo que incluye después, lo pedido no cambia.
     const det = {
@@ -266,12 +269,10 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     await cerrarLlave(c, userId, f.clave, "fiesta", negocio, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true, numero, ...(visto.bajo ? { bajo: true as const } : {}) };
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
@@ -403,9 +404,9 @@ export async function responderFecha(negocio: string, numero: string, paso: Paso
          on conflict (operation_id, version) do nothing`,
         [o.id, negocio, o.city, o.tot, Math.min(o.dep, o.tot), JSON.stringify({ es: inc.map((z) => z.es).join(" · "), en: inc.map((z) => z.en || z.es).join(" · ") }), Math.max(0, o.tot - o.dep), sent, actorId]);
     }
+    await porDecir(c, o.id);
     despues = async () => {
-      await cobrarOperacion(o.id);
-      await avisarCliente(numero, vis ? "fiesta_visita_ok" : "fiesta_ok", { dep: o.dep ? { es: ` Depósito de ${money(o.dep)} cobrado.`, en: ` ${money(o.dep)} deposit charged.` } : "" });
+      await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarCliente(numero, vis ? "fiesta_visita_ok" : "fiesta_ok", { dep: d.e === "cobrado" ? { es: ` Depósito de ${d.monto} cobrado.`, en: ` ${d.monto} deposit charged.` } : d.cliente }));
       for (const n of llenos) {
         const z = await leerFiestaComo({ negocio }, "o.number = $1", [n]); if (!z) continue;
         const s = await soltarRetencion(z.id, { es: "Ese día se ocupó con otra fiesta", en: "That day was booked by another party" });
@@ -502,7 +503,8 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
          values ($1::bigint, $2, $3, 1, $4, 0, $5, '[]'::jsonb, $6::jsonb, $7, (select scheduled_at from operations where id = $1::bigint), 'accepted', now(), $8) on conflict (operation_id, version) do nothing`,
         [o.id, o.biz, o.city, o.tot, Math.min(o.dep, o.tot), JSON.stringify({ es: inc.map((z) => z.es).join(" · "), en: inc.map((z) => z.en || z.es).join(" · ") }), Math.max(0, o.tot - o.dep), userId]);
     }
-    despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_fiesta_alt_ok", { hora: hora(p.m) }); await recalcularFiltrosFiesta(db(), o.biz); };
+    await porDecir(c, o.id);
+    despues = async () => { await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarNeg(numero, "biz_fiesta_alt_ok_din", { hora: hora(p.m), dinero: d.negocio })); await recalcularFiltrosFiesta(db(), o.biz); };
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();

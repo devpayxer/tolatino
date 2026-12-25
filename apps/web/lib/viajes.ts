@@ -7,7 +7,10 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { cargoVisto, montoVisto } from "./monto-visto";
@@ -149,7 +152,7 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 200);
   if (/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/.test(nota)) return no("Por seguridad, sin teléfonos en la nota.", "For safety, no phone numbers in the note.");
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
@@ -226,9 +229,10 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
       await ponerAcceso(c, { usuario: userId }); // payment_actions tiene RLS: sin declararse no se vería la retención vieja
       if (!(await soltarOtroMonto(c, { base: idem, monto: tot, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
       ret = await pasarela.retener({ centavos: tot, comision: fee, destino: x.cuenta!, pm, cliente, idem: `viaje-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { trip: numero, business_id: x.id } });
-      if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se retuvo nada.`, `${ret.mensaje.en} Nothing was held.`, { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Viaje ${numero} (se retuvo el total y no se guardó)`, en: `Trip ${numero} (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city };
-      if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se retuvo nada.", en: "Nothing was held." }); return no(d.es, d.en, { tarjeta: true }); }
+      const suya: Retenida = { pi: ret.pi, que: { es: `Viaje (se retuvo el total y no se guardó)`, en: `Trip (total held and not saved)` }, monto: tot, persona: userId, negocio: x.id, ciudad: x.city, llave: idem };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
     }
     const det = { ...(s.gratis ? { gratis: true } : {}), svc: s.name, svcId: s.id, k: s.k, unit: s.cents, child: s.child, adults: calc.adults, kids: calc.kids, childSeat: !!f.childSeat && aj.nino, bagsIncl: aj.bags, bagsExtra: calc.bags, extraBag: aj.extra,
       inc: s.inc, from: s.from, to: s.to, run, pickup, sms: true, terms: { cancelH: 24, feePct: 50 },
@@ -246,20 +250,18 @@ export async function reservarViaje(userId: string, negocio: string, f: ViajeIn,
     }
     if (fotos.length) {
       const u = await c.query(`update media set owner_kind = 'trip', owner_id = $1, sort = array_position($3::uuid[], id) where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
-      if (u.rowCount !== fotos.length) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
+      if (u.rowCount !== fotos.length) { await gd.deshacer(); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
-    if (run && !(await tomarAsientos(c, op, run, calc.seats))) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Ya no quedan tantos asientos en esa salida. Elige otra.", "Not enough seats left on that departure. Pick another.", { salida: true }); }
+    if (run && !(await tomarAsientos(c, op, run, calc.seats))) { await gd.deshacer(); return no("Ya no quedan tantos asientos en esa salida. Elige otra.", "Not enough seats left on that departure. Pick another.", { salida: true }); }
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $4, $5, $6, 0, '[]'::jsonb)`,
       [op, s.id, JSON.stringify(s.name), Math.max(1, calc.seats || calc.boxes || 1), s.cents, tot]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: tot, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "full" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     await cerrarLlave(c, userId, f.clave, "viaje", negocio, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true, numero, ...(v.bajo ? { bajo: true } : {}) };
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
@@ -346,7 +348,8 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
       if ((await permisoDelGuardado(c, o)) !== "ok") return no("Tu licencia no está vigente para este viaje. Revisa Tus licencias o usa «No hay cupo».", "Your license is not valid for this trip. Check Your licenses or use “No room”.");
       await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "accepted", "member", actorId);
-      despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "viaje_ok"); };
+      await porDecir(c, o.id);
+      despues = async () => { await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarCliente(numero, "viaje_ok_din", { dinero: d.cliente })); };
       return ok1;
     }
     if (paso === "nopuedo") {
@@ -512,7 +515,8 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
                      confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id, p.ymd, p.m, o.tz, p.run]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "alt_accepted", "user", userId);
-    despues = async () => { await cobrarOperacion(o.id); await avisarNeg(numero, "biz_viaje_alt_ok"); };
+    await porDecir(c, o.id);
+    despues = async () => { await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarNeg(numero, "biz_viaje_alt_ok_din", { dinero: d.negocio })); };
     return ok1;
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();

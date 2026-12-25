@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { alertarNoSeCobra, CAPTURA_TERMINAL, comision, soltarSuelta, type Retenida } from "./cobros";
+import { txConRetencion, type Guardia } from "./guardia-retencion";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
@@ -178,14 +179,8 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
 }
 
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */
-/* S-100 · Si algo falla después de retener, lo retenido se suelta (como en citas): la transacción se deshizo y nadie más sabe de esa retención. */
-async function txConRetencion<T>(f: (c: PoolClient, alRetener: (r: Retenida) => void) => Promise<T>): Promise<T> {
-  let retenida: Retenida | null = null;
-  try { return await tx((c) => f(c as PoolClient, (r) => { retenida = r; })); }
-  catch (e) { const r = retenida as Retenida | null; if (r) await soltarSuelta(r.pi, r); throw e; }
-}
 /* S-100 · La llave dice de qué es: la versión del estimado o la pregunta de «Algo más» (`linea`), y la tarjeta. El monto lo compara la pasarela. */
-async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", seq: number, linea: string, pm: string | null, falta: number, alRetener: (r: Retenida) => void): Promise<Res<{ pi: string | null }>> {
+async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", seq: number, linea: string, pm: string | null, falta: number, gd: Pick<Guardia, "tomar">): Promise<Res<{ pi: string | null }>> {
   if (falta <= 0) return { ok: true, pi: null };
   // 24 dic (1144) · Lo que falta va a la cuenta que ya cobró en esta cita (un cambio de dueño a mitad no la parte en dos); sin cobros todavía, a la de hoy.
   const suya = await cuentaDeOperacion(c, o.id), t = suya ? { on: suya.cobra, cuenta: suya.cuenta } : await tarjetaDe(o.biz);
@@ -202,7 +197,7 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   const r = await pasarela.retener({ centavos: falta, comision: fee, destino: t.cuenta, pm, cliente, pago: `${kind}-${o.id}-`, idem: `${kind}-${o.id}-${linea}-${pm.slice(-24)}`, usuario: { id: o.uid, negocio: o.biz, ciudad: o.city }, meta: { appointment: o.numero, business_id: o.biz, kind } });
   if (!r.ok) return no(r.mensaje.es, r.mensaje.en, { tarjeta: true });
   if (r.estado === "accion") return bancoPide(r, { que: { es: `Cita ${o.numero} (lo que falta del estimado pidió verificación del banco)`, en: `Appointment ${o.numero} (the rest of the estimate asked for bank verification)` }, monto: falta, persona: o.uid, negocio: o.biz, ciudad: o.city });
-  alRetener({ pi: r.pi, que: { es: `Cita ${o.numero} (se retuvo lo que falta del estimado y no se guardó)`, en: `Appointment ${o.numero} (the rest of the estimate was held and not saved)` }, monto: falta, persona: o.uid, negocio: o.biz, ciudad: o.city });
+  await gd.tomar({ pi: r.pi, que: { es: `Cita ${o.numero} (se retuvo lo que falta del estimado y no se guardó)`, en: `Appointment ${o.numero} (the rest of the estimate was held and not saved)` }, monto: falta, persona: o.uid, negocio: o.biz, ciudad: o.city, llave: `${kind}-${o.id}-${linea}-${pm.slice(-24)}` });
   await c.query(
     `insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
      values ($1::bigint, $2, $3, $4, $5, $6, 'card', $7, $8, $8, $9, 'held', $10, $11, now(), $12, $13)`,
@@ -352,7 +347,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
   let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null;
-  const r = await txConRetencion(async (c, alRetener): Promise<Res<{ retenido: number }>> => {
+  const r = await txConRetencion(async (c, gd): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -376,7 +371,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     const st = await estadoEstimado(c, o.id);
     const falta = Math.max(0, st.dinero.objetivo - (await vivoRetenido(c, o.id)));
     if (vio.retiene != null && vio.retiene !== falta) { await c.query("rollback"); return OTRO_NUMERO; }
-    const h = await retenerFalta(c, o, "estimate", e.v, `v${e.v}`, pm, falta, alRetener);
+    const h = await retenerFalta(c, o, "estimate", e.v, `v${e.v}`, pm, falta, gd);
     if (!h.ok) { await c.query("rollback"); return h; }
     if (h.pi) retenido = falta;
     const n = sel.length;
@@ -438,7 +433,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   let que = "", retenido = 0;
-  const r = await txConRetencion(async (c, alRetener): Promise<Res<{ retenido: number }>> => {
+  const r = await txConRetencion(async (c, gd): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -455,7 +450,7 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     await c.query(`update estimate_lines set decision = $2, decided_at = now() where id = $1::bigint`, [l.id, si ? "ok" : "no"]);
     if (si) {
       const seq = Number((await c.query<{ n: number }>(`select coalesce(max(seq), 0)::int + 1 as n from payments where operation_id = $1::bigint and kind = 'extra'`, [o.id])).rows[0]!.n);
-      const h = await retenerFalta(c, o, "extra", seq, `l${l.id}`, pm, falta, alRetener);
+      const h = await retenerFalta(c, o, "extra", seq, `l${l.id}`, pm, falta, gd);
       if (!h.ok) { await c.query("rollback"); return h; }
       if (h.pi) retenido = falta;
     }
