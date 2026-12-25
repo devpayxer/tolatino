@@ -8,6 +8,8 @@
 //   (6) quien es dueño no puede salirse;
 //   (4b) ni se marca, ni se manda estimado o total, ni se cierra sola como «sin marcar»; (3b) una devolución se da por hecha mirando el dinero; (8) su archivo de datos, sin avisos de ese negocio;
 //   (7) el panel abierto de quien se fue se cierra en el momento.
+//   (9) la marca de quien ya salió no cuenta (25 dic: salió la única persona marcada en un servicio y su trabajo empezado, con dinero retenido, no lo podía tomar ni cancelar nadie): quién hace un
+//       servicio, en una cita que ya existe, son los marcados que están hoy; el dueño siempre la puede tomar y la puede cancelar, y al cancelarla se suelta lo aprobado.
 // Al revés: pruebas/alreves/alrevesNadaDeQuienSeFue.cjs. Lo que pasa de verdad: pruebas/e2e/equipo-quitar.cjs.
 const G = "nadaDeQuienSeFue";
 export const NOMBRE = G;
@@ -70,4 +72,16 @@ export function nadaDeQuienSeFue({ existsSync, falla, sinComent, archivos, readF
   pide(fn(rl, "export async function relevar("), R, [["await aQuien(c, o, true)", "relevar mira quién puede tomarla (servicio, licencia, hora libre)"], ["insert into cita_relevos", "relevar lo anota"]]);
   pide(fn(rl, "export async function barrerRelevos("), R, [[/update cita_relevos set avisado_at = now\(\) where operation_id = \$1::bigint and avisado_at is null[\s\S]*await AVISOS\.cliente\(/, "el aviso se reclama antes de mandarlo"], ["await cancelarCitaNegocio(x.negocio, x.numero,", "lo cobrado por la silla de quien se fue se cancela y se devuelve"], ["o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.scheduled_at", "un trabajo ya empezado se cancela solo y se devuelve: eso lo decide el negocio"]]);
   pide(u(sinComent(B)), B, [['["relevos", async () => (await import("./citas-relevo")).barrerRelevos()]', "el barrido manda los avisos y las devoluciones de quien se fue"]]);
+  // (9)
+  const PA = `${L}cita-por-asignar.ts`, CI = `${L}citas.ts`, FH = `${L}fuera-de-horario.ts`, pa = u(sinComent(PA)), ci = u(sinComent(CI)), le = fn(n, "export async function leerEquipo("), li = fn(n, "export function libresPara("), ca = fn(n, "export async function cancelarCitaNegocio("), sn = fn(n, "export async function salidasNegocio(");
+  if (!pa.includes("export const MARCA_VIVA = `exists (select 1 from business_members eq where eq.id = s.member_id and eq.status = 'active')`;")) falla(G, PA, 0, "MARCA_VIVA: solo cuenta la marca de quien está hoy en el equipo");
+  if (!pa.includes("export const MARCA_LIBRE = `exists (select 1 from business_members eq where eq.id = s.member_id and eq.status = 'active' and eq.leaving is null)`;")) falla(G, PA, 0, "MARCA_LIBRE: tampoco cuenta la marca de quien está saliendo");
+  // Toda lectura de las marcas en estos archivos lleva MARCA_VIVA o MARCA_LIBRE, menos preguntar si esa persona concreta (ya mirada en el equipo) está marcada.
+  for (const w of [N, CI, FH]) for (const [q0] of sinComent(w).matchAll(/`[^`]*\bstaff_services\b[^`]*`/g)) if (!/\$\{MARCA_(?:VIVA|LIBRE)\}/.test(q0)) falla(G, w, 0, "una lectura de quién hace un servicio cuenta la marca de quien ya salió");
+  if (!/not exists \(select 1 from staff_services s where s\.item_id = \$1::bigint and \$\{MARCA_LIBRE\}\)/.test(fn(ci, "export async function haceServicio("))) falla(G, CI, 0, "haceServicio: sin nadie marcado de los que están hoy, lo hace cualquiera que recibe citas");
+  pide(le, N, [["where ${MARCA_VIVA} and s.item_id", "leerEquipo: las marcas, solo de quien está hoy"], ['M.find((m) => m.kind === "owner" && m.si)', "leerEquipo trae al dueño aunque no reciba citas"]]);
+  pide(li, N, [["return vale ? { no: null, L: [...q.L, D] } : q;", "el dueño siempre puede tomar un trabajo empezado que quedó sin nadie"], ['!q.fijo && o.det?.rubro !== "salud" && o.det?.rubro !== "pro"', "el dueño no toma lo cobrado por una silla ni lo que pide licencia"]]);
+  pide(ca, N, [["sinTerminar(o) && (await porAsignar(c, o)) && (actorId === null || (await esDuenoHoy(c, negocio, actorId)))", "un trabajo empezado sin nadie lo cancela solo el dueño (o el sistema), y nunca uno terminado"],
+    ["suelta = await retenidoTrabajo(c, o.id)", "al cancelarlo se cuenta lo retenido por el trabajo aprobado"], ['if (suelta || o.detail === "in"', "al cancelarlo se suelta en el momento lo retenido por el trabajo aprobado"]]);
+  pide(sn, N, [["if (!sinTerminar(o) || !(await porAsignar(c, o))) return null;", "la pantalla ofrece cancelar un trabajo empezado solo si quedó sin nadie"], ["cancelar: { puede: soy, no: soy ? null : SOLO_DUENO, ...m }", "la pantalla se lo ofrece solo al dueño"]]);
 }
