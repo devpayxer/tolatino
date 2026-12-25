@@ -325,6 +325,8 @@ const ZZ = 'async function zzAlReves() { await tx(async (c) => { await registrar
 const finos = [
   ['el callback de noAplica de planes sin declarar cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const seq', '  const seq',
     /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
+  ['S-117 · la función que recibe la transacción y anota la devolución sin declarar en ella cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const x = p ?', '  const x = p ?',
+    /planes\.ts:\d+ — anotarDevolucionPago\(c, …\) en una transacción que no declaró antes quién pide/],
   ['la transacción de la tarjeta de una renta sin declarar cae', 'apps/web/lib/rentas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });\n      const r = (await c.query<{ cf: boolean }>(', '      const r = (await c.query<{ cf: boolean }>(',
     /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
   ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', '}> => {\n    await ponerAcceso(c, { equipo: s.id });', '}> => {\n    await ponerAcceso(c, { usuario: fila.uid });',

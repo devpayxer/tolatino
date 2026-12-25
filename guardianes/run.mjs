@@ -40043,7 +40043,8 @@ const guardianes = {
       if (f === "apps/web/lib/cobros.ts") continue;
       const t = sinComent(f);
       for (const m of t.matchAll(/\banotarDevolucionPago\(c\b/g)) {
-        const i = t.lastIndexOf("tx(async (c", m.index), j = t.lastIndexOf("\n}", m.index);
+        // S-117 · O la función que recibe la transacción de quien llama: la declaración va en ella misma, antes de la llamada.
+        const j = t.lastIndexOf("\n}", m.index), i0 = t.lastIndexOf("tx(async (c", m.index), i = i0 > j ? i0 : t.lastIndexOf("(c: PoolClient", m.index);
         if (!(i > j && /\bponerAcceso\(c\b/.test(t.slice(i, m.index)))) { falla(G, f, t.slice(0, m.index).split("\n").length, "anotarDevolucionPago(c, …) en una transacción que no declaró antes quién pide (ponerAcceso(c, …) al abrirla)"); continue; }
         // Revisión de cobros (B2-1) · Quién pide no es cualquier identificador: el sistema con su etiqueta literal, o un id que sale de la sesión (const x =
         // await staff()/quien()/yo()/requerir()/entrar()/accesoPanel()/conCuenta() en la misma función) o de la declaración de la función (su parámetro,

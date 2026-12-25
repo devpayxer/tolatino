@@ -63,7 +63,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Ya tienes ese plan | No deja empezarlo dos veces. |
 | El negocio deja de dar servicio (suspendido, cerrado del todo, unido a otro o sin dueño) | Tu plan queda **en pausa** y no se te cobra: «El negocio no está dando servicio por ahora: no se te cobra nada. Si ya pagaste una visita, sigue en pie.» Las visitas que no habías pagado se quitan. No hay «Reanudar» ni «Cambiar la tarjeta». |
 | El negocio vuelve | El plan sigue solo: tu próxima visita se cuenta desde hoy y ese día se cobra. El tiempo que estuvo parado no se cobra. Te llega «Tu plan sigue». |
-| Cancelas con el negocio sin dar servicio y pagaste una visita que no recibiste | Ese cobro vuelve a tu tarjeta y la pantalla te dice cómo va. |
+| Cancelas con el negocio sin dar servicio y pagaste una visita que no recibiste | Ese cobro vuelve a tu tarjeta y la pantalla te dice cómo va. Si además habías pagado otra visita de un mes anterior que no recibiste, ese cobro lo revisa el equipo: te lo decimos en la misma pantalla y en el aviso, y te avisamos. |
 | Tocas «Cancelar» en una visita de tu plan que ya pagaste | No se cancela, para que no la pierdas. Te decimos **«Ya la pagaste»** y puedes escribirle al negocio o pedir ayuda para cambiarla. Si nadie llega, «No llegó» sigue funcionando y la visita se repone. |
 | Cancelas y la hora de esa visita ya pasó sin que nadie la marcara como hecha (o esperaba un cambio) | No vuelve sola: el equipo de To'Latino lo revisa y decide. Te lo decimos al cancelar. |
 | Cancelas y habías reclamado ese cobro a tu banco | Lo decide tu banco; no se devuelve dos veces. |
@@ -151,7 +151,7 @@ conditioning in April), charged every month to your card.
 | You already have that plan | It does not let you start it twice. |
 | The business stops giving service (suspended, closed for good, merged into another or left without an owner) | Your plan is **paused** and you are not charged: "The business is not giving service right now: you are not charged. If you already paid for a visit, it still stands." Visits you had not paid for are removed. There is no "Resume" or "Change the card". |
 | The business comes back | The plan continues by itself: your next visit is counted from today and it is charged that day. The time it was stopped is not charged. You get "Your plan continues". |
-| You cancel while the business gives no service and you paid for a visit you did not get | That charge goes back to your card and the screen tells you where it stands. |
+| You cancel while the business gives no service and you paid for a visit you did not get | That charge goes back to your card and the screen tells you where it stands. If you had also paid for another visit from an earlier month that you did not get, the team reviews that charge: we say so on the same screen and in the notice, and we let you know. |
 | You tap “Cancel” on a plan visit you already paid for | It is not cancelled, so you do not lose it. We tell you **“You already paid for it”** and you can message the business or ask for help to change it. If nobody comes, “Nobody came” still works and the visit is made up. |
 | You cancel and that visit's time already passed with nobody marking it done (or it was waiting for a change) | It is not refunded automatically: the To'Latino team reviews it and decides. We tell you when you cancel. |
 | You cancel and you had disputed that charge with your bank | Your bank decides it; it is not refunded twice. |

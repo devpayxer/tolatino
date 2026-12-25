@@ -696,10 +696,8 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
     // El plan se canceló, se pausó o su período se movió mientras el cobro iba en camino: si nunca se mandó, se suelta; si se mandó y Stripe cobró, el pago
     // queda en el libro y el equipo de dinero decide si se devuelve (offsession_unapplied). Nunca se aplica a otro período.
     if (!sale || paso) {
-      const ok = await CF.noAplica(a, paso && sale ? "mes_pasado" : "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
-        async (c, h) => { tarde = await pagoDelPlan(c, a, h.pi, null, null, false); }, () => !!tarde);
-      await mandarTarde(tarde, p.num);
-      return ok;
+      return CF.noAplica(a, paso && sale ? "mes_pasado" : "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
+        async (c, h) => { tarde = await pagoDelPlan(c, a, h.pi, null, null, false); }, () => !!tarde).then(async (ok) => { await mandarTarde(tarde, p.num); return ok; });
     }
     r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: a.payer, negocio: a.negocio, ciudad: a.ciudad }, op: a.op!, base: `${a.idem}-cobro`, kind: "plan", que: "plan", minutos: CF.VERIFICAR_FUERA_MIN } });
     if (!r.ok && !r.enCamino && r.verificar) { await esperaPlan(a, p, r.verificar); return false; }
@@ -792,6 +790,7 @@ async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, 
 type Tarde = { que: "vuelve"; dev: string } | { que: "hecha" };
 async function cobroTrasCancelar(c: PoolClient, sub: string, pi: string): Promise<Tarde | null> {
   const p = (await c.query<{ pid: string }>(`select p.id::text as pid from plan_subscriptions s join payments p on p.operation_id = s.operation_id and p.kind = 'plan' where s.id = $1::bigint and s.status = 'cancelled' and p.stripe_payment_intent = $2`, [sub, pi])).rows[0];
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
   const x = p ? await visitaDelCobro(c, p.pid) : null;
   if (!x) return null;
   if (x.que === "hecha") return { que: "hecha" };
@@ -1261,6 +1260,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   if (que !== "cancelar") await barrerPlanes({ numero }); // Seguridad · S-117 · quien cancela no pasa antes por el cobro del mes
   let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, visita: DevVisita | null = null, dinero: Bi | null = null, dicho: Bi | null = null, perd: Perdonada[] = [], ciudad = "";
   const perdidas: Bi[] = [];
+  let otros = 0; // lo pagado de otros meses que no vuelve solo: queda con el equipo y la persona lo lee
   const r = await tx(async (c): Promise<Res> => {
     // El candado de las citas del negocio, antes que el plan: el mismo orden que quien cancela una visita y la repone (la cita y después el plan).
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.number = $1 and o.user_id = $2`, [numero, userId]);
@@ -1326,7 +1326,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       // Las que reponían a una pagada de un mes ANTERIOR al que vuelve: ese cobro no se devuelve solo; una alerta por visita para el equipo de dinero.
       if (sd && deOtroMes.length) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string }>(`select o.id::text, o.number as num, s.price_cents as cents, b.name as neg from operations o join plan_subscriptions s on s.id = $3::bigint join businesses b on b.id = s.business_id
           where o.kind = 'appointment' and o.number = any($1::text[]) and o.status = 'cancelled' and (o.details->>'reponeDe')::date < $2::date`, [deOtroMes, sd.desde, s.id])).rows)
-        if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) perdidas.push(visitaPerdida(numero, w.neg, w.num));
+        if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) { perdidas.push(visitaPerdida(numero, w.neg, w.num)); otros += w.cents; }
       // HOG-6 · Una pagada que la persona había quitado antes (al saltar o pausar, hasta el 24 dic) se quedaba sin visita y sin devolución: decide el equipo de dinero (0839).
       if (!sd) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string }>(`select x.op::text as id, x.numero as num, s.price_cents as cents, b.name as neg from plan_subscriptions s join businesses b on b.id = s.business_id cross join lateral plan_pagadas_sin_visita(s.id) x where s.id = $1::bigint`, [s.id])).rows)
         if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) perdidas.push(visitaPerdida(numero, w.neg, w.num));
@@ -1373,6 +1373,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   if (r.ok) await avisarPerdonadas(perd);
   if (r.ok) for (const detalle of perdidas) await (await import("./dinero-alertas")).avisarAlEquipo("plan_visit_lost", { ciudad, detalle });
   if (r.ok && visita) dinero = await devolverVisita(visita as DevVisita, numero);
+  if (dinero && otros > 0) dinero = { es: `${dinero.es} Los otros ${money(otros)} los estamos revisando y te avisamos.`, en: `${dinero.en} We are reviewing the other ${money(otros)} and will let you know.` };
   if (r.ok && aviso) {
     const a = aviso as { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi }, av = await import("./avisos");
     if (dinero) { a.tpl = "plan_cancelado_dev"; a.v = { ...a.v, dinero }; }
