@@ -1,4 +1,5 @@
 import "server-only";
+import { pagoDicho } from "./deposito-comun";
 import { formaAbierta, formaExigir } from "./formas-lugar";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
@@ -281,12 +282,12 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
 }
 
 /* ── Datos y avisos ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; ymd: string; m: number; dur: number; tz: string; city: string;
+type Op = { id: string; num: string; codigo: string | null; biz: string; negocio: string; uid: string; cliente: string | null; status: string; ymd: string; m: number; dur: number; tz: string; city: string;
   det: Record<string, unknown>; dep: number; tot: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; days_to: number; past: boolean; conf_min: number | null };
 const SEL_FIESTA = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     o.duration_min as dur, c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as dep, o.total_cents as tot, o.pay_status as pay,
-                    p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
+                    p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded,
                     ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at <= now() as past,
                     floor(extract(epoch from now() - o.confirmed_at) / 60)::int as conf_min
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
@@ -628,10 +629,10 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
   if (!NUM_F.test(numero)) return null;
   await barrerFiestas({ userId, numero });
   const o = (await qAcceso<{ id: string; status: string; detail: string | null; cx: string | null; biz: string; nombre: string; phone: string | null; foto: string | null; address: string | null; alConfirmar: boolean; det: Record<string, unknown>;
-    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; cx_eq: boolean; conf_min: number | null; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
+    ymd: string; m: number; dur: number; tot: number; dep: number; pst: string | null; codigo: string | null; amt: number | null; dev: number | null; marca: string | null; l4: string | null; days_to: number; past: boolean; cx_eq: boolean; conf_min: number | null; nota: string | null; hoy: string; tz: string; resena: boolean }>({ usuario: userId },
     `select o.id::text, o.status, o.status_detail as detail, o.cancel_reason as cx, coalesce(o.cancelled_by = 'admin' and o.cancel_reason in ('equipo', 'negocio'), false) as cx_eq, o.business_id as biz, b.name as nombre, b.phone, ${LOGO_NEG("b")} as foto, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as address, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", o.details as det,
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
-            o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
+            o.duration_min as dur, o.total_cents as tot, o.deposit_cents as dep, p.status as pst, p.failure_code as codigo, p.amount_cents as amt, p.refunded_cents as dev, p.card_brand as marca, p.card_last4 as l4,
             ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as days_to, o.scheduled_at <= now() as past, floor(extract(epoch from now() - o.confirmed_at) / 60)::int as conf_min, o.customer_note as nota,
             (now() at time zone c.timezone)::date::text as hoy, c.timezone as tz,
             exists (select 1 from reviews r where r.operation_id = o.id) as resena
@@ -656,7 +657,7 @@ export async function fiestaVista(userId: string, numero: string): Promise<Fiest
     numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.nombre, telefono: o.phone, foto: o.foto, direccion: o.address, alConfirmar: o.alConfirmar },
     svc: det.svc as Bi, svcId: String(det.svcId ?? ""), k: String(det.k ?? ""), visita: !!det.visit, ymd: o.ymd, m: o.m, dur: o.dur, e: (det.e as string | null) ?? null, g: (det.g as number | null) ?? null,
     qty: Number(det.qty ?? 1), horas: (det.horas as number | null) ?? null, donde: (det.donde as FiestaVista["donde"]) ?? null,
-    tot: o.tot, dep: o.dep, pago: { st: o.pst, monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, cancelDias: diasDe(terms),
+    tot: o.tot, dep: o.dep, pago: { st: pagoDicho(o.status, o.pst, o.codigo), monto: o.amt ?? o.dep, devuelto: o.dev ?? 0, marca: o.marca, l4: o.l4 }, cancelDias: diasDe(terms),
     diasFaltan: o.days_to, pasada: o.past, razon: razonDe(o), hoy: o.status === "confirmed" ? await vistaDia({ usuario: userId }, numero) : null, tz: o.tz, motivoCx: o.cx, cxEquipo: o.cx_eq, motivoEq: (o.det.motivoEq as string | undefined) ?? null, politica: esPolitica(terms?.pol) ? terms.pol : null, arrepentirse: (terms?.v ?? 1) >= 2 && terms?.arrH ? { horas: terms.arrH, dias: terms.arrD ?? 0 } : null, alt: P.rows[0] ?? null, libres, motivoNeg: (det.motivoNeg as string | undefined) ?? null, perdio: !!det.perdio, inc: (det.inc as Bi[] | undefined) ?? [],
     nota: o.nota, linea: E.rows, resena: o.resena, acuerdo: W.rows[0] ?? null,
     devolucion: await devolucionesDe(o.id),
@@ -678,7 +679,7 @@ export async function fiestasHoy(negocio: string): Promise<FilaFiesta[]> {
       where o.business_id = $1 and o.kind = 'party' and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at < now() + interval '45 days'))
       order by (o.status = 'pending') desc, o.scheduled_at limit 60`, [negocio])).rows;
 }
-export type FiestaPanelV = FilaFiesta & {
+export type FiestaPanelV = FilaFiesta & { dicho: string | null /* el pago como se dice (pagoDicho) */; 
   dur: number; tot: number; qty: number; horas: number | null; k: string; donde: { k: string; t: string | null; mi: number | null; borrada?: boolean } | null; nota: string | null; pay: string | null; alt: number | null;
   otras: { numero: string; st: string; who: string; m: number }[]; ocupadoManual: boolean; libreHoras: number[]; acuerdo: { v: number; fee: number; credit: number; total: number } | null;
   eventos: { at: number; kind: string; note: Bi | null }[]; cancel: number; motivoNeg: string | null; hoy: DiaVista | null;
@@ -715,7 +716,7 @@ export async function fiestaPanel(negocio: string, numero: string): Promise<Fies
   const libreHoras = (vis ? HORAS_V : HORAS_F).filter((m) => m !== o.m && (vis || !choca(m, o.dur, T, aj.perDay)));
   return {
     ...base, dur: o.dur, tot: o.tot, qty: Number(o.det.qty ?? 1), horas: (o.det.horas as number | null) ?? null, k: String(o.det.k ?? ""), donde: dondePanel(o.det.donde as DondeFiesta | null | undefined, casa),
-    nota: N.rows[0]?.nota ?? null, pay: o.pay, alt: P.rows[0]?.m ?? null, otras: O.rows, ocupadoManual: !!D[0]?.manual, libreHoras, acuerdo: W.rows[0] ?? null, eventos: E.rows,
+    nota: N.rows[0]?.nota ?? null, pay: o.pay, dicho: pagoDicho(o.status, o.pay, o.codigo ?? null), alt: P.rows[0]?.m ?? null, otras: O.rows, ocupadoManual: !!D[0]?.manual, libreHoras, acuerdo: W.rows[0] ?? null, eventos: E.rows,
     cancel: diasDe(o.det.terms as Terminos | undefined), motivoNeg: (o.det.motivoNeg as string | undefined) ?? null, hoy: o.status === "confirmed" ? await vistaDia({ negocio }, numero) : null,
   };
 }

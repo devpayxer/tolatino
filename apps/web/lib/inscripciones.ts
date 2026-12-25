@@ -14,7 +14,7 @@ import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
 import { cobrarYDecir, porDecir, solicitudDe } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
-import { alNoRetener } from "./deposito-comun";
+import { alNoRetener, pagoDicho } from "./deposito-comun";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { sinCobro } from "./encendido-pendiente";
@@ -378,10 +378,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
 }
 
 /* ── Datos y avisos ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, unknown>;
+type Op = { id: string; num: string; codigo: string | null; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; tz: string; city: string; det: Record<string, unknown>;
   mat: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; hoy: string; sent: string; cxReq: string | null };
 const SEL_INSC = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid, nullif(u.first_name, '') as cliente, o.status, o.status_detail as detail,
-                    c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as mat, o.pay_status as pay, p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded,
+                    c.timezone as tz, o.city_id as city, o.details as det, o.deposit_cents as mat, o.pay_status as pay, p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded,
                     (now() at time zone c.timezone)::date::text as hoy, o.sent_at::text as sent, o.details->>'cancel_req_at' as "cxReq"
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
@@ -1052,7 +1052,7 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
     numero: o.num, estado: o.status, detalle: o.detail, rubro: o.det.rubro as RubroInsc, k, svc: o.det.svc as Bi, grupo: (o.det.group as Bi) ?? null, inicio: (o.det.starts_on as string) ?? null,
     fin: (o.det.ends_on as string) ?? null, cuando: { es: cuandoInsc(o.det, true).replace(/^ · /, ""), en: cuandoInsc(o.det, false).replace(/^ · /, "") },
     para: o.det.for as Para, nivel: (o.det.level as Nivel) ?? null, equipo: (o.det.team_name as string) ?? null, precio: Number(o.det.price_cents ?? 0), gratis: o.det.gratis === true, mat: o.mat,
-    matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: o.pay, monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
+    matLocal: o.mat ? 0 : Number(o.det.mat_cents ?? 0), pago: pagoDicho(o.status, o.pay, o.codigo), monto: o.amount ?? o.mat, devuelto: o.refunded ?? 0,
     devolucion: await devolucionesDe(o.id),
     plan: t ? { cal: t.schedule, pagadas, texto: t.text } : null, cert: (o.det.cert as Bi) ?? null, oficial: !!o.det.oficial, certDado: !!o.det.cert_given,
     contrato: Number(o.det.contract_m ?? 0), salir: Number(o.det.cancel_fee_cents ?? 0), inscripcion: o.det.signup_cents == null ? null : Number(o.det.signup_cents), g1: !!o.det.g1, vence: x.vence, alt: alt ? { label: alt.label, inicio: alt.starts_on } : null,
@@ -1120,7 +1120,7 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
   return { gruposTapados: tapados, esperan: F.filter((x) => x.estado === "pending" || x.estado === "change_proposed"), bajas: F.filter((x) => x.detalle === "cancel_req"), activas: F.filter((x) => x.estado === "confirmed" && x.detalle !== "cancel_req"), grupos: tapados ? [] : grupos, espera, hoy, plazos: await plazosInsc() };
 }
 /* El detalle en el panel: los datos del niño SOLO aquí, para el negocio de esa inscripción, y cada vista queda en la auditoría. */
-export type InscDetalle = InscVista & { tapada: boolean; cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
+export type InscDetalle = InscVista & { tapada: boolean; dicho: string | null /* el pago como se dice (pagoDicho) */; cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
   historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null; noRecibe: Bi | null };
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
@@ -1131,7 +1131,7 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
   if (soloLectura() && (await db().query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false) {
     const pasos = (await db().query<{ at: string; kind: string }>(`select at::text, kind from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
     return { ...v, ...TAPADO, k: "clase", cuando: { es: "", en: "" }, fin: null, pasos: [], precio: 0, gratis: false, matLocal: 0, monto: 0, devuelto: 0, devolucion: { camino: 0, fallida: 0 }, plan: null, cert: null, oficial: false, certDado: false, contrato: 0, salir: 0, inscripcion: null, g1: false,
-      alt: null, perdio: false, cancelo: null, motivoNeg: null, nino: null, fecha: false, franja: null, altFranja: null, neutro: true, sigue: null, cliente: o.cliente ?? "Cliente", nota: null, ninoPanel: null, notaPrivada: false, tutor: null, otros: [], fechas: [], noRecibe: null,
+      dicho: null, alt: null, perdio: false, cancelo: null, motivoNeg: null, nino: null, fecha: false, franja: null, altFranja: null, neutro: true, sigue: null, cliente: o.cliente ?? "Cliente", nota: null, ninoPanel: null, notaPrivada: false, tutor: null, otros: [], fechas: [], noRecibe: null,
       historial: pasos.filter((e) => PASOS_QUE_SALEN.has(e.kind)).map((e) => ({ ...e, note: null })) };
   }
   let ninoPanel: InscDetalle["ninoPanel"] = null;
@@ -1151,7 +1151,7 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
     const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id), o.id);
     otros = s ? (await grupos(db(), x, s, null)).filter((g) => g.id !== String(o.det.group_id) && g.libres > 0 && !g.empezo).map((g) => ({ id: g.id, label: g.label, inicio: g.inicio, libres: g.libres })) : [];
   }
-  return { ...v, tapada: false, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
+  return { ...v, tapada: false, pago: o.pay /* el de la base: con él se pide el permiso «Cobros» */, dicho: v.pago, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
     noRecibe: o.status === "pending" && o.det.rubro === "ninos" ? (await negocioNoRecibeNinos(db(), negocio))?.neg ?? null : null };
 }
 export const etiquetaInsc = (inicio: string | null, min: number | null, es: boolean) => (inicio ? `${fechaCorta(inicio, es)}${min != null ? ` · ${horaInsc(min)}` : ""}` : "");

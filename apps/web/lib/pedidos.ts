@@ -277,7 +277,7 @@ export type DetallePed = Fila & {
   envio: number; propina: number; entrega: EntregaPed | null; telCliente: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño que pagó el cliente: es de To'Latino, no del negocio (no llega en el pago del martes)
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
-  tl: { t: Bi; at: string }[];
+  tl: { t: Bi; at: string; cobro?: true /* habla del cobro de la tarjeta: solo para quien lleva Cobros (sinLoDeCobros) */ }[];
   drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; driveNo: Bi | null; // 9dd-4 · por qué no va con DoorDash · 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
   sinCobro: import("./pedido-sin-cobro").SinCobroPed | null; // 25 dic · la tarjeta ya no se deja cobrar: hasta cuándo se espera otra y qué puede decidir
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
@@ -316,9 +316,10 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
   const d = await (await import("./encargo-no-entregado")).comoQuedo(opId);
   return { dinero: d.e === "fallida" || d.e === "en_camino" ? d.e : "hecha", monto: d.monto };
 }
-/* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona. El estado sí: con él se frena la entrega. */
+/* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona, ni los renglones del historial que lo cuentan. El estado sí: con él se frena la entrega. */
+const COBRO_EN_HISTORIAL = (kind: string, n: Bi | null) => /^(payment|refund|dispute|card)_?|^alc_dinero$/.test(kind) || /\$\s?\d|stripe|tarjeta|banco/i.test(n?.es ?? "");
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 } };
+  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } } };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
@@ -384,7 +385,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
-    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
+    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)), ...(!T[e.kind] && COBRO_EN_HISTORIAL(e.kind, e.note) ? { cobro: true as const } : {}) })),
     pago, sinCobro: pago?.estado === "failed" && o.status === "confirmed" ? await (await import("./pedido-sin-cobro")).sinCobroDe(negocio, o.id).then((s) => s && { ...s, hasta: s.hasta && hora(hm2m(s.hasta)) }) : null, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     rechazo: o.status === "declined" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null } : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,

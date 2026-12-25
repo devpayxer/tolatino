@@ -10,7 +10,7 @@ const enviar = async (ev, firma) => {
   return { st: r.status, j: await r.json().catch(() => null) };
 };
 (async () => {
-  const pid = sql(`select id from payments order by id desc limit 1`), pi = sql(`select stripe_payment_intent from payments where id = ${pid}`);
+  const pid = sql(`select p.id from payments p join operations o on o.id = p.operation_id where p.kind in ('full', 'deposit') and o.kind <> 'rental' and p.stripe_payment_intent is not null order by p.id desc limit 1`) /* el de un plan mensual va por otra regla */, pi = sql(`select stripe_payment_intent from payments where id = ${pid}`);
   const antes = sql(`select status from payments where id = ${pid}`);
   // 25 dic (dinero) · La retención cancelada se da por soltada solo si lo que se pidió ya no sigue en pie; si sigue, el cobro queda y el vigilante lo mira ya.
   const op = sql(`select operation_id from payments where id = ${pid}`), opAntes = sql(`select status from operations where id = ${op}`), mirado = sql(`select coalesce(hold_checked_at::text, '') from payments where id = ${pid}`), pone = (st) => sql(`update operations set status = '${st}' where id = ${op}`);
