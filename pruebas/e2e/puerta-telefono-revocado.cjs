@@ -101,9 +101,9 @@ const usa = (a) => { P.jar.tl_s = a.tk; P.jar.tl_dev = a.dev; };
     const anaIph = await en(u.Ana, IPH, { min: 50 }); usa(anaIph); const oa = await PT.evtPuertaAbrir(N, f2, 'Lateral'); ok(oa.ok, 'Ana abre la puerta en su iPhone', oa);
     usa(anaCasa); r = await PT.evtPuertaRevocar(N, oa.sesion, 'Me lo robaron'); ok(r.ok && (await PT.evtPuertaAbrir(N, f, 'Oficina')).ok, 'lo pierde y lo revoca desde su computadora, que sigue abriendo', r);
     const anaRev = (await q1(`select id::text from door_revoked_devices where device = $1 and lifted_at is null`, [anaIph.dev])).id;
-    const anaNuevo = await en(u.Ana, IPH), EQ = P.accion('app/panel/acciones-equipo'), FL = P.accion('app/panel/acciones-puerta-flujo'), zoe = await P.equipoCon(N, u.Zoe, ['msg'], 'Zoe');
+    const anaNuevo = await en(u.Ana, IPH), EQ = P.accion('app/panel/acciones-equipo'), FL = P.accion('app/panel/acciones-puerta-flujo'), VE = P.accion('app/panel/acciones-eventos'), zoe = await P.equipoCon(N, u.Zoe, ['msg'], 'Zoe');
     for (const [a, q] of [[anaIph, 'el revocado'], [anaNuevo, 'el que espera']]) {
-      usa(a); const x = [await PT.evtTelefonoReabrir(N, anaRev), await PT.evtPorteroInvitar(N, 'Zoe', '+15705550147', null), await PT.evtPorteroAsignar(N, leo, ev), await PT.evtPuertaAbrir(N, f, 'X'), await PT.evtPuertaRevocar(N, (await q1(`select max(id)::text as id from door_sessions where user_id = $1`, [u.Ana])).id, ''), await EQ.equipoInvitar(N, { kind: 'staff', name: 'Zoe', phone: await tel('Zoe'), role: 'Puerta', partes: ['evt'] }), await EQ.equipoPermisos(N, zoe, ['evt', 'msg']), await FL.evtPuertaHistorial(N, ev, f, {}, true), await FL.evtPuertaExportar(N, ev, f, 'asistencia'), await FL.evtMesaLlegada(N, f, '1', true, '')]; if (a === anaNuevo) { await AP.puertaPedirPermiso(N); x.push(await PT.evtTelefonoDecidir(N, await pid('Ana'), true)); }
+      usa(a); const x = [await PT.evtTelefonoReabrir(N, anaRev), await PT.evtPorteroInvitar(N, 'Zoe', '+15705550147', null), await PT.evtPorteroAsignar(N, leo, ev), await PT.evtPuertaAbrir(N, f, 'X'), await PT.evtPuertaRevocar(N, (await q1(`select max(id)::text as id from door_sessions where user_id = $1`, [u.Ana])).id, ''), await EQ.equipoInvitar(N, { kind: 'staff', name: 'Zoe', phone: await tel('Zoe'), role: 'Puerta', partes: ['evt'] }), await EQ.equipoPermisos(N, zoe, ['evt', 'msg']), await FL.evtPuertaHistorial(N, ev, f, {}, true), await FL.evtPuertaExportar(N, ev, f, 'asistencia'), await FL.evtMesaLlegada(N, f, '1', true, ''), await PT.evtPuertaReglas(N, ev, { pideId: false, reentrada: true, cap: { puerta: 'Principal', n: 999 } }), await PT.evtIncidenciaCerrar(N, '1', 'x'), await VE.evtCortesia(N, ev, { nombre: 'Colado', tel: '', q: 2, tipo: null })]; if (a === anaNuevo) { await AP.puertaPedirPermiso(N); x.push(await PT.evtTelefonoDecidir(N, await pid('Ana'), true)); }
       ok(x.every((y) => !y.ok && /revocado|espera permiso/.test((y.mensaje ?? y.msg).es)), `desde ${q} no se permite ni se revoca nada, no se mete a nadie (ni por el equipo) y no se lee la puerta`, x);
     }
     usa(anaNuevo); r = await PT.evtPorteroQuitar(N, sam, 'Ya no trabaja aquí'); ok(r.ok, 'pero sí se quita a un portero', r); r = await EQ.equipoPermisos(N, zoe, []); ok(r.ok, 'y se le quita lo suyo a alguien del equipo', r);
@@ -140,6 +140,13 @@ const usa = (a) => { P.jar.tl_s = a.tk; P.jar.tl_dev = a.dev; };
     // Para Leo la llave no vale: no es el dueño.
     usa(leoChrome); r = await AP.puertaRetoLlave(N); ok(!r.ok, 'un portero no se permite con una llave', r);
 
+    // Sin Pro, Eventos enseña los porteros para quitarlos: al teléfono que está fuera no le llega ni el nombre ni el código, tampoco en lo que la página trae sin enseñar.
+    await P.db.query(`update business_stats_cache set plan = 'free' where business_id = $1`, [N]); usa(anaCasa); const inv = await PT.evtPorteroInvitar(N, 'Portero Escondido', '+15705550163', null); ok(inv.ok && inv.codigo, 'un portero invitado, con su código', inv);
+    for (const [a, ua, debe, q] of [[anaCasa, MAC, true, 'la computadora de siempre lo trae'], [anaIph, IPH, false, 'el teléfono revocado no lo trae']]) {
+      const pl = await abrir({ ...a }, tam[0][1], ua); await pl.goto(`${B}/panel/${N}/eventos`); await pl.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).first().waitFor({ timeout: 20000 });
+      const h = await (await pl.request.get(`${B}/panel/${N}/eventos`)).text() + await pl.content(); ok(['Portero Escondido', inv.codigo, '··0163'].every((x) => h.includes(x) === debe), `sin Pro, la lista de porteros: ${q}`, ['Portero Escondido', inv.codigo, '··0163'].map((x) => h.includes(x)));
+    }
+    await P.db.query(`update business_stats_cache set plan = 'pro' where business_id = $1`, [N]);
     const eI = await en(u.Eva, IPH), ea = await abre(eI, eva); usa(anaCasa); await PT.evtPuertaRevocar(N, ea.sesion, 'Lo dejó en un taxi');
     for (const [k, vp, ua] of tam) {
       const px = await abrir({ ...anaIph }, vp, IPH); await px.goto(`${B}/panel/${N}/eventos?det=evt:${ev}`); await px.getByText('Desde aquí tampoco se ve la puerta', { exact: false }).first().waitFor({ timeout: 20000 });
