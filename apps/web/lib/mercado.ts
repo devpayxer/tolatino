@@ -13,7 +13,7 @@ import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
 import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, CON_CARGOS_SQL, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
-import { alNoRetener } from "./deposito-comun";
+import { alNoRetener, CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
@@ -924,9 +924,11 @@ export async function vencerMercado(f: { negocio?: string; numero?: string }) {
     if (luego) await luego();
   });
   // 9n-4 · «Está bien, cobrar»: si a los 10 min de mandar el peso el cliente no lo tocó, un recordatorio (una vez por pedido: la marca rec10 es el candado).
-  const rec = (await db().query<{ number: string }>(
+  // Con la tarjeta caída no se manda: primero pone otra (entonces sí, si todavía no lo aprobó).
+  const rec = (await qAcceso<{ number: string }>({ sistema: "cobros" },
     `update operations o set details = o.details || jsonb_build_object('rec10', now()), updated_at = now()
       where o.kind = 'market_order' and o.status = 'confirmed' and o.status_detail = 'pesado' and o.pay_mode = 'app' and not (o.details ? 'approved_at') and not (o.details ? 'settled_at') and not (o.details ? 'ok_mas')
+        and not exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held' and p.failure_code in ${CAPTURA_TERMINAL_SQL})
         and not (o.details ? 'rec10') and (o.details->>'weighed_at')::timestamptz <= now() - interval '10 minutes' and ${w}
       returning o.number`, v)).rows;
   for (const x of rec) await avisar(x.number, "merc_rec10", { mas: "" }).catch(() => undefined);

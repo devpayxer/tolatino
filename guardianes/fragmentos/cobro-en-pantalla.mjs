@@ -53,4 +53,10 @@ export function cobroEnPantalla({ existsSync, falla, sinComent, archivos }) {
   // (4)
   si(`${A}(app)/pago/OtraTarjeta.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "{diceOtraTarjeta(monto, cobrado, E2)}");
   si(`${A}(app)/mercado/[num]/page.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "cobrado={v.t.cobrado}"); si(`${A}(app)/apartado/[num]/page.tsx`, "«Elige otra tarjeta» dice lo que ya se cobró", "cobrado={x.cobro.cob}");
+  // (5) La tarjeta cayó antes de cobrar: no se promete cobrar al enviar ni al aprobar, y solo a quien puede cancelar o soltar se le manda a hacerlo.
+  si(`${A}(app)/mercado/[num]/MercadoEstado.tsx`, "con la tarjeta caída no se promete el cobro", 'sinCobro ? diceEligeOtra(E2) : E2("Revísalo. Se cobra cuando digas que está bien."', "pesado && !v.local && !sinCobro && !t.cobrado");
+  si(`${A}(app)/apartado/[num]/ApartadoEstado.tsx`, "con la tarjeta caída no se promete el cobro", '"no_cobrado" ? ["card",', '|| quedo.e === "no_cobrado" ? sinCobrarL : E2("TOTAL · SE COBRA AL ENVIARLO"');
+  si(`${A}panel/Apartados.tsx`, "el envío que ya salió o sin tarjeta no dice «se cobra al enviarlo»", "sinCobrar(c, x) ? `${money(x.retenido ?? x.tot)}", 'if (x.etapa !== "on_the_way" && x.sinCobro) {', 'oAvisa(c, "suelta el apartado")', 'oAvisa(c, "cancela el plan")');
+  si(`${A}panel/MercadoPanel.tsx`, "solo a quien puede cancelar se le manda a cancelar", 'puedeCerrar(c) ? E2("Si no la pone, cancela el pedido."', "if (!enTienda && puedeCerrar(c) && x.tiendaNo");
+  si("apps/web/lib/mercado.ts", "con la tarjeta caída no se recuerda que apruebe", "p.status = 'held' and p.failure_code in ${CAPTURA_TERMINAL_SQL})");
 }

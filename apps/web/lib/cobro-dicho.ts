@@ -183,7 +183,7 @@ export async function vigilarRetenciones(): Promise<void> {
 export async function avisarSinCobro(opId: string, de: Partial<Pick<Leido, "pid" | "pi" | "monto">> = {}): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion({ ...o, ...de }); }
 /* Lo que lee el negocio cuando quiere entregar o enviar algo que ya no se puede cobrar, y qué puede hacer. */
 export const NO_SALGA = (como: "apartado" | "recoge" | "envio" | "camino"): Bi => {
-  const fin = { apartado: ["; si no la pone, suelta el apartado", "; if they do not add one, release the hold"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo", "; you can also charge them at the store or cancel it"],
-    envio: ["; si no la pone, cancélalo", "; if they do not add one, cancel it"], camino: ["; si no la pone, ciérralo con «No se pudo entregar»", "; if they do not add one, close it with “Could not deliver”"] }[como];
+  const fin = { apartado: ["; si no la pone, suelta el apartado o avísale a quien lleva los cobros", "; if they do not add one, release the hold or tell whoever handles payments"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo, o avísale a quien lleva los cobros", "; you can also charge them at the store or cancel it, or tell whoever handles payments"],
+    envio: ["; si no la pone, cancélalo o avísale a quien lleva los cobros", "; if they do not add one, cancel it or tell whoever handles payments"], camino: ["; si no la pone, ciérralo con «No se pudo entregar» o avísale a quien lleva los cobros", "; if they do not add one, close it with “Could not deliver” or tell whoever handles payments"] }[como];
   return { es: `El cobro no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta${fin[0]}.`, en: `The payment is not confirmed: do not hand it over or ship it yet. We already asked for another card${fin[1]}.` };
 };

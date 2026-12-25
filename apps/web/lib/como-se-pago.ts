@@ -69,6 +69,8 @@ export const diceVuelta = (cobrado: number, devuelto: number, E2: Dos): string =
 export const diceOtraTarjeta = (falta: number, yaCobrado: number, E2: Dos): string => yaCobrado > 0
   ? E2(`Ya se cobraron ${usd(yaCobrado)}. Los ${usd(falta)} que faltan no se dejaron cobrar en la tarjeta de antes. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `${usd(yaCobrado)} was already charged. The ${usd(falta)} left could not be charged to the earlier card. Your order still stands: add another card and it continues.`)
   : E2(`Tu banco ya no deja cobrar ${usd(falta)} en la tarjeta de antes y no se te cobró nada. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `Your bank no longer allows the ${usd(falta)} charge on the earlier card and you were not charged anything. Your order still stands: add another card and it continues.`);
+/* La misma tarjeta caída, en el estado del pedido: lo que se promete cobrar o enviar depende de otra. */
+export const diceEligeOtra = (E2: Dos): string => E2("La tarjeta de antes ya no se deja cobrar: elige otra arriba.", "The earlier card can no longer be charged: choose another one above.");
 /* El rótulo corto de un depósito o un pago, en la página y en el panel. «op»: el estado de la reserva; «dicho»: el pago pasado por pagoDicho. Aceptada y sin cobrar no es «retenido»: el banco
    todavía no lo confirma. «f» para «la matrícula». Sin rótulo propio (undefined), la pantalla pone el suyo. */
 export function rotuloPago(op: string, dicho: string | null, E2: Dos, f = false): string | undefined {

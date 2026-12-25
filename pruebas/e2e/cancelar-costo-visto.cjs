@@ -73,13 +73,14 @@ const num = (l) => `${l}-${9e7 + Math.floor(Math.random() * 9e6)}`, uno = (q) =>
 
       console.log(`${lang} · 2 · En el servidor`);
       const vj = async (x, v) => { const r = await VJ.viajeCliente(U, x.num, 'cancelar', v), m = !r.ok && /cuesta \$(\d+\.\d\d)/.exec(r.msg.es); return m ? { ...r, cargo: Math.round(Number(m[1]) * 100) } : r; }, // el viaje lo dice en su mensaje
-        no = (x, v) => NO.nocheCliente(U, x.num, 'cancelar', v), ap = (x, v) => AP.apartadoCliente(U, x.num, { que: 'cancelar', visto: v });
-      const V2 = viaje(20), N2 = mesa(-100000), P2 = plan(), H2 = hogar(), H3 = hogar(0); mes(H2);
+        no = (x, v) => NO.nocheCliente(U, x.num, 'cancelar', v), ap = async (x, v) => { const r = await AP.apartadoCliente(U, x.num, { que: 'cancelar', visto: v }), m = !r.ok && /\$(\d+(?:\.\d\d)?)/.exec(r.msg.es); return m ? { ...r, cargo: Math.round(Number(m[1]) * 100) } : r; };
+      const V2 = viaje(20), N2 = mesa(-100000), P2 = plan(), H2 = hogar(); mes(H2);
       for (const [q, x, f, justo] of [['viaje', V2, vj, 3000], ['noche', N2, no, 3000], ['plan', P2, ap, 200]]) {
         for (const v of [undefined, 0, justo - 1, String(justo)]) { const r = await f(x, v); ok(!r.ok && r.cargo === justo && est(x) === 'confirmed', `${q}: con lo visto en ${JSON.stringify(v)} no se cancela y dice ${justo}`); }
         ok((await f(x, justo)).ok && est(x) === 'cancelled' && !(await f(x, justo)).ok, `${q}: con lo visto, sí; el segundo toque no hace nada`);
       }
       ok(pago(V2) === 'partially_refunded|3000' && pago(N2) === 'captured|0' && cargoP(P2) === '200', 'se cobró lo que se dijo');
+      const H3 = hogar(0); // vence hoy: se crea justo aquí, antes de que otro barrido pueda cobrarlo
       ok((await PL.planCliente(U, H3.num, 'cancelar')).ok && uno(`select count(*) from payments where operation_id = ${H3.id}`) === '0' && est(H3) === 'cancelled', 'plan del Hogar con el mes por cobrar hoy: se cancela sin cobrarlo');
       // Una visita ya pagada sigue en pie al cancelar: no se pierde.
       const cita = (x, dia) => { const n4 = num('C'); sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, subtotal_cents, total_cents, pay_mode, client_key, details, confirmed_at) values ('${n4}', 'appointment', 'hzl', '${BH}', '${U}', 'confirmed', now() + interval '${dia} days', 120, 0, 0, 'none', gen_random_uuid(), '${JSON.stringify({ rubro: 'hogar', dom: true, plan: x.num, svcId: SH, svc: { es: 'Plan casa', en: 'Home plan' } })}'::jsonb, now())`); return n4; };
@@ -88,6 +89,7 @@ const num = (l) => `${l}-${9e7 + Math.floor(Math.random() * 9e6)}`, uno = (q) =>
       // El abono se cobró y el plan no llegó a empezar: no se cancela como un apartado, y el barrido lo empieza.
       const P5 = plan(true); cobro(P5.id, BT, 'deposit', 2000);
       ok(!(await ap(P5, 0)).ok && est(P5) === 'confirmed', 'abono cobrado y plan sin empezar: no se cancela sin devolver');
+      sql(`update payments set updated_at = now() - interval '5 minutes' where operation_id = ${P5.id}`); // el barrido espera 2 minutos antes de repararlo
       await LY.repararPlanes(BT); ok(uno(`select status from layaway_plans where id = ${P5.plan}`) === 'active' && (await ap(P5, 200)).ok, 'el barrido lo empieza y entonces se cancela con su regla');
       // Un plan que se terminó de pagar con la hoja abierta no se cancela como un apartado: nada se pierde ni vuelve al estante.
       const P3 = plan(); sql(`update layaway_payments set status = 'waived', paid_at = now(), paid_where = 'store' where plan_id = ${P3.plan} and seq > 0; update layaway_plans set status = 'paid' where id = ${P3.plan}`);

@@ -3,7 +3,7 @@
 // inglés en la computadora. Un envío con tarjeta nunca dice «Pagas en la caja».
 // Uso: node pruebas/e2e/cobro-en-pantalla.cjs (la app y la base de pruebas arriba). Capturas en $PRUEBAS_SALIDA/cap/.
 const crypto = require('crypto'), fs = require('fs'), path = require('path'), { chromium } = require('playwright');
-const ENT = require('../lib/entorno.cjs'), { q, q1, lib, M, cancela, cuenta } = require('../lib/motores-dinero.cjs');
+const ENT = require('../lib/entorno.cjs'), { q, q1, lib, M, cancela, cuenta, persona } = require('../lib/motores-dinero.cjs');
 const { ok, corre } = cuenta(), CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
 const MER = lib('mercado'), VI = lib('viajes');
 const bien = (r, que) => { if (!r?.ok) throw new Error(`${que} ${JSON.stringify(r).slice(0, 300)}`); return r; };
@@ -11,7 +11,7 @@ const pide = async (m, l4 = '4242') => { const x = await M[m](); bien(await x.to
 const muere = async (x) => cancela((await x.C.pagos())[0].pi);
 const MAL = /(?<!\p{L})(?:Pagaste|Se cobraron|Cobrado \$|You paid|was charged\.|\$[\d.,]+ charged)/u, RET = /(?<!\p{L})(?:retenid[oa]s?|RETENID[OA]|HELD|held)(?!\p{L})/u, NADA = /no se te cobró nada|you were not charged anything/i;
 const DUDA = [/Tu banco todavía no confirma el cobro de \$/, /Your bank has not confirmed the \$[\d.,]+ charge yet/], NO = [/No se pudo cobrar tu tarjeta y no se te cobró nada/, /Your card could not be charged and you were not charged anything/];
-const PNO = [/no se cobró/i, /not charged/i], PDUDA = [/cobro sin confirmar/i, /charge not confirmed/i];
+const RETP = /[Rr]etenid[oa]s?|[Hh]eld \$|payment held/ /* «WHAT THEY HELD» es lo que apartó, no el pago */, PNO = [/no se cobró/i, /not charged/i], PDUDA = [/cobro sin confirmar/i, /charge not confirmed/i];
 corre(async () => {
   const b = await chromium.launch(), ab = {};
   const pagina = async (u, i) => (ab[u + i] ??= await (async () => { const t = crypto.randomBytes(32).toString('hex'); await q(`insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + interval '1 hour')`, [crypto.createHash('sha256').update(t).digest('hex'), u]);
@@ -62,5 +62,41 @@ corre(async () => {
       const x = await pide(m, l4), que = `${m} ${l4 === '4242' ? 'sin cobro' : 'sin saber'}`; if (l4 === '4242') await muere(x); bien(await x.confirma(), que);
       await mira(que, x.C.id, `/${pag}/${x.num}`, x.num, [l4 === '4242' ? PNO : PDUDA], [/RETENID[OA]|\bHELD\b/, MAL]);
       await mira(`${que} · panel`, x.du, `/panel/${x.b}/hoy?det=${det}:${x.num}`, x.num, [l4 === '4242' ? PNO : PDUDA], [/cobrado en la app|charged in the app/, RET]); }
+
+    console.log('5 · La tarjeta cayó antes de cobrar: lo que se promete y a quién se manda');
+    // El banco soltó la retención y ya quedó anotado en su cobro, como lo deja el vigilante.
+    const cae = async (x) => { const p = (await x.C.pagos())[0]; await cancela(p.pi); await q(`update payments set failure_code = 'canceled' where id = $1`, [p.id]); };
+    const OT = lib('otra-tarjeta'), otra = async (x, visto) => bien(await OT.pagarConOtra(x.C.id, x.num, await x.C.tarjeta('4242'), visto), 'otra tarjeta');
+    // Alguien del equipo con solo «Hoy y pedidos»: no cancela ni suelta lo que mueve dinero.
+    const solo = async (x) => { const u = (await persona()).id; await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Ana Hoy', 'active', '{ord}')`, [x.b, u]); return u; };
+    const AVISA = [/avísale a quien lleva los cobros/, /tell whoever handles payments/], ELIGE = [/La tarjeta de antes ya no se deja cobrar: elige otra arriba/, /The earlier card can no longer be charged: choose another one above/];
+    const deten = (x, t) => `/panel/${x.b}/hoy?det=${t}:${x.num}`;
+
+    { const x = await pide('envio', '0404'); bien(await x.paso('tengo'), 'tengo'); await mira('tienda por enviar · panel', x.du, deten(x, 'apt'), x.num, [[/Retenido \$[\d.,]+ · se cobra al enviarlo/, /Held \$[\d.,]+ · charged when it ships/], [/Al marcarlo «Enviado» se cobran/, /Marking it “Shipped” charges/]], [PDUDA[0], PDUDA[1]]);
+      bien(await x.paso('enviado'), 'enviado'); await mira('tienda en camino sin saber · panel', x.du, deten(x, 'apt'), x.num, [PDUDA, [/En camino\./, /On its way\./]], [/se cobra al enviarlo|charged when it ships/, RETP, MAL]);
+      bien(await x.paso('entregado'), 'entregado'); await mira('tienda entregado sin saber · panel', x.du, deten(x, 'apt'), x.num, [PDUDA], [/se cobra al enviarlo|charged when it ships|cobrado en línea|charged online/, MAL]); }
+    { const x = await pide('envio'); bien(await x.paso('tengo'), 'tengo'); await cae(x); const u = await solo(x), NUNCA = [/se cobra al enviarlo|charged when it ships|se cobran \$|charges \$/, /^\s*(?:Enviado|Shipped)\s*$/m, RETP];
+      await mira('tienda tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], [/suelta el apartado\./, /release the hold\./], PNO], NUNCA);
+      await mira('tienda tarjeta caída · equipo', u, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], AVISA], [...NUNCA, /suelta el apartado|, release the hold/]);
+      await mira('tienda tarjeta caída · cliente', x.C.id, `/apartado/${x.num}`, x.num, [ELIGE, [/TOTAL · NO SE COBRÓ/, /TOTAL · NOT CHARGED/]], [/se cobra al enviarlo|you are charged then|charged when it ships/i, MAL]);
+      await otra(x, (await x.C.pagos())[0].monto ?? (await q1(`select held_cents as n from payments where operation_id = (select id from operations where number = $1)`, [x.num])).n);
+      await mira('tienda otra tarjeta · cliente', x.C.id, `/apartado/${x.num}`, x.num, [[/Se cobra al enviarlo/, /You are charged then/]], [ELIGE[0], ELIGE[1]]);
+      await mira('tienda otra tarjeta · panel', x.du, deten(x, 'apt'), x.num, [[/se cobra al enviarlo/, /charged when it ships/]], [/no lo envíes|do not ship it/]); }
+
+    { const x = await pide('pagado'); bien(await x.paso('tengo'), 'tengo'); await cae(x); const DICE = [/se cobra cuando te lo entregan|se cobran cuando te lo entregan|en ese momento se cobra|charged when they hand it over|that is when you are charged/i, MAL];
+      await mira('recogida tarjeta caída · cliente', x.C.id, `/apartado/${x.num}`, x.num, [ELIGE, [/TOTAL · NO SE COBRÓ/, /TOTAL · NOT CHARGED/]], DICE);
+      await mira('recogida tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [PNO], [RETP]);
+      await mira('recogida tarjeta caída · lista', x.du, `/panel/${x.b}/hoy`, x.num, [[/NO SE COBRÓ/, /NOT CHARGED/]], []); }
+    { const x = await M.peso({ lb: 2 }); await cae(x); const u = await solo(x);
+      const rec = async () => { await q(`update operations set details = details || jsonb_build_object('weighed_at', now() - interval '11 minutes') where number = $1`, [x.num]); await MER.vencerMercado({ numero: x.num }); return (await q1(`select details ? 'rec10' as r from operations where number = $1`, [x.num])).r; };
+      ok(await rec() === false, 'mercado con la tarjeta caída: no se le recuerda que apruebe');
+      await mira('mercado tarjeta caída · cliente', x.C.id, `/mercado/${x.num}`, x.num, [[/Elige otra tarjeta/, /Choose another card/], ELIGE, [/Total real: \$20/, /Real total: \$20/], PNO], [/Se cobra cuando digas|It is charged when you say/, /Se liberan|is released/, RET, MAL]);
+      await mira('mercado tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/cancelar el pedido|cancela el pedido/, /cancel the order/], PNO, [/Cancelar pedido/, /Cancel order/]], [RET]);
+      await mira('mercado tarjeta caída · equipo', u, deten(x, 'merc'), x.num, [AVISA, PNO], [/cancela el pedido|cancel the order|cancelarlo|or cancel it|Cancelar pedido|Cancel order/, RET]);
+      await otra(x, 2200); ok(await rec() === true, 'con otra tarjeta puesta, el recordatorio vuelve');
+      await mira('mercado otra tarjeta · cliente', x.C.id, `/mercado/${x.num}`, x.num, [[/Se cobra cuando digas que está bien/, /It is charged when you say it is OK/], [/Retenido/, /Held/]], [ELIGE[0], ELIGE[1]]); }
+
+    { const x = await pide('fiesta'); await muere(x); bien(await x.confirma(), 'fiesta'); const u = await solo(x);
+      await mira('fiesta sin cobro · equipo', u, deten(x, 'fiesta'), x.num, [PNO, [/Aquí hay dinero de por medio\. Pídele al dueño/, /There is money involved here\. Ask the owner/]], [/dinero que devolver|money to refund/, RET]); }
   } finally { await b.close(); }
 });

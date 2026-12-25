@@ -8,7 +8,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
 const { detalleOPagina } = require('../lib/detalle.cjs');
 const cobrosComun = require('../lib/cobros-comun.cjs');
 const CAP = path.join(ENT.S, 'cap'); fs.mkdirSync(CAP, { recursive: true });
-const NOTA = [/Aquí hay dinero que devolver\. Pídele al dueño o a quien tiene el permiso «Cobros»/, /There is money to refund here\. Ask the owner or someone with the “Payouts” permission/];
+const NOTA = [/Aquí hay dinero de por medio\. Pídele al dueño o a quien tiene el permiso «Cobros»/, /There is money involved here\. Ask the owner or someone with the “Payouts” permission/];
 
 (async () => {
   const H = arnes(), { P, ok } = H, b = await chromium.launch();

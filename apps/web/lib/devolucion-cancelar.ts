@@ -210,5 +210,5 @@ export function pideSoltarSi(si: "confirman" | "sirve", p: { st: string | null; 
    escribir (guardián cancelarPideCobros), y el panel para no ofrecer lo que no se puede. Citas tiene la suya, igual (citas-negocio › SIN_COBROS). */
 export type ConDinero = { status: string; pay: string | null; amount?: number | null; refunded?: number | null };
 export const hayQueDevolver = (o: ConDinero) => (o.status === "confirmed" && o.pay === "held") || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount == null || o.amount > (o.refunded ?? 0)));
-export const FALTA_COBROS: Bi = { es: "Aquí hay dinero que devolver. Pídele al dueño o a quien tiene el permiso «Cobros» que lo cancele.", en: "There is money to refund here. Ask the owner or someone with the “Payouts” permission to cancel it." };
+export const FALTA_COBROS: Bi = { es: "Aquí hay dinero de por medio. Pídele al dueño o a quien tiene el permiso «Cobros» que lo cancele.", en: "There is money involved here. Ask the owner or someone with the “Payouts” permission to cancel it." };
 export const faltaCobros = (o: ConDinero | ConDinero[], pagar: boolean): { ok: false; msg: Bi } | null => (pagar !== true && (Array.isArray(o) ? o : [o]).some(hayQueDevolver) ? { ok: false, msg: FALTA_COBROS } : null);
