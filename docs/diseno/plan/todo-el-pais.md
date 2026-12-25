@@ -204,5 +204,11 @@ Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mira
 - **`lib/datos/exportar.ts` al unir con Servicios** (`36b0a3ced`): conservar las dos reglas. «operaciones»: su unión con `business_members m` y su columna `cobra_quien_renta_silla`, y los importes con `DE_DOCTORES`. «clientes»: su `filter`
   de la silla por fuera y `case when DE_DOCTORES then null` por dentro. Después, `dineroDeLaSilla` y `saludSinDatosAlEquipo` con sus «al revés».
 
-**Estado (25 dic).** La 6b sola es `7b2631f87`, ya sobre Autos A1 (`c49ab1f7c`) y Comida (`42df034c8`); la punta de la rama le suma lo del 7. Orden que dio la coordinadora: A1 → A2 → Comida y S-133 → 6b → 7: falta una unión pequeña
-cuando cierren A2 y S-133. En rojo solo `dirigidaEnPartes` y `repartoAsignado`, que se arreglan al medir los repartos. Sin correr aquí: la batería completa, los 9 dispositivos, el contrato con Stripe y `registro-nginx.test.sh`.
+**Unido encima (25 dic):** Servicios y Equipo (`b8bfb02f2`), Alta (`9e68bd00e`) y Productos (`05ee00ff9`). Lo que quien venga después no puede perder:
+- `0799`: `media_foto_puesta` con la foto de la devolución de una renta (0693) y la de «No pude entrar» (0767). Con lo servido al día o en una base nueva, es la última que la define.
+- `1344`: `caso_partes` con todas sus ramas, también las de velorio y vivienda. **Quien la rehaga, parte de la 1344** (ya no de la 1340).
+- `0798` (en la 6b): la etiqueta de inspector mira el estado del negocio.
+- `cobros.ts`: una retención suelta se suelta una sola vez; con llave pregunta por la llave y, sin ella, por su operación.
+- `rentas.ts`: el freno de lo que ya no se deja cobrar va dentro del cierre fijado de los días tarde.
+- Los textos de Productos para REVISION, DECISIONES (FA a FE) y LAUNCH están en `docs/relevo-productos.md`: los pega Integración.
+- Los dos repartos se vuelven a medir al final. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo.
