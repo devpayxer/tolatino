@@ -1,0 +1,771 @@
+From 714818839f4d853347ac9ecdbf9cc707a351498d Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 04:03:24 +0000
+Subject: [PATCH] =?UTF-8?q?Seguridad=20=C2=B7=20S-99?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CAVQoeE6GDVbpF2W4qTGqE
+---
+ apps/web/app/panel/Citas.tsx                  |  5 +-
+ apps/web/app/panel/Inscripciones.tsx          | 14 ++--
+ apps/web/lib/ayuda-cita.ts                    | 13 ++--
+ apps/web/lib/citas-negocio.ts                 |  3 +-
+ apps/web/lib/citas-panel.ts                   | 26 ++++---
+ apps/web/lib/cms-cadenas-e2.json              |  8 ++-
+ apps/web/lib/inscripciones.ts                 | 36 +++++++---
+ .../fragmentos/cita-reservada-al-equipo.mjs   | 31 ++++++++
+ .../inscripcion-reservada-al-equipo.mjs       | 29 ++++++++
+ .../fragmentos/salud-sin-datos-al-equipo.mjs  | 12 ++--
+ .../alreves/alrevesCitaReservadaAlEquipo.cjs  | 39 +++++++++++
+ .../alrevesInscripcionReservadaAlEquipo.cjs   | 38 ++++++++++
+ .../alreves/alrevesSaludSinDatosAlEquipo.cjs  |  8 +--
+ pruebas/e2e/cita-reservada-equipo.cjs         | 70 +++++++++++++++++++
+ pruebas/e2e/inscripcion-reservada-equipo.cjs  | 70 +++++++++++++++++++
+ 15 files changed, 358 insertions(+), 44 deletions(-)
+ create mode 100644 guardianes/fragmentos/cita-reservada-al-equipo.mjs
+ create mode 100644 guardianes/fragmentos/inscripcion-reservada-al-equipo.mjs
+ create mode 100644 pruebas/alreves/alrevesCitaReservadaAlEquipo.cjs
+ create mode 100644 pruebas/alreves/alrevesInscripcionReservadaAlEquipo.cjs
+ create mode 100644 pruebas/e2e/cita-reservada-equipo.cjs
+ create mode 100644 pruebas/e2e/inscripcion-reservada-equipo.cjs
+
+diff --git a/apps/web/app/panel/Citas.tsx b/apps/web/app/panel/Citas.tsx
+index f45d3e435..0736576c6 100644
+--- a/apps/web/app/panel/Citas.tsx
++++ b/apps/web/app/panel/Citas.tsx
+@@ -394,7 +394,7 @@ export function citaDetalle(c: Ctx): Sec {
+     { type: "kv", items: [
+       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
+       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
+-      ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), ...(cero && !cero.gratis && !x.est?.estimado && !x.est?.extras.length && !x.est?.siNo ? [{ k: E2("LA VISITA · ASÍ LO LEE EL CLIENTE", "THE VISIT · WHAT THE CLIENT READS"), v: cero.largo }] : []), // HGR-40 · DO-1 · en Salud sin número, «En la consulta» lo dice
++      ...((x.tapada || (x.salud && !x.total && !x.gratis)) ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), ...(cero && !cero.gratis && !x.est?.estimado && !x.est?.extras.length && !x.est?.siNo ? [{ k: E2("LA VISITA · ASÍ LO LEE EL CLIENTE", "THE VISIT · WHAT THE CLIENT READS"), v: cero.largo }] : []), // HGR-40 · DO-1 · en Salud sin número, «En la consulta» lo dice
+       ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.cuenta?.banco ? E2(`${money(x.cuenta.banco)} los devolvió el banco`, `the bank returned ${money(x.cuenta.banco)}`) : x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? (["pend", "seg", "alt"].includes(x.st) ? E2("retenido hasta que confirmes", "held until you confirm") : E2("todavía no se cobró: se sigue intentando", "not charged yet: we keep trying")) : x.pago === "failed" ? E2("no se cobró: la cita quedó sin depósito", "not charged: this booking has no deposit") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
+       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
+     ] },
+@@ -427,6 +427,7 @@ export function citaDetalle(c: Ctx): Sec {
+     if (s.nota) out.push({ type: "note", tone: "warn", icon: "lock", t: `${E2("Nota del paciente (privada): ", "Patient note (private): ")}${s.nota}` });
+     if (x.st === "seg") out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Le dijiste que no aceptan su seguro. ${n} tiene ${horasTxt(s.segH, true)} para seguir sin seguro o buscar otro consultorio; si no elige, la hora se libera sola.`, `You said their insurance is not accepted. ${n} has ${horasTxt(s.segH, false)} to continue uninsured or look elsewhere; if not, the time frees up automatically.`) });
+   }
++  else if (x.tapada && !x.salud) out.push({ type: "note", tone: "info", icon: "lock", t: E2("Lo que se pidió en esta cita es privado: aquí solo lo ve el negocio.", "What was requested in this booking is private: only the business sees it here.") });
+   else if (x.salud) out.push({ type: "note", tone: "info", icon: "lock", t: E2("El servicio, el seguro y lo que escribió el paciente son datos de salud: aquí solo los ve el consultorio.", "The service, the insurance and what the patient wrote are health data: only the clinic sees them here.") });
+   if (x.late && x.st === "ok") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Avisó que llega ${x.late} min tarde.`, `They said they will be ${x.late} min late.`) });
+   if (x.cant.u) out.push({ type: "kv", items: [{ k: E2("CANTIDAD", "QUANTITY"), v: cantidadTexto(x.cant, es) }] });
+@@ -589,7 +590,7 @@ export function citaDetalle(c: Ctx): Sec {
+   if (puesto) out.push({ type: "note", tone: "info", t: puesto.falta <= 0 ? E2("El depósito cubre el precio final: no hay nada más que cobrar.", "The deposit covers the final price: there is nothing else to collect.")
+     : deOtra(x) ? E2(`En el local se pagan ${money(puesto.falta)}${depPuesto(puesto.dep)}.`, `${money(puesto.falta)} is paid at the shop${depPuesto(puesto.dep)}.`)
+     : E2(`Cobras en el local ${money(puesto.falta)}${depPuesto(puesto.dep)}.`, `Collect ${money(puesto.falta)} at the shop${depPuesto(puesto.dep)}.`) });
+-  else if (x.st === "in" || x.st === "ok") out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`${deOtra(x) ? "En el local se pagan" : "Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}${depDicho(c, x, pagado)}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `${deOtra(x) ? "To be paid at the shop:" : "Collect"} ${x.desde ? "from " : ""}${money(x.cuenta?.persona ?? x.total)}${deOtra(x) ? "" : " at the shop"}${depDicho(c, x, pagado)}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
++  else if (!x.tapada && (x.st === "in" || x.st === "ok")) out.push({ type: "note", tone: "info", t: x.gratis && !x.total ? E2("Es gratis: no hay nada que cobrar.", "It is free: there is nothing to collect.") : x.salud && !x.total ? E2("Cobras en tu local el copago o el precio que le digas. La app no cobra nada.", "Collect the copay or the price you give them at your office. The app charges nothing.") : E2(`${deOtra(x) ? "En el local se pagan" : "Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}${depDicho(c, x, pagado)}.${x.desde ? " El cliente reservó con precio «desde»: dile el precio final antes de empezar." : ""}`, `${deOtra(x) ? "To be paid at the shop:" : "Collect"} ${x.desde ? "from " : ""}${money(x.cuenta?.persona ?? x.total)}${deOtra(x) ? "" : " at the shop"}${depDicho(c, x, pagado)}.${x.desde ? " The client booked a “from” price: tell them the final price before you start." : ""}`) });
+   out.push(...salidasCita(c, x), ...ayudaCita(c, x.numero, n ?? x.who));
+   out.push({ type: "acts", items: [{ l: E2("Escribirle", "Message"), icon: "chat", v: "secondary", onClick: () => c.nav(`/panel/${c.d.id}/mensajes`) }] });
+   return { blocks: out, ed: null };
+diff --git a/apps/web/app/panel/Inscripciones.tsx b/apps/web/app/panel/Inscripciones.tsx
+index b02ef9ded..8b6e2eafb 100644
+--- a/apps/web/app/panel/Inscripciones.tsx
++++ b/apps/web/app/panel/Inscripciones.tsx
+@@ -30,7 +30,7 @@ function fila(c: Ctx, x: FilaInsc): Fila {
+   const [tag, tone] = x.estado === "pending" ? [venceL(c, x.vence), "action"] : x.estado === "change_proposed" ? [E2("ESPERA A LA PERSONA", "AWAITING CLIENT"), "ink"]
+     : x.detalle === "cancel_req" ? [E2("PIDE LA BAJA", "WANTS TO CANCEL"), "action"] : x.detalle === "started" ? [E2("EN CURSO", "IN PROGRESS"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "signal"];
+   return { key: x.numero, icon: "calendar", t: `${x.cliente} · ${nm(c, x.svc)}`,
+-    s: [x.numero, x.grupo ? nm(c, x.grupo) : "", empiezaL(x.grupo ? nm(c, x.grupo) : "", x.inicio, c.es), paraL(c, x.para), x.mat ? `${E2("matrícula", "fee")} ${usdI(x.mat)}` : ""].filter(Boolean).join(" · "),
++    s: [x.numero, x.grupo ? nm(c, x.grupo) : "", empiezaL(x.grupo ? nm(c, x.grupo) : "", x.inicio, c.es), x.tapada ? "" : paraL(c, x.para), x.mat ? `${E2("matrícula", "fee")} ${usdI(x.mat)}` : ""].filter(Boolean).join(" · "),
+     tag, tone, chev: true, onClick: () => c.det(`insc:${x.numero}`) };
+ }
+ 
+@@ -62,6 +62,7 @@ export function inscripcionesBloques(c: Ctx): Sec {
+   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("ESPERAN", "PENDING"), v: String(P.esperan.length) }, { k: E2("ACTIVAS", "ACTIVE"), v: String(P.activas.length) }, { k: E2("EN ESPERA", "WAITLIST"), v: String(P.espera.length) }] });
+   if (P.esperan.length) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), items: P.esperan.map((x) => fila(c, x)) });
+   if (P.bajas.length) out.push({ type: "rows", k: E2("PIDEN LA BAJA", "WANT TO CANCEL"), items: P.bajas.map((x) => fila(c, x)) });
++  if (P.gruposTapados) out.push({ type: "note", tone: "info", icon: "lock", t: E2("Los grupos y lo que se pidió son privados: aquí solo los ve el negocio.", "Groups and what was requested are private: only the business sees them here.") });
+   // Grupos: inscritos y cupos; empezó / terminó / no abre.
+   if (P.grupos.length) {
+     out.push({ type: "group", k: E2("GRUPOS", "GROUPS") });
+@@ -99,7 +100,7 @@ export function inscripcionesBloques(c: Ctx): Sec {
+     }
+   }
+   if (P.espera.length) out.push({ type: "rows", k: E2("LISTA DE ESPERA · POR ORDEN DE LLEGADA", "WAITLIST · IN ORDER OF ARRIVAL"), items: P.espera.map((w): Fila => ({ key: `w${w.id}`, icon: "clock", t: `${w.cliente} · ${nm(c, w.svc)}`,
+-    s: `${w.grupo ? nm(c, w.grupo) : E2("Sin grupo todavía", "No group yet")}${w.libres != null ? ` · ${E2(`${w.libres} cupos libres`, `${w.libres} seats left`)}` : ""}`,
++    s: w.tapada ? E2("Privado: solo lo ve el negocio", "Private: only the business sees it") : `${w.grupo ? nm(c, w.grupo) : E2("Sin grupo todavía", "No group yet")}${w.libres != null ? ` · ${E2(`${w.libres} cupos libres`, `${w.libres} seats left`)}` : ""}`,
+     ...(w.estado === "offered" ? { tag: E2(`CUPO OFRECIDO · ${P.plazos.oferta} H`, `SPOT OFFERED · ${P.plazos.oferta} H`), tone: "action" } : { acts: [{ l: E2("Ofrecer el cupo", "Offer the spot"), v: "secondary", off: c.pending, onClick: () => c.run(() => inscOfrecer(c.d.id, w.id), E2(`Le ofrecimos el cupo: tiene ${P.plazos.oferta} horas para tomarlo.`, `We offered the spot: they have ${P.plazos.oferta} hours to take it.`)) }] }) })) });
+   if (P.activas.length) out.push({ type: "rows", k: E2("ACTIVAS", "ACTIVE"), items: P.activas.slice(0, 60).map((x) => fila(c, x)) });
+   if (!P.esperan.length && !P.activas.length && !P.grupos.length && !P.espera.length) out.push({ type: "empty", icon: "users", t: E2("Todavía no hay inscripciones", "No enrollments yet"), s: E2("Cuando alguien se inscriba desde tu página, lo ves aquí y en Hoy.", "When someone enrolls from your page, you see it here and in Today.") });
+@@ -117,7 +118,8 @@ export function inscDetalleBloques(c: Ctx): Sec {
+     { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet },
+     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
+     x.noRecibe ? { type: "note", tone: "warn", icon: "shield", t: nm(c, x.noRecibe), cta: E2("Tus licencias", "Your licenses"), onCta: () => c.go("pag", "lic") } : null,
+-    { type: "kv", items: [
++    x.tapada ? { type: "note", tone: "info", icon: "lock", t: E2("Lo que se pidió en esta inscripción es privado: aquí solo lo ve el negocio.", "What was requested in this enrollment is private: only the business sees it here.") } : null,
++    { type: "kv", items: x.tapada ? [{ k: E2("PERSONA", "PERSON"), v: x.cliente }, ...(x.inicio ? [{ k: E2("EMPIEZA", "STARTS"), v: fechaCorta(x.inicio, es) }] : [])] : [
+       { k: fe ? E2("SERVICIO", "SERVICE") : E2("INSCRIPCIÓN", "ENROLLMENT"), v: nm(c, x.svc) }, ...(x.grupo ? [{ k: x.fecha ? E2("FECHA QUE PIDE", "REQUESTED DATE") : E2("GRUPO", "GROUP"), v: x.fecha ? nm(c, x.grupo) : [nm(c, x.grupo), empiezaL(nm(c, x.grupo), x.inicio, es)].filter(Boolean).join(" · ") }] : []),
+       { k: E2("PARA", "FOR"), v: paraL(c, x.para) }, ...(x.nivel ? [{ k: E2("NIVEL", "LEVEL"), v: { cero: E2("Desde cero", "From zero"), algo: E2("Sabe algo", "Knows some"), medio: E2("Intermedio", "Intermediate") }[x.nivel] }] : []),
+       ...(x.equipo ? [{ k: E2("EQUIPO", "TEAM"), v: x.equipo }] : []),
+@@ -132,7 +134,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
+     { k: E2("NOMBRE", "NAME"), v: x.ninoPanel.nombre }, { k: E2("EDAD O GRADO", "AGE OR GRADE"), v: x.ninoPanel.edad != null ? E2(`${x.ninoPanel.edad} años`, `${x.ninoPanel.edad} years`) : x.ninoPanel.grado ?? "—" },
+     ...(x.ninoPanel.escuela ? [{ k: E2("ESCUELA", "SCHOOL"), v: x.ninoPanel.escuela }] : []), ...(x.ninoPanel.nota ? [{ k: E2("NOTA", "NOTE"), v: x.ninoPanel.nota }] : []), ...(x.tutor ? [{ k: E2("TUTOR", "GUARDIAN"), v: E2(`Lo confirmó el ${fechaCorta(x.tutor.slice(0, 10), true)}`, `Confirmed on ${fechaCorta(x.tutor.slice(0, 10), false)}`) }] : [])] });
+   if (x.ninoPanel) out.push({ type: "note", tone: "info", icon: "shield", t: E2(`Solo tú y tu equipo lo ven. Cada vista queda registrada y se borra a los ${x.plazos.purga} días de terminar. El acta, las vacunas y quién puede recogerlo se entregan en persona.`, `Only you and your team see this. Each view is logged and it is deleted ${x.plazos.purga} days after it ends. Birth certificate, vaccines and pickup list are handed in person.`) });
+-  if (x.estado === "pending") {
++  if (x.estado === "pending" && !x.tapada) {
+     const otro = ui.iOtro === x.numero;
+     out.push({ type: "acts", items: [
+       { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !!x.noRecibe, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
+@@ -150,8 +152,8 @@ export function inscDetalleBloques(c: Ctx): Sec {
+   }
+   if (x.sigue) out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`¿Sigue viniendo? Si nadie contesta antes del ${fechaCorta(x.sigue, true)}, la inscripción se cierra sola, el cupo queda libre y ${x.plazos.purga} días después se borran los datos del niño.`, `Still coming? If no one answers before ${fechaCorta(x.sigue, false)}, the enrollment closes on its own, the spot opens up and the child’s data is deleted ${x.plazos.purga} days later.`) },
+     { type: "acts", items: [{ l: E2("Sí, sigue viniendo", "Yes, still coming"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscSigueNeg(c.d.id, x.numero), E2("Listo: sigue inscrito.", "Done: still enrolled.")) }] });
+-  if (x.estado === "confirmed" && x.detalle === "cancel_req") out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
+-  if (x.estado === "confirmed" && x.detalle !== "cancel_req") {
++  if (x.estado === "confirmed" && x.detalle === "cancel_req" && !x.tapada) out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
++  if (x.estado === "confirmed" && x.detalle !== "cancel_req" && !x.tapada) {
+     const k = `icx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, empezo = !x.inicio || x.inicio <= x.hoy, memb = x.k === "mes" || x.k === "semana";
+     const falta = notaCobros(c, hayQueDevolver({ status: x.estado, pay: x.pago, amount: x.monto, refunded: x.devuelto }));
+     if (mot == null && memb && ui.itf === x.numero) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Termina la inscripción de ${x.cliente} desde hoy, le avisamos y su cupo queda libre. Úsalo cuando ya no viene. No se puede deshacer.`, `${x.cliente}’s enrollment ends today, we let them know and their spot opens up. Use it when they no longer come. It cannot be undone.`) },
+diff --git a/apps/web/lib/ayuda-cita.ts b/apps/web/lib/ayuda-cita.ts
+index 0797faa2b..f13afd8db 100644
+--- a/apps/web/lib/ayuda-cita.ts
++++ b/apps/web/lib/ayuda-cita.ts
+@@ -15,6 +15,7 @@ import { esEstafa, esReservada, pausarPorAyuda } from "./ayuda-estafa";
+ import type { EntregaDe } from "./entrega-tarde";
+ import { aceptarTarde, acordarRebaja, cobroEnMarcha, topeRebaja } from "./ayuda-acuerdo";
+ import { soloLectura } from "./vista-equipo";
++import { OPERACION_DELICADA } from "./operacion-delicada";
+ import { A_DOMICILIO, CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, PUEDE_SIFUI, type Etapa } from "./ayuda-etapa";
+ 
+ /* Ayuda con la cita (diseño neg-cita-help.js · TLCitaHelp bhelp: APP-NEG-CITA-AYUDA y su -ESTADO). La misma solicitud que
+@@ -477,10 +478,10 @@ export type AyudaCitaPanel = AyudaCita & { plan: { repuesta: boolean } | null; /
+ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
+   if (!NUM.test(numero)) return null;
+   await escalarVencidas();
+-  const r = (await db().query<FilaA & { op: string; cat: string; etapa: Etapa; plan: AyudaCitaPanel["plan"] }>(
+-    `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and o.details ? 'plan' then jsonb_build_object('repuesta', o.details ? 'repuesta') end as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
++  const r = (await db().query<FilaA & { op: string; cat: string; reservada: boolean; etapa: Etapa; plan: AyudaCitaPanel["plan"] }>(
++    `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${OPERACION_DELICADA("o")} as reservada, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and o.details ? 'plan' then jsonb_build_object('repuesta', o.details ? 'repuesta') end as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
+       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
+-  if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
++  if (!r || ((r.cat === "NEG-SALUD" || r.reservada) && soloLectura())) return null; // en Doctores y en lo reservado (S-99), el equipo la ve en su caso, no en el panel del negocio
+   // HN · Un reporte de seguridad no le llega al negocio (ni motivo, ni palabras, ni fotos, ni quién): su ficha dice lo mismo en todas las visitas del anuncio (enRevisionDelEquipo).
+   const rub = rubroDe(r.cat, numero);
+   if (esReservada(r.reason, rub) || (r.antes && esReservada(r.antes.reason, rub))) return null;
+@@ -641,10 +642,10 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
+ /* Hoy · «Ayuda con citas»: las que esperan respuesta (en las horas de Configuración · ayuda_negocio_h). */
+ export async function ayudasCitasNegocio(negocio: string) {
+   await escalarVencidas();
+-  return (await db().query<{ num: string; quien: string; reason: MotivoCita; vence: string; rub: string | null; plazoH: number }>(
+-    `select /* pantalla */ o.number as num, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(AYUDA_VENCE("h."))} as vence, ${AYUDA_HORAS("h.")} as "plazoH"
++  return (await db().query<{ num: string; quien: string; reason: MotivoCita; vence: string; rub: string | null; plazoH: number; reservada: boolean }>(
++    `select /* pantalla */ o.number as num, ${OPERACION_DELICADA("o")} as reservada, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(AYUDA_VENCE("h."))} as vence, ${AYUDA_HORAS("h.")} as "plazoH"
+        from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
+-      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows.map((x) => (x.rub === "salud" && soloLectura() ? { ...x, reason: "otro" as const } : x));
++      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows.map(({ reservada, ...x }) => ((x.rub === "salud" || reservada) && soloLectura() ? { ...x, reason: "otro" as const } : x));
+ }
+ 
+ /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
+diff --git a/apps/web/lib/citas-negocio.ts b/apps/web/lib/citas-negocio.ts
+index 014291bf9..a9b153fc5 100644
+--- a/apps/web/lib/citas-negocio.ts
++++ b/apps/web/lib/citas-negocio.ts
+@@ -18,6 +18,7 @@ import { avisoAusente, llamoAlCliente } from "./no-pude-entrar";
+ import { laHora, limiteAviso, type Limite } from "./plazo-txt";
+ import { armarDias, franjas, type HorasVisita } from "./visitas";
+ import { soloLectura } from "./vista-equipo";
++import { OPERACION_DELICADA } from "./operacion-delicada";
+ 
+ /* 23 dic (Citas · salidas, B4 de docs/diseno/plan/citas-dinero-salidas.md; reglas 8, 9 y 10) · El negocio con una cita CONFIRMADA que no empezó. Vale para Auto, Hogar, Belleza,
+    Doctores y Profesionales. El permiso (ord; cancelar con dinero, además pay) lo mira la acción (app/panel/acciones-citas.ts) y llega aquí ya resuelto.
+@@ -222,7 +223,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
+     if (otra && nueva && !(await cambiarPersona(c, { id: o.id, a: otra, conHora: true, por: { evento: "reassigned", actor: "member", id: actorId, nota: { es: `Ahora atiende ${con}`, en: `Now with ${con}` } } }))) return YA;
+     hasta = await abrirPropuesta(c, { id: o.id, ymd, m, member: a, tz: o.tz, actorId });
+     const d = diaCorto(ymd), hora = `${horaL(m)}${otra ? ` · ${con}` : ""}`;
+-    delicada = o.det?.rubro === "salud";
++    delicada = o.det?.rubro === "salud" || (await c.query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false; // S-99
+     if (nueva) await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
+     solicitud = nueva;
+     await ev(c, o.id, "change_proposed", "member", actorId, nueva ? { es: `Propuso el ${d.es} a las ${hora}`, en: `Proposed ${d.en} at ${hora}` } : { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });
+diff --git a/apps/web/lib/citas-panel.ts b/apps/web/lib/citas-panel.ts
+index 3b5390ee4..1c0379783 100644
+--- a/apps/web/lib/citas-panel.ts
++++ b/apps/web/lib/citas-panel.ts
+@@ -16,6 +16,7 @@ import { CORRIGE_HASTA, CORRIGE_SQL } from "./cita-cierre";
+ import { SILLA_VISTA, type SillaVista } from "./dinero-silla";
+ import { VE_TELEFONO } from "./ve-telefono";
+ import { soloLectura } from "./vista-equipo";
++import { OPERACION_DELICADA } from "./operacion-delicada";
+ import { valor } from "./config";
+ import type { EnPersona } from "./pago-local";
+ import { tarifaDe } from "./tarifa";
+@@ -30,6 +31,7 @@ export type FilaCita = {
+   numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: StCita; con: string | null; dep: number; chg: boolean; late: number | null; hace: number;
+   rubro: "auto" | "hogar" | null; // obligatorio: un campo opcional se pierde en silencio al copiar fila por fila
+   salud: boolean; // Doctores (4j): el seguro, la nota cifrada y «No aceptamos su seguro»
++  tapada: boolean; // S-99 · en la vista del equipo, una cita de Doctores o reservada: solo «Cita», quién y cuándo
+   silla: SillaVista | null; // S-105 · con depósito y silla rentada: quién lo tiene, y si es quien mira
+   falta: boolean; // Profesionales: pasó la consulta y el cliente espera el total por escrito
+   dom: boolean; // Auto C1 y BEL-4: la cita va a donde está el carro o la clienta (details.dom); la fila no dice «en el taller» ni «en el local»
+@@ -47,12 +49,16 @@ const COLS = (n: number) => `o.number as numero, trim(coalesce(u.first_name, '')
+               ${ST} as st, m.display_name as con, o.deposit_cents as dep, case when o.deposit_cents > 0 then ${SILLA_VISTA("o", "m", `$${n}`)} end as silla,
+               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
+               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
+-              case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
++              case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud, ${soloLectura() ? OPERACION_DELICADA("o") : "false"} as reservada,
+               coalesce(o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL}, false) as falta`;
+ const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
+ 
+-/* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo. */
+-const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st } : x);
++/* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo.
++   S-99 · Una cita reservada (OPERACION_DELICADA) sale igual que una de Doctores, y la marca no viaja a la pantalla. Guardián citaReservadaAlEquipo.
++   Ni el depósito ni el paso del trabajo (en camino, trabajando, con estimado) salen: también dicen qué se pidió. */
++const PASO_TAPADO: Partial<Record<string, StCita>> = { seg: "pend", road: "ok", work: "in", ready: "in", est: "in", xtra: "in" };
++const paraEquipo = <T extends FilaCita>({ reservada, ...x }: T & { reservada?: boolean }): T => (soloLectura() && (x.salud || reservada)
++  ? { ...x, svc: { es: "Cita", en: "Visit" }, st: PASO_TAPADO[x.st] ?? x.st, tapada: true, dep: 0, silla: null, rubro: null, dom: false, falta: false } : { ...x, tapada: false }) as unknown as T;
+ 
+ /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */
+ export async function citasVivas(negocio: string, quien: string | null = null): Promise<FilaCita[]> {
+@@ -87,6 +93,8 @@ export async function citasLista(negocio: string, f: FiltroCita, q: string, ante
+ export const PV_DIAS = 30;
+ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired')
+               or coalesce(o.done_at, o.cancelled_at, case when o.status in ('declined', 'expired') then coalesce(o.answered_at, o.respond_by) end, o.updated_at) > now() - interval '${PV_DIAS} days')`;
++/* El historial de una cita tapada: solo lo que habla de la hora y de si llegó. Es la lista de lo que SÍ sale: un paso nuevo queda fuera hasta que se ponga aquí. */
++const LO_QUE_SALE = new Set(["sent", "accepted", "declined", "expired", "cancelled", "change_proposed", "change_withdrawn", "change_requested", "change_accepted", "change_declined", "changed", "alt_accepted", "alt_declined", "alt_expired", "late", "arrived", "done", "noshow", "noshow_undone", "noshow_reply"]);
+ /* El detalle de una cita para el negocio. */
+ export type CitaPanel = FilaCita & {
+   esperaEst: import("./silencio-texto").EsperaEstimado | null; ausencia: CitaVista["ausencia"]; ausente: boolean; parar: boolean; // 24 dic · lo que espera al cliente, «No pude entrar», si avisó que no estaría y si el negocio ya pidió parar
+@@ -146,10 +154,10 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
+   if (!r) return null;
+   Object.assign(r, paraEquipo(r));
+   // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
+-  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [] });
++  if (r.tapada) Object.assign(r, { det: r.salud ? { rubro: "salud" } : {}, nota: null, total: 0, fotos: [], ee: null, pago: null, pfallo: null, devuelto: 0, lp_falta: null, eta_ymd: null });
+   const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
+     `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
+-    .filter((e) => !(soloLectura() && r.salud && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
++    .filter((e) => !(r.tapada && ((e.kind === "declined" && r.st !== "no") || !LO_QUE_SALE.has(e.kind)))); // un «no» del que la cita siguió es el del seguro
+   const K: Record<string, Bi> = {
+     sent: { es: "Pidió la cita", en: "Booking requested" }, accepted: { es: "Confirmada", en: "Confirmed" }, declined: { es: "No se pudo", en: "Declined" }, expired: { es: "Venció sin respuesta", en: "Expired without reply" },
+     change_proposed: { es: "Propusiste otra hora", en: "You proposed another time" }, alt_accepted: { es: "Aceptó la otra hora", en: "Accepted the new time" }, alt_declined: { es: "No aceptó la otra hora", en: "Declined the new time" },
+@@ -175,14 +183,14 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
+     pregunta: preguntaVista(r), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
+     esperaEst: r.ee, ausencia: soloLectura() ? null : ausenciaDe(r.det), ausente: avisoAusente(r.det), parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } })?.sm?.pide,
+     telYa: !tel && !!telF?.fue && !soloLectura(),
+-    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
++    numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", tapada: r.tapada, dom: d.dom === true,
+     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
+     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.st === "done"), // S-107 · con el estimado contestado, lo aprobado
+     pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
+-    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true } : null,
++    alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true && !r.tapada } : null,
+     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
+-    tl: tl.map((e) => ({ t: (soloLectura() && r.salud ? null : e.note) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
+-    cuenta: soloLectura() && r.salud ? null : await cuentaCita({ negocio }, numero),
++    tl: tl.map((e) => ({ t: (r.tapada ? null : e.note) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
++    cuenta: r.tapada ? null : await cuentaCita({ negocio }, numero),
+     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
+     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
+     prof: d.rubro === "pro" ? await (async () => {
+diff --git a/apps/web/lib/cms-cadenas-e2.json b/apps/web/lib/cms-cadenas-e2.json
+index fd9cda924..e711f1311 100644
+--- a/apps/web/lib/cms-cadenas-e2.json
++++ b/apps/web/lib/cms-cadenas-e2.json
+@@ -2597,7 +2597,7 @@
+   {"id":"ADM-COLAS-ALCOHOL.e2-234aa703d725","es":"TIPO QUE DICE","en":"TYPE CLAIMED","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasAlcohol.tsx"]},
+   {"id":"ADM-COLAS-ALCOHOL.e2-29e51cbc527f","es":"PERMISOS QUE DICE","en":"PERMITS CLAIMED","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasAlcohol.tsx"]},
+   {"id":"ADM-COLAS-ALCOHOL.e2-2eedff5a9828","es":"REVISIONES DE IDENTIFICACIÓN","en":"ID CHECKS","max_len":50,"locked":false,"n":2,"donde":["app/admin/ColasAlcohol.tsx","app/admin/U360Alcohol.tsx"]},
+-  {"id":"ADM-COLAS-ALCOHOL.e2-31218850f9b8","es":"PERSONA","en":"PERSON","max_len":40,"locked":false,"n":4,"donde":["app/admin/ColasAlcohol.tsx","app/admin/ColasCotizaciones.tsx","app/admin/ColasDerechos.tsx","app/admin/PuertaAuditoria.tsx"]},
++  {"id":"ADM-COLAS-ALCOHOL.e2-31218850f9b8","es":"PERSONA","en":"PERSON","max_len":40,"locked":false,"n":5,"donde":["app/admin/ColasAlcohol.tsx","app/admin/ColasCotizaciones.tsx","app/admin/ColasDerechos.tsx","app/admin/PuertaAuditoria.tsx","app/panel/Inscripciones.tsx"]},
+   {"id":"ADM-COLAS-ALCOHOL.e2-31d76e968488","es":"PERMISOS","en":"PERMITS","max_len":40,"locked":false,"n":3,"donde":["app/admin/ColasAlcohol.tsx","app/admin/N360Alcohol.tsx","app/panel/AlcoholPanel.tsx"]},
+   {"id":"ADM-COLAS-ALCOHOL.e2-3407590fbcb7","es":"Revocar y avisar","en":"Revoke and notify","max_len":40,"locked":false,"n":2,"donde":["app/admin/ColasAlcohol.tsx","app/admin/N360Alcohol.tsx"]},
+   {"id":"ADM-COLAS-ALCOHOL.e2-3853b1dbfe1f","es":"Ver la cuenta","en":"See the account","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasAlcohol.tsx"]},
+@@ -12157,7 +12157,7 @@
+   {"id":"APP-EVENTOS-PUBLICAR.e2-6686a16d1d55","es":"EL EVENTO","en":"THE EVENT","max_len":40,"locked":false,"n":1,"donde":["app/(app)/eventos/publicar/Publicar.tsx"]},
+   {"id":"APP-EVENTOS-PUBLICAR.e2-690c28d16872","es":"Elige el tipo","en":"Pick the type","max_len":40,"locked":false,"n":1,"donde":["app/(app)/eventos/publicar/Publicar.tsx"]},
+   {"id":"APP-EVENTOS-PUBLICAR.e2-708f04f22687","es":"Pagan con tarjeta en la app y entran con QR. En la puerta no se vende.","en":"They pay by card in the app and get in with a QR. No sales at the door.","max_len":110,"locked":false,"n":1,"donde":["app/(app)/eventos/publicar/Publicar.tsx"]},
+-  {"id":"APP-EVENTOS-PUBLICAR.e2-717c3e5ed4a1","es":"EMPIEZA","en":"STARTS","max_len":40,"locked":false,"n":7,"donde":["app/(app)/eventos/publicar/Publicar.tsx","app/(app)/insc/[num]/InscEstado.tsx","app/(app)/n/[id]/Fe.tsx","app/(app)/n/[id]/Insc.tsx","app/(app)/n/[id]/inscribirme/Inscribirme.tsx","app/panel/Patrocinio.tsx","app/panel/PatrocinioEvento.tsx"]},
++  {"id":"APP-EVENTOS-PUBLICAR.e2-717c3e5ed4a1","es":"EMPIEZA","en":"STARTS","max_len":40,"locked":false,"n":8,"donde":["app/(app)/eventos/publicar/Publicar.tsx","app/(app)/insc/[num]/InscEstado.tsx","app/(app)/n/[id]/Fe.tsx","app/(app)/n/[id]/Insc.tsx","app/(app)/n/[id]/inscribirme/Inscribirme.tsx","app/panel/Inscripciones.tsx","app/panel/Patrocinio.tsx","app/panel/PatrocinioEvento.tsx"]},
+   {"id":"APP-EVENTOS-PUBLICAR.e2-71ad5afdef40","es":"30 min antes","en":"30 min before","max_len":40,"locked":false,"n":4,"donde":["app/(app)/eventos/publicar/Publicar.tsx","app/panel/EventosPanel.tsx","app/panel/Menu.tsx","app/panel/Servicios.tsx"]},
+   {"id":"APP-EVENTOS-PUBLICAR.e2-834c23c960f8","es":"Boletos en la app","en":"Tickets in the app","max_len":40,"locked":false,"n":1,"donde":["app/(app)/eventos/publicar/Publicar.tsx"]},
+   {"id":"APP-EVENTOS-PUBLICAR.e2-877aa28cddcf","es":"Dónde","en":"Where","max_len":40,"locked":false,"n":2,"donde":["app/(app)/eventos/publicar/Publicar.tsx","app/admin/ColasEventos.tsx"]},
+@@ -18990,6 +18990,7 @@
+   {"id":"NEG-PANEL-CITAS.e2-11064bdf3c82","es":"Esperan tu respuesta","en":"Awaiting you","max_len":40,"locked":false,"n":3,"donde":["app/panel/Citas.tsx","app/panel/Pedidos.tsx","app/panel/Reservas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-11a72863d5ef","es":"FOTOS DE REFERENCIA","en":"REFERENCE PHOTOS","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-12d2bc799024","es":"Cita no encontrada","en":"Booking not found","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
++  {"id":"NEG-PANEL-CITAS.e2-130db866a2ae","es":"Lo que se pidió en esta cita es privado: aquí solo lo ve el negocio.","en":"What was requested in this booking is private: only the business sees it here.","max_len":120,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-13e1a2608a64","es":"Mandar otro cambio","en":"Send another change","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-141cbe351e91","es":"El cliente lo acepta aparte; puede traerlo él.","en":"The client accepts it separately; they can bring it themselves.","max_len":100,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-14228ec58728","es":"Tiene razón","en":"They are right","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+@@ -20989,6 +20990,7 @@
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-025d3a51d082","es":"Si cancelas, le mandamos a la persona la devolución de todo lo que pagó en la app y te decimos si salió. Queda en tu historial. Escribe el motivo: la persona lo ve.","en":"If you cancel, we send them the refund of everything paid in the app and tell you whether it went through. It stays on your record. Write the reason: they see it.","max_len":250,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-0a793e3067b1","es":"Empezó","en":"It started","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-0fe296387569","es":"Terminó · entregué el certificado","en":"Finished · certificate given","max_len":50,"locked":false,"n":2,"donde":["app/panel/Inscripciones.tsx"]},
++  {"id":"NEG-PANEL-INSCRIPCIONES.e2-1105983099b9","es":"Privado: solo lo ve el negocio","en":"Private: only the business sees it","max_len":60,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-1442db72470b","es":"Propusiste otro grupo.","en":"You proposed another group.","max_len":50,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-1ee219bbf7a8","es":"retenida","en":"held","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-22264e67e97d","es":"Listo: terminado.","en":"Done: finished.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+@@ -21016,9 +21018,11 @@
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-7168dcaf23ae","es":"Marcado: pagó en tu lugar.","en":"Marked: paid at your place.","max_len":50,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-72f1d13280cc","es":"Las fechas que piden (bautizos, bodas, consejería), el catecismo con sus grupos y lo confirmado. Nada se cobra.","en":"Requested dates (baptisms, weddings, counseling), catechism groups and what is confirmed. Nothing is charged.","max_len":170,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-74d6f1cc3a1a","es":"ESPERA A LA PERSONA","en":"AWAITING CLIENT","max_len":40,"locked":false,"n":2,"donde":["app/panel/Inscripciones.tsx","app/panel/Visitas.tsx"]},
++  {"id":"NEG-PANEL-INSCRIPCIONES.e2-778e2d10917c","es":"Lo que se pidió en esta inscripción es privado: aquí solo lo ve el negocio.","en":"What was requested in this enrollment is private: only the business sees it here.","max_len":130,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-780a495de2aa","es":"Listo: el grupo empezó.","en":"Done: the group started.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-781262e35a36","es":"PIDEN LA BAJA","en":"WANT TO CANCEL","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-81eb57bb8e00","es":"Confirmar la cancelación","en":"Confirm the cancellation","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
++  {"id":"NEG-PANEL-INSCRIPCIONES.e2-8aa0b6e97aaf","es":"Los grupos y lo que se pidió son privados: aquí solo los ve el negocio.","en":"Groups and what was requested are private: only the business sees them here.","max_len":120,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-8c9c74e564f5","es":"ACTIVAS","en":"ACTIVE","max_len":40,"locked":false,"n":2,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-8f5c14dfc1f9","es":"Listo: terminada.","en":"Done: finished.","max_len":40,"locked":false,"n":2,"donde":["app/panel/Inscripciones.tsx"]},
+   {"id":"NEG-PANEL-INSCRIPCIONES.e2-909d9e0b7c88","es":"Listo: sigue inscrito.","en":"Done: still enrolled.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Inscripciones.tsx"]},
+diff --git a/apps/web/lib/inscripciones.ts b/apps/web/lib/inscripciones.ts
+index 9bc6d66a0..9d46b6833 100644
+--- a/apps/web/lib/inscripciones.ts
++++ b/apps/web/lib/inscripciones.ts
+@@ -23,6 +23,7 @@ import { alCancelarInsc, etiquetaGrupo, fechaCorta, horaInsc, KINDS_INSC, rubroI
+ import { esCuidado, kindNinosDe, type KindNinos, pideEscuela } from "./ninos-comun";
+ import { negocioNoRecibeNinos, noRecibeNinos } from "./ninos";
+ import { soloLectura } from "./vista-equipo";
++import { OPERACION_DELICADA } from "./operacion-delicada";
+ import { guardarNino, guardarNotaFe, limpiarNino } from "./ninos-privado";
+ import { kindFeDe } from "./fe-comun";
+ import { FRANJAS, taparNumeros } from "./visitas-inm-comun";
+@@ -1064,21 +1065,29 @@ async function vista(o: Op, cliente: boolean): Promise<InscVista> {
+ 
+ export { avisarCliente, avisarNeg }; // los usa lib/ninos-sigue.ts
+ 
++/* S-99 · En la vista del equipo, una inscripción reservada (OPERACION_DELICADA) dice quién y cuándo empieza: ni el servicio, el grupo, para quién es, el dinero ni sus datos.
++   Guardián inscripcionReservadaAlEquipo. */
++const INSC_TAPADA = { es: "Inscripción", en: "Enrollment" };
++const TAPADO = { tapada: true, svc: INSC_TAPADA, grupo: null, para: "yo", nivel: null, equipo: null, mat: 0, pago: null } as const;
++const paraEquipo = <T extends object>({ reservada, ...x }: T & { reservada: boolean }) => (soloLectura() && reservada ? { ...x, ...TAPADO, libres: null } : { ...x, tapada: false }) as unknown as T & { tapada: boolean };
++/* Su línea de tiempo: solo lo que habla de si entró y sigue. Es la lista de lo que SÍ sale. */
++const PASOS_QUE_SALEN = new Set(["insc_sent", "insc_ok", "insc_no", "insc_alt", "alt_accepted", "alt_declined", "insc_exp", "insc_cx", "insc_cx_kept", "insc_biz_cx", "insc_seg_cx", "insc_start", "insc_done", "insc_cancel_req", "insc_cancel_ok"]);
++
+ /* Panel › Hoy e Inscripciones. */
+-export type FilaInsc = { numero: string; estado: string; detalle: string | null; cliente: string; svc: Bi; grupo: Bi | null; inicio: string | null; para: Para; nivel: Nivel | null; equipo: string | null;
++export type FilaInsc = { tapada: boolean; numero: string; estado: string; detalle: string | null; cliente: string; svc: Bi; grupo: Bi | null; inicio: string | null; para: Para; nivel: Nivel | null; equipo: string | null;
+   mat: number; pago: string | null; vence: string | null; libres: number | null; enviada: string; bajaPedida: string | null };
+ const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') as cliente, o.details->'svc' as svc, o.details->'group' as grupo,
+                      o.details->>'starts_on' as inicio, o.details->>'for' as para, o.details->>'level' as nivel, o.details->>'team_name' as equipo, o.deposit_cents as mat, o.pay_status as pago,
+                      o.respond_by::text as vence, o.sent_at::text as enviada, o.details->>'cancel_req_at' as "bajaPedida",
+-                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres
++                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres, ${OPERACION_DELICADA("o")} as reservada
+                 from operations o join users u on u.id = o.user_id and o.kind = 'enrollment'`;
+ export type GrupoPanel = { id: string; svc: Bi; label: Bi; inicio: string; fin: string | null; estado: string; total: number; fuera: number; ocupados: number; libres: number; inscritos: number; espera: number; sigue: boolean; dinero: boolean };
+-export type EsperaPanel = { id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };
+-export type InscPanel = { esperan: FilaInsc[]; bajas: FilaInsc[]; activas: FilaInsc[]; grupos: GrupoPanel[]; espera: EsperaPanel[]; hoy: string; plazos: PlazosInsc };
++export type EsperaPanel = { tapada?: boolean; id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };
++export type InscPanel = { gruposTapados: boolean; esperan: FilaInsc[]; bajas: FilaInsc[]; activas: FilaInsc[]; grupos: GrupoPanel[]; espera: EsperaPanel[]; hoy: string; plazos: PlazosInsc };
+ export async function inscPanel(negocio: string): Promise<InscPanel> {
+   await vencerInsc({ negocio });
+   const hoy = (await db().query<{ hoy: string }>(`select (now() at time zone ci.timezone)::date::text as hoy from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]?.hoy ?? "";
+-  const F = (await db().query<FilaInsc>(`${FILA} where o.business_id = $1 and o.kind = 'enrollment' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.respond_by nulls last, o.sent_at limit 300`, [negocio])).rows;
++  const F = (await db().query<FilaInsc & { reservada: boolean }>(`${FILA} where o.business_id = $1 and o.kind = 'enrollment' and o.status in ('pending', 'change_proposed', 'confirmed') order by o.respond_by nulls last, o.sent_at limit 300`, [negocio])).rows.map((x) => paraEquipo<FilaInsc>(x));
+   const grupos = (await db().query<GrupoPanel>(
+     `select g.id::text, i.name as svc, g.label, g.starts_on::text as inicio, g.ends_on::text as fin, g.status as estado, g.ongoing as sigue, g.seats_total as total, g.seats_outside as fuera, g.seats_booked as ocupados,
+             greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres,
+@@ -1091,10 +1100,15 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
+             case when g.id is not null then greatest(0, g.seats_total - g.seats_outside - g.seats_booked) when o.id is not null then o.openings end as libres
+        from waitlist_entries w join users u on u.id = w.user_id join items i on i.id = w.item_id left join class_groups g on g.id = w.group_id left join care_openings o on o.id = w.band_id
+       where w.business_id = $1 and w.status in ('waiting', 'offered') order by w.id limit 100`, [negocio])).rows;
+-  return { esperan: F.filter((x) => x.estado === "pending" || x.estado === "change_proposed"), bajas: F.filter((x) => x.detalle === "cancel_req"), activas: F.filter((x) => x.estado === "confirmed" && x.detalle !== "cancel_req"), grupos, espera, hoy, plazos: await plazosInsc() };
++  // Quien espera todavía no tiene inscripción que marcar: lo dice el lugar (contexto › neutro). Sin poder saberlo, tapado.
++  const lugar = soloLectura() && (await contexto(db(), negocio))?.neutro !== false;
++  if (lugar) for (const w of espera) Object.assign(w, { tapada: true, svc: { es: "Lista de espera", en: "Waitlist" }, grupo: null, libres: null });
++  // Un grupo con su fecha y cuántos tiene, junto a quién empieza ese día, diría lo tapado: con algo tapado no salen.
++  const gruposTapados = lugar || F.some((x) => x.tapada);
++  return { gruposTapados, esperan: F.filter((x) => x.estado === "pending" || x.estado === "change_proposed"), bajas: F.filter((x) => x.detalle === "cancel_req"), activas: F.filter((x) => x.estado === "confirmed" && x.detalle !== "cancel_req"), grupos: gruposTapados ? [] : grupos, espera, hoy, plazos: await plazosInsc() };
+ }
+ /* El detalle en el panel: los datos del niño SOLO aquí, para el negocio de esa inscripción, y cada vista queda en la auditoría. */
+-export type InscDetalle = InscVista & { cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
++export type InscDetalle = InscVista & { tapada: boolean; cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
+   historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null; noRecibe: Bi | null };
+ export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
+   if (!NUM_I.test(numero)) return null;
+@@ -1102,6 +1116,12 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
+   const o = await leerInscComo({ negocio }, "o.business_id = $1 and o.number = $2", [negocio, numero]);
+   if (!o) return null;
+   const v = await vista(o, false);
++  if (soloLectura() && (await db().query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false) {
++    const pasos = (await db().query<{ at: string; kind: string }>(`select at::text, kind from operation_events where operation_id = $1::bigint order by operation_events.at, id`, [o.id])).rows;
++    return { ...v, ...TAPADO, k: "clase", cuando: { es: "", en: "" }, fin: null, pasos: [], precio: 0, gratis: false, matLocal: 0, monto: 0, devuelto: 0, devolucion: { camino: 0, fallida: 0 }, plan: null, cert: null, oficial: false, certDado: false, contrato: 0, salir: 0, inscripcion: null, g1: false,
++      alt: null, perdio: false, cancelo: null, motivoNeg: null, nino: null, fecha: false, franja: null, altFranja: null, neutro: true, sigue: null, cliente: o.cliente ?? "Cliente", nota: null, ninoPanel: null, notaPrivada: false, tutor: null, otros: [], fechas: [], noRecibe: null,
++      historial: pasos.filter((e) => PASOS_QUE_SALEN.has(e.kind)).map((e) => ({ ...e, note: null })) };
++  }
+   let ninoPanel: InscDetalle["ninoPanel"] = null;
+   if (o.det.for === "hijo") {
+     ninoPanel = await (await import("./ninos-privado")).leerNino(o.id, { negocio, actor: actorId }); // la vista queda en la auditoría (Ni-1)
+@@ -1119,7 +1139,7 @@ export async function inscDetalle(negocio: string, numero: string, actorId: stri
+     const x = (await contexto(db(), negocio))!, s = await servicio(db(), negocio, String(o.det.item_id), o.id);
+     otros = s ? (await grupos(db(), x, s, null)).filter((g) => g.id !== String(o.det.group_id) && g.libres > 0 && !g.empezo).map((g) => ({ id: g.id, label: g.label, inicio: g.inicio, libres: g.libres })) : [];
+   }
+-  return { ...v, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
++  return { ...v, tapada: false, cliente: o.cliente ?? "Cliente", nota, ninoPanel, historial, otros, fechas: o.status === "pending" && o.det.fecha ? fechasFe(o.hoy).slice(0, 21) : [], notaPrivada, tutor: o.det.guardian_at ? String(o.det.guardian_at) : null,
+     noRecibe: o.status === "pending" && o.det.rubro === "ninos" ? (await negocioNoRecibeNinos(db(), negocio))?.neg ?? null : null };
+ }
+ export const etiquetaInsc = (inicio: string | null, min: number | null, es: boolean) => (inicio ? `${fechaCorta(inicio, es)}${min != null ? ` · ${horaInsc(min)}` : ""}` : "");
+diff --git a/guardianes/fragmentos/cita-reservada-al-equipo.mjs b/guardianes/fragmentos/cita-reservada-al-equipo.mjs
+new file mode 100644
+index 000000000..dd3479a63
+--- /dev/null
++++ b/guardianes/fragmentos/cita-reservada-al-equipo.mjs
+@@ -0,0 +1,31 @@
++// 25 dic · Seguridad · S-99 · Guardián citaReservadaAlEquipo: en la vista del equipo, una cita reservada sale como una de Doctores («Cita», quién y cuándo), en Hoy, en la lista y en el detalle.
++// Quién es reservada lo dice OPERACION_DELICADA, nunca este archivo por su cuenta. Lo que se tapa y su historial los cuida saludSinDatosAlEquipo.
++// Al revés: pruebas/alreves/alrevesCitaReservadaAlEquipo.cjs. Lo que pasa de verdad: pruebas/e2e/cita-reservada-equipo.cjs.
++const G = "citaReservadaAlEquipo", F = "apps/web/lib/citas-panel.ts", AY = "apps/web/lib/ayuda-cita.ts", UI = "apps/web/app/panel/Citas.tsx";
++export const NOMBRE = G;
++export function citaReservadaAlEquipo({ falla, sinComent }) {
++  const t = sinComent(F), pide = (x, m) => { if (!t.includes(x)) falla(G, F, 0, m); };
++  pide('import { OPERACION_DELICADA } from "./operacion-delicada";', "si una cita es reservada lo dice OPERACION_DELICADA");
++  pide('${soloLectura() ? OPERACION_DELICADA("o") : "false"} as reservada,', "la consulta de las citas pregunta si es reservada en la vista del equipo");
++  pide("({ reservada, ...x }: T & { reservada?: boolean })", "la marca de reservada no viaja a la pantalla");
++  pide("soloLectura() && (x.salud || reservada)", "una cita reservada se tapa como una de Doctores");
++  pide("tapada: true, dep: 0, silla: null, rubro: null, dom: false, falta: false }", "una cita reservada no dice su depósito, de qué rubro es ni qué le falta");
++  pide('{ seg: "pend", road: "ok", work: "in", ready: "in", est: "in", xtra: "in" }', "el paso del trabajo de una cita reservada no sale");
++  pide("ee: null, pago: null, pfallo: null, devuelto: 0, lp_falta: null, eta_ymd: null });", "el detalle de una cita reservada no lleva su dinero ni para cuándo está listo");
++  pide('const LO_QUE_SALE = new Set(["sent", "accepted", "declined", "expired", "cancelled", "change_proposed", "change_withdrawn", "change_requested", "change_accepted", "change_declined", "changed", "alt_accepted", "alt_declined", "alt_expired", "late", "arrived", "done", "noshow", "noshow_undone", "noshow_reply"]);', "el historial de una cita reservada no dice el trabajo ni el dinero");
++  pide("|| !LO_QUE_SALE.has(e.kind)", "el historial de una cita reservada pasa por ese filtro");
++  pide("cuenta: r.tapada ? null", "la cuenta de una cita reservada no sale");
++  const a = sinComent(AY).replace(/\s+/g, " "), pa = (x, m) => { if (!a.includes(x)) falla(G, AY, 0, m); };
++  pa('b.category_id as cat, ${OPERACION_DELICADA("o")} as reservada,', "la Ayuda de una cita pregunta si es reservada");
++  pa('(r.cat === "NEG-SALUD" || r.reservada) && soloLectura()', "la Ayuda de una cita reservada no se abre en la vista del equipo");
++  pa('o.number as num, ${OPERACION_DELICADA("o")} as reservada,', "la Ayuda en Hoy pregunta si es reservada");
++  pa('(x.rub === "salud" || reservada) && soloLectura()', "Hoy no dice el motivo de la Ayuda de una cita reservada");
++  // La pantalla: ni un total de $0, ni que es de salud, ni cuánto se cobra.
++  const u = sinComent(UI), pu = (x, m) => { if (!u.includes(x)) falla(G, UI, 0, m); };
++  pu("...((x.tapada ||", "la ficha de una cita tapada no enseña un total");
++  pu("else if (x.tapada && !x.salud) out.push(", "una cita reservada que no es de salud no dice que lo es");
++  pu('else if (!x.tapada && (x.st === "in" || x.st === "ok"))', "una cita tapada no dice qué se cobra");
++  // Tapar antes de mirar r.tapada: el detalle, el historial y la cuenta se deciden con eso.
++  const i = t.indexOf("Object.assign(r, paraEquipo(r));"), j = t.indexOf("if (r.tapada) Object.assign(r, { det:");
++  if (i < 0 || j < 0 || i > j) falla(G, F, 0, "el detalle tapa la cita antes de decidir qué se manda de ella");
++}
+diff --git a/guardianes/fragmentos/inscripcion-reservada-al-equipo.mjs b/guardianes/fragmentos/inscripcion-reservada-al-equipo.mjs
+new file mode 100644
+index 000000000..b4e1a1263
+--- /dev/null
++++ b/guardianes/fragmentos/inscripcion-reservada-al-equipo.mjs
+@@ -0,0 +1,29 @@
++// 25 dic · Seguridad · S-99 · Guardián inscripcionReservadaAlEquipo: en la vista del equipo, una inscripción reservada dice quién y cuándo empieza, en Hoy, en su lista y en su detalle; y la lista de espera
++// de un lugar reservado, quién espera. Quién es reservada lo dice OPERACION_DELICADA. También el aviso de otra hora de una cita reservada (citas-negocio › proponerHora).
++// Al revés: pruebas/alreves/alrevesInscripcionReservadaAlEquipo.cjs. Lo que pasa de verdad: pruebas/e2e/inscripcion-reservada-equipo.cjs.
++const G = "inscripcionReservadaAlEquipo", F = "apps/web/lib/inscripciones.ts", UI = "apps/web/app/panel/Inscripciones.tsx", CN = "apps/web/lib/citas-negocio.ts";
++export const NOMBRE = G;
++export function inscripcionReservadaAlEquipo({ falla, sinComent }) {
++  const mira = (f) => { const t = sinComent(f).replace(/\s+/g, " "); return (x, m) => { if (!t.includes(x)) falla(G, f, 0, m); }; };
++  const i = mira(F), u = mira(UI), c = mira(CN);
++  i('import { OPERACION_DELICADA } from "./operacion-delicada";', "si una inscripción es reservada lo dice OPERACION_DELICADA");
++  i('as libres, ${OPERACION_DELICADA("o")} as reservada from operations o', "la lista del panel pregunta si cada inscripción es reservada");
++  i("rows.map((x) => paraEquipo<FilaInsc>(x))", "cada fila de la lista pasa por paraEquipo");
++  i("(soloLectura() && reservada ? { ...x, ...TAPADO, libres: null }", "en la vista del equipo, la fila reservada sale tapada y sin su marca");
++  i('{ tapada: true, svc: INSC_TAPADA, grupo: null, para: "yo", nivel: null, equipo: null, mat: 0, pago: null }', "tapada: sin servicio, grupo, para quién, nivel, equipo ni matrícula");
++  i("const lugar = soloLectura() && (await contexto(db(), negocio))?.neutro !== false; if (lugar) for (const w of espera) Object.assign(w, { tapada: true, svc:", "la lista de espera de un lugar reservado no dice qué espera cada persona");
++  i('if (soloLectura() && (await db().query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false) {', "el detalle pregunta si es reservada, y ante la duda la tapa");
++  i('return { ...v, ...TAPADO, k: "clase", cuando: { es: "", en: "" }, fin: null, pasos: [], precio: 0, gratis: false, matLocal: 0, monto: 0, devuelto: 0, devolucion: { camino: 0, fallida: 0 }, plan: null,', "el detalle tapado no lleva precio, plan ni dinero");
++  i("const gruposTapados = lugar || F.some((x) => x.tapada);", "con algo tapado, los grupos tampoco salen");
++  i("grupos: gruposTapados ? [] : grupos, espera,", "los grupos tapados no viajan a la pantalla");
++  i("nota: null, ninoPanel: null, notaPrivada: false, tutor: null,", "el detalle tapado no lleva la nota ni los datos del niño");
++  i("pasos.filter((e) => PASOS_QUE_SALEN.has(e.kind)).map((e) => ({ ...e, note: null }))", "la línea de tiempo tapada: solo los pasos de la lista, sin sus frases");
++  i('new Set(["insc_sent", "insc_ok", "insc_no", "insc_alt", "alt_accepted", "alt_declined", "insc_exp", "insc_cx", "insc_cx_kept", "insc_biz_cx", "insc_seg_cx", "insc_start", "insc_done", "insc_cancel_req", "insc_cancel_ok"])', "los pasos que salen no hablan del servicio ni del dinero");
++  // Se tapa antes de abrir los datos del niño y las notas.
++  const t = sinComent(F), a = t.indexOf("return { ...v, ...TAPADO"), b = t.indexOf("leerNino(o.id, { negocio, actor: actorId })");
++  if (a < 0 || b < 0 || a > b) falla(G, F, 0, "el detalle se tapa antes de abrir los datos del niño");
++  u('x.tapada ? "" : paraL(c, x.para)', "la fila tapada no dice para quién es");
++  u('if (x.estado === "pending" && !x.tapada) {', "la ficha tapada no ofrece grupos ni fechas");
++  u('{ type: "kv", items: x.tapada ? [', "la ficha tapada no dice precio, grupo ni para quién");
++  c('delicada = o.det?.rubro === "salud" || (await c.query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false;', "el aviso de otra hora de una cita reservada no nombra a quien atiende");
++}
+diff --git a/guardianes/fragmentos/salud-sin-datos-al-equipo.mjs b/guardianes/fragmentos/salud-sin-datos-al-equipo.mjs
+index f60723344..da2881bb5 100644
+--- a/guardianes/fragmentos/salud-sin-datos-al-equipo.mjs
++++ b/guardianes/fragmentos/salud-sin-datos-al-equipo.mjs
+@@ -12,18 +12,18 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
+   for (const f of [CP, AY, TX, CO, AC, ES]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las citas de Doctores");
+   // (1)
+   const cp = sinComent(CP);
+-  if (!/\(soloLectura\(\) && x\.salud \? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: x\.st === "seg" \? "pend" : x\.st \} : x\)/.test(cp)) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
++  if (!/\(soloLectura\(\) && \(x\.salud \|\| reservada\)\s+\? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: PASO_TAPADO\[x\.st\] \?\? x\.st, tapada: true,/.test(cp) || !cp.includes('= { seg: "pend",')) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
+   if (!/\.map\(paraEquipo\)/.test(cuerpoFn(cp, "citasVivas"))) falla(G, CP, 0, "citasVivas pasa por paraEquipo");
+   if (!/paraEquipo/.test(cuerpoFn(cp, "citasLista"))) falla(G, CP, 0, "citasLista pasa por paraEquipo");
+   if (!/Object\.assign\(r, paraEquipo\(r\)\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "citaPanel pasa por paraEquipo");
+-  if (!/if \(soloLectura\(\) && r\.salud\) Object\.assign\(r, \{ det: \{ rubro: "salud" \}, nota: null, total: 0, fotos: \[\] \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
++  if (!/if \(r\.tapada\) Object\.assign\(r, \{ det: r\.salud \? \{ rubro: "salud" \} : \{\}, nota: null, total: 0, fotos: \[\],/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
+   if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(cp)) falla(G, CP, 0, "la ficha de salud (motivo, nota, intérprete) no se arma en la vista del equipo");
+-  if (!/soloLectura\(\) && r\.salud \? null : e\.note/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
+-  if (!/r\.salud && e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
++  if (!/r\.tapada \? null : e\.note/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
++  if (!/r\.tapada && \(\(e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
+   // (2)
+   const ay = sinComent(AY);
+-  if (!/if \(!r \|\| \(r\.cat === "NEG-SALUD" && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
+-  if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
++  if (!/if \(!r \|\| \(\(r\.cat === "NEG-SALUD" \|\| r\.reservada\) && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
++  if (!/\(x\.rub === "salud" \|\| reservada\) && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
+   // (3)
+   const tx = sinComent(TX);
+   if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
+diff --git a/pruebas/alreves/alrevesCitaReservadaAlEquipo.cjs b/pruebas/alreves/alrevesCitaReservadaAlEquipo.cjs
+new file mode 100644
+index 000000000..704bbf92f
+--- /dev/null
++++ b/pruebas/alreves/alrevesCitaReservadaAlEquipo.cjs
+@@ -0,0 +1,39 @@
++// Prueba al revés de citaReservadaAlEquipo (25 dic, Seguridad · S-99): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al final todo queda limpio. Solo textos.
++const ENT = require('../lib/entorno.cjs');
++const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
++const R = ENT.RAIZ, G = 'citaReservadaAlEquipo', F = 'apps/web/lib/citas-panel.ts', AY = 'apps/web/lib/ayuda-cita.ts', UI = 'apps/web/app/panel/Citas.tsx';
++// [texto (una vez), defecto, mensaje que tiene que salir (null: no cae), archivo (si no es citas-panel)]
++const casos = [
++  ['import { OPERACION_DELICADA } from "./operacion-delicada";', 'const OPERACION_DELICADA = (_o: string) => "false";', 'lo dice OPERACION_DELICADA'],
++  ['${soloLectura() ? OPERACION_DELICADA("o") : "false"} as reservada,', 'false as reservada,', 'pregunta si es reservada'],
++  ['({ reservada, ...x }: T & { reservada?: boolean })', '(x: T & { reservada?: boolean }, reservada = x.reservada)', 'no viaja a la pantalla'],
++  ['(x.salud || reservada)', '(x.salud || (reservada && false))', 'se tapa como una de Doctores'],
++  ['tapada: true, dep: 0, silla: null,', 'tapada: true,', 'no dice su depósito'],
++  ['road: "ok", work: "in"', 'work: "in"', 'el paso del trabajo'],
++  ['pago: null, pfallo: null, devuelto: 0,', '', 'no lleva su dinero'],
++  ['"noshow_undone", "noshow_reply"]);', '"noshow_undone", "noshow_reply", "refunded"]);', 'no dice el trabajo ni el dinero'],
++  [' || !LO_QUE_SALE.has(e.kind)', '', 'pasa por ese filtro'],
++  ['cuenta: r.tapada ? null', 'cuenta: false ? null', 'la cuenta de una cita reservada'],
++  ['  Object.assign(r, paraEquipo(r));\n', '', 'antes de decidir'],
++  ['b.category_id as cat, ${OPERACION_DELICADA("o")} as reservada,', 'b.category_id as cat, false as reservada,', 'la Ayuda de una cita pregunta', AY],
++  ['(r.cat === "NEG-SALUD" || r.reservada)', '(r.cat === "NEG-SALUD")', 'no se abre en la vista', AY],
++  ['o.number as num, ${OPERACION_DELICADA("o")} as reservada,', 'o.number as num, false as reservada,', 'la Ayuda en Hoy pregunta', AY],
++  ['(x.rub === "salud" || reservada) &&', '(x.rub === "salud") &&', 'Hoy no dice el motivo', AY],
++  ['...((x.tapada || (x.salud && !x.total && !x.gratis)) ?', '...((x.salud && !x.total && !x.gratis) ?', 'no enseña un total', UI],
++  ['else if (x.tapada && !x.salud) out.push(', 'else if (x.tapada && x.st === "nunca") out.push(', 'no dice que lo es', UI],
++  ['else if (!x.tapada && (x.st', 'else if ((x.st', 'no dice qué se cobra', UI],
++  ['/* Lo vivo: pendientes', '/* Lo que está vivo: pendientes', null],
++];
++let bien = 0;
++for (const [a, b, msg, de = F] of casos) {
++  const ruta = path.join(R, de), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
++  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces: ${a.slice(0, 60)}`); continue; }
++  fs.writeFileSync(ruta, orig.replace(a, () => b));
++  let l = [];
++  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
++  const suya = msg === null ? l.length === 0 : l.some((x) => x.includes(msg)); if (suya) bien++;
++  console.log(`  ${suya ? '✓' : '✗'} ${msg ?? 'control: no cae'}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
++}
++const limpio = require('../lib/alreves-fin.cjs')(R);
++console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
++process.exit(bien === casos.length && limpio ? 0 : 1);
+diff --git a/pruebas/alreves/alrevesInscripcionReservadaAlEquipo.cjs b/pruebas/alreves/alrevesInscripcionReservadaAlEquipo.cjs
+new file mode 100644
+index 000000000..935160916
+--- /dev/null
++++ b/pruebas/alreves/alrevesInscripcionReservadaAlEquipo.cjs
+@@ -0,0 +1,38 @@
++// Prueba al revés de inscripcionReservadaAlEquipo (25 dic, Seguridad · S-99): un defecto por regla; el guardián tiene que fallar con SU mensaje; se restaura y al final todo queda limpio. Solo textos.
++const ENT = require('../lib/entorno.cjs');
++const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
++const R = ENT.RAIZ, G = 'inscripcionReservadaAlEquipo', F = 'apps/web/lib/inscripciones.ts', UI = 'apps/web/app/panel/Inscripciones.tsx', CN = 'apps/web/lib/citas-negocio.ts';
++// [texto (una vez), defecto, mensaje que tiene que salir (null: no cae), archivo (si no es inscripciones)]
++const casos = [
++  ['import { OPERACION_DELICADA } from "./operacion-delicada";', 'const OPERACION_DELICADA = (_o: string) => "false";', 'lo dice OPERACION_DELICADA'],
++  ['as libres, ${OPERACION_DELICADA("o")} as reservada', 'as libres, false as reservada', 'pregunta si cada inscripción'],
++  ['.rows.map((x) => paraEquipo<FilaInsc>(x))', '.rows', 'pasa por paraEquipo'],
++  ['({ reservada, ...x }: T & { reservada: boolean }) => (soloLectura() && reservada ?', '({ reservada, ...x }: T & { reservada: boolean }) => (soloLectura() && reservada && false ?', 'sale tapada y sin su marca'],
++  ['svc: INSC_TAPADA, grupo: null, para: "yo",', 'svc: INSC_TAPADA, para: "yo",', 'sin servicio, grupo'],
++  ['if (lugar) for (const w of espera)', 'if (lugar && !espera) for (const w of espera)', 'la lista de espera'],
++  ['lugar || F.some((x) => x.tapada);', 'lugar;', 'los grupos tampoco salen'],
++  ['grupos: gruposTapados ? [] : grupos,', 'grupos,', 'los grupos tapados no viajan'],
++  ['if (x.estado === "pending" && !x.tapada) {', 'if (x.estado === "pending") {', 'no ofrece grupos', UI],
++  ['.rows[0]?.si !== false) {', '.rows[0]?.si === true) {', 'ante la duda la tapa'],
++  ['fin: null, pasos: [], precio: 0,', 'fin: null, precio: 0,', 'no lleva precio'],
++  ['nota: null, ninoPanel: null, notaPrivada: false,', 'nota: null, notaPrivada: false,', 'ni los datos del niño'],
++  ['.map((e) => ({ ...e, note: null }))', '', 'sin sus frases'],
++  ['"insc_cancel_req", "insc_cancel_ok"]);', '"insc_cancel_req", "insc_cancel_ok", "refunded"]);', 'los pasos que salen'],
++  ['x.tapada ? "" : paraL(c, x.para)', 'paraL(c, x.para)', 'para quién es', UI],
++  ['{ type: "kv", items: x.tapada ? [', '{ type: "kv", items: x.estado === "nunca" ? [', 'no dice precio', UI],
++  ['delicada = o.det?.rubro === "salud" || (', 'delicada = o.det?.rubro === "salud" || !!(', 'no nombra a quien atiende', CN],
++  ['/* Panel › Hoy e Inscripciones. */', '/* Panel: Hoy e Inscripciones. */', null],
++];
++let bien = 0;
++for (const [a, b, msg, de = F] of casos) {
++  const ruta = path.join(R, de), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
++  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces: ${a.slice(0, 60)}`); continue; }
++  fs.writeFileSync(ruta, orig.replace(a, () => b));
++  let l = [];
++  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
++  const suya = msg === null ? l.length === 0 : l.some((x) => x.includes(msg)); if (suya) bien++;
++  console.log(`  ${suya ? '✓' : '✗'} ${msg ?? 'control: no cae'}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
++}
++const limpio = require('../lib/alreves-fin.cjs')(R);
++console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
++process.exit(bien === casos.length && limpio ? 0 : 1);
+diff --git a/pruebas/alreves/alrevesSaludSinDatosAlEquipo.cjs b/pruebas/alreves/alrevesSaludSinDatosAlEquipo.cjs
+index 836c164b9..657e46b5b 100644
+--- a/pruebas/alreves/alrevesSaludSinDatosAlEquipo.cjs
++++ b/pruebas/alreves/alrevesSaludSinDatosAlEquipo.cjs
+@@ -5,14 +5,14 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
+ const R = ENT.RAIZ, G = 'saludSinDatosAlEquipo', CP = 'apps/web/lib/citas-panel.ts', AY = 'apps/web/lib/ayuda-cita.ts', AC = 'apps/web/app/panel/acciones-citas.ts', M = 'packages/db/migrations/1076_avisos_de_salud_sin_seguro.sql';
+ // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
+ const casos = [
+-  [CP, 'svc: { es: "Cita", en: "Visit" }, st: x.st', 'st: x.st', 'no tapa el servicio'],
++  [CP, 'svc: { es: "Cita", en: "Visit" }, st: PASO_TAPADO[x.st]', 'st: x.st', 'no tapa el servicio'],
+   [CP, '.rows.map(paraEquipo);', '.rows;', 'citasVivas pasa'],
+   [CP, '=> paraEquipo(x)), mas', '=> x), mas', 'citasLista pasa'],
+   [CP, '  Object.assign(r, paraEquipo(r));\n', '', 'citaPanel pasa'],
+-  [CP, 'det: { rubro: "salud" }, nota: null', 'nota: null', 'solo su rubro'],
++  [CP, 'det: r.salud ? { rubro: "salud" } : {}, nota: null', 'nota: null', 'solo su rubro'],
+   [CP, 'sal: d.rubro === "salud" && !soloLectura() ?', 'sal: d.rubro === "salud" ?', 'intérprete'],
+-  [CP, '(soloLectura() && r.salud ? null : e.note) ??', 'e.note ??', 'sin sus frases'],
+-  [AY, '(r.cat === "NEG-SALUD" && soloLectura())', 'false', 'no se abre en la vista del equipo'],
++  [CP, '(r.tapada ? null : e.note) ??', 'e.note ??', 'sin sus frases'],
++  [AY, '((r.cat === "NEG-SALUD" || r.reservada) && soloLectura())', 'false', 'no se abre en la vista del equipo'],
+   [AY, '{ ...x, reason: "otro" as const }', 'x', 'no dice el motivo'],
+   ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then null else o.details->'svc'->>'es' end as svc", "o.details->'svc'->>'es' as svc", 'Transacciones no dice el servicio'],
+   ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA(\"o\")} then", "case when ${OPERACION_DELICADA(\"o\")} then", 'Transacciones no dice el servicio'],
+diff --git a/pruebas/e2e/cita-reservada-equipo.cjs b/pruebas/e2e/cita-reservada-equipo.cjs
+new file mode 100644
+index 000000000..16fb9b135
+--- /dev/null
++++ b/pruebas/e2e/cita-reservada-equipo.cjs
+@@ -0,0 +1,70 @@
++// 25 dic · Seguridad · S-99 · Una cita reservada en la vista del equipo («Panel del dueño», solo lectura): «Cita», quién y cuándo. Lee lo que DEVUELVEN las funciones reales contra la base de
++// pruebas, no la pantalla: Hoy, la lista y el detalle, en Hogar, Auto, Belleza y Profesionales. El negocio sigue viendo su cita entera, y una cita que no es reservada sale como siempre.
++// Uso: node pruebas/e2e/cita-reservada-equipo.cjs (la base arriba; sin servidor). Sus negocios, su persona y sus citas son propios: corre dos veces seguidas.
++const X = require('../lib/citas-negocio-base.cjs'), { cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
++const { sql, deOp } = X;
++let n = 0, fallas = 0; const ok = (x, m) => { n++; if (!x) fallas++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
++let equipo = false;
++const P = cargarApp('apps/web/lib/citas-panel.ts', { 'apps/web/lib/vista-equipo.ts': { soloLectura: () => equipo } }), AY = cargarApp('apps/web/lib/ayuda-cita.ts', { 'apps/web/lib/vista-equipo.ts': { soloLectura: () => equipo } });
++const T = 'Zq' + Date.now().toString(36), J = (o) => JSON.stringify(o).replace(/'/g, "''");
++const IMPORTE = /(?<!\d)(63\.?29|41\.?57|13\.?19)(?!\d)/, ROTULO = JSON.stringify({ es: 'Cita', en: 'Visit' });
++const gente = (nom) => { const tel = telLibre(); return { id: sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${tel}', now(), '${nom}', 'Prueba', 'hzl', true) returning id`).split('\n')[0], tel }; };
++/* Todo lo que una cita puede decir de lo que se pidió, cada cosa con la marca T. */
++const DET = { svc: { es: `Servicio ${T}`, en: `Service ${T}` }, opts: [{ g: { es: `Grupo ${T}`, en: T }, o: { es: `Opcion ${T}`, en: T }, p: 100 }], adds: [{ name: { es: `Extra ${T}`, en: T }, cents: 200 }], area: `Area ${T}`, nombre: `Nombre ${T}`, preFotos: [`/foto/${T}.jpg`], plan: `Plan ${T}`, pre: { num: `P-${T}`, lo: 1, hi: 2 } };
++const RUBROS = { hogar: ['NEG-HOGAR', { rubro: 'hogar', casa: { dir: `Casa ${T}`, tenure: 'inq' } }], auto: ['NEG-AUTO', { rubro: 'auto', veh: { t: `Carro ${T}`, mi: 90000 } }], '': ['NEG-BELL', { dom: true }],
++  pro: ['NEG-PRO', { rubro: 'pro', modo: 'oficina', precio: { es: `Precio ${T}`, en: T }, hrs: `Horas ${T}` }] };
++
++(async () => {
++  try {
++    const dueno = gente('Dora'), cli = gente('Ana');
++    for (const [rub, [cat, de]] of Object.entries(RUBROS)) {
++      const N = X.negocio(cat, `rsv${rub || 'bell'}`, dueno).id;
++      // El negocio en sí no es reservado: Profesionales sin ninguna subcategoría sí lo es, así que lleva una que no lo es.
++      if (sql(`select negocio_delicado('${N}')`) === 't') sql(`update businesses set subcategory_ids = array[(select s.id from subcategories s where s.category_id = '${cat}' and not subcategoria_delicada(s.id) order by s.id limit 1)] where id = '${N}'`);
++      ok(sql(`select negocio_delicado('${N}')`) === 'f', `${cat}: el negocio no es reservado`);
++      const cita = (marca, paso = null) => {
++        const c = 'C-' + sql(`select nextval('operations_appt_seq')`);
++        sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, details, customer_note, customer_answers, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, client_key, is_test)
++          select '${c}', 'appointment', 'hzl', '${N}', '${cli.id}', (select id from business_members where business_id = '${N}' limit 1), 'confirmed', ${paso ? `'${paso}'` : 'null'}, now() + interval '2 days', 60, 0, '${J({ ...DET, ...de, ...marca })}'::jsonb, 'Nota ${T}',
++            '${J([{ q: { es: `Pregunta ${T}`, en: T }, a: `Respuesta ${T}` }])}'::jsonb, 6329, 6329, 4157, 'app', now(), gen_random_uuid(), true;
++          insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, refunded_cents, card_brand, card_last4, held_at, captured_at, simulated)
++            select id, user_id, business_id, city_id, 'deposit', 'card', 'pi_sim_rsv_' || id, 4157, 4157, 0, 'partially_refunded', 1319, 'visa', '4242', now(), now(), true from operations where number = '${c}';
++          insert into operation_events (operation_id, kind, actor) select id, k, 'member' from operations, unnest(array['on_the_way', 'received', 'started', 'ready', 'price_fixed', 'payment_captured', 'refunded', 'estimate_sent', 'extra_asked', 'consulted', 'total_sent', 'local_paid', 'case_done', 'eta_set']) k where number = '${c}';
++          insert into operation_events (operation_id, kind, actor, note) select id, 'accepted', 'member', '{"es":"Historial ${T}","en":"${T}"}'::jsonb from operations where number = '${c}';
++          insert into media (owner_kind, owner_id, url, status) select 'appointment', id::text, '/foto/cita-${T}.jpg', 'visible' from operations where number = '${c}'`);
++        return c;
++      };
++      const R = cita({ neutro: true }), V = cita({});
++      const lee = async (c, on) => { equipo = on; try { return { hoy: (await P.citasVivas(N, dueno.id)).find((z) => z.numero === c), lista: (await P.citasLista(N, 'all', c, null, dueno.id)).filas[0], det: await P.citaPanel(N, c, dueno.id) }; } finally { equipo = false; } };
++      const eq = await lee(R, true), neg = await lee(R, false), otra = await lee(V, true);
++      for (const [k, que] of [['hoy', 'Hoy'], ['lista', 'la lista'], ['det', 'el detalle']]) {
++        const x = eq[k], t = JSON.stringify(x ?? null);
++        const sobra = !x ? 'no sale la cita' : t.toLowerCase().includes(T.toLowerCase()) ? 'dice ' + t.slice(Math.max(0, t.indexOf(T) - 60), t.indexOf(T) + 20) : IMPORTE.test(t) ? 'dice el importe' : /reservada|neutro/.test(t) ? 'lleva la marca' : '';
++        ok(!sobra && JSON.stringify(x.svc) === ROTULO && x.rubro === null && x.dom === false && x.falta === false, `${cat} · el equipo, ${que}: «Cita», sin nada de lo que pidió${sobra ? ' · ' + sobra : ''}`);
++        ok(x?.who === 'Ana P.' && x.m === neg[k].m && x.ymd === neg[k].ymd && x.st === 'ok', `${cat} · ${que}: quién y cuándo sí`);
++        ok(neg[k]?.svc.es === DET.svc.es && neg[k].tapada === false && !/"reservada":true/.test(JSON.stringify(neg[k])), `${cat} · ${que}: el negocio la ve entera`);
++        ok(x?.dep === 0 && x.silla === null && neg[k].dep === 4157, `${cat} · ${que}: el depósito, solo el negocio`);
++        ok(otra[k]?.svc.es === DET.svc.es && otra[k].dep === 4157 && otra[k].tapada === false, `${cat} · ${que}: una que no es reservada le sale al equipo como siempre`);
++      }
++      const d = eq.det;
++      ok(d.tapada && !d.salud && d.pago === null && d.devuelto === 0 && d.eta === null && d.tl.length === 1 && d.tl[0].t.es === 'Confirmada' && neg.det.tl.length === 15, `${cat} · el historial del equipo: solo «Confirmada», sin los pasos del trabajo ni el dinero (${d.tl.map((e) => e.t.es).join(', ')})`);
++      if (rub === 'auto' || rub === 'hogar') for (const p of ['road', 'work', 'est', 'xtra', 'ready']) { const c = cita({ neutro: true }, p), e = await lee(c, true), q = p === 'road' ? 'ok' : 'in'; ok(e.hoy.st === q && e.lista.st === q && e.det.st === q && (await lee(c, false)).det.st === p, `${cat} · en el paso «${p}», el equipo no lee cuál`); }
++      ok(d.total === 0 && d.nota === null && d.fotos.length === 0 && d.prof === null && d.est === null && d.cuenta === null && d.enPersona === null && d.casaDom === null && d.of === null && d.pre === null && d.plan === null && d.tel === null, `${cat} · el detalle del equipo: sin total, nota, fotos, ficha, estimado, cuenta ni lugar`);
++      ok(neg.det.nota === `Nota ${T}` && neg.det.total === 6329, `${cat} · el negocio conserva la nota y el total`);
++      // Su Ayuda: el equipo la atiende en su caso; en el panel no se abre, y Hoy no dice el motivo.
++      for (const c of [R, V]) sql(`insert into help_requests (number, operation_id, user_id, business_id, city_id, reason, wants, body, status) select 'AY-' || '${T}' || id, id, user_id, business_id, city_id, 'noseg', 'avisar', 'Relato ${T}', 'open' from operations where number = '${c}'`);
++      const ay = async (c, on) => { equipo = on; try { return { det: await AY.ayudaCitaPanel(N, c), hoy: (await AY.ayudasCitasNegocio(N)).find((z) => z.num === c) }; } finally { equipo = false; } };
++      const a1 = await ay(R, true), a2 = await ay(R, false), a3 = await ay(V, true);
++      ok(a1.det === null && a1.hoy?.reason === 'otro' && !('reservada' in a1.hoy), `${cat} · su Ayuda, para el equipo: no se abre y Hoy no dice el motivo`);
++      ok(a2.det?.body === `Relato ${T}` && a2.hoy?.reason === 'noseg', `${cat} · su Ayuda, para el negocio: entera`); ok(a3.det?.reason === 'noseg' && a3.hoy?.reason === 'noseg', `${cat} · la de una cita que no es reservada, como siempre`);
++    }
++    // Y si el que es reservado es el negocio, su cita también, aunque ella no lo diga.
++    const N2 = X.negocio('NEG-PRO', 'rsvneg', dueno).id; ok(sql(`select negocio_delicado('${N2}')`) === 't', 'un negocio reservado');
++    const c2 = 'C-' + sql(`select nextval('operations_appt_seq')`);
++    sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, client_key, is_test) values ('${c2}', 'appointment', 'hzl', '${N2}', '${cli.id}', 'confirmed', now() + interval '2 days', 60, 0, '${J({ ...DET, ...RUBROS.pro[1] })}'::jsonb, 6329, 6329, 0, 'local', now(), gen_random_uuid(), true)`);
++    equipo = true; const z = JSON.stringify([await P.citasVivas(N2, null), await P.citaPanel(N2, c2, dueno.id)]); equipo = false;
++    ok(z.includes(c2) && !z.includes(T) && !IMPORTE.test(z), 'la cita de un negocio reservado sale igual de tapada');
++  } catch (e) { fallas++; console.log('  ✗ ' + (e?.stack ?? e)); }
++  finally { equipo = false; try { X.limpiar(); } catch (e) { fallas++; console.log('  ✗ limpieza: ' + e.message); } }
++  console.log(`${n} comprobaciones, ${fallas} fallas`); process.exit(fallas ? 1 : 0);
++})();
+diff --git a/pruebas/e2e/inscripcion-reservada-equipo.cjs b/pruebas/e2e/inscripcion-reservada-equipo.cjs
+new file mode 100644
+index 000000000..7b2d27ce2
+--- /dev/null
++++ b/pruebas/e2e/inscripcion-reservada-equipo.cjs
+@@ -0,0 +1,70 @@
++// 25 dic · Seguridad · S-99 · Una inscripción reservada en la vista del equipo («Panel del dueño», solo lectura): quién y cuándo empieza. Lee lo que DEVUELVEN las funciones reales contra la base de pruebas:
++// Hoy e Inscripciones, el detalle y la lista de espera, en Niños, Cursos y Deporte. El negocio sigue viendo la suya entera, y una que no es reservada sale como siempre.
++// Y el aviso de otra hora de una cita: con quién sería, solo si no es reservada.
++// Uso: node pruebas/e2e/inscripcion-reservada-equipo.cjs (la base arriba; sin servidor). Sus negocios, su persona y sus inscripciones son propios: corre dos veces seguidas.
++const X = require('../lib/citas-negocio-base.cjs'), { cargarApp } = require('../lib/ts-servidor.cjs'), { telLibre } = require('../lib/negocio-nuevo.cjs');
++const { sql, primero } = X;
++let n = 0, fallas = 0; const ok = (x, m) => { n++; if (!x) fallas++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
++let equipo = false;
++const app = (rel) => cargarApp(rel, { 'apps/web/lib/vista-equipo.ts': { soloLectura: () => equipo } }), I = app('apps/web/lib/inscripciones.ts'), CN = app('apps/web/lib/citas-negocio.ts');
++const T = 'Zq' + Date.now().toString(36), J = (o) => `'${JSON.stringify(o).replace(/'/g, "''")}'::jsonb`, IMPORTE = /(?<!\d)(63\.?29|41\.?57|13\.?19)(?!\d)/;
++const gente = (nom) => ({ id: primero(sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telLibre()}', now(), '${nom}', 'Prueba', 'hzl', true) returning id`)) });
++const con = async (on, f) => { equipo = on; try { return await f(); } finally { equipo = false; } };
++const nums = [];
++
++(async () => {
++  try {
++    const dueno = gente('Dora'), cli = gente('Ana');
++    for (const [cat, rubro] of [['NEG-NINOS', 'ninos'], ['NEG-EDU', 'edu'], ['NEG-DEPORTE', 'dep']]) {
++      const N = X.negocio(cat, `insr${rubro}`, dueno).id;
++      sql(`update businesses set subcategory_ids = array[(select s.id from subcategories s where s.category_id = '${cat}' and not subcategoria_delicada(s.id) order by s.id limit 1)] where id = '${N}'`);
++      ok(sql(`select negocio_delicado('${N}')`) === 'f', `${cat}: el negocio no es reservado`);
++      const item = primero(sql(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, status, sell) values ('${N}', 'svc', ${J({ es: `Servicio ${T}`, en: `Service ${T}` })}, 6329, 'clase', '{}'::jsonb, 'live', true) returning id`));
++      const ini = sql(`select hoy_en_ciudad('hzl') + 9`), g = primero(sql(`insert into class_groups (business_id, city_id, item_id, label, starts_on, seats_total) values ('${N}', 'hzl', ${item}, ${J({ es: `Grupo ${T}`, en: `Group ${T}` })}, '${ini}', 20) returning id`));
++      const insc = (marca, st = 'confirmed') => {
++        const num = 'I-' + sql(`select nextval('insc_seq')`); nums.push(num);
++        const d = { rubro, k: 'clase', item_id: item, group_id: g, svc: { es: `Servicio ${T}`, en: `Service ${T}` }, group: { es: `Grupo ${T}`, en: `Group ${T}` }, starts_on: ini, for: 'otro', level: 'algo', team_name: `Equipo ${T}`, price_cents: 6329, cert: { es: `Certificado ${T}`, en: T }, motivoNeg: `Motivo ${T}`, ...marca };
++        sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, customer_note, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, respond_by, is_test)
++          values ('${num}', 'enrollment', 'hzl', '${N}', '${cli.id}', '${st}', ${J(d)}, null, 6329, 6329, 4157, 'app', gen_random_uuid(), ${st === 'pending' ? `now() + interval '1 day'` : 'null'}, true);
++          insert into operation_events (operation_id, kind, actor, note) select id, k, 'member', ${J({ es: `Historial ${T}`, en: T })} from operations, unnest(array['insc_sent', 'insc_ok', 'insc_g1', 'payment_captured', 'refunded', 'insc_cert']) k where number = '${num}'`);
++        return num;
++      };
++      sql(`insert into waitlist_entries (business_id, city_id, item_id, group_id, user_id) values ('${N}', 'hzl', ${item}, ${g}, '${cli.id}')`);
++      const grupos = (on) => con(on, async () => { const p = await I.inscPanel(N); return [p.gruposTapados, p.grupos.length]; });
++      ok(String(await grupos(true)) === 'false,1', `${cat} · sin nada reservado, el equipo ve los grupos`);
++      for (const st of ['confirmed', 'pending']) {
++        const R = insc({ neutro: true }, st), V = insc({}, st);
++        const lee = (num, on) => con(on, async () => { const p = await I.inscPanel(N); return { fila: [...p.esperan, ...p.bajas, ...p.activas].find((z) => z.numero === num), det: await I.inscDetalle(N, num, dueno.id) }; });
++        const eq = await lee(R, true), neg = await lee(R, false), otra = await lee(V, true);
++        for (const [k, que] of [['fila', 'la lista'], ['det', 'el detalle']]) {
++          const x = eq[k], t = JSON.stringify(x ?? null), sobra = !x ? 'no sale' : t.toLowerCase().includes(T.toLowerCase()) ? 'dice ' + t.slice(Math.max(0, t.indexOf(T) - 60), t.indexOf(T) + 20) : IMPORTE.test(t) ? 'dice el importe' : /reservada/.test(t) ? 'lleva la marca' : '';
++          ok(!sobra && x.tapada === true && x.svc.es === 'Inscripción' && x.grupo === null && x.nivel === null && x.equipo === null, `${cat} ${st} · el equipo, ${que}: solo «Inscripción»${sobra ? ' · ' + sobra : ''}`);
++          ok(x?.cliente === 'Ana' && x.inicio === ini && x.estado === st, `${cat} ${st} · ${que}: quién y cuándo empieza, sí`);
++          ok(neg[k]?.svc.es === `Servicio ${T}` && neg[k].tapada === false && neg[k].mat === 4157, `${cat} ${st} · ${que}: el negocio la ve entera`);
++          ok(otra[k]?.svc.es === `Servicio ${T}` && otra[k].tapada === false && otra[k].mat === 4157, `${cat} ${st} · ${que}: una que no es reservada le sale al equipo como siempre`);
++        }
++        ok(String(await grupos(true)) === 'true,0' && String(await grupos(false)) === 'false,1' && eq.det.pasos.length === 0, `${cat} ${st} · con algo reservado, los grupos no salen (el negocio sí los ve)`);
++        ok(eq.det.historial.length === 2 && eq.det.historial.every((e) => e.note === null && ['insc_sent', 'insc_ok'].includes(e.kind)) && neg.det.historial.length === 6, `${cat} ${st} · su línea de tiempo: solo «Pidió» y «Confirmaste»`);
++      }
++      const esp = (on) => con(on, async () => (await I.inscPanel(N)).espera[0]);
++      ok((await esp(true))?.svc.es === `Servicio ${T}`, `${cat} · la lista de espera de un lugar que no es reservado, como siempre`);
++      if (rubro === 'ninos') {
++        sql(`insert into insc_settings (business_id, city_id, rubro, kind_override) values ('${N}', 'hzl', 'ninos', 'terapia') on conflict (business_id) do update set kind_override = 'terapia'`);
++        const e = await esp(true); ok(e?.cliente === 'Ana' && e.svc.es === 'Lista de espera' && e.grupo === null && e.libres === null && e.tapada === true && !JSON.stringify(e).includes(T), `${cat} · la de uno reservado: quién espera, no qué`);
++        ok((await esp(false))?.svc.es === `Servicio ${T}`, `${cat} · el negocio la ve entera`);
++      }
++    }
++    console.log('  · El aviso de otra hora');
++    // Quien la tenía ya no hace ese servicio: la propone con otra, Zulma.
++    const NB = X.negocio('NEG-BELL', 'rsvprop', dueno), zul = X.miembro(NB.id, 'Zulma Rey'), sv = X.servicio(NB.id, null, 3000); X.hace(sv, zul);
++    for (const [marca, dice] of [[{ neutro: true }, false], [{}, true]]) {
++      const c = X.cita(NB.id, gente('Eva'), '', { d: 2, h: marca.neutro ? 9 : 15 }, { svc: sv, det: marca });
++      const r = await CN.proponerHora(NB.id, c, { i: 3, m: 720 }, dueno.id), t = sql(`select string_agg(title || ' ' || body, ' | ') from notifications where ref_id = '${c}'`);
++      ok(r.ok && t.length > 5 && /Zulma/.test(t) === dice, `${dice ? 'una normal dice con quién' : 'una reservada no dice con quién'} («${r.ok ? t.slice(0, 160) : JSON.stringify(r)}»)`);
++      sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where business_id = '${NB.id}' and status in ('confirmed', 'change_proposed', 'pending')`);
++      sql(`update change_proposals set status = 'expired', answered_at = now() where status = 'open' and operation_id in (select id from operations where business_id = '${NB.id}')`);
++    }
++  } catch (e) { fallas++; console.log('  ✗ ' + (e?.stack ?? e)); }
++  finally { equipo = false; try { if (nums.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${nums.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'confirmed')`); X.limpiar(); } catch (e) { fallas++; console.log('  ✗ limpieza: ' + e.message); } }
++  console.log(`${n} comprobaciones, ${fallas} fallas`); process.exit(fallas ? 1 : 0);
++})();
+-- 
+2.43.0
+
