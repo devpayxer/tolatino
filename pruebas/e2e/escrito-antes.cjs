@@ -6,6 +6,8 @@ const H = require('../lib/auto-familia.cjs');
 const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium } = require('playwright');
 const { ok, sql } = H;
+// Con el teclado, letra a letra: «fill» en Safari lo envuelve pruebas/lib/dispositivo-precarga.cjs, que espera a que la caja despierte.
+const teclea = async (l, v) => { await l.click(); await l.page().keyboard.type(v); };
 const dormida = (l) => l.evaluate((e) => !Object.keys(e).some((k) => k.startsWith('__reactProps')));
 (async () => {
   const br = await chromium.launch(), fin = { negocios: [], clientes: [], duenos: [] };
@@ -28,7 +30,7 @@ const dormida = (l) => l.evaluate((e) => !Object.keys(e).some((k) => k.startsWit
 
     // 1) Preguntar por una pieza: el botón se enciende solo y lo escrito llega al negocio.
     const boton = p.getByRole('button', { name: /^Preguntar por la pieza$/ }).last();
-    let l = await ir(p, `/n/${t.id}/pieza?s=${pz.id}`, (p) => p.getByLabel('Pieza', { exact: true }).first()); await l.fill('Motor usado'); await p.getByLabel('Nota', { exact: true }).first().fill('Para esta semana'); await despertar(l);
+    let l = await ir(p, `/n/${t.id}/pieza?s=${pz.id}`, (p) => p.getByLabel('Pieza', { exact: true }).first()); await teclea(l, 'Motor usado'); await teclea(p.getByLabel('Nota', { exact: true }).first(), 'Para esta semana'); await despertar(l);
     ok(await espera(async () => !(await boton.isDisabled())), 'pieza: al despertar, el botón se enciende solo');
     ok(!(await texto(p)).includes('Dinos qué pieza buscas') && (await texto(p)).includes('16 / '), 'pieza: ya no pide lo que tiene escrito y el contador de la nota cuenta sus 16 letras');
     ok((await l.inputValue()) === 'Motor usado', 'pieza: la caja dice lo mismo');
@@ -36,16 +38,16 @@ const dormida = (l) => l.evaluate((e) => !Object.keys(e).some((k) => k.startsWit
     ok(sql(`select (service_requests::text like '%Motor usado%' and service_requests::text like '%Para esta semana%')::text from service_requests where number = '${num}'`) === 'true', `${num}: la pieza y la nota quedaron en la solicitud`);
 
     // 2) Reservar: la nota de «Qué le pasa», que se borraba.
-    l = await ir(p, `/n/${t.id}/visita?s=${tl.id}`, (p) => p.locator('[data-screen-label^="APP-NEG-AUTO-BOOKING"]').first().getByLabel('Qué le pasa')); await l.fill('Hace ruido al frenar'); await despertar(l);
+    l = await ir(p, `/n/${t.id}/visita?s=${tl.id}`, (p) => p.locator('[data-screen-label^="APP-NEG-AUTO-BOOKING"]').first().getByLabel('Qué le pasa')); await teclea(l, 'Hace ruido al frenar'); await despertar(l);
     ok(await espera(async () => /\b20 ?\/ ?400/.test(await texto(p))) && (await l.inputValue()) === 'Hace ruido al frenar', 'reservar: la nota sigue ahí y el contador cuenta sus 20 letras');
 
     // 3) Pre-estimado con fotos.
-    l = await ir(p, `/n/${t.id}/preestimado?s=${ct.id}`, (p) => p.getByLabel('Qué le pasa').first()); await l.fill('Se apaga en el semáforo'); await despertar(l);
+    l = await ir(p, `/n/${t.id}/preestimado?s=${ct.id}`, (p) => p.getByLabel('Qué le pasa').first()); await teclea(l, 'Se apaga en el semáforo'); await despertar(l);
     ok(await espera(async () => /\b23 ?\/ ?400/.test(await texto(p))) && (await l.inputValue()) === 'Se apaga en el semáforo', 'pre-estimado: la nota sigue ahí y el contador cuenta sus 23 letras');
 
     // 4) Entrar con código: el teléfono escrito dormido sirve para pedir el código y entrar.
     const tel = require('../lib/negocio-nuevo.cjs').telLibre(), cx = await br.newContext(H.TEL ?? { viewport: { width: 393, height: 852 } }), e = await cx.newPage(); await conPuerta(e);
-    l = await ir(e, '/entrar', (p) => p.getByLabel('Tu teléfono').first()); await l.fill(tel); await despertar(l);
+    l = await ir(e, '/entrar', (p) => p.getByLabel('Tu teléfono').first()); await teclea(l, tel); await despertar(l);
     ok(await espera(async () => (await l.inputValue()).replace(/\D/g, '') === tel && (await l.inputValue()).startsWith('(')), 'entrar: la página tiene el teléfono (lo enseña con su formato)', await l.inputValue());
     await e.getByRole('button', { name: /código/i }).filter({ visible: true }).first().click(); const cod = e.locator('input[autocomplete="one-time-code"]').first(); await cod.waitFor({ timeout: 60000 });
     ok(sql(`select count(*) from otp_codes where phone = '+1${tel}'`) === '1', 'entrar: el código salió para ese teléfono'); await cx.close();
