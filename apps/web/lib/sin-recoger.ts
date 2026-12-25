@@ -1,4 +1,5 @@
 import "server-only";
+import { totalPagaSql } from "./reparto-comun";
 import { qAcceso, type Acceso } from "./acceso-db";
 import type { Staff } from "./admin";
 import { db } from "./db";
@@ -38,7 +39,7 @@ export async function barrerSinRecoger(desdeLas = HORA): Promise<void> {
        from c where c.id = o.id and o.kind = 'hold' and o.status = 'confirmed' and c.para is not null and o.details->'guarda'->>'para' is distinct from c.para::text`));
   await B.uno("avisar", () => U.porTandas(B, TANDA, async (vistos) => (await qAcceso<Fila>({ sistema: "sin-recoger" },
     `select x.*, x.id::text from (
-       select o.id, o.number as numero, o.user_id::text as uid, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, coalesce((o.details->>'sms')::boolean, true) as sms, negocio_se_fue(o.business_id) as ido,
+       select o.id, o.number as numero, o.user_id::text as uid, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(${totalPagaSql("o")}, 0) as total, coalesce((o.details->>'sms')::boolean, true) as sms, negocio_se_fue(o.business_id) as ido,
               exists (select 1 from operation_encargos e where e.operation_id = o.id) as enc, ${PARA_SQL}::text as para, to_char(${HASTA_SQL}, 'YYYY-MM-DD') as hasta, (o.details->'guarda'->>'dias')::int as dias, ${HOY} - (o.details->'guarda'->>'desde')::date as van,
               ${HOY} = ${PARA_SQL} and extract(hour from now() at time zone zona_ciudad(o.city_id)) >= $2::int and (o.confirmed_at at time zone zona_ciudad(o.city_id))::date < ${HOY} and not exists (select 1 from notif_once n where n.key = 'espera0:' || o.id || ':' || ${PARA_SQL}) as dia0,
               ${HOY} - (o.details->'guarda'->>'desde')::date >= 3 and ${HASTA_SQL} >= ${HOY} and extract(hour from now() at time zone zona_ciudad(o.city_id)) >= $2::int and not exists (select 1 from notif_once n where n.key = 'espera3:' || o.id || ':' || ${PARA_SQL}) as dia3,
