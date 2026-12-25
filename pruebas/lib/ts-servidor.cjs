@@ -86,19 +86,30 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
+    // 24 dic (MER-0b) · «Llegué» y «Va por el pedido» de quien lo lleva ahora (lib/reparto-comun.ts) no tienen importaciones: se carga la real, sin stub.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
+    // 24 dic (MER-0a) · Pesar una línea (lib/pesar.ts: solo la conexión que le pasan y la foto nueva), lo que la persona vio (lib/monto-visto.ts) y las unidades y
+    // alérgenos (lib/unidad-venta.ts), sin importaciones: se cargan las reales, sin stub.
+    if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
+    if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
+    if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
+    // 24 dic (S-82) · Qué cobros resolvió ya el equipo (lib/cobro-revisado.ts): trozos fijos de SQL, sin importaciones.
+    if (/(^|\/)cobro-revisado$/.test(m)) return cargar('apps/web/lib/cobro-revisado.ts');
     // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
     // o sus cobros falla en voz alta (no se inventa que el dinero volvió).
     if (/(^|\/)devolucion-sola$/.test(m)) return cargar('apps/web/lib/devolucion-sola.ts', { ...(stubs['./db'] ? { './db': stubs['./db'] } : {}), ...(stubs['./cobros'] ? { './cobros': stubs['./cobros'] } : {}),
-      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
+      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), ...(stubs['./dinero-alertas'] ? { './dinero-alertas': stubs['./dinero-alertas'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
+    // S-82 · Lo común de las salidas de una tienda (lib/salida-tienda.ts), con lo mismo que la prueba ya pasó.
+    if (/(^|\/)salida-tienda$/.test(m)) return cargar('apps/web/lib/salida-tienda.ts', stubs);
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)llave-servidor$/.test(m)) return DOBLE_LLAVE;
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
-    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
-    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
@@ -153,6 +164,8 @@ function cargar(rel, stubs = {}) {
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
     if (/(^|\/)negocio-cambios$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
+    // 24 dic (KR) · La purga guarda la huella del teléfono con lib/huella-baneo.ts: el real, con la base de la prueba.
+    if (/(^|\/)huella-baneo$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/huella-baneo.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
     // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
     // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
     if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];

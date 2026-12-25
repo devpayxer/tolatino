@@ -81,6 +81,7 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
     const foto = sql(`select '/api/medios/privada/' || reply_photo from request_targets where business_id = '${H.a}' and request_id = (select id from service_requests where number = '${E2}')`);
     const pide = (p) => p.evaluate(async (u) => (await fetch(u)).status, foto);
     ok((await pide(X.eq)) === 200 && (await pide(X.cl)) === 404, 'la ve el negocio; la persona no');
+    sql(`update media set uploaded_by = null where url = '${foto}'`); ok((await pide(X.eq)) === 200 && (await pide(X.cl)) === 404, 'y la ve el equipo del negocio aunque no la haya subido quien mira');
 
     console.log('«No había nadie» y sí estaba; y una que cayó tarde, sin buscar a otro');
     X.limpiar(); const E3 = await X.pedir('auto'), D3 = await X.tomada(A.a, E3);

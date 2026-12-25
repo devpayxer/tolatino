@@ -33,8 +33,8 @@ export async function misMovimientos(userId: string, cursor: string | null, n = 
   const r = await qAcceso<{ id: string; tipo: Movimiento["tipo"]; at: string; centavos: number; negocio: string | null; numero: string | null; kind: string | null; brand: string | null; last4: string | null; estado: string }>({ usuario: userId }, 
     `with m as (
        select 'p' || p.id as id,
-              case when p.status = 'failed' then 'fallo' when p.status = 'held' then 'retenido' when p.status = 'released' then 'liberado' else 'cobro' end as tipo,
-              coalesce(p.captured_at, p.held_at, p.created_at) as at, case when p.status = 'held' then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as centavos,
+              case when p.status = 'failed' then 'fallo' when p.status = 'held' or (p.status = 'released' and p.failure_code is not distinct from 'soltar') then 'retenido' when p.status = 'released' then 'liberado' else 'cobro' end as tipo,
+              coalesce(p.captured_at, p.held_at, p.created_at) as at, case when p.status = 'held' or (p.status = 'released' and p.failure_code is not distinct from 'soltar') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as centavos,
               b.name as negocio, o.number as numero, o.kind, p.card_brand as brand, p.card_last4 as last4, p.status as estado
          from payments p left join operations o on o.id = p.operation_id left join businesses b on b.id = p.business_id
         where p.user_id = $1

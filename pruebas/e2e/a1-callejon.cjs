@@ -60,6 +60,7 @@ async function pedido(b, o = {}) {
   }
   return { num, op, pis, b, total: full + extra };
 }
+const SOLA = cargarApp('apps/web/lib/devolucion-sola.ts', S), vence = (m) => db.query(`update refund_dues set next_at = now() where operation_id = $1::bigint`, [m.op]); // la próxima vuelta, sin esperar 10 minutos
 const est = (m) => q1(`select status as st, cancelled_by as por, cancel_reason as motivo, pay_status as pay from operations where id = $1::bigint`, [m.op]);
 const tarjeta = (m) => q1(`select coalesce(sum(captured_cents - refunded_cents), 0)::int as paga, count(*) filter (where status = 'requires_capture')::int as viva from sim_intents where id = any($1::text[])`, [m.pis]);
 const devs = (m) => q(`select r.amount_cents::int as n, r.status as st, r.idem_key as k, r.initiated_by as por, p.id::text as p from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint order by r.id`, [m.op]);
@@ -110,7 +111,7 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
     }
     { const m = await pedido(M); atascadas.add(m.pis[0]); const r = await neg(m), a = (await avisos(m))[0];
       ok(r.ok && (await est(m)).st === 'cancelled' && r.devolucion.retenidas === 1 && /todavía no se soltó/.test(a.es), 'si la retención no se suelta, lo dice (no promete)', [r, a]);
-      atascadas.clear(); await MER.repararMercado(M); ok(await cero(m), 'y el barrido la suelta'); }
+      atascadas.clear(); await vence(m); await MER.repararMercado(M); ok(await cero(m), 'y el barrido la suelta'); }
 
     { const T = L('lib/devolucion-cancelar').dineroAlCancelarVarios, v = (x) => [T(x), T(x, 'negocio')].flatMap((b) => [b.es, b.en]);
       const mixto = v([{ e: 'hecha', monto: 2500 }, { e: 'liberada', monto: 700 }]), mal = v([{ e: 'fallida', monto: 2500 }, { e: 'retenida', monto: 700 }]);
@@ -282,11 +283,12 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
       const muere = async (b, motivo) => { const m = await pedido(b, { merc: b === SOLO, pay: 'captured', envio: true, stage: 'on_the_way', det: 'camino' }); await db.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancel_reason = $2, cancelled_at = now() - interval '5 minutes', updated_at = now() where id = $1::bigint`, [m.op, motivo]); return m; };
       const al = async (m) => (await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id like 'cancelacion:' || $1 || '%'`, [m.b === SOLO ? `mcx-${m.op}-p` : `pcx-${m.op}`])).n;
       for (const [que, f] of [['dice que no', nada], ['la base lo rechaza', lanza('P0001')]]) {
-        const m = await muere(SOLO, 'cierre'), M2 = cargarApp('apps/web/lib/mercado.ts', roto(f)); await M2.repararMercado(SOLO); const fuera = !(await BAR.negociosConRetenido()).includes(SOLO); await M2.repararMercado(SOLO); await MER.repararMercado(SOLO);
-        ok(await al(m) === 1 && fuera && (await devs(m)).length === 0, `Mercados, ${que}: una alerta y sale del barrido`, [await al(m), fuera]);
+        const m = await muere(SOLO, 'cierre'), M2 = cargarApp('apps/web/lib/mercado.ts', roto(f)); await M2.repararMercado(SOLO); const fuera = !(await BAR.negociosConRetenido()).includes(SOLO), DM = async () => q1(`select id::text as id, status as st from refund_dues where operation_id = $1::bigint`, [m.op]), dm = await DM();
+        await db.query(`update refund_dues set tries = 11, next_at = now() where id = $1::bigint`, [dm.id]); await cargarApp('apps/web/lib/devolucion-sola.ts', roto(f)).saldar(`mcx-${m.op}`); const am = (await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = 'deuda:' || $1`, [dm.id])).n;
+        ok(dm.st === 'open' && am === 1 && await al(m) === 0 && fuera && (await devs(m)).length === 0, `Mercados, ${que}: la deuda sigue abierta (la lleva su barrido) y, a las 12 vueltas, una alerta (S-82)`, [dm, am, await al(m), fuera]);
         const k = await muere(F, NO), N2 = cargarApp('apps/web/lib/encargo-no-entregado.ts', roto(f)); await N2.barrerNoEntregados(); await N2.barrerNoEntregados(); await NE.barrerNoEntregados(); const D = async () => q1(`select id::text as id, status as st, tries from refund_dues where operation_id = $1::bigint`, [k.op]); const d = await D(); await db.query(`update refund_dues set tries = 11, next_at = now() where id = $1::bigint`, [d.id]); await N2.barrerNoEntregados(); await cargarApp('apps/web/lib/devolucion-sola.ts', roto(f)).saldar(`pcx-${k.op}`);
           const n = (await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = 'deuda:' || $1`, [d.id])).n; ok(d.st === 'open' && n === 1 && (await devs(k)).length === 0, `Comida, ${que}: la deuda sigue abierta y, a las 12 vueltas, una alerta (S-82)`, [d, n]); }
-      { const m = await muere(SOLO, 'cierre'), M2 = cargarApp('apps/web/lib/mercado.ts', roto(lanza('57P01'))), e = await M2.repararMercado(SOLO).then(() => null, (x) => x.message); const a = await al(m); await MER.repararMercado(SOLO); ok(!!e && a === 0 && await cero(m), 'un corte de la base no alerta: la próxima pasada lo devuelve', [e, a]); } }
+      { const m = await muere(SOLO, 'cierre'), M2 = cargarApp('apps/web/lib/mercado.ts', roto(lanza('57P01'))), e = await M2.repararMercado(SOLO).then(() => null, (x) => x.message); const a = await al(m), antes = (await devs(m)).length; await vence(m); await SOLA.saldar(`mcx-${m.op}`); ok(antes === 0 && a === 0 && await cero(m), 'un corte de la base no alerta: la próxima pasada lo devuelve', [e, a]); } }
     // Las notas del negocio no viajan a la página de quien pidió, en ninguno de los tres.
     { const mal = []; for (const [b, ver] of [[F, async (m) => L('lib/pedir').pedidoDe(U, m.num, 'es')], [M, async (m) => MER.vistaMercado(m.num, { userId: U })], [T, async (m) => APT.apartadoVista(U, m.num)]]) { const m = await salio(b); await db.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'driver_nobody', 'member', '{"es":"Nota interna a1","en":"a1"}')`, [m.op]); await cierra(m, NO, m.total);
         const v = await ver(m), t = JSON.stringify(v); if (!v || /Nota interna a1|Duena/.test(t)) mal.push([b, t.slice(0, 900)]); if (b === M) { const p = JSON.stringify(await MER.vistaMercado(m.num, { negocio: M })); if (!/Lo dice Duena/.test(p)) mal.push('el panel sí la ve'); } }

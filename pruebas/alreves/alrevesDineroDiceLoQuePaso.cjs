@@ -37,7 +37,7 @@ const casos = [
   // El barrido de alertas cierra solas las de cobrada:.
   ['liberarMira', 'cobrada: se cierra sola', 'apps/web/lib/dinero-alertas.ts', "a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$'", "a.subject_id ~ '^(liberar|cobrar|cobrada):[0-9]{1,18}$'"],
   // Rentas: el depósito se marca liberado sin mirar lo que contestó liberar.
-  ['liberarMira', 'rentas: released sin mirar', 'apps/web/lib/rentas.ts', '    if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "nada que descontar al cerrar la renta", en: "nothing to deduct when closing the rental" }), pago: P.id, luego: "sigue" })).e !== "liberada") return;', '    await pasarela.liberar(P.pi);'],
+  ['liberarMira', 'rentas: released sin mirar', 'apps/web/lib/rentas.ts', '    if ((await soltarSuelta(P.pi, { ...depSuelto(x, P.held, { es: "nada que descontar al cerrar la renta", en: "nothing to deduct when closing the rental" }), pago: P.pago, luego: "sigue" })).e !== "liberada") return;', '    await pasarela.liberar(P.pi);'],
   // (revisión de 00ac9b7) · Lo ya capturado vuelve sin lo que Stripe capturó; el simulador reescribe lo capturado; cobrarOperacion anota lo pedido.
   ['liberarMira', 'cobrar ya capturado sin cobrado', PA, 'return x?.status === "succeeded" ? { ok: true, cobrado: x.amount_received } : { ok: false, codigo: x?.status ?? "red" };', 'return x?.status === "succeeded" ? { ok: true } : { ok: false, codigo: x?.status ?? "red" };'],
   ['liberarMira', 'el simulador reescribe lo capturado', PA, "where id = $1 and status = 'requires_capture'`, [pi, centavos, comision]", "where id = $1 and status in ('requires_capture', 'succeeded')`, [pi, centavos, comision]"],
@@ -252,13 +252,13 @@ const casos = [
   ["avisoNegUnIdioma", "ayudante avisarC: «liberado» en español", 'apps/web/lib/estimados.ts', 'libre: lib > 0 ? { es: ` · liberado ${money(lib)}`, en: ` · ${money(lib)} released` } : ""', 'libre: lib > 0 ? ` · liberado ${money(lib)}` : ""'],
   ["avisoNegUnIdioma", "avisarHilo: «Un cliente»", 'apps/web/lib/mensajes.ts', 'cliente: yo?.nombre ?? { es: "Un cliente", en: "A customer" }', 'cliente: yo?.nombre ?? "Un cliente"'],
   // Un objeto dentro de un ternario (la llamada no abre con «{»).
-  ["avisoNegUnIdioma", "objeto en un ternario (rentas): {que} en un idioma", 'apps/web/lib/rentas.ts', '{ articulo: x.n, que }, href)', '{ articulo: x.n, que: "Gracias por devolverla." }, href)'],
+  ["avisoNegUnIdioma", "objeto con los dos idiomas (rentas): {que} en uno", 'apps/web/lib/rentas.ts', 'que: { es: `${que.es}.`, en: `${que.en}.` } }', 'que: "Gracias por devolverla." }'],
   ["avisoNegUnIdioma", "objeto en un ternario (acciones-colas): {motivo} con texto fijo", 'apps/web/app/admin/acciones-colas.ts', '{ motivo: m.slice(0, 160) }, { href, ref: ["media", dr.media], sinSms: true }', '{ motivo: "Sin motivo: " + m.slice(0, 160) }, { href, ref: ["media", dr.media], sinSms: true }'],
   // El par {x} + {x_en} solo vale si la plantilla en inglés lee {x_en}.
   ["avisoNegUnIdioma", "par {x}+{x_en} que la plantilla en inglés no lee", 'apps/web/lib/repartidor-admin.ts', 'que: `${q[0]}${hasta}`, que_en: `${q[1]}${hastaEn}`, motivo: m', 'texto: `${q[0]}${hasta}`, texto_en: `${q[1]}${hastaEn}`, motivo: m'],
   // Una ruta es solo lo que empieza por «/»; el nombre propio fijo es solo «To'Latino».
   ["avisoNegUnIdioma", "un texto con «/» y sin espacios ya no pasa por ruta", 'apps/web/lib/apartados.ts', '"apt_falta", { negocio: x.bname, articulo: ln.n }', '"apt_falta", { negocio: x.bname, articulo: "pan/queso" }'],
-  ["avisoNegUnIdioma", "«To'Latino» fijo no excusa otras palabras", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: cobrar', 'cliente: "To\'Latino decidió", que: cobrar'],
+  ["avisoNegUnIdioma", "«To'Latino» fijo no excusa otras palabras", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: { es: corto(', 'cliente: "To\'Latino decidió", que: { es: corto('],
   ["avisoNegUnIdioma", "«-- pantalla» ya no excusa la consulta (es /* pantalla */)", 'apps/web/lib/citas.ts', "coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as svc_en, (o.scheduled_at", "-- pantalla\n (o.scheduled_at"],
   // porIdioma respalda en los dos sentidos; avisarMuchos resuelve cada Bi por idioma.
   ["avisoNegUnIdioma", "porIdioma solo respalda el inglés vacío", 'apps/web/lib/avisos.ts', '(es ? x.es || x.en : x.en || x.es)', '(es ? x.es : x.en || x.es)'],
@@ -267,7 +267,7 @@ const casos = [
   // href y tpl cuentan como texto en el objeto de VARIABLES (solo se saltan en las opciones y el aviso guardado); el nombre de respaldo en español no sale del SQL a un aviso.
   ["avisoNegUnIdioma", "avisarMuchos (con SMS) manda a todas las variables del español", 'apps/web/lib/avisos.ts', 'await avisar(id, tpl, en.has(id) ? ven : ves, o);', 'await avisar(id, tpl, ves, o);'],
   ["avisoNegUnIdioma", "el avisar() propio del archivo: un texto en el cuarto argumento (envios)", 'apps/web/lib/envios.ts', 'tpl, { rastreo: code })', 'tpl, { rastreo: "Código " + code })'],
-  ["avisoNegUnIdioma", "una variable que se llama tpl lleva texto (rentas)", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: cobrar', 'tpl: "Ver la renta", cliente: "To\'Latino", que: cobrar'],
+  ["avisoNegUnIdioma", "una variable que se llama tpl lleva texto (rentas)", 'apps/web/lib/rentas.ts', 'cliente: "To\'Latino", que: { es: corto(', 'tpl: "Ver la renta", cliente: "To\'Latino", que: { es: corto('],
   ["avisoNegUnIdioma", "el nombre de respaldo «Cliente» sale del SQL a un aviso (envios)", 'apps/web/lib/envios.ts', "nullif(u.first_name, '') as cliente", "coalesce(nullif(u.first_name, ''), 'Cliente') as cliente"],
   // (revisión de 4691118) La marca «/* pantalla */» no se acepta a ciegas: el lector compartido de apartados (leer) deja el nombre vacío; la marca no va en un ayudante de SQL (QUIEN) sino en la consulta que lo usa.
   ["avisoNegUnIdioma", "el lector compartido (apartados › leer) vuelve a dar el respaldo «Cliente» que llega a un aviso", 'apps/web/lib/apartados.ts', "nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.total_cents as tot,\n            o.details->>'dia'",
@@ -336,7 +336,7 @@ const casos = [
   ['liberarSoloPorLaRegla', 'estimados: el barrido «sigue» sin su fila de pago', 'apps/web/lib/estimados.ts', 'ciudad: p.city, pago: p.id, luego: "sigue" });', 'ciudad: p.city, luego: "sigue" });'],
   ['liberarSoloPorLaRegla', 'boletos: el barrido «deja» sin su última vuelta', 'apps/web/lib/boletos.ts', 'monto: p.amt, persona: p.uid, negocio: p.biz, ciudad: p.city, luego: "deja", ultimo: p.ultimo });', 'monto: p.amt, persona: p.uid, negocio: p.biz, ciudad: p.city, luego: "deja" });'],
   ['liberarSoloPorLaRegla', 'verificaciones: la que ya tiene su alerta se vuelve a elegir', 'apps/web/lib/pagos/verificacion.ts', "        and not exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || a.pi)\n", ''],
-  ['liberarSoloPorLaRegla', 'rentas: el depósito vuelve al barrido silencioso', 'apps/web/lib/rentas.ts', 'pago: P.id, luego: "sigue" })).e !== "liberada") return;', 'pago: P.id })).e !== "liberada") return;'],
+  ['liberarSoloPorLaRegla', 'rentas: el depósito vuelve al barrido silencioso', 'apps/web/lib/rentas.ts', 'closing the rental" }), pago: P.pago, luego: "sigue" })).e !== "liberada") return;', 'closing the rental" }), pago: P.pago })).e !== "liberada") return;'],
   // soltarSuelta misma: deja tirar la pasarela, no mira la cobrada, no alerta, no cuenta sus vueltas, marca soltado.
   ['liberarSoloPorLaRegla', 'soltarSuelta deja tirar la pasarela', CO, '  const r = await pasarela.liberar(pi).catch((e): Liberacion => {', '  const r = await pasarela.liberar(pi).then((x) => x, (e): Liberacion => {'],
   ['liberarSoloPorLaRegla', 'soltarSuelta no anota la cobrada', CO, '    if (cobrado !== undefined && x.pago) {\n      anotada = await tx(', '    if (cobrado !== undefined && x.pago && false) {\n      anotada = await tx('],
@@ -365,7 +365,7 @@ const casos = [
   ['retencionRenovadaComoIntencion', 'cerrarSin avisa sin lo que pasó', RR, '    await x.avisar(m, s).catch(', '    await x.avisar(m, { e: "liberada" }).catch('],
   ['retencionRenovadaComoIntencion', 'renta: «ya no hay depósito retenido» siempre', 'apps/web/lib/rentas.ts', '  if (s.e === "liberada") return m === "banco" ? base : { es: `${base.es}: ya no hay depósito retenido`', '  if (s.e !== "nada") return m === "banco" ? base : { es: `${base.es}: ya no hay depósito retenido`'],
   ['retencionRenovadaComoIntencion', 'estimado: «Pagas eso en el negocio» de lo cobrado', 'apps/web/lib/estimados.ts', '      if (s.e === "liberada") { await avisarC(p.num, m === "banco" ? "hold_fallo" : "hold_no_renovada"', '      if (s.e !== "nada") { await avisarC(p.num, m === "banco" ? "hold_fallo" : "hold_no_renovada"'],
-  ['retencionRenovadaComoIntencion', 'renta: se cobra de la vieja que no se soltó', 'apps/web/lib/rentas.ts', "\n                and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`", " order by seq desc limit 1`"],
+  ['retencionRenovadaComoIntencion', 'renta: se cobra de la vieja que no se soltó', 'apps/web/lib/rentas.ts', "\n                  and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by seq desc limit 1`", " order by seq desc limit 1`"],
   ['retencionRenovadaComoIntencion', 'estimado: lo retenido cuenta la vieja', 'apps/web/lib/estimados.ts', "status = 'held'\n    and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed'))`", "status = 'held'`"],
   // (2) La pantalla de quien suelta vuelve a mirar solo «retenida» (la cobrada saldría «se liberó su depósito»), o dice «se liberó» fijo, o vistaSoltada
   // deja fuera la cobrada.

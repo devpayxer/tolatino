@@ -124,17 +124,17 @@ export async function bajarLoRetenido(c: Q, opId: string, total: number, comisio
   await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
     where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
 }
-export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
+export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number; /* MER-0a · el número de esta retención entre las de su tipo */ seq?: number }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
   // persona (nunca cambia otra). Después del insert no servía: sin declaración, la base no deja escribir el cobro.
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });
   await c.query(
-    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, service_cents, stripe_on_behalf_of, card_fingerprint)
-     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $14, $15, $13)`,
+    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, seq, service_cents, stripe_on_behalf_of, card_fingerprint)
+     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $16, $14, $15, $13)`,
     [x.opId, x.userId, x.negocio, x.city, x.r.pi, x.total, x.comision, x.r.marca, x.r.ultimos4, x.r.pi.startsWith("pi_sim_"), x.kind ?? "full", x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null,
      x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision)),
      // 9al-3 · A nombre de quién salió (lo que contestó la pasarela: solo con alcohol); la base comprueba al confirmar que es el del pedido (0441).
-     x.r.aNombreDe ?? null]);
+     x.r.aNombreDe ?? null, x.seq ?? 1]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
   if (!x.pm) return;
@@ -576,15 +576,15 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     if (cobrado !== undefined && x.pago) {
       anotada = await tx(async (c) => {
         if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471)
-        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), failure_code = null, updated_at = now()
-                                                          where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, cobrado]);
+        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), released_at = null, failure_code = null, updated_at = now()
+                                                          where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, cobrado]);
         if (!u.rowCount) return false;
         const op = u.rows[0]?.op;
         if (op) await evento(c, op, "payment_captured", { es: `No se pudo soltar la retención: Stripe ya había cobrado ${money(cobrado)} en la tarjeta`, en: `The hold could not be released: Stripe had already charged ${money(cobrado)} to the card` });
         return true;
       });
     } else if (cobrado === undefined && x.pago) {
-      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = left($2, 120), updated_at = now() where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
+      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = case when status = 'held' then left($2, 120) else failure_code end, updated_at = now() where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
       // La vuelta de un barrido que la sigue soltando se cuenta en su operación (como reglaCompletarIntentos): la alerta, al tope.
       const op = u.rows[0]?.op;
       if (luego === "sigue" && x.ultimo === undefined) {
@@ -637,7 +637,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    Vuelve solo, y nada más:
    - la renta cobrada cuando el apartado ya estaba cancelado o vencido y nadie se la llevó (RENTA_NO_SALIO);
    - el depósito que al soltarlo ya estaba cobrado: el de un «La recogió» que no se cobró, el de una renta que no salió, o el de una que volvió a tiempo, sin
-     daño ni días tarde (RENTA_SIN_DEUDA);
+     daño ni días tarde, ni nada de eso por decidir (S-86: los días tarde pedidos o en desacuerdo, la diferencia entre las dos versiones) (RENTA_SIN_DEUDA);
    - el día de más cobrado cuando ya la había devuelto así (por «dia»: lo dice el cierre, que no lo aplicó);
    - la renta que el cliente confirmó con su banco cuando ese cobro ya se había dado por no hecho y sigue sin llevársela (por «tarde»).
    Con algo que decidir (sigue fuera, llegó tarde, hay un daño, el cobro ya hecho que la renta todavía espera) o con una disputa del banco abierta, no: es del
@@ -646,7 +646,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    misma devolución. Se anota en la MISMA transacción que pone el cobro en el libro; si el proceso se corta después, la termina barrerDevolucionesPago.
    Guardián rentaDeMasSeDevuelve. Con la base: pruebas/e2e/renta-devuelve.cjs. */
 const RENTA_NO_SALIO = "(r.status in ('cancelled', 'expired') and r.out_at is null)";
-const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived'))";
+const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived') and not (r.gap_cents > 0 and r.gap_decided_cents is null) and coalesce(r.late_status, '') not in ('asked', 'disputed', 'accepted'))";
 const SE_DEVUELVE_SOLO: Msg = { es: "Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.",
   en: "It is refunded to the customer automatically. Do not refund anything by hand meanwhile; if that refund fails, it opens its own alert." };
 /* Con una disputa abierta, la alerta que le deja el cobro al equipo dice que espere a que se cierre. */
@@ -1234,7 +1234,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   }
   // 9t7 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de
   // una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
-  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
+  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
   if (m.skn === null && r.gast > 0) return aRevision(r); // S-124 · la app de antes la mandó entre leerla y tomarla
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.

@@ -11,10 +11,10 @@ momento, queda en el historial y cambia lo que dicen tu página y Buscar.
   mínimo para envío** (para recoger no hay mínimo). Es lo mismo que Panel › Entrega.
 - **Pedidos por franja:** cuántos pedidos preparas a la vez; una franja llena no se ofrece.
 - **Si algo no hay:** lo que sale marcado al pedir (llamar al cliente · uno parecido con su OK · quitarlo).
-- **Cómo te pagan en la tienda:** EBT/SNAP (solo comida que no está caliente; no cubre alcohol, tabaco ni el envío) y efectivo.
-- **Se pesa delante del cliente:** sale «Pesan delante de ti».
+- **Cómo te pagan en la tienda:** EBT/SNAP (solo comida que no está caliente; se paga en tu caja: la app no cobra EBT; no cubre alcohol, tabaco, limpieza ni mascotas) y efectivo.
+- **Balanza de frente al cliente:** enciéndelo solo si en tu tienda el cliente ve la balanza; sale «Pesan delante de ti».
 - **Precio por libra** de cada producto que se pesa (−/+ 10¢) y **Se acabó hoy** (vuelve solo mañana).
-- Reglas que no se apagan: se pesa delante y con foto; se cobra el peso real (se retiene el estimado + 10 % y se libera el
+- Reglas que no se apagan: se pesa con foto; se cobra el peso real (se retiene el estimado + 10 % y se libera el
   resto); sustituir solo con el OK del cliente.
 
 ### Tiendas · «Tallas y apartados»
@@ -49,10 +49,10 @@ what your page and Search say.
   pickup there is no minimum). It is the same as Panel › Delivery.
 - **Orders per time slot:** how many orders you prepare at once; a full slot is not offered.
 - **If something is not available:** what is marked when ordering (call the customer · a similar one with their OK · remove it).
-- **How they pay you in the store:** EBT/SNAP (only food that is not hot; it does not cover alcohol, tobacco or delivery) and cash.
-- **Weighed in front of the customer:** «They weigh it in front of you» shows.
+- **How they pay you in the store:** EBT/SNAP (only food that is not hot; paid at your register: the app does not take EBT; it does not cover alcohol, tobacco, cleaning items or pet food) and cash.
+- **Scale facing the customer:** turn it on only if customers see the scale in your store; «They weigh it in front of you» shows.
 - **Price per pound** of each product that is weighed (−/+ 10¢) and **Sold out today** (it comes back on its own tomorrow).
-- Rules that cannot be turned off: it is weighed in front of the customer and with a photo; the real weight is charged (the estimate + 10 % is held and the rest
+- Rules that cannot be turned off: it is weighed with a photo; the real weight is charged (the estimate + 10 % is held and the rest
   is released); substitute only with the customer's OK.
 
 #### Shops · «Sizes and holds»

@@ -2,6 +2,7 @@
 /* Citas en el panel (Panel v2 · reqRow/detBlocks k='cita'): fila con Confirmar / Otra hora / No puedo; el detalle con lo
    que pidió (servicio, opciones, extras, para quién, nota y fotos), el depósito, el historial y lo que sigue (Llegó · en
    atención / No llegó / Terminada · cobrar; aceptar el cambio que pide el cliente); Clientes › Citas con filtros. */
+import { dePedido } from "@/lib/palabra-pedido";
 import type { NotaGarantia } from "@/lib/garantia-reclamo";
 import { textoGarantia } from "@/lib/garantia-texto";
 import { direccionDe } from "@/app/_buscar/ir";
@@ -654,7 +655,7 @@ export function citaDetalle(c: Ctx): Sec {
 /* Ayuda con la cita en el detalle (diseño TLCitaHelp: el negocio responde en ayuda_negocio_h; acepta, propone otra cosa o no puede).
    Lo que vuelve a la tarjeta sale del depósito pagado en la app; lo pagado en el local se arregla en el local. */
 export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] {
-  const { E2, es, d } = c, a = c.citas?.ayuda, vis = numero.startsWith("D-");
+  const { es, d } = c, a = c.citas?.ayuda, E2: Ctx["E2"] = numero.startsWith("M-") ? (x, y) => dePedido(c.E2(x, y)) : c.E2, vis = numero.startsWith("D-");
   // HN · La misma frase en todas las visitas del anuncio que se revisa: ni el motivo, ni que alguien lo pidió.
   const rev: Bloque[] = c.citas?.revisa ? [{ type: "note", tone: "info", icon: "shield", t: vis ? E2("To’Latino revisa esta visita. En la app no se cobró nada por ella: no hay dinero en pausa ni nada que devolver aquí. Si hace falta algo, te escribimos.", "To’Latino is reviewing this visit. Nothing was charged for it in the app: no money is on hold and there is nothing to refund here. If we need anything, we will write.")
     : E2("To’Latino revisa esta fecha. En la app no se cobró nada por ella: no hay dinero en pausa ni nada que devolver aquí. Si hace falta algo, te escribimos.", "To’Latino is reviewing this date. Nothing was charged for it in the app: no money is on hold and there is nothing to refund here. If we need anything, we will write.") }] : [];

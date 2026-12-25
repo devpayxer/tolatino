@@ -89,3 +89,8 @@ const poner = (n: HTMLElement | null, sigue: boolean) => {
 export const verAviso = (n: HTMLElement | null) => poner(n, true);
 /* Para la lista de «Te falta»: se acorta sola mientras la persona corrige, y eso no la lleva de vuelta a la lista. */
 export const verLista = (n: HTMLElement | null) => poner(n, false);
+/* Seguridad · S-48 · Por llamada, cuando la pantalla cambia entera: «El precio cambió» (el botón de confirmar siempre está y el recuadro puede quedar lejos) y, con «bajo», la
+   confirmación que dice que quedó en menos (data-bajo), al llegar a ella desde una pantalla más larga. */
+export function verAlerta(cual: "alerta" | "bajo" = "alerta"): void {
+  setTimeout(() => { [...document.querySelectorAll<HTMLElement>(cual === "bajo" ? "[data-bajo]" : '[role="alert"]')].find((x) => x.offsetParent !== null)?.scrollIntoView({ block: "center" }); }, 60);
+}

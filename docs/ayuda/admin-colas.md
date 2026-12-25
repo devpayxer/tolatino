@@ -68,6 +68,15 @@ To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 - **Noche · una mesa sin marcar en revisión:** el depósito sigue como está hasta que resuelvas. Si está **cobrado**, el monto que escribas vuelve al cliente y lo demás queda con el local. Si está **solo
   retenido**, el botón es **Resolver y decidir el depósito**: eliges **vuelve al cliente** o **se cobra para el local** (nada viene marcado) y escribes la respuesta. Lo hace solo quien puede mover dinero en Transacciones, y queda en la auditoría como dinero. El mensaje final dice cuánto y a quién fue. Si algo se corta a la mitad, abre el caso otra vez y termínalo: la decisión ya está escrita y no se cambia. Cuando faltan menos de 48 horas para que la tarjeta suelte la retención (dura 7 días), el caso sube al principio de la cola.
 
+## Revisión de número (solo Admin)
+Una cuenta baneada por fraude o seguridad que se borra deja solo la **huella** de su teléfono. Si alguien prueba ese número con su código, no entra y puede
+**Pedir que lo revisen**: el caso sale en **Apelaciones** como «Revisión de número RN-…», y solo lo ve un Admin.
+- **Dejar entrar**: la huella se borra y ese número ya puede abrir una cuenta. Úsalo si el número cambió de dueño.
+- **Mantener**: sigue sin poder usarse; puede volver a pedirlo a los 30 días.
+- Las dos piden motivo y quedan en la auditoría. Al decidir, lo que escribió la persona se borra. No hay número que ver: nadie lo guarda. La persona ve la
+  respuesta al volver a entrar.
+- No la decide quien puso el baneo. Nadie puede ver una lista de huellas ni bajarla. Si levantas el baneo, su huella se borra y el caso se cierra.
+
 ## Preguntas frecuentes
 **¿El Admin puede quitarse una cola?** No: el Admin ve todas.
 
@@ -141,6 +150,15 @@ To'Latino. Versión: 23 dic 2026. Audiencia: equipo. Tema: equipo._
 
 - **Nightlife · an unmarked table under review:** the deposit stays as it is until you resolve it. If it was **charged**, the amount you enter goes back to the customer and the rest stays with the venue. If it is **only
   on hold**, the button is **Resolve and decide the deposit**: you choose **back to the customer** or **charged for the venue** (nothing is preselected) and write the reply. Only someone who can move money in Transactions can do it, and it stays in the audit log as money. The final message says how much and to whom. If something is cut off halfway, open the case again and finish it: the decision is already written and does not change. When less than 48 hours are left before the card releases the hold (it lasts 7 days), the case moves to the top of the queue.
+
+### Number review (Admin only)
+An account banned for fraud or safety that gets deleted leaves only its phone **fingerprint**. If someone proves that number with their code, they can't get in
+and can **Ask for a review**: the case shows in **Appeals** as "Number review RN-…", and only an Admin sees it.
+- **Let them in**: the fingerprint is deleted and that number can open an account. Use it if the number changed owners.
+- **Uphold**: it still can't be used; they can ask again after 30 days.
+- Both need a reason and stay in the audit log. Once decided, what the person wrote is deleted. There is no number to see: no one keeps it. The person sees the
+  answer when they sign in again.
+- Whoever issued the ban does not decide it. No one can see or download a list of fingerprints. If you lift the ban, its fingerprint is deleted and the case closes.
 
 ### FAQ
 **Can the Admin remove a queue from themselves?** No: the Admin sees all of them.

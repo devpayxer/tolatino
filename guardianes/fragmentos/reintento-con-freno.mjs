@@ -4,7 +4,7 @@
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesReintentoConFreno.cjs. Lo que pasa de verdad: pruebas/e2e/reintento-con-freno.cjs.
 const G = "reintentoConFreno";
 export const NOMBRE = G;
-const L = "apps/web/lib/", CO = L + "cobros.ts", CF = L + "cobro-freno.ts";
+const L = "apps/web/lib/", CF = L + "cobro-freno.ts", DC = L + "deposito-comun.ts"; // la lista de códigos vive en deposito-comun y cobros la reexporta
 // [archivo, quien cobra, el barrido que lo reintenta]
 const COBRAN = [["cobros", "cobrarOperacion", "repararPagos"], ["apartados", "cobrarApartado", "repararApartados"], ["estimados", "cobrarLiquidacion", "repararEstimados"], ["mercado", "liquidarMercado", "repararMercado"], ["layaway", "liquidarCuota", "repararPlanes"], ["rentas", "liquidarDeposito", "barrerRentas"]];
 // Siempre negado: «not (… y ya no se cobra)».
@@ -12,7 +12,7 @@ const FRENO = /and\s+not \((?:(?!\n {6}order by)[\s\S]){0,330}?and (?:exists \(s
 
 export function reintentoConFreno({ existsSync, falla, sinComent, archivos }) {
   const fn = (t, n) => { const i = t.search(new RegExp(`(?:export )?async function ${n}\\(`)); return i < 0 ? "" : t.slice(i, t.indexOf("\n}", i)); };
-  const codigos = (x) => [...(x ?? "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort().join(), ter = codigos(/export const CAPTURA_TERMINAL = new Set\(\[([^\]]*)\]\)/.exec(sinComent(CO))?.[1]);
+  const codigos = (x) => [...(x ?? "").matchAll(/["'](\w+)["']/g)].map((m) => m[1]).sort().join(), ter = codigos(/export const CAPTURA_TERMINAL = new Set\(\[([^\]]*)\]\)/.exec(sinComent(DC))?.[1]);
   const fr = /export const YA_NO_SE_COBRA = `\(coalesce\(p\.failure_code, ''\) in \(([^)]*)\) and exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'cobrar:' \|\| p\.id::text\)\)`;/.exec(existsSync(CF) ? sinComent(CF) : "");
   if (!fr) falla(G, CF, 0, "YA_NO_SE_COBRA: solo lo que la pasarela ya no deja cobrar y con su alerta anotada");
   else if (!ter || codigos(fr[1]) !== ter) falla(G, CF, 0, "los códigos del freno no son los de CAPTURA_TERMINAL");

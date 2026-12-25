@@ -8,7 +8,7 @@ panel._
 productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mismo constructor del Menú de los restaurantes.
 
 ## Cómo se vende cada producto
-- **Mercados:** *Por libra · se pesa delante* (el precio es por libra; se pesa con foto de la balanza y se cobra el peso real) ·
+- **Mercados:** *Por libra · se cobra lo que pesa* (el precio es por libra; se pesa con foto de la balanza y se cobra el peso real) ·
   *Por unidad* (comida preparada, sin EBT).
 - **Tiendas:** *Por unidad* · *Con tallas* (las escribes separadas por coma, ej. «S, M, L, XL»; las nuevas entran en 0 y cuántas quedan lo
   pones en Tu herramienta; una talla en 0 no se aparta) · *Con plan de pagos* (si To'Latino todavía no tiene el plan encendido en tu ciudad, sale con su precio
@@ -16,7 +16,7 @@ productos con nombre, descripción, fotos (hasta 5), precio e impuesto. Es el mi
 - **Se aparta en la app** (tiendas, en Más ajustes): apagado, el producto sale con su precio y dice «Se compra en la tienda».
 - **Inventario** (tiendas): *Sin límite* o *Cantidad en stock*, que baja con cada apartado y en 0 se agota hasta que repongas.
 - **Tabaco o vape** (tiendas): al marcar un producto de 21+ se te pregunta si lo es.
-- **EBT / SNAP** (solo mercados, por libra o por unidad): solo comida que no está caliente.
+- **EBT / SNAP** (solo mercados, por libra o por unidad): solo comida que no está caliente. Limpieza, desechables y mascotas nunca lo llevan.
 - **Es de 21+** (licor, tabaco, vape): sale con su precio pero **solo se compra en la tienda con ID**; nunca se pide ni se aparta
   en la app, y no lleva EBT.
 - **Solo en la tienda:** sale en tu página con su precio, pero no se pide ni se aparta.
@@ -62,7 +62,7 @@ nota. Una opción **agotada** no se ofrece; si un grupo obligatorio se queda sin
 description, photos (up to 5), price and tax. It is the same builder as the restaurants' Menu.
 
 ### How each product is sold
-- **Markets:** *By the pound · weighed in front of you* (the price is per pound; it is weighed with a photo of the scale and the real weight is charged) ·
+- **Markets:** *Per pound · charged by real weight* (the price is per pound; it is weighed with a photo of the scale and the real weight is charged) ·
   *By the unit* (prepared food, no EBT).
 - **Shops:** *Each* · *With sizes* (type them separated by commas, e.g. «S, M, L, XL»; new ones start at 0 and you set how many are left in Your tool; a
   size at 0 cannot be put on hold) · *With payment plan* (if To'Latino has not turned the plan on in your city yet, it shows with its price and says
@@ -70,7 +70,7 @@ description, photos (up to 5), price and tax. It is the same builder as the rest
 - **Can be held in the app** (shops, in More settings): when off, the product shows with its price and says it is bought in store.
 - **Stock** (shops): *No limit* or *Stock quantity*, which goes down with each hold and sells out at 0 until you restock.
 - **Tobacco or vape** (shops): when you mark a product as 21+ you are asked whether it is.
-- **EBT / SNAP** (markets only, by the pound or by the unit): only food that is not hot.
+- **EBT / SNAP** (markets only, by the pound or by the unit): only food that is not hot. Cleaning items, disposables and pet food never carry it.
 - **It is 21+** (liquor, tobacco, vape): it shows with its price but **can only be bought in the store with ID**; it is never ordered or put on hold in the
   app, and it does not take EBT.
 - **In-store only:** it shows on your page with its price, but it is not ordered or put on hold.

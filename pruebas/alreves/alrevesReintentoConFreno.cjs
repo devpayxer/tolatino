@@ -15,7 +15,7 @@ const casos = [
   [Y, "and not (((p.kind = 'balance'", "and (((p.kind = 'balance'", FIN],
   [Y, '${YA_NO_SE_COBRA}', 'false', FIN],
   [Y, 'if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'if (r.codigo === "") await cob.alertarNoSeCobra(', SIN],
-  [T, ' > 0 and ${YA_NO_SE_COBRA})', ' > 0 and false)', FIN],
+  [T, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
   [T, 'and not (r.late_cents', 'and (r.late_cents', FIN],
   [T, '${RR.HORAS_RENOVAR}) and not ${YA_NO_SE_COBRA}', '${RR.HORAS_RENOVAR})', 'se vuelve a retener'],
   [T, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(', 'if (false) await alertarNoSeCobra(', SIN],

@@ -137,8 +137,8 @@ export async function usuario360(s: Staff, id: string) {
         where a.user_id = $1 and a.device is not null limit 10`, [id]),
     db().query<{ kind: string; de: string | null; a: string | null; by: string; at: string }>(`select kind, "from" as de, "to" as a, by, at from account_changes where user_id = $1 order by at desc limit 20`, [id]),
     // 29 nov · Con las de sus cuentas fusionadas (sus_cuentas, 0244): fusionar no reinicia la escalera; «fusionada» lo dice en la fila.
-    db().query<{ id: string; kind: string; reason: string; starts_at: string; ends_at: string | null; lifted_at: string | null; lift_reason: string | null; quien: string | null; quien_levanto: string | null; fusionada: boolean }>(
-      `select x.id::text, x.kind, x.reason, x.starts_at, x.ends_at, x.lifted_at, x.lift_reason,
+    db().query<{ id: string; kind: string; reason: string; starts_at: string; ends_at: string | null; lifted_at: string | null; lift_reason: string | null; quien: string | null; quien_levanto: string | null; fusionada: boolean; ban_class: string | null }>(
+      `select x.id::text, x.kind, x.ban_class, x.reason, x.starts_at, x.ends_at, x.lifted_at, x.lift_reason,
               nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, nullif(trim(coalesce(l.first_name, '') || ' ' || coalesce(l.last_name, '')), '') as quien_levanto,
               x.target_id <> $1::text as fusionada
          from sanctions x left join users a on a.id = x.by_staff left join users l on l.id = x.lifted_by

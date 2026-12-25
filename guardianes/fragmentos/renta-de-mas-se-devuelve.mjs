@@ -10,7 +10,7 @@ export function rentaDeMasSeDevuelve({ falla, sinComent }) {
   const cuerpo = (s, n) => { const i = s.search(new RegExp(`\\n(?:export )?(?:async )?function ${n}\\(`)); return i < 0 ? "" : s.slice(i, s.indexOf("\n}\n", i) + 2); };
   const pide = (a, t, x, m) => { if (!t.includes(x)) falla(NOMBRE, a, 0, m); };
   pide(CO, co, `const RENTA_NO_SALIO = "(r.status in ('cancelled', 'expired') and r.out_at is null)";`, "la renta vuelve sola solo si nadie se la llevó");
-  pide(CO, co, `const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived'))";`, "lo de una renta que ya volvió, solo si llegó a tiempo y sin daño: lo demás lo decide el equipo");
+  pide(CO, co, `const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived') and not (r.gap_cents > 0 and r.gap_decided_cents is null) and coalesce(r.late_status, '') not in ('asked', 'disputed', 'accepted'))";`, "lo de una renta que ya volvió, solo si llegó a tiempo y sin daño: lo demás lo decide el equipo");
   pide(CO, co, "const DE_MAS_DIA = `(p.kind = 'rental' and ${RENTA_SIN_DEUDA})`;", "el día de más vuelve solo si ya la había devuelto sin deber nada");
   pide(CO, co, "q.hold_end is distinct from 'booked' and (q.status = 'failed' or ${RENTA_NO_SALIO})", "el depósito que está en el libro de la renta no se devuelve por aquí");
   pide(CO, co, "not exists (select 1 from refunds d where d.payment_id = p.id and (d.status in ('pending', 'done') or ${SU_LLAVE}))", "un cobro con otra devolución (de quien sea), o con la suya ya pedida, no se devuelve otra vez");
@@ -47,7 +47,8 @@ export function rentaDeMasSeDevuelve({ falla, sinComent }) {
   pide(RE, cuerpo(re, "depositoDe"), 'P.vuelve ? "devuelto" : "revisa"', "el depósito cuya devolución se rechazó se enseñaría como que vuelve a su tarjeta");
   // (9) Las dos pantallas y los avisos de la cancelación miran lo cobrado antes de decir «No se cobró nada».
   for (const [f, n] of [[UI, "r"], [PA, "x"]]) { const u = sinComent(f), v = u.match(/(?:r|x)\.st === "expired" \? E2\("Pasaron|E2\("(?:Volvió a la tienda\. )?No se cobró nada\."/g) ?? [];
-    if (!v.length || !u.includes(`${n}.cobro ? `) || (f === UI && (u.match(/r\.cobro \? [^\n]*? : E2\("(?:Volvió a la tienda\. )?No se cobró nada\."/g) ?? []).length !== 2)) falla(NOMBRE, f, 0, "la renta cancelada o vencida que se cobró diría «No se cobró nada»"); }
-  if ((re.match(/\(await cobroDe\(x\.op, "cliente"\)\.catch\(\(\) => null\)\)? \?\? NADA_COBRADO/g) ?? []).length !== 2) falla(NOMBRE, RE, 0, "el aviso de la cancelación diría «No se cobró nada» sin mirar el libro");
+    if (!v.length || !u.includes(`${n}.cobro ? `) || (f === UI && ((u.match(/No se cobró nada\./g) ?? []).length !== 1 || !/const nada = r\.vuelta \? [^\n]*? : r\.cobro \? [^\n]*? : E2\("No se cobró nada\."/.test(u) || !/cancelled: \[[^\n]*, nada\],/.test(u) || !/expired: \[[^\n]*\$\{nada\}`\],/.test(u)))) falla(NOMBRE, f, 0, "la renta cancelada o vencida que se cobró diría «No se cobró nada»"); }
+  // Las dos cancelaciones (y la del negocio que se fue) pasan por loCobrado, el único que puede decirlo.
+  if (!re.includes('const loCobrado = async (op: string): Promise<Bi> => (await vueltaDe(op))?.t ?? (await cobroDe(op, "cliente").catch(() => null)) ?? NADA_COBRADO;') || (re.match(/\bNADA_COBRADO\b/g) ?? []).length !== 2 || (re.match(/\bawait loCobrado\(x\.op\)/g) ?? []).length < 2) falla(NOMBRE, RE, 0, "el aviso de la cancelación diría «No se cobró nada» sin mirar el libro");
   pide(RE, cuerpo(re, "nadaDe"), 'if (s.e === "cobrada" && s.sola) return', "al negocio no se le dice que ese depósito vuelve solo");
 }

@@ -118,6 +118,8 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
   const h = await headers();
   const dev = await dispositivo(true);
 
+  const H = await import("./huella-baneo");
+  let marcado: Awaited<ReturnType<typeof H.mirarHuella>> = null; // KR · un número de un baneo grave de antes
   let hoy = false; // lo frenó el tope del día, no el de la hora
   const res = await tx(async (c) => {
     const fila = await codigoVivo(c, tel, "login", dev);
@@ -134,13 +136,21 @@ export async function verificarCodigo(entrada: string, codigo: string): Promise<
       return { error: v };
     }
     if (rev) { const r = await rev.cuentaDeTelefono(c, tel); if (r) await rev.anotar(c, r.id, "entro", null, ip); }
-    return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => (await c.query<EntradaCuenta>(
+    return abrirSesionEn(c, { dev: dev as string, ip, ua: h.get("user-agent"), via: "codigo" }, async () => {
+      await c.query("savepoint alta");
+      const x = (await c.query<EntradaCuenta>(
       `insert into users (phone, phone_verified_at, last_seen_at) values ($1, now(), now())
-       on conflict (phone) do update set phone_verified_at = coalesce(users.phone_verified_at, now()), last_seen_at = now()
+       on conflict (phone) do update set phone_verified_at = case when users.status = 'deleted' then null else coalesce(users.phone_verified_at, now()) end, last_seen_at = case when users.status = 'deleted' then users.last_seen_at else now() end
        returning id, first_name, cuenta_estado(status, status_until) as status, status_until as until, delete_at, (xmax = 0) as nuevo`,
       [tel],
-    )).rows[0]!);
+      )).rows[0]!;
+      // KR · Se mira después de crearla: si una purga soltaba el número a la vez, aquí ya se ve su huella. Si coincide se deshace el alta, nunca el código gastado.
+      marcado = x.nuevo ? await H.mirarHuella(c, tel) : null;
+      await c.query(marcado ? "rollback to savepoint alta" : "release savepoint alta");
+      return marcado ? null : x;
+    });
   });
+  if (marcado) throw new ErrorCuenta("numero_revision", undefined, H.TEXTO_NUMERO, { revision: H.vistaDe(marcado, dev) });
   // S-92 · Con el código ya probado, la cuenta suspendida puede ver lo suyo (lib/cuenta-suspendida.ts): una ficha aparte, nunca una sesión.
   if ("sancion" in res && res.sancion) await (await import("./cuenta-suspendida")).abrirSuspendida(res.sancion.uid, dev as string);
   if ("error" in res) throw new ErrorCuenta(res.error!, undefined, "detalle" in res ? res.detalle : hoy ? TOPE_HOY : res.error === "demasiados" ? TOPE_ENTRAR : undefined,
@@ -193,8 +203,14 @@ export async function abrirSesionEn(c: import("pg").PoolClient, ctx: { dev: stri
   // 9d · D5: pasados los 30 días (el barrido la purga en el minuto siguiente) ya no entra: después, nada vuelve. El mismo teléfono, purgada la
   // cuenta, es una cuenta nueva (su teléfono quedó vacío).
   const vencida = !!user.delete_at && new Date(user.delete_at).getTime() <= Date.now();
-  if (vencida && !["suspended", "banned"].includes(user.status))
-    return { error: "cuenta_bloqueada" as const, detalle: { es: "Esta cuenta se borró. Si vuelves a entrar en unos minutos, empiezas una cuenta nueva.", en: "This account was deleted. If you sign in again in a few minutes, you start a new account." } };
+  // S-115 · Con un dinero por darle, su teléfono espera (1174, 1343): se le dice. La suspendida o baneada tampoco sigue: ya no hay nada suyo que ver ni apelar.
+  if (vencida) {
+    const debe = (await c.query<{ d: boolean }>(`select cuenta_con_dinero($1::uuid) as d`, [user.id])).rows[0]!.d;
+    return { error: "cuenta_bloqueada" as const, detalle: debe
+      ? { es: "Esta cuenta se borró. Guardamos solo tu teléfono hasta terminar de darte un dinero que es tuyo. Si tienes dudas, escríbele a Soporte.", en: "This account was deleted. We keep only your phone number until we finish paying you money that is yours. If you have questions, contact Support." }
+      : ["suspended", "banned"].includes(user.status) ? { es: "Esta cuenta se borró.", en: "This account was deleted." }
+      : { es: "Esta cuenta se borró. Si vuelves a entrar en unos minutos, empiezas una cuenta nueva.", en: "This account was deleted. If you sign in again in a few minutes, you start a new account." } };
+  }
   if (["suspended", "banned", "deleted_pending", "deleted", "merged"].includes(user.status)) {
     const sx = (await c.query<{ id: string; reason: string }>(
       `select id::text, reason from sanctions where target_kind = 'user' and target_id = $1::text and lifted_at is null and kind in ('susp14', 'ban') order by starts_at desc limit 1`, [user.id])).rows[0];

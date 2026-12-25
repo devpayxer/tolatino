@@ -24,6 +24,7 @@ const casos = [
   [GU, '"ticket_scans.user_id", "door_staff.user_id", ', '"ticket_scans.user_id", ', 'door_staff.user_id (permiso de puerta y de pruebas)'],
   [F, '  { tabla: "rsvps", columna: "user_id", t:', '  { tabla: "door_staff", columna: "user_id", t: { es: "Puerta", en: "Door" }, vivo: `true` },\n  { tabla: "rsvps", columna: "user_id", t:', 'door_staff.user_id: un permiso de equipo o de dueño nunca pasa solo'],
   ['packages/db/migrations/1167_fusion_lleva_lo_vivo.sql', '\ncommit;', '\ncreate table if not exists gift_cards (id bigint);\ncommit;', 'gift_cards: algo de valor de una persona sin su línea'],
+  [F, 'motivos = await U2.motivosParaNoUnir(c, o.desde, o.hacia)', 'motivos: Motivo[] = []', 'permiso de puerta y de pruebas: frena la fusión y fusionar ya no lo mira'],
   ['apps/web/app/admin/acciones-colas.ts', '  if (F) await avisar(F.uid, "cuenta_fusionada"', '  if (F) void (F.uid, "cuenta_fusionada"', 'la persona recibe el aviso de la fusión'],
 ];
 let bien = 0;

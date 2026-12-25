@@ -138,6 +138,13 @@ const CASOS = {
     const a = await aparta('Verduras F9B'), b = await aparta('Quesos F9B'); await x.q(`update mercado_puestos set vendedor_id = $2, vendedor_at = now() where id = $1`, [b.p, x.H]);
     return [{ donde: `id = ${a.id}` }, { donde: `id = ${b.id}`, que: 'apartó en el puesto que lleva la cuenta que queda' }];
   },
+  // 24 dic (S-113, 0714) · La beta de una ciudad.
+  'city_beta_invites.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into city_beta_invites (city_id, user_id, invited_by, reason) values ('hzl', $1, $2, 'Prueba F9B') returning id`, [x.D, x.X])).id}` }],
+  // 24 dic (0713) · El puesto que lleva la cuenta que se va; también dos en el mismo mercado. Con las funciones de la app: fusion-puestos.cjs.
+  'mercado_puestos.vendedor_id': async (x) => {
+    const lleva = async (nombre) => (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre, vendedor_id, vendedor_at) values ('mercado-agricultores-hzl', 'hzl', $1, $2, now()) returning id`, [nombre, x.D])).id;
+    return [{ donde: `id = ${await lleva('Panes F9B')}` }, { donde: `id = ${await lleva('Flores F9B')}`, que: 'el segundo puesto en el mismo mercado' }];
+  },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents, status) values ($1, $2, $3, 1200, 'captured') returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
       values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],

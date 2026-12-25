@@ -44,7 +44,7 @@ const APP = /^apps\/web\/(?:app|lib)\/.*\.tsx?$/, FUERA = /^apps\/web\/(?:app\/d
 const CERRADAS = [
   ["coma", "lib/drive-conciliacion-calculo.ts", 1, "un archivo de DoorDash, no lo escribe una persona"], ["coma", "lib/compa/verificar.ts", 2, "compara lo que dijo El Compa, no lee un campo"],
   ["x100", "lib/drive-conciliacion-calculo.ts", 1, "el mismo archivo de DoorDash, ya partido en dólares y centavos"], ["x100", "lib/margenes-calculo.ts", 1, "después de enPunto, ya partido"],
-  ["x100", "lib/autos.ts", 1, "el cargo del alta, de botones"], ["x100", "lib/mercado.ts", 1, "el peso, ya leído por mercPesar"], ["x100", "lib/salud-pro.ts", 1, "dato guardado, en dólares"],
+  ["x100", "lib/autos.ts", 1, "el cargo del alta, de botones"], ["x100", "lib/pesar.ts", 1, "el peso, ya leído por quien pesa (mercPesar)"], ["x100", "lib/salud-pro.ts", 1, "dato guardado, en dólares"],
   ["tope", "lib/autos.ts", 1, "el cargo del alta contra el tope del estado, de botones"], ["tope", "lib/devolucion-cancelar.ts", 1, "lo que contestó la pasarela"],
 ];
 // (6) dónde se edita un precio ya guardado

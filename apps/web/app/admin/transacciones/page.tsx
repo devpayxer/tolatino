@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const lineas = await lineasMercTx(s, r.filas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
   const encargos = f.tab === "enc" || f.tab === "may" ? await encargosAdmin(s, f.tab === "may") : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
-  const atascados = await pedidosSinCerrar(s); // A-1 · salieron y nadie los cerró (alerta entrega_stuck)
+  const atascados = await pedidosSinCerrar(s); // A-1 · los pedidos sin cerrar (alerta entrega_stuck)
   const sinRecoger = await sinRecogerAdmin(s); // TIE-0 · S8 · ya pagado y nadie lo recogió
   const viajesP = f.tab === "all" || f.tab === "viaje" ? await viajesPasados(s) : []; // TR-1 · pasó su fecha y nadie los marcó
   const garantias = await garantiasPorDecidir(s); // C-11a · mesas con tarjeta en garantía cuyo cliente no está de acuerdo

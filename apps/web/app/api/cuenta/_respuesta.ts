@@ -11,6 +11,7 @@ const MENSAJES: Record<string, [number, string, string]> = {
   demasiados: [429, "Demasiados intentos. Prueba otra vez en una hora.", "Too many tries. Try again in an hour."],
   cuenta_bloqueada: [403, "Esta cuenta no puede entrar. Escríbele a Soporte.", "This account can't sign in. Contact Support."],
   dispositivo_bloqueado: [403, "Desde este dispositivo no se puede entrar. Escríbele a Soporte.", "You can't sign in from this device. Contact Support."],
+  numero_revision: [403, "No pudimos usar este número. Si es tuyo, pide que lo revisemos.", "We couldn’t use this number. If it’s yours, ask us to review it."],
   sin_sesion: [401, "Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again."],
   nombre_requerido: [400, "Escribe tu nombre y tu apellido.", "Enter your first and last name."],
   sin_proveedor: [503, "No pudimos mandar el código ahora. Inténtalo en un rato.", "We couldn't send the code right now. Try again soon."],

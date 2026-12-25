@@ -18,7 +18,8 @@ const NOMBRE: Record<(typeof CLAVES)[number], Bi> = {
   cuota: { es: "cada pago es", en: "each payment is" },
 };
 
-export function montoVisto(visto: unknown, vigente: Montos): Visto {
+/* nombres: cómo se llama cada monto cuando no es «lo que se paga ahora» (el depósito de una renta se retiene al recoger). */
+export function montoVisto(visto: unknown, vigente: Montos, nombres: Partial<typeof NOMBRE> = {}): Visto {
   const v = (visto && typeof visto === "object" ? visto : {}) as Record<string, unknown>;
   let para = false, bajo = false, falta = false;
   if (vigente.total === undefined) throw new Error("montoVisto: falta el total vigente");
@@ -30,17 +31,30 @@ export function montoVisto(visto: unknown, vigente: Montos): Visto {
     else if ((antes as number) > hoy) bajo = true;
     if (!Number.isSafeInteger(antes)) falta = true;
   }
-  return para ? { vale: false, msg: textoNuevo(vigente, falta), vigente } : { vale: true, bajo };
+  return para ? { vale: false, msg: textoNuevo(vigente, falta, { ...NOMBRE, ...nombres }), vigente } : { vale: true, bajo };
 }
 
 /* Sin lo visto no se sabe si cambió: no se dice que cambió. */
-function textoNuevo(m: Montos, falta: boolean): Bi {
+function textoNuevo(m: Montos, falta: boolean, N: typeof NOMBRE): Bi {
   const L = CLAVES.filter((k) => m[k] !== undefined);
-  const une = (i: "es" | "en") => L.map((k) => `${NOMBRE[k][i]} ${dinero(m[k]!)}`).join(", ");
+  const une = (i: "es" | "en") => L.map((k) => `${N[k][i]} ${dinero(m[k]!)}`).join(", ");
   return {
     es: `${falta ? "Revisa el precio antes de confirmar" : "El precio cambió"}: ahora ${une("es")}. Mira que esté bien y confirma otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada ahora.`,
     en: `${falta ? "Check the price before you confirm" : "The price changed"}: now ${une("en")}. Make sure it is right and confirm again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged just now.`,
   };
+}
+
+/* Seguridad · S-70 · Las millas de un vehículo que se renta, como el precio: si ahora incluye menos por día o la de más cuesta más que lo que la persona vio (o la pantalla no lo mandó), no
+   se aparta: se enseña lo de ahora y vuelve a tocar. Sin millas incluidas (0 o nada) no hay milla de más que cobrar: no hay nada que comparar. */
+export type Millas = { mpd: number | null; mi: number | null };
+export function millasVistas(visto: unknown, hoy: Millas | null): { vale: true } | { vale: false; msg: Bi } {
+  if (!hoy?.mpd) return { vale: true };
+  const v = (visto && typeof visto === "object" ? visto : {}) as Record<string, unknown>, mi = hoy.mi ?? 0;
+  const falta = !Number.isSafeInteger(v.mpd) || !(Number.isSafeInteger(v.mi) || v.mi === null);
+  if (!falta && (v.mpd as number) > 0 && (v.mpd as number) <= hoy.mpd && ((v.mi as number | null) ?? 0) >= mi) return { vale: true };
+  return { vale: false, msg: {
+    es: `${falta ? "Revisa las millas antes de confirmar" : "Las millas cambiaron"}: ahora incluye ${hoy.mpd} millas por día y la de más cuesta ${dinero(mi)}. Mira que esté bien y confirma otra vez.${falta ? " Si vuelve a salir, actualiza la pantalla." : ""} No se cobró nada ahora.`,
+    en: `${falta ? "Check the miles before you confirm" : "The miles changed"}: it now includes ${hoy.mpd} miles per day and each extra mile costs ${dinero(mi)}. Make sure it is right and confirm again.${falta ? " If this shows up again, refresh the screen." : ""} Nothing was charged just now.` } };
 }
 
 /* Seguridad · S-62 (23 dic) · Lo que cuesta cancelar. La pantalla manda SIEMPRE lo que dijo que se pierde, en centavos (0 = «gratis»); el motor lo compara con lo que
