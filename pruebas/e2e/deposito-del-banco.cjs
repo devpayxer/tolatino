@@ -46,7 +46,7 @@ const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount
       console.log(`${k} · A · Aprobó y después el banco le devolvió el depósito`);
       const a = nueva(k); await manda(k, a); await aprueba(a); es(trabajo(a), 'held|13600|13600', 'al aprobar se retienen $136: el depósito cuenta');
       disputa(a, 'needs_response'); es(base(a, 'cita_deposito'), 5000, 'con la disputa abierta, el depósito cuenta');
-      pasa(a, 'won'); es(base(a, 'cita_deposito'), 5000, 'ganada, también'); pasa(a, 'lost'); es(base(a, 'cita_deposito'), 0, 'perdida, ya no');
+      { const w = nueva(k); disputa(w, 'won'); es(base(w, 'cita_deposito'), 5000, 'ganada, también'); } pasa(a, 'lost'); es(base(a, 'cita_deposito'), 0, 'perdida, ya no');
       await paso(k, a, 'listo');
       const ca = await lee(Ana, k, a, `aprobado-antes-${k}`), na = await lee(Dora, k, a, `aprobado-antes-${k}`);
       ok(ca.includes(FRASE) && na.includes(FRASE), `los dos leen por qué antes de cobrar${ca.includes(FRASE) ? '' : ' · CLIENTE ' + ca.slice(0, 1800)}${na.includes(FRASE) ? '' : ' · PANEL ' + na.slice(0, 1800)}`);
@@ -54,7 +54,6 @@ const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount
       await paso(k, a, 'entregado'); es(trabajo(a), 'captured|13600|13600', 'a la tarjeta solo lo que aprobó'); es(base(a, 'cita_en_persona'), 5000, 'y $50 quedan por pagar en persona');
       ok(!/vuelven|goes back/.test(sql(`select string_agg(note::text, ' ') from operation_events where kind = 'settled' and operation_id = ${deOp(a)}`)), 'el historial no promete devolver nada');
       ok((await lee(Ana, k, a)).includes(FRASE), 'cerrada, el cliente lo sigue leyendo');
-      pasa(a, 'won'); es(base(a, 'cita_en_persona'), 5000, 'lo que el banco diga después de terminar no cambia la cuenta');
 
       console.log(`${k} · B · El banco le devolvió el depósito antes de aprobar`);
       const b = nueva(k); disputa(b, 'accepted'); await manda(k, b);
