@@ -1319,11 +1319,15 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ negocio });
   // Con un «no» claro del banco no sale ni se entrega (si solo no contesta, sí: el barrido lo cobra). Se pregunta antes de tomar los candados.
-  // Al mandar el peso también se pregunta: si la soltó y nadie lo había anotado, queda anotado y no se pide el OK por más sobre una tarjeta caída.
-  if (paso === "listo" || paso === "camino" || paso === "entregado" || paso === "mandar" || paso === "mas") {
+  if (paso === "listo" || paso === "camino" || paso === "entregado") {
     const v = (await db().query<{ id: string; como: "recoge" | "camino" | "envio" }>(`select id::text, case when mode = 'pickup' then 'recoge' when status_detail = 'camino' then 'camino' else 'envio' end as como from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
     const mu = v ? await retencionMuerta(v.id) : null;
-    if (v && mu?.muerta && paso !== "mandar" && paso !== "mas") { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+    if (v && mu?.muerta) { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+  }
+  // Al mandar el peso también se pregunta: si la soltó y nadie lo había anotado, queda anotado y no se pide el OK por más sobre una tarjeta caída.
+  if (paso === "mandar" || paso === "mas") {
+    const p = (await db().query<{ id: string }>(`select id::text from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
+    if (p) await retencionMuerta(p.id);
   }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {

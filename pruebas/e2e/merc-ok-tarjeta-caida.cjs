@@ -5,7 +5,8 @@
 // Uso: node pruebas/e2e/merc-ok-tarjeta-caida.cjs (la base de pruebas arriba; la app no hace falta).
 const { q, q1, lib, M, cancela, seguro, avisos, cuenta } = require('../lib/motores-dinero.cjs');
 const { ok, corre } = cuenta(), O = lib('otra-tarjeta'), MER = lib('mercado'), PC = lib('pedido-cancelar'), CD = lib('cobro-dicho');
-const pide = async () => { const x = await M.peso({ lb: 5 }); x.paso = (p) => MER.pasoMercado(x.b, x.num, p, x.du); x.id = (await q1(`select id::text as id from operations where number = $1`, [x.num])).id; return x; };
+const mios = [];
+const pide = async () => { const x = await M.peso({ lb: 5 }); x.paso = (p) => MER.pasoMercado(x.b, x.num, p, x.du); x.id = (await q1(`select id::text as id from operations where number = $1`, [x.num])).id; mios.push(x.id); return x; };
 const suelta = async (x) => cancela((await x.C.pagos())[0].pi), anota = (x) => q(`update payments set failure_code = 'canceled', updated_at = now() where operation_id = $1::bigint and kind = 'full'`, [x.id]);
 const cae = async (x) => { await suelta(x); await anota(x); };
 const vivo = async (x) => (await x.C.sims()).filter((s) => s.st === 'requires_capture').reduce((a, s) => a + s.monto, 0), capt = async (x) => (await x.C.sims()).reduce((a, s) => a + s.cap, 0);
@@ -65,4 +66,6 @@ corre(async () => {
   { const x = await pide(); await q(`update operations set details = details || '{"approved_at":"2026-12-25T12:00:00Z","approved_total":5000}'::jsonb where id = $1::bigint`, [x.id]);
     await q(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, held_at, simulated) select operation_id, user_id, business_id, city_id, 'extra', 1, 'card', stripe_payment_intent || '_x', 2800, 2800, 0, 'held', now(), true from payments where operation_id = $1::bigint`, [x.id]);
     const a = await CD.cobroDe(x.id); await anota(x); const b = await CD.cobroDe(x.id); ok(a.e === 'despues' && /\$50/.test(a.cliente.es) && b.e === 'nunca' && !/retenid/.test(b.cliente.es) && b.monto === '$22', 'con la primera caída y los $28 vivos no dice que siguen retenidos $50', { a, b }); }
+  // Nada queda esperando respuesta: el barrido de otra prueba no se los encuentra.
+  await q(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user' where id = any($1::bigint[]) and status = 'confirmed'`, [mios]);
 });
