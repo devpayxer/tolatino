@@ -159,7 +159,7 @@ const terminar = (n) => sql(`update operations set status = 'done', status_detai
   await m.goto(B + `/cita/${E.numero}/ayuda?de=compa`); await m.getByText('RESPUESTA DE TO’LATINO').first().waitFor(); ok(true, 'cliente: ve la respuesta de To’Latino');
   // ── 6. Admin › Transacciones › Citas ──
   await a.goto(B + '/admin/transacciones?tab=cita'); await a.getByText(`Cita ${E.numero} · Barbería El Primo`).first().waitFor();
-  ok(!!(await vis(a.getByText(/depósito \$10\.00 · VISA ·· 4242 DEVUELTO EN PARTE \$7\.00 · comisión \$0\.80/).first())), 'Transacciones › Citas: depósito, devuelto y comisión 8 %');
+  ok(!!(await vis(a.getByText(/depósito \$10\.00 · VISA ·· 4242 DEVUELTO EN PARTE \$7\.00 de \$10\.00 · comisión \$0\.80/).first())), 'Transacciones › Citas: depósito, devuelto y comisión 8 %');
   ok(!!(await vis(a.getByText('CITAS 90 D'))), 'KPI: citas 90 días');
   await a.screenshot({ path: OUT + 'e7-admin-tx.png', fullPage: true });
   // ── 7. Desktop del formulario y del estado ──

@@ -9,7 +9,7 @@
 const G = "equipoUnaSolaPuerta";
 export const NOMBRE = G;
 const L = "apps/web/lib/", A = "apps/web/app/", MIG = "packages/db/migrations/";
-const ESCRIBEN = [`${L}negocio-cambios.ts`, `${A}admin/acciones-negocios.ts`, `${A}admin/acciones-colas.ts`, `${A}(app)/publica/acciones.ts`, `${A}panel/acciones-equipo.ts`, `${L}admin-negocios.ts`];
+const ESCRIBEN = [`${L}negocio-cambios.ts`, `${A}admin/acciones-negocios.ts`, `${A}admin/acciones-colas.ts`, `${A}(app)/publica/acciones.ts`, `${A}panel/acciones-equipo.ts`, `${L}equipo-salida.ts`, `${L}admin-negocios.ts`];
 // La puerta de un evento tiene su propia regla (portero o equipo): la lleva su carril.
 const PUERTA = [`${L}puerta.ts`, `${A}api/puerta/vivo/route.ts`];
 const CASA = {

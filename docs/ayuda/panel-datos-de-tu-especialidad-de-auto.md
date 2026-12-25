@@ -11,7 +11,7 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 - **Tipos de vehículo.** Qué tipos recibes.
 - **Marcas que atiendes.** Las mismas marcas que el cliente elige en Mi vehículo. Sin marcas marcadas, atiendes todas.
 - **Garantía del trabajo.** Se pone arriba, en **GARANTÍA DEL TRABAJO**; esta sección te lo recuerda.
-- **LO QUE DECLARAS.** Si tu especialidad las pide: la **certificación ASE**, el **inspector autorizado** y **trabaja con seguros**. Las enciendes tú y quedan como **declaradas**: declararlo no lo marca como verificado y no sale en tu página. La etiqueta sale cuando To'Latino la verifica.
+- **LO QUE DECLARAS.** Si tu especialidad las pide: la **certificación ASE**, el **inspector autorizado** y **trabaja con seguros**. Las enciendes tú y quedan como **declaradas**: declararlo no lo marca como verificado y no sale en tu página. La etiqueta sale cuando To'Latino la verifica. La de **inspector autorizado** además hace falta para vender la **inspección del estado** y la de **emisiones**: sin ella verificada, esos servicios no salen en tu página ni se reservan. En **Tus licencias** ves cómo va y la declaras ahí mismo; al quedar verificada salen solos. Si tu estado no tiene programa de inspección, no se pide. Tus citas ya hechas siguen, y si cambias a una ciudad de otro estado la etiqueta se comprueba otra vez.
 
 ## Cómo se usa
 1. Entra a Panel › Lo que vendes › Tu herramienta.
@@ -30,8 +30,8 @@ Cada especialidad de Auto pide unos datos propios, y aquí solo ves los que pide
 
 ## Preguntas frecuentes
 **¿Dónde pongo mi horario?** En tu horario normal del panel; esta sección es de datos de la especialidad.
-**¿Cómo agrego la etiqueta ASE?** Enciéndela en **LO QUE DECLARAS**. To'Latino la revisa; hasta que la verifique dice «Declarado por ti, sin verificar».
-**¿Puedo apagar una etiqueta verificada?** Apagar lo que declaraste no quita la verificación; pídeselo a To'Latino.
+**¿Cómo agrego la etiqueta ASE?** Enciéndela en **LO QUE DECLARAS**. To'Latino la revisa; hasta que la verifique dice «Declarado por ti, sin verificar». Te avisamos cuando la verifica y también si la quita.
+**¿Puedo apagar una etiqueta verificada?** Apagar lo que declaraste no quita la verificación; pídeselo a To'Latino. La de **inspector autorizado** es distinta: si la apagas, o si dejas de ofrecer la inspección (ni la especialidad ni un servicio), se quita, tu inspección deja de salir y al volver a declararla la comprobamos otra vez.
 **¿Por qué no veo «Vendes piezas»?** Solo sale si una de tus especialidades lo pide.
 
 ## English
@@ -45,7 +45,7 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 - **Vehicle types.** Which types you take.
 - **Makes you work on.** The same makes customers pick in My vehicle. With none marked, you work on all.
 - **Work warranty.** Set above, in **WORK WARRANTY**; this section reminds you.
-- **WHAT YOU DECLARE.** If your specialty asks for them: **ASE certification**, **authorized inspector** and **works with insurance**. You turn them on and they stay **declared**: declaring does not mark them as verified and they do not show on your page. The tag shows once To'Latino verifies it.
+- **WHAT YOU DECLARE.** If your specialty asks for them: **ASE certification**, **authorized inspector** and **works with insurance**. You turn them on and they stay **declared**: declaring does not mark them as verified and they do not show on your page. The tag shows once To'Latino verifies it. The **authorized inspector** one is also needed to sell the **state inspection** and the **emissions test**: until it is verified, those services do not show on your page or get booked. **Your licenses** shows how it is going and lets you declare it right there; once verified they show on their own. If your state has no inspection program, it is not needed. Existing bookings stay, and if you move to a city in another state the label is checked again.
 
 ### How to use it
 1. Go to Panel › What you sell › Your tool.
@@ -64,6 +64,6 @@ Each Auto specialty asks for some details of its own, and here you only see the 
 
 ### FAQ
 **Where do I set my hours?** In your regular hours in the panel; this section is for specialty details.
-**How do I add the ASE tag?** Turn it on under **WHAT YOU DECLARE**. To'Latino reviews it; until verified it says “Declared by you, not verified”.
-**Can I turn off a verified tag?** Turning off what you declared does not remove the verification; ask To'Latino.
+**How do I add the ASE tag?** Turn it on under **WHAT YOU DECLARE**. To'Latino reviews it; until verified it says “Declared by you, not verified”. We let you know when it is verified and also if it is removed.
+**Can I turn off a verified tag?** Turning off what you declared does not remove the verification; ask To'Latino. The **authorized inspector** one is different: if you turn it off, or stop offering inspections (neither the specialty nor a service), it is removed, your inspection stops showing, and when you declare it again we check it again.
 **Why do I not see “You sell parts”?** It only shows if one of your specialties asks for it.

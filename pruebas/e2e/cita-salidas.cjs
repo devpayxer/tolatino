@@ -69,7 +69,7 @@ async function publicar(br) {
     CLI = sql(`select id from users where phone = '+1${telC}'`); if (!CLI) CLI = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${telC}', now(), 'Ana', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`update users set first_name = 'Ana', last_name = 'Prueba', home_city_id = coalesce(home_city_id, 'hzl') where id = '${CLI}'`);
     const QUE = idDe('citaAccion', 'cita/[num]/acciones'), PASO = idDe('citaResponder', 'acciones-citas');
-    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id;
+    H = await publicar(br); await H.p.goto(B + `/panel/${H.id}/hoy`); const h = H.id; require('../lib/negocio-nuevo.cjs').abiertoTodoElDia(h); // la hora del día no decide esta prueba
     const zp = await (await br.newContext(TEL)).newPage(); await entrar(zp, '5705550166'); await zp.goto(B + `/panel/${BAR}/hoy`);
     const yo = (num, que, x) => accion(c, QUE, [num, que, x ?? null, 999999]), neg = (num, p) => accion(H.p, PASO, [h, num, p, null, null]), bar = (num, p) => accion(zp, PASO, [BAR, num, p, null, null]);
     const bien = (r, m) => { if (r?.ok !== true) throw new Error(`${m}: ${JSON.stringify(r)}`); };
@@ -178,9 +178,12 @@ async function publicar(br) {
 
     console.log('9 · El recordatorio de la hora nueva');
     // ESPERA-FIJA: los recordatorios corren a lo sumo una vez por minuto por proceso.
+    const h3 = cita(h, 'hogar', 180); // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad
     const barre = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((x) => x.status);
-    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = op(m1, `details ? 'rec24'`) === 't'; if (!sale) await c.waitForTimeout(4500); }
+    let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = [m1, h3].every((n) => op(n, `details ? 'rec24'`) === 't'); if (!sale) await c.waitForTimeout(4500); }
     ok(sale && avisos(m1, 'cita_rec') === 1, 'el recordatorio sale otra vez, para la hora nueva');
+    const dice = (num) => sql(`select n.body like '%es ' || case when (o.scheduled_at at time zone '${TZ}')::date = (now() at time zone '${TZ}')::date then 'hoy' else 'mañana' end || ' a las%' from notifications n join operations o on o.number = n.ref_id where n.tpl = 'cita_rec' and o.number = '${num}'`);
+    ok(dice(h3) === 't' && dice(m1) === 't', 'dice «hoy» si es hoy y «mañana» si es mañana, en el día de su ciudad');
   } finally {
     if (PLAN) sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where operation_id = (select id from operations where number = '${PLAN}')`);
     if (PLAN) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where details->>'plan' = '${PLAN}' or number = '${PLAN}'`);

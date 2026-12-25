@@ -27,6 +27,16 @@ export const siNoDe = (s: { k: string; a: Attrs | null; gratis?: boolean }, visi
 export const gratisSiL = (auto: boolean, siNo: number, E2: (es: string, en: string) => string): string => auto
   ? E2(`Gratis si apruebas el arreglo; si no, el diagnóstico cuesta ${money(siNo)}.`, `Free if you approve the repair; otherwise the diagnosis costs ${money(siNo)}.`)
   : E2(`Gratis si apruebas el arreglo; si no, la visita cuesta ${money(siNo)}.`, `Free if you approve the work; otherwise the visit costs ${money(siNo)}.`);
+/* 24 dic (HGR-40, sobre la decisión DS) · Cómo se dice una visita que cuesta $0, igual en la ficha, la reserva, el presupuesto, la cita y el panel. «Gratis» es solo lo que el negocio marcó
+   (items.is_free), que va sin depósito. A $0 sin esa marca es «Sin cargo de visita» y, si lleva depósito, se dice cuánto y que vuelve. `dep` es el que se cobra (depositoDe), nunca otra cuenta;
+   `siNo`, lo que se paga si no aprueba nada (siNoDe): eso es gratis solo con el arreglo. corto = el precio; largo = la frase entera. Guardián gratisSinDeposito. */
+export function visitaCero(v: { gratis?: boolean; dep?: number; siNo?: number }, es: unknown): { corto: string; largo: string; gratis: boolean } {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), dep = v.dep ?? 0;
+  if (v.siNo) { const t = E2("Gratis con el arreglo", "Free with the repair"); return { corto: t, largo: dep ? `${t} · ${E2(`depósito de ${money(dep)}`, `${money(dep)} deposit`)}` : t, gratis: false }; }
+  if (v.gratis && !dep) { const t = E2("Gratis", "Free"); return { corto: t, largo: t, gratis: true }; }
+  const corto = E2("Sin cargo de visita", "No visit charge");
+  return { corto, largo: dep ? `${corto} · ${E2(`depósito de ${money(dep)}, vuelve si no apruebas nada`, `${money(dep)} deposit, refunded if you approve nothing`)}` : corto, gratis: false };
+}
 const UNIT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { pie2: E2("pie²", "sq ft"), cuarto: E2("cuarto", "room"), salida: E2("salida", "vent") }; };
 /* Las unidades de «por medida» como van junto al precio («$6/pie²», «$450/cuadro»), en el orden en que se ofrecen: la ficha y el editor del panel. */
 export type Medida = (typeof HOGAR.unidades)[number];
@@ -42,11 +52,11 @@ export function precioL(s: Pick<S, "k" | "cents" | "a"> & { gratis?: boolean }, 
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y), a = s.a ?? {};
   if (s.k === "cotiza") return E2("Se cotiza", "Quoted");
   if (s.k === "lav" && a.sz) return `${E2("Desde ", "From ")}${money(a.sz[0])}`;
-  if (s.gratis) return E2("Gratis", "Free");
+  if (s.gratis) return visitaCero({ gratis: true }, es).corto;
   if (s.k === "hora") return `${money(s.cents)}/h`;
   if (s.k === "area") return `${money(s.cents)}${medidaDe(a.u) ? `/${unidadL(es)[medidaDe(a.u)!]}` : ""}`;
   if (s.k === "plan") return `${money(s.cents)}${{ mes: E2("/mes", "/mo"), temp: E2("/temporada", "/season"), semana: "", quincena: "", nevada: "" }[a.fr ?? "mes"]}`;
-  if (!s.cents) return E2("Gratis", "Free");
+  if (!s.cents) return visitaCero({ siNo: siNoDe({ k: s.k, a }, 0) }, es).corto;
   return `${s.k === "desde" ? E2("Desde ", "From ") : ""}${money(s.cents)}`;
 }
 export const cuandoL = (s: Pick<S, "dur" | "a">, es: boolean) => { const d = s.a?.days, E2 = (x: string, y: string) => dosIdiomas(es, x, y); if (d) return d[0] === d[1] ? `${d[0]}${d[0] === 1 ? E2(" día", " day") : E2(" días", " days")}` : `${d[0]}–${d[1]}${E2(" días", " days")}`; const m = s.dur ?? 0; return m ? (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`) : ""; };
@@ -196,3 +206,40 @@ export function desdeDe(s: Pick<S, "k" | "cents" | "a"> & ConOpc): number | null
 }
 /* 23 dic · Lo cotizado, como se dice en la reserva y en la cita: «$300–$400», o «$300» si es uno solo. */
 export const rangoCot = (lo: number, hi: number): string => (hi > lo ? `${usd(lo)}–${usd(hi)}` : usd(lo));
+
+/* 24 dic (Seguridad · S-107) · Cuánto vale una cita de Auto u Hogar: UNA cuenta para la ficha, el Booking y lo que guarda el servidor (lib/visitas.ts). Con la cotización de ese servicio
+   manda lo cotizado, no el precio de lista: un solo precio es el total; un rango, o «hay que verlo», queda abierto y el total es desde cuánto. Sin cotización, «desde» y «se cotiza» también
+   quedan abiertos. Los extras y las opciones con precio que elige la persona se suman en los dos lados, como en cualquier reserva; si la opción va por unidad (por llanta, por pie²), lo que
+   suma no se sabe todavía y el precio queda abierto. El diagnóstico, la visita y la visita de un presupuesto (conVisitaCot) cuestan lo suyo.
+   Comparado (regla 4): Uber (el precio que se enseña es el que se cobra, salvo que cambie el viaje) y RepairPal (un rango se dice como rango, y pasar de él no se da por hecho). */
+export type Cotizado = { lo: number; hi: number; ver?: boolean };
+export type ValeCita = { total: number; hasta: number | null; abierto: boolean; cot: boolean };
+export function valeCita(s: { k: string; visita?: number | null; a?: { rng?: unknown } | null }, lista: number, extras: number, cot: Cotizado | null | undefined, ops: readonly number[] = []): ValeCita {
+  if (s.visita != null || seDescuenta(s.k)) return { total: lista, hasta: null, abierto: false, cot: false };
+  if (cot && cot.lo > 0) {
+    const op = ops.reduce((t, p) => t + p, 0), falta = op !== 0 && (unidadDe(s as Pick<S, "k" | "a">) !== null || cot.lo + op <= 0), mas = extras + (falta ? 0 : op);
+    return { total: cot.lo + mas, hasta: cot.hi > cot.lo && !falta ? cot.hi + mas : null, abierto: cot.hi > cot.lo || cot.ver === true || falta, cot: true };
+  }
+  const r = s.k === "cotiza" && Array.isArray(s.a?.rng) ? s.a.rng.map(Number) : [], mas = (r[1] ?? 0) - (r[0] ?? 0);
+  return { total: lista, hasta: mas > 0 && lista > 0 ? lista + mas : null, abierto: s.k === "desde" || s.k === "cotiza", cot: false };
+}
+/* Lo que se le pasa a depositoDe: con precio cotizado o abierto, el depósito no pasa de lo que se sabe que va a pagar. */
+export const paraDeposito = <S extends { visita?: number | null }>(s: S, v: ValeCita): S & { visita?: number } => ((v.cot || v.abierto) && v.total > 0 ? { ...s, visita: v.total } : s) as S & { visita?: number };
+/* Con lo cotizado por el trabajo no se pregunta cuántas (llantas, ejes, sensores): el precio es del trabajo entero, y la cita no guarda una cantidad que nadie dijo. */
+export const sinContar = (u: Unidad | null, cot: boolean): Unidad | null => (cot && !puedeNoSaber(u) ? null : u);
+/* Cómo se cobra ESTA cita (details.k, lo que leen el estimado y «Empezar»): un solo precio contestado es un precio cerrado, y lo que falte se suma con «Algo más»; con el precio abierto, una
+   forma que pide el estimado, y el estimado lo reemplaza, aunque el servicio haya cambiado de forma después de cotizarlo. */
+const CON_ESTIMADO: Record<string, readonly string[]> = { auto: ["cotiza", "desde"], hogar: ["area", "hora"] };
+export const kDeCita = (rubro: string, k: string, v: ValeCita | null): string => (!v ? k : v.abierto ? (CON_ESTIMADO[rubro]?.includes(k) === false ? CON_ESTIMADO[rubro]![0]! : k) : v.cot ? "fijo" : k);
+/* La cita guardada: details.desde = su precio sigue abierto; details.hasta = el tope del rango (sin él, solo se sabe desde cuánto). Todos leen por aquí. */
+export type PrecioCita = { desde: boolean; hasta: number | null };
+export const precioDe = (det: unknown): PrecioCita => { const d = (det && typeof det === "object" ? det : {}) as { desde?: unknown; hasta?: unknown }, desde = d.desde === true;
+  return { desde, hasta: desde && typeof d.hasta === "number" && Number.isInteger(d.hasta) && d.hasta > 0 ? d.hasta : null }; };
+/* Una sola cita, con su estimado ya leído (la del cliente y la del panel): lo mismo que CITA_DESDE, CITA_HASTA y CITA_APROBADO (lib/cita-precio.ts). Solo uno contestado cierra el precio. */
+export const precioVivo = (total: number, det: unknown, est: { estimado: { st: string } | null; extras: readonly unknown[]; dinero: { final: number } } | null | undefined, cerrada: boolean): PrecioCita & { total: number } =>
+  est && (est.estimado?.st === "answered" || est.extras.length) ? { total: cerrada ? total : est.dinero.final, desde: false, hasta: null } : { total, ...precioDe(det) };
+/* «$600–$800», «Desde $165», «Se cotiza» (sin ningún número) o «$200». */
+export const precioCitaL = (total: number, p: { desde?: boolean; hasta?: number | null }, es: unknown): string =>
+  p.desde && total <= 0 ? dosIdiomas(es, "Se cotiza", "Quoted") : p.desde && p.hasta != null ? rangoCot(total, p.hasta) : `${p.desde ? dosIdiomas(es, "Desde ", "From ") : ""}${usd(total)}`;
+/* Sin un precio que cerrar: no se supo la medida, o el precio sigue abierto. No se termina sin que el cliente apruebe uno (lib/citas-flujo.ts). En Belleza, lo pone el negocio al cerrar. */
+export const sinPrecio = (det: unknown): boolean => sinMedida(det) || (precioDe(det).desde && ["auto", "hogar"].includes(String((det as { rubro?: unknown }).rubro)));

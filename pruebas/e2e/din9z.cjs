@@ -338,9 +338,9 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
       await entrarComo(pa, UA.tel); await pa.goto(B + `/apartado/${AN}`);
       await pa.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
       await pa.getByRole('button', { name: 'Sí, cancelar' }).first().click();
-      const notaA = "Listo. La retención no se pudo soltar: ya se habían cobrado $30 en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo.";
+      const notaA = 'Te devolvimos $30 a tu tarjeta'; // S-82 · lo ya cobrado de un apartado cancelado se devuelve solo
       await pa.getByText(notaA).first().waitFor({ timeout: 20000 });
-      ok(!/todavía no se soltó de tu tarjeta: la seguimos/.test(await texto(pa)) && pagoN(AN) === 'captured|3000', `${AN} «Cancelar»: «${notaA}» (${pagoN(AN)})`);
+      ok(!/todavía no se soltó de tu tarjeta: la seguimos/.test(await texto(pa)) && pagoN(AN) === 'refunded|3000', `${AN} «Cancelar»: «${notaA}» (${pagoN(AN)})`);
       await pa.screenshot({ path: `${ENT.S}/cap/d9z-apartado-cobrada-m.png` });
       await pa.context().close();
     } finally { await b.close(); }

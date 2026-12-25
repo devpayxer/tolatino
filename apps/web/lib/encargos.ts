@@ -1,9 +1,11 @@
 import "server-only";
-import { NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
+import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
-import { anotarDevolucionPago, devDeLaLlave, devolverAlCancelar, ejecutarDevolucionPago, soltarRetencion } from "./cobros";
+import { devDeLaLlave } from "./cobros";
+import { dicho, saldar } from "./devolucion-sola";
+import { deber, RESUELTA_SQL, tomarCobros, yaLaResolvio } from "./salida-tienda";
 import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
@@ -289,9 +291,8 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [id, motivo ? motivo.slice(0, 40) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'user', $2::uuid)`, [id, userId]);
     await cajasVuelven(c, id);
-    // Lo ya cobrado: la devolución COMPLETA queda anotada aquí mismo. Si no se puede anotar (otra devolución en camino), devolverEncargo alerta y el barrido sigue.
-    const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, por: "policy", actorId: userId, motivo: MOTIVO.es, idem: `ccx-${id}`, nadieMira: true });
+    // Todo vuelve, retenido o cobrado: la deuda queda escrita aquí mismo.
+    await deber(c, { opId: id, idem: `ccx-${id}`, motivo: MOTIVO, por: "policy", actorId: userId });
     return { ok: true, opId: id, aceptado: o.confirmado };
   });
   if (!r.ok) return r;
@@ -308,8 +309,9 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
     await tomarCobro(c, x.numero);
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.business_id = $2 and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [x.numero, x.negocio])).rows[0]?.id;
     if (!id) return NO_ES;
-    const o = (await c.query<{ uid: string | null; status: string; por: string | null }>(`select status, cancelled_by as por, user_id::text as uid from operations where id = $1::bigint`, [id])).rows[0]!;
-    if (o.status === "cancelled" && o.por === por) return { ok: true, ya: true, opId: id };
+    const o = (await c.query<{ uid: string | null; status: string; por: string | null; motivo: string | null }>(`select status, cancelled_by as por, cancel_reason as motivo, user_id::text as uid from operations where id = $1::bigint`, [id])).rows[0]!;
+    // Lo que salió y no se entregó, o nadie recogió, se cerró con su propia cuenta: esto no es su segundo toque.
+    if (o.status === "cancelled" && o.por === por && !esNoEntrega(o.motivo) && o.motivo !== "no_recogido") return { ok: true, ya: true, opId: id };
     if (o.status === "pending") return no("Este encargo todavía no está aceptado: contesta que no puedes.", "This special order is not accepted yet: answer that you cannot.");
     if (o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
     if (x.equipo) {
@@ -321,38 +323,31 @@ export async function cancelarEncargoNegocio(x: { negocio: string; numero: strin
       details = case when $3::text is null then details else details || jsonb_build_object('cxEq', jsonb_build_object('m', $3::text, 't', $4::text)) end, updated_at = now() where id = $1::bigint`, [id, por, x.equipo?.m ?? null, x.equipo?.t ?? null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'cancelled', $3, $2::uuid, $4::jsonb)`, [id, x.actorId, por, x.equipo ? JSON.stringify(x.equipo.nota) : null]);
     await cajasVuelven(c, id);
-    const pg = await porDevolver(c, id);
-    if (pg && pg.falta > 0) await anotarDevolucionPago(c, { paymentId: pg.pid, centavos: pg.falta, ...(!x.equipo ? { por: "business" as const, motivo: `El negocio canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }
-      : { por: "admin" as const, motivo: `El equipo de To'Latino canceló el encargo: ${x.motivo}`.slice(0, 200), idem: `ccx-${id}` }), actorId: x.actorId, nadieMira: true });
+    await deber(c, { opId: id, idem: `ccx-${id}`, motivo: { es: `${x.equipo ? "El equipo de To'Latino" : "El negocio"} canceló el encargo: ${x.motivo}`.slice(0, 200), en: x.equipo ? "The To'Latino team cancelled the special order" : "The business cancelled the special order" }, por: x.equipo ? "policy" : "business", actorId: x.actorId });
     await x.alGuardar?.(c);
     return { ok: true, opId: id };
   });
   return r.ok ? { ...r, devolucion: await devolverEncargo(r.opId, x.actorId) } : r;
 }
 
-/* El dinero de un encargo que ya no va: lo retenido se suelta; lo cobrado se devuelve completo, una vez, con la llave ccx-<op>. Si al soltar resulta que la
-   captura ya había pasado, también se devuelve todo. */
+/* El dinero de un encargo que ya no va: lo retenido se suelta y lo cobrado vuelve completo, una vez, con la llave ccx-<op> (S-82: una deuda, lib/devolucion-sola.ts). Quien lo cerró ya la dejó
+   escrita en su transacción; si cierra otro (un pedido de comida), se escribe aquí. Solo con el encargo cerrado. Quien avisa llama después a encargoDicho. */
 export async function devolverEncargo(opId: string, actorId: string | null): Promise<DevCancelar> {
-  const leer = async () => (await qAcceso<{ pid: string; st: string; amt: number; ref: number }>({ sistema: "encargos" },
-    `select id::text as pid, status as st, amount_cents as amt, refunded_cents as ref from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
-  let y = await leer();
-  if (!y) return { e: "nada", monto: 0 };
-  if (y.st === "held") {
-    const s = await soltarRetencion(opId, SOLTAR);
-    if (s.e === "retenida") return { e: "retenida", monto: s.monto };
-    y = (await leer())!;
-  }
-  if (y.st === "released") return { e: "liberada", monto: y.amt };
-  if (!["captured", "partially_refunded", "refunded"].includes(y.st)) return { e: "nada", monto: 0 };
   const llave = `ccx-${opId}`;
-  const pend = (await db().query<{ id: string }>(`select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending' and manual_at is null`, [y.pid, llave])).rows[0];
-  if (pend) await ejecutarDevolucionPago(pend.id, { nadieMira: true });
-  const d = (await devDeLaLlave(y.pid, llave)) ?? (await devolverAlCancelar({ id: opId, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId, motivo: MOTIVO.es, idem: llave, por: "policy" }));
+  await tx(async (c) => {
+    await tomarCobros(c, opId);
+    if (!(await yaLaResolvio(c, llave)) && (await c.query(`select 1 from operations where id = $1::bigint and status in ('cancelled', 'declined', 'expired') for no key update`, [opId])).rowCount) await deber(c, { opId, idem: llave, motivo: SOLTAR, por: "policy", actorId });
+  });
+  const L = await saldar(llave);
+  const y = (await qAcceso<{ pid: string; st: string; amt: number }>({ sistema: "encargos" }, `select id::text as pid, status as st, amount_cents as amt from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [opId])).rows[0];
+  const d: DevCancelar = L[0] ?? (y?.st === "released" ? { e: "liberada", monto: y.amt } : y?.st === "refunded" ? (await devDeLaLlave(y.pid, llave)) ?? { e: "hecha", monto: 0 } : { e: "nada", monto: 0 });
   // La alerta «resultó cobrada» (soltarRetencion, la ponga quien la ponga) pide mirarlo a mano: con la devolución hecha ya no hace falta.
-  if (d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
+  if (y && d.e === "hecha") await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrada:${y.pid}`,
     { es: "Cerrada sola: era un encargo cancelado y se devolvió completo.", en: "Closed by itself: it was a cancelled special order and it was fully refunded." }).catch(() => false);
   return d;
 }
+/* Las dos partes ya saben qué pasó con el dinero (lib/encargos-ciclo.ts): el barrido no lo repite. */
+export const encargoDicho = (opId: string): Promise<boolean> => dicho(`ccx-${opId}`);
 
 /* El barrido (lib/barrido.ts, cada minuto): un encargo que ya no va (cancelado, rechazado o vencido) y quedó cobrado sin su devolución: la captura iba en
    camino cuando se canceló. Solo encargos; una vez (la llave ccx-<op>; la del negocio, pcx-<op>, también cuenta). Con una disputa abierta no se toca.
@@ -363,8 +358,9 @@ export async function barrerEncargosSinDevolver(): Promise<number> {
        join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') and p.refunded_cents < p.amount_cents
       where e.fecha > (now() - interval '60 days')::date and o.status in ('cancelled', 'declined', 'expired') and o.updated_at < now() - interval '2 minutes'
         and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) in ('ccx-' || o.id, 'pcx-' || o.id)))
-        and not exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done')
-        and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
+        and not ${RESUELTA_SQL("'ccx-' || o.id")}
+        and not exists (select 1 from refund_dues d where d.operation_id = o.id)
+        and cobro_queda(p.id) > 0
         and coalesce(o.cancel_reason, '') not in ${NO_ENTREGA_SQL}
         and (o.mayoreo or coalesce(o.cancel_reason, '') <> 'no_recogido') -- S-89 · se preparó y nadie lo recogió; en mayoreo las cajas vuelven y el dinero también
       order by o.updated_at, o.id limit 50`)).rows;

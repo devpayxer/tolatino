@@ -8,6 +8,7 @@
    7g · El copiloto (Super Admin.dc.html, la ficha `ticket` de Colas): «Sugerir respuesta con El Compa» / «Otro borrador con El Compa» → la nota
    «EL COMPA · {resumen} Siguiente paso: …» («(sin IA: borrador de reglas)» si no hubo IA) y el borrador en el campo RESPUESTA; «Revísalo antes de
    enviar: sale con tu nombre.». Nada se envía solo: sale con «Enviar», como siempre. Sin copiloto (apagado o al tope), la ficha es la de siempre. */
+import { precioCitaL } from "@/lib/oficios-texto";
 import { direccionDe } from "@/app/_buscar/ir";
 import { conRedAdm } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
@@ -220,7 +221,7 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     const ctx = [
       { icon: "users", title: k.persona.nombre, sub: `${k.persona.tel} · ${k.persona.ciudad ?? E2("Sin ciudad", "No city")} · ${k.persona.lang === "en" ? E2("inglés", "English") : E2("español", "Spanish")} · ${k.persona.casos} ${k.persona.casos === 1 ? E2("caso", "case") : E2("casos", "cases")}${k.persona.estado !== "active" ? ` · ${E2("cuenta", "account")} ${k.persona.estado}` : ""}`, chevron: puede.usr, onClick: puede.usr ? () => router.push(`/admin/usuarios/${k.persona.id}`) : undefined },
       ...(k.negocio ? [{ icon: "store", title: k.negocio.name, sub: E2("Lo abrió desde el panel del negocio", "Opened from the business panel"), chevron: puede.neg, onClick: puede.neg ? () => router.push(`/admin/negocios/${k.negocio!.id}`) : undefined }] : []),
-      ...(k.op ? [{ icon: "bag", title: `${kind[k.op.kind] ?? E2("Operación", "Transaction")} ${/^\d/.test(k.op.num) ? "#" : ""}${k.op.num} · ${k.op.biz}`, sub: `${money(k.op.total)} · ${opst[k.op.status] ?? k.op.status}` }] : []),
+      ...(k.op ? [{ icon: "bag", title: `${kind[k.op.kind] ?? E2("Operación", "Transaction")} ${/^\d/.test(k.op.num) ? "#" : ""}${k.op.num} · ${k.op.biz}`, sub: `${k.op.desde ? precioCitaL(k.op.total, k.op, !en) : money(k.op.total)} · ${opst[k.op.status] ?? k.op.status}` }] : []),
       ...(k.ayuda ? [{ icon: "help", title: `${E2("Ayuda", "Help request")} ${k.ayuda.num}`, sub: `${k.ayuda.status === "escalated" ? E2("En la cola de ayudas", "In the help queue") : k.ayuda.status} · ${k.ayuda.opnum}`, chevron: true, onClick: () => router.push("/admin/colas?cola=sop") }] : []),
       { icon: "phone", title: k.device ? `${k.device} · ${k.version ?? "web"}` : E2("Dispositivo sin datos", "No device data"), sub: E2("DISPOSITIVO Y VERSIÓN", "DEVICE AND VERSION") },
     ];
@@ -230,11 +231,14 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       m: `${m.internal ? E2("NOTA INTERNA · ", "INTERNAL NOTE · ") : m.sender === "system" ? E2("SISTEMA · ", "SYSTEM · ") : ""}${(m.quien ?? (m.sender === "user" ? k.persona.nombre : "To'Latino")).toUpperCase()}${m.macro ? " · MACRO" : ""} · ${hc(m.at).toUpperCase()}`,
     })).filter((x) => x.t);
     const fotos = k.msjs.filter((m) => m.foto && !m.oculto);
-    const pago = k.pago, queda = pago ? pago.amount - pago.devuelto : 0, topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
+    const pago = k.pago, queda = pago && !pago.disputa ? pago.queda : 0, /* S-98 · en disputa, nada; el banco ya cuenta */ topeQueda = k.tope == null ? null : Math.max(0, k.tope - k.devueltoCaso);
     const out: ReactNode[] = [<PanelBloques key="h" bloques={B} />, ...notas, <PanelBloques key="kv" bloques={[kv, { type: "group", k: E2("CONTEXTO", "CONTEXT") }]} />, <A.AdminList key="ctx" rows={ctx} />, ...(k.alergia ? [<PanelBloques key="alergia" bloques={alergiaEquipo(!en, k.alergia)} />] : [])];
     if (pago) out.push(<PanelBloques key="pago" bloques={[{ type: "group", k: E2("LO PAGADO EN LA APP", "PAID IN THE APP") }, { type: "kv", cols: 2, items: [
       { k: E2("COBRADO", "CHARGED"), v: money(pago.amount) }, { k: E2("YA DEVUELTO", "ALREADY REFUNDED"), v: money(pago.devuelto) }, { k: E2("TARJETA", "CARD"), v: pago.tarjeta ?? "—" },
       { k: E2("TU TOPE EN ESTE CASO", "YOUR CAP ON THIS CASE"), v: k.tope == null ? E2(`Hasta lo cobrado (${money(queda)})`, `Up to the amount charged (${money(queda)})`) : k.tope === 0 ? E2("Tu rol no devuelve", "Your role doesn’t refund") : E2(`${money(topeQueda ?? 0)} de ${money(k.tope)}`, `${money(topeQueda ?? 0)} of ${money(k.tope)}`) }] }]} />);
+    if (pago && (pago.disputa || pago.banco > 0 || pago.parte)) out.push(<A.AdminNote key="banco" tone="warn" icon="warning">{pago.disputa ? E2("El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre. Está en Colas › Disputas con el banco.", "The bank has a dispute on this charge: nothing is refunded until it closes. It is in Queues › Bank disputes.")
+      : pago.parte ? E2(`El banco tiene una disputa de uno de los cobros de esta cita: ese no se devuelve hasta que la cierre. De los demás queda por devolver: ${money(queda)}.`, `The bank has a dispute on one of this booking’s charges: that one is not refunded until it closes. Left to refund from the others: ${money(queda)}.`)
+      : E2(`El banco ya le devolvió ${money(pago.banco)} de este cobro a quien pagó. Queda por devolver: ${money(queda)}.`, `The bank already returned ${money(pago.banco)} of this charge to the payer. Left to refund: ${money(queda)}.`)}</A.AdminNote>);
     if (k.devoluciones.length) out.push(<A.AdminList key="dev" rows={k.devoluciones.map((d) => ({ icon: "card", title: `${money(d.monto)} · ${d.status === "done" ? E2("devuelto", "refunded") : d.status === "failed" ? E2("no se pudo", "failed") : E2("en camino", "on its way")}`, sub: `${d.quien ?? E2("Equipo", "Team")}${d.rol ? ` (${d.rol})` : ""} · ${fe(d.at)}` }))} />);
     // 8f · «Reportar un problema»: el registro técnico que mandó el teléfono al tocar «Enviar» (familias de pantalla, errores, señal; tapado).
     if (k.registro) out.push(<PanelBloques key="reg" bloques={[{ type: "group", k: E2("REGISTRO DE LA APP · LO QUE MANDÓ EL TELÉFONO", "APP LOG · WHAT THE PHONE SENT") },

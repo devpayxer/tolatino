@@ -41,6 +41,8 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
     console.log('grúa · buscando, en camino, cancela el negocio');
     const E = await X.pedir('auto'); const C = await X.tomada(A.a, E);
     await ver('cl', '01-cita-en-camino', `/cita/${C}`, ['va en camino', 'Llega cerca de las', 'puedes buscar a otro', '911'], ['is on the way', 'you can find someone else', '911'], ['Llega dentro de tu franja']);
+    { const hm = (m) => { const h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; }, w = +sql(`select details->>'win' from operations where number = '${C}'`); // AUT-74
+      await ver('cl', '01b-cita-ventana', `/cita/${C}`, [`– ${hm(w)}`], [`– ${hm(w)}`]); }
     await ver('cl', '02-solicitud-tomada', `/pre/${E}`, ['Llega cerca de las', 'Ver en camino', '911'], ['Arrives around', 'See it on the way', '911']);
     await ver('eq', '03-panel-prometiste', panel(A.a, `cita:${C}`), ['Prometiste llegar cerca de las', 'Marca «Llegué»'], ['You promised to arrive around', 'I arrived']);
     await eqm.goto(B + panel(A.a, `cita:${C}`), { waitUntil: 'load' }); await eqm.getByRole('button', { name: 'Cancelar cita' }).first().click(); await eqm.waitForTimeout(700);
@@ -112,6 +114,8 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
           ok(!falta.length && !t.includes(H.secreto.toLowerCase()) && !t.includes(H.calle.toLowerCase()), `19-admin (${disp}, ${l})${falta.length ? ` · falta: ${falta.join(' | ')}` : ' · sin dirección ni cómo entrar'}`); }
       }
       sql(`update users set lang = 'es' where id = '${AU}'`);
+      const visto = await pide(ad); sql(`update request_targets set fell_at = fell_at - interval '8 days' where reply_photo::text = '${foto.split('/').pop()}'`); const luego = await pide(ad);
+      sql(`update request_targets set fell_at = fell_at + interval '8 days' where reply_photo::text = '${foto.split('/').pop()}'`); ok(visto === 200 && luego === 404, `la foto del lugar tiene el plazo de su lista (${visto}, ${luego})`);
       const corto = await llamar(ad, '/admin/colas/urgencias', 'admin/acciones-urgencias-adm.ts', 'urgenciaQuitarPausa', [H.a, 'no']);
       const q = await llamar(ad, '/admin/colas/urgencias', 'admin/acciones-urgencias-adm.ts', 'urgenciaQuitarPausa', [H.a, 'El camión se dañó: hay factura']);
       ok(corto.ok === false && q.ok === true && sql(`select count(*) from audit_entries where action = 'urgencias.quitar_pausa' and target_id = '${H.a}' and actor_id = '${AU}' and reason like 'El camión%'`) === '1', 'la quita con un motivo, que queda en el registro');

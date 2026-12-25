@@ -69,7 +69,7 @@ const UUID = () => require('crypto').randomUUID();
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': S, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LA, './oficios-texto': OT,
@@ -205,7 +205,7 @@ const UUID = () => require('crypto').randomUUID();
 
     parte('4. Reservar con el traslado');
     const sA = (await v1(`select t.item_id::text as i from request_targets t where t.request_id = $1::bigint and t.business_id = $2`, [f1.id, A])).i;
-    const cita = await V.enviarVisita(ana, A, { svc: sA, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: N1, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
+    const cita = await V.enviarVisita(ana, A, { svc: sA, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: N1, visto: { total: 30000, dep: 0, hasta: null }, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
     ok(cita.ok, `la cita entra con el traslado (${cita.ok ? cita.numero : cita.msg.es})`);
     const op = cita.ok ? await v1(`select id::text, address_text, tow_dest, st_y(dest_geom::geometry) as dlat, duration_min as dur, details->>'dom' as dom, status from operations where number = $1`, [cita.numero]) : null;
     ok(op && op.address_text === '100 Calle de Origen, 18201' && op.tow_dest === '1 Market St, 07102' && Math.abs(op.dlat - NWK.lat) < 1e-6, 'origen y destino salen solo de la solicitud (f.lugar distinto se ignora)');

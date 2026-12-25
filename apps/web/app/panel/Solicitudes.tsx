@@ -2,6 +2,7 @@
 /* Pre-estimados, presupuestos y piezas en el panel (4e, C-2a). El diseño no trae esta pantalla (plan §1 hueco #3: respuesta
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
+import { rangoCot } from "@/lib/oficios-texto";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo, textoDeCentavos, usd, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
@@ -26,7 +27,7 @@ const entero = (s: string) => { const n = enteroDe(s); return n <= 99_999 ? n : 
 /* La casa de una cita o de una solicitud, como la mandó el servidor (lib/lugar-auto.ts direccionCita): completa, o la zona y las millas. */
 export function dirTexto(c: Ctx, d: DirVista): string {
   const { E2 } = c;
-  return d.exacto ? `${d.dir}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
+  return d.exacto ? `${d.dir}${d.ref ? ` · ${d.ref}` : ""}${d.millas != null ? ` · ${d.millas} mi` : ""}` : d.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${d.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm");
 }
 export function solicitudFila(c: Ctx, x: SolFila): Fila {
   const { E2, es } = c, pz = x.mode === "pz";
@@ -45,7 +46,7 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
     return [r?.precio != null ? money2(r.precio) : null, cond ? (c.es ? cond.es : cond.en) : null, r?.gar != null ? (r.gar ? E2(`garantía ${r.gar} días`, `${r.gar}-day warranty`) : E2("sin garantía", "no warranty")) : null,
       st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter((z): z is string => !!z);
   }
-  return r?.lo ? [`${money(r.lo)}–${money(r.hi ?? r.lo)}`] : [];
+  return r?.lo ? [rangoCot(r.lo, r.hi ?? r.lo)] : [];
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
@@ -84,9 +85,11 @@ export function solicitudDetalle(c: Ctx): Sec {
     // «Vencida»: el plazo o el precio de su respuesta ya pasó (la solicitud no se cerró por otra causa); «Cerrada»: la cerró la persona, el equipo o se eligió otro negocio.
     const venc = ["sent", "rng", "see", "ten", "con", "expired"].includes(x.st);
     const st = venc ? E2("Vencida", "Expired") : x.st === "no" ? E2("Dijiste que no", "You said no") : E2("Cerrada", "Closed");
+    // Cerrada por otra causa: lo que él contestó va en la ficha (su precio y su mensaje).
+    const dije = x.st === "closed" || x.st === "lost" || x.st === "cancelled" ? [...partesReply(c, pz && r?.precio != null ? (r.dias != null ? "con" : "ten") : x.st, r), r?.nota].filter(Boolean).join(" · ") : "";
     return { blocks: [
       { type: "head", eye: tipo, t: `#${x.numero}`, s: nm(x.svc), onBack: c.closeDet },
-      { type: "kv", items: [{ k: E2("ESTADO", "STATUS"), v: st }, { k: E2("NÚMERO", "NUMBER"), v: x.numero }, { k: E2("PLAZO", "DEADLINE"), v: es ? x.vence.es : x.vence.en }] },
+      { type: "kv", items: [{ k: E2("ESTADO", "STATUS"), v: st }, { k: E2("NÚMERO", "NUMBER"), v: x.numero }, { k: E2("PLAZO", "DEADLINE"), v: es ? x.vence.es : x.vence.en }, ...(dije ? [{ k: E2("TU RESPUESTA", "YOUR REPLY"), v: dije }] : [])] },
       { type: "note", tone: "info", icon: "info", t: venc ? (x.st === "sent" || x.st === "expired" ? E2("Esta solicitud ya venció.", "This request has expired.") : E2("Tu respuesta ya venció.", "Your reply has expired.")) : E2("Esta solicitud ya se cerró.", "This request is already closed.") },
       x.st === "closed" || x.st === "lost" || x.st === "cancelled" ? null : mia,
     ], ed: null };
@@ -141,9 +144,12 @@ export function solicitudDetalle(c: Ctx): Sec {
     out.push(cajaDinero(E2, { k: E2("HASTA · DÓLARES", "TO · DOLLARS"), val: hi, cero: false, ph: "260", onChange: (v) => pon({ solHi: v, solT: true }) }));
     if (que === "rng") out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE INCLUYE · UNA COSA POR LÍNEA", "WHAT IT COVERS · ONE PER LINE"), val: inc, ph: tr ? E2("Grúa de plataforma\nSeguro durante el traslado", "Flatbed truck\nInsurance during transport") : f.flota ? E2("Cambio de aceite y filtro\nRevisión de 21 puntos", "Oil and filter change\n21-point inspection") : x.hogar ? E2("Mano de obra\nMateriales", "Labor\nMaterials") : auto ? E2("Pastillas delanteras\nMano de obra", "Front pads\nLabor") : E2("Parcho y masilla\nMano de obra", "Patch and joint compound\nLabor"), onChange: (v) => pon({ solInc: v.slice(0, 600) }) });
     out.push({ type: "field", area: true, rows: 3, max: 600, k: E2("LO QUE PUEDE CAMBIARLO · UNA POR LÍNEA", "WHAT CAN CHANGE IT · ONE PER LINE"), val: chg, ph: tr ? E2("Si el carro no rueda al recogerlo", "If the car does not roll at pickup") : f.flota ? E2("Si algún vehículo necesita más que el servicio básico", "If a vehicle needs more than the basic service") : x.hogar ? E2("Si hay daño que no se ve en las fotos", "If there is damage the photos do not show") : auto ? E2("Si los discos están bajo la medida mínima", "If the rotors are under minimum thickness") : E2("Si hay humedad detrás de la pared", "If there is moisture behind the wall"), onChange: (v) => pon({ solChg: v.slice(0, 600) }) });
-    if (conVisita) out.push(cajaDinero(E2, { k: E2("VISITA PARA MEDIR · DÓLARES (0 = GRATIS)", "MEASURING VISIT · DOLLARS (0 = FREE)"), val: vis, cero: true, ph: visTope != null ? textoDeCentavos(visTope) : "0", onChange: (v) => pon({ solV: v }) }));
-    if (visTope != null) out.push({ type: "note", tone: visAlta ? "warn" : "info", icon: "info", t: visTope === 0 ? E2("El cliente vio «Visita gratis» al pedírtelo: no puedes cobrarla.", "The customer saw “Free visit” when they asked: you cannot charge for it.")
+    if (conVisita) out.push(cajaDinero(E2, { k: E2("VISITA PARA MEDIR · DÓLARES (0 = SIN CARGO)", "MEASURING VISIT · DOLLARS (0 = NO CHARGE)"), val: vis, cero: true, ph: visTope != null ? textoDeCentavos(visTope) : "0", onChange: (v) => pon({ solV: v }) }));
+    if (visTope != null) out.push({ type: "note", tone: visAlta ? "warn" : "info", icon: "info", t: visTope === 0 ? E2("El cliente vio «Sin cargo de visita» al pedírtelo: no puedes cobrarla.", "The customer saw “No visit charge” when they asked: you cannot charge for it.")
       : E2(`El cliente vio ${usd(visTope)} al pedírtelo. Puedes bajarla, no subirla.`, `The customer saw ${usd(visTope)} when they asked. You can lower it, not raise it.`) });
+    // HGR-40 · El depósito de una visita cotizada nunca pasa de lo que cuesta (depositoDe con conVisitaCot): sin cargo, no se cobra ninguno. Con precio, se cobra al reservar y se descuenta.
+    if (conVisita && x.pideDep && vis !== "" && !visAlta) out.push({ type: "note", tone: "info", icon: "card", t: cents(vis) ? E2(`Tu depósito se cobra igual al reservar, hasta ${usd(cents(vis))}: se descuenta de lo que pague.`, `Your deposit is still charged at booking, up to ${usd(cents(vis))}: it comes off what they pay.`)
+      : E2("Sin cargo de visita, esta reserva no lleva depósito: nunca pasa de lo que cuesta la visita.", "With no visit charge, this booking has no deposit: it is never more than what the visit costs.") });
     out.push({ type: "field", k: E2("CUÁNTO TARDA · OPCIONAL", "HOW LONG IT TAKES · OPTIONAL"), val: dias, ph: tr ? E2("Ej.: 1–2 días", "E.g. 1–2 days") : E2("Ej.: 2–3 horas o 3–5 días", "E.g. 2–3 hours or 3–5 days"), max: 20, onChange: (v) => pon({ solD: v.slice(0, 20) }) });
   }
   out.push({ type: "field", area: true, rows: 3, max: 300, k: E2("TU MENSAJE · OPCIONAL", "YOUR MESSAGE · OPTIONAL"), val: nota, count: `${nota.length}/300`, ph: que === "see" ? auto ? E2("Con las fotos no puedo decirte bien. Hay que ponerlo en el elevador.", "I cannot tell from the photos. It needs to go on the lift.") : E2("Con las fotos no puedo decirte bien. Hay que verlo en la casa.", "I cannot tell from the photos. I need to see it at the home.") : que === "no" ? E2("No hacemos ese trabajo.", "We don’t do that job.") : tr ? E2("Lo recojo en la fecha que pediste. Si pones el mismo número arriba y abajo, es precio cerrado.", "I pick it up on the date you asked. Same amount in both fields means a fixed price.") : f.flota ? E2("Ese rango es para lo que pediste. Te confirmo el precio al ver los vehículos.", "That range covers what you asked for. I confirm the price once I see the vehicles.") : E2("Por las fotos, sale en ese rango. Te lo confirmo antes de tocar nada.", "From the photos it falls in that range. I confirm before touching anything."), onChange: (v) => pon({ solN: v.slice(0, 300) }) });
@@ -233,6 +239,14 @@ export function emergenciaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.emDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Emergencia no encontrada", "Emergency not found"), onBack: c.closeDet }, { type: "empty", icon: "warning", t: E2("Esa emergencia no es para ti", "That emergency is not for you"), s: E2("Solo la ven los negocios a los que se mandó.", "Only the businesses it was sent to see it.") }], ed: null };
   const auto = x.rubro === "auto";
+  const cierre: Bloque = { type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "cancelled" ? E2("El cliente ya no la necesita: la canceló.", "The customer no longer needs it: they cancelled it.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") };
+  const verVisita: Bloque | null = x.cita ? { type: "acts", items: [{ l: E2("Ver la visita", "See the visit"), v: "secondary", icon: "calendar", onClick: () => c.det(`cita:${x.cita}`) }] } : null; // solo si la visita es de este negocio (lo dice el servidor)
+  // S-103 · Ya no puede tomarla ni la tiene: su historial (qué pidieron, número, cuándo y en qué quedó); nada de la persona.
+  if (!x.vivo) return { blocks: [
+    { type: "head", eye: E2("EMERGENCIA", "EMERGENCY"), t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet },
+    { type: "kv", items: [{ k: E2("ESTADO", "STATUS"), v: E2("Cerrada", "Closed") }, { k: E2("QUÉ PIDIERON", "WHAT THEY ASKED FOR"), v: tipoEm(es, x) }, { k: E2("NÚMERO", "NUMBER"), v: x.numero }, { k: E2("TE LA MANDAMOS", "SENT TO YOU"), v: es ? x.fecha.es : x.fecha.en }] },
+    cierre, verVisita,
+  ], ed: null };
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${E2("EMERGENCIA", "EMERGENCY")} · ${x.quien.toUpperCase()}`, t: `#${x.numero}`, s: tipoEm(es, x), onBack: c.closeDet },
     { type: "kv", items: [
@@ -242,15 +256,16 @@ export function emergenciaDetalle(c: Ctx): Sec {
         ...(x.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: x.veh }] : []),
         ...((x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) ? [{ k: E2("A DÓNDE LO LLEVA", "TOW TO"), v: (x.dest ?? (x.lugar?.exacto ? x.lugar.dest : null)) as string }] : []),
       ] : [{ k: E2("CASA", "HOME"), v: x.casa ? `${x.casa}${x.millas != null ? ` · ${x.millas} mi` : ""}` : x.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : E2("Zona aproximada", "Approximate area") }]),
-      { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []), ...(x.resp ?? []).map((r) => ({ k: (es ? r.q.es : r.q.en || r.q.es).toUpperCase(), v: r.a })),
+      { k: E2("TU SALIDA", "YOUR CALL-OUT"), v: money2(x.salida) }, ...(x.acceso ? [{ k: E2("CÓMO ENTRAR", "ACCESS"), v: x.acceso }] : []), ...(x.resp ?? []).map((r) => ({ k: (es ? r.q.es : r.q.en || r.q.es).toUpperCase(), v: r.a })),
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
     x.fotos.length ? { type: "photos", k: E2("FOTOS", "PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url(${u})`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,
   ];
+  if (x.st === "sent" && x.vio) out.push({ type: "note", tone: "ink", icon: "dollar", t: E2(`Esa salida es la que vio el cliente al pedir: la visita se crea con ${money2(x.salida)}. Tu precio nuevo vale para las siguientes.`, `That call-out is the one the client saw when asking: the visit is created at ${money2(x.salida)}. Your new price applies to the next ones.`) });
   if (x.st === "sent") {
     out.push({ type: "note", tone: "danger", icon: "clock", t: E2(`Quedan ${x.min} min. Se mandó a varios negocios 24/7: el primero que acepta la toma. Al aceptar, el cliente ve tu nombre, tu salida y que vas en camino.`, `${x.min} min left. It went to several 24/7 businesses: the first to accept takes it. When you accept, the client sees your name, your call-out and that you are on the way.`) });
     out.push({ type: "acts", items: [{ l: E2("Aceptar · salgo ahora", "Accept · leaving now"), v: "primary", icon: "truck", off: c.pending, onClick: () => c.run(() => emergenciaAceptar(c.d.id, x.numero), E2("Es tuya. El cliente ya sabe que vas en camino.", "It is yours. The client knows you are on the way."), (r: { cita?: string }) => { if (r?.cita) c.det(`cita:${r.cita}`); }) }] });
-  } else out.push({ type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") });
-  if (x.cita) out.push({ type: "acts", items: [{ l: E2("Ver la visita", "See the visit"), v: "secondary", icon: "calendar", onClick: () => c.det(`cita:${x.cita}`) }] });
+  } else out.push(cierre);
+  out.push(verVisita);
   return { blocks: out, ed: null };
 }

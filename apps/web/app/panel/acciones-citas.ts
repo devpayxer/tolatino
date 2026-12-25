@@ -2,12 +2,16 @@
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { citaCambio, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
+import { citaCambio, citaCorrige, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
+import { llamarAlCliente, type Ausencia } from "@/lib/no-pude-entrar";
+import { pedirPararAlEquipo, retirarLoMandado } from "@/lib/estimado-silencio";
+import { alFreno, Freno } from "@/lib/cierre-citas";
+import { frenoPersona } from "@/lib/fuera-de-horario";
 import type { Res } from "./acciones";
 import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
 
@@ -15,9 +19,9 @@ import { enteroDe, leerEntero, primerMal } from "@/lib/dinero-comun";
    aceptar o no el cambio que pide el cliente. Pide «Hoy y pedidos» (ord). Todo queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
-const PASOS = new Set<PasoCita>(["sehizo", "nosehizo", "confirmar", "otra", "nopuedo", "llego", "nollego", "terminada", "recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie", "noseguro"]);
+const PASOS = new Set<PasoCita>(["sehizo", "nosehizo", "confirmar", "otra", "nopuedo", "llego", "nollego", "terminada", "recibido", "camino", "llegue", "empezar", "listo", "entregado", "nadie", "noseguro", "deshacer"]);
 const PASO_L: Record<PasoCita, string> = { sehizo: "Dijo que sí se hizo", nosehizo: "Dijo que no se hizo", confirmar: "Confirmada", otra: "Otra hora propuesta", nopuedo: "No se pudo", llego: "Llegó · en atención", nollego: "No llegó", terminada: "Terminada",
-  recibido: "Carro recibido", camino: "Va en camino", llegue: "Llegó a la casa", empezar: "Trabajando", listo: "Listo", entregado: "Entregado", nadie: "No había nadie", noseguro: "Espera la decisión del paciente" };
+  recibido: "Carro recibido", camino: "Va en camino", llegue: "Llegó a la casa", empezar: "Trabajando", listo: "Listo", entregado: "Entregado", nadie: "No había nadie", deshacer: "Corrigió «No llegó»", noseguro: "Espera la decisión del paciente" };
 
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
@@ -30,7 +34,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, after: unknown)
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(after ?? null)]);
 }
 
-export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null, cierre?: Cierre | null): Promise<Res> {
+export async function citaResponder(id: string, numero: string, paso: PasoCita, millas?: number | string | null, cierre?: Cierre | null, ausencia?: Ausencia | null): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
@@ -42,13 +46,33 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   if (fin?.pago != null && !esComoPago(fin.pago)) return no("Elige cómo te pagó.", "Choose how they paid.");
   const ci: Cierre | null = fin ? { pago: fin.pago ?? null, final: fin.final == null ? null : Number(fin.final) } : null;
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
+    if (paso === "confirmar") { const f = await frenoPersona(c, a.negocio.id, String(numero)); if (f) throw new Freno(f); } // no se confirma a nombre de quien ya no está
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
-  }, mi, ci);
+  }, mi, ci, paso === "nadie" && ausencia && typeof ausencia === "object" ? ausencia : null).catch(alFreno);
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
+}
+/* 24 dic · «Llamar» al cliente desde su cita: queda anotado y contesta el número. Retirar el estimado o «Algo más» sin contestar. Pedir que el equipo pare un trabajo ya aprobado. Todas piden «ord». */
+export async function citaLlamar(id: string, numero: string): Promise<{ ok: true; tel: string } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  if (!a) return { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+  const r = await llamarAlCliente(a.negocio.id, String(numero ?? ""), a.yo.id, (c) => auditar(c, a, "cita.llamar", { cita: numero }));
+  return r.ok ? r : { ok: false, mensaje: r.msg };
+}
+export async function citaRetirarEstimado(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await retirarLoMandado(a.negocio.id, String(numero ?? ""), a.yo.id, (c) => auditar(c, a, "cita.retirar_estimado", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function citaParar(id: string, numero: string, nota: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await pedirPararAlEquipo(a.negocio.id, String(numero ?? ""), String(nota ?? ""), a.yo.id, (c) => auditar(c, a, "cita.parar", { cita: numero, motivo: String(nota ?? "").slice(0, 200) }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 22 dic (D5) · Cómo le pagaron, con la cita ya cerrada. El mismo permiso que la cierra (ord). */
 export async function citaPagoMarcar(id: string, numero: string, como: ComoPago): Promise<Res> {
@@ -125,4 +149,12 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
     (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true, ...(r.mensaje ? { aviso: r.mensaje } : {}) }; // HGR-3: la fecha de la visita sin cargo, o que no se pudo poner
+}
+
+/* 24 dic (cierre de Belleza) · Corregir el precio final después de «Terminada». Lo valida lib/cita-cierre.ts; el cliente recibe el aviso. */
+export async function citaCorregirFinal(id: string, numero: string, final: number, visto: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await citaCorrige(a.negocio.id, String(numero ?? ""), final, visto, a.yo.id, (c, x) => auditar(c, a, "cita.precio_final", { numero: String(numero), antes: x.antes, ahora: x.ahora }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }

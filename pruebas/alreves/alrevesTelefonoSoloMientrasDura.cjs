@@ -19,6 +19,8 @@ const casos = [
   [J, "`status = 'filled', filled_at = now()`", "`status = 'filled'`", 'apunta desde cuándo'],
   [J, 'if (paso !== "not_selected" && a.vac !== "live"', 'if (false && a.vac !== "live"', 'no se retoma'],
   [V, 'coalesce(${o}.scheduled_at, ${o}.confirmed_at)', '${o}.scheduled_at', 'mientras está en marcha'],
+  ['apps/web/lib/no-pude-entrar.ts', 'case when ${VE_TELEFONO("o")} then u.phone end as tel', 'u.phone as tel', 'da el teléfono sin la regla'],
+  ['apps/web/lib/no-pude-entrar.ts', ' || soloLectura()) return no(', ') return no(', 'nunca para la vista del equipo'],
   ['apps/web/lib/fiestas-dia.ts', 'if (!puedeEl(x).llamar) return CAMBIO;', '', 'todavía se le puede llamar'],
   ['apps/web/lib/panel.ts', 'export async function ', 'const otra = `select u.phone from users u`;\nexport async function ', 'un archivo que sirve al negocio'],
   ['apps/web/lib/viajes.ts', 'export async function ', 'const otra2 = `select phone from users where id = $1`;\nexport async function ', 'sin alias'],

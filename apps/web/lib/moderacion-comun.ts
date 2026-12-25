@@ -52,7 +52,7 @@ export const conDolares = (p: Record<string, number>) => ("tope_cents" in p ? { 
 export const textoRegla = (k: ReglaKey, p: Record<string, number>) => REGLAS[k].s.replace(/\{(\w+)\}/g, (_, x) => String(conDolares(p)[x] ?? ""));
 
 /* Cómo se nombra en el Super Admin lo que marcó cada regla (mod_flags.rule_key). */
-export const REGLA_L: Record<string, string> = { phone: "Teléfono", pii: "Dónde vive alguien", spam: "Repetido", hate: "Lenguaje discriminatorio", rev5: "Reseñas en ráfaga", img: "Foto", autohide: "Auto-ocultada", red: "Posible red de cuentas", estafa: "Posible estafa", migra: "Inmigración", autolesion: "Autolesión", evt: "Señal de Eventos", foto1: "Fotos · modelo propio", foto2: "Fotos · segunda opinión", foto3: "Fotos · reportes", foto4: "Fotos · confianza" };
+export const REGLA_L: Record<string, string> = { phone: "Teléfono", pii: "Dónde vive alguien", spam: "Repetido", hate: "Lenguaje discriminatorio", rev5: "Reseñas en ráfaga", img: "Foto", autohide: "Auto-ocultada", red: "Posible red de cuentas", estafa: "Posible estafa", migra: "Inmigración", autolesion: "Autolesión", evt: "Señal de Eventos", vivienda: "Vivienda justa", foto1: "Fotos · modelo propio", foto2: "Fotos · segunda opinión", foto3: "Fotos · reportes", foto4: "Fotos · confianza" };
 export const TIPOS_TERMINO: [string, string][] = [["odio", "Odio"], ["estafa", "Estafa"], ["migra", "Inmigración"], ["autolesion", "Autolesión"]];
 
 /* Límites del día: el valor vive en Configuración (config_keys + platform_config; lib/config.ts); aquí solo la clave y cómo se nombra. */

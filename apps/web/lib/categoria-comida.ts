@@ -149,7 +149,7 @@ export async function contadoresComida(punto: Punto, cat: string, P: Pagina, e: 
   const dietas = FILTROS_DIETA.flatMap((x) => { const d = declarado([...new Set([...puestas, x.id])]); return d ? [{ id: x.id, d }] : []; });
   const [tot, sinPais, sinTipo, sinLugar, sinEntrega, sinAhora, sinDieta, sinEnvio] = await Promise.all([
     // Sin ningún filtro: el total, los abiertos, y los mosaicos de las pestañas.
-    contar(punto, cat, P, e, "todo", [{ sql: "negocio_abierto(b.id, t.t)" }, ...antCols, ...porSubs(paises), ...lugarCols, ...porSubs(platos), ...fams.map((x) => ({ sql: "b.subcategory_ids && $?::text[]", param: x.subs }))]),
+    contar(punto, cat, P, e, "todo", [{ sql: "negocio_abierto(b.id, t.t)" }, ...antCols, ...porSubs(paises), ...lugarCols, ...porSubs(platos), ...fams.map((x) => ({ sql: TIENE_SUB_A_LA_VISTA("b", "$?"), param: x.subs }))]),
     contar(punto, cat, P, e, "pais", porSubs(paises)),
     contar(punto, cat, P, e, "tipo", porSubs(platos)),
     contar(punto, cat, P, e, "lugar", lugarCols),

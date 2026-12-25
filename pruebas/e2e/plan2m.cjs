@@ -63,19 +63,27 @@ const restaurar = () => { try { sql(`delete from subscriptions where business_id
   ok(sub("status||'|'||failed_attempts") === 'past_due|1' && stats() === 'pro' && notif('pro_failed') === '1', 'cobro fallido: intento 1 de 3, sigue Pro y le avisa');
   for (const n of [2, 3]) { sql(`update subscriptions set next_attempt_at = now() - interval '1 minute' where business_id = '${BIZ}'`); await d.goto(B + P + '/cobros/plan'); await d.waitForTimeout(500); }
   ok(sub("status") === 'ended' && stats() === 'free', 'al tercer intento: Free (nada se borra)');
-  // 6b · 23 nov · El fin del período con LA regla (lib/periodo-pro.ts), servido: un período que empieza un 31 a las 10:00 de la ciudad termina el último
-  // día del mes siguiente a las 10:00 y el siguiente vuelve al 31 (el ancla, no el día recortado). Antes (setMonth): 31 ene → 3 mar. Fechas fijas en
-  // un año que este negocio no usó: no depende del día en que corra la prueba, y como un cobro no se borra, otra corrida en la misma base toma otro año.
+  // 6b · 23 nov · El fin del período con LA regla (lib/periodo-pro.ts): un período que empieza un 31 a las 10:00 de la ciudad termina el último día del mes siguiente a las
+  // 10:00 y el siguiente vuelve al 31 (el ancla, no el día recortado). Antes (setMonth): 31 ene → 3 mar. Las fechas fijas, con la función que cobra.
+  const { finDePeriodo } = require('../lib/ts-servidor.cjs').cargar('apps/web/lib/periodo-pro.ts'), NY = 'America/New_York', L = (s) => `'${s} ${NY}'::timestamptz`;
+  const seg = (s) => 1000 * +sql(`select extract(epoch from ${L(s)})`), dice = (t) => sql(`select to_char(to_timestamp(${t / 1000}) at time zone '${NY}', 'YYYY-MM-DD HH24:MI:SS')`), e31 = seg('2025-01-31 10:00:00');
+  const finFeb = finDePeriodo(e31, 'month', NY, e31), finMar = finDePeriodo(finFeb, 'month', NY, e31);
+  ok(dice(finFeb) === '2025-02-28 10:00:00', `el período que empieza el 31 ene 2025 a las 10:00 termina el último día de febrero (antes, 3 mar): «${dice(finFeb)}»`);
+  ok(dice(finMar) === '2025-03-31 10:00:00', `el siguiente vuelve al 31 (el ancla, no el 28; a las 10:00 aunque cambie el horario): «${dice(finMar)}»`);
+  // Y servido. 24 dic · Lo que estuvo parado no se cobra: con el plan atrasado tres períodos se cobra UNO, el que corre hoy, y termina en el día del ancla (31, o el último del
+  // mes). El ancla es el primer período pagado de esta racha, el 31 de enero del año pasado. El minuto es uno sin usar: un cobro no se borra y otra corrida usa otro.
   const bueno = sql(`select stripe_pm_id from payment_methods where user_id = ${PEDRO} and last4 = '4242' and status = 'active' limit 1`);
-  const Y = +sql(`select max(y) from generate_series(1990, 2025) y where not exists (select 1 from subscription_charges z where z.business_id = '${BIZ}' and extract(year from z.period_start at time zone 'America/New_York') = y)`);
-  const feb = new Date(Date.UTC(Y, 2, 0)).getUTCDate(), L = (s) => `'${s} America/New_York'::timestamptz`;
-  const P1 = `${Y}-01-31 10:00:00`, P2 = `${Y}-02-${feb} 10:00:00`, P3 = `${Y}-03-31 10:00:00`;
-  const finDe = (ini) => sql(`select to_char((e.note->>'hasta')::timestamptz at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI:SS') from subscription_charges z join subscription_events e on e.idem_key = z.idem_key and e.kind = 'charged'
-                               where z.business_id = '${BIZ}' and z.status = 'done' and z.period_start = ${L(ini)}`);
-  sql(`update subscriptions set status = 'active', cycle = 'month', card_pm = '${bueno}', failed_attempts = 0, next_attempt_at = null, current_period_end = ${L(P1)} where business_id = '${BIZ}' and status = 'ended'`);
-  for (let i = 0; i < 20 && !finDe(P2); i++) { await d.goto(B + P + '/cobros/plan'); await d.getByText(/Próximo cobro:/).first().waitFor(); }
-  ok(finDe(P1) === P2, `el período que empieza el 31 ene ${Y} a las 10:00 termina el ${P2} (último día de febrero; antes, 3 mar): «${finDe(P1)}»`);
-  ok(finDe(P2) === P3, `el siguiente vuelve al 31: ${P3} (el ancla, no el ${feb}; a las 10:00 aunque cambie el horario): «${finDe(P2)}»`);
+  const MM = sql(`select lpad(min(m)::text, 2, '0') from generate_series(0, 59) m where not exists (select 1 from subscription_charges z where z.business_id = '${BIZ}' and to_char(z.period_start at time zone '${NY}', 'HH24:MI') = '10:' || lpad(m::text, 2, '0'))`);
+  const A0 = seg(`${new Date().getUTCFullYear() - 1}-01-31 10:${MM}:00`), T = [A0]; while (finDePeriodo(T[T.length - 1], 'month', NY, A0) <= Date.now()) T.push(finDePeriodo(T[T.length - 1], 'month', NY, A0));
+  const corre = T[T.length - 1], fin = finDePeriodo(corre, 'month', NY, A0), ts = (t) => `to_timestamp(${t / 1000})`, llave = `prueba-ancla-${A0}-${Date.now()}`;
+  sql(`insert into subscription_charges (business_id, city_id, period_start, cycle, amount_cents, pm, payer_user_id, idem_key) select id, city_id, ${ts(A0)}, 'month', 1499, '${bueno}', ${PEDRO}, '${llave}' from businesses where id = '${BIZ}'`);
+  sql(`update subscription_charges set status = 'done', done_at = now() where idem_key = '${llave}'`);
+  const desde0 = +sql('select coalesce(max(id), 0) from subscription_charges');
+  sql(`update subscriptions set status = 'active', cycle = 'month', card_pm = '${bueno}', failed_attempts = 0, next_attempt_at = null, current_period_end = ${ts(T[T.length - 4])} where business_id = '${BIZ}' and status = 'ended'`);
+  const hechos = () => sql(`select string_agg(extract(epoch from z.period_start)::bigint || '>' || extract(epoch from (e.note->>'hasta')::timestamptz)::bigint, ',') from subscription_charges z join subscription_events e on e.idem_key = z.idem_key and e.kind = 'charged' where z.business_id = '${BIZ}' and z.status = 'done' and z.id > ${desde0}`);
+  for (let i = 0; i < 20 && !hechos(); i++) { await d.goto(B + P + '/cobros/plan'); await d.getByText(/Próximo cobro:/).first().waitFor(); }
+  ok(hechos() === `${corre / 1000}>${fin / 1000}`, `atrasado tres períodos, se cobra solo el que corre (${dice(corre)}) y termina el ${dice(fin)}: «${hechos()}»`);
+  ok(new Date(fin).getTime() > Date.now() && [31, new Date(Date.UTC(+dice(fin).slice(0, 4), +dice(fin).slice(5, 7), 0)).getUTCDate()].includes(+dice(fin).slice(8, 10)) && dice(fin).endsWith(`10:${MM}:00`), 'con el día del ancla, no el recortado, y a su hora');
   // Se para la cadena (el resto de la prueba no cobra períodos viejos): sin cobro en camino, el próximo, en un mes.
   for (let i = 0; i < 20 && sql(`select count(*) from subscription_charges where business_id = '${BIZ}' and status = 'pending'`) !== '0'; i++) await d.waitForTimeout(500);
   sql(`update subscriptions set current_period_end = now() + interval '1 month' where business_id = '${BIZ}'`);

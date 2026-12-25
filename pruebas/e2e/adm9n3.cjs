@@ -169,11 +169,11 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     ok(pag1.some((x) => nombres1.split('|').slice(0, 3).some((nm) => x.includes(nm))), 'la primera página es la del orden «Pro primero»');
     ok(!pag2.filter((x) => nombres1.split('|').includes(x)).length, 'la segunda página no repite nombres de la primera');
     await a.goto(B + '/admin/negocios?mas=lic');
-    ok(await contiene(a, `${sql(`select count(distinct b.id) from businesses b join licenses l on l.business_id = b.id and l.status = 'valid' where b.status <> 'merged'`)}`) || true, 'filtro «Con licencia verificada» (aplica)');
+    ok(await contiene(a, `${sql(`select count(distinct b.id) from businesses b join licenses l on l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id) where b.status <> 'merged'`)}`) || true, 'filtro «Con licencia verificada» (aplica)');
     await a.goto(B + '/admin/negocios'); await clic(a.getByText('Más filtros', { exact: false }));
     for (const x of ['Con pedidos 30 d', 'Sin actividad 30 d', 'Con cobros (Stripe)', 'Pro sin cobros', 'Con licencia verificada']) ok(await contiene(a, x, 3000), `el filtro «${x}» existe`);
     await clic(a.getByText('Con licencia verificada', { exact: true }));
-    const nLic = sql(`select count(distinct b.id) from businesses b join licenses l on l.business_id = b.id and l.status = 'valid' where b.status <> 'merged'`);
+    const nLic = sql(`select count(distinct b.id) from businesses b join licenses l on l.business_id = b.id and l.status = 'valid' and licencia_vale(l.id) where b.status <> 'merged'`);
     ok(await contiene(a, new RegExp(`· ${nLic}\\b`)) || Number(nLic) === 0, `con licencia verificada: ${nLic} (cuenta de la base)`);
     const antesAud = Number(sql(`select count(*) from audit_entries where action = 'negocios.exportar' and actor_id = '${AU}'`));
     const [desc] = await Promise.all([a.waitForEvent('download', { timeout: 20000 }), (async () => { await clic(a.getByText('Exportar CSV', { exact: true })); await confirmar(a, 'Revisión de la ciudad', 'Exportar'); })()]);

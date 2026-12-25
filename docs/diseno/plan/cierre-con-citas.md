@@ -53,7 +53,7 @@ Se mira la hora de la reserva y también la que está **propuesta** o pedida por
 | 6 | Sin el permiso de Cobros, las **confirmadas** con depósito no se cancelan y se dice; las demás sí. |
 | 7 | Con un reclamo abierto no se propone ni se mueve nada. |
 | 8 | Proponer otra hora la deja en la tarea como «esperando respuesta» hasta que la persona acepte; si la rechaza, vuelve a pedir una salida. |
-| 9 | «La atiendo igual» se guarda atada a esa hora y a ese cierre: si cambia la hora, o llega otro cierre, se vuelve a preguntar. Queda en la auditoría. |
+| 9 | «La atiendo igual» se guarda atada a esa hora y a ese cierre: si cambia la hora, o llega otro cierre, se vuelve a preguntar. Queda en la auditoría. La persona recibe el aviso de que su reserva sigue en pie; una solicitud, el de confirmada. Con otra hora propuesta, primero se retira. |
 | 10 | Al aceptar una hora (la persona o el negocio; cita, mesa o visita) se vuelve a mirar el horario: una hora que ya se cerró no se acepta y se ofrece otra. |
 | 11 | La visita de un plan que se repone salta también los días de la semana que cierra, no solo los especiales; al cancelar se dice qué fecha queda. |
 | 12 | Permisos: la lista y sus botones piden el de pedidos y citas. Quien solo edita la página ve el **número** y «Guardar y resolver después». Quien solo ve su agenda, solo las suyas. En un negocio delicado, sin el servicio. |
@@ -64,7 +64,7 @@ Se mira la hora de la reserva y también la que está **propuesta** o pedida por
 2. Reglas 10 y 11: valen también sin CIT-3 y van primero en la subida. — Opus
 3. Las salidas que faltan. **Mesas:** cancelar una confirmada y proponer día y hora que elige el negocio (hoy solo busca cerca de la misma hora y no guarda el día).
    **Visitas:** proponer otra hora en una confirmada, y retirar o decir «no se puede» con una propuesta abierta. **Citas:** que el negocio elija la hora también en una pendiente. — Opus
-4. Migración 0612 (último plazo dicho, «La atiendo igual», plantillas), resolver una o todas y el aviso del plazo. — Opus
+4. Migración 0614 (último plazo dicho, «La atiendo igual», plantillas), resolver una o todas y el aviso del plazo. — Opus
 5. Las pantallas y la tarea de Hoy, con piezas de `packages/ui`. — Sonnet
 6. Guardián «nadie escribe el horario sin mirar lo que hay dentro» (lista cerrada de escritores) y su «al revés»; `docs/ayuda/panel-horario.md`; el espejo en el Super Admin.
 

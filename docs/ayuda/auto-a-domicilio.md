@@ -1,7 +1,7 @@
 # Servicio de Auto a domicilio · Auto service at your location
 
 _Pantallas: la ficha de un negocio de Auto › **Servicios**, el Booking (`/n/{negocio}/visita`) y el pre-estimado con fotos (`/n/{negocio}/preestimado`) cuando el
-servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+servicio es a domicilio, y tu cita (`/cita/{n}`). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Algunos servicios de Auto se hacen **donde está tu carro**, no en el taller. El negocio va a ti: en el Booking dices dónde está, eliges una franja
@@ -33,12 +33,15 @@ de 2 horas y sigues la cita hasta que termina.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El cliente avisó que no estaría, dejó cómo entrar y no pudiste | Marca «No pude entrar»: primero llámalo con **Llamar** desde la cita, elige por qué, cuenta qué pasó y sube una foto del lugar. Si falta algo, te dice qué. El cliente recibe el motivo y la foto y tiene 24 horas para tocar **No fue así**; mientras tanto el depósito está en revisión. Si contesta, lo revisa y lo decide el equipo de To'Latino. |
+| Avisaste que no estarías y te dicen que no pudieron entrar | En tu cita ves por qué, la foto del lugar y hasta cuándo puedes contestar. Toca **No fue así: contestar**: lo revisa el equipo de To'Latino, que puede devolver el depósito. Si no contestas, el depósito se queda con el negocio. |
 | La dirección queda fuera de la zona del negocio | Lo sabes en el primer paso, al elegirla: la guardada sale marcada y apagada; la nueva muestra «Queda fuera de la zona *del negocio*» bajo la dirección y la barra dice «Esa dirección queda fuera de la zona *del negocio*». No deja seguir. Elige otra dirección u otro negocio. Lo mismo en el pre-estimado. |
+| El negocio todavía no puso su punto en el mapa | Su servicio a domicilio dice «Todavía no atiende a domicilio»: no se reserva ni se pide pre-estimado. Puedes llamarlo o ir al negocio. No quiere decir que tu dirección quede fuera de su zona. |
 | El negocio cambió su zona entre que elegiste y enviaste | Al enviar se vuelve a mirar: si ya no llega, dice «Queda fuera de la zona *del negocio*» y no se cobra ni se reserva nada. |
 | La dirección no existe o el pin quedó lejos de ella | Te lo dice; corrige la calle o mueve el pin hasta donde está el carro (hasta la distancia que permite la pantalla). |
 | No dices dónde está el carro | No deja enviar: «Dinos dónde está tu carro». |
 | La franja ya se ocupó | «Esa franja ya no está libre. Elige otra.» |
-| El negocio llegó y no había nadie | Te llega «No te encontraron». La cita queda cerrada como «No había nadie». Si pagaste un depósito, se queda con el negocio; si no, no se cobró nada. |
+| El negocio llegó y no había nadie | Te llega «No te encontraron». La cita queda cerrada como «No había nadie». Tienes 24 horas para tocar **Sí estuve** en tu cita. Hasta entonces tu depósito queda detenido. Si no dices nada, se lo queda el negocio; si lo dices y el negocio no contesta, vuelve a tu tarjeta. Sin depósito no se cobró nada. |
 | El negocio propone otra franja | Es una franja de 2 horas; tienes el mismo plazo que en cualquier cita para aceptar. |
 | Reservas con un pre-estimado a domicilio | Viaja el lugar que ya diste en el pre-estimado; no lo repites. |
 
@@ -87,12 +90,15 @@ window and follow the appointment until it is done.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The customer said they would be out, left a way in and you could not get in | Mark “I could not get in”: first call them with **Call** from the booking, choose why, say what happened and add a photo of the place. If something is missing, it tells you. The customer gets the reason and the photo and has 24 hours to tap **That is not right**; meanwhile the deposit is under review. If they answer, the To'Latino team reviews it and decides. |
+| You said you would be out and they say they could not get in | Your booking shows why, the photo of the place and until when you can answer. Tap **That is not right: answer**: the To'Latino team reviews it and can return the deposit. If you do not answer, the deposit stays with the business. |
 | The address is outside the business's area | You know at the first step, when you pick it: a saved one is marked and greyed out; a new one shows «It is outside *the business's* service area» under the address and the bar says «That address is outside *the business's* area». It will not let you go on. Pick another address or business. The same in the pre-estimate. |
+| The business has not put its point on the map yet | Its home service says “No home service yet”: it cannot be booked and there is no pre-estimate. You can call or go to the business. It does not mean your address is outside its area. |
 | The business changed its area between picking and sending | It is checked again when you send: if they no longer reach you, it says «It is outside *the business's* service area» and nothing is charged or booked. |
 | The address does not exist or the pin is far from it | It tells you; fix the street or move the pin to where the car is (within the distance the screen allows). |
 | You do not say where the car is | It will not let you send: «Tell us where your car is». |
 | The window was taken | «That window is no longer open. Pick another.» |
-| The business arrived and nobody was there | You get «They could not find you». The appointment closes as «Nobody home». If you paid a deposit, the business keeps it; if not, nothing was charged. |
+| The business arrived and nobody was there | You get «They could not find you». The appointment closes as «Nobody home». You have 24 hours to tap **I was there** on your booking. Until then your deposit is on hold. If you say nothing, the business keeps it; if you say so and the business does not reply, it goes back to your card. With no deposit, nothing was charged. |
 | The business proposes another window | It is a 2-hour window; you have the same time as in any appointment to accept. |
 | You book with a pre-estimate at your location | The place you gave in the pre-estimate travels with it; you do not repeat it. |
 

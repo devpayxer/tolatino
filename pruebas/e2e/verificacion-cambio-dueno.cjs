@@ -37,11 +37,13 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
     };
     const segundo = async (id) => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Beto', apellido: 'Segundo' });
       return { p, u: (await q1(`select id::text as u from users where phone = $1`, [`+1${t}`])).u }; };
-    const transferir = async (id, a) => { const c = await db.connect(); try { await c.query('begin'); const r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok) throw new Error(JSON.stringify(r)); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
+    // Un negocio que cobra por la app no cambia de dueño (el freno, cobraPorLaApp): se comprueba, y el cambio se hace con el paso de adentro para probar lo que la base hace con su cuenta.
+    let frenados = 0;
+    const transferir = async (id, a) => { const c = await db.connect(); try { await c.query('begin'); let r = await CB.aplicarTransferencia(c, { id, a }); if (!r.ok && /ya cobra por la app/.test(r.msg)) { frenados++; await CB.tomarTraspasos(c, [id]); await CB.ponerDueno(c, id, a, 'transfer', null); r = { ok: true }; } if (!r.ok) throw new Error(JSON.stringify(r)); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
     const cliente = async () => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Celia', apellido: 'Cliente' }); N.tarjeta(t, '3184'); return { p, u: (await q1(`select id::text as u from users where phone = $1`, [`+1${t}`])).u }; };
     const llenar = async (m, id) => {
-      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i, con = (await q1(`select id::text as i from business_members where business_id = $1 and kind = 'owner' and status = 'active'`, [id])).i;
-      await m.goto(`${B}/n/${id}/cita?s=${sv}&con=${con}`);
+      const sv = (await q1(`select id::text as i from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [id])).i;
+      await m.goto(`${B}/n/${id}/cita?s=${sv}&con=any`); // «Cualquiera»: con el dueño de entonces, al cambiar de dueño la cita ya no se acepta (dejó el equipo) y no se llegaría al cobro
       const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), barra = m.locator('[data-screen-label="Booking · barra"]'); await bk.getByText('DÍA', { exact: true }).waitFor().catch(async (e) => { console.log(m.url(), (await m.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600)); throw e; });
       const quieto = () => m.waitForFunction(() => !document.querySelector('[aria-busy="true"]')); await quieto();
       for (let d = 1; d < 8; d++) {
@@ -79,6 +81,7 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       await confirmar(C.p); await C.p.waitForURL(/\/cita\/C-\d+$/, { timeout: 25000 });
       const cs = await citas(C.u); ok(cs.length === 1 && cs[0].st === 'held' && cs[0].cta === a2 && cs[0].pi === L[1].pi, 'confirma y queda UN depósito retenido, en la cuenta del dueño nuevo');
     }
+    ok(frenados === 2, `los dos negocios ya cobran por la app: el cambio de dueño se frena las dos veces (${frenados})`);
     ok(errores.length === 0, 'sin errores en las pantallas' + errores.join(' · '));
     console.log(`\n${n} comprobaciones en verde`);
   } finally { await br.close(); await db.end().catch(() => undefined); }

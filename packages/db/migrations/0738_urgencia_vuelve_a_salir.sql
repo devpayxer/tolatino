@@ -34,7 +34,7 @@ end $$;
 -- Lo que pasó después de dejarla: el equipo puede quitar la pausa (con motivo), el negocio puede pedir que la miren, la persona puede decir que la dirección sí estaba bien, y en «no ha
 -- llegado nadie» el negocio contesta con su foto del lugar. Todo en la fila de quien la dejó; nada se borra.
 alter table request_targets add column if not exists fell_forgiven_at timestamptz;
-alter table request_targets add column if not exists fell_forgiven_by uuid;
+alter table request_targets add column if not exists fell_forgiven_by uuid references users(id);
 alter table request_targets add column if not exists fell_forgiven_why text;
 alter table request_targets add column if not exists review_asked_at timestamptz;
 alter table request_targets add column if not exists denied_at timestamptz;

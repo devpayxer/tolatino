@@ -134,6 +134,14 @@ export const TR_AVISO_NOTA = { es: "No escribas direcciones aquí: ya van aparte
    se cobre hoy el servicio (por hora, por medida, por unidad, por tamaño, con mínimo), y `visita` es el tope del depósito (depositoDe). */
 export const conVisitaCot = <S extends { cents: number; k: string; a: object | null; gratis?: boolean; opts?: readonly { o: readonly { p: number }[] }[] | null }>(s: S, visita: number | null | undefined): S & { visita?: number } =>
   visita == null ? s : { ...s, k: "pres", cents: visita, visita, gratis: visita === 0, a: { ...s.a, per: undefined, u: undefined, min: undefined, mh: undefined, sz: undefined }, opts: (s.opts ?? null) && s.opts!.map((g) => ({ ...g, o: g.o.map((o) => ({ ...o, p: 0 })) })) };
+/* S-107 · Qué se reserva cuando el negocio contestó «hay que verlo» en Hogar, y lo que cuesta: la fila lo enseña, el botón lo dice y el toque reserva ESE servicio. Es el cotizado, a la visita
+   contestada (o a su precio, si es una visita); si no trae visita o ya no se reserva, la visita o el diagnóstico del negocio a su precio. null = nada con precio que enseñar. */
+type DestinoVer = { st?: string; item: string | null; k?: string | null; vive?: boolean | null; precio?: number | null; vista?: number | null; reply?: { visita?: number | null } | null; diag?: { id: string; cents: number } | null };
+export const visitaDe = (d: DestinoVer, pq: boolean): { svc: string; cents: number } | null => {
+  const suya = pq ? d.reply?.visita ?? d.vista ?? d.precio : d.k === "visita" ? d.precio : null;
+  return d.item && suya != null && (d.vive !== false || (d.st ?? "see") !== "see") ? { svc: d.item, cents: suya } : d.diag ? { svc: d.diag.id, cents: d.diag.cents } : null; };
+/* S-107 · Con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: la ficha llama y el servidor lo rechaza. Con una cotización ya contestada, sí. */
+export const cotEnPausa = (k: string, pausa: boolean, conCot: boolean): boolean => k === "cotiza" && pausa && !conCot;
 /* Lo que puede contestar el negocio: vacío = la misma que se enseñó; más cara, no. Sin ese dato (lo pedido antes), como siempre. */
 export const visitaContestada = (visita: number | null, vista: number | null): { ok: boolean; visita: number | null } =>
   vista == null ? { ok: true, visita } : { ok: (visita ?? vista) <= vista, visita: visita ?? vista };

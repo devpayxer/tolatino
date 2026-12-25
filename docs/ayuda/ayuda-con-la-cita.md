@@ -22,19 +22,21 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
   revisión a To'Latino»). Resuelve con un mensaje y, si hace falta, devuelve el depósito a la tarjeta (solo quien aprueba
   dinero en Transacciones).
 - **Transacciones › Citas** muestra cada cita con su servicio, total, depósito, estado del cobro, lo devuelto y la
-  comisión de To'Latino (8 % sobre el depósito).
+  comisión de To'Latino (8 % sobre lo cobrado en la app, sin el impuesto).
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | La cita todavía no pasa (y no es uno de los dos casos de abajo) | «La ayuda se pide cuando la cita ya pasó.» |
 | Pasaron más de 7 días | «La ayuda con una cita se pide hasta 7 días después.» |
-| Cita cancelada, vencida o no llegó, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
+| Cita cancelada o vencida, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
+| Marcaron que no llegaste | Durante 24 horas, **Sí fui** (ver `tu-cita.md`). Después, con o sin depósito, puedes pedir ayuda y contar qué pasó. |
 | Cita cancelada sin depósito | No hay ayuda (no hubo cita ni cobro): Mensaje o Llamar. |
-| El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre. |
+| El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre; si el banco ya te lo devolvió, no vuelve otra vez. |
 | Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
 | Había una rebaja acordada y la cita se canceló o no se dio | Lo acordado ya no vale: se aplica la regla de la cancelación. |
 | Llegaste al local y no te atendieron | Desde 30 minutos después de tu hora (To'Latino puede ajustar ese número), si el negocio no empezó tu cita: **No me atendieron**. Si el negocio lo acepta, o no contesta en su plazo, la cita queda cancelada y vuelve a tu tarjeta todo lo que pagaste en la app. Mientras no te conteste, el negocio no puede empezar la cita, cerrarla ni cambiarle la hora. Si dice que sí te atendió, te avisamos y te decimos hasta cuándo pedir que To'Latino la revise. No aplica a citas a domicilio. |
+| Disputaste el cobro con tu banco | Mientras tu banco lo revisa, aquí no se devuelve nada: la página de tu cita lo dice. Cuando la cierre, se mira si todavía te toca algo. Si tu banco ya te lo devolvió, la página lo dice y no hay que pedir nada más. Igual puedes usar la ayuda para contar qué pasó. |
 | Ya hay una solicitud | La página muestra su estado; una por cita. Si la abriste antes de que la cita terminara, después la puedes **ampliar una vez** (motivo, texto, monto y fotos nuevas), hasta 7 días después. Se guardan las dos versiones y el plazo del negocio vuelve a contar. |
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
@@ -89,14 +91,16 @@ con la cita.
 - **To'Latino** reviews within 48 hours if the business did not reply in time or if the client disagrees («Ask To'Latino to review»). It resolves with
   a message and, if needed, refunds the deposit to the card (only whoever approves money in Transactions).
 - **Transactions › Appointments** shows each appointment with its service, total, deposit, charge status, what was refunded and To'Latino's commission (8 % on
-  the deposit).
+  what was charged in the app, before tax).
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You disputed the charge with your bank | While your bank reviews it, nothing is refunded here: and your booking page says so. Once it closes, we check whether anything is still due. If your bank already returned it, the page says that and there is nothing else to request. You can still use help to tell us what happened. |
 | The appointment has not happened yet (and it is not one of the two cases below) | «Help can be asked once the booking is over.» |
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
-| Appointment canceled, expired or no-show, with a deposit | You can only ask about the deposit or something else. |
+| Appointment canceled or expired, with a deposit | You can only ask about the deposit or something else. |
+| You were marked as a no-show | For 24 hours, **I was there** (see `tu-cita.md`). After that, with or without a deposit, you can ask for help and say what happened. |
 | Appointment canceled with no deposit | No help (there was no appointment or charge): Message or Call. |
 | The business did not reply, could not take it, or the new time was not accepted | Nothing to ask for: a hold is released and, if it had already been charged, it goes back in full to the same card. One notice tells each side what happened with the money. With a dispute open at the bank, it waits until it closes. |
 | Auto and Home: the appointment is under way (they are on the way, at your home, or your car is at the shop) | You can ask for help. No money is refunded yet: if the business (or To'Latino) accepts a reduction, it is **agreed** and applied by itself when the appointment closes. You are charged less and, if you already paid more than the reduced total, the difference goes back to your card. |

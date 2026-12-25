@@ -441,6 +441,9 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     const v = (await c.query(`select 1 from users where id = $1::uuid and delete_at <= now() and status <> 'merged'
                                 and not exists (select 1 from purge_runs p where p.user_id = $1::uuid and p.ok) for update`, [cuenta])).rowCount;
     if (!v) { await c.query("rollback to savepoint traspasos"); return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] }; }
+    // Br-2 (1046) · Con un reporte de discriminación abierto (suyo o de una cuenta que se juntó con la suya) la cuenta espera: se borra en la pasada siguiente a cerrarlo.
+    const espera = (await c.query<{ x: boolean }>(`select vivienda_reporto($1::uuid) or exists (select 1 from fusionadas_en($1::uuid) f where vivienda_reporto(f.id)) as x`, [cuenta])).rows[0]!.x;
+    if (espera) { await c.query("rollback to savepoint traspasos"); return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 1, negocios: 0, fotos: 0, cola: [] }; }
     // 24 dic · Un aviso de derechos de autor pudo llegar entre elegirla y aquí: lo que guarda un caso abierto no se borra; el barrido la toma cuando se cierre.
     if ((await c.query<{ r: boolean }>(`select derechos_retiene_cuenta($1::uuid) as r`, [cuenta])).rows[0]?.r) { await c.query("rollback to savepoint traspasos"); return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] }; }
     avisaTraspasos = T;

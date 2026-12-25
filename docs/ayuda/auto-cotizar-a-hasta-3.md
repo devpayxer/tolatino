@@ -38,9 +38,12 @@ Para volver a una cotización: **Mi cuenta › Mis cotizaciones** (`/cuenta/coti
 | Nadie respondió a tiempo | **SIN RESPUESTA**. Puedes **Mandarla otra vez** o pedir a otros talleres. No se cobró nada. |
 | Un taller dice que no hace el trabajo | Su renglón dice **No hace este trabajo**; sigues con los demás. |
 | Respondieron todos | **YA RESPONDIERON TODOS**: compara y reserva con uno. Si nadie lo hace, la pantalla lo dice y sugiere otros talleres. |
-| Ya no necesitas la cotización | **Ya no las necesito**: queda **CANCELADA** y se cierra para todos. |
-| Pasan los días sin reservar | Una cotización vale siete días desde que llega la primera respuesta. Después dice **VENCIÓ** y ya no puedes reservar con ella: toca **Pedirlo otra vez**. |
-| Reservas con uno | Los otros talleres se cierran y reciben el aviso «Eligieron a otro negocio». |
+| Ya no necesitas la cotización | Toca **Ya no las necesito**. Te preguntamos antes: con **Sí, cancelarla** queda **CANCELADA** y se cierra para todos. |
+| Pasan los días sin reservar | Cada precio vale siete días desde que ese taller contestó; su tarjeta dice hasta qué día. El que se pasa dice **Venció** y puedes reservar con los demás. Cuando ya no vale ninguno, la cotización dice **VENCIÓ**: toca **Pedirlo otra vez**. |
+| Reservas con uno | Los otros talleres se cierran y reciben el aviso «Eligieron a otro negocio». La cita es para el carro que se cotizó, aunque hoy tengas otro como principal. |
+| Reservas con uno y ese negocio dice que no puede (o cancela la cita) | Si dejaste depósito, vuelve a ti, y puedes elegir a otro de los que te respondieron, si su precio todavía vale: en la cita toca **Elegir otro presupuesto**. El que no pudo ya no sale como opción. Si no queda ningún precio que valga, toca **Ver tu presupuesto** y mándalo otra vez. |
+| Cancelas tú la cita, o vence porque el taller no contestó | Si todavía vale algún precio, la cotización se abre otra vez y puedes reservar con los demás. Si la cancelaste tú, también vale el precio del que habías elegido. |
+| Quitaste ese carro de Mis vehículos | No puedes reservar con esa cotización: pide otra para el carro que vas a llevar. |
 | Ya tienes una abierta para ese servicio | «Ya tienes una abierta para lo mismo. Espera sus respuestas.» Se abre la que ya tenías. |
 | Llegaste al tope de abiertas | «Ya tienes … cotizaciones abiertas. Espera sus respuestas o cancela una para pedir otra.» |
 | Llegaste al tope del día | «Llegaste a … cotizaciones hoy. Vuelve a intentarlo mañana.» Cada **Mandarla otra vez** cuenta en el día. |
@@ -100,9 +103,12 @@ To get back to a quote: **My account › My quotes** (`/cuenta/cotizaciones`), o
 | Nobody replied in time | **NO REPLY**. You can **Send again** or ask other shops. Nothing was charged. |
 | A shop says it does not do the job | Its row says **Does not do this job**; you go on with the others. |
 | Everyone replied | **EVERYONE REPLIED**: compare and book with one. If nobody does it, the screen says so and suggests other shops. |
-| You no longer need the quote | **No longer needed**: it becomes **CANCELLED** and closes for everyone. |
-| Days pass without booking | A quote is good for seven days from the first reply. After that it says **EXPIRED** and you can no longer book with it: tap **Ask again**. |
-| You book with one | The other shops close and get the alert «They chose another business». |
+| You no longer need the quote | Tap **No longer needed**. We ask first: with **Yes, cancel it** it becomes **CANCELLED** and closes for everyone. |
+| Days pass without booking | Each price is good for seven days from that shop’s reply; its card says until what day. One that runs out says **Expired** and you can book with the others. When none is good anymore, the quote says **EXPIRED**: tap **Ask again**. |
+| You book with one | The other shops close and get the alert «They chose another business». The appointment is for the car that was quoted, even if another one is your main car today. |
+| You book with one and that business can't do it (or cancels the appointment) | If you left a deposit, it goes back to you, and you can choose another of the ones that replied, if its price is still good: on the booking, tap **Choose another estimate**. The one that couldn't is no longer an option. If no price is still good, tap **See your estimate request** and send it again. |
+| You cancel the appointment, or it expires because the shop did not reply | If any price is still good, the quote opens again and you can book with the others. If you cancelled, the price of the one you had chosen is good too. |
+| You removed that car from My vehicles | You cannot book with that quote: request a new one for the car you are bringing. |
 | You already have one open for that service | «You already have an open one for the same thing. Wait for its replies.» The one you already had opens. |
 | You reached the open limit | «You already have … open quote requests. Wait for their replies or cancel one to send another.» |
 | You reached the daily limit | «You reached … quote requests today. Try again tomorrow.» Each **Send again** counts in the day. |

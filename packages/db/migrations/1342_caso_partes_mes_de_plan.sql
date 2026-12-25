@@ -1,9 +1,8 @@
--- 1334 · 24 dic (KG + JP) · caso_partes con el mes de un plan del Hogar (subject_kind 'plan_month', 1272): la persona del plan y su negocio. Es la de la 1331 entera más esa rama;
+-- 1342 · 24 dic (KG + JP) · caso_partes con el mes de un plan del Hogar (subject_kind 'plan_month', 1272): la persona del plan y su negocio. Es la de la 1340 entera más esa rama;
 -- va después de ella porque la última que se aplica es la que vale. Quien la vuelva a escribir parte de esta.
--- compatible: misma firma y mismas respuestas para lo demás. Repetible. Vuelta atrás: el cuerpo de la 1331. Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
+-- compatible: misma firma y mismas respuestas para lo demás. Repetible. Vuelta atrás: el cuerpo de la 1340. Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
 begin;
 set local lock_timeout = '5s';
-set local statement_timeout = '1min';
 
 create or replace function caso_partes(qid bigint, out cuentas uuid[], out negocios text[], out desconocido boolean) language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare q record; x record; y record;
@@ -87,7 +86,7 @@ begin
       select k.user_id, o.user_id as cliente, k.business_id, o.business_id as negocio_op, h.business_id as negocio_ayuda into x
         from support_cases k left join operations o on o.id = k.operation_id left join help_requests h on h.id = k.help_request_id
        where k.id = entero_o_nulo(q.subject_id);
-      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda;
+      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda || vivienda_reportado(entero_o_nulo(q.subject_id)); -- (1046) y el del que habla un reporte de vivienda
     when 'delivery_incident' then
       select i.driver_user, i.business_id into x from delivery_incidents i where i.id = entero_o_nulo(q.subject_id);
       cuentas := cuentas || x.driver_user; negocios := negocios || x.business_id;
@@ -119,6 +118,9 @@ begin
       -- (1130) Un papel o una constancia: también la persona de quien es, y el negocio que la subió.
       select * into y from retencion_papel_partes(uuid_o_nulo(q.subject_id));
       cuentas := cuentas || y.cuentas; negocios := negocios || y.negocios;
+    when 'wake_notice' then -- (1031) el aviso de velorio: su negocio y quien anotó el permiso de la familia
+      negocios := negocios || (select w.business_id from wake_notices w where w.id = uuid_o_nulo(q.subject_id));
+      cuentas := cuentas || (select k.noted_by from wake_consents k where k.notice_id = uuid_o_nulo(q.subject_id));
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
     when 'plan_month' then
       -- (1272) Un mes de un plan del Hogar en revisión: la persona del plan y su negocio.

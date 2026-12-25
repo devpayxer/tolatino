@@ -160,7 +160,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const borradas = [];
       let rotaKey = null;
       const MED = { mediosListos: () => true, borrarObjeto: async (k) => { if (k === rotaKey) throw new Error('almacenamiento 503 (prueba)'); borradas.push(k); } };
-      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
+      const DX = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': base, '../csv': {}, '../pases/zip': {}, './mapa': {}, '../medios': MED, '../avisos': AVISOS, '../barrido-uno': UNO, '../cuenta': {}, '../llaves/llaves': {} });
       const arch = async () => { const u = await usuario('Datos'), k = `privado/exportes/${randomUUID()}.zip`;
         // Sin el disparador (al insertar, la base la deja «pendiente» y sin archivo): uno que falló con su archivo en el almacén, de hace mucho.
         return { k, id: (await replica(() => q1(`insert into data_exports (user_id, status, media_key, requested_at, error) values ($1::uuid, 'fallo', $2, now() - interval '400 days', 'prueba') returning id::text`, [u, k]))).id }; };
@@ -303,7 +303,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 12 · soporte: dos casos que pasaron su plazo; el aviso del primero lanza → el segundo recibe el suyo ──
     {
-      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './reportar': {}, './admin': {}, './compa/tapar': {}, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
+      const SE = cargar('apps/web/lib/soporte-equipo.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './reportar': {}, './admin': {}, './compa/tapar': {}, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': base, './panel': {}, './soporte': {}, './soporte-comun': { TEMAS: {} }, './avisos': AVISOS });
       const staff = await usuario('Soporte'), cliente9 = await usuario('Cliente');
       const caso = async () => (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, assigned_staff_id, origin)
           values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() - interval '1 hour', $2::uuid, 'form') returning number as num`, [cliente9, staff])).num;

@@ -19,6 +19,8 @@ const casos = [
   [L + 'mercado.ts', 'insert into operations (', 'insert into operations (number) values (1); insert into operations (', 'la lista declara 1'],
   [L + 'cambio-cita.ts', 'export const cambioTarde', "export const otra = (c) => c.query(`insert into operations (number) values (1)`);\nexport const cambioTarde", 'la lista declara 0'],
   [L + 'mercado.ts', 'insert into operations (', "${await topePersona(c, userId, negocio, 'market_order')} insert into operations (", 'ya pasa por el tope'],
+  [L + 'visita-garantia.ts', '{ negocio, bloquear: true }', '{ negocio }', 'una sola vez por ayuda aceptada'],
+  [L + 'visita-garantia.ts', '(warranty_op_id is null or garantia_perdida(warranty_op_id))', 'true', 'una sola vez por ayuda aceptada'],
   [L + 'citas-tope.ts', 'topePersona(c, userId, negocio, "appointment", { conDeposito })', 'topePersona(c, userId, negocio, "appointment")', 'usa la función común'],
   [M, "  perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text));\n", '', 'toma el candado de la persona antes de contar'],
   [M, "(y.espera or y.status = 'confirmed') and y.futura", 'y.espera and y.futura', 'lo confirmado que todavía no pasa'],

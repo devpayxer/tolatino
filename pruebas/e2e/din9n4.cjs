@@ -420,12 +420,11 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await v.goto(B + `/cita/${C}/ayuda`);
       await clic(v.getByRole('button', { name: 'Reservar la visita sin cargo' }));
       await v.waitForURL(new RegExp(`warr=${HN}`), { timeout: 15000 });
-      const bk = v.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]').or(v.locator('body')).first();
-      await v.getByText(/SIN CARGO/i).first().waitFor({ timeout: 15000 });
-      ok(true, 'el Booking del mismo servicio dice «Sin cargo» (sin depósito ni tarjeta)');
+      // 24 dic · La visita sin cargo se reserva en su propia pantalla: lo que cubre ya está puesto, solo se elige cuándo.
+      const cubre = v.locator('[data-pieza="garantia-cubre"]:visible').first(); await cubre.waitFor({ timeout: 15000 });
+      ok(/Visita y diagnóstico/.test(await cubre.innerText()) && /\$0/.test(await cubre.innerText()), 'dice lo que cubre: el mismo servicio, a $0 (sin depósito ni tarjeta)');
       await shot(v, 'f-garantia-booking-390');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500); // 1 · Tu casa → 2 · Franja de llegada
-      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"], .animate-pulse'));
       let hecho = false;
       for (let k = 0; k < 7 && !hecho; k++) {
         const libres = v.locator('[role="radio"][aria-checked="false"]:not([disabled]):not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}(:\d{2})? ?(AM|PM)?–/ });
@@ -435,9 +434,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
         if (vd.length > k + 1) { await vd[k + 1].click(); await v.waitForTimeout(500); }
       }
       ok(hecho, 'una franja de llegada libre');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500);
-      void bk;
-      await clic(v.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita|Confirmar visita)$/ }));
+      await clic(v.getByRole('button', { name: 'Reservar sin cargo' }));
       await v.waitForURL(/\/cita\/C-\d+$/, { timeout: 20000 });
       const C2 = v.url().split('/').pop();
       ok(sql(`select total_cents || '|' || deposit_cents || '|' || pay_mode || '|' || (details->>'warr') || '|' || (free_quota_month is null)::text from operations where number = '${C2}'`) === `0|0|none|${HN}|true`, `visita de garantía ${C2}: $0, sin depósito, ligada a la solicitud ${HN}`);
@@ -467,7 +464,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       const T = telLibre(); sql(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ('+1${T}', 'Pía', 'Nueve', 'hzl', 'es', true)`);
       const H = 'plomeria-rodriguez', CP = 'C-' + sql(`select nextval('operations_appt_seq')`);
       sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
-           select '${CP}', 'appointment', 'hzl', '${H}', ${U(T)}, (select id from business_members where business_id = '${H}' and kind = 'owner'), 'confirmed', date_trunc('hour', now()) + interval '20 hours', 120, 0,
+           select '${CP}', 'appointment', 'hzl', '${H}', ${U(T)}, (select id from business_members where business_id = '${H}' and kind = 'owner'), 'confirmed', greatest(date_trunc('hour', now()) + interval '20 hours', date_trunc('day', now() at time zone 'America/New_York' + interval '1 day') at time zone 'America/New_York'), 120, 0,
                   jsonb_build_object('rubro', 'hogar', 'k', 'plan', 'plan', 'P-9n4', 'sms', true, 'svc', jsonb_build_object('es', 'Mantenimiento', 'en', 'Maintenance')), 0, 0, 0, 'app', now() - interval '1 hour', now() - interval '1 hour', gen_random_uuid(), true`);
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CP}' and status = 'confirmed'`));
       ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`), '1') === '1', 'la visita de $0 del plan: «Mañana es tu visita» (24 h antes)');

@@ -102,6 +102,7 @@ const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + S
 
   // ── 4 · Cobros fuera de sesión: una intención con su detalle roto no deja sin cerrar a la que viene detrás ──
   const P4 = plan(5);
+  // 24 dic · Ya mandada (sent_at): la que nunca salió, con el plan cancelado, se suelta sin cobrar nada; la que salió se termina con su llave.
   // Con el trigger apagado en esta sesión para fijar su fecha (más de 2 minutos: el barrido no toca las recién anotadas).
   const I1 = primero(sql(`set session_replication_role = replica; insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail, created_at, sent_at)
        values ('plan', '${P4.id}', 'periodo-${P4.next}', ${P4.op}, '${BIZ}', 'hzl', '${U}', 9900, 0, '${ACCT}', '${PM}', 'plan-${P4.id}-${P4.next}-i0', '{"meta":{"plan":"${P4.num}"},"next":"${P4.next}"}'::jsonb, now() - interval '6 minutes', now() - interval '6 minutes') returning id`));

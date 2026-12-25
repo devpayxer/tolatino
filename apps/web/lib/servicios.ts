@@ -1,4 +1,5 @@
 import "server-only";
+import { fueraDeTope } from "./dinero-comun";
 import { cadaSilla, type PrecioSilla } from "./modelo-precios";
 import { valor } from "./config";
 import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
@@ -63,7 +64,9 @@ export function limpiarFe(forma0: unknown, cents: number, a0: unknown, funeraria
   const t = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n) : "");
   const bi = (v: unknown, m: number): Bi | null => { const es = t((v as Bi)?.es, m); return es.length >= 2 ? { es, en: t((v as Bi)?.en, m) || es } : null; };
   const lista = (v: unknown, max: number, m: number) => (Array.isArray(v) ? v : []).slice(0, max).map((z) => bi(z, m)).filter((z): z is Bi => !!z);
-  if (!Number.isFinite(cents) || cents < 0 || cents % 100 || cents > 5000000) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
+  const tope = fueraDeTope({ es: "El precio", en: "The price" }, cents, 5000000);
+  if (tope) return { ok: false, ...tope };
+  if (cents % 100) return { ok: false, es: "El precio va en dólares enteros.", en: "The price goes in whole dollars." };
   const inc = lista(x.inc, 8, 60), no = lista(x.no, 6, 120), dur = bi(x.dur, 40);
   if (inc.length) a.inc = inc;
   if (no.length) a.no = no;

@@ -53,7 +53,12 @@ function cargar(rel, stubs = {}) {
     // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
     if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
     if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
+    // 24 dic · El plazo del estimado sin contestar y los textos de «No pude entrar»: citas, el panel y el Super Admin las importan para leerlas; las reales, con sus piezas reales (solo tocan la base cuando se las llama).
+    if (/(^|\/)estimado-silencio$/.test(m)) return cargarApp('apps/web/lib/estimado-silencio.ts');
+    if (/(^|\/)no-pude-entrar-texto$/.test(m)) return cargarApp('apps/web/lib/no-pude-entrar-texto.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 24 dic (S-107) · El precio abierto de una cita en una consulta: no importa nada, se carga el real.
+    if (/(^|\/)cita-precio$/.test(m)) return cargar('apps/web/lib/cita-precio.ts');
     // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
@@ -127,6 +132,8 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
+    if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
     // almacén real). Un doble diría que nada está retenido.
     if (/(^|\/)cifrado$/.test(m) && (rel === 'apps/web/lib/retencion-legal.ts' || rel === 'apps/web/lib/datos/purgar.ts')) return cargar('apps/web/lib/cifrado.ts');
@@ -139,7 +146,7 @@ function cargar(rel, stubs = {}) {
       const b = { './db': de('db'), './medios': de('medios') ?? cargar('apps/web/lib/medios.ts') };
       b['./fotos-variantes'] = de('fotos-variantes') ?? cargar('apps/web/lib/fotos-variantes.ts', b);
       b['./fotos-privadas'] = de('fotos-privadas') ?? cargar('apps/web/lib/fotos-privadas.ts', { ...b });
-      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { ...b });
+      b['./fotos-revision-copia'] = de('fotos-revision-copia') ?? cargar('apps/web/lib/fotos-revision-copia.ts', { './derechos-retencion': de('derechos-retencion') ?? cargar('apps/web/lib/derechos-retencion.ts', { './db': b['./db'] }), ...b });
       if (de('borde')) b['./borde'] = de('borde'); if (de('acceso-db')) b['./acceso-db'] = de('acceso-db');
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
@@ -160,6 +167,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
+    // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales.
+    { const x = /(?:^|\/)(dinero-silla|operacion-delicada)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
     // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
     // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
     if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;

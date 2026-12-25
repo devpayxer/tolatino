@@ -56,7 +56,12 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: [string, string]; k: "revision" | "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string };
+export type Sigue = { que?: [string, string]; k: "revision" | "permiso" | "precio" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro"; ok: boolean; n?: number; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
+/* 24 dic · Por qué se pide el punto a quien va a domicilio (Auto: sin él no se le reserva; Hogar: con él se sabe quién queda en su zona y le llegan las emergencias). */
+export const SIGUE_PUNTO: Record<"auto" | "hogar", [string, string]> = {
+  auto: ["Vas donde está el carro: hasta que lo pongas, tu página no ofrece ese servicio a domicilio.", "You go to the car: until you add it, your page does not offer that home service."],
+  hogar: ["Con él sabemos quién está dentro de tu zona y te llegan las emergencias.", "We use it to know who is in your area and to send you emergencies."],
+};
 export const SIGUE_T: Record<Sigue["k"], { t: [string, string]; s: [string, string] }> = {
   revision: { t: ["Algo tuyo está en revisión", "Something of yours is under review"], s: ["Lo que escribiste pide una licencia, un permiso o una revisión legal: no sale todavía. Ábrelo para ver cómo seguir.", "What you typed needs a license, a permit or a legal review: it is not showing yet. Open it to see what’s next."] },
   permiso: { t: ["Manda tu permiso a verificar", "Send your permit for verification"], s: ["Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold."] },

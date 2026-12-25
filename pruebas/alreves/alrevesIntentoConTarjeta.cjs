@@ -11,7 +11,8 @@ const casos = [
   [G, I, 'else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar', 'else if (!r.ok) await cerrar'],
   [G, I, 'for (const o of abiertos) if (!(await resolver(o, x.usuario!.id, m))) return espera;', ''],
   [G, I, 'if (!q.ok) return false;', 'if (!q.ok) return true;'],
-  [G, I, 'if (!(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;', 'await m.soltar(h.id, { monto: h.centavos, persona });'],
+  [G, I, 'if (!compras.includes(h.id) && !(await m.soltar(h.id, { monto: h.centavos, persona }))) return false;', 'if (!compras.includes(h.id)) await m.soltar(h.id, { monto: h.centavos, persona });'],
+  [G, I, 'for (const h of vivos) if (!compras.includes(h.id)', 'if (!compras.length) for (const h of vivos) if (!compras.includes(h.id)'], // con una compra anotada, las otras retenciones quedaban vivas en la tarjeta
   [G, I, 'const HORAS_LLAVE = 23;', 'const HORAS_LLAVE = 72;'],
   [G, I, 'meta: { ...f.meta, tl_intencion', 'meta: { ...x.meta, tl_intencion'],
   [G, P, '![401, 403, 409, 429].includes(e.estado)', 'true'],
@@ -24,6 +25,7 @@ const casos = [
   [G, I, 'if (!st) return espera;', ''],
   [G, P, 'return (await C.soltarVerificacion(pi, k)).e', 'return (await C.soltarSuelta(pi, k)).e'],
   [G, I, "status in ('retenido', 'accion') and base_idem <> $2", "status in ('retenido') and base_idem <> $2"],
+  [G, I, "not exists (select 1 from payments p where p.stripe_payment_intent = card_attempts.payment_intent)", "true"], // el segundo «Algo más» quería soltar lo que ya respalda el primero
   [G, I, 'if (!st || (st !== "canceled" && st !== "failed" && !(await m.soltar(', 'if (st && (st !== "canceled" && st !== "failed" && !(await m.soltar('],
   [G, L + 'llave-servidor.ts', "status not in ('no', 'soltado') and position", "status in ('enviado') and position"],
   [G, L + 'llave-servidor.ts', '&& !(await conElBanco(c, persona, como.no))', ''],
@@ -35,7 +37,7 @@ const casos = [
   [G, L + 'envios.ts', '`precio-${numero}-${clave}', '`precio-${numero}-v${t.v}-${clave}'],
   [G, L + 'evento-privado.ts', '`evp-${numero}-', '`evp-${q.id}-'],
   [G, L + 'mercado.ts', '`merc-mas-${opId}-', '`merc-mas-${opId}-${mas}-'],
-  [G, L + 'estimados.ts', '-${kind === "extra" ? seq : "e"}-', '-${seq}-'],
+  [G, L + 'estimados.ts', '-${linea}-${pm', '-${seq}-${pm'],
   [G, L + 'patrocinio.ts', 'idem: `${x.idem}-${x.pm.slice(-24)}`', 'idem: x.idem'],
   [G, L + 'patrocinio-evento.ts', 'from sponsorship_payments where idem_key = $1`, [idem]', 'from sponsorship_payments where idem_key = $1`, [idem + card.pm]'],
   [G, N + 'cita/Booking.tsx', 'setDeclinada(tarjeta.pm); //', 'setDeclinada(tarjeta.pm); clave.current = uuid(); //'],

@@ -126,7 +126,8 @@ const FIJA = 'Gracias por escribir a Sabor Dominicano. Ahora estamos cerrados; t
   ok(/El Compa contesta a tus clientes cuando tú no puedes/.test(ty) && /Ver Pro/.test(ty) && !/El Compa contesta por ti/.test(ty), 'un negocio Free ve el candado «El Compa contesta a tus clientes cuando tú no puedes» con «Ver Pro»');
   await py.waitForTimeout(400); await py.screenshot({ path: OUT + 'e7f-free-390.png', fullPage: true });
   const ry = await repetir(py, guardarReq, JSON.stringify([FREE, { enabled: true }]));
-  ok(/son de Pro/.test(ry) && sql(`select coalesce((select enabled::text from compa_business_settings where business_id = '${FREE}'), 'sin fila')`) !== 'true', 'Free con la acción real (encender): «son de Pro» y nada se enciende');
+  ok(/no están en tu plan/.test(ry), 'Free con la acción real (encender): «no están en tu plan»');
+  ok(sql(`select coalesce((select enabled::text from compa_business_settings where business_id = '${FREE}'), 'sin fila')`) !== 'true', 'y nada se enciende');
   let baseFalla = '';
   try { sql(`insert into compa_business_settings (business_id, city_id, enabled) values ('${FREE}', 'hzl', true)`); } catch (e) { baseFalla = String(e.stderr || e.message); }
   ok(/compa_solo_pro/.test(baseFalla), 'y la base tampoco deja encenderlas sin Pro (compa_solo_pro)');

@@ -6,7 +6,7 @@ import { tx } from "./db";
 import { cerradoElDia, diasEspeciales } from "./dias-especiales";
 import { ENTORNO } from "./entorno";
 import { textoParteFuera } from "./partes-vivas";
-import { copiaDeLugar, diaLargo, franjaLibre } from "./planes";
+import { copiaDeLugar, diaLargo, franjaLibre, semanaAbierta } from "./planes";
 import { topePersona } from "./tope-persona";
 
 /* 24 dic (HGR-3) · «Que vuelva sin cargo» sobre una visita de plan YA HECHA. Un servicio de plan no se reserva suelto, así que la visita sin cargo la pone el servidor: al aceptar el negocio
@@ -53,10 +53,12 @@ export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: st
   // Quien la hizo, si sigue en el equipo; si no, el dueño (como las del plan).
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and status = 'active' and (id = $2::uuid or kind = 'owner') order by (id = $2::uuid) desc nulls last limit 1`, [v.biz, v.mid])).rows[0]?.id ?? null;
   let f = mas(v.ymd, 7);
+  const abre = await semanaAbierta(c, v.biz);
+  for (let j = 0; j < 6 && !abre(f); j++) f = mas(f, 1);
   while (f <= v.hoy) f = mas(f, 7);
   const E = await diasEspeciales(c, v.biz, v.hoy, SEMANAS * 7 + 14);
   for (let k = 0; k < SEMANAS; k++, f = mas(f, 7)) {
-    if (f === s?.next || cerradoElDia(E, f)) continue;
+    if (f === s?.next || !abre(f) || cerradoElDia(E, f)) continue;
     if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed', 'change_proposed') and (scheduled_at at time zone $3)::date = $2::date limit 1`, [v.plan, f, v.tz])).rowCount) continue;
     const m = mem ? await franjaLibre(c, v.biz, mem, f, v.m, v.tz) : v.m, d = v.det;
     const det = { warr: h.num, garantiaDe: v.num, rubro: "hogar", svc: v.svc, svcId: v.svcId, k: "fijo", sel: {}, opts: [], adds: [], sms: d.sms !== false, win: m + 120, area: d.area ?? null, ...copiaDeLugar(d, s) };

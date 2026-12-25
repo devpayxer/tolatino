@@ -15,12 +15,15 @@ antes de firmar. También el millaje, el **título** (limpio, reconstruido o sal
 2. **Abre el carro:** el desglose EN LA PUERTA (precio + impuesto + placas + cargo = total), los datos y lo que debes saber.
 3. **Prueba de manejo:** día y hora libre; si el dealer la ofrece, **en tu casa**. Marcas «Sí, tengo licencia vigente» (la enseñas en
    persona) y, si quieres, el carro que das a cambio. Hoy pagas $0.
-4. **Tu prueba:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje y Cancelar (gratis).
+4. **Tu prueba:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje, Cambiar la hora y Cancelar (gratis).
 
 ## Qué pasa en cada caso
 - **Financiamiento por escrito:** con ITIN, la tasa y los meses van por escrito antes de firmar. «Compre aquí pague aquí» dice enganche,
   pago a la semana, cuántos pagos, el **total que pagas** y la tasa; si reportan los pagos al crédito, la página lo dice.
 - **Título salvage:** la página lo dice claro y el carro no va por la calle hasta que pase la inspección.
+- **¿Lo registras en otro estado o das tu carro a cambio?** En la hoja del carro, elige tu estado, pon cuánto vale tu carro (si el dealer recibe carros) y toca
+  Calcular. Sale un **estimado aparte**, con el impuesto de tu estado, su fecha y su fuente; el total del anuncio no cambia. Tu condado puede sumar impuesto, y el
+  valor de tu carro lo confirma el dealer por escrito. Si todavía no tenemos el impuesto de ese estado, te lo decimos: pide la cuenta por escrito.
 - **Garantía:** «Se vende como está» o los meses y millas en motor y transmisión, igual que la Buyers Guide del carro.
 - **Responden en 4 horas** del horario del dealer; si no, queda sin respuesta. Si el carro se vende antes, tu prueba se cancela sin culpa.
 - **Prueba en tu casa:** el dealer ve tu dirección solo cuando confirma; va cifrada, cada vista queda registrada y se borra a los 30 días.
@@ -50,12 +53,15 @@ sign. It also shows the mileage, the **title** (clean, rebuilt or salvage), the 
 2. **Open the car:** the AT THE DOOR breakdown (price + tax + plates + fee = total), the details and what you should know.
 3. **Test drive:** a free day and time; if the dealer offers it, **at your home**. You check «Yes, I have a valid license» (you show it in
    person) and, if you want, the car you are trading in. Today you pay $0.
-4. **Your test drive:** PENDING → CONFIRMED → IT HAPPENED, with Message and Cancel (free).
+4. **Your test drive:** PENDING → CONFIRMED → IT HAPPENED, with Message, Change the time and Cancel (free).
 
 ### What happens in each case
 - **Financing in writing:** with ITIN, the rate and the months are in writing before you sign. «Buy here pay here» states the down payment,
   weekly payment, how many payments, the **total you pay** and the rate; if they report the payments to credit, the page says so.
 - **Salvage title:** the page says it clearly and the car is not street legal until it passes inspection.
+- **Registering in another state or trading in your car?** On the car's page, pick your state, enter what your car is worth (if the dealer takes trade-ins) and tap
+  Calculate. You get a **separate estimate** with your state's tax, its date and its source; the listing's total does not change. Your county may add tax, and the
+  dealer confirms your car's value in writing. If we do not have that state's tax yet, we say so: ask for the numbers in writing.
 - **Warranty:** «Sold as is» or the months and miles on engine and transmission, the same as the car's Buyers Guide.
 - **They reply within 4 hours** of the dealer's business hours; if not, it is left unanswered. If the car sells first, your test drive is
   canceled with no fault to you.

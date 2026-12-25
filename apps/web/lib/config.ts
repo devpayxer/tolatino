@@ -27,10 +27,10 @@ export type ClaveConfig =
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias"
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
   | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d"
-  | "ayuda_negocio_h" | "cita_noatendio_min"
+  | "ayuda_negocio_h" | "cita_noatendio_min" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
   | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
-  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
+  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
   // 6b · RSVP (0107)
@@ -132,7 +132,7 @@ export type ClaveConfig =
   // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
   | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
   | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "visita_sinmarcar_vuelve" | "cita_camino_min" | "llegue_tope_min" | "nadie_espera_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "est_aviso1_h" | "est_aviso2_h" | "est_silencio_h" | "visita_sinmarcar_vuelve" | "cita_camino_min" | "llegue_tope_min" | "nadie_espera_min"
   | "em_nollego_min" | "em_sola_h" | "em_suelta_n" // 24 dic · una urgencia que se cae (0738, lib/urgencia-otra.ts)
   | "plan_sinhecha_h"
   // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).

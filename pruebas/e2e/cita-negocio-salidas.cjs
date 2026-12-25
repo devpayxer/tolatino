@@ -43,7 +43,7 @@ const quien = (n) => op(n, 'member_id');
       ok(true, `${k}: a quien no hace el servicio, no recibe, no trabaja, está ocupada o es de otro negocio, no`);
       const antes = hora(x); bien(await pasar(n, x, sabe), 'pasar');
       ok(quien(x) === sabe && hora(x) === antes && est(x) === 'confirmed||' && pago(x) === 'captured|0' && salio(x) === '0|0', `${k}: la tiene Rita, a la misma hora y sin tocar el dinero`);
-      ok(avisos(x, 'cita_pasada') === 1 && /Rita/.test(aviso(x, 'cita_pasada')) && !/Oak St/.test(aviso(x, 'cita_pasada')) && eventos(x, 'reassigned') === 1, `${k}: el cliente recibe el nombre («${aviso(x, 'cita_pasada')}»)`);
+      ok(avisos(x, 'cita_pasada_libre') === 1 && /Rita/.test(aviso(x, 'cita_pasada_libre')) && !/Oak St/.test(aviso(x, 'cita_pasada_libre')) && eventos(x, 'reassigned') === 1, `${k}: el cliente recibe el nombre («${aviso(x, 'cita_pasada_libre')}»)`);
       ok(sql(`select count(*) from audit_entries where action = 'cita.pasar' and after->>'cita' = '${x}' and after->>'ahora' = 'Rita Mora'`) === '1', `${k}: queda en la auditoría`);
       // Dos citas a la misma hora para la misma persona, a la vez: entra una.
       const h1 = { d: 2, h: 14 }, a = cita(n.id, Ana, rubro, h1, { svc: it }), b = cita(n.id, Eva, rubro, h1, { svc: it }); rs = await Promise.all([pasar(n, a, sabe), pasar(n, b, sabe)]);
@@ -55,7 +55,7 @@ const quien = (n) => op(n, 'member_id');
     const s1 = cita(N.silla.id, Ana, '', M1, { con: r1, svc: its, dep: 1000 }), s2 = cita(N.silla.id, Ana, '', { d: 1, h: 15 }, { con: r1, svc: its }), s3 = cita(N.silla.id, Ana, '', { d: 1, h: 18 }, { con: N.silla.dueno, svc: its, dep: 1000 });
     r = await ver(N.silla, s1); ok(r?.pasar?.puede === false && /cuenta de esa silla/.test(r.pasar.no.es) && r.cancelar.puede === true, 'silla rentada con depósito: no se pasa, y se dice por qué'); malo(await pasar(N.silla, s1, r2), /Cancela la cita/, 'tampoco por la acción'); ok(quien(s1) === r1, 'sigue en su silla');
     r = await pasar(N.silla, s3, r2); ok(r?.ok === false && quien(s3) === N.silla.dueno, 'ni a una silla rentada, si el depósito ya está en la cuenta del local'); bien(await pasar(N.silla, s2, r2), 'silla sin depósito'); ok(quien(s2) === r2, 'sin depósito, sí');
-    for (const [k, tpl] of [['salud', 'sal_cita_pasada'], ['pro', 'cita_pasada']]) {
+    for (const [k, tpl] of [['salud', 'sal_cita_pasada_libre'], ['pro', 'cita_pasada_libre']]) {
       const n = N[k], it = X.servicio(n.id, 'cons', 5000), sin = X.miembro(n.id, 'Dr. Sin Licencia'), vencida = X.miembro(n.id, 'Dr. Vencido'), con = X.miembro(n.id, 'Dra. Vera Luz');
       const lic = (m, st, hasta) => { const id = primero(sql(`insert into licenses (business_id, kind, title, status, city_id, member_id) values ('${n.id}', 'prueba', '{"es":"Licencia","en":"License"}'::jsonb, 'review', 'hzl', '${m}') returning id`)); if (st === 'valid') sql(`update licenses set status = 'valid', checked_at = now(), expires_on = current_date + ${hasta} where id = ${id}`); };
       lic(sin, 'review', 300); lic(vencida, 'valid', -5); const justa = X.miembro(n.id, 'Dr. Vence Pronto'); lic(justa, 'valid', 0); /* vigente hoy, pero no el día de la cita */ const x = cita(n.id, Ana, k, M1, { svc: it }); malo(await pasar(n, x, sin), /licencia verificada/, `${k}: nadie más con licencia verificada, no se pasa`);
@@ -99,7 +99,7 @@ const quien = (n) => op(n, 'member_id');
     const pv = cita(N.auto.id, Ana, 'auto', { d: 12, h: 10 }); for (let i = 0; i < 3; i++) { bien(await prop(N.auto, pv, 12, 840 + i * 60), 'proponer'); bien(await yo(pv, 'nogracias'), 'no gracias'); }
     malo(await prop(N.auto, pv, 12, 1080), /Ya propusiste 3 horas/, 'la cuarta hora no se propone'); ok(avisos(pv, 'cita_prop') === 3 && abiertas(pv) === '0', 'y el cliente recibió tres avisos, no más');
     const itv = X.servicio(N.auto.id, 'fijo', 8900), ma = X.miembro(N.auto.id, 'Ada Sol'), mb = X.miembro(N.auto.id, 'Bea Mar'); X.hace(itv, ma, mb); const px = cita(N.auto.id, Ana, 'auto', { d: 13, h: 10 }, { svc: itv });
-    for (const m of [ma, mb, ma]) bien(await pasar(N.auto, px, m), 'pasar'); malo(await pasar(N.auto, px, mb), /Ya cambiaste 3 veces/, 'ni se pasa de mano una cuarta vez'); ok(quien(px) === ma && avisos(px, 'cita_pasada') === 3, 'sigue con la última persona');
+    for (const m of [ma, mb, ma]) bien(await pasar(N.auto, px, m), 'pasar'); malo(await pasar(N.auto, px, mb), /Ya cambiaste 3 veces/, 'ni se pasa de mano una cuarta vez'); ok(quien(px) === ma && avisos(px, 'cita_pasada_libre') === 3, 'sigue con la última persona');
     // Con confirmación al instante, un cambio dentro del plazo de cancelar tarde lo acepta el negocio; uno a tiempo queda solo.
     sql(`insert into booking_policies (business_id, auto_approve, cancel_free_h) values ('${N.hogar.id}', true, 24) on conflict (business_id) do update set auto_approve = true, cancel_free_h = 24`);
     const tarde = cita(N.hogar.id, Ana, 'hogar', 5 * 60, { dep: 2000 }), aTiempo = cita(N.hogar.id, Ana, 'hogar', { d: 12, h: 10 }, { dep: 2000 }), hT = hora(tarde), hA = hora(aTiempo); await Ana.p.goto(B + `/cita/${tarde}`);

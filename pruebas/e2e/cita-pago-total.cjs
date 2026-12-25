@@ -50,7 +50,7 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
     ok(/pagaste \$120 en persona/.test(aviso(a1, 'cita_entregada')), `el aviso no pide pagar otra vez («${aviso(a1, 'cita_entregada')}»)`);
     const a2 = nueva('auto', 12000); await cerrar('auto', a2);
     await dice('sin anotar', 'auto', a2, [0, 12000, 0], `${NOM.auto} todavía no anotó cómo pagaste.`, `${NOM.auto} has not noted how you paid yet.`);
-    ok(/lo pagas en el negocio/.test(aviso(a2, 'cita_entregada')), 'y el aviso sí dice que se paga en el negocio');
+    ok(/le pagas al negocio en persona/.test(aviso(a2, 'cita_entregada')), 'y el aviso sí dice que se paga en el negocio');
 
     console.log('2 · Con depósito');
     const h1 = nueva('hogar', 12000, { dep: 5000 }); await cerrar('hogar', h1, 'card');
@@ -74,6 +74,8 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
     const pc = await (await br.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await X.entrar(pc, Ana.tel); await pc.goto(B + `/cita/${caso}`); const b2 = pc.locator('[data-screen-label="Cita · lo que pagaste"]').filter({ visible: true }).first(); await b2.waitFor({ timeout: 20000 });
     ok(/PAGASTE EN TOTAL \$31\.80 De tu depósito de \$50, volvieron \$18\.20 a tu tarjeta\./.test(limpio(await b2.innerText())), 'en computadora, lo mismo'); await b2.evaluate((x) => x.scrollIntoView({ block: 'center' })); await pc.waitForTimeout(400); await pc.screenshot({ path: OUT + 'pago-total-computadora.png' });
     await Dora.p.goto(B + `/panel/${N.hogar.id}/hoy?det=cita:${caso}`); await Dora.p.getByText('PAGÓ EN TOTAL').filter({ visible: true }).first().waitFor({ timeout: 20000 }); ok(/PAGÓ EN TOTAL \$31\.80/.test(limpio(await Dora.p.locator('body').innerText())), 'el panel dice lo mismo');
+    // AUT-83 · «Vendido hoy» también en un negocio de citas (las únicas de hoy son las de esta prueba: su negocio es propio).
+    await Dora.p.goto(B + `/panel/${N.hogar.id}/hoy`); await Dora.p.getByText('VENDIDO HOY').filter({ visible: true }).first().waitFor({ timeout: 20000 }); ok(Number((limpio(await Dora.p.locator('body').innerText()).match(/VENDIDO HOY \$(\d+)/) ?? [])[1]) >= 31, 'y «Vendido hoy» ya cuenta lo cobrado en citas');
     const S1 = await (await br.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await X.entrar(S1, '5705550199'); await S1.goto(B + `/admin/transacciones?q=${caso}`); await S1.getByText(/pagó en total \$31\.80/).first().waitFor({ timeout: 20000 }); ok(true, 'y Transacciones también');
     // Si la devolución todavía no salió, se dice que vuelve.
     const pf = nueva('hogar', 0, { dep: 5000, paso: 'in' }); await aprobar('hogar', pf, L(3000)); await paso('hogar', pf, 'listo'); sql(`insert into refunds (payment_id, amount_cents, status, idem_key, initiated_by, reason, sent_at, last_sent_at, created_at) select id, 500, 'pending', 'prueba-pt-' || id, 'admin', 'prueba', now() + interval '1 hour', now() + interval '1 hour', now() + interval '1 hour' from payments where operation_id = ${deOp(pf)}`); await paso('hogar', pf, 'entregado');

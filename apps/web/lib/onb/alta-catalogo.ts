@@ -128,6 +128,8 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
   return null;
 }
 
+/* AUT-66 · El mismo nombre no crea dos servicios: se compara sin tildes, mayúsculas ni espacios de más. */
+export const nombreIgual = (t: unknown) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
 export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
 /* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
@@ -204,8 +206,12 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
+  const yaEsta = new Set(filas.flatMap((f) => [nombreIgual(f.name.es), nombreIgual(f.name.en)]));
   for (const cu of sub0 && modC ? x.cust : []) {
     if (filas.length >= TOPE_ALTA) break;
+    const nm = nombreIgual(cu.n);
+    if (yaEsta.has(nm)) continue; // AUT-66
+    yaEsta.add(nm);
     const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, {}) : null;
     filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }
@@ -234,10 +240,13 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
-  if (!I.length) return [];
+  // 24 dic · Hogar va a la casa del cliente: se le pide su punto en el mapa (como a Auto cuando va a domicilio).
+  const h = (await c.query<{ punto: boolean }>(`select b.geo is not null as punto from businesses b where b.id = $1 and b.category_id = 'NEG-HOGAR'`, [negocio])).rows[0];
+  const punto: Sigue[] = h ? [{ k: "punto", dom: "hogar", href: `/panel/${negocio}/pagina/dir`, ok: h.punto }] : [];
+  if (!I.length) return punto;
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */

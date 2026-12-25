@@ -1,4 +1,5 @@
 import "server-only";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 /* 23 dic · Hogar H-7 (docs/diseno/plan/hogar-7.md) · Mi casa en el servidor: los equipos de la casa, «Lo hice yo», el historial con sus recibos y las garantías vivas. Comparado:
    Thumbtack (perfil de la casa con sus equipos) y Centriq (cada equipo con su garantía). Reglas:
    · Las tablas van SIN RLS, como las del vehículo: toda consulta lleva user_id, y solo este archivo y lib/recordatorios-casa.ts las nombran (guardián casaSoloSuya).
@@ -150,10 +151,10 @@ export async function apuntes(userId: string, casa: string, cursor: string | nul
 }
 
 /* ── El historial y las garantías ── */
-export type CitaCasa = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; total: number; garantia: { meses: number; cubre: string[]; noCubre: string[]; hasta: string; vigente: boolean } | null };
+export type CitaCasa = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; total: number; desde: boolean; hasta: number | null; garantia: { meses: number; cubre: string[]; noCubre: string[]; hasta: string; vigente: boolean } | null };
 /* La garantía empieza el día en que se terminó el trabajo, en la ciudad de la cita. Postgres suma los meses (31 ene + 1 mes = 28 feb). */
 const CITA = `select o.id::text as k, to_char(o.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as iso, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
-         (o.scheduled_at at time zone ci.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, coalesce(o.total_cents, 0) as total,
+         (o.scheduled_at at time zone ci.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, coalesce(${CITA_APROBADO("o")}, o.total_cents, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
          case when w.operation_id is not null and o.status = 'done' and o.done_at is not null then jsonb_build_object('meses', w.months, 'cubre', w.covers, 'noCubre', w.excludes,
               'hasta', ${HASTA("w.months")}::text, 'vigente', ${VIVA("w.months")}) end as garantia
     from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id left join operation_warranties w on w.operation_id = o.id
@@ -169,7 +170,7 @@ export async function historialCasa(userId: string, casa: string, cursor: string
 /* Las que siguen vivas, la que vence antes primero. */
 export async function garantiasVivas(userId: string, casa: string): Promise<CitaCasa[]> {
   if (!(await miCasa(userId, casa))) return [];
-  return (await db().query<CitaCasa>(`select x.numero, x.negocio, x.svc, x.ymd, x.st, x.total, x.garantia from (${CITA}) x where (x.garantia->>'vigente')::boolean order by x.garantia->>'hasta', x.numero limit 20`, [userId, casa])).rows;
+  return (await db().query<CitaCasa>(`select x.numero, x.negocio, x.svc, x.ymd, x.st, x.total, x.desde, x.hasta, x.garantia from (${CITA}) x where (x.garantia->>'vigente')::boolean order by x.garantia->>'hasta', x.numero limit 20`, [userId, casa])).rows;
 }
 
 /* ── Super Admin › Usuarios 360°: sus casas ── Solo después de usuario360() (permiso usr:ver y su ciudad). Sin la calle, sin las notas y sin lo que anotó: para ayudar basta con qué casa es, cuántos equipos y qué recordatorios tiene. */

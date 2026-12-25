@@ -19,3 +19,13 @@ export function siNadieContesta(x: Pick<Pregunta, "si" | "decide" | "hasta" | "v
 }
 /* En un aviso, que se puede leer otro día, la hora límite lleva siempre su fecha; y va detrás del texto, con su espacio. */
 export const colaAviso = (x: Parameters<typeof siNadieContesta>[0], quien: "cliente" | "negocio"): Bi => { const t = siNadieContesta({ ...x, hasta: { ...x.hasta, dias: 9 } }, quien); return { es: ` ${t.es}`, en: ` ${t.en}` }; };
+/* 24 dic · El estimado o «Algo más» que espera al cliente (lib/estimado-silencio.ts): qué pasa si no contesta y cuándo, igual en Tu cita, en el panel y en el Super Admin. pausa: hay una Ayuda, una
+   disputa o el equipo en medio, y el plazo no corre. */
+export type EsperaEstimado = { extra: boolean; firme: boolean; pausa: boolean; hasta: Limite };
+export function siNoContesta(x: EsperaEstimado, quien: "cliente" | "negocio"): Bi {
+  if (x.pausa) return { es: "El plazo para contestar está en pausa mientras se revisa lo que pasó.", en: "The time to answer is paused while what happened is reviewed." };
+  const h = { es: antesDe(x.hasta, true), en: antesDe(x.hasta, false) }, cli = quien === "cliente";
+  const calla = { es: `Si ${cli ? "no contestas" : "no contesta"} ${h.es}, cuenta como que no`, en: `If ${cli ? "you do not" : "they do not"} answer ${h.en}, it counts as a no` };
+  return x.extra ? { es: `${calla.es}: eso no se hace ni se cobra, y ${cli ? "siguen con lo que ya aprobaste" : "sigues con lo que ya aprobó"}.`, en: `${calla.en}: it is not done or charged, and ${cli ? "they go on with what you already approved" : "you go on with what they already approved"}.` }
+    : { es: `${calla.es}: no se hace ningún arreglo y ${cli ? "pagas" : "paga"} solo lo que ya ${cli ? "aceptaste" : "aceptó"} al reservar.`, en: `${calla.en}: no work is done and ${cli ? "you pay" : "they pay"} only what ${cli ? "you" : "they"} accepted when booking.` };
+}

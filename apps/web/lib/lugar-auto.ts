@@ -37,8 +37,12 @@ const limpio = (s: unknown, max: number) => String(s ?? "").replace(/\s+/g, " ")
 const enRango = (lat: number, lng: number) => Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180;
 
 const SIN_LUGAR: Bi = { es: "Dinos dónde está tu carro.", en: "Tell us where your car is." };
+/* BEL-4 · La misma falta cuando quien va es una persona de Belleza a la dirección de la clienta. */
+export const SIN_DIR: Bi = { es: "Falta la dirección a donde van. Elige una tuya o escribe otra.", en: "The address they go to is missing. Pick one of yours or type another." };
 const NO_EXISTE: Bi = { es: "Esa dirección no existe.", en: "That address does not exist." };
 const NO_NEGOCIO: Bi = { es: "Ese negocio no existe.", en: "That business does not exist." };
+/* 24 dic · El negocio todavía no puso su punto en el mapa: no se sabe hasta dónde va, así que no atiende a domicilio. No es que la dirección quede fuera. */
+const sinPunto = (negocio: string): Bi => ({ es: `${negocio} todavía no puede atender a domicilio.`, en: `${negocio} can’t do home service yet.` });
 const fuera = (negocio: string): Bi => ({ es: `Queda fuera de la zona de ${negocio}.`, en: `It is outside ${negocio}'s service area.` });
 
 /* Lo que llega de la pantalla, con forma cerrada: solo { dir, ref } o { street, zip, pin, ref }, cada campo con su tipo y largo; lo demás se descarta.
@@ -92,13 +96,38 @@ export async function lugarDe(c: Q, userId: string, entrada: EntradaLugar, negoc
   return { ok: true, lugar: { texto, ref, lat, lng, ciudad } };
 }
 
+/* BEL-4 · Belleza a domicilio: cómo atiende (businesses.operation: «Voy a domicilio» = casa, «Tengo local y también voy» = ambos) y si ya se puede reservar así en
+   línea. Hace falta SU radio (el de fábrica no vale: nadie eligió esas millas) y su punto en el mapa. En las demás categorías, y con solo local, null. */
+export type Domicilio = { modo: "casa" | "ambos"; listo: boolean };
+export const DOMICILIO_LISTO = (b: string) => `(${b}.service_radius_mi is not null and ${b}.geo is not null)`;
+export async function domicilioDe(c: Q, negocio: string): Promise<Domicilio | null> {
+  return (await c.query<Domicilio>(`select b.operation as modo, ${DOMICILIO_LISTO("b")} as listo from businesses b where b.id = $1 and b.category_id = 'NEG-BELL' and b.operation in ('casa', 'ambos')`, [negocio])).rows[0] ?? null;
+}
+
+/* Los avisos de lugarDe hablan del carro; a quien pide que vayan a su casa se le dice «esa dirección». */
+const dePersona = (m: Bi): Bi => (m === SIN_LUGAR ? SIN_DIR : /carro/.test(m.es) ? { es: `El pin quedó muy lejos de esa dirección. Ponlo en la puerta (hasta ${PIN_MAX_M} m).`, en: `The pin is too far from that address. Put it at the door (within ${PIN_MAX_M} m).` } : m);
+
+/* BEL-4 · La dirección de una cita de Belleza a domicilio, en la transacción que la crea: suya o que exista, dentro de la zona del negocio, y con cada servicio permitido en ese estado. */
+export async function lugarDomicilio(c: Q, userId: string, entrada: EntradaLugar | null | undefined, negocio: string, items: string[]): Promise<ResLugar> {
+  if (!entrada) return { ok: false, msg: SIN_DIR };
+  const l = await lugarDe(c, userId, entrada, negocio);
+  if (!l.ok) return { ok: false, msg: dePersona(l.msg) };
+  const { atiendeEnDestino, SIN_PERMISO_AHI } = await import("./estado-cliente");
+  for (const it of items) if (!(await atiendeEnDestino(c, it, { texto: l.lugar.texto }))) return { ok: false, msg: SIN_PERMISO_AHI };
+  return l;
+}
+export async function guardarLugar(c: Q, opId: string, l: Lugar): Promise<void> {
+  await c.query(`update operations set address_text = $2, address_ref = $3, address_geom = st_setsrid(st_point($4::float8, $5::float8), 4326)::geography where id = $1::bigint`, [opId, l.texto, l.ref, l.lng, l.lat]);
+}
+
 /* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
 export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
-  // Sin «fuera: false» = el negocio existe y el punto queda fuera de su zona.
-    const b = (await c.query<{ name: string; dentro: boolean }>(
-      `select b.name, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
+  // Sin «fuera: false» = el negocio existe, tiene su punto y la dirección queda fuera de su zona.
+    const b = (await c.query<{ name: string; punto: boolean; dentro: boolean }>(
+      `select b.name, b.geo is not null as punto, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
     if (!b) return { ok: false, msg: NO_NEGOCIO, fuera: false };
+    if (!b.punto) return { ok: false, msg: sinPunto(b.name), fuera: false };
     if (!b.dentro) return { ok: false, msg: fuera(b.name) };
     return { ok: true };
 }
@@ -108,14 +137,16 @@ export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: numbe
    y, si no, el mismo mensaje del envío. «fuera» = resolvió la dirección y queda fuera de la zona (la pantalla lo dice así en la línea de «falta»). */
 export type ResZona = { ok: true } | { ok: false; msg: Bi; fuera: boolean };
 export async function zonaLugar(c: Q, userId: string, entrada: EntradaLugar | null, negocio: string): Promise<ResZona> {
-  if (!entrada) return { ok: false, msg: SIN_LUGAR, fuera: false };
-  // Solo de un negocio público que atiende servicios (activo, de Auto u Hogar, con algún servicio a la venta): de cualquier otro no se dice nada, ni su nombre
+  const bell = await domicilioDe(c, negocio);
+  if (!entrada) return { ok: false, msg: bell ? SIN_DIR : SIN_LUGAR, fuera: false };
+  // Solo de un negocio público que atiende servicios (activo, de Auto u Hogar, o de Belleza a domicilio con su radio puesto, con algún servicio a la venta): de cualquier otro no se dice nada, ni su nombre
   // (la misma respuesta que si no existiera). El envío ya lo exige por su lado (el servicio vivo de ese negocio).
   const publico = (await c.query(
-    `select 1 from businesses b where b.id = $1 and b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR')
-        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})`, [negocio])).rowCount;
+    `select 1 from businesses b where b.id = $1 and (b.status = 'active' and b.category_id in ('NEG-AUTO', 'NEG-HOGAR') or b.status = 'active' and $2::boolean)
+        and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")})`, [negocio, bell?.listo === true])).rowCount;
   if (!publico) return { ok: false, msg: NO_NEGOCIO, fuera: false };
   const l = await lugarDe(c, userId, entrada);
+  if (!l.ok && bell) return { ok: false, msg: dePersona(l.msg), fuera: false };
   if (!l.ok) return { ok: false, msg: l.msg, fuera: false };
   const z = await zonaNegocio(c, negocio, l.lugar.lat, l.lugar.lng);
   return z.ok ? { ok: true } : { ok: false, msg: z.msg, fuera: z.fuera !== false };
@@ -199,8 +230,8 @@ export async function lugarCita(c: Q, q: { negocio: string; opId: string | numbe
    desde el centro de su zona aproximada (~500 m). Cuando termina, se cancela, vence o no llegó: nada (null). La condición vive en la consulta: lo exacto
    no sale de la base si no toca. «ok» es la misma decisión para lo demás que va con la dirección (el destino de una mudanza, el destinatario de una caja).
    El punto sale de su dirección guardada solo si sigue siendo la misma que se copió (cambiarla después no mueve las millas de una cita). */
-export type DirVista = { exacto: true; dir: string; millas: number | null; llave: boolean | null; entrada: string | null } | { exacto: false; millas: number | null };
-type FilaDir = { ok: boolean; dir: string | null; llave: boolean | null; entrada: string | null; millas: string | null };
+export type DirVista = { exacto: true; dir: string; ref: string | null; millas: number | null; llave: boolean | null; entrada: string | null } | { exacto: false; millas: number | null };
+type FilaDir = { ok: boolean; dir: string | null; ref: string | null; llave: boolean | null; entrada: string | null; millas: string | null };
 const TEXTO_DIR = `concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip)`;
 /* Las millas desde el centro de la zona aproximada de un punto (g) hasta el del negocio (bg). */
 const MILLAS_ZONA = (g: string, bg: string) => `round((st_distance(st_setsrid(st_makepoint(round(st_x(${g}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}, round(st_y(${g}::geometry) / ${ZONA_GRADOS}) * ${ZONA_GRADOS}), 4326)::geography, ${bg}) / ${MILLA_M})::numeric, 1)`;
@@ -209,28 +240,35 @@ const MILLAS_ZONA = (g: string, bg: string) => `round((st_distance(st_setsrid(st
 export const millasCasa = (n: 1 | 2) => `(select ${MILLAS_ZONA("a.geo", "y.bgeo")}::float8 from user_homes h join user_addresses a on a.id = h.address_id cross join (select b.geo as bgeo from businesses b where b.id = $${n}) y
    where h.id = r.home_id and h.user_id = r.user_id and ${TEXTO_DIR} = r.form#>>'{casa,dir}')`;
 
-export async function direccionCita(c: Q, q: { negocio: string; opId: string | number } | { negocio: string; solicitudId: string | number }): Promise<DirVista | null> {
+/* BEL-4 · Una cita de Belleza a domicilio (details.dom y sin rubro) guarda su dirección como la de Auto (address_text, address_ref y address_geom), y sale por aquí. */
+const DOM_PERSONA = `(o.kind = 'appointment' and o.details->>'dom' = 'true' and not (o.details ? 'rubro'))`;
+
+/* La exacta de Belleza, solo a quien va (la persona de la cita) o al dueño, y con el negocio activo; los demás que atienden «Hoy y pedidos» ven las millas. `mira`: el usuario que la abre. */
+const VA_O_DUENO = `(not ${DOM_PERSONA} or (b.status = 'active' and exists (select 1 from business_members v where v.business_id = o.business_id and v.user_id = uuid_o_nulo($4) and v.status = 'active' and (v.kind = 'owner' or v.id = o.member_id))))`;
+
+export async function direccionCita(c: Q, q: { negocio: string; opId: string | number; mira?: string } | { negocio: string; solicitudId: string | number }): Promise<DirVista | null> {
   const puede = !soloLectura(), id = String("opId" in q ? q.opId : q.solicitudId);
   if (!ID.test(id)) return null;
   const f = ("opId" in q
     ? await c.query<FilaDir>(
-      `with o as (select o.user_id, o.details as d, ($3::boolean and o.status = 'confirmed') as ok, b.geo as bgeo,
-                         coalesce(o.details#>>'{casa,dir}', case when o.details#>>'{donde,k}' = 'casa' then o.details#>>'{donde,t}' end, o.details#>>'{pickup,t}') as dir
+      `with o as (select o.user_id, o.details as d, ($3::boolean and o.status = 'confirmed' and ${VA_O_DUENO}) as ok, b.geo as bgeo,
+                         coalesce(o.details#>>'{casa,dir}', case when o.details#>>'{donde,k}' = 'casa' then o.details#>>'{donde,t}' end, o.details#>>'{pickup,t}', case when ${DOM_PERSONA} then o.address_text end) as dir,
+                         case when ${DOM_PERSONA} then o.address_ref end as nota, case when ${DOM_PERSONA} then o.address_geom end as punto
                     from operations o join businesses b on b.id = o.business_id
                    where o.id = $1::bigint and o.business_id = $2 and o.status in ('pending', 'change_proposed', 'confirmed')),
-            x as (select o.*, (select a.geo from user_addresses a where a.user_id = o.user_id and ${TEXTO_DIR} = o.dir
-                                  and (a.id in (uuid_o_nulo(o.d#>>'{donde,id}'), uuid_o_nulo(o.d#>>'{pickup,id}')) or a.id = (select h.address_id from user_homes h where h.id = uuid_o_nulo(o.d#>>'{casa,id}') and h.user_id = o.user_id)) limit 1) as g from o)
-       select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada,
-              ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede])
+            x as (select o.*, coalesce(o.punto, (select a.geo from user_addresses a where a.user_id = o.user_id and ${TEXTO_DIR} = o.dir
+                                  and (a.id in (uuid_o_nulo(o.d#>>'{donde,id}'), uuid_o_nulo(o.d#>>'{pickup,id}')) or a.id = (select h.address_id from user_homes h where h.id = uuid_o_nulo(o.d#>>'{casa,id}') and h.user_id = o.user_id)) limit 1)) as g from o)
+       select x.ok, case when x.ok then x.dir end as dir, case when x.ok and x.d ? 'casa' then x.d->>'acceso' = 'llave' end as llave, case when x.ok and x.d->>'acceso' = 'llave' then x.d->>'accesoNota' end as entrada, case when x.ok then x.nota end as ref,
+              ${MILLAS_ZONA("x.g", "x.bgeo")} as millas from x where x.dir is not null`, [id, q.negocio, puede, q.mira ?? ""])
     : await c.query<FilaDir>(
       `with x as (select r.form#>>'{casa,dir}' as dir, ($3::boolean and o.id is not null and o.status = 'confirmed') as ok, ${millasCasa(2)} as millas
                     from service_requests r left join operations o on o.id = r.operation_id and o.business_id = $2
                    where r.id = $1::bigint and exists (select 1 from request_targets t where t.request_id = r.id and t.business_id = $2)
                      and (r.operation_id is null or o.status in ('pending', 'change_proposed', 'confirmed')))
-       select x.ok, case when x.ok then x.dir end as dir, null::boolean as llave, null::text as entrada, x.millas from x where x.dir is not null`, [id, q.negocio, puede])).rows[0];
+       select x.ok, case when x.ok then x.dir end as dir, null::boolean as llave, null::text as entrada, null::text as ref, x.millas from x where x.dir is not null`, [id, q.negocio, puede])).rows[0];
   if (!f) return null;
   const millas = f.millas == null ? null : Number(f.millas);
-  return f.ok && f.dir != null ? { exacto: true, dir: f.dir, millas, llave: f.llave, entrada: f.entrada } : { exacto: false, millas };
+  return f.ok && f.dir != null ? { exacto: true, dir: f.dir, ref: f.ref, millas, llave: f.llave, entrada: f.entrada } : { exacto: false, millas };
 }
 
 /* El cliente dueño siempre ve lo suyo, completo. */
@@ -249,4 +287,10 @@ export async function lugarMio(c: Q, userId: string, q: { opId: string | number 
   if (!r) return null;
   const dest = r.dt != null && r.dlat != null && r.dlng != null ? { texto: r.dt, lat: Number(r.dlat), lng: Number(r.dlng) } : null;
   return { texto: r.texto, ref: r.ref, lat: Number(r.lat), lng: Number(r.lng), ciudad: r.ciudad, ...(dest ? { dest } : {}) };
+}
+
+/* 24 dic · La visita que vuelve sin cargo va al mismo lugar de la cita original: las dos son de esta persona y del mismo negocio. Dentro de la transacción de quien la guarda. */
+export async function copiarLugar(c: Q, userId: string, de: string, a: string) {
+  await c.query(`update operations o set address_text = x.address_text, address_ref = x.address_ref, address_geom = x.address_geom, tow_dest = x.tow_dest, dest_geom = x.dest_geom
+                   from operations x where o.id = $1::bigint and o.user_id = $3::uuid and x.id = $2::bigint and x.user_id = $3::uuid and x.business_id = o.business_id`, [a, de, userId]);
 }

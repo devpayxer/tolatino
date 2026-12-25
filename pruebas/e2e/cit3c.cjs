@@ -78,7 +78,11 @@ async function reservar(m, svc, persona, nDia, conTarjeta) {
   const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'); await bk.getByText(/Cambiando tu cita/).waitFor();
   await bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) / }).nth(2).click(); await ESPERA(m);
   await bk.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^3:00 PM$/ }).first().click();
-  const barra = m.locator('[data-screen-label="Booking · barra"]'); await barra.getByRole('button', { name: 'Continuar' }).click(); await bk.getByText('¿PARA QUIÉN ES?').waitFor(); await barra.getByRole('button', { name: 'Continuar' }).click(); await bk.getByText('ANTES DE ENVIAR').waitFor();
+  const barra = m.locator('[data-screen-label="Booking · barra"]'); await barra.getByRole('button', { name: 'Continuar' }).click();
+  // BEL-3 · Al cambiar solo se ofrece lo que se guarda: hora, persona y nota. Para quién es, la foto y el recordatorio siguen como estaban (antes se podían tocar y el servidor no los guardaba).
+  await bk.getByText(/^NOTA PARA /).waitFor(); await m.screenshot({ path: OUT + 'c4-cambiar-detalles-m.png', fullPage: true });
+  ok(!(await vis(bk.getByText('¿PARA QUIÉN ES?'))) && !(await vis(bk.getByText(/^FOTO DE REFERENCIA/))) && !(await vis(bk.getByRole('switch', { name: 'Recordatorio' }))), 'cambiar: no ofrece lo que no se guarda');
+  await barra.getByRole('button', { name: 'Continuar' }).click(); await bk.getByText('ANTES DE ENVIAR').waitFor(); ok(!!(await vis(bk.getByText('PARA', { exact: true }))), 'cambiar: Revisa sigue diciendo para quién es');
   ok(!!(await vis(bk.getByText('Ya pagado'))) && !(await vis(m.locator('[data-screen-label="Booking · método de pago"]'))), 'cambiar: el depósito ya pagado pasa, no pide tarjeta');
   await m.screenshot({ path: OUT + 'c4-cambiar-m.png', fullPage: true });
   await barra.getByRole('button', { name: 'Pedir el cambio' }).click(); await m.waitForURL(/\/cita\/C-\d+\?cambio=1/);
@@ -93,7 +97,7 @@ async function reservar(m, svc, persona, nDia, conTarjeta) {
   await m.screenshot({ path: OUT + 'c5-cancelar-m.png', fullPage: false });
   await sh.getByRole('button', { name: 'Sí, cancelar' }).click(); await m.getByText(/Cancelaste a tiempo/).waitFor();
   ok(op(A.numero, 'status') === 'cancelled' && pago(A.numero) === 'refunded|1000|1000', 'cancelada a tiempo: depósito devuelto completo');
-  ok(nt('biz_cita_cx', A.numero) === '1' && nt('pay_refund', A.numero) === '1', 'avisos: al negocio (canceló) y al cliente (te devolvimos)');
+  ok(nt('biz_cita_cx', A.numero) === '1' && nt('dev_sola', A.numero) === '1' && nt('pay_refund', A.numero) === '0' && /Te devolvimos \$10 a tu tarjeta/.test(sql(`select body from notifications where tpl = 'dev_sola' and ref_id = '${A.numero}'`)), 'avisos: al negocio (canceló) y al cliente (te devolvimos $10), uno a cada parte');
   // 5. Vence sin respuesta → el depósito se libera
   const V = await reservar(m, 'Fade', LUIS, 1, true);
   sql(`update operations set respond_by = now() - interval '1 minute' where number = '${V.numero}'`);
@@ -113,12 +117,15 @@ async function reservar(m, svc, persona, nDia, conTarjeta) {
   const N = await reservar(m, 'Fade', LUIS, 1, true);
   await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${N.numero}`); await det.getByRole('button', { name: 'Confirmar' }).click(); await d.getByText(/ya ve su cita confirmada/).first().waitFor();
   sql(`update operations set scheduled_at = now() - interval '20 minutes' where number = '${N.numero}'`);
-  await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${N.numero}`); await det.getByText(/se queda contigo/).waitFor(); await det.getByRole('button', { name: 'No llegó' }).click(); await hasta(() => op(N.numero, "status || '|' || status_detail") === 'done|noshow', 'no llegó (en la base)');
-  ok(op(N.numero, "status || '|' || status_detail") === 'done|noshow' && pago(N.numero) === 'captured|1000|0', 'no llegó: el depósito se queda');
+  await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${N.numero}`); await det.getByText(/se queda contigo/).waitFor(); await det.getByRole('button', { name: 'No llegó' }).click(); await det.getByText(/¿Seguro que .* no llegó\?/).waitFor(); ok(op(N.numero, 'status') === 'confirmed', '«No llegó» pregunta antes de marcar');
+  await det.getByRole('button', { name: 'Sí, no llegó' }).click(); await hasta(() => op(N.numero, "status || '|' || status_detail") === 'done|noshow', 'no llegó (en la base)');
+  ok(op(N.numero, "status || '|' || status_detail") === 'done|noshow' && pago(N.numero) === 'captured|1000|0', 'no llegó: el depósito no vuelve');
   // 24 dic · El cliente no lee «Cita terminada» ni «se descontó del total».
   await m.goto(B + `/cita/${N.numero}`); await m.getByText('Marcaron que no llegaste').first().waitFor(); const tn = await m.locator('body').innerText();
   await m.screenshot({ path: OUT + 'c3c-nollego-m.png', fullPage: true });
-  ok(/El depósito de \$10 se lo queda el negocio/.test(tn) && !/Cita terminada|se descontó del total/.test(tn), 'el cliente lee que marcaron que no llegó y que el depósito se queda, no «Cita terminada»');
+  ok(/está detenido/.test(tn) && /¿Sí fuiste\?/.test(tn) && !/Cita terminada|se descontó del total|se lo queda el negocio/.test(tn), 'el cliente lee que marcaron que no llegó, que su depósito está detenido y que puede decir que sí fue');
+  sql(`update operations set details = jsonb_set(details, '{nl,hasta}', to_jsonb(now() - interval '1 minute')) where number = '${N.numero}'`); await m.goto(B + `/cita/${N.numero}`); await m.getByText(/El depósito de \$10 se lo queda el negocio/).first().waitFor();
+  ok(!(await vis(m.getByText('¿Sí fuiste?'))) && !(await vis(m.getByText('Cita terminada'))) && pago(N.numero) === 'captured|1000|0', 'pasado su plazo sin contestar: se lo queda el negocio, no «Cita terminada»');
   // 8. Voy tarde (confirmada, dentro de 2 h)
   const L = await reservar(m, 'Corte clásico', ANDY, 0, false);
   await d.goto(B + `/panel/${BIZ}/hoy?det=cita:${L.numero}`); await det.getByRole('button', { name: 'Confirmar' }).click(); await d.getByText(/ya ve su cita confirmada/).first().waitFor();

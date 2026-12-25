@@ -44,6 +44,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Cambias un servicio con extras a grúa o plan | El editor avisa: esas formas de cobrar no llevan extras y al guardar se quitan. |
 | Auto: un servicio de precio según la medida deja de cobrarse por goma | El editor avisa: al guardar, el precio deja de depender de la medida. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
+| Pides el depósito **solo en** algunas formas de cobrar | Se pide solo en esas. En un taller también puedes elegir «Desde» y «Se cotiza después de verlo». Cambiar otra cosa y guardar no toca lo que elegiste. Si no eliges ninguna, se pide en todas. |
 | El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
 | Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
@@ -54,6 +55,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | El cliente aprueba menos que su depósito, o nada | Al cerrar, lo que sobra vuelve a su tarjeta. Para cobrar la ida, pon un cargo de visita (en Auto, ponle precio al diagnóstico). |
 | Reservó con «No sé la medida» | No puedes marcar «Terminé» hasta que mandes el precio y lo conteste. |
 | Le pones precio a un servicio marcado **Gratis** | Manda el precio y la marca se apaga. |
+| Creas un servicio a $0, o le quitas el precio, sin marcar **Gratis** | No se guarda: «Ponle precio o toca «Gratis».» Vale para lo que tiene precio cerrado; la visita para medir y el presupuesto sí se guardan a $0. |
+| Una visita o un presupuesto a $0 sin marcar **Gratis**, y pides depósito | Tu página dice «Sin cargo de visita · depósito de $50, vuelve si no apruebas nada». El depósito se cobra igual y vuelve entero si el cliente no aprueba ningún trabajo. |
 | Un servicio **Gratis** con algo que cobra | No deja guardar: «Un servicio gratis no lleva opciones, extras, depósito ni precios por persona. Quítalos o ponle precio.» |
 | Una opción que resta todo el precio, o bajas el precio hasta que la opción lo deja en $0 | No deja guardar y nombra la opción: sube el precio o baja lo que resta. |
 | Una opción sin decir si su precio queda igual, suma o resta | No deja guardar: «Para guardar falta: el precio de cada opción de…». |
@@ -116,6 +119,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | You change a service with add-ons to towing or plan | The editor warns you: those ways of charging have no add-ons and they are removed on save. |
 | Auto: a price-by-size service stops being charged per tire | The editor warns you: on save, the price no longer depends on the tire size. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
+| You ask for the deposit **only on** some ways of charging | It is asked only on those. A shop can also pick “From” and “Quoted after seeing it”. Changing something else and saving does not touch your choice. If you pick none, it is asked on all of them. |
 | The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
 | A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |
@@ -126,6 +130,8 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Home: your state, or the client's home state, does not have its rule in To'Latino yet | The appointment is booked with no deposit. |
 | Home: you ask for a deposit and the ZIP code of the client's home belongs to no state | Nothing is booked or held: when they pick that home they get “Check the ZIP code of your address.” |
 | You set a price on a service marked **Free** | The price wins and the mark turns off. |
+| You create a service at $0, or remove its price, without marking it **Free** | It is not saved: “Set a price or tap “Free”.” This is for fixed-price services; the measuring visit and the estimate can be saved at $0. |
+| A visit or an estimate at $0 not marked **Free**, and you ask for a deposit | Your page says “No visit charge · $50 deposit, refunded if you approve nothing”. The deposit is still charged and is fully refunded if the customer approves no work. |
 | A **Free** service with something that charges | It doesn’t let you save: “A free service can’t have priced options, extras, a deposit or per-person prices. Remove them or set a price.” |
 | An option that takes off the whole price, or you lower the price until the option leaves it at $0 | It doesn’t let you save and names the option: raise the price or lower what it takes off. |
 | An option without saying if its price stays the same, goes up or goes down | It doesn’t let you save: “To save, add: the price of each option in…”. |

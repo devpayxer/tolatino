@@ -214,7 +214,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     await entrarComo(ma, UA.tel); await ma.goto(B + `/apartado/${AN}`);
     await ma.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
     await ma.getByRole('button', { name: 'Sí, cancelar' }).first().click();
-    await ma.getByText("Listo. No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta: la seguimos soltando sola y el equipo de To'Latino ya tiene el aviso.").first().waitFor();
+    await ma.getByText("Listo: apartado cancelado. No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta: la seguimos soltando sola y el equipo de To'Latino ya tiene el aviso.").first().waitFor();
     ok(sql(`select status from operations where number = '${AN}'`) === 'cancelled' && pago(AN) === 'held|0' && holdStuck(AN) === '1', `${AN}: cancelado, la retención sigue en la tarjeta (${pago(AN)}) y UNA alerta hold_stuck`);
     await ma.getByText('No se cobró nada, pero la retención de $30 todavía no se soltó de tu tarjeta').first().waitFor();
     const ta = await texto(ma);

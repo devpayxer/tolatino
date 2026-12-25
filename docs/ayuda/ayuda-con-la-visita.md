@@ -45,15 +45,20 @@ devolver a su tarjeta. Tu respuesta la ve el cliente en su cita.
 
 ## La visita sin cargo (garantía)
 Si pediste **«Que lo corrijan»** (que vuelva sin cargo) en la ayuda de una visita del **taller o del hogar** y el negocio lo
-acepta, en tu solicitud sale **Reservar la visita sin cargo**: abre el Booking de ese mismo servicio con tus opciones, **en $0,
-sin depósito ni tarjeta**. Eliges el día y la hora como siempre y el negocio la confirma. Es una sola: después sale «Ver tu visita
-sin cargo». No cuenta para el tope de citas del negocio.
+acepta, en tu solicitud sale **Reservar la visita sin cargo**: la pantalla dice **lo que cubre** (el servicio, las opciones, los
+extras y el vehículo o la casa de tu cita original), **en $0, sin depósito ni tarjeta**, y tú solo eliges el día y la hora. Es una
+sola: después sale «Ver tu visita sin cargo». No cuenta para el tope de citas del negocio.
+
+Es por el **mismo trabajo**. Si necesitas algo más, resérvalo en otra cita: eso sí se paga.
 
 | Caso | Qué pasa |
 |---|---|
 | El negocio aceptó que vuelva sin cargo | «Reservar la visita sin cargo» en tu solicitud. |
 | Ya la reservaste | No se reserva otra; ves la que tienes. |
 | La visita era de tu plan del hogar | No la reservas tú: la app la pone una semana después y ves la fecha en tu solicitud. Ver `ayuda-con-la-cita.md`. |
+| Quieres agregar un servicio, una opción o un extra que tu cita no llevaba | No entra en la visita sin cargo. Resérvalo en otra cita y se paga aparte. |
+| Tu cita vino de una emergencia, o el negocio ya no vende ese servicio | Se reserva igual, con lo que tu cita tenía guardado. |
+| El negocio cerró, está en pausa o no tiene horas libres | Tu solicitud dice por qué no se puede reservar. Escríbele al negocio o toca **Pedir revisión a To'Latino**: lo revisamos en 48 h. Lo que decidamos cierra tu solicitud: la visita sin cargo ya no queda pendiente. |
 | El negocio propuso otra cosa o dijo que no | No hay visita sin cargo; puedes pedir que To'Latino lo revise. |
 
 **¿Me piden tarjeta?** No: va en $0. **¿Puedo cambiar de servicio?** No: es por el mismo trabajo.
@@ -100,14 +105,20 @@ card. The client sees your reply in their appointment.
 
 ### The free visit (warranty)
 If you asked for **«Fix it»** (come back at no charge) in the help for a visit from a **shop or home service** and the business accepts, your request shows
-**Book the free visit**: it opens the Booking for that same service with your options, **at $0, with no deposit or card**. You pick the day and time as
-usual and the business confirms it. It is only one: afterwards it shows «See your free visit». It does not count toward the business's appointment cap.
+**Book the free visit**: the screen shows **what it covers** (the service, options, extras and the vehicle or home from your original booking), **at $0, with no
+deposit or card**, and you only pick the day and time. It is only one: afterwards it shows «See your free visit». It does not count toward the business's
+appointment cap.
+
+It is for the **same work**. If you need something else, book it separately: that one is paid.
 
 | Case | What happens |
 |---|---|
 | The business accepted to come back at no charge | «Book the free visit» in your request. |
 | You already booked it | You cannot book another; you see the one you have. |
 | The visit was part of your home plan | You do not book it: the app sets it one week later and you see the date in your request. See `ayuda-con-la-cita.md`. |
+| You want to add a service, an option or an extra your booking did not have | It is not part of the free visit. Book it separately and it is paid on its own. |
+| Your booking came from an emergency, or the business no longer sells that service | You book it all the same, with what your booking had on file. |
+| The business closed, is paused or has no open times | Your request says why it cannot be booked. Message the business or tap **Ask To'Latino to review**: we review it within 48 h. What we decide closes your request: the free visit is no longer pending. |
 | The business proposed something else or said no | There is no free visit; you can ask To'Latino to review it. |
 
 **Do they ask for a card?** No: it is $0. **Can I change the service?** No: it is for the same job.

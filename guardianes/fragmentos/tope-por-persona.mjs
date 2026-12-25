@@ -8,6 +8,7 @@ const G = "topePorPersona";
 export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
+const GARANTIA = "visita-garantia.ts";
 const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
   "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
@@ -20,10 +21,14 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
   for (const f of archivos.filter((x) => /^(apps\/web|packages|services)\/.*\.(tsx?|mjs|js)$/.test(x) && existsSync(x))) {
     const t = sinComent(f), n = (t.match(INSERTA) ?? []).length, k = f.startsWith(L) ? f.slice(L.length) : f;
     if (!n || Object.hasOwn(CITAS, k)) continue;
+    if (k === GARANTIA) continue;
     const van = sinTope(t), dice = TODAVIA_SIN_CONECTAR[k] ?? 0;
     if (van > dice) falla(G, f, 0, `guarda ${van} operación(es) sin pasar por el tope y la lista declara ${dice}: llama antes a topePersona (lib/tope-persona.ts); la lista no crece`);
     if (van < dice) falla(G, f, 0, `ya pasa por el tope: baja su número en TODAVIA_SIN_CONECTAR de ${dice} a ${van} (con 0, sácalo)`);
   }
+  // 24 dic · La visita sin cargo ya aceptada no cuenta (regla 13; antes, `warr ? null` en visitas.ts): su tope es propio y más estrecho, UNA por ayuda aceptada, y se mira aquí.
+  const g = existsSync(L + GARANTIA) ? sinComent(L + GARANTIA) : "", una = "warranty_op_id = $2::bigint, updated_at = now() where id = $1::bigint and (warranty_op_id is null or garantia_perdida(warranty_op_id))`, [g.id, op])).rowCount) return await mal(";
+  if ((g.match(INSERTA) ?? []).length !== 1 || !g.includes("{ negocio, bloquear: true }") || !g.includes(una) || g.indexOf(una) > g.indexOf('query("commit")')) falla(G, L + GARANTIA, 0, "la visita sin cargo se guarda en un solo lugar, con la ayuda tomada, y una sola vez por ayuda aceptada");
   for (const k of Object.keys(TODAVIA_SIN_CONECTAR)) if (!existsSync(L + k) || !sinComent(L + k).match(INSERTA)) falla(G, L + k, 0, "ya no guarda operaciones: sácalo de TODAVIA_SIN_CONECTAR");
   for (const [k, args] of Object.entries(CITAS)) {
     const f = L + k; if (!existsSync(f)) { falla(G, f, 0, "falta un envío de cita"); continue; }
