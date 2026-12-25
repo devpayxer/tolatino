@@ -582,8 +582,8 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
       const r = await pasarela.cobrar(p.pi, p.t, fee);
       if (!r.ok) { await qAcceso({ sistema: "estimados" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, r.codigo ?? "error", p.pi]);
         // S-130 · Lo que la pasarela ya no deja cobrar: el equipo lo sabe una vez y el barrido deja de reintentarlo (YA_NO_SE_COBRA).
-        if (CAPTURA_TERMINAL.has(r.codigo ?? "")) { await alertarNoSeCobra(opId, p.id, p.t, r.codigo!);
-          await (await import("./cobro-dicho")).avisarSinCobro(opId, { pid: p.id, pi: p.pi, monto: p.t }).catch((e) => console.error(`[estimados] cobro ${p.id}: el aviso no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); }
+        if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(opId, p.id, p.t, r.codigo!);
+        if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await (await import("./cobro-dicho")).avisarSinCobro(opId, { pid: p.id, pi: p.pi, monto: p.t }).catch((e) => console.error(`[estimados] cobro ${p.id}: el aviso no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
         continue; }
       // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
       const t = r.cobrado ?? p.t;
