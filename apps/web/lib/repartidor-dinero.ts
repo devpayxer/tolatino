@@ -1019,6 +1019,32 @@ export async function pagarSemana(o: { semana?: string; forzar?: boolean } = {})
   return n;
 }
 
+/* S-114 (1383) · Lo frenado espera. Si era un «Cobrar ahora» que ya se intentó mandar y no tiene transferencia, primero se le pregunta a Stripe por su dato (la consulta
+   común, cada CADA_MIN): si la tiene, se anota y el cargo no vuelve; si no la tiene, vuelve (la base pide que haya pasado una hora desde el último intento); si no contesta o
+   no se cierra sola, el cargo espera y el barrido pregunta otra vez. */
+async function esperarFrenado(id: string, p: Parameters<typeof pagoEnEspera>[1], freno: Parameters<typeof pagoEnEspera>[2]): Promise<void> {
+  await preguntarSiSalio(id).catch(() => undefined); // sin respuesta: la base no deja volver el cargo
+  return pagoEnEspera(id, p, freno);
+}
+async function preguntarSiSalio(id: string): Promise<void> {
+  const p = (await db().query<{ acct: string; monto: number; ciudad: string }>(
+    `select stripe_account_id as acct, amount_cents as monto, city_id as ciudad from driver_payouts
+      where id = $1::bigint and status = 'created' and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and sent_at is not null and gateway_ref is not null and transfer_id is null`, [id])).rows[0];
+  if (!p) return;
+  const K = await import("./consulta-pasarela");
+  if (!(await K.tocaConsultar("driver_payouts", id))) return;
+  const det: import("./consulta-pasarela").Detalle = { hallados: [], check: null };
+  const resultado = await K.consultar({ tabla: "driver_payouts", id, monto: p.monto, ciudad: p.ciudad, negocio: null, grupo: `drvpago-${id}`, medio: "transfer", objeto: p.acct }, { origen: "barrido" }, det);
+  const v = await K.veredicto("driver_payouts", id);
+  if (resultado === "hecho" && v?.stripe && (await anotarTransferencia(id, v.stripe, det)))
+    await tx((c) => K.auditarCierre(c, "driver_payouts", id, p.ciudad, { quedo: "transferencia_hallada", stripe: v.stripe, resultado }));
+}
+/* 9w-12o2 · La transferencia que Stripe tiene, con la hora en que la creó (lo que dijo esta consulta de ESA transferencia), no la de hoy. Una vez. */
+async function anotarTransferencia(id: string, stripe: string, det: import("./consulta-pasarela").Detalle): Promise<boolean> {
+  const creado = det.hallados.find((h) => h.id === stripe)?.creado ?? null;
+  return !!(await db().query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and status = 'created' and transfer_id is null`, [id, stripe, creado])).rowCount;
+}
+
 /* Manda un pago creado: la transferencia a la cuenta del repartidor (idem drvpay-<pago>) y el payout desde ella (idem drvpo-<pago>). Reintentar es seguro
    (las mismas llaves) mientras Stripe las recuerda: la primera vez que se manda queda en sent_at (una vez), con su dato buscable (gateway_ref =
    tl_intencion de la metadata) y, pasadas HORAS_LLAVE_STRIPE desde que la llave vale (key_from, o sent_at), ya no se vuelve a mandar con ella (podría pagar
@@ -1041,12 +1067,12 @@ export async function ejecutarPago(id: string): Promise<void> {
   // manda nada y queda «creado» como estaba (nunca entra al camino de la llave vieja ni a resolverPago).
   if (!p.vieja && !p.tr && (await saldoDelOtroLado(id, p.u, p.acct))) return frenarPorModo(id, p);
   // S-114 · Uno frenado cuya llave ya pasó también espera: sin preguntarle a Stripe ni avisar cada día de que «no sale».
-  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return pagoEnEspera(id, p, f.freno); }
+  if (p.vieja) { const f = await mirarPago(id, p.u, async () => null); if (f.freno) return esperarFrenado(id, p, f.freno); }
   // S-114 · Con candado y en cada intento: en pausa o en revisión no se manda. Queda creado, como estaba, y el equipo lo ve.
   const mira = p.vieja ? null : await mirarPago(id, p.u, (c) => c.query(
     `update driver_payouts set sent_at = coalesce(sent_at, now()), gateway_ref = coalesce(gateway_ref, 'driver_payouts:' || id)
       where id = $1::bigint and status = 'created' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));
-  if (mira?.freno) return pagoEnEspera(id, p, mira.freno);
+  if (mira?.freno) return esperarFrenado(id, p, mira.freno);
   const marca = mira ? mira.r : { rowCount: 0 };
   if (!marca.rowCount) {
     await A.alertarOReabrir("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
@@ -1087,7 +1113,7 @@ export async function ejecutarPago(id: string): Promise<void> {
   }
   // Y otra vez antes de que salga de su cuenta al banco: lo que se frenó mientras se transfería espera ahí.
   const antes = await mirarPago(id, p.u, async () => null);
-  if (antes.freno) return pagoEnEspera(id, p, antes.freno);
+  if (antes.freno) return esperarFrenado(id, p, antes.freno);
   const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: llaveDe(`drvpo-${id}`, p.kn), meta });
   if (!po.ok) return falla(po.codigo);
   await adoptarPayout(id, p, { id: po.id, estado: po.estado, llega: po.llega });
@@ -1176,10 +1202,7 @@ export async function resolverPago(id: string, o: import("./consulta-pasarela").
   const v = await K.veredicto("driver_payouts", id);
   let quedo = "sigue";
   if (!p.tr && resultado === "hecho" && v?.stripe) {
-    // 9w-12o2 · Con la hora en que Stripe la creó (lo que dijo esta consulta de ESA transferencia), no la de hoy.
-    const creado = det.hallados.find((h) => h.id === v.stripe)?.creado ?? null;
-    const t = await db().query(`update driver_payouts set transfer_id = $2, stripe_transferred_at = $3::timestamptz where id = $1::bigint and status = 'created' and transfer_id is null`, [id, v.stripe, creado]);
-    quedo = t.rowCount ? "transferencia_hallada" : "sigue";
+    quedo = (await anotarTransferencia(id, v.stripe, det)) ? "transferencia_hallada" : "sigue";
   } else if (p.tr && (resultado === "hecho" || resultado === "en_curso" || resultado === "fallido") && v?.stripe) {
     // El payout existe (pagado, en camino o devuelto por el banco): el pago queda con él y su estado entra por el camino del webhook.
     const st = resultado === "hecho" ? "paid" : resultado === "fallido" ? "failed" : "in_transit";
