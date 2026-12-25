@@ -13,6 +13,8 @@ const casos = [
   [ON, 'step: 5, desde: 20, def: 0 }', 'step: 5, desde: 20, def: 85 }', 'no trae seguros marcados'],
   [CO, 'E2(" · pregunta tu copago", " · ask about your copay")', 'E2(" · no pagas la consulta", " · you pay nothing")', 'no promete lo que cubre un seguro'],
   [CO, 'if (it.gratis) return { l: E2("Gratis", "Free"), s: "" };', 'if (it.gratis || !it.cents) return { l: E2("Gratis", "Free"), s: "" };', '«Gratis» sale solo'],
+  ['apps/web/lib/servicios.ts', 'const trae = traeValido(x.trae);', 'const trae = (x.trae as string[]) ?? [];', 'solo guarda lo de la lista cerrada'],
+  ['apps/web/lib/citas-flujo.ts', 'async function olvidarNoLlego() {', 'export const enAviso = (traeTxt: (v: unknown, es: boolean) => string[]) => traeTxt([], true);\nasync function olvidarNoLlego() {', 'nunca sale en un aviso'],
   [CI, 'if (!acc && !H.sin) {', 'if (!acc && !H.sin && seg.kind === "none") {', 'rechaza un seguro que no aceptan'],
   [CI, 'if (pagoSin && f.pagoSin !== true) {', 'if (false && f.pagoSin !== true) {', 'pide elegir el precio sin seguro'],
   ['apps/web/lib/citas-flujo.ts', 'where business_id = $1 and uninsured`, [o.biz])', 'where business_id = $1`, [o.biz])', 'solo se puede donde atienden sin seguro'],
@@ -20,6 +22,12 @@ const casos = [
   [CI, 'const dur = Math.max(15, s.dur);\n    const h', 'const cap = "free_ops_cap"; const dur = Math.max(15, s.dur);\n    const h', 'no tienen tope al mes'],
   ['apps/web/app/(app)/publica/acciones.ts', 'if (d.cat === "NEG-SALUD") await nacerSalud(', 'if (d.cat === "NEG-X") await nacerSalud(', 'publicar un consultorio guarda'],
   [M, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Detalles en la app."`, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Lleva tu tarjeta del seguro."`, 'el recordatorio de Doctores'],
+  ['apps/web/app/(app)/n/[id]/consulta/Consulta.tsx', '{precioSePregunta(s, P) && <div', '{false && <div', 'dice antes de confirmar'],
+  [CO, '!P.declarado && sinSeguroDe(it) == null;', '!P.declarado && it.k === "cotiza";', 'dice antes de confirmar'],
+  [CI, "$12, $12, 0, 'local'", "$12, $12, 0, 'app'", 'no lleva depósito ni cobro'],
+  ['apps/web/lib/servicios.ts', 'if (!fasesCuadran(F, cents, k, a.esc === true))', 'if (false)', 'o no se guarda'],
+  [CO, 'return !sinPrecio && fasesCuadran(L, cents, k, esc) ? L', 'return !sinPrecio ? L', 'salen sin precio'],
+  ['apps/web/app/panel/acciones-salud-pro.ts', 'if (p?.ins !== undefined) await c.query(`update items i', 'if (false) await c.query(`update items i', 'al dejar de aceptar un seguro'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -23,5 +23,5 @@ export const noCambiaTxt = (k: NoCambia, negocio: string): Bi => ({
   traslado: { es: `La hora de un traslado no se cambia desde aquí, porque recogen en un lugar y entregan en otro. Llama o escríbele a ${negocio}.`, en: `A transport time is not changed here, because they pick up in one place and deliver in another. Call or message ${negocio}.` },
   flota: { es: `La hora de una visita de flota no se cambia desde aquí, porque son varios vehículos. Llama o escríbele a ${negocio}.`, en: `A fleet visit time is not changed here, because it covers several vehicles. Call or message ${negocio}.` },
 }[k]);
-/* La página donde se cambia la hora: Auto y Hogar en su reserva (/visita); Belleza en la suya (/cita). Guardián cambiarHoraSuPagina. */
-export const paginaCambiar = (negocio: string, numero: string, rubro: "auto" | "hogar" | null) => `/n/${negocio}/${rubro ? "visita" : "cita"}?cambiar=${encodeURIComponent(numero)}`;
+/* La página donde se cambia la hora: Auto y Hogar en su reserva (/visita); Doctores en la suya (/consulta); Belleza en la suya (/cita). Guardián cambiarHoraSuPagina. */
+export const paginaCambiar = (negocio: string, numero: string, rubro: "auto" | "hogar" | "salud" | null) => `/n/${negocio}/${rubro === "salud" ? "consulta" : rubro ? "visita" : "cita"}?cambiar=${encodeURIComponent(numero)}`;

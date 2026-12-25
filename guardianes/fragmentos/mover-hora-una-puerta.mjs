@@ -7,7 +7,7 @@
 const G = "moverHoraUnaPuerta";
 export const NOMBRE = G;
 const L = "apps/web/lib/", S = `${L}citas-salidas.ts`, F = `${L}citas-flujo.ts`, C = `${L}citas.ts`, V = `${L}visitas-cambio.ts`;
-const OTRAS = ["evento-privado", "fiestas-reservas", "inscripciones", "noche-reservas", "reparto-envios", "reservas", "viajes", "visitas-inm"].map((x) => `${L}${x}.ts`);
+const OTRAS = ["evento-privado", "fiestas-reservas", "inscripciones", "noche-reservas", "reparto-envios", "reservas", "viajes", "viajes-cambios", "visitas-inm"].map((x) => `${L}${x}.ts`);
 const u = (t) => t.replace(/\s+/g, " ");
 
 export function moverHoraUnaPuerta({ existsSync, falla, sinComent, archivos }) {

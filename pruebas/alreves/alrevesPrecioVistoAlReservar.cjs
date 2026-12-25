@@ -8,9 +8,11 @@ const casos = [
   [TS, 'if (ahora.total > x.total)', 'if (ahora.total !== x.total)', 'frena también la baja'],
   [TS, 'dep > x.dep)', 'dep > x.total)', 'un depósito que subió'],
   [TS, 'ahora.cxh > x.cxh)', 'false)', 'cancelación gratis más corta'],
-  ...[['citas', 'cita/Booking', 'visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, '], ['citas-salud', 'consulta/Consulta', /visto: \{ total: segRef && aceptan.*?sinP \?\? 0 \}, /], ['citas-pro', 'tramite/Tramite', 'visto: { total: s.cents }, ']].flatMap(([m, p, v]) => [
+  ...[['citas', 'cita/Booking', 'visto: cambiar ? null : { total: P.cents, dep, cxh: cp.pol.cxh }, '], ['citas-salud', 'consulta/Consulta', /visto: \{ total: segRef && aceptan.*?sinP \?\? 0 \}, /], ['citas-pro', 'tramite/Tramite', 'visto: { total: s0.cents, gov: s0.gov, gx: s0.gx, una, ...(O?.ol.length ? { opc: vistoDe(O) } : {}) }, ']].flatMap(([m, p, v]) => [
     [`${L}${m}.ts`, 'if (subio) {', 'if (false) {', 'no compara lo que vio'],
     [`${FI}${p}.tsx`, v, '', 'no manda el precio']]),
+  [L + 'citas-salud.ts', 'const dice = sinSeguroDe(it)', 'const dice = sinSeg', 'el precio que dice el consultorio'],
+  [L + 'citas-salud.ts', 'dice === null && visto > 0', 'false', 'calla cuando dejó de decirlo'],
   [L + 'citas.ts', 'cita-${f.clave}-${pm', 'cita-${f.clave}-${dep}-${pm', 'no es la del intento con su tarjeta'],
   [L + 'pagos/pasarela.ts', 'if (!a || a.monto === centavos ||', 'if (!a ||', 'nadie compara el monto'],
   [L + 'citas.ts', (o) => { const l = '    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }\n', z = '    const op = (await c.query'; return o.replace(l, '').replace(', subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });', ';').replace(z, () => '    const subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });\n' + l + z); }, null, 'después de retener'],

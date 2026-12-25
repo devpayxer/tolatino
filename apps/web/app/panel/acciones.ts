@@ -2,6 +2,7 @@
 import { hoyEn } from "@/lib/fecha-local";
 import { ponerCierreDeHoy } from "@/lib/cerrar-hoy";
 import { claveAmenidad } from "@/lib/amenidades";
+import { recalcularFiltrosTrans } from "@/lib/transporte";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -170,6 +171,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<ResH
         [a.negocio.id, f.weekday, f.open, JSON.stringify(f.ranges)]);
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // Transporte: «24/7» sale del horario (TR-2)
     await auditar(c, a, "panel.horario", antes, filas);
     await alDiaFe(c, a);
   });
@@ -296,6 +298,7 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
     if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // lo de su herramienta (asiento de niño, 24/7…) no se marca aquí
     await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };
@@ -369,7 +372,7 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
               (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''),
               coalesce($7, (select nullif(estado_negocio($1), ci.state) from cities ci where ci.id = $2)), $8 -- sin estado escrito es el de su ciudad: si el del negocio es otro, se escribe
-         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
+         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4 and k.holder <> 'negocio'))
        on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado, dio])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);

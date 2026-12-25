@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
 const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
-const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0859_cocinas_de_casa.sql' /* perfil_fuerza, desde el 24 dic */, M30 = DM + '1330_articulo_permitido_una_sola.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', NUEVA = DM + '9999_alreves_control.sql';
+const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0859_cocinas_de_casa.sql', M24 = DM + '1324_perfil_fuerza_junta.sql' /* perfil_fuerza, la última */, M30 = DM + '1330_articulo_permitido_una_sola.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1379_permiso_guarda_su_plan.sql', M60 = M39, NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
@@ -41,8 +41,8 @@ const casos = [
   [M9, "i.created_at, coalesce(p_state, '--'))", 'i.created_at, coalesce(p_state, c.state))', 'sin saber el estado de la dirección, pasa', 'articulo_en_estado ya no exige'],
   [L + 'visitas.ts', 'if (destino && !(await atiendeEnDestino(c, s.id, destino)))', 'if (destino && !destino)', 'la visita a otro estado sin permiso', 'sin mirar el permiso en su estado'],
   [L + 'solicitudes.ts', ' and ($8::text is null or articulo_en_estado(i.id, ${ESTADO_TEXTO("$8")}))', '', 'el traslado desde otro estado sin permiso', 'sin mirar el permiso en su estado'],
-  [M8, 'or articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at))\n                              and not (i.price', 'or true)\n                              and not (i.price', 'la fuerza del perfil cuenta lo que no sale', 'perfil_fuerza cuenta'],
-  [M8, 'not (select negocio_en_permiso(b.id))', 'not negocio_en_permiso(i.business_id)', 'la fuerza del perfil lo pregunta por artículo', 'perfil_fuerza cuenta'],
+  [M24, 'or articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at))\n                              and not (i.price', 'or true)\n                              and not (i.price', 'la fuerza del perfil cuenta lo que no sale', 'perfil_fuerza cuenta'],
+  [M24, 'not (select negocio_en_permiso(b.id))', 'not negocio_en_permiso(i.business_id)', 'la fuerza del perfil lo pregunta por artículo', 'perfil_fuerza cuenta'],
   [VP, "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or ${i}.business_id <> all ((select negocios_en_permiso())::text[])", "=>\n  `(((${i}.template_id is null or ${i}.template_id <> all ((select plantillas_con_control())::bigint[])) and case when ${i}.subcategory_id is not null then ${i}.subcategory_id <> all ((select subcategorias_en_permiso())::text[]) else (select subcategorias_en_permiso()) = '{}' or not negocio_en_permiso(${i}.business_id)", 'el negocio se pregunta en cada artículo', 'leídas una vez por consulta'],
   [M9, "b.subcategory_ids && s and (b.category_id = 'NEG-PRO' or b.subcategory_ids <@ s)), '{}')", "b.subcategory_ids <@ s), '{}')", 'un negocio sin subcategorías entra en la lista', 'negocios_en_permiso ya no es'],
   [M0, "if a.ctl <> 'normal' and a.ctl <> b.ctl then", "if false then", 'fusionar en una sin permiso', 'puede quitar el permiso de lo que mueve'],
@@ -96,6 +96,13 @@ const casos = [
   [AP, ' || !s.puede("cat", "encender")) return no(', ') return no(', 'cambia una regla quien solo edita', 'se cambian con cat:encender'],
   [AP, '  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));\n', '', 'una regla sin motivo', 'se cambian con cat:encender'],
   [AP, 'if (!k || k.alcohol) return', 'if (!k) return', 'una regla con una licencia de licor', 'una regla nueva es de una licencia que existe'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and license_need = $2 and status = $3", 'encender juntos toma lo que no es de permiso', 'solo los de ese permiso'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and (control = 'permiso' or license_need = $2) and status = $3", 'encender juntos toma otros permisos', 'solo los de ese permiso'],
+  [AP, 'if (encender && k.on !== true) return', 'if (false) return', 'encender juntos con la categoría apagada', 'con su categoría encendida'],
+  [AP, "status = 'on' limit 1 for share`, [clase])).rowCount) return", "limit 1 for share`, [clase])).rowCount) return", 'encender juntos con la regla apagada', 'con una regla viva'],
+  [AP, 'if (T.length !== vistos) return', 'if (T.length < vistos) return', 'encender juntos más de los que se vieron', 'los que la pantalla enseñaba'],
+  [AP, 'return !x.edad && !!p && (', 'return !!p && (', 'encender juntos se salta la edad', 'sin saltarse edad ni forma de cobrar'],
+  [AP, '[van, encender ? "on" : "off", s.id]', '[T.map((x) => x.id), encender ? "on" : "off", s.id]', 'encender juntos escribe también los que no pasaron', 'escribe solo los que pasaron'],
   [L + 'alreves-regla.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`update license_rules set status = \'on\'`);\n', 'otro archivo escribe las reglas', 'solo app/admin/acciones-permisos.ts'],
   [AS, '(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status', '!regla ? "off" : x.status', 'pasar a abogado sin apagar', 'se queda encendido'],
 ];

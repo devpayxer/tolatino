@@ -143,7 +143,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
                  and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1) and ${LEGAL(7)} and ${NO_RESERVADO("$5")}
                  -- Br-2 (1046) · un reporte de vivienda contra un negocio suyo, y el caso de Vivienda justa de ese negocio, no salen para esa persona
                  and not (q.queue = 'ticket' and vivienda_oculta_a(entero_o_nulo(q.subject_id), $5::uuid)) and not (q.queue = 'vivienda' and q.business_id = any (coalesce((select vivienda_sus_negocios($5::uuid)), '{}'::text[])))
-               order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue in ('sop', 'repNeg') and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, (q.queue = 'ticket' and ${TK}.h is null), (q.queue = 'cambio' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
+               order by (q.queue = 'cuidado') desc, (q.queue = 'velorio' and q.priority = 'alta') desc, (q.queue = 'estafa') desc, (q.queue in ('sop', 'repNeg') and q.priority = 'alta') desc, (q.subject_kind = 'retencion_legal') desc, (q.queue = 'ticket' and ${TK}.h is null), (q.queue = 'cambio' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
                limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA})) with ordinality as pg(id, orden)
        join queue_items q on q.id = pg.id ${UNE_TICKET}
        left join businesses b on b.id = q.business_id
@@ -162,6 +162,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const fs = (x.fsig ?? "|").split("|");
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
       // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
+      // Ig-7 · Aviso de velorio: nunca el nombre de la persona en la lista.
+      : x.queue === "velorio" ? { title: `Aviso de velorio · ${b}`, sub: x.priority === "alta" ? "Alguien pidió quitarlo · míralo primero" : "Publicado o cambiado · por revisar" }
       : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}` }
       // 23 dic · Un negocio o una propiedad reportada: el motivo más grave y cuántos reportes.
       // Nunca el nombre ni el correo de quien avisó: solo el número (guardián derechosDeAutor).
@@ -186,6 +188,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa` }
       : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una" }
       : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una" }
+      : x.queue === "sop" && x.subject_kind === "business" ? { title: `Avisar por teléfono · ${b}`, sub: "Su cita de hoy se canceló y no lo han abierto" }
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
@@ -301,6 +304,8 @@ export async function caso(s: Staff, id: string) {
     const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint and not vivienda_oculta_a(id, $2::uuid)`, [enteroONulo(q.subject_id), s.id])).rows[0]?.num ?? null;
     return { ...base, negocio, tk };
   }
+  // Ig-7 · Aviso de velorio: se lee declarando a la persona del equipo; cerrado, null. El de su propio negocio, tampoco.
+  if (q.queue === "velorio") return { ...base, negocio, velorio: suyoN || pk.desconocido ? null : await (await import("./velorio")).velorioDeCaso(s.id, q.subject_id) };
   // 9dd-10 · Por firmar: la liberación a dos firmas de una entrega de DoorDash que espera la segunda. Firma solo quien nombró la primera persona (lib/drive-liberar.ts
   // lo vuelve a exigir todo); aquí solo se muestra y se ofrece lo que el servidor aceptaría.
   if (q.queue === "firmar") {
@@ -524,6 +529,8 @@ export async function caso(s: Staff, id: string) {
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'svc', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
     return { ...base, negocio, grupos: { L, pausado: off } };
   }
+  // DO-3 · Doctores: a quién llamar porque su cita de hoy se canceló (lib/salud-parada.ts).
+  if (q.queue === "sop" && q.subject_kind === "business" && q.business_id) return { ...base, negocio, paradas: await (await import("./salud-parada")).porLlamar(q.business_id) };
   if (q.queue === "sop" || q.queue === "cuidado" || q.queue === "salir" || q.queue === "estafa") {
     // Ayuda con un pedido: la solicitud, lo que pidió, la respuesta del negocio (si hubo) y el pedido.
     // Citas (3e): también el monto que pide, la decisión del negocio, sus fotos y lo que se puede devolver a la tarjeta.
@@ -531,7 +538,7 @@ export async function caso(s: Staff, id: string) {
     // fotos no salen de la base hasta que esta persona la reabre con motivo (break_glass, 10 minutos; lib/sistema/vidrio.ts).
     await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "help_request", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
     const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string | null; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number | null; aprobado: number | null; desde: boolean; hasta: number | null; quien: string; uid: string; cliente: string;
-      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; ya: { salido: number; sigue: boolean } | null; banco: "disputa" | "parte" | "devuelto" | null; retCamino: number; hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
+      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; ya: { salido: number; sigue: boolean } | null; banco: "disputa" | "parte" | "devuelto" | null; retCamino: number; mesa: { monto: number; a: "cliente" | "local" | null } | null; /* No-1 · el depósito retenido de una mesa en revisión */ hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
       plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null; ausencia: { motivo?: string; nota?: string; foto?: string } | null; casa: boolean }>(
       `select ${AYUDA_TAPADA} as tapada, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) then h.resolution end as resolucion, h.number, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason, case when ${SAL_TAPADA} then '[]'::jsonb else h.items end as items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' or ${AYUDA_SALUD} then null else o.total_cents end as total, ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
@@ -545,9 +552,10 @@ export async function caso(s: Staff, id: string) {
                 else (select case when cobro_en_disputa(p.id) then 'disputa' when cobro_al_banco(p.id) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) end as banco,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",
               exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${DE_PLAN_SQL} and not (o.details ? 'repuesta') as "visitaPlan", o.kind = 'appointment' and o.details ? 'plan' as "dePlan",
-              h.id::text as hid, coalesce((select b.category_id = 'NEG-SALUD' from businesses b where b.id = h.business_id), false) as salud,
+              h.id::text as hid, (select jsonb_build_object('monto', p.amount_cents, 'a', case when o.status_detail = 'resuelta' then o.details->>'a_favor' end) from payments p where p.operation_id = o.id and p.kind = 'deposit' and o.kind = 'night' and o.status = 'done'
+                and ((o.status_detail = 'en_ayuda' and p.status = 'held') or (o.status_detail = 'resuelta' and o.details->>'a_favor_caso' = $3))) as mesa, coalesce((select b.category_id = 'NEG-SALUD' from businesses b where b.id = h.business_id), false) as salud,
               exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()) as vidrio
-         from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id, q.id]))).rows[0];
+         from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id, String(q.id)]))).rows[0];
     // 4if · «Posible estafa»: qué está en pausa (la propiedad o el carro, o «Pedir fecha» de la iglesia), desde cuándo, lo que vio la persona al
     // pedir (la copia del total) y cuántas otras ayudas directas tiene el negocio en 90 días. Nunca hay dinero que devolver: no pasó por la app.
     const pausa = q.queue === "estafa" ? (await db().query<{ kind: string | null; ref: string | null; at: string | null; fin: string | null; item: string | null; vivo: boolean | null; copia: Record<string, unknown> | null; otras: number }>(

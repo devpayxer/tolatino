@@ -89,3 +89,6 @@ const poner = (n: HTMLElement | null, sigue: boolean) => {
 export const verAviso = (n: HTMLElement | null) => poner(n, true);
 /* Para la lista de «Te falta»: se acorta sola mientras la persona corrige, y eso no la lleva de vuelta a la lista. */
 export const verLista = (n: HTMLElement | null) => poner(n, false);
+/* Para llevar a un campo que ya está en la pantalla (el que falta o está mal): misma manera, con su segunda mirada. Un scrollIntoView animado suelto, al
+   mismo tiempo que sale un recuadro arriba, Safari lo corta y la persona se queda donde estaba. */
+export const verCampo = (sel: string): void => { requestAnimationFrame(() => { const n = [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.getClientRects().length); if (n) luego(n); }); };

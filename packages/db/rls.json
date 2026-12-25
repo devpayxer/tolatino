@@ -1,6 +1,7 @@
 {
   "$fuente": "E5, decisión BM (10 dic): RLS solo en las tablas de datos delicados (documentos y antecedentes del repartidor, mensajes, datos de pago, niños). Diseño: docs/diseno/plan/base-acceso.md §3. Guardián rlsTablasDelicadas.",
   "politicas": {
+    "turno": "el sistema (acceso_texto() like 'sistema:%') o la persona (user_id = (select acceso_usuario())), comparación cerrada; lee y escribe igual; ni el equipo de To'Latino ni el negocio la ven: el negocio pide por las funciones aid_* (1026)",
     "persona": "(select acceso_ve_todo()) or user_id = (select acceso_usuario())",
     "encargo": "el sistema (acceso_texto() like 'sistema:%') or la operación es de la persona que declara (operations.user_id) o de su negocio (operations.business_id), comparación cerrada; lee y escribe igual; el equipo de To'Latino NO la ve",
     "alergia": "el sistema (acceso_texto() like 'sistema:%'), o la operación es de la persona que declara (operations.user_id) o de su negocio (operations.business_id), o el equipo con un caso de Soporte abierto de esa operación (support_cases), comparación cerrada; lee y escribe igual (quién escribe qué lo cierra operation_allergies_antes)",
@@ -27,6 +28,14 @@
     "compa_mensaje": "(select acceso_ve_todo()) or el mensaje es de una conversación con El Compa de la persona que declara (compa_conversations.user_id), comparación cerrada; al escribir, además, la persona a su nombre (sender 'user' con su id) o la voz de El Compa o del sistema sin persona"
   },
   "activas": {
+    "wake_notices": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el aviso de velorio (nombre de una persona fallecida, a veces un menor, y su foto): el negocio que lo publica, el equipo y el sistema; el público lee solo por velorio_publico, que no devuelve nada si está escondido o cerrado (Ig-7)" },
+    "wake_services": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "las fechas y lugares de un aviso de velorio; en una casa, solo la zona (Ig-7)" },
+    "wake_consents": { "clase": "documentos", "politica": "negocio", "migracion": "1029", "motivo": "el permiso de la familia mientras el aviso vive: familiar, parentesco, fecha y quién lo anotó; nunca sale al público (Ig-7)" },
+    "wake_consents_kept": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "lo que queda del permiso al cerrar el aviso, hasta que vence su plazo de Configuración: solo el equipo y el sistema; el negocio ya no (Ig-7)" },
+    "wake_removals": { "clase": "documentos", "politica": "sistema", "migracion": "1029", "motivo": "las peticiones de «Quitar este aviso» con la huella de la red (nunca la dirección): solo el equipo y el sistema; escribe velorio_quitar (Ig-7)" },
+    "wake_saves": { "clase": "documentos", "politica": "persona", "migracion": "1029", "motivo": "quién guardó un aviso de velorio: solo esa persona, el equipo y el sistema (Ig-7)" },
+    "aid_turns": { "clase": "ayuda", "politica": "turno", "migracion": "1025", "motivo": "el turno de una persona en un lugar que da ayuda (apodo y para cuántas): solo ella y el sistema (barrido, purga, fusión); se borra a los 7 días (Iglesias, Ig-6)" },
+    "aid_turn_again": { "clase": "ayuda", "politica": "turno", "migracion": "1025", "motivo": "desde cuándo puede volver la persona y hasta cuándo elige primero: solo ella y el sistema; se borra al pasar la fecha (Iglesias, Ig-6)" },
     "dmca_private": { "clase": "derechos", "politica": "sistema", "migracion": "1226", "motivo": "los datos de quien firma un aviso de derechos de autor o su respuesta (nombre, dirección, teléfono, correo y firma), cifrados: solo el equipo y el sistema; quien publicó recibe el nombre y la obra, por el servidor" },
     "driver_documents": { "clase": "documentos", "politica": "persona", "migracion": "0391", "motivo": "licencia, seguro y registro del repartidor (la foto en privado/docs/, la fecha de vencimiento, el rechazo)" },
     "driver_background_checks": { "clase": "antecedentes", "politica": "persona", "migracion": "0391", "motivo": "la verificación de antecedentes (FCRA): resultado, decisión, aviso adverso" },
@@ -56,6 +65,8 @@
     "alcohol_casos": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "los casos de la cola «alc» de una persona (menor que vuelve a declarar, identificación de menor o tomada, revisiones fallidas repetidas): solo el equipo; la lista de Colas lee alcohol_caso_resumen" },
     "alcohol_bloqueos": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "lo que el equipo pausa (negocio, artículo o cuenta que ya no puede pedir alcohol) con motivo y quién: solo el equipo; el panel lee su pausa por alcohol_pausa_de y alcohol_bloqueado" },
     "alcohol_confirmaciones": { "clase": "identificacion", "politica": "sistema", "migracion": "0444", "motivo": "el paso doble del alcohol (licencia, regla, zona): quién propuso y quién confirma; solo el equipo" },
+    "health_queue": { "clase": "salud", "politica": "persona", "migracion": "1092", "motivo": "la fila de hoy de una clínica sin cita (consultorio, servicio, número): solo la persona; ese consultorio la lee con el permiso de Hoy ya comprobado; el equipo, solo cuántas; el sistema, para avisar y borrarla al pasar el día (DO-4)" },
+    "health_waits": { "clase": "salud", "politica": "persona", "migracion": "1091", "motivo": "la lista de espera de un día lleno en Doctores (consultorio, servicio y día): solo la persona; el consultorio y el equipo leen solo cuántas; el sistema, para avisar y borrarla al pasar el día (DO-3)" },
     "user_insurances": { "clase": "pago", "politica": "persona", "migracion": "0455", "motivo": "el seguro médico de la persona (compañía, plan, últimos 4 del miembro); el Catálogo del Super Admin solo cuenta personas por seguro (Seguridad · S-02)" },
     "dm_threads": { "clase": "mensajes", "politica": "conversacion", "migracion": "0455", "motivo": "los hilos de los mensajes entre vecinos: las dos personas; el equipo solo con el caso y el reporte abiertos (Seguridad · S-02)" },
     "dm_messages": { "clase": "mensajes", "politica": "conversacion_mensaje", "migracion": "0455", "motivo": "los mensajes entre vecinos: las dos personas de la conversación; el equipo con el caso o la apelación abiertos (Seguridad · S-02)" },

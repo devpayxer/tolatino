@@ -142,14 +142,16 @@ export async function dicho(idem: string): Promise<boolean> { return !!(await db
 
 /* Las de un negocio frenado y las de quien ya no sigue: su aviso lo manda y lo repite su propio motor (barrerFrenados, barrerCierres), que sabe a quién y con qué palabras. Aquí solo se salda. */
 const DE_SU_MOTOR = /^(seg|cierre)-op-/; // la misma en la consulta de abajo
+/* Y el apartado que soltó la tienda: su aviso lleva el motivo y lo pagado en la tienda, y lo repite barrerSoltados (lib/apartado-soltar.ts). */
+const SOLTADO = "(o.kind = 'hold' and o.status = 'cancelled' and coalesce(o.status_detail, '') = 'soltado' and d.idem_key = 'pcx-' || o.id)";
 /* Cada minuto (lib/barrido.ts): lo que falta por volver y lo que nadie llegó a decir. Dos minutos de espera: la petición que la abrió termina antes. */
 export async function barrerDeudas(numero: string | null = null): Promise<void> {
-  const L = (await db().query<{ idem: string }>(
-    `select d.idem_key as idem from refund_dues d join operations o on o.id = d.operation_id
-      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.idem_key !~ '^(seg|cierre)-op-' and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
+  const L = (await db().query<{ idem: string; soltado: boolean }>(
+    `select d.idem_key as idem, ${SOLTADO} as soltado from refund_dues d join operations o on o.id = d.operation_id
+      where ((d.status <> 'done' and d.next_at <= now()) or (d.told_at is null and d.idem_key !~ '^(seg|cierre)-op-' and not ${SOLTADO} and d.created_at > now() - interval '2 days')) and d.created_at < now() - interval '2 minutes' and ($1::text is null or o.number = $1)
       order by d.told_at is null desc, d.next_at limit 50`, [numero])).rows;
   const B = new (await import("./barrido-uno")).Fallos("deudas");
-  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); });
+  await B.cada(L, (x) => x.idem, async (x) => { const R = await saldar(x.idem); if (x.soltado) return; if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); });
   B.fin();
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */

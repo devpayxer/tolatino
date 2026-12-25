@@ -176,7 +176,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
@@ -236,7 +236,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const S = { id: staffU, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
   async function caso() {
     const c = await cobro(X);
-    const num = `TK-${String(++NUM).slice(-8)}`;
+    const num = `TK-${String(++NUM).slice(-8).padStart(8, "0")}`;
     const k = (await q1(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, operation_id, business_id) values ($1, $2, 'hzl', 'pago', now() + interval '1 day', $3::bigint, $4) returning id::text`, [num, X.u, c.op, X.b])).id;
     return { ...c, k, num };
   }

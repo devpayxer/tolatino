@@ -139,8 +139,8 @@ const reglasDeposito = async (c: Lee, negocio: string) => (await c.query(`select
 export async function topesDeposito(c: Lee, negocio: string, casa: string | null): Promise<Topes> {
   const R = await reglasDeposito(c, negocio);
   if (!R.length) return [];
-  const e = (await c.query(`select ci.state as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
-     from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
+  const e = (await c.query(`select estado_negocio(b.id) as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
+     from businesses b where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
   return topesDe(R, e?.neg, casa ? { estado: e?.casa } : null);
 }
 
@@ -163,7 +163,7 @@ type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 /* ── Mi casa (sobre una de Mis direcciones; la zona del negocio se mide en el servidor) ── */
 export async function misCasas(userId: string, negocio: string | null): Promise<Casa[]> {
   const [r, R] = await Promise.all([db().query<Casa & { eNeg: string | null; eCasa: string | null }>(
-    `select ci.state as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
+    `select estado_negocio(b.id) as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
             h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
             case when b.geo_publico is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
             coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"

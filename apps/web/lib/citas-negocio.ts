@@ -35,7 +35,7 @@ type No = { ok: false; msg: Bi };
 export type ResN = { ok: true } | No;
 const bi = (es: string, en: string): Bi => ({ es, en });
 const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
-const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-TIENDA", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 const NO_ES = no("Esa cita no existe.", "That booking does not exist."), YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
 const CERRADO = bi("Tu negocio no está activo: no se pueden mover citas.", "Your business is not active: bookings cannot be moved.");
 const HAY_CAMBIO: Record<"business" | "customer", Bi> = {

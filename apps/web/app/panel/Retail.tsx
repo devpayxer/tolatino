@@ -3,6 +3,7 @@
    Diseño: Panel v2 · dash2-cat.js (TOOLS NEG-MERC / NEG-TIENDA, blocksD); plan fase4-mercados-tiendas.md §6. Cada toque se
    guarda en el servidor (acciones-retail.ts) y la página y Buscar lo dicen al momento. Cupo por franja, «si algo no hay» y los
    números del layaway son huecos del diseño (#3, #6) compuestos con las mismas piezas (REVISION). */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenRetail, type HerrMerc, type HerrTienda } from "@/lib/retail-comun";
@@ -73,6 +74,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("GUARDAS UN APARTADO", "YOU HOLD AN ITEM FOR"), items: ([24, 48, 72] as const).map((h) => ({ l: `${h} h`, v: S.hold === h ? "selected" : "filter", onClick: () => save({ hold: h }) })) },
     { type: "rows", items: [{ icon: "calendar", t: E2("Layaway · pagos para apartar", "Layaway · pay over time"), s: E2("El cliente abona y se lo lleva al terminar de pagar.", "The customer pays in parts and takes it when paid off."), tgOn: S.lay, onTg: () => save({ lay: !S.lay }) }] },
   ];
+  if (c.d.cerradas?.includes("apartado_abonos")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.apartado_abonos.es, FORMA_NOTA_PANEL.apartado_abonos.en) });
   // Hueco #6: los números del layaway (salen por escrito en el acuerdo que acepta el cliente).
   if (S.lay) out.push(
     pasoSrv({ t: E2("Abono para apartar", "Down payment"), s: E2("Lo que paga hoy para guardarlo.", "What they pay today to hold it."), n: S.down, fmt: (n) => `${n} %`, sig: (n, d) => d < 0 ? Math.max(10, n - 5) : Math.min(50, n + 5), save: (n) => save({ down: n }) }),
@@ -82,6 +84,9 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
   out.push(
     pasoSrv({ t: E2("Cambios con el recibo", "Exchanges with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no exchanges. Shows on your page."),
       n: S.dev, fmt: (n) => n ? E2(`${n} días`, `${n} days`) : E2("No", "No"), sig: (n, d) => d < 0 ? Math.max(0, n - 7) : Math.min(90, n + 7), save: (n) => save({ dev: n }) }),
+    // S8 · Un encargo cobrado o un plan terminado que nadie recoge.
+    { type: "chips", k: E2("LO YA PAGADO LO GUARDAS", "YOU KEEP PAID ITEMS FOR"), items: ([15, 30, 60, 90] as const).map((d) => ({ l: E2(`${d} días`, `${d} days`), v: S.guarda === d ? "selected" : "filter", onClick: () => c.run(() => tiendaGuardar(c.d.id, { guarda: d }), E2("Guardado. A quien ya pagó le valen los días de antes.", "Saved. Those who already paid keep the days they had.")) })) },
+    { type: "note", tone: "info", icon: "clock", t: E2("Un encargo cobrado o un plan terminado que nadie recoge. Le avisamos al cliente; si pasan tus días, el equipo de To'Latino lo decide contigo.", "A charged special order or a finished layaway nobody picks up. We remind the customer; after your days, the To'Latino team decides with you.") },
     { type: "rows", k: E2("PAGO", "PAYMENT"), items: [{ icon: "dollar", t: E2("Aceptas efectivo", "You take cash"), s: E2("La tarjeta siempre se acepta.", "Cards are always accepted."), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
     // P-1 · Pagar en línea lo que se recoge: se retiene al apartar y se cobra al entregar. Si algo falta, se dice qué.
     { type: "rows", k: E2("PAGO EN LÍNEA", "ONLINE PAYMENT"), items: [{ icon: "card", t: E2("Cobrar en línea lo que recogen", "Charge pickup orders online"), s: S.payPickupFalta === "ciudad" ? E2("Todavía no está en tu ciudad.", "Not in your city yet.") : S.payPickupFalta === "tarjeta" ? E2("Primero enciende los pagos con tarjeta en Cobros.", "Turn on card payments in Payments first.") : E2("El cliente puede pagar al apartar. Se cobra cuando lo entregas, con su código.", "Customers can pay when holding. Charged when you hand it over, with their code."), tgOn: S.payPickup, onTg: () => save({ payPickup: !S.payPickup }) }] },

@@ -335,9 +335,10 @@ const TACTIL = {
   "cards/BusinessRow.js": [
     // «Abierto ahora» (Inicio) a 320 con letra grande: la fila medía 303 px en 275 (se salía; a11y9c lo cazó al medir allí). Ahora se encoge
     // y, si no cabe, la etiqueta («Pickup 25 min») baja a otra línea; el texto no se aplasta por debajo de 130 px.
+    // 25 dic · Y una etiqueta larga («Marketing digital para tu negocio…», en el mapa) se encoge y parte línea: sin eso se salía de la fila y movía la página de lado.
     ["      display: 'flex',\n      gap: 12,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,", "      display: 'flex',\n      flexWrap: 'wrap',\n      gap: 12,\n      rowGap: 10,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,"],
     ["  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 1,\n      minWidth: 0\n    }", "  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '1 1 130px',\n      minWidth: 0\n    }"],
-    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 'none',\n      padding: '9px 13px',"],
+    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '0 1 auto',\n      padding: '9px 13px',"],
   ],
   "community/PostCard.js": [
     ["  const circ = {\n    width: 36,\n    height: 36,", `  const circ = {\n    width: ${T44},\n    height: ${T44},`],
@@ -528,6 +529,8 @@ const FOTO = {
   "listing/OwnerCard.js": [
     // 24 dic · «Hoy» sin datos no deja la línea ni el hueco vacíos debajo de la frase.
     ["  const Cols = /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'", "  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'"],
+    // 24 dic · «Hoy» sin datos (una oficina que no dijo nada): sin la raya ni el hueco de una rejilla vacía.
+    ["      gap: desktop ? 12 : 10,\n      ...(desktop ? {} : {\n        marginTop: 14,", "      gap: desktop ? 12 : 10,\n      ...(desktop || !cols.length ? {} : {\n        marginTop: 14,"],
     ["marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover url(' + p + ')'", "marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(p, desktop ? 34 : 30)"],
     ["minHeight: 250,\n      background: 'center 25%/cover url(' + photo + ')'", "minHeight: 250,\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 220)"],
     ["flex: 'none',\n      background: 'center 25%/cover url(' + photo + ')'", "flex: 'none',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 64)"],

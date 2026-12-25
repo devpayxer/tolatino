@@ -62,7 +62,7 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
     `select after as x from audit_entries where action = 'pedido.no_entregado' and target_kind = 'operation' and target_id = $1 order by id desc limit 1`, [o.id])).rows[0]?.x;
   const cobros = (await qAcceso<{ st: string; monto: number; devuelto: number }>({ equipo: s.id },
     `select p.status as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
-       from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
+       from payments p where p.operation_id = $1::bigint and (p.kind in ('full', 'extra') or p.kind in ('deposit', 'balance') and exists (select 1 from layaway_plans lp where lp.operation_id = p.operation_id)) order by p.id`, [o.id])).rows;
   const cx = o.por === "admin" ? o.det?.cxEq : o.por === "business" ? o.det?.cxNeg : null; // S-89 · si lo cerró el reloj o quien pidió, el motivo es cancel_reason
   return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, tz: o.tz, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
     pruebas: a?.pruebas ? { ...a.pruebas, rep: a.repartidor?.rep ?? null } : null };

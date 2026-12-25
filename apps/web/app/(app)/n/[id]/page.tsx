@@ -6,7 +6,7 @@ import { yo } from "@/lib/cuenta";
 import { valor } from "@/lib/config";
 import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
-import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoySinPedidos } from "@/lib/ficha";
+import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoyLoQueSePide, hoySinPedidos } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
@@ -112,7 +112,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     resumenResenas(f.id, u?.id ?? null),
     f.pro ? novedadesFicha(f.id, u?.id ?? null) : Promise.resolve(null),
     f.pro ? vacantesFicha(f.id, u?.id ?? null) : Promise.resolve([]),
-    f.cat === "NEG-BELL" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
+    f.cat === "NEG-BELL" || f.cat === "NEG-TIENDA" ? citasPublica(f.id, u?.id ?? null) : Promise.resolve(null),
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" ? oficiosPublico(f.id, u?.id ?? null) : Promise.resolve(null),
     // Tiendas (4q): lo mismo que la Tienda de Auto y Hogar, con tallas y las horas que guarda la tienda (24/48/72).
     f.cat === "NEG-AUTO" || f.cat === "NEG-HOGAR" || f.cat === "NEG-TIENDA" || f.cat === "NEG-TRANS" ? Promise.all([tiendaPublica(f.id), tiendaVenta(f.id, u?.id ?? null), tiendaMia(u?.id ?? null, f.id), horasApartado(f.id), f.cat === "NEG-TIENDA" ? reglaPlan(f.id) : null, platosGuardadosDe(u?.id ?? null, f.id)]).then(async ([L, V, mia, horas, plan, g]) => ({ L, V, local: f.cat === "NEG-TIENDA" ? await vitrinaTienda(f.id, !!plan) : null, mia: { ...mia, pagoLinea: f.cat === "NEG-TIENDA" && await pagoRecogerDe(f.id), encargos: f.cat === "NEG-TIENDA" && V.some((x) => x.encargo) && await (await import("@/lib/apartados-encargo")).tomaEncargos(f.id) }, horas, plan, g, pop: f.cat === "NEG-TIENDA" ? await tiendaPopulares(f.id, V) : [] })) : Promise.resolve(null),
@@ -147,6 +147,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo }
     : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
+  if (menu && !menu.vacio && menu.pide) f.hoy = hoyLoQueSePide(f.hoy, { dl: !!menu.estado.dlv || menu.estado.encargos.entrega, pk: menu.estado.modes.includes("pickup") || menu.estado.encargos.on }, lang); // COM-33
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
   // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
   const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
@@ -225,7 +226,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       { q: E2("¿El precio puede cambiar?", "Can the price change?"), a: E2("No. El precio es cerrado antes de salir: lo que pagas al reservar es todo.", "No. The price is fixed before leaving: what you pay when booking is everything.") },
       { q: E2("¿Y si cancelo?", "What if I cancel?"), a: E2("Gratis hasta 24 horas antes. Después, se cobra la mitad. Si el negocio no sale, te devolvemos todo.", "Free up to 24 hours before. After that, half is charged. If the business does not run, you get everything back.") },
       ...(h?.bags && trans.servicios.some((x) => x.k === "asiento") ? [{ q: E2("¿Cuántas maletas puedo llevar?", "How many bags can I bring?"), a: `${E2(`${h.bags} maletas incluidas por persona.`, `${h.bags} bags included per person.`)}${h.extraBag != null ? E2(` La extra cuesta ${usdC(h.extraBag)} y se paga al reservar.`, ` An extra bag is ${usdC(h.extraBag)}, paid when booking.`) : E2(" No venden maleta extra.", " No extra bags sold.")}` }] : []),
-      ...(h?.kind === "caja" && h.shipDay ? [{ q: E2("¿Cuánto tarda en llegar?", "How long does it take?"), a: E2(`Sale ${({ sab: "el sábado", mie: "el miércoles", "15d": "cada 15 días" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` y llega en ${h.shipWeeks.replace("-", " a ")} semanas` : ""}.`, `Ships ${({ sab: "on Saturday", mie: "on Wednesday", "15d": "every 2 weeks" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` and arrives in ${h.shipWeeks.replace("-", " to ")} weeks` : ""}.`) }] : []),
+      ...(h && (h.tieneCaja || h.kind === "caja") && h.shipDay ? [{ q: E2("¿Cuánto tarda en llegar?", "How long does it take?"), a: E2(`Sale ${({ sab: "el sábado", mie: "el miércoles", "15d": "cada 15 días" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` y llega en ${h.shipWeeks.replace("-", " a ")} semanas` : ""}.`, `Ships ${({ sab: "on Saturday", mie: "on Wednesday", "15d": "every 2 weeks" } as Record<string, string>)[h.shipDay]}${h.shipWeeks ? ` and arrives in ${h.shipWeeks.replace("-", " to ")} weeks` : ""}.`) }] : []),
       ...(h?.nino ? [{ q: E2("¿Tienen asiento de niño?", "Do you have a child seat?"), a: E2("Sí, sin costo si lo pides al reservar.", "Yes, free if you ask when booking.") }] : []),
     ];
     const norm = (x: string) => x.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "");
@@ -269,7 +270,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 9h · schema.org/LocalBusiness: lo que dice la ficha (nombre, teléfono público, dirección si tiene local, el punto público y la portada), sin datos de nadie.
   const ld = { "@context": "https://schema.org", "@type": "LocalBusiness", name: f.nombre, url: `${BASE_URL()}/n/${encodeURIComponent(f.id)}`,
     ...(f.subsLinea ? { description: f.subsLinea } : {}), ...(f.telefono ? { telephone: f.telefono } : {}), ...(f.fotos[0] ? { image: f.fotos[0] } : {}),
-    ...(f.direccion ? { address: { "@type": "PostalAddress", streetAddress: f.direccion, addressRegion: "PA", addressCountry: "US" } } : {}),
+    ...(f.direccion ? { address: { "@type": "PostalAddress", streetAddress: f.direccion, addressRegion: f.estadoUS, addressCountry: "US" } } : {}),
     ...(f.lat != null && f.lng != null ? { geo: { "@type": "GeoCoordinates", latitude: f.lat, longitude: f.lng } } : {}) };
   return (
     <>

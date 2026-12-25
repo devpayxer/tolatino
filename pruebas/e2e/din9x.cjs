@@ -124,7 +124,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
     const det = detV(extra);
     const pi = `pi_sim_9x_${RUN}_${num}`;
     const op = primero(sql(`with o as (insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, subtotal_cents, total_cents, pay_mode, client_key, is_test, confirmed_at, pay_status)
-        values ('${num}', 'trip', 'hzl', '${BV}', '${U.id}', 'confirmed', (select run_at from trip_runs where id = ${SAL}), 120, '${det}'::jsonb, 1, 4500, 4500, 'app', gen_random_uuid(), true, now(), 'held') returning id),
+        values ('${num}', 'trip', 'hzl', '${BV}', '${U.id}', 'confirmed', (select run_at from trip_runs where id = ${SAL}), 120, '${det}'::jsonb, 1, 4500, 4500, 'app', gen_random_uuid(), true, now() - interval '3 hours', 'held') returning id),
       s as (insert into run_seats (operation_id, run_id, seats) select id, ${SAL}, 1 from o),
       i as (insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card, capture_method) values ('${pi}', 4500, 0, 'acct_sim_${BV}', 'requires_capture', 0, 0, 'pm_sim_visa_${l4}', 'manual')),
       p as (insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated)
@@ -142,7 +142,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       // La página del viaje antes de sembrarlo (la acción vive en esa ruta; lo que muestre ahora no importa): la siembra va justo antes de la acción.
       await entrarComo(m, V.tel); await m.goto(B + `/viaje/${V.num}`);
       Object.assign(V, viaje(V, V.num, l4));
-      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by || '|' || cancel_reason from operations where number = '${V.num}'`) === 'cancelled|user|tarde', `${V.num} (···· ${l4}): el cliente canceló tarde`);
       V.pid = pidDe(V.num);
       await m.context().close();
@@ -173,7 +173,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, V3.tel); await m.goto(B + `/viaje/${V3.num}`);
       Object.assign(V3, viaje(V3, V3.num, '4242', { avisoCobro: true }));
-      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar']);
+      const r = await accion(m, 'viajeAccion', [V3.num, 'cancelar', 2250]);
       ok(r.j?.ok === true && sql(`select status || '|' || cancel_reason from operations where number = '${V3.num}'`) === 'cancelled|tarde' && pago(V3.num) === 'partially_refunded|4500|2250' && det(V3.num, 'cobroMitad') === '2250',
         `${V3.num}: canceló tarde con el aviso ya reclamado: la regla se aplicó igual ($22.50 cobrados, $22.50 devueltos: ${pago(V3.num)})`);
       ok(cuantos(V3.num, 'viaje_cx') === '0' && cuantos(V3.num, 'biz_viaje_cx') === '0', `${V3.num}: ni viaje_cx ni biz_viaje_cx (viajes.ts: el reclamo ya estaba tomado)`);
@@ -846,7 +846,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA_U.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso'))
           : /^update notifications set sms_id/.test(q) ? Promise.reject(new Error('la base no anotó el SMS en su aviso')) : x.query(q, a)) }; } };
         // El push: el destino de verdad usa su parámetro de canales ($3); sin canales encendidos, ningún teléfono (el stub sin el parámetro rompía la consulta).
-        const avisosR = cargar('apps/web/lib/avisos.ts', { './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
+        const avisosR = cargar('apps/web/lib/avisos.ts', { './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './aviso-neutro': { neutroDe: async () => null }, './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => { SMSF.n++; return null; } },
           './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
           './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
         // Un aviso con SMS siempre (crit, sin push): la fila queda, el SMS se pide y anotarlo en su aviso falla después → quedó (true), una fila, y su estado

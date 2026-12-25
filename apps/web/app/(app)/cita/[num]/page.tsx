@@ -11,6 +11,7 @@ import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaCita } from "@/lib/puede-cancelar";
+import { paradaVista } from "@/lib/salud-parada";
 import { urgenciaVista } from "@/lib/urgencia-otra";
 import { txAcceso } from "@/lib/acceso-db";
 import { visitaYaPagada } from "@/lib/planes";
@@ -28,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (/^C-\d{1,10}$/.test(num)) await vencerCitas({ userId: u.id, numero: num });
   const c = await citaVista(u.id, num);
   if (!c) notFound();
+  if (c.salud?.parada) await paradaVista(u.id, num); // DO-3 · la abrió: ya no hay que llamarle
   // 4d: si el negocio cobra con tarjeta, el cliente elige con cuál se retiene lo que aprueba.
   const modo = await modoDeOperacion(num); // 9 dic (modo por cuenta) · el de la cuenta del negocio
   const pago = c.est?.dinero.tarjeta && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;

@@ -136,7 +136,9 @@ const casos = [
   // El depósito de un negocio que se fue, por motor.
   [G, L + 'citas-salidas.ts', '(!o.ido && vaAlCliente(o.det)', '(vaAlCliente(o.det)'],
   [G, L + 'citas-salidas.ts', 'o.ido ? "a_tiempo"', 'false ? "a_tiempo"'],
-  ...['fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  ...['fiestas-reservas', 'noche-reservas', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  [G, L + 'viajes-salidas.ts', 'o.se_fue ? "sin_servicio" : vencio', 'vencio'],
+  [G, L + 'viajes.ts', ' || s.razon === "sin_servicio"))) {', '))) {'],
   // El plan de quien pide borrarse; la visita que nadie marcó: sin releer, sin plazo, lo empezado, otra llave, una visita gratis, cerrada como hecha.
   [G, PV, 'if (mia.ok && s.st === "paused" && !s.razon) return null;', ''],
   [G, L + 'planes.ts', "s.status <> 'cancelled' and s.pause_reason is distinct from 'cuenta'", "s.status = 'active'"],

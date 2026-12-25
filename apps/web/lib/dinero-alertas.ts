@@ -71,7 +71,9 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   | "plan_visit_lost"
   /* A-1 (0561) · entrega_stuck: un pedido con envío (comida, mercado o tienda) sigue «En camino» mucho después de su plazo (sujeto entrega:<operación>, uno
      por pedido). La abre y la cierra la alarma «en camino» de A-1. */
-  | "entrega_stuck";
+  | "entrega_stuck"
+  /* TIE-0 · S8 (0930) · sin_recoger: algo de una tienda ya pagado que nadie recogió en los días que ella lo guarda (sujeto recoger:<operación>). La abre y la cierra lib/sin-recoger.ts. */
+  | "sin_recoger";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -98,11 +100,12 @@ const QUE: Record<TipoAlerta, Bi> = {
   plan_visit_lost: { es: "una visita de un plan que no se pudo reponer", en: "a plan visit that could not be replaced" },
   served_unbilled: { es: "un mes con servicio que no se cobró", en: "a month with service that was not charged" },
   entrega_stuck: { es: "un pedido salió y nadie lo cerró", en: "an order left and nobody closed it" },
+  sin_recoger: { es: "algo ya pagado que nadie recogió", en: "something paid was never picked up" },
   listo_stuck: { es: "un pedido pasó su hora y sigue abierto", en: "an order is past its time and still open" },
   mesa_disputa: { es: "una garantía de mesa por decidir", en: "a table guarantee to decide" },
 };
 /* 9dd-9 · Dónde se mira cada alerta (el aviso lleva ahí). Las que no están aquí, en Planes › Ingresos (su plantilla din_alerta lo dice). */
-const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", listo_stuck: "/admin/transacciones", mesa_disputa: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
+const DONDE: Partial<Record<TipoAlerta, string>> = { drive_recon: "/admin/transacciones/doordash?tab=conciliacion", encargo_stuck: "/admin/transacciones?tab=enc", entrega_stuck: "/admin/transacciones", sin_recoger: "/admin/transacciones", listo_stuck: "/admin/transacciones", mesa_disputa: "/admin/transacciones", visit_stuck: "/admin/transacciones" };
 /* E2 (0380) · Los minutos que una disputa puede esperar a su cobro antes de alertar (el cobro y la disputa llegan por webhooks distintos). */
 export const DISPUTA_SIN_COBRO_MIN = 15;
 /* E2 (revisión independiente, 3 y 4) · Solo las que guardaron su intento (las de antes de 0380 no lo tienen: no hay cómo unirlas) y de los últimos 30 días:
@@ -603,7 +606,7 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "listo_stuck" | "mesa_disputa" | "visit_stuck" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "sin_recoger" | "listo_stuck" | "mesa_disputa" | "visit_stuck" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de

@@ -65,7 +65,8 @@ export async function barrerSiFui(): Promise<number> {
               resolution = $2 where id = $1::bigint and status = 'open' and reason = 'sifui'`, [x.id, `El negocio no contestó a tiempo: vale que sí ${x.dom ? "estuviste" : "fuiste"}. Si pagaste en la app, vuelve a ti.`]);
       if (!h.rowCount) return false;
       await seDebe(c, { opId: x.op, idem: llave, motivo: x.dom ? { es: "Dijo que sí estuvo y el negocio no contestó", en: "They said they were there and the business did not reply" } : { es: "Dijo que sí fue y el negocio no contestó", en: "They said they came and the business did not reply" }, por: "policy", actorId: null, kinds: ["deposit"] });
-      await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'noshow_reply', 'system', $2::jsonb)`, [x.op, JSON.stringify({ es: `El negocio no contestó «${x.dom ? "Sí estuve" : "Sí fui"}»: vale lo que dijo el cliente`, en: "The business did not answer “I was there”: the customer’s word stands" })]);
+      // Doctores: la línea de tiempo no se borra y su «No llegó» sí (olvidarNoLlego): lo que se resolvió queda en la solicitud.
+      await c.query(`insert into operation_events (operation_id, kind, actor, note) select o.id, 'noshow_reply', 'system', $2::jsonb from operations o where o.id = $1::bigint and o.details->>'rubro' is distinct from 'salud'`, [x.op, JSON.stringify({ es: `El negocio no contestó «${x.dom ? "Sí estuve" : "Sí fui"}»: vale lo que dijo el cliente`, en: "The business did not answer “I was there”: the customer’s word stands" })]);
       return true;
     });
     if (!si) return;

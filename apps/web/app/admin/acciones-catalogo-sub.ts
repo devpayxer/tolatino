@@ -80,14 +80,14 @@ export async function perfilGuardar(sub: string, datos: Datos, motivo: string): 
     // Quitar una forma de cobrar que alguna plantilla usa dejaría la plantilla sin salida: primero se cambia la plantilla.
     const huerfanas = (await c.query<{ n: number }>(`select count(*)::int as n from service_templates where subcategory_id = $1 and status = 'on' and module = 'svc' and not (svc_kind = any($2::text[]))`, [sub, v.v.kinds])).rows[0]!.n;
     if (huerfanas) return E2(`${huerfanas} servicio(s) sugerido(s) usan una forma de cobrar que quitaste: cámbialos primero.`, `${huerfanas} suggested service(s) use a way to charge you removed: change them first.`);
-    if (antes && eq({ familia: antes.familia, cta: antes.cta, kinds: antes.kinds, ask: antes.ask, biz: antes.biz, equipo: antes.equipo }) === eq(v.v)) return E2("No cambió nada.", "Nothing changed.");
+    if (antes && eq({ familia: antes.familia, cta: antes.cta, kinds: antes.kinds, ask: antes.ask, biz: antes.biz, equipo: antes.equipo, camino: antes.camino ?? null }) === eq(v.v)) return E2("No cambió nada.", "Nothing changed.");
     await c.query(
-      `insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label, updated_by) values ($1, $2, $3, $4::text[], $5::jsonb, $6::text[], $7::jsonb, $8)
+      `insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label, updated_by, path) values ($1, $2, $3, $4::text[], $5::jsonb, $6::text[], $7::jsonb, $8, $9)
        on conflict (subcategory_id) do update set family = excluded.family, cta = excluded.cta, kinds = excluded.kinds, ask = excluded.ask, biz_fields = excluded.biz_fields,
-         staff_label = excluded.staff_label, updated_at = now(), updated_by = excluded.updated_by`,
-      [sub, v.v.familia, v.v.cta, v.v.kinds, JSON.stringify(v.v.ask), v.v.biz, v.v.equipo ? JSON.stringify(v.v.equipo) : null, s.id]);
-    const claro = (p: { familia: string; cta: string; kinds: string[]; ask: Ask; biz: string[]; equipo: { es: string } | null }) =>
-      ({ familia: p.familia, boton: p.cta, cobra: cobraTxt(p.kinds), pide_al_cliente: askTxt(p.ask), datos_del_negocio: bizTxt(p.biz), equipo: p.equipo?.es ?? "—" });
+         staff_label = excluded.staff_label, path = excluded.path, updated_at = now(), updated_by = excluded.updated_by`,
+      [sub, v.v.familia, v.v.cta, v.v.kinds, JSON.stringify(v.v.ask), v.v.biz, v.v.equipo ? JSON.stringify(v.v.equipo) : null, s.id, v.v.camino ?? null]);
+    const claro = (p: { familia: string; cta: string; kinds: string[]; ask: Ask; biz: string[]; equipo: { es: string } | null; camino?: string | null }) =>
+      ({ familia: p.familia, boton: p.cta, cobra: cobraTxt(p.kinds), pide_al_cliente: askTxt(p.ask), datos_del_negocio: bizTxt(p.biz), equipo: p.equipo?.es ?? "—", ...(p.camino ? { camino: p.camino } : {}) });
     const d = antes ? cambios(claro(antes), claro(v.v), { subcategoria: x.es }) : { before: { perfil: "—" }, after: claro(v.v) };
     await auditar(c, { actor: s.id, action: antes ? "catalogo.sub.perfil" : "catalogo.sub.perfil_crear", targetKind: "subcategory", targetId: sub,
       before: d.before, after: d.after, reason: m });

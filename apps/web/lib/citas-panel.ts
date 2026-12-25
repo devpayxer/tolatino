@@ -1,4 +1,6 @@
 import "server-only";
+import { ES_UNA_SQL, llevaGob } from "./pro-camino";
+import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
 import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import { cuentaCita } from "./cita-cuenta-db";
@@ -7,6 +9,8 @@ import { ESPERA_EST_SQL } from "./estimado-silencio";
 import { ausenciaDe, type CitaVista } from "./citas";
 import { avisoAusente } from "./no-pude-entrar-texto";
 import type { Limite } from "./plazo-txt";
+import { PUEDE_MARCAR } from "./salud-proxima";
+import type { ProximaPanel } from "./salud-proxima-comun";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
 import { db } from "./db";
 import { qAcceso, txAcceso } from "./acceso-db";
@@ -48,11 +52,11 @@ const COLS = (n: number) => `o.number as numero, trim(coalesce(u.first_name, '')
               exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open') as chg,
               (o.details->>'late')::int as late, floor(extract(epoch from now() - o.sent_at) / 60)::int as hace,
               case when o.details->>'rubro' in ('auto', 'hogar') then o.details->>'rubro' end as rubro, coalesce(o.details->>'rubro' = 'salud', false) as salud,
-              coalesce(o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL}, false) as falta`;
+              coalesce(o.details->>'dom' = 'true', false) as dom, coalesce(${FALTA_TOTAL} and not ${ES_UNA_SQL("o")}, false) as falta`;
 const DESDE = `from operations o join cities c on c.id = o.city_id and o.kind = 'appointment' join users u on u.id = o.user_id left join business_members m on m.id = o.member_id`;
 
 /* Doctores en la vista del equipo (vista-equipo.ts): una cita se ve como «Cita», sin el servicio ni si falta decidir por el seguro; el servicio ya dice para qué es. Guardián saludSinDatosAlEquipo. */
-const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st } : x);
+const paraEquipo = <T extends { svc: Bi; st: string; salud?: boolean }>(x: T): T => (soloLectura() && x.salud ? { ...x, svc: { es: "Cita", en: "Visit" }, st: x.st === "seg" ? "pend" : x.st === "nos" ? "done" : x.st } : x);
 
 /* Lo vivo: pendientes, otra hora propuesta y confirmadas de hoy en adelante (Hoy y la agenda). */
 export async function citasVivas(negocio: string, quien: string | null = null): Promise<FilaCita[]> {
@@ -69,9 +73,10 @@ export async function citasPendientes(negocio: string) {
 /* Clientes › Citas: por estado, buscar por nombre o número, paginado por cursor (id). */
 export async function citasLista(negocio: string, f: FiltroCita, q: string, antes: string | null, quien: string | null = null) {
   await vencerCitas({ negocio });
+  const NOSHOW = soloLectura() ? "(o.status_detail = 'noshow' and coalesce(o.details->>'rubro', '') <> 'salud')" : "(o.status_detail = 'noshow')"; // el equipo no sabe quién no llegó a su cita de Doctores
   const W: Record<FiltroCita, string> = {
-    all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: "o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'",
-    no: "(o.status in ('declined', 'expired', 'cancelled') or o.status_detail = 'noshow')",
+    all: "true", pend: "o.status in ('pending', 'change_proposed')", cur: "o.status = 'confirmed'", done: `o.status = 'done' and ${NOSHOW} is not true`,
+    no: `(o.status in ('declined', 'expired', 'cancelled') or ${NOSHOW})`,
   };
   const r = await db().query<FilaCita & { id: string }>(
     `select o.id::text, ${COLS(4)} ${DESDE}
@@ -117,16 +122,16 @@ export type CitaPanel = FilaCita & {
     /* La cita nació de una urgencia (se paga al negocio al terminar: sin estimado ni «algo más» en Auto). */
     emer: boolean } | null;
   // Doctores (4j · §3): lo ve solo el consultorio de esta cita, con acceso a «Hoy y pedidos». La nota se descifra aquí y se borra a los sp_notas_purga_dias (Configuración).
-  prof: { modo: string; sit: string | null; nota: string | null; precio: Bi; paso: string | null; honorario: number; gov: number; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
-  sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number } | null;
+  prof: { modo: string; sit: string | null; nota: string | null; /* PR-2b · lo que contestó a las preguntas del trámite (cifrado; la vista del equipo no lo abre) */ resp: Array<import("./catalogo-sub").Respuesta>; precio: Bi; paso: string | null; honorario: number; gov: number; gx: boolean; hrs: string | null; det: { cred?: boolean; k?: string; honorario?: number }; totalDias: number; escribir: boolean } & import("./total-escrito").VistaPro | null; // Profesionales (4l): situación (clave), nota cifrada, cómo
+  sal: { seguro: Bi | null; acepta: boolean; ninguno: boolean; last4: string | null; para: string | null; motivo: string | null; nota: string | null; interp: boolean; tele: boolean; precio: Bi; segH: number; volver: ProximaPanel; ses: import("./salud-sesiones").Sesion | null } | null;
 };
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
   const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
-    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; ee: import("./silencio-texto").EsperaEstimado | null } & FilaPregunta>({ negocio },
-    `select o.id::text, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, case when not $3::boolean then o.customer_note end as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
+    eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null } & FilaPregunta>({ negocio },
+    `select o.id::text, o.user_id::text as uid, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, case when not $3::boolean then o.customer_note end as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
             case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, p.failure_code as pfallo, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${ESPERA_EST_SQL("c.timezone")} as ee,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -146,7 +151,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   if (!r) return null;
   Object.assign(r, paraEquipo(r));
   // De lo guardado en la cita, el equipo recibe solo de qué rubro es: ni su seguro, ni para quién, ni lo que le dijeron del precio, ni su nota o sus fotos.
-  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [] });
+  if (soloLectura() && r.salud) Object.assign(r, { det: { rubro: "salud" }, nota: null, total: 0, fotos: [], falto: null });
   const tl = (await db().query<{ kind: string; note: Bi | null; at: string; at_en: string }>(
     `select e.kind, case when not $3::boolean then e.note end as note, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMDD/FMMM') as at, to_char(e.at at time zone $2, 'FMHH12:MI AM · FMMM/FMDD') as at_en from operation_events e where e.operation_id = $1::bigint order by e.at, e.id`, [r.id, r.tz, soloLectura()])).rows
     .filter((e) => !(soloLectura() && r.salud && e.kind === "declined" && r.st !== "no")); // un «no» del que la cita siguió es el del seguro
@@ -155,7 +160,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     change_proposed: { es: "Propusiste otra hora", en: "You proposed another time" }, alt_accepted: { es: "Aceptó la otra hora", en: "Accepted the new time" }, alt_declined: { es: "No aceptó la otra hora", en: "Declined the new time" },
     change_withdrawn: { es: "Retiraste la hora propuesta", en: "You withdrew the proposed time" }, alt_expired: { es: "Venció la otra hora", en: "The new time expired" }, cancelled: { es: "Canceló", en: "Cancelled" }, late: { es: "Avisó que llega tarde", en: "Said they are late" },
     arrived: { es: "Llegó · en atención", en: "Arrived · in progress" }, on_the_way: { es: "Va en camino", en: "On the way" }, received: { es: "Recibió el carro", en: "Car received" },
-    started: { es: "Empezó el trabajo", en: "Work started" }, ready: { es: "Listo", en: "Ready" }, noshow: { es: "No llegó", en: "No-show" }, noshow_undone: { es: "Corrigieron «No llegó»: la cita sigue", en: "No-show corrected: the booking stands" }, noshow_reply: { es: "Vale que sí fue: nadie contestó", en: "It stands that they came: no reply" }, price_fixed: { es: "Corrigió el precio final", en: "Final price corrected" }, done: { es: "Terminada", en: "Done" },
+    started: { es: "Empezó el trabajo", en: "Work started" }, ready: { es: "Listo", en: "Ready" }, noshow: { es: "No llegó", en: "No-show" }, reopened: { es: "Se abrió otra vez", en: "Reopened" }, noshow_undone: { es: "Corrigieron «No llegó»: la cita sigue", en: "No-show corrected: the booking stands" }, noshow_reply: { es: "Vale que sí fue: nadie contestó", en: "It stands that they came: no reply" }, price_fixed: { es: "Corrigió el precio final", en: "Final price corrected" }, done: { es: "Terminada", en: "Done" },
     changed: { es: "Cambió la hora", en: "Changed the time" }, change_requested: { es: "Pidió cambiar la hora", en: "Asked to change the time" }, change_accepted: { es: "Aceptaste el cambio", en: "You accepted the change" },
     change_declined: { es: "No se pudo el cambio", en: "Change declined" }, payment_captured: { es: "Depósito cobrado", en: "Deposit charged" }, payment_released: { es: "Depósito liberado", en: "Deposit released" }, refunded: { es: "Depósito devuelto", en: "Deposit refunded" },
   };
@@ -167,7 +172,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const oficio = d.rubro === "auto" || d.rubro === "hogar";
   const est = oficio ? await txAcceso({ negocio }, (c) => estadoEstimado(c, r.id)) : null;
   const x4d = oficio ? (await db().query<{ tax: number }>(
-    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
+    `select coalesce((select parts_bp from tax_rules t join businesses b on b.id = o.business_id where t.city_id = o.city_id and t.category_id = b.category_id and ciudad_da_tasa(b.id) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1), 0) as tax
        from operations o where o.id = $1::bigint`, [r.id])).rows[0] ?? { tax: 0 } : { tax: 0 };
   const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const telF = (await db().query<{ tel: string | null; fue: boolean }>(`select case when ${soloLectura() ? "false" : VE_TELEFONO("o")} then u.phone end as tel, o.status in ('done', 'cancelled') and o.confirmed_at is not null as fue from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0], tel = telF?.tel ?? null;
@@ -186,24 +191,26 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),
     prof: d.rubro === "pro" ? await (async () => {
-      const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; hrs?: string | null; k?: string; cred?: boolean };
-      const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null }>({ negocio }, `select p.reason, p.note_enc from op_private p where p.operation_id = $1::bigint`, [r.id])).rows[0];
+      const z = r.det as { modo?: string; precio?: Bi; honorario?: number; gov?: number; gx?: boolean; hrs?: string | null; k?: string; cred?: boolean };
+      const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; answers_enc: Buffer | null }>({ negocio }, `select p.reason, p.note_enc, p.answers_enc from op_private p where p.operation_id = $1::bigint`, [r.id])).rows[0];
       // El paso sale de la cita, no de la fila privada: esa puede no existir o no verse, y el panel volvía a ofrecer «Pasó la consulta» con el trámite contratado.
       const paso = (await db().query<{ paso: string | null }>(`select status_detail as paso from operations where id = $1::bigint`, [r.id])).rows[0]?.paso ?? null;
       const { vistaPro } = await import("./total-escrito"), { puedeEscribir } = await import("./mensajes");
       // 9n-23 · En la vista del equipo (solo lectura) la situación y la nota privadas no salen (el Super Admin nunca las muestra).
       const priv = !soloLectura();
-      return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, precio: z.precio ?? { es: "", en: "" }, paso,
-        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
+      return { modo: z.modo ?? "oficina", sit: priv ? p?.reason ?? null : null, nota: priv ? descifrar(p?.note_enc) : null, resp: priv ? respuestasPro(descifrar(p?.answers_enc)) : [], precio: z.precio ?? { es: "", en: "" }, paso,
+        honorario: z.k === "fijo" || z.k === "hora" ? /* «se cotiza» trae un precio DE PARTIDA («Desde $25 por página»): el total lo escribe la oficina */ Number(z.honorario ?? 0) : 0, gov: Number(z.gov ?? 0), gx: llevaGob(z), hrs: z.hrs ?? null, ...(await vistaPro({ negocio }, r.id)), det: { cred: z.cred, k: z.k, honorario: z.honorario }, escribir: await puedeEscribir({ negocio }, negocio, numero),
         totalDias: await valor("sp_total_escrito_dias") }; // 9n-5 · cuánto vale el total que se manda (Configuración)
     })() : null,
     sal: d.rubro === "salud" && !soloLectura() ? await (async () => {
-      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi };
+      const z = r.det as { seguro?: { kind?: string; acepta?: boolean; last4?: string | null; nombre?: Bi }; para?: string; tele?: boolean; precio?: Bi; gratis?: boolean };
+      const S = await import("./salud-sesiones"), ses = await S.sesionDe({ userId: r.uid, negocio, numero: r.numero, det: r.det }); // DO-7 · qué sesión del paquete es
       const p = (await qAcceso<{ reason: string | null; note_enc: Buffer | null; interp: boolean }>({ negocio }, `select reason, note_enc, interp from op_private where operation_id = $1::bigint`, [r.id])).rows[0];
       // Seguridad · S-36 · El seguro, los 4 últimos y «para quién»: solo mientras la cita sigue viva y nunca en la vista del equipo.
       const viva = !soloLectura() && r.viva, seg = viva ? z.seguro ?? null : null, corto = (t: string) => (viva ? t : t.split(" · ")[0]!);
+      const vo = (await qAcceso<ProximaPanel>({ negocio }, `select p.follow_on::text as fecha, ${PUEDE_MARCAR} and p.follow_sent_at is null as puede from operations o left join op_private p on p.operation_id = o.id where o.id = $1::bigint`, [r.id])).rows[0];
       return { seguro: seg?.nombre ?? null, acepta: !!seg?.acepta, ninguno: seg?.kind === "none", last4: seg?.last4 ?? null, para: viva ? z.para ?? null : null,
-        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, tele: !!z.tele, precio: { es: corto(z.precio?.es ?? ""), en: corto(z.precio?.en ?? "") },
+        motivo: !soloLectura() ? p?.reason ?? null : null, nota: !soloLectura() ? descifrar(p?.note_enc) : null, interp: !!p?.interp, volver: vo ?? { fecha: null, puede: false }, ses, tele: !!z.tele, precio: !viva && ses && ses.n > 1 && !z.gratis ? { es: "Del paquete", en: "Part of the package" } /* ya pasó: ni otro precio ni pista de su seguro */ : S.precioDeSesion({ es: corto(z.precio?.es ?? ""), en: corto(z.precio?.en ?? "") }, ses, viva && !seg?.acepta && !z.gratis),
         segH: await valor("sp_seguro_guardar_h") }; // 9n-5 · cuánto se guarda la hora con «No aceptamos su seguro» (Configuración)
     })() : null,
     of: d.veh || d.casa || d.rubro === "auto" || r.resp?.length || (r.det as { mayor?: unknown }).mayor ? { mayor: Number((r.det as { mayor?: unknown }).mayor) || null, veh: d.veh?.t ?? null, mi: d.veh?.mi ?? null, hogar: !!d.casa, casa: d.casa ? await direccionCita(db(), { negocio, opId: r.id }) : null, inq: d.casa?.tenure === "inq", w: d.w ?? null, win: d.win ?? null, luces: d.luces ?? [], area: d.area ?? null, piezas: !!d.piezas,

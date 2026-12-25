@@ -21,7 +21,13 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi�
   En consultorios, iglesias, oficinas con asuntos confidenciales y negocios con un servicio delicado (como empeño o financiar con ITIN) El Compa no lee ni contesta: te contesta su gente.
 - **To'Latino:** no lee conversaciones. Solo cuando alguien reporta una, se abre un caso en «Mensajes reportados» y el
   equipo puede leerla mientras el caso está abierto. Puede **ocultar un mensaje** (quien lo escribió ve el motivo) y
-  cerrar el caso (**Todo bien** o **Resuelto**). Nada se borra.
+  cerrar el caso (**Todo bien** o **Resuelto**). Lo que revisa no se borra.
+- **Con un consultorio (Doctores):** no escribas ahí síntomas ni resultados. Esos mensajes se borran **12 meses después del último**, para
+  los dos: lo escrito y las fotos. Un mes antes te avisamos y la conversación dice el día. Si alguno escribe antes, se queda y la cuenta
+  empieza otra vez. No se borra mientras haya una cita, un pedido, una ayuda o un reporte abierto. Con los demás negocios, los mensajes se
+  quedan hasta que borras tu cuenta.
+- **El aviso de un mensaje con un consultorio** (Doctores) dice solo «Tienes un mensaje en To'Latino», para ti y para el consultorio. Con quién es y
+  qué dice, lo ves al abrirlo.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -114,8 +120,14 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
   anything: it passes that to the business, which reads your message and answers you when it opens. While it answers you see "El Compa is writing…".
   At doctor's offices, churches, offices with confidential matters and businesses with a sensitive service (such as a pawn shop or ITIN financing) El Compa does not read or answer: their people reply to you.
 - **To'Latino:** does not read conversations. Only when someone reports one, a case is opened in "Reported messages" and the team can read it
-  while the case is open. It can **hide a message** (whoever wrote it sees the reason) and close the case (**All good** or **Resolved**). Nothing
-  is deleted.
+  while the case is open. It can **hide a message** (whoever wrote it sees the reason) and close the case (**All good** or **Resolved**). What it
+  reviews is not deleted.
+- **With a health office (Doctors):** do not write symptoms or results there. Those messages are deleted **12 months after the last one**, for
+  both sides: the text and the photos. One month before, we notify you and the conversation shows the day. If either of you writes first, it
+  stays and the count starts again. It is not deleted while a visit, an order, a help request or a report is open. With other businesses,
+  messages stay until you delete your account.
+- **The notification for a message with a health office** (Doctors) only says “You have a message on To'Latino”, for you and for the office. You see who it is
+  and what it says when you open it.
 
 ### What happens in each case
 | Case | What happens |

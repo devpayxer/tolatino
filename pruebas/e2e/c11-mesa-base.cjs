@@ -35,7 +35,14 @@ let negocioPropio = null;
     ok((await eventos(X, 'cancelled')) === 1 && (await n1(`select count(*)::int as n from change_proposals where operation_id = $1::bigint and status = 'open'`, [X.op])) === 0, 'una línea en el historial y el cambio que pedía el cliente se cierra');
     const v = await R.rsvDe(u, X.num);
     ok(v.st === 'cx' && v.cxNeg && v.cxNeg.es && v.cxNeg.en && !v.cxPorAlt, `el cliente lee por qué (${v.cxNeg && v.cxNeg.es})`);
-    const cl = await mesa(); await R.rsvCliente(u, cl.num, 'cancelar', 'planes');
+    // COM-30 · La cancela el cliente: el restaurante se entera, una vez, también si la canceló El Compa o si era una solicitud.
+    const avCx = (m) => A.avisados.filter((z) => z[2] === 'biz_rsv_cx' && JSON.stringify(z).includes(m.num)).length;
+    const cl = await mesa(); await R.rsvCliente(u, cl.num, 'cancelar', 'planes'); await R.rsvCliente(u, cl.num, 'cancelar', 'planes'); const cp = await mesa(), sol = await mesa({ status: 'pending' }), aj = await mesa();
+    await R.rsvCliente(u, cp.num, 'cancelar', 'otro', 'compa'); await R.rsvCliente(u, sol.num, 'cancelar'); await R.rsvCliente(otro, aj.num, 'cancelar');
+    const ng = await mesa({ status: 'change_proposed' }); await db.query(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by) values ($1::bigint, 'time', '{"at":"20:00"}'::jsonb, $2, 'business', now() + interval '1 hour')`, [ng.op, u]);
+    const dijo = await R.rsvCliente(u, ng.num, 'nogracias'), otraVez = await R.rsvCliente(u, ng.num, 'nogracias');
+    ok(dijo.ok && !otraVez.ok && (await q1(`select status as s from operations where id = $1::bigint`, [ng.op])).s === 'cancelled' && avCx(ng) === 1, `«No, gracias» a la otra hora: queda cancelada y el restaurante recibe un aviso (${avCx(ng)})`, dijo);
+    ok(avCx(cl) === 1 && avCx(cp) === 1 && avCx(sol) === 1 && avCx(aj) === 0 && avCx(X) === 0, `la cancela el cliente: un aviso al restaurante, y ninguno si no la canceló él (${[cl, cp, sol, aj, X].map(avCx)})`);
     ok((await R.rsvDe(u, cl.num)).cxNeg === null, 'la que cancela el cliente no dice que fue el restaurante');
     const sentada = await mesa({ detail: 'seated', cuando: '-10 minutes' }), tarde = await mesa({ cuando: '-2 hours' }), pend = await mesa({ status: 'pending' });
     ok(!(await paso(sentada, 'cancelar', 'otro')).ok && !(await paso(tarde, 'cancelar', 'otro')).ok && !(await paso(pend, 'cancelar', 'otro')).ok, 'ni con la gente sentada, ni pasada la hora que se guarda, ni una sin confirmar');

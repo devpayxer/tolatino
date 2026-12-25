@@ -64,6 +64,14 @@ const parte = (t) => console.log(`\n${t}`);
     await T.q(`update license_rules set status = 'off' where license_class = 'inspeccion_estado' and scope = 'KS'`); reglas.push('KS');
     ok(!(await enFicha(insp)), 'si el equipo apaga esa regla, se vuelve a pedir'); await T.q(`update license_rules set status = 'on' where license_class = 'inspeccion_estado' and scope = 'KS'`); ok(await enFicha(insp), 'y al encenderla, sale otra vez');
     await ciudad('hzl'); const p6 = await permiso(); ok(p6?.estado === 'falta' && !(await enFicha(insp)), 'de vuelta en Pensilvania, la pide', p6);
+    // 25 dic · El estado es el de su dirección comprobada (businesses.state), no el de la ciudad en que figura.
+    // Desde la 0788 la base no deja que su ciudad y su dirección queden en estados distintos; un negocio de antes sí puede estarlo: así se arma aquí, con esa sola regla apartada dentro de la transacción.
+    const deAntes = (que) => T.q(`begin; alter table businesses disable trigger businesses_mismo_estado; update businesses set ${que} where id = '${taller}'; alter table businesses enable trigger businesses_mismo_estado; commit`);
+    const estado = (s) => (s ? deAntes(`state = '${s}'`) : T.q(`update businesses set state = null where id = $1`, [taller]));
+    await estado('KS'); const pk = await permiso(); ok(pk?.estado === 'verificada' && pk.sinPrograma === true && await enFicha(insp), 'su dirección está en un estado sin programa: sale sin etiqueta aunque su ciudad la pida', pk);
+    await estado(null); await ciudad(KS); await estado('PA'); const pp = await permiso(); ok(pp?.estado === 'falta' && !(await enFicha(insp)), 'y al revés: su ciudad no la pide y su dirección sí', pp);
+    await estado(null); await ciudad('hzl'); await declara(true); await etiqueta(true); const antesEst = await enFicha(insp); await estado('NJ'); const pn = await permiso(); ok(antesEst && pn?.estado === 'revision' && !(await enFicha(insp)), 'verificada, su dirección pasa a otro estado: se pide otra vez', pn);
+    await etiqueta(true); ok(await enFicha(insp), 'verificada en ese estado, sale'); await etiqueta(false); await declara(false); await estado(null); ok((await permiso())?.estado === 'falta' && !(await enFicha(insp)), 'y de vuelta, la pide');
 
     parte('E · «No aparece», y la declara otra vez');
     const jefa = await T.persona('Eva'), staff = { id: jefa, nombre: 'Eva Equipo', rol: 'super', cities: [], colas: ['lic'], puede: () => true, puedeEn: () => true, ve: () => true, ciudadOk: () => true };

@@ -44,8 +44,9 @@ const LIMPIA = 'false|-|false|-';
   const Q = {
     'terminada hace 29 días': op({ fin: 29, paciente: true }), 'Profesionales, consultada hace 59 días': op({ biz: P, rubro: 'pro', status: 'confirmed', paso: 'consulted', cita: 59, reason: 'carta' }),
     'confirmada por venir': op({ status: 'confirmed', cita: -5 }), 'lo de un niño': op({ fin: 31, reason: 'nino' }), 'lo de la iglesia': op({ fin: 31, reason: 'fe' }), 'la casa': op({ fin: 31, reason: 'casa' }), ...(/'otro'/.test(uno(`select pg_get_constraintdef(oid) from pg_constraint where conname = 'op_private_reason_check'`)) ? { 'la nota para otra persona en una inscripción': op({ fin: 31, reason: 'otro' }) } : {}),
-    'un envío sin entregar': op({ kind: 'trip', rubro: 'trans', status: 'confirmed', cita: 200, reason: 'destinatario', seg: null, para: null }),
+    'un envío sin entregar': op({ kind: 'trip', rubro: 'trans', status: 'confirmed', cita: 60, reason: 'destinatario', seg: null, para: null }),
   };
+  sql(`update operations set details = details || '{"k":"caja"}' where id = ${Q['un envío sin entregar']}`); // S-38 · la caja en camino espera hasta vivo_tope_dias; cualquier otro viaje, desde su fecha
   const envio = op({ kind: 'trip', rubro: 'trans', fin: 31, reason: 'destinatario', seg: null, para: null });
   const antes = Object.fromEntries(Object.entries(Q).map(([k, id]) => [k, priv(id) + JSON.stringify(det(id))]));
   // Un negocio que no existe: corre solo lo general (el barrido de lo privado), sin tocar las citas de otras pruebas.

@@ -21,6 +21,8 @@ momento, queda en el historial y cambia lo que dicen tu página y Buscar.
 - **Guardas un apartado** 24, 48 o 72 horas.
 - **Layaway:** el cliente abona y se lo lleva al terminar de pagar. Pones el abono (10–50 %), los pagos (2–6), cada cuánto
   (7, 14 o 30 días) y el cargo si no termina (0–10 %). Todo sale por escrito antes de que el cliente acepte.
+- **Lo ya pagado lo guardas** (15, 30, 60 o 90 días; 30 de fábrica): un encargo cobrado o un plan terminado que nadie recoge. Le avisamos al cliente el día y a los 3 días.
+  Si pasan tus días, guárdalo y no lo vendas: el equipo de To'Latino lo decide contigo. Si los bajas, a quien ya se los prometiste le valen los de antes.
 - **Cambios con el recibo** (de 0 a 90 días): sale en tu página y en cada producto. En «No» (0 días), tu página le pide al cliente que te pregunte si aceptas cambios. Y si **aceptas efectivo** (la tarjeta siempre se acepta).
 - **Tallas:** cuántas quedan de cada talla (−/+ 1). **Una talla en 0 no se puede apartar.**
 - **Cobrar en línea lo que recogen:** el cliente puede pagar con tarjeta al apartar (se retiene; se cobra al entregar, con su código de 4 cifras o su
@@ -57,6 +59,8 @@ what your page and Search say.
 - **You keep a hold** for 24, 48 or 72 hours.
 - **Layaway:** the customer pays in installments and takes it home when they finish paying. You set the down payment (10–50 %), the payments (2–6), how often (7, 14
   or 30 days) and the fee if they do not finish (0–10 %). Everything is put in writing before the customer accepts.
+- **You keep paid items for** (15, 30, 60 or 90 days; 30 by default): a charged special order or a finished layaway nobody picks up. We remind the customer on the day and 3 days
+  later. After your days, keep it and do not sell it: the To'Latino team decides with you. If you lower the number, the days already promised to someone still stand.
 - **Exchanges with the receipt** (0 to 90 days): shows on your page and on every product. On “No” (0 days), your page tells the customer to ask you whether you take exchanges. And whether you **accept cash** (card is always accepted).
 - **Sizes:** how many are left of each size (−/+ 1). **A size at 0 cannot be put on hold.**
 - **Charge pickup orders online:** customers can pay by card when holding (held, then charged at handover with their 4-digit code or ID; if the card does

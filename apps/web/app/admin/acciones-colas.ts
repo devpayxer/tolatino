@@ -909,7 +909,7 @@ async function avisarDecisionAlNegocio(caso: string, ayuda: string, { decision }
   await avisarNegocio(h.biz, "biz_ayuda_decidida", { num: h.hnum, sobre: { es: `${es} ${n}`, en: `${en} ${n}` }, decision },
     { href: enPanel(h.biz, h.k, h.num), ref: ["help", h.hnum], unaVez: `sop_decidido:${caso}` });
 }
-export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null): Promise<ResAdm> {
+export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null, destino?: "cliente" | "local" | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -932,6 +932,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros"), fiestaDia = await import("@/lib/fiestas-dia");
+  const noche: { op?: string; a?: "cliente" | "local"; monto: number } = { monto: 0 }; // No-1 · el depósito retenido de una mesa en revisión: se suelta o se cobra después de guardar
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {
     await ponerAcceso(c, { equipo: s.id });
@@ -971,6 +972,26 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       await auditar(c, { actor: s.id, action: f.devuelve ? "transacciones.devolver" : "fiestas.cerrar", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, fiesta: f.cancelada.num, deposito: `${usd(f.queda)} ${f.devuelve ? "vuelve al cliente" : "se queda con el negocio"}`, desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
       return { rf: null, estado: null, fiesta: f };
     }
+    // No-1 (Noche) · Una mesa en revisión con el depósito solo retenido: cualquier resolución mueve dinero (se suelta o se cobra), así que pide su permiso y se dice a quién va. La decisión
+    // queda escrita con su caso (a_favor_caso): si lo de después falla, repetirla la termina, y nadie la cambia a mitad.
+    const mesa = (await c.query<{ cents: number; det: string | null; st: string; favor: string | null; caso: string | null }>(
+      `select p.amount_cents as cents, p.status as st, o.status_detail as det, o.details->>'a_favor' as favor, o.details->>'a_favor_caso' as caso from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit'
+        where o.id = $1::bigint and o.kind = 'night' and o.status = 'done' for update of o, p`, [q.op])).rows[0];
+    const decidido = !!mesa && mesa.det === "resuelta" && mesa.caso === String(id);
+    if (mesa && (decidido || (mesa.det === "en_ayuda" && mesa.st === "held"))) {
+      if (!s.puede("tx", "aprobar")) return E2("El depósito de esta mesa está retenido: resolverla mueve dinero y tu rol no lo hace.", "This table's deposit is on hold: resolving it moves money and your role does not do that.");
+      if (destino !== "cliente" && destino !== "local") return E2(`Elige a quién va el depósito de ${usd(mesa.cents)}: vuelve al cliente o se cobra para el local.`, `Choose where the ${usd(mesa.cents)} deposit goes: back to the customer or charged for the venue.`);
+      if (cents > 0) return E2("Aquí no se escribe un monto: el depósito va entero al cliente o al local.", "No amount is entered here: the whole deposit goes to the customer or to the venue.");
+      if (decidido && mesa.favor !== destino) return E2(`Este caso ya se decidió: el depósito ${mesa.favor === "cliente" ? "vuelve al cliente" : "se cobra para el local"}. Elige eso para terminarlo.`, `This case was already decided: the deposit ${mesa.favor === "cliente" ? "goes back to the customer" : "is charged for the venue"}. Choose that to finish it.`);
+      if (!decidido) {
+        await c.query(`update operations set status_detail = 'resuelta', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [q.op, JSON.stringify({ a_favor: destino, a_favor_caso: String(id) })]);
+        await auditar(c, { actor: s.id, action: destino === "cliente" ? "transacciones.devolver" : "transacciones.cobrar", targetKind: "operation", targetId: q.op, city: q.city, before: { deposito: "Retenido", monto: usd(mesa.cents) },
+          after: { solicitud: q.num, monto: usd(mesa.cents), para: destino === "cliente" ? "Cliente: se suelta entera" : "Local: se cobra", desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
+      }
+      Object.assign(noche, { op: q.op, a: destino, monto: mesa.cents });
+      return { rf: [], pend: [] };
+    }
+    if (destino) return E2("Este depósito ya cambió. Actualiza la pantalla.", "This deposit already changed. Refresh the screen.");
     if (!(cents > 0)) return { rf: [], pend: [] };
     // 22 dic (S4 de docs/diseno/plan/citas-dinero-salidas.md) · La misma regla que el negocio: con la cita abierta la Ayuda no devuelve (el cobro final lo volvería a tomar). En marcha,
     // queda acordado y se aplica al cerrar; en «No me atendieron», la cita se cancela y vuelve todo lo pagado. Con el candado de la cita. Guardián ayudaMediaCitaSinDevolver.
@@ -1030,6 +1051,10 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // «No me atendieron»: lo pagado vuelve por la cancelación, con la llave de la solicitud (lo suma su cierre). Si el proceso muere aquí, lo termina barrerDeudas.
   if (a.cancelada) await devolverNoAtendida(a.cancelada);
   if (a.fiesta) await fiestaDia.trasDecidirCaso(a.fiesta, s.id); // si el proceso muere aquí, lo termina barrerDia
+  // No-1 (Noche) · Si la pasarela no contesta ahora, el barrido termina lo decidido (cobros › repararPagos). El mensaje dice lo que de verdad pasó, leído del cobro.
+  const soltada = noche.op && noche.a === "cliente" ? await cobros.soltarRetencion(noche.op, { es: "La Ayuda se resolvió a favor del cliente", en: "The help request was resolved for the customer" }) : null;
+  if (noche.op && noche.a === "local") await cobros.cobrarOperacion(noche.op);
+  const quedo = noche.op ? (await qAcceso<{ st: string; cents: number; codigo: string | null }>({ equipo: s.id }, `select status as st, amount_cents as cents, failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit'`, [noche.op])).rows[0] : null;
   // (3) El cierre del caso con lo que de verdad salió.
   return tx(async (c) => {
     const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string }>(
@@ -1064,6 +1089,18 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       : devuelto ? { es: `devolvimos ${dolares(devuelto)} al cliente`, en: `we refunded ${dolares(devuelto)} to the customer` }
       : { es: "resuelta sin devolver dinero", en: "resolved with no refund" };
     if (a.acordado) return { ok: true as const, decision, mensaje: E2(`Resuelta. Quedó acordado: ${usd(a.acordado)} menos, que se aplican al cerrar la cita.`, `Resolved. Agreed: ${usd(a.acordado)} off, applied when the booking closes.`), caso: q.subject_id };
+    if (noche.op) {
+      const x = usd(noche.monto), en = noche.a === "cliente" ? soltada?.e === "retenida" ? E2(`El depósito de ${x} vuelve al cliente, pero la retención todavía no se soltó: el barrido la sigue soltando.`, `The ${x} deposit goes back to the customer, but the hold has not come off yet: the sweep keeps releasing it.`)
+        : soltada?.e === "cobrada" || quedo?.st === "captured" ? E2(`El depósito de ${x} vuelve al cliente, pero ya estaba cobrado: devuélvelo desde Transacciones.`, `The ${x} deposit goes back to the customer, but it had already been charged: refund it from Transactions.`) : E2(`El depósito de ${x} volvió al cliente: se soltó la retención y no se cobró nada.`, `The ${x} deposit went back to the customer: the hold was released and nothing was charged.`)
+        : quedo?.st === "captured" ? E2(`Se cobró el depósito de ${usd(quedo.cents)} para el local.`, `The ${usd(quedo.cents)} deposit was charged for the venue.`)
+          : quedo?.st === "held" && !cobros.CAPTURA_TERMINAL.has(quedo.codigo ?? "") ? E2(`El depósito de ${x} es para el local, pero todavía no se cobró: el barrido lo sigue intentando.`, `The ${x} deposit is for the venue, but it has not been charged yet: the sweep keeps trying.`) : E2(`El depósito de ${x} era para el local, pero ya no se pudo cobrar: el equipo de dinero lo ve en sus alertas.`, `The ${x} deposit was for the venue, but it could no longer be charged: the money team sees it in its alerts.`);
+      // Al local, lo que de verdad pasó con el depósito de su mesa (decisionLlegaAlNegocio).
+      const alLocal = noche.a === "cliente" ? { es: `el depósito de ${dolares(noche.monto)} es para el cliente`, en: `the ${dolares(noche.monto)} deposit goes to the customer` }
+        : quedo?.st === "captured" ? { es: `se cobró el depósito de ${dolares(quedo.cents)} para el local`, en: `the ${dolares(quedo.cents)} deposit was charged for the venue` }
+        : quedo?.st === "held" && !cobros.CAPTURA_TERMINAL.has(quedo.codigo ?? "") ? { es: `el depósito de ${dolares(noche.monto)} es para el local; todavía no se cobró y seguimos intentando`, en: `the ${dolares(noche.monto)} deposit is for the venue; it has not been charged yet and we keep trying` }
+        : { es: `el depósito de ${dolares(noche.monto)} era para el local, pero ya no se pudo cobrar`, en: `the ${dolares(noche.monto)} deposit was for the venue, but it could no longer be charged` };
+      return { ok: true as const, decision: alLocal, mensaje: `${E2("Resuelta.", "Resolved.")} ${en}`, caso: q.subject_id };
+    }
     if (a.fiesta) return { ok: true as const, mensaje: a.fiesta.devuelve ? E2("Resuelta. La fiesta quedó cancelada y se devuelve todo lo pagado en la app.", "Resolved. The party was cancelled and everything paid in the app is refunded.") : E2("Resuelta. La fiesta quedó cerrada y el depósito se queda con el negocio.", "Resolved. The party was closed and the business keeps the deposit."), caso: q.subject_id };
     if (a.cancelada) return { ok: true as const, decision, mensaje: E2("Resuelta. La cita quedó cancelada y se devuelve todo lo pagado.", "Resolved. The booking was cancelled and everything paid is refunded."), caso: q.subject_id };
     return { ok: true as const, decision, mensaje: E2(`Resuelta${devuelto ? ` y devueltos $${(devuelto / 100).toFixed(2)}` : ""}. El cliente la ve en su pedido o su cita.`, `Resolved${devuelto ? ` and refunded $${(devuelto / 100).toFixed(2)}` : ""}. The customer sees it in their order or booking.`), caso: q.subject_id }; /* dinero fijo: super admin */
@@ -1503,6 +1540,35 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
     : accion === "advertir" ? E2("Advertencia al negocio. Recibe el aviso.", "Warning sent to the business. They get the notice.") : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
+/* Br-2 (23 dic) · Un texto ya publicado que el repaso marcó (lib/vivienda-textos.ts): «Se queda» lo da por bueno mientras no cambie; «Quitar» lo saca de la vista con el motivo y avisa al
+   negocio. Lo que decía queda en la auditoría. El caso se cierra solo cuando no queda ningún texto ni frenada por mirar. */
+export async function decidirTextoVivienda(id: string, textoId: string, vista: string, accion: "queda" | "quitar", texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (accion !== "queda" && accion !== "quitar") return no(E2("Elige qué decides.", "Pick what you decide."));
+  const m = motivoOk(texto);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const T = await import("@/lib/vivienda-textos");
+  let biz = "", que = { es: "", en: "" };
+  const r = await tx(async (c) => {
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "vivienda" || q.subject_kind !== "business" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    const d = await T.decidirTexto(c, q.business_id, String(textoId), accion, m, s.id, String(vista));
+    if (!d.ok) return E2(d.error.es, d.error.en);
+    biz = q.business_id; que = T.FUENTE_L[d.fuente];
+    await auditar(c, { actor: s.id, action: accion === "quitar" ? "vivienda.texto.quitar" : "vivienda.texto.queda", targetKind: "business", targetId: biz, city: q.city_id, before: { [que.es]: d.antes.join(" · ").slice(0, 1500) }, after: { texto: accion === "quitar" ? "quitado" : "se queda" }, reason: m });
+    if (!d.quedan && !(await c.query(`select 1 from audit_entries where action = 'inm.vivienda_justa.frenada' and target_id = $1 and at > now() - interval '30 days' limit 1`, [biz])).rowCount && !(await (await import("@/lib/vivienda-cola")).quedaPorMirar(c, biz))) await cerrar(c, q, s, "revisado", m);
+    return "";
+  });
+  if (r) return no(r);
+  if (accion === "quitar") await (await import("@/lib/visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si era un anuncio con visitas; si falla, lo manda el barrido
+  if (accion === "quitar") await avisarNegocio(biz, "biz_vivienda_quitado", { item: que, motivo: m.endsWith(".") ? m : `${m}.` }, { href: `/panel/${encodeURIComponent(biz)}` }).catch(() => undefined);
+  listo();
+  return { ok: true, mensaje: accion === "quitar" ? E2("Quitado de su página. El negocio recibe el aviso.", "Removed from their page. The business gets the notice.") : E2("Se queda. No vuelve a la cola mientras no cambie.", "It stays. It won't come back to the queue unless it changes.") };
+}
+
 
 /* 23 dic (carril Confianza, pieza 1; 1223) · «Negocios reportados»: un negocio o una propiedad que reportaron los vecinos. «Se queda», «Ocultar» (además de
    colas:aprobar pide neg:retirar; la hacen las acciones de la ficha 360, cambiarEstado y propiedadOcultar) o «Ya no está» (el dueño o el equipo ya lo sacó: el
@@ -1831,33 +1897,4 @@ export async function decidirMano(id: string, mostrar: boolean, texto: string): 
   if (av) await avisarNegocio(av.negocio, mostrar === true ? "biz_mano_ok" : "biz_mano_no", { item: `«${av.nombre}»`, ...(mostrar === true ? {} : { motivo: /[.!?]$/.test(m) ? m : `${m}.` }) }, { href: `/panel/${encodeURIComponent(av.negocio)}/vendes` }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: mostrar === true ? E2("Listo: ya no está oculto.", "Done: it is no longer hidden.") : E2("Queda oculto con el motivo. El dueño recibe el aviso.", "It stays hidden with the reason. The owner is notified.") };
-}
-
-/* Br-2 (23 dic) · Un texto ya publicado que el repaso marcó (lib/vivienda-textos.ts): «Se queda» lo da por bueno mientras no cambie; «Quitar» lo saca de la vista con el motivo y avisa al
-   negocio. Lo que decía queda en la auditoría. El caso se cierra solo cuando no queda ningún texto ni frenada por mirar. */
-export async function decidirTextoVivienda(id: string, textoId: string, vista: string, accion: "queda" | "quitar", texto: string): Promise<ResAdm> {
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const s = await quien();
-  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
-  if (accion !== "queda" && accion !== "quitar") return no(E2("Elige qué decides.", "Pick what you decide."));
-  const m = motivoOk(texto);
-  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
-  const T = await import("@/lib/vivienda-textos");
-  let biz = "", que = { es: "", en: "" };
-  const r = await tx(async (c) => {
-    const q = await abrir(c, s, id);
-    if (typeof q === "string") return q;
-    if (q.queue !== "vivienda" || q.subject_kind !== "business" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const d = await T.decidirTexto(c, q.business_id, String(textoId), accion, m, s.id, String(vista));
-    if (!d.ok) return E2(d.error.es, d.error.en);
-    biz = q.business_id; que = T.FUENTE_L[d.fuente];
-    await auditar(c, { actor: s.id, action: accion === "quitar" ? "vivienda.texto.quitar" : "vivienda.texto.queda", targetKind: "business", targetId: biz, city: q.city_id, before: { [que.es]: d.antes.join(" · ").slice(0, 1500) }, after: { texto: accion === "quitar" ? "quitado" : "se queda" }, reason: m });
-    if (!d.quedan && !(await c.query(`select 1 from audit_entries where action = 'inm.vivienda_justa.frenada' and target_id = $1 and at > now() - interval '30 days' limit 1`, [biz])).rowCount && !(await (await import("@/lib/vivienda-cola")).quedaPorMirar(c, biz))) await cerrar(c, q, s, "revisado", m);
-    return "";
-  });
-  if (r) return no(r);
-  if (accion === "quitar") await (await import("@/lib/visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si era un anuncio con visitas; si falla, lo manda el barrido
-  if (accion === "quitar") await avisarNegocio(biz, "biz_vivienda_quitado", { item: que, motivo: m.endsWith(".") ? m : `${m}.` }, { href: `/panel/${encodeURIComponent(biz)}` }).catch(() => undefined);
-  listo();
-  return { ok: true, mensaje: accion === "quitar" ? E2("Quitado de su página. El negocio recibe el aviso.", "Removed from their page. The business gets the notice.") : E2("Se queda. No vuelve a la cola mientras no cambie.", "It stays. It won't come back to the queue unless it changes.") };
 }

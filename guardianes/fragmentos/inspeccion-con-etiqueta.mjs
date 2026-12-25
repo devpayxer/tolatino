@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 const G = "inspeccionConEtiqueta";
 export const NOMBRE = G;
 const M = "packages/db/migrations/0792_inspeccion_con_etiqueta.sql", PN = "apps/web/lib/permisos-negocio.ts", AO = "apps/web/app/panel/acciones-oficios.ts", AC = "apps/web/app/admin/acciones-colas.ts", AN = "apps/web/app/admin/acciones-negocios.ts", AP = "apps/web/app/admin/acciones-permisos.ts", LI = "apps/web/lib/licencias.ts";
+const M2 = "packages/db/migrations/0798_inspeccion_del_estado_del_negocio.sql";
 const u = (t) => t.replace(/\s+/g, " ");
 export function inspeccionConEtiqueta({ existsSync, falla, sinComent, archivos }) {
   if (!existsSync(M)) return falla(G, M, 0, "falta la migración que pide la etiqueta de inspector");
@@ -35,7 +36,16 @@ export function inspeccionConEtiqueta({ existsSync, falla, sinComent, archivos }
   for (const t of ["inspeccion_items_nuevo after insert on items", "inspeccion_items_cambio after update of template_id, removed_at on items", "inspeccion_otro_estado before update of city_id on businesses", "inspeccion_negocio after update on businesses", "inspeccion_negocio_nuevo after insert on businesses", "inspeccion_regla after insert or update on license_rules"])
     if (!m.includes(`create trigger ${t}`)) falla(G, M, 0, `la licencia sigue a su etiqueta: falta el disparador ${t.split(" ")[0]}`);
   if (!m.includes("create trigger inspeccion_solo_la_base before insert or update on licenses") || !m.includes("new.status in (old.status, 'not_found') then return new; end if;") || !m.includes("revoke all on function inspeccion_al_dia(text)")) falla(G, M, 0, "la app no puede dar por buena esa licencia");
-  for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d+.*\.sql$/.test(x) && x !== M && existsSync(x))) if (/create or replace function (es_inspeccion_estado|inspeccion_(al_dia|solo_la_base|ligar|en_servicio|en_extras))\b|drop (trigger|function)[^;]*\binspeccion_/i.test(readFileSync(f, "utf8"))) falla(G, f, 0, "otra migración cambia la regla de la etiqueta: se revisa aquí");
+  for (const f of archivos.filter((x) => /^packages\/db\/migrations\/\d+.*\.sql$/.test(x) && x !== M && x !== M2 && existsSync(x))) if (/create or replace function (es_inspeccion_estado|inspeccion_(al_dia|solo_la_base|ligar|en_servicio|en_extras))\b|drop (trigger|function)[^;]*\binspeccion_/i.test(readFileSync(f, "utf8"))) falla(G, f, 0, "otra migración cambia la regla de la etiqueta: se revisa aquí");
+  // (3b) 25 dic · El estado es el del negocio (estado_negocio, 0782), no el de su ciudad: la 0798 es la 0792 con ese cambio y nada más.
+  if (!existsSync(M2)) falla(G, M2, 0, "la etiqueta es del estado del negocio: falta la migración que lo dice");
+  else {
+    const n = u(readFileSync(M2, "utf8").replace(/^\s*--.*$/gm, "")), fn = (t, a, b) => { const i = t.indexOf(a); return i < 0 ? "" : t.slice(i, t.indexOf(b, i) + b.length); };
+    const AL = "create or replace function inspeccion_al_dia(", RG = "create or replace function inspeccion_de_regla()", FIN = "end $$;";
+    if (!fn(n, AL, FIN) || fn(n, AL, FIN) !== fn(m, AL, FIN).replace("c.state into b from businesses x join cities c on c.id = x.city_id where", "estado_negocio(x.id) as state into b from businesses x where")) falla(G, M2, 0, "inspeccion_al_dia es la de la 0792 con el estado del negocio, y nada más");
+    if (fn(n, RG, FIN) !== fn(m, RG, FIN).replace("from businesses x join cities c on c.id = x.city_id where", "from businesses x where").replace("c.state = new.scope", "estado_negocio(x.id) = new.scope")) falla(G, M2, 0, "al cambiar una regla se ponen al día los talleres cuyo estado es ese");
+    if (!n.includes("before update of city_id, state on businesses") || !n.includes("when ((new.city_id, new.state) is distinct from (old.city_id, old.state) and") || !n.includes("coalesce(new.state, (select state from cities where id = new.city_id)) is distinct from coalesce(old.state,") || !n.includes("(new.status, new.city_id, new.state,") || !n.includes("(old.status, old.city_id, old.state,")) falla(G, M2, 0, "si la dirección pasa a otro estado, la etiqueta se quita y se pide otra vez");
+  }
   // (4)
   if (!pn.includes("if (!k || k.alcohol || esInspeccion(kind)) return null;")) falla(G, PN, 0, "esa licencia no se manda como las demás: se declara la etiqueta");
   if (!u(sinComent(LI)).includes("l.status <> 'withdrawn' and l.kind <> 'inspeccion_sin_programa'")) falla(G, LI, 0, "la página pública de licencias no enseña «sin programa» como una licencia");
