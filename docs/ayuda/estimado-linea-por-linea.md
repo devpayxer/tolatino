@@ -12,6 +12,9 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pronto** y **puede esperar**. Lo necesario viene marcado; tú marcas o desmarcas lo que quieras.
 - **Apruebas línea por línea.** Si el negocio cobra con tarjeta en la app, se **retiene** en tu tarjeta solo lo que
   apruebas; si no, le pagas al negocio, en persona, al terminar.
+- **Antes de que llegue, tu cita ya dice cómo se paga.** Si el negocio cobra con tarjeta en la app: «Al responder el estimado» (en Hogar, «Al responder el precio completo»), lo
+  que falte se retiene en tu tarjeta y se cobra al terminar. Si no llegas a responder uno, lo pagas en persona. En Hogar, donde el estado pone un máximo, también dice que una parte la
+  pagas en persona; en un estado cuya regla To'Latino todavía no tiene, y si el negocio no cobra con tarjeta, todo se paga en persona. El negocio lee lo mismo en su panel.
 - **Trabajos grandes en casa: el máximo del estado.** Algunos estados limitan lo que se paga o se retiene antes de terminar un trabajo del hogar. En
   Pensilvania, si pasa de $1,000, es hasta un tercio del total. Antes de aprobar, la pantalla te dice cuánto se retiene en tu tarjeta, cuánto le pagas al negocio en
   persona al terminar y por qué. Cuentan tu depósito, lo retenido y lo que el negocio anotó que ya le pagaste en persona.
@@ -131,6 +134,9 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   checked; you check or uncheck whatever you want.
 - **You approve line by line.** If the business charges by card in the app, only what you approve is **held** on your card; otherwise you
   pay the business, in person, when it is done.
+- **Before it arrives, your booking already says how you pay.** If the business takes cards in the app: “When you answer the estimate” (for home services, “When you answer the full
+  price”), what is left is held on your card and charged when they finish. If you do not get to answer one, you pay in person. For home services, where the state sets a maximum, it also
+  says you pay part of it in person; in a state whose rule To'Latino does not have yet, or if the business does not take cards, everything is paid in person. The business reads the same in its dashboard.
 - **Large jobs at home: the state maximum.** Some states limit what can be paid or held before a home job is done. In Pennsylvania, if it is over $1,000, it is up
   to one third of the total. Before you approve, the screen tells you how much is held on your card, how much you pay the business in person when it is done, and why. Your
   deposit, what is held and what the business noted you already paid in person all count.

@@ -38,7 +38,7 @@ import { antesDe, diasTxt, hastaEl, horasTxt } from "@/lib/plazo-txt";
 import { fechaEn } from "@/lib/zona";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, precioCitaL, rangoCot, visitaCero } from "@/lib/oficios-texto";
-import { cuentaTxt, faltaCon, pagaAlResponder } from "@/lib/cita-cuenta";
+import { cuentaTxt, faltaCon, pagaAlResponder, partePersona } from "@/lib/cita-cuenta";
 import { siNadieContesta, siNoContesta } from "@/lib/silencio-texto";
 import { depVuelve, MOTIVOS_ENTRAR, type MotivoEntrar } from "@/lib/no-pude-entrar-texto";
 import { subirFoto } from "@/lib/subir-foto";
@@ -598,6 +598,8 @@ export function citaDetalle(c: Ctx): Sec {
     if (x.st === "nos") out.push(...trasNoLlego(c, x));
     if (!x.est?.estimado && !x.est?.extras.length && ["ok", "road", "in", "work", "ready"].includes(x.st)) out.push({ type: "note", tone: "info", t: yaCubierta(x)
       ? (x.plan ? E2("La incluye su plan: no cobras nada al terminar. Si hace falta algo más, le preguntas primero.", "Their plan includes it: you collect nothing when done. If something more is needed, ask first.") : E2("Es por garantía, sin cargo: no cobras nada al terminar. Si hace falta algo más, le preguntas primero.", "It is under warranty, at no charge: you collect nothing when done. If something more is needed, ask first."))
+      : !porQue && x.rubro === "hogar" && pagaAlResponder(x.rubro, x.est, x.st)
+      ? E2(`Precio completo antes de empezar; si algo cambia, le preguntas primero. Al responderlo, lo que falte se retiene en su tarjeta y se cobra al terminar${depDicho(c, x, pagado)}.${partePersona(es, x.est, true)} Si no llega a responder uno, lo cobras al terminar.`, `Full price before starting; if something changes, ask first. When they answer it, what is left is held on their card and charged when you finish${depDicho(c, x, pagado)}.${partePersona(es, x.est, true)} If they do not get to answer one, collect it when done.`)
       : !porQue && pagaAlResponder(x.rubro, x.est, x.st)
       ? E2(`Nada se hace ni se cobra sin su OK. Al responder tu estimado, el ${loQue(x).es} se retiene en su tarjeta y se cobra al ${dom ? "terminar" : "entregar el carro"}${depDicho(c, x, pagado)}. Si no llega a responder uno, lo cobras ${dom ? "al terminar" : "en el taller"}.`, `Nothing is done or charged without their OK. When they answer your estimate, the ${loQue(x).en} is held on their card and charged ${dom ? "when you finish" : "when you hand back the car"}${depDicho(c, x, pagado)}. If they do not get to answer one, collect it ${dom ? "when done" : "at the shop"}.`)
       : auto && !dom
