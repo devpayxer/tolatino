@@ -221,7 +221,7 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
   const L = hechos.map((x) => `'${x}'`).join(',');
   try { sql(`update queue_items set status = 'decided', decision = 'cerrada', decided_at = now() where status = 'open' and business_id in (${L}); update help_requests set status = 'resolved' where business_id in (${L}) and status <> 'resolved'; update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now() where business_id in (${L}) and status <> 'resolved';
     update disputes set status = 'won', closed_at = now() where business_id in (${L}); update staff_members set status = 'removed' where user_id in ('${E}', '${E2}', '${MIRA}')`); sql(`update businesses set status = 'hidden' where id in (${L})`);
-    // En la app nadie cobra una visita: la de esta prueba, con su cobro, se guarda como cita (vis4ie comprueba que no hay ningún cobro de visitas en la base).
-    sql(`set session_replication_role = replica; update operations set kind = 'appointment' where kind = 'visit' and business_id in (${L})`); } catch (e) { console.log('limpieza:', String(e.message).slice(0, 300)); }
+    // En la app nadie cobra una visita ni lo de una iglesia: las de esta prueba, con su cobro, se guardan como cita (vis4ie comprueba que no hay ninguno en la base).
+    sql(`set session_replication_role = replica; update operations set kind = 'appointment' where kind in ('visit', 'enrollment') and business_id in (${L})`); } catch (e) { console.log('limpieza:', String(e.message).slice(0, 300)); }
   console.log(`${n - malos}/${n}`); if (malos) process.exit(1); console.log('OK s99-delicado'); process.exit(0);
 });
