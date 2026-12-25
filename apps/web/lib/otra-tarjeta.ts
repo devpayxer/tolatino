@@ -157,7 +157,7 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
    sin los cargos de la app, como un pedido en efectivo; lo congelado al pedir no se toca (reparto-comun › totalPagaSql). Suelta antes la retención vieja: si el banco resulta haberla cobrado, no se manda a pagar otra vez. Prueba: pedido-cobro-dicho.cjs (P). */
 export async function cobrarEnPersona(negocio: string, numero: string, actorId: string, audita: (c: PoolClient) => Promise<void>): Promise<{ ok: true; monto: number } | { ok: false; msg: Bi }> {
   if (!/^\d{1,12}$/.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
-  type R = { ok: true; o: Op; id: string; monto: number; nombre: string } | { ok: false; msg: Bi };
+  type R = { ok: true; o: Op; id: string; monto: number; falto: number; nombre: string } | { ok: false; msg: Bi };
   const r = await txAcceso({ negocio }, async (c): Promise<R> => {
     // La misma cerradura que pagarConOtra: o paga con otra tarjeta o se cobra en persona, nunca las dos.
     await c.query(`select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))`, [numero]);
@@ -174,12 +174,12 @@ export async function cobrarEnPersona(negocio: string, numero: string, actorId: 
     await c.query(`update operations set pay_mode = case when mode = 'delivery' then 'entrega' else 'local' end, pay_status = 'released', updated_at = now() where id = $1::bigint`, [x.o.id]);
     await evento(c, x.o.id, "en_persona", "member", actorId, { es: `La tarjeta no se dejó cobrar: se paga en persona (${usd(v.total)})`, en: `The card could not be charged: paid in person (${usd(v.total)})` });
     await audita(c);
-    return { ok: true, o: x.o, id: p.id, monto: v.total, nombre: v.nombre };
+    return { ok: true, o: x.o, id: p.id, monto: v.total, falto: p.monto, nombre: v.nombre };
   });
   if (!r.ok) return r;
   await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrar:${r.id}`, { es: "Cerrada sola: la tarjeta no se dejó cobrar y se paga en persona.", en: "Closed by itself: the card could not be charged and it is paid in person." }).catch(() => undefined);
   const dl = r.o.mode === "delivery", m = usd(r.monto);
-  await (await import("./avisos")).avisar(r.o.uid, "ord_sin_cobro", { num: r.o.num, negocio: r.nombre, monto: m, sigue: dl ? { es: `Tu pedido sigue: paga ${m} en efectivo al recibirlo.`, en: `Your order is still on: pay ${m} in cash when you receive it.` } : { es: `Tu pedido sigue: paga ${m} en el local al recogerlo.`, en: `Your order is still on: pay ${m} at the store when you pick it up.` } },
+  await (await import("./avisos")).avisar(r.o.uid, "ord_sin_cobro", { num: r.o.num, negocio: r.nombre, monto: usd(r.falto), sigue: dl ? { es: `Tu pedido sigue: paga ${m} en efectivo al recibirlo.`, en: `Your order is still on: pay ${m} in cash when you receive it.` } : { es: `Tu pedido sigue: paga ${m} en el local al recogerlo.`, en: `Your order is still on: pay ${m} at the store when you pick it up.` } },
     { href: `/pedido/${r.o.num}`, ref: ["order", r.o.num], unaVez: `ord_en_persona:${r.o.id}` }).catch(() => undefined);
   return { ok: true, monto: r.monto };
 }
