@@ -45,7 +45,10 @@ const RUN = String(Date.now()).slice(-7);
       dice.delete(quiza.pi); await barre(B); ok(estado(quiza) === 'captured|', 'y cuando la pasarela contesta que sí, queda cobrada');
       // Sin su alerta anotada, se vuelve a intentar: nunca queda retenida en silencio.
       sql(`set session_replication_role = replica; delete from money_alerts where kind = 'hold_stuck' and subject_id = 'cobrar:${muertas[0].id}'`); await barre(B); await barre(B);
-      ok(toques.get(muertas[0].pi) === 2 && alertas([muertas[0]]) === '1', 'si la alerta no quedó anotada, se intenta otra vez y se anota');
+      // La cuota del layaway ya está suelta (se puede pagar de otra forma): se repone su alerta sin volver a llamar a la pasarela.
+      const cuota = que === CASOS[2][0];
+      ok(toques.get(muertas[0].pi) === (cuota ? 1 : 2) && alertas([muertas[0]]) === '1', cuota ? 'si la alerta no quedó anotada, el barrido la repone sin volver a cobrar' : 'si la alerta no quedó anotada, se intenta otra vez y se anota');
+      if (cuota) ok(muertas.every((p) => estado(p) === `released|${dice.get(p.pi)}` && toques.get('suelta ' + p.pi) === 1), 'cada cuota que no se dejó cobrar queda suelta, para pagarla con otra tarjeta o en la tienda');
       if (que === CASOS[0][0]) {
         const [a, b] = muertas; sql(`update payments set status = 'released' where id = ${a.id}`); sql(`update payments set status = 'captured' where id = ${b.id}`); await DIN.cerrarAlertasResueltas(); await DIN.cerrarAlertasResueltas();
         ok(cerradas(a) === '0' && cerradas(b) === '1', 'la que vence sin cobrarse deja su alerta abierta para el equipo; la que se cobró se cierra sola');
