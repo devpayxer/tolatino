@@ -19,6 +19,18 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9r** · (antes de producción) KR: el texto de privacidad que dice que se guarda la huella del teléfono, y el plazo que confirme el abogado; hoy no vence sola.
+- [ ] **→ 9r** · (antes de producción) KR: la llave de las huellas se deriva de `DATOS_SECRET`; decidir qué pasa con ellas antes de la primera rotación.
+- [ ] **→ 9r** · (pendiente del fundador) KR: una cuenta baneada que nunca pide el borrado conserva su teléfono sin fecha.
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · Dinero, pieza junta de `cobros.ts`: alerta de devolución fallida, `devolverAlCancelar`, cuentas de cobro y el enganche de Fiestas.
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · Comida: C-3, C-5 y C-5b.
+- [ ] **→ 9b** · Seguridad · S-113-b, S-131, y lo que queda de S-112 y S-118 (documento privado).
+- [ ] **→ 9b** · Citas: una visita con una disputa del banco que termina pasados 60 días de su fecha la cierra el equipo a mano; decidir si se cierra sola.
+- [ ] **→ 9b** · Mercados y Tiendas, antes de cerrarlas: mensajes con dos personas a la vez y con algo ya devuelto (MER-61, `lib/cobros.ts`; MER-62, `lib/admin-colas.ts`); dos avisos para el mismo vencido en citas y en Comida (`voyADecirlo`); en «Nadie abrió», el panel enseña «total − viaje» aunque un cobro quede en revisión, y si el proceso se corta entre guardar y avisar la alerta queda sin aviso.
+- [ ] **→ 9b** · Mercados: «nadie lo recoge» (MER-4); el peso de lo que se vende por unidad; las plantillas de Ayuda que dicen «cita» en un pedido; el texto de la propina del Dasher; no volver a pedir el OK si el peso es el mismo; la línea de privacidad; un mercado sin punto en el mapa le pide al cliente que revise su dirección.
+- [ ] **→ 9b** · Tiendas y rentas: cancelar un layaway con el cobro más viejo en disputa; lo cobrado espera a una cuota retenida; botón directo a Ayuda en uno pagado entero; tope por persona y plazo en apartados y rentas; Ayuda completa de una renta (S-86b); plantilla `renta_tarde_pide`; etiqueta «días tarde» en Transacciones.
+- [ ] **→ 9b** · Comida: el plazo de un pedido enviado no se alarga si cambia el horario; no hay aviso al abrir con lo que espera; el 360 del negocio no enseña el envío ni el pedido grande; la nota del cliente en la exportación, `mercado.ts`, `mayoreo.ts` y `citas-panel.ts`; prueba de pantalla del campo de envío y de «Hasta 99»; K2b y K3; foto de la entrega; `operaciones.partes_vivas`.
+- [ ] **→ 9b** · La regla de las 48 h del teléfono (Productos, relevo del 25 dic).
 - [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Doctores (apagada): los íconos de «Dental», «Veterinario» y «Mujer» son provisionales (cruz, pez y florero); el paquete no tiene un diente ni una mascota. Elegir los definitivos antes de encender la categoría.
 - [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.
