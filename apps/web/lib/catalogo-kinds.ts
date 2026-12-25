@@ -8,7 +8,7 @@ import "server-only";
    productos (kinds vacío, plantillas 'menu' o 'shop' según categories.main_module / allowed_modules).
    Fuera de Auto no se pide vehículo, placa ni VIN, síntomas, seguro ni la forma de cotizar de Auto, ni datos de taller: solo fotos y ubicación, y
    ningún biz_field hasta que llegue su flujo (cambio 11). */
-import { ESP } from "./catalogo-auto-comun";
+import { EMER_AUTO, ESP } from "./catalogo-auto-comun";
 import { COBROS } from "./cobro/indice";
 import { FE } from "./cobro/fe";
 import { editorDe } from "./modulos-editor";
@@ -28,6 +28,11 @@ export const bizDe = (cat: string): readonly string[] => (cat === "NEG-AUTO" ? O
 /* Auto sigue igual: su perfil cobra al menos de una forma. En las demás, un perfil solo de productos lleva kinds vacío (cambio 10). */
 export const kindsMinDe = (cat: string): number => (cat === "NEG-AUTO" ? 1 : 0);
 
+/* AUT-75 · Para qué urgencia es un sugerido («u:…» en attrs.sym): solo en la grúa de Auto, y solo las que su motor conoce. */
+export const urgDe = (cat: string): Readonly<Record<string, [string, string, string[]]>> => (cat === "NEG-AUTO" ? EMER_AUTO : {});
+export const urgOk = (cat: string, k: string, sym: unknown): boolean => sym === undefined || (Array.isArray(sym) && sym.length <= 8 && new Set(sym).size === sym.length
+  && sym.every((z) => typeof z === "string" && /^[a-z]:[a-z0-9]{2,12}$/.test(z) && (!z.startsWith("u:") || (k === "grua" && Object.hasOwn(urgDe(cat), z)))));
+export const urgTxt = (cat: string, sym: unknown): string => (Array.isArray(sym) ? sym.map((z) => urgDe(cat)[String(z)]?.[0]).filter(Boolean).join(", ") : "") || "—";
 export type ReglasCat = { kinds: readonly string[]; kindsMin: number; ask: readonly string[]; biz: readonly string[] };
 export const reglasDe = (cat: string): ReglasCat => ({ kinds: kindsDe(cat), kindsMin: kindsMinDe(cat), ask: askDe(cat), biz: bizDe(cat) });
 
