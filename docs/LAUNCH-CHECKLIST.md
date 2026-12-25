@@ -19,6 +19,9 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (25 dic) `pedirAyudaCita`: al repetir la transacción por un cruce, `alEquipo` no se recalcula desde cero. Sin caso real conocido.
+- [ ] **→ 9b** · (25 dic) Colas › Ayuda · `decidirSop`, al cerrar el caso: si se agotan los reintentos por un cruce en la base, el equipo ve un error genérico. No se duplica dinero y el caso queda abierto; falta un mensaje que diga que lo del dinero ya quedó y que se vuelva a resolver.
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · (25 dic) Cambio de categoría de un salón que renta sillas: reproducir y cerrar con Belleza.
 - [ ] **→ 9r** · (antes de producción) KR: el texto de privacidad que dice que se guarda la huella del teléfono, y el plazo que confirme el abogado; hoy no vence sola.
 - [ ] **→ 9r** · (antes de producción) KR: la llave de las huellas se deriva de `DATOS_SECRET`; decidir qué pasa con ellas antes de la primera rotación.
 - [ ] **→ 9r** · (pendiente del fundador) KR: una cuenta baneada que nunca pide el borrado conserva su teléfono sin fecha.
