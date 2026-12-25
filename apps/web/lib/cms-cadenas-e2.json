@@ -3227,6 +3227,7 @@
   {"id":"ADM-COLAS.e2-17047855dad8","es":"El negocio ya bloqueó a la persona.","en":"The business already blocked the person.","max_len":60,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
   {"id":"ADM-COLAS.e2-1713c426d54b","es":"Que le rebajen","en":"A lower price","max_len":40,"locked":false,"n":2,"donde":["app/admin/Colas.tsx","app/panel/Citas.tsx"]},
   {"id":"ADM-COLAS.e2-17276703b7a4","es":"El Compa deja de contestar en esta conversación; el negocio la sigue viendo y contestando como siempre. Queda en el historial.","en":"El Compa stops replying in this conversation; the business still sees it and replies as usual. It stays in the history.","max_len":190,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
+  {"id":"ADM-COLAS.e2-17816c647878","es":"no se manda: puede llevar la dirección o el servicio","en":"not sent: it may include the address or the service","max_len":80,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
   {"id":"ADM-COLAS.e2-189ba4f1d71f","es":"Hablamos con el negocio y lo corrigió.","en":"We talked to the business and they fixed it.","max_len":70,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
   {"id":"ADM-COLAS.e2-197dd481a551","es":"La prueba de la entrega está bien","en":"The proof of delivery is fine","max_len":50,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
   {"id":"ADM-COLAS.e2-1a065a496eec","es":"MESAS Y LISTA","en":"TABLES AND LIST","max_len":40,"locked":false,"n":1,"donde":["app/admin/Colas.tsx"]},
