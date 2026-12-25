@@ -148,3 +148,59 @@ HOG-6, HOG-7, CIT-1, POR-7, CAT-10 (Atrás saca de la reserva), AUT-3 (visto en 
 - Contactar, Guardar, Compartir y los filtros de `/c/hogar`; fotos de un servicio; Super Admin en inglés.
 - Emergencia aceptada cerca de medianoche o pedida desde la ficha; renta de herramienta.
 - Las fechas de los planes y los plazos vencidos se adelantaron en la base local.
+
+---
+
+# Repetición sobre 576ed3d8e («citas + Belleza» ya servido) · 25 dic 2026
+
+_Copia local limpia de 576ed3d8e (731 migraciones), con Hogar encendida como en el sandbox. No se miró el sandbox servido. Teléfono y computadora, español e inglés, con el simulador de pagos. Solo se recorrió y se anotó; no se arregló nada._
+_«Pendiente» quiere decir que hoy falla y que su arreglo está escrito en `eb03567c5` (Hogar 2, KG + JP), que en esa rama sigue sin aplicar ni verificar. Aquí ese arreglo solo se leyó. Los de dinero llevan solo su número; el detalle va en privado._
+
+## Los tres números
+Son 56 puntos: HGR-1 a HGR-51, HOG-5, HOG-6, HOG-7, S-88 y GUA-2.
+
+| Vistos bien | Fallan | Pendientes de otra subida |
+|---|---|---|
+| **33** | **12** | **11** |
+
+- **Bien (33):** HGR-1, 2, 4, 5, 7, 8, 9, 10, 12, 13, 14, 20, 21, 22, 23, 26, 28, 29, 34, 39, 40, 41, 42, 43, 44, 45, 47, 48, 50; HOG-6, HOG-7, S-88 y GUA-2.
+- **Fallan, sin arreglo escrito que hayamos encontrado (12):** HGR-3, 11, 15, 24, 25, 27, 30, 33, 38, 46, 49 y 51.
+- **Pendientes de `eb03567c5` (11):** HGR-6, 16, 17, 18, 19, 31, 32, 35, 36, 37 y HOG-5.
+
+De los tres que frenaban abrir, HGR-1 y HGR-2 quedaron bien. **HGR-3 sigue frenando.**
+
+## Lo que falla
+- **HGR-3 · frena abrir.** La visita sin cargo de un servicio normal ya se reserva a $0 y una sola vez (C-4916). Si viene de una emergencia (C-4894), de un servicio retirado (C-4905) o de un plan (C-4901, C-4903), «Reservar la visita sin cargo» cae en la ficha sin explicación. En los planes, el panel promete «Al aceptar se pone otra visita sin cargo, la semana siguiente» y no se pone ninguna. `lib/visitas.ts:109`, `app/panel/Citas.tsx:573`.
+- **HGR-11 · la mitad.** «1 h × $0» ya está bien. La tarjeta «Algo más · tu OK» sigue sin enseñar el impuesto: $60.60 + $47.50 y total $111.74 (C-4905). `cita/[num]/EstimadoCliente.tsx:120`.
+- **HGR-15.** «Vendido hoy» sigue en $0. La cuenta nueva (`vendidoHoy`) da bien: $95 y $420 en los dos negocios mirados. Pero el panel solo la carga en negocios de comida (`panel/[id]/[[...r]]/page.tsx:176`). Por ese código, les pasa a todas las categorías sin comida. `c6-vendido-base` prueba la cuenta, no la pantalla: por eso está en verde.
+- **HGR-24 · solo el panel.** El cliente ve «$185.50–$240.50» y el panel «$186–$241» (Q-2110). `app/panel/Solicitudes.tsx:19`.
+- **HGR-25.** El cliente ve «$245–$295»; el panel y el Super Admin, $600, que es el mínimo del servicio por medida (C-4933).
+- **HGR-27.** Tras «No fui yo», la hoja del banco sigue con sus dos botones, que ya solo contestan que la verificación venció. `pago/Verificacion.tsx`.
+- **HGR-30.** «Agregar casa»: se guarda la dirección, se vuelve a la lista y no se abre nada. `cuenta/casas/Casas.tsx:24`.
+- **HGR-33 · en parte.** Ya está bien el aviso al negocio cuando la persona cancela antes de elegir, y no volvimos a ver «Pagas al recoger». Falla: «No lo hacen» promete «Te dejamos negocios de la ciudad que sí lo hacen» sin haber ninguno (P-2114, P-2115; `pre/[num]/Solicitud.tsx:52`), y siguen sin enlace `biz_plan_cambio` (`lib/planes.ts:1346`), `pq_cerrado` y `em_tomada` (`lib/solicitudes.ts:680` y `:1598`).
+- **HGR-38 · Dinero.** Falla; visto una vez y confirmado en el código. Detalle en privado.
+- **HGR-46.** La disputa de una visita todavía se cuenta como un pedido: «Lo que pidió», «Listo para recoger», sin la llegada, el precio aprobado ni el «todo bien» (C-4917). `lib/disputas.ts:259-295`.
+- **HGR-49.** Con la disputa perdida, la cita terminada dice «Depósito pagado · $50» y más abajo «Pagaste en total $0» (C-4934, teléfono ES y computadora EN). El texto «Te lo devolvió tu banco» existe, pero no sale en una cita terminada. `cita/[num]/Estado.tsx:263`.
+- **HGR-51 · en parte.** Bien: el alta en inglés y «(depósito)» en una cita sin depósito. La sección «SERVICIOS» es un dato guardado y no se repitió. Falla: el panel saluda a un empleado con el nombre del dueño (`lib/panel.ts:139`), la reseña llama «Pedido #C-4932» a una visita (`n/[id]/Resenas.tsx:350`) y Citas enseña dos plazos con la misma promesa.
+
+## Nuevos
+Con segunda comprobación, en captura o en el código:
+- **HGR-52 · casi frena.** En teléfono, la lista de Servicios del panel no se puede leer: los nombres salen a una letra por línea y la página se desborda. Pasa con todo servicio sin precio de Precio cerrado, Presupuesto, Emergencia y Visita, o sea, en todo negocio recién dado de alta. También con precio, cuando «El precio depende de la medida». En computadora está bien. `packages/ui/src/panel/Bloques.tsx:364-385`, `app/panel/Oficios.tsx:114`.
+- **HGR-53 · se nota.** Alta a domicilio con una dirección que no se encuentra: el aviso dice «Si la dejas así, publicas igual», pero Publicar no publica y regresa al paso 4. `publica/PasosDE.tsx:107` contra `publica/acciones.ts:278`.
+- **HGR-54 · se nota.** El panel de una visita de plan dice «TOTAL Por definir» y «Cobras el resto al terminar», cuando la paga el plan. `app/panel/Citas.tsx:166` y `:480`.
+- **HGR-55 · menor.** La Ayuda ofrece «No me devolvieron el depósito» en una visita sin depósito. `cita/[num]/ayuda/AyudaCita.tsx`.
+- **HGR-56 · se nota.** El Compa ofrece «Pedir otra hora · Lo pides desde tu cita» en visitas de plan ya pagadas, que no tienen ese botón. En las que reponen otra sí lo tienen (C-4909 y C-4929). `lib/compa/hoja.ts:121`.
+- **HGR-57 · se nota.** El panel dice «5 de 5 se ven en tu página» y debajo pide poner precio a 3 que no salen. `app/panel/Oficios.tsx:85`.
+
+Vistos por una sola persona, sin segunda comprobación:
+- **HGR-58 · menores.** Panel en inglés con los servicios en español, «$0/room» y «minimum $0»; el aviso de una solicitud cerrada conserva el título «Te piden un presupuesto»; «¿Dónde es?» no ofrece «Techo» aunque se marcó al pedir; «No respondió» en quien se cerró porque se reservó con otro; «Se mandó a varios negocios 24/7» cuando fue a uno.
+
+## Para que Revisión lo mire aparte
+Quien hizo esta repetición escribió también estos arreglos: HGR-10, 14, 20, 21, 22, 26, 34, 40, 41 y 42 (con AUT-88). Los diez salieron bien, y conviene que los mire otra sesión. S-103, S-109 y S-124 son de la misma mano y no se volvieron a recorrer aquí. SOP-1 (`8896f236d`) no está en 576ed3d8e.
+
+## Qué no se probó
+- Los once pendientes con su arreglo puesto: hay que repetirlos cuando `eb03567c5` se una.
+- HGR-20 con dos precios vivos a la vez; HGR-8 en teléfono; HGR-51 (reseña) en computadora; S-88 con la segunda «No había nadie» del mes y con dos personas a la vez.
+- HGR-39 en el Super Admin. La pérdida parcial de la disputa se puso por SQL.
+- Trabajo por etapas (H-4b): no está construido. Licencias, Stripe de verdad, correos y SMS reales: igual que la primera vez.
+- Las horas, los cobros y los «terminado» se adelantaron por SQL en la base local. La base local no tiene direcciones, así que el alta se terminó con un punto de prueba.
