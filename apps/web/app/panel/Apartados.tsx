@@ -72,9 +72,9 @@ export function apartadoDetalle(c: Ctx): Sec {
     x.imp > 0 ? { type: "kv", items: [{ k: E2("IMPUESTO (INCLUIDO EN EL TOTAL)", "TAX (INCLUDED IN TOTAL)"), v: money(x.imp) }] } : null,
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
-  if (x.sinCobro > 0) out.push({ type: "note", tone: "warn", icon: "card", t: x.plan ? E2(`El abono de ${money(x.sinCobro)} no se pudo cobrar y el plan no empezó. Le pedimos otra tarjeta a ${nombre}; si no la pone, cancela el plan.`, `The ${money(x.sinCobro)} down payment could not be charged and the plan has not started. We asked ${nombre} for another card; if they do not add one, cancel the plan.`)
-    : x.ship ? E2(`La tarjeta ya no deja cobrar ${money(x.sinCobro)}: no lo envíes. Le pedimos otra a ${nombre}; si no la pone, suelta el apartado.`, `The card can no longer be charged ${money(x.sinCobro)}: do not ship it. We asked ${nombre} for another one; if they do not add it, release the hold.`)
-      : E2(`La tarjeta ya no deja cobrar ${money(x.sinCobro)}. Le pedimos otra a ${nombre}; si viene antes, al tocar «Lo recogió» pasa a la caja.`, `The card can no longer be charged ${money(x.sinCobro)}. We asked ${nombre} for another one; if they come first, tapping “Picked up” moves it to the register.`) });
+  if (x.sinCobro) out.push({ type: "note", tone: "warn", icon: "card", t: x.plan ? E2(`El abono no se pudo cobrar y el plan no empezó. Le pedimos otra tarjeta a ${nombre}; si no la pone, cancela el plan.`, `The down payment could not be charged and the plan has not started. We asked ${nombre} for another card; if they do not add one, cancel the plan.`)
+    : x.ship ? E2(`El cobro no está confirmado: no lo envíes. Le pedimos otra tarjeta a ${nombre}; si no la pone, suelta el apartado.`, `The payment is not confirmed: do not ship it. We asked ${nombre} for another card; if they do not add it, release the hold.`)
+      : E2(`El cobro no está confirmado. Le pedimos otra tarjeta a ${nombre}; si viene antes, al tocar «Lo recogió» pasa a la caja.`, `The payment is not confirmed. We asked ${nombre} for another card; if they come first, tapping “Picked up” moves it to the register.`) });
   out.push(avisoTarde(c, x.tarde)); // A-1 · arriba, como en Comida y Mercados
   // Lo que se paga en la caja no trae impuesto (lo suma la tienda): se le recuerda a quien cobra, con las palabras que ya leyó el cliente.
   const masImp = x.imp > 0 || x.pagado || x.plan ? ["", ""] : [", más el impuesto si el artículo lo lleva", ", plus tax if the item is taxable"];

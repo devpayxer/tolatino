@@ -506,7 +506,7 @@ export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCer
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
 export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null;
   // A-1 · Un envío en camino: cuánto vuelve si no se pudo entregar y si ya pasó su plazo; uno cerrado así, con qué motivo.
-  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null; sinCobro: number /* lo que la tarjeta ya no deja cobrar (centavos) */ };
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null; sinCobro: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */ };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
 async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
@@ -569,7 +569,7 @@ export async function apartadoPanel(negocio: string, numero: string, soloVer = f
   const cxr = x.ship && x.st === "cancelled" ? (await qAcceso<{ m: string | null }>({ negocio }, `select o.cancel_reason as m from operations o where o.id = $1::bigint and o.business_id = $2`, [x.op, negocio])).rows[0]?.m : null;
   const { esNoEntrega } = await import("./encargo-no-entregado-comun");
   const extra = { noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(x.op, negocio) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(negocio, x.op) : false,
-    noEntregado: esNoEntrega(cxr) ? cxr : null, sinCobro: x.st === "confirmed" && !x.encargo ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio }, numero) : 0 };
+    noEntregado: esNoEntrega(cxr) ? cxr : null, sinCobro: x.st === "confirmed" && !x.encargo ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio }, numero) > 0 : false };
   return { ...v, ...extra, to: x.st === "confirmed" && !soloLectura() ? x.to : null, cliente: x.cliente ?? "Cliente", recoger };
 }
 export type ApartadoFila = { numero: string; st: St; cliente: string; tot: number; n: number; dia: string; hora: number; hasta: string; responde: string; ship: boolean; etapa: string; plan: string | null; pagado: boolean; caja: boolean;

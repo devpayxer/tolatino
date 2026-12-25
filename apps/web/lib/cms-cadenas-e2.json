@@ -22479,6 +22479,7 @@
   {"id":"NEG-PANEL-MERCADO.e2-38dc78479614","es":"Quitado. Ofrécelo a otro o llévalo tú.","en":"Removed. Offer it to someone else or take it yourself.","max_len":90,"locked":false,"n":1,"donde":["app/panel/MercadoPanel.tsx"]},
   {"id":"NEG-PANEL-MERCADO.e2-3d86768ee427","es":"Quitar · no se cobra","en":"Remove · not charged","max_len":40,"locked":false,"n":1,"donde":["app/panel/MercadoPanel.tsx"]},
   {"id":"NEG-PANEL-MERCADO.e2-3e3dc9a23a1a","es":"Ofrecer","en":"Offer","max_len":40,"locked":false,"n":2,"donde":["app/panel/MercadoPanel.tsx","app/panel/Pedidos.tsx"]},
+  {"id":"NEG-PANEL-MERCADO.e2-407938b3fef4","es":"El cobro no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente.","en":"The payment is not confirmed: do not hand it over or send it yet. We already asked the client for another card.","max_len":170,"locked":false,"n":1,"donde":["app/panel/MercadoPanel.tsx"]},
   {"id":"NEG-PANEL-MERCADO.e2-4487d28b6c0d","es":"PRUEBA DE ENTREGA","en":"PROOF OF DELIVERY","max_len":40,"locked":false,"n":2,"donde":["app/panel/MercadoPanel.tsx","app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-MERCADO.e2-46b540c2892a","es":"No hay · no se cobra","en":"Out · not charged","max_len":40,"locked":false,"n":1,"donde":["app/panel/MercadoPanel.tsx"]},
   {"id":"NEG-PANEL-MERCADO.e2-46ffd1de7e3d","es":"Va en camino · lo llevo yo","en":"On the way · I take it","max_len":40,"locked":false,"n":1,"donde":["app/panel/MercadoPanel.tsx"]},

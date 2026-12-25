@@ -57,9 +57,15 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
   // Cada `sin` escrito: sin montos, sin banco y sin tarjeta.
   let sines = 0;
-  for (const f of [D, O, `${L}envios.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
-  if (sines < 8 || !d.includes("sin: otra ? NO_ENTREGUES : SIN_CONFIRMAR }") || d.split("num: deQue(o), dice: {").length !== 3 || !d.includes("sin: !o.reservado ? {")) falla(G, D, 0, PERM);
+  for (const f of [D, O, `${L}envios.ts`, `${L}noche-reservas.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
+  if (sines < 11 || !d.includes("sin: otra ? NO_ENTREGUES : SIN_CONFIRMAR }") || d.split("num: deQue(o), dice: {").length !== 3 || !d.includes("sin: !o.reservado ? {")) falla(G, D, 0, PERM);
   if (/NO_SALGA = \([^)]*monto/.test(d)) falla(G, D, 0, PERM);
+  // Y en los que avisan por su cuenta: el local de noche, la inscripción reservada y la otra tarjeta; y al navegador del panel no le viaja cuánto falta.
+  const nr = u(sinComent(`${L}noche-reservas.ts`)), cd = nr.slice(nr.indexOf("async function cobroDicho("), nr.indexOf("async function cobroDicho(") + 2600);
+  if ((cd.match(/local: \{/g) ?? []).length !== 4 || (cd.match(/\bsin: /g) ?? []).length !== 4) falla(G, `${L}noche-reservas.ts`, 0, PERM);
+  if (!u(sinComent(`${L}inscripciones.ts`)).includes('num: tpl.endsWith("_din") ? await (await import("./cobro-dicho")).solicitudDe(o.id) : numero')) falla(G, `${L}inscripciones.ts`, 0, PERM);
+  if (!o.includes('"biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice:')) falla(G, O, 0, PERM);
+  if (!m.includes(".faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,") || !a.includes(".faltaTarjeta({ negocio }, numero) > 0 : false }")) falla(G, M, 0, PERM);
   const q = readFileSync(SQL, "utf8").split("\n").filter((l) => /^ {2}\('(biz_|evp_biz_)/.test(l));
   if (q.length < 10 || q.some((l) => /\{(monto|dep|total|mat|resto|sigue)\}|\bbanco\b|\btarjeta\b/.test(l))) falla(G, SQL, 0, PERM);
 }

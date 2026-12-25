@@ -296,7 +296,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const bi = (x: unknown, otro = ""): Bi | string => { const b = x as Bi | null | undefined; return b?.es ? { es: b.es, en: b.en || b.es } : otro; };
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi | import("./cobro-dicho").BiEquipo> = {}) {
   const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
@@ -330,18 +330,18 @@ const lock = (c: PoolClient, o: Pick<Op, "biz" | "night" | "det">) => c.query(`s
 
 /* D4 · Lo que pasó con el depósito al confirmar, leído del cobro después de intentarlo (nunca lo que se pidió): cobrado con su monto real, retenido todavía, o que no se pudo. */
 export type CobroMesa = "cobrado" | "retenido" | "nosepudo";
-async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; local: Bi }> {
+async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; local: import("./cobro-dicho").BiEquipo }> {
   const nada: Bi = { es: "", en: "" };
-  if (!(o.dep > 0)) return { cliente: nada, local: nada };
+  if (!(o.dep > 0)) return { cliente: nada, local: { ...nada, sin: nada } };
   const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; codigo: string | null }>(
     `select status as st, amount_cents as cents, failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id])).rows[0]);
   if (p?.st === "captured") return { cobro: "cobrado", cliente: { es: ` Depósito de ${usdN(p.cents)} cobrado; se descuenta de tu cuenta.`, en: ` ${usdN(p.cents)} deposit charged; it comes off your bill.` },
-    local: { es: ` Se cobró su depósito de ${usdN(p.cents)}.`, en: ` Their ${usdN(p.cents)} deposit was charged.` } };
+    local: { es: ` Se cobró su depósito de ${usdN(p.cents)}.`, en: ` Their ${usdN(p.cents)} deposit was charged.`, sin: { es: " El cobro ya está confirmado.", en: " The payment is confirmed." } } };
   const { CAPTURA_TERMINAL } = await import("./cobros");
   if (p?.st === "held" && !CAPTURA_TERMINAL.has(p.codigo ?? "")) return { cobro: "retenido", cliente: { es: ` Tu depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Your ${usdN(p.cents)} deposit is still held: it has not been charged yet.` },
-    local: { es: ` Su depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Their ${usdN(p.cents)} deposit is still held: it has not been charged yet.` } };
+    local: { es: ` Su depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Their ${usdN(p.cents)} deposit is still held: it has not been charged yet.`, sin: { es: " El cobro todavía no está confirmado.", en: " The payment is not confirmed yet." } } };
   return { cobro: "nosepudo", cliente: { es: " Tu depósito no se pudo cobrar: tu mesa sigue confirmada.", en: " Your deposit could not be charged: your table is still confirmed." },
-    local: { es: " Su depósito no se pudo cobrar: la mesa sigue confirmada.", en: " Their deposit could not be charged: the table is still confirmed." } };
+    local: { es: " Su depósito no se pudo cobrar: la mesa sigue confirmada.", en: " Their deposit could not be charged: the table is still confirmed.", sin: { es: " La mesa sigue confirmada. El cobro no está confirmado: avísale a quien lleva los cobros.", en: " The table is still confirmed. The payment is not confirmed: tell whoever handles payments." } } };
 }
 
 /* S-46 · El negocio y el artículo, bloqueados en este orden y antes que la reserva, y leídos otra vez: null si los dos siguen vigentes. `op` es la solicitud ya hecha (DE_LA_OPERACION). */

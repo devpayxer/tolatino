@@ -3,9 +3,9 @@
 _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus avisos. Versión: 25 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Cómo funciona
-- Si el banco del cliente suelta lo que estaba retenido, te llega el aviso **Una tarjeta no se deja cobrar** y el pedido lo dice.
+- Si el banco del cliente suelta lo que estaba retenido, te llega el aviso **Un cobro sin confirmar** y el pedido lo dice.
 - Un pedido del mercado o un apartado con envío **no pasa a listo, enviado ni entregado** hasta que el pago tenga salida.
-- Al cliente ya le pedimos otra tarjeta. Cuando la pone, te llega **Ya puso otra tarjeta** y sigues como siempre.
+- Al cliente ya le pedimos otra tarjeta. Cuando la pone, te llega **Ya puedes seguir** y sigues como siempre.
 - Si el banco solo no contesta, puedes seguir: lo cobramos en cuanto conteste y te avisamos.
 
 ## Qué puedes hacer
@@ -21,15 +21,17 @@ _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus av
 ## Preguntas frecuentes
 **¿Puedo cobrarle en la tienda si la tarjeta sí funciona?** No. Ese botón sale solo cuando la tarjeta ya no se deja cobrar.
 
+**¿Quién ve el monto?** Tú y quien lleva los Cobros. El resto del equipo solo lee qué hacer: no entregarlo todavía y avisarte.
+
 **¿To'Latino cancela el pedido?** No. Tú decides si esperas, cobras en la tienda o lo cancelas.
 
 ---
 ## English
 
 ### How it works
-- If the customer's bank releases the money that was on hold, you get the notice **A card cannot be charged** and the order says so.
+- If the customer's bank releases the money that was on hold, you get the notice **A payment is not confirmed** and the order says so.
 - A market order or a hold with shipping **cannot be marked ready, shipped or handed over** until the payment is sorted out.
-- We already asked the customer for another card. When they add it, you get **They added another card** and you continue as usual.
+- We already asked the customer for another card. When they add it, you get **You can continue** and you continue as usual.
 - If the bank is only slow to answer, you can continue: we charge it as soon as it answers and tell you.
 
 ### What you can do
@@ -44,5 +46,7 @@ _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus av
 
 ### FAQ
 **Can I charge at the store if the card does work?** No. That button only shows when the card can no longer be charged.
+
+**Who sees the amount?** You and whoever handles Payments. The rest of the team only reads what to do: do not hand it over yet and tell you.
 
 **Does To'Latino cancel the order?** No. You decide whether to wait, charge at the store or cancel it.

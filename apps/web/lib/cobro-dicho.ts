@@ -67,10 +67,14 @@ export async function cobrarYDecir(opId: string, cobra: () => Promise<unknown>, 
   return d;
 }
 /* De qué se habla: su número. En lo reservado (salud, niños), a quien no lleva Cobros solo el día. */
-const deQue = (o: Leido): BiEquipo => {
-  const d = o.dia ? new Date(`${o.dia}T12:00:00Z`) : null, f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", day: "numeric", month: "long" }).format(d!);
-  return { es: o.num, en: o.num, sin: !o.reservado ? { es: o.num, en: o.num } : d ? { es: `Lo del ${f("es-US")}`, en: `Your ${f("en-US")} booking` } : { es: "Una reserva", en: "A booking" } };
+const elDia = (dia: string): Bi => { const f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", day: "numeric", month: "long" }).format(new Date(`${dia}T12:00:00Z`)); return { es: f("es-US"), en: f("en-US") }; };
+const deQue = (o: Pick<Leido, "num" | "reservado" | "dia">): BiEquipo => {
+  const d = o.dia ? elDia(o.dia) : null;
+  return { es: o.num, en: o.num, sin: !o.reservado ? { es: o.num, en: o.num } : d ? { es: `Lo del ${d.es}`, en: `Your ${d.en} booking` } : { es: "Una reserva", en: "A booking" } };
 };
+export const deQueEs = async (opId: string): Promise<BiEquipo> => { const o = await leer(opId); return o ? deQue(o) : { es: "Un pedido", en: "An order", sin: { es: "Un pedido", en: "An order" } }; };
+/* «la solicitud …» de una inscripción reservada: su número para quien lleva Cobros; para el resto, el día. */
+export const solicitudDe = async (opId: string): Promise<BiEquipo> => { const o = await leer(opId), d = o?.dia ? elDia(o.dia) : null; return { es: `la solicitud ${o?.num ?? ""}`, en: `request ${o?.num ?? ""}`, sin: d ? { es: `la solicitud del ${d.es}`, en: `the ${d.en} request` } : { es: "una solicitud", en: "a request" } }; };
 const enlaces = (o: Leido) => ({ c: async () => { const R = (await import("./cobros")).refDe(o.kind, o.num); return { href: R.href, ref: R.ref }; }, n: async () => ({ href: `/panel/${o.biz}/hoy?det=${DET[o.kind] ?? "ped"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }) });
 /* La retención ya no sirve: un aviso a cada parte, una vez por retención y por momento (antes de aceptar, o ya aceptada). true = le quedó a los dos. */
 async function avisarSinRetencion(o: Leido): Promise<boolean> {

@@ -34,6 +34,10 @@ const casos = [
   [L + 'avisos.ts', "array['all', 'pay']) as cobros", "array['all', 'pay', 'ord']) as cobros", 'no le llega el monto'],
   [D, 'sin: { es: " El cobro ya está confirmado."', 'sin: { es: ` Se cobraron ${m}.`', 'no le llega el monto'],
   [D, 'num: deQue(o), dice: { es: `el banco', 'num: o.num, dice: { es: `el banco', 'no le llega el monto'],
+  [L + 'noche-reservas.ts', ', sin: { es: " El cobro ya está confirmado.", en: " The payment is confirmed." }', '', 'no le llega el monto'],
+  [L + 'inscripciones.ts', 'num: tpl.endsWith("_din") ? await (await import("./cobro-dicho")).solicitudDe(o.id) : numero', 'num: numero', 'no le llega el monto'],
+  [O, 'num: await (await import("./cobro-dicho")).deQueEs(o.id), dice:', 'num: o.num, dice:', 'no le llega el monto'],
+  [A, '.faltaTarjeta({ negocio }, numero) > 0 : false }', '.faltaTarjeta({ negocio }, numero) : 0 }', 'no le llega el monto'],
   ['packages/db/migrations/1378_cobro_dicho.sql', '{"es":"Cobro confirmado"', '{"es":"Cobro de {monto} confirmado"', 'no le llega el monto'],
 ];
 let bien = 0;

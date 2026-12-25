@@ -82,4 +82,14 @@ corre(async () => {
     for (let i = 0; i < 60 && !(await alertas([p])).length; i++) await CD.vigilarRetenciones();
     const L = (await q(`select body from notifications where user_id = $1 and ref_id = $2 and tpl = 'biz_cobro_no'`, [hoy, x.num])).rows;
     ok(L.length === 1 && !L[0].body.includes(x.num) && /^Lo del \d+ de \w+:/.test(L[0].body) && !/\$|banco|tarjeta/.test(L[0].body), 'en lo reservado, quien no lleva Cobros lee solo el día', L); }
+  // Aceptó la otra hora (la noche) o el otro grupo (la inscripción; también una reservada): el resto del equipo lee si está confirmado, nunca cuánto.
+  for (const [m, tpl] of [['noche', 'biz_noche_alt_ok_dinero'], ['insc', 'biz_insc_alt_ok_din'], ['insc', 'biz_inscn_alt_ok_din']]) {
+    const x = await pide(m), p = await persona('Todo'), N = lib('noche-reservas'), I = lib('inscripciones'), D = async () => (await q1(`select details as d from operations where number = $1`, [x.num])).d; let a, r;
+    await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) select $1, $2, 'staff', 'active', 'Todo', array_agg(distinct z.biz_parte) from notif_templates z where z.biz_parte not in ('pay', 'all')`, [x.b, p.id]);
+    if (tpl.includes('inscn')) await q(`update operations set details = details || '{"neutro":true}' where number = $1`, [x.num]);
+    if (m === 'noche') { a = await N.responderMesa(x.b, x.num, 'otra', x.du, Number((await D()).arrive) + 30); r = await N.nocheCliente(x.C.id, x.num, 'aceptar'); if (!r.ok && r.mesa) r = await N.nocheCliente(x.C.id, x.num, 'aceptar', r.mesa); }
+    else { const g = (await q1(`insert into class_groups (business_id, city_id, item_id, label, starts_on, ends_on, seats_total, purpose) select business_id, city_id, item_id, '{"es":"Otro grupo","en":"Other group"}', current_date + 15, current_date + 75, 20, 'insc' from class_groups where id = $1 returning id::text`, [(await D()).group_id])).id; a = await I.responderInsc(x.b, x.num, 'otro', x.du, g); r = await I.inscCliente(x.C.id, x.num, 'aceptar'); }
+    const L = async (u) => (await q(`select body from notifications where user_id = $1 and ref_id = $2 and tpl = $3`, [u, x.num, tpl])).rows.map((y) => y.body), h = await L(p.id), d = await L(x.du);
+    ok(a.ok && r.ok && h.length === 1 && !/\$|banco|tarjeta/i.test(h[0]) && /confirmad/.test(h[0]) && d.length === 1 && /\$50/.test(d[0]) && (m === 'noche' || !tpl.includes('inscn') || (!h[0].includes(x.num) && /la solicitud del \d+ de/.test(h[0]) && d[0].includes(x.num))), `${tpl}: sin Cobros, sin monto; la dueña, con monto`, { a, r, h, d }); }
+  { const x = await peso(); await muere(x); await x.paso('listo'); const v = await MER.vistaMercado(x.num, { negocio: x.b }).catch((e) => String(e)); ok(v?.sinCobro === true, 'al panel no le viaja cuánto falta', v?.sinCobro ?? v); }
 });

@@ -108,8 +108,8 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     console.log('3 · El precio de una mudanza');
     {
-      const EN = L('envios'), b = await negocio('NEG-TRANS', '{svc}'), num = `V-${Date.now() % 1e9}`, clave = id();
-      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo])).id;
+      const EN = L('envios'), b = await negocio('NEG-TRANS', '{svc}'), it = (await v1(`insert into items (business_id, module, name, price_cents, sell, status) values ($1, 'svc', '{"es":"Mudanza","en":"Move"}', 0, true, 'live') returning id::text`, [b])).id, num = `V-${Date.now() % 1e9}`, clave = id();
+      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', jsonb_build_object('k', 'cotiza', 'svcId', $4::text, 'svc', '{"es":"Mudanza","en":"Move"}'::jsonb), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo, it])).id;
       await q(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', 1, 50000, 50000, now() + interval '1 day', 'sent')`, [op, b]);
       const A = await tarjeta(yo), B = await tarjeta(yo);
       await quitar(A); await seNiega('mudanza', A, () => EN.aceptarPrecio(yo, num, 1, A, null, clave));

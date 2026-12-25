@@ -106,7 +106,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
   for (const id of cobros) await A.cerrarAlertaSola("hold_stuck", `cobrar:${id}`, hecho).catch(() => undefined);
   const o = aviso as Op, plan = muertoEra === "deposit" && o.kind === "hold";
   if (plan) { await (await import("./layaway")).activarPlan(o.id, { usuario: userId }); return { ok: true, monto: total }; } // el abono se cobra ya y el plan empieza (avisa a los dos)
-  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: o.num, dice: { es: `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice: { es: `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
   return { ok: true, monto: total };
 }
 
