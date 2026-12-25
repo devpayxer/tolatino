@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { estadoDeKind } from "./estados";
 import { PERMISO_ETIQ } from "./catalogo-sub-comun";
-import { PLAZO_SQL, SIN_FECHA_SQL } from "./licencias-comun";
+import { CLASE_INSPECCION, esInspeccion, KIND_SIN_PROGRAMA, PLAZO_SQL, SIN_FECHA_SQL } from "./licencias-comun";
 
 /* CA-7a, porción P (P5 · docs/diseno/plan/ca7a.md) · Qué permisos piden los servicios y las subcategorías de UN negocio, en SU estado, y cómo está cada uno. Lo lee «Tus
    licencias» (panel) y los sugeridos. Si sale o no un servicio lo sigue decidiendo la base (articulo_permitido y permiso_vigente, 0532 y 0533): aquí solo se cuenta el porqué.
@@ -15,6 +15,9 @@ export type EstadoPermiso = "falta" | "revision" | "verificada" | "vencida" | "s
 export type LicOpcion = { kind: string; t: Bi; label: string; estado: string | null /* de otro estado que el suyo */; local: boolean /* 0690 · la da una autoridad local: se pide quién la dio y vale solo en ese estado */ };
 export type PermisoNeg = {
   clase: string; t: Bi; estado: EstadoPermiso;
+  etiqueta?: true;                         // 0792 · no se cumple con un número: es la etiqueta de inspector que el negocio declara y el equipo verifica
+  sinPrograma?: true;                      // 0792 · su estado no tiene programa de inspección: no se pide nada
+  sinComprobar?: true;                     // 0792 · su estado no tiene fila propia: todavía no se comprobó si la pide, y mientras se pide igual
   solicitudes: boolean;                    // H-2 · no oculta nada: sin él, el negocio no recibe solicitudes de ese trabajo (solicitud_admitida, 0757)
   para: Bi[]; ocultos: number;            // sus servicios que lo piden (nombres, hasta 6) y cuántos no salen hoy por esto
   podria: Bi[];                            // los sugeridos de sus subcategorías que lo piden y todavía no ofrece
@@ -106,15 +109,16 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
   const orden: EstadoPermiso[] = ["verificada", "revision", "sin_fecha", "vencida", "no"];
   const mejor = (kinds: readonly string[], st: string | null) => L.filter((x) => kinds.includes(x.kind) && (st === null || x.st === st)).sort((p, q) => orden.indexOf(estadoLic(p)) - orden.indexOf(estadoLic(q)))[0] ?? null;
   const permisos = clases.map((clase): PermisoNeg => {
+    if (clase === CLASE_INSPECCION && R.some((r) => r.clase === clase && r.scope === b.st && r.kind === KIND_SIN_PROGRAMA)) vig.add(clase); // no se pide: tampoco a quien todavía no la ofrece
     const scope = suyo.has(clase) ? b.st : "US", mias = R.filter((r) => r.clase === clase && r.scope === scope), lic = mejor(mias.map((r) => r.kind), scope === "US" && !mias.some((r) => r.local) ? null : b.st);
     const deEsta = I.filter((x) => x.clase === clase), nombres = (z: Bi[]) => z.filter((n, i) => z.findIndex((m) => m.es === n.es) === i).slice(0, 6);
     const op = (r: (typeof R)[number], estado: string | null): LicOpcion => ({ kind: r.kind, t: r.t, label: r.label, estado, local: r.local });
     const otros = [...new Set(R.filter((r) => r.clase === clase && r.scope !== "US" && r.scope !== b.st).map((r) => r.scope))];
     return {
-      clase, t: permisoNombre(clase), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
+      clase, t: permisoNombre(clase), ...(clase === CLASE_INSPECCION ? { etiqueta: true as const, ...(mias.some((r) => r.kind === KIND_SIN_PROGRAMA) ? { sinPrograma: true as const } : {}), ...(suyo.has(clase) ? {} : { sinComprobar: true as const }) } : {}), estado: !mias.length ? "sin_regla" : vig.has(clase) ? "verificada" : lic ? (estadoLic(lic) === "verificada" ? "revision" : estadoLic(lic)) : "falta",
       solicitudes: sol.has(clase), para: sol.has(clase) ? [RECIBIR] : nombres(deEsta.map((x) => x.name)), ocultos: new Set(deEsta.filter((x) => !x.sale).map((x) => x.id)).size, podria: nombres(S.filter((x) => x.clase === clase && (x.tpl === null || !S.some((y) => y.tpl === null && y.clase === clase))).map((x) => x.name)),
-      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo, recomprobar: lic.recomprobar } : null, opciones: mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
-      fuera: (sol.has(clase) ? [] : otros).map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
+      lic: lic ? { id: lic.id, numero: lic.numero, vence: lic.vence, motivo: lic.motivo, label: lic.label, t: lic.t, plazo: lic.plazo, recomprobar: lic.recomprobar } : null, opciones: clase === CLASE_INSPECCION ? [] : mias.map((r) => op(r, null)), guia: GUIA.filter((g) => g.clase === clase).map((g) => ({ quien: g.quien, url: g.url }))[0] ?? null,
+      fuera: (sol.has(clase) || clase === CLASE_INSPECCION ? [] : otros).map((estado) => { const rs = R.filter((r) => r.clase === clase && r.scope === estado), l = mejor(rs.map((r) => r.kind), estado); return { estado, t: rs[0]!.t, opciones: rs.map((r) => op(r, estado)), lic: l ? { id: l.id, estado: estadoLic(l) } : null }; }),
     };
   });
   return { st: b.st, permisos, sinPermiso, revision, pide: Object.fromEntries(S.filter((x) => x.tpl && !vig.has(x.clase)).map((x) => [x.tpl!, permisoNombre(x.clase)])) };
@@ -124,7 +128,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
    piden sus servicios o subcategorías. El estado sale de la regla: nulo = el del negocio (o la federal). Lo llama licenciaAgregar dentro de su transacción. */
 export async function licenciaAdmitida(c: Q, negocio: string, cat: string, kind: string): Promise<{ estado: string | null } | null> { // si la da una autoridad local, licenciaAgregar pide además quién la dio (0690)
   const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2) as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
-  if (!k || k.alcohol) return null;
+  if (!k || k.alcohol || esInspeccion(kind)) return null;
   const P = await permisosDe(negocio, c);
   for (const p of P.permisos) {
     if (p.opciones.some((o) => o.kind === kind)) return { estado: null };

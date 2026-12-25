@@ -56,6 +56,8 @@ Solo cuenta la licencia que To’Latino encuentra en el registro oficial. Lo que
 **¿La fecha que escribo cuenta enseguida?** No. Es lo que dices tú; cuenta cuando el equipo la comprueba. Si no la escribes, el equipo igual la busca.
 **¿Los permisos cambian según el estado?** Sí: se pide lo de tu estado. Si todavía no podemos comprobar ese permiso allí, la pantalla lo dice.
 **¿Quién ve el número?** Tú y quien tenga «Tu página» en tu equipo, y el equipo de To’Latino que la revisa.
+**¿Y la inspección del estado de Auto?** No lleva número: la permite la etiqueta **Inspector autorizado por el estado**. La declaras en **Tus licencias**, el equipo la comprueba y tu inspección sale sola. Si el equipo no te encontró en el registro (**No aparece**), corrige lo que haga falta y toca **Declararlo otra vez**: vuelve a su lista. Cuenta como inspección el servicio que la incluye, por su nombre o por una de sus opciones; los arreglos para pasarla, no. La etiqueta se vuelve a comprobar a los 12 meses: te avisamos antes. Si tu estado no tiene programa, no se pide.
+**Mi panel dice «Todavía no comprobamos las reglas de tu estado». ¿Qué hago?** Mientras lo comprobamos, la inspección pide la etiqueta igual. Si tu estado no tiene inspección ni emisiones, escríbenos por **Ayuda y Soporte**: al comprobarlo, tu servicio sale sin pedirte nada.
 **¿Puedo quitar una licencia?** Sí, si no es la única de tu categoría. Lo que la pide deja de salir.
 
 ## English
@@ -114,4 +116,6 @@ Only the license To’Latino finds in the official registry counts. What needs a
 **Does the date I type count right away?** No. It is what you say; it counts once the team checks it. If you don’t enter it, the team still looks it up.
 **Do permits change by state?** Yes: your state’s requirements apply. If we can’t check that permit there yet, the screen says so.
 **Who sees the number?** You and whoever has “Your page” on your team, and the To’Latino team that reviews it.
+**What about the Auto state inspection?** It has no number: the **State-authorized inspector** label allows it. You declare it in **Your licenses**, the team checks it and your inspection shows on its own. If the team didn't find you in the registry (**Not found**), fix what's needed and tap **Declare it again**: it goes back to their list. A service that includes it counts as an inspection, by its name or by one of its options; repairs to pass it don't. The label is checked again after 12 months: we let you know before. If your state has no program, it is not needed.
+**My panel says “We haven't checked your state's rules yet”. What do I do?** While we check, the inspection still asks for the label. If your state has no inspection or emissions program, write to us from **Help and Support**: once we check it, your service shows without asking you for anything.
 **Can I remove a license?** Yes, unless it is the only one in your category. What needs it stops showing.

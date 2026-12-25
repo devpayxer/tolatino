@@ -47,7 +47,7 @@ const casos = [
   [M70, 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo())) with check', 'create policy acceso on admin_messages to tolatino_app using ((select acceso_ve_todo()) or user_id = (select acceso_usuario())) with check'],
   [M70, 'create policy acceso on phone_messages to tolatino_app using ((select acceso_ve_todo())) with check ((select acceso_ve_todo()));', 'create policy acceso on phone_messages to tolatino_app using (acceso_ve_todo()) with check (acceso_ve_todo());'],
   [M70, 'alter table delivery_messages force row level security;\n', ''],
-  [M70, "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
+  ['packages/db/migrations/1046_vivienda_justa_revision.sql', "  perform acceso_exigir_ve_todo('soporte_purgar_casos'); -- la purga de la cuenta o la retención (sistema), o el equipo\n", ''],
   [M70, 'alter function chat_messages_vivo() security definer set search_path = public, pg_temp;\n', ''],
   [J, '"chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"', '"zz_chat_messages": { "clase": "mensajes", "politica": "chat_mensaje"'],
   [J, '"support_messages": { "clase": "mensajes", "politica": "soporte_mensaje"', '"support_messages": { "clase": "mensajes", "politica": "compa_mensaje"'],

@@ -17,7 +17,7 @@ import { ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import type { Retenida } from "@/lib/retencion-decidir";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { avisar, avisarNegocio } from "@/lib/avisos";
-import { diaReal, LIC_CAMBIO, LIC_MOTIVO, LIC_PIDE_FECHA, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
+import { diaReal, esInspeccion, LIC_CAMBIO, LIC_MOTIVO, LIC_PIDE_FECHA, LIC_SIN_FECHA, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
 import { uuidONulo } from "@/lib/llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import type { Reporto } from "@/lib/reporte-resultado";
@@ -618,13 +618,15 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
-    if (q.queue !== "lic") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    if (q.queue !== "lic" || q.subject_kind !== "license") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const l = (await c.query<{ status: string; kind: string; titulo: string; ti: { es: string; en: string }; nombre: string; alcohol: boolean; local: boolean; dio: string | null; visto: string; pasada: boolean; lejos: boolean; vencida: boolean; sin_fecha: boolean; no_vence: boolean; dicha: string | null; tope: string; pasa_tope: boolean }>(
       `select l.status, l.kind, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, coalesce($2::date > ${RECOMPROBAR_TOPE_SQL("l")}, false) as pasa_tope, l.expires_on is null as sin_fecha, k.no_vence, l.fecha_dicha::text as dicha, coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es' as titulo, coalesce(nullif(l.title, '{}'::jsonb), k.title) as ti, b.name as nombre, coalesce(l.expires_on < fecha_en_ciudad(l.city_id, now()), false) as vencida,
               coalesce($2::date < fecha_en_ciudad(l.city_id, now()), false) as pasada, coalesce($2::date > fecha_en_ciudad(l.city_id, now()) + 3660, false) as lejos, k.local_issuer as local, l.issued_by as dio, ${VISTO_LIC_SQL("l")} as visto, k.alcohol from licenses l join license_kinds k on k.key = l.kind join businesses b on b.id = l.business_id where l.id = $1::bigint for update of l`, [q.subject_id, vence])).rows[0];
     if (!l || l.status === "withdrawn") return E2("El negocio retiró esa licencia.", "The business withdrew that license.");
     // 9al-7 · Una licencia de licor (pa_plcb*) NO se decide aquí: se verifica con dos personas contra el registro del PLCB (acciones-alcohol.ts).
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en dos pasos, con otra persona del equipo, desde su detalle.", "It’s a liquor license: it’s verified in two steps, with another team member, from its detail.");
+    // 0792 · La etiqueta de inspector se verifica con especialidadVerificar (motivo y auditoría); aquí solo se dice que no aparece.
+    if (esInspeccion(l.kind) && accion !== "not_found") return E2("Sale de la etiqueta de inspector: se verifica o se quita en la ficha del negocio, en «Lo que declara».", "It comes from the inspector label: verify it or remove it on the business profile, under “What it declares”.");
     if (x?.visto !== l.visto) return E2(LIC_CAMBIO.es, LIC_CAMBIO.en); // se decide sobre lo que se miró, no sobre lo que el negocio puso después
     if (l.local && accion === "valid") m = "Comprobada con quien la dio"; // 0690 · no hay un registro único
     if (sinVence && l.pasa_tope) return E2(LIC_TOPE.es, LIC_TOPE.en);
@@ -635,6 +637,8 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
     if (accion === "valid" && !l.no_vence && !vence && l.sin_fecha) return E2(LIC_PIDE_FECHA.es, LIC_PIDE_FECHA.en); // 1235 · la base también lo exige
     if (l.pasada) return E2("Esa fecha ya pasó: márcala vencida.", "That date has passed: mark it expired.");
     if (l.lejos) return E2("Revisa el año: la fecha queda demasiado lejos.", "Check the year: the date is too far away.");
+    // 0792 · Al volver a comprobarla no aparece: se quita también la etiqueta (la base la deja en revisión, y aquí queda como no encontrada).
+    if (esInspeccion(l.kind) && q.business_id) await (await import("@/lib/licencias")).quitarInspector(c, q.business_id);
     await c.query(
       `update licenses set status = $2, status_reason = $3, biz_reason = $5, expires_on = case when $2 = 'valid' then coalesce($6::date, expires_on) else expires_on end, fecha_dicha = case when $2 = 'valid' then null else fecha_dicha end, checked_at = now(), checked_by = $4, updated_at = now(),
               verified_at = case when $2 = 'valid' then now() else verified_at end, verified_by = case when $2 = 'valid' then $4 else verified_by end,
@@ -654,6 +658,26 @@ export async function decidirLicencia(id: string, accion: "valid" | "expired" | 
   // El negocio lo sabe en cuanto se decide (una revisión que queda igual no avisa).
   const av = avisa as { negocio: string; nombre: string; titulo: { es: string; en: string }; licencia: string; local: boolean } | null;
   if (av) await avisarNegocio(av.negocio, accion !== "valid" ? "biz_licencia_no" : av.local ? "biz_licencia_ok_local" : "biz_licencia_ok", { negocio: av.nombre, licencia: av.titulo, ...(razon ? { motivo: motivoLic(razon, av.local)! } : {}) }, { href: `/panel/${av.negocio}/pagina/lic`, ref: ["license", av.licencia] });
+  listo();
+  return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
+}
+
+/* 0792 · El taller que ofrece la inspección del estado sin haberla declarado: alguien del equipo ya le escribió. Solo cierra el caso (no vuelve solo): nada sale ni se verifica aquí. */
+export async function inspeccionAvisada(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const m = motivoOk(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const r = await tx(async (c) => {
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "lic" || q.subject_kind !== "business") return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    await cerrar(c, q, s, "avisado", m);
+    await auditar(c, { actor: s.id, action: "inspeccion.avisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { caso: "ofrece la inspección del estado sin declararla" }, after: { caso: "se le escribió; sigue sin salir" }, reason: m });
+    return "ok";
+  });
+  if (r !== "ok") return no(r);
   listo();
   return { ok: true, mensaje: E2("Listo. Quedó en la auditoría.", "Done. It's in the audit log.") };
 }

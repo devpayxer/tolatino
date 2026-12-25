@@ -78,6 +78,8 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
     const st = (await m.intento(f.pi))?.estado;
     if (!st) return espera; // sin saber cómo está, no se da por retenido
     if (st === "canceled" || (f.st === "accion" && (st === "requires_payment_method" || st === "failed"))) { await cerrar(f.id, st === "canceled" ? "soltado" : "no", f.pi); f = { ...f, st: "soltado" }; }
+    // 24 dic · Su llave ya se gastó (cobros › soltarSuelta: se mandó soltar) y el banco la sigue teniendo: se suelta antes de retener de nuevo. Nunca se reusa ni quedan dos.
+    else if ((await db().query(`select 1 from payment_actions where pi = $1 and status = 'soltada'`, [f.pi])).rowCount) { if (!(await m.soltar(f.pi, { monto: f.monto, persona: f.uid }))) return espera; await cerrar(f.id, "soltado", f.pi); f = { ...f, st: "soltado" }; }
     // Retenido por otro monto (o para la cuenta del dueño anterior) y sin compra que lo use: se suelta antes de retener el nuevo.
     else if (f.monto !== x.centavos || (f.destino && f.destino !== (x.destino ?? null))) { if (!(await m.soltar(f.pi, { monto: f.monto, persona: f.uid }))) return espera; await cerrar(f.id, "soltado", f.pi); f = { ...f, st: "soltado" }; }
   }
