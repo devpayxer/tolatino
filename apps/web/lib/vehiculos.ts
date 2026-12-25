@@ -81,6 +81,11 @@ export async function mio(userId: string, id: string): Promise<Vehiculo | null> 
   return (await db().query<Vehiculo>(`select ${COLS} from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId])).rows[0] ?? null;
 }
 
+/* 24 dic · La visita que vuelve sin cargo lleva el mismo vehículo de la cita original, solo si sigue siendo de esta persona. Dentro de la transacción de quien la guarda. */
+export async function mismoVehiculo(c: Pick<PoolClient, "query">, userId: string, de: string, a: string) {
+  await c.query(`update operations o set vehicle_id = v.id from operations x join user_vehicles v on v.id = x.vehicle_id where o.id = $1::bigint and o.user_id = $3 and x.id = $2::bigint and v.user_id = $3 and v.removed_at is null`, [a, de, userId]);
+}
+
 /* Agregar: queda como predeterminado. Con millaje, su primera lectura del odómetro. */
 export async function agregar(userId: string, p: VehiculoIn): Promise<ResVeh> {
   const V = validarVehiculo(p);

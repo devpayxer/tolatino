@@ -15,7 +15,7 @@ const casos = [
   [SQ, '«Sin cargo de visita»', '«Visita gratis»', 'el negocio leería'],
   [FI, 'visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es)', 'visitaCero({ gratis: s0.gratis, siNo: siNoDe(s, total) }, es)', 'la ficha no dice el depósito'],
   [FI, 'depositoVer(op, s, 0, auto ? null : casa)', 'op.pol.dep', 'la lista de servicios'],
-  [VI, 'gratis: !warr && op.servicios.some((x) => x.id === svcId && x.gratis), dep,', 'gratis: s.gratis, dep,', 'la reserva no dice'],
+  [VI, 'gratis: op.servicios.some((x) => x.id === svcId && x.gratis), dep,', 'gratis: s.gratis, dep,', 'la reserva no dice'],
   [SQ, 'd.diag.dep = op && v ? depositoDe(op.pol, v, 0,', 'd.diag.dep = op && v ? op.pol.dep : depositoDe(op!.pol, v!, 0,', 'no sale de la cuenta que lo cobra'],
   [SO, 'dep: d.diag.dep, siNo: d.diag.alt', 'siNo: d.diag.alt', 'la respuesta del presupuesto no dice'],
   [DB, 'case when x.deposito > 0 then x.dep else 0 end as dep', '0 as dep', 'la cita no dice el depósito'],

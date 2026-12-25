@@ -31,7 +31,7 @@ export function dineroDeLaSilla({ readFileSync, existsSync, falla, sinComent }) 
   pide(t, CT, "const deOtra = (x: FilaCita): string | null => (x.silla && !x.silla.mia ? x.silla.nombre : null);", "de quién es, según el servidor");
   pide(t, CT, "...notaSilla(c, x),", "el detalle dice quién tiene el depósito");
   for (const l of t.split("\n")) if (/deposit stays with you/.test(l) && !/deOtra\(x\) \? /.test(l)) falla(G, CT, 0, "«se queda contigo» solo sale si el depósito es de quien lee");
-  if ((t.match(/ya está pagado\)/g) ?? []).length !== 3) falla(G, CT, 0, "«el depósito ya está pagado» pasa por depPagado (fuera de Auto y Hogar, que no rentan sillas)");
+  if ((t.match(/ya está pagado\)/g) ?? []).length !== 1) falla(G, CT, 0, "«el depósito ya está pagado» pasa por depPagado, en todos los rubros");
   // (4)
   const a = de(DI, "avisarDeCita");
   pide(a, DI, '${OPERACION_DELICADA("o")} as neutro, ${EN_SILLA("o", "m")} as silla', "el aviso de una disputa pregunta de quién es el dinero y si es delicado, con las reglas de la casa");
