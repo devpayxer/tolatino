@@ -65,6 +65,9 @@ const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount
       console.log(`${k} · Lo demás`);
       const c = nueva(k); disputa(c, 'lost', 2000); await manda(k, c); await aprueba(c); es(trabajo(c), 'held|15600|15600', 'devuelto en parte ($20): cuentan los $30 que quedan');
       const d = nueva(k); sql(`update payments set refunded_cents = 2000, status = 'partially_refunded' where kind = 'deposit' and operation_id = ${deOp(d)}`); disputa(d, 'lost', 3000); es(base(d, 'cita_deposito'), 0, '$20 devueltos y $30 del banco: no queda nada');
+      const d2 = nueva(k); sql(`update payments set refunded_cents = amount_cents, status = 'refunded' where kind = 'deposit' and operation_id = ${deOp(d2)}`); disputa(d2, 'lost');
+      sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated) select id, user_id, business_id, city_id, 'deposit', 2, 'card', 'pi_sim_cn2_' || id, 2000, 2000, 0, 'captured', 'visa', '4242', now(), now(), true from operations where number = '${d2}'`);
+      es(base(d2, 'cita_deposito'), 2000, 'dos depósitos y uno perdido: el otro sigue contando');
       const e = nueva(k); await manda(k, e); await aprueba(e); await paso(k, e, 'listo', 'entregado'); disputa(e, 'lost'); es(base(e, 'cita_deposito') + '|' + base(e, 'cita_en_persona'), '5000|0', 'perdida después de terminar: no se toca');
       ok(!(await lee(Ana, k, e)).includes(FRASE), 'ni se dice que cambió el total');
       const f = nueva(k); disputa(f, 'lost'); await manda(k, f); bien(await accion(Ana.p, DECIDIR, [f, [], pm]), 'no aprobar'); await paso(k, f, 'entregado');
