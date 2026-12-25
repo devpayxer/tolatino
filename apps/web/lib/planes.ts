@@ -1795,7 +1795,11 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
     for (const v of V) if (v.viva) proximas.push({ fecha: v.fecha, cita: v.cita, m: v.m, repone: v.repone });
     // HOG-7 · en pausa de un mes vuelve en su próxima visita, no en la que se acaba de quitar. HGR-32 · En pausa por la tarjeta no hay visitas: solo la que ya esté puesta.
     let f = p.st === "paused" && !p.pausaMes ? null : p.next;
-    for (let k = 0; f && k < 5; k++) { if (!V.some((v) => v.fecha === f)) proximas.push({ fecha: f, cita: null }); f = siguienteVisita(f, p.dow, p.nth, p.meses); }
+    // KG + JP · Con registro por mes, el mes que ya tiene su visita (aunque se haya movido de día, o ya se dio) no pone además la fecha del calendario.
+    const con = new Set((await db().query<{ mes: string }>(
+      `select left(m.month::text, 7) as mes from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id where o.number = $1 and exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number
+          and plan_mes_de_visita(v.details, v.scheduled_at, $2) = m.month and plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone $2)::date, (now() at time zone $2)::date) <> 'fuera')`, [numero, p.tz])).rows.map((r) => r.mes));
+    for (let k = 0; f && k < 5; k++) { if (!con.has(f.slice(0, 7)) && !V.some((v) => v.fecha === f)) proximas.push({ fecha: f, cita: null }); f = siguienteVisita(f, p.dow, p.nth, p.meses); }
     proximas.sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.m ?? 0) - (b.m ?? 0))).splice(4);
   }
   const cobros = (await qAcceso<{ seq: number; monto: number; at: string; devuelto: number }>({ usuario: userId }, `select seq, amount_cents as monto, captured_at::text as at, refunded_cents as devuelto from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded', 'refunded') order by seq desc limit 12`, [numero])).rows;
