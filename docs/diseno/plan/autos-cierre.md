@@ -42,7 +42,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-16 | La cotización de un carro servía para otro | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115 y C-4841, computadora EN. Resto: «Cambiar» deja elegir otro carro y se guarda el cotizado |
 | AUT-17 | Cotización vencida sin respuestas no avisaba | Hecho | 9df37e5e3 | sin prueba propia en Auto (hogar-hasta-3 lo cubre en Hogar) | A1 | sí · Q-2107, Z-2108 y Q-2109, teléfono ES |
 | AUT-18 | Urgencia de medianoche terminaba antes de lo prometido | Hecho | 4c0d1d997 | urgencia-otra | citas + Belleza | sí · E-2121 y C-4856, teléfono ES: promete 12:14 AM. Resto: la franja del panel acaba 11:59 PM |
-| AUT-19 | El taller no puede marcar que no trajo el carro | Hecho: «No llegó» en el taller, con pregunta, plazo para «Sí fui», «Me equivoqué» y el depósito detenido | | taller-no-llego, cita-silencio, guardián noLlegoSeContesta | A2 | falta verlo en pantalla |
+| AUT-19 | El taller no puede marcar que no trajo el carro | Hecho: «No llegó» en el taller, con pregunta, plazo para «Sí fui», «Me equivoqué» y el depósito detenido | 0c34d0815 | taller-no-llego, cita-silencio, guardián noLlegoSeContesta | A2 | sí · panel y cliente, teléfono y computadora ES (25 dic) |
 | AUT-35 | Estimado sin contestar: la cita decía TOTAL $0 | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4831 y C-4833, teléfono ES y computadora EN |
 | AUT-36 | Seguridad · S-107 | Hecho | 2fe7e7df0 | cotizado-vale y su guardián | A1 | sí · C-4835 y C-4852, teléfono ES y computadora EN |
 | AUT-37 | «No había nadie» se quedaba el depósito de un toque | Hecho | 78421d871 | no-pude-entrar-ui, guardián noLlegoSeContesta | A1 | sí · C-4838 y C-4839, teléfono ES |
