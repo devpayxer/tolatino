@@ -65,6 +65,7 @@ const casos = [
   [L + 'pedidos.ts', 'cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null', 'noEntrega: null', 'no sale del servidor'],
   [L + 'pedidos.ts', 'dinero: "" }, noEntrega: null', 'dinero: "" }', 'no sale del servidor'],
   [L + 'pedidos.ts', 'cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, ', '', 'no sale del servidor'],
+  ['apps/web/app/panel/acciones-pedidos.ts', 'cobro: conCobros || r.cobro === "efectivo" ? r.cobro : "nodicho"', 'cobro: r.cobro', 'no le cuenta a quien no lleva Cobros'],
   ['apps/web/app/panel/acciones-pedidos.ts', 'if (r.soltada && !conCobros) return { ok: true };', '', 'no le cuenta a quien no lleva Cobros'],
   [PP, 'if (!x.cxNeg.dinero) { out.push(', 'if (false) { out.push(', 'ni que no se devolvió nada'],
   [L + 'pedidos.ts', 'tl: x.tl.filter((e) => !e.cobro), pago:', 'pago:', 'no sale del servidor'],
