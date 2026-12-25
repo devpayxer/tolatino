@@ -25,3 +25,8 @@ export function cuentaTxt(es: boolean, q: CuentaCita | null): string {
   return q.despues ? E2(`En la app se cobraron ${dinero(q.cobrado)}. ${p} Después de terminar volvieron ${dinero(q.devuelto)} a la tarjeta: eso no cambia lo que se paga en persona.`, `${dinero(q.cobrado)} was charged in the app. ${p} After it was finished, ${dinero(q.devuelto)} went back to the card: that does not change what is paid in person.`)
     : E2(`En la app se cobraron ${dinero(q.cobrado)} y volvieron ${dinero(q.devuelto)} a la tarjeta. ${p}`, `${dinero(q.cobrado)} was charged in the app and ${dinero(q.devuelto)} went back to the card. ${p}`);
 }
+/* 25 dic (Autos) · El taller cobra con tarjeta y este servicio lleva estimado: al responderlo, lo que falta se retiene en la tarjeta y se cobra al terminar (lib/estimados.ts). Hasta entonces la
+   cita lo dice así, en los dos lados, y no «en el local». Si se termina sin que el cliente respondiera uno, no hay retención y se paga en persona. `paso`: terminado sin estimado ya es en persona. */
+type EstMin = { conEst: boolean; estimado: unknown; extras: unknown[]; dinero: { tarjeta: boolean } };
+export const pagaAlResponder = (rubro: string | null | undefined, est: EstMin | null | undefined, paso: string | null | undefined): boolean =>
+  rubro === "auto" && !!est && est.conEst && est.dinero.tarjeta && !est.estimado && !est.extras.length && !["work", "xtra", "ready", "done"].includes(paso ?? "");

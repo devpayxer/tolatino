@@ -22,6 +22,8 @@ Mientras tu carro está en el taller, ves cada paso con su hora y no tienes que 
 | Caso | Qué pasa |
 |---|---|
 | El estimado lleva 24 horas sin respuesta | Otro aviso con la hora límite. Si pasa y nadie contestó, cuenta como que no se hace ningún arreglo: se paga el diagnóstico y el carro queda listo para recoger. |
+| Tu cita, antes del estimado, en un taller que cobra con tarjeta | Dice «Al responder el estimado»: lo que falte se retiene en tu tarjeta y se cobra al terminar. Si no llegas a responder uno, lo pagas en el local. El panel del taller dice lo mismo. |
+| El taller no cobra con tarjeta, o el servicio tiene precio cerrado | Tu cita dice que pagas en el local. |
 | El taller no pone millaje | Recibe el carro igual; no se anota nada. |
 | El millaje es menor al que ya tenía el carro | Se anota la lectura; el millaje del carro del cliente no baja. El taller no ve si fue menor. |
 | El millaje no es un número válido | No se recibe el carro y dice «El millaje no es válido.» |
@@ -60,6 +62,8 @@ While your car is at the shop you see each step with its time.
 | Case | What happens |
 |---|---|
 | The estimate has had no answer for 24 hours | Another notice with the deadline. If it passes with no answer, it counts as no repair: the diagnosis is paid and the car is ready for pickup. |
+| Your booking, before the estimate, at a shop that takes cards in the app | It says “When you answer the estimate”: what is left is held on your card and charged when they finish. If you do not get to answer one, you pay at the shop. The shop's dashboard says the same. |
+| The shop does not take cards in the app, or the service has a fixed price | Your booking says you pay at the shop. |
 | The shop leaves the mileage blank | The car is received anyway; nothing is recorded. |
 | The mileage is lower than the car's current one | The reading is recorded; the customer's car mileage does not go down. The shop cannot see that it was lower. |
 | The mileage is not a valid number | The car is not received: “The mileage is not valid.” |
