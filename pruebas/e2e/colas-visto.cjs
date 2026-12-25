@@ -32,7 +32,7 @@ const CAMBIO = /cambió mientras la mirabas/, AMPLIO = /amplió su solicitud/;
       return { num, op, pi, pid, h, q: uno(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', '${h}', '${BIZ}', 'hzl') returning id`) };
     };
     const real = (x) => Number(sql(`select refunded_cents from sim_intents where id = '${x.pi}'`)), est = (x) => sql(`select h.status || '|' || h.amount_cents || '|' || (h.widened_at is not null) || '|' || h.refunded_cents || '|' || q.status from help_requests h join queue_items q on q.id = ${x.q} where h.id = ${x.h}`);
-    const amplia = (x) => AY.pedirAyudaCita(ANA.id, x.num, { reason: 'cobro', wants: 'dev', body: 'Revisé otra vez y me cobraron veinte de más.', amount: '20' });
+    const amplia = (x) => AY.pedirAyudaCita(ANA.id, x.num, { reason: 'otro', wants: 'dev', body: 'Revisé otra vez y me cobraron veinte de más.', amount: '20' });
     const mira = async (x) => (await COL.caso(staff, x.q)).ayuda.visto, decide = (x, v, m = '5.00', A = ACO) => A.decidirSop(x.q, 'Tienes razón: te lo devolvemos.', m, id(), null, null, v);
 
     console.log('1 · La amplía con el caso abierto delante');
@@ -53,10 +53,11 @@ const CAMBIO = /cambió mientras la mirabas/, AMPLIO = /amplió su solicitud/;
 
     console.log('4 · A la vez');
     const malas = []; let ganaE = 0, ganaP = 0;
-    for (let i = 0; i < 24; i++) { x = nace(); v = await mira(x); const F = [() => amplia(x), () => new Promise((z) => setTimeout(z, (i % 6) * 4)).then(() => decide(x, v))]; if (i % 2) F.reverse();
+    for (let i = 0; i < 24; i++) { x = nace(); v = await mira(x); const F = [() => new Promise((z) => setTimeout(z, i * 6)).then(() => amplia(x)), () => decide(x, v)]; if (i % 2) F.reverse();
       const R = await Promise.all(F.map((f) => f().catch((e) => ({ error: `${e.code} ${e.message}` })))), [p, e] = i % 2 ? R.reverse() : R, [st, , amp, dev, cola] = est(x).split('|');
       if (e.ok) ganaE++; else ganaP++;
       if (p.error || e.error || (e.ok ? !(real(x) === 500 && dev === '500' && cola === 'decided') : !(cola === 'open' && st !== 'resolved' && (CAMBIO.test(e.mensaje) ? real(x) === 0 : AMPLIO.test(e.mensaje) && real(x) === 500))) || (amp === 'true' && st === 'resolved')) malas.push([p, e, est(x), real(x)]); }
+    ok(ganaP > 0 && ganaE > 0, `ganan las dos alguna vez (equipo ${ganaE}, persona ${ganaP}): la carrera es de verdad`);
     ok(!malas.length, `24 veces: nunca se resuelve lo que nadie miró, y ninguna se traba (ganó el equipo ${ganaE}, la persona ${ganaP})`, malas.slice(0, 2));
     // Quien termina una devolución toma la solicitud primero y después el cobro: aquí no se espera por ella con el cobro en la mano.
     { x = nace(); v = await mira(x); const { db } = app('lib/db'), c = await db().connect(); let p = null;

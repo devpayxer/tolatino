@@ -14,7 +14,9 @@ const casos = [
   [V, 'typeof x.visto === "string" && x.visto === h.visto', '(x.visto == null || x.visto === h.visto)', 'algo que no se miró'], // una pantalla vieja decidiría a ciegas
   [V, '${h}.updated_at)::text`', '${h}.created_at)::text`', 'es su updated_at'],
   [AC, '(3) El cierre del caso con lo que de verdad salió.\n  return V.sinTrabarse(() => tx(', '(3) El cierre del caso con lo que de verdad salió.\n  return (0, V.nada)(() => tx(', 'se cruza con otro camino'],
-  [UI, 'if (err) alDia.refresh(); onBack();', 'onBack();', 'deja el caso como se abrió'],
+  [UI, 'if (err) refrescar(alDia); onBack();', 'onBack();', 'deja el caso como se abrió'],
+  ['apps/web/lib/cobros.ts', 'await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); })', 'await guardar()', 'cerrarDevolucionPago no se repite'],
+  [AY, 'await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); })', 'await guardar()', 'pedirAyudaCita no se repite'],
   [V, '${r}.said_photo, ', '', 'no mira said_photo'],
   [AY, 'closed_by = null, updated_at = now()\n       from operations o', 'closed_by = null\n       from operations o', 'sin mover su updated_at'],
   [CO, '${VISTO_AYUDA_SQL("h")} as visto', "'' as visto", 'la ficha de la ayuda'],

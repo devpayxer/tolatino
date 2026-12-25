@@ -141,7 +141,7 @@ function HojaMotivo({ c: c0, onBack, onDone, desk, objeto }: DatosHoja) {
         reason={motivo} onReason={(e: { target: { value: string } } | string) => setMotivo(typeof e === "string" ? e : e.target.value)}
         autoFocus={!c.plantillas?.length} cta={pend ? E2("Guardando…", "Saving…") : c.cta ?? E2("Confirmar", "Confirm")} danger={c.peligro} disabled={falta || pend}
         onConfirm={() => { if (falta || pend) return; start(async () => { setErr(null); const r = await conRedAdm(() => c.hacer(motivo.trim(), elegido, valor, valor2, otra ? otro : null), E2("", "x") === "x"); if (!r.ok) setErr(r.mensaje); else onDone(r); }); }}
-        onBack={() => { if (err) alDia.refresh(); onBack(); }} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
+        onBack={() => { if (err) refrescar(alDia); onBack(); }} eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />
       {err ? <div role="alert" ref={verAviso}><A.AdminNote tone="bad">{err}</A.AdminNote></div> : null}
     </div>
   );
