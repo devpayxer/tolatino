@@ -23,6 +23,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 - **Cancelar el plan:** antes de confirmar ves qué pasa con tu dinero. Lo pagado que no se va a dar vuelve entero a tu tarjeta; las visitas sin pagar se quitan sin cobro; una visita ya dada se cobra; la que es en pocas horas o ya empezó sigue en pie.
 - **Si el negocio no va o cancela:** la visita se repone sin costo. Si no se puede reponer: pagada, te devolvemos ese mes entero; sin pagar, no se cobra.
 - **Planes de meses fijos** (como el Plan de confort): se cobran cada mes, aunque ese mes no tenga visita; la visita no se salta ni se pausa, se cambia de día (hasta 60 días después de su fecha original) y los cobros no cambian. Si cancelas, vuelve entero cada cobro hecho después de tu última visita dada; ves el monto exacto antes de confirmar.
+- **Desde la visita cancelada**: si otra la repone, un botón te lleva a ella; si lo pagado pasó a otro mes, se devolvió o lo revisa el equipo, te lleva a tu plan. Nunca te manda a reservar y pagar aparte. **Ayuda con la visita** está siempre ahí.
 
 ### Para el negocio
 - En Hoy, «Tus planes»: cada cliente con su próxima visita, el precio, cuántos cobros lleva y, en los planes con visita cada mes, cuándo se le cobra el próximo (o por qué hoy no hay cobro). La visita que ya marcaste hecha deja de salir como próxima. Las visitas entran a Hoy el día
@@ -126,6 +127,7 @@ conditioning in April), charged every month to your card.
 - **Cancelling the plan:** before you confirm you see what happens to your money. What you paid for and will not happen goes back to your card in full; unpaid visits are removed with no charge; a visit that already happened is charged; one that is hours away or already started still stands.
 - **If the business does not come or cancels:** the visit is made up at no cost. If it cannot be made up: if paid, we refund that month in full; if unpaid, it is not charged.
 - **Plans with fixed months** (like the Comfort plan): charged every month, even in a month with no visit; the visit is not skipped or paused, you change its day (up to 60 days after its original date) and your charges do not change. If you cancel, every charge made after your last completed visit goes back in full; you see the exact amount before you confirm.
+- **From the cancelled visit**: if another one makes it up, a button takes you to it; if the payment moved to another month, was refunded or is being reviewed by the team, it takes you to your plan. It never sends you to book and pay separately. **Visit help** is always there.
 
 #### For the business
 - In Today, "Your plans": each customer with their next visit, the price, how many charges they have had and, in plans with a visit every month, when they will next be charged (or why there is no charge today). A visit you already marked done no longer shows as the next one. Visits enter Today on the day they

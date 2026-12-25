@@ -91,9 +91,9 @@ Lista cerrada de Servicios del Hogar: los 58 hallazgos de la revisión (HGR-1 a 
 
 - Con la visita del mes movida de día, «Tu plan» seguía enseñando la fecha de antes, a veces como la próxima. El cobro iba bien. Arreglado en b815a49f3; prueba en plan-meses-botones.
 - Desde una visita de plan cancelada no había cómo pedir ayuda (KG pide que siempre se pueda). Ahora están «Ver tu plan» y «Ayuda con la visita». Arreglado en effe7f15d; prueba en plan-meses-ui.
+- La visita de plan cancelada mandaba a «Buscar otra hora», una reserva aparte que se paga. Ahora lleva a la visita que la repone o a tu plan; sin nada que reponer, no hay botón. Prueba en plan-meses-ui, en teléfono y computadora, ES/EN.
 
 ## Queda sin hacer
 
-- HGR-55 y HGR-58, menores, fuera de la orden de este cierre. HGR-52 lo hace Iglesias/Noche.
+- HGR-55 y HGR-58, menores: en `docs/DESPUES-DE-ABRIR.md`. HGR-52 lo hace Iglesias/Noche.
 - Caso raro: si la visita sin cargo de un plan también sale mal y se pide otra, no nace ninguna sola; la ve el equipo.
-- La visita de plan cancelada conserva el botón «Buscar otra hora», que abre una reserva normal, fuera del plan. No se tocó: es decisión de producto.

@@ -75,3 +75,5 @@ de abrir, con Envíos y Mandao (`docs/diseno/plan/repartidor-envios-mandao.md`),
 Uber Direct sigue fuera.
 - **Puerto Rico (FU, 23 dic):** después de la apertura. La zona y el estado ya son dato de la ciudad (`cities.timezone`, `cities.state`): falta añadir su zona a la lista de Super Admin › Ciudades y sus reglas por estado.
 - **El lugar diario del camión de comida, desde el teléfono (KH, 24 dic):** el dueño dice dónde está hoy desde el teléfono o compartiendo su ubicación. Comparado con DoorDash, que deja cambiarlo en su portal o compartir la ubicación del camión. Al abrir, el dueño cambia de lugar en su panel, con calle, número y código postal.
+- **HGR-55 (Hogar, 25 dic):** la Ayuda ofrece «No me devolvieron el depósito» en una visita sin depósito (`cita/[num]/ayuda/AyudaCita.tsx`).
+- **HGR-58 (Hogar, 25 dic):** textos menores: en el panel en inglés, servicios en español, «$0/room» y «minimum $0»; en solicitudes cerradas, el título «Te piden un presupuesto», «No respondió» en quien perdió por otro y «Se mandó a varios» cuando fue a uno; «¿Dónde es?» no ofrece «Techo».
