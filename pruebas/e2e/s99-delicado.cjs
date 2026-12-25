@@ -184,7 +184,7 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     ok((await VI.abrirCaso(eq, 'chat_thread', v.hilo, MOTIVO)).ok && dice(await C.caso(eq, v.qCh), v.TXT), 'con motivo, se lee'); }
   // Quién abrió qué: siempre con su clase y su referencia; el motivo, solo con el permiso más alto
   for (const v of V.filter((x) => x.del)) {
-    const A = JSON.parse(uno(`select json_agg(json_build_object('action', action, 'target_kind', target_kind, 'target_id', target_id, 'before', before, 'after', after, 'reason', reason, 'reservado', true)) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and target_id in ('${v.kid}', '${v.op}')`));
+    const A = JSON.parse(uno(`select json_agg(json_build_object('action', action, 'target_kind', target_kind, 'target_id', target_id, 'before', before, 'after', after, 'reason', reason, 'reservado', true)) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and (target_kind, target_id) in (('support_case', '${v.kid}'), ('operation', '${v.op}'))`));
     const a = A.map((x) => DE.taparAuditoria(x, COMO)), b = A.map((x) => DE.taparAuditoria(x, { ...COMO, ve: true }));
     ok(a.length === 2 && a.some((x) => x.target_id === v.tk) && a.some((x) => x.target_id === `Cobro ${v.pago}`) && a.every((x) => x.reason === 'Motivo reservado') && b.every((x) => x.reason === MOTIVO) && !dice(b, v.nombre, v.num), `${v.k}: la apertura en la auditoría`);
   }
