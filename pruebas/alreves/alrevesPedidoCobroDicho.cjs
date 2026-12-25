@@ -58,6 +58,7 @@ const casos = [
   [L + 'reparto-comun.ts', "${a}.pay_mode in ('local', 'entrega') then 0 else", "${a}.pay_mode in ('local') then 0 else", 'en persona el pedido va sin los cargos'],
   [L + 'otra-tarjeta.ts', 'as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total,', 'as vale, o.total_cents as total,', 'lo que se manda a cobrar en persona'],
   [L + 'repartidor.ts', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,', 'o.pay_mode as pay, o.total_cents as total,', 'el repartidor lee lo que se paga'],
+  [L + 'cobro-dicho.ts', 'enc = antes && o.encargo;', 'enc = false;', 'el encargo que ya no se puede cobrar'],
   ['apps/web/app/panel/acciones-pedidos.ts', 'a.partes.includes("pay")) return no("Cobrar en persona', 'true) return no("Cobrar en persona', 'pide el permiso de Cobros'],
 ];
 let bien = 0;

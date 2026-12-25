@@ -7,6 +7,14 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
+- **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
+- **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
+- **Por decidir:** si el negocio cancela con el repartidor ya en el local, hoy ese viaje no se paga.
+- **Cocina en casa sin permiso:** su página dice «Todavía no recibe pedidos» y no invita a ir a su casa.
+- **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
+- **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
+
 ## 25 dic · Paquete 6b: lo de País, la nocturna de Productos y el cierre de Comida (sin servir todavía)
 - **Comida, cierre (COM-27 a COM-36).** El restaurante recibe un aviso cuando el cliente cancela su mesa o dice «No, gracias» a la otra hora. En «En cocina» se ven los platos, la nota y la alergia aceptada, sin abrir cada pedido. La comisión se resta una sola vez y lo que se soltó sin cobrar no lleva. En el alta, «Lo que sigue» habla de platos o de productos, no de servicios. **Qué mirar:** panel de un restaurante › En cocina, con un pedido que lleve nota.
 - **Tiendas, TIE-0 (S4, S8, D4 y lo agotado).** La tienda o el equipo pueden soltar un apartado ya confirmado, con motivo: al cliente le vuelve todo, sin cargo, y lo que pagó en la tienda se lo devuelve la tienda. Lo pagado que nadie recoge avisa el día y a los 3 días; pasado el plazo de la tienda (30 días de fábrica) entra en la cola del equipo, y nada se cancela solo. Lo agotado se dice en Guardados, en la barra y en «Tu apartado». Comparado con Shopify y Target (soltar), y Best Buy y Walmart (recoger). Tiendas sigue apagada.

@@ -144,7 +144,11 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       const d = await pedido('0404'); await paso(d.num, 'aceptar'); await paso(d.num, 'listo'); await paso(d.num, 'entregado'); await cancelado(d.pi); await ev('payment_intent.canceled', d.pi); await SC.barrerSinCobro(); e = await est(d.num, d.u);
       ok(e.pago === 'released' && e.vista === 'failed' && e.cli.length === 1 && e.neg.length === 1, 'cancelada la de uno ya entregado: también se dice, una vez', e);
       const s = await pedido(); await cancelado(s.pi); await ev('payment_intent.canceled', s.pi); await mira(s); e = await est(s.num, s.u); const solto = (await T.avisos(s.u, s.num)).filter((x) => x.tpl === 'cobro_solto').length;
-      ok(e.status === 'pending' && !e.cli.length && !e.neg.length && solto === 1, 'la de una solicitud sin aceptar: sigue en pie y se le dice que lo retenido se soltó', { e, solto }); }
+      ok(e.status === 'pending' && !e.cli.length && !e.neg.length && solto === 1, 'la de una solicitud sin aceptar: sigue en pie y se le dice que lo retenido se soltó', { e, solto });
+      // Un encargo sin aceptar: al aceptarlo se cancelaría, así que a nadie se le dice que se pongan de acuerdo después.
+      const g = await pedido(); await q(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo) select o.id, o.business_id, o.city_id, current_date + 3, now() + interval '2 days', now() + interval '1 day', 'pickup' from operations o where o.number = $1`, [g.num]);
+      await cancelado(g.pi); await ev('payment_intent.canceled', g.pi); await mira(g); const ga = await T.avisos(g.u, g.num), gn = (await q(`select body as b from notifications where ref_id = $1 and tpl = 'biz_cobro_no'`, [g.num])).rows;
+      ok(!ga.some((x) => x.tpl === 'cobro_solto') && ga.filter((x) => x.tpl === 'cobro_no' && /pídelo otra vez con otra/.test(JSON.stringify(x))).length === 1 && gn.length >= 1 && gn.every((x) => /se cancela solo/.test(x.b) && !/ponte de acuerdo/.test(x.b)), 'la de un encargo sin aceptar: el cliente lee que lo pida otra vez, y el negocio que al aceptarlo se cancela', { ga, gn }); }
     console.log('O · con la tarjeta muerta no sale, y con otra sí');
     { process.env.TOLATINO_DRIVE_SIMULADOR = '1';
       const OT = L('otra-tarjeta'), SE = L('stripe-eventos'), DD = L('drive-despacho'), rep = await T.persona('Rolo');
