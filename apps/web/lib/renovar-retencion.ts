@@ -156,7 +156,7 @@ async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: strin
     const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals where id = $1::bigint and status = 'pending' for update`, [id])).rows[0];
     if (!f) return null;
     // 25 dic (dinero) · La de una cita que el banco ya soltó y se dijo (cobro-dicho): ese monto se paga en persona, así que la nueva tampoco hace falta.
-    const v = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' and not ($2::boolean and coalesce(failure_code, '') in ${CAPTURA_TERMINAL_SQL}) for update`, [x.pago, x.kind === "estimado"]);
+    const v = await c.query(`select 1 from payments where id = $1::bigint and not ($2::boolean and coalesce(failure_code, '') in ${CAPTURA_TERMINAL_SQL}) and status = 'held' for update`, [x.pago, x.kind === "estimado"]);
     if (!v.rowCount || fijo) {
       await c.query(`update hold_renewals set status = 'dropped', stripe_pi = $2, last_error = 'ya_no_hacia_falta' where id = $1::bigint and status = 'pending'`, [id, r.pi]);
       if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "hold_renewals", id, f.ciudad, { estado: "soltada: la retención vieja ya no estaba retenida", pi: r.pi });

@@ -352,7 +352,7 @@ const casos = [
   ['liberarSoloPorLaRegla', 'una captura que tira lo que contestó (boletos)', 'apps/web/lib/boletos.ts', '    const cap = await pasarela.capturarPlataforma(pi, h.total);', '    await pasarela.capturarPlataforma(pi, h.total).catch(() => undefined);\n    const cap = await pasarela.capturarPlataforma(pi, h.total);'],
   // ── 26 nov (LAUNCH (i), (2) y la (a) de efe56b9) ──
   // (i) El fallo de antes: renovar-retencion marca la vieja 'released' en la transacción, ANTES de soltarla en Stripe (cerrarNueva y cerrarSin).
-  ['liberarSoloPorLaRegla', 'cerrarNueva marca released antes de soltar', RR, "    const v = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' and not ($2::boolean and coalesce(failure_code, '') in ${CAPTURA_TERMINAL_SQL}) for update`, [x.pago, x.kind === \"estimado\"]);\n",
+  ['liberarSoloPorLaRegla', 'cerrarNueva marca released antes de soltar', RR, "    const v = await c.query(`select 1 from payments where id = $1::bigint and not ($2::boolean and coalesce(failure_code, '') in ${CAPTURA_TERMINAL_SQL}) and status = 'held' for update`, [x.pago, x.kind === \"estimado\"]);\n",
     "    const v = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [x.pago]);\n"],
   ['liberarSoloPorLaRegla', 'cerrarSin marca released antes de soltar', RR, "    const u = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' for update`, [x.pago]);\n",
     "    const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [x.pago]);\n"],
