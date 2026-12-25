@@ -40,6 +40,16 @@ const dormida = (l) => l.evaluate((e) => !Object.keys(e).some((k) => k.startsWit
     // 2) Reservar: la nota de «Qué le pasa», que se borraba.
     l = await ir(p, `/n/${t.id}/visita?s=${tl.id}`, (p) => p.locator('[data-screen-label^="APP-NEG-AUTO-BOOKING"]').first().getByLabel('Qué le pasa')); await teclea(l, 'Hace ruido al frenar'); await despertar(l);
     ok(await espera(async () => /\b20 ?\/ ?400/.test(await texto(p))) && (await l.inputValue()) === 'Hace ruido al frenar', 'reservar: la nota sigue ahí y el contador cuenta sus 20 letras');
+    // …y llega a la cita que ve el taller (auto-fam-taller, CI del 25 dic: la cita se guardó sin la nota y sin decir nada).
+    const bk = p.locator('[data-screen-label^="APP-NEG-AUTO-BOOKING"]').first(), sigue = p.locator('[data-screen-label="Booking · barra"]');
+    const libre = async () => { await p.waitForTimeout(400); await p.waitForFunction(() => !document.querySelector('[aria-busy="true"]'), null, { timeout: 120000 }); };
+    await H.clic(sigue.getByRole('button', { name: 'Continuar' })); await bk.getByText('DÍA', { exact: true }).waitFor({ timeout: 60000 }); await libre();
+    await bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) /, disabled: false }).nth(1).click(); await libre();
+    await bk.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /\d:\d\d [AP]M|\d+ ?[AP]M/ }).first().click();
+    await H.clic(sigue.getByRole('button', { name: 'Continuar' })); await bk.getByText('CÓMO SE COBRA').waitFor({ timeout: 60000 });
+    await H.clic(sigue.getByRole('button', { name: /Enviar solicitud|Confirmar cita/ })); await p.waitForURL(/\/cita\/C-\d+/, { timeout: 120000 }); const cita = p.url().split('/').pop();
+    ok(sql(`select (operations::text like '%Hace ruido al frenar%')::text from operations where number = '${cita}'`) === 'true', `${cita}: la nota quedó en la cita`);
+    await t.p.goto(H.B + `/panel/${t.id}/hoy?det=cita:${cita}`, H.GO); await t.p.getByText('Hace ruido al frenar').first().waitFor({ timeout: 60000 }); ok(true, `${cita}: el taller lee en su panel lo que le pasa al carro`);
 
     // 3) Pre-estimado con fotos.
     l = await ir(p, `/n/${t.id}/preestimado?s=${ct.id}`, (p) => p.getByLabel('Qué le pasa').first()); await teclea(l, 'Se apaga en el semáforo'); await despertar(l);
