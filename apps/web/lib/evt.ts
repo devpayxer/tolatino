@@ -168,6 +168,14 @@ export function aBorrador(e: Fila, x: { lu: Linea[]; fotos: { id: string; url: s
 const conPendiente = (d: BorradorEvt, p: Partial<BorradorEvt> | null): BorradorEvt => (p ? { ...d, ...Object.fromEntries(IMPORTA.filter((k) => k in p).map((k) => [k, p[k]])) } as BorradorEvt : d);
 const soloImporta = (d: BorradorEvt) => Object.fromEntries(IMPORTA.map((k) => [k, d[k]]));
 
+/* S-147 · Cuánta gente cabe con boletos: cuáles hay, cuántos de cada uno, para qué día y si se venden; las mesas, con sus personas. Sin nombres ni precios. */
+const cuantos = (b: Boleto[], m: Mesa[]): string => JSON.stringify([(b ?? []).map((x) => [x.id, x.cap, x.dy ?? null, !!x.off]), (m ?? []).map((x) => [x.id, x.cap, x.seats])].map((l) => l.map(String).sort()));
+
+/* S-147 · Cuántas fechas abre: cada fecha trae el cupo completo. En una serie o en varios días cuenta también desde cuándo (correrla abre fechas nuevas detrás de las que ya pasaron);
+   un evento de un día se mueve entero. Lo saltado que ya pasó no cuenta: el editor no lo devuelve. */
+const cuantasFechas = (d: BorradorEvt, hoy: string): string => JSON.stringify(d.span > 1 ? ["dias", d.span, d.dia]
+  : d.rep.k === "none" ? ["una"] : ["serie", d.rep.k, [...d.rep.days].map(Number).sort(), d.rep.n, d.dia, d.rep.skip.filter((s) => s >= hoy).sort()]);
+
 /* Escribe en la fila lo que no importa (siempre) y, si `todo`, también lo que importa. */
 async function escribir(c: PoolClient, id: string, d: BorradorEvt, F: FormatoEvt, todo: boolean, geo: string | null) {
   const p: unknown[] = [id, d.fmt, JSON.stringify(d.ti), JSON.stringify(d.desc), d.gen, d.pideId, F.f.dress && (d.vest.es || d.vest.en) ? JSON.stringify(d.vest) : null,
@@ -221,7 +229,7 @@ async function contexto(negocio: string, fmt: unknown, nuevo = true) {
 class YaNacio extends Error { constructor(readonly id: string, readonly envio: Envio) { super("ya nació"); } } // sale de la transacción sin escribir nada (ni auditoría)
 export type Envio = "borrador" | "guardado" | "revision" | "publicado" | "cambio_revision" | "cambio_publicado";
 /* Guardar desde el panel o desde Publica tu evento. `enviar`: mandarlo a revisión (o publicar si el organizador está verificado). */
-export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica"; confirmado?: unknown }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
+export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica"; confirmado?: unknown; puertaFija?: boolean }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
   if (id !== null && !ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const x = await contexto(a.negocio, (raw as { fmt?: unknown })?.fmt, id === null);
   if (!x) return no("Ese negocio no existe.", "That business does not exist.");
@@ -245,6 +253,19 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     // Lo que se puede tocar: un borrador, en revisión, con cambios pedidos o publicado. Lo cancelado, no aprobado o terminado, no.
     if (e && ["cancelled", "rejected", "done"].includes(e.status)) return no("Este evento ya no se edita. Usa «Repetir otro día» para crear otro.", "This event can no longer be edited. Use «Repeat another day» to create another.");
     if (e && e.format !== d.fmt && vivo) return no("El tipo de un evento publicado no se cambia.", "The kind of a live event cannot change.");
+    // S-147 · Desde un aparato que está fuera de la puerta, lo que decide quién entra a un evento publicado se queda como está. La edad es la que pide ID, y la entrada
+    // la que lleva el cupo: por eso van con ellos. Un cambio que ya esperaba revisión tampoco se retira desde ahí.
+    // Solo vale como punto de partida lo publicado o lo que de verdad espera a To'Latino: un aumento devuelto, no aprobado o que se publicaría solo no sale desde ahí.
+    const espera = e && e.pending_status === "review" && !org.verificado ? e.pending : null;
+    if (e && vivo && o.puertaFija) {
+      const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), espera);
+      if (d.edad !== (espera?.edad ?? e.min_age) || d.entrada !== (espera?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
+          || d.dcap !== (espera?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(espera?.boletos ?? e.tickets_cfg, espera?.mesas ?? e.tables_cfg)
+          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
+        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo, las cantidades de boletos, la duración ni cuántas fechas tiene: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
+        "From this device you cannot change the age (which asks for ID), the entry, the spots, the ticket quantities, the duration or how many dates it has: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
+      d.pideId = e.id_required; d.cupo = e.rsvp_capacity;
+    }
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.
     if (e) { const v = await chequeoVenta(c, e, d, sumarDias(x.b.hoy, x.cfg.evt_dias_adelante)); if (v) return v; }
     // Un boleto, una mesa o un extra ya guardado que cambia diez veces o más se confirma antes de guardar (lib/dinero-comun pideConfirmar).
@@ -283,7 +304,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await escribir(c, e.id, d, F, false, x.b.geo);
     await lineupYFotos(c, e.id, d, a.userId);
     if (!cambia.length) {
-      if (e.pending) {
+      if (e.pending && (!o.puertaFija || espera)) { // desde fuera de la puerta, lo devuelto se queda guardado para quien sí puede mandarlo
         await c.query(`update events set pending = null, pending_status = null, pending_at = null, pending_note = null where id = $1::bigint`, [e.id]);
         await c.query(`update queue_items set status = 'decided', decision = 'retirado', reason = 'El negocio volvió a la versión publicada', decided_at = now() where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [e.id]);
       }

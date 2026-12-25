@@ -38,6 +38,10 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · Tiendas y rentas: cancelar un layaway con el cobro más viejo en disputa; lo cobrado espera a una cuota retenida; botón directo a Ayuda en uno pagado entero; tope por persona y plazo en apartados y rentas; Ayuda completa de una renta (S-86b); plantilla `renta_tarde_pide`; etiqueta «días tarde» en Transacciones.
 - [ ] **→ 9b** · Comida: el plazo de un pedido enviado no se alarga si cambia el horario; no hay aviso al abrir con lo que espera; el 360 del negocio no enseña el envío ni el pedido grande; la nota del cliente en la exportación, `mercado.ts`, `mayoreo.ts` y `citas-panel.ts`; prueba de pantalla del campo de envío y de «Hasta 99»; K2b y K3; foto de la entrega; `operaciones.partes_vivas`.
 - [ ] **→ 9b** · La regla de las 48 h del teléfono (Productos, relevo del 25 dic).
+- [ ] **→ 9r** · Seguridad · S-147 (antes de producción).
+- [ ] **→ 9r** · Aviso al dueño cuando se publica un evento desde un aparato que está fuera de la puerta (decisión de la coordinación, 25 dic).
+- [ ] **→ 9r** · **Antes de abrir** · Editar textos y fotos de un evento de varios días (o una serie) ya empezado: hoy no se guarda desde ningún aparato («Ese día ya pasó»). Sin tocar los días pasados. Lo asigna la coordinación.
+- [ ] **→ 9r** · Textos de los avisos `puerta_tel_pide` y `puerta_tel_permitido`: dicen «abrir la puerta» también a quien solo atiende Hoy en un local de noche. Van en una migración (ES/EN).
 - [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Doctores (apagada): los íconos de «Dental», «Veterinario» y «Mujer» son provisionales (cruz, pez y florero); el paquete no tiene un diente ni una mascota. Elegir los definitivos antes de encender la categoría.
 - [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.

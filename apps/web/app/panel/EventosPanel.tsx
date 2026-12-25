@@ -357,11 +357,16 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   if (!e0 && X.org.bloqueado) return { blocks: [{ type: "head", t: E2("No puedes publicar eventos", "You cannot publish events"), onBack: () => c.closeDet() }, { type: "note", tone: "danger", icon: "ban", t: X.org.bloqueado }], ed: null };
   const F0 = fmtDe(c, e0 ? e0.d.fmt : fmt0 && Fs.some((f) => f.key === fmt0) ? fmt0 : Fs[0]!.key);
   const vivo = !!e0 && (e0.st === "live" || e0.st === "paused"), puedeEnviar = !e0 || e0.st === "draft" || e0.st === "changes";
-  const base: FormEvt = { ...(e0 ? e0.d : nuevoBorrador(F0, X.hoy)), enviar: puedeEnviar };
+  // S-147 · Desde un aparato fuera de la puerta, un aumento que no salió (devuelto, no aprobado, o de un negocio que ya publica solo) no se reenvía: se parte de lo publicado.
+  const noSale = vivo && !!X.puertaFuera && !!e0?.pending && (e0.pending !== "review" || X.org.verificado) && e0.cambios.some((k) => ["entrada", "boletos", "mesas", "edad", "rep", "span", "dcap"].includes(k) || (k === "dia" && modoDe(e0.vivo) !== "one"));
+  const base: FormEvt = { ...(e0 ? (noSale ? e0.vivo : e0.d) : nuevoBorrador(F0, X.hoy)), enviar: puedeEnviar };
   // GUA-1 · Boletos, extras, vestimenta, línea de tiempo y «antes de ir» no enseñan su inglés: vale mientras el español sea el mismo (lib/dos-idiomas enGuardado).
   const conSuEn = (v: string, antes: ({ es: string; en: string } | undefined)[]) => ({ es: v, en: enGuardado(v, antes) });
   const Fm = c.form<FormEvt>(`det:ev:${e0 ? e0.id : `new:${F0.key}`}`, base), d = Fm.d, F = fmtDe(c, d.fmt), tix = d.entrada === "tickets";
   const set = (p: Partial<FormEvt>) => Fm.set(p);
+  const cuanto = (k: string, v: string): Bloque => ({ type: "kv", items: [{ k, v }] });
+  // S-147 · En un aparato que está fuera de la puerta, lo que decide quién entra se ve pero no se cambia (lo decide el servidor: lib/evt guardarEvento).
+  const fija = vivo && !!X.puertaFuera, porFija: Bloque = { type: "note", tone: "warn", icon: "lock", t: E2("Este aparato está fuera de la puerta de tu negocio: desde aquí no se cambian la entrada, el cupo, las cantidades de boletos, la duración, cuántas fechas tiene ni la edad que pide ID. Eso se hace desde un aparato que sí abra la puerta. Lo demás del evento sí se cambia aquí.", "This device is off your business’s door: from here you cannot change the entry, the spots, the ticket quantities, the duration, how many dates it has or the age that asks for ID. Do that from a device that can open the door. Everything else you can change here.") };
   const upA = <K extends "boletos" | "mesas" | "extras" | "lu" | "antes">(k: K, i: number, p: Partial<FormEvt[K][number]>) => set({ [k]: (d[k] as any[]).map((x, j) => (j === i ? (typeof x === "object" && !Array.isArray(x) ? { ...x, ...p } : p) : x)) } as Partial<FormEvt>);
   const delA = (k: "boletos" | "mesas" | "extras" | "lu" | "antes", i: number) => set({ [k]: (d[k] as unknown[]).filter((_, j) => j !== i) } as Partial<FormEvt>);
   const txt = (k: string, val: string, onChange: (v: string) => void, max: number, o: { ph?: string; area?: boolean; rows?: number; help?: string; pre?: string; suf?: string; im?: string } = {}): Bloque =>
@@ -423,7 +428,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   if (d.desc.es.trim()) out.push(txt(E2("DESCRIPCIÓN EN INGLÉS", "DESCRIPTION IN ENGLISH"), d.desc.en, (v) => set({ desc: { ...d.desc, en: v } }), LIM.desc, { area: true, rows: 3 }));
 
   // Cuándo: calendario de los meses que se pueden publicar (Configuración), horas y puertas.
-  out.push({ type: "group", k: E2("CUÁNDO", "WHEN") }, calendario(c, Fm, e0), ...duracionBloques(c, Fm, e0, X.cfg.fechasMax, X.cfg.diasMax));
+  out.push({ type: "group", k: E2("CUÁNDO", "WHEN") }, fija && modoDe(d) !== "one" ? null : calendario(c, Fm, e0),
+    ...(fija ? [cuanto(E2("DURACIÓN", "DURATION"), d.span > 1 ? E2(`${d.span} días seguidos · ${spanL(d.dia, d.span, es)}`, `${d.span} days in a row · ${spanL(d.dia, d.span, es)}`) : d.rep.k === "none" ? E2("Un día", "One day") : `${repL(d.dia, d.rep, es)} · ${E2(`${d.rep.n} fechas`, `${d.rep.n} dates`)}`)] : duracionBloques(c, Fm, e0, X.cfg.fechasMax, X.cfg.diasMax)));
   out.push(hstp(E2("Empieza", "Starts"), d.h0, (v) => set({ h0: v, h1: Math.max(v + 30, Math.min(v + 720, d.h1 + (v - d.h0))), lu: d.lu.map((l) => ({ ...l, h: l.h + (v - d.h0) })) }), 360, 1410),
     hstp(E2("Termina", "Ends"), d.h1, (v) => set({ h1: v }), d.h0 + 30, d.h0 + 720),
     { type: "chips", k: E2("ABREN PUERTAS", "DOORS OPEN"), items: ([[0, E2("Al empezar", "At start")], [30, E2("30 min antes", "30 min before")], [60, E2("1 h antes", "1 h before")]] as const).map(([v, l]) => ({ l, v: d.puertas === v ? "selected" : "filter", onClick: () => set({ puertas: v }) })) },
@@ -439,46 +445,50 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     { type: "note", tone: "info", icon: "pin", t: E2("Con la dirección y el código postal lo ubicamos en el mapa para «Cómo llegar» y la distancia.", "With the address and ZIP we place it on the map for directions and distance.") });
 
   // Entrada (en la puerta no se vende: D1).
-  out.push({ type: "group", k: E2("ENTRADA", "ENTRY") }, { type: "chips", items: (["rsvp", "tickets", "free"] as const).map((v) => ({ l: entradaL(c, F, v), v: d.entrada === v ? "selected" : "filter", onClick: () => {
+  out.push({ type: "group", k: E2("ENTRADA", "ENTRY") }, { type: "chips", items: (["rsvp", "tickets", "free"] as const).filter((v) => !fija || v === d.entrada).map((v) => ({ l: entradaL(c, F, v), v: d.entrada === v ? "selected" : "filter", onClick: () => {
     if (v === d.entrada) return;
     set({ entrada: v, boletos: v === "tickets" && !d.boletos.length ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: F.f.p0, cap: F.f.c0, off: false }] : d.boletos, comidaLocal: v === "tickets" ? false : d.comidaLocal });
   } })) });
+  if (fija) out.push(porFija);
+  if (noSale) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Hay un cambio que no salió y que toca la entrada, los boletos, las fechas o la edad. Se manda desde un aparato que sí abra la puerta; aquí ves lo que está publicado. Si desde aquí cambias la hora, el lugar o un precio, tu cambio toma su lugar.", "There is a change that did not go out and that affects the entry, the tickets, the dates or the age. Send it from a device that can open the door; here you see what is live. If you change the time, the place or a price from here, your change takes its place.") });
   if (d.entrada === "free") out.push({ type: "note", tone: "info", icon: "users", t: E2("Sin lista: la gente llega y entra. No se aparta lugar.", "No list: people just show up. No spots are held.") });
   if (d.entrada === "rsvp") {
-    out.push({ type: "step", t: E2("Cupo", "Spots"), s: d.cupo ? E2("Cuando se llena, la página dice «Cupo lleno».", "When full, the page says “Full”.") : E2("0 = sin límite.", "0 = no limit."), v: d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit"), onM: () => set({ cupo: Math.max(0, d.cupo - 10) }), onP: () => set({ cupo: Math.min(20000, d.cupo + 10) }) });
+    if (fija) out.push(cuanto(E2("CUPO", "SPOTS"), d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit")));
+    else out.push({ type: "step", t: E2("Cupo", "Spots"), s: d.cupo ? E2("Cuando se llena, la página dice «Cupo lleno».", "When full, the page says “Full”.") : E2("0 = sin límite.", "0 = no limit."), v: d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit"), onM: () => set({ cupo: Math.max(0, d.cupo - 10) }), onP: () => set({ cupo: Math.min(20000, d.cupo + 10) }) });
     if (F.f.party) out.push({ type: "chips", k: E2("PERSONAS POR RSVP", "PEOPLE PER RSVP"), help: E2("UNA FAMILIA DICE CUÁNTOS VAN", "A FAMILY SAYS HOW MANY ARE GOING"), items: [1, 2, 4, 6, 8, 10].map((n) => ({ l: String(n), v: d.personas === n ? "selected" : "filter", onClick: () => set({ personas: n }) })) });
     out.push(tog("check", E2("Contar en la puerta", "Count at the door"), E2("Para saber cuántos llegaron de verdad. Opcional.", "To know how many actually came. Optional."), d.contar, () => set({ contar: !d.contar })));
   }
   if (tix) {
     out.push({ type: "note", tone: "info", icon: "ticket", t: E2("Boletos, mesas y extras se venden en la app cuando el evento sale publicado. El precio que pones es el que paga el cliente, cargos incluidos. En la puerta no se vende.", "Tickets, tables and extras sell in the app once the event is live. The price you set is what the customer pays, fees included. No sales at the door.") });
-    out.push({ type: "group", k: bi(F.f.tkL, es).toUpperCase(), link: d.boletos.length < (d.span > 1 ? LIM.boletosDias : LIM.boletos) ? `+ ${bi(F.f.tk1, es)}` : undefined, onLink: () => set({ boletos: [...d.boletos, { id: `t${Date.now()}`, n: { es: "", en: "" }, s: { es: "", en: "" }, p: F.f.p0, cap: 20, off: false, ...(d.span > 1 ? { dy: null } : {}) }] }) });
-    out.push(crearPorDia(c, Fm, F));
+    out.push({ type: "group", k: bi(F.f.tkL, es).toUpperCase(), link: !fija && d.boletos.length < (d.span > 1 ? LIM.boletosDias : LIM.boletos) ? `+ ${bi(F.f.tk1, es)}` : undefined, onLink: () => set({ boletos: [...d.boletos, { id: `t${Date.now()}`, n: { es: "", en: "" }, s: { es: "", en: "" }, p: F.f.p0, cap: 20, off: false, ...(d.span > 1 ? { dy: null } : {}) }] }) });
+    if (!fija) out.push(crearPorDia(c, Fm, F));
     d.boletos.forEach((t, i) => out.push(
-      { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
+      { type: "group", k: `${bi(F.f.tk1, es).toUpperCase()} ${i + 1}`, link: !fija && d.boletos.length > 1 ? E2("Quitar", "Remove") : undefined, onLink: () => delA("boletos", i) },
       txt(E2("NOMBRE", "NAME"), t.n.es, (v) => upA("boletos", i, { n: conSuEn(v, [...base.boletos.map((z) => z.n), F.f.tk0]) }), LIM.boletoN, { ph: `${E2("Ej. ", "e.g. ")}${bi(F.f.tk0, es)}` }),
       txt(E2("QUÉ INCLUYE · OPCIONAL", "WHAT IT INCLUDES · OPTIONAL"), t.s.es, (v) => upA("boletos", i, { s: conSuEn(v, base.boletos.map((z) => z.s)) }), LIM.boletoS, { ph: F.dark ? E2("Ej. Antes de las 11 PM", "e.g. Before 11 PM") : E2("Ej. Incluye almuerzo", "e.g. Lunch included") }),
       numC(`${t.id}:p`, E2("PRECIO · CARGOS INCLUIDOS", "PRICE · FEES INCLUDED"), t.p, (p) => upA("boletos", i, { p }), { dinero: true, lim: LIM_NUM.boleto, cero: true, help: E2("Lo que paga el cliente: el precio que ve es el que paga. Hasta $500 por boleto.", "What the client pays: the price they see is what they pay. Up to $500 per ticket.") }),
-      numC(`${t.id}:cap`, E2("CUÁNTOS", "HOW MANY"), t.cap, (cap) => upA("boletos", i, { cap }), { dinero: false, lim: LIM_NUM.boletos, cero: true }),
-      valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
+      fija ? cuanto(E2("CUÁNTOS", "HOW MANY"), String(t.cap)) : numC(`${t.id}:cap`, E2("CUÁNTOS", "HOW MANY"), t.cap, (cap) => upA("boletos", i, { cap }), { dinero: false, lim: LIM_NUM.boletos, cero: true }),
+      fija ? (d.span > 1 ? cuanto(E2("VALE PARA", "VALID FOR"), t.dy == null ? E2("Todos los días · pase", "Every day · pass") : diaCorto(sumarDias(d.dia, t.dy), es)) : null) : valePara(c, Fm, i, (X.ventas?.tipos.find((z) => e0 && z.n === t.n.es)?.vendidos ?? 0) > 0)));
     { const pp = d.maxP, cus = pp > 0 && ![2, 4, 6].includes(pp);
       out.push({ type: "chips", k: E2("MÁXIMO POR PERSONA", "MAX PER PERSON"), help: pp ? E2(`NADIE COMPRA MÁS DE ${pp} EN UNA ORDEN`, `NO ONE BUYS MORE THAN ${pp} IN ONE ORDER`) : E2("CADA UNO COMPRA LOS QUE QUIERA", "EACH PERSON BUYS AS MANY AS THEY WANT"),
         items: [...([[0, E2("Sin límite", "No limit")], [2, "2"], [4, "4"], [6, "6"]] as [number, string][]).concat(cus ? [[pp, String(pp)]] : []).map(([n, l]) => ({ l, v: pp === n ? "selected" : "filter", onClick: () => set({ maxP: n }) })),
           { l: E2("Otro", "Other"), v: "filter", onClick: () => set({ maxP: pp >= 6 ? Math.min(50, pp + 1) : 8 }) }] }); }
     out.push({ type: "chips", k: E2("SE VENDE EN LÍNEA HASTA", "SOLD ONLINE UNTIL"), help: E2("EN LA PUERTA NO SE VENDE", "NO DOOR SALES"), items: ([["start", E2("Que empiece", "It starts")], ["doors", E2("Abran puertas", "Doors open")], ["day_before", E2("1 día antes", "1 day before")]] as const).map(([v, l]) => ({ l, v: d.hasta === v ? "selected" : "filter", onClick: () => set({ hasta: v }) })) });
     // 6f · Aforo por día (varios días): pases y boletos de ese día juntos; la base no deja pasar de ahí.
-    if (d.span > 1) out.push({ type: "step", t: E2("Aforo por día", "Daily capacity"), s: E2("Máximo adentro cada día, sumando pases y boletos de ese día. 0 = sin límite.", "Max inside each day, counting passes and that day’s tickets. 0 = no limit."),
+    if (d.span > 1 && fija) out.push(cuanto(E2("AFORO POR DÍA", "DAILY CAPACITY"), d.dcap ? E2(`${d.dcap} personas`, `${d.dcap} people`) : E2("Sin límite", "No limit")));
+    else if (d.span > 1) out.push({ type: "step", t: E2("Aforo por día", "Daily capacity"), s: E2("Máximo adentro cada día, sumando pases y boletos de ese día. 0 = sin límite.", "Max inside each day, counting passes and that day’s tickets. 0 = no limit."),
       v: d.dcap ? E2(`${d.dcap} personas`, `${d.dcap} people`) : E2("Sin límite", "No limit"), onM: () => set({ dcap: Math.max(0, d.dcap - 50) }), onP: () => set({ dcap: Math.min(20000, d.dcap + 50) }) });
     if (F.f.mesas && d.span > 1) out.push({ type: "note", tone: "info", icon: "drink", t: E2("Un evento de varios días no vende mesas: una mesa es de una noche. Si las necesitas, hazlo como serie.", "A multi-day event does not sell tables: a table is for one night. If you need them, make it a series.") });
     if (F.f.mesas && d.span === 1) {
-      out.push({ type: "group", k: E2("MESAS · CADA UNA SE VENDE UNA VEZ", "TABLES · EACH SOLD ONCE"), link: d.mesas.length < LIM.mesas ? E2("+ Mesa", "+ Table") : undefined, onLink: () => set({ mesas: [...d.mesas, { id: `m${Date.now()}`, z: { es: "", en: "" }, seats: 4, min: 12000, dep: 4000, cap: 4 }] }) });
+      out.push({ type: "group", k: E2("MESAS · CADA UNA SE VENDE UNA VEZ", "TABLES · EACH SOLD ONCE"), link: !fija && d.mesas.length < LIM.mesas ? E2("+ Mesa", "+ Table") : undefined, onLink: () => set({ mesas: [...d.mesas, { id: `m${Date.now()}`, z: { es: "", en: "" }, seats: 4, min: 12000, dep: 4000, cap: 4 }] }) });
       if (!d.mesas.length) out.push({ type: "note", tone: "info", icon: "drink", t: E2("Vende mesas con consumo mínimo: el depósito aparta la mesa y se descuenta esa noche.", "Sell tables with a minimum spend: the deposit holds it and is deducted that night.") });
       d.mesas.forEach((m, i) => out.push(
-        { type: "group", k: `${E2("MESA ", "TABLE ")}${i + 1}`, link: E2("Quitar", "Remove"), onLink: () => delA("mesas", i) },
+        { type: "group", k: `${E2("MESA ", "TABLE ")}${i + 1}`, link: fija ? undefined : E2("Quitar", "Remove"), onLink: () => delA("mesas", i) },
         txt(E2("ZONA", "AREA"), m.z.es, (v) => upA("mesas", i, { z: { ...m.z, es: v } }), LIM.mesaZ, { ph: E2("Ej. Mesa VIP · Balcón", "e.g. VIP table · Balcony") }),
-        { type: "step", t: E2("Personas", "People"), s: E2("Incluye sus entradas.", "Includes their entry."), v: String(m.seats), onM: () => upA("mesas", i, { seats: Math.max(2, m.seats - 1) }), onP: () => upA("mesas", i, { seats: Math.min(20, m.seats + 1) }) },
+        fija ? cuanto(E2("PERSONAS", "PEOPLE"), String(m.seats)) : { type: "step", t: E2("Personas", "People"), s: E2("Incluye sus entradas.", "Includes their entry."), v: String(m.seats), onM: () => upA("mesas", i, { seats: Math.max(2, m.seats - 1) }), onP: () => upA("mesas", i, { seats: Math.min(20, m.seats + 1) }) },
         numC(`${m.id ?? i}:min`, E2("CONSUMO MÍNIMO", "MINIMUM SPEND"), m.min, (x) => upA("mesas", i, { min: x }), { dinero: true, lim: LIM_NUM.mesaMin, cero: false }),
         numC(`${m.id ?? i}:dep`, E2("DEPÓSITO AL RESERVAR", "DEPOSIT TO BOOK"), m.dep, (dep) => upA("mesas", i, { dep }), { dinero: true, lim: { ...LIM_NUM.mesaDep, max: m.min >= LIM_NUM.mesaDep.min * 100 ? m.min / 100 : LIM_NUM.mesaDep.max }, cero: false, help: E2("Se descuenta del consumo esa noche.", "Deducted from the spend that night.") }),
-        { type: "step", t: E2("Cuántas", "How many"), v: String(m.cap), onM: () => upA("mesas", i, { cap: Math.max(1, m.cap - 1) }), onP: () => upA("mesas", i, { cap: Math.min(60, m.cap + 1) }) }));
+        fija ? cuanto(E2("CUÁNTAS", "HOW MANY"), String(m.cap)) : { type: "step", t: E2("Cuántas", "How many"), v: String(m.cap), onM: () => upA("mesas", i, { cap: Math.max(1, m.cap - 1) }), onP: () => upA("mesas", i, { cap: Math.min(60, m.cap + 1) }) }));
     }
     if (F.f.adds) {
       out.push({ type: "group", k: E2("EXTRAS · OPCIONALES", "EXTRAS · OPTIONAL"), link: d.extras.length < LIM.extras ? E2("+ Extra", "+ Extra") : undefined, onLink: () => set({ extras: [...d.extras, { id: `a${Date.now()}`, n: { es: "", en: "" }, s: { es: "", en: "" }, p: 2000, kind: "detalle", mesa: false }] }) });
@@ -504,7 +514,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   // Lo de este formato.
   const ex: Bloque[] = [];
   if (F.f.gen) ex.push({ type: "chips", k: E2("MÚSICA · HASTA 3", "MUSIC · UP TO 3"), items: X.generos.map((g) => { const on = d.gen.includes(g.key); return { l: bi(g.label, es), v: on ? "selected" : "filter", onClick: () => set({ gen: on ? d.gen.filter((x) => x !== g.key) : [...d.gen, g.key].slice(0, 3) }) }; }) });
-  if (F.ages.length > 1) ex.push({ type: "chips", k: E2("EDAD MÍNIMA", "MINIMUM AGE"), help: d.edad ? E2("EL PORTERO PIDE ID", "DOOR STAFF CHECK ID") : E2("PUEDEN IR NIÑOS Y FAMILIAS", "KIDS AND FAMILIES CAN GO"), items: F.ages.map((a) => ({ l: a ? `${a}+` : E2("No · todas las edades", "No · all ages"), v: d.edad === a ? "selected" : "filter", onClick: () => set({ edad: a, pideId: a > 0 }) })) });
+  if (F.ages.length > 1) ex.push({ type: "chips", k: E2("EDAD MÍNIMA", "MINIMUM AGE"), help: d.edad ? E2("EL PORTERO PIDE ID", "DOOR STAFF CHECK ID") : E2("PUEDEN IR NIÑOS Y FAMILIAS", "KIDS AND FAMILIES CAN GO"), items: F.ages.filter((a) => !fija || a === d.edad).map((a) => ({ l: a ? `${a}+` : E2("No · todas las edades", "No · all ages"), v: d.edad === a ? "selected" : "filter", onClick: () => set({ edad: a, pideId: a > 0 }) })) });
   if (F.f.dress) ex.push(txt(E2("VESTIMENTA · OPCIONAL", "DRESS CODE · OPTIONAL"), d.vest.es, (v) => set({ vest: conSuEn(v, [base.vest]) }), LIM.vest, { ph: E2("Ej. Casual elegante: sin gorras ni chancletas", "e.g. Smart casual: no caps, no flip flops") }));
   if (F.f.kids) ex.push(tog(F.f.kids === "care" ? "heart" : "users", F.f.kids === "care" ? E2("Hay cuidado de niños", "Childcare available") : E2("Para toda la familia", "For the whole family"), E2("Sale como etiqueta en el evento.", "Shows as a tag on the event."), d.ninos, () => set({ ninos: !d.ninos })));
   if (F.f.payAt && !tix) ex.push(tog("restaurant", E2("La comida se paga en el local", "Food is paid at the venue"), E2("La entrada es libre; el cliente lo ve claro antes de ir.", "Entry is free; the client sees it clearly before going."), d.comidaLocal, () => set({ comidaLocal: !d.comidaLocal })));

@@ -10,6 +10,7 @@ import { guardarNoche, guardarPrograma, herramientaNoche, quitarPrograma, recalc
 import { aclararNoche, avisarCoverSube, cancelarNocheNegocio, deshacerEntrada, marcarNoche, proponerEntrada, responderMesa, type CobroMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
 import type { NocheIn, ProgramaIn } from "@/lib/noche-comun";
 import { accesoPanel } from "@/lib/panel";
+import { dadoDeBaja } from "@/lib/puerta-aparatos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import type { Res } from "./acciones";
 
@@ -88,16 +89,19 @@ export async function nocheResponder(id: string, numero: string, paso: PasoMesa,
 }
 export async function nocheMarcar(id: string, numero: string, que: MarcaMesa | "entraron", n?: number): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147
   if (!["llegaron", "nollegaron", "noid", "entraron"].includes(que)) return no("Ese paso no existe.", "That step does not exist.");
   return r2(await marcarNoche(a.negocio.id, String(numero ?? ""), que, a.yo.id, n == null ? undefined : Number(n)));
 }
 /* S-70 · Marcar la entrada antes de su momento se le pregunta al cliente; lo marcado se deshace mientras la noche sigue abierta. */
 export async function nocheAdelantar(id: string, numero: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147
   return r2(await proponerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
 }
 export async function nocheDeshacer(id: string, numero: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147
   return r2(await deshacerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
 }
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
@@ -107,5 +111,6 @@ export async function nocheCancelarNeg(id: string, numero: string, motivo: strin
 /* «¿Llegaron?»: la mesa con depósito que quedó sin marcar al cerrar la noche. */
 export async function nocheAclarar(id: string, numero: string, fue: boolean): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147
   return r2(await aclararNoche({ negocio: a.negocio.id }, String(numero ?? ""), fue, a.yo.id));
 }

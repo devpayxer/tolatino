@@ -32,7 +32,15 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - **TELÉFONOS DE LA PUERTA** (arriba en Eventos y en «Porteros y reglas»): los que esperan permiso, con **Permitir** o **No es suyo**, y los revocados,
   con **Permitir otra vez**. Llama a la persona antes de permitir: quien tenga el teléfono perdido también puede pedirlo.
 - Desde un teléfono revocado, o que espera permiso, el panel no enseña la puerta ni quién va, y no se invita a nadie (ni porteros ni equipo) ni se
-  permite o revoca ningún teléfono. Sí se puede quitar gente.
+  permite o revoca ningún teléfono. Sí se puede quitar gente. Tampoco se ven los teléfonos de la puerta (nombres, aparatos ni motivos): el panel dice que
+  el tuyo está fuera y a quién pedirle acceso.
+- Desde ese aparato, un **evento publicado** se sigue editando, menos lo que decide quién entra: la **entrada**, el **cupo**, las **cantidades de boletos
+  y mesas**, el **aforo por día**, la **duración y cuántas fechas** tiene (tampoco se vuelve a poner una saltada) y la **edad que pide ID**. Se ven, pero no se cambian; hazlo desde un aparato que sí abra la puerta. Un aumento
+  que To'Latino te devolvió o no aprobó tampoco se reenvía desde ahí.
+- **Locales de noche:** desde un teléfono **dado de baja** no se ve la lista ni las mesas de esta noche, ni se marcan llegadas; lo que espera respuesta sí se
+  contesta. Tampoco desde **otro aparato sin aprobar** de una persona del equipo que tiene uno de baja: toca **Pedir permiso** y, en cuanto lo apruebas, vuelve a
+  verlo todo. Al aprobarlo, el panel te dice que esa persona tiene otro aparato de baja. No le pasa al dueño en su aparato nuevo, ni a quien nunca tuvo uno de
+  baja: no hay que registrar nada.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -96,7 +104,15 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
 - **DOOR PHONES** (at the top of Events and in “Door staff and rules”): the ones waiting, with **Allow** or **Not theirs**, and the revoked ones, with
   **Allow again**. Call the person before you allow it: whoever has the lost phone can also ask.
 - From a revoked phone, or one that is waiting, the dashboard does not show the door or who is going, nobody can be invited (door staff or team) and no
-  phone can be allowed or revoked. Removing people still works.
+  phone can be allowed or revoked. Removing people still works. The door phones (names, devices and reasons) are not shown either: the dashboard says
+  yours is off and who to ask for access.
+- From that device a **live event** can still be edited, except what decides who gets in: the **entry**, the **spots**, the **ticket and table
+  quantities**, the **daily capacity**, the **duration and how many dates** it has (a skipped date cannot be added back either) and the **age that asks for ID**. An increase To'Latino sent back or did not approve cannot be resent from there either. You
+  see them, but cannot change them; do it from a device that can open the door.
+- **Nightlife venues:** from a **revoked** phone you cannot see tonight's list or tables, or mark arrivals; you can still answer what is waiting for a reply.
+  The same goes for **another device nobody approved** when a team member has one revoked: they tap **Ask for permission** and, once you approve it, they see
+  everything again. When you approve it, the dashboard tells you that person has another device revoked. It does not affect the owner on a new device, or anyone
+  who never had one revoked: there is nothing to register.
 
 ### What happens in each case
 | Case | What happens |

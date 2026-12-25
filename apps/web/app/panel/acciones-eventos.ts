@@ -32,7 +32,7 @@ export async function evtGuardar(negocio: string, id: string | null, d: unknown,
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
-  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado },
+  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado, puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id)) },
     (c, g) => auditar(c, a, id ? "evento.editar" : "evento.crear", { evento: g.id, envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   return { ok: true, id: r.id, envio: r.envio };
@@ -209,6 +209,9 @@ export async function evtAvisar(negocio: string, eventoId: string, texto: string
 export async function evtSaltar(negocio: string, eventoId: string, fechaId: string, saltar: boolean): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  // S-147 · Volver a poner una fecha la abre con todo su cupo: desde un aparato fuera de la puerta, no. Saltarla, sí.
+  const fuera = saltar ? null : await desdeFuera(a.negocio.id, a.yo.id);
+  if (fuera) return { ok: false, mensaje: fuera.msg };
   const r = await (await import("@/lib/evt-series")).saltarFecha(a.negocio.id, a.yo.id, String(eventoId), String(fechaId), !!saltar, (c) => auditar(c, a, saltar ? "eventos.fecha.saltar" : "eventos.fecha.volver", { evento: String(eventoId), fecha: String(fechaId) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
