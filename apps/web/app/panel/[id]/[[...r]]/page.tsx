@@ -397,7 +397,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     lista: verCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null, acc.yo.id) : undefined, f: fC, q,
     det: verCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
     seg: verCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
-    salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
+    salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay")), acc.yo.id) : undefined,
     ayuda: verCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)).then(async (a) => a && { ...a, porGarantia: await notaGarantia(ruta.det!.slice(5), d.id) }) /* HGR-4 */ : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
     revisa: /^(insc|vis):/.test(ruta.det ?? "") ? await enRevisionDelEquipo(d.id, ruta.det!.replace(/^(insc|vis):/, "")) : undefined,
     ayudas: (verCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,

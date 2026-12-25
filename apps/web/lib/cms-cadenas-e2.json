@@ -19923,6 +19923,7 @@
   {"id":"NEG-PANEL-CITAS.e2-dcea4bf2fba3","es":"Pedir que lo revise el equipo","en":"Ask the team to review it","max_len":50,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-de10ff76974a","es":"SUS RESPUESTAS · PRIVADAS","en":"THEIR ANSWERS · PRIVATE","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-de31fd6d1cb0","es":"Lo entregué","en":"Handed back","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+  {"id":"NEG-PANEL-CITAS.e2-df3bbc9da88e","es":"Quien la llevaba ya no está en tu equipo y el trabajo ya empezó. Asígnala a quien lo termina; desde ahí se cobra como siempre.","en":"Whoever had it is no longer on your team and the work already started. Assign it to whoever finishes it; from there it is charged as usual.","max_len":210,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-dfb72288c1a5","es":"Lo pidió · si no tienes, avísale antes de la cita","en":"Requested · if you have none, tell them before the visit","max_len":90,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-e2fc7862b083","es":"LA CERRÓ","en":"CLOSED BY","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
   {"id":"NEG-PANEL-CITAS.e2-e30fee7f71e6","es":"la pidió","en":"booked by","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
