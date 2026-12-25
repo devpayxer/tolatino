@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, txAcceso } from "./acceso-db";
 import { anotarDevolucionOperacion, ejecutarDevolucionPago } from "./cobros";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { topeAntes, type SalidaTope, type TopeAntes } from "./deposito-tope-comun";
 
 /* 23 dic (Hogar) · Al aprobar un presupuesto o «Algo más», lo cobrado y lo retenido se compara otra vez con el tope del estado (deposit_rules, 0536 y 0835). Solo Hogar: fuera de Hogar, quien
@@ -51,7 +52,7 @@ async function puesto(c: Q, opId: string): Promise<{ deposito: number; retenido:
   const r = (await c.query<{ tiene: number; sinCobrar: number; retenido: number; viejo: boolean }>(
     `select ${TIENE} as tiene,
             coalesce((select sum(coalesce(p.held_cents, p.amount_cents)) from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held'), 0)::int as "sinCobrar",
-            coalesce((select sum(coalesce(p.held_cents, p.amount_cents)) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held'
+            coalesce((select sum(coalesce(p.held_cents, p.amount_cents)) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status = 'held' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}
                          and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))), 0)::int as retenido,
             o.deposit_max_cents is null and exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok' and l.decided_at < now()) as viejo
        from operations o where o.id = $1::bigint`, [opId])).rows[0]!;

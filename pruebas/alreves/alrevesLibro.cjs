@@ -146,15 +146,15 @@ async function base() {
     const d1 = await tramo(C2, cli, 4000), d2 = await tramo(C2, cli, 6000);
     await suelta(`insert into disputes (stripe_dispute_id, city_id, amount_cents, reason, status, simulated, leg_charge_id) values ($1, 'hzl', $2, 'fraudulent', 'needs_response', true, $3)`, [`dp_sim_ar${base}`, d1.q.cliente, d1.cobro]);
     const sd = await RD.miSaldo(C2);
-    ok(sd.retenido === d1.q.repartidor && sd.disponible === sd.saldo - d1.q.repartidor, `lo del tramo en disputa queda retenido (${sd.retenido} de ${sd.saldo})`);
+    ok(sd.retenido === 0 && sd.disponible === sd.saldo && sd.saldo > d1.q.repartidor, `una disputa del cliente no le retiene nada (S-114): disponible ${sd.disponible} de ${sd.saldo}`);
     const todo = await RD.cobrarAhora(C2, sd.saldo, `todo-${base}`);
-    ok(!todo.ok && /disponible/.test(todo.msg.es) && /available/.test(todo.msg.en), `pedir todo el saldo con una disputa abierta: «${todo.ok ? 'pasó' : todo.msg.es}» (ES/EN)`);
+    ok(!todo.ok && /disponible/.test(todo.msg.es) && /available/.test(todo.msg.en), `pedir todo el saldo, sin dejar para el cargo: «${todo.ok ? 'pasó' : todo.msg.es}» (ES/EN)`);
     // 7 dic · La semana que paga el barrido (RD.semanaAPagar): con la semana en curso, el barrido de los lunes pagaba otra vez (guardián semanaDePagoEnPruebas).
     const sem = (await RD.semanaAPagar()).semana;
     await RD.pagarSemana({ semana: sem, forzar: true });
-    ok((await v1(`select amount_cents from driver_payouts where user_id = $1 and kind = 'weekly'`, [C2]))?.amount_cents === sd.disponible, `el lunes le paga lo disponible, no lo de la disputa (${sd.disponible})`);
+    ok((await v1(`select amount_cents from driver_payouts where user_id = $1 and kind = 'weekly'`, [C2]))?.amount_cents === sd.disponible, `el lunes le paga todo, con lo de la disputa (${sd.disponible})`);
     await suelta(`update disputes set status = 'won' where stripe_dispute_id = $1`, [`dp_sim_ar${base}`]);
-    ok((await RD.miSaldo(C2)).disponible === d1.q.repartidor, 'ganada la disputa, lo del tramo vuelve a estar disponible');
+    ok((await RD.miSaldo(C2)).disponible === 0, 'ganada la disputa, no se le paga otra vez');
 
     console.log('\nA7. Devolver después de pagarle al repartidor');
     const D7 = await M.repartidor(v1, RD, 'Dora');
@@ -202,7 +202,7 @@ async function base() {
     const ac = { id: cuenta, payouts_enabled: true, requirements: { currently_due: [] }, external_accounts: { data: [{ last4: '1111', available_payout_methods: ['standard'] }] } };
     // El webhook real (lib/stripe-eventos.ts › aplicarEstado, account.updated), en la misma transacción.
     const { cargar } = require('../lib/ts-servidor.cjs');
-    const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': B, '@/lib/disputas': {} });
+    const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/correo/recibos': { reciboPedido: async () => undefined }, '@/lib/pedido-sin-cobro': { decirSinCobro: async () => true }, '@/lib/db': B, '@/lib/disputas': {} });
     const evAc = { id: `evt_ar_${base}`, type: 'account.updated', account: cuenta, data: { object: ac } };
     const w1 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado, w2 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado;
     const cta = await v1(`select bank_last4, instant_enabled, status from driver_stripe_accounts where user_id = $1`, [E8]);
@@ -409,7 +409,7 @@ const casos = [
   ['pagoRepartidorUnaVez', 'dos pagos del lunes por persona y semana', MIG, "create unique index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", "create index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", true],
   ['pagoRepartidorUnaVez', 'el lunes sin «on conflict do nothing»', RD, "'weekly:' || $1 || ':' || $2) on conflict do nothing`", "'weekly:' || $1 || ':' || $2)`", true],
   ['pagoRepartidorUnaVez', 'la transferencia con otra llave en cada vuelta', RD, 'idem: llaveDe(`drvpay-${id}`, p.kn)', 'idem: `drvpay-${id}-${Date.now()}`', true],
-  ['pagoRepartidorUnaVez', 'mandar pasada la llave', RD, " and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);", "`, [id]);", true],
+  ['pagoRepartidorUnaVez', 'mandar pasada la llave', RD, " and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]));", "`, [id]));", true],
   ['pagoRepartidorUnaVez', 'el pago fallido que vuelve dos veces al saldo', MIG, "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id)", "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id || ':' || clock_timestamp())", true],
   // 9w-12r1 · leg_charge_refunds_antes vive ahora en 0310 (la segunda firma): el guardián mira la última definición.
   ['pagoRepartidorUnaVez', 'la misma devolución pedida otra vez, revisada como otra', 'packages/db/migrations/0310_devolucion_segunda_firma_y_varias_repartidor_12r1.sql', "    if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;\n", '', true],
@@ -422,7 +422,7 @@ const casos = [
   ['pagoRepartidorUnaVez', 'control: leer el modo de la pasarela', RD, ANCLA, `${ANCLA}\nexport const modoDeLaPasarela = () => pasarela.modo();`, false],
   ['cobrarAhoraNoSobregira', 'sin tomar el saldo antes de mirar', MP, '    perform 1 from driver_balances b where b.user_id = new.user_id for update;\n', '', true],
   ['cobrarAhoraNoSobregira', 'sin el cargo en la cuenta de lo disponible', MP, '    if new.amount_cents::bigint + new.fee_cents > disp then', '    if new.amount_cents::bigint > disp + 100 then', true],
-  ['cobrarAhoraNoSobregira', 'la disputa abierta que sí se cobra', MP, " and d.status in ('needs_response', 'under_review')", " and d.status in ('lost')", true],
+  ['cobrarAhoraNoSobregira', 'lo que no volvió de un pago fallido se cobra otra vez', 'packages/db/migrations/1350_pagos_repartidor_decidir_revision.sql', "p.status = 'failed' and p.transfer_id is not null and p.reversal_id is null", "p.status = 'failed' and p.transfer_id is null", true],
   ['cobrarAhoraNoSobregira', 'el doble toque como dos pagos', RD, '`instant:${yo}:${token}`', '`instant:${yo}:${token}:${Date.now()}`', true],
   ['sinRepartidorSinCobro', 'el check «sin repartidor no hay cobro», quitado', MIG, "  constraint leg_charges_sin_repartidor_sin_cobro check (status not in ('captured', 'refunded', 'partially_refunded') or (driver_user is not null and captured_at is not null and pi is not null)),\n", '', true],
   ['sinRepartidorSinCobro', 'capturar antes de tener repartidor', RD, "  const t = await db().query(`update leg_charges set driver_user = $2::uuid where id = $1::bigint and status = 'held' and (driver_user is null or driver_user = $2::uuid)`, [cobro, repartidor]);\n  if (!t.rowCount) return no(\"Ese cobro es de otro repartidor.\", \"That charge belongs to another driver.\");\n  const r = await pasarela.capturarPlataforma(c.pi, c.monto);",

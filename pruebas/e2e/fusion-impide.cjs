@@ -135,6 +135,7 @@ const espera = async (texto) => { for (let i = 0; i < 100; i++) { if ((await q1(
       ['un negocio', `update businesses set owner_user_id = $1::uuid where id = $2`, [A2, B]],
       ['un código de promotor', `insert into promo_codes (code, kind, promoter_user_id, trial_days) values ('S113PRUEBA', 'promotor', $1, 30)`, [A2]],
       ['la beta de una ciudad', `insert into city_beta_invites (city_id, user_id, invited_by, reason) values ('hzl', $1, $2, 'Prueba')`, [A2, APRUEBA]],
+      ['un plan de cada mes', `insert into plan_subscriptions (user_id) values ($1)`, [A2]], ['una renta', `insert into rentals (user_id) values ($1)`, [A2]],
     ]) { const x = await no(sql, v); ok(x === 'cuenta_unida', que, x); }
 
     console.log('5 · La beta de una ciudad pasa');

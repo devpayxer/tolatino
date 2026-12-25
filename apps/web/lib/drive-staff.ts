@@ -140,7 +140,7 @@ export async function devolverCulpaDoorDashStaff(s: Staff, x: { entrega: string;
   // Una hoja, un monto: si con esta misma hoja (la llave antes del «-<monto>») ya salió otro monto y se perdió la respuesta, corregirlo no devuelve dos veces.
   const hoja = String(x.idem).replace(/-\d+$/, ""), lleva = async (otra: boolean) => (await qAcceso<{ n: number }>({ sistema: "drive" },
     `select coalesce(sum(r.amount_cents), 0)::int as n from drive_deliveries d join payments p on p.operation_id = d.operation_id join refunds r on r.payment_id = p.id
-      where d.id = $4::bigint and starts_with(r.idem_key, $1) and starts_with(r.idem_key, $2) <> $3::boolean`, [`drive-ayuda-${hoja}-`, `drive-ayuda-${x.idem}-p`, otra, x.entrega])).rows[0]!.n;
+      where d.id = $4::bigint and r.status <> 'failed' and starts_with(r.idem_key, $1) and starts_with(r.idem_key, $2) <> $3::boolean`, [`drive-ayuda-${hoja}-`, `drive-ayuda-${x.idem}-p`, otra, x.entrega])).rows[0]!.n;
   const antes = await lleva(true);
   if (antes > 0) return no(`Con esta hoja ya se devolvieron ${usd(antes)}. Ciérrala y mira la entrega antes de devolver más.`, `${usd(antes)} was already refunded from this sheet. Close it and check the delivery before refunding more.`);
   const r = await devolverCulpaDoorDash({ ...x, actorId: s.id });

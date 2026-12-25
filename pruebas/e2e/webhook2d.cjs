@@ -10,8 +10,12 @@ const enviar = async (ev, firma) => {
   return { st: r.status, j: await r.json().catch(() => null) };
 };
 (async () => {
-  const pid = sql(`select id from payments order by id desc limit 1`), pi = sql(`select stripe_payment_intent from payments where id = ${pid}`);
+  const pid = sql(`select p.id from payments p join operations o on o.id = p.operation_id where p.kind in ('full', 'deposit') and o.kind <> 'rental' and p.stripe_payment_intent is not null order by p.id desc limit 1`) /* el de un plan mensual va por otra regla */, pi = sql(`select stripe_payment_intent from payments where id = ${pid}`);
   const antes = sql(`select status from payments where id = ${pid}`);
+  // 25 dic (dinero) · La retención cancelada se da por soltada solo si lo que se pidió ya no sigue en pie; si sigue, el cobro queda y el vigilante lo mira ya.
+  const op = sql(`select operation_id from payments where id = ${pid}`), opAntes = sql(`select status from operations where id = ${op}`), mirado = sql(`select coalesce(hold_checked_at::text, '') from payments where id = ${pid}`), pone = (st) => sql(`update operations set status = '${st}' where id = ${op}`);
+  try {
+  pone('cancelled');
   sql(`update payments set status = 'held' where id = ${pid}`);
   const ev = { id: 'evt_prueba_' + Date.now(), type: 'payment_intent.canceled', data: { object: { id: pi } } };
   ok((await enviar(ev, 't=1,v1=deadbeef')).st === 400, 'firma falsa → 400');
@@ -20,7 +24,10 @@ const enviar = async (ev, firma) => {
   const r1 = await enviar(ev); ok(r1.st === 200 && r1.j?.ok, 'firma buena → 200');
   ok(sql(`select status from payments where id = ${pid}`) === 'released', 'payment_intent.canceled → liberado en el libro');
   const r2 = await enviar(ev); ok(r2.st === 200 && r2.j?.repetido === true, 'el mismo evento otra vez → no se aplica dos veces');
-  sql(`update payments set status = '${antes}' where id = ${pid}`);
+  pone('confirmed'); sql(`update payments set status = 'held', hold_checked_at = now() where id = ${pid}`);
+  const r3 = await enviar({ ...ev, id: ev.id + '_b' });
+  ok(r3.st === 200 && sql(`select status || '|' || (hold_checked_at is null) from payments where id = ${pid}`) === 'held|true', 'con lo pedido en pie → el cobro sigue y el vigilante lo mira ya');
+  } finally { pone(opAntes); sql(`update payments set status = '${antes}', hold_checked_at = ${mirado ? `'${mirado}'` : 'null'} where id = ${pid}`); }
   // whconn (revisión) · account.updated es del endpoint «Connected accounts»: firmado con el secreto de la PLATAFORMA no se aplica (400). Que se aplica
   // con el de Connect lo prueban webhook9t (la ruta real, en proceso) y stripe9conn (el servidor, con la firma que guarda «Conectar»).
   const acct = sql(`select stripe_account_id from stripe_accounts limit 1`), antesAcct = sql(`select status from stripe_accounts where stripe_account_id = '${acct}'`);

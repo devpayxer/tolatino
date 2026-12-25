@@ -118,7 +118,9 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
       const quien = POR[`${corto}:${m0[1]}`];
       if (quien ? !/parteFuera\(e\)/.test(fn(f, quien)) : !TRADUCE.test(m0[0]) && !(CON[`${corto}:${m0[1]}`] && m0[0].includes(CON[`${corto}:${m0[1]}`]) && TRADUCE.test(t0))) no(f, `${m0[1]}: traduce la respuesta de la base cuando falta una de las partes (partes-vivas)`);
       const fin = m0[0].lastIndexOf("} catch ("), c = fin < 0 ? "" : m0[0].slice(fin);
-      if (/soltarSuelta\(/.test(c) && /textoParteFuera\(/.test(c) && c.indexOf("soltarSuelta(") > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
+      // 25 dic · Lo suelta la guardia (gd.fallo) o, donde aún no la hay, soltarSuelta.
+      const suelta = c.search(/soltarSuelta\(|\bgd\.fallo\(/);
+      if (suelta >= 0 && /textoParteFuera\(/.test(c) && suelta > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
     }
   }
   // Lo ya aceptado se termina aunque la página no esté publicada; loAceptado cambia solo el estado del negocio.
@@ -175,6 +177,7 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   const orden = ["await M.candado?.(c, o0);", "from payments where operation_id = $1::bigint order by payments.id for update", "select 1 from operations where id = $1::bigint for update", "(negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok", "if (!o) return null;", "await M.suelta?.(c, o);", "update operations set status = 'cancelled'", "await seDebe(c, { opId: id, idem: llave(id),", "return o;", "await saldar(llave(id))", "await avisarCierre(id);"].map((x) => cu.indexOf(x));
   if (orden.some((x, i) => x < 0 || (i && x <= orden[i - 1]))) no(PCI, "cerrarUna: candado del motor, cobros por id, operación, releer, soltar, cancelar y escribir la deuda en la transacción; la pasarela y el aviso, después");
   if (!/const llave = \(op: string\) => `cierre-op-\$\{op\}`;/.test(pc2) || /anotarDevolucionPago|soltarRetencion/.test(pc2) || !/if \(uno !== false && otro !== false\) await dicho\(llave\(id\)\);/.test(fn(PCI, "avisarCierre"))) no(PCI, "cerrarUna: su dinero va solo por su deuda (lib/devolucion-sola.ts), con una llave por operación, y se cierra al avisar");
+  if (!/d\.told_at is null and d\.idem_key = 'cierre-op-' \|\| o\.id::text[\s\S]*await avisarSuDinero\(k, L\)\)\) await dicho\(k\);/.test(fn(PCI, "barrerCierres"))) no(PCI, "barrerCierres: si su aviso no salió y la otra parte volvió, quien pagó recibe el de su dinero");
   if ((fn(PCI, "avisarCierre").match(/\bunaVez\b/g) ?? []).length < 3 || !/const otro = x\.ido \|\| await A\.avisarNegocio/.test(fn(PCI, "avisarCierre")) || !/"sal_cierre" : "cierre_cliente"/.test(fn(PCI, "avisarCierre"))) no(PCI, "avisarCierre: uno por operación y destinatario; neutro en salud; al negocio que se fue no se le escribe");
   const m71 = sql(M71), i71 = m71.indexOf("notif_templates"); if (i71 < 0) no(M71, "no se encontraron los avisos del cierre (notif_templates)");
   if (/fraude|suspend|sanci|borr[aó]|congel|fraud|sanction|delet|frozen/i.test(m71.slice(Math.max(0, i71)))) no(M71, "los avisos del cierre no dicen por qué la otra parte ya no está");

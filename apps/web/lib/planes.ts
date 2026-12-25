@@ -10,7 +10,7 @@ import { REPONEN_SQL } from "./cita-razones";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { montoVisto, type Montos } from "./monto-visto";
-import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Planes recurrentes del Hogar (Fase 4 · bloque 4f-1). Diseño: neg-hogar-plan.js (planForm / planStatus).
    - Día fijo: el N-ésimo día de la semana de cada mes (p. ej. el 2.º martes), en una franja de 2 h desde que abre el negocio.
@@ -818,7 +818,7 @@ export async function falloPlan(id: string): Promise<void> {
     if (!(await CF.tomarFallo(c, id))) return;
     const y = (await c.query<FalloLeido>(LEER_FALLO, [id])).rows[0];
     if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }
-    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = y.err === "tarjeta_quitada", plan: Bi = { es: y.plan, en: y.plan_en };
+    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = noEstaGuardada(y.err ?? undefined), plan: Bi = { es: y.plan, en: y.plan_en };
     const u = (await c.query<{ fails: number; pausa: boolean; retry: string | null }>(
       `update plan_subscriptions s set fail_count = s.fail_count + 1, retry_on = case when s.fail_count + 1 >= 3 then null else (now() at time zone ci.timezone)::date + 2 end,
               status = case when s.fail_count + 1 >= 3 then 'paused' else s.status end, paused_until = null, updated_at = now()
@@ -1393,7 +1393,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
             s.note as nota, s.access as acceso, s.next_visit_on::text as next, s.next_charge_on::text as "proxCobro", s.fail_count as fallos, s.retry_on::text as reintento,
             (select upper(coalesce(t.marca, '')) || ' ·· ' || t.l4 from tarjeta_resumen(s.payment_method) t where t.activa limit 1) as tarjeta,
-            s.status <> 'cancelled' and exists (select 1 from tarjeta_resumen(s.payment_method) t where not t.activa) as "sinTarjeta",
+            s.status <> 'cancelled' and (exists (select 1 from tarjeta_resumen(s.payment_method) t where not t.activa) or tarjeta_ajena(s.payment_method, s.user_id)) as "sinTarjeta",
             to_char(s.created_at at time zone ci.timezone, 'FMHH12:MI AM') as empezo, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'done' and not (v.details ? 'repuestaPor')) as visitas, s.cancelled_at::text as cancelado, ci.timezone as tz,
             (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'monto', pa.amount_cents) from payment_actions pa
               where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,

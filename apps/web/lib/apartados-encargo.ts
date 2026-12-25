@@ -1,4 +1,5 @@
 import "server-only";
+import { txConRetencion } from "./guardia-retencion";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
@@ -66,9 +67,9 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
   const T = await tiendaDe(f.negocio);
   if (!T) return NO_TOMA;
   const cob = await import("./cobros");
-  let retenido: import("./cobros").Retenida | null = null, nuevo = false;
+  let nuevo = false;
   try {
-    const r = await tx(async (c): Promise<{ ok: true; numero: string } | NoEncargar> => {
+    const r = await txConRetencion(async (c, gd): Promise<{ ok: true; numero: string } | NoEncargar> => {
       await ponerAcceso(c, { usuario: userId });
       // Los envíos de una persona, de uno en uno: el doble toque encuentra el primero ya guardado (y nunca suelta su retención).
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
@@ -106,12 +107,13 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       const numero = `A-${(await c.query<{ n: string }>(`select nextval('hold_seq')::text as n`)).rows[0]!.n}`;
       const ret = await cob.retenerPedido({ negocio: f.negocio, cuenta: T.cuenta, clave: f.clave, total: cta.total, subtotal: cta.sub, pm, userId, numero, tipo: "apt" }, c);
       if (!ret.ok) return no(ret.mensaje.es, ret.mensaje.en);
-      retenido = { pi: ret.pi, que: { es: `Encargo ${numero} (se retuvo y no se guardó)`, en: `Special order ${numero} (held and not saved)` }, monto: cta.total, persona: userId, negocio: f.negocio, ciudad: T.ciudad };
+      const suya: import("./cobros").Retenida = { pi: ret.pi, que: { es: `Encargo (se retuvo y no se guardó)`, en: `Special order (held and not saved)` }, monto: cta.total, persona: userId, negocio: f.negocio, ciudad: T.ciudad, llave: ret.llave };
       if (ret.estado === "accion") {
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) retenido = null;
+        if (!v) await gd.tomar(suya);
         return { ...no(v ? "Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía." : "Tu banco pide una verificación extra. Prueba con otra tarjeta.", v ? "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet." : "Your bank asks for an extra verification. Try another card."), ...(v ?? {}) };
       }
+      await gd.tomar(suya);
       const [h = 0, m = 0] = plan.hora.split(":").map(Number);
       const op = (await c.query<{ id: string }>(
         `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test)
@@ -131,11 +133,9 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
-    if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
     if (r.ok && nuevo) await avisarEncargoNuevo(r.numero).catch(() => undefined);
     return r;
   } catch (e) {
-    if (retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
     if (e instanceof SinTasa) return NO_TASA;
     const X = errorEncargo(e);
     if (X) return { ok: false, msg: X, encargo: { ...((e as { hint?: string }).hint === "encargo_lleno" ? { fecha: true as const } : {}) } };

@@ -306,6 +306,7 @@ async function base() {
 
 // ── B. Los guardianes ──
 const M91 = 'packages/db/migrations/0391_rls_tablas_delicadas.sql'; // E5 · su última definición (exige quién pide al empezar; el resto igual)
+const M32 = 'packages/db/migrations/1132_papeles_vuelven_a_revision.sql'; // la última driver_documentos_vigentes
 const M49 = 'packages/db/migrations/0449_papeles_lecturas_exigen_quien.sql'; // 14 dic · Seguridad · S-20: driver_documentos_vigentes y driver_antecedentes_vigentes, su última definición
 const M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql'; // 5 dic (9w-12d): papeles_barrido y antecedentes_aplicar, su última definición
 const MIG = 'packages/db/migrations/0272_repartidor_papeles.sql', L = 'apps/web/lib/repartidor-papeles.ts', PR = 'apps/web/lib/antecedentes-proveedor.ts',
@@ -324,7 +325,7 @@ const FIN_PRI = '\n\ncommit;';
 const alFinalPri = (x) => `\n\n${x}\n\ncommit;`;
 // [guardián, forma, archivo, texto a cambiar, defecto, debe caer]
 const casos = [
-  ['documentoVencidoNoRecibe', 'el vencimiento con current_date (no la fecha de la ciudad)', M49, "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= hoy_en_ciudad(d.city_id));\nend $$;", "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= current_date);\nend $$;", true],
+  ['documentoVencidoNoRecibe', 'el vencimiento con current_date (no la fecha de la ciudad)', M32, "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= hoy_en_ciudad(d.city_id)\n             and", "d.kind in ('license', 'insurance', 'registration') and d.expires_on >= current_date\n             and", true],
   ['documentoVencidoNoRecibe', 'los papeles sin los antecedentes', MIG, 'select driver_documentos_vigentes(u) and driver_antecedentes_vigentes(u)', 'select driver_documentos_vigentes(u)', true],
   ['documentoVencidoNoRecibe', 'lo que exige ser activo, sin los papeles', REQ, '  return driver_papeles_vigentes(u)\n     and exists', '  return true\n     and exists', true],
   ['documentoVencidoNoRecibe', 'al vencer no se pausa', M91, "    update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;\n    return 'paused';", "    return 'paused';", true],

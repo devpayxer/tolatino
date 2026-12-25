@@ -42,7 +42,7 @@ export async function repDevolver(cobro: string, monto: string, motivo: string, 
   const n = monto$(monto);
   if (!n.ok) return no(E2(n.msg.es, n.msg.en));
   const r = await devolverTramo(s, String(cobro), n.v, String(motivo ?? ""), String(llave ?? ""), visto);
-  if (!r.ok) { listo(); return no(es ? r.msg.es : r.msg.en); }
+  if (!r.ok) { listo(); return { ok: false, mensaje: es ? r.msg.es : r.msg.en, ...(r.otra ? { otra: true as const } : {}) }; }
   listo();
   // 9w-12r1 · Pasa lo que se devuelve sin segunda firma (0310): queda por aprobar, no sale todavía.
   if (r.porAprobar) return { ok: true, mensaje: E2("Queda por aprobar: pasa lo que se devuelve sin segunda firma y no sale hasta que otra persona del equipo la apruebe (Transacciones › Devoluciones por aprobar). Quedó en la auditoría.",

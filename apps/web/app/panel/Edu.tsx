@@ -66,7 +66,7 @@ export function cursoBloques(c: Ctx, x: CursoH, save: (p: Parameters<typeof eduG
   } else out.push({ type: "rows", items: [{ icon: "star", t: E2("Primera clase gratis", "First class free"), s: x.g1 ? E2("Sin tarjeta y sin compromiso.", "No card and no commitment.") : E2("Apagado", "Off"), tgOn: x.g1, compact: true, onTg: () => save({ item: x.id, g1: !x.g1 }) }] });
   const abiertos = x.grupos.filter((g) => g.estado === "open");
   for (const g of abiertos) out.push(pasoSrv({ t: `${E2("Cupos", "Seats")} · ${grupoL(c, g, hoy)}`,
-    s: g.libres ? (g.ocupados + g.fuera ? E2(`Se puede inscribir · ${g.ocupados + g.fuera} ya inscritos`, `Open for enrollment · ${g.ocupados + g.fuera} already enrolled`) : E2("Se puede inscribir", "Open for enrollment")) : E2("Lleno · no sale en tu página", "Full · hidden on your page"),
+    s: g.libres ? (g.tapado ? E2("Se puede inscribir", "Open for enrollment") : g.ocupados + g.fuera ? E2(`Se puede inscribir · ${g.ocupados + g.fuera} ya inscritos`, `Open for enrollment · ${g.ocupados + g.fuera} already enrolled`) : E2("Se puede inscribir", "Open for enrollment")) : E2("Lleno · no sale en tu página", "Full · hidden on your page"),
     n: g.libres, fmt: String, sig: (n, d) => d < 0 ? Math.max(0, n - 1) : Math.min(40, n + 1), save: (n) => save({ grupo: g.id, libres: n }) }));
   if (abiertos.some((g) => g.sigue)) out.push({ type: "note", icon: "calendar", t: E2("Un grupo por mes o por semana sigue abierto y recibe gente nueva, con su tope de cupos, hasta que lo cierras.", "A monthly or weekly group stays open and takes new people, up to its seat limit, until you close it.") });
   if (!abiertos.length) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Este curso no tiene grupos abiertos: no se puede inscribir nadie. Abre un grupo.", "This course has no open groups: nobody can enroll. Open a group.") });
@@ -83,9 +83,9 @@ export function grupoEduDetalle(c: Ctx, id: string): Sec {
     const out: (Bloque | null)[] = [{ type: "head", eye: E2("GRUPOS", "GROUPS"), t: nm(c, x.name), s: E2("Los que están abiertos o en curso.", "Open or in progress."), onBack: c.closeDet }];
     for (const g of x.grupos) {
       out.push({ type: "group", k: grupoL(c, g, h.hoy).toUpperCase() });
-      out.push({ type: "kv", items: [{ k: E2("CUPOS", "SEATS"), v: String(g.total) }, { k: E2("EN LA APP", "IN THE APP"), v: String(g.ocupados) }, { k: E2("INSCRITOS FUERA", "ENROLLED OUTSIDE"), v: String(g.fuera) }, { k: E2("LIBRES", "LEFT"), v: String(g.libres) },
+      out.push({ type: "kv", items: [...(g.tapado ? [] : [{ k: E2("CUPOS", "SEATS"), v: String(g.total) }, { k: E2("EN LA APP", "IN THE APP"), v: String(g.ocupados) }, { k: E2("INSCRITOS FUERA", "ENROLLED OUTSIDE"), v: String(g.fuera) }]), { k: E2("LIBRES", "LEFT"), v: String(g.libres) },
         ...(g.fin ? [{ k: E2("TERMINA", "ENDS"), v: fechaCorta(g.fin, es) }] : []), ...(g.enLinea ? [{ k: E2("EN LÍNEA", "ONLINE"), v: E2("Enlace solo para inscritos", "Link for enrolled only") }] : [])] });
-      if (g.estado === "open" && g.ocupados === 0) out.push({ type: "acts", items: [{ l: E2("Quitar este grupo", "Remove this group"), v: "ghost", icon: "trash", off: c.pending,
+      if (g.estado === "open" && g.ocupados === 0 && !g.tapado) out.push({ type: "acts", items: [{ l: E2("Quitar este grupo", "Remove this group"), v: "ghost", icon: "trash", off: c.pending,
         onClick: () => c.run(() => eduQuitarGrupo(c.d.id, g.id), E2("Grupo quitado. Ya no sale en tu página.", "Group removed. It no longer shows on your page.")) }] });
     }
     return { blocks: out, ed: null };

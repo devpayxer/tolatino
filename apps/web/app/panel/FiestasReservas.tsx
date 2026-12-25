@@ -4,6 +4,7 @@
    el depósito, «Otra solicitud para ese día» si choca; Confirmar (ocupa el día y, si se llena, declina solas las demás) ·
    Otra hora · No puedo; confirmada: el acuerdo por escrito, «Cancelar la fecha» con motivo (devolución completa) y, pasada la
    fiesta, «Terminó». */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { diaFiesta, EVT } from "@/lib/fiestas-comun";
@@ -81,7 +82,7 @@ export function fiestaDetalle(c: Ctx): Sec {
       ...(x.visita ? [] : [{ k: E2("CELEBRAN", "CELEBRATING"), v: ev ? (es ? ev[1] : ev[2]) : "—" }, { k: E2("INVITADOS", "GUESTS"), v: x.g ? String(x.g) : "—" }]),
       { k: E2("DÓNDE", "WHERE"), v: !x.donde || x.donde.k === "local" ? E2("En tu local", "At your place") : x.donde.t ? `${x.donde.t}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : x.donde.borrada ? E2("Dirección borrada", "Address erased") : x.donde.mi != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.donde.mi} mi` : ["pending", "change_proposed"].includes(x.st) ? E2("La dirección se ve al confirmar", "The address shows once you confirm") : "—" },
       { k: E2("TOTAL", "TOTAL"), v: x.k === "cotiza" ? `${E2("Desde ", "From ")}${money(x.tot)}` : x.tot ? money(x.tot) : E2("Gratis", "Free") },
-      { k: E2("DEPÓSITO", "DEPOSIT"), v: x.dep ? `${money(x.dep)} · ${x.pay === "held" ? E2("retenido", "held") : x.pay === "captured" ? E2("cobrado", "charged") : x.pay === "released" ? E2("liberado", "released") : x.pay === "refunded" ? E2("devuelto", "refunded") : "—"}` : E2("Sin depósito", "No deposit") },
+      { k: E2("DEPÓSITO", "DEPOSIT"), v: x.dep ? `${money(x.dep)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}` : E2("Sin depósito", "No deposit") },
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
@@ -97,7 +98,7 @@ export function fiestaDetalle(c: Ctx): Sec {
       items: x.libreHoras.map((m) => ({ l: horaL(m), v: "filter", onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "otra", m), E2(`Propusiste las ${horaL(m)}.`, `You proposed ${horaL(m)}.`), () => c.setUi({ fOtra: null })) })) });
   }
   if (x.st === "change_proposed" && x.alt != null) out.push({ type: "note", tone: "info", icon: "clock", t: x.dep && x.pay === "held" ? E2(`Propusiste las ${horaL(x.alt)}. Si no le sirve o no contesta en 24 h, pedimos que se suelte la retención del depósito de su tarjeta.`, `You proposed ${horaL(x.alt)}. If it does not work or they do not reply within 24 h, we ask for the deposit hold to come off their card.`) : E2(`Propusiste las ${horaL(x.alt)}. Si no le sirve o no contesta en 24 h, no hay fiesta.`, `You proposed ${horaL(x.alt)}. If it does not work or they do not reply within 24 h, there is no party.`) });
-  if (x.st === "confirmed" && !x.visita && x.acuerdo) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Acuerdo por escrito · versión ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, depósito ${money(x.acuerdo.credit)} (cobrado en la app), resto ${money(resto)} que te paga directo. Cancela gratis hasta ${x.cancel} días antes.`, `Written agreement · version ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, deposit ${money(x.acuerdo.credit)} (charged in the app), rest ${money(resto)} paid to you directly. Free cancellation up to ${x.cancel} days before.`) });
+  if (x.st === "confirmed" && !x.visita && x.acuerdo) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Acuerdo por escrito · versión ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, depósito ${money(x.acuerdo.credit)} (${rotuloPago(x.st, x.dicho, E2) ?? "—"}), resto ${money(resto)} que te paga directo. Cancela gratis hasta ${x.cancel} días antes.`, `Written agreement · version ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, deposit ${money(x.acuerdo.credit)} (${rotuloPago(x.st, x.dicho, E2) ?? "—"}), rest ${money(resto)} paid to you directly. Free cancellation up to ${x.cancel} days before.`) });
   if (x.hoy) out.push(...elDia(c, x.numero, x.hoy));
   if (x.hoy?.terminar) out.push({ type: "acts", items: [{ l: E2("Terminó", "It’s done"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => fiestaTerminar(c.d.id, x.numero), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) }] });
   if (x.st === "confirmed" && !x.pasada) {

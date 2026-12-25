@@ -65,7 +65,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
 
   // (e2) · El enganche con el pedido: pedir, aceptar y vencer.
   const PI = `${W}/lib/pedir.ts`, PD = `${W}/lib/pedidos.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`, pi = sinComent(PI), pe = sinComent(PD), ap = sinComent(AP);
-  if (!/const pa = leerPeticion\(p\.alergia\);\s*if \(!pa\.ok\) return pa;/.test(pi) || !/const auto = [^;\n]* && !pa\.peticion;/.test(pi) || !/if \(pa\.peticion\) \{ const g = await guardarPeticion\(c, [^\n]*if \(!g\.ok\) \{ await c\.query\("rollback"\)/.test(pi)) no(PI, "un pedido con petición de alergia no nace aceptado, y si no se puede guardar no se envía callándola");
+  if (!/const pa = leerPeticion\(p\.alergia\);\s*if \(!pa\.ok\) return pa;/.test(pi) || !/const auto = [^;\n]* && !pa\.peticion;/.test(pi) || !/if \(pa\.peticion\) \{ const g = await guardarPeticion\(c, [^\n]*if \(!g\.ok\) \{ await dinero\.deshacer\(\); return g; \}/.test(pi)) no(PI, "un pedido con petición de alergia no nace aceptado, y si no se puede guardar no se envía callándola");
   if ((pi.match(/\bp\.alergia\b/g) ?? []).length !== 1) no(PI, "la petición solo pasa por leerPeticion: no se copia a la nota ni a los datos del pedido");
   if (!/if \(paso === "aceptar" && espera === "negocio" && !x\.peticion\) return \{ ok: false, msg: CONTESTA \};/.test(pe) || !/if \(paso === "aceptar" && espera === "cliente" && !x\.cliente\) return/.test(pe)) no(PD, "«Aceptar» sin contestar la petición, o con un cambio sin aprobar, no acepta");
   if (!/if \(x\.cliente && \(paso !== "aceptar" \|\| espera !== "cliente"\)\) return/.test(pe) || (pe.match(/\{ cliente: true \}/g) ?? []).length !== 1) no(PD, "quien pidió solo acepta un cambio que el negocio le propuso, nunca su propio pedido");

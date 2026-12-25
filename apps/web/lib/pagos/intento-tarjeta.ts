@@ -16,6 +16,9 @@ const BUSQUEDA_S = 120; // la búsqueda de Stripe tarda hasta ~1 min en ver lo n
 export const ESPERA_BANCO = { es: "Tu banco no contestó el intento anterior. Estamos viendo qué pasó: espera un par de minutos y vuelve a pagar. No se te cobra dos veces.",
   en: "Your bank did not answer the previous attempt. We are checking what happened: wait a couple of minutes and pay again. You will not be charged twice." };
 
+export const BANCO_MUDO = { es: "Tu banco no contestó y todavía no sabemos si retuvo el dinero. Si lo retuvo, se suelta solo: no se te cobra dos veces. Vuelve a intentarlo en un momento.",
+  en: "Your bank did not answer and we do not know yet whether it held the money. If it did, the hold is released on its own: you will not be charged twice. Try again in a moment." };
+
 type Pago = { idem: string; pago?: string; pm: string; centavos: number; destino?: string; usuario?: { id: string }; fuera?: boolean; meta: Record<string, string> };
 type Mirar = { intento(pi: string): Promise<{ estado: string } | null>; buscar(ref: string, pm: string): Promise<Consulta>; soltar(pi: string, x: { monto: number; persona: string }): Promise<boolean>; simulada(pm: string): boolean };
 export type Intento = { id: string | null; idem: string; meta: Record<string, string> };
@@ -87,7 +90,8 @@ export async function empezarIntento(x: Pago, llave: string, m: Mirar): Promise<
     await db().query(`insert into card_attempts (base_idem, grp, n, user_id, pm, amount_cents, meta, destination) values ($1, $2, $3, $4::uuid, $5, $6, $7::jsonb, $8) on conflict (base_idem, n) do nothing`,
       [x.idem, grp, f ? f.n + 1 : 0, x.usuario!.id, x.pm, x.centavos, JSON.stringify(x.meta), x.destino ?? null]);
     f = (await ultima())!;
-  } else await db().query(`update card_attempts set status = 'enviado', sent_at = now() where id = $1::bigint and status = 'sin_respuesta'`, [f.id]);
+  // 25 dic · Se sigue con el mismo intento y se renueva su hora: el barrido (sinRespuesta) no lo toma mientras se guarda la compra. Si ya lo tomó para soltarlo ('revisar'), se pide esperar.
+  } else if (!(await db().query(`update card_attempts set status = case when status in ('retenido', 'accion') then status else 'enviado' end, sent_at = now() where id = $1::bigint and status in ('enviado', 'sin_respuesta', 'retenido', 'accion')`, [f.id])).rowCount) return espera;
   // Los datos son los de la primera vez (el número de la orden cambia en cada toque): con la misma llave y otros datos, Stripe no contesta lo que ya hizo.
   return { ok: true, i: { id: f.id, idem: f.n ? `${llave}-r${f.n}` : llave, meta: { ...f.meta, tl_intencion: `card_attempts:${f.id}` } } };
 }
@@ -99,6 +103,8 @@ async function cerrar(id: string, st: "no" | "soltado", pi: string | null) {
    misma llave) y lo que contestó el banco llega igual a quien llamó: una retención hecha nunca se pierde por no poder anotarla. */
 export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion> {
   if (!i.id) return r;
+  // Sin un «sí» ni un «no» del banco no se dice que no se cobró: puede haber quedado retenido. Aquí, para todos los que retienen (el barrido de card_attempts lo suelta).
+  if (!r.ok && !r.definitivo && !NADA_SALIO.has(r.codigo) && r.codigo !== "otro_monto") r = { ...r, sinSaber: true, mensaje: BANCO_MUDO };
   try {
     if (r.ok) await db().query(`update card_attempts set status = $2, payment_intent = $3 where id = $1::bigint and status not in ('no', 'soltado')`, [i.id, r.estado, r.pi]);
     else if (r.definitivo || NADA_SALIO.has(r.codigo)) await cerrar(i.id, "no", null);
@@ -106,4 +112,25 @@ export async function cerrarIntento(i: Intento, r: Retencion): Promise<Retencion
     else await db().query(`update card_attempts set status = $2 where id = $1::bigint and (status = 'enviado' or ($3::boolean and status in ('retenido', 'accion')))`, [i.id, r.otraLlave ? "revisar" : "sin_respuesta", !!r.otraLlave]);
   } catch { /* queda «enviado» */ }
   return r;
+}
+
+/* 25 dic · El banco no contestó y la persona no volvió a intentarlo: nadie preguntaba qué pasó y, si se había retenido, el dinero seguía apartado sin compra ni alerta. El barrido lo
+   pregunta con la regla de siempre (resolver): lo retenido sin compra se suelta. Primero se toma ('revisar'), así un toque que llega a la vez espera. Lo que sigue sin saberse se pregunta otra vez.
+   También lo que quedó retenido sin compra porque el proceso murió antes de guardarla (últimos 2 días). La hora que cuenta es la del último toque: la compra que se está guardando aún no se ve. */
+export const SIN_RESPUESTA_MIN = 10;
+export async function sinRespuesta(m: Mirar): Promise<number> {
+  const V = (await qAcceso<{ id: string; hace: number }>({ sistema: "cobros" },
+    `select i.id::text, extract(epoch from now() - i.sent_at)::int as hace from card_attempts i where i.sent_at < now() - make_interval(mins => ${SIN_RESPUESTA_MIN})
+        and ((i.status in ('enviado', 'sin_respuesta', 'revisar') and i.created_at > now() - interval '10 days')
+          or (i.status = 'retenido' and i.sent_at > now() - interval '2 days' and i.payment_intent is not null
+            and not exists (select 1 from payments p where p.stripe_payment_intent = i.payment_intent) and not exists (select 1 from sponsorship_payments s where s.pi = i.payment_intent)
+            and not exists (select 1 from payment_actions v where v.pi = i.payment_intent and v.status in ('pendiente', 'verificada'))))
+        order by i.sent_at, i.id limit 30`)).rows;
+  // Se toman de una vez y solo los que siguen quietos: un toque que llegó entre medias ya renovó su hora, y otro barrido no toma el mismo.
+  const L = !V.length ? [] : (await db().query<Omit<Abierto, "hace"> & { uid: string }>(
+    `update card_attempts set status = 'revisar', sent_at = now() where id = any($1::bigint[]) and status in ('enviado', 'sin_respuesta', 'revisar', 'retenido') and sent_at < now() - make_interval(mins => ${SIN_RESPUESTA_MIN})
+      returning id::text, pm, status as st, user_id::text as uid`, [V.map((v) => v.id)])).rows.map((o) => ({ ...o, hace: V.find((v) => v.id === o.id)?.hace ?? 0 }));
+  let n = 0;
+  for (const o of L) try { if (await resolver(o, o.uid, m)) n++; } catch (e) { console.error(`[intento] ${o.id}: no se pudo averiguar (se vuelve a preguntar): ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+  return n;
 }

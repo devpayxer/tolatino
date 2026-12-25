@@ -83,6 +83,12 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
       ok(m.dentro === 'none' && m.caja === 'solid 2px', `precio con foco (${nom}): un solo marco, en la caja`, m); await foto(p, `7-precio-foco-${nom}`, c); }
 
     await q(`update businesses set works_from_home = true where id = $1`, [B]);
+    // Donde se pide el permiso de comida casera (Comida encendida), sin él su página no invita a pedir ni a pasar por su casa.
+    if ((await q('select 1 from cocina_de_casa_control()')).length) for (const [p, nom, lang] of [[ct, 'tel', 'es'], [cc, 'comp', 'en']]) { await p.goto(`${U}/n/${B}`); await vis(p, lang === 'es' ? 'Todavía no recibe pedidos.' : 'Not taking orders yet.').waitFor(); const t = await p.locator('body').innerText();
+      ok(!/pide en el local|order in store|pide llamando|call to order|en el local\.|in store\./i.test(t), `sin permiso (${nom}): no invita a pedir ni a ir a su casa`); await foto(p, `3c-casa-sin-permiso-${nom}`); }
+    // Con su permiso comprobado por el equipo, vende en cualquier base.
+    await q(`insert into licenses (business_id, city_id, kind, title, number, status, issued_by) values ($1, 'hzl', 'comida_casera', '{"es":"Permiso","en":"Permit"}', 'A-1', 'review', 'Oficina de prueba')`, [B]);
+    await q(`update licenses set status = 'valid', checked_at = now() + interval '1 second', expires_on = fecha_en_ciudad('hzl', now()) + 200 where business_id = $1 and kind = 'comida_casera'`, [B]);
     for (const [p, nom, lang] of [[ct, 'tel', 'es'], [cc, 'comp', 'en']]) {
       await p.goto(`${U}/n/${B}`); await p.evaluate(([b, id]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [b]: { at: Date.now(), lines: [{ id, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'pickup' })); }, [B, String(it)]);
       await p.goto(`${U}/n/${B}/pagar`); const frase = vis(p, lang === 'es' ? 'La dirección se ve al confirmar' : 'The address shows once confirmed'); await frase.waitFor(); const t = await p.locator('body').innerText();

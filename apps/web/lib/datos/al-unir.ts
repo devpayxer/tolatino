@@ -9,7 +9,7 @@ import { DINERO, dineroAtras } from "./fusion-dinero";
      se queda  SE_QUEDA, con su porqué: guardianes/fragmentos/fusion-lleva-lo-pagado.mjs. Una columna nueva sin clasificar no sube.
      impide    IMPIDE, aquí; y el dinero de la que se va, en fusion-dinero.ts (DINERO) y su Mandao en camino (MANDAO_VIVO). No se repiten aquí.
    Se mira al pedirla (acciones-usuarios.ts), se muestra en Colas › Cambios sensibles y se vuelve a mirar al aplicarla (fusionar), con las dos cuentas bloqueadas.
-   A la persona no se le dice el motivo (A_LA_PERSONA). El equipo lo lee en los tres sitios por porQueNo: todo a la vez, con el detalle de lo que su rol puede ver; de lo demás, a quién
+   A la persona no se le dice el motivo (A_LA_PERSONA), salvo lo que solo ella puede cerrar: su plan de cada mes y su renta traen en DINERO qué decirle («Dile»). El equipo lo lee en los tres sitios por porQueNo: todo a la vez, con el detalle de lo que su rol puede ver; de lo demás, a quién
    pedírselo; y de una cuenta que no es de sus ciudades, solo que tiene algo por resolver.
    Guardián alUnirCuentas. Prueba: pruebas/e2e/fusion-impide.cjs. */
 export type Bi = { es: string; en: string };

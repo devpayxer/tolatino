@@ -14,6 +14,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { MercadoVista } from "@/lib/mercado";
+import { dicePago, diceVuelta, quedoCobro } from "@/lib/como-se-pago";
 import { mercAprobar, mercCancelar, mercNoMas, mercSustituto } from "./acciones";
 import { useVerificacion } from "../../pago/Verificacion";
 import { MapaVivo } from "@/app/_ruta/MapaVivo";
@@ -37,7 +38,7 @@ const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<
 const K = "font-mono text-[10px] font-bold tracking-[0.18em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-4";
 
-export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false, drive = null }: { drive?: DriveVista | null; bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
+export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = false, chatRep = null, alc = null, cierre = null, ayuda = null, franja = null, bajo = false, drive = null, sinCobro = false }: { sinCobro?: boolean /* el banco ya soltó lo retenido: primero otra tarjeta */; drive?: DriveVista | null; bajo?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; ayuda?: { ya: boolean; puede: boolean; sinLlegar: boolean; noEntregado: boolean } | null; alc?: AlcoholDelPedido | null; v: MercadoVista; es: boolean; pago?: { modo: ModoTarjeta; pk: string | null } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const router = useRouter();
   const [cx, setCx] = useState(false); // CAT-7 · cancelar pregunta antes, como en mayoreo, citas y apartados
@@ -68,10 +69,12 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
   };
   // 9v (sexta tanda) · Un pedido que no se dio (no aceptaron, sin respuesta, cancelado) dice lo que de verdad pasó con la tarjeta (de la base: t.retenido,
   // t.liberado, t.cobrado, t.devuelto): soltado, todavía retenido o cobrado y devuelto; nunca «No se cobró nada» ni «Liberamos» fijos.
+  // Lo de más que se retuvo y no hacía falta no es algo por cobrar: solo falta lo que cuesta de verdad.
+  const quedo = quedoCobro({ cob: t.cobrado, pend: t.retenido, nunca: t.noSale ? 1 : 0 }, t.real);
   const noSeDio = v.local ? E2("No se cobró nada.", "Nothing was charged.")
     : t.retenido > 0 ? E2(`No se cobró nada, pero la retención de ${money(t.retenido + t.soltando)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${money(t.retenido + t.soltando)} hold has not come off your card yet: we keep releasing it automatically.`)
       : t.soltando > 0 && !t.cobrado ? E2(`No se cobró nada. Se están soltando ${money(t.soltando)} de tu tarjeta.`, `Nothing was charged. ${money(t.soltando)} is being released from your card.`)
-      : t.cobrado > 0 ? (t.devuelto ? E2(`Se cobraron ${money(t.cobrado)}; te devolvimos ${money(t.devuelto)} a tu tarjeta.`, `${money(t.cobrado)} was charged; we refunded ${money(t.devuelto)} to your card.`) : E2(`Se cobraron ${money(t.cobrado)}.`, `${money(t.cobrado)} was charged.`))
+      : t.cobrado > 0 ? diceVuelta(t.cobrado, t.devuelto, E2)
         : t.liberado > 0 ? E2(`Liberamos los ${money(t.liberado)}. No se cobró nada.`, `We released the ${money(t.liberado)}. Nothing was charged.`) : E2("No se cobró nada.", "Nothing was charged.");
   const noEnt = alcoholSinEntregar(alc) && alc && v.st !== "declined" && v.st !== "expired" && v.st !== "cancelled"; // 9al-8 · el alcohol vuelve o volvió a la tienda: nunca «Entregado»
   const H: [string, string, string, string, string] =
@@ -87,11 +90,12 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       : v.st === "confirmed" && D === "camino" ? ["truck", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), DD ? E2(`Lo lleva DoorDash${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}`, `DoorDash has it${DD.dasher ? `: ${DD.dasher.replace(/\.$/, "")}` : ""}`) : rep ? (R?.llego ? E2(`${rep} llegó con tu pedido`, `${rep} is here with your order`) : E2(`${rep} te lo lleva`, `${rep} is bringing it`)) : E2("Tu pedido va en camino", "Your order is on the way"), v.win ? E2(`Llega antes de las ${v.win}.`, `Arrives before ${v.win}.`) : ""]
       : v.st === "confirmed" && D === "listo" && del ? ["truck", "var(--tl-open-text)", E2("LISTO · SALE PRONTO", "READY · LEAVING SOON"), rep ? E2(`${rep} va por tu pedido`, `${rep} is picking up your order`) : E2("Tu pedido está listo para salir", "Your order is ready to go out"), v.win ? E2(`Llega antes de las ${v.win}.`, `Arrives before ${v.win}.`) : ""]
       : v.st === "confirmed" && D === "listo" ? ["check", "var(--tl-open-text)", E2("LISTO PARA RECOGER", "READY FOR PICKUP"), E2(`En el mostrador de ${v.negocio.nombre}`, `At the ${v.negocio.nombre} counter`), v.negocio.dir || (v.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : "")]
-      : v.st === "confirmed" ? ["check", "var(--tl-open-text)", E2("COBRADO", "CHARGED"), `${E2("Pagaste ", "You paid ")}${money(t.cobrado)}`, E2("Te avisan cuando esté listo.", "They let you know when it is ready.")]
+      : v.st === "confirmed" && !v.local && (t.pendiente || !t.cobrado) ? ["clock", "var(--tl-pro-ink)", E2("COBRO PENDIENTE", "CHARGE PENDING"), E2("Dijiste que está bien", "You said it is OK"), sinCobro ? E2("La tarjeta de antes ya no se deja cobrar: elige otra arriba.", "The earlier card can no longer be charged: choose another one above.") : quedo.e === "parte" ? dicePago(quedo, E2) : E2(`Tu banco todavía no confirma el cobro de ${money(t.real)}. Te avisamos cuando se cobre.`, `Your bank has not confirmed the ${money(t.real)} charge yet. We will tell you when it is charged.`)]
+      : v.st === "confirmed" ? ["check", "var(--tl-open-text)", E2("COBRADO", "CHARGED"), dicePago(quedo, E2).replace(/\.$/, ""), E2("Te avisan cuando esté listo.", "They let you know when it is ready.")]
       // 9dd-10 · DoorDash no pudo entregarlo y lo devolvió a la tienda (culpa del cliente, plan §4.8): se dice tal cual, nunca «Entregado».
-      : v.st === "done" && D === "devuelto" ? ["warning", "var(--tl-danger)", E2("DEVUELTO A LA TIENDA", "RETURNED TO THE STORE"), E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), t.cobrado > 0 && !t.pendiente ? E2(`Se cobraron ${money(t.cobrado)}. Si algo no estuvo bien, escríbenos en Ayuda.`, `${money(t.cobrado)} was charged. If something was wrong, write to us in Help.`)
-        : E2(`Se cobrará lo que se preparó para ti (${money(Math.min(t.real, t.ret || t.real))}). Si algo no estuvo bien, escríbenos en Ayuda.`, `What was prepared for you will be charged (${money(Math.min(t.real, t.ret || t.real))}). If something was wrong, write to us in Help.`)]
-      : v.st === "done" ? ["check", "var(--tl-open-text)", del ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), v.local ? `${E2("Total ", "Total ")}${money(t.real)}` : `${E2("Pagaste ", "You paid ")}${money(t.cobrado)}`, !v.local && t.liberado ? E2(`Se liberaron ${money(t.liberado)} · 3–5 días hábiles.`, `${money(t.liberado)} released · 3–5 business days.`) : ""]
+      : v.st === "done" && D === "devuelto" ? ["warning", "var(--tl-danger)", E2("DEVUELTO A LA TIENDA", "RETURNED TO THE STORE"), E2("DoorDash no pudo entregarlo", "DoorDash could not deliver it"), t.cobrado > 0 && !t.pendiente ? `${dicePago(quedo, E2, "cobraron")} ${E2("Si algo no estuvo bien, escríbenos en Ayuda.", "If something was wrong, write to us in Help.")}`
+        : quedo.e === "parte" || quedo.e === "no_cobrado" ? dicePago(quedo, E2, "cobraron") : E2(`Se cobrará lo que se preparó para ti (${money(Math.min(t.real, t.ret || t.real))}). Si algo no estuvo bien, escríbenos en Ayuda.`, `What was prepared for you will be charged (${money(Math.min(t.real, t.ret || t.real))}). If something was wrong, write to us in Help.`)]
+      : v.st === "done" ? ["check", "var(--tl-open-text)", del ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP"), v.local || quedo.e !== "cobrado" ? `${E2("Total ", "Total ")}${money(t.real)}` : dicePago(quedo, E2).replace(/\.$/, ""), !v.local && t.noSale ? `${dicePago(quedo, E2)} ${E2("Si queda algo por pagar, el mercado se pone de acuerdo contigo.", "If anything is left to pay, the market will agree on it with you.")}`.trim() : !v.local && quedo.e !== "cobrado" ? dicePago(quedo, E2) : !v.local && t.liberado ? E2(`Se liberaron ${money(t.liberado)} · 3–5 días hábiles.`, `${money(t.liberado)} released · 3–5 business days.`) : ""]
       : v.st === "declined" ? ["close", "var(--tl-danger)", E2("NO ACEPTARON", "NOT ACCEPTED"), E2("El mercado no puede hoy", "The market cannot today"), noSeDio]
       : v.st === "expired" ? ["clock", "var(--tl-danger)", E2("SIN RESPUESTA", "NO ANSWER"), E2("El mercado no contestó a tiempo", "The market did not answer in time"), noSeDio]
       : ["close", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), E2("Cancelaste tu pedido", "You cancelled your order"), noSeDio];
@@ -185,7 +189,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
     : nadie ? <AvisoAyuda href={`${hrefAyuda}?de=compa`} boton={E2("Pedir ayuda", "Ask for help")} texto={E2("¿No estás de acuerdo con que nadie lo recibió? Puedes pedir ayuda hasta 7 días después.", "Do you disagree that nobody received it? You can ask for help for up to 7 days.")} /> : null;
   const acts = (
     <div className="grid gap-2">
-      {v.st === "confirmed" && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(t.real)}`}</Button>}
+      {v.st === "confirmed" && !sinCobro && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(t.real)}`}</Button>}
       {cancelaMercado(v) && (cx ? (
         <div data-merc-cancelar className="grid gap-2 rounded-[18px] border-[1.5px] border-ink bg-white p-3.5">
           <div className="text-[13px] font-semibold">{v.local ? E2("¿Cancelar este pedido?", "Cancel this order?") : E2("¿Cancelar este pedido? Lo retenido se suelta: no se cobra nada.", "Cancel this order? The hold is released: nothing is charged.")}</div>
