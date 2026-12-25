@@ -13,7 +13,12 @@ export async function sigueDe(negocio: string): Promise<Sigue[]> {
   const v = await faltaViajes(negocio); // TR-2 · Transporte tiene su lista entera (permisos, precio, horas, asientos)
   if (v) return [...v, ...await sigueCobro(negocio)];
   const [p, a, cobro] = [await siguePermiso(negocio), await loQueSigue(negocio), await sigueCobro(negocio)];
-  return [...(await sigueRevision(negocio)), ...p, ...(a.length ? a : await sigueCatalogo(negocio)), ...cobro];
+  return [...(await sigueRevision(negocio)), ...p, ...(await sigueMenu(negocio)), ...(a.length ? a : await sigueCatalogo(negocio)), ...cobro];
+}
+/* COM-38 · Se puede publicar sin platos, pero se dice: mientras no haya ninguno, el primer paso es el menú. Con uno ya guardado manda «Pon el precio» (sigueCatalogo) o lo que está en revisión. */
+async function sigueMenu(negocio: string): Promise<Sigue[]> {
+  const v = (await db().query(`select 1 from businesses b where b.id = $1 and b.category_id = 'NEG-FOOD' and not exists (select 1 from items i where i.business_id = b.id and i.module = 'menu' and i.removed_at is null and not i.is_extra)`, [negocio])).rowCount;
+  return v ? [{ k: "menu", ok: false, href: `/panel/${negocio}/vendes/menu` }] : [];
 }
 /* 1146 (IX) · Lo que escribió a mano y se guardó oculto hasta revisarlo: lo lee al publicar, con cómo seguir. */
 async function sigueRevision(negocio: string): Promise<Sigue[]> {
