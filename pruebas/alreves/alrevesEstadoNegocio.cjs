@@ -18,7 +18,7 @@ const casos = [
   [O, 'import "server-only";', 'import "server-only";\nexport const otra = `update businesses b set name = $3,\n  state = $2 where b.id = $1`;', OTRO],
   [L, 'estado: u?.estado ?? z?.state ?? null, hallada: !!u }', 'estado: "PA", hallada: true }', 'puntoFinal'],
   [M, 'x.state is null and x.geo is not null and', 'x.state is null and', 'solo si su dirección está en el mapa'],
-  [M, 'select coalesce(b.state, c.state) from', 'select c.state from', 'estado_negocio:'],
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('estado_negocio'), 'select coalesce(b.state, c.state) from', 'select c.state from', 'estado_negocio:'],
   [M, 'commit;', "update businesses set state = 'NJ' where id = 'x';\ncommit;", 'una migración que escribe'],
 ];
 let bien = 0;
