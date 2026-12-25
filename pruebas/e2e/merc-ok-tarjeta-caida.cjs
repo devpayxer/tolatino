@@ -28,14 +28,23 @@ corre(async () => {
     ok(!r.ok && /primero tiene que poner otra tarjeta/.test(r.msg.es) && !(await det(x)).ok_mas && v.t.caida === true, 'el mercado tampoco lo puede pedir con la tarjeta caída', r);
     const o = await otra(x), r2 = await x.paso('mas'); ok(o.ok && r2.ok && (await ve(x)).okMas === 2800, 'con otra puesta, sí', { o, r2 }); }
 
+  { const x = await pide(); await suelta(x); await q(`update operations set status_detail = 'preparando', details = details - 'ok_mas' - 'weighed_at' where id = $1::bigint`, [x.id]); const n = (await avisos(x)).filter((a) => a.tpl === 'merc_mas').length, r = await x.paso('mas'), A = await avisos(x);
+    ok(!r.ok && /primero tiene que poner otra tarjeta/.test(r.msg.es) && !(await det(x)).ok_mas && A.filter((a) => a.tpl === 'merc_mas').length === n && A.filter((a) => a.tpl === 'cobro_otra').length === 1, 'aunque no estuviera anotado: al mandar el peso se le pregunta al banco, no sale la pregunta y se le pide otra tarjeta', { r, A: A.map((a) => a.tpl) }); }
+
   console.log('2 · La espera se acaba');
   { const x = await pide(); await hace(x, 11); await cae(x); await MER.vencerMercado({ numero: x.num }); const v = await ve(x); ok(!v.noMas && v.okEspera?.mas === 2800 && faltan(v.okEspera.vence) > 8, 'la tarjeta se cayó hace un momento: todavía se espera', v.okEspera);
-    await q(`update payments set updated_at = now() - interval '11 minutes' where operation_id = $1::bigint`, [x.id]); await Promise.all([1, 2].map(() => MER.vencerMercado({ numero: x.num }))); const w = await ve(x), A = await avisos(x), N = A.filter((a) => a.a === 'negocio' && a.tpl === 'biz_cobro_no');
-    ok(w.noMas && w.noMasSolo && !w.okEspera && w.okMas === null && N.length === 1 && /todavía no pone otra tarjeta/.test(N[0].body), 'pasado el plazo se cierra como un «no» y el mercado lo sabe, una vez', { n: w.noMas, A });
+    await q(`update payments set updated_at = now() - interval '11 minutes' where operation_id = $1::bigint`, [x.id]); await MER.vencerMercado({ numero: x.num }); const u = await ve(x); ok(!u.noMas && faltan(u.okEspera?.vence) > 9, 'si todavía no se le había avisado, se le avisa y el plazo empieza ahí', u.okEspera);
+  }
+  { const x = await pide(); await hace(x, 11); await cae(x); await q(`insert into notif_once (key, at) select 'ret_no:' || p.stripe_payment_intent || ':ya:' || p.user_id::text, now() - interval '11 minutes' from payments p where p.operation_id = $1::bigint and p.kind = 'full'`, [x.id]); // se le avisó hace 11 minutos
+    await Promise.all([1, 2].map(() => MER.vencerMercado({ numero: x.num }))); const w = await ve(x), A = await avisos(x), N = A.filter((a) => a.a === 'negocio' && a.tpl === 'biz_cobro_no' && /todavía no pone otra tarjeta/.test(a.body));
+    ok(w.noMas && w.noMasSolo && !w.okEspera && w.okMas === null && N.length === 1, 'pasado el plazo se cierra como un «no» y el mercado lo sabe, una vez', { n: w.noMas, A });
     ok(!A.some((a) => /merc_mas_venc/.test(a.tpl)) && !(await extras(x)).length && await vivo(x) === 0, 'sin decir «lo retenido»: no hay nada retenido', A.map((a) => a.tpl));
     const o = await otra(x), r = await da(x), p = await x.paso('mas'); ok(o.ok && !r.ok && p.ok && (await ve(x)).okMas === 2800, 'si la pone después, sirve: el mercado puede volver a pedir su OK', { o, r, p }); }
   { const x = await pide(); await cae(x); await hace(x, 9); await otra(x); await q(`update payments set updated_at = now() - interval '1 hour' where operation_id = $1::bigint`, [x.id]); await MER.vencerMercado({ numero: x.num }); const a = await ve(x); await hace(x, 11); await MER.vencerMercado({ numero: x.num }); const b = await ve(x);
     ok(a.okMas === 2800 && b.noMas && b.okMas === null && (await avisos(x)).some((y) => y.tpl === 'merc_mas_venc'), 'con la tarjeta nueva, el plazo de siempre vuelve a contar y también se acaba', { a: a.okMas, b: b.noMas }); }
+
+  { const x = await pide(); await suelta(x); await hace(x, 11); await MER.vencerMercado({ numero: x.num }); const v = await ve(x), o = await otra(x), w = await ve(x);
+    ok(!v.noMas && v.okEspera?.mas === 2800 && faltan(v.okEspera.vence) > 9 && o.ok && w.okMas === 2800, 'los 10 minutos pasaron con la tarjeta caída sin que se supiera: no es «no contestó», falta la tarjeta', { v: [v.noMas, v.okEspera], o, w: w.okMas }); }
 
   console.log('3 · A la vez');
   const visto = { antes: 0, despues: 0 }, mal = [];

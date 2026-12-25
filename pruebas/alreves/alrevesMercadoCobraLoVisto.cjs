@@ -55,6 +55,8 @@ const casos = [
   [ME, 'and not ${CAIDA_SQL} and ${PIDE_MAS_SQL}`, [opId])).rowCount, mas', 'and ${PIDE_MAS_SQL}`, [opId])).rowCount, mas', 'no se acepta ni se retiene el OK por más'],
   [ME, '    if (t.caida && (t.mas > 0 || t.viva > 0)) return para({ ...PRIMERO_OTRA, cambio: true });\n', '', 'no se acepta ni se retiene el OK por más'],
   [ME, 'if (m.q === "falta" && (await retencionMuerta(m.id)).muerta) {', 'if (false) {', 'se le pregunta al banco por la primera retención'],
+  [ME, ' || paso === "mandar" || paso === "mas") {', ') {', 'se le pregunta al banco por la tarjeta'],
+  [ME, '  if (p) await retencionMuerta(p.id);\n', '', 'se le pregunta al banco por la tarjeta'],
   [ME, '      if (pide && t.caida) return no(', '      if (false) return no(', 'el mercado no pide el OK'],
   [ME, '${MAS_VIVO_SQL} and not ${CAIDA_SQL} and not', '${MAS_VIVO_SQL} and not', 'no gasta los 10 minutos del OK'],
   [ME, '((${MAS_VENCIDO_SQL} and not ${CAIDA_SQL}) or (${MAS_VIVO_SQL} and ${CAIDA_SQL} and ${TARJETA_HASTA_SQL} <= now()))', '${MAS_VENCIDO_SQL}', 'también se acaba'],

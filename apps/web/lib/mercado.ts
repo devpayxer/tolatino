@@ -12,7 +12,6 @@ import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
 import { cobrarYDecir, cobroDe, deQueEs, NO_ENTREGUES, NO_SALGA, porDecir, quedaPorDecir, CON_CARGOS_SQL, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
-import { cfgSql } from "./config";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener, CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
@@ -951,11 +950,14 @@ const PLAZO_OK = "interval '10 minutes'";
 const MAS_VIVO_SQL = `o.status = 'confirmed' and o.status_detail = 'pesado' and o.details ? 'ok_mas' and not (o.details ? 'ok_mas_no') and not (o.details ? 'approved_at') and not (o.details ? 'settled_at')`;
 /* Con la tarjeta caída la espera también se acaba: el plazo de «otra tarjeta» de los pedidos de comida (pedido_otra_tarjeta_min), desde que se le avisó o desde que se pidió el OK, lo último.
    Pasado, la pregunta se cierra como un «no» y el mercado decide (cortar menos, esperar o cancelar). Si la pone antes, los 10 minutos empiezan ahí (otra-tarjeta › pagarConOtra). */
-const TARJETA_HASTA_SQL = `(select greatest((o.details->>'weighed_at')::timestamptz, coalesce(n.at, cq.updated_at)) + make_interval(mins => ${cfgSql("pedido_otra_tarjeta_min")})
+const TARJETA_HASTA_SQL = `(select greatest((o.details->>'weighed_at')::timestamptz, coalesce(n.at, cq.updated_at)) + make_interval(mins => cfg_int('pedido_otra_tarjeta_min'))
   from payments cq left join notif_once n on n.key = 'ret_no:' || cq.stripe_payment_intent || ':ya:' || o.user_id::text
  where cq.operation_id = o.id and cq.kind = 'full' and cq.status = 'held' and cq.failure_code in ${CAPTURA_TERMINAL_SQL} order by cq.id limit 1)`;
 const MAS_VENCIDO_SQL = `${MAS_VIVO_SQL} and (o.details->>'weighed_at')::timestamptz + ${PLAZO_OK} <= now()`;
 async function vencerOkMas(negocio: string, numero: string): Promise<void> {
+  // Antes de darlo por no contestado se le pregunta al banco: si soltó la tarjeta, no es que no contestó; falta la tarjeta, y su plazo empieza al avisarle.
+  const p = (await db().query<{ id: string }>(`select id::text from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed'`, [numero, negocio])).rows[0];
+  if (p) await retencionMuerta(p.id);
   const r = await txAcceso({ negocio }, async (c) => {
     const o = await opConCobros(c, numero, { negocio }); // los cobros primero, como el OK del cliente: gana uno solo
     if (!o) return null;
@@ -1317,10 +1319,11 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ negocio });
   // Con un «no» claro del banco no sale ni se entrega (si solo no contesta, sí: el barrido lo cobra). Se pregunta antes de tomar los candados.
-  if (paso === "listo" || paso === "camino" || paso === "entregado") {
+  // Al mandar el peso también se pregunta: si la soltó y nadie lo había anotado, queda anotado y no se pide el OK por más sobre una tarjeta caída.
+  if (paso === "listo" || paso === "camino" || paso === "entregado" || paso === "mandar" || paso === "mas") {
     const v = (await db().query<{ id: string; como: "recoge" | "camino" | "envio" }>(`select id::text, case when mode = 'pickup' then 'recoge' when status_detail = 'camino' then 'camino' else 'envio' end as como from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
     const mu = v ? await retencionMuerta(v.id) : null;
-    if (v && mu?.muerta) { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+    if (v && mu?.muerta && paso !== "mandar" && paso !== "mas") { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
   }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
