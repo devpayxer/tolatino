@@ -19,7 +19,7 @@ const LENTAS = Array.from({ length: 80 }, (_, i) => <Lenta key={i} />);
 const PARTE = <Suspense fallback={<b>…</b>}><Tarde /></Suspense>; // aparte: no se redibuja cuando cambian las otras cajas
 export function Pantalla() {
   const [f, setF] = useState<any>({ texto: "", area: "", puesto: "80", mayus: "", sel: "a", fecha: "", num: "", codigo: "", borrador: "", casilla: false, otra: 0 });
-  const up = (x: any) => { w.cambios = (w.cambios ?? 0) + 1; setF((a: any) => ({ ...a, ...x })); };
+  const up = (x: any) => { w.cambios = (w.cambios ?? 0) + 1; (w.avisos ??= []).push(x); setF((a: any) => ({ ...a, ...x })); };
   useEffect(() => { if (w.guardado) setF((a: any) => ({ ...a, borrador: w.guardado })); w.despierta = true; }, []);
   return <html><head /><body><form onSubmit={(e) => { e.preventDefault(); w.envios = (w.envios ?? 0) + 1; }}>
     <input id="texto" value={f.texto} onChange={(e) => up({ texto: e.target.value })} />
@@ -65,6 +65,13 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
     const hay = (k) => p.locator('#' + k).evaluate((e) => (e.type === 'checkbox' ? String(e.checked) : e.value));
     // Lo primero, que el navegador haya aceptado lo escrito: si la caja sigue igual, falla la forma de escribir de la prueba, no la pieza.
     const entra = async (que, k, escribe) => { const antes = await hay(k); await escribe(); const ya = await hay(k); ok(ya !== antes, `${que}: el navegador aceptó lo escrito`, [antes, ya]); };
+    // Una fecha: en Chromium, con teclas. En el Safari de los teléfonos la caja no tiene partes que se tecleen (25 dic, corrida 51783860022: seis formas con teclas y ninguna
+    // entró; y con Tab y flechas el foco saltaba a la caja del número y la subía a 1, un aviso de otra caja que parecía repetido). Ahí se pone como la deja su selector:
+    // el valor y los avisos «input» y «change». Los de un guion no son de una persona (isTrusted), y la pieza ya cargada no los atiende.
+    const esChromium = /Chrome\//.test(await p.evaluate(() => navigator.userAgent));
+    const comoSelector = () => p.evaluate((q) => { const e = document.querySelector(q); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2026-12-31'); e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, '#fecha');
+    const fecha = esChromium ? () => teclea('fecha', '12/31/2026') : comoSelector;
+    const avisos = () => p.evaluate(() => window.avisos ?? []); // de qué caja vino cada uno
     // [qué, cómo se escribe, clave, lo que la página tiene que saber, ¿falla sin la pieza?]
     const casos = [
       ['un texto', () => teclea('texto', 'Motor'), 'texto', 'Motor', true],
@@ -74,19 +81,25 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
       ['un texto que la página pone en mayúsculas', () => teclea('mayus', 'hola'), 'mayus', 'HOLA', true],
       ['un selector', async () => { await p.locator('#sel').focus(); await p.keyboard.press('b'); }, 'sel', 'b', true],
       ['un número', () => teclea('num', '12.5'), 'num', '12.5', true],
-      ['una fecha', () => teclea('fecha', '12/31/2026'), 'fecha', '2026-12-31', true], // con barras: WebKit no salta solo del mes al día
+      ['una fecha', fecha, 'fecha', '2026-12-31', true],
+      ['una fecha, como la deja un selector', comoSelector, 'fecha', '2026-12-31', true],
       ['una casilla', async () => { await p.locator('#casilla').focus(); await p.keyboard.press('Space'); }, 'casilla', true, true],
       ['pegar, sin teclas', async () => { await p.locator('#texto').focus(); await p.keyboard.insertText('Pegado'); }, 'texto', 'Pegado', true],
     ];
     for (const antes of [true, false]) for (const [que, escribe, k, quiere, falla] of casos) {
+      // Con la pieza ya cargada hace falta un aviso de una persona. En Chromium lo dan las teclas (caso «una fecha»); donde no valen no se da por comprobado: se dice.
+      if (!antes && escribe === comoSelector) { if (!esChromium && que === 'una fecha') console.log('  ! SIN COMPROBAR en este navegador: una fecha con la pieza ya cargada y la página sin conectar'); continue; }
       const cuando = antes ? 'antes de cargar la pieza' : 'con la pieza cargada y la página sin conectar';
       conPieza = true; await abrir(); if (!antes) await cargar(); await entra(que, k, escribe); if (antes) await cargar(); await conectar();
       ok((await sabe(k)) === quiere, `${que}, ${cuando}: la página lo sabe`, await sabe(k));
       ok(k === 'casilla' ? (await p.locator('#casilla').isChecked()) === quiere : (await caja(k)) === String(quiere), `${que}: y la caja enseña lo mismo`);
-      ok((await cuenta('cambios')) === 1 && (await cuenta('envios')) === 0, `${que}: un solo aviso y ningún envío`, await cuenta('cambios'));
+      ok((await cuenta('cambios')) === 1 && (await cuenta('envios')) === 0, `${que}: un solo aviso y ningún envío`, await avisos());
       if (antes && falla) { conPieza = false; await abrir(); await entra(que, k, escribe); await conectar(); ok((await sabe(k)) !== quiere, `${que}: sin la pieza la página no se entera (la prueba mira lo que debe)`, await sabe(k)); }
     }
     conPieza = true;
+    // El selector lanza «input» y «change»: con la página despierta es un solo aviso, el mismo con la pieza y sin ella, y repetir el mismo valor no avisa otra vez.
+    for (const pz of [false, true]) { conPieza = pz; await abrir(); await cargar(); await conectar(); await comoSelector(); await comoSelector(); await p.waitForTimeout(400);
+      const L = await avisos(); ok(L.length === 1 && L[0].fecha === '2026-12-31' && (await sabe('fecha')) === '2026-12-31' && (await cuenta('envios')) === 0, `despierta, la fecha del selector avisa una sola vez (${pz ? 'con' : 'sin'} la pieza)`, L); }
 
     // El cursor no se mueve: en medio de la palabra, y sin teclear nada después.
     await abrir(); await teclea('texto', 'Motr usado'); for (let i = 0; i < 7; i++) await p.keyboard.press('ArrowLeft'); await cargar(); await conectar();

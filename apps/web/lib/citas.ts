@@ -3,7 +3,7 @@ import { fotosListas, pagoDicho } from "./deposito-comun";
 import { alguienRecibe } from "./recibe-citas";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
-import { POR_ASIGNAR } from "./cita-por-asignar";
+import { MARCA_LIBRE, POR_ASIGNAR } from "./cita-por-asignar";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { FOTO_ITEM, FOTO_PERSONA, LOGO_NEG } from "./foto-se-ve";
 import { diasEspeciales } from "./dias-especiales";
@@ -155,7 +155,7 @@ async function servicios(c: Q, x: Ctx, G: Persona[], op: string | null = null) {
               i.price_from as desde, i.svc_opts as opts, i.is_extra as extra, i.is_free as gratis, ${FOTO_ITEM("i")} as foto, (i.subcategory_id is not null or i.template_id is not null) as cat
          from items i where i.business_id = $1 and (${SERVICIO_BELLEZA("i")} or ${ESTA_EN_LA_CITA("i", "$2")}) order by i.is_extra, i.sort, i.id`, [x.id, op]);
   const H = await c.query<{ item: string; member: string; cents: number | null }>(
-      `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1`, [x.id]);
+      `select s.item_id::text as item, s.member_id::text as member, s.price_cents as cents from staff_services s join items i on i.id = s.item_id where i.business_id = $1 and ($2::bigint is null or ${MARCA_LIBRE})`, [x.id, op]); // al cambiar una cita que ya existe, solo cuentan las marcas de quien sigue en el equipo
   const ok = G.filter((p) => p.recibe);
   // Sin nadie que reciba citas la lista se sigue viendo, con el precio del local y sin persona (no se reserva: la ficha ofrece llamar).
   const sinNadie = ok.length ? null : [{ id: "", cents: 0 }];
@@ -243,11 +243,12 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
 /* ── Disponibilidad ── */
 type Ocupa = { m: string; ymd: string; s: number; e: number; pueden?: string[] }; // m "" = por asignar; `pueden`: quién hace ese servicio
 /* `guarda` (E-4): cuando se busca hora con «Cualquiera», también las que están por asignar: cada una guarda un lugar en su hora (huecos), para no vender dos veces a quien la tomará. */
-export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = false): Promise<Ocupa[]> {
+/* dias: hasta dónde se mira. Quien ofrece más allá de la agenda normal lo dice (HGR-59: la visita de un plan se mueve hasta 60 días). */
+export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = false, dias = DIAS): Promise<Ocupa[]> {
   // Lo que ocupa la agenda: pendientes y confirmadas en su hora; con «otra hora» del negocio, la hora propuesta (la pedida
   // quedó libre); con un cambio pedido por el cliente, su hora actual y la que pide.
   const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number; pueden: string[] | null }>(
-    `select coalesce(t.mem, o.member_id::text, '') as m, case when o.member_id is null and t.mem is null then (select array_agg(s.member_id::text) from staff_services s where s.item_id = case when o.details->>'svcId' ~ '^[0-9]{1,18}$' then (o.details->>'svcId')::bigint end) end as pueden, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
+    `select coalesce(t.mem, o.member_id::text, '') as m, case when o.member_id is null and t.mem is null then (select array_agg(s.member_id::text) from staff_services s where ${MARCA_LIBRE} and s.item_id = case when o.details->>'svcId' ~ '^[0-9]{1,18}$' then (o.details->>'svcId')::bigint end) end as pueden, (t.at at time zone $2)::date::text as ymd, to_char(t.at at time zone $2, 'HH24:MI') as hm, coalesce(o.duration_min, 30) as d, o.buffer_min as b
        from operations o
        cross join lateral (
          select o.scheduled_at as at, null::text as mem where o.status in ('pending', 'confirmed')
@@ -257,8 +258,8 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, guarda = fal
        ) t
       where o.business_id = $1 and o.kind = 'appointment' and (o.member_id is not null or ($5::boolean and ${POR_ASIGNAR})) and o.status in ('pending', 'change_proposed', 'confirmed')
         and coalesce(o.status_detail, '') not in ('done', 'noshow')
-        and t.at >= ($3::date at time zone $2) and t.at < (($3::date + ${DIAS + 1}) at time zone $2) and ($4::bigint is null or o.id <> $4::bigint)`,
-    [x.id, x.tz, x.hoy, sinOp ?? null, guarda]);
+        and t.at >= ($3::date at time zone $2) and t.at < (($3::date + $6::int) at time zone $2) and ($4::bigint is null or o.id <> $4::bigint)`,
+    [x.id, x.tz, x.hoy, sinOp ?? null, guarda, dias + 1]);
   return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b, ...(o.pueden ? { pueden: o.pueden } : {}) }; });
 }
 /* Si esa persona trabaja a esa hora: el tramo entero cabe en su horario de ese día (el suyo o el del negocio, con días cerrados y temporadas). */
@@ -375,7 +376,7 @@ export async function preparar(c: Q, negocio: string, q: Pedido, sinOp?: string 
 export async function haceServicio(c: Q, svc: unknown, persona: string): Promise<boolean> {
   const item = enteroONulo(svc);
   if (!item) return true;
-  return (await c.query<{ si: boolean }>(`select not exists (select 1 from staff_services where item_id = $1::bigint) or exists (select 1 from staff_services where item_id = $1::bigint and member_id = $2::uuid) as si`, [item, persona])).rows[0]!.si;
+  return (await c.query<{ si: boolean }>(`select not exists (select 1 from staff_services s where s.item_id = $1::bigint and ${MARCA_LIBRE}) or exists (select 1 from staff_services s where s.item_id = $1::bigint and s.member_id = $2::uuid) as si`, [item, persona])).rows[0]!.si;
 }
 /* A quién se le puede pasar esta cita al cambiarla, y a quién no y por qué (la pantalla lo dice). */
 export async function personasAlCambiar(negocio: string, svc: string, op: string): Promise<{ van: string[]; noVan: { corto: string; por: PorQueNo }[] }> {

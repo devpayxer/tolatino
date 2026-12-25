@@ -1,7 +1,7 @@
 // 25 dic (Seguridad · S-117) · El cobro del mes de un plan del Hogar que Stripe hizo y se anota cuando la persona ya canceló, con conexiones DE VERDAD (cada acción, su transacción que sí
 // confirma) y las funciones reales de planes y cobros, la pasarela simulada:
 //   1 primero se anota y después se cancela (la regla de siempre) · 2 al revés, lo anote la cancelación o quien cobraba: vuelve entero, una vez, con su llave y sin alerta
-//   3 las dos a la vez, en los dos órdenes · 4 la visita empezada, la hecha, la devolución sin respuesta o rechazada, y saltar en vez de cancelar
+//   3 las dos a la vez, en los dos órdenes · 5 lo que se dice a quien pagó varios meses · 6 con registro por mes, decide la fila · 7 meses fijos · 4 la visita empezada, la hecha, la devolución sin respuesta o rechazada, y saltar en vez de cancelar
 // Precondiciones: solo la base sembrada (pruebas/servir/base.sh) y DATABASE_URL; sin servidor web ni build. Sus datos son de prueba: el negocio queda cerrado y sus planes cancelados.
 // Uso: node pruebas/e2e/plan-cobro-tarde.cjs [rondas]   ·   En rojo con el código de antes: PLANES_REF=<commit> node pruebas/e2e/plan-cobro-tarde.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -41,9 +41,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
     const PL = L('planes'), CB = L('cobros'), ESTADO = (s) => q(`update businesses set status = $2 where id = $1`, [b, s]);
     // Un plan con su visita dentro de dos días y el cobro del mes para hoy, todavía sin hacer.
-    const plan = async () => {
+    const plan = async (filas = false) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
       const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
+      // Vendido antes de que hubiera registro por mes, o con él.
+      if (!filas) await require('../lib/plan-sin-meses.cjs')(q, r.numero);
       const cita = (await v1(`update operations set scheduled_at = now() + interval '2 days' where kind = 'appointment' and details->>'plan' = $1 returning number`, [r.numero])).number;
       const s = await v1(`update plan_subscriptions s set next_visit_on = x.d, next_charge_on = x.hoy, charge_day = least(28, extract(day from x.hoy))::int from operations o, (select ((now() + interval '2 days') at time zone 'America/New_York')::date as d, (now() at time zone 'America/New_York')::date as hoy) x where o.id = s.operation_id and o.number = $1 returning s.id::text, s.operation_id::text as op`, [r.numero]);
       return { num: r.numero, cita, sub: s.id, op: s.op };
@@ -56,7 +58,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const alerta = async (clase, sujeto) => !!(await v1(`select 1 as x from money_alerts where kind = $1 and subject_id = $2`, [clase, sujeto]));
     const cobra = (p) => PL.barrerPlanes({ numero: p.num }), cancela = (p) => PL.planCliente(yo, p.num, 'cancelar');
     /* Stripe cobra el mes y, antes de que nadie lo anote, pasa `entre`; después llega la respuesta. */
-    const enMedio = async (p, entre) => { let sigue, llego; const ya = new Promise((r) => { llego = r; }); espera = { llego, sigue: new Promise((r) => { sigue = r; }) }; const va = cobra(p); await ya; espera = null; let r; try { r = await entre(); } finally { sigue(); } await va; return r; };
+    const enMedio = async (p, entre) => { let sigue, llego; const ya = new Promise((r) => { llego = r; }); espera = { llego, sigue: new Promise((r) => { sigue = r; }) }; const va = cobra(p); await Promise.race([ya, va.then(() => { throw new Error(`el plan ${p.num} no se cobró`); })]); espera = null; let r; try { r = await entre(); } finally { sigue(); } await va; return r; };
     const unaVuelta = (p, x) => x.pagos === 1 && x.dev === 14900 && x.refs.length === 1 && x.refs[0].st === 'done' && x.refs[0].monto === 14900 && x.refs[0].idem === `plan-cx-${p.sub}-${x.pid}`;
     const sinAlerta = async (p, x) => !(await alerta('offsession_unapplied', x.llave)) && !(await alerta('refund_stuck', x.refs[0]?.id ?? '0')) && !(await alerta('refund_stuck', `plan-visita:${p.sub}`));
 
@@ -142,6 +144,27 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const c1 = await ella(await dosMeses('repuesta', 'viene')); ok(c1 && c1.es === a.es && c1.en === a.en, 'si cancela la persona, lee lo mismo', { c1, a });
     p = await dosMeses('hecha', 'viene'); a = await seg(p); const c2 = await ella(await dosMeses('hecha', 'viene')); ok(nunca(a) && /Te devolvimos \$149/.test(a.es) && /También pagaste una visita que ya recibiste\.$/.test(a.es) && !/revisando/.test(a.es) && c2 && c2.es === a.es, 'una hecha y la última por venir: vuelve la que no se dio y la otra ya la recibió, por las dos vías', { a, c2 });
     a = await seg(await plan()); ok(a && /^No se cobró nada\.$/.test(a.es) && /^Nothing was charged\.$/.test(a.en), 'quien de verdad no pagó nada: «No se cobró nada»', a);
+
+    console.log('6 · Con registro por mes: el cobro que llega tarde lo decide la fila de su mes, una sola vez');
+    // El mes se cobra el día de su visita: hoy, a última hora. Mientras el cobro va en camino, la visita se cambia para dentro de cinco días y entonces se cancela a tiempo.
+    const hoyTarde = `scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:59') at time zone 'America/New_York'`, lejos = (y) => cita(y.cita, `scheduled_at = now() + interval '5 days'`);
+    const conFila = async () => { const y = await plan(true); await cita(y.cita, hoyTarde); return y; };
+    for (const [quien, fr] of [['la cancelación', false], ['quien cobraba', false], ['el equipo, por seguridad', true]]) {
+      p = await conFila(); avisados.length = 0; calla = quien === 'quien cobraba';
+      r = await enMedio(p, async () => { await lejos(p); if (!fr) return cancela(p); await q(`update businesses set status = 'suspended', hidden_cause = 'seguridad' where id = $1`, [b]); return { ok: await PL.cancelarPlanSeguridad(p.sub) }; }); calla = false; x = await como(p); await q(`update businesses set status = 'active', hidden_cause = null where id = $1`, [b]);
+      ok(r.ok && x.plan === 'cancelled' && x.cita === 'cancelled' && unaVuelta(p, x) && await sinAlerta(p, x), `lo anota o cancela ${quien}: vuelve entero, una vez y sin alerta`, { r, x });
+      if (fr) { a = avisados.find((z) => z[1] === 'seg_cx')?.[2]?.dinero; ok(nunca(a) && /149/.test(a.es) && /149/.test(a.en), 'y el aviso dice cuánto vuelve', a); }
+      const n = devs.length; await PL.barrerPlanes({ numero: p.num }); ok((await como(p)).refs.length === 1 && devs.length === n, 'otra vuelta del barrido no lo devuelve otra vez');
+    }
+    p = await conFila(); await enMedio(p, async () => { await cita(p.cita, `status = 'done', status_detail = 'done'`); return cancela(p); }); x = await como(p);
+    ok(x.pagos === 1 && !x.refs.length && !(await alerta('offsession_unapplied', x.llave)), 'con la visita hecha, ese cobro la paga y se queda', x);
+    a = await seg(await plan(true)); ok(a && /^No se cobró nada\.$/.test(a.es), 'sin ningún cobro: «No se cobró nada»', a);
+
+    console.log('7 · Meses fijos: el equipo frena el negocio y se dice todo lo cobrado');
+    const fijo = async () => { const y = await plan(); await cobra(y); await q(`update plan_subscriptions set visit_months = '{4,10}' where id = $1::bigint`, [y.sub]); return y; };
+    p = await fijo(); a = await seg(p); x = await como(p); ok(nunca(a) && unaVuelta(p, x) && /^Te devolvimos \$149/.test(a.es) && !/visitas? que (ya )?(pagaste|recibiste)/.test(a.es), 'la visita por venir: vuelve y no se cuentan visitas', { a, x });
+    p = await fijo(); await cita(p.cita, `status = 'done', status_detail = 'done', scheduled_at = now() - interval '3 hours'`); await q(`update operations set details = details || jsonb_build_object('dia0', ((now() at time zone 'America/New_York')::date)::text) where number = $1`, [p.cita]); a = await seg(p); x = await como(p);
+    ok(nunca(a) && !x.refs.length && /no se te cobra nada más/i.test(a.es), 'la visita ya hecha: no dice «No se cobró nada»', { a, x });
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     if (hecho) {

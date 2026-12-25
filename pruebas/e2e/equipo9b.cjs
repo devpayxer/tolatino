@@ -142,7 +142,9 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       values ($1, 'rental', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 1000, 1000, '{}'::jsonb, true) returning id::text, number`, [`T-${900000000 + crypto.randomInt(0, 99999999)}`, NV, quien]);
     const rid = (await q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method, status, damage_cents, damage_status, damage_note)
       values ($1::bigint, $2, $3, 'hzl', (select id from items order by id limit 1), '{"es":"Taladro","en":"Drill"}'::jsonb, 1000, 5000, 1, 1000, current_date - 2, current_date - 1, now() + interval '1 day', 'pm_eq9b_prueba', 'back', 2000, 'disputed', $4)
-      returning id::text`, [orx.id, NV, quien, `Prueba ${TAG}`])).id;
+      returning id::text`, [orx.id, NV, H, `Prueba ${TAG}`])).id;
+    // 25 dic · Hoy una cuenta unida no recibe una renta: la de Gabi es una fila de antes, puesta sin los disparadores (como su negocio).
+    if (quien !== H) await D.tx(async (c) => { await c.query(`set local session_replication_role = 'replica'`); await c.query(`update rentals set user_id = $1::uuid where id = $2::bigint`, [quien, rid]); });
     const renta = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('renta', 'rental', $1, $2, 'hzl') returning id::text`, [rid, NV])).id;
     const rev = (await q1(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('gateway_review', $1, $2, 'hzl', 500, $3::jsonb) returning id::text`,
       [`refunds:${rf}`, NV, JSON.stringify({ es: `Revisión de la pasarela ${TAG}`, en: `Gateway review ${TAG}` })])).id;

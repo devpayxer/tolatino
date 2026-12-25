@@ -14,6 +14,8 @@ import { soloLectura } from "./vista-equipo";
 import { tarifaDe } from "./tarifa";
 import { seDescuenta } from "./oficios-texto";
 import { descuentoVisita, repartoAlCerrar, retenerPorExtra } from "./cuenta-cita";
+import { anotarTope, cumplirTope, marcarSoltadas, tomarRetenidas, topeAlAprobar, topeDeCita } from "./deposito-tope";
+import { alAprobar, type AlAprobar, type TopeCita } from "./deposito-tope-comun";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Estimado / precio completo línea por línea y «algo más» (Fase 4 · bloque 4d). Diseño: neg-auto-flow.js y
@@ -105,7 +107,7 @@ export type DineroCita = {
   recibo: ReciboCita | null; // 23 dic (H-1b) · cerrada: lo que pagó en total y lo que falta (lib/cita-recibo.ts). Las pantallas solo lo muestran
   cierre: { tarjeta: number; local: number }; // al cerrar: lo que se cobra de lo retenido y lo que se le paga al negocio en persona
 };
-export type EstadoEstimado = { estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; mas: { sube: number; retiene: number } | null /* «Algo más» sin decidir: lo que sube la cuenta y lo que se retiene al decir que sí */; conEst: boolean; siNo: number /* «gratis si lo arreglan»: lo que paga si no aprueba nada (0 = no lleva esa opción) */ };
+export type EstadoEstimado = { tope: TopeCita | null /* Hogar con regla del estado, con la cita abierta: los datos de la cuenta (deposito-tope-comun › alAprobar) */; estimado: Estimado | null; extras: LineaEst[]; dinero: DineroCita; mas: { sube: number; retiene: number; tope?: AlAprobar } | null /* «Algo más» sin decidir: lo que sube la cuenta y lo que se retiene al decir que sí */; conEst: boolean; siNo: number /* «gratis si lo arreglan»: lo que paga si no aprueba nada (0 = no lleva esa opción) */ };
 
 async function lineas(c: Q, opId: string, estId: string | null): Promise<LineaEst[]> {
   return (await c.query<LineaEst>(
@@ -133,9 +135,9 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
   return { estimado: est, extras: X, ...(await dineroDe(c, o, e ? { base: e.base, credit: e.credit, minimo: e.minimo } : { base: o.sub, credit: 0, minimo: false }, [...L, ...X], e?.st === "sent")), conEst: conEstimado(o.det?.rubro, o.det?.k ?? o.k), siNo }; // la forma que se copió al reservar, como regla()
 }
 
-async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[], espera = false): Promise<Pick<EstadoEstimado, "dinero" | "mas">> {
-  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
-    `select kind, seq, case when status = 'held' and coalesce(capture_target_cents, 0) = 0 and not (${NO_MUERTA}) then 'released' else status end as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
+async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[], espera = false): Promise<Pick<EstadoEstimado, "dinero" | "mas" | "tope">> {
+  const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean; soltando: boolean }>(
+    `select kind, seq, case when status = 'held' and coalesce(capture_target_cents, 0) = 0 and not (${NO_MUERTA}) then 'released' else status end as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand, status = 'released' and failure_code is not distinct from 'soltar' as soltando,
             exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
@@ -154,8 +156,9 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);
   const cobrado = vivos.filter((p) => ["captured", "partially_refunded", "refunded"].includes(p.st)).reduce((n, p) => n + p.amount, 0);
-  const liberado = vivos.reduce((n, p) => n + (p.st === "released" ? p.held ?? p.amount : ["captured", "partially_refunded", "refunded"].includes(p.st) ? Math.max(0, (p.held ?? p.amount) - p.amount) : 0), 0);
-  const tarjeta = (await tarjetaDe(o.biz)).on;
+  const liberado = vivos.reduce((n, p) => n + (p.soltando ? 0 /* la pasarela todavía no la soltó */ : p.st === "released" ? p.held ?? p.amount : ["captured", "partially_refunded", "refunded"].includes(p.st) ? Math.max(0, (p.held ?? p.amount) - p.amount) : 0), 0);
+  // Hogar abierta: con la cuenta que de verdad va a retener, porque la cuenta con el tope suelta lo de antes.
+  const cu = o.det?.rubro === "hogar" && o.status === "confirmed" ? await cuentaDeCita(c, o) : null, tarjeta = cu ? cu.on && !!cu.cuenta : (await tarjetaDe(o.biz)).on;
   const mostrador = o.most, pagado = dep + mostrador, objetivo = Math.max(0, apTotal - dep - mostrador);
   // Cerrada: la cuenta de cita_en_persona (0582), la misma que leen el cliente, el panel y el Super Admin.
   const local = o.status === "done" ? Number((await c.query<{ n: number | null }>(`select cita_en_persona($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0) : Math.max(0, objetivo - rebaja - retenido - cobrado);
@@ -164,7 +167,10 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
   const bajo = (extra: boolean) => (H.some((p) => (p.kind === "extra") === extra) ? 0 : ap.filter((l) => l.extra === extra).reduce((n, l) => n + l.tot - (l.final ?? l.tot), 0));
   const cierre = repartoAlCerrar({ falta, vivo, local: Math.max(0, objetivo - vivo - cobrado), bajaLocal: bajo(false) + bajo(true) });
   const x = L.find((l) => l.extra && l.dec == null), conX = (lin: number) => r.base - descuentoVisita(r.credit, lin, aprobo, r.minimo) + lin;
-  const mas = x ? retenerPorExtra({ antes: neto, despues: Math.max(0, Math.max(piso, conX(finLineas + x.tot)) - rebaja), pagado, tope: Math.max(0, conX(aprobado + x.tot) - pagado - vivo) }) : null;
+  const conEl = x ? Math.max(0, Math.max(piso, conX(finLineas + x.tot)) - rebaja) : 0, mas0 = x ? retenerPorExtra({ antes: neto, despues: conEl, pagado, tope: Math.max(0, conX(aprobado + x.tot) - pagado - vivo) }) : null;
+  // 25 dic (Hogar) · Con el tope del estado: el total que cuenta es el final (con lo que ya bajó) más lo nuevo.
+  const tope = o.det?.rubro === "hogar" && o.status === "confirmed" ? await topeDeCita(c, o.id) : null, ta = mas0 && tope ? alAprobar({ total: conEl, hoy: mas0.retiene, tarjeta, tope }) : null;
+  const mas = mas0 && ta?.toca ? { sube: mas0.sube, retiene: ta.retener, tope: ta } : mas0;
   // Lo que vuelve a la tarjeta por haber pagado de más. Abierta: lo que volvería si se cerrara así. Cerrada: lo que quedó anotado al cerrar, con la parte de la rebaja.
   // Una cancelada o vencida sigue su propia regla (el depósito puede quedarse con el negocio): aquí no promete nada. Lo que el banco devolvió por una disputa perdida se descuenta.
   const cerrada = oficio && o.status === "done" && o.detail === "done";
@@ -175,8 +181,14 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
             (select ${PERDIDO} from operations o where o.id = $1::bigint) as perdido`, [o.id])).rows[0]! : null;
   const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : !espera /* AUT-33 · con el estimado sin contestar no se sabe si sobra */ && oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
   const recibo = cerrada ? (await c.query<FilaRecibo>(RECIBOS_SQL, [[o.numero]])).rows[0]?.r ?? null : null;
-  return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, banco, objetivo, retenido, cobrado, liberado, local, cierre,
+  return { mas, tope, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, banco, objetivo, retenido, cobrado, liberado, local, cierre,
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${MARCA[p.brand ?? ""] ?? p.brand ?? ""} ·· ${p.l4}` : null })) } };
+}
+
+/* La cuenta que cobra lo de esta cita. La usan la cuenta con el tope del estado (lo que se dice) y retenerFalta (lo que se hace): nunca dos respuestas distintas. */
+async function cuentaDeCita(c: Q, o: Op): Promise<{ on: boolean; cuenta: string | null }> {
+  const suya = await cuentaDeOperacion(c, o.id), t = suya ? { on: suya.cobra, cuenta: suya.cuenta } : await tarjetaDe(o.biz);
+  return t;
 }
 
 /* ── Retener lo que falta (dentro del candado). Devuelve el pago creado o un error de tarjeta. ── */
@@ -184,7 +196,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
 async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", seq: number, linea: string, pm: string | null, falta: number, gd: Pick<Guardia, "tomar">): Promise<Res<{ pi: string | null }>> {
   if (falta <= 0) return { ok: true, pi: null };
   // 24 dic (1144) · Lo que falta va a la cuenta que ya cobró en esta cita (un cambio de dueño a mitad no la parte en dos); sin cobros todavía, a la de hoy.
-  const suya = await cuentaDeOperacion(c, o.id), t = suya ? { on: suya.cobra, cuenta: suya.cuenta } : await tarjetaDe(o.biz);
+  const t = await cuentaDeCita(c, o);
   if (!t.on || !t.cuenta) return { ok: true, pi: null };
   if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
   const tv = await tarjetaParaCobrar(o.uid, pm);
@@ -212,6 +224,18 @@ const NO_MUERTA = `coalesce(payments.failure_code, '') not in ${CAPTURA_TERMINAL
 /* 26 nov (LAUNCH (i)) · Una retención vieja con su renovación cerrada (hold_renewals done/failed) ya no cuenta, aunque Stripe todavía no la haya soltado. */
 const vivoRetenido = async (c: Q, opId: string) => Number((await c.query<{ n: number }>(`select coalesce(sum(held_cents), 0)::int as n from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and ${NO_MUERTA}
     and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed'))`, [opId])).rows[0]!.n);
+
+/* 25 dic (Hogar) · Con el tope del estado, la pantalla enseñó también lo que vuelve, lo que se suelta y lo de en persona: tienen que ser los mismos. Una que no los dice no aprueba. */
+type VioTope = { vuelve?: number; suelta?: number; persona?: number };
+const SIN_TOPE: AlAprobar = { toca: false, retener: 0, suelta: 0, vuelve: 0, persona: 0, regla: null };
+const topeVisto = (t: AlAprobar, v: VioTope) => !t.toca || ((v.persona ?? -1) === t.persona && (v.vuelve ?? -1) === t.vuelve && (v.suelta ?? -1) === t.suelta);
+/* Retenida la nueva: lo de antes queda marcado para soltar y el depósito permitido, anotado; todo o nada. */
+async function anotarAlAprobar(c: PoolClient, o: Op, ids: string[], t: AlAprobar, total: number, pi: string | null): Promise<void> {
+  if (o.det?.rubro !== "hogar") return;
+  if (t.toca && t.retener > 0 && !pi) throw new Error("estimados: el tope pedía retener y no se retuvo nada"); // antes de soltar lo que ya estaba
+  if (t.suelta) await marcarSoltadas(c, ids, t.suelta);
+  await anotarTope(c, o.id, await topeAlAprobar(c, o.id, total));
+}
 
 /* ── Validar las líneas que manda el negocio (el servidor decide; el cliente solo muestra) ── */
 export type LineaIn = { urg: string; t: string; why: string; piezas: { n: string; cents: number }[]; horas: number; foto: string | null; tEn?: string; whyEn?: string; piezasEn?: string[] };
@@ -345,14 +369,15 @@ export async function mandarEstimado(negocio: string, numero: string, actorId: s
 
 /* ── El cliente aprueba línea por línea (ids = las que aprueba; ninguna = solo el diagnóstico o la visita). `vioMinimo`: la pantalla le dijo que la
    visita es lo mínimo. Si esa no es la regla de su cita y con la suya pagaría otra cosa, no se guarda nada y se le pide mirar otra vez. ── */
-export async function decidirEstimado(userId: string, numero: string, ids: unknown, pm: string | null, vioMinimo = false, vio: { v?: number; retiene?: number } = {}): Promise<Res<{ retenido: number }>> {
+export async function decidirEstimado(userId: string, numero: string, ids: unknown, pm: string | null, vioMinimo = false, vio: { v?: number; retiene?: number } & VioTope = {}): Promise<Res<{ retenido: number }>> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
   const sel = Array.isArray(ids) ? [...new Set(ids.map(String).filter((x) => /^\d{1,18}$/.test(x)))] : [];
-  let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null;
+  let aviso: Record<string, string> | null = null, retenido = 0, trabaja: string | null = null, hogar: string | null = null;
   const r = await txConRetencion(async (c, gd): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
+    const vivas = await tomarRetenidas(c, biz, numero);
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
@@ -373,11 +398,15 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     await c.query(`update estimate_lines set decision = case when id = any($2::bigint[]) then 'ok' else 'no' end, decided_at = now() where estimate_id = $1::bigint`, [e.id, sel]);
     await c.query(`update estimates set status = 'answered', answered_at = now(), visit_min = $2 where id = $1::bigint`, [e.id, minimo]);
     const st = await estadoEstimado(c, o.id);
-    const falta = Math.max(0, st.dinero.objetivo - (await vivoRetenido(c, o.id)));
+    // 25 dic (Hogar) · Con el tope del estado se retiene lo que cabe; el resto se paga en persona al terminar. Sin regla que toque, lo de siempre.
+    const total = Math.max(0, st.dinero.apTotal - st.dinero.rebaja), t = alAprobar({ total, hoy: Math.max(0, st.dinero.objetivo - (await vivoRetenido(c, o.id))), tarjeta: st.dinero.tarjeta, tope: st.tope }), falta = t.retener;
+    if (!topeVisto(t, vio)) { await c.query("rollback"); return OTRO_NUMERO; }
     if (vio.retiene != null && vio.retiene !== falta) { await c.query("rollback"); return OTRO_NUMERO; }
     const h = await retenerFalta(c, o, "estimate", e.v, `v${e.v}`, pm, falta, gd);
     if (!h.ok) { await c.query("rollback"); return h; }
     if (h.pi) retenido = falta;
+    await anotarAlAprobar(c, o, vivas, t, total, h.pi);
+    if (o.det?.rubro === "hogar") hogar = o.id;
     const n = sel.length;
     await c.query(`update operations set status_detail = $2, details = details - 'ee', updated_at = now() where id = $1::bigint`, [o.id, n ? "work" : "ready"]);
     await ev(c, o.id, "lines_approved", "user", userId, n
@@ -387,6 +416,7 @@ export async function decidirEstimado(userId: string, numero: string, ids: unkno
     if (n > 0 && o.det?.rubro === "auto") trabaja = o.id; // cambio 21: «Empezaron con tu carro» solo si aprobó algo (con nada, pasa a «listo»)
     return { ok: true, retenido };
   });
+  if (r.ok && hogar) await cumplirTope(hogar);
   if (r.ok && aviso) await avisarN(numero, "biz_est_ok", aviso);
   if (r.ok && trabaja) await avisarC(numero, "cita_trabajando", {}, { unaVez: `cita_trabajando:${trabaja}` }); // NO en decidirExtra: work se vuelve a entrar tras cada «Algo más»
   return r;
@@ -432,13 +462,14 @@ export async function pedirExtra(negocio: string, numero: string, actorId: strin
   return r;
 }
 
-export async function decidirExtra(userId: string, numero: string, si: boolean, pm: string | null, vio: { retiene?: number; linea?: string } = {}): Promise<Res<{ retenido: number }>> {
+export async function decidirExtra(userId: string, numero: string, si: boolean, pm: string | null, vio: { retiene?: number; linea?: string } & VioTope = {}): Promise<Res<{ retenido: number }>> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   const biz = await negocioDe(numero, userId);
   if (!biz) return no("Esa cita no existe.", "That booking does not exist.");
-  let que = "", retenido = 0;
+  let que = "", retenido = 0, hogar: string | null = null;
   const r = await txConRetencion(async (c, gd): Promise<Res<{ retenido: number }>> => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId }); // Seguridad · S-02 (0471)
+    const vivas = await tomarRetenidas(c, biz, numero);
     const o = await abrirEstimado(c, biz, numero, userId);
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
     if ("msg" in o) return o;
@@ -450,6 +481,8 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
     // Se retiene solo lo aprobado ahora: el número del botón. Lo que se paga en persona sigue en persona (S-108).
     const falta = si ? (await estadoEstimado(c, o.id)).mas?.retiene ?? 0 : 0;
     if (si && vio.retiene != null && vio.retiene !== falta) return OTRO_NUMERO;
+    const st = si && o.det?.rubro === "hogar" ? await estadoEstimado(c, o.id) : null, mas = st?.mas;
+    if (mas?.tope && !topeVisto(mas.tope, vio)) return OTRO_NUMERO;
     if (si) { const pn = await puedeCobrarNuevo({ negocio: biz, persona: userId }, c); if (!pn.ok) return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
     await c.query(`update estimate_lines set decision = $2, decided_at = now() where id = $1::bigint`, [l.id, si ? "ok" : "no"]);
     if (si) {
@@ -457,12 +490,14 @@ export async function decidirExtra(userId: string, numero: string, si: boolean, 
       const h = await retenerFalta(c, o, "extra", seq, `l${l.id}`, pm, falta, gd);
       if (!h.ok) { await c.query("rollback"); return h; }
       if (h.pi) retenido = falta;
+      if (st && mas) { await anotarAlAprobar(c, o, vivas, mas.tope ?? SIN_TOPE, st.dinero.final + mas.sube, h.pi); hogar = o.id; }
     }
     await c.query(`update operations set status_detail = 'work', details = details - 'ee', updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, si ? "extra_ok" : "extra_no", "user", userId, si ? { es: `Aprobó: ${l.t.es} · ${money(l.tot)}`, en: `Approved: ${l.t.en} · ${money(l.tot)}` } : { es: `No aprobó: ${l.t.es}`, en: `Declined: ${l.t.en}` });
     que = l.t.es;
     return { ok: true, retenido };
   });
+  if (r.ok && hogar) await cumplirTope(hogar);
   if (r.ok) await avisarN(numero, si ? "biz_xtra_ok" : "biz_xtra_no", { que });
   return r;
 }

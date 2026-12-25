@@ -292,11 +292,13 @@ export function OfHoja({ v }: { v: Of }) {
   // S-107 · Con su cotización, lo que vale es lo cotizado y los extras (valeCita, la misma cuenta del Booking y del servidor).
   const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null, cambios), sDep = paraDeposito(s, vale);
   total = vale.total;
-  const dep = depositoVer(op, sDep, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, sDep, total, v.casa, es);
+  // HGR-60 · Con una cotización la casa es la que se cotizó, no la principal: aquí no se ofrece otra ni se juzga la principal (la enseña y la revisa el paso siguiente).
+  const casaCot = !auto && v.pre?.svc === s0.id, casaU = casaCot ? v.casas.find((x) => x.id === v.pre?.de?.casa) ?? null : v.casa;
+  const dep = depositoVer(op, sDep, total, auto ? null : casaU), zipM = auto || casaCot ? null : zipMalo(op, sDep, total, casaU, es);
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
   const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
-  const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
+  const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
@@ -354,7 +356,7 @@ export function OfHoja({ v }: { v: Of }) {
           </div>
         )}
         {/* AUT-16 · con una cotización el carro ya es el cotizado, y se ve en el paso siguiente: aquí no se ofrece otro */}
-        {!llamar && !desp && !pm && !a.walk && !(auto && (vehM === "no" || conPre)) && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
+        {!llamar && !desp && !pm && !a.walk && !conPre && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
             <div className="flex items-start gap-[11px]">

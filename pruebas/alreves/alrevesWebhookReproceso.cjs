@@ -130,6 +130,9 @@ const casos = [
   // el cierre «superado», o sin hacer fallar el evento si no quedó.
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", " }).catch(() => false);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", ", unaVez: `disputa-fin-${d.id}` }).catch(() => undefined);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "/cobros`, unaVez: `disputa-fin-${d.id}` }", "/cobros`, unaVez: `dsp-fin-${d.id}` }", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "href: \"/soporte\", unaVez: `disputa-fin-${d.id}` }", "href: \"/soporte\" }", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "CITA_FIN, { resultado }, `disputa-fin-${d.id}`)", "CITA_FIN, { resultado }, `dsp-fin-${d.id}`)", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [DI, "return { ...x, st: x.antes, cambio: false, yaEstaba };", "return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "if ((await avisarCierreDisputa(d)) === false) await avisoQueNoQuedo(", "if ((await avisarCierreDisputa(d)) === null) await avisoQueNoQuedo(", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "    return avisoDeCierre(ev, x);", "    return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],

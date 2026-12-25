@@ -192,8 +192,10 @@ export async function barrerDeudas(numero: string | null = null): Promise<void> 
   B.fin();
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */
-async function decir(idem: string, L: DevCancelar[]): Promise<void> {
-  const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null and d.created_at < now() - interval '2 minutes'`, [idem])).rows[0]; // quien avisa pudo tomarla mientras tanto (voyADecirlo)
+/* yo: la llama quien abrió la deuda y la acaba de saldar (barrerNoEntro): nadie más va a dar ese aviso, sale ya. El barrido espera los dos minutos. */
+export async function decir(idem: string, L: DevCancelar[], yo = false): Promise<void> {
+  const d = yo ? (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null`, [idem])).rows[0]
+    : (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null and d.created_at < now() - interval '2 minutes'`, [idem])).rows[0]; // quien avisa pudo tomarla mientras tanto (voyADecirlo)
   if (!d) return;
   // Sin dinero del que hablar no se dice nada: '-infinity' la saca del barrido sin darla por dicha, y el aviso de quien la cerró sale igual (voyADecirlo, avisarNormal, terminarPendientes).
   if (!L.length) { await db().query(`update refund_dues set told_at = '-infinity' where idem_key = $1 and told_at is null`, [idem]); return; }

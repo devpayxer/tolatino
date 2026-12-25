@@ -33,7 +33,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
   const tx = async (f) => { const c = conexion(); await c.query('begin'); try { const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback'); throw e; } };
   const D = { db: () => ({ query: q, connect: async () => conexion() }), tx, txAuditada: async (al, f) => tx(async (c) => { const r = await f(c); if (r?.ok && al) await al(c, r); return r; }) };
   const avisados = [];
-  const avisos = new Proxy({ avisar: async (u, tpl, v) => { avisados.push({ u, tpl, v }); return true; }, avisarNegocio: async (b, tpl, v) => { avisados.push({ b, tpl, v }); return true; } }, { get: (o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : o[k] ?? (async () => true)) });
+  const avisos = new Proxy({ avisar: async (u, tpl, v) => { avisados.push({ u, tpl, v }); return true; }, avisarNegocio: async (b, tpl, v, o) => { avisados.push({ b, tpl, v, o }); return true; } }, { get: (o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : o[k] ?? (async () => true)) });
   const nextHeaders = { cookies: async () => ({ get: () => undefined, set() {}, delete() {} }), headers: async () => new Map([['host', 'pruebas.local']]) };
   const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D, 'next/headers': nextHeaders }, REF), P = PAS.pasarela, llaves = [];
   let sinRespuesta = 0; // las próximas llamadas en que Stripe no contesta
@@ -63,7 +63,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // Un plan de verdad (empezarPlan) puesto en la fecha que toca; sus citas se quitan para que cada caso ponga las suyas.
     const plan = async (x, meses = null) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-      const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
+      const r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha: (await PL.opcionesPlan(b, it)).dias[0].fechas[0], pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es); await require('../lib/plan-sin-meses.cjs')(q, r.numero);
       const num = r.numero;
       await q(`update operations set status = 'cancelled' where kind = 'appointment' and details->>'plan' = $1`, [num]);
       const c = { status: 'active', visit_months: meses, charge_day: DIA, next_visit_on: mas(9), paused_until: null, charges_ok: 0, fail_count: 0, ...x }, K = Object.keys(c);
@@ -95,10 +95,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · «Pausar un mes»');
     { const f = await plan({ next_visit_on: mas(9), next_charge_on: mas(12) }, FIJOS), a = await f.sub(), r = await PL.planCliente(yo, f.num, 'pausar'), z = await f.sub();
       ok(!r.ok && /meses fijos/.test(r.msg?.es ?? '') && /fixed months/.test(r.msg?.en ?? '') && JSON.stringify(a) === JSON.stringify(z), 'con meses fijos el servidor no la acepta y nada cambia', { r, a, z });
-      ok((await PL.planCliente(yo, f.num, 'saltar')).ok, 'saltar la próxima sí se puede');
+      { const y = await PL.planCliente(yo, f.num, 'saltar'), w = await f.sub(); ok(!y.ok && /no se salta la visita/.test(y.msg?.es ?? '') && JSON.stringify(a) === JSON.stringify(w), 'ni saltar la visita: se cambia de día', { y, w }); }
       // De cada mes: la próxima visita queda un par de días después del cobro de su mes: vuelve con el cobro, no con la visita.
       const x = await plan({ next_visit_on: mas(9), next_charge_on: mas(2), charge_day: Math.min(28, Number(mas(2).slice(8))) }), p = await PL.planCliente(yo, x.num, 'pausar'); let s = await x.sub();
       ok(p.ok && s.st === 'paused' && s.hasta > hoy && s.hasta <= s.visita && s.hasta <= s.cobro, 'en un plan de cada mes sí: vuelve con su visita o su cobro, lo que llegue antes', s);
+      const av = x.avisos('biz_plan_cambio').at(-1); ok(av?.o?.href === `/panel/${av?.b}/hoy`, 'HGR-33 · el aviso al negocio lleva a su panel', av);
       await q(`update plan_subscriptions set paused_until = $2::date, next_charge_on = $2::date, next_visit_on = $3::date where id = $1::bigint`, [s.id, hoy, mas(2)]);
       await x.vueltas(4); s = await x.sub(); ok(s.st === 'active' && (await x.pagos()) === 1 && s.cobro > hoy, 'al volver se cobra su mes una vez', { s, pagos: await x.pagos() });
     }

@@ -46,7 +46,7 @@ export function montoAutorizado({ falla, sinComent, codigo }) {
   pide(E, /let resto = d\.cierre\.tarjeta;/.test(e) && /const cierre = repartoAlCerrar\(\{ falta, vivo, local: Math\.max\(0, objetivo - vivo - cobrado\), bajaLocal: bajo\(false\) \+ bajo\(true\) \}\);/.test(e), "al cerrar se cobra a la tarjeta lo que se paga en persona");
   pide(E, /if \(vio\.v == null \? !sel\.length && e\.v > 1 : vio\.v !== e\.v\) return VERSION_NUEVA;/.test(e), "se responde una versión del estimado que no se vio");
   pide(E, /if \(vio !== n\) return no\(/.test(e) && /set counter_cents = \$2, counter_how = \$3/.test(e) && (e.match(/counter_cents = /g) ?? []).length === 1, "lo pagado en persona se anota sin comparar el monto que vio el negocio, o en otro sitio");
-  pide(S, /alSi = conTarjeta \? mas\.retiene : sube;/.test(s) && /extraDecidir\(c\.numero, true, pm, \{ linea: xt\.id, \.\.\.\(conTarjeta \? \{ retiene: mas\.retiene \} : \{\}\) \}\)/.test(s) && /\$\{dinero\(alSi\)\}` : sube \?/.test(s), "el botón de «Algo más» no dice lo que se retiene");
+  pide(S, /alSi = conTarjeta \? mas\.retiene : sube;/.test(s) && /extraDecidir\(c\.numero, true, pm, \{ linea: xt\.id, \.\.\.\(conTarjeta \? \{ retiene: mas\.retiene \} : \{\}\), \.\.\.vioT\(mas\.tope\) \}\)/.test(s) && /\$\{dinero\(alSi\)\}` : sube \?/.test(s), "el botón de «Algo más» no dice lo que se retiene");
   pide(S, /if \(est && est\.v !== vSel\) \{ setVSel\(est\.v\); setSel\(/.test(s), "al llegar otra versión queda marcado lo de la anterior");
   pide(P, codigo.includes(P), "la pasarela no está entre los archivos que se revisan");
 }

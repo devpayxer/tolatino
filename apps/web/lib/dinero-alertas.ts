@@ -642,7 +642,7 @@ export async function driveReconSolaEnTx(c: Pick<import("pg").PoolClient, "query
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "sin_recoger" | "listo_stuck" | "mesa_disputa" | "driver_hold" | "visit_stuck" | "webhook_stuck";
+  | "notice_stuck" | "account_missing" | "connected_negative" | "dispute_unlinked" | "drive_recon" | "encargo_stuck" | "entrega_stuck" | "sin_recoger" | "listo_stuck" | "mesa_disputa" | "driver_hold" | "visit_stuck" | "served_unbilled" | "webhook_stuck";
 /* con: en la transacción de quien llama (mercado › deberMercado: la deuda se escribe y su alerta se cierra a la vez). */
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi, con?: Pick<PoolClient, "query">): Promise<boolean> {
   const cierra = async (c: Pick<PoolClient, "query">) => {

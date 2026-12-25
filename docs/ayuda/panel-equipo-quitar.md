@@ -29,6 +29,7 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 | Una cita por asignar | No se confirma, no cambia de hora ni se marca («Llegó», «No llegó») hasta que le pongas a alguien, aunque su hora ya haya pasado. Su lugar sigue guardado: quien pide con «Cualquiera» no se lo queda. |
 | Nadie la tomó y pasó el tiempo de marcarla | Se cancela sola y al cliente se le devuelve lo que pagó. |
 | Pasa una hora sin asignar, o la cita es en menos de un día | El cliente recibe un aviso: su cita sigue en pie y le diremos quién lo atiende. |
+| Un trabajo **ya empezado** que quedó por asignar (con el estimado aprobado o dinero retenido también) | «Asignar a alguien»: sale quien hace ese servicio; si ya no queda nadie marcado en él, quien reciba citas; y siempre el dueño, aunque no reciba citas. Quien la toma la termina y se cobra como siempre. El dueño también puede cancelarla: vuelve lo cobrado y se suelta lo retenido. En Salud y Profesionales solo sale quien tiene su licencia al día. |
 | La persona se sale sola | Sus citas quedan por asignar y te avisamos cuántas son. |
 | También reparte para ti | Eso se quita aparte, en Entrega › Tus repartidores. Si se salió sola, se le avisa de que sigue repartiendo. |
 | Eres dueño y quieres salirte | No se puede desde el panel. Escríbenos por Ayuda y Soporte. |
@@ -69,6 +70,7 @@ _Pantallas: Panel › Tu página › Equipo › la persona; Hoy › una cita por
 | A booking to assign | It cannot be confirmed, moved or marked («Arrived», «No-show») until you pick someone, even if its time has passed. Its place stays held: whoever books with «Anyone» does not take it. |
 | Nobody took it and the time to mark it went by | It cancels itself and the client gets back what they paid. |
 | An hour goes by unassigned, or the booking is less than a day away | The client gets a notice: the booking still stands and we will tell them who sees them. |
+| A job **already started** that was left to assign (also with the estimate approved or money on hold) | «Assign someone»: it lists whoever does that service; if nobody marked for it is left, whoever takes bookings; and always the owner, even if they take no bookings. Whoever takes it finishes it and it is charged as usual. The owner can also cancel it: what was charged goes back and the hold is released. In Health and Professional services, only people with a valid license are listed. |
 | The person leaves on their own | Their bookings are left to assign and we tell you how many. |
 | They also deliver for you | Remove that separately, in Delivery › Your drivers. If they left on their own, they are told they still deliver. |
 | You are the owner and want to leave | You cannot do it from the dashboard. Write to us in Help and Support. |

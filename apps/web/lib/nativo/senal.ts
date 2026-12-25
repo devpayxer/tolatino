@@ -21,7 +21,27 @@ export function sinRed(): boolean {
    BLANCO: pasaba en /pedido y /reserva a los 20 s sin señal (su sondeo), y tras cualquier acción que fallaba sin red. Todo refresco de pantalla pasa
    por aquí (guardián refrescoConGuarda); sin red no hace nada y la pantalla se queda como estaba. */
 let pendiente: { refresh: () => void } | null = null, esperando = false;
+/* 25 dic · Abrir el teléfono desde una acción. En Safari (iPhone, iPad) salir a `tel:` corta lo que la página tiene en vuelo: si el refresco de la acción
+   iba en ese momento, Next recargaba la página entera y se perdía lo escrito («No pude entrar» › «Llamar», y el PIN de la llamada). Mientras se sale,
+   refrescar(router) espera; se hace una vez, al volver a la app o a los 2 s. Guardián telSinRecargaAntes. */
+let saliendo = false, alRegreso: { refresh: () => void } | null = null, reloj: ReturnType<typeof setTimeout> | undefined;
+export function abrirTelefono(numero: string): void {
+  saliendo = true;
+  clearTimeout(reloj);
+  document.addEventListener("visibilitychange", regreso);
+  reloj = setTimeout(regreso, 2000);
+  window.location.href = `tel:${numero}`;
+}
+function regreso(): void {
+  if (document.visibilityState !== "visible") return; // sigue en la llamada: lo hace al volver
+  clearTimeout(reloj);
+  document.removeEventListener("visibilitychange", regreso);
+  saliendo = false;
+  const r = alRegreso; alRegreso = null;
+  if (r) refrescar(r);
+}
 export function refrescar(router: { refresh: () => void }): void {
+  if (saliendo) { alRegreso = router; return; }
   if (!sinRed()) { router.refresh(); return; }
   /* Sin red no se refresca, pero un refresco de una sola vez (tras guardar, al cerrar una hoja) no se pierde: queda pendiente y se hace, una vez,
      cuando vuelve la red (el evento online; en Android lo cuenta la cáscara, RedWebView). */

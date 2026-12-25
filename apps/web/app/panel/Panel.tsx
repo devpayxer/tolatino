@@ -580,7 +580,7 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sec === "mod" && c.ruta.sub === "propiedades" && c.svc?.inm) return propiedadesBloques(c);
   if (c.ruta.sec === "mod" && c.ruta.sub === "herramienta" && c.ret) return herramientaRetailBloques(c);
   if (c.ruta.sec === "mod" && c.ruta.sub === "productos" && c.menu?.mod === "shop") return menuBloques(c);
-  if (c.ruta.sec === "mod" && c.ruta.sub === "citas") return c.ofi ? citasOficioBloques(c) : citasBloques(c);
+  if (c.ruta.sec === "mod" && (c.ruta.sub === "citas" || (c.ruta.sub === "sillas" && c.ofi))) return c.ofi ? citasOficioBloques(c) : citasBloques(c); // Hogar y Autos no tienen sillas: su dirección abre sus propias Citas
   if (c.ruta.sec === "mod" && c.ruta.sub === "sillas") return sillasBloques(c);
   if (c.ruta.sec === "mod") return c.ruta.sub === "menu" && c.menu ? menuBloques(c) : c.ruta.sub === "pedidos" ? pedidosModBloques(c) : c.ruta.sub === "reservaciones" ? reservasModBloques(c) : c.ruta.sub === "jobs" ? jobsBloques(c) : { blocks: [...vendesBloques(c), filaEncargos(c, "vendes")], ed: null }; // P-2 · la entrada a Encargos (Comida)
   if (!c.ruta.sub) return { blocks: pagina(c), ed: null };
