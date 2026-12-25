@@ -2,7 +2,6 @@
 /* Decisiones de las colas (ADM-COLAS). Cada una: permiso (colas:aprobar), la cola es de su rol y de su ciudad, el
    caso sigue abierto → cambio en la fuente + caso decidido + auditoría con motivo, en una transacción. */
 import { avisarPorDecidir } from "@/lib/cierre-citas";
-import { VISTO_ESCRITO_SQL } from "@/lib/escrito-a-mano";
 import { candados, mirandoEn, type Fuera } from "@/lib/fuera-de-horario";
 import { FALTA_CAUSA, causaOculto } from "@/lib/causa-oculto";
 import { revalidatePath } from "next/cache";
@@ -1917,7 +1916,7 @@ export async function decidirMano(id: string, mostrar: boolean, texto: string, v
     if (typeof q === "string") return q;
     if (q.queue !== "mano" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
     const EM = await import("@/lib/escrito-a-mano"), V = await import("@/lib/visto-colas"); // S-141 · lo que se decide es lo que se miró
-    if (typeof visto !== "string" || (await c.query<{ v: string }>(`select ${VISTO_ESCRITO_SQL("i")} as v from items i where i.id = $1::bigint and i.business_id = $2`, [q.subject_id, q.business_id])).rows[0]?.v !== visto) return E2(V.ESCRITO_CAMBIO.es, V.ESCRITO_CAMBIO.en);
+    if (typeof visto !== "string" || (await EM.vistoEscrito(c, q.subject_id, q.business_id)) !== visto) return E2(V.ESCRITO_CAMBIO.es, V.ESCRITO_CAMBIO.en);
     const x = await EM.decidirEscrito(c, { negocio: q.business_id, item: q.subject_id, ok: mostrar === true, motivo: m, staff: s.id });
     await cerrar(c, q, s, mostrar === true ? "mostrar" : "ocultar", m);
     await auditar(c, { actor: s.id, action: mostrar === true ? "escrito.mostrar" : "escrito.no_mostrar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { articulo: x?.nombre ?? "ya no está", estado: x?.estabaOculto ? "oculto" : "publicado" }, after: { estado: mostrar === true ? "sale" : "oculto" }, reason: m });
