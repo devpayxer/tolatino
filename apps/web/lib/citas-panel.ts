@@ -3,7 +3,7 @@ import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, pregunt
 import { cuentaCita } from "./cita-cuenta-db";
 import type { Pregunta } from "./silencio-texto";
 import { ESPERA_EST_SQL } from "./estimado-silencio";
-import { ausenciaDe } from "./citas";
+import { ausenciaDe, type CitaVista } from "./citas";
 import { avisoAusente } from "./no-pude-entrar-texto";
 import type { Limite } from "./plazo-txt";
 import { estadoEstimado, type EstadoEstimado } from "./estimados";
@@ -88,7 +88,7 @@ const PV_VISIBLE = `(o.status not in ('done', 'cancelled', 'declined', 'expired'
               or coalesce(o.done_at, o.cancelled_at, case when o.status in ('declined', 'expired') then coalesce(o.answered_at, o.respond_by) end, o.updated_at) > now() - interval '${PV_DIAS} days')`;
 /* El detalle de una cita para el negocio. */
 export type CitaPanel = FilaCita & {
-  esperaEst: import("./silencio-texto").EsperaEstimado | null; ausencia: import("./citas").CitaVista["ausencia"]; ausente: boolean; parar: boolean; // 24 dic · lo que espera al cliente, «No pude entrar», si avisó que no estaría y si el negocio ya pidió parar
+  esperaEst: import("./silencio-texto").EsperaEstimado | null; ausencia: CitaVista["ausencia"]; ausente: boolean; parar: boolean; // 24 dic · lo que espera al cliente, «No pude entrar», si avisó que no estaría y si el negocio ya pidió parar
   pregunta: Pregunta | null; // KC (24 dic) · ya pasó y nadie la marcó: qué pasa y cuándo si nadie contesta (silencio-texto.ts)
   falto: Falto | null; // S-104 · marcada «No llegó»: hasta cuándo puede contestar, si el depósito está detenido y si todavía se puede deshacer
   corrige: Limite | null; // hasta cuándo se corrige el precio final (null = ya no, o no lo puso el negocio)
