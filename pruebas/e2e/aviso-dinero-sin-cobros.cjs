@@ -6,7 +6,7 @@ const { panelAcciones } = require('../lib/panel-acciones.cjs');
 const P = panelAcciones(), { q1, db } = P;
 let malas = 0;
 const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x).slice(0, 900))); };
-const MONTO = /\$\s?\d/, COMO_VA = /\bbanco\b|\bbank\b|retenci[oó]n|retenid[oa]|\bthe (?:\S+ )?hold\b|disput|no est[aá] de acuerdo|disagree|no se pudo cobrar|could not be charged/i, POR_VER = new Set(['biz_env_nadie_retenido', 'biz_env_nadie_vuelta_retenido', 'biz_merc_abierto', 'biz_merc_mas_venc']), HUECO = /\{\w+\}|undefined|null|\[object/;
+const MONTO = /\$\s?\d/, COMO_VA = /\bbanco\b|\bbank\b|retenci[oó]n|retenid[oa]|\bthe (?:\S+ )?hold\b|disput|no est[aá] de acuerdo|disagree|no se pudo cobrar|could not be charged/i, HUECO = /\{\w+\}|undefined|null|\[object/;
 const DICE = { es: /el pago no está confirmado\. Avísale a quien lleva los cobros\./, en: /the payment is not confirmed\. Tell whoever handles payments\./ };
 (async () => {
   try {
@@ -28,7 +28,7 @@ const DICE = { es: /el pago no está confirmado\. Avísale a quien lleva los cob
       const r = { ...(DE_EQUIPO[x.key] ? await leido(DE_EQUIPO[x.key], ref) : {}), ...(await leido(x.key, ref)) }, hay = llaves.some((k) => LLAVES_DINERO.includes(k)); if (hay) conDinero++;
       for (const k of ['hoy', 'hoyen']) { if (r[k] && MONTO.test(r[k])) malos.monto.push(x.key); if (r[k] && HUECO.test(r[k])) malos.hueco.push(x.key); }
       if (x.key in DE_EQUIPO && (!r.duena || !r.caja || !!r.hoy !== !!DE_EQUIPO[x.key] || !!r.hoyen !== !!DE_EQUIPO[x.key])) malos.pasa.push(x.key);
-      if (!POR_VER.has(x.key) && COMO_VA.test(`${r.hoy ?? ''} ${r.hoyen ?? ''}`)) malos.como.push(x.key);
+      if (COMO_VA.test(`${r.hoy ?? ''} ${r.hoyen ?? ''}`)) malos.como.push(x.key);
       if (hay && !x.key.endsWith('_eq') && (!MONTO.test(r.duena ?? '') || (r.caja && !MONTO.test(r.caja)))) malos.dueno.push(x.key);
       if (/\$\d|comisi[oó]n|\bfee\b|la tarjeta|the card|Stripe/i.test(x.t)) malos.fijo.push(x.key);
     }
@@ -37,7 +37,7 @@ const DICE = { es: /el pago no está confirmado\. Avísale a quien lleva los cob
     ok(!malos.dueno.length, 'al dueño y a quien lleva Cobros sí les llega', malos.dueno); ok(!malos.fijo.length, 'ninguna lleva el dinero escrito dentro del texto', malos.fijo);
 
     ok(!malos.como.length, 'a quien no lleva Cobros ningún texto fijo le cuenta cómo va el cobro', malos.como);
-    ok(!malos.pasa.length, 'los siete que lo cuentan salen al dueño y a quien lleva Cobros; al resto, su versión, o nada si no tiene qué hacer', malos.pasa);
+    ok(!malos.pasa.length, 'los once que lo cuentan salen al dueño y a quien lleva Cobros; al resto, su versión, o nada si no tiene qué hacer', malos.pasa);
 
     // 2 · Lo que sí lee todo el que atiende, y la red
     { const ref = `${N}-todos`; await AV.avisarNegocio(N, 'biz_est_callo', { cliente: 'Rosa', num: 'C-1', que: 'algo', dinero: paraTodos({ es: ' Te paga $40.00 por la visita.', en: ' They pay you $40.00 for the visit.' }) }, { ref: ['x', ref] }); const r = await leido('biz_est_callo', ref);

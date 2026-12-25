@@ -17,6 +17,8 @@ export const DE_EQUIPO: Record<string, string | null> = {
   biz_mesa_gar_disputa: "biz_mesa_gar_disputa_eq", biz_mesa_gar_cobrada: null, biz_mesa_gar_nopaso: null,
   biz_hold_fallo: "biz_hold_fallo_eq", biz_hold_fallo_suelta: "biz_hold_fallo_suelta_eq",
   biz_cita_dep_no: "biz_cita_dep_no_eq", biz_sal_dep_no: "biz_sal_dep_no_eq",
+  biz_env_nadie_retenido: "biz_env_nadie_retenido_eq", biz_env_nadie_vuelta_retenido: "biz_env_nadie_vuelta_retenido_eq",
+  biz_merc_abierto: "biz_merc_abierto_eq", biz_merc_mas_venc: "biz_merc_mas_venc_eq",
 };
 
 /* La red: lo que quedó guardado antes de esta regla (offsession_charges.fail_notice) o se escape de los tipos sale sin el monto; antes una frase corta que un monto de más. Solo en las variables
