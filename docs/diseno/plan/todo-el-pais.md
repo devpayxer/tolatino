@@ -192,7 +192,6 @@ y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; 
 
 **Los dos repartos** (`pruebas/reparto*.json`) son los de Integración: los mide ella al unir. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo aquí.
 **Ya dentro (24 dic, tarde):** «dinero de citas» y «cierre de Belleza» (Integración `c59521840`, sin la 1171).
-- `1360`: `documento_a_la_vista` contesta el documento de siempre si no hay nada oculto. Quien la rehaga, parte de la 1360.
 - Deshacer un «No llegó» de Doctores, o contestar «Sí fui», no deja escrito en la línea de tiempo que lo hubo; una falta discutida no cuenta; la fusión de cuentas lleva las esperas de Doctores y lo guardado de velorio.
 - Un apartado soltado que debe dinero lo termina `barrerDeudas`; si la tienda se queda con un cargo, primero se suelta la cuota retenida y lo abonado vuelve a la vuelta siguiente.
 **Comprobado aquí:** tipos, semgrep, redefiniciones y todos los guardianes (salvo los dos repartos); más de 130 pruebas de lo tocado en base recién sembrada, y los «al revés» de lo que cambió en la unión.
@@ -200,7 +199,7 @@ y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; 
 **Los textos para REVISION y LAUNCH** están en `docs/diseno/plan/paquete-6b-pendientes.md`: los pega Integración.
 
 ## 13. Lo que va encima, para el 7 (24 dic)
-Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mirada de otro modelo. Migraciones 1357, 1358 y 1359; quedan libres 1360 a 1362. La 6b sola es la rama sin estos commits.
+Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mirada de otro modelo. Migraciones 1357 a 1362: no queda ninguna libre. Las tres últimas son índices para borrar avisos viejos sin recorrer la tabla; falta uno igual para `notif_digests (notification_id)`. La 6b sola es la rama sin estos commits.
 - S-119 usa el candado que ya traía la unión (`'intento:'`), uno solo para todos los motores. El guardián `mismoEnvio` lo exige también a los que vengan.
 - **`lib/datos/exportar.ts` al unir con Servicios** (`ce0957ea9`): conservar las dos reglas. «operaciones»: su unión con `business_members m` y su columna `cobra_quien_renta_silla`, y los importes con `DE_DOCTORES`. «clientes»: su `filter`
   de la silla por fuera y `case when DE_DOCTORES then null` por dentro. Después, `dineroDeLaSilla` y `saludSinDatosAlEquipo` con sus «al revés».
