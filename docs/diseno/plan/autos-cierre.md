@@ -2,6 +2,8 @@
 
 Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **54 hechos** (AUT-19, el último, en A2). Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
 
+**A1 y A2, servidas el 25 dic** (22915a42b, 753 migraciones; 390e25d42, 761 migraciones). En las tablas, «sin servir» quiere decir cómo estaba cada subida cuando se escribió la fila.
+
 **Recorrido en pantalla, 24 dic, en una copia limpia de 3f1b7aabc** (cliente, negocio y Super Admin; español e inglés; cobros simulados, comprobados en la base): 48 vistos bien, 4 con fallo (AUT-50, 74, 77 y 83) y 2 que faltan (AUT-19 y 53). AUT-50 se arregló después en A1 (681ee972d) y lo vio Auto; los otros tres van en A2 y se repasan entonces. También se vio lo que el informe dejó en «No se probó»: revisión antes de comprar, inspección y emisiones con cobro y cancelación; «Hay que verlo» y «Preguntar algo»; negocio solo a domicilio recién dado de alta y su «No puedo»; pieza cerrada desde Super Admin; flotas y traslado en inglés; sin señal; fotos de un carro; tope del cargo por documentos; dos devoluciones a la vez. Sigue sin probarse: Stripe de verdad, la disputa del banco y «No llegó» en la revisión antes de comprar y la inspección. La columna dice el número, el aparato y el idioma con que se vio cada punto.
 
 **Repaso sobre A2, 24 y 25 dic, en pantalla** (d3aff0849; los tres últimos restos, de AUT-16, 19 y 50, en af5b56dbe): los 54 puntos quedan vistos bien. También el depósito al guardar «Citas», en Auto y en Hogar. Seguridad · S-133, vista en pantalla el 25 dic sobre A2 (af5b56dbe + b8bfb02f2), en Auto y en Hogar: bien. **Autos pasa**, con cobros simulados; con Stripe de verdad se repite antes de abrir (LAUNCH).
@@ -25,7 +27,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-62 | Taller sin punto en el mapa: todo «fuera de zona» | Hecho | 1e5a7772f | domicilio-sin-punto | citas + Belleza | sí · C-4834, teléfono ES y computadora EN |
 | AUT-88 | El equipo no podía devolver una cita sin depósito | Hecho | 972216460 | tx-devolver-queda, guardián devolverDiceLoQueQueda | citas + Belleza | sí · C-4835, computadora ES |
 
-## Se notan (38 de 39)
+## Se notan (39 de 39)
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
 |---|---|---|---|---|---|---|
@@ -60,7 +62,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-72 | «Listo aprox.» solo ofrecía hoy y tres días | Hecho | 9df37e5e3 | taller-progreso (solo el tope del servidor) | A1 | sí · C-4832, teléfono ES |
 | AUT-74 | La franja de auxilio salía sin minutos | Hecho | 144ecd7b0 | sin prueba propia | citas + Belleza | sí, en A2 · C-4890 y C-4891, teléfono ES y computadora EN |
 | AUT-75 | Un remolque llegaba como cambio de goma | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · E-2111, computadora EN |
-| AUT-75, segunda parte | Con los sugeridos del catálogo sin marcar, salía el servicio de grúa más barato aunque fuera otro. Cada sugerido dice ya para qué urgencia es (1375) y varios sin marcar no se adivinan | Hecho, falta servirlo | 4878fa564 | autos-segunda | A2 | falta |
+| AUT-75, segunda parte | Con los sugeridos del catálogo sin marcar, salía el servicio de grúa más barato aunque fuera otro. Cada sugerido dice ya para qué urgencia es (1375) y varios sin marcar no se adivinan | Hecho | 4878fa564 a 063f781f9 | autos-segunda, auto-fam-urgencia, guardián salidaQueVio | A2 | sí, el panel · Grúas El Primo, teléfono y computadora ES |
 | AUT-76 | Los extras parecían cobrarse dos veces | Hecho | 9df37e5e3 | sin prueba propia | A1 | sí · C-4840, teléfono ES |
 | AUT-77 | Traslado con textos de taller y sin destino | Hecho | 9df37e5e3 | traslado-ui (destino; sin prueba de origen igual a destino) | A1 | sí, en A2 · C-4896 y C-4899, teléfono ES y computadora EN |
 | AUT-78 | La cita no se refrescaba antes de recibir el carro | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4835, computadora EN |
