@@ -7,6 +7,7 @@ import { db } from "./db";
 import { alNoRetener, CAPTURA_TERMINAL } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 import { guardia } from "./guardia-retencion";
+import { montoVisto } from "./monto-visto";
 import { pasarela, type Verificar } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { puedeCobrarNuevo, textoParte } from "./partes-vivas";
@@ -26,21 +27,21 @@ const SOBRA_SQL = `(payments.kind = 'extra' and exists (select 1 from operations
 const NUM = /^[A-Z]-\d{1,10}$/;
 type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; svc: number; codigo: string | null; obo: string | null; sobra: boolean };
 type Op = { id: string; num: string; uid: string; biz: string; city: string; kind: string; mode: string; otra: boolean; detail: string | null };
-const leer = async (c: Pick<PoolClient, "query">, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> => {
+async function leer(c: PoolClient, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> {
   // Primero los cobros y después la operación, como todo lo que mueve dinero.
   const w = donde === "user_id" ? "o.user_id = $2::uuid" : "o.business_id = $2";
   const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order')`, [numero, quien])).rows[0]?.id;
   if (!id) return null;
   const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, service_cents as svc, failure_code as codigo, stripe_on_behalf_of as obo, ${SOBRA_SQL} as sobra
-      from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by id for update`, [id])).rows;
+      from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by payments.id for update`, [id])).rows;
   const o = (await c.query<Op>(`select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, o.city_id as city, o.kind, o.mode, o.status_detail as detail, ${OTRA_TARJETA_SQL} as otra from operations o where o.id = $1::bigint for update of o`, [id])).rows[0]!;
   return { o, P };
-};
+}
 const muertas = (P: Fila[]) => P.filter((p) => CAPTURA_TERMINAL.has(p.codigo ?? ""));
 const evento = (c: Pick<PoolClient, "query">, op: string, kind: string, actor: "user" | "member", id: string, nota: Bi) =>
   c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, $2, $3, $4, $5::jsonb)`, [op, kind, actor, id, JSON.stringify(nota)]);
 /* La retención vieja, suelta de verdad en el banco. Falso: no se sabe, o resultó cobrada (el barrido lo anota y el equipo ya tiene su alerta). */
-const vieja = async (pi: string): Promise<boolean> => (await pasarela.liberar(pi).catch(() => ({ ok: false }))).ok;
+const vieja = async (p: Fila, o: Op) => (await import("./cobros")).soltarSuelta(p.pi, { que: { es: `${o.num} (la tarjeta que ya no se dejaba cobrar)`, en: `${o.num} (the card that could no longer be charged)` }, monto: p.monto, persona: o.uid, negocio: o.biz, ciudad: o.city, luego: "deja", ultimo: false });
 const EN_REVISION = no("Tu banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "Your bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
 
 /* Lo que hay que volver a retener de un pedido (0: nada). La pantalla de la persona lo enseña con «Elegir otra tarjeta». */
@@ -69,22 +70,25 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     const Q = muertas(x.P), M = Q.filter((p) => !p.sobra), p0 = M[0];
     if (!x.o.otra || !p0) { await c.query("rollback"); return no("Este pedido ya cambió: no hace falta otra tarjeta. No se cobró nada ahora.", "This order already changed: no other card is needed. Nothing was charged now.", { cambio: true }); }
     total = M.reduce((s, p) => s + p.monto, 0);
-    if (visto !== total) { await c.query("rollback"); return no(`Ahora son ${usd(total)}. Míralo y vuelve a tocar. No se cobró nada.`, `It is now ${usd(total)}. Check it and tap again. Nothing was charged.`, { cambio: true }); }
+    const v = montoVisto({ total: visto }, { total });
+    if (!v.vale) { await c.query("rollback"); return { ok: false, msg: v.msg, cambio: true }; }
     const cta = await cuentaDeOperacion(c, x.o.id);
     if (!cta?.cobra) { await c.query("rollback"); return no("El negocio no está cobrando con tarjeta ahora. Escríbele para acordar el pago.", "The business is not taking cards right now. Message them to agree on payment."); }
     const pn = await puedeCobrarNuevo({ negocio: x.o.biz }, c);
     if (!pn.ok) { await c.query("rollback"); return { ok: false, msg: textoParte(pn.parte, "cliente") }; }
-    for (const p of Q) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }
     // Una sola retención por lo que falta. Se queda en el primer renglón; los demás (lo de más del mercado) quedan soltados.
+    for (const p of Q) {
+      if ((await vieja(p, x.o)).e !== "liberada") { await c.query("rollback"); return EN_REVISION; }
+      if (p !== p0) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+    }
     const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), svc = Math.min(M.reduce((s, p) => s + p.svc, 0), fee), base = `otra-${x.o.id}-${p0.id}-${p0.pi.slice(-10)}-` /* una llave por retención muerta: elegir la misma tarjeta otra vez retiene de nuevo */, idem = `${base}${pm.slice(-24)}`;
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-    const ret = await pasarela.retener({ centavos: total, comision: fee, destino: cta.cuenta, pm, cliente, pago: base, idem, usuario: { id: userId, negocio: x.o.biz, ciudad: x.o.city },
+    const ret = await pasarela.retener({ centavos: total, comision: fee, destino: cta.cuenta, pm, cliente, pago: base, idem: `${base}${pm.slice(-24)}`, usuario: { id: userId, negocio: x.o.biz, ciudad: x.o.city },
       meta: { order: numero, business_id: x.o.biz, kind: "otra_tarjeta" }, ...(p0.obo ? { aNombreDe: p0.obo } : {}) });
     if (!ret.ok) { await c.query("rollback"); return { ok: false, msg: alNoRetener(ret, { es: "No se cobró nada.", en: "Nothing was charged." }), tarjeta: true }; }
     const suya = { pi: ret.pi, que: { es: `${numero}: otra tarjeta (se retuvo y no se guardó)`, en: `${numero}: another card (held and not saved)` }, monto: total, persona: userId, negocio: x.o.biz, ciudad: x.o.city, llave: p0.obo ? `${idem}-a-${p0.obo}` : idem };
     if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
     await gd.tomar(suya);
-    for (const p of Q.filter((z) => z !== p0)) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
     const u = await c.query(`update payments set stripe_payment_intent = $2, amount_cents = $3, held_cents = $3, fee_cents = $4, service_cents = $11, card_brand = $5, card_last4 = $6, payment_method = $7, card_fingerprint = $8,
         simulated = $9, held_at = now(), failure_code = null, hold_checked_at = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`,
       [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi, svc]);
@@ -102,7 +106,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
   for (const id of cobros) await A.cerrarAlertaSola("hold_stuck", `cobrar:${id}`, hecho).catch(() => undefined);
   const o = aviso as Op, plan = muertoEra === "deposit" && o.kind === "hold";
   if (plan) { await (await import("./layaway")).activarPlan(o.id, { usuario: userId }); return { ok: true, monto: total }; } // el abono se cobra ya y el plan empieza (avisa a los dos)
-  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: o.num, monto: usd(total) }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: o.num, dice: { es: `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
   return { ok: true, monto: total };
 }
 
@@ -117,7 +121,7 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
     if (!x.o.otra || !M.length || M.length !== x.P.length) return no("La tarjeta de este pedido sí se puede cobrar, o el pedido ya cambió. Actualiza la pantalla.", "This order’s card can be charged, or the order already changed. Refresh the screen.");
     if (x.o.mode !== "pickup") return no("Este pedido se entrega: pide otra tarjeta o cancélalo.", "This order is delivered: ask for another card or cancel it.");
     if (!["pesado", "listo"].includes(x.o.detail ?? "")) return no("Primero pesa el pedido y manda el total.", "First weigh the order and send the total.");
-    for (const p of M) if (!(await vieja(p.pi))) return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
+    for (const p of M) if ((await vieja(p, x.o)).e !== "liberada") return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
     await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = any($1::bigint[]) and status = 'held'`, [M.map((p) => p.id)]);
     await c.query(`update operations set pay_mode = 'local', pay_status = 'released', service_fee_cents = 0, small_order_fee_cents = 0, updated_at = now() where id = $1::bigint`, [x.o.id]);
     const monto = (await (await import("./mercado")).totalesDe(c, x.o.id)).real;

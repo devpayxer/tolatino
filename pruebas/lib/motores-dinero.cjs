@@ -1,7 +1,7 @@
 // 25 dic (dinero) · Los motores que retienen al pedir y cobran después, con todo lo suyo recién creado: cada uno da { C, b, du, llave, toca(pm, clave) } y lo que sigue. Con el simulador
 // de pagos, el rol de la app (RLS) y la pasarela envuelta: se puede hacer que la suelta tarde o no conteste, y que la base corte al guardar.
 // Lo usan guardar-con-retencion, cobro-dicho y no-se-entrega-sin-cobro. Nada queda listado: cierra() esconde los negocios.
-const ENT = require('./entorno.cjs'), crypto = require('crypto');
+const { hoyCiudad } = require('./hoy-ciudad.cjs'), ENT = require('./entorno.cjs'), crypto = require('crypto');
 const { cargar, cargarApp } = require('./ts-servidor.cjs'), { telLibre } = require('./negocio-nuevo.cjs');
 if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 process.env.TOLATINO_ENTORNO = process.env.TOLATINO_ENTORNO || 'pruebas';
@@ -115,7 +115,7 @@ Object.assign(M, {
   async fiesta() { const { b, du } = await negocio('NEG-FIESTA', 'fie', ['svc', 'citas']), X = lib('fiestas-reservas'), C = await persona();
     if (!S.fie) { await q(`insert into fiesta_settings (business_id, deposit_cents, events_per_day) values ($1, 20000, 20)`, [b]); await q(`update businesses set subcategory_ids = coalesce((select subcategory_ids from businesses where id = 'salon-imperial'), subcategory_ids) where id = $1`, [b]);
       S.fie = await item(b, 'Paquete', 80000, 'pack', '{"h":1}'); S.fd = 40; }
-    const day = new Date(Date.now() + S.fd++ * 864e5).toISOString().slice(0, 10), x = { C, b, du, llave: async () => id() };
+    const day = hoyCiudad(undefined, new Date(Date.now() + S.fd++ * 864e5)), x = { C, b, du, llave: async () => id() };
     x.toca = async (pm, clave) => { const r = await X.pedirFecha(C.id, b, { svc: S.fie, day, m: 720, e: X.EVT ? X.EVT[0][0] : 'quince', g: 40, donde: null, clave, pm, visto: { total: 80000, deposito: 20000 }, vistoCancel: 90 }, 'pruebas', null); if (r.ok) x.num = r.numero; return r; };
     x.confirma = () => X.responderFecha(b, x.num, 'confirmar', du); return x; },
   // La tienda: con envío, pagado en línea para recoger, o en un plan de pagos.

@@ -223,8 +223,8 @@ export async function pagarCuota(userId: string, numero: string, pm: string, vis
 /* cancelado: el plan se cerró y este pago no quedó como abono (ok dice si alcanzó a cobrarse). */
 /* cerrada: el banco dijo que no y ese pago quedó suelto: la cuota se puede pagar otra vez (con otra tarjeta o en la tienda), o cancelar el plan. enPersona: la pantalla se lo dice; si no, un aviso. */
 async function cerrarCuotaMuerta(p: { id: string; pi: string; op: string; monto: number; seq: number }, enPersona: boolean): Promise<boolean> {
-  const { pasarela } = await import("./pagos/pasarela");
-  if (!(await pasarela.liberar(p.pi).catch(() => ({ ok: false }))).ok) return false; // no contesta, o resultó cobrada: el barrido lo vuelve a mirar
+  const s = await (await import("./cobros")).soltarSuelta(p.pi, { que: { es: `El pago ${p.seq} de un plan (el banco no dejó cobrarlo)`, en: `Payment ${p.seq} of a plan (the bank did not allow it)` }, monto: p.monto, luego: "deja", ultimo: false });
+  if (s.e !== "liberada") return false; // no contesta, o resultó cobrada: el barrido lo vuelve a mirar
   const u = await txAcceso({ sistema: "cobros" }, async (c) => {
     const u = await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $2`, [p.id, p.pi]);
     if (u.rowCount) await ev(c, p.op, "lay_no_paid", "system", null, { es: `El banco no dejó cobrar el pago ${p.seq} (${money(p.monto)}): no se cobró nada`, en: `The bank did not allow payment ${p.seq} (${money(p.monto)}): nothing was charged` });

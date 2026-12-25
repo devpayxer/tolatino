@@ -845,7 +845,7 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     const t = String((a as { track?: string | null }).track ?? "").trim().slice(0, 300);
     if (t) { let okU = false; try { const z = new URL(t); okU = z.protocol === "https:" && !!z.hostname; } catch { okU = false; } if (!okU) return no("Pega el enlace completo del seguimiento (empieza con https://).", "Paste the full tracking link (starts with https://)."); }
     const D = await import("./cobro-dicho"), mu = await D.retencionMuerta(x.op); // con un «no» claro del banco no sale; si solo no contesta, sigue
-    if (mu.muerta) return { ...no(D.NO_SALGA(mu.monto, "apartado").es, D.NO_SALGA(mu.monto, "apartado").en), sinCobro: true };
+    if (mu.muerta) return { ...no(D.NO_SALGA("apartado").es, D.NO_SALGA("apartado").en), sinCobro: true };
     const u = await tx(async (c) => {
       const u = await c.query(`update operations set stage = 'on_the_way', details = details || jsonb_build_object('shipped_at', now(), 'tracking', nullif($2, '')), updated_at = now() where id = $1::bigint and status = 'confirmed' and mode = 'delivery' and stage is distinct from 'on_the_way'`, [x.op, t]);
       if (!u.rowCount) return u;
@@ -861,10 +861,10 @@ export async function apartadoNegocio(negocio: string, numero: string, a: QueNeg
     if (d.e === "nunca" && (await noSalio(x.op, negocio))) {
       await D.avisarSinCobro(x.op);
       const m = (await D.retencionMuerta(x.op)).monto || x.tot;
-      return { ...no(D.NO_SALGA(m, "apartado").es, D.NO_SALGA(m, "apartado").en), sinCobro: true };
+      return { ...no(D.NO_SALGA("apartado").es, D.NO_SALGA("apartado").en), sinCobro: true };
     }
     await D.cobrarYDecir(x.op, async () => undefined, (z) => av.avisar(x.uid, "apt_enviado_din", { negocio: x.bname, dinero: z.cliente }, href));
-    return { ok: true, cobro: d.e === "cobrado" ? "cobrado" : "pendiente", ...(d.monto ? { dicho: d.negocio } : {}) };
+    return { ok: true, cobro: d.e === "cobrado" ? "cobrado" : "pendiente", ...(d.monto ? { dicho: d.negocio.sin } : {}) };
   }
   if (a?.que === "entregado") {
     const u = await tx(async (c) => {

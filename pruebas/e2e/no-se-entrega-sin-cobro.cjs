@@ -24,7 +24,7 @@ corre(async () => {
   { const x = await peso(); await muere(x); await x.paso('listo'); const D = await Promise.all([1, 2].map(() => seguro(O.cobrarEnTienda(x.b, x.num, x.du)))), o = await oper(x), l = await x.paso('listo'), e = await x.paso('entregado'), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
     ok(D.some((r) => r.ok) && o.modo === 'local' && l.ok && e.ok && await capt(x) === 0 && f === 0 && !(await alertas(await x.C.pagos())).length, 'cobrarle en la tienda: se entrega sin cobrar por la app y ya no se le pide tarjeta', { D, o, l, e, f }); }
   { const x = await peso(), r = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)); ok(!r.ok && (await oper(x)).modo === 'app' && await vivas(x) === 1, 'con la retención viva no se puede pasar a la tienda', r); }
-  { const x = await peso('0404'), l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && /todavía no confirma/.test(e.mensaje?.es ?? '') && await tpl(x, 'persona', /^cobro_/) === 0, 'el banco solo no contesta: se entrega y se dice que todavía no confirma', { l, e }); }
+  { const x = await peso('0404'), l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && /todavía no está confirmado/.test(e.mensaje?.es ?? '') && await tpl(x, 'persona', /^cobro_/) === 0, 'el banco solo no contesta: se entrega y se dice que todavía no confirma', { l, e }); }
 
   console.log('2 · La tienda, con envío y pagado en línea');
   { const x = await pide('envio'); await x.paso('tengo'); await muere(x); const a = await x.paso('enviado'), o = await oper(x); x.total = o.total; const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), e = await x.paso('enviado');
@@ -70,4 +70,16 @@ corre(async () => {
     ok(pi && !t.ok && await capt(x) === 4000 && /^waived,(due|paid),due$/.test(p.cu), 'una cuota ya cobrada por la app no se cobra otra vez en la tienda', { a, t, p }); }
   { const x = await peso(), pi = await pi0(x); await cancela(pi); await x.paso('listo'); const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num); await q(`update businesses set status = 'suspended' where id = $1`, [x.b]);
     try { const r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f); ok(f > 0 && !r.ok && await vivas(x) === 0 && await O.faltaTarjeta({ usuario: x.C.id }, x.num) === 0, 'a un negocio que ya no puede cobrar no se le retiene', { f, r }); } finally { await q(`update businesses set status = 'active' where id = $1`, [x.b]); } }
+
+  console.log('6 · Quién lee el monto');
+  { const x = await peso(), equipo = async (nom, partes) => { const p = await persona(nom); await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', $3, $4::text[])`, [x.b, p.id, nom, partes]); return p.id; };
+    const hoy = await equipo('Hoy', ['ord']), caja = await equipo('Caja', ['ord', 'pay']), lee = async (u) => (await q(`select title->>'es' as t, body from notifications where user_id = $1 and ref_id = $2 and tpl like 'biz\\_%' order by id`, [u, x.num]).catch(() => q(`select title as t, body from notifications where user_id = $1 and ref_id = $2 and tpl like 'biz\\_%' order by id`, [u, x.num]))).rows.filter((y) => /cobro|seguir/i.test(y.t)).map((y) => `${y.t} ${y.body}`), DIN = /\$\s?\d|banco|tarjeta/i;
+    await muere(x); await x.paso('listo'); await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), await O.faltaTarjeta({ usuario: x.C.id }, x.num)); const h = await lee(hoy), k = await lee(caja), d = await lee(x.du);
+    ok(h.length === 2 && !h.some((t) => DIN.test(t)) && /no lo entregues todavía/.test(h[0]) && /ya puedes seguir/.test(h[1]), 'quien no lleva Cobros lee qué hacer, sin montos, banco ni tarjeta', h);
+    ok(k.length === 2 && d.length === 2 && [...k, ...d].every((t) => /\$\d/.test(t)), 'quien lleva Cobros y la dueña leen el monto', { k, d }); }
+  { const x = await pide('viaje'), hoy = (await persona('Hoy')).id; await q(`insert into business_members (business_id, user_id, kind, status, display_name, panel_access) values ($1, $2, 'staff', 'active', 'Hoy', '{ord}')`, [x.b, hoy]); x.num ??= (await x.C.pagos())[0].num;
+    await q(`update operations set details = details || '{"neutro":true}' where number = $1`, [x.num]); await muere(x); const p = (await x.C.pagos())[0]; await q(`update payments set held_at = now() - interval '1 hour', hold_checked_at = null where id = $1`, [p.id]);
+    for (let i = 0; i < 60 && !(await alertas([p])).length; i++) await CD.vigilarRetenciones();
+    const L = (await q(`select body from notifications where user_id = $1 and ref_id = $2 and tpl = 'biz_cobro_no'`, [hoy, x.num])).rows;
+    ok(L.length === 1 && !L[0].body.includes(x.num) && /^Lo del \d+ de \w+:/.test(L[0].body) && !/\$|banco|tarjeta/.test(L[0].body), 'en lo reservado, quien no lleva Cobros lee solo el día', L); }
 });

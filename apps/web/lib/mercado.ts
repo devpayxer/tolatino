@@ -1285,7 +1285,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   if (paso === "listo" || paso === "camino" || paso === "entregado") {
     const v = (await db().query<{ id: string; como: "recoge" | "camino" | "envio" }>(`select id::text, case when mode = 'pickup' then 'recoge' when status_detail = 'camino' then 'camino' else 'envio' end as como from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
     const mu = v ? await retencionMuerta(v.id) : null;
-    if (v && mu?.muerta) { const m = NO_SALGA(mu.monto, v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+    if (v && mu?.muerta) { const m = NO_SALGA(v.como); return { ...no(m.es, m.en), sinCobro: true }; }
   }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
@@ -1406,7 +1406,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     // Si el cliente no tocó «Está bien», se cobra lo real al recoger o entregar (nunca más de lo retenido).
     await porDecir(c, o.id);
     // El monto cobrado lo dice «Pedido cobrado» al liquidar; aquí se le dice al negocio lo que de verdad pasó.
-    if (o.pay === "app") despues = async () => { const d = await cobrarYDecir(o.id, () => liquidarMercado(o.id, { negocio }), async () => undefined); if (d.e !== "sin") dice = { es: `Listo.${d.negocio.es}`, en: `Done.${d.negocio.en}` }; };
+    if (o.pay === "app") despues = async () => { const d = await cobrarYDecir(o.id, () => liquidarMercado(o.id, { negocio }), async () => undefined); if (d.e !== "sin") dice = { es: `Listo.${d.negocio.sin.es}`, en: `Done.${d.negocio.sin.en}` }; };
     return { ok: true };
   }).catch((e: unknown): ResM => {
     suelta = []; // la transacción no quedó: nada se soltó en la base

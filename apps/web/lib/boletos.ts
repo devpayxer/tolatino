@@ -480,12 +480,12 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     pi = ret.pi;
     // 9k · 3-D Secure (L759): la verificación queda a su nombre; la hoja la completa y «Pagar» vuelve a enviar este mismo apartado (la llave con el mismo
     // intento encuentra la retención verificada). No se suelta lo retenido ni cuenta como otro intento.
-    const vf = ret.estado === "accion" ? (await import("./pagos/verificacion")).pideVerificar(ret) : null;
+    const pide = ret.estado === "accion", vf = pide ? (await import("./pagos/verificacion")).pideVerificar(ret) : null;
     // De quién es la autorización y cuánto: si la orden no se guarda, se suelta con el candado del apartado puesto (guardia-retencion).
     if (!vf) await gd.tomar({ pi, que: { es: `Boletos del apartado ${holdId} (se autorizó la tarjeta y la orden no se guardó)`, en: `Tickets of hold ${holdId} (the card was authorized and the order was not saved)` }, monto: h.total, persona: userId, negocio: v.biz, ciudad: h.city, llave: `${holdId}-${pm.slice(-24)}-${h.intento}` });
     await db().query(`update ticket_holds set payment_intent = $2, pi_released_at = null where id = $1::uuid and status = 'held'`, [holdId, pi]);
     if (vf) { pi = null; throw no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf }); }
-    if (ret.estado === "accion") throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
+    if (pide) throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
     // 2) La orden y los boletos, con el apartado bloqueado y todavía vivo.
     h = await leerH(true);
     if (!h || h.st !== "held") throw no("Se acabaron mientras pagabas. No se cobró nada.", "They sold out while you were paying. Nothing was charged.", { vencido: true, agotado: true });

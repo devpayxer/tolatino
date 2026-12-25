@@ -48,7 +48,7 @@ async function avisar(numero: string, quien: "cliente" | "negocio", tpl: string,
   if (!o) return;
   const d = new Date(`${o.ymd}T12:00:00Z`), dia: Bi = { es: `${["dom", "lun", "mar", "mié", "jue", "vie", "sáb"][d.getUTCDay()]} ${d.getUTCDate()}/${d.getUTCMonth() + 1}`, en: `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()]} ${d.getUTCMonth() + 1}/${d.getUTCDate()}` };
   const hora = `${Math.floor(o.m / 60) % 12 || 12}:${String(o.m % 60).padStart(2, "0")} ${o.m < 720 ? "AM" : "PM"}`;
-  const A = await import("./avisos"), vars = { negocio: o.negocio, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, dia, hora, total: money(o.tot), servicio: o.svc?.es ? { es: o.svc.es, en: o.svc.en || o.svc.es } : "", ...extra };
+  const A = await import("./avisos"), vars = { negocio: o.negocio, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, dia, hora, total: money(o.tot), precio: { es: ` de ${money(o.tot)}`, en: ` ${money(o.tot)}`, sin: { es: "", en: "" } }, servicio: o.svc?.es ? { es: o.svc.es, en: o.svc.en || o.svc.es } : "", ...extra };
   if (quien === "cliente") await A.avisar(o.uid, tpl, vars, { href: `/viaje/${numero}`, ref: ["trip", numero] });
   else await A.avisarNegocio(o.biz, tpl, vars, { href: `/panel/${o.biz}/hoy?det=viaje:${numero}`, ref: ["trip", numero] });
 }

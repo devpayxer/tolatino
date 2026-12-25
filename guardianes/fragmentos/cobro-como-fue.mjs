@@ -4,6 +4,7 @@
 //   (3) antes de «listo», «va en camino», «entregado» (mercado) y «lo envié» (apartado) se pregunta por la retención; si el banco no contesta, no es un «no»;
 //   (4) el vigilante no cobra, no suelta y no cambia la operación: anota, una alerta y un aviso a cada parte;
 //   (5) otra tarjeta: con el candado, el monto que la persona vio, solo si la de antes ya no se deja cobrar y soltándola de verdad antes de retener.
+//   (6) a quien no lleva Cobros no le llega un monto ni lo que dijo el banco: el valor trae `sin` y avisarNegocio lo pone; las plantillas del negocio no llevan montos por su cuenta.
 // Al revés: pruebas/alreves/alrevesCobroComoFue.cjs. Lo que pasa de verdad: pruebas/e2e/guardar-con-retencion.cjs, cobro-dicho.cjs y no-se-entrega-sin-cobro.cjs.
 const G = "cobroComoFue", L = "apps/web/lib/";
 export const NOMBRE = G;
@@ -14,7 +15,7 @@ const SUYAS = {
   [`${L}renovar-retencion.ts`]: "cambia una retención viva por otra, con su intención guardada", [`${L}rentas.ts`]: "la intención se guarda antes de mandar", [`${L}repartidor-dinero.ts`]: "la fila del tramo se guarda antes de mandar",
 };
 const CONFIRMAN = ["viajes", "envios", "evento-privado", "inscripciones", "fiestas-reservas", "noche-reservas"];
-export function cobroComoFue({ existsSync, falla, sinComent, archivos }) {
+export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archivos }) {
   const D = `${L}cobro-dicho.ts`, O = `${L}otra-tarjeta.ts`, M = `${L}mercado.ts`, A = `${L}apartados.ts`, B = `${L}barrido.ts`;
   for (const f of [D, O]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza que dice un cobro como fue");
   // (1)
@@ -31,7 +32,7 @@ export function cobroComoFue({ existsSync, falla, sinComent, archivos }) {
   for (const [k, f] of [["retencionesVivas", "vigilarRetenciones"], ["cobrosPorDecir", "barrerCobrosPorDecir"]]) if (!b.includes(`["${k}", async () => (await import("./cobro-dicho")).${f}()]`)) falla(G, B, 0, "el barrido vigila las retenciones y dice lo que quedó por decir");
   if (!m.includes("if (falla && !nadie) await quedaPorDecir(opId)") || !m.includes("o.status = 'confirmed' and o.details ? 'approved_at' and not (o.details ? 'settled_at') and not ${YA_NO_SE_COBRA}")) falla(G, M, 0, "el cobro del mercado que no salió se dice y se reintenta");
   // (3)
-  const paso = m.indexOf('if (paso === "listo" || paso === "camino" || paso === "entregado") {'), sale = m.indexOf("if (v && mu?.muerta) { const m = NO_SALGA(", paso), tx = m.indexOf("const r = await tx(async (c)", paso);
+  const paso = m.indexOf('if (paso === "listo" || paso === "camino" || paso === "entregado") {'), sale = m.indexOf("if (v && mu?.muerta) { const m = NO_SALGA(v.como)", paso), tx = m.indexOf("const r = await tx(async (c)", paso);
   if (paso < 0 || sale < paso || tx < sale) falla(G, M, 0, "con un «no» claro del banco el pedido no pasa a listo ni se entrega");
   const env = a.indexOf('if (a?.que === "enviado") {'), mu = a.indexOf("mu = await D.retencionMuerta(x.op); if (mu.muerta) return", env), va = a.indexOf("set stage = 'on_the_way'", env);
   if (env < 0 || mu < env || va < mu || !a.includes('if (d.e === "nunca" && (await noSalio(x.op, negocio)))')) falla(G, A, 0, "con un «no» claro del banco el apartado no se envía");
@@ -46,9 +47,19 @@ export function cobroComoFue({ existsSync, falla, sinComent, archivos }) {
   if (v0 < 0 || v1 < v0 || /pasarela\.(cobrar|liberar|retener|devolver)\(|cobrarOperacion\(|soltar\w*\(|update operations|set status/.test(vig)) falla(G, D, 0, "el vigilante no mueve dinero ni cambia la operación");
   if (!vig.includes('alertarOReabrir("hold_stuck", `cobrar:${p.id}`') || !vig.includes("await enUnRato(x.id)")) falla(G, D, 0, "el vigilante deja una alerta por cobro y vuelve a preguntar si el banco no contesta");
   // (5)
-  const can = o.indexOf("select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), vis = o.indexOf("if (visto !== total)", can), sol = o.indexOf('for (const p of Q) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }', vis), ret = o.indexOf("await pasarela.retener(", sol);
+  const can = o.indexOf("select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))"), vis = o.indexOf("const v = montoVisto({ total: visto }, { total }); if (!v.vale)", can), sol = o.indexOf('for (const p of Q) { if ((await vieja(p, x.o)).e !== "liberada") { await c.query("rollback"); return EN_REVISION; }', vis), ret = o.indexOf("await pasarela.retener(", sol);
   if (can < 0 || vis < can || sol < vis || ret < sol || !o.includes("const Q = muertas(x.P), M = Q.filter((p) => !p.sobra), p0 = M[0]; if (!x.o.otra || !p0)")) falla(G, O, 0, "otra tarjeta: el candado, el monto visto y la de antes suelta, en ese orden y antes de retener");
-  if (!o.includes("where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`") || !o.includes("status = 'held' order by id for update`")) falla(G, O, 0, "otra tarjeta: el cobro es el mismo renglón y nadie más lo cambió");
+  if (!o.includes("where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`") || !o.includes("status = 'held' order by payments.id for update`")) falla(G, O, 0, "otra tarjeta: el cobro es el mismo renglón y nadie más lo cambió");
   const pn = o.indexOf("const pn = await puedeCobrarNuevo({ negocio: x.o.biz }, c); if (!pn.ok)", vis); if (pn < 0 || pn > sol) falla(G, O, 0, "otra tarjeta: no se retiene para un negocio que ya no puede cobrar");
   if (!o.includes("if (!x.o.otra || !M.length || M.length !== x.P.length) return no(")) falla(G, O, 0, "cobrar en la tienda solo si ninguna retención sigue viva");
+  // (6)
+  const V = `${L}avisos.ts`, av = u(sinComent(V)), SQL = "packages/db/migrations/1378_cobro_dicho.sql", PERM = "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco";
+  if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
+  // Cada `sin` escrito: sin montos, sin banco y sin tarjeta.
+  let sines = 0;
+  for (const f of [D, O, `${L}envios.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
+  if (sines < 8 || !d.includes("sin: otra ? NO_ENTREGUES : SIN_CONFIRMAR }") || d.split("num: deQue(o), dice: {").length !== 3 || !d.includes("sin: !o.reservado ? {")) falla(G, D, 0, PERM);
+  if (/NO_SALGA = \([^)]*monto/.test(d)) falla(G, D, 0, PERM);
+  const q = readFileSync(SQL, "utf8").split("\n").filter((l) => /^ {2}\('(biz_|evp_biz_)/.test(l));
+  if (q.length < 10 || q.some((l) => /\{(monto|dep|total|mat|resto|sigue)\}|\bbanco\b|\btarjeta\b/.test(l))) falla(G, SQL, 0, PERM);
 }

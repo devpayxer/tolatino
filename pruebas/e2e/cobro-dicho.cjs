@@ -3,7 +3,7 @@
 //   · la retención ya no se deja cobrar: a la persona, que no se le cobró nada; al negocio, que no se pudo; UNA alerta al equipo; y nada de eso se repite.
 // Corre dos veces seguidas. Uso: node pruebas/e2e/cobro-dicho.cjs [motor…]
 const crypto = require('crypto'), { q, lib, M, plan, cancela, seguro, avisos, alertas, cuenta } = require('../lib/motores-dinero.cjs');
-const { ok, corre } = cuenta(), DICE = (t) => /\bse cobr(ó|aron)(?![a-z])|\$\d+ cobrado/i.test(t.replace(/no se (te |les? )?cobr(ó|aron)/gi, '')), ESPERA = (t) => /todavía no (confirma|se cobró)/.test(t), NUNCA = (t) => /no se te cobró nada|no se pudieron cobrar|no deja cobrar/.test(t);
+const { ok, corre } = cuenta(), DICE = (t) => /\bse cobr(ó|aron)(?![a-z])|\$\d+ cobrado/i.test(t.replace(/no se (te |les? )?cobr(ó|aron)/gi, '')), ESPERA = (t) => /todavía no (confirma|está confirmado|se cobró)/.test(t), NUNCA = (t) => /no se te cobró nada|no se pudieron cobrar|no deja cobrar/.test(t);
 // Cada uno: cómo se llega al cobro (`haz`), con la tarjeta dicha.
 const confirma = (m) => async (l4) => { const x = await M[m](), r = await x.toca(await x.C.tarjeta(l4), await x.llave()); if (!r.ok) throw new Error(`${m}: ${JSON.stringify(r)}`); x.num ??= r.numero;
   x.haz = () => (m === 'viaje' ? lib('viajes').responderViaje(x.b, x.num, 'confirmar', x.du) : x.confirma()); return x; };
