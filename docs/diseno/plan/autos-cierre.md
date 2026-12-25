@@ -60,6 +60,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-72 | «Listo aprox.» solo ofrecía hoy y tres días | Hecho | 9df37e5e3 | taller-progreso (solo el tope del servidor) | A1 | sí · C-4832, teléfono ES |
 | AUT-74 | La franja de auxilio salía sin minutos | Hecho | 144ecd7b0 | sin prueba propia | citas + Belleza | sí, en A2 · C-4890 y C-4891, teléfono ES y computadora EN |
 | AUT-75 | Un remolque llegaba como cambio de goma | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · E-2111, computadora EN |
+| AUT-75, segunda parte | Con los sugeridos del catálogo sin marcar, salía el servicio de grúa más barato aunque fuera otro. Cada sugerido dice ya para qué urgencia es (1375) y varios sin marcar no se adivinan | Hecho, falta servirlo | 4878fa564 | autos-segunda | A2 | falta |
 | AUT-76 | Los extras parecían cobrarse dos veces | Hecho | 9df37e5e3 | sin prueba propia | A1 | sí · C-4840, teléfono ES |
 | AUT-77 | Traslado con textos de taller y sin destino | Hecho | 9df37e5e3 | traslado-ui (destino; sin prueba de origen igual a destino) | A1 | sí, en A2 · C-4896 y C-4899, teléfono ES y computadora EN |
 | AUT-78 | La cita no se refrescaba antes de recibir el carro | Hecho | 144ecd7b0 | tu-dinero-cita | citas + Belleza | sí · C-4835, computadora EN |
