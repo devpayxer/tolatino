@@ -2654,3 +2654,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
 - [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).
 - [ ] **→ 9b** · Autos: la visita para ver un carro en el lote dice «Cancelar la verlo en el lote» y «Tu verlo en el lote»; ponerle un nombre que concuerde (VisEstado) (25 dic).
+- [ ] **→ 9b** · Mercado con repartidor o DoorDash: la tarjeta se mira al pasar a «listo» y al salir; «entregado» lo marca quien lo lleva y no vuelve a preguntar. Si la retención muere en el camino, queda la alerta y un aviso a cada parte (25 dic).
+- [ ] **→ 9b** · La alerta «no se pudo soltar» de una retención que se soltó más tarde sin operación la cierra el equipo a mano: que se cierre sola al comprobarlo (25 dic).
