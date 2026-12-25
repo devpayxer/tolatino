@@ -148,9 +148,16 @@ ruta_repartidor() {
   adb shell cmd location set-location-enabled true 2> /dev/null || adb shell settings put secure location_mode 3 || true
   geo 40.95500 -75.97818
   adb shell am start -W -n "$id/com.tolatino.cascara.MainActivity" > /dev/null; sleep 10
-  local pid; pid=$(adb shell pidof "$id" | tr -d '\r' || true)
+  local pid puente=""; pid=$(adb shell pidof "$id" | tr -d '\r' || true)
   [ -n "$pid" ] || { echo "✗ ruta: la app se cerró"; fallo=1; kill $SIMPID 2> /dev/null || true; return; }
   adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
+  # 25 dic (51122104907, 51655587491, 51689124944) · Diez segundos fijos no bastan si el emulador va lento: se espera a que la página esté entera y con su
+  # puente (tope: 80 s). Si no llega, se dice; lo que haga TLRuta se comprueba igual que siempre.
+  for i in $(seq 1 40); do
+    puente=$(node "$DIR/cdp.mjs" 9222 eval "document.readyState === 'complete' && typeof Capacitor !== 'undefined' && typeof Capacitor.nativePromise === 'function'" 2> /dev/null || true)
+    [ "$puente" = "true" ] && break; sleep 2
+  done
+  [ "$puente" = "true" ] || { echo "✗ ruta: la página no llegó a tener el puente en 80 s"; fallo=1; }
   t=$(node -e 'console.log(require("crypto").randomBytes(32).toString("base64url"))')
   r=$(node "$DIR/cdp.mjs" 9222 eval "Capacitor.nativePromise('TLRuta','empezar',{token:'$t',entrega:'4242',negocio:'Sabor de prueba',cadaS:5,minM:5,idioma:'es',servidorPrueba:'http://10.0.2.2:4510'}).then((x)=>JSON.stringify(x)).catch((e)=>'error '+e.message)")
   echo "ruta · empezar: $r"; grep -q '\\"estado\\":\\"ok\\"' <<< "$r" || { echo "✗ ruta: TLRuta.empezar no dijo ok"; fallo=1; }
