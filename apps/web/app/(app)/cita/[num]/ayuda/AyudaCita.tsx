@@ -38,7 +38,7 @@ const RSN_B: [MotivoCita, string, string, boolean][] = [["cobro", "Cobraron más
 const RSN_ABIERTA = (E2: (es: string, en: string) => string, casa: boolean, ausente: boolean): Partial<Record<MotivoCita, string>> => ({ medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"), sifui: ausente ? E2("No fue así", "That is not right") : casa ? E2("Sí estuve", "I was there") : E2("Sí fui a mi cita", "I did come to my booking"), win: E2("No llegó en la franja", "Did not arrive in the window") });
 
 /* Lo que la pantalla usa de la operación: una cita, o (4s) un pedido del mercado M-… o un apartado A-… armados igual. */
-export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro" | "cierre" | "ausencia" | "falto">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
+export type CabezaAyuda = Pick<CitaVista, "numero" | "con" | "model" | "svc" | "dep" | "pro" | "total"> & Partial<Pick<CitaVista, "st" | "paso" | "ymd" | "m" | "dom" | "rubro" | "cierre" | "ausencia" | "falto" | "plan">> & { desde?: boolean } & { negocio: Pick<CitaVista["negocio"], "nombre" | "telefono" | "foto">;
   // 4if · Visitas y pruebas (D-…): la copia del total que la persona vio al pedir y qué pidió (visita · prueba · cita…).
   copia?: { k: { es: string; en: string }; cents: number } | null; que?: string };
 export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: VistaConGarantia; es: boolean; estaba?: boolean }) {
@@ -334,7 +334,9 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Vis
     <div data-pantalla="APP-NEG-CITA-AYUDA">
       {marco(sub, <div className={caja}><div className="text-[14px] font-bold">{v.motivo === "tarde" ? E2("La ayuda con una cita se pide hasta 7 días después.", "Booking help can be asked up to 7 days after.") : E2("La ayuda se pide cuando la cita ya pasó.", "Help can be asked once the booking is over.")}</div>
         <div className="mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si necesitas algo ahora, escríbele o llama a ${quien}.`, `If you need something now, message or call ${quien}.`)}</div>
-        {desde && <div className="mt-2.5 text-pretty text-[12.5px] font-semibold leading-[1.5]">{E2(`Si llegas y no te atienden, puedes decirlo desde las ${desde}.`, `If you arrive and they do not see you, you can say so from ${desde}.`)}</div>}</div>, null)}
+        {desde && <div className="mt-2.5 text-pretty text-[12.5px] font-semibold leading-[1.5]">{E2(`Si llegas y no te atienden, puedes decirlo desde las ${desde}.`, `If you arrive and they do not see you, you can say so from ${desde}.`)}</div>}
+        {/* KG · Desde una visita de un plan siempre se puede pedir ayuda: pasados los 7 días, la ve el equipo. */}
+        {v.motivo === "tarde" && c.plan && <div className="mt-3.5 flex"><Button size="md" icon="help" block onClick={() => router.push(`/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(c.numero)}`)}>{E2("Escríbenos en Soporte", "Write to us in Support")}</Button></div>}</div>, null)}
     </div>);
   const conFoto = !!r && !!RSN.find((x) => x[0] === r)?.[3];
   const miss = [!r ? E2("Elige qué pasó", "Pick what happened") : null, !sf && nota.trim().length < 15 ? E2("Cuéntanos qué pasó (15 letras o más)", "Tell us what happened (15+ characters)") : null, conFoto && !fotos.length ? E2("Agrega una foto", "Add a photo") : null].filter((x): x is string => !!x);

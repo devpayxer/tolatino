@@ -10050,7 +10050,7 @@
   {"id":"APP-CITA-ESTADO.e2-9b24ef1e9dae","es":"Consulta","en":"Consultation","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/panel/Servicios.tsx","lib/onb/cadenas.ts"]},
   {"id":"APP-CITA-ESTADO.e2-9c5da4b4c184","es":"Volver a reservar","en":"Book again","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/cuenta/citas/Citas.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-9cd230bbf8ff","es":"En disputa con tu banco","en":"In dispute with your bank","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
-  {"id":"APP-CITA-ESTADO.e2-9d45e628c3ef","es":"Escríbenos en Soporte","en":"Write to us in Support","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+  {"id":"APP-CITA-ESTADO.e2-9d45e628c3ef","es":"Escríbenos en Soporte","en":"Write to us in Support","max_len":40,"locked":false,"n":4,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/cita/[num]/ayuda/AyudaCita.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-9d6af716b5e3","es":"Retención soltada","en":"Hold released","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx","app/admin/CierrePedido.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-9d8d2747eecd","es":"Efectivo o tarjeta.","en":"Cash or card.","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/n/[id]/cita/Booking.tsx"]},
   {"id":"APP-CITA-ESTADO.e2-a22b47389679","es":"mañana","en":"tomorrow","max_len":40,"locked":false,"n":7,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/n/[id]/visita/CambiarHora.tsx","app/(app)/n/[id]/visita/VisitaGarantia.tsx","app/(app)/renta/[num]/RentaEstado.tsx","app/(app)/reserva/[num]/Estado.tsx","lib/panel-reglas.ts"]},
