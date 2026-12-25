@@ -209,10 +209,18 @@ export async function aplicar(ev: Ev) {
     case "payout.canceled":
       throw new Error(`aplicar no corre ${ev.type}: va por reclamarYAplicar`);
     case "payment_intent.canceled":
-      await txAcceso({ sistema: "stripe" }, async (c) => {
-        const p = (await c.query<{ op: string }>(`update payments set status = 'released', released_at = coalesce(released_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
-        if (p) await c.query(`update operations set pay_status = 'released' where id = $1::bigint`, [p.op]);
-      });
+      {
+        // 25 dic · Si era de un pedido aceptado, no se cobró ni se va a cobrar: queda dicho con su código (deposito-comun › pagoDicho) y se le avisa a cada quien (pedido-sin-cobro).
+        // Lo que soltamos nosotros porque volvió a la tienda (devuelto) no es eso.
+        const op = await txAcceso({ sistema: "stripe" }, async (c) => {
+          const p = (await c.query<{ op: string }>(`update payments p set status = 'released', released_at = coalesce(p.released_at, now()), updated_at = now(),
+              failure_code = case when exists (select 1 from operations o where o.id = p.operation_id and o.kind = 'order' and o.status in ('confirmed', 'done') and coalesce(o.status_detail, '') <> 'devuelto') then 'canceled' else p.failure_code end
+            where p.stripe_payment_intent = $1 and p.status = 'held' returning p.operation_id::text as op`, [String(o.id)])).rows[0];
+          if (p) await c.query(`update operations set pay_status = 'released' where id = $1::bigint`, [p.op]);
+          return p?.op ?? null;
+        });
+        if (op) await (await import("@/lib/pedido-sin-cobro")).decirSinCobro(op); // lo que no quede lo manda el barrido
+      }
       return;
     case "payment_intent.succeeded":
       {
@@ -237,10 +245,14 @@ export async function aplicar(ev: Ev) {
         if (a?.kind === "plan") await (await import("@/lib/planes")).trasVerificacionPlan(String(o.id));
         if (a?.kind === "patrocinio") await (await import("@/lib/patrocinio")).trasVerificacionPat(String(o.id));
       }
-      await txAcceso({ sistema: "stripe" }, async (c) => {
-        const p = (await c.query<{ op: string }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
-        if (p) await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [p.op]);
-      });
+      {
+        const op = await txAcceso({ sistema: "stripe" }, async (c) => {
+          const p = (await c.query<{ op: string }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];
+          if (p) await c.query(`update operations set pay_status = 'captured' where id = $1::bigint`, [p.op]);
+          return p?.op ?? null;
+        });
+        if (op) await (await import("@/lib/correo/recibos")).reciboPedido(op); // 25 dic · un pedido ya entregado que se cobra por aquí: su recibo sale ahora (uno por pedido)
+      }
       return;
     case "charge.refunded": {
       // Una devolución hecha desde Stripe (no desde la app): el libro se pone al día con lo que dice Stripe.

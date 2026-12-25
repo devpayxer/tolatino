@@ -1,4 +1,5 @@
 import "server-only";
+import { CAPTURA_TERMINAL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devDeLaLlave } from "./cobros";
@@ -188,15 +189,15 @@ export async function cerrarNoRecogido(q: { negocio: string; userId: string } | 
     await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o0.id]);
     const o = (await c.query<{ vivo: boolean; hecho: boolean; toca: boolean; ciudad: string; app: boolean; pago: string | null; alcohol: boolean; ayuda: boolean; disputa: boolean }>(
       `select ${SIN_RECOGER_SQL} as vivo, o.status = 'cancelled' and o.cancel_reason = 'no_recogido' as hecho, coalesce(now() >= ${SE_CIERRA_SQL}, false) as toca, o.city_id as ciudad, o.pay_mode = 'app' as app, o.alcohol,
-              (select p.status from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pago, ${AYUDA_VIVA_SQL} as ayuda,
+              (select case when p.status in ('held', 'released') and p.failure_code = any($2::text[]) then 'failed' else p.status end from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pago, ${AYUDA_VIVA_SQL} as ayuda,
               exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa
-         from operations o where o.id = $1::bigint`, [o0.id])).rows[0]!;
+         from operations o where o.id = $1::bigint`, [o0.id, [...CAPTURA_TERMINAL]])).rows[0]!;
     if (o.hecho) return { ok: true, ya: true };
     if (!o.vivo) return CAMBIO;
     if (!o.toca) return no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.");
     if (o.disputa) return no("El cliente reclamó este cobro a su banco: lo resuelve el equipo de To'Latino.", "The client disputed this charge with their bank: the To'Latino team resolves it.");
     if (o.ayuda) return no("El cliente pidió ayuda con este pedido: contéstale. Si en 24 horas no la pasa a To'Latino, puedes cerrarlo.", "The client asked for help with this order: answer them. If they do not send it to To'Latino within 24 hours, you can close it.");
-    if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return no("El banco todavía no cobra este pedido. Prueba en un momento.", "The bank has not charged this order yet. Try again in a moment.");
+    if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return o.pago === "failed" ? no("La tarjeta de este pedido no se dejó cobrar: no hay nada que quedarse. Ciérralo con «Cancelar pedido».", "The card for this order could not be charged: there is nothing to keep. Close it with “Cancel order”.") : no("El banco todavía no cobra este pedido. Prueba en un momento.", "The bank has not charged this order yet. Try again in a moment.");
     const alc = o.alcohol ? await alcoholAlEstante(c, o0.id, o.app) : { monto: 0, ids: [] };
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = 'no_recogido', updated_at = now() where id = $1::bigint`, [o0.id, negocio ? "business" : "system"]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'not_collected', $2, $3, $4::jsonb)`,

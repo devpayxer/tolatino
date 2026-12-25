@@ -29,7 +29,7 @@ export function depositoComoFue({ existsSync, falla, sinComent, archivos }) {
   for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && x !== D && existsSync(x))) if (/avisar(?:Cliente|Neg)?\([^;]*["'](?:cita_ok_dep|cita_dep_cobrado|cita_dep_no|biz_cita_dep_no)["']/.test(sinComent(f))) falla(G, f, 0, "el depósito de una cita se dice solo desde lib/cita-deposito.ts, que mira el cobro");
   if (!u(sinComent(B)).includes('["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()]')) falla(G, B, 0, "el barrido dice el depósito que quedó por decir");
   // (2)
-  if (!dc.includes('pago === "held" && ["confirmed", "done"].includes(operacion) && CAPTURA_TERMINAL.has(codigo ?? "") ? "failed" : pago')) falla(G, DC, 0, "lo que ya no se puede cobrar no se dice retenido");
+  if (!dc.includes('(pago === "held" || pago === "released") && ["confirmed", "done"].includes(operacion) && CAPTURA_TERMINAL.has(codigo ?? "") ? "failed" : pago')) falla(G, DC, 0, "lo que ya no se puede cobrar no se dice retenido");
   if (!c.includes("pago: pagoDicho(r.status, r.pago, r.pfallo)") || !u(sinComent(P)).includes('pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ?')) falla(G, C, 0, "la cita y el panel leen el depósito por pagoDicho");
   // (3)
   if (!dc.includes("and uploaded_by = $2 and owner_kind = 'user' and status = 'visible' for update`")) falla(G, DC, 0, "las fotos de la cita se bloquean: son de la persona y están a la vista");

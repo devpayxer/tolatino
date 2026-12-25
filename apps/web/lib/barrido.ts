@@ -134,6 +134,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
         // 24 dic · El depósito de una cita confirmada que no se cobró al momento: cuando el reintento lo cobra, o ya no se puede, se le dice una vez a cada quien.
         ["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()],
+        // 25 dic · Un pedido aceptado cuya tarjeta no se dejó cobrar: a quien pidió y al negocio, una vez, si no se les pudo decir al momento.
+        // 25 dic · Lo que el banco no contestó al retener y nadie volvió a intentar; y las alertas de retenciones que ya son de una operación guardada.
+        ["tarjetasSinRespuesta", async () => (await import("./pagos/pasarela")).barrerSinRespuesta()],
+        ["sueltasGuardadas", async () => (await import("./guardia-retencion")).cerrarSueltasGuardadas()],
+        ["pedidosSinCobro", async () => (await import("./pedido-sin-cobro")).barrerSinCobro()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
         // P-3 · Lo retenido de un pedido al por mayor que ya no va y sigue en la tarjeta.

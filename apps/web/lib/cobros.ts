@@ -1,5 +1,5 @@
 import "server-only";
-import { CAPTURA_TERMINAL } from "./deposito-comun";
+import { CAPTURA_TERMINAL, pagoDicho } from "./deposito-comun";
 import { cerrarLlave, llaveCambiada, llaveDentro, llaveHecha, otroMonto } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -193,7 +193,10 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
     // el equipo de dinero lo sabe, una vez por cobro (hold_stuck cobrar:<cobro>; se cierra sola cuando el cobro deja de estar retenido).
     // 25 nov (revisión de 483a3af) · Solo de lo aceptado (alertarNoSeCobra mira la operación): la captura tarde de una cancelación (viaje, evento privado)
     // que ya no se deja cobrar no es un problema, la retención se suelta acto seguido. Y el barrido lo deja de reintentar solo con su alerta anotada.
-    if (CAPTURA_TERMINAL.has(codigo)) await alertarNoSeCobra(opId, p.id, p.amount, codigo);
+    if (CAPTURA_TERMINAL.has(codigo)) {
+      await alertarNoSeCobra(opId, p.id, p.amount, codigo);
+      await (await import("./pedido-sin-cobro")).decirSinCobro(opId); // 25 dic · y en un pedido, quien pidió y el negocio, una vez
+    }
     return { ok: false, codigo };
   }
   // 25 nov · Ya estaba capturado (un reintento o una respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo que se pidió.
@@ -208,6 +211,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
   if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.amount, r.cobrado);
+  // 25 dic · Un pedido ya entregado que se cobra después (el reintento): su recibo sale ahora, cuando se cobró (al entregar no salió). Uno por pedido.
+  if (tocada) await (await import("./correo/recibos")).reciboPedido(opId).catch(() => undefined);
   return { ok: true };
 }
 /* 25 nov · Lo que Stripe contesta a una captura cuando el intento ya no se deja cobrar (nunca más: cancelado, sin tarjeta, la autorización venció). */
@@ -1764,10 +1769,12 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
 export type PagoVista = { id: string; estado: string; monto: number; devuelto: number; comision: number; marca: string | null; ultimos4: string | null; simulado: boolean; disputa: boolean; banco: number /* S-98 */ };
 /* Seguridad · S-02 (0471) · quien: el que mira (el panel del negocio, la persona, o el sistema en el cobro de fondo); nunca más de lo necesario. */
 export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | null> {
-  const r = (await qAcceso<PagoVista>(quien, 
-    `select id::text, status as estado, amount_cents as monto, refunded_cents as devuelto, fee_cents as comision, card_brand as marca, card_last4 as ultimos4, simulated as simulado, cobro_en_disputa(id) as disputa, cobro_al_banco(id) as banco
-       from payments where operation_id = $1::bigint and kind = 'full'`, [opId])).rows[0];
-  return r ?? null;
+  const r = (await qAcceso<PagoVista & { codigo: string | null; st: string }>(quien, 
+    `select p.id::text, p.status as estado, p.amount_cents as monto, p.refunded_cents as devuelto, p.fee_cents as comision, p.card_brand as marca, p.card_last4 as ultimos4, p.simulated as simulado, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
+            p.failure_code as codigo, o.status as st from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind = 'full'`, [opId])).rows[0];
+  if (!r) return null;
+  const { codigo, st, ...v } = r;
+  return { ...v, estado: pagoDicho(st, v.estado, codigo)! }; // aceptado y ya no se deja cobrar: «failed», nunca «retenido»
 }
 
 /* Panel › Cobros (DASH-COBROS): la cuenta de cobro, lo de esta semana (lunes a domingo) y los últimos cobros con tarjeta. */

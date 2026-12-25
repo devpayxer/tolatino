@@ -4,7 +4,7 @@ import { db, tx } from "../db";
 import { metaSinCobro } from "../encendido-pendiente";
 import { ENTORNO } from "../entorno";
 import { llaveYa } from "../llaves-proveedores";
-import { ESPERA_BANCO, cerrarIntento, empezarIntento } from "./intento-tarjeta";
+import { ESPERA_BANCO, cerrarIntento, empezarIntento, sinRespuesta } from "./intento-tarjeta";
 import { ErrorStripe, stripe, stripeArchivo } from "./stripe";
 /* 8i · Una cuenta de revisión de Apple o Google no paga con tarjeta: cada cobro con la tarjeta de la persona lo pregunta primero (guardián revisionAcotada). */
 const pagoRevision = async () => (await import("../tiendas/revision")).pagoBloqueado();
@@ -248,6 +248,8 @@ const mirarIntento = {
   intento: (pi: string) => pasarela.intento(pi), soltar: (pi: string, x: { monto: number; persona: string }) => soltarIntento(pi, x), simulada: (pm: string) => modoPm(pm) === "simulador",
   buscar: (ref: string, pm: string) => pasarela.buscarCobro(ref, { retencion: true, via: pm }),
 };
+/* 25 dic · El barrido: los intentos que el banco no contestó y nadie volvió a tocar (intento-tarjeta › sinRespuesta). */
+export const barrerSinRespuesta = (): Promise<number> => sinRespuesta(mirarIntento);
 export const pasarela = {
   modo: modoPago,
   /* 9 dic (modo por cuenta) · El modo de algo que ya tiene id (una cuenta, un cobro, una tarjeta), y si el simulador existe (fuera de producción). */
