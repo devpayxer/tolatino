@@ -50,7 +50,7 @@ const casos = [
   [D, 'la tienda marca «Entregado» un pedido que DoorDash devolvió', ME, "status = 'returned'`, [o.id])).rowCount) return no(", "status = 'returnedx'`, [o.id])).rowCount) return no(", true],
   [D, 'la plantilla del aviso al negocio no está', MG, "('biz_merc_devuelto', 'biz'", "('biz_merc_devueltox', 'biz'", true],
   [D, 'la pantalla del cliente dice «Entregado» al devuelto', EST, 'v.st === "done" && D === "devuelto" ?', 'v.st === "done" && D === "devueltox" ?', true],
-  [D, 'la pantalla dice «Se cobraron $0.00» antes de cobrar', EST, 't.cobrado > 0 && !t.pendiente ? E2(`Se cobraron', 'true ? E2(`Se cobraron', true],
+  [D, 'la pantalla dice «Se cobraron $0.00» antes de cobrar', EST, 't.cobrado > 0 && !t.pendiente ? `${dicePago(', 'true ? `${dicePago(', true],
   [D, 'Mis pedidos dice «Entregado» al devuelto', MC, "when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' ", '', true],
   [D, 'el panel del mercado dice «Entregado» al devuelto', MP, 'x.detalle === "devuelto" ? E2("DEVUELTO A LA TIENDA"', 'x.detalle === "devueltox" ? E2("DEVUELTO A LA TIENDA"', true],
   [D, 'control: otro texto del rastro', ME, 'DoorDash no pudo entregarlo y lo devolvió a la tienda', 'DoorDash lo devolvió a la tienda', false],

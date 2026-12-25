@@ -20,7 +20,9 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const cancelar = () => sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
   const quitar = () => sql(`update user_insurances set removed_at = now(), is_default = false where user_id = '${MU}' and removed_at is null`);
   const poner = (kind, insurer, plan, last4, principal) => sql(`with x as (insert into user_insurances (user_id, kind, insurer, plan, member_last4, for_whom, is_default) values ('${MU}', '${kind}', '${insurer}', ${plan ? `'${plan}'` : 'null'}, '${last4}', 'yo', ${principal}) returning id) select id from x`);
-  cancelar(); quitar(); poner('medicaid', 'medicaid', 'upmcfy', '4471', true);
+  // Las citas que otra pasada de hoy pidió aquí no gastan el tope de solicitudes en 24 horas (8 por negocio): sin esto, repetir la prueba siempre caía. El tope tiene su propia prueba.
+  cancelar(); sql(`update operations set sent_at = sent_at - interval '2 days' where user_id = '${MU}' and business_id = '${S}' and kind = 'appointment' and status = 'cancelled' and sent_at > now() - interval '24 hours'`);
+  quitar(); poner('medicaid', 'medicaid', 'upmcfy', '4471', true);
   const HM = poner('priv', 'highmark', null, '9902', false);
   sql(`update health_settings set insurers = '{medicaid,medicare,chip,highmark,geisinger,upmc,aetna}', uninsured = true, cash_cents = 8500 where business_id = '${S}'`);
   sql(`update businesses set modules_on = (select array(select distinct unnest(modules_on || array['citas']::text[]))) where id = '${S}'`);
@@ -34,18 +36,21 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const continuar = () => clic(m.getByRole('button', { name: 'Continuar' }));
   const hora = () => clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ }));
   const atras = () => clic(m.getByRole('button', { name: 'Volver' }));
-  // Cambia de paso y de día, y vuelve al paso 1.
-  const pasear = async () => {
+  // El segundo día con horas, nunca hoy: hoy solo valen las horas de dentro de 1 hora en adelante, y si cambia el minuto entre elegir y enviar la app dice, con razón, «Esa hora ya no está libre».
+  const otroDia = async () => {
     await continuar(); await verV(m.getByText('HORA', { exact: true }));
     const dias = m.getByRole('radio', { name: /^(DOM|LUN|MAR|MIÉ|JUE|VIE|SÁB) \d+$/ }).and(m.locator(':not([aria-disabled="true"])'));
-    await verV(dias.first()); const n = await dias.count(); if (n > 1) await dias.nth(1).click();
-    await verV(m.getByText('HORA', { exact: true })); await hora(); await atras(); await verV(m.getByText('TU SEGURO', { exact: true }));
+    await verV(dias.nth(1)); await dias.nth(1).click(); await verV(m.getByText('HORA', { exact: true }));
+  };
+  // Cambia de paso y de día, y vuelve al paso 1.
+  const pasear = async () => {
+    await otroDia(); await hora(); await atras(); await verV(m.getByText('TU SEGURO', { exact: true }));
   };
   const enviar = async () => {
-    await continuar(); await verV(m.getByText('HORA', { exact: true })); await hora(); await continuar();
+    await otroDia(); await hora(); await continuar();
     await verV(m.getByText('Hoy, al enviar'));
     await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
-    await m.waitForURL(/\/cita\/C-\d+/); return m.url().match(/C-\d+/)[0];
+    await m.waitForURL(/\/cita\/C-\d+/).catch(async (e) => { throw new Error(`no llegó a la cita · la página dice: ${(await m.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 1500)} · ${e.message}`); }); return m.url().match(/C-\d+/)[0];
   };
   const guardado = (num) => sql(`select (details->'seguro'->>'kind') || '|' || coalesce(details->'seguro'->>'insurer', '') || '|' || coalesce(details->'seguro'->>'last4', '') from operations where number = '${num}'`);
 
