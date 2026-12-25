@@ -12,11 +12,26 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · (despliegue, 24 dic) Al desplegar la 0774 en producción, se detiene la app anterior antes de aplicar y se arranca la nueva después (sin las dos a la vez).
 - [ ] **→ 9b** · (condición de abrir, 24 dic) Seguridad · S-112 en citas: va en la subida 7.
 - [ ] **→ 9b** · (condición para encender Fiestas, 24 dic) Con un depósito en disputa, el aviso de cancelar no promete devolución.
+- [ ] **→ 9b** · (condición para abrir Comida, 25 dic) Encender `panel.en_vivo` en producción desde Super Admin › Sistema › Interruptores: nace apagado (0568). Apagado, un pedido nuevo no aparece ni suena en el panel del restaurante hasta recargar. Comprobarlo con un pedido de verdad.
 - [ ] **→ 9b** · (mejora, 24 dic) El depósito en revisión ya está en la cuenta del negocio; si vuelve, sale de ahí, y un saldo negativo avisa al equipo de dinero: valorar retenerlo mientras se revisa.
 - [ ] **→ 9b** · (mejora, 24 dic) En Colas, ocultar o pausar un negocio no pide confirmar cuántas reservas vivas hay (sí las anota y avisa).
 - [ ] **→ 9b** · (mejora, 24 dic) En pedidos, el cuadro de cancelar con una disputa abierta dice «Le devolvemos todo» y luego no deja: que lo diga antes.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
+- [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.
+- [ ] **→ 9b** · (25 dic) Un cobro que Stripe da por hecho y que no llegó a tener fila en `payments` deja trabada la clave de ese intento: hay que poder repetirlo.
+- [ ] **→ 9b** · (condición para encender Noche) Noche: la ficha esconde una mesa con depósito donde el depósito está cerrado, aunque el motor la deja reservar sin él.
+- [ ] **→ 9b** · (25 dic) La retención que espera la verificación del banco no se suelta al momento si la forma de cobro se cierra a la mitad: la suelta el barrido.
+- [ ] **→ 9b** · (condición para encender Fiestas) Fiestas: si el depósito se abre con la reserva ya en pantalla, hay que recargarla para elegir tarjeta.
+- [ ] **→ 9b** · (25 dic) El estado de la dirección en los datos para buscadores (`n/[id]/page.tsx`) sale siempre como Pensilvania.
+- [ ] **→ 9b** · (25 dic) Hay dos mecanismos de aviso neutro (S-36 y S-97): juntarlos en uno.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: si se cancela (o no se llega a) la primera sesión de un paquete, la que sigue pasa a ser la primera y dice el precio, pero su total guardado se queda en $0. Nada se cobra en la app; solo afecta a los totales del panel.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: la pantalla cuenta la sesión de un paquete desde hoy y el servidor desde la hora elegida: a punto de cumplirse los 180 días, la pantalla puede decir «sesión 3» y guardarse un paquete nuevo. El precio de arriba sí es el correcto.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: una sesión 2 o posterior cancelada enseña en el panel el precio del paquete, aunque su total es $0.
+- [ ] **→ 9b** · (25 dic) Las licencias que abren un viaje se miran sin el alcance de la regla (de la persona o del negocio).
+- [ ] **→ 9b** · (condición para encender Doctores) Por decidir (fundador): «Suspender por licencia o seguridad» de Doctores no congela los pagos del consultorio.
 - [ ] **→ 9b** · (diseño, 24 dic) Entrar, en computadora: el botón de abajo ocupa todo el ancho de la ventana (1328 px) y la columna es angosta.
 - [ ] **→ 9b** · (pruebas, 24 dic) 48 pruebas tocan dos botones seguidos: repasar que ninguna caiga en el rebote de 600 ms del panel, como le pasó a `fe-respuestas`.
 
@@ -2641,3 +2656,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
 - [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).
 - [ ] **→ 9b** · Autos: la visita para ver un carro en el lote dice «Cancelar la verlo en el lote» y «Tu verlo en el lote»; ponerle un nombre que concuerde (VisEstado) (25 dic).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Un negocio abierto 24 horas no puede aceptar directamente una cita que cruza la medianoche: el horario se mira día por día (`trabaja` en `lib/citas.ts`). Tiene salida («La atiendo igual») y las urgencias no pasan por ahí. El aviso «Ese día ya no abres a esa hora» no es cierto para ese negocio.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · La comprobación de textos de las pruebas al revés (`pruebas/alreves/textos.cjs`) no reconoce la frase «aparece 0 veces en»: un caso sin su texto solo cayó en el CI. Además, 41 archivos usan otro formato y no se miran.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Menores de la lista de Autos sin hacer: AUT-29 (ficha del concesionario), AUT-30 (en parte), AUT-55 y AUT-59 (`docs/diseno/plan/autos-cierre.md`).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · «Me equivoqué» puede dejar puesto el plazo anterior de la pregunta; por confirmar.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.

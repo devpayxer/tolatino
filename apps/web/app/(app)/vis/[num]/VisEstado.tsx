@@ -55,7 +55,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, E2("Hoy no pagas nada.", "You pay nothing today.")],
     confirmed: ["check", "bg-signal/[.18]", G, E2("CONFIRMADA", "CONFIRMED"), `${cuando}${llamada || acordar ? "" : ` · ${donde}`}`, okS],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), x.alt ? cuandoVis(x.alt.dia, x.alt.min, es) : "", E2("No pueden a la hora que pediste. Si esta no te sirve, no pasa nada.", "They cannot do the time you asked for. If this one does not work, nothing happens.")],
-    declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDO", "COULD NOT"), E2(`No hay ${nm(Q.t).toLowerCase()} a esa hora`, `No ${nm(Q.t).toLowerCase()} at that time`), nada],
+    declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDO", "COULD NOT"), E2(`No hay ${nm(Q.n)} a esa hora`, `No ${nm(Q.n)} at that time`), nada],
     expired: ["clock", "bg-ink/[.06]", grey, E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), nada],
     cancelled: ["close", "bg-ink/[.06]", grey, E2("CANCELADA", "CANCELLED"), cx, x.motivoNeg ? `«${x.motivoNeg}». ${nada}` : x.rechazo === "dia" ? `${E2("No podía ese día.", "They could not that day.")} ${nada}` : x.cancelo === "retirado" ? `${E2("No es culpa tuya.", "It is not your fault.")} ${nada}` : nada],
     done: noFue ? ["close", "bg-ink/[.06]", grey, E2("NO FUISTE", "MISSED"), E2(`${B} marcó que no fuiste`, `${B} marked that you did not go`), E2("No hay multa. Si es un error, escríbele por Mensaje.", "There is no penalty. If it is a mistake, send them a Message.")]
@@ -92,7 +92,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
     <div data-screen-label="APP-NEG-VISITA-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver al lugar", "Back to the place")} onClick={() => router.push(`/n/${x.negocio.id}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
-        <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2(`Tu ${nm(Q.t).toLowerCase()}`, `Your ${nm(Q.t).toLowerCase()}`)}</div>
+        <div className="min-w-0 flex-1"><div className="truncate font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2(`Tu ${nm(Q.n)}`, `Your ${nm(Q.n)}`)}</div>
           <div className="mt-[5px] truncate font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${nm(Q.num)}${x.numero} · ${B}`.toUpperCase()}</div></div>
       </div>
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
@@ -126,7 +126,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
             <div className="text-[12px] font-medium text-ink/60">{E2("Tu reseña sale verificada.", "Your review shows as verified.")}</div>
           </div>)}
         <div data-screen-label="Visita · lo que pediste" className={caja}>
-          <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{`${E2("TU ", "YOUR ")}${nm(Q.t).toUpperCase()}`}</span></div>
+          <div className="border-b border-ink/[.07] px-[15px] py-3"><span className={Kh}>{`${E2("TU ", "YOUR ")}${nm(Q.n).toUpperCase()}`}</span></div>
           <div className="px-[15px] py-0.5">{rows.map(([k, v], n) => <div key={`${k}${n}`} className={`flex justify-between gap-3.5 py-[11px] ${n ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}</div>
           {x.que === "visita" && !conf && x.estado !== "done" && <div className="border-t border-ink/[.07] px-[15px] py-3 text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.")}</div>}
         </div>
@@ -146,7 +146,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
           {/* AUT-53 · Cambiar la hora sin cancelar; si no se puede, por qué. */}
           {x.cambio && !x.cambio.no && <Button variant="secondary" icon="edit" disabled={ocupado} onClick={() => router.push(`/vis/${x.numero}/cambiar`)}>{E2("Cambiar la hora", "Change the time")}</Button>}
           {x.cambio?.no && !x.alt && <div data-pieza="no-cambia" className="text-pretty text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{nm(x.cambio.no)}</div>}
-          {vivo && <Button variant="ghost" icon="close" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: cancelada. No se cobró nada.", "Done: cancelled. Nothing was charged."))}>{E2(`Cancelar la ${nm(Q.t).toLowerCase()}`, `Cancel the ${nm(Q.t).toLowerCase()}`)}</Button>}
+          {vivo && <Button variant="ghost" icon="close" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: cancelada. No se cobró nada.", "Done: cancelled. Nothing was charged."))}>{E2(`Cancelar la ${nm(Q.n)}`, `Cancel the ${nm(Q.n)}`)}</Button>}
           {vivo && <div className="text-center text-[11.5px] font-medium text-ink/60">{E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")}</div>}
           {/* 4if · Ayuda (pasó, o confirmada y ya llegó la hora; hasta 7 días). «Me cobraron por ver» va directo a To'Latino. */}
           {(x.ayuda.puede || x.ayuda.hay) && <Button variant="secondary" icon="help" onClick={() => router.push(`/vis/${x.numero}/ayuda`)}>{x.ayuda.hay ? E2("Ver tu solicitud de ayuda", "See your help request") : x.rubro === "dealer" ? E2("Ayuda con el dealer", "Dealer help") : E2("Ayuda con la visita", "Visit help")}</Button>}
