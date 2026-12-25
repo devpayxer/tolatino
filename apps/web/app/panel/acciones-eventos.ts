@@ -143,6 +143,7 @@ export async function evtQuitarCortesia(negocio: string, numero: string): Promis
 export async function evtBoletosOrden(negocio: string, numero: string) {
   const a = await entrar(negocio);
   if (!a || (await desdeFuera(a.negocio.id, a.yo.id))) return []; // S-67
+  if (!(await accesoPanel(a.negocio.id, "pay"))) return []; // S-151 · solo se abre para devolver
   return (await import("@/lib/boletos-despues")).boletosOrdenPanel(a.negocio.id, String(numero));
 }
 export async function evtDevolver(negocio: string, numero: string, codes: string[], clave: string): Promise<Res & { monto?: number; devolucion?: "hecha" | "en_camino" | "fallida" }> {

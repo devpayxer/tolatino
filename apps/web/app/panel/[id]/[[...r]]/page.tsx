@@ -458,12 +458,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const lista = lista0.filas;
     // 6c · Lo vendido del evento abierto, sus códigos y lo vendido de cada evento (barra de la lista). Solo de este negocio.
     const B6 = await import("@/lib/boletos"), C6 = await import("@/lib/codigos-evt");
-    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
+    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver).then((x) => sinCob(x, SC.ventasSinCobros)) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
     // 6d · Después de comprar: cortesías, devoluciones, transferencias, ayuda con órdenes y la lista de espera (sin teléfonos).
     const D6 = await import("@/lib/boletos-despues"), W6 = await import("@/lib/espera");
-    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
+    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid).then((x) => sinCob(x, SC.despuesSinCobros)), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
     // 6e · Los cambios del evento abierto y su dinero por fecha (solo de este negocio).
-    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid), (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)]) : [null, null];
+    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid).then((x) => sinCob(x, SC.cambiosSinCobros)), cobraPanel ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null]) : [null, null];
     // 6f · VENDIDOS (o SE APUNTARON) POR DÍA de la fecha que se ve: una consulta.
     const det6 = /^\d+$/.test(eid) ? await E.eventoPanel(d.id, eid) : null;
     const fv6 = det6 ? (det6.fechas.find((x) => x.id === fver) ?? det6.fechas.find((x) => x.st === "scheduled" && !x.pasada) ?? null)?.id ?? null : null;
@@ -480,7 +480,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const pat = ruta.det?.startsWith("evt:pat:") && /^\d+$/.test(eid) && cobra ? await PE.patEvtPanel(d.id, eid, acc.yo.id, lang) : null;
     const patVivo = det6 && cobra ? await PE.patEvtVivo(d.id, eid) : false;
     return { pat, patVivo, cobra, puerta, puertaFuera: fuera ? fuera.msg : null, telefonos: await (await import("@/lib/puerta-aparatos")).telefonosDe(d.id), porteros: d.pro ? [] : await (await import("@/lib/puerta-equipo")).porterosDe(d.id).then((L) => (fuera ? [] : L)), cambios, liq, lista, masPasados: lista0.mas, formatos, generos, org, det: det6, fver: fv6, chart, cfg: { revisionH: cfg.evt_revision_h, fotosMax: cfg.evt_fotos_max, diasAdelante: cfg.evt_dias_adelante, fechasMax: cfg.evt_fechas_max, diasMax: cfg.evt_dias_seguidos_max, pagoDia: cfg.evt_pago_dia, bancoDia: cfg.pagos_banco_dia },
-      fee: fee.rows[0] ?? null, hoy: d.hoy.fecha, dir: b.rows[0]?.dir ?? null, mod: mod.rows[0] ?? { aplica: false, on: false, pausa: null }, quien: fuera ? [] : quien, ventas: fuera && ventas ? { ...ventas, compradores: [], mesas: [] } : ventas, codigos, vendidos, despues: fuera ? null : despues, espera: fuera ? null : espera };
+      fee: sinCob(fee.rows[0] ?? null, () => null), hoy: d.hoy.fecha, dir: b.rows[0]?.dir ?? null, mod: mod.rows[0] ?? { aplica: false, on: false, pausa: null }, quien: fuera ? [] : quien, ventas: fuera && ventas ? { ...ventas, compradores: [], mesas: [] } : ventas, codigos, vendidos, despues: fuera ? null : despues, espera: fuera ? null : espera };
   })() : undefined;
   // 6i · Evento privado (restaurantes): las solicitudes en Hoy y su detalle piden «Hoy y pedidos»; los ajustes (Reservaciones › Evento privado),
   // «Lo que vendes». Solo de este negocio (evpPanel filtra por negocio).
@@ -492,7 +492,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if ((ruta.det?.startsWith("env:") || ruta.det === "envsr") && !envOn) ruta.det = null;
   const env: EnvPanel | null = !envOn ? null : await (async () => {
     const e: EnvPanel = {};
-    if (ruta.sec === "env" && ruta.sub === "cobros") e.cobros = await cobrosIndependientes(d.id);
+    if (ruta.sec === "env" && ruta.sub === "cobros" && cobraPanel) e.cobros = await cobrosIndependientes(d.id);
     else if (ruta.sec === "env") { const l = await enviosPanel(d.id); e.filas = l.filas; e.siguiente = l.siguiente; }
     if (ruta.det?.startsWith("env:")) {
       const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n), x = v ? await extrasDelEnvio(d.id, n) : null;

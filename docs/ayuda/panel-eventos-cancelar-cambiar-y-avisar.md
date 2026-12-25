@@ -33,7 +33,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | Tienes un cambio en revisión | Primero espera la respuesta de To'Latino. |
 | Cancelas seguido (2 en 90 días con boletos vendidos) | To'Latino lo revisa en Confianza; puede bloquear tu publicación (con motivo y apelación). |
 | Mandas un 4.º aviso para la misma fecha | «Hasta 3 avisos por fecha». |
-| Alguien del equipo sin «Cobros» intenta cancelar | «Solo quien maneja Cobros puede cancelar con devolución». |
+| Alguien del equipo sin «Cobros» toca «Cancelar evento» | La pantalla le dice que lo cancela el dueño o quien tiene «Cobros», y a quién pedírselo. Mientras tanto puede pausar la venta. |
 
 ## Preguntas frecuentes
 - **¿Cuánto me cuesta cancelar?** Lo vendido de esa fecha no se te paga (vuelve al comprador). La comisión no se cobra y el costo de la tarjeta lo
@@ -72,7 +72,7 @@ parte «Cobros» (devuelve dinero). Teléfono y escritorio. Versión: 23 dic 202
 | You have a change in review | First wait for To'Latino's reply. |
 | You cancel often (2 in 90 days with tickets sold) | To'Latino reviews it in Trust; it may block your publishing (with a reason and appeal). |
 | You send a fourth notice for the same date | «Up to 3 notices per date». |
-| Someone on the team without «Charges» tries to cancel | «Only whoever handles Charges can cancel with a refund». |
+| Someone on the team without “Payouts” taps “Cancel event” | The screen says the owner or whoever has “Payouts” cancels it, and who to ask. Meanwhile they can pause sales. |
 
 ### FAQ
 - **How much does canceling cost me?** What was sold for that date is not paid to you (it goes back to the buyer). The commission is not charged and To'Latino

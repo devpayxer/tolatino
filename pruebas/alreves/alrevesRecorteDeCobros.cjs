@@ -50,6 +50,21 @@ const casos = [
   [PN + 'Inscripciones.tsx', 'x.mat && tieneCobros(c) ? E2(`Confirmada', 'x.mat ? E2(`Confirmada', 'ni que se cobró o se soltó'],
   [PN + 'FiestasReservas.tsx', 'tieneCobros(c) ? (r) => (r?.soltada ?', 'true ? (r) => (r?.soltada ?', 'ni que se cobró o se soltó'],
 ];
+casos.push( // S-151 · Eventos y Envíos
+  [PG, '.then((x) => sinCob(x, SC.ventasSinCobros))', '', 'ventasPanel llega al navegador'],
+  [PG, '.then((x) => sinCob(x, SC.despuesSinCobros))', '', 'despuesPanel llega al navegador'],
+  [PG, '.then((x) => sinCob(x, SC.cambiosSinCobros))', '', 'cambiosPanel llega al navegador'],
+  [PG, 'cobraPanel ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'liquidacionesPanel llega al navegador'],
+  [PG, 'ruta.sub === "cobros" && cobraPanel)', 'ruta.sub === "cobros")', 'cobrosIndependientes llega al navegador'],
+  [PG, 'fee: sinCob(fee.rows[0] ?? null, () => null)', 'fee: fee.rows[0] ?? null', 'la comisión de los boletos no viaja'],
+  [SC, 'bruto: 0, comision: 0, descuentos: 0,', 'bruto: 0, descuentos: 0,', 'un evento viaja sin lo cobrado'],
+  [SC, 'devoluciones: [], ayudas:', 'ayudas:', 'un evento viaja sin lo cobrado'],
+  [SC, 'x.fechas.map((f) => ({ ...f, monto: 0 }))', 'x.fechas', 'un evento viaja sin lo cobrado'],
+  [PN + 'acciones-eventos.ts', 'if (!(await accesoPanel(a.negocio.id, "pay"))) return []; // S-151 · solo se abre para devolver', '', 'para devolverlos, piden Cobros'],
+  [PN + 'EventosPanel.tsx', 'if (conC) out.push({ type: "kv"', 'out.push({ type: "kv"', 'el evento no dice lo cobrado'],
+  [PN + 'EventosCambios.tsx', 'if (K.cancelacion && !conC) out.push(', 'if (false) out.push(', 'no dice cuánto se devolvió'],
+  [PN + 'Envios.tsx', '...(!tieneCobros(c) ? [] : [{ icon: "wallet"', '...(false ? [] : [{ icon: "wallet"', 'Envíos no ofrece'],
+);
 casos.push(
   [PN + 'acciones-pedidos.ts', 'return respuestaSegunCobros(a, { ok: false, mensaje: r.msg }, "neutro" in r ? (r.neutro as { es: string; en: string }) : undefined);', 'return { ok: false, mensaje: r.msg };', 'al que se le niega un paso'],
   ['apps/web/lib/pedidos.ts', ', neutro: { es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." }', '', 'tiene su texto para quien no lleva Cobros'],
