@@ -75,7 +75,7 @@ El interruptor `panel.en_vivo` nace apagado en producción. Apagado, un pedido n
 ## 6. Qué respalda esto y qué no
 
 - **Pruebas del repositorio en la misma copia:** pasan 19 de 19: alta con domicilio, rechazo, minutos, cerrar, pedido grande, plazo, cola, alergia, tarde, culpas, efectivo, doble toque, panel de hoy, vendido, salida (2), mesa, cierre con ayuda y pedido del día.
-- **Cuentas de cobro puestas a mano:** la cuenta simulada del restaurante sembrado se agregó por la base, no por la pantalla. Conectar el banco no se recorrió.
+- **Cuentas de cobro puestas a mano:** la cuenta simulada del restaurante sembrado se agregó por la base, no por la pantalla. Conectar el banco por la pantalla se vio después, con otro restaurante (sección 7).
 - **El tiempo se adelantó en la base** para ver el pedido sin respuesta, el tardío, el no recogido y la llegada a la mesa.
 - **No se recorrió:** DoorDash (espera su acceso) y lo que sigue apagado a propósito (combos, foto de la carta, garantía de mesa). El repartidor con su app, los encargos y conectar el banco están en la sección 7.
 - **Refutado:** «el carrito dice efectivo aunque haya tarjeta» era una página abierta de antes; y «Cobros no lista los pedidos» venía de la cuenta puesta a mano.
