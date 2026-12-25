@@ -159,6 +159,17 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449;
     vi = await S.solicitudVista(yo, Q); r = await S.solicitudCliente(yo, Q, 'reenviar');
     const de = Object.fromEntries((await q(`select t.business_id as b, t.status as st from request_targets t join service_requests r on r.id = t.request_id where r.number = $1`, [Q])).rows.map((x) => [x.b, x.st]));
     ok(vi.vencida && r.ok && de[pl] === 'sent' && de[p3] === 'sent' && de[p2] === 'no', 'hasta 3 presupuestos: vuelve a quien contestó y a quien no; no a quien dijo que no', { v: vi.vencida, r, de });
+    // AUT-23 · Dos negocios contestan con cinco días de diferencia: cada precio vale sus 7 días, y la solicitud sigue abierta mientras valga alguno.
+    const Qd = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p2, pre2]] }); await contesta(pl, Qd);
+    const atras = (num, b, d) => q(`update request_targets t set reply = jsonb_set(t.reply, '{hasta}', to_jsonb((t.reply->>'hasta')::timestamptz - make_interval(days => $3))) from service_requests r where r.id = t.request_id and r.number = $1 and t.business_id = $2`, [num, b, d]);
+    await pasan(Qd, 5); await atras(Qd, pl, 5); r = await contesta(p2, Qd, 'see'); const fe = async () => Object.fromEntries((await S.solicitudVista(yo, Qd)).destinos.map((x) => [x.negocio.id, x])); let dq = await fe();
+    ok(r.ok && dq[pl].vale && dq[p2].vale && dq[pl].vale.es !== dq[p2].vale.es && (await v1(`select valid_until > now() + interval '6 days' as v from service_requests where number = $1`, [Qd])).v, 'cada respuesta dice su propia fecha, y la solicitud dura lo que la última', [dq[pl].vale, dq[p2].vale]);
+    await atras(Qd, pl, 3); dq = await fe(); vi = await S.solicitudVista(yo, Qd);
+    ok(!vi.vencida && dq[pl].st === 'expired' && dq[p2].st === 'see' && (await S.preVigente(yo, Qd, pl, pre1)) === null && !!(await S.preVigente(yo, Qd, p2, pre2)) && (await S.solicitudPanel(pl, Qd)).vivo === false && (await S.solicitudPanel(p2, Qd)).vivo === true, 'a los 8 días del primero: ese venció y no se reserva; el segundo sí', [vi.vencida, dq[pl].st, dq[p2].st]);
+    ok(S.precioVencido(vi, pl) && !S.precioVencido(vi, p2), 'reservar con el que venció vuelve a la solicitud; con el otro, no');
+    ok((await S.solicitudesRespondidas(pl)).filas.find((x) => x.numero === Qd)?.estado === 'vencida' && (await S.solicitudesRespondidas(p2)).filas.find((x) => x.numero === Qd)?.estado === 'vista', 'y cada negocio lo ve así en «Respondidas»');
+    await atras(Qd, p2, 8); vi = await S.solicitudVista(yo, Qd); r = await S.solicitudCliente(yo, Qd, 'reenviar'); ok(vi.vencida && r.ok, 'sin ninguno que valga, está vencida y se pide otra vez', [vi.vencida, r]);
+    await S.solicitudCliente(yo, Qd, 'cancelar');
     // Uno de los que contestó ya no da servicio: no se le manda, su respuesta queda guardada y cerrada, y no vuelve a valer cuando conteste otro.
     const p4 = await negocio('Plomería Cuatro', { subs: ['NEG-HOGAR-03'] }), v4 = await servicio(p4, 'Visita', 'visita', {}, { cents: 5000 }), pre4 = await servicio(p4, 'Presupuesto', 'pres'), R = await pide(pl, pre1, { mode: 'pq', num: `Q-9${String(++n).padStart(7, '0')}`, mas: [[p4, pre4]] }); await contesta(pl, R); await contesta(p4, R); await pasan(R, 8);
     await q(`update businesses set status = 'suspended', status_at = now() where id = $1`, [p4]); r = await S.solicitudCliente(yo, R, 'reenviar');

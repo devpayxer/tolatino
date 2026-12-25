@@ -5,6 +5,7 @@
    bloques de Mi cuenta (Marco) y la hoja de «Tu vehículo» (HojaVeh). D-4 · Recordatorios (Carfax Car Care: lo que llegue primero, tiempo o millas, «Ya lo hice» reinicia; Tekmetric: lo
    rechazado vuelve como recordatorio): cada uno con Ya lo hice (pide el millaje, opcional), Recordar en 2 semanas, No me avises y Reservar; «Nuevo
    recordatorio» y «Recordármelo» en lo recomendado pendiente. */
+import { precioCitaL } from "@/lib/oficios-texto";
 import { refrescar } from "@/lib/nativo/senal";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -60,7 +61,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     return { key: c.numero, date: caja(c.ymd, es), al: "flex-start", t: nm(c.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${c.numero}`),
       tag: c.st === "done" ? [E2("ENTREGADO", "DONE"), "signal"] : enT ? [E2("EN EL TALLER", "AT THE SHOP"), "action"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"],
       s: [c.negocio, c.millas != null ? E2(`entró con ${mil(c.millas)}`, `in at ${mil(c.millas)}`) : ""].filter(Boolean).join(" · ").toUpperCase(),
-      v: c.total > 0 ? usd(c.total) : undefined, vs: c.total > 0 ? c.numero : undefined, x: x || undefined };
+      v: c.total > 0 ? precioCitaL(c.total, c, es) : undefined, vs: c.total > 0 ? c.numero : undefined, x: x || undefined };
   };
   const pend = citas.flatMap((c) => c.pendiente.map((l, i) => ({ c, l, i })));
   /* D-4 · Recordatorios. */
@@ -82,12 +83,12 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     setNuevo(false); setFr({ que: "", fecha: "", mi: "", cada: "" }); ui.toast(E2("Recordatorio creado.", "Reminder created.")); refrescar(router);
   });
   const cuando = (r: Recordatorio) => [r.aplazado ? E2(`aplazado al ${fechaL(r.aplazado, true)}`, `snoozed to ${fechaL(r.aplazado, false)}`) : r.fecha ? E2(`el ${fechaL(r.fecha, true)}`, `on ${fechaL(r.fecha, false)}`) : "",
-    r.millas != null ? E2(`o a las ${mil(r.millas)}`, `or at ${mil(r.millas)}`) : ""].filter(Boolean).join(" ");
+    r.millas != null ? (r.aplazado || r.fecha ? E2(`o a las ${mil(r.millas)}`, `or at ${mil(r.millas)}`) : E2(`a las ${mil(r.millas)}`, `at ${mil(r.millas)}`)) : ""].filter(Boolean).join(" ");
   const filaRec = (r: Recordatorio): Fila => ({ key: r.id, ic: r.tipo === "recomendado" ? "wrench" : r.tipo === "propio" ? "bell" : "car", al: "flex-start", t: nm(r.titulo),
     tag: r.toca ? [E2("YA TOCA", "DUE NOW"), "action"] : r.aplazado ? [E2("APLAZADO", "SNOOZED"), "neutral"] : null,
     s: [cuando(r), r.negocio ?? ""].filter(Boolean).join(" · ").toUpperCase(),
-    x: r.cadaMeses || r.cadaMillas ? E2(`Cada ${[r.cadaMeses ? `${r.cadaMeses} meses` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" o ")}: lo que llegue primero.`,
-      `Every ${[r.cadaMeses ? `${r.cadaMeses} months` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" or ")}: whichever comes first.`) : undefined,
+    x: r.cadaMeses || r.cadaMillas ? E2(`Cada ${[r.cadaMeses ? `${r.cadaMeses} ${r.cadaMeses === 1 ? "mes" : "meses"}` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" o ")}${r.cadaMeses && r.cadaMillas ? ": lo que llegue primero" : ""}.`,
+      `Every ${[r.cadaMeses ? `${r.cadaMeses} ${r.cadaMeses === 1 ? "month" : "months"}` : "", r.cadaMillas ? `${r.cadaMillas.toLocaleString("en-US")} mi` : ""].filter(Boolean).join(" or ")}${r.cadaMeses && r.cadaMillas ? ": whichever comes first" : ""}.`) : undefined,
     acts: [[E2("Reservar", "Book"), "primary", () => recRes(r)], [E2("Ya lo hice", "Done"), "secondary", () => recYa(r)], ...(r.toca ? [[E2("En 2 semanas", "In 2 weeks"), "secondary", () => recOtra(r)] as [string, string, () => void]] : []), [E2("No me avises", "Stop"), "secondary", () => recNo(r)]] });
 
   const blocks: (Bloque | false)[] = nuevo ? [
@@ -119,7 +120,7 @@ export function Historial({ es, yo, v, hist, serv, sols, retiros, cruza, recs }:
     cruza && retiros.length > 0 && { type: "sec", t: E2("Retiros para tu modelo y año", "Recalls for your model and year"), s: E2(`${retiros.length} del fabricante (NHTSA)`, `${retiros.length} from the manufacturer (NHTSA)`) },
     ...(cruza ? retiros.map((r): Bloque => ({ type: "note", tone: r.noManejar ? "danger" : "warn", ic: "warning", t: `${r.noManejar ? E2("No lo manejes · ", "Do not drive · ") : ""}${r.componente ?? r.campana}`,
       s: `${r.resumen ?? ""}${r.arreglo ? ` ${E2("Qué hacer:", "What to do:")} ${r.arreglo}` : ""} ${E2(`Campaña ${r.campana}.`, `Campaign ${r.campana}.`)}`.trim() })) : []),
-    { type: "note", tone: "info", ic: "info", s: E2("Los retiros públicos de NHTSA van por modelo y año, no por tu carro. Confirma con tu VIN en nhtsa.gov/recalls o con el concesionario: el arreglo de un retiro es gratis.",
+    { type: "note", tone: "info", ic: "info", s: E2("Los retiros públicos de NHTSA van por modelo y año, no por tu carro, y su texto oficial está en inglés. Confirma con tu VIN en nhtsa.gov/recalls o con el concesionario: el arreglo de un retiro es gratis.",
       "NHTSA public recalls are listed by model and year, not by your car. Check with your VIN at nhtsa.gov/recalls or with the dealer: a recall repair is free.") },
     { type: "sec", t: E2("Recordatorios", "Reminders"), s: E2("Lo que llegue primero: la fecha o las millas", "Whichever comes first: the date or the miles"), a: E2("Nuevo", "New"), onA: () => { setErr(null); setNuevo(true); } },
     recs.length ? { type: "rows", rows: recs.map(filaRec) } : { type: "note", tone: "info", ic: "bell", s: E2("Cuando un taller te entregue el carro tras un cambio de aceite, una rotación o la inspección, el siguiente queda aquí solo. También puedes crear el tuyo.",

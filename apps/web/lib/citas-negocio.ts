@@ -14,6 +14,7 @@ import { dicho, dineroCliente, saldar } from "./devolucion-sola";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
 import { notaLinea } from "./nota-linea";
+import { avisoAusente, llamoAlCliente } from "./no-pude-entrar";
 import { laHora, limiteAviso, type Limite } from "./plazo-txt";
 import { armarDias, franjas, type HorasVisita } from "./visitas";
 import { soloLectura } from "./vista-equipo";
@@ -301,7 +302,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     await ponerAcceso(c, { negocio });
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
-    if (!negocioCancela(o)) return o.status === "confirmed" && aDom(o.det) && o.aprobado ? APROBADA : YA;
+    if (!negocioCancela(o)) return o.status === "confirmed" && ["auto", "hogar"].includes(String(o.det?.rubro)) && o.aprobado ? APROBADA : YA;
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
     const puesto = await (await import("./cita-cierre")).mostradorPuesto(c, o.id); if (puesto) return puesto;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
@@ -339,7 +340,7 @@ export type SalidasNegocio = {
   cancelar: { puede: boolean; no: Bi | null; vuelve: number; retenido: number; banco: boolean }; // centavos: lo cobrado que se devuelve y lo retenido que se suelta; banco: hay una disputa abierta y no sale nada hasta que cierre
   camino: { puede: boolean; min: number } | null; // «Voy en camino»: solo a domicilio y sin empezar; desde cuántos minutos antes
   llegue: { puede: boolean; min: number } | null; // «Llegué»: solo a domicilio y sin llegar; la misma cuenta que lo acepta en citas-flujo. null: ya no se puede marcar
-  nadie: { puede: boolean; no: Bi | null } | null; // «No había nadie»: solo a domicilio y ya en la casa; por qué todavía no
+  nadie: { puede: boolean; no: Bi | null; ausente: { llamo: boolean } | null } | null; // ausente: el cliente avisó que no estaría, y hay que decir por qué no se pudo entrar (no-pude-entrar) · «No había nadie»: solo a domicilio y ya en la casa; por qué todavía no
 };
 /* null: la cita no está confirmada, el cliente ya aprobó el trabajo, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
 export async function salidasNegocio(negocio: string, numero: string, pagar: boolean): Promise<SalidasNegocio | null> {
@@ -347,7 +348,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
   return txAcceso({ negocio }, async (c) => {
     const o = await citaDelNegocio(c, negocio, numero, false);
     if (!o || !negocioCancela(o)) return null;
-    const quieta = sinEmpezar(o), dom = aDom(o.det), llega = dom && (quieta || o.detail === "road") && o.fin < o.lleg_tope, enCamino = o.detail === "road" ? bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.") : bi("Ya marcaste «Llegué».", "You already marked “I arrived”.");
+    const quieta = sinEmpezar(o), dom = aDom(o.det), llega = dom && (quieta || o.detail === "road") && o.fin < o.lleg_tope, enCamino = o.detail === "road" ? bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.") : dom ? bi("Ya marcaste «Llegué».", "You already marked “I arrived”.") : bi("Ya recibiste el carro.", "You already received the car.");
     const q = quieta ? await aQuien(c, o) : { no: enCamino, L: [] }, h = proponible(o) ? (await agenda(c, o)).no : enCamino, nadie = dom && !quieta ? llegadaPuede(o, "nadie") : null, dinero = conDinero(o);
     const p = (await c.query<{ side: string; ymd: string; m: number; hasta: Limite | null }>(
       `select side, proposed->>'ymd' as ymd, (proposed->>'m')::int as m, ${LIMITE_SQL("respond_by", "$2")} as hasta from change_proposals where operation_id = $1::bigint and kind = 'time' and status = 'open' order by change_proposals.id desc limit 1`, [o.id, o.tz])).rows[0];
@@ -358,7 +359,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
       cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0, banco },
       camino: llega && quieta ? { puede: !llegadaPuede(o, "camino"), min: o.cam_min } : null,
       llegue: llega ? { puede: !llegadaPuede(o, "llegue"), min: LLEGUE_ANTES_MIN } : null,
-      nadie: dom ? { puede: !quieta && !nadie, no: nadie } : null,
+      nadie: dom ? { puede: !quieta && !nadie, no: nadie, ausente: avisoAusente(o.det) ? { llamo: await llamoAlCliente(c, o.id) } : null } : null,
     };
   });
 }

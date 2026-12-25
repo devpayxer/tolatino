@@ -52,6 +52,7 @@ const OTROS = new Set([
   "apps/web/app/(app)/publica/acciones.ts",
   "apps/web/lib/retencion-legal.ts", // S-36 · copia cifrada para la conservación legal; ningún negocio la lee
   "apps/web/lib/fiestas-dia.ts", // FI-1a · «Llamar al cliente» el día de la fiesta: solo mientras dura (puedeEl().llamar, comprobado abajo) y queda en el historial
+  "apps/web/lib/no-pude-entrar.ts", // 24 dic · «Llamar» desde una visita: solo con VE_TELEFONO (comprobado abajo), y queda en el historial
 ]);
 export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {
   const G = NOMBRE, r = sinComent(R);
@@ -86,6 +87,9 @@ export function telefonoSoloMientrasDura({ falla, sinComent, archivos }) {
   if (solo(vs, /\bu\.phone\b/g) !== 1) falla(G, VS, 0, "la visita lee el teléfono del cliente más de una vez");
   const FD = `${L}fiestas-dia.ts`, fd = sinComent(FD);
   if (solo(fd, /\bselect [^`]*\bphone\b/g) !== 1 || !/if \(!puedeEl\(x\)\.llamar\) return CAMBIO;\s+const tel = \(await c\.query<\{ t: string \| null \}>\(`select phone as t/.test(fd)) falla(G, FD, 0, "el teléfono del cliente de una fiesta se da una sola vez, después de mirar si todavía se le puede llamar");
+  const NE = `${L}no-pude-entrar.ts`, ne = sinComent(NE);
+  pide(NE, ne, 'case when ${VE_TELEFONO("o")} then u.phone end as tel', "«Llamar» desde una visita da el teléfono sin la regla");
+  if (solo(ne, /\bu\.phone\b/g) !== 2 || !ne.includes("(u.phone is null or exists (select 1 from operation_events e") || !ne.includes("|| soloLectura()) return no(")) falla(G, NE, 0, "«Llamar» lee el teléfono una sola vez, con la regla, y nunca para la vista del equipo");
   // Dos de la lista también sirven al negocio: sus lecturas de hoy (el dueño a su equipo; la mesa a quien la aparta) y ninguna más.
   for (const f of [`${L}panel.ts`, `${L}reservas.ts`]) if (solo(sinComent(f), /\bu\.phone\b/g) !== 1) falla(G, f, 0, "otra lectura del teléfono de una cuenta en un archivo que sirve al negocio");
   for (const f of archivos.filter((x) => /^apps\/web\/(?:lib|app)\/.*\.tsx?$/.test(x))) {

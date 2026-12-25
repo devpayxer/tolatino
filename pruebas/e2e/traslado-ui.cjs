@@ -176,7 +176,7 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
       ok(await p.locator('[data-pieza="lugar-carro"]').count() === 0 && await p.locator('[data-lugar]').count() === 0, 'sin selector de lugar: no se pueden cambiar');
       await cap('tr-reserva');
       // El servidor ignora cualquier otro lugar que llegue con ese traslado.
-      const cita = await V.enviarVisita(CL, FICHA, { svc: item, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: Q, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
+      const cita = await V.enviarVisita(CL, FICHA, { svc: item, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), visto: { total: 25000, hasta: 35000, dep: 0 }, pre: Q, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
       ok(cita.ok, `la cita entra (${cita.ok ? cita.numero : cita.msg.es})`);
       const op = cita.ok ? sql(`select id || '|' || address_text || '|' || tow_dest from operations where number = '${cita.numero}'`).split('|') : [];
       if (op[0]) hechos.ops.push(op[0]);

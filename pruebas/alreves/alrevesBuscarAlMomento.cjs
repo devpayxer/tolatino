@@ -7,6 +7,7 @@ const R = ENT.RAIZ;
 const G = 'buscarEscribeAlMomento';
 const T = 'apps/web/app/(app)/buscar/teclado.tsx', BU = 'apps/web/app/(app)/buscar/Buscar.tsx', AS = 'apps/web/app/(app)/AppShell.tsx';
 const BC = 'apps/web/app/(app)/c/[slug]/BuscarEnCategoria.tsx', AR = 'apps/web/app/(app)/c/[slug]/Armazon.tsx', SC = 'apps/web/app/(app)/c/[slug]/SemillasComida.tsx', DE = 'apps/web/app/(app)/buscar/Desplegable.tsx', GL = 'apps/web/app/globals.css';
+const BQ = 'packages/ui/src/panel/Bloques.tsx';
 const NUEVO = 'apps/web/app/(app)/comunidad/CajaPrueba.tsx';
 const casos = [
   // El puente.
@@ -34,6 +35,11 @@ const casos = [
   [BU, '${foco ? "border-ink bg-white" : "border-transparent bg-paper"}', '${foco ? "border-transparent bg-white" : "border-transparent bg-paper"}', 'la caja de Buscar ya no muestra el foco'],
   [DE, 'shadow-[0_0_0_4px_rgba(75,55,245,.12)]', 'shadow-none', 'la caja del desplegable pierde su halo de foco'],
   ['apps/web/app/(app)/n/[id]/BuscaMenu.tsx', 'enterKeyHint="search" autoComplete="off"', 'enterKeyHint="search" autoComplete="off" data-foco="caja"', 'el buscador del menú pierde el contorno de foco'],
+  // 24 dic · Los campos del panel: un solo marco, alrededor de la caja.
+  [BQ, '<input data-foco="caja" aria-label={b.k}', '<input aria-label={b.k}', 'el campo del panel vuelve a dibujar dos marcos'],
+  [BQ, '<span data-foco-marco style={{ height: 50', '<span style={{ height: 50', 'el campo del panel se queda sin ningún marco de foco'],
+  [BQ, '<span data-foco-marco style={{ flex: 1', '<span style={{ flex: 1', 'el buscador del panel se queda sin marco de foco'],
+  [GL, '[data-foco-marco]:has(> [data-foco="caja"]:focus-visible) {', '[data-foco-marco]:hover {', 'la caja del campo no enseña el foco'],
   [NUEVO, null, 'export const CajaPrueba = () => <input data-foco="caja" aria-label="x" />;\n', 'otra pantalla le quita el anillo a un campo con data-foco="caja"'],
 ];
 let bien = 0;

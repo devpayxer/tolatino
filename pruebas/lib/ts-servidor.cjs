@@ -53,7 +53,12 @@ function cargar(rel, stubs = {}) {
     // 24 dic (C-4a, K1) · Quién acepta solo y los motivos de rechazar: puras, sin importaciones; se cargan las reales.
     if (/(^|\/)pedido-cancelar-comun$/.test(m)) return cargarApp('apps/web/lib/pedido-cancelar-comun.ts'); // la lista de motivos de Comida y Mercados: pura, con sus piezas puras
     if (/(^|\/)aceptar-solo$/.test(m)) return cargar('apps/web/lib/aceptar-solo.ts');
+    // 24 dic · El plazo del estimado sin contestar y los textos de «No pude entrar»: citas, el panel y el Super Admin las importan para leerlas; las reales, con sus piezas reales (solo tocan la base cuando se las llama).
+    if (/(^|\/)estimado-silencio$/.test(m)) return cargarApp('apps/web/lib/estimado-silencio.ts');
+    if (/(^|\/)no-pude-entrar-texto$/.test(m)) return cargarApp('apps/web/lib/no-pude-entrar-texto.ts');
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
+    // 24 dic (S-107) · El precio abierto de una cita en una consulta: no importa nada, se carga el real.
+    if (/(^|\/)cita-precio$/.test(m)) return cargar('apps/web/lib/cita-precio.ts');
     // 23 dic (ADM-32) · LA comprobación de una fecha escrita a mano (lib/fecha-real.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)fecha-real$/.test(m)) return cargar('apps/web/lib/fecha-real.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.

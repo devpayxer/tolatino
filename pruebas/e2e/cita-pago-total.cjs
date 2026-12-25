@@ -50,7 +50,7 @@ const limpio = (t) => t.replace(/\s+/g, ' ').trim();
     ok(/pagaste \$120 en persona/.test(aviso(a1, 'cita_entregada')), `el aviso no pide pagar otra vez («${aviso(a1, 'cita_entregada')}»)`);
     const a2 = nueva('auto', 12000); await cerrar('auto', a2);
     await dice('sin anotar', 'auto', a2, [0, 12000, 0], `${NOM.auto} todavía no anotó cómo pagaste.`, `${NOM.auto} has not noted how you paid yet.`);
-    ok(/lo pagas en el negocio/.test(aviso(a2, 'cita_entregada')), 'y el aviso sí dice que se paga en el negocio');
+    ok(/le pagas al negocio en persona/.test(aviso(a2, 'cita_entregada')), 'y el aviso sí dice que se paga en el negocio');
 
     console.log('2 · Con depósito');
     const h1 = nueva('hogar', 12000, { dep: 5000 }); await cerrar('hogar', h1, 'card');

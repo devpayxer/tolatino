@@ -5,6 +5,11 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'saludSinDatosAlEquipo', CP = 'apps/web/lib/citas-panel.ts', AY = 'apps/web/lib/ayuda-cita.ts', AC = 'apps/web/app/panel/acciones-citas.ts', M = 'packages/db/migrations/1076_avisos_de_salud_sin_seguro.sql';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
+  [CP, 'x.st === "nos" ? "done" : x.st', 'x.st', 'no tapa el servicio'],
+  [CP, 'fotos: [], falto: null });', 'fotos: [] });', 'solo su rubro'],
+  [CP, " and coalesce(o.details->>'rubro', '') <> 'salud')\"", ")\"", 'el filtro de la lista'],
+  ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else ${FALTO_CON(", "case when false then null else ${FALTO_CON(", 'quién no llegó'],
+  ['apps/web/lib/admin-negocio-oper.ts', "case when o.details->>'rubro' = 'salud' or (o.kind", "case when (o.kind", 'Negocios 360'],
   [CP, 'svc: { es: "Cita", en: "Visit" }, st: x.st', 'st: x.st', 'no tapa el servicio'],
   [CP, '.rows.map(paraEquipo);', '.rows;', 'citasVivas pasa'],
   [CP, '=> paraEquipo(x)), mas', '=> x), mas', 'citasLista pasa'],

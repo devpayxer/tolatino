@@ -12,7 +12,7 @@ const BASE = (E2: EF): Record<string, string> => ({
   quien: E2("No la atendió quien reservó", "Not the person they booked"), quedo: E2("No quedó como lo pidió", "It did not turn out as asked"),
   espera: E2("Esperó mucho a pesar de la cita", "Long wait despite the booking"), dep: E2("No le devolvieron el depósito", "Deposit not returned"),
   nolisto: E2("No estaba listo", "It was not ready"),
-  medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"), sifui: E2("Dice que sí fue", "Says they came"),
+  medias: E2("Dejaron el trabajo a medias", "They left the job half done"), noatendio: E2("No me atendieron", "They did not see me"), sifui: E2("Dice que sí estuvo ahí", "Says they were there"),
   otro: E2("Otra cosa", "Something else"), seguro: E2("Cobraron a su seguro algo que no pidió", "Billed their insurance for something not requested"),
   noseg: E2("No aceptaron su seguro después de confirmar", "Insurance not taken after confirming"),
   interp: E2("No había intérprete", "No interpreter"), trato: E2("Mal trato", "Treated badly"),
