@@ -1094,7 +1094,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 | Comida | Vistos arreglados los que frenaban; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
 | Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | Vistos arreglados los que frenaban; falta el vistazo del fundador | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
-| Hogar | No | HGR-3, HGR-42 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
+| Hogar | Todavía no: lo que frenaba está arreglado y visto en copia sobre 4a9ea0b19, sin servir | HGR-3, HGR-42, HGR-59 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6; recorrido en `hogar-cierre-revision.md` |
 
 ### Lo que frena, uno por uno
 
@@ -1112,7 +1112,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador. Noche, por código |
-| HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
+| HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | af1be8179, efa1cc316, e4633c78b, 3f9ad933a | Emergencia y servicio retirado, servidos; la del plan, con Hogar 2 | Sí, en copia sobre 4a9ea0b19; la del plan falta servirla |
+| HGR-59 | Un plan de meses fijos no se puede contratar casi medio año | Hogar 2 | 4a9ea0b19 | Con Hogar 2, sin servir | Sí, en copia |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
@@ -1387,6 +1388,8 @@ Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en tel�
 ### AUT-90 · A domicilio, «No había nadie» se queda con el depósito al primer toque, sin preguntar ni poder deshacerlo · se nota (nuevo)
 
 Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque cierra la cita, el depósito de $20 se queda con el negocio y al cliente le llega «No te encontraron». Después solo queda «Escribirle». Está justo debajo de «Terminé». Debería preguntar antes, como ya hacen «No llegó» y el otro «No había nadie» desde BEL-10. Visto una vez en pantalla (C-4842) y confirmado en el código: `app/panel/Citas.tsx:458` manda el paso directo en vez de abrir la pregunta. Por el código, en Hogar sale el mismo botón; no lo he visto en pantalla. El cliente puede pedir ayuda desde su cita.
+
+**Arreglado (25 dic):** ahora pregunta antes y dice qué pasa con el depósito, en Autos y en Hogar. Visto con `no-pude-entrar-ui` (103 comprobaciones; teléfono y computadora, ES y EN) en una copia de `claude/carril-hogar2`, que lleva ese arreglo. Ya está servido en 390e25d42 (2bdc20d22); la prueba no se repitió sobre ese commit exacto.
 
 ## Repetido sobre lo servido, `598ddd5fa` (24 dic: los paquetes 5b y 6)
 
