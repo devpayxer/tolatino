@@ -36,7 +36,7 @@ async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown
 }
 
 /* Aceptar · Rechazar (con su motivo) · Listo para recoger · Entregado. */
-export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false, porQue?: { m: string; t: string } | null): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" }> {
+export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeticion = false, porQue?: { m: string; t: string } | null): Promise<Res & { soltada?: SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo" | "nodicho" }> {
   const a = await entrar(id, "ord");
   if (!a) return SIN_ACCESO;
   if (!PASOS.has(paso)) return no("Esa acción no existe.", "That action does not exist.");
@@ -54,7 +54,10 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeti
   // 9v (sexta tanda) · retenida: la pasarela no soltó todavía la retención de «Rechazar» (cobros › soltarRetencion): el panel no dice «se liberó».
   // 26 nov (LAUNCH (2)) · soltada: también la que Stripe ya había cobrado (devolucion-cancelar › vistaSoltada); el panel la dice con notaAlSoltar.
   // P-2 · cobro: solo al aceptar un encargo (cobrado, pendiente porque el banco no contestó, o en efectivo al recoger).
-  if (r.cobro) return { ok: true, cobro: r.cobro };
+  // 25 dic · Lo que pasó con la tarjeta, solo a quien lleva Cobros; a los demás, que quedó aceptado o que el cliente ya lo sabe.
+  const conCobros = a.kind === "owner" || a.partes.includes("all") || a.partes.includes("pay");
+  if (r.cobro) return { ok: true, cobro: conCobros || r.cobro === "efectivo" ? r.cobro : "nodicho" };
+  if (r.soltada && !conCobros) return { ok: true }; // el aviso dice que el cliente ya lo sabe, nunca que se liberó
   const r2 = (r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }) satisfies Res & { soltada?: SoltadaVista };
   return r2;
 }

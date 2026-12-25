@@ -285,7 +285,7 @@ export type DetallePed = Fila & {
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
   // efectivo · hecha (devuelto) · en_camino (devolución pendiente) · fallida · liberada (retención soltada) · retenida (sin soltar todavía).
   rechazo: { m: string; t: string | null } | null; // por qué lo rechazó, si lo dijo
-  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida"; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
+  cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "" /* sin Cobros: no se dice (sinLoDeCobros) */; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
   noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b y A-1 · en camino: cuánto vuelve si no se pudo entregar
   otraHora: TardePanel | null; sinRecoger: SinRecoger | null; cierreTarde: CierreTarde | null; // S-89
   tarde: boolean; // A-1 · lleva en camino más que su plazo
@@ -316,10 +316,10 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
   const d = await (await import("./encargo-no-entregado")).comoQuedo(opId);
   return { dinero: d.e === "fallida" || d.e === "en_camino" ? d.e : "hecha", monto: d.monto };
 }
-/* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona, ni los renglones del historial que lo cuentan. El estado sí: con él se frena la entrega. */
+/* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona o volvería si no se entrega, ni qué pasó con la devolución, ni los renglones del historial que lo cuentan. El estado sí: con él se frena la entrega. */
 const COBRO_EN_HISTORIAL = (kind: string, n: Bi | null) => /^(payment|refund|dispute|card)_?|^alc_dinero$/.test(kind) || /\$\s?\d|stripe|tarjeta|banco/i.test(n?.es ?? "");
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } } };
+  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
