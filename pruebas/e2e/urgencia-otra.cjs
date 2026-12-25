@@ -86,6 +86,7 @@ const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
     { const R = RUBROS.auto, eta = sql(`select coalesce(emergency_eta_min::text, 'null') from trade_settings where business_id = '${R.a}'`);
       try { sql(`update cities set timezone = '${aLas(23)}' where id = 'hzl'; update trade_settings set emergency_eta_min = 90 where business_id = '${R.a}'`); const e = await X.pedir('auto'), c = await X.tomada(R.a, e);
         ok(sql(`select ((arrive_by at time zone z.timezone)::date > (scheduled_at at time zone z.timezone)::date)::text from operations o join cities z on z.id = o.city_id where number = '${c}'`) === 'true', 'aceptada pasadas las 11 PM, promete para el día siguiente');
+        // 25 dic · Solo el FINAL cortado a medianoche es el fallo: pedida en el minuto 59, la franja empieza de verdad a las 11:59 PM (CI 51799008402).
         const fin = sql(`select to_char(o.arrive_by at time zone z.timezone, 'FMHH12:MI AM') from operations o join cities z on z.id = o.city_id where number = '${c}'`), lee = async (p, u) => { await p.goto(B + u, { waitUntil: 'networkidle' }); return (await p.evaluate(() => document.body.innerText)).replace(/\s+/g, ' '); };
         const suya = await lee(X.cl, `/cita/${c}`), delTaller = await lee(X.eq, `/panel/${R.a}/hoy?det=cita:${c}`);
         ok(suya.includes(`– ${fin}`) && delTaller.includes(`– ${fin}`) && !/– 11:59 PM/.test(suya + delTaller), `la persona y el taller leen la misma hora de llegada, la prometida (${fin}), no 11:59 PM`);
