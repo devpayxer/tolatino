@@ -16,6 +16,7 @@ import { hora } from "./pedir";
 import { AUTO_MAX_FABRICA } from "./aceptar-solo";
 import { cuando, EFECTIVA_SQL, ESPERA_DOORDASH_SQL, esMotivoTarde, LISTO_AHORA_SQL, SIN_LISTO_SQL, type CierreTarde, type SinRecoger, type TardePanel } from "./pedido-tarde-comun";
 import { franjaTexto, diaTexto, horaPared, momentoTexto } from "./encargos-comun";
+import { cargosAppSql, totalPagaSql } from "./reparto-comun";
 
 /* El ciclo de vida del pedido de Comida (Fase 2 · bloque 2c): el negocio acepta o rechaza en su plazo (diez minutos con el local abierto), lo marca listo
    y entregado; el cliente cancela gratis mientras no lo acepten. Sin tareas programadas: el pedido que nadie contestó
@@ -128,7 +129,7 @@ function sub(x: FilaDb, st: Est): Bi {
       return { es: `${x.cancelled_by === "user" ? "Lo canceló el cliente" : x.cancelled_by === "business" ? "Lo cancelaste" : "Cancelado"}${x.cancelado ? ` a las ${hora(hm2m(x.cancelado))}` : ""}`, en: `${x.cancelled_by === "user" ? "Cancelled by the client" : x.cancelled_by === "business" ? "You cancelled it" : "Cancelled"}${x.cancelado ? ` at ${hora(hm2m(x.cancelado))}` : ""}` };
   }
 }
-const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, o.total_cents, o.status, o.stage,
+const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(qty), 0)::int from operation_lines l where l.operation_id = o.id) as n, ${totalPagaSql("o")} as total_cents, o.status, o.stage,
   to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as sent, greatest(0, floor(extract(epoch from now() - o.sent_at) / 60))::int as mins,
   to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, (o.status = 'pending' and o.details ? 'grande') as grande,
   to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde, to_char(o.done_at at time zone c.timezone, 'HH24:MI') as hecho,
@@ -278,6 +279,7 @@ export type DetallePed = Fila & {
   cupon: { code: string; cents: number } | null; // 9n-21 · el cupón para seguidores que usó el cliente (lo pone el negocio)
   tl: { t: Bi; at: string }[];
   drive: import("./drive-panel").DriveVista | null; driveAntes: { nota: Bi; siempre: boolean } | null; driveNo: Bi | null; // 9dd-4 · por qué no va con DoorDash · 9dd-6 · «Lo lleva DoorDash» y la nota de antes de aceptar (null con «reparto.drive» apagado)
+  sinCobro: import("./pedido-sin-cobro").SinCobroPed | null; // 25 dic · la tarjeta ya no se deja cobrar: hasta cuándo se espera otra y qué puede decidir
   pago: PagoVista | null; // tarjeta en la app (retenido, cobrado, liberado, devuelto)
   repartidor: { id: string; nombre: string } | null; equipo: boolean; // delivery con «Mi equipo»: quién lo lleva
   // BX · el negocio lo canceló ya aceptado: el motivo (lib/pedido-cancelar-comun.ts) y lo que DE VERDAD pasó con el dinero (leído de la base, no lo decidido):
@@ -319,9 +321,9 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
   await vencer({ negocio, numero });
   const VE = soloVer ? "false" : VE_AL_CLIENTE("o"); // lib/lugar-pedido.ts
   const VT = soloVer ? "false" : VE_TELEFONO("o"); // lib/ve-telefono.ts
-  const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; service_fee_cents: number; small_order_fee_cents: number; cupon: string | null;
+  const r = await db().query<FilaDb & { id: string; ve: boolean; ve_nota: boolean; customer_note: string | null; subtotal_cents: number; tax_cents: number; delivery_cents: number; tip_cents: number; discount_cents: number; cargos_app: number; cupon: string | null;
     details: { to?: EntregaPed["to"]; drop?: EntregaPed["drop"]; ext?: string | null; tracking?: string | null; eta?: { d1: number; d2: number }; cxNeg?: { m: string; t: string | null } }; phone: string | null; rid: string | null; rnombre: string | null; equipo: boolean }>(
-    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
+    `select ${COLS}, o.id::text, case when ${soloVer ? "false" : VE_LA_NOTA("o")} then o.customer_note end as customer_note, ${soloVer ? "false" : VE_LA_NOTA("o")} as ve_nota, o.subtotal_cents, o.tax_cents, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} as cargos_app, (select bp.coupon_code from business_posts bp where bp.id = o.coupon_post_id) as cupon,
             ${DETALLES_PARA_NEGOCIO("o", VE)} as details, case when ${VT} then u.phone end as phone, ${VE} as ve,
             o.driver_id::text as rid, (select display_name from delivery_drivers where id = o.driver_id) as rnombre,
             coalesce((select who from delivery_settings where business_id = o.business_id), 'team') = 'team' as equipo
@@ -358,6 +360,8 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
+    en_persona: (q) => ({ es: `La tarjeta no se dejó cobrar: se paga en persona${q ? ` · ${q}` : ""}`, en: `The card could not be charged: paid in person${q ? ` · ${q}` : ""}` }),
+    otra_tarjeta: () => ({ es: "El cliente pagó con otra tarjeta", en: "The client paid with another card" }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),
     driver_unassigned: (q) => ({ es: `Sin repartidor${q ? ` · ${q}` : ""}`, en: `Driver removed${q ? ` · ${q}` : ""}` }),
     not_collected: (q) => (q ? { es: `Nadie lo recogió · ${q}`, en: `Nobody picked it up · ${q}` } : { es: "Se cerró solo: nadie lo recogió", en: "Closed automatically: nobody picked it up" }),
@@ -367,7 +371,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     cancelled: (q) => (q ? { es: `Cancelado por ${q}`, en: `Cancelled by ${q}` } : { es: "Lo canceló el cliente", en: "Cancelled by the client" }),
   };
   return {
-    ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.service_fee_cents + o.small_order_fee_cents, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
+    ...fila(o), nota: o.customer_note, listo: (o.programado ?? o.listo) ? hora(hm2m((o.programado ?? o.listo)!)) : "—", sub: o.subtotal_cents, tax: o.tax_cents, envio: o.delivery_cents, propina: o.tip_cents, servicio: o.cargos_app, cupon: o.discount_cents > 0 ? { code: o.cupon ?? "", cents: o.discount_cents } : null,
     // El teléfono del cliente solo en delivery (para avisar al llegar).
     telCliente: o.mode === "delivery" ? o.phone : null,
     entrega: o.mode === "delivery" ? { cerca: recorta && o.details?.to?.zip ? { zip: o.details.to.zip, mi: o.details.to.mi ?? null } : null, to: o.details?.to?.street && !recorta ? o.details.to : null, // al borrar la cuenta, la calle sale de details.to: sin calle, sin dirección
@@ -375,7 +379,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
     tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
-    pago, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
+    pago, sinCobro: pago?.estado === "failed" && o.status === "confirmed" ? await (await import("./pedido-sin-cobro")).sinCobroDe(negocio, o.id).then((s) => s && { ...s, hasta: s.hasta && hora(hm2m(s.hasta)) }) : null, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     rechazo: o.status === "declined" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null } : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
@@ -408,6 +412,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
   if (paso === "entregado" || paso === "encamino") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
+  // 25 dic (dinero) · Con un «no» claro del banco no sale ni se entrega (pedido-sin-cobro.ts); lo que ya va en camino se termina.
+  if (paso === "entregado" || paso === "encamino") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ negocio, numero }); if (m) return { ok: false, msg: m }; }
   // S-89 · Con DoorDash pedido, «Listo» también vale en un delivery del día: dice que la comida ya espera al Dasher (si él tarda, no es del negocio).
   return txAuditada(alGuardar, async (c) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; drive: boolean; enc: { listo: boolean; dia: boolean } | null }>(

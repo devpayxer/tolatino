@@ -161,7 +161,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
       // La descarga: «ofertas_recibidas» (lo de 0271 + el mapa de 9w-9c).
       const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': Y.B, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
-      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
+      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
       const vp = await Y.B.tx(async (c) => X9.vistaPrevia((await X9.datosDeCuenta(uIndep, c)).filter((q) => q.nombre === 'ofertas_recibidas'), c, 5));
       const fila = vp[0]?.filas.find((f) => String(f.offer_id) === of.id);
       ok(vp[0]?.n >= 1 && !!fila && fila.outcome === 'accepted', `«Descargar mis datos» trae ofertas_recibidas (${vp[0]?.n ?? 0}), con esta oferta y su resultado`);

@@ -2,7 +2,7 @@ import "server-only";
 import { db, tx } from "./db";
 import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
-import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto, SIN_PAGO, SIN_PAGO_L } from "./pedido-cancelar-comun";
 import { auditar, type Staff } from "./admin";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { cancelarDriveConPedidoNegocio, cerrarCierreNegocio, turnoDelPedido } from "./drive-staff";
@@ -218,7 +218,7 @@ async function avisarA1(A: typeof import("./avisos"), o: Op, numero: string, q: 
 }
 
 export async function cancelarAceptadoNegocio(x: { negocio: string; numero: string; userId: string; motivo: unknown; texto: unknown; puedeDrive: boolean }): Promise<ResCxNeg> {
-  const mo = leerMotivoCxNeg(x.motivo, x.texto);
+  const mo = x.motivo === SIN_PAGO ? { ok: true as const, m: SIN_PAGO, t: null } : leerMotivoCxNeg(x.motivo, x.texto);
   if (!mo.ok) return { ok: false, msg: mo.msg };
   return cancelar({ k: "negocio", id: x.userId, negocio: x.negocio, puedeDrive: x.puedeDrive }, String(x.numero ?? ""), mo);
 }
@@ -309,12 +309,14 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
         `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde from operations o where o.id = $1::bigint`, [o.id])).rows[0];
       const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
       if (p2) return p2;
+      // 25 dic · «La tarjeta no se dejó cobrar» no cuenta en su tasa: solo si es verdad, mirado con los candados puestos (el cliente pudo pagar con otra mientras tanto).
+      if (q.k === "negocio" && mo.m === SIN_PAGO && !(await (await import("./pedido-sin-cobro")).decideElNegocio(c as PoolClient, o.id))) return { es: "Ese motivo ya no va: el cliente todavía está a tiempo de poner otra tarjeta, o ya pagó. Actualiza la pantalla.", en: "That reason no longer applies: the client still has time to add another card, or already paid. Refresh the screen." };
       // M4 · «Tenía DoorDash»: el viaje vivo, o el que ESTE negocio ya canceló con el pedido (un reintento después de cancelar el viaje: ya no está vivo).
       if (q.k === "negocio") {
         const ins = await c.query(`insert into order_business_cancellations (operation_id, business_id, city_id, reason, reason_text, stage, had_drive, had_driver, actor_id)
                                    values ($1::bigint, $2, $3, $4, $5, $6, $7 or exists (select 1 from audit_entries a where a.action = 'drive.cancelar_negocio' and a.target_kind = 'operation'
                                            and a.target_id = $1::text and a.after->>'cancelaPedido' = 'true' and a.after->>'ok' = 'true'), $8, $9::uuid) on conflict (operation_id) do nothing`,
-          [o.id, q.negocio, o.ciudad, mo.m, mo.t, z!.stage ?? "preparing", o.drive, !!o.drv, q.id]);
+          [o.id, q.negocio, o.ciudad, mo.m === SIN_PAGO ? "otro" : mo.m, mo.m === SIN_PAGO ? SIN_PAGO_L.es : mo.t, z!.stage ?? "preparing", o.drive, !!o.drv, q.id]);
         if (!ins.rowCount) return CANCELANDO;
       }
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $4, cancel_reason = $2,

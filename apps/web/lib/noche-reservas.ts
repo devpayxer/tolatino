@@ -12,7 +12,9 @@ import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { vigilarNoche } from "./noche-vigilar";
 import { sinCobro } from "./encendido-pendiente";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, SWEEP, type Retenida } from "./cobros";
+import { guardia } from "./guardia-retencion";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
@@ -148,7 +150,7 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
   const llega = Math.floor(Number(f.llega)), pax = Math.floor(Number(f.pax));
   const ocasion = f.ocasion && (OCASION as readonly string[]).includes(f.ocasion) ? f.ocasion : null;
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
@@ -213,8 +215,9 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       if (!(await soltarOtroMonto(c, { base: idem, monto: dep, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
       ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta!, pm, cliente, idem: `noche-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { night: numero, business_id: x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Reserva de noche ${numero} (se retuvo el depósito y no se guardó)`, en: `Night booking ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
-      if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      const suya: Retenida = { pi: ret.pi, que: { es: `Reserva de noche (se retuvo el depósito y no se guardó)`, en: `Night booking (deposit held and not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave: idem };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
     } else {
       // El banco ya había verificado un depósito y ahora no se pide ninguno: esa retención se suelta (si no se pudo, la suelta el barrido).
       await ponerAcceso(c, { usuario: userId });
@@ -236,19 +239,17 @@ export async function reservarNoche(userId: string, negocio: string, f: NocheIn,
       [numero, x.city, x.id, userId, lista ? "confirmed" : "pending", f.noche, llega, x.tz, nota, JSON.stringify(det), pax, code, dep, dep > 0 ? "app" : "none", x.reply,
         pro ? null : x.mes, f.clave, entorno !== "produccion"])).rows[0]!.id;
     if (!lista && (await c.query<{ ok: boolean }>(`select respond_by > now() + interval '4 minutes' as ok from operations where id = $1::bigint`, [op])).rows[0]?.ok === false) {
-      await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null;
+      await gd.deshacer();
       return no("Esa hora ya está muy cerca para que te confirmen: elige una más tarde o llama al local.", "That time is too close for them to confirm: pick a later one or call the venue.", { hora: true });
     }
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $4, 0, 0, 0, '[]'::jsonb)`, [op, s.id, JSON.stringify(s.name), pax]);
     if (ret?.ok) await registrarRetencion(c, { opId: op, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: f.pm ?? undefined, kind: "deposit" });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, 'user', $3)`, [op, lista ? "night_list" : "night_sent", userId]);
     await cerrarLlave(c, userId, f.clave, "noche", negocio, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true, numero };
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
@@ -329,18 +330,18 @@ const lock = (c: PoolClient, o: Pick<Op, "biz" | "night" | "det">) => c.query(`s
 
 /* D4 · Lo que pasó con el depósito al confirmar, leído del cobro después de intentarlo (nunca lo que se pidió): cobrado con su monto real, retenido todavía, o que no se pudo. */
 export type CobroMesa = "cobrado" | "retenido" | "nosepudo";
-async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; local: Bi }> {
+async function cobroDicho(o: Op): Promise<{ cobro?: CobroMesa; cliente: Bi; local: import("./cobro-dicho").BiEquipo }> {
   const nada: Bi = { es: "", en: "" };
-  if (!(o.dep > 0)) return { cliente: nada, local: nada };
+  if (!(o.dep > 0)) return { cliente: nada, local: { ...nada, sin: nada } };
   const p = await txAcceso({ sistema: "avisos-noche" }, async (c) => (await c.query<{ st: string; cents: number; codigo: string | null }>(
     `select status as st, amount_cents as cents, failure_code as codigo from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id])).rows[0]);
   if (p?.st === "captured") return { cobro: "cobrado", cliente: { es: ` Depósito de ${usdN(p.cents)} cobrado; se descuenta de tu cuenta.`, en: ` ${usdN(p.cents)} deposit charged; it comes off your bill.` },
-    local: { es: ` Se cobró su depósito de ${usdN(p.cents)}.`, en: ` Their ${usdN(p.cents)} deposit was charged.` } };
+    local: { es: ` Se cobró su depósito de ${usdN(p.cents)}.`, en: ` Their ${usdN(p.cents)} deposit was charged.`, sin: { es: " El cobro ya está confirmado.", en: " The payment is confirmed." } } };
   const { CAPTURA_TERMINAL } = await import("./cobros");
   if (p?.st === "held" && !CAPTURA_TERMINAL.has(p.codigo ?? "")) return { cobro: "retenido", cliente: { es: ` Tu depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Your ${usdN(p.cents)} deposit is still held: it has not been charged yet.` },
-    local: { es: ` Su depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Their ${usdN(p.cents)} deposit is still held: it has not been charged yet.` } };
+    local: { es: ` Su depósito de ${usdN(p.cents)} sigue retenido: todavía no se cobró.`, en: ` Their ${usdN(p.cents)} deposit is still held: it has not been charged yet.`, sin: { es: " El cobro todavía no está confirmado.", en: " The payment is not confirmed yet." } } };
   return { cobro: "nosepudo", cliente: { es: " Tu depósito no se pudo cobrar: tu mesa sigue confirmada.", en: " Your deposit could not be charged: your table is still confirmed." },
-    local: { es: " Su depósito no se pudo cobrar: la mesa sigue confirmada.", en: " Their deposit could not be charged: the table is still confirmed." } };
+    local: { es: " Su depósito no se pudo cobrar: la mesa sigue confirmada.", en: " Their deposit could not be charged: the table is still confirmed.", sin: { es: " La mesa sigue confirmada. El cobro no está confirmado: avísale a quien lleva los cobros.", en: " The table is still confirmed. The payment is not confirmed: tell whoever handles payments." } } };
 }
 
 /* S-46 · El negocio y el artículo, bloqueados en este orden y antes que la reserva, y leídos otra vez: null si los dos siguen vigentes. `op` es la solicitud ya hecha (DE_LA_OPERACION). */
@@ -399,12 +400,14 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
     }
     const cut = corteAlConfirmar(Number(o.det.cut ?? corteMin(Number(o.det.arrive), await valor("noche_corte_min"))), o.nowN, Number(o.det.arrive));
     await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cut })]);
+    if (o.dep) await porDecir(c, o.id);
     await ev(c, o.id, "night_ok", "member", actorId);
     despues = async () => {
-      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al confirmar", numero, e instanceof Error ? e.message : e));
-      const x = await cobroDicho(o); cobro = x.cobro;
-      const gratis: Bi = o.dep && o.nowN < cut ? { es: ` Cancelas gratis antes de las ${hNoche(cut)} de esa noche.`, en: ` Cancel free before ${hNoche(cut)} that night.` } : { es: "", en: "" };
-      await avisarCliente(numero, "noche_ok", { dep: { es: `${x.cliente.es}${gratis.es}`, en: `${x.cliente.en}${gratis.en}` } });
+      const dice = async () => {
+        const x = await cobroDicho(o); cobro = x.cobro;
+        const gratis: Bi = o.dep && o.nowN < cut ? { es: ` Cancelas gratis antes de las ${hNoche(cut)} de esa noche.`, en: ` Cancel free before ${hNoche(cut)} that night.` } : { es: "", en: "" };
+        await avisarCliente(numero, "noche_ok", { dep: { es: `${x.cliente.es}${gratis.es}`, en: `${x.cliente.en}${gratis.en}` } }); };
+      await (o.dep ? cobrarYDecir(o.id, () => cobrarOperacion(o.id), dice) : dice()); // lo que quede por decir (se cobró después, o ya no se puede), a los dos: cobro-dicho.ts
     };
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
@@ -485,11 +488,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.${visto ? "" : " Si vuelve a salir, actualiza la pantalla."}`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.${visto ? "" : " If this shows up again, refresh the screen."}`); }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + time '12:00' + make_interval(mins => $3::int)) at time zone $4, details = details || $5::jsonb, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteAlConfirmar(corteMin(p.m, await valor("noche_corte_min")), o.nowN, p.m) })]);
+    if (o.dep) await porDecir(c, o.id);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => {
-      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al aceptar la otra hora", numero, e instanceof Error ? e.message : e));
-      await avisarNeg(numero, "biz_noche_alt_ok_dinero", { hora: hNoche(p.m), dinero: (await cobroDicho(o)).local });
+      const dice = async () => avisarNeg(numero, "biz_noche_alt_ok_dinero", { hora: hNoche(p.m), dinero: (await cobroDicho(o)).local });
+      await (o.dep ? cobrarYDecir(o.id, () => cobrarOperacion(o.id), dice) : dice());
     };
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE

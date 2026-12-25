@@ -24,7 +24,7 @@ function montar(B, o = {}) {
   const RDX = {};
   const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos, './admin': { auditar }, './consulta-pasarela': K, './devolucion-consulta': DC, './revision-pasarela': {},
     './patrocinio': {}, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './repartidor-dinero': RDX });
-  const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': P, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+  const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': P, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
     './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
   Object.assign(CF, { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) });
   // La regla «sin respuesta» es la REAL de lib/cobro-fuera.ts (se lee del archivo: si cambia allá, cambia aquí).

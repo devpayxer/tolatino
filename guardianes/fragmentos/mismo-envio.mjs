@@ -24,7 +24,7 @@ export function mismoEnvio({ readdirSync, falla, sinComent }) {
     const M = [...t.matchAll(/\bcx?\.query(?:<[^`]*?>)?\((?:`select [^`]*\bclient_key = \$|(\w+), \[)/g)].filter((m) => !m[1] || N.includes(m[1]));
     if (!M.length) { vistos.add(f); if (!SIN_MIRAR[f]) no(f, "crea una operación con la clave del envío y no mira si ese envío ya entró"); continue; }
     for (const m of M) {
-      const antes = t.slice(0, m.index), i = Math.max(antes.lastIndexOf('query("begin")'), antes.lastIndexOf("tx(async (c"));
+      const antes = t.slice(0, m.index), i = Math.max(antes.lastIndexOf('query("begin")'), antes.lastIndexOf("tx(async (c"), antes.lastIndexOf("txConRetencion(async (c"));
       if (i >= 0 && antes.slice(i).includes("select pg_advisory_xact_lock(")) continue;
       if (DOS_VECES[f] && t.includes(DOS_VECES[f])) continue;
       no(f, "mira si el envío ya entró sin tomar antes un candado: dos a la vez pasan los dos");

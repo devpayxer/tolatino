@@ -17,6 +17,9 @@ export const MOTIVO_CX_NEG_L: Record<MotivoCxNeg, Bi> = {
   fuera_zona: { es: "La dirección está fuera de la zona", en: "The address is outside the delivery area" },
   otro: { es: "Otro motivo", en: "Other reason" },
 };
+/* 25 dic · La tarjeta ya no se dejó cobrar y el cliente no puso otra. No va en la lista: lo ofrece el pedido cuando pasa y el servidor lo comprueba. No cuenta en la tasa (1287). */
+export const SIN_PAGO = "sin_pago";
+export const SIN_PAGO_L: Bi = { es: "No se pudo cobrar tu tarjeta", en: "Your card could not be charged" };
 /* Los que solo tienen sentido con entrega. */
 export const SOLO_ENTREGA_CX: readonly MotivoCxNeg[] = ["sin_reparto", "fuera_zona"];
 /* A-1 · Los motivos con que cancela el EQUIPO de To'Latino (lista cerrada). No van a la tasa del negocio. */
@@ -43,4 +46,4 @@ function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, text
 }
 /* El motivo como lo lee el cliente (y el Super Admin): el de la lista, o el texto de «otro» tal cual (lo escribió el negocio, en su idioma); o por qué no se
    entregó un encargo (P-2b). */
-export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_TARDE_L[m as keyof typeof MOTIVO_TARDE_L] ?? MOTIVO_CX_NEG_L.otro);
+export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === SIN_PAGO ? SIN_PAGO_L : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_TARDE_L[m as keyof typeof MOTIVO_TARDE_L] ?? MOTIVO_CX_NEG_L.otro);

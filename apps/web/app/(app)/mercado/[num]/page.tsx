@@ -2,7 +2,9 @@ import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { vistaMercado } from "@/lib/mercado";
-import { modoDeOperacion } from "@/lib/cobros";
+import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
+import { OtraTarjeta } from "../../pago/OtraTarjeta";
+import { faltaTarjeta } from "@/lib/otra-tarjeta";
 import { clienteVeRuta } from "@/lib/ruta";
 import { llamadaDisponiblePedido } from "@/lib/llamada";
 import { hiloDelCliente } from "@/lib/chat-cliente";
@@ -49,5 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [cierre, a] = await Promise.all([v.st === "cancelled" ? cierreDelCliente(u.id, num) : null, v.modo === "delivery" ? ayudaDeCita(u.id, num) : null]);
   const ayuda = a ? { ya: !!a.a, puede: a.puede, sinLlegar: !!a.soloNoLlego, noEntregado: !!a.noEntregado } : null;
   const drive = v.modo === "delivery" ? await (await import("@/lib/drive-cliente")).driveDelPedido(u.id, num).catch(() => null) : null;
-  return <MercadoEstado drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
+  const falta = !v.local && modo !== "apagado" ? await faltaTarjeta({ usuario: u.id }, num) : 0; // el banco ya soltó lo retenido y sigue en pie
+  const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
+  return <MercadoEstado sinCobro={falta > 0} drive={drive} bajo={sp?.bajo === "1" && v.st === "pending"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaMercado(v)} es={lang === "es"} />{otra}</>} cierre={cierre} ayuda={ayuda} alc={alc} v={v} es={lang === "es"} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} pago={!v.local && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY") } : null} />;
 }

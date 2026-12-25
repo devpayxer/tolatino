@@ -147,6 +147,9 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // 25 dic (dinero) · Guardar con la retención en la mano (lib/guardia-retencion.ts) y decir lo que pasó con el cobro (lib/cobro-dicho.ts): las reales, con la base, los cobros y los avisos que
+    // la prueba pasó en stubs. Lo que les falte falla en voz alta: un doble diría que se soltó o que se cobró sin que pasara.
+    { const x = /(?:^|\/)(guardia-retencion|cobro-dicho)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, { './dinero-alertas': { alertar: async () => undefined, alertarOReabrir: async () => undefined, cerrarAlertaSola: async () => false }, ...stubs, './db': stubs['./db'] ?? { db: () => { throw new Error(`${x[1]} usó la base: pásala en stubs`); } }, './cobros': stubs['./cobros'] ?? {} }); }
     // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
     if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el

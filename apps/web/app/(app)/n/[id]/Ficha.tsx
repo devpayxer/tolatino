@@ -137,7 +137,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   // C-1 · ¿Se pide en la app? Pro o Free con cupo, y además con pedidos encendidos (mn.m.pide) o encargos: si no, la barra y la tarjeta dicen que se llama.
   const sePide = !!mn && (mn.est.encargos.on ? f.pro || freeOn : mn.m.pide && (f.pro || freeOn));
   const { dl: conDl = false, pk: conPk = false } = f.hoy.ofrece ?? {}; // C-1 · lo que dice la barra cuando no se puede pedir en la app
-  const aviso = conDl || conPk ? `${conDl && conPk ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : conDl ? "DELIVERY" : es ? "RECOGER" : "PICKUP"} · ${f.telefono ? (es ? "PIDE LLAMANDO" : "CALL TO ORDER") : es ? "PIDE EN EL LOCAL" : "ORDER IN STORE"}` : es ? "PAGO EN EL LOCAL" : "PAY IN STORE";
+  const aviso = f.cocinaNo ? (es ? "TODAVÍA NO RECIBE PEDIDOS" : "NOT TAKING ORDERS YET") : conDl || conPk ? `${conDl && conPk ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : conDl ? "DELIVERY" : es ? "RECOGER" : "PICKUP"} · ${f.telefono ? (es ? "PIDE LLAMANDO" : "CALL TO ORDER") : es ? "PIDE EN EL LOCAL" : "ORDER IN STORE"}` : es ? "PAGO EN EL LOCAL" : "PAY IN STORE";
   const setTab = (id: string) => { setTabS(id); window.scrollTo({ top: 0 }); };
   // «Booking»: en Pro, la pestaña Servicios; en Free (una sola página), la lista del Resumen.
   const irSvc = () => {
