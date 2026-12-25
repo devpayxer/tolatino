@@ -475,8 +475,8 @@ export function citaDetalle(c: Ctx): Sec {
     if (!Q.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: `${Q.si ? E2(`${n} dice que sí se hizo.`, `${n} says it happened.`) : E2("¿Se hizo la cita? Ya pasó y nadie la marcó.", "Did the booking happen? It has passed and nobody marked it.")} ${es ? s.es : s.en}` });
     // «No», con el paso de siempre. Si no le queda ninguno (el cliente dijo que sí; o a domicilio, donde «No había nadie» pide haber marcado «Llegué»), «No se hizo»: lo revisa el equipo.
     // AUT-19 · El taller tiene los dos: no trajo el carro («No llegó») o lo trajo y no se hizo.
-    const alEquipo = Q.si || !!x.rubro, niega = Q.equipo && alEquipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) };
-    const noTrajo = enTaller(x) && !Q.si && !Q.no, confirma = x.prof || (alEquipo && !noTrajo) ? null : confirmaNoLlego(c, x, () => paso(c, who, "nollego"));
+    const alEquipo = Q.si || !!x.rubro, niega = Q.equipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : { l: E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) };
+    const noTrajo = enTaller(x) && !Q.si && !Q.no && !Q.equipo, confirma = x.prof || Q.equipo || (alEquipo && !noTrajo) ? null : confirmaNoLlego(c, x, () => paso(c, who, "nollego"));
     out.push(...(confirma ?? [{ type: "acts", pt: "4px", items: [S1(E2("Sí, se hizo", "Yes, it happened"), "sehizo", "primary"), ...(noTrajo ? [noLlegoB(c, x)] : []), ...(niega ? [niega] : [])] } as Bloque]));
     if (niega && alEquipo && !confirma) out.push({ type: "note", tone: "info", t: x.dep ? E2("Si dices que no se hizo, el depósito no vuelve solo: lo revisa el equipo de To'Latino.", "If you say it did not happen, the deposit does not go back on its own: the To'Latino team reviews it.") : E2("Si dices que no se hizo, lo revisa el equipo de To'Latino.", "If you say it did not happen, the To'Latino team reviews it.") });
   }
@@ -496,7 +496,7 @@ export function citaDetalle(c: Ctx): Sec {
     // 24 dic · «No había nadie» sale ya en la casa y después de esperar al cliente (citas-salidas › llegadaPuede). Se pregunta antes (AUT-90): con la pregunta abierta, solo ella.
     const nad = x.st === "in" ? c.citas?.salidas?.nadie : null, noHubo = nad?.puede && !nad.ausente ? confirmaNoLlego(c, x, () => paso(c, who, "nadie")) : null;
     // AUT-19 · En el taller, si no trajo el carro: el mismo «No llegó» de siempre, con su pregunta. Desde cuándo vale lo dice el servidor.
-    const trajo = x.st === "ok" && x.dia <= 0 && !abre && enTaller(x), noTrajo = trajo ? confirmaNoLlego(c, x, () => paso(c, who, "nollego")) : null;
+    const trajo = x.st === "ok" && x.dia <= 0 && !abre && !Q?.equipo && enTaller(x), noTrajo = trajo ? confirmaNoLlego(c, x, () => paso(c, who, "nollego")) : null;
     if (noTrajo) return { blocks: [...out, ...noTrajo], ed: null };
     if (noHubo) return { blocks: [...out, ...noHubo, ...(x.rubro === "hogar" && c.citas?.seg ? [{ type: "pieza", el: <NoMeSientoSeguro numero={x.numero} s={c.citas.seg} es={es} /> } as Bloque] : [])], ed: null };
     // 21 dic (Auto D-3, cambio 5) · «Recibí el carro» pide el millaje de entrada (opcional): alimenta el historial del cliente sin que el taller vea nada de su vehículo.
@@ -568,7 +568,7 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.st === "ok" && x.dia <= 0 && !abre) out.push(...(confirmaNoLlego(c, x, () => paso(c, who, "nollego")) ?? [{ type: "acts", items: [
     { l: x.dom ? E2("Llegué · en atención", "I arrived · in progress") : E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] } as Bloque]));
-  if (x.st === "ok" && x.dia <= 0 && x.dep > 0 && !noCobrado(x) && !(abre && Q?.si) && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
+  if (x.st === "ok" && x.dia <= 0 && x.dep > 0 && !noCobrado(x) && !(abre && Q?.si) && !Q?.equipo && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
   if (x.st === "in") {
     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
