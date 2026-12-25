@@ -66,7 +66,7 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
    que no, no hay pedido), así que la operación todavía no existe para leer operations.alcohol: la base lo cierra al confirmar (0441, payments_alcohol_obo:
    un pedido con alcohol cuyo cobro no salió a nombre del negocio, o uno sin alcohol que sí, no se guarda). La comisión y el cargo de servicio son los de
    siempre (F4, 13 dic: iguales mientras contesta el abogado; el valor separado lo trae 0444). Sin alcohol, lo de siempre byte a byte. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number; llave?: string /* con la que se retuvo: quien la suelte la da (ContextoSuelta) */ }> {
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471): el motor de cobros; respeta lo ya declarado
   // 23 dic (TAR-1) · La tarjeta sigue guardada y es de quien paga: comida, mercado, tienda (apartado, envío, encargo) y las cuotas del plan pasan por aquí.
   const tv = await tarjetaParaCobrar(x.userId, x.pm);
@@ -103,7 +103,7 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio },
     ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });
   // 9al-3 · La pasarela misma contesta a nombre de quién salió (aNombreDe, solo con alcohol): se anota con el resultado (registrarRetencion).
-  return { ...r, comision: fee, servicio };
+  return { ...r, comision: fee, servicio, llave: base };
 }
 /* 9al-3 · La llave de un cobro a nombre de un vendedor: LA MISMA forma que pasarela › llaveDeVendedor (guardián alcoholDinero; aquí sin importarla, para
    que las pruebas que cambian la pasarela por un doble sigan cargando cobros.ts igual). */
@@ -543,7 +543,7 @@ async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): P
   }
 }
 /* No se sabe si la operación quedó guardada: no se suelta a ciegas (podría ser el depósito de una cita que sí está). Lo mira una persona. */
-async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
+export async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
   const monto = x.monto > 0 ? money(x.monto) : null;
   const detalle: Msg = { es: `${x.que.es}: la base no contestó y no se sabe si se guardó. Su retención es ${pi}${monto ? ` de ${monto}` : ""}. Busca si esa operación existe: si existe, déjala como está; si no, suéltala en Stripe (cancela el intento).`,
     en: `${x.que.en}: the database did not answer and it isn’t known whether it was saved. Its hold is ${pi}${monto ? ` for ${monto}` : ""}. Check whether that operation exists: if it does, leave it as is; if not, release it in Stripe (cancel the intent).` };
