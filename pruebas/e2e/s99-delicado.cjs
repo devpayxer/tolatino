@@ -140,7 +140,7 @@ const Cola = async (C, eqx, cola) => { const v = []; for (let pag = 1; pag <= 20
     q(!(await VI.abrirCaso(eq, 'operation', v.op, MOTIVO)).ok, 'sin la llave sellada no se abre una operación');
     q(!(await VI.operacionCerrada(E, v.num)), 'y sus llamadas y su recorrido se leen');
     q((await VI.abrirCaso(eq, 'compa_conversation', cp, MOTIVO)).ok, 'la conversación de El Compa, abierta');
-    q(uno(`select count(*) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and target_id in ('${v.kid}', '${v.dis}', '${v.hilo}', '${v.op}') and reason = '${MOTIVO}'`) === '4', 'cada apertura quedó en la auditoría');
+    q(uno(`select count(*) from audit_entries where action = 'caso.abrir' and actor_id = '${E}' and (target_kind, target_id) in (('support_case', '${v.kid}'), ('dispute', '${v.dis}'), ('chat_thread', '${v.hilo}'), ('operation', '${v.op}')) and reason = '${MOTIVO}'`) === '4', 'cada apertura quedó en la auditoría');
     sql(`insert into break_glass (staff_id, target_kind, target_id, reason, at, expires_at) values ('${E2}', 'support_case', '${v.kid}', '${MOTIVO}', now() - interval '11 minutes', now() - interval '1 minute')`); q((await SO.casoEquipo(otra, v.tk)).reservado, 'a los 10 minutos se cierra solo');
   }
   console.log('· el evento de la iglesia');
