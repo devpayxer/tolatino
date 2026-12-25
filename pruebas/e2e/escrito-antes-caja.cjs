@@ -62,6 +62,9 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
     const teclea = async (k, t) => { await p.locator('#' + k).focus(); await p.keyboard.type(t); };
     const cuenta = (k) => p.evaluate((k) => window[k] ?? 0, k);
 
+    const hay = (k) => p.locator('#' + k).evaluate((e) => (e.type === 'checkbox' ? String(e.checked) : e.value));
+    // Lo primero, que el navegador haya aceptado lo escrito: si la caja sigue igual, falla la forma de escribir de la prueba, no la pieza.
+    const entra = async (que, k, escribe) => { const antes = await hay(k); await escribe(); const ya = await hay(k); ok(ya !== antes, `${que}: el navegador aceptó lo escrito`, [antes, ya]); };
     // [qué, cómo se escribe, clave, lo que la página tiene que saber, ¿falla sin la pieza?]
     const casos = [
       ['un texto', () => teclea('texto', 'Motor'), 'texto', 'Motor', true],
@@ -71,17 +74,17 @@ const leer = (k) => fs.readFileSync(k === 'scheduler' ? path.join(path.dirname(f
       ['un texto que la página pone en mayúsculas', () => teclea('mayus', 'hola'), 'mayus', 'HOLA', true],
       ['un selector', async () => { await p.locator('#sel').focus(); await p.keyboard.press('b'); }, 'sel', 'b', true],
       ['un número', () => teclea('num', '12.5'), 'num', '12.5', true],
-      ['una fecha', () => teclea('fecha', '12312026'), 'fecha', '2026-12-31', true],
+      ['una fecha', () => teclea('fecha', '12/31/2026'), 'fecha', '2026-12-31', true], // con barras: WebKit no salta solo del mes al día
       ['una casilla', async () => { await p.locator('#casilla').focus(); await p.keyboard.press('Space'); }, 'casilla', true, true],
       ['pegar, sin teclas', async () => { await p.locator('#texto').focus(); await p.keyboard.insertText('Pegado'); }, 'texto', 'Pegado', true],
     ];
     for (const antes of [true, false]) for (const [que, escribe, k, quiere, falla] of casos) {
       const cuando = antes ? 'antes de cargar la pieza' : 'con la pieza cargada y la página sin conectar';
-      conPieza = true; await abrir(); if (!antes) await cargar(); await escribe(); if (antes) await cargar(); await conectar();
+      conPieza = true; await abrir(); if (!antes) await cargar(); await entra(que, k, escribe); if (antes) await cargar(); await conectar();
       ok((await sabe(k)) === quiere, `${que}, ${cuando}: la página lo sabe`, await sabe(k));
       ok(k === 'casilla' ? (await p.locator('#casilla').isChecked()) === quiere : (await caja(k)) === String(quiere), `${que}: y la caja enseña lo mismo`);
       ok((await cuenta('cambios')) === 1 && (await cuenta('envios')) === 0, `${que}: un solo aviso y ningún envío`, await cuenta('cambios'));
-      if (antes && falla) { conPieza = false; await abrir(); await escribe(); await conectar(); ok((await sabe(k)) !== quiere, `${que}: sin la pieza la página no se entera (la prueba mira lo que debe)`, await sabe(k)); }
+      if (antes && falla) { conPieza = false; await abrir(); await entra(que, k, escribe); await conectar(); ok((await sabe(k)) !== quiere, `${que}: sin la pieza la página no se entera (la prueba mira lo que debe)`, await sabe(k)); }
     }
     conPieza = true;
 
