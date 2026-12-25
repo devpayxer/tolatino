@@ -7,7 +7,7 @@ const SIN = 'no se anota o no avisa', FIN = 'reintenta sin fin';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [E, "\n               and not (p.capture_target_cents > 0 and ${YA_NO_SE_COBRA})) or", ') or', FIN], // el fallo real
-  [E, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(', 'if (false) await alertarNoSeCobra(', SIN],
+  [E, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) { await alertarNoSeCobra(', 'if (false) { await alertarNoSeCobra(', SIN],
   [E, 'p.capture_target_cents is not null and not (p.capture_target_cents > 0 and ${YA_NO_SE_COBRA})`', 'p.capture_target_cents is not null`', 'otra retención de la misma cita'],
   [M, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
   [M, "not ((o.status = 'done'", "((o.status = 'done'", FIN],

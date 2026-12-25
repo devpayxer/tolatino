@@ -18,6 +18,13 @@ corre(async () => {
     await q(`update operations set status_detail = 'ready' where number = $1`, [x.num]); const e = await paso(x, 'entregado'), g = await x.C.pagos(), ev = (await q(`select note->>'es' as n from operation_events where operation_id = $1::bigint and kind = 'settled'`, [await op(x)])).rows.map((y) => y.n);
     ok(e.ok && g.every((y) => y.st === 'released') && (await x.C.sims()).every((s) => !s.cap) && ev.length === 1 && !/en tarjeta/.test(ev[0]), 'al entregar no se cobra ni se dice «en tarjeta»', { e, g, ev });
     ok((await avisos(x)).some((y) => y.a === 'persona' && y.tpl === 'cita_entregada'), 'y el aviso de la entrega sí sale', await avisos(x)); }
+  console.log('1b · Muere con su renovación ya mandada y sin respuesta');
+  { const x = await aprobado(), o = await op(x), p = (await x.C.pagos())[0]; await cancela(p.pi); await mira(x);
+    await q(`update payments set held_at = now() - interval '166 hours' where id = $1::bigint`, [p.id]);
+    await q(`insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at) select id, 'estimado', operation_id, business_id, city_id, held_cents, 0, 'renov-' || id, held_at from payments where id = $1::bigint`, [p.id]);
+    await q(`update hold_renewals set sent_at = now() - interval '20 minutes', gateway_ref = 'hold_renewals:' || id where payment_id = $1::bigint`, [p.id]);
+    await E.renovarRetenciones(x.b); const h = await q1(`select status as st, stripe_pi as pi from hold_renewals where payment_id = $1::bigint`, [p.id]), s = await x.C.sims();
+    ok(h.st === 'dropped' && s.every((y) => y.st !== 'requires_capture') && (await x.C.pagos()).length === 1 && (await din(x)).retenido === 0, 'la nueva se suelta: no queda viva sin dueño ni se cobra', { h, s, o }); }
   console.log('2 · El «no» llega al cobrar');
   { const x = await aprobado(); await cancela((await x.C.pagos())[0].pi); await q(`update operations set status_detail = 'ready' where number = $1`, [x.num]);
     const e = await paso(x, 'entregado'), V = await avisos(x); await E.repararEstimados(x.b);

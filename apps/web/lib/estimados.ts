@@ -621,7 +621,7 @@ export async function renovarRetenciones(negocio: string): Promise<void> {
   const RR = await import("./renovar-retencion");
   const L = (await qAcceso<{ id: string }>({ sistema: "estimados" }, 
     `select p.id::text from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}
+      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed' and (coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL} or exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status = 'pending' and h.sent_at is not null)) -- la muerta solo si su renovación ya salió: hay que saber cómo quedó
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
         and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
         and not exists (select 1 from hold_renewals h join gateway_checks g on g.subject_kind = 'hold_renewals' and g.subject_id = h.id
