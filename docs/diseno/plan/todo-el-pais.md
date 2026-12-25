@@ -194,4 +194,4 @@ y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; 
 **Falta por entrar**, después: «dinero de citas» (S-82: manda su versión de `apartados.ts` y `layaway.ts`; luego se repiten tie0-soltar, tie0-recoger, lay4r y apt4q) y «cierre de Belleza».
 **Comprobado aquí:** tipos, semgrep, redefiniciones y todos los guardianes (salvo los dos repartos); más de 130 pruebas de lo tocado en base recién sembrada, y los «al revés» de lo que cambió en la unión.
 **Sin correr aquí:** la batería completa, los 9 dispositivos, el contrato con Stripe (no se pudo bajar `stripe-mock`) y `registro-nginx.test.sh` (no hay nginx). Los corre la completa.
-**Los textos para REVISION y LAUNCH** están en `docs/diseno/plan/paquete-6b-pendientes.md`: los pega Integración.
+**Los textos para REVISION y LAUNCH** ya están pegados en `docs/REVISION.md` y `docs/LAUNCH-CHECKLIST.md` (25 dic).

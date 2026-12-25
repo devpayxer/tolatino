@@ -18,6 +18,18 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (mejora, 24 dic) En pedidos, el cuadro de cancelar con una disputa abierta dice «Le devolvemos todo» y luego no deja: que lo diga antes.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (25 dic) Un cobro que Stripe da por hecho y que no llegó a tener fila en `payments` deja trabada la clave de ese intento: hay que poder repetirlo.
+- [ ] **→ 9b** · (condición para encender Noche) Noche: la ficha esconde una mesa con depósito donde el depósito está cerrado, aunque el motor la deja reservar sin él.
+- [ ] **→ 9b** · (25 dic) La retención que espera la verificación del banco no se suelta al momento si la forma de cobro se cierra a la mitad: la suelta el barrido.
+- [ ] **→ 9b** · (condición para encender Fiestas) Fiestas: si el depósito se abre con la reserva ya en pantalla, hay que recargarla para elegir tarjeta.
+- [ ] **→ 9b** · (25 dic) El estado de la dirección en los datos para buscadores (`n/[id]/page.tsx`) sale siempre como Pensilvania.
+- [ ] **→ 9b** · (25 dic) Hay dos mecanismos de aviso neutro (S-36 y S-97): juntarlos en uno.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: si se cancela (o no se llega a) la primera sesión de un paquete, la que sigue pasa a ser la primera y dice el precio, pero su total guardado se queda en $0. Nada se cobra en la app; solo afecta a los totales del panel.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: la pantalla cuenta la sesión de un paquete desde hoy y el servidor desde la hora elegida: a punto de cumplirse los 180 días, la pantalla puede decir «sesión 3» y guardarse un paquete nuevo. El precio de arriba sí es el correcto.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: una sesión 2 o posterior cancelada enseña en el panel el precio del paquete, aunque su total es $0.
+- [ ] **→ 9b** · (25 dic) Las licencias que abren un viaje se miran sin el alcance de la regla (de la persona o del negocio).
+- [ ] **→ 9b** · (condición para encender Doctores) Por decidir (fundador): «Suspender por licencia o seguridad» de Doctores no congela los pagos del consultorio.
 - [ ] **→ 9b** · (diseño, 24 dic) Entrar, en computadora: el botón de abajo ocupa todo el ancho de la ventana (1328 px) y la columna es angosta.
 - [ ] **→ 9b** · (pruebas, 24 dic) 48 pruebas tocan dos botones seguidos: repasar que ninguna caiga en el rebote de 600 ms del panel, como le pasó a `fe-respuestas`.
 

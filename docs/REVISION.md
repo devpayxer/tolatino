@@ -7,6 +7,13 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Paquete 6b: lo de País, la nocturna de Productos y el cierre de Comida (sin servir todavía)
+- **Comida, cierre (COM-27 a COM-36).** El restaurante recibe un aviso cuando el cliente cancela su mesa o dice «No, gracias» a la otra hora. En «En cocina» se ven los platos, la nota y la alergia aceptada, sin abrir cada pedido. La comisión se resta una sola vez y lo que se soltó sin cobrar no lleva. En el alta, «Lo que sigue» habla de platos o de productos, no de servicios. **Qué mirar:** panel de un restaurante › En cocina, con un pedido que lleve nota.
+- **Tiendas, TIE-0 (S4, S8, D4 y lo agotado).** La tienda o el equipo pueden soltar un apartado ya confirmado, con motivo: al cliente le vuelve todo, sin cargo, y lo que pagó en la tienda se lo devuelve la tienda. Lo pagado que nadie recoge avisa el día y a los 3 días; pasado el plazo de la tienda (30 días de fábrica) entra en la cola del equipo, y nada se cancela solo. Lo agotado se dice en Guardados, en la barra y en «Tu apartado». Comparado con Shopify y Target (soltar), y Best Buy y Walmart (recoger). Tiendas sigue apagada.
+- **Doctores, Iglesias, Noche, Profesionales, Transporte y Bienes Raíces:** lo que hizo cada carril está en su relevo (`docs/diseno/plan/`). Doctores sigue apagada.
+- **Seguridad · S-140.** Hecho. Lo escribió un modelo y lo leyó otro. Guardián condicionEntreParentesis con su al revés.
+- **Integración · pruebas que fallaban por la hora o el día, no por la app.** `prd2b-ui` y `prd2b-entrega`, de 12 a 1 de la mañana; `plan-visita-repuesta`, recién pasada la medianoche; `cobros-para-todos`, los viernes: elegía el domingo, que la barbería cierra. Y `axe23d` no llegaba a crear el aviso sin leer que tenía que mirar.
+
 ## 25 dic · Paquete A3: Comida, Servicios y un arreglo del panel en el teléfono (sin servir todavía)
 - **S-133 · servicios** · migración 1373, revisada. Guardián depositoDelBanco con su al revés. Ayuda en tu-cita.md, ES/EN.
 - **HGR-52 · la lista de Servicios del panel en el teléfono.** Cuando una fila lleva a la derecha dos cosas o más (etiqueta, precio, cantidad, interruptor) y no caben, bajan juntas a otro renglón; el nombre ya no sale a una letra por línea. **Qué mirar:** panel › Servicios en el teléfono, en un negocio recién dado de alta.
