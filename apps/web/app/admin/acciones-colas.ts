@@ -26,7 +26,7 @@ import { usd as dolares } from "@/lib/dinero-comun";
 import { centavosDeTexto, esCeroTexto, MONTO_MAL } from "@/lib/dinero-comun";
 import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
-import { COBROS_TX } from "@/lib/devolver-equipo";
+import { COBROS_TX, DE_ESTE_CASO } from "@/lib/devolver-equipo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 import { EN_DISPUTA } from "@/lib/cobro-queda";
@@ -956,7 +956,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     // 24 dic · En una cita, una parte por cobro (`sop-q<caso>-p<cobro>`); en lo demás, la llave del caso. Una fallida soltó la suya y no cuenta.
     const L = (await c.query<{ id: string; st: string; amt: number; mano: boolean; falla: boolean; antes: boolean }>(`select r.id::text, r.status as st, r.amount_cents as amt, r.manual_at is not null as mano, r.status = 'failed' as falla, r.idem_key = $1::text as antes from refunds r join payments p on p.id = r.payment_id
-      where p.operation_id = $2::bigint and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) order by r.id`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
+      where ${DE_ESTE_CASO('$2::bigint')} and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) order by r.id`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
     const ya = vivas.length ? { ids: vivas.map((x) => x.id), pend: vivas.filter((x) => x.st === "pending" && !x.mano).map((x) => x.id), amt: vivas.reduce((n, x) => n + x.amt, 0) } : null;
     // Si Stripe rechazó una parte, el mismo caso puede terminar lo que faltó (lo hecho cuenta: no se repite); si no, solo con lo que ya salió.
     // Seguridad · S-124 · Lo que salió con la llave del caso sin su cobro (la app de antes) no se completa desde aquí: lo mira el equipo de dinero (0774).
@@ -1006,7 +1006,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // puerta que la Ayuda del negocio, que toma los cobros).
     const razon = await enAuditoria(c);
     if (q.k === "appointment") {
-      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem },
+      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem, mas: mes?.que === "cobrado" && mes.equipo > 0 ? mes.pago : null /* S-111 · el cobro del mes cuelga del plan */ },
         (c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}`, desde: "Colas › Ayuda" }, reason: razon }));
       if (!d.ok) throw new NoCabeSop(E2(d.msg.es, d.msg.en)); // si una parte no cabe, no queda ninguna
       return { rf: [...(ya?.ids ?? []), ...d.ids.filter((x) => !ya?.ids.includes(x))], pend: d.ids };

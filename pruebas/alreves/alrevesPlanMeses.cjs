@@ -8,6 +8,10 @@ const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const QC = 'apps/web/lib/plan-cola.ts', QA = 'apps/web/app/admin/acciones-colas.ts', QS = 'apps/web/lib/plan-convertir.ts', QV = 'apps/web/app/admin/PlanesConvertir.tsx', QT = 'apps/web/lib/colas.ts', S6 = 'packages/db/migrations/1276_plan_meses_cola.sql';
 const casos = [
+  [COL, ', mas: mes?.que === "cobrado" && mes.equipo > 0 ? mes.pago : null', '', 'la ayuda devuelve sin tomar el cobro del mes'],
+  [COL, "where ${DE_ESTE_CASO('$2::bigint')} and", 'where p.operation_id = $2::bigint and', 'no ve lo que ya devolvió'],
+  ['apps/web/lib/devolver-equipo.ts', 'where ${DE_ESTE_CASO("o.id")} and', 'where p.operation_id = o.id and', 'no ve lo que ya devolvió'],
+  [B, "jsonb_build_object('otroDia', true", "jsonb_build_object('pasada', true", 'usa la marca de la que pasó a otra persona'],
   [S, 'constraint plan_months_un_mes unique (plan_id, month)', 'constraint plan_months_un_mes unique (id, month)', 'perdió una llave'],
   [S, "create unique index if not exists plan_months_un_pago_un_mes", "create index if not exists plan_months_un_pago_un_mes", 'perdió una llave'],
   [S, "check (state not in ('paid', 'refunded') or payment_id is not null)", "check (state not in ('refunded') or payment_id is not null)", 'perdió una llave'],

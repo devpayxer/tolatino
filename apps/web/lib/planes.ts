@@ -203,7 +203,7 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
   // La que el cliente marcó «No llegó», o la que canceló el negocio, tampoco se vuelve a crear ese día: ya tiene la suya de repuesto (reponerVisita).
   // Y una de repuesto que la persona movió al día de la que toca no se la come: la que toca se crea igual.
   if ((await c.query(`select 1 from operations where kind = 'appointment' and details->>'plan' = $1 and (scheduled_at at time zone $3)::date = $2::date and (status <> 'cancelled' or cancel_reason in ${REPONEN_SQL})
-      and ($4 or not (details ? 'repone' or details ? 'pasada'))`, [numero, fecha, p.tz, !!repone])).rowCount) return null;
+      and ($4 or not (details ? 'repone' or details ? 'otroDia'))`, [numero, fecha, p.tz, !!repone])).rowCount) return null;
   const mem = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and kind = 'owner' and status = 'active' limit 1`, [p.biz])).rows[0]?.id ?? null;
   const pl = p.plan as { svc: Bi; svcId: string; casa: { dir: string; tenure: string } };
   const cita = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
@@ -246,7 +246,7 @@ async function enRevisionPorVenir(c: PoolClient, plan: string): Promise<string[]
    cualquiera. El mes de un cobro va desde su día hasta el siguiente día de cobro del plan (mesSiguiente). En la transacción de quien quita; los pagos se leen declarando quién pide. */
 async function repuestasPagadas(c: PoolClient, plan: string): Promise<string[]> {
   const curso = "coalesce(status_detail, '') <> '' and exists (select 1 from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id where o.number = $1)"; // con filas, la que ya va en camino tampoco: se da y se cobra
-  const L = (await c.query<{ num: string; de: string | null; curso: boolean }>(`select number as num, case when details ? 'repone' or details ? 'pasada' then details->>'reponeDe' end as de, ${curso} as curso from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed') and scheduled_at > now()`, [plan])).rows, S: string[] = [];
+  const L = (await c.query<{ num: string; de: string | null; curso: boolean }>(`select number as num, case when details ? 'repone' or details ? 'otroDia' then details->>'reponeDe' end as de, ${curso} as curso from operations where kind = 'appointment' and details->>'plan' = $1 and status in ('pending', 'confirmed') and scheduled_at > now()`, [plan])).rows, S: string[] = [];
   let pagado: ((dia: string) => boolean) | null = null;
   for (const v of L) if (v.curso || (await enRevision(c, v.num)) || await pagadaSegun(c, v.num, async () => v.de !== null && (pagado ??= await mesPagado(c, plan))(v.de))) S.push(v.num);
   return S;
