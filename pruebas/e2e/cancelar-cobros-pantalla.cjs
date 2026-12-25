@@ -20,9 +20,10 @@ const NOTA = [/Aquí hay dinero que devolver\. Pídele al dueño o a quien tiene
     };
     const sin = await pag(empleado, 'es', 390), sinEn = await pag(empleado, 'en', 1280), con = await pag(cobra, 'es', 390);
     const ver = async (p, m, i) => {
-      await p.goto(`${ENT.B}/panel/${m.B}/${m.ruta}`, { waitUntil: 'networkidle' });
+      await p.goto(`${ENT.B}/panel/${m.B}/${m.ruta}`); // sin «networkidle»: el panel deja abierto su canal en vivo y la red nunca queda quieta
       if (m.grupo) await p.getByText(i ? /1 enrolled/ : /1 inscrito /).filter({ visible: true }).first().click();
       const vis = (l) => l.filter({ visible: true }).count();
+      await p.getByText(NOTA[i]).or(p.getByRole('button', { name: m.boton[i] })).filter({ visible: true }).first().waitFor();
       return { nota: await vis(p.getByText(NOTA[i])), boton: await vis(p.getByRole('button', { name: m.boton[i] })), ancho: await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) };
     };
     let n = 0;
