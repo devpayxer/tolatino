@@ -97,7 +97,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     r = await AV.smsRespaldo(otra.id); ok(r === 'apagado', 'el SMS de respaldo tampoco', r);
     r = await manda('biz_req'); ok(r === 'beto,duena,todo', 'y los nuevos ya no le llegan', r);
     // 25 dic · Quien SALE del negocio (lo quitan, o se va): ni la lista, ni el contador, ni el enlace directo le enseñan nada de ese negocio, tampoco lo que ya le había llegado.
-    const RUTA = P.accion('app/(cascara)/app/aviso/[id]/route'), suyos = async (uid) => (await db.query(`select id::text, href from notifications where user_id = $1 and member_id is not null and href like $2 order by id`, [uid, `/panel/${N}%`])).rows;
+    const RUTA = P.accion('app/(cascara)/app/aviso/[id]/route'), suyos = async (uid) => (await db.query(`select id::text, href from notifications where user_id = $1 and member_id is not null and href like $2 order by notifications.id`, [uid, `/panel/${N}%`])).rows;
     const mira = async (uid) => { const S = await suyos(uid); await db.query(`update notifications set read_at = null, seen_at = null, opened_at = null where user_id = $1`, [uid]); await P.sesion(uid); let abre = 0, lleva = 0;
       for (const a of S) { if ((await AV.abrirAviso(uid, a.id)) !== null) abre++; const z = await RUTA.GET(new Request(`http://localhost/app/aviso/${a.id}?v=push`), { params: Promise.resolve({ id: a.id }) }); if ((z.headers.get('location') ?? '').includes('/panel/')) lleva++; }
       await db.query(`update notifications set read_at = null, seen_at = null where user_id = $1`, [uid]);
