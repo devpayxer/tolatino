@@ -31,6 +31,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Pasaron más de 7 días | «La ayuda con una cita se pide hasta 7 días después.» |
 | Cita cancelada o vencida, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
 | Marcaron que no llegaste | Durante 24 horas, **Sí fui** (ver `tu-cita.md`). Después, con o sin depósito, puedes pedir ayuda y contar qué pasó. |
+| Avisaste que no estarías en casa y dicen que no pudieron entrar | Tu depósito vuelve a tu tarjeta, pidas ayuda o no. Durante 24 horas, **No fue así** pasa el caso al equipo de To'Latino. |
 | Cita cancelada sin depósito | No hay ayuda (no hubo cita ni cobro): Mensaje o Llamar. |
 | El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre; si el banco ya te lo devolvió, no vuelve otra vez. |
 | Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
@@ -41,6 +42,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Más de 5 solicitudes en 24 horas (To’Latino puede ajustar ese número; un reporte de seguridad nunca se frena) | «Abriste muchas solicitudes hoy. Prueba mañana.» |
 | El negocio acepta una devolución sin depósito pagado | Se arregla en el local; la persona lo ve así. |
 | El negocio propone más que el depósito | No deja: «A su tarjeta puedes devolver hasta $X (el depósito)». |
+| Es una visita de un plan del Hogar que ya se dio | No hay depósito: lo que puede volver es lo cobrado en la app por el mes de esa visita, menos lo ya devuelto. El negocio lo ve antes de aceptar, y el equipo, en Colas. Los casos están en «Planes del hogar». |
 | Responde alguien del equipo sin permiso de Cobros y hay que devolver | «Solo el dueño puede devolver dinero.» |
 | El negocio está cerrado cuando pides ayuda | Su plazo son 24 horas y, si en ese tiempo no abrió al menos 4, sigue hasta que las tenga abiertas, con un máximo de 7 días. La solicitud dice hasta cuándo. Si cambia su horario después, el plazo no se mueve. |
 | Pasa el plazo del negocio sin respuesta | Pasa a To'Latino (cola Ayuda con pedidos y citas) y la persona lo ve. |
@@ -54,10 +56,17 @@ Si el trabajo que te hicieron tiene garantía, puedes reclamarla desde **Ayuda c
 - Si una solicitud de esa cita ya se cerró, la puedes reclamar otra vez mientras la garantía siga viva. Con una abierta, o con tu visita sin cargo pendiente, no.
 - El negocio ve que el caso es por garantía, con lo que cubre, y tiene el mismo plazo de siempre; si no se arreglan, To'Latino lo revisa.
 - Al vencer dice «La garantía venció el …».
+
+### La visita sin cargo de un plan del hogar
+Si la visita era de tu plan, se hizo y quedó mal, pide **que vuelva sin cargo**. Al aceptar el negocio, la app pone la visita: una semana después a la misma hora o, si ese día no se puede, la semana siguiente. No tienes que elegir nada.
+- En tu solicitud ves la fecha y **«Ver tu visita sin cargo»**. Desde esa visita cambias el día, sin costo.
+- Si no se pudo poner, o el negocio la canceló, sale **«Reservar la visita sin cargo»**: la app la pone y te dice la fecha. Es una sola por solicitud.
+- El plan no cambia: ni el mes, ni la próxima visita, ni el próximo cobro. Funciona igual con el plan en pausa o cancelado.
+- **Para el negocio:** al aceptar ves la fecha en la respuesta y la visita queda en tu agenda, en $0. Si no se pudo poner la fecha, te lo decimos y la persona puede ponerla después.
 - ¿Cómo se cuenta? Desde el día en que se terminó el trabajo, los meses que daba el negocio al reservar (en Auto, los del taller). Un mes desde el 31 de enero termina el 28 de febrero. En Auto, las millas las revisa el taller.
 
 ## Preguntas frecuentes
-**¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app. Lo que pagaste en
+**¿Me devuelven todo lo que pagué?** A la tarjeta vuelve, como mucho, el depósito que pagaste en la app (en una visita de un plan, lo cobrado por ese mes). Lo que pagaste en
 el local te lo devuelve el negocio en el local.
 **¿Cuándo llega el dinero?** De 3 a 5 días hábiles a tu tarjeta. Te avisamos en Avisos.
 **¿Quién ve mis fotos?** El negocio de esa cita y To'Latino.
@@ -93,6 +102,7 @@ con la cita.
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
 | Appointment canceled or expired, with a deposit | You can only ask about the deposit or something else. |
 | You were marked as a no-show | For 24 hours, **I was there** (see `tu-cita.md`). After that, with or without a deposit, you can ask for help and say what happened. |
+| You said you would be out of the house and they say they could not get in | Your deposit goes back to your card, whether you ask for help or not. For 24 hours, **That is not right** sends the case to the To'Latino team. |
 | Appointment canceled with no deposit | No help (there was no appointment or charge): Message or Call. |
 | The business did not reply, could not take it, or the new time was not accepted | Nothing to ask for: a hold is released and, if it had already been charged, it goes back in full to the same card. One notice tells each side what happened with the money. With a dispute open at the bank, it waits until it closes. |
 | Auto and Home: the appointment is under way (they are on the way, at your home, or your car is at the shop) | You can ask for help. No money is refunded yet: if the business (or To'Latino) accepts a reduction, it is **agreed** and applied by itself when the appointment closes. You are charged less and, if you already paid more than the reduced total, the difference goes back to your card. |
@@ -102,6 +112,7 @@ con la cita.
 | More than 5 requests in 24 hours (To’Latino can adjust that number; a safety report is never blocked) | «You opened many requests today. Try tomorrow.» |
 | The business accepts a refund with no deposit paid | It is settled at the business; the client sees it that way. |
 | The business proposes more than the deposit | It will not let it: «You can refund up to $X (the deposit) to their card». |
+| It is a visit of a home plan that already happened | There is no deposit: what can go back is what was charged in the app for the month of that visit, minus what was already refunded. The business sees it before accepting, and the team sees it in Queues. The cases are in “Home plans”. |
 | Someone on the team without Charges permission replies and a refund is needed | «Only the owner can refund money.» |
 | The business is closed when you ask for help | It has 24 hours and, if it was not open for at least 4 of them, the time runs until it has been, up to 7 days. The request says until when. If it changes its hours later, the deadline does not move. |
 | The business's deadline passes with no reply | It goes to To'Latino (Order and appointment help queue) and the client sees it. |
@@ -115,10 +126,17 @@ If your job came with a warranty, you can claim it from **Appointment help** (or
 - If a request for that booking was already closed, you can claim again while the warranty is alive. Not with an open one, or with your free visit still pending.
 - The business sees the case is under warranty, with what it covers, and has the usual time to reply; if you cannot settle it, To'Latino reviews it.
 - Once over it says “The warranty ended on …”.
+
+### The free visit of a home plan
+If the visit was part of your plan, it was done and it went wrong, ask them **to come back at no charge**. When the business agrees, the app sets the visit: one week later at the same time or, if that day does not work, the week after. You do not have to pick anything.
+- Your request shows the date and **“See your free visit”**. From that visit you change the day, at no cost.
+- If it could not be set, or the business cancelled it, you see **“Book the free visit”**: the app sets it and tells you the date. It is one per request.
+- The plan does not change: not the month, the next visit or the next charge. It works the same with the plan paused or cancelled.
+- **For the business:** when you accept, the reply shows the date and the visit is added to your schedule at $0. If the date could not be set, we tell you and the person can set it later.
 - How is it counted? From the day the job was finished, the months the business offered when you booked (for Auto, the shop's). One month from January 31 ends on February 28. For Auto, the shop checks the mileage.
 
 ### FAQ
-**Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card. What you paid at the business, the business refunds at
+**Do I get back everything I paid?** At most, the deposit you paid in the app goes back to the card (on a plan visit, what was charged for that month). What you paid at the business, the business refunds at
 the business.
 **When does the money arrive?** 3 to 5 business days to your card. We notify you in Notices.
 **Who sees my photos?** The business of that appointment and To'Latino.

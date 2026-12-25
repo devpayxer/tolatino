@@ -2,6 +2,7 @@
 //   (1) la regla vive en lib/modelo-precios.ts: el precio de una silla solo cuenta con sillas rentadas;
 //   (2) quien lee staff_services.price_cents está en la lista y pasa por la regla (precioDe o cadaSilla); un archivo nuevo que lo lea sin ella falla;
 //   (3) cambiar de modelo compara antes lo que el panel enseñó; guardar un servicio con empleados no borra ni pisa el precio de cada silla.
+//   (4) 25 dic · Hogar y Autos no tienen sillas: la dirección de Sillas abría allí las reglas de Belleza con valores de fábrica y guardar pisaba las suyas. La pantalla abre sus Citas y el servidor no guarda las otras.
 // Al revés: pruebas/alreves/alrevesPrecioSegunModelo.cjs. Lo que pasa de verdad: pruebas/e2e/modelo-precios.cjs.
 export const NOMBRE = "precioSegunModelo";
 const M = "apps/web/lib/modelo-precios.ts", A = "apps/web/app/panel/acciones-servicios.ts";
@@ -24,5 +25,12 @@ export function precioSegunModelo({ falla, sinComent, archivos }) {
   if (!/on conflict \(member_id, item_id\) do update set price_cents = case when \$4::boolean then excluded\.price_cents else staff_services\.price_cents end/.test(a) || !/gratis \|\| \(sillas2 && v != null\)/.test(a)) falla(G, A, 0, "guardar un servicio con empleados pisa el precio de cada silla");
   if ([...a.matchAll(/delete from staff_services[^`]*/g)].some((x) => !/and not \(member_id = any\(/.test(x[0]))) falla(G, A, 0, "guardar un servicio borra el precio guardado de cada silla");
   if (!/if \(pagada && \(o\.det\?\.cuenta \?\? \(de === "renter" \? "silla" : "negocio"\)\) === "silla"\) return nadie\(/.test(sinComent("apps/web/lib/citas-negocio.ts"))) falla(G, "apps/web/lib/citas-negocio.ts", 0, "una cita cuyo depósito quedó en la cuenta de una silla se pasa a otra persona al cambiar de forma de trabajar");
+  for (const f of ["modeloGuardar", "citasGuardar", "sillaGuardar"]) {
+    const d = a.indexOf(`export async function ${f}(`), c = d < 0 ? "" : a.slice(d, a.indexOf("\n}\n", d));
+    const puerta = f === "modeloGuardar" ? 'if (rubroDe(a.negocio.category_id) && model !== "emp") return OTRAS_REGLAS;' : "if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;";
+    if (!(c.split("async (c, a) => {")[1] ?? "").trimStart().startsWith(puerta)) falla(G, A, 0, `${f} guarda reglas de Belleza encima de las de un negocio de Hogar o Autos`);
+  }
+  const P = "apps/web/app/panel/Panel.tsx";
+  if (!sinComent(P).includes('(c.ruta.sub === "citas" || (c.ruta.sub === "sillas" && c.ofi))) return c.ofi ? citasOficioBloques(c)')) falla(G, P, 0, "la dirección de Sillas de un negocio de Hogar o Autos no abre sus propias Citas");
   if (!/p\.model !== modelo\) return no\(/.test(a)) falla(G, A, 0, "un editor abierto con otra forma de trabajar guarda sus precios");
 }

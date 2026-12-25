@@ -18,8 +18,8 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
 - **Cómo trabaja tu negocio:** con **empleados** (precio del local), **a comisión** (precio del local; el % queda anotado y el pago lo haces tú) o
   **rentan silla** (cada persona tiene su precio, su depósito y su confirmación; la renta la arreglan entre ustedes: To'Latino no la cobra). Si rentan silla, el editor pide el
   precio de cada silla; vacío = esa silla no lo hace.
-- **Citas (reglas):** confirmar al instante o revisar cada solicitud, cuánto tardas en contestar (15 min, 30 min, 1 h,
-  3 h), depósito ($0, $5, $10, $20, $50), hasta cuándo se cancela gratis (2, 4, 24 o 72 h antes), tolerancia de
+- **Citas (reglas):** confirmar al instante o revisar cada solicitud, cuánto sueles tardar en contestar (15 min, 30 min, 1 h,
+  3 h; es lo que ve el cliente en tu página y no vence nada: el límite es el «Plazo para contestar una cita»), depósito ($0, $5, $10, $20, $50), hasta cuándo se cancela gratis (2, 4, 24 o 72 h antes), tolerancia de
   llegada, si el cliente elige con quién y **cuándo termina la última cita**: al cerrar, o 15 min, 30 min o 1 h antes
   (tu página no ofrece horas que terminen después; sirve para recoger y cerrar a tiempo).
 - **Sillas:** con sillas rentadas, cada silla tiene sus reglas y las ajustas tú (al instante o no, cuánto tarda, depósito) y si recibe
@@ -105,7 +105,7 @@ belleza). Versión: 24 dic 2026. Audiencia: negocio. Tema: panel._
   In beauty, if the client adds priced **Extras** to a free service, your deposit may be requested, and it never exceeds what those extras add up to.
 - **How your business works:** with **employees** (the business's price), **on commission** (the business's price; the % is on record and you make the payment) or **chair rental** (each
   chair has its own price, deposit and approval; you settle the rent between yourselves: To'Latino does not collect it). If chairs are rented, the editor asks for each chair's price; empty = that chair does not do it.
-- **Appointments (rules):** confirm instantly or review each request, how long you take to reply (15 min, 30 min, 1 h, 3 h), deposit ($0, $5, $10, $20, $50),
+- **Appointments (rules):** confirm instantly or review each request, how long you usually take to reply (15 min, 30 min, 1 h, 3 h; it is what the client sees on your page and nothing expires from it: the limit is “Time to reply to a booking”), deposit ($0, $5, $10, $20, $50),
   until when you can cancel for free (2, 4, 24 or 72 h before), arrival grace period, whether the client chooses who with and **when the last appointment ends**:
   at closing, or 15 min, 30 min or 1 h before (your page does not offer times that end later; it helps you tidy up and close on time).
 - **Chairs:** with rented chairs, each chair has its own rules, set by you (instant or not, how long they take, deposit) and whether they receive online appointments.

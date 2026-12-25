@@ -26,11 +26,13 @@ import { usd as dolares } from "@/lib/dinero-comun";
 import { centavosDeTexto, esCeroTexto, leerDinero, MONTO_MAL, usd } from "@/lib/dinero-comun";
 import { NO_EXISTE } from "@/lib/fecha-real";
 import { acordarRebaja } from "@/lib/ayuda-acuerdo";
-import { COBROS_TX } from "@/lib/devolver-equipo";
+import { COBROS_TX, DE_ESTE_CASO } from "@/lib/devolver-equipo";
 import { etapaConCandado } from "@/lib/ayuda-etapa";
 import { cancelarNoAtendida, devolverNoAtendida } from "@/lib/citas-no-atendida";
 import { EN_DISPUTA, TOPE_COBRO_SQL } from "@/lib/cobro-queda";
 import { DE_PLAN_SQL } from "@/lib/ayuda-cita";
+import { DADA_DE_PLAN_SQL, tomarPagoDeVisita } from "@/lib/ayuda-plan";
+import { hayDelMes, porQueNo } from "@/lib/ayuda-plan-txt";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; otra?: true /* no salió nada: la hoja pide otra llave (SOP-1) */; segunda?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
@@ -970,7 +972,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     ampliada = t.ampliada;
     // 24 dic · En una cita, una parte por cobro (`sop-q<caso>-p<cobro>`); en lo demás, la llave del caso. Una fallida soltó la suya y no cuenta.
     const L = (await c.query<{ id: string; st: string; amt: number; mano: boolean; falla: boolean; antes: boolean }>(`select r.id::text, r.status as st, r.amount_cents as amt, r.manual_at is not null as mano, r.status = 'failed' as falla, r.idem_key = $1::text as antes from refunds r join payments p on p.id = r.payment_id
-      where p.operation_id = $2::bigint and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) order by r.id`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
+      where ${DE_ESTE_CASO('$2::bigint')} and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) order by r.id`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
     const ya = vivas.length ? { ids: vivas.map((x) => x.id), pend: vivas.filter((x) => x.st === "pending" && !x.mano).map((x) => x.id), amt: vivas.reduce((n, x) => n + x.amt, 0) } : null;
     // Si Stripe rechazó una parte, el mismo caso puede terminar lo que faltó (lo hecho cuenta: no se repite); si no, solo con lo que ya salió.
     // Seguridad · S-124 · Lo que salió con la llave del caso sin su cobro (la app de antes) no se completa desde aquí: lo mira el equipo de dinero (0774).
@@ -1028,8 +1030,12 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     }
     if (etapa !== "fuera") return E2("La cita sigue abierta: el dinero se ve cuando termine. Resuélvelo con un mensaje o espera a que cierre.", "The booking is still open: money is handled when it ends. Resolve it with a message or wait until it closes.");
     // Un pedido del mercado con dos cobros: sale del que alcanza (el más nuevo); si ninguno alcanza, se mira el que más tiene: así el «hasta» es el de la ficha (admin-colas › pago).
-    const p = (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded')
+    // S-111 · La visita de un plan que sí se dio: vuelve lo cobrado por su mes, con todo tomado; en disputa o con otra devolución en camino, no.
+    const mes = await tomarPagoDeVisita(c, q.biz, q.op, q.hid);
+    if (mes?.que === "cobrado" && (mes.no === "disputa" || mes.no === "camino")) { const t = porQueNo(mes)!; return E2(t.es, t.en); }
+    const p = mes?.que === "cobrado" && mes.equipo > 0 ? { pid: mes.pago } : (await c.query<{ pid: string }>(`select p.id::text as pid from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.status in ('captured', 'partially_refunded')
       order by (o.kind = 'market_order' and ${TOPE_COBRO_SQL} >= $2::int) desc, case when o.kind = 'market_order' and ${TOPE_COBRO_SQL} < $2::int then ${TOPE_COBRO_SQL} end desc nulls last, p.id desc limit 1`, [q.op, cents])).rows[0];
+    if (!p && mes) { const t = hayDelMes(mes, "equipo"); return E2(t.es, t.en); }
     // A-1 · En camino y con el pago solo retenido: no hay cobro que devolver; la salida es cerrarlo como no entregado, y la retención se suelta.
     if (!p) return (await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and o.status = 'confirmed' and o.stage = 'on_the_way' and p.status = 'held' limit 1`, [q.op])).rowCount
       ? E2("El pago de este pedido está solo retenido y sigue en camino: no hay nada cobrado que devolver. Lo cierra el negocio con «No se pudo entregar» › «No pudimos llevarlo», y la retención se suelta.", "This order's payment is only on hold and it is still on its way: there is no charge to refund. The business closes it with “Could not deliver” › “We could not deliver it”, and the hold is released.")
@@ -1038,7 +1044,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // puerta que la Ayuda del negocio, que toma los cobros).
     const razon = await enAuditoria(c);
     if (q.k === "appointment") {
-      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem },
+      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem, mas: mes?.que === "cobrado" ? mes.pago : null /* S-111 · el cobro del mes cuelga del plan */ },
         (c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}`, desde: "Colas › Ayuda" }, reason: razon }));
       if (!d.ok) throw new NoCabeSop(E2(d.msg.es, d.msg.en)); // si una parte no cabe, no queda ninguna
       return { rf: [...(ya?.ids ?? []), ...d.ids.filter((x) => !ya?.ids.includes(x))], pend: d.ids };
@@ -1153,9 +1159,9 @@ export async function reponerSop(id: string, mensaje: string, visto: string | nu
     await ponerAcceso(c, { equipo: s.id }); // toma los cobros de la operación (S-02)
     // 24 dic (S-88) · El candado de las citas primero, como quien cierra una visita: el equipo y el negocio (o la persona) a la vez pasan de uno en uno.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from queue_items where id = $1::bigint and business_id is not null`, [id]);
-    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string; op: string; plan: boolean }>(
-      `select q.subject_id, q.business_id, q.city_id, o.number as num, o.id::text as op, ${DE_PLAN_SQL} as plan, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
-        where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and (o.kind = 'order' or ${DE_PLAN_SQL}) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
+    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string; op: string; plan: boolean; dada: boolean }>(
+      `select q.subject_id, q.business_id, q.city_id, o.number as num, o.id::text as op, ${DE_PLAN_SQL} as plan, ${DADA_DE_PLAN_SQL} as dada, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+        where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and (o.kind = 'order' or ${DE_PLAN_SQL} or ${DADA_DE_PLAN_SQL}) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no(E2("Este caso ya se decidió.", "This case has already been decided."));
     // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
@@ -1170,14 +1176,24 @@ export async function reponerSop(id: string, mensaje: string, visto: string | nu
     // 24 dic (S-88) · La visita de un plan que no se dio: nace la que la repone (una sola; planes › reponerVisita), con su fecha.
     const v = q.plan ? await (await import("@/lib/planes")).reponerVisita(c, q.op, "negocio") : null;
     if (v && !v.repone) throw new NoReponer(E2("No se pudo poner otra visita: el plan está en pausa o cancelado, o el negocio no recibe nada nuevo. Resuélvelo con un mensaje; si toca devolver el mes, hazlo desde Transacciones con el número del plan.", "Another visit could not be set: the plan is paused or cancelled, or the business is not taking anything new. Resolve it with a message; if the month should be refunded, do it from Transactions with the plan number."));
-    const x = v ? { ok: true as const, nuevo: v.repone! } : await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
-    if (!x.ok) throw new NoReponer(x.msg.es);
-    const h = await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
+    // HGR-3 · La que sí se dio: nace la visita de garantía, sin cargo y fuera del plan (una sola; garantia-plan).
+    // El «sí» del equipo se escribe antes (la visita solo nace con uno guardado): de aquí en adelante todo «no» se LANZA y se deshace.
+    const cerrar = () => c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now()
                               where id = $1::bigint and status in ('open', 'answered', 'escalated') returning number`, [q.subject_id, m, s.id]);
+    const G = q.dada ? await import("@/lib/garantia-plan") : null;
+    if (G) await G.candadosDeGarantia(c, q.op);
+    const antes = G ? await cerrar() : null;
+    if (antes && !antes.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
+    const g = G ? await G.ponerGarantiaDePlan(c, q.op, q.subject_id, true) : null;
+    if (q.dada && !g?.num) throw new NoReponer(E2("No se pudo poner la visita sin cargo: el negocio no recibe nada nuevo o no tiene día en las próximas semanas, o el cliente no pidió que volvieran. Resuélvelo con un mensaje.", "The free visit could not be set: the business is not taking anything new or has no day in the coming weeks, or the customer did not ask them to come back. Resolve it with a message."));
+    const x = v ? { ok: true as const, nuevo: v.repone! } : g ? { ok: true as const, nuevo: g.num! } : await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
+    if (!x.ok) throw new NoReponer(x.msg.es);
+    const h = antes ?? await cerrar();
     if (!h.rowCount) throw new NoReponer(E2("Esta solicitud ya se resolvió.", "This request has already been resolved."));
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where id = $1::bigint`, [id, m, s.id]);
-    await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: v ? x.nuevo : `#${x.nuevo}` }, reason: m });
+    await auditar(c, { actor: s.id, action: "soporte.reponer", targetKind: "business", targetId: q.business_id ?? "", city: q.city_id, before: { solicitud: (h.rows[0] as { number: string }).number, estado: "abierta" }, after: { estado: "resuelta", repuesto: v || g ? x.nuevo : `#${x.nuevo}` }, reason: m });
     if (v) return { ok: true as const, mensaje: E2(`Resuelta: la visita ${x.nuevo} la repone sin costo. El cliente ya sabe la fecha.`, `Resolved: visit ${x.nuevo} makes it up at no cost. The customer has the date.`), num: q.num, nuevo: x.nuevo, ayuda: q.subject_id, visita: v };
+    if (g) return { ok: true as const, mensaje: E2(`Resuelta: la visita sin cargo es la ${x.nuevo}. El cliente ya sabe la fecha.`, `Resolved: the free visit is ${x.nuevo}. The customer has the date.`), num: q.num, nuevo: x.nuevo, ayuda: q.subject_id, garantia: g };
     return { ok: true as const, mensaje: E2(`Resuelta: pedido #${x.nuevo} de $0, ya aceptado por el negocio. El cliente lo sabe.`, `Resolved: order #${x.nuevo} for $0, already accepted by the business. The customer knows.`), num: q.num, nuevo: x.nuevo, ayuda: q.subject_id };
   })).catch((e: unknown) => {
     if (e instanceof NoReponer) return no(e.message);
@@ -1191,6 +1207,13 @@ export async function reponerSop(id: string, mensaje: string, visto: string | nu
     await (await import("@/lib/planes")).avisarReposicion(r.num, r.visita, "otro").catch(() => undefined);
     const { diaLargo } = await import("@/lib/planes"), dia = diaLargo(r.visita.dia!);
     await avisarDecisionAlNegocio(id, r.ayuda, { decision: { es: `pusimos otra visita del plan sin costo, la ${r.nuevo}, el ${dia.es}`, en: `we set another plan visit at no cost, ${r.nuevo}, on ${dia.en}` } }).catch(() => undefined);
+    return { ok: true, mensaje: r.mensaje };
+  }
+  if ("garantia" in r && r.garantia) {
+    await (await import("@/lib/ayuda-cita")).avisarAyudaCita(r.num, "help_done").catch(() => undefined);
+    if (r.garantia.nueva) await (await import("@/lib/garantia-plan")).avisarGarantia(r.nuevo).catch(() => undefined);
+    const dia = (await import("@/lib/planes")).diaLargo(r.garantia.dia!);
+    await avisarDecisionAlNegocio(id, r.ayuda, { decision: { es: `pusimos una visita sin cargo, la ${r.nuevo}, el ${dia.es}`, en: `we set a free visit, ${r.nuevo}, on ${dia.en}` } }).catch(() => undefined);
     return { ok: true, mensaje: r.mensaje };
   }
   const { avisarAyuda, avisarRepuesto } = await import("@/lib/ayuda");
@@ -1366,6 +1389,54 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   if (!r.ok) return no(r.msg);
   listo();
   return { ok: true, mensaje: accion === "responder" ? E2("Respondida. El banco decide; te avisamos el resultado y al negocio también.", "Answered. The bank decides; we will tell you the result, and the business too.") : E2("Aceptada: el dinero vuelve al cliente.", "Accepted: the money goes back to the customer.") };
+}
+
+/* 24 dic (KG + JP, pieza 6a; dinero) · Un mes de un plan en revisión: se dio, no se dio o pasa al mes que viene (lib/plan-cola.ts). Los permisos de «Disputas con el banco»: colas:aprobar y,
+   por tocar dinero, tx:aprobar. visto: lo que la pantalla dijo que iba a pasar; si ya es otra cosa, no se decide. El mes, su dinero, el caso y la auditoría van en la misma transacción.
+   Guardián planUnMesUnPago; equipoNoActuaSobreSuPersona y equipoNoActuaSobreSuNegocio (abrir). */
+const PLAN_MES: Record<string, [string, string]> = { dio: ["plan.mes_dio", "la visita se dio"], no_dio: ["plan.mes_no_dio", "la visita no se dio"], mes: ["plan.mes_pasa", "lo pagado pasa al mes que viene"] };
+export async function decidirPlanMes(id: string, que: "dio" | "no_dio" | "mes", texto: string, visto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
+  const m = motivoOk(texto);
+  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
+  if (!Object.hasOwn(PLAN_MES, que) || typeof visto !== "string") return no(E2("Actualiza la pantalla.", "Refresh the screen."));
+  const PC = await import("@/lib/plan-cola"), cobros = await import("@/lib/cobros");
+  const vio = await tx(async (c) => { // sin candados todavía: de qué mes es y si es de su cola, de su ciudad y no suyo
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    const k = await partesDelCaso(c, s.id, q.id);
+    if (await esSuPersona(c, s.id, ...k.cuentas)) return E2(PC.ES_SUYO.es, PC.ES_SUYO.en);
+    return q;
+  });
+  if (typeof vio === "string") return no(vio);
+  if (vio.queue !== "plan" || vio.subject_kind !== "plan_month") return no(E2("Ese caso no es de esta cola.", "That case is not in this queue."));
+  let d: Awaited<ReturnType<typeof PC.decidirMes>>;
+  try {
+    d = await tx(async (c) => {
+      await ponerAcceso(c, { equipo: s.id });
+      let q: Fila | null = null;
+      const r = await PC.decidirMes(c, { fila: vio.subject_id, que, visto, quien: s.id }, async () => {
+        const x = await abrir(c, s, id);
+        if (typeof x === "string") throw new PC.NoSeDecide({ es: x, en: x });
+        q = x;
+      }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin", actorId: s.id, nadieMira: true, sinVisita: true }), m);
+      if ("no" in r) return r;
+      await cerrar(c, q!, s, que, m);
+      await auditar(c, { actor: s.id, action: PLAN_MES[que]![0], targetKind: "plan", targetId: r.m.numero, city: vio.city_id, before: { mes: r.m.mes.slice(0, 7), estado: r.m.estado, motivo: r.m.motivo },
+        after: { decision: PLAN_MES[que]![1], dinero: `${r.efecto} ${dolares(r.cents)}`, ...(r.a ? { pasa_a: r.a.slice(0, 7) } : {}) }, reason: m });
+      return r;
+    });
+  } catch (e) {
+    if (e instanceof PC.NoSeDecide) return no(E2(e.msg.es, e.msg.en));
+    throw e;
+  }
+  if ("no" in d) return no(E2(d.no.es, d.no.en));
+  const r = await PC.trasDecidir(d);
+  listo();
+  return { ok: true, mensaje: E2(r.es, r.en) };
 }
 
 /* 4ne · Noche (Mesas no respetadas / Sin identificación): pausar mesas y lista del local o cerrar como revisado. */

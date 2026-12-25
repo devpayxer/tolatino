@@ -76,11 +76,13 @@ const CAUSA = (f: string) => `coalesce(to_jsonb(${f})->>'hidden_cause' = 'seguri
 export const ARTICULO_PARADO = (i: string) => `(${i}.status = 'hidden' and ${CAUSA(i)})`;
 export const NEGOCIO_PARADO = (b: string) => `(${b}.status in ('hidden', 'suspended', 'closed') and ${CAUSA(b)})`;
 export const PLAN_SIN_SERVICIO = (id: string) => `exists (select 1 from plan_subscriptions zs join items zi on zi.id = zs.item_id join businesses zb on zb.id = zs.business_id where zs.id = ${id} and (${ARTICULO_PARADO("zi")} or ${NEGOCIO_PARADO("zb")}))`;
+/* KG · «Ya estaba pagada»: la fila de su mes (plan_mes_pagado) y, si ese mes no tiene, antes del próximo cobro. */
 export async function frenarPlan(subId: string, q: Q | null = null): Promise<FrenoPlan | null> {
   const c = q ?? db();
   const s = (await c.query<{ biz: string; uid: string; st: string; razon: string | null; visita: string | null }>(
     `select s.business_id as biz, s.user_id::text as uid, s.status as st, s.pause_reason as razon,
-            case when s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and s.next_visit_on >= (now() at time zone ci.timezone)::date then s.next_visit_on::text end as visita
+            case when coalesce(plan_mes_pagado(s.id, date_trunc('month', s.next_visit_on::timestamp)::date), s.charges_ok > 0 and s.next_visit_on < s.next_charge_on)
+                  and s.next_visit_on >= (now() at time zone ci.timezone)::date then s.next_visit_on::text end as visita
        from plan_subscriptions s join cities ci on ci.id = s.city_id where s.id = $1::bigint and s.status <> 'cancelled'`, [subId])).rows[0];
   if (!s) return null;
   // Primero la persona: si pidió borrar su cuenta, manda esa razón sobre cualquier otra pausa (la del negocio, la de un mes o la espera de la cuenta de cobro). Así el plan no

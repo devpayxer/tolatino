@@ -1,6 +1,7 @@
 "use client";
 /* 9w-12p1 · «Llamar al repartidor» en el seguimiento del pedido de comida o del mercado. El teléfono marca el número de To'Latino (nunca el del repartidor) y
    se enseña el PIN de ese intento por si To'Latino lo pide al marcar. Solo se dibuja si el servidor dijo que se puede llamar (llamar = true). */
+import { abrirTelefono } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useState, useTransition, type ComponentType } from "react";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,7 +20,7 @@ export function LlamarRepartidor({ numero, es }: { numero: string; es: boolean }
     if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
     if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); return; }
     setPin(r.pin);
-    window.location.href = `tel:${r.numero}`;
+    abrirTelefono(r.numero);
   });
   return (
     <div data-llamar-repartidor className="flex flex-col gap-1.5">

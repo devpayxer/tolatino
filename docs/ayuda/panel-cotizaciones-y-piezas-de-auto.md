@@ -26,7 +26,7 @@ respondes desde tu panel. **Nada se cobra en la app**: una pieza se recoge en tu
 - **Mandar un rango**: **DESDE · DÓLARES** y **HASTA · DÓLARES**, **LO QUE INCLUYE** (una cosa por línea), **LO QUE PUEDE CAMBIARLO** y **CUÁNTO TARDA** (opcional).
   Es un rango, no un precio final; el precio real va en el estimado, después de ver el vehículo.
 - **Hay que verlo**: la persona ve un rango amplio y puede reservar el diagnóstico en tu taller.
-- **No lo hacemos**: la persona ve otros negocios de la ciudad que sí lo hacen.
+- **No lo hacemos**: se lo decimos a la persona y, si otros negocios de la ciudad lo hacen, se los enseñamos.
 - **TU MENSAJE · OPCIONAL** (hasta 300 letras).
 
 **Responder una pieza.** Elige una:
