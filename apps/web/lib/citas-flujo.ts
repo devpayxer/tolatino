@@ -37,7 +37,7 @@ const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
-import { avisoAusente } from "./no-pude-entrar-texto";
+import { avisoAusente, depVuelve } from "./no-pude-entrar-texto";
 import { abrirEspera, deshacerNoLlego, dineroEspera } from "./cita-no-llego";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { sinPrecio } from "./oficios-texto";
@@ -517,15 +517,15 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (aus && !aus.ok) return aus;
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
-      const queda = seQueda(o);
+      const queda = seQueda(o), vuelve = depVuelve(rubro, !!aus?.ok); // S-134
       const que = aus?.ok ? { es: `No se pudo entrar: ${aus.motivo.es}`, en: `Could not get in: ${aus.motivo.en}` } : { es: "No había nadie", en: "Nobody home" };
-      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `${que.es} · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `${que.en} · ${money(queda)} deposit under review while they can reply` } : que);
+      await ev(c, o.id, "noshow", "member", actorId, queda ? vuelve ? { es: `${que.es} · el depósito de ${money(queda)} vuelve al cliente`, en: `${que.en} · the ${money(queda)} deposit goes back to the customer` } : { es: `${que.es} · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `${que.en} · ${money(queda)} deposit under review while they can reply` } : que);
       // 24 dic (S-88, decisión KA) · La visita de un plan ya está pagada: la primera del mes se repone y la siguiente cuenta como hecha (lib/planes.ts › reponerVisita).
       const P = typeof o.det?.plan === "string" ? await import("./planes") : null, rep = P ? await P.reponerVisita(c, o.id, "nadie") : null;
       if (P && rep) { despues = async () => { await P.avisarReposicion(numero, rep, "nadie"); }; return { ok: true }; } // sin depósito propio: reclama por la Ayuda del plan («Sí estaba en casa»)
       // S-104 · La misma espera que «No llegó»: puede contestar «Sí estuve» y hasta entonces el depósito no es de nadie.
       const hasta = await abrirEspera(c, o.id, o.detail);
-      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, "ausente"))); else { const v = { dinero: dineroEspera(hasta, queda, "casa") }; await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", v); } };
+      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, vuelve ? "vuelve" : "ausente"))); else { const v = { dinero: dineroEspera(hasta, queda, "casa") }; await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", v); } };
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).

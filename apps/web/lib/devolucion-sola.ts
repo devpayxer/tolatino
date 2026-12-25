@@ -153,7 +153,7 @@ export async function barrerDeudas(numero: string | null = null): Promise<void> 
   B.fin();
 }
 /* Cada aviso lleva su llave (unaVez): se manda primero y se anota después, solo si quedaron los dos; si no, la próxima vuelta manda el que falta. */
-async function decir(idem: string, L: DevCancelar[]): Promise<void> {
+export async function decir(idem: string, L: DevCancelar[]): Promise<void> {
   const d = (await db().query<Fila>(`${FILA} where d.idem_key = $1 and d.told_at is null`, [idem])).rows[0];
   if (!d) return;
   if (L.length) { // sin cobros no hay dinero del que hablar
