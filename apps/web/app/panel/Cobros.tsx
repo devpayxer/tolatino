@@ -100,8 +100,8 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
     ] });
     out.push({ type: "acts", items: [
       { l: E2("Cambiar banco", "Change bank"), v: "secondary", icon: "card", off: c.pending || !dueno || !protegida || F.d.abierto, onClick: pedirCodigo },
-      // Comida enciende la tarjeta en Pedidos, junto a su efectivo; mercados y tiendas, aquí mismo (abajo); los demás cobran sin interruptor.
-      ...(d.cat === "NEG-FOOD" && d.mods.includes("pedidos") ? [{ l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary" as const, icon: "bag" as const, onClick: () => c.go("mod", "pedidos") }] : []),
+      // Comida enciende la tarjeta en Pedidos, junto a su efectivo (COM-35: ya encendida, el botón no sale); mercados y tiendas, aquí mismo (abajo); los demás cobran sin interruptor.
+      ...(d.cat === "NEG-FOOD" && d.mods.includes("pedidos") && !d.cobro.enPedidos ? [{ l: E2("Encender la tarjeta en Pedidos", "Turn on cards in Orders"), v: "secondary" as const, icon: "bag" as const, onClick: () => c.go("mod", "pedidos") }] : []),
     ] });
     if (!dueno) out.push(soloDueno);
     else codigoBanco();

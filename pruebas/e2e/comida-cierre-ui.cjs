@@ -1,4 +1,4 @@
-// COM-27, 28, 30, 31, 32 y 33 (cierre de Comida, 25 dic) · En pantalla: «En cocina» dice los platos y la nota sin abrir el pedido; ya listo no se habla de los minutos de más; la comisión de un
+// COM-27, 28, 30 a 36 (cierre de Comida, 25 dic) · En pantalla: «En cocina» dice los platos y la nota sin abrir el pedido; ya listo no se habla de los minutos de más; la comisión de un
 // cobro devuelto en parte es la misma que suma la semana; lo liberado no lleva comisión en Transacciones; si el cliente cancela su mesa, el restaurante recibe su aviso; y la página solo ofrece lo
 // que se puede pedir. Teléfono (ES) y computadora (EN). Uso: node pruebas/correr.mjs comida-cierre-ui · Capturas en <salida>/cap/cierre-*.png
 const ENT = require('../lib/entorno.cjs');
@@ -23,7 +23,7 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace(/\.00$/, '')}`, NOTA = 'Soy 
   try {
     const cli = await persona('Pide'), dueno = await persona('Duena');
     for (const [b, tarjeta] of [[B, true], [B2, false]]) {
-      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo, address, tags, phone) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos,delivery,mesas}', st_geogfromtext('POINT(-75.9746 40.9584)'), '1 W Broad St, Hazleton, PA 18201', '{delivery,pickup}', '+15705550100')`, [b, `Fonda ${b.slice(6)}`]);
+      await q(`insert into businesses (id, city_id, category_id, name, status, modules_on, geo, address, phone, filter_values) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos,delivery,mesas}', st_geogfromtext('POINT(-75.9746 40.9584)'), '1 W Broad St, Hazleton, PA 18201', '+15705550100', '{delivery,pickup}')`, [b, `Fonda ${b.slice(6)}`]);
       await q(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [b]);
       for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["00:00","00:00"]]')`, [b, d]);
       await q(`insert into delivery_settings (business_id, pickup, delivery, pay_card, pay_cash_pickup, pay_cash_delivery, who) values ($1, true, true, $2, true, false, 'team') on conflict (business_id) do update set pickup = true, delivery = true, pay_card = $2, pay_cash_pickup = true, pay_cash_delivery = false`, [b, tarjeta]);
@@ -61,6 +61,24 @@ const usd = (c) => `$${(c / 100).toFixed(2).replace(/\.00$/, '')}`, NOTA = 'Soy 
     ok(cob.f > 0 && com > 0 && semana.servicio === srv && semana.comision - (semana.comision === com ? 0 : srv) === com, 'la semana, con un solo cobro, dice esa comisión', { com, srv, semana, x });
     for (const [p, nom, lang] of LOS2) { await p.goto(`${P}/cobros`); await fila(p, n).waitFor(); const t = (await fila(p, n).innerText()).replace(/\s+/g, ' ');
       ok(t.includes(`${lang === 'es' ? 'comisión' : 'fee'} ${usd(com)}`) && t.includes(`${lang === 'es' ? '(de To’Latino)' : '(To’Latino’s)'} ${usd(srv)}`), `cobros (${nom}): la línea dice ${usd(com)} y ${usd(srv)}, como la semana`, t); await foto(p, `27-cobros-${nom}`, fila(p, n)); }
+
+    ok(!/Encender la tarjeta en Pedidos/.test(await nt.locator('body').innerText()) && !/Turn on cards in Orders/.test(await nc.locator('body').innerText()), 'COM-35 · ya encendida, no ofrece encenderla');
+    await q(`update delivery_settings set pay_card = false where business_id = $1`, [B]); await nt.goto(`${P}/cobros`); await vis(nt, 'Encender la tarjeta en Pedidos').waitFor(); ok(true, 'apagada: sí lo ofrece'); await q(`update delivery_settings set pay_card = true where business_id = $1`, [B]);
+
+    console.log('COM-34 · «Así lo ve el cliente»');
+    for (const [cp, cd, es1, es2, en1, en2] of [[true, false, 'Paga con tarjeta en la app o en efectivo al recoger.', /Paga el delivery con tarjeta en la app/, 'Pays by card in the app or cash at pickup.', /Pays for delivery by card in the app/], [false, true, 'Paga con tarjeta en la app.', /Paga con tarjeta en la app o en efectivo al recibir/, 'Pays by card in the app.', /Pays by card in the app or cash on delivery/]]) {
+      await q(`update delivery_settings set pay_cash_pickup = $2, pay_cash_delivery = $3 where business_id = $1`, [B, cp, cd]);
+      for (const [p, nom, lang] of LOS2) { await p.goto(`${P}/vendes/pedidos`); const l = p.getByText(lang === 'es' ? es1 : en1, { exact: true }).locator('visible=true').first(); await l.waitFor(); const t = await p.locator('body').innerText();
+        ok((lang === 'es' ? es2 : en2).test(t) && !/No tiene cómo pagar|No way to pay/.test(t), `efectivo al recoger ${cp ? 'sí' : 'no'}, al entregar ${cd ? 'sí' : 'no'} (${nom}): nombra las formas que hay`); await foto(p, `34-cliente-${cp ? 'a' : 'b'}-${nom}`, l); } }
+    await q(`update delivery_settings set pay_cash_pickup = true, pay_cash_delivery = false where business_id = $1`, [B]);
+
+    console.log('COM-36 · el repartidor'); { const rep = await persona('Reparte'), d = (await q1(`insert into delivery_drivers (business_id, city_id, user_id, display_name, phone, status, kind) values ($1, 'hzl', $2::uuid, 'Reparte Cierre', $3, 'active', 'fixed') returning id`, [B, rep.id, rep.tel])).id, base = String(Date.now()).slice(-10);
+      const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica');
+        for (const [num, st, stage, dado] of [[`91${base}`, 'done', 'delivered', 2000], [`92${base}`, 'confirmed', 'on_the_way', null]]) await c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, driver_id, subtotal_cents, total_cents, cash_collected_cents, cash_collected_at, confirmed_at, promised_at, details, client_key, is_test) values ($1, 'order', 'hzl', $2, $3, $4, $5, 'delivery', 'entrega', $6, 2656, 2656, $7::int, case when $7::int is null then null else now() end, now(), now(), '{"address":{"street":"420 N Wyoming St","zip":"18201"}}'::jsonb, gen_random_uuid(), true)`, [num, B, cli.id, st, stage, d, dado]);
+        await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); }
+      const rt = await abre(rep, true), rc = await abre(rep, false, 'en');
+      for (const [p, nom, a, b] of [[rt, 'tel', 'cobraste $20', 'cobrar $26.56'], [rc, 'comp', 'you collected $20', 'collect $26.56']]) { await p.goto(`${U}/repartidor`); await p.waitForTimeout(1200); const t = (await p.locator('body').innerText()).replace(/\s+/g, ' '); await foto(p, `36-repartidor-${nom}`);
+        ok(t.includes(a) && t.split(b).length === 2, `repartidor (${nom}): el entregado dice lo que se anotó y el que falta, lo que se cobra`, t.slice(0, 700)); } }
 
     console.log('COM-32 · Transacciones'); const m = await pide(); const pc = await L('pedidos').cambiarPaso(B, m, 'rechazar', dueno.id, undefined, { motivo: { m: 'cierre', t: '' } }); if (!pc.ok) throw new Error(JSON.stringify(pc));
     const lib = await hasta(m, (z) => z.pago === 'released', 'no soltó'); const T = L('admin-tx'), eq = { id: dueno.id, cities: [], ciudadesRol: [], puede: () => true }, tx = async (num) => (await T.listaTx(eq, T.leerFiltrosTx({ q: num }))).filas.find((f) => f.num === num);
