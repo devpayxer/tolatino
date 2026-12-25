@@ -55,6 +55,8 @@ casos.push( // S-151 · Eventos y Envíos
   [PG, '.then((x) => sinCob(x, SC.despuesSinCobros))', '', 'despuesPanel llega al navegador'],
   [PG, '.then((x) => sinCob(x, SC.cambiosSinCobros))', '', 'cambiosPanel llega al navegador'],
   [PG, 'cobraPanel ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'liquidacionesPanel llega al navegador'],
+  [PG, 'envioDelNegocio(d.id, n).then((e) => sinCob(e, SC.envioSinCobros))', 'envioDelNegocio(d.id, n)', 'envioDelNegocio llega al navegador'],
+  [SC, '({ ...t, precioCents: null })', '({ ...t })', 'el detalle de un envío viaja sin'],
   [PG, 'ruta.sub === "cobros" && cobraPanel)', 'ruta.sub === "cobros")', 'cobrosIndependientes llega al navegador'],
   [PG, 'fee: sinCob(fee.rows[0] ?? null, () => null)', 'fee: fee.rows[0] ?? null', 'la comisión de los boletos no viaja'],
   [SC, 'bruto: 0, comision: 0, descuentos: 0,', 'bruto: 0, descuentos: 0,', 'un evento viaja sin lo cobrado'],

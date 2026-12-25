@@ -144,6 +144,8 @@ export const despuesSinCobros = <T extends { devoluciones: unknown[]; ayudas: { 
 export function cambiosSinCobros<T extends { fechas: { monto: number }[]; cancelacion: { st: string; ordenes: number; devuelto: number; pendientes: number } | null }>(x: T): T {
   return { ...x, fechas: x.fechas.map((f) => ({ ...f, monto: 0 })), cancelacion: x.cancelacion && { ...x.cancelacion, st: "done", ordenes: 0, devuelto: 0, pendientes: 0 } };
 }
+/* S-151 · El detalle de un envío: los tramos y cómo van, sin lo que costó cada viaje. Lo que se le cobra al cliente por el trabajo y el valor declarado son del encargo y se quedan. */
+export const envioSinCobros = <T extends { tramos: { precioCents: number | null }[] }>(x: T): T => ({ ...x, tramos: x.tramos.map((t) => ({ ...t, precioCents: null })) });
 
 /* La respuesta de una acción: sin Cobros, solo que se hizo. La pantalla dice entonces algo neutro (cobros-permiso › segunCobros), nunca que se cobró ni que se soltó.
    neutro: lo que sí hay que decirle aunque no lleve Cobros (que el pedido se cerró, o por qué no se pudo), ya sin lo del dinero. */

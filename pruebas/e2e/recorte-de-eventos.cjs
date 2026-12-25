@@ -116,7 +116,7 @@ async function etiquetas(H, b) {
 
     // ── Envíos: lo que costaron los independientes ──
     envio0 = await q1(`select enabled, scope, cities from feature_flags where key = 'reparto.envios'`); await db.query(`update feature_flags set enabled = true, scope = 'city', cities = '{hzl}' where key = 'reparto.envios'`);
-    { const n = `EV-${Date.now()}`, op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, client_key, is_test) values ($1, 'shipment', 'hzl', $2, $3, 'done', 'app', gen_random_uuid(), true) returning id::text`, [n, B, dueno])).id, base = 9e11 + Math.floor(Math.random() * 9e10);
+    { const n = `E-${String(Date.now()).slice(-12)}`, op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, pay_mode, client_key, is_test) values ($1, 'shipment', 'hzl', $2, $3, 'done', 'app', gen_random_uuid(), true) returning id::text`, [n, B, dueno])).id, base = 9e11 + Math.floor(Math.random() * 9e10);
       await db.query(`begin; set local session_replication_role = replica;
         insert into delivery_drivers (id, city_id, user_id, display_name, phone, status, kind) overriding system value values (${base}, 'hzl', '${cli}', 'Indep', '+15705559999', 'removed', 'independent');
         insert into shipments (operation_id, city_id, business_id, service, requested_by, type, what, category, size, when_mode, payer, address_by, prohibited_list_id, prohibited_accepted_at) values (${op}, 'hzl', '${B}', 'envio', '${dueno}', 'deliver', 'Llaves', 'llaves', 'bag', 'asap', 'business', 'requester', (select max(id) from shipment_prohibited_lists), now());
@@ -124,9 +124,12 @@ async function etiquetas(H, b) {
         insert into shipment_parties (operation_id, city_id, role, name, phone_enc, phone_hash, phone_last2) values (${op}, 'hzl', 'counterpart', 'Luis Prueba', decode(repeat('00', 32), 'hex'), repeat('a', 64), '00');
         insert into delivery_legs (id, operation_id, seq, city_id, pickup_kind, dropoff_kind, dropoff_party_id, status, status_at, driver_id, quote_id) overriding system value select ${base}, ${op}, 1, 'hzl', 'business', 'party', id, 'delivered', now(), ${base}, ${base} from shipment_parties where operation_id = ${op}; commit;`);
       const c = await lee(await como(entregaCob, 'es'), 'envios/cobros', 'Repartidores independientes'); ok(/65\.43/.test(c.ve), 'con Entrega y Cobros: ve lo que costaron los independientes');
+      { const x = await lee(await como(entregaCob, 'es'), `envios?det=env:${n}`, 'TRAMOS'); ok(/65\.43/.test(x.ve), 'con Entrega y Cobros: el detalle del envío dice lo que costó el viaje'); }
       for (const [que, w, lang] of [['teléfono, ES', 390, 'es'], ['computadora, EN', 1366, 'en']]) { const p = await como(entrega, lang, w);
         const l = await lee(p, 'envios', 'Luis Prueba'), x = await lee(p, 'envios/cobros', 'Luis Prueba'); await foto(p, `env-sin-cobros-${lang}`);
         ok([l, x].every((y) => !/65\.43|6543|"totalCents"/.test(y.html + y.ve) && !/costaron los independientes|independent drivers cost/i.test(y.ve)), `solo Entrega (${que}): ni la lista ni la dirección directa enseñan lo que costaron ${cerca(x.ve, /65\.43|independientes/)}`);
+        { const y = await lee(p, `envios?det=env:${n}`, lang === 'es' ? 'TRAMOS' : 'LEGS'); await foto(p, `env-det-sin-cobros-${lang}`); // el detalle: los tramos sí, su precio no
+          ok(/Main|Ida|Trip/.test(y.ve) && !/65\.43|6543|"precioCents":\d/.test(y.html + y.ve), `solo Entrega (${que}): el detalle del envío enseña sus tramos sin lo que costaron ${cerca(y.ve, /65\.43/)}`); }
         ok(/Luis Prueba/.test(l.ve) && /Luis Prueba/.test(x.ve), `solo Entrega (${que}): sigue viendo sus envíos`); } }
 
     await etiquetas(H, b);

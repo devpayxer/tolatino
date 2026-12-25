@@ -495,7 +495,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (ruta.sec === "env" && ruta.sub === "cobros" && cobraPanel) e.cobros = await cobrosIndependientes(d.id);
     else if (ruta.sec === "env") { const l = await enviosPanel(d.id); e.filas = l.filas; e.siguiente = l.siguiente; }
     if (ruta.det?.startsWith("env:")) {
-      const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n), x = v ? await extrasDelEnvio(d.id, n) : null;
+      const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n).then((e) => sinCob(e, SC.envioSinCobros)), x = v ? await extrasDelEnvio(d.id, n) : null;
       if (v && x) {
         // W2 · La búsqueda en vivo, a quién puede llamar (el repartidor del tramo vivo) y el equipo al que se puede asignar. Todo lo decide el servidor.
         const vivo = v.tramos.find((t) => t.repartidor) ?? null;
