@@ -11,7 +11,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 (async () => {
   const H = arnes(), { P, q1, db, ok, igual, noMsg } = H;
-  const V = P.accion('lib/visitas-inm'), A = P.accion('app/panel/acciones-autos'), { vistoDe } = P.accion('lib/visitas-inm-comun'), B0 = P.accion('lib/inventario-buscar'), C = cargar('apps/web/lib/autos-comun.ts');
+  const V = P.accion('lib/visitas-inm'), A = P.accion('app/panel/acciones-autos'), { vistoDe, QUE } = P.accion('lib/visitas-inm-comun'), B0 = P.accion('lib/inventario-buscar'), C = cargar('apps/web/lib/autos-comun.ts');
   const LET = 'ABCDEFGHJKLMNPRSTVWXY123456789';
   const vin = (anio) => { const serie = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), base = `1HGCM8260${LET[(anio - 1980) % 30]}A${serie}`;
     for (const d of '0123456789X') { const v = base.slice(0, 8) + d + base.slice(9); if (C.vinValido(v) && C.anioCoincide(v, anio)) return v; } throw new Error('no armé un VIN válido'); };
@@ -41,6 +41,10 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     noMsg(await pide(u1, c2, bs, { que: 'prueba', licencia: true }), 'el servidor rechaza la prueba de manejo'); noMsg(await pide(u1, c2, bs, { que: 'prueba', licencia: true, casa }), 'y en casa'); noMsg(await pide(u1, c2, bs, { casa }), 'tampoco «verlo» en casa');
     igual(await cuenta(u1), 0, 'y nada se guardó');
     const r1 = await pide(u1, c2, bs); ok(r1.ok, 'verlo en el lote sí se pide, sin marcar licencia'); const d1 = (await op(r1.numero)).d; igual([d1.what, d1.at_home, d1.has_license], ['lote', false, null], 'y se guarda como lo que es');
+    igual(Object.entries(QUE).map(([k, x]) => `${k}: ${x.n.es} · ${x.n.en}`), ['visita: visita · visit', 'prueba: prueba de manejo · test drive', 'lote: visita al lote · lot visit', 'cita: cita · appointment', 'precal: precalificación · pre-qualification', 'oferta: oferta en efectivo · cash offer'], 'cada una tiene su nombre para una frase («Tu visita al lote»)');
+    for (const f of ['VisEstado.tsx', 'cambiar/CambiarHora.tsx']) { const t = require('fs').readFileSync(require('path').join(__dirname, '../../apps/web/app/(app)/vis/[num]', f), 'utf8'); ok(!/Q\.t\)\.toLowerCase/.test(t) && /nm\(Q\.n\)/.test(t), `${f}: en una frase usa ese nombre, no el del menú`); }
+    await db.query(`delete from notifications where tpl = 'biz_vis' and ref_id = $1`, [r1.numero]); await V.avisarVisitaNueva(r1.numero); const av = (await db.query(`select body from notifications where tpl = 'biz_vis' and ref_id = $1`, [r1.numero])).rows;
+    ok(av.length > 0 && av.every((x) => /pide visita al lote el |requests lot visit on /.test(x.body)), 'y el aviso al dealer también', av);
     ok((await V.responderVisita(B, r1.numero, 'confirmar', dueno)).ok, 'el dealer la confirma');
     const u2 = await cliente(), u3 = await cliente(), bl = await libro(c1), a1 = await pide(u2, c1, bl), a2 = await pide(u3, c1, bl);
     ok(a1.ok && a2.ok, 'dos pruebas de un carro limpio'); const otras = (await V.visDetalle(B, a2.numero, dueno)).otras; ok((await V.responderVisita(B, a2.numero, 'otra', dueno, otras[0].id)).ok, 'a una le proponen otra hora');

@@ -365,9 +365,8 @@ async function avisarCliente(o: Op, tpl: string, extra: Record<string, string | 
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 async function avisarNeg(o: Op, tpl: string, extra: Record<string, string | Bi> = {}) {
   const { avisarNegocio } = await import("./avisos");
-  const q = QUE[queDe(o)].t;
-  await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
-    que: { es: q.es.toLowerCase(), en: q.en.toLowerCase() }, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });
+    await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
+    que: QUE[queDe(o)].n, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });
 }
 export async function avisarVisitaNueva(numero: string) {
   const o = await leer(db(), "o.number = $1", [numero]);
