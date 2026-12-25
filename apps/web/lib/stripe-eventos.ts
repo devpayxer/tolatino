@@ -195,10 +195,11 @@ export async function barrerEventos(o: { solo?: string[] } = {}): Promise<number
    repararMercado, repararApartados, con lo que cada uno toma): se le deja, y él lo suelta si no quedaba nada que cobrar. HECHO_SIN_BARRIDO: la comida y los encargos (un pedido al por mayor no se
    cierra sin cobrarse: la base no lo deja, 0557). */
 const ENCARGO_SQL = `exists (select 1 from operation_encargos en where en.operation_id = o.id)`;
+// Lo pagado en línea que ya se recogió NO va aquí: suelto, lo pasa a la caja su reparación (apartados › repararApartados, P-1); retenido se quedaría sin que nadie se lo diga a la persona.
 const HECHO_POR_COBRAR_SQL = `(o.status = 'done' and not ${YA_NO_SE_COBRA} and (p.kind in ('full', 'deposit') and o.kind not in ('order', 'market_order', 'hold', 'tickets')
   or p.kind in ('estimate', 'extra') and o.kind = 'appointment' and p.capture_target_cents is not null
   or p.kind in ('full', 'extra') and o.kind = 'market_order' and not o.mayoreo
-  or p.kind = 'full' and o.kind = 'hold' and o.pay_mode = 'app' and (o.stage = 'delivered' or o.stage = 'picked_up' and o.details->>'como' = 'pagado') and not ${ENCARGO_SQL}))`;
+  or p.kind = 'full' and o.kind = 'hold' and o.pay_mode = 'app' and o.stage = 'delivered' and not ${ENCARGO_SQL}))`;
 const HECHO_SIN_BARRIDO_SQL = `(o.status = 'done' and p.kind = 'full' and (o.kind = 'order' and coalesce(o.status_detail, '') <> 'devuelto' or o.kind = 'hold' and o.pay_mode = 'app' and ${ENCARGO_SQL}))`;
 /* Una renta con su cierre ya fijado y sin descontar. */
 const RENTA_POR_COBRAR_SQL = `select 1 from payments p join rentals r on r.operation_id = p.operation_id where p.stripe_payment_intent = $1 and p.kind = 'security' and p.status = 'held' and r.status = 'back' and r.settle_cents > 0 and not ${YA_NO_SE_COBRA}
