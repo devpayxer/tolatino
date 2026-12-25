@@ -68,8 +68,8 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   ramp?: MiRampVista[];
   // repartidor2-6 · Un pedido que ya salió y cambia de repartidor: los que te pasan y los que pasas.
   pases?: PaseRep[];
-  // KU · Los que se cancelaron hace poco sin poder cobrarse (solo el número).
-  sinPago?: string[];
+  // KU · Los que se cancelaron hace poco sin poder cobrarse (solo el número y el negocio).
+  sinPago?: { n: string; neg: string }[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -732,9 +732,9 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     B.push(...(bloquesMiRamp({ E2, es, ramp }) as Bloque[]));
     B.push({ type: "rows", items: filasCuenta });
   }
-  // KU · Se canceló el que llevaba porque no se pudo cobrar: se dice que ese viaje no se paga, y nada más.
+  // KU · Se canceló el que llevaba porque no se pudo cobrar: ya no hay que entregarlo, y su pago lo ve con el negocio.
   if (!det && !viaje && (t === "inicio" || t === "pedidos") && sinPago.length) { const i = B.findIndex((b) => b.type === "head");
-    B.splice(i + 1, 0, ...sinPago.map((n): Bloque => ({ type: "note", tone: "ink", icon: "info", t: E2(`Se canceló el pedido ${numVisible(n)}. Ese viaje no se paga.`, `Order ${numVisible(n)} was cancelled. That trip is not paid.`) }))); }
+    B.splice(i + 1, 0, ...sinPago.map(({ n, neg }): Bloque => ({ type: "note", tone: "ink", icon: "info", t: E2(`Se canceló el pedido ${numVisible(n)} de ${neg}. Ya no hay que entregarlo. Tu pago lo ves con el negocio.`, `Order ${numVisible(n)} from ${neg} was canceled. You don't need to deliver it. Your pay is between you and the business.`) }))); }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
   if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la

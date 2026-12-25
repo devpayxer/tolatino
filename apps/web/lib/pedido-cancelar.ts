@@ -198,10 +198,10 @@ async function avisar(o: Op, numero: string, q: Quien, m: Bi, L0: DevCancelar[])
     { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
   await avisarRepartidor(A, o, numero, m);
 }
-/* Al repartidor que lo tenía, una vez. KU (25 dic) · Si se canceló porque no se pudo cobrar, se le dice que ese viaje no se paga, y nada del cobro ni de quien pidió. */
+/* Al repartidor que lo tenía, una vez. KU (25 dic) · Si se canceló porque no se pudo cobrar, al fijo se le dice que ya no hay que entregarlo y que su pago lo ve con el negocio (es quien le paga); nada del cobro ni de quien pidió. */
 async function avisarRepartidor(A: typeof import("./avisos"), o: Op, numero: string, motivo: Bi) {
   if (!o.drvUid) return;
-  const sinPago = motivo.es === SIN_PAGO_L.es;
+  const sinPago = motivo.es === SIN_PAGO_L.es && !!(await db().query(`select 1 from delivery_drivers d where d.id = $1::bigint and d.kind = 'fixed'`, [o.drv]).catch(() => null))?.rowCount;
   await A.avisar(o.drvUid, sinPago ? "drv_cx_viaje" : "drv_ord_cx", { negocio: o.negocio, num: sinPago ? `#${numero}` : numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
 }
 /* S-89 · Al cliente, qué pasó y qué fue de su dinero; al negocio, que ya no lo prepare ni lo mande; al repartidor que lo tenía. Una vez cada uno. */

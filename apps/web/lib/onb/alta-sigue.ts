@@ -13,18 +13,17 @@ export async function sigueDe(negocio: string): Promise<Sigue[]> {
   const v = await faltaViajes(negocio); // TR-2 · Transporte tiene su lista entera (permisos, precio, horas, asientos)
   if (v) return [...v, ...await sigueCobro(negocio)];
   const [p, a, cobro] = [await siguePermiso(negocio), await loQueSigue(negocio), await sigueCobro(negocio)];
-  return [...(await sigueRevision(negocio)), ...p, ...(await sigueMenu(negocio)), ...(a.length ? a : await sigueCatalogo(negocio)), ...cobro];
+  return [...(await sigueRevision(negocio)), ...p, ...(a.length ? a : await sigueCatalogo(negocio)), ...cobro];
 }
-/* COM-38 · Se puede publicar sin platos, pero se dice: mientras no haya ninguno, el primer paso es el menú. Con uno ya guardado manda «Pon el precio» (sigueCatalogo) o lo que está en revisión. */
-async function sigueMenu(negocio: string): Promise<Sigue[]> {
-  const v = (await db().query(`select 1 from businesses b where b.id = $1 and b.category_id = 'NEG-FOOD' and not exists (select 1 from items i where i.business_id = b.id and i.module = 'menu' and i.removed_at is null and not i.is_extra)`, [negocio])).rowCount;
-  return v ? [{ k: "menu", ok: false, href: `/panel/${negocio}/vendes/menu` }] : [];
-}
-/* 1146 (IX) · Lo que escribió a mano y se guardó oculto hasta revisarlo: lo lee al publicar, con cómo seguir. */
+/* Lo que el negocio tiene guardado, en una sola lectura. COM-38 · Se puede publicar sin platos, pero se dice: mientras no haya ninguno, el primer paso es el menú; con uno ya guardado manda «Pon el
+   precio» (sigueCatalogo) o lo que está en revisión. 1146 (IX) · Lo que escribió a mano y se guardó oculto hasta revisarlo: lo lee al publicar, con cómo seguir. */
 async function sigueRevision(negocio: string): Promise<Sigue[]> {
-  const L = (await db().query<{ n: string }>(`select i.name->>'es' as n from item_text_reviews v join items i on i.id = v.item_id where v.business_id = $1 and v.estado = 'abierta' and v.grado = 'claro' and i.removed_at is null order by v.id`, [negocio])).rows;
-  if (!L[0]) return [];
-  return [{ k: "revision", ok: false, n: L.length, href: `/panel/${negocio}/vendes`, que: { es: `«${L[0].n}»${L.length > 1 ? ` y ${L.length - 1} más` : ""}`, en: `“${L[0].n}”${L.length > 1 ? ` and ${L.length - 1} more` : ""}` } }];
+  const r = (await db().query<{ menu: boolean; L: string[] | null }>(
+    `select b.category_id = 'NEG-FOOD' and not coalesce(bool_or(i.module = 'menu' and not i.is_extra), false) as menu, array_agg(i.name->>'es' order by v.id) filter (where v.id is not null) as "L"
+       from businesses b left join items i on i.business_id = b.id and i.removed_at is null left join item_text_reviews v on v.item_id = i.id and v.business_id = b.id and v.estado = 'abierta' and v.grado = 'claro'
+      where b.id = $1 group by b.id`, [negocio])).rows[0], L = r?.L ?? [];
+  return [...(L[0] ? [{ k: "revision" as const, ok: false, n: L.length, href: `/panel/${negocio}/vendes`, que: { es: `«${L[0]}»${L.length > 1 ? ` y ${L.length - 1} más` : ""}`, en: `“${L[0]}”${L.length > 1 ? ` and ${L.length - 1} more` : ""}` } }] : []),
+    ...(r?.menu ? [{ k: "menu" as const, ok: false, href: `/panel/${negocio}/vendes/menu` }] : [])];
 }
 async function sigueCobro(negocio: string): Promise<Sigue[]> {
   const b = (await db().query<{ cat: string; mods: string[] | null }>(`select category_id as cat, modules_on as mods from businesses where id = $1`, [negocio])).rows[0];
