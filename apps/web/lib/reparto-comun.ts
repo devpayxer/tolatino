@@ -66,6 +66,8 @@ export const efectivoMal = (efectivo: unknown, total: number, usd: (c: number) =
    lo que se congeló al pedir (total y cargos) no se toca, y esta cuenta se los quita. En los demás es el total. Guardián pedidoCobroDicho (7). */
 export const cargosAppSql = (a = "o") => `(case when ${a}.kind = 'order' and ${a}.pay_mode in ('local', 'entrega') then 0 else ${a}.service_fee_cents + ${a}.small_order_fee_cents end)`;
 export const totalPagaSql = (a = "o") => `(${a}.total_cents - ${a}.service_fee_cents - ${a}.small_order_fee_cents + ${cargosAppSql(a)})`;
+/* Lo que se le quitó al total por pasar a pagarse en persona, para quien arma su total de otra forma (Super Admin, el archivo del negocio). */
+export const cargosQuitadosSql = (a = "o") => `(${a}.service_fee_cents + ${a}.small_order_fee_cents - ${cargosAppSql(a)})`;
 const suyoSql = (a: string) => `greatest(0, ${totalPagaSql(a)} - ${a}.tip_cents)`;
 export const efectivoNegocioSql = (a = "o") => `least(${a}.cash_collected_cents, ${suyoSql(a)})`;
 export const efectivoFaltaSql = (a = "o") => `(${suyoSql(a)} - ${efectivoNegocioSql(a)})`;
