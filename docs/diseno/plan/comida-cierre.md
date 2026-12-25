@@ -112,3 +112,22 @@ Mismo commit (0c3b54ade), misma copia y misma regla: solo entra como nuevo lo qu
 - Diez pruebas del repo sobre estas tres partes, corridas en la misma copia: diez en verde (`cambiar-banco`, `cobros-para-todos`, `qa5-repartidor`, `repartidor-pase-base`, `repartidor-pase-ui`, `domicilio-sin-punto`, `prd2-comida`, `prd2-motor`, `prd2b-entrega`, `prd2b-ui`).
 - **Preparado a mano en la base:** se adelantó la fecha de un encargo para poder entregarlo hoy, y se cargó un tramo de calle, porque la copia no trae el mapa de calles que el servidor sí carga. Sin ese punto el restaurante solo ofrece recoger, y Entrega se lo dice al dueño.
 - **El simulador no es Stripe:** conecta de un toque. Los formularios reales de identidad y banco no se han visto. El repartidor se probó en el navegador del teléfono, no en la app instalada.
+
+## 8. Los diez, vistos arreglados (25 dic)
+
+Copia limpia de `claude/carril-comida2` 8d50b219e, con la base recién sembrada. **No es lo servido:** van en el paquete 6b. `comida-cierre-ui` 25 de 25 y `alta-delivery` 25 de 25, teléfono en español y computadora en inglés. **Sí a los diez.**
+
+| Punto | ¿Arreglado? | Cómo se vio |
+|---|---|---|
+| COM-27 | Sí | La línea dice $2.75 y $2.19, lo mismo que la semana |
+| COM-28 | Sí | Ya listo, no habla de los minutos de más |
+| COM-29 | Sí | «platos» y «pedir»; solo por su prueba |
+| COM-30 | Sí | A mano: el restaurante propone las 7:30, el cliente dice «No, gracias» y al restaurante le llega «Cancelaron una mesa»; cancelar una confirmada, por su prueba |
+| COM-31 | Sí | Platos y nota enteros en la tarjeta. La alergia pedida por su formulario se leyó en el código, no en pantalla |
+| COM-32 | Sí | A mano: el pedido liberado dice «comisión $0.00» |
+| COM-33 | Sí | A mano, en español e inglés: sin cómo cobrar el envío, solo recoger; con tarjeta, los dos |
+| COM-34 | Sí | Nombra tarjeta, efectivo o las dos |
+| COM-35 | Sí | A mano: el botón sale apagada y no sale encendida |
+| COM-36 | Sí | El entregado dice «cobraste $20»; el que va en camino, «cobrar $26.56» |
+
+Queda un detalle para después de abrir: en Transacciones, el pedido liberado ya no lleva comisión pero sí «cargo de servicio $3.60», que tampoco se cobró.
