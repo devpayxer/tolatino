@@ -124,6 +124,8 @@ export function licenciaVigente({ readFileSync, readdirSync, existsSync, archivo
   // La que manda es la última (Confianza): arriba se mira esa. La 0807 la crea solo si no existe, así que en cualquier orden queda la misma; las demás tienen que reemplazarla, no
   // crear otra al lado, y por eso su firma es la misma letra por letra (arriba).
   if (defs("licencia_vale")[0]?.[0] !== M7.slice(DM.length + 1)) falla(G, M7, 0, "crea licencia_vale si no existe: permiso_de_persona la necesita en una base limpia");
+  // El estado del negocio, entero y con cualquier etiqueta ($$ o $f$): el de su dirección comprobada o, sin él, el de su ciudad.
+  if (desnudo(una(ultima("estado_negocio"))).trim() !== "select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business") falla(G, donde.estado_negocio ?? M79, 0, "estado_negocio cambió: el estado es el del negocio o, si no hay, el de su ciudad");
   if (pp.trim() !== PERSONA) falla(G, donde.permiso_de_persona ?? M7, 0, "permiso_de_persona cambió: su cuerpo no es el revisado (PERSONA); añádelo con la revisión del cambio");
   if (!CUENTAS.includes(lv.trim())) falla(G, donde.licencia_vale ?? M7, 0, "licencia_vale cambió: su cuerpo no es ninguno de los revisados (CUENTAS); añádelo con la revisión del cambio");
   for (const n of ["licencia_vale", "estado_negocio"]) if (!una(readFileSync(M7, "utf8")).includes(`if to_regprocedure('${n}(${n === "licencia_vale" ? "bigint, timestamptz" : "text"})') is null then`)) falla(G, M7, 0, `${n} se crea solo si no existe: la suya es de otra migración`);
