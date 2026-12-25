@@ -36,8 +36,8 @@ export function mesaSinCallejon({ existsSync, falla, sinComent }) {
   if (!NOS.test(sv) || !/if \(!u\.rowCount\) return ya;/.test(sv)) no(R, "«Sí vinieron» corrige solo un «No llegaron» reciente");
   if (!/rsvCliente\(u\.id, /.test(sinComent(AC)) || !/que === "sifuimos"\) await avisarSiFuimos\(/.test(sinComent(AC))) no(AC, "la persona es la de la sesión, y el restaurante se entera de «Sí fuimos»");
 
-  // COM-30 · La cancela el cliente (él o El Compa): el restaurante recibe su aviso, después de guardar.
-  if (!/\n  const x = await r\.catch\([^\n]*\n(?:\s*\n)?\s*if \(x\.ok && que === "cancelar"\) await avisarRespuestaMesa\(numero, "biz_rsv_cx"\)/.test(cli)) no(R, "cuando el cliente cancela su mesa, el restaurante se entera");
+  // COM-30 · La cancela el cliente (él o El Compa) o rechaza la otra hora: el restaurante recibe su aviso, después de guardar.
+  if (!/\n  const x = await r\.catch\([^\n]*\n(?:\s*\n)?\s*if \(x\.ok && \(que === "cancelar" \|\| que === "nogracias"\)\) await avisarRespuestaMesa\(numero, "biz_rsv_cx"\)/.test(cli)) no(R, "cuando el cliente cancela su mesa o rechaza la otra hora, el restaurante se entera");
   // (c) · Escribir primero.
   const m = sinComent(M), h = de(m, "abrirHiloDe"), q = de(m, "aQuienEscribe"), env = de(m, "enviarNegocio");
   if (!/where o\.business_id = \$1 and o\.number = \$2 and o\.kind in \('table', 'order'\) and u\.status in \('active', 'muted'\) and \$\{HACE_POCO\}/.test(q) || !/qAcceso<[^(]*>\(\{ negocio \}/.test(q)) no(M, "el negocio le escribe solo a quien tiene una mesa o un pedido con él");
