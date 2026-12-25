@@ -195,20 +195,35 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     await sc.close();
 
     console.log('H · Cortada con la franja puesta, se dice');
-    const tq = await contexto(false, TEL.DUE);
-    // La ruta se pone antes de abrir la página y corta cuando toca: en WebKit, una puesta con la página ya abierta no llega a la conexión (nocturna del 25 dic: 0 cortadas).
-    let corta = false, cortadas = 0;
-    await tq.route('**/api/panel/vivo**', (r) => { if (!corta) return r.continue(); cortadas++; return r.fulfill({ status: 500, body: '' }); });
-    const sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
-    // 24 dic · En iPhone SE (WebKit) salió roja sin decir por qué: si falla, dice qué enseña la franja, cuántas veces se volvió a conectar y qué le contestaron.
-    const antesH = sq.__vivo, dicho = [];
-    sq.on('response', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.status()); });
-    sq.on('requestfailed', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.failure()?.errorText ?? 'falló'); });
-    corta = true;
-    await mirar(sq, true); await sq.evaluate(() => window.dispatchEvent(new Event('online')));
-    { const dice = await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000);
-      ok(dice, '«Sin conexión en vivo… cada 15 segundos y no suena»', dice ? undefined : { franja: await franja(sq).allInnerTexts(), pedidas: sq.__vivo - antesH, cortadas, dicho, url: sq.url() }); }
-    await sq.close();
+    // El corte se hace en el fetch de la página: en WebKit (iPhone SE) la ruta de Playwright no llegaba a esta reconexión y el servidor contestaba 200 (25 dic: 0 cortadas).
+    const CORTE = () => { const f = window.fetch; window.__corte = null; window.__cortadas = 0; window.fetch = function (u, o) {
+      if (!window.__corte || !String(u?.url ?? u).includes('/api/panel/vivo')) return f.apply(this, arguments);
+      window.__cortadas++;
+      if (window.__corte === '500') return Promise.resolve(new Response('', { status: 500 }));
+      if (window.__corte > 0) return new Promise((r) => setTimeout(r, window.__corte)).then(() => f.call(window, u, o)); // un teléfono lento: contesta, pero tarde
+      return new Promise((_r, no) => { o.signal.addEventListener('abort', () => no(o.signal.reason)); }); }; }; // 'cuelga': ni contesta ni falla
+    for (const [corte, ms, que] of [['500', 8000, 'el servidor falla'], ['cuelga', 16000, 'la red no contesta ni falla']]) {
+      await cerrarPendientes(); await op('order');
+      const tq = await contexto(false, TEL.DUE, [CORTE]), sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
+      await sq.evaluate((c) => { window.__corte = c; window.dispatchEvent(new Event('online')); }, corte);
+      const dice = await espera(() => enFranja(sq, /Sin conexión en vivo\. El panel se actualiza cada 15 segundos y no suena/), ms), cortadas = await sq.evaluate(() => window.__cortadas);
+      ok(dice && cortadas > 0, `${que}: «Sin conexión en vivo… cada 15 segundos y no suena»`, dice && cortadas ? undefined : { franja: await franja(sq).allInnerTexts(), cortadas, url: sq.url() });
+      const otro = await op('order'); ok(await espera(() => seVe(sq, otro.num), 22000), 'y el respaldo trae el pedido nuevo');
+      await sq.evaluate(() => { window.__corte = null; window.dispatchEvent(new Event('online')); });
+      ok(await espera(() => enFranja(sq, /2 pedidos esperan tu respuesta/), 8000) && !(await enFranja(sq, /Sin conexión en vivo/)), 'al volver, deja de decirlo');
+      await sq.close();
+    }
+    // Un teléfono lento que sí va a contestar: a los 9 s no se dice nada; a los 15 s se dice mientras tanto y se quita solo, sin abrir otra conexión.
+    for (const [tarda, seDice] of [[9000, false], [15000, true]]) {
+      await cerrarPendientes(); await op('order');
+      const tq = await contexto(false, TEL.DUE, [CORTE]), sq = await pantalla(tq, `/panel/${N}/hoy`, 'lento'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
+      await sq.evaluate((c) => { window.__corte = c; window.dispatchEvent(new Event('online')); }, tarda);
+      const dijo = await espera(() => enFranja(sq, /Sin conexión en vivo/), tarda - 500);
+      ok(dijo === seDice, `contesta a los ${tarda / 1000} s: ${seDice ? 'lo dice mientras tanto' : 'no dice que se cayó'}`, await franja(sq).allInnerTexts());
+      await op('order');
+      ok(await espera(() => enFranja(sq, /2 pedidos esperan tu respuesta/), 12000) && !(await enFranja(sq, /Sin conexión en vivo/)) && await sq.evaluate(() => window.__cortadas) === 1, 'y al llegar sigue en vivo con esa misma conexión');
+      await sq.close();
+    }
 
     console.log('I · 404 y navegador que bloquea');
     const tn = await contexto(true, TEL.DUE); await tn.route('**/api/panel/vivo**', (r) => r.fulfill({ status: 404, body: '' }));

@@ -55,7 +55,7 @@ import { precioCitaL } from "@/lib/oficios-texto";
 
 import { tec } from "@/lib/tec";
 import { fotoFondo } from "@tolatino/ui";
-import { horaAdmin } from "@/lib/hora-admin";
+import { horaAdmin, horaLugar } from "@/lib/hora-admin";
 import { MOTIVOS_VIDEO } from "@/lib/video-motivos";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"QueueCard" | "AdminNote" | "AdminList" | "ReasonConfirm" | "Button" | "Pager", ComponentType<any>>;
@@ -729,7 +729,7 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       // Una renta por decidir (4f-2; S-86): todos sus asuntos juntos, con lo que dijo cada uno; se decide uno a la vez, de $0 a lo pedido, y el caso se cierra cuando no queda ninguno.
       const r = k.renta;
       if (r) {
-        const D = (f: string | null) => (f ? fechaEn(f, !en, null, { weekday: "short", day: "numeric", month: "short" }) : "—"), tope = r.dep || r.rent, H = (f: string | null) => (f ? ` · ${E2("lo dijo el", "said on")} ${fechaEn(f, !en, r.tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}` : "");
+        const D = (f: string | null) => (f ? fechaEn(f, !en, null, { weekday: "short", day: "numeric", month: "short" }) : "—"), tope = r.dep || r.rent, H = (f: string | null) => (f ? ` · ${E2("lo dijo el", "said on")} ${horaLugar(f, en, r.tz)}` : "");
         const est = (st: string | null, calla: boolean | null, dec: number | null): string => st === "asked" ? E2("Espera al cliente", "Waiting on customer") : st === "disputed" ? (calla ? E2("No contestó", "No answer") : E2("Sin acuerdo", "No agreement")) : st === "waived" ? E2("No se cobra", "Not charged")
           : st === "failed" ? E2("No se pudo cobrar", "Could not be charged") : st === "accepted" ? E2(`Aprobado${dec != null ? `: ${usdC(dec)}` : ""}`, `Approved${dec != null ? `: ${usdC(dec)}` : ""}`) : st === "charged" ? E2("Cobrado", "Charged") : "—";
         const difP = r.dif > 0 && r.dif_dec == null, perdido = r.renta_st === "back" && r.dep > 0 && r.sin_dep && r.fijo == null;
