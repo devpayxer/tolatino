@@ -45,7 +45,7 @@ export function comoSePago(x: { c: Cobro; pm: string; en: Momento; delivery: boo
 /* 25 dic · Cómo quedó el cobro de algo que ya se entregó, se envió o se aceptó: la única cuenta de la que las pantallas sacan «Pagaste», «Se cobraron» y «no se te cobró nada»
    (guardián cobroEnPantalla). Con el banco callado no se dice ninguna de las tres: todavía no se sabe. */
 export type Quedo = { e: "cobrado" | "parte" | "sin_saber" | "no_cobrado" | "nada"; cobrado: number; falta: number; muerta: boolean; devuelto: number };
-type E2 = (es: string, en: string) => string;
+type Dos = (es: string, en: string) => string;
 const armar = (cobrado: number, falta: number, muerta: boolean, devuelto = 0): Quedo =>
   ({ e: cobrado > 0 ? (falta > 0 ? "parte" : "cobrado") : muerta ? "no_cobrado" : falta > 0 ? "sin_saber" : "nada", cobrado, falta, muerta, devuelto });
 /* De los cobros de la operación (COBRO_SQL). «tope»: lo que cuesta de verdad, si se retuvo de más. */
@@ -55,7 +55,7 @@ export const quedoCobro = (c: { cob: number; pend?: number; nunca?: number; mal?
 export const quedoPago = (p: { st: string | null; monto: number; devuelto: number }): Quedo =>
   armar(depositoCobrado(p.st) ? p.monto : 0, p.st === "held" ? p.monto : 0, p.st === "failed", p.devuelto);
 /* La frase para quien pagó. Vacía si por la app no hubo cobro: ahí la pantalla dice lo suyo (gratis, en la caja, en el negocio). */
-export function dicePago(q: Quedo, E2: E2, como: "pagaste" | "cobraron" = "pagaste"): string {
+export function dicePago(q: Quedo, E2: Dos, como: "pagaste" | "cobraron" = "pagaste"): string {
   const si = (n: number) => (como === "pagaste" ? E2(`Pagaste ${usd(n)}.`, `You paid ${usd(n)}.`) : E2(`Se cobraron ${usd(n)}.`, `${usd(n)} was charged.`));
   if (q.e === "nada") return "";
   if (q.e === "no_cobrado") return E2("No se pudo cobrar tu tarjeta y no se te cobró nada.", "Your card could not be charged and you were not charged anything.");
@@ -64,14 +64,14 @@ export function dicePago(q: Quedo, E2: E2, como: "pagaste" | "cobraron" = "pagas
   return q.devuelto >= q.cobrado ? E2(`Te devolvimos ${usd(q.devuelto)}.`, `We refunded ${usd(q.devuelto)}.`) : si(q.cobrado - q.devuelto);
 }
 /* Lo que ya se cobró y ya volvió, en algo que no se dio. */
-export const diceVuelta = (cobrado: number, devuelto: number, E2: E2): string => devuelto > 0 ? E2(`Se cobraron ${usd(cobrado)}; te devolvimos ${usd(devuelto)} a tu tarjeta.`, `${usd(cobrado)} was charged; we refunded ${usd(devuelto)} to your card.`) : E2(`Se cobraron ${usd(cobrado)}.`, `${usd(cobrado)} was charged.`);
+export const diceVuelta = (cobrado: number, devuelto: number, E2: Dos): string => devuelto > 0 ? E2(`Se cobraron ${usd(cobrado)}; te devolvimos ${usd(devuelto)} a tu tarjeta.`, `${usd(cobrado)} was charged; we refunded ${usd(devuelto)} to your card.`) : E2(`Se cobraron ${usd(cobrado)}.`, `${usd(cobrado)} was charged.`);
 /* «Elige otra tarjeta»: qué pasó con la de antes. Con una parte ya cobrada no se dice que no se cobró nada. */
-export const diceOtraTarjeta = (falta: number, yaCobrado: number, E2: E2): string => yaCobrado > 0
+export const diceOtraTarjeta = (falta: number, yaCobrado: number, E2: Dos): string => yaCobrado > 0
   ? E2(`Ya se cobraron ${usd(yaCobrado)}. Los ${usd(falta)} que faltan no se dejaron cobrar en la tarjeta de antes. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `${usd(yaCobrado)} was already charged. The ${usd(falta)} left could not be charged to the earlier card. Your order still stands: add another card and it continues.`)
   : E2(`Tu banco ya no deja cobrar ${usd(falta)} en la tarjeta de antes y no se te cobró nada. Tu pedido sigue en pie: con otra tarjeta, continúa.`, `Your bank no longer allows the ${usd(falta)} charge on the earlier card and you were not charged anything. Your order still stands: add another card and it continues.`);
 /* El rótulo corto de un depósito o un pago, en la página y en el panel. «op»: el estado de la reserva; «dicho»: el pago pasado por pagoDicho. Aceptada y sin cobrar no es «retenido»: el banco
    todavía no lo confirma. «f» para «la matrícula». Sin rótulo propio (undefined), la pantalla pone el suyo. */
-export function rotuloPago(op: string, dicho: string | null, E2: E2, f = false): string | undefined {
+export function rotuloPago(op: string, dicho: string | null, E2: Dos, f = false): string | undefined {
   const o = f ? "a" : "o";
   if (dicho === "held") return ["confirmed", "done"].includes(op) ? E2("cobro sin confirmar", "charge not confirmed") : E2(`retenid${o}`, "held");
   return dicho === "captured" ? E2(`cobrad${o}`, "charged") : dicho === "failed" ? E2("no se cobró", "not charged") : dicho === "released" ? E2(`liberad${o}`, "released") : dicho === "refunded" ? E2(`devuelt${o}`, "refunded")
