@@ -54,7 +54,11 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
     x = cita('hogar', -180); pon['una disputa abierta'](x); await barre(x); pasa(x, 24); await barre(x); pasa(x, 30); await barre(x); sql(`update operations set status_detail = 'in' where number = '${x}'`); await barre(x); if (alerta(x) !== '1|resuelta_sola') throw new Error('ASSERT no se cerró sola');
     pasa(x, 60); sql(`set local session_replication_role = replica; update money_alert_notes set at = at - interval '60 hours' where alert_id in (select id from money_alerts where subject_id = 'cita:' || ${deOp(x)})`); await Promise.all([barre(x), barre(x)]); await barre(x);
     ok(alerta(x) === '1|reabierta_sola' && sql(`select count(*) from money_alert_notes n join money_alerts m on m.id = n.alert_id where m.subject_id = 'cita:' || ${deOp(x)} and n.action = 'reabierta_sola'`) === '1' && est(x) === 'confirmed|in|', 'parada otra vez, ya en la casa: la alerta se reabre una sola vez');
-    resuelve(x); await barre(x); ok(est(x) === cerrada && sinTocar(x), 'y al resolverla ahora sí se cierra');
+    const esp = () => sql(`select count(*) || '|' || coalesce(max((select n.action from money_alert_notes n where n.alert_id = m.id order by n.id desc limit 1)), '') from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'disputa:' || ${deOp(x)}`), banco = (st) => sql(`update disputes set status = '${st}' where operation_id = ${deOp(x)}`);
+    // S-128 · Resuelta por el equipo con la disputa todavía abierta: no se cierra; el equipo lo sabe una vez, y al contestar el banco se cierra con lo que ya resolvió.
+    resuelve(x); await Promise.all([barre(x), barre(x)]); await barre(x); ok(est(x) === 'confirmed|in|' && sinTocar(x) && esp() === '1|' && alerta(x) === '1|resuelta', 'el equipo la resuelve con la disputa abierta: no se cierra, y se le dice una sola vez');
+    banco('under_review'); await barre(x); ok(est(x) === 'confirmed|in|' && esp() === '1|', 'el banco la está revisando: sigue igual, sin otro aviso');
+    banco('won'); await barre(x); await barre(x); ok(est(x) === cerrada && sinTocar(x) && esp() === '1|resuelta_sola', 'y cuando el banco contesta, se cierra sola con lo que el equipo resolvió');
 
     console.log('4 · «No se hizo»: lo revisa el equipo');
     x = cita('auto', -180); await barre(x); r = await Promise.all([neg(N.auto, x, 'nosehizo'), neg(N.auto, x, 'nosehizo')]); bien(r[0], 'uno'); bien(r[1], 'dos');

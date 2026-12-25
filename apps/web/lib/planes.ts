@@ -38,6 +38,7 @@ import { ENTORNO } from "./entorno";
 import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_MENSUAL } from "./visible-publico";
 import { abrirMes, alDia, cerrarMesCobrado, conMeses, diaDeCobro, enRevision, estaPagada, filasDelPlan, mesARevision, mesDelCobro, mesPagadoARevision, mesDeVisita, mesLibre, recalcular, visitaDelMes } from "./plan-meses";
 import { ARTICULO_PARADO, NEGOCIO_PARADO, PLAN_SIN_SERVICIO, frenarPlan, parteFuera, puedeCobrarNuevo, sinParte, textoParte } from "./partes-vivas";
+import { anotarEstados } from "./deposito-comun";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
 const d2s = (d: Date) => d.toISOString().slice(0, 10);
@@ -217,6 +218,7 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
     `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
      values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', ($6::date + make_interval(mins => $7::int)) at time zone $8, 120, 0, $9, $10::jsonb, 0, 0, 0, 'app', now(), now(), gen_random_uuid(), $11) returning id::text`,
     [cita, p.city, p.biz, p.uid, mem, fecha, m, p.tz, p.note, JSON.stringify(det), entorno !== "produccion"])).rows[0]!.id;
+    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
   await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify(repone ? { es: `Visita del plan ${numero}: repone la ${repone.numero}`, en: `Plan visit ${numero}: replaces ${repone.numero}` } : { es: `Visita del plan ${numero}`, en: `Plan visit ${numero}` })]);
   return cita;
 }

@@ -10,7 +10,7 @@ import { agregar, elegir, mios, type Vehiculo, type VehiculoIn } from "./vehicul
 import type { Ask, Cta, Pide } from "./catalogo-sub";
 import type { Attrs, Bi } from "./oficios";
 import { TARIFA_FABRICA } from "./oficios-texto";
-import { EMER, EMER_AUTO } from "./solicitudes";
+import { EMER, EMER_AUTO, gruaSinMarcarVale, marcasU } from "./solicitudes";
 import { SOL } from "./solicitudes-comun";
 import { valor } from "./config";
 import { topesDe, type ReglaDeposito, type Topes } from "./total-servicio";
@@ -99,15 +99,15 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   if (!I.rows.length) return null;
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
-  const gruas = I.rows.filter((x) => x.k === "grua").length;
-  const despacha = (s: { k: string; a: Attrs | null; cents: number; sub: string | null }) => {
+  const gruas = I.rows.filter((x) => x.k === "grua");
+  const despacha = (s: { id: string; k: string; a: Attrs | null; cents: number; sub: string | null; tpl: string | null }) => {
     if (rubro === "hogar" && s.k === "emer") {
       const marca = (s.a as { sym?: unknown } | null)?.sym;
       return b.plan === "pro" && h24 && Object.entries(EMER).some(([ek, t]) => t[2].some((x) => subs.includes(x)) && (marca === undefined || (Array.isArray(marca) && marca.includes(ek))));
     }
     if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
-    const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
-    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : s.sub ? subs.includes(s.sub) && Object.values(EMER_AUTO).some((t) => t[2].includes(s.sub!)) : tiposSub && gruas === 1; // AUT-75 · sin marcar, por su especialidad; varias sin nada no se adivinan
+    const u = marcasU(s.a);
+    return u.length ? u.some((z) => !!EMER_AUTO[z]) : !!s.sub && subs.includes(s.sub) && gruaSinMarcarVale(s, gruas); // AUT-75 · la misma regla que candEm
   };
   const offC: OficiosPublico["off"] = !mods.includes("citas") ? "apagado" : off.citas ? "pausa" : b.plan !== "pro" && !!U.rows[0] && U.rows[0].usados >= U.rows[0].cap ? "tope" : null;
   const at = b.attrs ?? {}, fv = b.fv ?? [];
@@ -139,8 +139,8 @@ const reglasDeposito = async (c: Lee, negocio: string) => (await c.query(`select
 export async function topesDeposito(c: Lee, negocio: string, casa: string | null): Promise<Topes> {
   const R = await reglasDeposito(c, negocio);
   if (!R.length) return [];
-  const e = (await c.query(`select ci.state as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
-     from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
+  const e = (await c.query(`select estado_negocio(b.id) as neg, (select ${ESTADO_DIR} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid) as casa
+     from businesses b where b.id = $1`, [negocio, casa])).rows[0] as { neg: string | null; casa: string | null } | undefined;
   return topesDe(R, e?.neg, casa ? { estado: e?.casa } : null);
 }
 
@@ -163,7 +163,7 @@ type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 /* ── Mi casa (sobre una de Mis direcciones; la zona del negocio se mide en el servidor) ── */
 export async function misCasas(userId: string, negocio: string | null): Promise<Casa[]> {
   const [r, R] = await Promise.all([db().query<Casa & { eNeg: string | null; eCasa: string | null }>(
-    `select ci.state as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
+    `select estado_negocio(b.id) as "eNeg", ${ESTADO_DIR} as "eCasa", h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, a.label, h.kind, h.tenure, h.beds, h.baths::float as baths, h.sqft, h.year_band as year, h.pets, h.heat, h.heat_age as "heatAge",
             h.water_heater as wh, h.wh_age as "whAge", h.access_note as access, h.is_default as def,
             case when b.geo_publico is not null and a.geo is not null then round((ST_Distance(a.geo, b.geo_publico) / 1609.344)::numeric, 1)::float end as millas,
             coalesce(b.id is null or a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"

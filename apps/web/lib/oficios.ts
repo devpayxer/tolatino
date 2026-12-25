@@ -6,7 +6,7 @@ import { db } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
-import { EMER_AUTO } from "./solicitudes";
+import { EMER_AUTO, gruaSinMarcarVale, marcasU } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
@@ -42,6 +42,8 @@ export type Oficio = {
   sinPrecio?: boolean;
   /* H-1b (P3) · Un plan que no es de una vez al mes (ni «por temporada»): no sale en la página ni se contrata hasta H-5 (PLAN_OFRECIDO). */
   fuera?: boolean;
+  /* AUT-75 · Un servicio de grúa que escribió el negocio, a la vista y sin marcar para qué urgencia es: no recibe ninguna hasta que lo marque. */
+  sinUrg?: boolean;
   /* CZ (0531) · El negocio lo marcó «Gratis»: a $0 sí sale y se reserva. */
   gratis?: boolean;
   /* GUA-1 · ask.ubic del perfil de SU subcategoría, el mismo que oficioGuardar aplica: el editor no ofrece dónde hacerlo que no se vaya a guardar. */
@@ -121,7 +123,9 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   // H-2 · Las marcas, solo en Hogar y con su categoría encendida (perfiles): apagada, el panel queda como antes.
   const marcasDe = (s: Oficio) => (cat === "NEG-HOGAR" && s.sub && perfiles.has(s.sub) ? s.marcas : null);
   const conPrecio = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
-  const servicios: Oficio[] = conPrecio.map((s) => ({ ...s, marcas: marcasDe(s) }));
+  const gruas = rubro === "auto" ? conPrecio.filter((s) => s.k === "grua" && !s.oculto && s.adm == null && s.cents > 0) : [];
+  const sinUrg = new Set(gruas.filter((s) => !s.tpl && !marcasU(s.a).length && !gruaSinMarcarVale(s, gruas)).map((s) => s.id));
+  const servicios: Oficio[] = conPrecio.map((s) => ({ ...s, marcas: marcasDe(s), ...(sinUrg.has(s.id) ? { sinUrg: true } : {}) }));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], sinPunto: x.sinPunto, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],
@@ -246,12 +250,12 @@ export function limpiarOficio(rubro: Rubro, p: { k?: unknown; cents?: unknown; d
    subcategoría o plantilla que no lo tiene (el alta lo crea así: price_cents = 0 y sell = false) no se muestra ni se vende hasta que el dueño pone el
    precio: lo hacen cumplir oficioGuardar, servicioGuardar y servicioVisible (acciones-servicios.ts) y, en la base, CON_PRECIO_CATALOGO (lib/visible-publico.ts).
    · Toda categoría: price_cents > 0, el diagnóstico con su precio aparte (alt), o lo que el negocio marcó «Gratis» (CZ: `gratis` es items.is_free, nunca un
-     $0 a secas). Exactamente la regla de la base.
+     $0 a secas). En Doctores, además, «se cotiza» y «gratis con tu seguro» con algún seguro marcado (decisión KE): dicen «Pregunta el precio». Exactamente la regla de la base.
    · Auto, además, lo que exige limpiarOficio: el rango en «cotiza» (rng), los tres tamaños en «lavado» (sz) y la duración. Solo en Auto: en Transporte y
      Fiestas «cotiza» guarda su «desde» en price_cents, sin rango, y pedírselo lo dejaba sin poder salir nunca.
    Prueba: cat-abierto-precio, parte 6 (cada motor, cada forma, contra la base). */
 export function tienePrecio(cat: string, k: string, cents: number, dur: number | null, a: Attrs | null | undefined, gratis = false): boolean {
-  const x = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0);
+  const x: Attrs & { seg?: string[] } = a ?? {}, precio = Number(cents) > 0 || gratis === true || (k === "diag" && Number(x.alt) > 0) || (cat === "NEG-SALUD" && (k === "cotiza" || (k === "free" && Array.isArray(x.seg) && x.seg[0] != null)));
   if (cat !== "NEG-AUTO") return precio;
   if (k === "cotiza" && !(Array.isArray(x.rng) && x.rng[0] > 0 && x.rng[1] >= x.rng[0])) return false;
   if (k === "lav" && !(Array.isArray(x.sz) && x.sz.length === 3 && x.sz.every((v) => Number(v) > 0))) return false;

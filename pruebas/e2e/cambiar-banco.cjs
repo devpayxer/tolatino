@@ -65,7 +65,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     await pa.goto(`${B}/panel/${id}/cobros`); await vis(boton(pa, 'Cambiar banco'));
     const suyas = (await pa.context().cookies()).filter((c) => c.name !== 'tl_lang'), deMara = (await pm.context().cookies()).filter((c) => c.name !== 'tl_lang');
     await pa.context().clearCookies(); await pa.context().addCookies(deMara);
-    await clic(boton(pa, 'Cambiar banco')); await pa.getByText('Solo el dueño puede cambiar el banco.', { exact: true }).first().waitFor({ timeout: 15000 });
+    await clic(boton(pa, 'Cambiar banco')); await pa.getByText('Solo el dueño puede conectar la cuenta o cambiar el banco.', { exact: true }).first().waitFor({ timeout: 15000 });
     ok((await codigos(telM)) === 0 && (await codigos(A.tel)) === 1 && (await abiertos()) === 1, 'el servidor le dice que no: ni código ni Stripe');
     await pa.context().clearCookies(); await pa.context().addCookies(suyas);
 
@@ -85,8 +85,9 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     const P = require('../lib/panel-acciones.cjs').panelAcciones(), K = P.accion('app/panel/acciones-cobros');
     await P.sesion(uM); const m1 = await K.cobrosBancoCodigo(id), m2 = await K.cobrosStripe(id, cod), m3 = await K.cobrosConectar(id);
     ok(!m1.ok && !m2.ok && /Solo el dueño/.test(m1.mensaje.es + m2.mensaje.es), 'quien maneja Cobros no pide el código ni abre Stripe');
-    ok(!m3.ok && /Cambiar banco/.test(m3.mensaje.es), '«Conectar» no abre una cuenta que ya recibe');
-    await P.sesion(uA); const m4 = await K.cobrosStripe(id, ''), m5 = await K.cobrosStripe(id, cod);
+    ok(!m3.ok && /Solo el dueño/.test(m3.mensaje.es), 'ni la conecta'); // JT: la cuenta la conecta solo el dueño
+    await P.sesion(uA); const m6 = await K.cobrosConectar(id); ok(!m6.ok && /Cambiar banco/.test(m6.mensaje.es), '«Conectar» no abre una cuenta que ya recibe');
+    const m4 = await K.cobrosStripe(id, ''), m5 = await K.cobrosStripe(id, cod);
     ok(!m4.ok && !m5.ok && (await abiertos()) === 1, 'ni el dueño entra sin código, o con uno ya usado');
     await P.cerrarSesiones(); await P.db.end().catch(() => undefined);
     ok(errores.length === 0, 'sin errores en las pantallas' + errores.join(' · '));

@@ -5,6 +5,7 @@ import { perfilesDe, SIN_ABOGADO, type Perfil } from "@/lib/catalogo-sub";
 import { kindsDe, type Modulo } from "@/lib/catalogo-kinds";
 import type { AttrsPlantilla } from "@/lib/attrs-plantilla";
 import { FE } from "@/lib/cobro/fe";
+import { conCiudad } from "./ciudad-plantilla";
 import { editorDe } from "@/lib/modulos-editor";
 import { tienePrecio, wPorPerfil, type Attrs } from "@/lib/oficios";
 import { limpiarBell, limpiarFe, limpiarFiesta, limpiarInsc, limpiarNoche, limpiarSP, limpiarTrans, rubroSvc } from "@/lib/servicios";
@@ -49,7 +50,7 @@ export type TplCat = { id: string; sub: string; name: Bi; desc: Bi | null; mod: 
    plato o producto que el panel de la categoría no sabe editar (editorDe, lib/modulos-editor.ts; hallazgo G, 22 dic).
    Porción C, regla 4 · Lo que lleva alcohol no sale de aquí (ni el alta ni la lista lo agregan): se pide aparte (alcohol = true) y solo lo crea el editor de alcohol
    (app/panel/acciones-alcohol.ts alcSugerido), con una clase. Lo que está en espera (hold_reason) no se agrega por ningún lado. */
-export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false): Promise<TplCat[]> {
+export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, alcohol = false, ciudad: string | null = null): Promise<TplCat[]> {
   const T = (await c.query<Omit<TplCat, "reglas"> & Omit<ReglasTpl, "tallas" | "label"> & { opts: unknown }>(
     `select t.id::text, v.id as sub, t.name, t.descr as desc, t.module as mod, coalesce(t.svc_kind, '') as k, t.form as forma, t.duration_min as dur, coalesce(t.attrs, '{}'::jsonb) as a,
             t.unit, t.shop_kind as sk, t.sort, t.alcohol_class as alc, t.age_min as edad, t.in_store_only as tienda, t.restricted as restr, t.ebt, t.opts, t.section as sec,
@@ -59,17 +60,19 @@ export async function plantillasCat(cat: string, subIds: string[] | null, c: Q, 
             or exists (select 1 from subcategory_merges m where m.from_id = t.subcategory_id and m.into_id = v.id and m.undone_at is null))
       where t.status = 'on' and ${PLANTILLA_MENSUAL("t")} and t.hold_reason is null and (case when $3::boolean then t.alcohol_class is not null else t.alcohol_class is null and t.restricted is distinct from 'alcohol' end) and ($2::text[] is null or v.id = any($2::text[])) and ${SIN_ABOGADO("v.id")}
       order by v.sort, v.id, t.sort, t.id`, [cat, subIds, alcohol])).rows.filter((t) => (t.mod === "svc" ? formaCobrable(cat, t.k, t.a, t.forma) : t.mod === editorDe(cat)));
-  return T.map(({ edad, tienda, restr, ebt, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, ...tallasDeTpl(opts) } }));
+  // TR-2 · «{ciudad} → Nueva York» sale con la ciudad del negocio, y no se sugiere una ruta a la propia ciudad.
+  const nom = ciudad && T.some((t) => t.name.es.includes("{ciudad}")) ? (await c.query<{ n: string }>(`select name as n from cities where id = $1`, [ciudad])).rows[0]?.n ?? null : null;
+  return conCiudad(T, nom).map(({ edad, tienda, restr, ebt, opts, ...t }) => ({ ...t, reglas: { edad, tienda, restr, ebt, ...tallasDeTpl(opts) } }));
 }
 
 /* Lo que la pantalla de Publica necesita (subcategorías con perfil y sus sugeridos, sin precio). null = la categoría no tiene el catálogo encendido. */
-export async function datosAltaCat(cat: string): Promise<AutoAlta | null> {
+export async function datosAltaCat(cat: string, ciudad: string | null = null): Promise<AutoAlta | null> {
   const c = db();
   if (cat !== "NEG-AUTO" && !(await catalogoOn(c, cat))) return null;
   const S = await c.query<AutoAlta["subs"][number]>(
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en, p.family as familia, p.biz_fields as biz, p.ask->>'ubic' as ubic
        from subcategorias_vivas s join subcategory_profiles p on p.subcategory_id = s.id where s.category_id = $1 and ${SIN_ABOGADO("s.id")} order by s.sort, s.id`, [cat]);
-  const T = await plantillasCat(cat, null, c);
+  const T = await plantillasCat(cat, null, c, false, ciudad);
   return { cat, subs: S.rows, tpl: T.map((t) => ({ id: t.id, sub: t.sub, n: [t.name.es, t.name.en || t.name.es], k: t.k, dur: t.dur, mod: t.mod, u: t.unit, ...(t.mod === "svc" ? {} : { v: ventaTpl(t) }), ...(t.permiso ? { permiso: [permisoNombre(t.permiso).es, permisoNombre(t.permiso).en] as [string, string] } : {}) })) };
 }
 
@@ -167,12 +170,17 @@ async function ponerFilas(c: Q, negocio: string, filas: readonly (FilaCat & { se
   return N.map((x) => x.id);
 }
 
+/* TR-2 · Transporte: su motor pide las horas de salida, los asientos y el destino, que son del dueño. Para crear lo que él escribió se prueba con esta muestra, que nunca se
+   guarda; de una plantilla no pasa la hora de salida (sal): la marca él, y servicioVisible no lo muestra hasta entonces. */
+const MUESTRA_TRANS: AttrsPlantilla = { sal: [6], pax: 4, to: { es: "Destino", en: "Destination" }, u: { es: "unidad", en: "unit" } };
+const sinHora = (cat: string, a: Attrs): Attrs => { if (cat !== "NEG-TRANS") return a; const { sal: _, ...r } = a as Attrs & { sal?: number[] }; return r; };
+
 /* Una fila de plantilla (o null si el motor no la admite). */
 export function filaDe(cat: string, t: TplCat, p: Perfil | undefined, op: string): FilaCat | null {
   const base = { sub: t.sub, tpl: t.id, mod: t.mod, name: t.name, desc: t.desc ?? { es: "", en: "" } };
   if (t.mod !== "svc") return { ...base, k: null, dur: null, a: {}, unit: t.unit, sk: t.sk, reglas: t.reglas };
   const v = motorSvc(cat, p, op, t.k, t.a, t.forma);
-  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: v.a, unit: null, sk: null, ...(cat === "NEG-HOGAR" && t.sec ? { secc: t.sec } : {}) } : null;
+  return v ? { ...base, k: v.k, dur: v.k === "grua" ? null : t.dur ?? (cat === "NEG-AUTO" || cat === "NEG-HOGAR" ? 60 : v.k === "extra" ? 5 : 30), a: sinHora(cat, v.a), unit: null, sk: null, ...(cat === "NEG-HOGAR" && t.sec ? { secc: t.sec } : {}) } : null;
 }
 
 export class AltaCatNo extends Error { constructor(readonly es: string, readonly en: string, readonly paso: string) { super(es); } }
@@ -189,7 +197,7 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   const perfiles = await perfilesDe(vivas.map((v) => v.id), c);
   const conPerfil = vivas.filter((v) => perfiles.has(v.id));
   if (!conPerfil.length && !x.cust.length) no("Elige qué hace tu negocio.", "Pick what your business does.", "B1");
-  const T = await plantillasCat(x.cat, conPerfil.map((v) => v.id), c), porId = new Map(T.map((t) => [t.id, t]));
+  const T = await plantillasCat(x.cat, conPerfil.map((v) => v.id), c, false, x.ciudad), porId = new Map(T.map((t) => [t.id, t]));
   const filas: FilaCat[] = [];
   for (const id of pedidasDe(T, conPerfil.map((v) => v.id), x.tpls)) {
     if (filas.length >= TOPE_ALTA) break;
@@ -201,7 +209,8 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // PRODUCTO_MERCADO_VIVO y el disparador items_plantilla_sin_precio desde la 0522). Arreglo de CA-5, hallazgos 1 y 2 de su revisión.
   const m = (await c.query<{ mods: string[] }>(`select allowed_modules as mods from categories where id = $1`, [x.cat])).rows[0];
   const sub0 = conPerfil[0]?.id ?? vivas[0]?.id ?? null, p0 = sub0 ? perfiles.get(sub0) : undefined;
-  const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, {}) !== null) ?? null;
+  const a1 = x.cat === "NEG-TRANS" ? MUESTRA_TRANS : {};
+  const k0 = p0?.kinds.find((k) => motorSvc(x.cat, p0, x.op, k, a1) !== null) ?? null;
   // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza sin perfil),
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
@@ -212,8 +221,8 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
     const nm = nombreIgual(cu.n);
     if (yaEsta.has(nm)) continue; // AUT-66
     yaEsta.add(nm);
-    const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, {}) : null;
-    filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
+    const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, a1) : null;
+    filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: x.cat === "NEG-TRANS" ? {} : v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }
   if (!filas.length && !sueltos.length) no("Marca al menos uno de la lista.", "Check at least one item from the list.", "D1");
   if (sueltos.length) await c.query(`update businesses set category_attrs = coalesce(category_attrs, '{}'::jsonb) || jsonb_build_object('items', $2::jsonb) where id = $1`, [x.negocio, JSON.stringify(sueltos)]);
@@ -229,16 +238,16 @@ export async function siguePermiso(negocio: string, c: Q = db()): Promise<Sigue[
   const L = (await permisosDe(negocio, c)).permisos.filter((p) => p.para.length);
   if (!L.length) return [];
   const f = L.filter((p) => p.estado !== "verificada");
-  return [{ k: "permiso", ok: !f.length, n: f.length, href: `/panel/${negocio}/pagina/lic`, ...(f[0] ? { que: [f[0].t.es, f[0].t.en] as [string, string] } : {}) }];
+  return [{ k: "permiso", ok: !f.length, n: f.length, href: `/panel/${negocio}/pagina/lic`, ...(f[0] ? { que: { es: f[0].t.es, en: f[0].t.en } } : {}) }];
 }
 
 /* «Lo que sigue» de una categoría que no es Auto: poner el precio a lo que creó el alta (Auto tiene el suyo por familia: loQueSigue). No mira si la
    categoría sigue encendida (lo creado a $0 no sale hasta tener precio: CON_PRECIO_CATALOGO) y solo manda a una pantalla que lo sabe editar (editorDe). */
 export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue[]> {
-  const I = (await c.query<{ cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
-    `select b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
+  const I = (await c.query<{ alta: boolean; sell: boolean; cat: string; mod: Modulo; k: string; cents: number; dur: number | null; a: Attrs; gratis: boolean }>(
+    `select coalesce(i.svc_attrs->>'alta', '') = 'true' as alta, i.sell, b.category_id as cat, i.module as mod, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, coalesce(i.svc_attrs, '{}'::jsonb) as a, i.is_free as gratis
        from items i join businesses b on b.id = i.business_id
-      where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null) and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
+      where i.business_id = $1 and i.removed_at is null and (not i.is_extra or i.svc_kind = 'extra') and (i.template_id is not null or i.subcategory_id is not null or b.category_id = 'NEG-PRO') and i.module in ('svc', 'menu', 'shop')`, [negocio])).rows
     .filter((i) => i.mod === "svc" || i.mod === editorDe(i.cat));
   // 24 dic · Hogar va a la casa del cliente: se le pide su punto en el mapa (como a Auto cuando va a domicilio).
   const h = (await c.query<{ punto: boolean }>(`select b.geo is not null as punto from businesses b where b.id = $1 and b.category_id = 'NEG-HOGAR'`, [negocio])).rows[0];
@@ -246,21 +255,24 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
   if (!I.length) return punto;
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
+  // PR-2a F · Profesionales: lo que guardó el alta ya trae precio y está sin vender; se revisa y se pone en la página. La marca «alta» se va en cuanto la oficina lo guarda, lo muestra o lo oculta: lo que decidió ocultar no se le recuerda.
+  const porSacar = I.filter((i) => i.cat === "NEG-PRO" && !i.sell && i.alta && !sin.includes(i)).length;
+  if (porSacar) return [...(sin.length ? [{ k: "precio" as const, ok: false, n: sin.length, href: `${base}/servicios` }] : []), { k: "vender", ok: false, n: porSacar, href: `${base}/servicios` }];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, ...(mod === "svc" ? {} : { mod: mod as "menu" | "shop" }), href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */
 export type SugPanel = { espec: { id: string; name: Bi }[]; sug: { id: string; sub: string; name: Bi; k: string; dur: number | null; unit: string | null; edad: number; tienda: boolean; ebt: boolean }[]; tiene: string[]; sinPrecio: string[];
   alc: { id: string; sub: string; name: Bi; clase: string }[] }; // los de alcohol: van aparte, los crea el editor de alcohol
 export async function sugeridosPanel(negocio: string, mod: Modulo, c: Q = db()): Promise<SugPanel | null> {
-  const b = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [negocio])).rows[0];
+  const b = (await c.query<{ cat: string; subs: string[]; city: string }>(`select category_id as cat, subcategory_ids as subs, city_id as city from businesses where id = $1`, [negocio])).rows[0];
   if (!b || b.cat === "NEG-AUTO" || b.cat === "NEG-HOGAR") return null;
   // Hallazgo E (22 dic) · Con la categoría apagada ya no se sugiere nada, pero lo que el dueño ya tiene a $0 sigue marcado «Pon el precio» (sigue sin salir).
   const on = await catalogoOn(c, b.cat);
   const vivas = (await c.query<{ id: string; name: Bi }>(
     `select s.id, s.name from unnest($1::text[]) with ordinality u(id, n) join subcategorias_vivas s on s.id = u.id join subcategory_profiles p on p.subcategory_id = s.id
       where s.category_id = $2 order by u.n`, [b.subs ?? [], b.cat])).rows;
-  const deMod = async (alcohol: boolean) => (on ? (await plantillasCat(b.cat, vivas.map((v) => v.id), c, alcohol)).filter((t) => t.mod === mod) : []);
+  const deMod = async (alcohol: boolean) => (on ? (await plantillasCat(b.cat, vivas.map((v) => v.id), c, alcohol, b.city)).filter((t) => t.mod === mod) : []);
   const T = await deMod(false), A = mod === "svc" ? [] : await deMod(true), bi = (n: Bi): Bi => ({ es: n.es, en: n.en || n.es });
   const I = (await c.query<{ id: string; tpl: string | null; k: string; cents: number; dur: number | null; a: Attrs }>(
     `select id::text, template_id::text as tpl, coalesce(svc_kind, 'fijo') as k, price_cents as cents, duration_min as dur, coalesce(svc_attrs, '{}'::jsonb) as a
@@ -291,7 +303,7 @@ export async function agregarSugerido(c: Q, negocio: string, mod: Modulo, tpl: s
     `select s.id, s.name->>'es' as es, coalesce(nullif(s.name->>'en', ''), s.name->>'es') as en from businesses b cross join lateral unnest(b.subcategory_ids) u(id)
        join subcategorias_vivas s on s.id = u.id where b.id = $1 and s.category_id = $2`, [negocio, b.cat])).rows;
   const perfiles = await perfilesDe(vivas.map((v) => v.id), c);
-  const t = (await plantillasCat(b.cat, vivas.filter((v) => perfiles.has(v.id)).map((v) => v.id), c, alcohol !== null)).find((x) => x.id === String(tpl) && x.mod === mod);
+  const t = (await plantillasCat(b.cat, vivas.filter((v) => perfiles.has(v.id)).map((v) => v.id), c, alcohol !== null, b.city)).find((x) => x.id === String(tpl) && x.mod === mod);
   if (!t) return nada;
   const f0 = filaDe(b.cat, t, perfiles.get(t.sub), b.op ?? "local");
   if (!f0) return { ok: false, es: "Ese sugerido ya no se puede agregar.", en: "That suggestion can’t be added anymore." };

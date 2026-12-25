@@ -5392,8 +5392,8 @@
     "en": "Can it not wait for an appointment?"
    },
    "sub": {
-    "es": "Urgencias sin cita abiertas ahora, con la espera real. Si es grave, llama al 911.",
-    "en": "Walk-in urgent care open now, with the real wait. If it is serious, call 911."
+    "es": "Urgencias sin cita abiertas ahora. Si es grave, llama al 911.",
+    "en": "Walk-in urgent care open now. If it is serious, call 911."
    },
    "cta": {
     "es": "Ver urgencias sin cita",

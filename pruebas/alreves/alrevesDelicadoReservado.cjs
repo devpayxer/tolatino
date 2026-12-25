@@ -35,7 +35,7 @@ const casos = [
   [D, 'if (!b || b.cat === "NEG-SALUD" ', 'if (!b) return tpl; if (b.cat === "NEG-SALUD" ', 'sin saber de quién es, el neutro'],
   [D, ' || b.cat === "NEG-FE") return p[0];', ') return p[0];', 'Doctores, Iglesias o sin saber'],
   [D, 'b.cat === "NEG-PRO" || b.delicado !== false ? p[1] : tpl', 'b.cat === "NEG-PRO" ? p[1] : tpl', 'los delicados, sin el texto'],
-  [MS, 'avisar(u.id, "biz_msg", v, { deNegocio: negocio, ', 'avisar(u.id, "biz_msg", v, { ', 'el aviso biz_msg dice de qué negocio es'],
+  ['apps/web/lib/avisos.ts', ', deNegocio: negocio };\n', ' };\n', 'el aviso al equipo del negocio dice de qué negocio es'],
   [L + 'canales/barrido.ts', '{ deNegocio: a.bid, ', '{ ', 'el aviso busqueda_hay dice de qué negocio es'],
   [L + 'novedades.ts', "n.tpl in ('sal_oferta', 'del_oferta') and ", "n.tpl in ('sal_oferta') and ", 'también cuenta para el tope'],
   [M, "('sal_msg', 'tx', null, false, 'nunca', true, true, 'cliente', false, null, '{\"es\":\"Tienes un mensaje nuevo\"", "('sal_msg', 'tx', null, false, 'nunca', true, true, 'cliente', false, null, '{\"es\":\"Mensaje de {negocio}\"", 'sin ninguna variable y privada'],

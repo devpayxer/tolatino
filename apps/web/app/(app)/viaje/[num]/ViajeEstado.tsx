@@ -11,11 +11,11 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType, type ReactNode } from "react";
-import { LINEA_TRANS } from "@/lib/transporte-comun";
+import { lineaTrans } from "@/lib/transporte-comun";
 import type { ViajeVista } from "@/lib/viajes";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
 import { useVerificacion } from "../../pago/Verificacion";
-import { precioAccion, viajeAccion } from "./acciones";
+import { cambioAccion, precioAccion, viajeAccion } from "./acciones";
 import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -31,8 +31,8 @@ const hora = (t: number | undefined) => (t ? new Date(t).toLocaleTimeString("en-
 const DS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 const MS = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 
-export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(LINEA_TRANS);
+export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo = false }: { bajo?: boolean; franja?: ReactNode; enLugar?: boolean; x: ViajeVista; es: boolean; pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), linea = nm(lineaTrans([x.k]));
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null), [flash, setFlash] = useState<string | null>(null), [confirmar, setConfirmar] = useState(false);
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []), [tarjeta, setTarjeta] = useState<Tarjeta | null>(pago?.tarjetas.find((t) => t.def) ?? pago?.tarjetas[0] ?? null), [hoja, setHoja] = useState(false);
   const llave = useLlave("viaje_precio", x.numero, es, !!x.precio), clave = llave.clave; // Seguridad · S-65
@@ -48,13 +48,21 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
     else if (que === "aceptar" && V.pide(r, () => { void precio("aceptar"); })) return;
     else setError(es ? r.msg.es : r.msg.en); // la clave es la misma: el servidor lleva la cuenta de los intentos (ADM-50)
   };
-  const hacer = async (que: "cancelar" | "aceptar" | "nogracias", ok: string) => {
+  const hacer = async (que: "cancelar" | "aceptar" | "nogracias" | "nollego" | "llegue", ok: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
-    const r = await viajeAccion(x.numero, que).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const r = await viajeAccion(x.numero, que, tarde ? mitad : 0).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false); setConfirmar(false);
     // 9v (quinta tanda) · «No me sirve» con la retención que la pasarela no soltó todavía (retenida): nunca «se liberó».
     // 26 nov (LAUNCH (2)) · Y la que Stripe ya había cobrado: la acción devuelve soltada y la nota es la del aviso (devolucion-cancelar › notaAlSoltar).
-    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); refrescar(router); } else setError(es ? r.msg.es : r.msg.en);
+    if (r.ok) { setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    refrescar(router); // también con un «no»: lo que cuesta cancelar se enseña como está ahora
+  };
+  const cambiar = async (si: boolean) => {
+    if (ocupado || !x.cambio) return; setOcupado(true); setError(null);
+    const r = await cambioAccion(x.numero, x.cambio.id, si).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    setOcupado(false);
+    if (r.ok) { setFlash(!si ? E2("Listo: queda como estaba", "Done: it stays as it was") : "dinero" in r && r.dinero ? nm(r.dinero) : E2("Listo: cambio aceptado", "Done: change accepted")); setTimeout(() => setFlash(null), 3200); } else setError(es ? r.msg.es : r.msg.en);
+    refrescar(router);
   };
   const dL = (ymd: string) => { const d = new Date(`${ymd}T12:00:00Z`); return es ? `${DS(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MS(es)[d.getUTCMonth()]}` : `${DS(es)[d.getUTCDay()]} ${MS(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const B = x.negocio.nombre, cuando = `${dL(x.ymd)} · ${horaL(x.m)}`, st = x.pago.st, liberado = st === "released", dev = x.pago.devuelto;
@@ -68,19 +76,19 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
   // suelta la retención (soltarRetencion). Tarde (menos de 24 h): se cobra la mitad (lo retenido se cobra primero) y se pide la devolución del resto. Nunca
   // «te devolvemos» antes de actuar: lo que pasó lo dice devT después.
   const pideCx = nm(pideAlCancelar(x.pago, dinero)), sinCargo = E2("No se cobra nada.", "Nothing is charged.");
-  const base = retenido ? x.pago.monto : queda, mitad = Math.min(Math.floor(x.tot / 2), base), resto = Math.max(0, base - mitad);
+  const base = retenido ? x.pago.monto : queda, mitad = Math.min(Math.floor(x.tot / 2), base), tarde = x.salida.razon === "tarde", resto = Math.max(0, base - mitad);
   const camino = x.status === "confirmed" && x.detalle === "camino";
   const H: Record<string, [string, string, string, string, string, string]> = {
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${retenido ? `${E2(`Se retuvieron ${dinero(x.pago.monto)}.`, `${dinero(x.pago.monto)} is held.`)}${nm(pideSoltarSi("confirman", x.pago, dinero))}` : cobrado ? "" : E2("Si no confirman, no se cobra nada.", "If they do not confirm, nothing is charged.")} ${linea}`.trim()],
     confirmed: camino ? ["truck", "bg-signal/[.18]", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), E2("Ya salió", "It left"), x.to ? E2(`Va a ${nm(x.to)}.`, `Going to ${nm(x.to)}.`) : ""]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO", "CONFIRMED"), x.tarde != null ? E2(`${dL(x.ymd)} · sale a las ${horaL(x.tarde)}`, `${dL(x.ymd)} · leaves at ${horaL(x.tarde)}`) : cuando,
-        `${st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : ""}${x.tarde != null ? E2(" La salida va tarde.", " The departure is late.") : ""}`.trim()],
+        `${st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : retenido ? E2(`Tu banco todavía no confirma el cobro de ${dinero(x.tot)}. Te avisamos cuando se sepa.`, `Your bank has not confirmed the ${dinero(x.tot)} charge yet. We will tell you when we know.`) : x.tot > 0 && st === "failed" ? E2(`No se pudo cobrar tu tarjeta y no se te cobró nada. Ponte de acuerdo con ${B} para el pago.`, `Your card could not be charged and you were not charged anything. Agree on payment with ${B}.`) : ""}${x.tarde != null ? E2(" La salida va tarde.", " The departure is late.") : ""}`.trim()],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("OTRA SALIDA PROPUESTA", "ANOTHER DEPARTURE PROPOSED"), x.alt ? `${dL(x.alt.ymd)} · ${horaL(x.alt.m)}` : "", retenido ? nm(pideSoltarSi("sirve", x.pago, dinero)).trim() : cobrado ? E2("Decide abajo.", "Decide below.") : E2("Si no te sirve, no se cobra nada.", "If it does not work, nothing is charged.")],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUEDEN", "THEY CAN'T"), E2("No hay cupo", "No room"), devT || E2("No se cobró nada.", "Nothing was charged.")],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT || E2("No se cobró nada.", "Nothing was charged.")],
-    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.motivoNeg ? E2(`${B} canceló la salida`, `${B} cancelled the departure`) : E2("Cancelaste el viaje", "You cancelled the trip"),
+    cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.cx === "no_llego" ? E2("No llegaron", "They did not come") : x.cx === "sin_servicio" ? E2(`${B} ya no da servicio`, `${B} no longer operates`) : x.cx === "equipo" ? E2("Lo canceló To’Latino", "To’Latino cancelled it") : x.motivoNeg ? (x.k === "asiento" ? E2(`${B} canceló la salida`, `${B} cancelled the departure`) : E2(`${B} canceló`, `${B} cancelled`)) : E2("Cancelaste el viaje", "You cancelled the trip"),
       x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.cobroMitad ? (x.cobroMitad < Math.floor(x.tot / 2) ? E2(`Se cobró lo que quedaba: ${dinero(x.cobroMitad)}. ${devT}`, `What was left was charged: ${dinero(x.cobroMitad)}. ${devT}`) : E2(`Se cobró la mitad: ${dinero(x.cobroMitad)}. ${devT}`, `Half was charged: ${dinero(x.cobroMitad)}. ${devT}`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
-    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))],
+    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : retenido ? E2("Tu banco no confirmó el cobro.", "Your bank did not confirm the charge.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))],
   };
   const cajaK = x.k === "caja", cotK = x.k === "cotiza", P = x.precio;
   const venceL = P ? new Date(P.vence).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -113,13 +121,19 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
       : cotK ? (x.drop ? [[E2("VA A", "GOES TO"), x.drop] as [string, string]] : []) : [[E2("PASAJEROS", "PASSENGERS"), pas] as [string, string]]),
     ...(x.k === "asiento" ? [[E2("MALETAS", "BAGS"), `${E2(`${x.bagsIncl} incluidas por persona`, `${x.bagsIncl} included per person`)}${x.bagsExtra ? E2(` + ${x.bagsExtra} extra`, ` + ${x.bagsExtra} extra`) : ""}`] as [string, string]] : []),
     ...(x.from ? [[E2("SALE DE", "LEAVES FROM"), nm(x.from)] as [string, string]] : []), ...(x.pickup ? [[E2("RECOGIDA", "PICKUP"), x.pickup] as [string, string]] : []), ...(x.to ? [[E2("VA A", "GOES TO"), nm(x.to)] as [string, string]] : [])];
-  const estDinero = st === "held" ? E2("RETENIDO", "HELD") : st === "captured" ? E2("COBRADO", "CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : st === "refunded" ? E2("DEVUELTO", "REFUNDED") : st === "partially_refunded" ? E2("LA MITAD", "HALF")
+  const estDinero = st === "held" ? E2("RETENIDO", "HELD") : st === "captured" ? E2("COBRADO", "CHARGED") : st === "failed" ? E2("NO SE COBRÓ", "NOT CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : st === "refunded" ? E2("DEVUELTO", "REFUNDED") : st === "partially_refunded" ? E2("LA MITAD", "HALF")
     : ["pending", "change_proposed"].includes(x.status) ? E2("POR ACEPTAR", "TO ACCEPT") : ["cancelled", "expired", "declined"].includes(x.status) ? E2("SIN COBRO", "NOT CHARGED") : E2("EN EL NEGOCIO", "AT THE BUSINESS");
   const vivo = cancelaViaje(x);
   const regla = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
-    : x.horasFaltan >= 24 ? `${E2("Faltan más de 24 horas: es gratis.", "More than 24 hours left: it is free.")} ${pideCx || sinCargo}`
+    : x.salida.razon === "no_llego" ? `${E2("El negocio no llegó: es gratis.", "The business did not come: it is free.")} ${pideCx || sinCargo}`
+    : x.salida.razon === "sin_servicio" ? `${E2("El negocio ya no da servicio: es gratis.", "The business no longer operates: it is free.")} ${pideCx || sinCargo}`
+    : x.salida.razon === "gracia" ? `${E2("Te confirmaron hace poco: es gratis.", "They confirmed a short while ago: it is free.")} ${pideCx || sinCargo}`
+    : x.salida.razon === "a_tiempo" ? `${E2("Faltan más de 24 horas: es gratis.", "More than 24 hours left: it is free.")} ${pideCx || sinCargo}`
     : (retenido || cobrado) && mitad > 0 ? `${mitad === Math.floor(x.tot / 2) ? E2(`Faltan menos de 24 horas: se cobra la mitad (${dinero(mitad)}).`, `Less than 24 hours left: half is charged (${dinero(mitad)}).`) : E2(`Faltan menos de 24 horas: se cobra lo que queda (${dinero(mitad)}).`, `Less than 24 hours left: what is left is charged (${dinero(mitad)}).`)}${resto > 0 ? E2(` Pedimos la devolución del resto (${dinero(resto)}) a tu tarjeta; aquí ves cuando salga.`, ` We request a refund of the rest (${dinero(resto)}) to your card; you see here when it goes through.`) : ""}`
     : `${E2("Faltan menos de 24 horas.", "Less than 24 hours left.")} ${pideCx || sinCargo}`;
+  // Con una ayuda ya pedida no se pregunta otra vez: se ve su solicitud.
+  const noLl = x.ayuda === "abierta" || (x.ayuda === "decidida" && !x.salida.pregunta) ? null : x.salida.noLlego;
+  const abierto = ["pending", "change_proposed", "confirmed"].includes(x.status);
   const llegar = () => abrirComoLlegar({ dir: x.from ? nm(x.from) : x.negocio.direccion ?? B });
   return (
     <div data-screen-label="APP-NEG-TRANS-ESTADO" className="min-h-[100dvh] bg-paper pb-10">
@@ -131,6 +145,7 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
       <div className="mx-auto flex max-w-[560px] flex-col gap-3 px-4 pt-4">
         {franja}
         {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
+        {bajo && !flash && <div role="status" className="rounded-[14px] bg-signal/[.16] px-3.5 py-[11px] text-[12.5px] font-semibold">{E2("El precio bajó mientras reservabas: vale lo que ves aquí.", "The price went down while you were booking: what you see here is what applies.")}</div>}
         {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
         <div data-screen-label="Viaje · estado" className="rounded-[20px] border border-ink/[.07] bg-white px-[18px] pb-5 pt-6 text-center">
           <div className={`mx-auto grid h-[60px] w-[60px] place-items-center rounded-[20px] ${h[1]}`}><Icon name={h[0]} size={26} color={h[2]} strokeWidth={2.2} /></div>
@@ -143,6 +158,23 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
             <div className="text-[13.5px] font-bold">{E2(`Pediste ${cuando}. Te proponen ${dL(x.alt.ymd)} a las ${horaL(x.alt.m)}.`, `You asked for ${cuando}. They propose ${dL(x.alt.ymd)} at ${horaL(x.alt.m)}.`)}</div>
             <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("aceptar", E2("Listo: tu viaje quedó confirmado", "Done: your trip is confirmed"))}>{E2("Aceptar esta salida", "Accept this departure")}</Button></div>
               <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nogracias", retenido ? E2("Listo: liberamos lo retenido", "Done: we released the hold") : E2("Listo: cancelado", "Done: cancelled"))}>{E2("No me sirve", "Doesn’t work")}</Button></div></div>
+          </div>)}
+        {x.cambio && (
+          <div data-screen-label="Viaje · cambio" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="text-[13.5px] font-bold">{x.cambio.cents != null ? E2(`${B} te baja el precio de ${dinero(x.tot)} a ${dinero(x.cambio.cents)}.`, `${B} lowers the price from ${dinero(x.tot)} to ${dinero(x.cambio.cents)}.`) : E2(`${B} te pide cambiar a ${dL(x.cambio.ymd ?? x.ymd)} a las ${horaL(x.cambio.m ?? x.m)}.`, `${B} asks to change to ${dL(x.cambio.ymd ?? x.ymd)} at ${horaL(x.cambio.m ?? x.m)}.`)}</div>
+            {x.cambio.motivo && <div className="text-[12.5px] leading-[1.5] text-ink/65">{`«${x.cambio.motivo}»`}</div>}
+            <div className="text-[12.5px] leading-[1.5] text-ink/65">{E2(`Si no aceptas, queda ${cuando} por ${dinero(x.tot)}.`, `If you do not accept, it stays ${cuando} for ${dinero(x.tot)}.`)}</div>
+            <div className="flex gap-2.5"><div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void cambiar(true)}>{E2("Aceptar", "Accept")}</Button></div>
+              <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void cambiar(false)}>{E2("Dejarlo igual", "Keep it as is")}</Button></div></div>
+          </div>)}
+        {noLl && (
+          <div data-screen-label="Viaje · no ha llegado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
+            <div className="text-[13.5px] font-bold">{x.salida.pregunta ? E2("¿Llegaste bien?", "Did you arrive well?") : noLl === "equipo" && x.detalle === "camino" ? E2(`${B} marcó que ya salió`, `${B} marked that it left`) : E2("¿Todavía no llegan?", "Not there yet?")}</div>
+            <div className="text-[12.5px] leading-[1.5] text-ink/65">{x.salida.pregunta ? E2(`${B} no marcó cómo terminó.`, `${B} did not mark how it ended.`) : noLl === "espera" ? E2(`Llámalos primero. Si no llegan, desde las ${x.salida.desde} cancelas gratis.`, `Call them first. If they do not come, from ${x.salida.desde} you can cancel for free.`)
+              : noLl === "cancela" ? `${E2("Ya puedes cancelar gratis.", "You can now cancel for free.")} ${pideCx || sinCargo}` : E2("Si no llegó contigo, lo revisa el equipo de To’Latino.", "If it did not reach you, the To’Latino team reviews it.")}</div>
+            <div className="flex gap-2.5">{x.salida.pregunta && <div className="flex min-w-0 flex-1"><Button block icon="check" disabled={ocupado} onClick={() => void hacer("llegue", E2("Listo: viaje terminado", "Done: trip finished"))}>{E2("Llegué bien", "I arrived well")}</Button></div>}
+              {x.ayuda === "decidida" ? null : noLl !== "espera" ? <div className="flex min-w-0 flex-1"><Button block variant="secondary" disabled={ocupado} onClick={() => void hacer("nollego", noLl === "cancela" ? E2("Listo: cancelado", "Done: cancelled") : E2("Listo: lo revisa el equipo", "Done: the team is reviewing it"))}>{noLl === "cancela" ? E2("No llegaron: cancelar", "They did not come: cancel") : E2("No llegó", "It did not come")}</Button></div>
+                : x.negocio.telefono && <div className="flex min-w-0 flex-1"><Button block variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button></div>}</div>
           </div>)}
         {cotK && x.status === "pending" && x.detalle === "precio" && P && (
           <div data-screen-label="Mudanza · precio cerrado" className="flex flex-col gap-2.5 rounded-[18px] border border-ink/[.07] bg-white p-4">
@@ -168,10 +200,10 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null }: { f
         </div>
         <div className="flex flex-col gap-2.5">
           {vivo && (x.from || x.negocio.direccion) && x.k === "asiento" && <Button variant="secondary" icon="pin" onClick={llegar}>{E2("Cómo llegar a la salida", "Directions to the departure")}</Button>}
-          {x.negocio.telefono && vivo && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}
+          {x.negocio.telefono && abierto && noLl !== "espera" && <Button variant="secondary" icon="phone" onClick={() => { location.href = `tel:${x.negocio.telefono}`; }}>{E2("Llamar", "Call")}</Button>}
           {vivo && <Button variant="ghost" icon="close" onClick={() => setConfirmar(true)}>{E2("Cancelar el viaje", "Cancel the trip")}</Button>}
           {x.status === "done" && <Button icon="star" onClick={() => router.push(`/n/${x.negocio.id}/resena?pedido=${x.numero}`)}>{E2("Calificar", "Rate")}</Button>}
-          {(x.status === "done" || (x.status === "cancelled" && x.motivoNeg)) && <Button variant="secondary" icon="help" onClick={() => router.push(`/viaje/${x.numero}/ayuda`)}>{E2("Ayuda con el viaje", "Trip help")}</Button>}
+          {(x.status === "done" || x.ayuda || (x.status === "cancelled" && x.motivoNeg)) && <Button variant="secondary" icon="help" onClick={() => router.push(`/viaje/${x.numero}/ayuda`)}>{E2("Ayuda con el viaje", "Trip help")}</Button>}
           {["declined", "expired", "cancelled"].includes(x.status) && <Button variant="secondary" icon="calendar" onClick={() => router.push(`/n/${x.negocio.id}?tab=svc`)}>{E2("Reservar otra salida", "Book another departure")}</Button>}
         </div>
       </div>

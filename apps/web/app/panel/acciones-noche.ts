@@ -7,7 +7,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import type { PoolClient } from "pg";
 import { guardarNoche, guardarPrograma, herramientaNoche, quitarPrograma, recalcularFiltrosNoche, repetirSemana } from "@/lib/noche";
-import { avisarCoverSube, cancelarNocheNegocio, marcarNoche, responderMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
+import { aclararNoche, avisarCoverSube, cancelarNocheNegocio, deshacerEntrada, marcarNoche, proponerEntrada, responderMesa, type CobroMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
 import type { NocheIn, ProgramaIn } from "@/lib/noche-comun";
 import { accesoPanel } from "@/lib/panel";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
@@ -32,10 +32,10 @@ export async function nocheGuardar(negocio: string, p: NocheIn): Promise<Res> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return SIN_ACCESO;
-  // Si sube el cover de esta noche con listas o mesas vivas, les llega un SMS (lo que ya mandaron no cambia; 4nc).
-  const antes = p?.cover !== undefined || p?.byDow !== undefined || p?.igual ? (await herramientaNoche(a.negocio.id))?.prox : null;
+  // Si sube el cover de una noche con listas o mesas vivas (o lo de «después de»), les llega un aviso (lo que ya mandaron no cambia; 4nc, No-1).
+  const antes = p?.cover !== undefined || p?.after !== undefined || p?.byDow !== undefined || p?.igual ? await herramientaNoche(a.negocio.id) : null;
   const r = await guardar(a, p, "noche.herramienta");
-  if (r.ok && antes && antes.cuando === "hoy") await avisarCoverSube(a.negocio.id, antes.cover).catch(() => undefined);
+  if (r.ok && antes) await avisarCoverSube(a.negocio.id, antes).catch((e) => console.error("[noche] aviso del cover", a.negocio.id, e instanceof Error ? e.message : e));
   return r;
 }
 /* Atajo de Hoy: solo la fila (basta «Hoy y pedidos» o «Lo que vendes»). */
@@ -80,17 +80,32 @@ const r2 = (r: { ok: true; soltada?: SoltadaVista } | { ok: false; msg: { es: st
 // 9v · El negocio canceló: la acción también dice lo que pasó con cada devolución (hechas · en camino · no salieron), para que el panel no diga «todos reciben su dinero» sin mirar.
 const rDev = (r: { ok: true; devolucion?: DevCuenta } | { ok: false; msg: { es: string; en: string } }): Res & { devolucion?: DevCuenta } => (r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg });
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
-export async function nocheResponder(id: string, numero: string, paso: PasoMesa, alt?: number): Promise<Res> {
+export async function nocheResponder(id: string, numero: string, paso: PasoMesa, alt?: number): Promise<Res & { cobro?: CobroMesa }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (!["confirmar", "otra", "nohay"].includes(paso)) return no("Ese paso no existe.", "That step does not exist.");
-  return r2(await responderMesa(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : Number(alt)));
+  const r = await responderMesa(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : Number(alt));
+  return r.ok && r.cobro ? { ...r2(r), cobro: r.cobro } : r2(r); // D4 · lo que pasó de verdad con el depósito
 }
 export async function nocheMarcar(id: string, numero: string, que: MarcaMesa | "entraron", n?: number): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (!["llegaron", "nollegaron", "noid", "entraron"].includes(que)) return no("Ese paso no existe.", "That step does not exist.");
   return r2(await marcarNoche(a.negocio.id, String(numero ?? ""), que, a.yo.id, n == null ? undefined : Number(n)));
 }
+/* S-70 · Marcar la entrada antes de su momento se le pregunta al cliente; lo marcado se deshace mientras la noche sigue abierta. */
+export async function nocheAdelantar(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await proponerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
+}
+export async function nocheDeshacer(id: string, numero: string): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await deshacerEntrada(a.negocio.id, String(numero ?? ""), a.yo.id));
+}
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
+}
+/* «¿Llegaron?»: la mesa con depósito que quedó sin marcar al cerrar la noche. */
+export async function nocheAclarar(id: string, numero: string, fue: boolean): Promise<Res> {
+  const a = await entrar(id); if (!a) return SIN_ACCESO;
+  return r2(await aclararNoche({ negocio: a.negocio.id }, String(numero ?? ""), fue, a.yo.id));
 }

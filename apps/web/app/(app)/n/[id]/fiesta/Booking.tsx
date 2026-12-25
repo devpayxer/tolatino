@@ -125,7 +125,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const lineaNota = <div className="flex items-start gap-2.5 rounded-[14px] bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="dateFree" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-action-hover">{linea}</span></div>;
   const bloqueFiesta = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-      {vis ? <div className="text-pretty text-[13px] font-medium leading-[1.55] text-ink/70">{E2("La visita es gratis y no aparta la fecha. Si te gusta, pides la fecha con depósito.", "The tour is free and does not hold the date. If you like it, request the date with a deposit.")}</div> : (<>
+      {vis ? <div className="text-pretty text-[13px] font-medium leading-[1.55] text-ink/70">{b.depositoEnApp && b.aj.dep > 0 ? E2("La visita es gratis y no aparta la fecha. Si te gusta, pides la fecha con depósito.", "The tour is free and does not hold the date. If you like it, request the date with a deposit.") : E2("La visita es gratis y no aparta la fecha. Si te gusta, pides la fecha.", "The tour is free and does not hold the date. If you like it, request the date.")}</div> : (<>
         <div><div className={K}>{E2("EVENTO", "EVENT")}</div><div className="mt-2 flex flex-wrap gap-2">{EVT.map(([k, a, z]) => <Chip key={k} variant={ev === k ? "selected" : "filter"} onClick={() => setEv(ev === k ? "" : k)}>{es ? a : z}</Chip>)}</div></div>
         <div>
           <div className={K}>{E2("¿CUÁNTOS INVITADOS?", "HOW MANY GUESTS?")}</div>
@@ -224,7 +224,7 @@ export function BookingFiestaV({ b, es, pago, yo, inicial }: {
   const bueno = (
     <div data-screen-label="Booking · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {(vis ? [E2("La visita no aparta la fecha. Si te gusta, pides la fecha con depósito.", "The tour does not hold the date. If you like it, request the date with a deposit.")]
+      {(vis ? [b.depositoEnApp && b.aj.dep > 0 ? E2("La visita no aparta la fecha. Si te gusta, pides la fecha con depósito.", "The tour does not hold the date. If you like it, request the date with a deposit.") : E2("La visita no aparta la fecha. Si te gusta, pides la fecha.", "The tour does not hold the date. If you like it, request the date.")]
         : [E2(`Responden en menos de 24 h. Si no confirman, ${dep ? "tu depósito se libera completo" : "no pasa nada"}.`, `They reply within 24 h. If they do not confirm, ${dep ? "your deposit is fully released" : "nothing happens"}.`),
           !dep ? E2("Cancelar es gratis: no pagas depósito en la app.", "Cancelling is free: you pay no deposit in the app.") : E2(`Política ${polL}: cancelar es gratis hasta ${cxD} días antes. Después, el depósito se queda con el negocio.`, `${polL} policy: cancelling is free up to ${cxD} days before. After that, the business keeps the deposit.`),
           E2("Lo que no está escrito en el paquete, no está incluido.", "If it is not written in the package, it is not included.")]).map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}

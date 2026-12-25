@@ -12,7 +12,7 @@ export function unicaFotoLaQuitaElEquipo({ existsSync, falla, sinComent }) {
   for (const f of [AN, AC, N, C]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de las fotos del negocio");
   const fn = (f, n) => { const t = u(sinComent(f)), i = t.indexOf(`export async function ${n}(`); return i < 0 ? "" : t.slice(i, t.indexOf("export async function ", i + 10)); };
   const foto = fn(AN, "foto"), med = fn(AC, "decidirMedios");
-  if (!u(sinComent(AN)).includes("temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`") || !foto.includes("await hacer(id, \"retirar\"")) falla(G, AN, 0, "la ficha 360 cuenta las fotos sin el negocio bloqueado");
+  if (!u(sinComent(AN)).replace("for no key update`", "for update`").includes("temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`") || !foto.includes("await hacer(id, \"retirar\"")) falla(G, AN, 0, "la ficha 360 cuenta las fotos sin el negocio bloqueado");
   const k = med.indexOf("from businesses where id = $1 for update"), q = med.indexOf("from media where id = $1::uuid and rev_llave");
   if (k < 0 || q < 0 || k > q) falla(G, AC, 0, "«Medios marcados» no bloquea el negocio antes de tocar la foto");
   for (const [f, d, despues] of [[AN, foto, "if (res.ok && v) await avisarNegocio(id, \"biz_sin_fotos\""], [AC, med, "if (r !== \"ok\") return no(r);"]]) {

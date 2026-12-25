@@ -4,7 +4,7 @@ import { db, tx } from "../db";
 import { metaSinCobro } from "../encendido-pendiente";
 import { ENTORNO } from "../entorno";
 import { llaveYa } from "../llaves-proveedores";
-import { ESPERA_BANCO, cerrarIntento, empezarIntento } from "./intento-tarjeta";
+import { ESPERA_BANCO, cerrarIntento, empezarIntento, sinRespuesta } from "./intento-tarjeta";
 import { ErrorStripe, stripe, stripeArchivo } from "./stripe";
 /* 8i · Una cuenta de revisión de Apple o Google no paga con tarjeta: cada cobro con la tarjeta de la persona lo pregunta primero (guardián revisionAcotada). */
 const pagoRevision = async () => (await import("../tiendas/revision")).pagoBloqueado();
@@ -60,7 +60,7 @@ export function mismoLado(pm: string | null | undefined, cuenta: string | null |
    (retener, cobrarFuera) en toda respuesta «ok» de un cobro a nombre del negocio, para anotarla (registrarRetencion). Sin alcohol no viene (lo de siempre). */
 export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar; aNombreDe?: string }
   /* 24 dic (ADM-50) · definitivo: el banco (o Stripe, antes de mover nada) dijo que no; sin él, no se sabe y el mismo intento conserva su llave. */
-  | { ok: false; codigo: string; mensaje: { es: string; en: string }; definitivo?: true; otraLlave?: true };
+  | { ok: false; codigo: string; mensaje: { es: string; en: string }; definitivo?: true; otraLlave?: true; /* no se sabe si quedó retenido */ sinSaber?: true };
 /* 9k · 3-D Secure: lo que la hoja necesita para completar la verificación del banco (Stripe.js handleNextAction, o confirmCardPayment con la tarjeta
    guardada en una renovación fuera de sesión; en el sandbox, la verificación simulada). El monto es solo para mostrarlo: lo decidió el servidor. */
 export type Verificar = { pi: string; secreto: string; monto: number; pm: string | null; vence: string; renovacion: boolean;
@@ -112,7 +112,8 @@ const SIM_3DS = "3184";
    ···· 0404 = la pasarela no contesta y nada sale (cada intento, igual); ···· 0408 = el cobro SÍ sale pero la respuesta se pierde (el primer intento con
    esa llave no contesta; el siguiente con la misma llave dice «hecho», como Stripe con Idempotency-Key). 25 nov · También la captura de lo retenido con
    esas tarjetas (pasarela.cobrar): 0404 no captura; 0408 captura y no contesta. */
-const SIM_CALLA = "0404", SIM_COBRA_Y_CALLA = "0408";
+/* ···· 0416 = en sesión, la retención SÍ sale y su respuesta se pierde (el siguiente intento con la misma llave dice «retenido»): 0404 y 0408 retienen normal, para ensayar la captura. */
+const SIM_CALLA = "0404", SIM_COBRA_Y_CALLA = "0408", SIM_RETIENE_Y_CALLA = "0416";
 const SIN_RESPUESTA_SIM = { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." };
 /* 9k · La huella simulada (card.fingerprint): la misma marca y los mismos 4 dan la misma huella en cualquier cuenta, como una tarjeta física. */
 export const huellaSim = (marca: string, l4: string) => `fpsim${createHash("sha256").update(`tl-sim-card:${marca}:${l4}`).digest("hex").slice(0, 20)}`;
@@ -248,6 +249,8 @@ const mirarIntento = {
   intento: (pi: string) => pasarela.intento(pi), soltar: (pi: string, x: { monto: number; persona: string }) => soltarIntento(pi, x), simulada: (pm: string) => modoPm(pm) === "simulador",
   buscar: (ref: string, pm: string) => pasarela.buscarCobro(ref, { retencion: true, via: pm }),
 };
+/* 25 dic · El barrido: los intentos que el banco no contestó y nadie volvió a tocar (intento-tarjeta › sinRespuesta). */
+export const barrerSinRespuesta = (): Promise<number> => sinRespuesta(mirarIntento);
 export const pasarela = {
   modo: modoPago,
   /* 9 dic (modo por cuenta) · El modo de algo que ya tiene id (una cuenta, un cobro, una tarjeta), y si el simulador existe (fuera de producción). */
@@ -310,6 +313,7 @@ export const pasarela = {
       if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
       if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
+      if (!x.fuera && !ya && m[2] === SIM_RETIENE_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM }; // S-144
       if (r) return { ok: false, codigo: r, mensaje: traducir(r), definitivo: true };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
         verificar: x.usuario ? await registrarAccion({ pi: id, base: x.idem, idem, quien: x.usuario, kind: x.verif?.kind ?? "en_sesion", op: x.verif?.op, monto: x.centavos, pm: x.pm, secreto: secretoSim(id) }) : undefined };

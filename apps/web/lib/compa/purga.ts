@@ -22,14 +22,17 @@ export async function barrerRetencion(lim = 500): Promise<Purga> {
   // Las fotos de los casos ya purgados (cuenta borrada) que siguen en el almacenamiento.
   const { mediosListos } = await import("../medios");
   const { borrarConVariantes } = await import("../fotos-privadas");
+  const { conFotoLibre } = await import("../foto-libre");
   let fotos = 0;
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
     `select m.id::text, m.url, m.w, m.var_widths from media m join support_cases c on m.owner_kind = 'support' and m.owner_id = c.id::text
-      where c.purged_at is not null and m.private and m.status = 'visible' and not (m.id = any($1::uuid[]))
+      where c.purged_at is not null and m.private and m.status = 'visible' and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))
       order by c.purged_at, m.id limit 50`, [vistos])).rows, (m) => m.id, async (m) => {
     // F3b · Con la maestra salen sus variantes (privado/a/<id>.w<ancho>.webp).
+    if (!(await conFotoLibre(m.id, async () => {
     if (mediosListos() && m.url.startsWith("privado/")) await borrarConVariantes(m.url, m.w, m.var_widths);
     await db().query(`update media set status = 'removed', removed_reason = 'Borrada con la cuenta (30 días)', url = 'privado/borrada', purged_at = now() where id = $1::uuid`, [m.id]);
+    }))) return;
     fotos++;
   });
   B.fin();

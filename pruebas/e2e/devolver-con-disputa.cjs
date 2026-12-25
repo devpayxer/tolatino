@@ -11,7 +11,7 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
   const persona = (nom) => sql(`insert into users (phone, first_name, phone_verified_at) values ('+1${telLibre()}', '${nom}', now()) returning id`).split('\n')[0];
   const U = persona('Rosa'), BIZ = negocioSinDueno('barberia-el-primo', 'Disputa').id, EQ = persona('Equipo'); sql(`insert into staff_members (user_id, role, status) values ('${EQ}', 'admin', 'active')`);
   sql(`insert into staff_mfa_pruebas (phone, note) select phone, 'devolver-con-disputa' from users where id = '${EQ}' on conflict do nothing`);
-  const staff = { id: EQ, role: 'admin', cities: ['hzl'], ciudadesRol: ['hzl'], ver: () => true, puede: () => true };
+  const staff = { id: EQ, role: 'admin', colas: ['sop'], cities: ['hzl'], ciudadesRol: ['hzl'], ver: () => true, puede: () => true };
   let seq = 0;
   const nace = ({ kind = 'appointment', st = 'done', det = {}, total = 3000 } = {}) => {
     const cita = kind === 'appointment', num = cita ? 'C-' + sql(`select nextval('operations_appt_seq')`) : 'B-' + String(Date.now()).slice(-7) + ++seq;
@@ -107,6 +107,41 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
   console.log('Mercados: un pedido cancelado con una disputa perdida en parte');
   { const MC = app('mercado'), x = nace({ kind: 'market_order', st: 'cancelled' }), d = await disputa(x, 2000); await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); ok(real(x) === 0, 'abierta: no sale nada');
     await cierra(d, 'lost'); const L = await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); await MC.dineroDelCancelado(x.op, { es: 'Prueba', en: 'Test' }); ok(real(x) === 1000, `perdida en parte: vuelve el resto, una vez (${JSON.stringify(L)})`); }
+
+  console.log('Colas › Ayuda con dos cobros: ofrece lo que puede salir de uno, y sale de ese');
+  { const ST = { 'apps/web/lib/admin.ts': { staff: async () => staff, requerir: async () => staff, auditar: async () => undefined }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
+    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', ST), COL = cargarApp('apps/web/lib/admin-colas.ts', ST);
+    const dos = () => { const x = nace({ kind: 'market_order' }), pi2 = `${x.pi}_mas`; sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('${pi2}', 800, 0, 'acct_sim_dsp', 'succeeded', 800, 'pm_sim_visa_4242')`);
+      const pid2 = sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated) values (${x.op}, '${U}', '${BIZ}', 'hzl', 'extra', 1, 'card', '${pi2}', 800, 800, 0, 'captured', 'visa', '4242', now(), now(), true) returning id`).split('\n')[0];
+      const h = ayuda(x), q = sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', (select id from help_requests where number = '${h}'), '${BIZ}', 'hzl') returning id`).split('\n')[0]; return { ...x, q, mas: { ...x, pi: pi2, pid: pid2 } }; };
+    const ve = async (x) => { const h = (await COL.caso(staff, x.q)).ayuda; return `${h.pago} ${h.otros} ${h.banco}`; }, da = (x, m) => ACO.decidirSop(x.q, 'Tienes razón: te lo devolvemos.', m, crypto.randomUUID());
+    let x = dos(); ok(await ve(x) === '3000 800 null', `ofrece $30, el mayor de los dos, y dice los otros $8 (${await ve(x)})`); let r = await da(x, '30.00'); ok(r.ok && real(x) === 3000 && real(x.mas) === 0, `los $30 salen del cobro que alcanza (${JSON.stringify(r)})`);
+    x = dos(); r = await da(x, '38.00'); ok(!r.ok && real(x) === 0 && real(x.mas) === 0, `más de lo que cabe en uno: no sale nada (${r.mensaje})`); r = await da(x, '5.00'); ok(r.ok && real(x.mas) === 500 && real(x) === 0, 'lo que cabe en los dos sale del más nuevo');
+    x = dos(); await disputa(x.mas, 800); if (await ve(x) !== '3000 0 parte') ok(false, `con lo de más en disputa: ${await ve(x)}`); r = await da(x, '30.00'); ok(r.ok && real(x) === 3000 && real(x.mas) === 0, 'con el más nuevo en disputa: ofrece y devuelve el otro');
+    x = dos(); const dp = await disputa(x, 3000); ok(await ve(x) === '800 0 parte', `con el primero en disputa solo ofrece los $8 (${await ve(x)})`); await cierra(dp, 'lost'); ok(await ve(x) === '800 0 devuelto', `perdida: el banco ya devolvió ese (${await ve(x)})`);
+    // MER-60 · Si ninguno alcanza, el mensaje dice el tope de la ficha ($30), no el del más nuevo ($8), ni que no se devuelve nada porque ese está en disputa.
+    for (const enDisputa of [false, true]) { x = dos(); if (enDisputa) await disputa(x.mas, 800); const f = await ve(x); r = await da(x, '35.00');
+      ok(f.startsWith('3000 ') && !r.ok && /\$30(?:\.00)?(?!\d)/.test(r.mensaje) && !BANCO.test(r.mensaje) && !/\$8/.test(r.mensaje) && real(x) === 0 && real(x.mas) === 0, `$35${enDisputa ? ', con el de $8 en disputa' : ''}: no sale nada y dice $30 (${r.mensaje})`);
+      r = await da(x, '30.00'); ok(r.ok && real(x) === 3000 && real(x.mas) === 0, '… y $30, sí'); }
+    x = dos(); await disputa(x, 3000); await disputa(x.mas, 800); ok(await ve(x) === '0 0 disputa', `los dos en disputa: nada (${await ve(x)})`);
+
+    console.log('Colas › Ayuda: lo que enseña la ficha es lo que decidirSop acepta, en los tres tipos');
+    // Un cobro ($30), o dos ($30 y $8) en el pedido del mercado y en la cita. Cada caso: un centavo más, no sale nada; justo lo que dice la ficha, sale entero.
+    const con = (kind, mas) => { const y = nace({ kind }), L = [y]; if (mas) { const pi2 = `${y.pi}_mas`; sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('${pi2}', 800, 0, 'acct_sim_dsp', 'succeeded', 800, 'pm_sim_visa_4242')`);
+        const pid2 = sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated) values (${y.op}, '${U}', '${BIZ}', 'hzl', 'extra', 1, 'card', '${pi2}', 800, 800, 0, 'captured', 'visa', '4242', now(), now(), true) returning id`).split('\n')[0]; L.push({ ...y, pi: pi2, pid: pid2 }); }
+      const h = ayuda(y), q = sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', (select id from help_requests where number = '${h}'), '${BIZ}', 'hzl') returning id`).split('\n')[0]; return { ...y, q, L }; };
+    const salio = (y) => y.L.reduce((s, z) => s + real(z), 0), usd = (c) => (c / 100).toFixed(2), ficha = async (y) => (await COL.caso(staff, y.q)).ayuda;
+    const ANTES = [['limpio', async () => undefined], ['$5 ya devueltos', async (y) => { const z = await suelta(y, 500, 'fx'); if (!z.ok) throw new Error(JSON.stringify(z)); }], ['$10 perdidos en el banco', async (y) => cierra(await disputa(y, 1000), 'lost')], ['el primero en disputa', async (y) => disputa(y)]];
+    const ESPERA = { order: [3000, 2500, 2000, 0], 'market_order+': [3000, 2500, 2000, 800], 'appointment+': [3800, 3300, 2800, 800], market_order: [3000, 2500, 2000, 0], appointment: [3000, 2500, 2000, 0] };
+    for (const [tipo, E] of Object.entries(ESPERA)) for (const [i, [nom, pon]] of ANTES.entries()) {
+      const y = con(tipo.replace('+', ''), tipo.endsWith('+')); await pon(y); const f = await ficha(y), a0 = salio(y);
+      ok(f.pago === E[i], `${tipo} · ${nom}: la ficha dice $${usd(f.pago)}`);
+      const de = await da(y, usd(f.pago + 1)); ok(!de.ok && salio(y) === a0, `… un centavo más, no sale nada (${de.mensaje})`);
+      if (f.pago) { const si = await da(y, usd(f.pago)); ok(si.ok && salio(y) === a0 + f.pago, `… justo eso, sale entero (${JSON.stringify(si).slice(0, 140)})`); } }
+    // Lo que ya salió por el caso (la respuesta se perdió antes de cerrarlo): la ficha lo dice y es lo único que se admite.
+    { const y = con('market_order', true); sql(`insert into refunds (payment_id, amount_cents, reason, status, initiated_by, idem_key) values (${y.pid}, 1200, 'Prueba', 'pending', 'admin', 'sop-q${y.q}')`);
+      const f = await ficha(y); ok(f.ya?.salido === 1200 && f.ya.sigue === false, `pedido del mercado con $12 ya anotados por el caso: la ficha lo dice (${JSON.stringify(f.ya)})`);
+      const otro = await da(y, '20.00'); ok(!otro.ok && /ya hay una devolución de \$12\.00/.test(otro.mensaje) && salio(y) === 0, 'otro monto, no'); const ese = await da(y, '12.00'); ok(ese.ok && salio(y) === 1200, `ese, sí y una vez (${JSON.stringify(ese).slice(0, 140)})`); } }
 
   console.log('Envíos y viajes');
   { const RD = app('repartidor-dinero'), DR = persona('Repartidor');

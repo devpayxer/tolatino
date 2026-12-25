@@ -13,6 +13,7 @@ import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
 import { alcoholEntrega } from "./AlcoholPanel";
+import { notaSinEnvio } from "./Pedidos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
 
@@ -104,16 +105,26 @@ export function entregaBloques(c: Ctx): Sec {
 /* 9n · Entrega del mercado: Tus repartidores (invitar, quitar, en línea) y lo que pides al recoger y al entregar. Con una app externa, o con el envío
    apagado, lo dice y lleva a donde se cambia. */
 export function entregaMercado(c: Ctx): Sec {
-  const { E2 } = c, a = c.mped?.aj;
+  const { E2, d } = c, a = c.mped?.aj;
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Entrega", "Delivery"), s: E2("Tus repartidores llevan los envíos del mercado con la app To’Latino Repartidor. La zona, el costo y las franjas se cambian en Tu herramienta.", "Your drivers deliver the market orders with the To’Latino Driver app. Area, fee and time slots are changed in Your tool.") }];
   if (!a) return { blocks: out, ed: null };
   if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu envío: en tu página solo sale recoger. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
   if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });
   if (!a.delivery) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El envío está apagado: tus clientes solo piden para recoger. Lo enciendes en Tu herramienta.", "Delivery is off: your clients only order pickup. Turn it on in Your tool."), cta: E2("Tu herramienta", "Your tool"), onCta: () => c.go("mod") });
   else if (a.who === "external") out.push({ type: "note", tone: "info", icon: "truck", t: E2("Entregas con una app externa: tú marcas «Va en camino» y «Entregado» en cada pedido.", "You deliver with an external app: you mark “On the way” and “Delivered” on each order.") });
+  if (c.mped?.sinEnvio) out.push(notaSinEnvio(c, c.mped.sinEnvio));
+  // MER-0b (S3) · DoorDash de respaldo, igual que en Comida: encender, apagar y lo que cuesta. Lo demás del envío (zona, costo, franjas) sigue en Tu herramienta.
+  const A = c.mped?.drv ?? null, baseDrv: ValoresDrive | null = A?.puede ? A.valores : null;
+  let ed: Editor | null = null;
+  if (A && a.delivery && a.who === "team") {
+    const F = c.form<{ drv: ValoresDrive | null; leyes: boolean }>(`dlvm:${d.id}`, { drv: baseDrv, leyes: A.leyes }), v = F.d;
+    out.push(...driveBloques(c, A, baseDrv, v, F));
+    if (A.puede) ed = { F, l: E2("Guardar", "Save"), valid: !!v.drv, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
+      apply: async (x: { drv: ValoresDrive | null; leyes: boolean }) => (x.drv && JSON.stringify(x.drv) !== JSON.stringify(baseDrv) ? driveGuardar(d.id, x.drv, A.vista, x.leyes) : { ok: true }) };
+  }
   out.push(...repartidoresBloques(c, a, true));
   out.push(...alcoholEntrega(c)); // 9al-7 · Entrega › Alcohol (AlcoholPanel.tsx)
-  return { blocks: out, ed: null };
+  return { blocks: out, ed };
 }
 
 /* Tus repartidores (con «Mi equipo» y el delivery encendido): invitar, quitar, quién está en línea, lo que pides al recoger y al entregar y el
@@ -160,7 +171,7 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
 
 /* 9dd-6 · «DoorDash de respaldo» y «Lo que paga el cliente con DoorDash» (plan doordash-drive.md §1.3, decisión BS): chips y notas del panel, sin pieza nueva. El ejemplo
    de costo es UNA fila `kv` que calcula el servidor (driveEjemplo / lib/drive-panel-calculo.ts): el teléfono no suma nada. */
-function driveBloques(c: Ctx, A: NonNullable<Ctx["ped"]>["drv"] & object, baseDrv: ValoresDrive | null, v: EntregaForm, F: { set: (p: Partial<EntregaForm>) => void }): Bloque[] {
+function driveBloques(c: Ctx, A: NonNullable<Ctx["ped"]>["drv"] & object, baseDrv: ValoresDrive | null, v: { drv: ValoresDrive | null; leyes: boolean }, F: { set: (p: { drv?: ValoresDrive | null; leyes?: boolean }) => void }): Bloque[] {
   const { E2, es, d } = c, out: Bloque[] = [];
   out.push({ type: "group", k: E2("DOORDASH DE RESPALDO", "DOORDASH AS BACKUP") });
   if (!A.puede) { if (A.motivo) out.push({ type: "note", tone: "info", icon: "truck", t: es ? A.motivo.es : A.motivo.en }); return out; }

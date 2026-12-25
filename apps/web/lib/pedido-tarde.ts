@@ -1,4 +1,5 @@
 import "server-only";
+import { CAPTURA_TERMINAL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion, devDeLaLlave } from "./cobros";
@@ -6,7 +7,8 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { usd } from "./dinero-comun";
 import { FRANJA_MIN } from "./encargos-comun";
 import { DISPUTA_VIVA } from "./mercado";
-import { DEL_RELOJ_SQL, paginaDe, panelDe, verNumero, AVISO_CLIENTE_SQL, CLIENTE_CANCELA_SQL, EFECTIVA_SQL, esMotivoTarde, ESPERA_DESDE_SQL, ESPERA_DOORDASH_SQL, MISMA_HORA_MANANA, MOTIVO_TARDE_L, NADIE_DESDE_SQL, GUARDA_MAS_SQL, GUARDA_NUEVA_SQL, GUARDA_VECES, HASTA_SQL, RECUERDA_SQL, REP_NO_LLEGA_SQL, AYUDA_VIVA_SQL, NO_RECOGIDO_SQL, OTRA_HORA_MIN, OTRA_HORA_VECES,
+import { totalPagaSql } from "./reparto-comun";
+import { CERRO_RELOJ_SQL, DEL_RELOJ_SQL, paginaDe, panelDe, verNumero, AVISO_CLIENTE_SQL, CLIENTE_CANCELA_SQL, EFECTIVA_SQL, esMotivoTarde, ESPERA_DESDE_SQL, ESPERA_DOORDASH_SQL, MISMA_HORA_MANANA, MOTIVO_TARDE_L, NADIE_DESDE_SQL, GUARDA_MAS_SQL, GUARDA_NUEVA_SQL, GUARDA_VECES, HASTA_SQL, RECUERDA_SQL, REP_NO_LLEGA_SQL, AYUDA_VIVA_SQL, NO_RECOGIDO_SQL, OTRA_HORA_MIN, OTRA_HORA_VECES,
   PLAZO_CANCELA_SQL, PLAZO_SOLO_SQL, PLAZO_TARDE_EQUIPO_SQL, PROMETIDA_SQL, VIGENTE_SQL, PROPONE_SQL, SE_CANCELA_SOLO_SQL, SE_CIERRA_SQL, SIN_LISTO_SQL, SIN_RECOGER_SQL, aLas, cuando, type CierreTarde, type SinRecoger, type TardeCliente, type TardePanel } from "./pedido-tarde-comun";
 
 /* S-89 (docs/diseno/plan/s89-pedido-que-no-queda-listo.md) · El pedido del día o el encargo aceptado que llega a su hora sin estar listo (o sin salir), y el listo que
@@ -188,15 +190,15 @@ export async function cerrarNoRecogido(q: { negocio: string; userId: string } | 
     await c.query(`select 1 from operations o where o.id = $1::bigint for update of o`, [o0.id]);
     const o = (await c.query<{ vivo: boolean; hecho: boolean; toca: boolean; ciudad: string; app: boolean; pago: string | null; alcohol: boolean; ayuda: boolean; disputa: boolean }>(
       `select ${SIN_RECOGER_SQL} as vivo, o.status = 'cancelled' and o.cancel_reason = 'no_recogido' as hecho, coalesce(now() >= ${SE_CIERRA_SQL}, false) as toca, o.city_id as ciudad, o.pay_mode = 'app' as app, o.alcohol,
-              (select p.status from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pago, ${AYUDA_VIVA_SQL} as ayuda,
+              (select case when p.status in ('held', 'released') and p.failure_code = any($2::text[]) then 'failed' else p.status end from payments p where p.operation_id = o.id and p.kind = 'full' order by p.id desc limit 1) as pago, ${AYUDA_VIVA_SQL} as ayuda,
               exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa
-         from operations o where o.id = $1::bigint`, [o0.id])).rows[0]!;
+         from operations o where o.id = $1::bigint`, [o0.id, [...CAPTURA_TERMINAL]])).rows[0]!;
     if (o.hecho) return { ok: true, ya: true };
     if (!o.vivo) return CAMBIO;
     if (!o.toca) return no("Todavía no: se le guarda hasta la hora que le dijimos al cliente.", "Not yet: it is held until the time we told the client.");
     if (o.disputa) return no("El cliente reclamó este cobro a su banco: lo resuelve el equipo de To'Latino.", "The client disputed this charge with their bank: the To'Latino team resolves it.");
     if (o.ayuda) return no("El cliente pidió ayuda con este pedido: contéstale. Si en 24 horas no la pasa a To'Latino, puedes cerrarlo.", "The client asked for help with this order: answer them. If they do not send it to To'Latino within 24 hours, you can close it.");
-    if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return no("El banco todavía no cobra este pedido. Prueba en un momento.", "The bank has not charged this order yet. Try again in a moment.");
+    if (o.app && !["captured", "partially_refunded", "refunded"].includes(o.pago ?? "")) return o.pago === "failed" ? no("La tarjeta de este pedido no se dejó cobrar: no hay nada que quedarse. Ciérralo con «Cancelar pedido».", "The card for this order could not be charged: there is nothing to keep. Close it with “Cancel order”.") : no("El banco todavía no cobra este pedido. Prueba en un momento.", "The bank has not charged this order yet. Try again in a moment.");
     const alc = o.alcohol ? await alcoholAlEstante(c, o0.id, o.app) : { monto: 0, ids: [] };
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = 'no_recogido', updated_at = now() where id = $1::bigint`, [o0.id, negocio ? "business" : "system"]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'not_collected', $2, $3, $4::jsonb)`,
@@ -286,7 +288,7 @@ const abierta = (k: string) => `exists (select 1 from money_alerts a where a.kin
 export async function barrerPedidosTarde(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("pedidosTarde"), A = await import("./avisos"), D = await import("./dinero-alertas");
   await B.uno("tarde", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<FilaB>(
-    `select * from (select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy,
+    `select * from (select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(${totalPagaSql("o")}, 0) as total, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy,
               ${pared(EFECTIVA_SQL)} as era, ${pared(`(${CUANDO_CLIENTE} - ${AVISO_CLIENTE_SQL} + case when d.accepted_at is null then ${PLAZO_CANCELA_SQL} else ${AVISO_CLIENTE_SQL} end)`)} as desde, null::text as hasta, coalesce(d.times, 0)::int as veces,
               coalesce(o.mode, 'pickup') = 'delivery' and ${ES_ENCARGO} and d.new_at is null as "envioEnc", ${ESPERA_DOORDASH_SQL} as dd, o.pay_mode = 'app' as app, ${EFECTIVA_SQL} as orden,
               not ${ESPERA_DOORDASH_SQL} and now() >= ${EFECTIVA_SQL} and (d.warned_at is null or d.warned_at < ${EFECTIVA_SQL}) as "avisaNegocio",
@@ -318,7 +320,7 @@ export async function barrerPedidosTarde(): Promise<void> {
       : { es: `El pedido ${verNumero(x.num)} de ${x.negocio} era para ${cuando(x.era, x.hoy).es} y sigue sin estar listo. Llama al negocio: que lo marque listo, proponga otra hora o lo cancele`, en: `${x.negocio}'s order ${verNumero(x.num)} was for ${cuando(x.era, x.hoy).en} and is still not ready. Call the business: they should mark it ready, suggest another time or cancel it` } });
   }));
   await B.uno("sinRecoger", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<{ id: string; num: string; biz: string; negocio: string; ciudad: string; total: number; hoy: string; era: string; recuerda: string | null; cierra: boolean; alerta: boolean }>(
-    `select * from (select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, ${pared(ESPERA_DESDE_SQL)} as era,
+    `select * from (select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(${totalPagaSql("o")}, 0) as total, to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, ${pared(ESPERA_DESDE_SQL)} as era,
               ${ESPERA_DESDE_SQL} as orden, ${RECUERDA_SQL} as recuerda, coalesce(now() >= ${SE_CIERRA_SQL}, false) and (d.tried_at is null or d.tried_at < now() - interval '1 hour') as cierra, ${abierta(`'reco_:' || o.id`)} as alerta
          from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id left join operation_delays d on d.operation_id = o.id
         where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'confirmed' and ${SIN_RECOGER_SQL} and now() >= ${NADIE_DESDE_SQL} and ${ESPERA_DESDE_SQL} > now() - interval '30 days' and not (o.id = any($1::bigint[]))) x
@@ -347,7 +349,7 @@ export async function barrerPedidosTarde(): Promise<void> {
   }));
   // Lo mismo con uno cancelado por ir tarde: la función que cancela, sobre uno ya cancelado, solo termina lo que falte (misma llave, mismos avisos una vez).
   await B.uno("avisosCancelados", async () => { for (const x of (await db().query<{ id: string; num: string; uid: string | null }>(`select o.id::text, o.number as num, case when o.cancelled_by = 'user' then o.user_id::text end as uid from operations o
-      where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'cancelled' and o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde') and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
+      where o.kind in ('order', 'market_order') and ${DEL_RELOJ_SQL} and o.status = 'cancelled' and ${CERRO_RELOJ_SQL} and o.cancelled_at between now() - interval '1 day' and now() - interval '2 minutes'
         and not exists (select 1 from notif_once n where n.key = 'ord_cx_tarde:' || o.id || ':' || o.user_id) order by o.id limit 50`)).rows)
     await B.uno(`cancelado ${x.id}`, async () => { const P = await import("./pedido-cancelar"); await (x.uid ? P.cancelarTardeCliente(x.uid, x.num) : P.cancelarTardeSolo(x.num)); }); });
   // El aviso de uno que se cerró y no salió (el proceso murió después de cerrar).
@@ -368,7 +370,7 @@ export async function barrerPedidosTarde(): Promise<void> {
 export async function cierreTarde(q: { negocio: string } | { usuario: string }, numero: string): Promise<{ cliente: CierreTarde; negocio: CierreTarde } | null> {
   if (!NUMERO.test(numero)) return null;
   const o = (await db().query<{ id: string; m: string; por: CierreTarde["por"]; may: boolean }>(
-    `select o.id::text, o.mayoreo as may, o.cancel_reason as m, o.cancelled_by as por from operations o where o.number = $1 and ${DEL_RELOJ_SQL} and o.status = 'cancelled' and o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde', 'no_recogido')
+    `select o.id::text, o.mayoreo as may, o.cancel_reason as m, o.cancelled_by as por from operations o where o.number = $1 and ${DEL_RELOJ_SQL} and o.status = 'cancelled' and (${CERRO_RELOJ_SQL} or o.cancel_reason = 'no_recogido')
         and ($2::text is not null and o.business_id = $2 or $3::uuid is not null and o.user_id = $3::uuid)`, [numero, "negocio" in q ? q.negocio : null, "usuario" in q ? q.usuario : null])).rows[0];
   if (!o) return null;
   const m = o.m === "no_recogido" ? o.m : esMotivoTarde(o.m) ? o.m : null;
@@ -384,6 +386,6 @@ async function dineroCancelado(op: string, llave: "pcx" | "ccx" /* mayoreo: la d
   const L: Array<import("./devolucion-cancelar").DevCancelar> = !p || p.st === "failed" ? [] : p.st === "held" ? [{ e: "retenida", monto: p.held }] : p.st === "released" ? [{ e: "liberada", monto: p.held }]
     : [(await devDeLaLlave(p.id, `${llave}-${op}`)) ?? (p.falta > 0 ? { e: "en_camino", monto: p.falta } : { e: "hecha", monto: p.dev })];
   if (!L.length) return { cliente: { es: "No se te cobró nada.", en: "You were not charged." }, negocio: { es: "Pagaba en efectivo o en el local: no había dinero que devolver.", en: "They were paying cash or at the store: there was no money to refund." } };
-  const c = D.dineroAlCancelarVarios(L), n = D.dineroAlCancelarVarios(L, "negocio");
+  const c = D.dineroAlCancelarVarios(await (await import("./devuelto-total")).conLoYaDevuelto(op, L)), n = D.dineroAlCancelarVarios(L, "negocio");
   return { cliente: { es: c.es.trim(), en: c.en.trim() }, negocio: { es: n.es.trim(), en: n.en.trim() } };
 }

@@ -2,6 +2,7 @@
 // Se inyecta el defecto, el guardián debe fallar con SU mensaje ([parteQueSeVa]); se restaura.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const R = ENT.RAIZ, G = 'parteQueSeVa';
 const M = 'packages/db/migrations/0555_partes_vivas.sql', M6 = 'packages/db/migrations/0556_lo_vivo_con_tope.sql', M71 = 'packages/db/migrations/1271_plan_meses_partes.sql', L = 'apps/web/lib/';
 const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', PE = L + 'patrocinio-evento.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts', PC = L + 'partes-cierre.ts', M70 = 'packages/db/migrations/0700_pausa_de_pagos_por_causa.sql';
@@ -21,7 +22,7 @@ const casos = [
   [G, M, 'negocio_recibe(p_negocio text) returns boolean language sql stable security definer', 'negocio_recibe(p_negocio text) returns boolean language sql stable'],
   [G, M, 'puerta_sigue(bigint), operations_partes() from public', 'puerta_sigue(bigint) from public'],
   // La puerta.
-  [G, 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql', "where d.id = fid and puerta_sigue(d.id) and", "where d.id = fid and"],
+  [G, archivoUltimaFn('puerta_puede'), "puerta_sigue(d.id) and", ""],
   [G, M, "b.status not in ('draft', 'merged')\n       and (", "b.status not in ('draft', 'merged')\n       or ("],
   [G, L + 'puerta.ts', "where puerta_sigue(d.id) and", "where b.status = 'active' and"],
   // Un cobro nuevo que no pregunta; uno de lo aceptado que sí; responder sí sin saber.
@@ -57,7 +58,7 @@ const casos = [
   [G, L + 'reservas.ts', '}).catch(sinParte("negocio"));', '});'],
   [G, L + 'citas-flujo.ts', '}).catch(sinParte("cliente"));', '});'],
   [G, L + 'planes.ts', 'crearVisita(c, numero, fecha, entorno); } catch (e) { if (!parteFuera(e)) throw e;', 'crearVisita(c, numero, fecha, entorno); } catch (e) { throw e;'],
-  [G, L + 'envios.ts', '    if (retenido) await soltarSuelta(retenido.pi, retenido);\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    if (retenido) await soltarSuelta(retenido.pi, retenido);'],
+  [G, L + 'envios.ts', '    await gd.fallo();\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    await gd.fallo();'],
   [G, PV, "::boolean and b.status not in ('draft', 'merged')))`;", '::boolean))`;'],
   [G, L + 'citas.ts', '${ESTADO_NEGOCIO("$3")} and b.category_id', "b.status <> 'merged' and b.category_id"],
   // El plan del Hogar: cobra sin preguntar, no vuelve, vuelve antes, la tarjeta lo despierta, quita lo pagado. La renta y el precio de una solicitud.
@@ -137,7 +138,9 @@ const casos = [
   // El depósito de un negocio que se fue, por motor.
   [G, L + 'citas-salidas.ts', '(!o.ido && vaAlCliente(o.det)', '(vaAlCliente(o.det)'],
   [G, L + 'citas-salidas.ts', 'o.ido ? "a_tiempo"', 'false ? "a_tiempo"'],
-  ...['fiestas-reservas', 'noche-reservas', 'viajes', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  ...['fiestas-reservas', 'noche-reservas', 'inscripciones', 'evento-privado'].map((f) => [G, `${L}${f}.ts`, 'await negocioSeFue(c, o.biz)', 'false']),
+  [G, L + 'viajes-salidas.ts', 'o.se_fue ? "sin_servicio" : vencio', 'vencio'],
+  [G, L + 'viajes.ts', ' || s.razon === "sin_servicio"))) {', '))) {'],
   // El plan de quien pide borrarse; la visita que nadie marcó: sin releer, sin plazo, lo empezado, otra llave, una visita gratis, cerrada como hecha.
   [G, PV, 'if (mia.ok && s.st === "paused" && !s.razon) return null;', ''],
   [G, L + 'planes.ts', "s.status <> 'cancelled' and s.pause_reason is distinct from 'cuenta'", "s.status = 'active'"],

@@ -64,7 +64,10 @@ const { sql, ok, bien, accion, idDe, op, pago, B, ENT } = X, CAP = ENT.S + '/cap
     // El dueño marca los días: el editor avisa cuando el nombre dice un día y no está marcado, y lo guardado es lo que rige.
     sql(`insert into item_sections (business_id, module, name, sort) values ('${n}', 'svc', '{"es":"Salón","en":"Hall"}', 0)`); sql(`update items set svc_attrs = '{}', section_id = (select max(id) from item_sections where business_id = '${n}') where id = ${sab}`);
     for (const [nom, vp] of [['d', { width: 1360, height: 900 }], ['m', { width: 393, height: 852 }]]) { // el segundo repaso guarda
-      await d.setViewportSize(vp); await d.goto(B + `/panel/${n}/vendes/servicios?det=svc:${sab}`); const aviso = d.locator('text=/EL NOMBRE DICE UN DÍA/ >> visible=true').first(); await aviso.waitFor(); await aviso.scrollIntoViewIfNeeded(); await d.screenshot({ path: CAP + `fi1a-editor-${nom}.png` });
+      await d.setViewportSize(vp); await d.goto(B + `/panel/${n}/vendes/servicios?det=svc:${sab}`); const aviso = d.locator('text=/EL NOMBRE DICE UN DÍA/ >> visible=true').first(); 
+      // Safari no manda el ancho: el panel llega angosto y al medir se vuelve a pintar; si la línea se cambia justo al ir a ella, se busca otra vez.
+      for (let i = 0; ; i++) { await aviso.waitFor(); try { await aviso.scrollIntoViewIfNeeded({ timeout: 10000 }); break; } catch (e) { if (i > 3 || !/not attached/.test(e.message)) throw e; } }
+      await d.screenshot({ path: CAP + `fi1a-editor-${nom}.png` });
       await d.getByRole('button', { name: 'Sábado', exact: true }).first().click(); await d.locator('text=/SE PIDE SOLO PARA LOS SÁBADOS/ >> visible=true').first().waitFor(); if (nom === 'm') { await d.getByRole('button', { name: /^Guardar/ }).last().click(); }
     }
     for (let i = 0; i < 40 && sql(`select svc_attrs->'dias' from items where id = ${sab}`) !== '[6]'; i++) await new Promise((z) => setTimeout(z, 250));

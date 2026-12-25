@@ -110,8 +110,8 @@ const casos = [
   ['pedido vencido con liberarOperacion', 'apps/web/lib/pedidos.ts', 'const L = await saldar(llaveSalida(num));', 'await liberarOperacion(id); const L = await saldar(llaveSalida(num));'],
   // El barrido de pagos vuelve a soltar tirando el resultado.
   ['barrido tira el resultado', 'apps/web/lib/cobros.ts', '    else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;', '    else await liberarOperacion(x.op);'],
-  // El mercado suelta con .then y tira lo que pasó.
-  ['mercado con then', 'apps/web/lib/mercado.ts', '  const s = await soltarRetencion(o.id, { es: "Canceló el pedido del mercado (el cliente)", en: "Market order cancelled (the client)" });', '  soltarRetencion(o.id, { es: "x", en: "x" }).then(() => undefined); const s = { e: "liberada" as const, monto: 0 };'],
+  // El viaje vencido suelta con .then y tira lo que pasó.
+  ['viaje con then', 'apps/web/lib/viajes.ts', '    const s = await soltarRetencion(v.id, { es: "La reserva del viaje venció sin respuesta", en: "The trip booking expired without a reply" });', '    soltarRetencion(v.id, { es: "x", en: "x" }).then(() => undefined); const s = { e: "liberada" as const, monto: 0 };'],
   // La fiesta vencida vuelve a decir «Se liberó tu depósito» sin mirar.
   ['fiesta dice se liberó sin mirar', 'apps/web/lib/fiestas-reservas.ts', 'dev: v.dep ? soltadaO(s, { es: ` Se liberó tu depósito de ${money(v.dep)}.`, en: ` Your ${money(v.dep)} deposit was released.` }) : ""', 'dev: v.dep ? ` Se liberó tu depósito de ${money(v.dep)}.` : ""'],
   // La plantilla del viaje sin cupo vuelve a «Liberamos lo retenido».
@@ -125,6 +125,7 @@ const casos = [
   // La acción del mercado deja de pasar soltada (antes retenida).
   ['acción mercado sin soltada', 'apps/web/app/panel/acciones-mercado.ts', '(r.ok ? { ...(r.soltada ? { ok: true, soltada: r.soltada } : { ok: true }), ', '(r.ok ? { ok: true, '],
   // «El mercado no puede» vuelve a avisar «no se cobró nada» sin mirar lo que se saldó.
+  ['merc_no sin nada que entregar, con lo decidido', 'apps/web/lib/mercado.ts', 'conMotivo(por, nada ? NO_SE_COBRO : conEspacio(dineroCliente(L)))', 'conMotivo(por, NO_SE_COBRO)'],
   ['merc_no con lo decidido', 'apps/web/lib/mercado.ts', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), conEspacio(dineroCliente(L)))', 'conMotivo(motivoCxNegTexto(mo.m, mo.t), { es: " No se cobró nada.", en: " Nothing was charged." })'],
   // «No me sirve» de la fiesta vuelve a «se liberó tu depósito» sin mirar.
   ['fiesta no me sirve sin soltada', 'apps/web/app/(app)/fiesta/[num]/FiestaEstado.tsx', 'setFlash("soltada" in r && r.soltada ? notaAlSoltar(r.soltada, "cliente", E2) : ok)', 'setFlash(ok)'],

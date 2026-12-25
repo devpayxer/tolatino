@@ -49,7 +49,7 @@ export function Recibir({ es, codigo, tz, tel, v, error }: { es: boolean; codigo
     // Una persona puede entrar al panel y a la puerta: sale en las dos listas, como las cuenta la oferta.
     for (const [k, icon, L] of [[E2("ENTRAN AL PANEL", "OPEN THE DASHBOARD"), "users", v.gente.filter((g) => g.panel)], [E2("ESCANEAN EN LA PUERTA", "SCAN AT THE DOOR"), "ticket", v.gente.filter((g) => g.puerta)]] as const)
       if (L.length) B.push({ type: "rows", k, items: L.map((g, i) => ({ key: `${icon}:${i}`, icon, t: g.nombre, chev: false })) });
-    if (v.gente.length) B.push({ type: "note", tone: "info", icon: "info", t: E2("Cuando el negocio sea tuyo, en Equipo y en Puerta decides quién sigue.", "Once the business is yours, you decide who stays in Team and Door.") });
+    if (v.gente.length) B.push({ type: "note", tone: "info", icon: "info", t: E2("Cuando el negocio sea tuyo, quien ya entraba al panel se queda sin permisos y los porteros terminan solo el evento que ya les toca. Tú decides quién sigue.", "Once the business is yours, people who could open the dashboard lose their access and door staff only finish the event already under way. You decide who stays.") });
     B.push({ type: "acts", items: [cuenta] });
   } else {
     const n = (x: number) => (x === 0 ? E2("Nadie más", "No one else") : x === 1 ? E2("1 persona", "1 person") : E2(`${x} personas`, `${x} people`));

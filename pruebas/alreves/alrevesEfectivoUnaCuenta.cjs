@@ -5,7 +5,7 @@ const R = ENT.RAIZ, G = 'efectivoUnaCuenta', L = 'apps/web/lib/', RC = L + 'repa
 const casos = [
   [RC, 'Math.max(0, total - propina)', 'Math.max(0, total)', 'lo que falta sale primero de la propina'],
   [RC, 'negocio = Math.min(recibido, suyo)', 'negocio = Math.max(0, recibido - propina)', 'lo que falta sale primero de la propina'],
-  [RC, '`greatest(0, ${a}.total_cents - ${a}.tip_cents)`', '`greatest(0, ${a}.total_cents)`', 'la gemela en SQL'],
+  [RC, '`greatest(0, ${totalPagaSql(a)} - ${a}.tip_cents)`', '`greatest(0, ${totalPagaSql(a)})`', 'la gemela en SQL'],
   [RP, "cash_collected_cents = case when pay_mode = 'entrega' then $2::int end", "cash_collected_cents = case when pay_mode = 'entrega' then total_cents end", 'guarda lo que el cliente dio'],
   [RC, ' || n < 0', '', 'negativo'],
   [RP, 'sum(${efectivoNegocioSql()})::int as efectivo, sum', 'sum(o.cash_collected_cents)::int as efectivo, sum', 'suma lo cobrado entero'],

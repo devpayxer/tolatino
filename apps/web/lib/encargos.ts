@@ -169,7 +169,7 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
   if (F.length) {
     const suyas = (await c.query(
       `select 1 from media where id = any($1::uuid[]) and uploaded_by = $2::uuid and owner_kind = 'user' and private and status = 'visible' and purged_at is null and url = '/api/medios/privada/' || id::text
-          and not exists (select 1 from rentals r where r.damage_photo = media.id)`, [F, x.userId])).rowCount ?? 0;
+          and not exists (select 1 from rentals r where r.damage_photo = media.id or r.said_photo = media.id)`, [F, x.userId])).rowCount ?? 0;
     if (suyas !== new Set(F).size || suyas !== F.length) return no("Sube la foto otra vez.", "Upload the photo again.");
   }
   await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);

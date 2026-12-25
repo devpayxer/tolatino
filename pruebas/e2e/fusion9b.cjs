@@ -63,7 +63,7 @@ const MAPA_JSON = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/ma
 const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
 const F = cargarApp('apps/web/lib/datos/fusionar.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/datos/mapa.ts': mapaTs });
 // 29 nov · La exportación y la sanción reales (con sus importaciones de la app: las que no tocan la base, las reales; avisos y config, dobles).
-const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
+const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
 const AP = cargar('apps/web/lib/apelaciones.ts', { './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './derechos-retencion': { retenidoPor: async () => null, noVuelve: async () => null }, './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './evt-comun': { EVT_NO: [] }, './motivos-plantilla': cargar('apps/web/lib/motivos-plantilla.ts', { './sanciones': cargar('apps/web/lib/sanciones.ts') }),
   './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
   './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts'), './sanciones': cargar('apps/web/lib/sanciones.ts'), './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': D }) });
@@ -138,6 +138,13 @@ const CASOS = {
     const a = await aparta('Verduras F9B'), b = await aparta('Quesos F9B'); await x.q(`update mercado_puestos set vendedor_id = $2, vendedor_at = now() where id = $1`, [b.p, x.H]);
     return [{ donde: `id = ${a.id}` }, { donde: `id = ${b.id}`, que: 'apartó en el puesto que lleva la cuenta que queda' }];
   },
+  // 24 dic (S-113, 0714) · La beta de una ciudad.
+  'city_beta_invites.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into city_beta_invites (city_id, user_id, invited_by, reason) values ('hzl', $1, $2, 'Prueba F9B') returning id`, [x.D, x.X])).id}` }],
+  // 24 dic (0713) · El puesto que lleva la cuenta que se va; también dos en el mismo mercado. Con las funciones de la app: fusion-puestos.cjs.
+  'mercado_puestos.vendedor_id': async (x) => {
+    const lleva = async (nombre) => (await x.q1(`insert into mercado_puestos (business_id, city_id, nombre, vendedor_id, vendedor_at) values ('mercado-agricultores-hzl', 'hzl', $1, $2, now()) returning id`, [nombre, x.D])).id;
+    return [{ donde: `id = ${await lleva('Panes F9B')}` }, { donde: `id = ${await lleva('Flores F9B')}`, que: 'el segundo puesto en el mismo mercado' }];
+  },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents, status) values ($1, $2, $3, 1200, 'captured') returning id`, [x.op, x.D, x.biz])).id}` }],
   'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
       values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
@@ -145,6 +152,14 @@ const CASOS = {
       values ($1, $2, $3, 'hzl', $4, 3000, 2, 1, 600, 5, current_date + 7, 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
   'service_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, vehicle_id)
       values ($1, 'pre', $2, 'hzl', 'NEG-AUTO', 'auto', '{}'::jsonb, now() + interval '1 day', $3) returning id`, [`P-9${crypto.randomInt(1e8, 1e9)}`, x.D, x.carro])).id}` }],
+  'health_waits.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into health_waits (user_id, business_id, item_id, day) values ($1, $2, $3, current_date + 3) returning id`, [x.D, x.biz, x.item])).id}` }],
+  'wake_saves.user_id': async (x) => {
+    await x.q1(`select set_config('tl.velorio', '1', true)`); // la marca de sus funciones: aquí solo interesa la fila
+    const n = (await x.q1(`insert into wake_notices (business_id, city_id, first_name, last_name, closes_on) values ($1, 'hzl', 'Ramona', 'Peralta', current_date + 5) returning id`, [x.biz])).id;
+    await x.q1(`insert into wake_saves (notice_id, user_id) values ($1, $2) returning notice_id`, [n, x.D]);
+    await x.q1(`select set_config('tl.velorio', '', true)`);
+    return [{ donde: `notice_id = '${n}'` }];
+  },
   'waitlist_entries.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into waitlist_entries (business_id, city_id, item_id, user_id) values ($1, 'hzl', $2, $3) returning id`, [x.biz, x.item, x.D])).id}` }],
   'help_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ($1, $2, $3, 'hzl', $4, 'falta', 'resolved') returning id`,
     [`H-f9b${RUN}`, x.op, x.biz, x.D])).id}` }],

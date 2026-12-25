@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
+import { totalPagaSql } from "./reparto-comun";
 
 /* C-4a (K1, regla 9) · «Cerrar por hoy»: primero se cierra y después se enseñan los pedidos de hoy que siguen vivos (Comida y Mercados, también los programados para
    hoy). Lo normal es terminarlos; cancelar uno es el núcleo de siempre (lib/pedido-cancelar.ts), con su permiso y su motivo. Nada se cancela solo.
@@ -19,7 +20,7 @@ export async function vivosDeHoy(negocio: string): Promise<VivoHoy[]> {
   return (await db().query<VivoHoy>(
     `select o.number as numero, o.kind = 'market_order' as merc, coalesce(nullif(u.first_name, ''), '—') as who, o.mode = 'delivery' as entrega, o.scheduled_at is not null as programado,
             to_char(coalesce(o.scheduled_at + make_interval(mins => o.extra_min), o.ready_at) at time zone c.timezone, 'FMHH12:MI AM') as hora,
-            case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) else o.total_cents end as total, o.pay_mode = 'app' as tarjeta,
+            case when o.kind = 'market_order' then coalesce((o.details->>'est_cents')::int, o.total_cents) else ${totalPagaSql("o")} end as total, o.pay_mode = 'app' as tarjeta,
             case when o.status = 'pending' then 'pend' when o.stage = 'on_the_way' then 'camino' when o.stage = 'ready' then 'listo' else 'cocina' end as paso, count(*) over ()::int as de
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
       where o.business_id = $1 and o.kind in ('order', 'market_order') and not o.mayoreo and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now())

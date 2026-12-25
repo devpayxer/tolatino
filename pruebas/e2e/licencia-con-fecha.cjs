@@ -121,7 +121,7 @@ const PAN = { ...ST, 'apps/web/lib/panel.ts': { accesoPanel: async () => ({ nego
   console.log('6 · Transporte');
   const TR = cargarApp('apps/web/lib/transporte.ts', ST), V = await negocio('van', 'NEG-TRANS');
   await q(`insert into trans_settings (business_id, kind_override) values ($1, 'van')`, [V]);
-  const ruta = async (n, sal) => (await q1(`insert into items (business_id, module, name, price_cents, sell, status, svc_kind, svc_attrs) values ($1, 'svc', $2, 5000, true, 'live', 'asiento', $3) returning id::text`, [V, JSON.stringify({ es: n, en: n }), JSON.stringify({ sal, pax: 10 })])).id;
+  const ruta = async (n, sal) => (await q1(`insert into items (business_id, module, name, price_cents, sell, status, svc_kind, svc_attrs) values ($1, 'svc', $2, 5000, true, 'live', 'asiento', $3) returning id::text`, [V, JSON.stringify({ es: n, en: n }), JSON.stringify({ sal, pax: 10, st: 'PA' })])).id;
   const salen = async (d) => (await TR.salidasDe(V, dia(d))).map((y) => `${y.item}:${y.m / 60}`).sort(), vt = vieja(V, 'pa_puc', 20), r1 = await ruta('Vieja', [8]);
   ok(!(await salen(1)).length && (await TR.herramientaTrans(V)).esperan === 1, 'con la licencia en su plazo, una ruta nueva no se abre; el panel dice que espera');
   dueno(`insert into trip_runs (business_id, city_id, item_id, run_at, seats_total) values ('${V}', 'hzl', ${r1}, ('${dia(-10)}'::date + interval '8 hours') at time zone 'America/New_York', 10)`);

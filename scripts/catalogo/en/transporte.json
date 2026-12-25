@@ -1,0 +1,85 @@
+{
+ "que_es": "El inglés de lo que la lista trae solo en español (motivos de lo apagado, opciones de los grupos y nombres de permiso), para scripts/catalogo/en/transporte.json.",
+ "motivos": {
+  "Pide el permiso de pasajeros de su estado.": "Requires your state's passenger permit.",
+  "Pide el permiso para llevar pasajeros a otros estados.": "Requires a permit to carry passengers to other states.",
+  "Falta confirmar las reglas del transporte de trabajadores de temporada.": "The rules for seasonal worker transportation still need to be confirmed.",
+  "Pide el permiso de transporte escolar de su estado.": "Requires your state's school transportation permit.",
+  "Falta confirmar qué permiso pide el conductor designado.": "The permit required for designated driving still needs to be confirmed.",
+  "Pide la autorización para hacer envíos a otros países.": "Requires authorization to ship to other countries.",
+  "Falta confirmar qué autorización pide este envío.": "The authorization required for this shipment still needs to be confirmed.",
+  "Pide el permiso de carga de su estado.": "Requires your state's freight permit.",
+  "Pide el permiso para llevar carga a otros estados.": "Requires a permit to haul freight to other states."
+ },
+ "opciones": {
+  "Solo ida": "One way",
+  "Allentown (ABE)": "Allentown (ABE)",
+  "Pequeña": "Small",
+  "Marítimo": "By sea",
+  "Estudio o 1 cuarto": "Studio or 1 bedroom",
+  "Solo chofer": "Driver only",
+  "Sobre o documentos": "Envelope or documents",
+  "Mismo día": "Same day",
+  "Hasta 10 millas": "Up to 10 miles",
+  "Carro": "Car",
+  "Abierto": "Open",
+  "10 a 12 pies": "10 to 12 ft",
+  "2 ayudantes": "2 helpers",
+  "3 ayudantes": "3 helpers",
+  "4 ayudantes": "4 helpers",
+  "Ida y vuelta": "Round trip",
+  "Ida y vuelta con espera": "Round trip with wait",
+  "Wilkes-Barre/Scranton (AVP)": "Wilkes-Barre/Scranton (AVP)",
+  "Newark (EWR)": "Newark (EWR)",
+  "JFK": "JFK",
+  "LaGuardia (LGA)": "LaGuardia (LGA)",
+  "Filadelfia (PHL)": "Philadelphia (PHL)",
+  "Mediana": "Medium",
+  "Grande": "Large",
+  "Extra grande": "Extra large",
+  "Aéreo": "By air",
+  "2 cuartos": "2 bedrooms",
+  "3 cuartos": "3 bedrooms",
+  "4 cuartos o más": "4 or more bedrooms",
+  "1 ayudante": "1 helper",
+  "Paquete pequeño": "Small package",
+  "Paquete mediano": "Medium package",
+  "Paquete grande": "Large package",
+  "Día siguiente": "Next day",
+  "11 a 25 millas": "11 to 25 miles",
+  "26 a 50 millas": "26 to 50 miles",
+  "Más de 50 millas": "Over 50 miles",
+  "SUV o pickup": "SUV or pickup",
+  "Van": "Van",
+  "Moto": "Motorcycle",
+  "Cerrado": "Enclosed",
+  "14 a 16 pies": "14 to 16 ft",
+  "20 a 26 pies": "20 to 26 ft"
+ },
+ "permisos": {
+  "pasajeros_en_el_estado": {
+   "es": "Permiso de pasajeros del estado",
+   "en": "State passenger permit"
+  },
+  "pasajeros_entre_estados": {
+   "es": "Permiso de pasajeros entre estados",
+   "en": "Interstate passenger permit"
+  },
+  "transporte_escolar": {
+   "es": "Permiso de transporte escolar",
+   "en": "School transportation permit"
+  },
+  "envio_al_extranjero": {
+   "es": "Autorización de envíos al extranjero",
+   "en": "International shipping authorization"
+  },
+  "carga_en_el_estado": {
+   "es": "Permiso de carga del estado",
+   "en": "State freight permit"
+  },
+  "carga_entre_estados": {
+   "es": "Permiso de carga entre estados",
+   "en": "Interstate freight permit"
+  }
+ }
+}

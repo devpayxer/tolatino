@@ -1,5 +1,5 @@
 import "server-only";
-import { CAPTURA_TERMINAL } from "./deposito-comun";
+import { CAPTURA_TERMINAL, pagoDicho } from "./deposito-comun";
 import { cerrarLlave, llaveCambiada, llaveDentro, llaveHecha, otroMonto } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -66,7 +66,7 @@ export async function modoDeOperacion(numero: string): Promise<ModoPago> {
    que no, no hay pedido), así que la operación todavía no existe para leer operations.alcohol: la base lo cierra al confirmar (0441, payments_alcohol_obo:
    un pedido con alcohol cuyo cobro no salió a nombre del negocio, o uno sin alcohol que sí, no se guarda). La comisión y el cargo de servicio son los de
    siempre (F4, 13 dic: iguales mientras contesta el abogado; el valor separado lo trae 0444). Sin alcohol, lo de siempre byte a byte. */
-export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number }> {
+export async function retenerPedido(x: { negocio: string; cuenta: string; clave: string; total: number; subtotal: number; pm: string; userId: string; numero: string; tipo?: "ped" | "merc" | "apt"; regla?: string | null; cargos?: number; alcohol?: boolean; bp?: number /* P-3 · la comisión de mayoreo, congelada en su pedido */ }, c: Q): Promise<Retencion & { comision: number; servicio: number; llave?: string /* con la que se retuvo: quien la suelte la da (ContextoSuelta) */ }> {
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471): el motor de cobros; respeta lo ya declarado
   // 23 dic (TAR-1) · La tarjeta sigue guardada y es de quien paga: comida, mercado, tienda (apartado, envío, encargo) y las cuotas del plan pasan por aquí.
   const tv = await tarjetaParaCobrar(x.userId, x.pm);
@@ -103,7 +103,7 @@ export async function retenerPedido(x: { negocio: string; cuenta: string; clave:
   const r = await pasarela.retener({ centavos: x.total, comision: fee, destino: x.cuenta, pm: x.pm, cliente, idem: `ord-${x.clave}-${x.pm.slice(-24)}` /* = base: otra tarjeta = otro intento; la misma = idempotente */, meta: { order: x.numero, business_id: x.negocio },
     ...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });
   // 9al-3 · La pasarela misma contesta a nombre de quién salió (aNombreDe, solo con alcohol): se anota con el resultado (registrarRetencion).
-  return { ...r, comision: fee, servicio };
+  return { ...r, comision: fee, servicio, llave: base };
 }
 /* 9al-3 · La llave de un cobro a nombre de un vendedor: LA MISMA forma que pasarela › llaveDeVendedor (guardián alcoholDinero; aquí sin importarla, para
    que las pruebas que cambian la pasarela por un doble sigan cargando cobros.ts igual). */
@@ -124,17 +124,17 @@ export async function bajarLoRetenido(c: Q, opId: string, total: number, comisio
   await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
     where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
 }
-export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number }) {
+export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number; /* MER-0a · el número de esta retención entre las de su tipo */ seq?: number }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
   // persona (nunca cambia otra). Después del insert no servía: sin declaración, la base no deja escribir el cobro.
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });
   await c.query(
-    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, service_cents, stripe_on_behalf_of, card_fingerprint)
-     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $14, $15, $13)`,
+    `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method, seq, service_cents, stripe_on_behalf_of, card_fingerprint)
+     values ($1::bigint, $2, $3, $4, $11, 'card', $5, $6, $6, $7, 'held', $8, $9, now(), $10, $12, $16, $14, $15, $13)`,
     [x.opId, x.userId, x.negocio, x.city, x.r.pi, x.total, x.comision, x.r.marca, x.r.ultimos4, x.r.pi.startsWith("pi_sim_"), x.kind ?? "full", x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null,
      x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision)),
      // 9al-3 · A nombre de quién salió (lo que contestó la pasarela: solo con alcohol); la base comprueba al confirmar que es el del pedido (0441).
-     x.r.aNombreDe ?? null]);
+     x.r.aNombreDe ?? null, x.seq ?? 1]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
   if (!x.pm) return;
@@ -175,6 +175,7 @@ export const refDe = (kind: string, num: string) => kind === "appointment"
   : kind === "night" ? { num, href: `/noche/${num}`, ref: ["night", num] as [string, string] }
   : kind === "tickets" ? { num, href: `/eventos/orden/${num}`, ref: ["tickets", num] as [string, string] }
   : kind === "private_event" ? { num, href: `/privado/${num}`, ref: ["private_event", num] as [string, string] }
+  : kind === "enrollment" ? { num, href: `/insc/${num}`, ref: ["enrollment", num] as [string, string] }
   : kind === "rental" ? { num, href: `/renta/${num}`, ref: ["renta", num] as [string, string] }
   : kind === "plan" ? { num, href: `/plan/${num}`, ref: ["plan", num] as [string, string] }
   : { num: `#${num}`, href: `/pedido/${num}`, ref: ["order", num] as [string, string] };
@@ -189,12 +190,14 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   const r = await pasarela.cobrar(p.pi, p.amount, p.fee);
   if (!r.ok) {
     const codigo = r.codigo ?? "error";
-    await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1`, [p.id, codigo]);
+    const anotado = await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1 and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);
+    if (!anotado.rowCount) return { ok: false, codigo: "cambio" }; // 25 dic · mientras se preguntaba, la persona puso otra tarjeta (o ya se soltó): ese «no» era de la de antes
     // 25 nov · Un intento que Stripe ya no deja cobrar (cancelado, vencido): no se cobró ni se va a poder; el barrido ya no lo reintenta (repararPagos) y
     // el equipo de dinero lo sabe, una vez por cobro (hold_stuck cobrar:<cobro>; se cierra sola cuando el cobro deja de estar retenido).
     // 25 nov (revisión de 483a3af) · Solo de lo aceptado (alertarNoSeCobra mira la operación): la captura tarde de una cancelación (viaje, evento privado)
     // que ya no se deja cobrar no es un problema, la retención se suelta acto seguido. Y el barrido lo deja de reintentar solo con su alerta anotada.
     if (CAPTURA_TERMINAL.has(codigo)) await alertarNoSeCobra(opId, p.id, p.amount, codigo);
+    if (CAPTURA_TERMINAL.has(codigo)) await (await import("./pedido-sin-cobro")).decirSinCobro(opId); // 25 dic · y en un pedido, quien pidió y el negocio, una vez
     return { ok: false, codigo };
   }
   // 25 nov · Ya estaba capturado (un reintento o una respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo que se pidió.
@@ -209,6 +212,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
   if (tocada) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.amount, r.cobrado);
+  // 25 dic · Un pedido ya entregado que se cobra después (el reintento): su recibo sale ahora, cuando se cobró (al entregar no salió). Uno por pedido.
+  if (tocada) await (await import("./correo/recibos")).reciboPedido(opId).catch(() => undefined);
   return { ok: true };
 }
 /* 25 nov · Lo que Stripe contesta a una captura cuando el intento ya no se deja cobrar (nunca más: cancelado, sin tarjeta, la autorización venció). */
@@ -220,7 +225,7 @@ export async function alertarNoSeCobra(opId: string, pid: string, amt: number, c
   try {
     const o = (await db().query<{ num: string; st: string; biz: string | null; city: string | null }>(`select o.number as num, o.status as st, o.business_id as biz, o.city_id as city from operations o where o.id = $1::bigint`, [opId])).rows[0];
     if (!o || !["confirmed", "done"].includes(o.st)) return;
-    await (await import("./dinero-alertas")).alertar("hold_stuck", `cobrar:${pid}`, { monto: amt, negocio: o.biz, ciudad: o.city, detalle: {
+    await (await import("./dinero-alertas")).alertarOReabrir("hold_stuck", `cobrar:${pid}`, { monto: amt, negocio: o.biz, ciudad: o.city, detalle: {
       es: `${o.num}: lo retenido (${money(amt)}) ya no se deja cobrar (Stripe: ${codigo}). No se cobró nada y el barrido ya no lo reintenta: resuélvelo con el negocio y la persona.`,
       en: `${o.num}: the hold (${money(amt)}) can no longer be charged (Stripe: ${codigo}). Nothing was charged and the sweep no longer retries it: sort it out with the business and the person.` } });
   } catch (e) { console.error(`[cobrar] operación ${opId}: la alerta cobrar:${pid} no se anotó (el barrido lo reintenta): ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
@@ -534,6 +539,7 @@ async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): P
     try {
       if (!x.pago && (await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount) return "guardada";
       if (x.persona && x.monto > 0) await pasarela.gastarLlave({ pi, base: x.llave, quien: { id: x.persona, negocio: x.negocio ?? undefined, ciudad: x.ciudad ?? undefined }, monto: x.monto });
+      if (!x.pago && (await seGuardoMientras(pi))) return "guardada";
       return "suelta";
     } catch (e) {
       console.error(`[suelta] ${pi}: no se pudo mirar el libro ni gastar su llave: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
@@ -543,15 +549,34 @@ async function gastarLlave(pi: string, x: ContextoSuelta & { llave: string }): P
     }
   }
 }
+/* 25 dic · Un doble toque comparte la retención: el otro envío pudo estar guardándola en este instante. Con la llave ya gastada se espera su candado (el mismo que toma guardia-retencion ›
+   guardar antes de su commit) y se mira el libro otra vez: o ya la guardó y no se suelta, o todavía no y al llegar verá la llave gastada y no la guardará. */
+export const candadoRetencion = (pi: string) => `retencion:${pi}`;
+const seGuardoMientras = (pi: string) => tx(async (c) => {
+  if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" });
+  await c.query("select pg_advisory_xact_lock(hashtext($1))", [candadoRetencion(pi)]);
+  return !!(await c.query(`select 1 from payments where stripe_payment_intent = $1::text limit 1`, [pi])).rowCount;
+});
 /* No se sabe si la operación quedó guardada: no se suelta a ciegas (podría ser el depósito de una cita que sí está). Lo mira una persona. */
-async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
+export async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
   const monto = x.monto > 0 ? money(x.monto) : null;
   const detalle: Msg = { es: `${x.que.es}: la base no contestó y no se sabe si se guardó. Su retención es ${pi}${monto ? ` de ${monto}` : ""}. Busca si esa operación existe: si existe, déjala como está; si no, suéltala en Stripe (cancela el intento).`,
     en: `${x.que.en}: the database did not answer and it isn’t known whether it was saved. Its hold is ${pi}${monto ? ` for ${monto}` : ""}. Check whether that operation exists: if it does, leave it as is; if not, release it in Stripe (cancel the intent).` };
   try { await (await import("./dinero-alertas")).alertar("hold_stuck", `suelta:${pi}`, { monto: x.monto, negocio: x.negocio ?? null, ciudad: x.ciudad ?? null, detalle }); return { e: "retenida", alertada: true }; }
   catch (e) { console.error(`[suelta] ${pi}: no se sabe si se guardó y la alerta no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { e: "retenida", alertada: false }; }
 }
+/* S-119 · La petición que se deshizo pudo ser el segundo envío de lo mismo: la pasarela le contesta con la retención del primero, que ya es de una operación guardada.
+   Esa no se suelta. Solo pregunta quien deshace una petición (sin fila de pago y sin barrido detrás); con `llave` lo mira gastarLlave. Si no se pudo preguntar, no se suelta: queda retenida y con su alerta (noSeSabe).
+   La del depósito que salió cobrado de más y ya se está devolviendo (S-82, SU_LLAVE) no cuenta: no es de nadie que la espere, y decir «retenida» le contaría al negocio que no se cobró nada. */
+async function yaEsDeUnaOperacion(pi: string): Promise<boolean> {
+  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from payments p where p.stripe_payment_intent = $1 and p.operation_id is not null and p.status in ('held', 'captured', 'partially_refunded')
+    and not exists (select 1 from refunds d where d.payment_id = p.id and ${SU_LLAVE}) limit 1`, [pi])).rowCount;
+}
 export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelta> {
+  if (x.luego === undefined && !x.pago && !x.llave) {
+    try { if (await yaEsDeUnaOperacion(pi)) return { e: "retenida", alertada: false }; }
+    catch (e) { console.error(`[suelta] ${pi}: no se pudo mirar si ya es de una operación: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return noSeSabe(pi, x); }
+  }
   const libro = x.llave ? await gastarLlave(pi, { ...x, llave: x.llave }) : "suelta";
   if (libro === "guardada") return { e: "retenida", alertada: false };
   if (libro === "no_se_sabe") return noSeSabe(pi, x);
@@ -568,15 +593,15 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
     if (cobrado !== undefined && x.pago) {
       anotada = await tx(async (c) => {
         if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471)
-        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), failure_code = null, updated_at = now()
-                                                          where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, cobrado]);
+        const u = await c.query<{ op: string | null }>(`update payments set status = 'captured', amount_cents = $2, fee_cents = least(fee_cents, $2), captured_at = coalesce(captured_at, now()), released_at = null, failure_code = null, updated_at = now()
+                                                          where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, cobrado]);
         if (!u.rowCount) return false;
         const op = u.rows[0]?.op;
         if (op) await evento(c, op, "payment_captured", { es: `No se pudo soltar la retención: Stripe ya había cobrado ${money(cobrado)} en la tarjeta`, en: `The hold could not be released: Stripe had already charged ${money(cobrado)} to the card` });
         return true;
       });
     } else if (cobrado === undefined && x.pago) {
-      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = left($2, 120), updated_at = now() where id = $1::bigint and status = 'held' returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
+      const u = await qAcceso<{ op: string | null }>({ sistema: "cobros" }, `update payments set failure_code = case when status = 'held' then left($2, 120) else failure_code end, updated_at = now() where id = $1::bigint and (status = 'held' or failure_code = 'soltar') returning operation_id::text as op`, [x.pago, `liberar:${r.codigo}`]);
       // La vuelta de un barrido que la sigue soltando se cuenta en su operación (como reglaCompletarIntentos): la alerta, al tope.
       const op = u.rows[0]?.op;
       if (luego === "sigue" && x.ultimo === undefined) {
@@ -629,7 +654,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    Vuelve solo, y nada más:
    - la renta cobrada cuando el apartado ya estaba cancelado o vencido y nadie se la llevó (RENTA_NO_SALIO);
    - el depósito que al soltarlo ya estaba cobrado: el de un «La recogió» que no se cobró, el de una renta que no salió, o el de una que volvió a tiempo, sin
-     daño ni días tarde (RENTA_SIN_DEUDA);
+     daño ni días tarde, ni nada de eso por decidir (S-86: los días tarde pedidos o en desacuerdo, la diferencia entre las dos versiones) (RENTA_SIN_DEUDA);
    - el día de más cobrado cuando ya la había devuelto así (por «dia»: lo dice el cierre, que no lo aplicó);
    - la renta que el cliente confirmó con su banco cuando ese cobro ya se había dado por no hecho y sigue sin llevársela (por «tarde»).
    Con algo que decidir (sigue fuera, llegó tarde, hay un daño, el cobro ya hecho que la renta todavía espera) o con una disputa del banco abierta, no: es del
@@ -638,7 +663,7 @@ export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelt
    misma devolución. Se anota en la MISMA transacción que pone el cobro en el libro; si el proceso se corta después, la termina barrerDevolucionesPago.
    Guardián rentaDeMasSeDevuelve. Con la base: pruebas/e2e/renta-devuelve.cjs. */
 const RENTA_NO_SALIO = "(r.status in ('cancelled', 'expired') and r.out_at is null)";
-const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived'))";
+const RENTA_SIN_DEUDA = "(r.status = 'back' and r.late_days = 0 and r.late_cents = 0 and (r.damage_status is null or r.damage_status = 'waived') and not (r.gap_cents > 0 and r.gap_decided_cents is null) and coalesce(r.late_status, '') not in ('asked', 'disputed', 'accepted'))";
 const SE_DEVUELVE_SOLO: Msg = { es: "Se le devuelve solo al cliente. No devuelvas nada a mano mientras tanto; si esa devolución falla, abre su propia alerta.",
   en: "It is refunded to the customer automatically. Do not refund anything by hand meanwhile; if that refund fails, it opens its own alert." };
 /* Con una disputa abierta, la alerta que le deja el cobro al equipo dice que espere a que se cierre. */
@@ -689,7 +714,8 @@ const DEPOSITO_LIBRE = `${DEPOSITO_POR_PI} and (${DEPOSITO_DE_MAS} or (q.kind = 
   and not exists (select 1 from disputes di where di.payment_intent = $1::text and di.status <> 'won')`;
 async function depositoDeMas(pi: string, pago: string | null): Promise<boolean> {
   return !!(pago ? await qAcceso({ sistema: "cobros" }, `select 1 from payments p join rentals r on r.operation_id = p.operation_id where p.id = $1::bigint and ${LIBRE_DE_MAS} and ${DE_MAS_SIEMPRE}`, [pago])
-    : await qAcceso({ sistema: "cobros" }, `select 1 from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE}`, [pi])).rowCount;
+    : await qAcceso({ sistema: "cobros" }, `select 1 from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE}
+        and not exists (select 1 from payments p join refunds d on d.payment_id = p.id and ${SU_LLAVE} where p.stripe_payment_intent = $1::text and d.status = 'failed')`, [pi])).rowCount; // su devolución ya falló: no se promete que vuelve solo
 }
 /* El depósito cobrado que no se debía: al libro con lo que Stripe cobró, su intención cerrada («alert») y su devolución anotada, todo en una transacción; y se
    manda. Quien llega segundo (otro barrido, o el mismo si el proceso se cortó antes de cerrar «La recogió») encuentra la fila (una por intento) y la misma
@@ -1052,17 +1078,19 @@ export const SWEEP: Msg = { es: "El barrido de pagos", en: "The payments sweep" 
    retenido para siempre sin que nadie lo supiera; así el barrido lo vuelve a intentar (y a alertar) hasta que la alerta exista. */
 export async function repararPagos(negocio: string) {
   if (soloLectura()) return; // 9n-23 · la vista del equipo (solo lectura) no cobra ni libera nada al mirar: lo hace el barrido de cada minuto
-  const L = (await qAcceso<{ op: string; st: string }>({ sistema: "cobros" }, 
-    `select p.operation_id::text as op, o.status as st from payments p join operations o on o.id = p.operation_id
+  // No-1 (Noche) · Una mesa que falta aclarar o que decide el equipo no se cobra ni se suelta; la que nadie aclaró, o que el equipo decidió a favor del cliente, se suelta: nunca se cobra.
+  const L = (await qAcceso<{ op: string; st: string; suelta: boolean }>({ sistema: "cobros" }, 
+    `select p.operation_id::text as op, o.status as st, (o.kind = 'night' and (coalesce(o.status_detail, '') = 'nadie_dijo' or coalesce(o.details->>'a_favor', '') = 'cliente')) as suelta from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and not (o.status in ('confirmed', 'done') and coalesce(p.failure_code, '') = any($2::text[])
                                          and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text))
+        and not (o.kind = 'night' and o.status = 'done' and coalesce(o.status_detail, '') in ('por_aclarar', 'en_ayuda'))
         and p.status = 'held' and o.status not in ('pending', 'change_proposed') and o.kind not in ('market_order', 'hold', 'tickets')
       order by p.held_at nulls first, p.id limit 20`, [negocio, [...CAPTURA_TERMINAL]])).rows;
   // 9t9 · Cada cobro y cada paso por su cuenta (lib/barrido-uno.ts), lo más viejo primero: uno que falla no deja a los demás (ni al mercado, la tienda o
   // los estimados) sin reparar; al final, un solo error que dice cuáles.
   const B = new (await import("./barrido-uno")).Fallos(`pagos.reparar ${negocio}`);
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {
-    if (x.st === "confirmed" || x.st === "done") await cobrarOperacion(x.op);
+    if (!x.suelta && (x.st === "confirmed" || x.st === "done")) await cobrarOperacion(x.op);
     // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
     else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;
   });
@@ -1241,7 +1269,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   }
   // 9t7 · Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de
   // una que salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
-  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
+  const m = (await db().query<{ gref: string | null; skn: number | null }>(`update refunds set gateway_ref = case when sent_at is null then 'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()), sent_key_n = case when sent_at is null then $2::int else sent_key_n end where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref, sent_key_n as skn`, [r.id, r.kn])).rows[0];
   if (!m) return { ok: false, msg: STRIPE_NO };
   if (m.skn === null && r.gast > 0) return aRevision(r); // S-124 · la app de antes la mandó entre leerla y tomarla
   // Un cobro de la plataforma (boletos) no tiene transferencia ni comisión de destino que revertir; 9dd-2 · la de Drive con keep_transfer no la toca.
@@ -1773,14 +1801,18 @@ export async function anotarDevolucionOperacion(c: PoolClient, x: { opId: string
   return { ok: true, ids };
 }
 
+/* Un pedido de comida cuya tarjeta no se dejó cobrar y pasó a pagarse en persona (otra-tarjeta › cobrarEnPersona): lo de la tarjeta ya no es su pago. */
+export const EN_PERSONA_SQL = `(o.kind = 'order' and o.pay_mode <> 'app' and p.status = 'released')`;
 /* El pago de una operación, para mostrarlo (cliente, panel, admin). */
 export type PagoVista = { id: string; estado: string; monto: number; devuelto: number; comision: number; marca: string | null; ultimos4: string | null; simulado: boolean; disputa: boolean; banco: number /* S-98 */ };
 /* Seguridad · S-02 (0471) · quien: el que mira (el panel del negocio, la persona, o el sistema en el cobro de fondo); nunca más de lo necesario. */
 export async function pagoDe(opId: string, quien: Acceso): Promise<PagoVista | null> {
-  const r = (await qAcceso<PagoVista>(quien, 
-    `select id::text, status as estado, amount_cents as monto, refunded_cents as devuelto, fee_cents as comision, card_brand as marca, card_last4 as ultimos4, simulated as simulado, cobro_en_disputa(id) as disputa, cobro_al_banco(id) as banco
-       from payments where operation_id = $1::bigint and kind = 'full'`, [opId])).rows[0];
-  return r ?? null;
+  const r = (await qAcceso<PagoVista & { codigo: string | null; st: string }>(quien, 
+    `select p.id::text, p.status as estado, p.amount_cents as monto, p.refunded_cents as devuelto, p.fee_cents as comision, p.card_brand as marca, p.card_last4 as ultimos4, p.simulated as simulado, cobro_en_disputa(p.id) as disputa, cobro_al_banco(p.id) as banco,
+            p.failure_code as codigo, o.status as st from payments p join operations o on o.id = p.operation_id where p.operation_id = $1::bigint and p.kind = 'full' and not ${EN_PERSONA_SQL}`, [opId])).rows[0];
+  if (!r) return null;
+  const { codigo, st, ...v } = r;
+  return { ...v, estado: pagoDicho(st, v.estado, codigo)! }; // aceptado y ya no se deja cobrar: «failed», nunca «retenido»
 }
 
 /* Panel › Cobros (DASH-COBROS): la cuenta de cobro, lo de esta semana (lunes a domingo) y los últimos cobros con tarjeta. */

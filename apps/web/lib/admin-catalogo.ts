@@ -6,7 +6,7 @@ import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { slugCat } from "./directorio";
 import { familiasDe, perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
-import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe } from "./catalogo-kinds";
+import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe, urgDe } from "./catalogo-kinds";
 import { rubroDe } from "./oficios";
 import type { Control } from "./catalogo-sub-comun";
 
@@ -225,15 +225,20 @@ export async function limitesPlan() {
   });
 }
 
-/* Catálogo › Seguros (4h-3): el catálogo de Pensilvania con cuántos consultorios lo aceptan y cuántas personas lo
-   guardaron en Mis seguros. Ocultar uno lo saca de Tu herramienta, de la ficha y de «Tu seguro» (nada se borra). */
-export async function segurosAdmin(staff: string) {
+/* Catálogo › Seguros (4h-3; por estado, DO-2): el catálogo de cada estado con cuántos consultorios de ahí lo aceptan y cuántas personas lo guardaron en Mis seguros.
+   Ocultar uno lo saca de Tu herramienta, de la ficha y de «Tu seguro» (nada se borra). */
+export type SeguroAdmin = { st: string; key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; plans: { key: string; name: Bi; hidden?: boolean }[]; consultorios: number; personas: number };
+export async function segurosAdmin(staff: string): Promise<{ filas: SeguroAdmin[]; estados: { st: string; ciudades: number }[] }> {
   // Seguridad · S-02 · user_insurances tiene RLS: el Super Admin (Catálogo, ya pasó puede()) declara al equipo; solo cuenta personas por seguro.
-  return (await qAcceso<{ key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }>({ equipo: staff },
-    `select i.key, i.kind, i.name->>'es' as es, i.name->>'en' as en, i.hidden, jsonb_array_length(i.plans) as planes,
-            (select count(*)::int from health_settings h where i.key = any(h.insurers)) as consultorios,
-            (select count(*)::int from user_insurances u where u.insurer = i.key and u.removed_at is null) as personas
-       from insurers i where i.state = 'PA' order by i.kind desc, i.sort, i.key`, [])).rows;
+  const [filas, estados] = await Promise.all([
+    qAcceso<SeguroAdmin>({ equipo: staff },
+      `with h as (select ci.state as st, k as key, count(*)::int as n from health_settings hs join businesses b on b.id = hs.business_id join cities ci on ci.id = b.city_id, unnest(hs.insurers) k group by 1, 2),
+            u as (select coalesce(state, 'PA') as st, insurer as key, count(*)::int as n from user_insurances where removed_at is null and insurer is not null group by 1, 2)
+       select i.state as st, i.key, i.kind, i.name->>'es' as es, i.name->>'en' as en, i.hidden, i.plans, coalesce(h.n, 0) as consultorios, coalesce(u.n, 0) as personas
+         from insurers i left join h on h.st = i.state and h.key = i.key left join u on u.st = i.state and u.key = i.key order by i.state, i.kind desc, i.sort, i.key`, []),
+    db().query<{ st: string; ciudades: number }>(`select st, max(n)::int as ciudades from (select state as st, count(*) as n from cities group by state union all select distinct state, 0 from insurers) x group by st order by 2 desc, 1`),
+  ]);
+  return { filas: filas.rows, estados: estados.rows };
 }
 
 
@@ -291,5 +296,5 @@ export async function subExperiencia(id: string) {
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
   // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
   const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
-  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, urg: Object.entries(urgDe(s.cat)).map(([k, t]) => ({ k, es: t[0], en: t[1] })), kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

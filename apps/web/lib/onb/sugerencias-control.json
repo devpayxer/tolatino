@@ -890,7 +890,7 @@
    ]
   },
   "NEG-TRANS": {
-   "Hazleton → Nueva York": [
+   "Ruta a Nueva York": [
     ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
     ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
@@ -901,7 +901,7 @@
     ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
    ],
-   "Hazleton → Filadelfia": [
+   "Ruta a Filadelfia": [
     ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
     ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
@@ -912,7 +912,7 @@
     ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
    ],
-   "Hazleton → Allentown": [
+   "Ruta a otra ciudad de tu estado": [
     ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
     ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
@@ -923,7 +923,7 @@
     ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
     ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
    ],
-   "Aeropuerto de Allentown (ABE)": [
+   "Aeropuerto más cercano": [
     ["NEG-TRANS-02", "espera_en_el_aeropuerto", 1],
     ["NEG-TRANS-02", "recogida_en_el_aeropuerto", 1],
     ["NEG-TRANS-02", "van_al_aeropuerto_hasta_12", 1],
@@ -939,7 +939,7 @@
     ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
     ["NEG-TRANS-12", "limosina_al_aeropuerto", 1]
    ],
-   "Viaje dentro de Hazleton": [
+   "Viaje dentro de la ciudad": [
     ["NEG-TRANS-01", "viaje_dentro_de_la_ciudad", 1]
    ],
    "Caja a República Dominicana · 18×18×24": [
@@ -965,7 +965,7 @@
     ["NEG-TRANS-24", "mudanza_de_oficina_o_local", 1],
     ["NEG-TRANS-24", "visita_para_estimado_de_mudanza", 1]
    ],
-   "Mudanza fuera de Hazleton": [
+   "Mudanza fuera de la ciudad": [
     ["NEG-TRANS-24", "mudanza_a_otra_ciudad", 1],
     ["NEG-TRANS-24", "mudanza_a_otro_estado", 1]
    ]

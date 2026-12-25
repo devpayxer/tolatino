@@ -3,13 +3,21 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'loPrivadoDeLaCita', P = 'purgaPorRazon', S = 'privacidadSalud';
 const CF = L + 'citas-flujo.ts', CP = L + 'citas-panel.ts', RE = L + 'resenas.ts', RF = L + 'resenas-filtro.ts', PC = 'apps/web/app/panel/Citas.tsx', NI = L + 'ninos-privado.ts', PA = L + 'paciente-cita.ts',
-  RT = 'apps/web/app/(app)/n/[id]/Resenas.tsx', ES = 'apps/web/app/(app)/n/[id]/resena/Escribir.tsx', M = 'packages/db/migrations/0806_privado_de_la_cita.sql', MA = 'packages/db/mapa-de-datos.json';
+  RT = 'apps/web/app/(app)/n/[id]/Resenas.tsx', ES = 'apps/web/app/(app)/n/[id]/resena/Escribir.tsx', M = 'packages/db/migrations/1325_privado_de_la_cita_respuestas_idx.sql', MA = 'packages/db/mapa-de-datos.json';
 const casos = [
   [P, CF, "coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')\n", "p.reason not in ('nino', 'fe', 'casa', 'otro')\n", 'las citas sin motivo no se borran'],
   [P, CF, "coalesce(p.reason, 'destinatario') <> 'destinatario'", "p.reason <> 'destinatario'", '«<>» sobre una columna que admite nulo'],
   [P, NI, "p.reason in ('nino', 'fe', 'otro') and p.note_enc is not null", "p.reason != 'casa' and p.note_enc is not null", '«!=» en otra purga'],
   [P, CF, "where s.status = 'cancelled' and s.access is not null", "where s.status = 'cancelled' and s.pause_reason not in ('x') and s.access is not null", 'otra tabla, otra columna que admite nulo'],
   [P, CF, "where z.details->>'accesoNota' is not null and z.status", "where z.details->>'accesoNota' is not null and z.details->>'rubro' <> 'auto' and z.status", 'una clave de un json'],
+  // S-121 · Pasada la cita, lo mismo con seguro que sin él.
+  [G, CP, 'viva || z.gratis ? { es: corto(', 'true ? { es: corto(', 'el texto del precio delata'],
+  [G, CP, '  if (r.salud && !r.viva) r.total = 0;\n', '', 'el total delata'],
+  [G, CP, '(soloLectura() || !r.viva) && r.salud && e.kind === "declined"', 'soloLectura() && r.salud && e.kind === "declined"', 'no aceptaron su seguro'],
+  [G, CP, '(soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud', 'soloLectura() && r.salud', 'siguió sin seguro'],
+  [G, L + 'datos/exportar.ts', "sum(case when ${SUYO} and not ${DE_DOCTORES} then", 'sum(case when ${SUYO} then', 'trae el importe de una cita'],
+  [G, L + 'datos/exportar.ts', '${siD("o.discount_cents", "discount_cents")}', '${si("discount_cents")}', 'trae el importe de una cita'],
+  [G, L + 'datos/exportar.ts', "= 'salud' or exists", "= 'medico' or exists", 'no sabe cuál cita es de Doctores'],
   [G, CF, 'patient_enc = null, patient_age = null, interp = false, reason = case', 'patient_age = null, interp = false, reason = case', 'el nombre del paciente se queda'],
   [G, CF, 'patient_age = null, interp = false, reason = case', 'patient_age = null, reason = case', 'que pidió intérprete se queda'],
   [G, CF, "reason = case when p.reason = 'destinatario' then p.reason end, purge_at", 'purge_at', 'el motivo se queda'],

@@ -10,6 +10,7 @@ import { accesoDe, armarDias, DIAS_V, FALTA_ENTRAR, faltaEntrar, franjas, puedeV
 import { copiarLugar, lugarMio } from "./lugar-auto";
 import { mismoVehiculo } from "./vehiculos";
 import { CONTROL_OK } from "./visible-publico";
+import { anotarEstados } from "./deposito-comun";
 
 /* 24 dic · La visita «que vuelva sin cargo» que el negocio aceptó en una ayuda (Auto y Hogar). La garantía es por el
    MISMO trabajo; lo demás es otro trabajo: se reserva en otra cita y se paga.
@@ -155,6 +156,7 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
               case when $9 = 'confirmed' then now() end, case when $9 = 'confirmed' then now() end, $13, $14, a.customer_plate, a.customer_vin
          from operations a where a.id = $15::bigint returning id::text`,
       [numero, g.negocio, x.city, userId, h.who, ymd, m, x.tz, auto ? "confirmed" : "pending", g.dur, nota, JSON.stringify(det), f.clave, entorno !== "produccion", g.opId])).rows[0]!.id;
+    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
     await copiarLugar(c, userId, g.opId, op);
     // La línea nombra el trabajo, con el artículo de la línea original si lo tenía (nada vuelve a la venta).
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, (select l.item_id from operation_lines l where l.operation_id = $2::bigint and l.item_id is not null order by l.id limit 1), $3::jsonb, 1, 0, 0, 0, $4::jsonb)`,

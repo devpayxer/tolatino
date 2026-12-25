@@ -11,13 +11,14 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const NF = 'packages/db/migrations/0611_consulta_no_es_perdida.sql', MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', MC = 'packages/db/migrations/0994_evento_frenado_por_seguridad.sql' /* la última evt_liq_calc */, LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
+const MT = require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'); // S-72: el libro, las fallidas y su trigger, por dueño que vendió (hoy la 1247)
 const CB = 'apps/web/lib/cobros.ts', BD = 'apps/web/lib/boletos-despues.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
 const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
 const casos = [
   // La base
   [M, MG, "r.status = 'failed' and r.manual_at is null and r.outside_at is null and r.chargeback_at is null\n", "r.status = 'failed' and r.manual_at is null and r.outside_at is null\n", 'sin resolver: ni a mano, ni por fuera, ni por el banco'],
   [M, MG, "                    and not exists (select 1 from refunds y where y.retry_of = r.id)\n", "", 'de cada cadena de «otra vez», solo la última'],
-  [M, MG, "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)", "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and r.manual_at is null", 'con LA regla (evt_liq_fallida_abierta)'],
+  [M, MT, "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)", "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and r.manual_at is null", 'con LA regla (evt_liq_fallida_abierta)'],
   // La disputa perdida o aceptada (el banco ya devolvió)
   [M, MG, "or (tg_op = 'UPDATE' and old.status in ('lost', 'accepted'))", "", 'disputes_devuelve_fallidas'],
   [M, 'packages/db/migrations/0471_rls_tanda2_pagos.sql', "    exit when usado + r.amount_cents > tope;\n", "", 'refunds_al_banco: resuelve por SUMA'],
@@ -32,17 +33,17 @@ const casos = [
   [M, NF, "    if (new.chargeback_at, new.chargeback_dispute_id) is distinct from (old.chargeback_at, old.chargeback_dispute_id) then raise exception", "    if new.chargeback_at is distinct from old.chargeback_at then raise exception", 'lo del banco no cambia'],
   [M, NF, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.chargeback_at is not null) then\n", "    if false then\n", 'una que devolvió el banco no se devuelve otra vez'],
   [M, NF, "x.chargeback_at is not null and x.id <> old.id) + old.amount_cents", "x.chargeback_at is not null and x.id <> old.id) * 0", 'sin pasar de lo que suman las disputas'],
-  [M, MG, 'evt_liq_fallidas(new.event_date_id) > 0 then', 'evt_liq_fallidas(new.event_date_id) > 99 then', "la base no deja pasar a 'paying'"],
+  [M, MT, 'evt_tramo_fallidas(new.event_date_id, new.tramo) > 0 then', 'evt_tramo_fallidas(new.event_date_id, new.tramo) > 99 then', "la base no deja pasar a 'paying'"],
   [M, MG, 'create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas();\n', '', 'sin el trigger event_settlements_fallidas'],
   [M, NF, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then\n", "    if false then\n", 'una devuelta por fuera no se devuelve otra vez'],
   [M, NF, "    if exists (select 1 from refunds x where x.retry_of = old.id) then raise exception", "    if false then raise exception", 'solo la última de la cadena'],
   [M, NF, "    if (new.outside_at, new.outside_by, new.outside_note) is distinct from (old.outside_at, old.outside_by, old.outside_note) then raise exception", "    if new.outside_at is distinct from old.outside_at then raise exception", 'lo de por fuera no cambia'],
   [M, NF, '    new.outside_at := now();\n', '    new.outside_at := coalesce(new.outside_at, now());\n', 'la hora la pone la base'],
-  [M, MC, "(r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))", "r.status in ('pending', 'done')", 'una devuelta por fuera cuenta como devuelta'],
-  [M, MC, "(y.status = 'failed' and y.outside_at is not null)", 'false', 'la comisión cedida de una devuelta por fuera'],
-  [O, MC, "exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done')", "exists (select 1 from refunds y where y.lines_of = r.id and (false", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
+  [M, MT, "(r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))", "r.status in ('pending', 'done')", 'una devuelta por fuera cuenta como devuelta'],
+  [M, MT, "(y.status = 'failed' and y.outside_at is not null)", 'false', 'la comisión cedida de una devuelta por fuera'],
+  [O, MT, "exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done')", "exists (select 1 from refunds y where y.lines_of = r.id and (false", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
   // La app
-  [M, LQ, 'evt_liq_fallidas(s.event_date_id) as fall', '0 as fall', 'mira las devoluciones de boletos fallidas'],
+  [M, LQ, 'evt_tramo_fallidas(s.event_date_id, s.tramo) as fall', '0 as fall', 'mira las devoluciones de boletos fallidas'],
   [M, LQ, 's.fall > 0 ? "devolucion" : ', '', "retiene por 'devolucion'"],
   [M, LQ, "s.hold_kind in ('disputa', 'cuenta', 'devolucion')", "s.hold_kind in ('disputa', 'cuenta')", "retiene por 'devolucion'"],
   [M, LQ, '  devolucion: { es: "La devolución', '  devol: { es: "La devolución', "MOTIVO_HOLD: el motivo 'devolucion'"],

@@ -36,7 +36,7 @@ export function noPudeEntrar({ existsSync, falla, sinComent, ultimaFn, codigo })
   if (!orden(barre, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);", "for update`, [x.op]);", "where o.id = $1::bigint and ${TOCA_VOLVER_SQL}`, [x.op]);", "if (!u.rowCount) return false;")) mal(C, "S-134: el barrido lee otra vez con los candados tomados");
   if (!orden(barre, "p.status in ('held', 'captured', 'partially_refunded') limit 1`, [x.op])).rowCount) return false;", 'await seDebe(c, { opId: x.op, idem: llave,', "return true; });")) mal(C, "S-134: lo que se debe se escribe en esa transacción, y solo si hay un depósito");
   if (!barre.includes('const llave = llaveCita("no_entro", x.num);') || !u(Z).includes('no_entro: { vuelve: true, llave: "cx-", repone: false,')) mal(C, "S-134: una sola llave por cita, de la lista de razones");
-  if (!barre.includes("if (debe) await decir(llave, await saldar(llave));")) mal(C, "S-134: se salda y se dice a las dos partes lo que pasó");
+  if (!barre.includes("if (debe) await decir(llave, await saldar(llave), true);")) mal(C, "S-134: se salda y se dice a las dos partes lo que pasó");
   if (!u(B).includes('(await import("./cita-no-llego")).barrerNoEntro()')) mal(B, "S-134: nadie corre barrerNoEntro");
   if (!f.includes(flujo) || !t.includes('depVuelve = (rubro: string | null | undefined, avisado: boolean): boolean => rubro === "hogar" && avisado;')) mal(F, "S-134: el aviso y el panel dicen la misma regla");
   if (!/queda && donde === "vuelve" \? \{ es: ` Tu depósito de \$\{usd\(queda\)\} vuelve a tu tarjeta\./.test(c)) mal(C, "S-134: al cliente se le dice que su depósito vuelve");

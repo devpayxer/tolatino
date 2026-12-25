@@ -1,4 +1,5 @@
 import "server-only";
+import { EMER_AUTO } from "./catalogo-auto-comun";
 import type { PoolClient } from "pg";
 import { CARA_NEG, LOGO_NEG } from "./foto-se-ve";
 import { cfgSql, valor, valores } from "./config";
@@ -20,6 +21,7 @@ import { DESTINO_VIVO, PRECIO_VALE, QUEDA_PRECIO } from "./fotos-privadas";
 import { candadoEm, ponerRonda, SALIDA_EM, SIN_SOLTAR_DE_MAS, subioEm, techoEm, urgenciaConCita, vistoEm, type PrecioCambio, type VistoEm } from "./urgencia-ronda";
 import { CONTROL_OK, CON_PRECIO_CATALOGO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
+import { anotarEstados } from "./deposito-comun";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -1332,13 +1334,7 @@ export const EMER: Record<string, [string, string, string[]]> = {
   "e:tormenta": ["Daño por tormenta", "Storm damage", ["NEG-HOGAR-01", "NEG-HOGAR-23", "NEG-HOGAR-36"]],
 };
 /* Urgencias de Auto: la clave (el negocio las marca en su servicio de grúa con svc_attrs.sym), el rótulo y las subcategorías que las atienden. */
-export const EMER_AUTO: Record<string, [string, string, string[]]> = {
-  "u:grua": ["Remolque", "Tow", ["NEG-AUTO-34"]],
-  "u:ponch": ["Ponchadura", "Flat tire", ["NEG-AUTO-35"]],
-  "u:gas": ["Sin gasolina", "Out of gas", ["NEG-AUTO-35"]],
-  "u:corr": ["Paso de corriente", "Jump start", ["NEG-AUTO-15", "NEG-AUTO-35"]],
-  "u:llave": ["Abrir el carro", "Car lockout", ["NEG-AUTO-33"]],
-};
+export { EMER_AUTO };
 /* El registro del motor por rubro: el rubro sale del prefijo de la clave del tipo («e:» Hogar, «u:» Auto). */
 export type RubroEm = "hogar" | "auto";
 export const MOTOR_EM: Record<RubroEm, { cat: string; k: string; tipos: Record<string, [string, string, string[]]>; linea: Bi; lugar: "casa" | "punto" }> = {
@@ -1354,10 +1350,17 @@ const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_targets ff where ff.request_id = ${rid}::bigint and ff.business_id = b.id and ff.fell_at is not null)`;
-/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es: vale por su propia especialidad (un cambio de goma no es un remolque). Sin especialidad, solo si es el único
-   de grúa que vende ese negocio; con dos o más no se adivina con el más barato: no sale hasta que el negocio marque para qué es cada uno. $4 = las especialidades del tipo pedido. */
-const GRUA_SIN_MARCAR = `coalesce(item_subcategoria(i.id) = any($4::text[]), not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc' and g.svc_kind = 'grua'
-  and g.removed_at is null and g.sell and g.status = 'live' and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")}))`;
+/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (1375), y sin marca no es ninguna de las cinco
+   urgencias o el negocio la quitó. El que escribió el negocio vale por su especialidad solo si esa especialidad es de un único tipo (la de auxilio en carretera es de tres: «Paso de corriente» no
+   es una goma) y es el único suyo de grúa en ella. En lo demás no se adivina con el más barato: no sale hasta que lo marque, y el panel se lo dice. $4 = las especialidades del tipo pedido que son
+   solo de él (SOLO_DE). La misma regla, para la ficha y el panel: gruaSinMarcarVale. */
+const SOLO_DE = (ek: string): string[] => EMER_AUTO[ek]![2].filter((x) => Object.values(EMER_AUTO).filter((t) => t[2].includes(x)).length === 1);
+const GRUA_SIN_MARCAR = `i.template_id is null and item_subcategoria(i.id) = any($4::text[]) and not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc' and g.svc_kind = 'grua'
+  and g.removed_at is null and g.sell and g.status = 'live' and item_subcategoria(g.id) = item_subcategoria(i.id) and (g.template_id is null or coalesce(g.svc_attrs->>'sym', '') like '%"u:%') and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")})`;
+type GruaVista = { id: string; tpl: string | null; sub: string | null; a: unknown };
+export const marcasU = (a: unknown): string[] => { const z = (a as { sym?: unknown } | null)?.sym; return Array.isArray(z) ? z.map(String).filter((x) => x.startsWith("u:")) : []; };
+export const gruaSinMarcarVale = (s: GruaVista, vivas: GruaVista[]): boolean =>
+  !s.tpl && !!s.sub && Object.keys(EMER_AUTO).some((ek) => SOLO_DE(ek).includes(s.sub!)) && vivas.filter((g) => g.sub === s.sub && (!g.tpl || marcasU(g.a).length > 0)).length <= 1; // `vivas` la trae a ella: es la única
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
 /* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). `techo`: sale sola, y solo a quien hoy no pide más. */
 async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null; techo?: number | null } | null = null): Promise<CandEm[]> {
@@ -1379,7 +1382,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, 
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
         where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5 and ${ATIENDE_HOY}
           and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) and ${NO_FALLO("$6")} and ($7::int is null or i.price_cents <= $7::int) and ${SIN_SOLTAR_DE_MAS("b.id")}
-        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad, de?.rid ?? null, de?.techo ?? null])).rows;
+        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, SOLO_DE(ek), punto.ciudad, de?.rid ?? null, de?.techo ?? null])).rows;
   }
   const e = EMER[ek]!;
   return (await c.query<CandEm>(
@@ -1621,6 +1624,7 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, customer_note, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
        values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', 'road', now(), 120, 0, nullif($6, ''), $7::jsonb, $8, $8, 0, 'local', now(), now(), gen_random_uuid(), $9) returning id::text`,
       [cita, gana.city, negocio, gana.uid, mem, String(gana.form.nota ?? ""), JSON.stringify(det), it.cents, entorno !== "produccion"])).rows[0]!.id;
+    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
     // Auto: el lugar del carro y el destino del remolque pasan de la solicitud a la cita en sus columnas (la misma transacción; nunca dentro de details).
     if (gana.rubro === "auto") await c.query(`update operations o set address_text = r.address_text, address_ref = r.address_ref, address_geom = r.address_geom, tow_dest = r.tow_dest from service_requests r where o.id = $1::bigint and r.id = $2::bigint`, [op, t.rid]);
     // 21 dic (mandato D, cambio 3) · La cita guarda el vehículo de la solicitud solo si es de la misma persona (comprobado en la misma consulta).

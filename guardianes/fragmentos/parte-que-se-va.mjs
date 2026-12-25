@@ -118,7 +118,9 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
       const quien = POR[`${corto}:${m0[1]}`];
       if (quien ? !/parteFuera\(e\)/.test(fn(f, quien)) : !TRADUCE.test(m0[0]) && !(CON[`${corto}:${m0[1]}`] && m0[0].includes(CON[`${corto}:${m0[1]}`]) && TRADUCE.test(t0))) no(f, `${m0[1]}: traduce la respuesta de la base cuando falta una de las partes (partes-vivas)`);
       const fin = m0[0].lastIndexOf("} catch ("), c = fin < 0 ? "" : m0[0].slice(fin);
-      if (/soltarSuelta\(/.test(c) && /textoParteFuera\(/.test(c) && c.indexOf("soltarSuelta(") > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
+      // 25 dic · Lo suelta la guardia (gd.fallo) o, donde aún no la hay, soltarSuelta.
+      const suelta = c.search(/soltarSuelta\(|\bgd\.fallo\(/);
+      if (suelta >= 0 && /textoParteFuera\(/.test(c) && suelta > c.indexOf("textoParteFuera(")) no(f, `${m0[1]}: lo retenido se suelta antes de contestar`);
     }
   }
   // Lo ya aceptado se termina aunque la página no esté publicada; loAceptado cambia solo el estado del negocio.
@@ -210,9 +212,12 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
   if (!ev.includes("pool = (u = ENT.sec('DATABASE_URL_APP'))") || !ev.includes("A = pool(), B = pool(),") || !ev.includes("ra.u === 'tolatino_app' && !ra.s")) no(EV, "vivo-cierre corre el servidor con el papel de la app (DATABASE_URL_APP), no con el dueño de la base");
 
   // (9) Lo aceptado de un negocio que se fue: cancelar no cuesta.
-  if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/negocio_se_fue\(o\.business_id\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
+  if (!/o\.ido \? "a_tiempo"/.test(sinComent(`${L}/citas-salidas.ts`)) || !/\(negocio_se_fue\(o\.business_id\) or \$\{POR_ASIGNAR\}\) as ido/.test(sinComent(`${L}/citas-salidas.ts`))) no(`${L}/citas-salidas.ts`, "cancelar una cita de un negocio que se fue es siempre a tiempo");
   if (!/\(!o\.ido && vaAlCliente\(o\.det\)/.test(sinComent(`${L}/citas-salidas.ts`)) || !fn(`${L}/citas-flujo.ts`, "citaCliente").includes('que === "nollego" && !nadie && !o.ido')) no(`${L}/citas-flujo.ts`, "«No llegó» con el negocio ido no se ofrece, y si se toca sale como cancelar");
-  for (const [f, n] of [["fiestas-reservas.ts", "fiestaCliente"], ["noche-reservas.ts", "nocheCliente"], ["viajes.ts", "viajeCliente"], ["inscripciones.ts", "inscCliente"], ["evento-privado.ts", "cancelarEvp"]]) if (!/await negocioSeFue\(c, o\.biz\)/.test(fn(`${L}/${f}`, n))) no(`${L}/${f}`, `${n}: con el negocio ido el depósito vuelve entero, sin importar el plazo`);
+  /* Transporte lo decide en un solo sitio (alCancelarViaje): con el negocio ido la razón es «sin_servicio», antes que ninguna otra de una reserva confirmada, y vuelve todo. */
+  { const vs = sinComent(`${L}/viajes-salidas.ts`), vc = fn(`${L}/viajes.ts`, "viajeCliente");
+    if (!vs.includes("negocio_se_fue(o.business_id) as se_fue") || !vs.includes('const razon: RazonCx = !conf ? "solicitud" : o.se_fue ? "sin_servicio" :') || !vs.includes('mitad: razon === "tarde" &&') || !vc.includes('s.razon === "no_llego" || s.razon === "sin_servicio"))) {') || !vc.includes("await devolverEntero(o.id, numero, razon, userId)")) no(`${L}/viajes.ts`, "viajeCliente: con el negocio ido el depósito vuelve entero, sin importar el plazo"); }
+  for (const [f, n] of [["fiestas-reservas.ts", "fiestaCliente"], ["noche-reservas.ts", "nocheCliente"], ["inscripciones.ts", "inscCliente"], ["evento-privado.ts", "cancelarEvp"]]) if (!/await negocioSeFue\(c, o\.biz\)/.test(fn(`${L}/${f}`, n))) no(`${L}/${f}`, `${n}: con el negocio ido el depósito vuelve entero, sin importar el plazo`);
 
   // (10) Los planes de quien pide borrarse, y la visita pagada que nadie marcó.
   if (!antes(fp, "puedeCobrarNuevo({ persona: s.uid, negocio: null }, c)", "puedeCobrarNuevo({ negocio: s.biz, persona: s.uid }, c)") || !fp.includes('if (mia.ok && s.st === "paused" && !s.razon) return null;')) no(PV, "frenarPlan: primero la persona (si pidió borrarse, la pausa es por la cuenta); la pausa que ella pidió no la cambia un negocio que se va");

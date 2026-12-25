@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import type { Metadata } from "next";
 import { BASE_URL } from "@/lib/correo";
 import { notFound } from "next/navigation";
+import { busquedaViaje } from "@/lib/viajes-buscar";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { categoriaActivaEn, categoriaPorSlug, filtros } from "@/lib/categoria";
@@ -17,7 +18,7 @@ import { ComidaPagina } from "./Comida";
 
 export const dynamic = "force-dynamic";
 
-type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string };
+type SP = { sub?: string; f?: string; orden?: string; p?: string; pais?: string; tipo?: string; need?: string; tab?: string; mas?: string; destino?: string; dia?: string };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const [{ slug }, lang] = await Promise.all([params, idioma()]);
@@ -48,5 +49,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 4u · Fiestas: «Tu fecha» de la cuenta entra como un chip aparte (solo los que tienen ese día libre).
   const tuFecha = c.id === "NEG-FIESTA" && u ? (await db().query<{ day: string }>(
     `select p.day::text as day from user_event_plans p join cities ci on ci.id = p.city_id where p.user_id = $1 and p.day >= (now() at time zone ci.timezone)::date`, [u.id])).rows[0]?.day ?? null : null;
-  return (<><CategoriaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} tuFecha={tuFecha} /><PieWeb /></>);
+  return (<><CategoriaPagina slug={slug} cat={c.id} P={P} loc={loc} lang={lang} userId={u?.id ?? null} sp={sp} movil={movil} fs={fs} nombreCiudad={nombreCiudad} tuFecha={tuFecha}
+    viaje={c.id === "NEG-TRANS" ? await busquedaViaje(loc, { destino: sp.destino, dia: sp.dia }) : null} /><PieWeb /></>);
 }

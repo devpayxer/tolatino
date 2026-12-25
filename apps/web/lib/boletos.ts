@@ -14,6 +14,8 @@ import { bi, diaCorto, dinero, sumarDias, valeL, type Bi } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
+import { guardia } from "./guardia-retencion";
+import { nadaSalio } from "./deposito-comun";
 
 /* 6c · Boletos, mesas, extras y códigos: apartar, comprar en nuestra hoja, el boleto y Mis boletos (fase6-eventos.md §3 y §4 6c).
    El servidor decide TODO: precio, existencias, apartado, código, comisión y quién ve qué. El teléfono manda ids y cantidades
@@ -424,8 +426,8 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
   const cfg = await valores("evt_apartado_min", "evt_boletos_persona_fecha_max");
   const dev = await dispositivo(false);
   const c = await db().connect();
-  // 26 nov · suelta: de quién es la autorización y cuánto, para soltarla por cobros › soltarSuelta si la orden no se guarda.
-  let pi: string | null = null, convertido = false, suelta: import("./cobros").ContextoSuelta | null = null;
+  const gd = guardia(c);
+  let pi: string | null = null, convertido = false;
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -473,17 +475,17 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     // 1) Autorizar la tarjeta (no cobra todavía).
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
     const ret = await pasarela.retenerPlataforma({ centavos: h.total, pm, cliente, idem: `${holdId}-${pm.slice(-24)}-${h.intento}`, grupo: `evt-${h.eid}`, meta: { hold: holdId, event_id: h.eid, business_id: v.biz }, usuario: { id: userId, negocio: v.biz, ciudad: h.city } });
-    if (!ret.ok) throw no(`No se cobró nada y tus boletos siguen guardados. ${ret.mensaje.es}`, `Nothing was charged and your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true });
+    if (!ret.ok) throw nadaSalio(ret) ? no(`No se cobró nada y tus boletos siguen guardados. ${ret.mensaje.es}`, `Nothing was charged and your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true })
+      : no(`Tus boletos siguen guardados. ${ret.mensaje.es}`, `Your tickets are still held. ${ret.mensaje.en}`, { tarjeta: true });
     pi = ret.pi;
-    suelta = { que: { es: `Boletos del apartado ${holdId} (se autorizó la tarjeta y la orden no se guardó)`, en: `Tickets of hold ${holdId} (the card was authorized and the order was not saved)` }, monto: h.total, persona: userId, negocio: v.biz, ciudad: h.city };
+    // 9k · 3-D Secure (L759): la verificación queda a su nombre; la hoja la completa y «Pagar» vuelve a enviar este mismo apartado (la llave con el mismo
+    // intento encuentra la retención verificada). No se suelta lo retenido ni cuenta como otro intento.
+    const pide = ret.estado === "accion", vf = pide ? (await import("./pagos/verificacion")).pideVerificar(ret) : null;
+    // De quién es la autorización y cuánto: si la orden no se guarda, se suelta con el candado del apartado puesto (guardia-retencion).
+    if (!vf) await gd.tomar({ pi, que: { es: `Boletos del apartado ${holdId} (se autorizó la tarjeta y la orden no se guardó)`, en: `Tickets of hold ${holdId} (the card was authorized and the order was not saved)` }, monto: h.total, persona: userId, negocio: v.biz, ciudad: h.city, llave: `${holdId}-${pm.slice(-24)}-${h.intento}` });
     await db().query(`update ticket_holds set payment_intent = $2, pi_released_at = null where id = $1::uuid and status = 'held'`, [holdId, pi]);
-    if (ret.estado === "accion") {
-      // 9k · 3-D Secure (L759): la verificación queda a su nombre; la hoja la completa y «Pagar» vuelve a enviar este mismo apartado (la llave con el
-      // mismo intento encuentra la retención verificada). No se suelta lo retenido ni cuenta como otro intento.
-      const vf = (await import("./pagos/verificacion")).pideVerificar(ret);
-      if (vf) { pi = null; throw no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf }); }
-      throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
-    }
+    if (vf) { pi = null; throw no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf }); }
+    if (pide) throw no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
     // 2) La orden y los boletos, con el apartado bloqueado y todavía vivo.
     h = await leerH(true);
     if (!h || h.st !== "held") throw no("Se acabaron mientras pagabas. No se cobró nada.", "They sold out while you were paying. Nothing was charged.", { vencido: true, agotado: true });
@@ -536,7 +538,7 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     if (h.wl) await c.query(`update waitlist set status = 'converted' where id = $1::bigint and status = 'offered'`, [h.wl]);
     await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind) select id, operation_id, city_id, 'emitido', $2, 'user' from tickets where operation_id = $1::bigint`, [op, userId]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'tickets_sold', 'user', $2)`, [op, userId]);
-    await c.query("commit");
+    await gd.guardar();
     convertido = true;
     // 3) Capturar. Si falla, los boletos se anulan, la existencia vuelve y se libera la autorización: nada se cobra sin boleto ni boleto sin cobro.
     const cap = await pasarela.capturarPlataforma(pi, h.total);
@@ -549,12 +551,12 @@ export async function pagarBoletos(userId: string, holdId: string, pmRaw: unknow
     await despuesDeVender(op).catch(() => undefined);
     return { ok: true, numero };
   } catch (e) {
-    let sol: import("./cobros").Suelta | null = null;
+    let sol: { e: "liberada" | "cobrada" } | null = null;
     if (!convertido) {
-      await c.query("rollback").catch(() => undefined);
-      // 26 nov (LAUNCH (1)) · Por cobros › soltarSuelta: la que no se suelta (o ya estaba cobrada) alerta al equipo de dinero; solo la soltada se marca soltada
-      // (antes se marcaba pi_released_at aunque Stripe no la hubiera soltado).
-      if (pi) sol = await (await import("./cobros")).soltarSuelta(pi, suelta ?? { que: { es: `Boletos del apartado ${holdId} (la orden no se guardó)`, en: `Tickets of hold ${holdId} (the order was not saved)` }, monto: 0, persona: userId });
+      // 26 nov (LAUNCH (1)) · La que no se suelta (o ya estaba cobrada) alerta al equipo de dinero; solo la soltada se marca soltada.
+      await gd.fallo();
+      const st = pi ? (await pasarela.intento(pi).catch(() => null))?.estado : null;
+      sol = st === "canceled" ? { e: "liberada" } : st === "succeeded" ? { e: "cobrada" } : null;
       if (pi && sol?.e === "liberada") await db().query(`update ticket_holds set pi_released_at = now(), pay_attempts = pay_attempts + 1 where id = $1::uuid and operation_id is null`, [holdId]).catch(() => undefined);
     }
     // Cobrada (tiene su alerta): nunca «No se cobró nada».
@@ -797,10 +799,11 @@ export async function boletoParaPase(ticketId: string): Promise<BoletoPase | nul
 /* ── Panel › Eventos › la ficha: lo vendido (evView). Solo de su negocio; compradores con nombre + inicial (sin teléfono ni correo). ── */
 export type VentasPanel = {
   venta: EstadoVenta | null; aviso: string; pro: boolean; cobros: boolean;
-  kpi: { vendidos: number; capacidad: number; mesas: number; mesasCap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number };
+  kpi: { vendidos: number; capacidad: number; mesas: number; mesasCap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number; antes: number };
   tipos: { id: string; n: string; p: number; vendidos: number; quedan: number; cap: number }[];
   mesas: { n: string; quien: string; num: string }[];
-  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }[];
+  /* S-72 · antes: la compró a un dueño anterior: entra igual, pero su dinero no es del de hoy (ni lo ve ni lo devuelve). */
+  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }[];
   fecha: string | null;
 };
 export async function ventasPanel(negocio: string, eventoId: string, fechaVer: string | null = null): Promise<VentasPanel | null> {
@@ -823,36 +826,37 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
       `select /* pantalla */ et.zone as n, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num
          from tickets t join event_tables et on et.id = t.table_id join operations o on o.id = t.operation_id join users u on u.id = o.user_id
         where t.event_id = $1::bigint and t.status in ('valid', 'used') and ($2::bigint is null or t.event_date_id = $2::bigint) order by t.id limit 60`, [eventoId, f]),
-    qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number }>({ negocio }, 
+    qAcceso<{ vendidos: number; capacidad: number; mesas: number; mesascap: number; ordenes: number; bruto: number; comision: number; descuentos: number; extras: number; depositos: number; antes: number }>({ negocio }, 
       `select (select count(*)::int from tickets where event_id = $1::bigint and ticket_type_id is not null and status in ('valid', 'used') and kind = 'paid' and ($3::bigint is null or event_date_id = $3::bigint)) as vendidos,
               (select coalesce(sum(s.quantity), 0)::int from ticket_stock s join ticket_types t on t.id = s.ticket_type_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as capacidad,
               (select count(*)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as mesas,
               (select coalesce(sum(s.quantity), 0)::int from table_stock s join event_tables t on t.id = s.table_id where t.event_id = $1::bigint and not t.off and ($3::bigint is null or s.event_date_id = $3::bigint)) as mesascap,
-              count(o.id)::int as ordenes, coalesce(sum(p.amount_cents - p.refunded_cents), 0)::int as bruto,
+              -- S-72 (1247) · Los conteos son de todo el evento (la puerta los necesita); el dinero, solo de lo que vendió el dueño de hoy.
+              count(o.id)::int as ordenes, count(o.id) filter (where not h.hoy)::int as antes, coalesce(sum(p.amount_cents - p.refunded_cents) filter (where h.hoy), 0)::int as bruto,
               -- 6d · La comisión que To'Latino cede cuando el organizador devuelve no se cuenta (ticket_refund_lines.fee_waived_cents).
-              coalesce(sum(p.fee_cents - coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l where l.operation_id = o.id), 0)), 0)::int as comision,
-              coalesce(sum(o.discount_cents), 0)::int as descuentos,
-              (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l join operations z on z.id = l.operation_id where z.kind = 'tickets' and z.status = 'confirmed' and (z.details->>'event_id')::bigint = $1::bigint
+              coalesce(sum(p.fee_cents - coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l where l.operation_id = o.id), 0)) filter (where h.hoy), 0)::int as comision,
+              coalesce(sum(o.discount_cents) filter (where h.hoy), 0)::int as descuentos,
+              (select coalesce(sum(l.line_total_cents), 0)::int from operation_lines l join operations z on z.id = l.operation_id where z.kind = 'tickets' and z.status = 'confirmed' and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and (z.details->>'event_id')::bigint = $1::bigint
                   and ($3::bigint is null or (z.details->>'event_date_id')::bigint = $3::bigint) and l.options->0->>'k' = 'a') as extras,
-              (select coalesce(sum(price_cents), 0)::int from tickets where event_id = $1::bigint and table_id is not null and status in ('valid', 'used') and ($3::bigint is null or event_date_id = $3::bigint)) as depositos
-         from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
+              (select coalesce(sum(t.price_cents), 0)::int from tickets t join operations z on z.id = t.operation_id where t.event_id = $1::bigint and t.table_id is not null and t.status in ('valid', 'used') and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and ($3::bigint is null or t.event_date_id = $3::bigint)) as depositos
+         from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
         where o.kind = 'tickets' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint)`, [eventoId, negocio, f]),
-    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number }>({ negocio }, 
+    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }>({ negocio }, 
       `select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.ticket_type_id is not null and t.status <> 'replaced') as boletos,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') as vivos,
-              coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('pending', 'done')), 0)::int as devuelto,
+              not h.hoy as antes, case when h.hoy then coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('pending', 'done')), 0) else 0 end::int as devuelto,
               exists (select 1 from tickets t where t.operation_id = o.id and t.table_id is not null) as mesa,
               exists (select 1 from operation_lines l where l.operation_id = o.id and l.options->0->>'k' = 'a') as extras,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-         from operations o join users u on u.id = o.user_id
+         from operations o join users u on u.id = o.user_id cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
         where o.kind = 'tickets' and o.pay_mode = 'app' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint
           and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint) order by o.id desc limit 100`, [eventoId, negocio, f]),
   ]);
   const k = K.rows[0]!;
   return {
     venta: est, aviso: est ? textoVenta(est, v!.hasta, true) : "", pro: !!v?.pro, cobros: !!v?.cuenta, fecha: d?.fid ?? null,
-    kpi: { vendidos: k.vendidos, capacidad: k.capacidad, mesas: k.mesas, mesasCap: k.mesascap, ordenes: k.ordenes, bruto: k.bruto, comision: k.comision, descuentos: k.descuentos, extras: k.extras, depositos: k.depositos, neto: Math.max(0, k.bruto - k.comision) },
+    kpi: { vendidos: k.vendidos, capacidad: k.capacidad, mesas: k.mesas, mesasCap: k.mesascap, ordenes: k.ordenes, bruto: k.bruto, comision: k.comision, descuentos: k.descuentos, extras: k.extras, depositos: k.depositos, neto: Math.max(0, k.bruto - k.comision), antes: k.antes },
     tipos: T.rows.map((t) => ({ id: t.id, n: t.n.es, p: t.p, vendidos: t.vendidos, quedan: t.quedan, cap: t.cap })),
     mesas: M.rows.map((m) => ({ n: m.n.es, quien: m.quien, num: m.num })),
     compradores: C.rows,

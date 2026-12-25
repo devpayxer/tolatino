@@ -1,8 +1,33 @@
--- 1342 · 24 dic (KG + JP) · caso_partes con el mes de un plan del Hogar (subject_kind 'plan_month', 1272): la persona del plan y su negocio. Es la de la 1340 entera más esa rama;
--- va después de ella porque la última que se aplica es la que vale. Quien la vuelva a escribir parte de esta.
--- compatible: misma firma y mismas respuestas para lo demás. Repetible. Vuelta atrás: el cuerpo de la 1340. Prueba: pruebas/e2e/plan-meses-dinero.cjs. Guardián planUnMesUnPago.
+-- 1031 · Iglesias · Ig-7 · La cola «velorio» del Super Admin, de quién es cada caso, el interruptor (apagado), Configuración y los avisos.
+-- El caso lleva solo ids: el nombre y la foto se leen al abrirlo. caso_partes gana la rama 'wake_notice' (el negocio del aviso): quien es de ese negocio no
+-- lo decide. El resto de la función es la de 0455, igual.
+-- compatible: un valor más en tres checks y una rama más; la app anterior no abre casos de esta cola. Vuelta atrás: apagar iglesias_velorio. Idempotente.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
+
+create or replace function pg_temp.ampliar_check(t regclass, nombre text, valores text[]) returns void language plpgsql as $$
+declare d text; v text; nuevo text := '';
+begin
+  select pg_get_constraintdef(oid) into d from pg_constraint where conname = nombre and conrelid = t;
+  if d is null then raise exception 'ampliar_check: no existe el check % de %', nombre, t; end if;
+  foreach v in array valores loop
+    if position(quote_literal(v) in d) = 0 then nuevo := nuevo || quote_literal(v) || '::text, '; end if;
+  end loop;
+  if nuevo = '' then return; end if;
+  execute format('alter table %s drop constraint %I', t, nombre);
+  execute format('alter table %s add constraint %I %s', t, nombre, replace(d, 'ARRAY[', 'ARRAY[' || nuevo));
+end $$;
+
+do $$ begin
+  perform pg_temp.ampliar_check('queue_items', 'queue_items_queue_check', array['velorio']);
+  perform pg_temp.ampliar_check('queue_items', 'queue_items_subject_kind_check', array['wake_notice']);
+end $$;
+
+with def(queue, roles) as (values ('velorio', '{admin,moderador,ciudad,lectura}'::text[]))
+insert into queue_roles (queue, role, allowed)
+select d.queue, r.key, r.key = any (d.roles) from def d, staff_roles r
+on conflict (queue, role) do nothing;
 
 create or replace function caso_partes(qid bigint, out cuentas uuid[], out negocios text[], out desconocido boolean) language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare q record; x record; y record;
@@ -32,7 +57,7 @@ begin
       if x.target_kind = 'user' then cuentas := cuentas || uuid_o_nulo(x.target_id) || uuid_o_nulo(x.payload->>'into');
       elsif x.target_kind = 'business' then
         negocios := negocios || x.target_id || (x.payload->>'dup');
-        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || uuid_o_nulo(x.payload->>'de') || (select b.owner_user_id from businesses b where b.id = x.target_id); -- (1124) y quien lo pidió pasar
+        cuentas := cuentas || uuid_o_nulo(x.payload->>'to') || (select b.owner_user_id from businesses b where b.id = x.target_id);
       end if;
     when 'claim' then
       select cl.user_id, cl.business_id into x from claims cl where cl.id = q.subject_id;
@@ -86,7 +111,7 @@ begin
       select k.user_id, o.user_id as cliente, k.business_id, o.business_id as negocio_op, h.business_id as negocio_ayuda into x
         from support_cases k left join operations o on o.id = k.operation_id left join help_requests h on h.id = k.help_request_id
        where k.id = entero_o_nulo(q.subject_id);
-      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda || vivienda_reportado(entero_o_nulo(q.subject_id)); -- (1046) y el del que habla un reporte de vivienda
+      cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op || x.negocio_ayuda;
     when 'delivery_incident' then
       select i.driver_user, i.business_id into x from delivery_incidents i where i.id = entero_o_nulo(q.subject_id);
       cuentas := cuentas || x.driver_user; negocios := negocios || x.business_id;
@@ -101,31 +126,10 @@ begin
     when 'event_settlement' then negocios := negocios || (select s.business_id from event_settlements s where s.id = entero_o_nulo(q.subject_id));
     when 'verification_request' then negocios := negocios || (select v.business_id from verification_requests v where v.id = entero_o_nulo(q.subject_id));
     when 'license' then negocios := negocios || (select l.business_id from licenses l where l.id = entero_o_nulo(q.subject_id));
-    -- (1223) La propiedad reportada: el negocio que la publica (además del que lleva el caso).
-    when 'property' then negocios := negocios || (select i.business_id from items i where i.id = entero_o_nulo(q.subject_id));
-    -- (1228) Derechos de autor: de quién es lo señalado (persona o negocio, también lo que está dentro de su página) y, en la contranotificación, quien la firma.
-    when 'dmca_notice' then
-      cuentas := cuentas || array(select i.user_id from dmca_items i where i.notice_id = entero_o_nulo(q.subject_id) and i.user_id is not null);
-      negocios := negocios || array(select i.business_id from dmca_items i where i.notice_id = entero_o_nulo(q.subject_id) and i.business_id is not null);
-    when 'dmca_counter' then
-      cuentas := cuentas || (select k.user_id from dmca_counters k where k.id = entero_o_nulo(q.subject_id))
-        || array(select i.user_id from dmca_items i join dmca_counters k on k.notice_id = i.notice_id where k.id = entero_o_nulo(q.subject_id) and i.user_id is not null);
-      negocios := negocios || array(select i.business_id from dmca_items i join dmca_counters k on k.notice_id = i.notice_id where k.id = entero_o_nulo(q.subject_id) and i.business_id is not null);
-    when 'retencion_legal' then -- (1123) S-47: de quién es lo retenido (todas las cuentas que subieron ese contenido): su persona no lo decide
-      select array_agg(distinct o.quien_subio) as subieron into x from retencion_legal r
-        join retencion_legal o on o.id = r.id or (o.sha256 = r.sha256 and o.estado <> 'levantada') where r.id = uuid_o_nulo(q.subject_id);
-      cuentas := cuentas || x.subieron; negocios := negocios || retencion_negocios(uuid_o_nulo(q.subject_id)); -- (1129) y de qué negocios: quien es de uno no lo abre ni lo toma
-      -- (1130) Un papel o una constancia: también la persona de quien es, y el negocio que la subió.
-      select * into y from retencion_papel_partes(uuid_o_nulo(q.subject_id));
-      cuentas := cuentas || y.cuentas; negocios := negocios || y.negocios;
     when 'wake_notice' then -- (1031) el aviso de velorio: su negocio y quien anotó el permiso de la familia
       negocios := negocios || (select w.business_id from wake_notices w where w.id = uuid_o_nulo(q.subject_id));
       cuentas := cuentas || (select k.noted_by from wake_consents k where k.notice_id = uuid_o_nulo(q.subject_id));
     when 'listing' then null; -- la propiedad de un negocio (vivienda justa): su negocio es el del caso (q.business_id, arriba)
-    when 'plan_month' then
-      -- (1272) Un mes de un plan del Hogar en revisión: la persona del plan y su negocio.
-      select s.user_id, s.business_id into x from plan_months m join plan_subscriptions s on s.id = m.plan_id where m.id = entero_o_nulo(q.subject_id);
-      cuentas := cuentas || x.user_id; negocios := negocios || x.business_id;
     else desconocido := true; -- falla cerrado: lo que no conoce no se da a nadie (guardián: una rama por cada subject_kind que se inserta)
   end case;
   cuentas := array(select distinct u from unnest(cuentas) u where u is not null);
@@ -133,5 +137,30 @@ begin
 end $$;
 revoke execute on function caso_partes(bigint) from public;
 grant execute on function caso_partes(bigint) to tolatino_app;
-select tolatino_privilegios();
+
+-- ── El interruptor: nace apagado ──
+insert into feature_flags (key, enabled, scopable, note) values
+  ('iglesias_velorio', false, true, 'Ig-7 · Aviso de velorio (funerarias con licencia e iglesias verificadas). Apagado: no se publica ni se ve ninguno; quitar, cerrar y borrar siguen')
+on conflict (key) do nothing;
+
+-- ── Configuración ── velorio_permiso_meses es PROVISIONAL (12): el plazo lo decide el fundador.
+insert into config_keys (key, min, max, def, unit, section, label, help, sort) values
+  ('cola_sla_velorio', 1, 48, 4, '{"es":"horas","en":"hours"}', 'colas', '{"es":"Plazo · Avisos de velorio","en":"Deadline · Funeral notices"}', null, 1136),
+  ('velorio_permiso_meses', 1, 84, 12, '{"es":"meses","en":"months"}', 'retencion', '{"es":"Aviso de velorio · permiso de la familia","en":"Funeral notice · the family’s permission"}',
+    '{"es":"Valor provisional. Cuánto se guarda, después de cerrar un aviso, quién de la familia dio el permiso, su parentesco y la fecha. Solo lo ve el equipo.","en":"Provisional value. How long we keep, after a notice closes, which relative gave permission, how they are related and the date. Only the team sees it."}', 620),
+  ('velorio_huella_dias', 1, 90, 30, '{"es":"días","en":"days"}', 'retencion', '{"es":"Aviso de velorio · huella de quien pidió quitarlo","en":"Funeral notice · fingerprint of who asked to remove it"}',
+    '{"es":"La huella de la red (nunca la dirección) sirve para no contar dos veces la misma petición. Al vencer se borra.","en":"The network fingerprint (never the address) keeps one request from counting twice. It is deleted when it expires."}', 621),
+  ('velorio_quitar_ip_h', 1, 50, 5, '{"es":"por hora","en":"per hour"}', 'fe_inm_autos', '{"es":"Quitar un aviso de velorio · desde una misma red","en":"Remove a funeral notice · from one network"}',
+    '{"es":"Al pasarlo, la petición ya no esconde el aviso sola: entra en la cola urgente.","en":"Past this, a request no longer hides the notice by itself: it goes to the urgent queue."}', 622),
+  ('velorio_quitar_aviso_h', 1, 100, 10, '{"es":"por hora","en":"per hour"}', 'fe_inm_autos', '{"es":"Quitar un aviso de velorio · un mismo aviso","en":"Remove a funeral notice · one notice"}', null, 623),
+  ('velorio_quitar_total_h', 5, 2000, 200, '{"es":"por hora","en":"per hour"}', 'fe_inm_autos', '{"es":"Quitar un aviso de velorio · entre todos","en":"Remove a funeral notice · overall"}', null, 624)
+on conflict (key) do nothing;
+
+-- ── Los avisos a quien lo guardó ── Sin nombre, sin negocio y privados en la pantalla bloqueada.
+insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, biz_pref, app, title, body) values
+  ('velorio_cambio', 'tx', null, false, 'nunca', true, true, null, 'cliente', '{"es":"Cambió un aviso que guardaste","en":"A notice you saved has changed"}',
+    '{"es":"Cambió la fecha, la hora o el lugar. Ábrelo antes de ir.","en":"The date, time or place changed. Open it before you go."}'),
+  ('velorio_cancelado', 'tx', null, false, 'nunca', true, true, null, 'cliente', '{"es":"Se canceló un aviso que guardaste","en":"A notice you saved was canceled"}',
+    '{"es":"Ábrelo para ver los detalles.","en":"Open it for details."}')
+on conflict (key) do nothing;
 commit;

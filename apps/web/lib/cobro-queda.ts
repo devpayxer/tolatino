@@ -22,3 +22,5 @@ export const msgDuda = (d: Duda) => (d === "mano" ? EN_DUDA_MANO : EN_DUDA);
 export const EN_DISPUTA = { es: "El banco tiene una disputa de este cobro: no se devuelve nada hasta que la cierre.",
   en: "The bank has a dispute on this charge: nothing is refunded until it closes." };
 export const DEL_BANCO = { es: "El banco ya le devolvió este cobro a quien pagó: no se devuelve otra vez.", en: "The bank already returned this charge to the payer: it is not refunded again." };
+/* Lo que el equipo puede devolver de un cobro («p» en tu consulta): nada mientras el banco lo tenga en disputa. Lo usan la cola de Ayuda (lo que ofrece) y decidirSop (de cuál sale). */
+export const TOPE_COBRO_SQL = "(case when cobro_en_disputa(p.id) then 0 else cobro_tope_equipo(p.id) end)";

@@ -1,0 +1,1084 @@
+From 5cfb89d71df0447f7251b3e86340c0720cf8270b Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 22:17:24 +0000
+Subject: [PATCH] =?UTF-8?q?Seguridad=20=C2=B7=20S-126=20y=20S-127?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CAVQod9YtXZaU7DRNHCzoo
+---
+ apps/web/app/(app)/plan/[num]/PlanEstado.tsx  |   5 +-
+ apps/web/lib/cms-cadenas-e2.json              |   3 +-
+ apps/web/lib/devolucion-cancelar.ts           |   7 +-
+ apps/web/lib/devolucion-sola.ts               |   5 +-
+ apps/web/lib/encendido-pendiente.ts           |   4 +-
+ apps/web/lib/noche-reservas.ts                |  23 ++-
+ apps/web/lib/planes.ts                        | 154 ++++++++++++------
+ apps/web/lib/viajes-salidas.ts                |   2 +
+ apps/web/lib/viajes.ts                        |  15 +-
+ docs/ayuda/planes-del-hogar.md                |  12 +-
+ .../fragmentos/frenar-por-seguridad.mjs       |   4 +-
+ guardianes/fragmentos/monto-que-vio.mjs       |   6 +-
+ .../fragmentos/ninguna-salida-solo-avisa.mjs  |  17 +-
+ guardianes/fragmentos/parte-que-se-va.mjs     |  20 ++-
+ guardianes/run.mjs                            |   4 +-
+ .../alreves/alrevesDevueltoSoloSiSalio.cjs    |   2 +-
+ pruebas/alreves/alrevesFrenarPorSeguridad.cjs |   2 +-
+ pruebas/alreves/alrevesMontoQueVio.cjs        |   4 +-
+ .../alreves/alrevesNingunaSalidaSoloAvisa.cjs |  11 ++
+ pruebas/alreves/alrevesParteQueSeVa.cjs       |  18 +-
+ pruebas/e2e/din9z.cjs                         |   8 +-
+ pruebas/e2e/plan-visita-repuesta.cjs          |  93 +++++++++++
+ pruebas/e2e/sin-costo-vuelve-solo.cjs         |  85 ++++++++++
+ 23 files changed, 401 insertions(+), 103 deletions(-)
+ create mode 100644 pruebas/e2e/plan-visita-repuesta.cjs
+ create mode 100644 pruebas/e2e/sin-costo-vuelve-solo.cjs
+
+diff --git a/apps/web/app/(app)/plan/[num]/PlanEstado.tsx b/apps/web/app/(app)/plan/[num]/PlanEstado.tsx
+index 19d69aeeb..a1c67bc45 100644
+--- a/apps/web/app/(app)/plan/[num]/PlanEstado.tsx
++++ b/apps/web/app/(app)/plan/[num]/PlanEstado.tsx
+@@ -124,7 +124,10 @@ export function PlanEstado({ p, es, pago, franja }: { p: PlanVista; es: boolean;
+           <div role="dialog" aria-modal="true" aria-label={E2("¿Cancelar el plan?", "Cancel the plan?")} className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
+             <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{E2("¿Cancelar el plan?", "Cancel the plan?")}</div>
+             {cxCambio && <div role="alert" ref={verAviso} className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
+-            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{p.pierde ? E2(`No se te cobra más. Ya pagaste una visita que todavía no recibes: si cancelas ahora, se quita y los ${dinero(p.pierde)} no se devuelven.`, `You are not charged anymore. You already paid for a visit you have not received: if you cancel now, it is removed and the ${dinero(p.pierde)} are not refunded.`) : p.razon ? E2("No se te cobra más. Si el negocio ya no da servicio y pagaste una visita que no recibiste, te la devolvemos a tu tarjeta.", "You are not charged anymore. If the business no longer gives service and you paid for a visit you did not get, we refund it to your card.")
++            <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{p.pierde ? E2(`No se te cobra más. Ya pagaste una visita que todavía no recibes: si cancelas ahora, se quita y los ${dinero(p.pierde)} no se devuelven.`, `You are not charged anymore. You already paid for a visit you have not received: if you cancel now, it is removed and the ${dinero(p.pierde)} are not refunded.`) : p.vuelve || p.revisa ? [E2("No se te cobra más.", "You are not charged anymore."),
++              ...(p.vuelve ? [E2(`El negocio ya no da servicio y pagaste por visitas que no recibiste: al cancelar pedimos la devolución de ${dinero(p.vuelve)} a tu tarjeta.`, `The business no longer gives service and you paid for visits you did not get: when you cancel, we request a refund of ${dinero(p.vuelve)} to your card.`)] : []),
++              ...(p.revisa ? [E2(`El equipo de To'Latino revisa si te toca una devolución de ${dinero(p.revisa)} por lo que ya pagaste.`, `The To'Latino team reviews whether you are due a ${dinero(p.revisa)} refund for what you already paid.`)] : [])].join(" ")
++              : p.razon ? E2("No se te cobra más y las visitas que queden se quitan.", "You are not charged anymore and any remaining visits are removed.")
+               : E2("No se cobra el mes siguiente y la próxima visita se quita. Lo ya cobrado no cambia.", "Next month is not charged and the next visit is removed. What was already charged does not change.")}</p>
+             <div className="mt-5 flex flex-col gap-2">
+               <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void hacer("cancelar", E2("Listo: plan cancelado", "Done: plan cancelled"))}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>
+diff --git a/apps/web/lib/cms-cadenas-e2.json b/apps/web/lib/cms-cadenas-e2.json
+index 72b5689d6..652c9205a 100644
+--- a/apps/web/lib/cms-cadenas-e2.json
++++ b/apps/web/lib/cms-cadenas-e2.json
+@@ -15604,6 +15604,7 @@
+   {"id":"APP-PLAN-ESTADO.e2-1e47f75af497","es":"Hoy no se cobró nada.","en":"Nothing charged today.","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-2b8928aad40f","es":"No se cobra el mes siguiente.","en":"Next month is not charged.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-345fe660adf2","es":"Pausar un mes","en":"Pause one month","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
++  {"id":"APP-PLAN-ESTADO.e2-3d5244d01bf4","es":"No se te cobra más y las visitas que queden se quitan.","en":"You are not charged anymore and any remaining visits are removed.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-40a9a23490f5","es":"¿Cancelar el plan?","en":"Cancel the plan?","max_len":40,"locked":false,"n":2,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-4b2d2e17eb64","es":"Tu banco rechazó el cobro","en":"Your bank declined the charge","max_len":50,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-4bc26ea1d116","es":"Listo: plan cancelado","en":"Done: plan cancelled","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+@@ -15619,6 +15620,7 @@
+   {"id":"APP-PLAN-ESTADO.e2-6f1c23099132","es":"Empezaste","en":"Started","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-765e265e33ad","es":"4.º","en":"4th","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-7af491c47700","es":"Cambiar la tarjeta","en":"Change the card","max_len":40,"locked":false,"n":3,"donde":["app/(app)/mandao/Mandao.tsx","app/(app)/plan/[num]/PlanEstado.tsx","app/(app)/renta/[num]/RentaEstado.tsx"]},
++  {"id":"APP-PLAN-ESTADO.e2-7e7ea2d8a27c","es":"No se te cobra más.","en":"You are not charged anymore.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-829036a49bdc","es":"Listo: plan en pausa un mes","en":"Done: plan paused one month","max_len":50,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-99b10b6dcd32","es":"Cancelar el plan","en":"Cancel the plan","max_len":40,"locked":false,"n":4,"donde":["app/(app)/apartado/[num]/ApartadoEstado.tsx","app/(app)/plan/[num]/PlanEstado.tsx","app/panel/Apartados.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-aa563225b889","es":"TU PLAN · ","en":"YOUR PLAN · ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+@@ -15629,7 +15631,6 @@
+   {"id":"APP-PLAN-ESTADO.e2-c2653146976e","es":"Vuelve el ","en":"Resumes ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-c2b196d3c846","es":"Cada visita te llega con lo que se hizo. Si algo necesita más tiempo o piezas, te piden tu OK antes.","en":"Each visit comes with what was done. If something needs more time or parts, they ask your OK first.","max_len":150,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-c4c3618a97db","es":"El plan se cobra con esta tarjeta desde ahora.","en":"The plan is charged to this card from now on.","max_len":70,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+-  {"id":"APP-PLAN-ESTADO.e2-c54425807a2a","es":"No se te cobra más. Si el negocio ya no da servicio y pagaste una visita que no recibiste, te la devolvemos a tu tarjeta.","en":"You are not charged anymore. If the business no longer gives service and you paid for a visit you did not get, we refund it to your card.","max_len":210,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-ccd384e00870","es":"Este mes no se cobra ni hay visita.","en":"No charge and no visit this month.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-db60840b34d6","es":" AL MES","en":" A MONTH","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+   {"id":"APP-PLAN-ESTADO.e2-db89d4b91da7","es":"PLAN #","en":"PLAN #","max_len":40,"locked":false,"n":1,"donde":["app/(app)/plan/[num]/PlanEstado.tsx"]},
+diff --git a/apps/web/lib/devolucion-cancelar.ts b/apps/web/lib/devolucion-cancelar.ts
+index 33dc36305..56dc892e6 100644
+--- a/apps/web/lib/devolucion-cancelar.ts
++++ b/apps/web/lib/devolucion-cancelar.ts
+@@ -90,7 +90,7 @@ export const sinSoltarNegocio = (monto: number): Bi => ({ es: ` No se había cob
+   en: ` Nothing had been charged, but the ${usd(monto)} hold on their card has not been released yet: it keeps being released automatically and the To'Latino team already has the alert.` });
+ /* La frase de lo soltado: la de siempre si se soltó (o no había nada), la de «retenida» si la pasarela no la soltó, la de «cobrada» si Stripe ya la había
+    cobrado (25 nov: nunca «Se liberó tu depósito» de un dinero cobrado). */
+-export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
++export const soltadaO = (s: Soltada | SoltadaVista, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
+   : s.e === "cobrada" ? (para === "cliente" ? (() => { const t = dineroAlCancelar({ e: "cobrada", monto: s.monto }); return { es: ` ${t.es}`, en: ` ${t.en}` }; })() : dineroAlNegocio({ e: "cobrada", monto: s.monto })) : siSalio);
+ 
+ /* 26 nov (LAUNCH «el dinero dice lo que pasó» (2), Opus) · Lo que la PANTALLA de quien soltó dice después de tocar «Listo», «No me sirve», «No hay cupo /
+@@ -99,13 +99,16 @@ export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "ne
+    NO se soltó: «retenida» o «cobrada», con su monto: lo retenido o lo que Stripe capturó) y la pantalla arma su nota con notaAlSoltar, el MISMO texto del
+    aviso (soltadaO: sinSoltarCliente / sinSoltarNegocio / la cobrada). Sin `soltada`, la pantalla dice lo suyo de siempre (se soltó o no había nada).
+    El servidor decide; la pantalla solo lo muestra. Guardián liberarSoloPorLaRegla (6). */
+-export type SoltadaVista = { e: "retenida" | "cobrada"; monto: number };
++export type SoltadaVista = { e: "retenida" | "cobrada" | "hecha" | "en_camino" | "fallida" | "disputada"; monto: number };
+ export const vistaSoltada = (s: { e: string; monto: number } | null | undefined): SoltadaVista | undefined =>
+   s && (s.e === "retenida" || s.e === "cobrada") ? { e: s.e, monto: Math.max(0, Math.round(Number(s.monto) || 0)) } : undefined;
++/* Seguridad · S-126 · Donde lo que vuelve es una deuda (lib/devolucion-sola.ts), también lo que ya estaba cobrado y se devolvió, va en camino o no salió: la pantalla dice lo mismo que el aviso, nunca «se liberó». */
++export const vistaDevuelta = (s: DevCancelar | null | undefined): SoltadaVista | undefined => (s && s.e !== "liberada" && s.e !== "nada" ? { e: s.e, monto: s.monto } : undefined);
+ /* La nota de la pantalla: «Listo.» (quien pagó) o «Listo: el cliente sabe.» (el negocio), o lo que la pantalla diga antes, y detrás lo que pasó. E2: el de
+    la pantalla (elige el idioma de quien mira). */
+ export function notaAlSoltar(s: SoltadaVista, para: "cliente" | "negocio", E2: (es: string, en: string) => string, antes?: Bi): string {
+   const a = antes ?? (para === "cliente" ? { es: "Listo.", en: "Done." } : { es: "Listo: el cliente sabe.", en: "Done: the client knows." });
++  if (s.e !== "retenida" && s.e !== "cobrada") { const d = para === "cliente" ? dineroAlCancelar(s) : dineroAlNegocio(s); return E2(`${a.es} ${d.es.trim()}`, `${a.en} ${d.en.trim()}`); }
+   const t = soltadaO(s, { es: "", en: "" }, para) as Bi;
+   return E2(`${a.es}${t.es}`, `${a.en}${t.en}`);
+ }
+diff --git a/apps/web/lib/devolucion-sola.ts b/apps/web/lib/devolucion-sola.ts
+index dc3f11731..ab7a22b61 100644
+--- a/apps/web/lib/devolucion-sola.ts
++++ b/apps/web/lib/devolucion-sola.ts
+@@ -74,7 +74,10 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
+     if (p.mia === "pending") return [{ e: "en_camino", monto: p.mia_amt }];
+     const f = F.get(p.id) ?? 0;
+     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
+-    return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
++    if (p.st === "refunded") return [{ e: "hecha", monto: p.ref }];
++    // Cobrado y ya cubierto por otra devolución (del equipo, o la que decidió el banco): nunca «No se cobró nada».
++    if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return [p.dev > p.ref ? { e: "en_camino", monto: p.dev - p.ref } : { e: "hecha", monto: 0 }];
++    return [];
+   });
+ }
+ 
+diff --git a/apps/web/lib/encendido-pendiente.ts b/apps/web/lib/encendido-pendiente.ts
+index 65d279ddc..a4cfc2a2a 100644
+--- a/apps/web/lib/encendido-pendiente.ts
++++ b/apps/web/lib/encendido-pendiente.ts
+@@ -9,10 +9,10 @@ export const PENDIENTE: readonly Pendiente[] = [
+   { archivo: "layaway", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
+   { archivo: "encargos", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
+   { archivo: "encargo-no-entregado", dueno: "Productos", categorias: ["NEG-TIENDA"], salidas: 1 },
+-  { archivo: "noche-reservas", dueno: "Noche", categorias: ["NEG-NOCHE"], salidas: 4 },
++  { archivo: "noche-reservas", dueno: "Noche", categorias: ["NEG-NOCHE"], salidas: 3 },
+   { archivo: "fiestas-reservas", dueno: "Fiestas", categorias: ["NEG-FIESTA"], salidas: 5 },
+   { archivo: "inscripciones", dueno: "Inscripciones", categorias: ["NEG-NINOS", "NEG-DEPORTE", "NEG-EDU"], salidas: 3 },
+-  { archivo: "viajes", dueno: "Viajes", categorias: ["NEG-TRANS"], salidas: 3 },
++  { archivo: "viajes", dueno: "Viajes", categorias: ["NEG-TRANS"], salidas: 2 },
+   { archivo: "citas-salidas", dueno: "Auto", categorias: ["NEG-BELL", "NEG-PRO"], salidas: 1 },
+ ];
+ export const pendientesDe = (categoria: string): Pendiente[] => PENDIENTE.filter((x) => x.categorias.includes(categoria));
+diff --git a/apps/web/lib/noche-reservas.ts b/apps/web/lib/noche-reservas.ts
+index 47a76c802..a71f7c773 100644
+--- a/apps/web/lib/noche-reservas.ts
++++ b/apps/web/lib/noche-reservas.ts
+@@ -12,7 +12,8 @@ import type { Pool, PoolClient } from "pg";
+ import { vigilarNoche } from "./noche-vigilar";
+ import { sinCobro } from "./encendido-pendiente";
+ import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, SWEEP, type Retenida } from "./cobros";
+-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
++import { avisarSuDinero, dicho, dineroNegocio, llaveSalida, saldar, seDebe } from "./devolucion-sola";
++import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaDevuelta, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
+ import { db, tx } from "./db";
+ import { AHORA_PIDE } from "./cuenta-activa";
+ import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
+@@ -21,7 +22,6 @@ import { corteAlConfirmar, coverAl, coverDeL, coverSube, decidirDuda, diaNoche,
+ import { pasarela } from "./pagos/pasarela";
+ import { bancoPide } from "./pagos/verificacion";
+ import { dosIdiomas } from "@/lib/dos-idiomas";
+-import { devolverLoCobrado } from "./citas-salidas";
+ import { precioCambio } from "./total-servicio";
+ import { formaAbierta, formaExigir } from "./formas-lugar";
+ import { FORMA_CERRADA } from "./formas-lugar-comun";
+@@ -448,19 +448,21 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
+         [o.id, lista ? "salio" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud", JSON.stringify({ perdio: pierde })]);
+       await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
+       await ev(c, o.id, pierde ? "night_cx_kept" : "night_cx", "user", userId, pierde ? { es: "Canceló después del corte: el depósito se queda con el local", en: "Cancelled after the cutoff: the venue keeps the deposit" } : undefined);
+-      // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
+-      // nada; lo retenido lo suelta devolverAlCancelar), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
++      // Seguridad · S-126 · Sin costo: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo termina aunque ahora no se pueda). La lista no lleva dinero.
++      const vuelve = !pierde && !lista;
++      if (vuelve) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "Cancelación antes del corte", en: "Cancelled before the cutoff" }, por: "policy", actorId: userId });
++      // 9v (cuarta tanda) · Lo que de verdad pasó con el depósito (saldar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
++      // nada), en el aviso ({dinero}); nunca «Te devolvemos» sin mirar.
+       // 9v (quinta tanda) · Al local también lo que pasó (dineroAlNegocio, {dinero} de biz_noche_cx: 0222), nunca «Se le devuelve» con lo decidido.
+       despues = async () => {
+-        const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });
+-        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
+-        if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(o.id, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" }));
++        const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;
+         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
+         await avisarCliente(numero, "noche_cx", { dinero: dineroAlCancelarCliente(d, lista ? { es: "Saliste de la lista.", en: "You left the list." }
+           : pierde ? (queda === o.dep ? { es: `El depósito de ${usdN(queda)} se quedó con ${o.negocio}.`, en: `The ${usdN(queda)} deposit stayed with ${o.negocio}.` }
+             : { es: `Lo que quedaba del depósito (${usdN(queda)}) se quedó con ${o.negocio}.`, en: `What was left of the deposit (${usdN(queda)}) stayed with ${o.negocio}.` }) : undefined) });
+         if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${usdN(queda)} se queda contigo.`, en: ` The ${usdN(queda)} deposit stays with you.` }
+           : { es: ` Lo que quedaba del depósito (${usdN(queda)}) se queda contigo.`, en: ` What was left of the deposit (${usdN(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
++        if (vuelve) await dicho(llaveSalida(numero));
+       };
+       return { ok: true };
+     }
+@@ -471,9 +473,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
+       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
+       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
+       await ev(c, o.id, "alt_declined", "user", userId);
++      await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }, por: "policy", actorId: userId }); // S-126
+       despues = async () => {
+-        const s = await soltarRetencion(o.id, { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }); soltada = vistaSoltada(s);
+-        await avisarNeg(numero, "biz_noche_alt_no", { dinero: o.dep ? soltadaO(s, { es: " Se liberó su depósito.", en: " Their deposit was released." }, "negocio") : "" });
++        const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);
++        const cli = await avisarSuDinero(llaveSalida(numero), L);
++        await avisarNeg(numero, "biz_noche_alt_no", { dinero: L.length ? dineroNegocio(L) : "" });
++        if (cli) await dicho(llaveSalida(numero));
+       };
+       return { ok: true };
+     }
+diff --git a/apps/web/lib/planes.ts b/apps/web/lib/planes.ts
+index e55fa5ed1..55744d5c0 100644
+--- a/apps/web/lib/planes.ts
++++ b/apps/web/lib/planes.ts
+@@ -657,7 +657,7 @@ const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de S
+    - hecha: alguna se cerró (también «No había nadie»)  - en_curso: alguna empezó y sigue abierta  - disputa: ese cobro está en manos del banco  - devuelto: ya no queda nada de él
+    - duda: una pasó su hora sin marcar, o espera un cambio  - sin_dar: ninguna se dio.   vivas: las que siguen abiertas.
+    Se llama con el candado de las citas del negocio (cita:<negocio>), que va antes que el del plan. Guardián parteQueSeVa. */
+-type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; ultimo: boolean; vivas: string[] };
++type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; ultimo: boolean; incierto: boolean; vivas: string[] };
+ /* Sobre s (id, op, num, tz: el plan y la hora de su ciudad). Las citas de ese plan con el día de la primera de su cadena de reposiciones. */
+ const VISITAS_DEL_PLAN = `(with recursive k as (
+      select v.id, v.status, v.status_detail, v.scheduled_at, (v.scheduled_at at time zone s.tz)::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num
+@@ -673,7 +673,7 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
+   const r = (await c.query<Omit<DelCobro, "que" | "vivas"> & { hecha: boolean; en_curso: boolean; duda: boolean; disputa: boolean; vivas: string[] | null }>(
+     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, s.user_id as uid, o.number as num, ci.timezone as tz
+                   from payments x join plan_subscriptions s on s.operation_id = x.operation_id join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id where x.id = $1::bigint and x.kind = 'plan')
+-     select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, p.amount_cents - p.refunded_cents as monto, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
++     select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, cobro_queda(p.id) as monto, (cobro_en_duda(p.id) is not null or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending')) as incierto, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
+             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disputa,
+             not exists (select 1 from ${COBROS_DEL_PLAN} z where (z.seq, z.id) > (p.seq, p.id)) as ultimo
+        from s join lateral ${COBROS_DEL_PLAN} p on p.id = $1::bigint
+@@ -683,32 +683,63 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
+                             from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
+   if (!r) return null;
+   const que = r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.disputa ? "disputa" : r.en_curso ? "en_curso" : r.duda ? "duda" : "sin_dar";
+-  return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, ultimo: r.ultimo, vivas: r.vivas ?? [] };
++  return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, ultimo: r.ultimo, incierto: r.incierto, vivas: r.vivas ?? [] };
+ }
+ /* La llave de lo que vuelve por ese cobro: una sola, la pida quien la pida. */
+ const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.pid}`;
+ /* Decisión DE · Al cancelar con el negocio ido: el último cobro aplicado del plan si pagó una visita que no se dio (la próxima cae antes del próximo cobro). Con el negocio
+    vivo, null: cancelar es como siempre. revisar: hay una visita cuya hora ya pasó y nadie cerró: no se sabe si se dio y lo decide el equipo. Con una disputa, el banco. */
+-async function visitaSinDar(c: PoolClient, subId: string, previo = false): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean } | null> {
++async function visitaSinDar(c: PoolClient, subId: string, previo = false): Promise<{ pid: string; monto: number; biz: string; city: string; revisar: boolean; incierto: boolean } | null> {
+   const p = (await c.query<{ pid: string }>(
+     `with s as (select s.id, s.operation_id as op, ci.timezone as tz from plan_subscriptions s join cities ci on ci.id = s.city_id
+                  where s.id = $1::bigint and s.charges_ok > 0 and s.next_visit_on < s.next_charge_on and ($2::boolean or negocio_se_fue(s.business_id)))
+      select p.id::text as pid from s join lateral (select z.id from ${COBROS_DEL_PLAN} z order by z.seq desc, z.id desc limit 1) p on true`, [subId, previo])).rows[0];
+   const r = p ? await visitaDelCobro(c, p.pid) : null;
+-  return r && (r.que === "sin_dar" || r.que === "duda") ? { pid: r.pid, monto: r.monto, biz: r.biz, city: r.city, revisar: r.que === "duda" } : null;
++  return r && (r.que === "sin_dar" || r.que === "duda") ? { pid: r.pid, monto: r.monto, biz: r.biz, city: r.city, revisar: r.que === "duda", incierto: r.incierto } : null;
++}
++/* Las visitas del plan que reponen a otra y siguen abiertas sin empezar. */
++const REPUESTAS = `select v.id::text as id, v.status in ('confirmed', 'pending') and v.scheduled_at > now() as sigue from plan_subscriptions s join operations o on o.id = s.operation_id join operations v on v.kind = 'appointment' and v.details->>'plan' = o.number
++     where s.id = $1::bigint and v.details ? 'repone' and v.status in ('confirmed', 'pending', 'change_proposed') and coalesce(v.status_detail, '') = ''`;
++/* Seguridad · S-127 · Todos los cobros de un plan con el negocio ido que pagaron una visita que no se dio: el último (visitaSinDar) y el de cada visita repuesta. Cada cobro, una vez. La usan
++   cancelar, la hoja que lo dice antes y el freno por seguridad: la misma cuenta. revisar: lo decide el equipo (también si otra devolución de ese cobro sigue en camino: hasta que termine no se puede pedir la que falta). En disputa, el banco; ya devuelto, nada. */
++type SinDar = { pid: string; monto: number; biz: string; city: string; revisar: boolean; ultimo: boolean };
++async function visitasSinDar(c: PoolClient, subId: string, previo = false): Promise<SinDar[]> {
++  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" }); // los cobros tienen RLS
++  const u = await visitaSinDar(c, subId, previo), M = new Map<string, SinDar>();
++  if (u) M.set(u.pid, { pid: u.pid, monto: u.monto, biz: u.biz, city: u.city, revisar: u.revisar || u.incierto, ultimo: true });
++  for (const r of (await c.query<{ id: string; sigue: boolean }>(`${REPUESTAS} and ($2::boolean or negocio_se_fue(s.business_id)) order by v.id`, [subId, previo])).rows) {
++    const p = await cobroDeVisita(c, r.id), d = p && !M.has(p.pid) ? await visitaDelCobro(c, p.pid) : null;
++    if (!d || d.que === "disputa" || d.que === "devuelto") continue;
++    // Se quita una visita por dar y de ese mismo cobro ya se dio (o empezó) otra: no está claro cuál pagó. La que ya pasó y su mes sí se dio no se debe.
++    if (d.que === "sin_dar" || d.que === "duda" || r.sigue) M.set(d.pid, { pid: d.pid, monto: d.monto, biz: d.biz, city: d.city, revisar: d.que !== "sin_dar" || d.incierto, ultimo: d.ultimo });
++  }
++  return [...M.values()];
++}
++/* La alerta al equipo por ese cobro. La del último es la de siempre; la de otro lleva el suyo. */
++const alertaVisita = (sub: string, x: { pid: string; ultimo: boolean }) => (x.ultimo ? `plan-visita:${sub}` : `plan-visita:${sub}:${x.pid}`);
++const cualCobro = (x: { ultimo: boolean }): Bi => (x.ultimo ? { es: "su último cobro", en: "its last charge" } : { es: "el cobro de una visita repuesta", en: "the charge for a rescheduled visit" });
++/* Lo que se le dice de todos: lo que vuelve (juntando los que van igual) y lo que mira el equipo. */
++async function decirVisitas(L: Array<import("./devolucion-cancelar").DevCancelar>, revisa: number): Promise<Bi> {
++  const J: typeof L = [];
++  for (const d of L) { const y = J.find((z) => z.e === d.e); if (y) y.monto += d.monto; else J.push({ ...d }); }
++  const T: Bi[] = J.length ? [(await import("./devolucion-cancelar")).dineroAlCancelarVarios(J)] : [];
++  if (revisa > 0) T.push({ es: `El equipo de To'Latino revisa si te toca una devolución de ${money(revisa)} por lo que ya pagaste.`, en: `The To'Latino team is reviewing whether you are due a ${money(revisa)} refund for what you already paid.` });
++  return { es: T.map((t) => t.es).join(" "), en: T.map((t) => t.en).join(" ") };
+ }
+ 
+ /* Seguridad · S-117 · Lo que la persona pierde si cancela AHORA, en centavos: la visita ya pagada que no se ha dado y se quita. 0 si vuelve (el negocio se fue) o si no hay.
+    La misma cuenta para la hoja (planVista › pierde) y para cancelar. */
+ async function pierdeAlCancelar(c: PoolClient, subId: string): Promise<number> {
+   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" }); // los cobros tienen RLS
+-  const vuelve = await visitaSinDar(c, subId), v = vuelve ?? (await visitaSinDar(c, subId, true)), pierde = new Map<string, number>(); // por cobro: ninguno cuenta dos veces
+-  if (!vuelve && v && !v.revisar) pierde.set(v.pid, v.monto);
++  // Seguridad · S-127 · Con el negocio ido no se pierde nada: lo que no se dio vuelve o lo mira el equipo (visitasSinDar).
++  if ((await c.query<{ v: boolean }>(`select negocio_se_fue(business_id) as v from plan_subscriptions where id = $1::bigint`, [subId])).rows[0]?.v) return 0;
++  const v = await visitaSinDar(c, subId, true), pierde = new Map<string, number>(); // por cobro: ninguno cuenta dos veces
++  if (v && !v.revisar) pierde.set(v.pid, v.monto);
+   // La que repone a una perdida también está pagada y también se quita (quitarProxima(true)). En disputa, decide el banco.
+   const rep = (await c.query<{ id: string }>(`select v.id::text as id from plan_subscriptions s join operations o on o.id = s.operation_id join operations v on v.kind = 'appointment' and v.details->>'plan' = o.number
+      where s.id = $1::bigint and v.details ? 'repone' and v.status in ('confirmed', 'pending') and coalesce(v.status_detail, '') = '' and v.scheduled_at > now()`, [subId])).rows;
+   for (const r of rep) {
+-    const p = await cobroDeVisita(c, r.id), d = p && p.pid !== vuelve?.pid ? await visitaDelCobro(c, p.pid) : null;
++    const p = await cobroDeVisita(c, r.id), d = p ? await visitaDelCobro(c, p.pid) : null;
+     if (d && d.monto > 0 && d.que !== "disputa") pierde.set(d.pid, d.monto);
+   }
+   return [...pierde.values()].reduce((a, b) => a + b, 0);
+@@ -737,14 +768,14 @@ export async function barrerVisitasSinDar(): Promise<void> {
+       and o.cancelled_at < now() - interval '1 minute' and not exists (select 1 from notifications a where a.tpl = 'plan_visita_dev' and a.ref_kind = 'appointment' and a.ref_id = o.number) order by o.cancelled_at, o.id limit 200`)).rows, (x) => x.numero, (x) => avisarNoDada(x.id));
+   B.fin();
+ }
+-/* El cobro que pagó esa visita, o null si nadie la pagó todavía. */
++/* El cobro que pagó esa visita, o null si nadie la pagó todavía: su día (el de la primera, si repone a otra) cae en el próximo cobro del plan o después. */
+ async function cobroDeVisita(c: PoolClient, id: string): Promise<{ pid: string; biz: string } | null> {
+   if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+   return (await c.query<{ pid: string; biz: string }>(
+-  `with s as (select s.id, s.operation_id as op, o.number as num, ci.timezone as tz, v.id as visita, v.business_id as biz
++  `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, o.number as num, ci.timezone as tz, v.id as visita, v.business_id as biz
+                 from operations v join operations o on o.number = v.details->>'plan' and o.kind = 'plan' join plan_subscriptions s on s.operation_id = o.id join cities ci on ci.id = s.city_id where v.id = $1::bigint)
+    select p.id::text as pid, s.biz from s join lateral (select k.dia from ${VISITAS_DEL_PLAN} k where k.id = s.visita) d on true
+-     join lateral (select z.id from ${COBROS_DEL_PLAN} z where z.desde <= d.dia order by z.desde desc, z.id desc limit 1) p on true`, [id])).rows[0] ?? null;
++     join lateral (select z.id from ${COBROS_DEL_PLAN} z where z.desde <= d.dia and d.dia < coalesce(s.cobro, 'infinity'::date) order by z.desde desc, z.id desc limit 1) p on true`, [id])).rows[0] ?? null;
+ }
+ /* Una visita: se avisa, se espera o se cierra. La llaman dos barridos a la vez sin problema: el candado y el estado releído dejan pasar a uno. */
+ export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "devuelta" | "equipo"> {
+@@ -779,7 +810,8 @@ export async function visitaSinMarcar(id: string): Promise<"nada" | "espera" | "
+     }
+     if (!v.vence) return { que: "espera" };
+     // Quien canceló el plan ya la dejó en manos del equipo: no se decide dos veces.
+-    if ((await c.query(`select 1 from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [`plan-visita:${x.sub}`])).rowCount) { await fin("nada"); return { que: "nada" }; }
++    if ((await c.query(`select 1 from money_alerts where kind = 'refund_stuck' and subject_id = any($1::text[]) and exists (select 1 from plan_subscriptions s where s.id = $2::bigint and s.cancelled_at is not null)`,
++      [[alertaVisita(x.sub, x), `plan-visita:${x.sub}:${x.pid}`], x.sub])).rowCount) { await fin("nada"); return { que: "nada" }; }
+     if (v.empezo || x.que !== "duda" || x.vivas.length !== 1 || x.vivas[0] !== id) return equipo(x, v.numero);
+     const a = await (await import("./cobros")).anotarDevolucionPago(c, { paymentId: x.pid, centavos: x.monto, por: "policy", actorId: null, motivo: `Plan ${x.plan}: nadie marcó hecha la visita ${v.numero}`, idem: llaveVisita(x), nadieMira: true });
+     if (!a.ok) return equipo(x, v.numero);
+@@ -820,18 +852,25 @@ export async function pararPlanesDe(persona: string | null): Promise<void> {
+       where u.delete_at is not null and u.purged_at is null and ($1::uuid is null or u.id = $1) and s.status <> 'cancelled' and s.pause_reason is distinct from 'cuenta' order by s.id limit 200`, [persona])).rows;
+   await (await import("./barrido-uno")).cadaUno("planesDeBorrado", L, (x) => x.numero, async (x) => { const f = await frenarPlan(x.id); if (f && !("sigue" in f)) await planFrenado(x, f.visita, ENTORNO); });
+ }
+-type DevVisita = { pid: string; monto: number; biz: string; city: string; revisar: boolean; dev: string | null; idem: string; sub: string };
++type DevVisita = SinDar & { dev: string | null; idem: string; sub: string; nueva: Bi | null };
+ /* Ya cancelado: la devolución anotada sale a la pasarela (si no contesta, la termina el barrido; si dice que no, alerta) y el texto dice lo que pasó de verdad. */
+-async function devolverVisita(x: DevVisita, numero: string): Promise<Bi> {
+-  if (x.dev) {
+-    const cob = await import("./cobros");
+-    await cob.ejecutarDevolucionPago(x.dev, { nadieMira: true }).catch((e) => console.error(`[planes] la devolución de la visita del plan ${numero}: la retoma el barrido`, e));
+-    return (await import("./devolucion-cancelar")).dineroAlCancelar((await cob.devDeLaLlave(x.pid, x.idem)) ?? { e: "en_camino", monto: x.monto });
++async function devolverVisitas(V: DevVisita[], numero: string): Promise<Bi> {
++  const cob = await import("./cobros"), L: Array<import("./devolucion-cancelar").DevCancelar> = [];
++  // La alerta de cada una que mira el equipo ya quedó con la cancelación (anotarVisita): aquí solo se le avisa.
++  for (const x of V) if (x.nueva) await (await import("./dinero-alertas")).avisarAlEquipo("refund_stuck", { detalle: x.nueva, ciudad: x.city }).catch((e) => console.error(`[planes] el aviso al equipo del plan ${numero}`, e));
++  for (const x of V.filter((y) => y.dev)) {
++    await cob.ejecutarDevolucionPago(x.dev!, { nadieMira: true }).catch((e) => console.error(`[planes] la devolución de la visita del plan ${numero}: la retoma el barrido`, e));
++    L.push((await cob.devDeLaLlave(x.pid, x.idem)) ?? { e: "en_camino", monto: x.monto });
+   }
+-  await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
+-    es: `El cliente canceló el plan ${numero} de un negocio que ya no da servicio y su último cobro (${money(x.monto)}) no se devolvió solo: ${x.revisar ? "su visita ya pasó y nadie la marcó como hecha" : "no se pudo anotar la devolución"}. Decide si se devuelve.`,
+-    en: `The customer cancelled plan ${numero} of a business that no longer gives service and its last charge (${money(x.monto)}) was not refunded automatically: ${x.revisar ? "its visit already passed and nobody marked it as done" : "the refund could not be recorded"}. Decide whether to refund it.` } });
+-  return { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
++  return decirVisitas(L, V.reduce((n, x) => n + (x.dev ? 0 : x.monto), 0));
++}
++/* La alerta de la que mira el equipo, en la transacción que cancela el plan. Devuelve su texto si es nueva: después se le avisa al equipo. */
++async function anotarVisita(c: PoolClient, x: Omit<DevVisita, "nueva">, numero: string): Promise<Bi | null> {
++  const q = cualCobro(x);
++  const detalle: Bi = {
++    es: `El cliente canceló el plan ${numero} de un negocio que ya no da servicio y ${q.es} (${money(x.monto)}) no se devolvió solo: ${x.revisar ? "no está claro si su visita se dio o cuánto falta por devolver" : "no se pudo anotar la devolución"}. Decide si se devuelve.`,
++    en: `The customer cancelled plan ${numero} of a business that no longer gives service and ${q.en} (${money(x.monto)}) was not refunded automatically: ${x.revisar ? "it is not clear whether its visit was given or how much is left to refund" : "the refund could not be recorded"}. Decide whether to refund it.` };
++  return (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "refund_stuck", alertaVisita(x.sub, x), { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle })) ? detalle : null;
+ }
+ /* S-46 (decisión IY) · El equipo frenó el negocio por seguridad: el plan se cancela con sus visitas que no han salido, y lo último pagado que no se dio vuelve entero, con la
+    misma cuenta y la misma llave que si lo cancela el cliente. Una visita en camino o empezada sigue: la mira el equipo. Lo que siguió (aviso, dinero) lo termina
+@@ -841,8 +880,7 @@ export async function previoPlanesSeguridad(negocio: string): Promise<number> {
+     await ponerAcceso(c, { sistema: "planes" });
+     let n = 0;
+     for (const s of (await c.query<{ id: string }>(`select id::text from plan_subscriptions where business_id = $1 and status <> 'cancelled' order by plan_subscriptions.id limit 500`, [negocio])).rows) {
+-      const v = await visitaSinDar(c, s.id, true);
+-      if (v && !v.revisar) n += v.monto;
++      for (const v of await visitasSinDar(c, s.id, true)) if (!v.revisar) n += v.monto;
+     }
+     return n;
+   });
+@@ -855,14 +893,14 @@ export async function cancelarPlanSeguridad(subId: string): Promise<boolean> {
+       `select o.id::text as op, o.number as numero from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id
+         where s.id = $1::bigint and s.status <> 'cancelled' and b.status in ('hidden', 'suspended', 'closed') and b.hidden_cause = 'seguridad' for update of s`, [subId])).rows[0];
+     if (!s) return null;
+-    const v = await visitaSinDar(c, subId), idem = v ? llaveVisita({ sub: subId, pid: v.pid }) : null;
+-    if (v && !v.revisar) {
+-      const a = await (await import("./cobros")).anotarDevolucionPago(c, { paymentId: v.pid, centavos: v.monto, por: "policy", actorId: null, motivo: `Plan ${s.numero} cancelado por To'Latino: la visita pagada no se dio`, idem: idem!, nadieMira: true });
+-      if (!a.ok) throw new Error(`la devolución del plan ${s.numero} no se pudo anotar: ${a.msg.es}`);
++    const V = await visitasSinDar(c, subId);
++    for (const v of V) if (!v.revisar) {
++      const a = await (await import("./cobros")).anotarDevolucionPago(c, { paymentId: v.pid, centavos: v.monto, por: "policy", actorId: null, motivo: `Plan ${s.numero} cancelado por To'Latino: la visita pagada no se dio`, idem: llaveVisita({ sub: subId, pid: v.pid }), nadieMira: true });
++      if (!a.ok) v.revisar = true; // no se puede pedir ahora: el plan se cancela igual y ese cobro lo mira el equipo
+     }
+     await c.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null, retry_on = null, updated_at = now() where id = $1::bigint`, [subId]);
+     await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'cierre_equipo', details = coalesce(details, '{}'::jsonb) || $2::jsonb, updated_at = now() where id = $1::bigint`,
+-      [s.op, JSON.stringify({ segSub: subId, segPid: v?.pid ?? null, segRevisar: !!v?.revisar, segMonto: v?.monto ?? 0 })]);
++      [s.op, JSON.stringify({ segSub: subId, segCobros: V.map((v) => ({ pid: v.pid, monto: v.monto, revisar: v.revisar, ultimo: v.ultimo })) })]);
+     // Las visitas van con el plan: un solo aviso, el del plan.
+     await c.query(`update operations set status = 'cancelled', status_detail = null, cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'cierre_equipo', details = details || jsonb_build_object('segAt', now()), updated_at = now()
+       where kind = 'appointment' and details->>'plan' = $1 and status in ('confirmed', 'pending', 'change_proposed') and coalesce(status_detail, '') = '' and (status <> 'confirmed' or scheduled_at > now())`, [s.numero]);
+@@ -873,47 +911,51 @@ export async function cancelarPlanSeguridad(subId: string): Promise<boolean> {
+   return true;
+ }
+ export async function terminarPlanSeguridad(op: string): Promise<void> {
+-  const x = (await db().query<{ numero: string; uid: string; biz: string; city: string; negocio: string; salud: boolean; sub: string; pid: string | null; revisar: boolean; monto: number; vueltas: number }>(
+-    `select o.number as numero, o.user_id::text as uid, o.business_id as biz, o.city_id as city, b.name as negocio, b.category_id = 'NEG-SALUD' as salud, o.details->>'segSub' as sub, o.details->>'segPid' as pid, coalesce((o.details->>'segRevisar')::boolean, false) as revisar, coalesce((o.details->>'segMonto')::int, 0) as monto, coalesce((o.details->>'segN')::int, 0) as vueltas
++  const x = (await db().query<{ numero: string; uid: string; biz: string; city: string; negocio: string; salud: boolean; sub: string; cobros: { pid: string; monto: number; revisar: boolean; ultimo: boolean }[]; vueltas: number }>(
++    `select o.number as numero, o.user_id::text as uid, o.business_id as biz, o.city_id as city, b.name as negocio, b.category_id = 'NEG-SALUD' as salud, o.details->>'segSub' as sub, coalesce(o.details->'segCobros', case when o.details->>'segPid' is null then '[]'::jsonb
++            else jsonb_build_array(jsonb_build_object('pid', o.details->>'segPid', 'monto', coalesce((o.details->>'segMonto')::int, 0), 'revisar', coalesce((o.details->>'segRevisar')::boolean, false), 'ultimo', true)) end) as cobros, coalesce((o.details->>'segN')::int, 0) as vueltas
+        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint and o.kind = 'plan' and o.cancel_reason = 'cierre_equipo' and not (o.details ? 'segAt')`, [op])).rows[0];
+   if (!x) return;
+   const cob = await import("./cobros"), DC = await import("./devolucion-cancelar"), CF = await import("./cobro-fuera"), FN = await import("./frenar-negocio");
+   // El cobro del mes que iba en camino se cierra: no puede entrar después.
+   const a = await CF.enCamino("plan", x.sub);
+   if (a) await terminarCobroPlan(a);
+-  let dinero = DC.dineroAlCancelar({ e: "nada", monto: 0 }), cerrado = false;
+-  if (x.pid && x.revisar) {
+-    await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
+-      es: `El plan ${x.numero} se canceló al frenar el negocio por seguridad y su último cobro (${money(x.monto)}) no se devolvió solo: su visita ya pasó y nadie la marcó como hecha. Decide si se devuelve.`,
+-      en: `Plan ${x.numero} was cancelled when the business was stopped for safety and its last charge (${money(x.monto)}) was not refunded automatically: its visit already passed and nobody marked it as done. Decide whether to refund it.` } });
+-    dinero = { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
+-  } else if (x.pid) {
+-    const idem = llaveVisita({ sub: x.sub, pid: x.pid });
+-    const d = (await qAcceso<{ id: string }>({ sistema: "planes" }, `select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending'`, [x.pid, idem])).rows[0];
++  const L: Array<import("./devolucion-cancelar").DevCancelar> = [], cerrados = new Set<string>();
++  for (const v of x.cobros) if (v.revisar) {
++    const q = cualCobro(v);
++    await (await import("./dinero-alertas")).alertar("refund_stuck", alertaVisita(x.sub, v), { monto: v.monto, negocio: x.biz, ciudad: x.city, detalle: {
++      es: `El plan ${x.numero} se canceló al frenar el negocio por seguridad y ${q.es} (${money(v.monto)}) no se devolvió solo: no está claro si su visita se dio o cuánto falta por devolver. Decide si se devuelve.`,
++      en: `Plan ${x.numero} was cancelled when the business was stopped for safety and ${q.en} (${money(v.monto)}) was not refunded automatically: it is not clear whether its visit was given or how much is left to refund. Decide whether to refund it.` } });
++  }
++  for (const v of x.cobros) if (!v.revisar) {
++    const idem = llaveVisita({ sub: x.sub, pid: v.pid });
++    const d = (await qAcceso<{ id: string }>({ sistema: "planes" }, `select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending'`, [v.pid, idem])).rows[0];
+     if (d) await cob.ejecutarDevolucionPago(d.id, { nadieMira: true }).catch((e) => console.error(`[planes] la devolución de la visita del plan ${x.numero}: la retoma el barrido`, e));
+-    if ((await FN.pasoDevolucion(x.pid, idem)) === "repite") {
+-      const a = await tx(async (c) => { await ponerAcceso(c, { sistema: "planes" }); return cob.anotarDevolucionPago(c, { paymentId: x.pid!, centavos: x.monto, por: "policy", actorId: null, motivo: `Plan ${x.numero} cancelado por To'Latino: la visita pagada no se dio`, idem, nadieMira: true }); });
++    if ((await FN.pasoDevolucion(v.pid, idem)) === "repite") {
++      const a = await tx(async (c) => { await ponerAcceso(c, { sistema: "planes" }); return cob.anotarDevolucionPago(c, { paymentId: v.pid, centavos: v.monto, por: "policy", actorId: null, motivo: `Plan ${x.numero} cancelado por To'Latino: la visita pagada no se dio`, idem, nadieMira: true }); });
+       if (a.ok) await cob.ejecutarDevolucionPago(a.id, { nadieMira: true }).catch((e) => console.error(`[planes] la devolución de la visita del plan ${x.numero}: la retoma el barrido`, e));
+       else {
+         // Ya no se puede pedir: la devolvió una persona, o el banco tiene el cobro en disputa. No se insiste; si no es ninguna de las dos, lo mira el equipo.
+-        cerrado = true;
+-        const listo = (await qAcceso({ sistema: "planes" }, `select 1 from payments p where p.id = $1::bigint and (p.refunded_cents >= least($2::int, p.amount_cents) or exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')))`, [x.pid, x.monto])).rowCount;
+-        if (!listo) await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
+-          es: `La devolución de la última visita del plan ${x.numero} (${money(x.monto)}) no se pudo pedir otra vez: ${a.msg.es} Decide si se devuelve.`, en: `The refund for the last visit of plan ${x.numero} (${money(x.monto)}) could not be requested again: ${a.msg.en} Decide whether to refund it.` } });
++        cerrados.add(v.pid);
++        const listo = (await qAcceso({ sistema: "planes" }, `select 1 from payments p where p.id = $1::bigint and (p.refunded_cents >= least($2::int, p.amount_cents) or exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')))`, [v.pid, v.monto])).rowCount;
++        if (!listo) await (await import("./dinero-alertas")).alertar("refund_stuck", alertaVisita(x.sub, v), { monto: v.monto, negocio: x.biz, ciudad: x.city, detalle: {
++          es: `La devolución de una visita pagada del plan ${x.numero} (${money(v.monto)}) no se pudo pedir otra vez: ${a.msg.es} Decide si se devuelve.`, en: `The refund for a paid visit of plan ${x.numero} (${money(v.monto)}) could not be requested again: ${a.msg.en} Decide whether to refund it.` } });
+       }
+     }
+-    dinero = DC.dineroAlCancelar((await cob.devDeLaLlave(x.pid, idem)) ?? { e: "en_camino", monto: x.monto });
++    L.push((await cob.devDeLaLlave(v.pid, idem)) ?? { e: "en_camino", monto: v.monto });
+   }
++  const dinero = x.cobros.length ? await decirVisitas(L, x.cobros.reduce((n, v) => n + (v.revisar ? v.monto : 0), 0)) : DC.dineroAlCancelar({ e: "nada", monto: 0 });
+   const q = await (await import("./avisos")).avisar(x.uid, x.salud ? "sal_seg_cx" : "seg_cx", x.salud ? {} : { negocio: x.negocio, cosa: { es: "Plan", en: "Plan" }, numero: x.numero, dinero }, { href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `seg:${op}` });
+   if (q === false && x.vueltas < 60) throw new Error("el aviso no quedó");
+   // Con la devolución en camino, o con otro intento por delante, no está terminado: el barrido lo vuelve a mirar.
+-  if (x.pid && !x.revisar && !cerrado && (await FN.pasoDevolucion(x.pid, llaveVisita({ sub: x.sub, pid: x.pid }))) !== "fin") return;
++  for (const v of x.cobros) if (!v.revisar && !cerrados.has(v.pid) && (await FN.pasoDevolucion(v.pid, llaveVisita({ sub: x.sub, pid: v.pid }))) !== "fin") return;
+   await db().query(`update operations set details = details || jsonb_build_object('segAt', now()), updated_at = now() where id = $1::bigint and not (details ? 'segAt')`, [op]);
+ }
+ export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string, visto?: number): Promise<Res<{ dinero?: Bi }>> {
+   if (!NUM.test(numero)) return no("Ese plan no existe.", "That plan does not exist.");
+   if (que !== "cancelar") await barrerPlanes({ numero }); // Seguridad · S-117 · quien cancela no pasa antes por el cobro del mes
+-  let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, visita: DevVisita | null = null, dinero: Bi | null = null;
++  let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, dinero: Bi | null = null;
++  const visitas: DevVisita[] = [];
+   const r = await tx(async (c): Promise<Res> => {
+     // El candado de las citas del negocio, antes que el plan: el mismo orden que quien cancela una visita y la repone (la cita y después el plan).
+     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.number = $1 and o.user_id = $2`, [numero, userId]);
+@@ -963,11 +1005,11 @@ export async function planCliente(userId: string, numero: string, que: "saltar"
+       if (!k.vale) return { ok: false, msg: k.msg, cargo: k.cargo };
+       // Decisión DE · La visita pagada que no se dio vuelve entera, una vez (su llave): se anota en esta misma transacción, con el cobro tomado antes que las citas.
+       if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });
+-      const sd = await visitaSinDar(c, s.id);
+-      if (sd) {
++      for (const sd of await visitasSinDar(c, s.id)) {
+         const idem = llaveVisita({ sub: s.id, pid: sd.pid });
+         const an = sd.revisar ? null : await (await import("./cobros")).anotarDevolucionPago(c, { paymentId: sd.pid, centavos: sd.monto, por: "policy", actorId: userId, motivo: `Plan ${numero} cancelado: la visita pagada no se dio`, idem, nadieMira: true });
+-        visita = { ...sd, idem, sub: s.id, dev: an?.ok ? an.id : null };
++        const sv = { ...sd, idem, sub: s.id, dev: an?.ok ? an.id : null };
++        visitas.push({ ...sv, nueva: sv.dev ? null : await anotarVisita(c, sv, numero) });
+       }
+       await c.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null, retry_on = null, updated_at = now() where id = $1::bigint`, [s.id]);
+       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = $1`, [numero]);
+@@ -996,7 +1038,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar"
+     else aviso = { tpl: "", v: {}, biz: s.biz, que: { es: "saltó la próxima visita", en: "skipped the next visit" }, cl: s.cl, plan: s.plan };
+     return { ok: true };
+   });
+-  if (r.ok && visita) dinero = await devolverVisita(visita as DevVisita, numero);
++  if (r.ok && visitas.length) dinero = await devolverVisitas(visitas, numero);
+   if (r.ok && aviso) {
+     const a = aviso as { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi }, av = await import("./avisos");
+     if (dinero) { a.tpl = "plan_cancelado_dev"; a.v = { ...a.v, dinero }; }
+@@ -1040,6 +1082,8 @@ export type PlanVista = {
+   razon: "negocio" | "cuenta" | null; parado: Bi | null;
+   /* Seguridad · S-117 · Lo que pierde si cancela ahora, en centavos (pierdeAlCancelar): la hoja lo dice y lo manda. */
+   pierde: number;
++  /* Seguridad · S-127 · Con el negocio ido: lo que se pide devolver si cancela ahora, y lo que antes tiene que mirar el equipo. */
++  vuelve: number; revisa: number;
+ };
+ export async function planVista(userId: string, numero: string): Promise<PlanVista | null> {
+   if (!NUM.test(numero)) return null;
+@@ -1071,9 +1115,11 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
+     }
+   }
+   const cobros = (await qAcceso<{ seq: number; monto: number; at: string }>({ usuario: userId }, `select seq, amount_cents as monto, captured_at::text as at from payments py join operations o on o.id = py.operation_id where o.number = $1 and py.kind = 'plan' and py.status in ('captured', 'partially_refunded') order by seq desc limit 12`, [numero])).rows;
++  // Seguridad · S-127 · vuelve: lo que se pide devolver si cancela con el negocio ido; revisa: lo que mira el equipo. La misma cuenta con la que se cancela.
++  const V = p.st === "cancelled" ? [] : await tx((c) => visitasSinDar(c, p.sub)), suma = (r: boolean) => V.reduce((n, v) => n + (v.revisar === r ? v.monto : 0), 0);
+   const pierde = p.st === "cancelled" ? 0 : await tx((c) => pierdeAlCancelar(c, p.sub));
+   const { next: _n, tz: _t, sub: _s, ...rest } = p;
+-  return { ...rest, pierde, parado: p.razon ? PLAN_PARADO[p.razon] : null, proximas, cobros };
++  return { ...rest, pierde, vuelve: suma(false), revisa: suma(true), parado: p.razon ? PLAN_PARADO[p.razon] : null, proximas, cobros };
+ }
+ 
+ /* ── El panel: los planes del negocio (próxima visita de cada uno) ── */
+diff --git a/apps/web/lib/viajes-salidas.ts b/apps/web/lib/viajes-salidas.ts
+index 0252c403a..bdf044be0 100644
+--- a/apps/web/lib/viajes-salidas.ts
++++ b/apps/web/lib/viajes-salidas.ts
+@@ -194,10 +194,12 @@ async function sinMarcar(a: AvisosViaje, x: { id: string; number: string }): Pro
+ }
+ /* Se canceló devolviendo todo, se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca dos). */
+ const LLAVE_SQL = `case o.cancel_reason when 'no_llego' then 'vnx-' when 'negocio' then 'vbx-' when 'salida' then 'vsx-' when 'sin_servicio' then 'vfx-' when 'equipo' then 'vax-' when 'a_tiempo' then 'vcx-' when 'gracia' then 'vcx-' end || o.number`; // las mismas de VUELVE
++// La que tiene su deuda escrita (S-126) la termina lib/devolucion-sola.ts: aquí no se pide otra.
+ const porDevolver = async (vistos: string[]) => (await qAcceso<{ id: string; number: string; razon: RazonVuelve; motivo: string | null }>({ sistema: "cobros" },
+   `select o.id::text, o.number, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
+     where o.kind = 'trip' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo', 'a_tiempo', 'gracia') and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes'
+       and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0) and not (o.id = any ($1::bigint[]))
++      and not exists (select 1 from refund_dues d where d.operation_id = o.id)
+       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = ${LLAVE_SQL}))
+     order by o.cancelled_at, o.id limit 50`, [vistos])).rows;
+ /* Canceló tarde con otra devolución de ese cobro en camino: la del resto no se pudo ni anotar (su alerta refund_stuck). Terminada la otra, se pide, con la misma llave y
+diff --git a/apps/web/lib/viajes.ts b/apps/web/lib/viajes.ts
+index 46d2cbedf..adaa42f98 100644
+--- a/apps/web/lib/viajes.ts
++++ b/apps/web/lib/viajes.ts
+@@ -7,7 +7,8 @@ import type { PoolClient } from "pg";
+ import { sinCobro } from "./encendido-pendiente";
+ import { contexto } from "./citas";
+ import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
++import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
++import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaDevuelta, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+ import { cifrar } from "./cifrado";
+ import { cargoVisto, montoVisto } from "./monto-visto";
+ import { db, tx } from "./db";
+@@ -442,6 +443,8 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
+       // 25 nov (regla 13, revisión) · La nota del historial dice solo la regla (neutra), antes de actuar: lo que se cobró de verdad lo dicen cobroMitad (lo
+       // que quedaba cobrado), la pantalla y el aviso, después.
+       await ev(c, o.id, "cancelled", "user", userId, cobra ? { es: "Canceló a menos de 24 h", en: "Cancelled less than 24 h before" } : undefined);
++      // Seguridad · S-126 · Sin costo: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo termina aunque ahora no se pueda).
++      if (!cobra) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "Cancelación a tiempo", en: "Cancelled in time" }, por: "policy", actorId: userId });
+       // 9v (cuarta tanda) · Lo que de verdad pasó con el dinero (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
+       // nada), en el aviso ({dinero}); nunca «Te devolvemos todo» sin mirar. Tarde: se cobra la mitad (si la captura no sale, no se dice «Se cobró la mitad»:
+       // la retención se suelta, como haría el barrido con un viaje cancelado) y se devuelve el resto.
+@@ -467,9 +470,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
+               idem: `vcx-${numero}`, por: "policy", seQueda: mitad });
+           return { p, mitad, d };
+         };
+-        let x = await cerrar(await leerP());
+-        // Seguridad · S-117 · Se le dijo que no costaba: si al soltar la retención ya estaba cobrada, se devuelve con la misma llave.
+-        if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());
++        const x: Awaited<ReturnType<typeof cerrar>> = cobra ? await cerrar(await leerP()) : { p: undefined as never, mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 } };
+         if (fallo) await alertarCapturaTarde(numero, x.p?.id ?? null, { err }, x.d);
+         else if (capturaSinRespuesta(cap)) await alertarCapturaTarde(numero, x.p?.id ?? null, { codigo: cap.codigo }, x.d);
+         // 25 nov (LAUNCH g) · La captura tarde SÍ había salido (al soltar, Stripe la encontró cobrada y la base ya la dice cobrada, con su alerta cobrada:): la
+@@ -482,6 +483,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
+         const seCobro =mitad === cobra ? { es: `Se cobró la mitad: ${money(mitad)}.`, en: `Half was charged: ${money(mitad)}.` } : { es: `Se cobró lo que quedaba: ${money(mitad)}.`, en: `What was left was charged: ${money(mitad)}.` };
+         await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, mitad ? seCobro : undefined) });
+         await avisarNeg(numero, "biz_viaje_cx", { dep: mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "" });
++        if (!cobra) await dicho(llaveSalida(numero));
+       };
+       return ok1;
+     }
+@@ -493,8 +495,9 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
+       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
+       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', updated_at = now() where id = $1::bigint`, [o.id]);
+       await ev(c, o.id, "alt_declined", "user", userId);
+-      // Sin aviso al negocio sobre el dinero; la retención se mira igual (la que no se soltó alerta hold_stuck) y la pantalla lo dice.
+-      despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" })); };
++      // Sin aviso al negocio sobre el dinero; a quien pagó se le dice lo que pasó, y la pantalla también. Seguridad · S-126: la deuda, en la transacción.
++      await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" }, por: "policy", actorId: userId });
++      despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]); if (await avisarSuDinero(llaveSalida(numero), L)) await dicho(llaveSalida(numero)); };
+       return ok1;
+     }
+     if (!vivo) return no("Este servicio ya no se ofrece. Elige «No me sirve»: no se cobra.", "This service is no longer offered. Choose “Doesn’t work”: nothing is charged.");
+diff --git a/docs/ayuda/planes-del-hogar.md b/docs/ayuda/planes-del-hogar.md
+index 3be902875..ad3207572 100644
+--- a/docs/ayuda/planes-del-hogar.md
++++ b/docs/ayuda/planes-del-hogar.md
+@@ -51,8 +51,8 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
+ | Ya tienes ese plan | No deja empezarlo dos veces. |
+ | El negocio deja de dar servicio (suspendido, cerrado del todo, unido a otro o sin dueño) | Tu plan queda **en pausa** y no se te cobra: «El negocio no está dando servicio por ahora: no se te cobra nada. Si ya pagaste una visita, sigue en pie.» Las visitas que no habías pagado se quitan. No hay «Reanudar» ni «Cambiar la tarjeta». |
+ | El negocio vuelve | El plan sigue solo: tu próxima visita se cuenta desde hoy y ese día se cobra. El tiempo que estuvo parado no se cobra. Te llega «Tu plan sigue». |
+-| Cancelas con el negocio sin dar servicio y pagaste una visita que no recibiste | Ese cobro vuelve a tu tarjeta y la pantalla te dice cómo va. |
+-| Cancelas y la hora de esa visita ya pasó sin que nadie la marcara como hecha (o esperaba un cambio) | No vuelve sola: el equipo de To'Latino lo revisa y decide. Te lo decimos al cancelar. |
++| Cancelas con el negocio sin dar servicio y pagaste una visita que no recibiste | Lo que pagaste por esa visita vuelve a tu tarjeta. También si es una visita que el negocio había movido a otra fecha y todavía no te hacían: vuelve lo pagado de cada visita que no recibiste, una sola vez. Si ese mismo pago ya cubrió una visita que sí te dieron, lo revisa el equipo. La hoja te dice cuánto antes de confirmar, y después la pantalla te dice cómo va. |
++| Cancelas y la hora de esa visita ya pasó sin que nadie la marcara como hecha (o esperaba un cambio) | No vuelve sola: el equipo de To'Latino lo revisa y decide. La hoja te dice cuánto es, y te lo repetimos al cancelar. |
+ | Cancelas y habías reclamado ese cobro a tu banco | Lo decide tu banco; no se devuelve dos veces. |
+ | No cancelas, la hora de la visita pagada pasó y el negocio (que ya no da servicio) no la marcó | El negocio recibe un aviso y tiene **48 horas** para marcarla hecha (To'Latino puede cambiar ese número). Si no la marca, vuelve solo a tu tarjeta lo que pagaste de ese mes, una vez, y te avisamos. Si la visita empezó o habías reclamado el cobro a tu banco, lo revisa el equipo. Desde el 23 dic. |
+ | El negocio marcó hecha una visita que no te dieron | Abre esa cita y reclámalo, como en cualquier visita. |
+@@ -67,7 +67,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
+ **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
+ Un plan de meses fijos (como el Plan de confort) se cobra cada mes, aunque ese mes no tenga visita; si saltas la próxima, se salta un solo cobro: el próximo. En los demás, si saltas o pausas antes del cobro de ese mes, ese mes no se cobra; si el cobro ya
+ salió, no se devuelve y no se cobra el mes siguiente. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
+-**El negocio ya no da servicio: ¿pierdo lo que pagué?** Si pagaste una visita que no recibiste, cancela el plan y ese cobro vuelve a tu tarjeta. Si la hora de la visita ya pasó, lo revisa el equipo.
++**El negocio ya no da servicio: ¿pierdo lo que pagué?** Si pagaste una visita que no recibiste, cancela el plan y lo que pagaste por ella vuelve a tu tarjeta, también si te la habían cambiado de fecha. Si la hora de la visita ya pasó, o ese pago ya cubrió una visita que sí te dieron, lo revisa el equipo.
+ 
+ ## El recordatorio de cada visita
+ El día antes de cada visita del plan te llega **«Mañana es tu visita»** con la franja de llegada (por ejemplo, entre las 9:00 AM
+@@ -125,8 +125,8 @@ conditioning in April), charged every month to your card.
+ | You already have that plan | It does not let you start it twice. |
+ | The business stops giving service (suspended, closed for good, merged into another or left without an owner) | Your plan is **paused** and you are not charged: "The business is not giving service right now: you are not charged. If you already paid for a visit, it still stands." Visits you had not paid for are removed. There is no "Resume" or "Change the card". |
+ | The business comes back | The plan continues by itself: your next visit is counted from today and it is charged that day. The time it was stopped is not charged. You get "Your plan continues". |
+-| You cancel while the business gives no service and you paid for a visit you did not get | That charge goes back to your card and the screen tells you where it stands. |
+-| You cancel and that visit's time already passed with nobody marking it done (or it was waiting for a change) | It is not refunded automatically: the To'Latino team reviews it and decides. We tell you when you cancel. |
++| You cancel while the business gives no service and you paid for a visit you did not get | What you paid for that visit goes back to your card. Also if it is a visit the business had moved to another date and had not done yet: what you paid for each visit you did not get goes back, only once. If that same payment already covered a visit you did get, the team reviews it. The sheet tells you how much before you confirm, and then the screen tells you where it stands. |
++| You cancel and that visit's time already passed with nobody marking it done (or it was waiting for a change) | It is not refunded automatically: the To'Latino team reviews it and decides. The sheet tells you how much it is, and we repeat it when you cancel. |
+ | You cancel and you had disputed that charge with your bank | Your bank decides it; it is not refunded twice. |
+ | You do not cancel, the paid visit's time passed and the business (no longer giving service) did not mark it | The business gets a notice and has **48 hours** to mark it done (To'Latino can change that number). If it does not, what you paid for that month goes back to your card by itself, once, and we tell you. If the visit was started or you had disputed the charge with your bank, the team reviews it. Since Dec 23. |
+ | The business marked done a visit you did not get | Open that booking and report it, like any other visit. |
+@@ -141,7 +141,7 @@ conditioning in April), charged every month to your card.
+ **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
+ A plan with fixed months (like the Comfort plan) is charged every month, even in a month with no visit; if you skip the next one, only one charge is skipped: the next. In the others, if you skip or pause before that month's charge, that month is not charged; if the
+ charge already went through, it is not refunded and the following month is not charged. **Can I change the day?** Cancel and start again with the new day (or write to the business).
+-**The business no longer gives service: do I lose what I paid?** If you paid for a visit you did not get, cancel the plan and that charge goes back to your card. If the visit's time already passed, the team reviews it.
++**The business no longer gives service: do I lose what I paid?** If you paid for a visit you did not get, cancel the plan and what you paid for it goes back to your card, also if it had been moved to another date. If the visit's time already passed, or that payment already covered a visit you did get, the team reviews it.
+ 
+ ### The reminder for each visit
+ The day before each plan visit you get **"Your visit is tomorrow"** with the arrival window (for example, between 9:00 AM and 11:00 AM), even if
+diff --git a/guardianes/fragmentos/frenar-por-seguridad.mjs b/guardianes/fragmentos/frenar-por-seguridad.mjs
+index e27e0089c..b20fbbcb5 100644
+--- a/guardianes/fragmentos/frenar-por-seguridad.mjs
++++ b/guardianes/fragmentos/frenar-por-seguridad.mjs
+@@ -89,7 +89,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
+   pide(fn(FN, "sinTerminar"), [
+     [/\$\{SIN_RECIBIR\} and \$\{FRENADO\}/, "cuenta lo que aún no se ha cancelado"], [/o\.cancel_reason = '\$\{RAZON\}' and not \(o\.details \? 'segAt'\)/, "cuenta lo cancelado sin terminar"], [/from plan_subscriptions s/, "cuenta los planes"], [/\$\{SEG_VIVAS\}/, "cuenta las inscripciones"], [/\$\{SIN_EMPEZAR\}/, "cuenta los eventos"],
+   ], FN);
+-  pide(fn(PL, "terminarPlanSeguridad"), [[/else \{ cerrado = true;.*alertar\("refund_stuck"/, "si la devolución de un plan ya no se puede pedir, el plan termina o lo mira el equipo"]], PL);
++  pide(fn(PL, "terminarPlanSeguridad"), [[/else \{ cerrados\.add\(v\.pid\); const listo = .{0,700}? if \(!listo\) .{0,60}alertar\("refund_stuck"/, "si la devolución de un plan ya no se puede pedir, el plan termina o lo mira el equipo"]], PL);
+   pide(fn(FN, "cerrarDinero"), [
+     [/await seDebe\(c, deudaDe\(id\)\); \}\); let L = await saldar\(llaveOp\(id\)\);/, "su dinero es una deuda (lib/devolucion-sola.ts), también en las de antes"],
+     [/p\.disputa \|\| p\.duda \|\| p\.falta <= 0 \|\| \(await pasoDevolucion\(p\.id, k\(p\.id\)\)\) !== "repite"\) continue;.*const q = await quedaDe\(c, p\.id\);.*q\.duda \|\| q\.queda <= 0 \? null : cob\.anotarDevolucionPago\(c, \{ paymentId: p\.id, centavos: q\.queda,.*idem: k\(p\.id\)/, "la rechazada se vuelve a pedir con la llave de su deuda y por lo que queda con el cobro tomado; en disputa, en duda o devuelta, no"],
+@@ -98,7 +98,7 @@ export function frenarPorSeguridad({ existsSync, falla, sinComent, codigo, ultim
+   if (!/const llaveOp = \(op: string\) => `seg-op-\$\{op\}`, llave = \(op: string, pid: string\) => `\$\{llaveOp\(op\)\}-p\$\{pid\}`/.test(tn)) falla(G, FN, 0, "una sola llave por cobro, la de su deuda");
+   if (/insert into refunds|update refunds|pasarela\./.test(tn)) falla(G, FN, 0, "las devoluciones van por anotarDevolucionPago, nunca a mano");
+   if (!/\["frenados", async \(\) => \(await import\("\.\/frenar-negocio"\)\)\.barrerFrenados\(\)\]/.test(una("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "el barrido sigue lo que falte de un negocio frenado");
+-  pide(fn(PL, "cancelarPlanSeguridad"), [[/b\.hidden_cause = 'seguridad' for update of s/, "el plan se cancela solo con el negocio frenado"], [/idem: idem!/, "la visita pagada vuelve con la llave de siempre"]], PL);
++  pide(fn(PL, "cancelarPlanSeguridad"), [[/b\.hidden_cause = 'seguridad' for update of s/, "el plan se cancela solo con el negocio frenado"], [/for \(const v of V\) if \(!v\.revisar\) \{\s*const a = await [^\n]*idem: llaveVisita\(\{ sub: subId, pid: v\.pid \}\)/, "la visita pagada vuelve con la llave de siempre"]], PL);
+   pide(ultimaFn("payout_holds_aplicar").replace(/\s+/g, " "), [[/silla or silla_congelada\(m\.id\) as p/, "la cuenta de una persona congelada sigue en pausa aunque el negocio no tenga causa"]], M);
+   pide(ultimaFn("negocio_se_fue").replace(/\s+/g, " "), [[/b\.status = 'hidden' and b\.hidden_cause = 'seguridad'/, "uno oculto por seguridad no cobra cuotas ni renovaciones"]], M);
+   if (!/MOTIVO_NEUTRO, x\.staff\]/.test(fn(FN, "frenarNegocio"))) falla(G, FN, 0, "la causa de la pausa guarda un texto neutro: la pantalla de Cobros lo enseña");
+diff --git a/guardianes/fragmentos/monto-que-vio.mjs b/guardianes/fragmentos/monto-que-vio.mjs
+index d51d10b00..1bf69c5b2 100644
+--- a/guardianes/fragmentos/monto-que-vio.mjs
++++ b/guardianes/fragmentos/monto-que-vio.mjs
+@@ -40,7 +40,7 @@ const CANCELA = new Set([
+ ]);
+ // S-117 · La clase entera: toda función de lib/ que deja algo cancelado por la persona (cancelled_by = 'user') está en CANCELA o aquí, con su razón. Una nueva sin clasificar falla.
+ const OTRO_CARGO = { "reservas.ts:rsvCliente": /const cargo = await cargoSiCancela\(c, o\.id\);\s+if \(cargo !== null && visto !== cargo\) return no\(/, // la garantía de la mesa: un monto fijo o nada
+-  "planes.ts:planCliente": /if \(que !== "cancelar"\) await barrerPlanes\(\{ numero \}\);[\s\S]*const cargo = await pierdeAlCancelar\(c, s\.id\);\s+const k = cargoVisto\(visto, cargo\);\s+if \(!k\.vale\) return[\s\S]*const sd = await visitaSinDar\(c, s\.id\);/, // la visita pagada que no se dio
++  "planes.ts:planCliente": /if \(que !== "cancelar"\) await barrerPlanes\(\{ numero \}\);[\s\S]*const cargo = await pierdeAlCancelar\(c, s\.id\);\s+const k = cargoVisto\(visto, cargo\);\s+if \(!k\.vale\) return[\s\S]*for \(const sd of await visitasSinDar\(c, s\.id\)\) \{/, // la visita pagada que no se dio
+ };
+ const SIN_CARGO = new Set([
+   "apartados.ts:apartadoCliente" /* solo retenido o en la caja: se suelta; un plan que ya empezó va por cancelarPlan (planEmpezado) */, "encargos.ts:cancelarEncargo" /* hasta que empieza la preparación, todo vuelve; después no se cancela */,
+@@ -93,8 +93,8 @@ export function montoQueVio({ falla, sinComent, archivos }) {
+   for (const x of [...SIN_CARGO, ...Object.keys(OTRO_CARGO)]) if (!canceladas.has(x)) falla(G, L + x.split(":")[0], 0, `${x}: está en la lista de las que cancelan y no la encuentro: cambió de nombre o se fue`);
+   for (const [f, t] of LLEGA) if (!sinComent(`apps/web/app/(app)/${f}`).includes(t)) falla(G, `apps/web/app/(app)/${f}`, 0, `lo que la hoja dijo que cuesta cancelar no llega al motor: falta «${t}»`);
+   // S-117 · Era gratis y al soltar la retención ya estaba cobrada: se devuelve.
+-  if (!sinComent(L + "viajes.ts").includes('if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());')) falla(G, L + "viajes.ts", 0, "viajeCliente: gratis y ya cobrado, la devolución se pide en ese momento");
+-  if (!sinComent(L + "noche-reservas.ts").includes('if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(')) falla(G, L + "noche-reservas.ts", 0, "nocheCliente: gratis y ya cobrado, la devolución se pide en ese momento");
++  if (!sinComent(L + "viajes.ts").includes('= cobra ? await cerrar(await leerP()) : { p: undefined as never, mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ??')) falla(G, L + "viajes.ts", 0, "viajeCliente: gratis y ya cobrado, la devolución se pide en ese momento");
++  if (!sinComent(L + "noche-reservas.ts").includes("const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;")) falla(G, L + "noche-reservas.ts", 0, "nocheCliente: gratis y ya cobrado, la devolución se pide en ese momento");
+   if (!sinComent(L + "layaway.ts").includes('const visto = por === "user" ? f.visto : v.siCancela.cargo;')) falla(G, L + "layaway.ts", 0, "cancelarPlan: si cancela la persona, el cargo se compara con el que vio");
+   if (!/if \(x\.plan && \(await \(await import\("\.\/layaway"\)\)\.planEmpezado\(c, x\.op\)\)\) return "plan" as const;\s+const u = await c\.query\(`update operations set status = 'cancelled'/.test(sinComent(L + "apartados.ts"))) falla(G, L + "apartados.ts", 0, "apartadoCliente: un plan que ya empezó o se pagó no se cancela como un apartado cualquiera");
+   if (!/async function pierdeAlCancelar\([\s\S]{0,900}v\.details \? 'repone'[\s\S]{0,400}await cobroDeVisita\(c, r\.id\)[\s\S]{0,250}pierde\.set\(d\.pid, d\.monto\)/.test(sinComent(L + "planes.ts"))) falla(G, L + "planes.ts", 0, "pierdeAlCancelar: la visita que repone a otra también está pagada y cuenta");
+diff --git a/guardianes/fragmentos/ninguna-salida-solo-avisa.mjs b/guardianes/fragmentos/ninguna-salida-solo-avisa.mjs
+index 9f7aed2e4..3e47af095 100644
+--- a/guardianes/fragmentos/ninguna-salida-solo-avisa.mjs
++++ b/guardianes/fragmentos/ninguna-salida-solo-avisa.mjs
+@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
+ export const NOMBRE = "ningunaSalidaSoloAvisa";
+ const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
+ // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
+-const TOPE = { mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3, "citas-salidas": 1 };
++const TOPE = { mercado: 7, apartados: 6, layaway: 1, encargos: 1, "encargo-no-entregado": 1, "noche-reservas": 3, "fiestas-reservas": 5, inscripciones: 3, viajes: 2, "citas-salidas": 1 };
+ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
+   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
+   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
+@@ -38,12 +38,25 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
+   const van = (...P) => { let k = -1; return P.every((x) => (k = re.indexOf(x, k + 1)) >= 0); };
+   if (!van("await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async")) mal(M, "«El mercado no puede» no escribe su deuda dentro de la transacción");
+   if (!van("despues = async", "await saldar(llaveSalida(numero))", 'avisar(numero, "merc_no"', "await dicho(llaveSalida(numero))")) mal(M, "«El mercado no puede» no dice y anota lo que pasó con el dinero");
++  // Seguridad · S-126 · El viaje y la noche: quien cancela sin costo, y «No me sirve». La deuda en la transacción (tras cancelar) y, después del commit, saldar, su aviso y dicho, en ese orden.
++  for (const [k, g, sinCosto, van] of [
++    ["viajes", "viajeCliente", "if (!cobra) await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", ["despues = async", "cobra ? await cerrar(await leerP()) :", "await saldar(llaveSalida(numero))", 'avisarCliente(numero, "viaje_cx"', "if (!cobra) await dicho(llaveSalida(numero));"]],
++    ["noche-reservas", "nocheCliente", "if (vuelve) await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", ["despues = async", "vuelve ? (await saldar(llaveSalida(numero)))", 'avisarCliente(numero, "noche_cx"', 'avisarNeg(numero, "biz_noche_cx"', "if (vuelve) await dicho(llaveSalida(numero));"]]]) {
++    const t = sinComent(`${L}${k}.ts`), i = t.indexOf(`export async function ${g}(`), cu = i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)), corte = cu.indexOf('if (que === "nogracias") {'), z1 = cu.slice(0, Math.max(0, corte)), z2 = corte < 0 ? "" : cu.slice(corte, cu.indexOf("return ", corte));
++    const orden = (z, P) => { let n = -1; return P.every((x) => (n = z.indexOf(x, n + 1)) >= 0); };
++    if (!orden(z1, ["update operations set status = 'cancelled', cancelled_by = 'user'", sinCosto, ...van])) mal(`${L}${k}.ts`, `${g}: cancelar sin costo escribe su deuda en la transacción, y después salda, avisa y lo anota`);
++    if (!orden(z2, ["cancel_reason = 'alt_no'", "await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async", "await saldar(llaveSalida(numero))", "await avisarSuDinero(llaveSalida(numero), L)", "await dicho(llaveSalida(numero))"])) mal(`${L}${k}.ts`, `${g}: «No me sirve» escribe su deuda en la transacción, y después salda, avisa y lo anota`);
++  }
++  if (!/const vuelve = !pierde && !lista;/.test(sinComent(`${L}noche-reservas.ts`))) mal(`${L}noche-reservas.ts`, "nocheCliente: todo lo que no se pierde vuelve");
++  pide(`${L}viajes-salidas.ts`, sinComent(`${L}viajes-salidas.ts`), "and not exists (select 1 from refund_dues d where d.operation_id = o.id)", "el reparador del viaje pediría otra devolución de lo que ya lleva su deuda");
++  for (const k of ["viajes", "noche-reservas"]) pide(`${L}${k}.ts`, sinComent(`${L}${k}.ts`), "soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);", "la pantalla diría que se liberó lo que en verdad se devolvió");
+   const d = sinComent(D);
++  pide(D, d, "if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return [p.dev > p.ref ?", "un cobro que ya cubre otra devolución se diría como «No se cobró nada»");
+   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
+   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
+   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
+   pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
+-  pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
++  pide(D, d, "Math.max(0, p.amt - p.dev - p.fuera - p.perd)", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
+   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
+   pide(D, d, "p.st === \"held\" || p.espera || p.duda), disp", "lo retenido o en camino deja la deuda abierta");
+   pide(D, d, 'if (!DE_SU_MOTOR.test(x.idem)) await decir(', "el barrido manda un segundo aviso de lo que ya avisa su propio motor");
+diff --git a/guardianes/fragmentos/parte-que-se-va.mjs b/guardianes/fragmentos/parte-que-se-va.mjs
+index d0c4b73cf..c3009449d 100644
+--- a/guardianes/fragmentos/parte-que-se-va.mjs
++++ b/guardianes/fragmentos/parte-que-se-va.mjs
+@@ -136,13 +136,27 @@ export function parteQueSeVa({ readFileSync, existsSync, falla, sinComent, ultim
+     || !/create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions \(business_id\) where status = 'paused' and pause_reason = 'negocio';/.test(m6)) no(pl, "TOCA_PLAN: el plan parado por el negocio toca cuando el negocio vuelve, y solo entonces");
+   if (!/const espera = p\.st === "active" && p\.next === d\.next && \(a\.enviada \|\| \(await puedeCobrarNuevo\(\{ negocio: a\.negocio, persona: a\.payer \}\)\)\.ok\);/.test(fn(pl, "terminarCobroPlan"))) no(pl, "terminarCobroPlan: un cobro que nunca se mandó no sale si falta una de las partes");
+   const vd = fn(pl, "visitaSinDar"), dc = fn(pl, "visitaDelCobro"), cx = fn(pl, "planCliente");
+-  if (!/s\.charges_ok > 0 and s\.next_visit_on < s\.next_charge_on and \(\$2::boolean or negocio_se_fue\(s\.business_id\)\)/.test(vd) || !/const r = p \? await visitaDelCobro\(c, p\.pid\) : null;\s*return r && \(r\.que === "sin_dar" \|\| r\.que === "duda"\) \? \{[^}]*revisar: r\.que === "duda" \} : null;/.test(vd))
++  if (!/s\.charges_ok > 0 and s\.next_visit_on < s\.next_charge_on and \(\$2::boolean or negocio_se_fue\(s\.business_id\)\)/.test(vd) || !/const r = p \? await visitaDelCobro\(c, p\.pid\) : null;\s*return r && \(r\.que === "sin_dar" \|\| r\.que === "duda"\) \? \{[^}]*revisar: r\.que === "duda", incierto: r\.incierto \} : null;/.test(vd))
+     no(pl, "visitaSinDar: solo con el negocio ido, y lo que diga visitaDelCobro: una visita pagada que no se dio (o en duda, que la revisa el equipo)");
+   if (!/bool_or\(v\.status = 'done'\) as hecha, bool_or\(v\.status = 'confirmed' and coalesce\(v\.status_detail, ''\) <> ''\) as en_curso, bool_or\(v\.scheduled_at <= now\(\) or v\.status = 'change_proposed'\) as duda/.test(dc) || !/d\.payment_id = p\.id and d\.status in \('needs_response', 'under_review', 'lost', 'accepted'\)/.test(dc)
+-    || !dc.includes('r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.disputa ? "disputa" : r.en_curso ? "en_curso" : r.duda ? "duda" : "sin_dar"') || !/p\.amount_cents - p\.refunded_cents as monto/.test(dc) || !/v\.dia >= p\.desde and v\.dia < coalesce\(sig\.dia, s\.cobro/.test(dc))
++    || !dc.includes('r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.disputa ? "disputa" : r.en_curso ? "en_curso" : r.duda ? "duda" : "sin_dar"') || !/cobro_queda\(p\.id\) as monto/.test(dc) || !/v\.dia >= p\.desde and v\.dia < coalesce\(sig\.dia, s\.cobro/.test(dc))
+     no(pl, "visitaDelCobro: hecha, en curso, en disputa o devuelta no vuelve sola; la visita es la del período de ESE cobro");
+-  if (!antes(cx, "const sd = await visitaSinDar(c, s.id);", "update plan_subscriptions set status = 'cancelled'") || !antes(cx, ".anotarDevolucionPago(c, { paymentId: sd.pid, centavos: sd.monto,", "update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = $1") || !cx.includes("const idem = llaveVisita({ sub: s.id, pid: sd.pid });") || !tp.includes("const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.pid}`;") || (tp.match(/plan-cx-/g) ?? []).length !== 1 || !cx.includes("dinero = await devolverVisita("))
++  if (!antes(cx, "for (const sd of await visitasSinDar(c, s.id)) {", "update plan_subscriptions set status = 'cancelled'") || !antes(cx, ".anotarDevolucionPago(c, { paymentId: sd.pid, centavos: sd.monto,", "update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = $1") || !cx.includes("const idem = llaveVisita({ sub: s.id, pid: sd.pid });") || !tp.includes("const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.pid}`;") || (tp.match(/plan-cx-/g) ?? []).length !== 1 || !cx.includes("dinero = await devolverVisitas("))
+     no(pl, "cancelar un plan con el negocio ido: la visita pagada que no se dio se devuelve, anotada en la misma transacción y antes de tocar las citas");
++  // Seguridad · S-127 (revisión)
++  { const X = fn(pl, "cobroDeVisita"), Y = fn(pl, "visitaDelCobro"), Z = fn(pl, "planCliente"), W = fn(pl, "cancelarPlanSeguridad");
++    if (!X.includes("where z.desde <= d.dia and d.dia < coalesce(s.cobro, 'infinity'::date)")) no(pl, "cobroDeVisita: una visita del próximo cobro no la pagó nadie todavía");
++    if (!Y.includes("cobro_queda(p.id) as monto, (cobro_en_duda(p.id) is not null or exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'pending')) as incierto")) no(pl, "visitaDelCobro: lo que falta de ese cobro, y si está claro");
++    if (!Z.includes("nueva: sv.dev ? null : await anotarVisita(c, sv, numero)")) no(pl, "planCliente: la alerta de lo que mira el equipo se anota en la transacción que cancela");
++    if (!W.includes("if (!a.ok) v.revisar = true;") || W.includes("throw new Error")) no(pl, "cancelarPlanSeguridad: un cobro que no se puede devolver ahora no frena a los demás"); }
++  // Seguridad · S-127 · También la visita que repone a otra. Una sola cuenta para cancelar, la hoja que lo dice antes, lo que se pierde y el freno por seguridad.
++  const vsd = fn(pl, "visitasSinDar"), vist = fn(pl, "planVista"), HP = "apps/web/app/(app)/plan/[num]/PlanEstado.tsx", hp = sinComent(HP);
++  if (!vsd.includes("await visitaSinDar(c, subId, previo)") || !vsd.includes("and ($2::boolean or negocio_se_fue(s.business_id)) order by v.id") || !vsd.includes("p && !M.has(p.pid) ? await visitaDelCobro(c, p.pid) : null") || !vsd.includes('if (!d || d.que === "disputa" || d.que === "devuelto") continue;') || !vsd.includes('revisar: d.que !== "sin_dar"')
++    || !/v\.details \? 'repone' and v\.status in \('confirmed', 'pending', 'change_proposed'\)/.test(/const REPUESTAS = `[\s\S]*?`;/.exec(tp)?.[0] ?? "")) no(pl, "visitasSinDar: el último cobro y el de cada visita repuesta, cada uno una vez, solo con el negocio ido; en disputa o devuelto no, y lo que no está claro lo mira el equipo");
++  if (!/negocio_se_fue\(business_id\) as v from plan_subscriptions where id = \$1::bigint`, \[subId\]\)\)\.rows\[0\]\?\.v\) return 0;/.test(fn(pl, "pierdeAlCancelar"))) no(pl, "pierdeAlCancelar: con el negocio ido no se pierde nada");
++  if (!vist.includes("await tx((c) => visitasSinDar(c, p.sub))") || !vist.includes("vuelve: suma(false), revisa: suma(true)") || !hp.includes("${dinero(p.vuelve)} a tu tarjeta") || !hp.includes("${dinero(p.vuelve)} to your card") || !hp.includes("${dinero(p.revisa)}")) no(HP, "la hoja de cancelar dice, en los dos idiomas, lo que se pide devolver y lo que mira el equipo, con la misma cuenta");
++  if (!fn(pl, "previoPlanesSeguridad").includes("of await visitasSinDar(c, s.id, true)) if (!v.revisar) n += v.monto;") || !antes(fn(pl, "cancelarPlanSeguridad"), "const V = await visitasSinDar(c, subId);", "update plan_subscriptions set status = 'cancelled'") || !fn(pl, "cancelarPlanSeguridad").includes("segCobros: V.map(") || !fn(pl, "terminarPlanSeguridad").includes("for (const v of x.cobros) if (!v.revisar && !cerrados.has(v.pid)")) no(pl, "el freno por seguridad cancela el plan con la misma cuenta: también la visita repuesta");
++  if (!tp.includes("(x.ultimo ? `plan-visita:${sub}` : `plan-visita:${sub}:${x.pid}`)") || !fn(pl, "visitaSinMarcar").includes("[[alertaVisita(x.sub, x), `plan-visita:${x.sub}:${x.pid}`], x.sub]")) no(pl, "la alerta del equipo es la de ese cobro: la de uno no tapa la de otro");
+   if (!antes(fn(pl, "planCliente"), "if (s.parado) {", "then 'active' else status end")) no(pl, "cambiar la tarjeta no reanuda un plan parado porque una de las partes se fue");
+   if (!/s\.charges_ok = 0 or \(v\.scheduled_at at time zone ci\.timezone\)::date >= s\.next_charge_on/.test(fn(pl, "planFrenado"))) no(pl, "planFrenado: quita solo las visitas que nadie pagó");
+   if (!antes(fn(`${L}/rentas.ts`, "rentaNegocio"), "if (await noRecogida(x)) return", ".anotarCobro(") || !/select negocio_se_fue\(\$1::text\) as v/.test(fn(`${L}/rentas.ts`, "noRecogida"))) no(`${L}/rentas.ts`, "una renta que nadie recogió de un negocio que se fue se cancela antes de cobrar");
+diff --git a/guardianes/run.mjs b/guardianes/run.mjs
+index ec71c976c..f9fa2ae61 100755
+--- a/guardianes/run.mjs
++++ b/guardianes/run.mjs
+@@ -2121,7 +2121,7 @@ const guardianes = {
+       if (/cobrarOperacion\(/.test(cuerpo) && !/set status = 'confirmed'/.test(cuerpo)) falla("depositoNoche", L, 0, `«${m[1]}» cobra el depósito sin confirmar la mesa`);
+     }
+     // 25 nov (9v, cuarta tanda) · Cancelar (el cliente o el local) va por devolverAlCancelar (cobros.ts), que suelta lo retenido y dice si se soltó.
+-    if (!/if \(o\.pay === "held"\) await liberarOperacion/.test(t) && !/= pierde \? null : await devolverAlCancelar\(o, /.test(sinComent(L))) falla("depositoNoche", L, 0, "cancelar libera lo retenido");
++    if (!/if \(o\.pay === "held"\) await liberarOperacion/.test(t) && !/const vuelve = !pierde && !lista;\s*if \(vuelve\) await seDebe\(c, \{ opId: o\.id, idem: llaveSalida\(numero\)[\s\S]*?const d = vuelve \? \(await saldar\(llaveSalida\(numero\)\)\)\[0\] \?\? null : null;/.test(sinComent(L))) falla("depositoNoche", L, 0, "cancelar libera lo retenido");
+     if (!/aTiempo = lista \|\| !conf \|\| o\.nowN < Number\(o\.det\.cut \?\? 360\)/.test(t)) falla("depositoNoche", L, 0, "el corte para cancelar se mide con la hora real de esa noche (det.cut)");
+   },
+   /* 25 nov (revisión de Fable de ae089df) · El depósito o la matrícula que la regla deja al negocio se pierde también si ya hubo una devolución
+@@ -29986,7 +29986,7 @@ const guardianes = {
+       const mig = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n");
+       for (const k of ["biz_noche_cx", "biz_fiesta_cx", "biz_insc_cx", "biz_noche_alt_no", "biz_fiesta_alt_no", "viaje_no", "viaje_exp", "merc_no", "merc_exp", "apt_no", "biz_cita_cx", "ord_no"])
+         if (!new RegExp(`update notif_templates set body = '\\{"es":"[^']*\\{dinero\\}[^']*","en":"[^']*\\{dinero\\}[^']*"\\}'::jsonb[^\\n]*\\n\\s*where key = '${k}'\\n`).test(mig)) falla(G, "packages/db/migrations", 0, `la plantilla «${k}» no usa {dinero} (lo que pasó con la retención o la devolución) en español e inglés: seguiría diciendo lo decidido`);
+-      const MANDA = { "apps/web/lib/noche-reservas.ts": [["biz_noche_cx", "dineroAlNegocio(d"], ["biz_noche_alt_no", "soltadaO(s, "]], "apps/web/lib/fiestas-reservas.ts": [["biz_fiesta_cx", "dineroAlNegocio(d"], ["biz_fiesta_alt_no", "soltadaO(s, "]],
++      const MANDA = { "apps/web/lib/noche-reservas.ts": [["biz_noche_cx", "dineroAlNegocio(d"], ["biz_noche_alt_no", "dineroNegocio(L)"]], "apps/web/lib/fiestas-reservas.ts": [["biz_fiesta_cx", "dineroAlNegocio(d"], ["biz_fiesta_alt_no", "soltadaO(s, "]],
+         "apps/web/lib/inscripciones.ts": [["biz_insc_cx", "dineroAlNegocio(d"]], "apps/web/lib/viajes.ts": [["viaje_no", "dineroSoltado(s)"], ["viaje_exp", "dineroSoltado(s)"]], "apps/web/lib/mercado.ts": [["merc_no", "dineroCliente(L)"], ["merc_exp", "dineroMerc(s)"]],
+         "apps/web/lib/apartados.ts": [["apt_no", "soltadaO(s, "]], "apps/web/lib/citas-flujo.ts": [["biz_cita_cx", "dineroAlNegocio(d"]] };
+       let mandados = 0;
+diff --git a/pruebas/alreves/alrevesDevueltoSoloSiSalio.cjs b/pruebas/alreves/alrevesDevueltoSoloSiSalio.cjs
+index bc6f05231..a35c636f3 100644
+--- a/pruebas/alreves/alrevesDevueltoSoloSiSalio.cjs
++++ b/pruebas/alreves/alrevesDevueltoSoloSiSalio.cjs
+@@ -75,7 +75,7 @@ const casos = [
+   // El viaje vuelve a llenar {dev} con lo decidido.
+   ['viaje_cx con lo decidido', 'apps/web/lib/viajes.ts', 'await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, ', 'await avisarCliente(numero, "viaje_cx", { dev: " Te devolvemos todo.", x: dineroAlCancelarCliente(d, '],
+   // La noche vuelve a devolver con devolverPago tirando el resultado.
+-  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
++  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
+   // El restaurante cancela el evento privado y el aviso vuelve a «Te devolvemos el depósito completo».
+   ['evento privado del restaurante sin {dinero}', 'apps/web/lib/evento-privado.ts', '"evp_cancelado_negocio", { motivo: mot, dinero: dineroAlCancelar(d) }', '"evp_cancelado_negocio", { motivo: mot }'],
+   // La plantilla de la fiesta vuelve a {dev}.
+diff --git a/pruebas/alreves/alrevesFrenarPorSeguridad.cjs b/pruebas/alreves/alrevesFrenarPorSeguridad.cjs
+index 1b86d04bb..c7af7aaa2 100644
+--- a/pruebas/alreves/alrevesFrenarPorSeguridad.cjs
++++ b/pruebas/alreves/alrevesFrenarPorSeguridad.cjs
+@@ -39,7 +39,7 @@ const casos = [
+   [FR, 'if (faltan) return { err: E2(`Todavía', 'if (false) return', 'se suelta con devoluciones por salir'],
+   [FR, "const faltan = await FN.sinTerminar(c, negocio);", "const faltan = await FN.sinTerminar(db(), negocio);", 'lo que falta se cuenta fuera de la transacción que suelta'],
+   [FN, "and ${SIN_RECIBIR} and ${FRENADO})\n", "and false)\n", 'se suelta antes de cancelar lo pendiente'],
+-  [PL, 'cerrado = true;', '', 'el plan de una visita ya devuelta a mano no termina nunca'],
++  [PL, 'cerrados.add(v.pid);', '', 'el plan de una visita ya devuelta a mano no termina nunca'],
+   ['apps/web/lib/ayuda-estafa.ts', 'if (h.kind === "item") await (await import("./visitas-inm")).cerrarAnuncio(c, h.business_id, h.ref);', '', 'reanudar toma el anuncio antes que el negocio'],
+   ['apps/web/lib/ayuda-estafa.ts', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref });', '  const queda = await quitarRevision(c, helpId, { ...h, kind: h.kind, ref: h.ref }); if (queda) return null;', 'levantar una revisión sin rastro'],
+   [CO, 'if (frenado) await', 'if (false) await', 'desde Colas no se cancela'],
+diff --git a/pruebas/alreves/alrevesMontoQueVio.cjs b/pruebas/alreves/alrevesMontoQueVio.cjs
+index f8fa14074..8e096f7fb 100644
+--- a/pruebas/alreves/alrevesMontoQueVio.cjs
++++ b/pruebas/alreves/alrevesMontoQueVio.cjs
+@@ -37,9 +37,9 @@ const casos = [
+   [L + 'evento-privado.ts', 'if (d.e === "cobrada") {\n      const otra', 'if (false) {\n      const otra', 'se pide en ese momento'],
+   // S-117
+   [L + 'viajes.ts', 'const v = cargoVisto(visto, cargo);', 'const v = cargoVisto(cargo, cargo);', 'viajeCliente: cancela sin comparar'],
+-  [L + 'viajes.ts', 'if (!cobra && x.d.e === "cobrada") x = await cerrar(await leerP());', '', 'viajeCliente: gratis y ya cobrado'],
++  [L + 'viajes.ts', 'mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 }', 'mitad: 0, d: { e: "nada", monto: 0 }', 'viajeCliente: gratis y ya cobrado'],
+   [L + 'noche-reservas.ts', 'if (!k.vale) { dice = { cargo: k.cargo }; return no(k.msg.es, k.msg.en); }', '', 'nocheCliente: cancela sin comparar'],
+-  [L + 'noche-reservas.ts', 'if (!pierde && d?.e === "cobrada") Object.assign(d, await devolverLoCobrado(', 'if (false) Object.assign(d as never, await devolverLoCobrado(', 'nocheCliente: gratis y ya cobrado'],
++  [L + 'noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'const d = null as import("./devolucion-cancelar").DevCancelar | null;', 'nocheCliente: gratis y ya cobrado'],
+   [L + 'layaway.ts', 'const k = cargoVisto(visto, v.siCancela.cargo);', 'const k = cargoVisto(0, 0);', 'cancelarPlan: cancela sin comparar'],
+   [L + 'layaway.ts', 'const visto = por === "user" ? f.visto : v.siCancela.cargo;', 'const visto = v.siCancela.cargo;', 'el cargo se compara con el que vio'],
+   [L + 'reservas.ts', 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'rsvCliente: dejó de comparar'],
+diff --git a/pruebas/alreves/alrevesNingunaSalidaSoloAvisa.cjs b/pruebas/alreves/alrevesNingunaSalidaSoloAvisa.cjs
+index 853eb6c83..2d978e097 100644
+--- a/pruebas/alreves/alrevesNingunaSalidaSoloAvisa.cjs
++++ b/pruebas/alreves/alrevesNingunaSalidaSoloAvisa.cjs
+@@ -19,6 +19,17 @@ const casos = [
+   [L + 'mercado.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede', 'void ({ opId: o.id, idem: llaveSalida(numero), motivo: { es: "El mercado no puede', '«El mercado no puede» no escribe su deuda'],
+   [L + 'mercado.ts', 'const L = await saldar(llaveSalida(numero)), n = dineroNegocio(L)', 'const L = [await soltarRetencion(o.id, SWEEP)] as DevCancelar[], n = dineroNegocio(L)', 'suelta la retención por su cuenta'],
+   [L + 'mercado.ts', 'await dicho(llaveSalida(numero));\n        };', 'void 0;\n        };', '«El mercado no puede» no dice y anota'],
++  // S-126 · El viaje y la noche.
++  [L + 'viajes.ts', 'vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'vistaSoltada(L[0]);', 'se liberó lo que en verdad se devolvió'],
++  [L + 'noche-reservas.ts', 'vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'vistaSoltada(L[0]);', 'se liberó lo que en verdad se devolvió'],
++  [D, 'if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return', 'if (false) return', 'se diría como «No se cobró nada»'],
++  [L + 'viajes.ts', 'if (!cobra) await seDebe(c, {', 'if (!cobra) void ({', 'viajeCliente: cancelar sin costo'],
++  [L + 'viajes.ts', 'if (!cobra) await dicho(llaveSalida(numero));', '', 'viajeCliente: cancelar sin costo'],
++  [L + 'viajes.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió', 'void ({ opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió', 'viajeCliente: «No me sirve»'],
++  [L + 'noche-reservas.ts', 'if (vuelve) await seDebe(c, {', 'if (vuelve) void ({', 'nocheCliente: cancelar sin costo'],
++  [L + 'noche-reservas.ts', 'const vuelve = !pierde && !lista;', 'const vuelve = !pierde && !lista && o.pay === "captured";', 'todo lo que no se pierde vuelve'],
++  [L + 'noche-reservas.ts', 'const cli = await avisarSuDinero(llaveSalida(numero), L);', 'const cli = true;', 'nocheCliente: «No me sirve»'],
++  [L + 'viajes-salidas.ts', '      and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n', '', 'el reparador del viaje'],
+   [D, 'idem: `${d.idem}-p${p.id}`', 'idem: d.idem', 'su propia llave'],
+   [D, 'limit 1`, [p.id, d.op])).rowCount) throw new Disputada();', 'limit 1`, [p.id, d.op])).rowCount) return;', 'con el candado del cobro'],
+   [D, 'p.disp || p.espera || p.mia || p.duda) continue', 'p.disp || p.mia || p.duda) continue', 'no se pide otra'],
+diff --git a/pruebas/alreves/alrevesParteQueSeVa.cjs b/pruebas/alreves/alrevesParteQueSeVa.cjs
+index 95afcf5d3..8fdf2d7f7 100644
+--- a/pruebas/alreves/alrevesParteQueSeVa.cjs
++++ b/pruebas/alreves/alrevesParteQueSeVa.cjs
+@@ -81,8 +81,24 @@ const casos = [
+   // Cancelar el plan del Hogar: con el negocio vivo, una visita ya hecha, otra llave, después de las citas; el aviso de las cuotas con lo que tocaba.
+   [G, L + 'planes.ts', 's.next_visit_on < s.next_charge_on and ($2::boolean or negocio_se_fue(s.business_id)))', 's.next_visit_on < s.next_charge_on)'],
+   [G, L + 'planes.ts', 'return r && (r.que === "sin_dar" || r.que === "duda") ?', 'return r ?'],
++  // S-127 · La visita repuesta: con el negocio vivo, dos veces el mismo cobro, en disputa, lo dudoso solo, lo que se pierde, la hoja, el freno por seguridad y la alerta de otro cobro.
++  [G, L + 'planes.ts', 'and ($2::boolean or negocio_se_fue(s.business_id)) order by v.id', 'and ($2::boolean or true) order by v.id'],
++  [G, L + 'planes.ts', 'p && !M.has(p.pid) ? await', 'p ? await'],
++  [G, L + 'planes.ts', 'if (!d || d.que === "disputa" || d.que === "devuelto") continue;', 'if (!d) continue;'],
++  [G, L + 'planes.ts', 'revisar: d.que !== "sin_dar" || d.incierto, ultimo', 'revisar: false, ultimo'],
++  [G, L + 'planes.ts', "where z.desde <= d.dia and d.dia < coalesce(s.cobro, 'infinity'::date) order by", 'where z.desde <= d.dia order by'],
++  [G, L + 'planes.ts', 'cobro_queda(p.id) as monto, (cobro_en_duda(p.id) is not null or', 'cobro_queda(p.id) as monto, (false or'],
++  [G, L + 'planes.ts', 'nueva: sv.dev ? null : await anotarVisita(c, sv, numero)', 'nueva: null'],
++  [G, L + 'planes.ts', 'if (!a.ok) v.revisar = true;', 'if (!a.ok) throw new Error(a.msg.es);'],
++  [G, L + 'planes.ts', "v.details ? 'repone' and v.status in ('confirmed', 'pending', 'change_proposed')", "v.status in ('confirmed', 'pending', 'change_proposed')"],
++  [G, L + 'planes.ts', '[subId])).rows[0]?.v) return 0;', '[subId])).rows[0]?.v) void 0;'],
++  [G, L + 'planes.ts', 'vuelve: suma(false), revisa: suma(true)', 'vuelve: 0, revisa: 0'],
++  [G, 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx', 'we request a refund of ${dinero(p.vuelve)} to your card.', 'nothing changes.'],
++  [G, L + 'planes.ts', 'for (const v of await visitasSinDar(c, s.id, true)) if (!v.revisar) n += v.monto;', 'const v = await visitaSinDar(c, s.id, true); if (v && !v.revisar) n += v.monto;'],
++  [G, L + 'planes.ts', 'const V = await visitasSinDar(c, subId);', 'const V = [] as SinDar[];'],
++  [G, L + 'planes.ts', '[[alertaVisita(x.sub, x), `plan-visita:${x.sub}:${x.pid}`], x.sub]', '[[`plan-visita:${x.sub}`], x.sub]'],
+   [G, L + 'planes.ts', 'const idem = llaveVisita({ sub: s.id, pid: sd.pid });', 'const idem = `visita-${Date.now()}`;'],
+-  [G, L + 'planes.ts', 'const sd = await visitaSinDar(c, s.id);', 'const sd = null as Awaited<ReturnType<typeof visitaSinDar>>;'],
++  [G, L + 'planes.ts', 'for (const sd of await visitasSinDar(c, s.id)) {', 'for (const sd of [] as SinDar[]) {'],
+   [G, LA, 'es: `Te devuelven ${money(dev.devuelto)}', 'es: `Te devuelven ${money(dev.objetivo)}'],
+   // Un barrido que pregunta por cada plan.
+   [G, L + 'planes.ts', 'select business_id from parados where not negocio_se_fue(business_id)', 'select business_id from parados'],
+diff --git a/pruebas/e2e/din9z.cjs b/pruebas/e2e/din9z.cjs
+index 6a6421cd5..7381fce40 100644
+--- a/pruebas/e2e/din9z.cjs
++++ b/pruebas/e2e/din9z.cjs
+@@ -298,16 +298,16 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
+     const b = await chromium.launch();
+     try {
+       const ctx = async (en, movil) => { const c = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } : { viewport: { width: 1360, height: 900 } }); if (en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); return c; };
+-      // a) «No me sirve» de la noche, ES y EN.
+-      for (const [en, boton, nota] of [[false, 'No me sirve', "Listo. La retención no se pudo soltar: ya se habían cobrado $40 en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo."],
+-        [true, 'Doesn’t work', "Done. The hold could not be released: $40 had already been charged to your card. The To'Latino team already has the alert to review it with you."]]) {
++      // a) «No me sirve» de la noche, ES y EN. Seguridad · S-126: lo ya cobrado vuelve solo, y la pantalla lo dice.
++      for (const [en, boton, nota] of [[false, 'No me sirve', 'Listo. Te devolvimos $40 a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.'],
++        [true, 'Doesn’t work', 'Done. We refunded $40 to your card; your bank shows it in 3–5 business days.']]) {
+         const M = mesa(en ? 'No me sirve EN' : 'No me sirve', 'change_proposed');
+         const pg = await (await ctx(en, true)).newPage();
+         await entrarComo(pg, M.tel); await pg.goto(B + `/noche/${M.num}`);
+         await pg.getByRole('button', { name: boton }).first().click();
+         await pg.getByText(nota).first().waitFor({ timeout: 20000 });
+         const t = await texto(pg);
+-        ok(!/se liberó tu depósito|your deposit was released|todavía no se soltó|has not come off/i.test(t) && pagoN(M.num) === 'captured|4000', `${M.num} «${boton}» (${en ? 'EN' : 'ES'}): «${nota}»; el libro la dice cobrada (${pagoN(M.num)})`);
++        ok(!/se liberó tu depósito|your deposit was released|todavía no se soltó|has not come off/i.test(t) && pagoN(M.num) === 'refunded|4000', `${M.num} «${boton}» (${en ? 'EN' : 'ES'}): «${nota}»; el libro la dice devuelta (${pagoN(M.num)})`);
+         await pg.screenshot({ path: `${ENT.S}/cap/d9z-noche-nomesirve-cobrada-${en ? 'en' : 'es'}-m.png` });
+         await pg.context().close();
+       }
+diff --git a/pruebas/e2e/plan-visita-repuesta.cjs b/pruebas/e2e/plan-visita-repuesta.cjs
+new file mode 100644
+index 000000000..1976d5e58
+--- /dev/null
++++ b/pruebas/e2e/plan-visita-repuesta.cjs
+@@ -0,0 +1,93 @@
++// Seguridad · S-127 (24 dic) · Cancelar un plan del Hogar con el negocio ido: vuelve lo pagado de cada visita que no se dio, también la que repone a otra, una sola vez. La hoja lo dice antes con la misma cuenta
++//   (es · teléfono, en · computadora). Lo que no está claro lo mira el equipo; en disputa, el banco. Con el negocio vivo nada cambia. El freno por seguridad, igual.
++// Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/plan-visita-repuesta.cjs (con el servidor de pruebas/servir/servir.sh)
++const ENT = require('../lib/entorno.cjs');
++const { chromium } = require('playwright');
++const { entrarComo, telLibre, sql, tarjeta, negocioSinDueno } = require('../lib/negocio-nuevo.cjs'), { cargarApp } = require('../lib/ts-servidor.cjs');
++const B = ENT.B, OUT = ENT.OUT;
++let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
++const espera = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await f()) return true; } catch { /* sigue */ } await new Promise((r) => setTimeout(r, 200)); } return false; };
++const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' '), num = (l) => `${l}-${9e7 + Math.floor(Math.random() * 9e6)}`, uno = (q) => sql(q).split('\n')[0], DIA = "(now() at time zone 'America/New_York')::date";
++(async () => {
++  const DB = cargarApp('apps/web/lib/db.ts'), PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DB }), P = PAS.pasarela, L = (f) => cargarApp(`apps/web/lib/${f}.ts`, { 'apps/web/lib/db.ts': DB, 'apps/web/lib/pagos/pasarela.ts': PAS });
++  const PL = L('planes'), CO = L('cobros'), dev0 = P.devolver.bind(P), br = await chromium.launch(), err = [];
++  try {
++    for (const lang of ['es', 'en']) {
++      const es = lang === 'es', T = (a, b) => (es ? a : b), tel = telLibre();
++      const c = await br.newContext(es ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
++      await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => err.push(e.message)); await entrarComo(p, tel, { nombre: 'Yari', apellido: 'Prueba' });
++      const U = uno(`select id from users where phone = '+1${tel}'`), pm = tarjeta(tel); sql(`update users set lang = '${lang}' where id = '${U}'`);
++      // Un negocio por plan: se va sin tocar a los demás.
++      const plan = ({ proxima = 40, cobro = 33 } = {}) => { const x = { num: num('PL'), pagos: [] }; x.b = negocioSinDueno('la-terraza-night', 'Hogar').id;
++        sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${x.b}', 'acct_sim_${x.b}', 'enabled', true, true, true) on conflict do nothing`);
++        x.svc = uno(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ('${x.b}', 'svc', '{"es":"Plan casa","en":"Home plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id`);
++        x.id = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, subtotal_cents, total_cents, pay_mode, client_key, details, confirmed_at) values ('${x.num}', 'plan', 'hzl', '${x.b}', '${U}', 'confirmed', 14900, 14900, 'app', gen_random_uuid(), '{"svc":{"es":"Plan casa","en":"Home plan"},"casa":{"dir":"100 W Broad St","tenure":"dueno"}}'::jsonb, now()) returning id`);
++        x.sub = uno(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, charges_ok, status)
++          values (${x.id}, '${x.b}', '${U}', 'hzl', ${x.svc}, 14900, 1, 2, 540, 1, ${DIA} - 40, ${DIA} + ${proxima}, ${DIA} + ${cobro}, '${pm}', 0, 'active') returning id`); return x; };
++      // El cobro de un mes, hace `dias` días.
++      const mes = (x, dias) => { const seq = x.pagos.length + 1, pi = `pi_sim_pvr-${x.id}-${seq}`;
++        sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method) values ('${pi}', 14900, 0, 'acct_sim_${x.b}', 'succeeded', 14900, '${pm}', 'manual')`);
++        const id = uno(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated)
++          values (${x.id}, '${U}', '${x.b}', 'hzl', 'plan', ${seq}, 'card', '${pi}', 14900, 14900, 0, 'captured', 'visa', '4242', now(), now() - interval '${dias} days', true) returning id`);
++        sql(`update plan_subscriptions set charges_ok = ${seq} where id = ${x.sub}`); x.pagos.push(id); return id; };
++      const cita = (x, dia, st, repone, det = null) => { const c4 = num('C'); sql(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, duration_min, subtotal_cents, total_cents, pay_mode, client_key, details, confirmed_at)
++          values ('${c4}', 'appointment', 'hzl', '${x.b}', '${U}', '${st}', ${det ? `'${det}'` : 'null'}, (${DIA} + ${dia} + time '10:00') at time zone 'America/New_York', 120, 0, 0, 'none', gen_random_uuid(), '${JSON.stringify({ rubro: 'hogar', plan: x.num, svcId: x.svc, svc: { es: 'Plan casa', en: 'Home plan' }, ...(repone ? { repone } : {}) })}'::jsonb, now())`); return c4; };
++      const seVa = (x) => sql(`update businesses set status = 'suspended' where id = '${x.b}'`), est = (x) => uno(`select status from operations where id = ${x.id}`), estN = (c4) => uno(`select status from operations where number = '${c4}'`);
++      const dev = (x) => sql(`select string_agg(p.refunded_cents || ':' || (select count(*) from refunds r where r.payment_id = p.id), ',' order by p.seq) from payments p where p.operation_id = ${x.id}`), alertas = (x) => sql(`select coalesce(string_agg(subject_id, ',' order by subject_id), '') from money_alerts where kind = 'refund_stuck' and business_id = '${x.b}'`);
++      const cancela = (x, v = 0) => PL.planCliente(U, x.num, 'cancelar', undefined, v), vista = async (x) => { const v = await PL.planVista(U, x.num); return `${v.pierde}|${v.vuelve}|${v.revisa}`; }, aviso = (x) => sql(`select body from notifications where user_id = '${U}' and ref_id = '${x.num}' and tpl in ('plan_cancelado', 'plan_cancelado_dev', 'seg_cx') order by id desc limit 1`);
++
++      console.log(`${lang} · 1 · La hoja y la visita repuesta`);
++      const A = plan(); mes(A, 10); const A1 = cita(A, 3, 'confirmed', cita(A, -5, 'cancelled'));
++      ok(await vista(A) === '14900|0|0', 'con el negocio dando servicio: cancelar la pierde, como siempre'); seVa(A);
++      await p.goto(`${B}/plan/${A.num}`); await p.getByRole('button', { name: T('Cancelar el plan', 'Cancel the plan'), exact: true }).first().click();
++      ok(await espera(async () => (await texto(p)).includes(T('al cancelar pedimos la devolución de $149 a tu tarjeta', 'when you cancel, we request a refund of $149 to your card'))) && !/no se devuelven|not refunded/.test(await texto(p)), 'la hoja dice lo que vuelve'); await p.screenshot({ path: `${OUT}s127-hoja-${lang}.png` });
++      await p.getByRole('button', { name: T('Sí, cancelar', 'Yes, cancel'), exact: true }).click();
++      ok(await espera(() => est(A) === 'cancelled') && await espera(() => dev(A) === '14900:1') && estN(A1) === 'cancelled', 'al cancelar vuelve entero, una vez, y la visita se quita');
++      ok(await espera(async () => (await texto(p)).includes(T('Te devolvimos $149', 'We refunded $149'))) && /\$149/.test(aviso(A)), 'la pantalla y el aviso dicen lo que volvió'); await p.screenshot({ path: `${OUT}s127-listo-${lang}.png` });
++      ok(!(await cancela(A)).ok && dev(A) === '14900:1' && await vista(A) === '0|0|0', 'otra vez: nada más');
++
++      console.log(`${lang} · 2 · Varios cobros`);
++      const dos = () => { const x = plan({ proxima: 5 }); mes(x, 35); x.c1 = cita(x, 3, 'confirmed', cita(x, -25, 'cancelled')); mes(x, 1); x.c2 = cita(x, 5, 'confirmed'); return x; };
++      const D = dos(); ok(await vista(D) === '29800|0|0', 'la repuesta es del mes pasado y la próxima de este: dos cobros'); seVa(D); ok(await vista(D) === '0|29800|0', 'con el negocio ido, vuelven los dos');
++      const R2 = await Promise.all([cancela(D), cancela(D), cancela(D)]); ok(R2.filter((r) => r.ok).length === 1 && dev(D) === '14900:1,14900:1' && estN(D.c1) === 'cancelled' && estN(D.c2) === 'cancelled', 'tres toques a la vez: una devolución de cada cobro');
++      const bien = R2.find((r) => r.ok); ok(/\$298/.test(bien.dinero.es) && /\$298/.test(bien.dinero.en) && alertas(D) === '', `se dice junto: «${bien.dinero[lang]}»`);
++      const E = plan({ proxima: 5 }); mes(E, 10); cita(E, 5, 'confirmed', cita(E, -5, 'cancelled')); seVa(E); ok(await vista(E) === '0|14900|0' && (await cancela(E)).ok && dev(E) === '14900:1', 'la próxima y la repuesta son del mismo cobro: vuelve una vez');
++      const G = dos(); seVa(G); sql(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) values ('dp_pvr_${G.id}', ${G.pagos[0]}, ${G.id}, '${G.b}', 'hzl', 14900, 'needs_response', true)`);
++      ok(await vista(G) === '0|14900|0' && (await cancela(G)).ok && dev(G) === '0:0,14900:1', 'uno en disputa: lo decide el banco; el otro vuelve');
++      const V = dos(); const rv = await cancela(V, 0); ok(!rv.ok && rv.cargo === 29800 && (await cancela(V, 29800)).ok && dev(V) === '0:0,0:0', 'con el negocio dando servicio: se dice lo que se pierde y no vuelve');
++
++      console.log(`${lang} · 3 · Lo que no está claro`);
++      const F = plan({ proxima: 5 }); mes(F, 35); const F1 = cita(F, -2, 'confirmed', cita(F, -25, 'cancelled')); mes(F, 1); cita(F, 5, 'confirmed'); seVa(F);
++      ok(await vista(F) === '0|14900|14900', 'la repuesta ya pasó y nadie la marcó: esa la mira el equipo');
++      if (es) { await p.goto(`${B}/plan/${F.num}`); await p.getByRole('button', { name: 'Cancelar el plan', exact: true }).first().click(); ok(await espera(async () => /pedimos la devolución de \$149 a tu tarjeta\. El equipo de To'Latino revisa si te toca una devolución de \$149/.test(await texto(p))), 'la hoja dice las dos cosas'); await p.screenshot({ path: `${OUT}s127-revisa-${lang}.png` }); }
++      const rf = await cancela(F); ok(rf.ok && dev(F) === '0:0,14900:1' && alertas(F) === `plan-visita:${F.sub}:${F.pagos[0]}` && /\$149/.test(rf.dinero.es) && /revisa/.test(rf.dinero.es) && /reviewing/.test(rf.dinero.en), `vuelve la clara y la otra tiene su alerta: «${rf.dinero[lang]}»`);
++      sql(`update operations set details = details || jsonb_build_object('sinMarcar', now() - interval '30 days') where number = '${F1}'`); const idF = uno(`select id from operations where number = '${F1}'`); const m = await PL.visitaSinMarcar(idF);
++      ok(m === 'nada' && dev(F) === '0:0,14900:1', 'y el barrido no la decide por su cuenta: ya la tiene el equipo');
++      const H = plan(); mes(H, 10); cita(H, -6, 'done'); cita(H, 3, 'confirmed', cita(H, -5, 'cancelled')); seVa(H); ok(await vista(H) === '0|0|14900' && (await cancela(H)).ok && dev(H) === '0:0' && alertas(H) === `plan-visita:${H.sub}`, 'de ese cobro ya se dio una visita: lo mira el equipo');
++
++      for (const [que, dada] of [['y la de este mes ya se dio', true], ['y este mes no hubo visita', false]]) { const N = plan(); mes(N, 10); if (dada) cita(N, -6, 'done'); const N1 = cita(N, 42, 'confirmed', cita(N, 35, 'cancelled'));
++        ok(await vista(N) === '0|0|0', `la que repone a una del mes que viene, sin pagar todavía (${que}): no se pierde nada`); seVa(N); ok(await vista(N) === '0|0|0' && (await cancela(N)).ok && dev(N) === '0:0' && alertas(N) === '' && estN(N1) === 'cancelled', '… y con el negocio ido no se devuelve ni se manda al equipo otro cobro'); }
++      const I = dos(); seVa(I); sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${I.pagos[0]}, 5000, 'x', 'policy', 'pending', 'pvr-${I.id}')`);
++      ok(await vista(I) === '0|14900|9900' && (await cancela(I)).ok && sql(`select string_agg(amount_cents::text, ',' order by refunds.id) from refunds where payment_id = ${I.pagos[0]}`) === '5000' && alertas(I) === `plan-visita:${I.sub}:${I.pagos[0]}`, 'con una parte ya en camino: la hoja cuenta solo lo que falta y eso lo mira el equipo; el otro vuelve');
++
++      console.log(`${lang} · 4 · La pasarela no contesta, y el freno por seguridad`);
++      const K = dos(); seVa(K); P.devolver = async () => ({ ok: false, codigo: 'red' }); const rk = await cancela(K); P.devolver = dev0;
++      ok(rk.ok && est(K) === 'cancelled' && dev(K) === '0:1,0:1' && /\$298.*va en camino/.test(rk.dinero.es), `quedan pedidas y se dice: «${rk.dinero[lang]}»`);
++      for (const id of sql(`select r.id from refunds r join payments q on q.id = r.payment_id where q.operation_id = ${K.id}`).split('\n')) await Promise.all([CO.ejecutarDevolucionPago(id, { barrido: true }), CO.ejecutarDevolucionPago(id, { barrido: true })]);
++      ok(dev(K) === '14900:1,14900:1', 'contesta: vuelven las dos, una vez');
++      const frena = (x) => sql(`update businesses set status = 'hidden', hidden_cause = 'seguridad' where id = '${x.b}'`);
++      const Z = dos(); ok(await PL.previoPlanesSeguridad(Z.b) === 29800, 'el equipo ve antes cuánto vuelve: los dos cobros'); frena(Z);
++      ok(await PL.cancelarPlanSeguridad(Z.sub) && !(await PL.cancelarPlanSeguridad(Z.sub)) && dev(Z) === '14900:1,14900:1' && est(Z) === 'cancelled' && estN(Z.c1) === 'cancelled' && /\$298/.test(aviso(Z)), `el freno devuelve los dos y lo dice: «${aviso(Z)}»`);
++      await PL.terminarPlanSeguridad(Z.id); ok(dev(Z) === '14900:1,14900:1' && uno(`select details ? 'segAt' from operations where id = ${Z.id}`) === 't', 'terminado: nada más');
++      const W = dos(); sql(`update payments set refunded_cents = 5000, status = 'partially_refunded' where id = ${W.pagos[0]}; insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, sent_at) values (${W.pagos[0]}, 5000, 'x', 'policy', 'pending', 'pvr-${W.id}', now())`); frena(W);
++      ok(await PL.cancelarPlanSeguridad(W.sub) && est(W) === 'cancelled' && dev(W) === '5000:1,14900:1' && alertas(W) === `plan-visita:${W.sub}:${W.pagos[0]}`, 'un cobro del que no se sabe cuánto queda no frena a los demás: el plan se cancela, el otro vuelve y ese lo mira el equipo');
++      // Uno que quedó a medias con los datos de antes de hoy.
++      const Y = dos(); frena(Y); sql(`update plan_subscriptions set status = 'cancelled', cancelled_at = now() where id = ${Y.sub}; update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'cierre_equipo', details = details || '${JSON.stringify({ segSub: Y.sub, segPid: Y.pagos[1], segRevisar: false, segMonto: 14900 })}' where id = ${Y.id};
++        insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${Y.pagos[1]}, 14900, 'x', 'policy', 'pending', 'plan-cx-${Y.sub}-${Y.pagos[1]}')`);
++      await PL.terminarPlanSeguridad(Y.id); ok(dev(Y) === '0:0,14900:1' && /\$149/.test(aviso(Y)) && uno(`select details ? 'segAt' from operations where id = ${Y.id}`) === 't', 'uno que quedó a medias antes de este cambio se termina igual');
++      await c.close();
++    }
++    ok(!err.length, `sin errores en la pantalla${err.length ? `: ${err[0].slice(0, 200)}` : ''}`);
++  } finally { P.devolver = dev0; await br.close(); }
++  console.log(`\n${n} comprobaciones: la visita repuesta vuelve`); process.exit(0);
++})().catch((e) => { console.error(e); process.exit(1); });
+diff --git a/pruebas/e2e/sin-costo-vuelve-solo.cjs b/pruebas/e2e/sin-costo-vuelve-solo.cjs
+new file mode 100644
+index 000000000..4f15228d4
+--- /dev/null
++++ b/pruebas/e2e/sin-costo-vuelve-solo.cjs
+@@ -0,0 +1,85 @@
++// Seguridad · S-126 (24 dic) · Quien cancela sin costo un viaje o una mesa de noche, o dice «No me sirve», recupera todo aunque la pasarela no conteste en ese momento: una sola vez, el importe exacto,
++//   con un aviso a cada parte; el equipo se entera si se agotan los intentos. Cancelar con costo sigue igual.
++// Uso: PRUEBAS_DB_CONT=… node pruebas/e2e/sin-costo-vuelve-solo.cjs   (servidor real contra la base, pasarela simulada)
++const { negocioSinDueno, sql, telLibre } = require('../lib/negocio-nuevo.cjs'), { cargarApp } = require('../lib/ts-servidor.cjs');
++let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
++const uno = (q) => sql(q).split('\n')[0], num = (l) => `${l}-${9e7 + Math.floor(Math.random() * 9e6)}`;
++(async () => {
++  const DB = cargarApp('apps/web/lib/db.ts'), PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DB }), P = PAS.pasarela, L = (f) => cargarApp(`apps/web/lib/${f}.ts`, { 'apps/web/lib/db.ts': DB, 'apps/web/lib/pagos/pasarela.ts': PAS }); // la misma pasarela para todos: se la puede callar
++  const VJ = L('viajes'), VS = L('viajes-salidas'), NO = L('noche-reservas'), D = L('devolucion-sola'), CO = L('cobros');
++  const persona = (nom) => uno(`insert into users (phone, first_name, phone_verified_at) values ('+1${telLibre()}', '${nom}', now()) returning id`), U = persona('Yari');
++  const lugar = (de, nom) => { const id = negocioSinDueno(de, nom).id, d = persona('Duena'); sql(`insert into business_members (business_id, user_id, kind, display_name, status) values ('${id}', '${d}', 'owner', 'Duena', 'active') on conflict do nothing;
++    insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${id}', 'acct_sim_${id}', 'enabled', true, true, true) on conflict do nothing`); return { id, d }; };
++  const BV = lugar('van-express-nyc', 'Vuelve Viaje'), BN = lugar('la-terraza-night', 'Vuelve Noche');
++  const art = (b, x) => uno(`insert into items (business_id, name, price_cents) values ('${b.id}', '{"es":"${x}","en":"${x}"}'::jsonb, 0) returning id`), SV = art(BV, 'Asiento'), SN = art(BN, 'Mesa');
++  const RUN = uno(`insert into trip_runs (business_id, city_id, item_id, run_at, seats_total) values ('${BV.id}', 'hzl', ${SV}, now() + interval '30 hours', 40) returning id`);
++  // El libro lo tiene retenido; en Stripe ya está cobrado (salio) o todavía no.
++  const cobro = (x, b, kind, cts, salio) => { const pi = `pi_sim_scv-${x.id}`; Object.assign(x, { pi, cts, b, idem: `sal-${x.num}` });
++    sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method) values ('${pi}', ${cts}, 0, 'acct_sim_${b.id}', '${salio ? 'succeeded' : 'requires_capture'}', ${salio ? cts : 0}, 'pm_sim_visa_4242', 'manual');
++      insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated) values (${x.id}, '${U}', '${b.id}', 'hzl', '${kind}', 'card', '${pi}', ${cts}, ${cts}, 0, 'held', 'visa', '4242', now(), true);
++      update operations set pay_status = 'held' where id = ${x.id}`); return x; };
++  const otra = (x, m) => sql(`insert into change_proposals (operation_id, kind, proposed, side, status, respond_by) values (${x.id}, 'time', jsonb_build_object('ymd', to_char(now() + interval '4 days', 'YYYY-MM-DD'), 'm', ${m}), 'business', 'open', now() + interval '1 hour')`);
++  const viaje = ({ st = 'confirmed', horas = 30, salio = true } = {}) => { const x = { num: num('V') };
++    x.id = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, subtotal_cents, total_cents, pay_mode, client_key, confirmed_at, respond_by)
++      values ('${x.num}', 'trip', 'hzl', '${BV.id}', '${U}', '${st}', now() + interval '${horas} hours', 120, '${JSON.stringify({ k: 'asiento', run: RUN, svc: { es: 'Hazleton → Nueva York', en: 'Hazleton → New York' }, svcId: SV, adults: 1, kids: 0, inc: [], from: { es: 'Hazleton', en: 'Hazleton' }, to: { es: 'Nueva York', en: 'New York' }, terms: { feePct: 50, cancelH: 24 } })}'::jsonb, 1, 6000, 6000, 'app', gen_random_uuid(), ${st === 'confirmed' ? "now() - interval '3 hours'" : 'null'}, now() + interval '1 hour') returning id`);
++    sql(`insert into run_seats (operation_id, run_id, seats) values (${x.id}, ${RUN}, 1)`); if (st === 'change_proposed') otra(x, 600); return cobro(x, BV, 'full', 6000, salio); };
++  const mesa = ({ st = 'confirmed', cut = 100000, salio = true } = {}) => { const x = { num: num('N') };
++    x.id = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, party_size, night_date, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, confirmed_at, respond_by)
++      values ('${x.num}', 'night', 'hzl', '${BN.id}', '${U}', '${st}', now() + interval '2 days', 60, '${JSON.stringify({ k: 'mesa', item: SN, svc: { es: 'Mesa', en: 'Table' }, arrive: 600, occ: null, door_cents: null, list_until: null, cover_cents: 0, after: null, min_cents: 12000, hr: false, edad: 21, hold: 30, sms: true, cut, inc: [] })}'::jsonb, 4, (now() at time zone 'America/New_York')::date + 2, 0, 0, 3000, 'app', gen_random_uuid(), ${st === 'confirmed' ? 'now()' : 'null'}, now() + interval '1 hour') returning id`);
++    if (st === 'change_proposed') otra(x, 660); return cobro(x, BN, 'deposit', 3000, salio); };
++  const est = (x) => uno(`select status from operations where id = ${x.id}`), pago = (x) => uno(`select status || '|' || refunded_cents from payments where operation_id = ${x.id}`), sim = (x) => uno(`select refunded_cents from sim_intents where id = '${x.pi}'`);
++  const devs = (x) => sql(`select coalesce(string_agg(r.idem_key || ' ' || r.amount_cents || ' ' || r.status, ',' order by r.id), 'ninguna') from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${x.id}`), deuda = (x) => sql(`select coalesce(string_agg(status || ' ' || (told_at is not null), ','), 'ninguna') from refund_dues where operation_id = ${x.id}`);
++  const avisos = (u, x) => sql(`select coalesce(string_agg(tpl, ',' order by id), '') from notifications where user_id = '${u}' and ref_id = '${x.num}'`), cuerpos = (u, x) => sql(`select coalesce(string_agg(body, ' / ' order by id), '') from notifications where user_id = '${u}' and ref_id = '${x.num}'`);
++  const alerta = (x) => sql(`select coalesce(string_agg(coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), 'abierta'), ','), 'ninguna') from money_alerts a where a.kind = 'refund_stuck' and a.subject_id in (select 'deuda:' || id from refund_dues where operation_id = ${x.id})`);
++  const vuelta = async (x) => { sql(`update refund_dues set created_at = now() - interval '10 minutes', next_at = now() where operation_id = ${x.id}`); await D.barrerDeudas(x.num); };
++  const lib0 = P.liberar.bind(P), dev0 = P.devolver.bind(P), callaLib = (si) => { P.liberar = si ? async () => ({ ok: false, codigo: 'red' }) : lib0; }, callaDev = (si) => { P.devolver = si ? async () => ({ ok: false, codigo: 'red' }) : dev0; };
++  const CASOS = [
++    ['viaje · cancelar a tiempo', viaje, (x) => VJ.viajeCliente(U, x.num, 'cancelar', 0), 'viaje_cx', 'biz_viaje_cx'],
++    ['viaje · cancelar la solicitud', () => viaje({ st: 'pending' }), (x) => VJ.viajeCliente(U, x.num, 'cancelar', 0), 'viaje_cx', 'biz_viaje_cx'],
++    ['viaje · «No me sirve»', () => viaje({ st: 'change_proposed' }), (x) => VJ.viajeCliente(U, x.num, 'nogracias'), 'dev_sola', ''],
++    ['noche · cancelar a tiempo', mesa, (x) => NO.nocheCliente(U, x.num, 'cancelar', 0), 'noche_cx', 'biz_noche_cx'],
++    ['noche · cancelar la solicitud', () => mesa({ st: 'pending' }), (x) => NO.nocheCliente(U, x.num, 'cancelar', 0), 'noche_cx', 'biz_noche_cx'],
++    ['noche · «No me sirve»', () => mesa({ st: 'change_proposed' }), (x) => NO.nocheCliente(U, x.num, 'nogracias'), 'dev_sola', 'biz_noche_alt_no'],
++  ];
++  const barreViajes = (x) => { sql(`update operations set cancelled_at = now() - interval '6 minutes' where id = ${x.id}`); return VS.barrerSalidasViaje({ cliente: async () => {}, negocio: async () => {} }); };
++  try {
++    for (const [que, nace, pasa, tpl, biz] of CASOS) {
++      console.log(que);
++      const x = nace(), sirve = /sirve/.test(que), todo = `refunded|${x.cts}`; callaLib(true); let r = await pasa(x);
++      if (sirve) ok(r.soltada?.e === 'retenida', '… y la pantalla lo sabe');
++      ok(r.ok && est(x) === 'cancelled' && pago(x) === 'held|0' && devs(x) === 'ninguna' && deuda(x).startsWith('open'), `la pasarela no contesta: queda cancelada y lo que vuelve, anotado (${deuda(x)})`);
++      ok(avisos(U, x) === tpl && avisos(x.b.d, x) === biz && /todavía no se soltó/.test(cuerpos(U, x)) && !/devolvimos|se suelta de/.test(cuerpos(U, x)), `… el aviso no promete lo que no pasó: «${cuerpos(U, x)}»`);
++      await vuelta(x); ok(pago(x) === 'held|0' && deuda(x) === 'open true', '… sigue sin contestar: sigue anotada, sin repetir avisos');
++      callaLib(false); callaDev(true); await vuelta(x); ok(sim(x) === '0' && /pending$/.test(devs(x)) && deuda(x) === 'open true', '… ya se sabe que se había cobrado, y la devolución no contesta: pedida una vez');
++      await vuelta(x); ok(devs(x).split(',').length === 1, '… otra vuelta no pide otra'); callaDev(false);
++      await CO.ejecutarDevolucionPago(uno(`select r.id from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${x.id}`), { barrido: true });
++      await Promise.all([vuelta(x), vuelta(x), pasa(x).catch(() => null), x.b === BV ? barreViajes(x) : null, CO.repararPagos(x.b.id)]); await vuelta(x);
++      ok(pago(x) === todo && sim(x) === String(x.cts) && devs(x).split(',').length === 1 && deuda(x) === 'done true', `… contesta: vuelve entero, una vez, aunque todo corra a la vez (${devs(x)})`);
++      ok(alerta(x) === 'ninguna' && avisos(x.b.d, x) === biz, '… el equipo no recibe nada y el negocio no recibe otro aviso');
++      const z = nace(); r = await pasa(z); if (sirve) ok(r.soltada?.e === 'hecha' && r.soltada.monto === z.cts, 'ya cobrado: la pantalla dice lo devuelto, no «se liberó»');
++      ok(r.ok && pago(z) === todo && deuda(z) === 'done true' && avisos(U, z) === tpl && avisos(z.b.d, z) === biz && /\$\d+/.test(cuerpos(U, z)) && !/[{}]/.test(cuerpos(U, z) + cuerpos(z.b.d, z)), `ya cobrado y la pasarela contesta: vuelve en el momento («${cuerpos(U, z)}»)`);
++      const y = nace({ salio: false }); if (y.cts) sql(`update sim_intents set status = 'requires_capture', captured_cents = 0 where id = '${y.pi}'`);
++      r = await pasa(y); ok(r.ok && pago(y) === 'released|0' && devs(y) === 'ninguna' && deuda(y) === 'done true' && avisos(U, y) === tpl && !r.soltada, 'solo retenido: se suelta, sin devolución');
++    }
++
++    console.log('Si la pasarela nunca contesta');
++    for (const [que, nace, pasa] of [CASOS[0], CASOS[3]]) {
++      const x = nace(); callaLib(true); await pasa(x); for (let i = 0; i < 12; i++) await vuelta(x);
++      ok(alerta(x) === 'abierta' && deuda(x) === 'open true' && pago(x) === 'held|0', `${que}: agotados los intentos, el equipo tiene su alerta y se sigue intentando`);
++      callaLib(false); await vuelta(x); ok(pago(x) === `refunded|${x.cts}` && devs(x).split(',').length === 1 && deuda(x) === 'done true' && alerta(x) === 'resuelta_sola', `… cuando contesta vuelve entero y la alerta se cierra (${alerta(x)})`);
++    }
++
++    console.log('Lo que no cambia');
++    const t = viaje({ horas: 20 }); let r = await VJ.viajeCliente(U, t.num, 'cancelar', 0); ok(!r.ok && est(t) === 'confirmed' && deuda(t) === 'ninguna', 'viaje tarde sin ver el costo: no se cancela ni se anota nada');
++    r = await VJ.viajeCliente(U, t.num, 'cancelar', 3000); ok(r.ok && pago(t) === 'partially_refunded|3000' && deuda(t) === 'ninguna', 'viaje tarde: se queda la mitad, como siempre');
++    const m = mesa({ cut: -100000 }); sql(`update payments set status = 'captured', captured_at = now() where operation_id = ${m.id}; update operations set pay_status = 'captured' where id = ${m.id}`);
++    r = await NO.nocheCliente(U, m.num, 'cancelar', 3000); ok(r.ok && pago(m) === 'captured|0' && deuda(m) === 'ninguna', 'mesa pasada la hora: el depósito se queda, como siempre');
++    // El equipo ya lo había devuelto y Stripe no contestó todavía: se dice que va en camino, nunca que no se cobró nada.
++    for (const [q, nace, i] of [['viaje', viaje, 0], ['noche', mesa, 3]]) { const e = nace(); sql(`update payments set status = 'captured', captured_at = now() where operation_id = ${e.id}; update operations set pay_status = 'captured' where id = ${e.id}; insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) select id, amount_cents, 'x', 'policy', 'pending', 'scv-${e.id}' from payments where operation_id = ${e.id}`);
++      r = await CASOS[i][2](e); ok(r.ok && devs(e).split(',').length === 1 && /va en camino/.test(cuerpos(U, e)) && !/No se cobró nada/.test(cuerpos(U, e)), `${q}: ya lo estaba devolviendo el equipo: «${cuerpos(U, e)}»`); }
++    // Con una disputa abierta en el banco no sale por otro lado.
++    const g = viaje(); sql(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) select 'dp_scv_${g.id}', id, operation_id, business_id, 'hzl', 6000, 'needs_response', true from payments where operation_id = ${g.id}`);
++    r = await VJ.viajeCliente(U, g.num, 'cancelar', 0); await vuelta(g); ok(r.ok && devs(g) === 'ninguna' && deuda(g) === 'open true', 'con una disputa abierta espera al banco');
++  } finally { callaLib(false); callaDev(false); }
++  console.log(`\n${n} comprobaciones: sin costo, vuelve solo`); process.exit(0);
++})().catch((e) => { console.error(e); process.exit(1); });
+-- 
+2.43.0
+

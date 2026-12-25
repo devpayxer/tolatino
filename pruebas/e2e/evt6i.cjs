@@ -315,6 +315,11 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(/acceso/i.test(await repetir(cj, capCxN, capCxN.body.replace(E3, E1))) && /acceso/i.test(await repetir(cj, capAj)) && sql(`select deposit_pct from private_event_settings where business_id = '${SAB}'`) === '25', 'IDOR: el dueño de otro negocio repite «Cancelar» y «Guardar ajustes» → sin acceso');
     ok(/acceso/i.test(await repetir(c2, capProp)), 'IDOR: un vecino repite «Mandar propuesta» del panel → sin acceso');
     // Otro restaurante: El Fogón (sin dueño en la semilla). C2 le pide; Sabor no la ve ni la toca.
+    // Sin cuenta de cobro activa no se ofrece un evento privado (su depósito no se podría cobrar): primero lo dice, y con su cuenta de prueba, se pide.
+    if (sql(`select count(*) from stripe_accounts where business_id = '${FOG}'`) === '0') {
+      ok((await m2.goto(B + `/n/${FOG}/evento-privado?p=20`)).status() === 404, 'un restaurante sin cuenta de cobro no ofrece evento privado');
+      sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${FOG}', 'acct_sim_evt6i_${FOG}', 'enabled', true, true, true)`);
+    }
     await pedir(m2, { p: 20, dias: 14, hora: '7 PM', ext: [], slug: FOG }); await m2.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); const EF = m2.url().match(/EP-\d+/)[0];
     ok(sql(`select business_id from operations where number = '${EF}'`) === FOG, `${EF}: pedida a El Fogón (otro restaurante)`);
     await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${EF}`);
@@ -341,6 +346,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(err.filter((e) => !/Failed to load|404|pexels|ERR_|NEXT_NOT_FOUND|NEXT_HTTP_ERROR/.test(e)).length === 0, `sin errores en la página${err.length ? ': ' + err.slice(0, 3).join(' | ') : ''}`);
   } finally {
     limpiar();
+    try { sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_evt6i_${FOG}'`); } catch { /* queda la cuenta de prueba: la corrida siguiente la usa */ }
     for (const [u, v] of Object.entries(PREFS)) sql(`update users set notif_prefs = ${v ? `'${v.replace(/'/g, "''")}'::jsonb` : 'null'} where id = '${u}'`);
     if (AJ0) sql(`update private_event_settings set is_on = true, deposit_pct = 25 where business_id = '${SAB}'`);
     await b.close();

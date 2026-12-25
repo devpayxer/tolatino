@@ -1,4 +1,5 @@
 "use server";
+import { respuestaDePedido } from "@/lib/palabra-pedido";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -6,8 +7,11 @@ import { citaCambio, citaCorrige, citaEta, citaPaso, type PasoCita } from "@/lib
 import { responderAyudaCita } from "@/lib/ayuda-cita";
 import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
+import { paraAsignar, relevar } from "@/lib/citas-relevo";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
 import { comoPagoL, esComoPago, type ComoPago } from "@/lib/pago-local";
+import { proximaPoner } from "@/lib/salud-proxima";
+import { sesionPoner } from "@/lib/salud-sesiones";
 import { llamarAlCliente, type Ausencia } from "@/lib/no-pude-entrar";
 import { pedirPararAlEquipo, retirarLoMandado } from "@/lib/estimado-silencio";
 import { alFreno, Freno } from "@/lib/cierre-citas";
@@ -49,6 +53,9 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
     if (paso === "confirmar") { const f = await frenoPersona(c, a.negocio.id, String(numero)); if (f) throw new Freno(f); } // no se confirma a nombre de quien ya no está
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
     const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    // DO-3 · Doctores: la auditoría no se borra nunca y un «No llegó» sí (6 meses): aquí queda «Cerrada», llegara o no.
+    if (a.negocio.category_id === "NEG-SALUD" && (paso === "nollego" || paso === "terminada")) return auditar(c, a, "cita.cerrada", { cita: numero, estado: "Cerrada" });
+    if (a.negocio.category_id === "NEG-SALUD" && paso === "deshacer") return auditar(c, a, "cita.abierta", { cita: numero, estado: "Abierta otra vez" });
     await auditar(c, a, `cita.${paso === "noseguro" ? "por_decidir" : paso}`, // sin decir que es por su seguro
       { cita: numero, estado: PASO_L[paso], ...(q ? { ...(a.negocio.category_id === "NEG-SALUD" ? {} : { total_cents: q.total }), ...(q.como ? { pago: comoPagoL(true)[q.como] } : {}) } : {}) });
   }, mi, ci, paso === "nadie" && ausencia && typeof ausencia === "object" ? ausencia : null).catch(alFreno);
@@ -83,6 +90,20 @@ export async function citaPagoMarcar(id: string, numero: string, como: ComoPago)
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }
+/* DO-3 · Doctores: cuándo volver (lib/salud-proxima.ts). null lo quita. La auditoría no dice cuándo. */
+export async function citaVolver(id: string, numero: string, cuando: string | null): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await proximaPoner(a.negocio.id, String(numero ?? ""), cuando === null ? null : String(cuando), (c) => auditar(c, a, "cita.volver", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+/* DO-7 · Doctores: qué sesión del paquete es, si alguna se hizo sin la app. La auditoría dice la cita, no cuántas van. */
+export async function citaSesion(id: string, numero: string, n: number): Promise<Res> {
+  const a = await entrar(id);
+  if (!a || a.negocio.category_id !== "NEG-SALUD") return SIN_ACCESO;
+  const r = await sesionPoner(a.negocio.id, String(numero ?? ""), Number(n), (c) => auditar(c, a, "cita.sesion", { cita: numero }));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
 /* 21 dic (Auto D-3, cambio 24c) · «Listo aprox.»: día y hora (en la zona del negocio) en que calcula entregar el carro; null la quita. Avisa al cliente cuando cambia (con tope). */
 export async function citaListoAprox(id: string, numero: string, cuando: { ymd: string; m: number } | null): Promise<Res> {
   const a = await entrar(id);
@@ -110,6 +131,19 @@ export async function citaSalidas(id: string, numero: string): Promise<SalidasNe
 export async function citaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasNegocio | null> {
   const a = await entrar(id);
   return a ? horasNegocio(a.negocio.id, String(numero ?? ""), Number(dia)) : null;
+}
+/* E-4 · Una cita por asignar (quien la llevaba ya no está): a quién se le puede dar, y dársela. */
+export async function citaParaAsignar(id: string, numero: string): Promise<{ ok: true; no: { es: string; en: string } | null; L: { id: string; nombre: string; foto: string | null }[] } | { ok: false; mensaje: { es: string; en: string } }> {
+  const a = await entrar(id);
+  return a ? { ok: true, ...(await paraAsignar(a.negocio.id, String(numero ?? ""))) } : { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
+}
+export async function citaAsignar(id: string, numero: string, miembro: string): Promise<Res> {
+  const a = await entrar(id);
+  if (!a) return SIN_ACCESO;
+  const r = await relevar({ negocio: a.negocio.id, numero: String(numero ?? ""), a: String(miembro ?? ""), actor: a.yo.id, causa: "asignada" }, (c, x) => auditar(c, a, "cita.asignar", { cita: numero, ahora: x.nombre }));
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await (await import("@/lib/citas-relevo")).barrerRelevos(String(numero)).catch(() => undefined);
+  return { ok: true };
 }
 export async function citaPasar(id: string, numero: string, miembro: string): Promise<Res> {
   const a = await entrar(id);
@@ -145,8 +179,8 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   const pagar = typeof id === "string" && !!(await accesoPanel(id, "pay"));
-  const r = await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
-    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) }));
+  const r = respuestaDePedido(String(numero ?? ""), await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
+    (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) })));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
   return { ok: true, ...(r.mensaje ? { aviso: r.mensaje } : {}) }; // HGR-3: la fecha de la visita sin cargo, o que no se pudo poner
 }

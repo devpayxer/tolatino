@@ -5,11 +5,16 @@ import { VE_LA_CASA, VE_LA_NOTA_FECHA } from "./lugar-pedido";
 import { soloLectura } from "./vista-equipo";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 import "server-only";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA, FORMA_CERRADA_PANEL } from "./formas-lugar-comun";
 import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
@@ -52,6 +57,7 @@ function deLaBase(e: unknown): { ok: false; msg: Bi } | null {
   if (/máximo de cambios/.test(m)) return no("Ya pediste el máximo de cambios. Escríbele por Mensajes.", "You already asked for the most changes. Write them in Messages.");
   if (/menor que el depósito/.test(m)) return no("El nuevo total no puede ser menor que el depósito ya pagado.", "The new total cannot be less than the deposit already paid.");
   if (/fuera de rango|nombre/.test(m)) return no("Revisa las líneas: cada una con su nombre, cantidad y precio.", "Check the lines: each one with its name, quantity and price.");
+  if (/sin tasa de su estado/.test(m)) return no("Falta el impuesto de tu estado: To’Latino lo revisa.", "Your state’s tax is missing: To’Latino will check it.");
   if (/fecha ya pasó/.test(m)) return no("Esa fecha ya pasó.", "That date has passed.");
   return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.");
 }
@@ -106,6 +112,7 @@ export async function guardarAjustesEvp(negocio: string, actorId: string, p: Aju
   return tx(async (c): Promise<Res> => {
     const b = (await c.query<{ city: string; cat: string }>(`select city_id as city, category_id as cat from businesses where id = $1 for update`, [negocio])).rows[0];
     if (!b || b.cat !== "NEG-FOOD") return no("Evento privado es para restaurantes.", "Private event is for restaurants.");
+    if (on && !a0.on && !(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA_PANEL };
     const antes = (await c.query(`select is_on, min_party, capacity, lead_days, deposit_pct, areas, whole_cents, jsonb_array_length(menus) as menus, jsonb_array_length(extras) as extras from private_event_settings where business_id = $1`, [negocio])).rows[0] ?? null;
     // Un precio ya guardado (el local entero, un menú o un extra) que cambia diez veces o más se confirma.
     if (antes) {
@@ -136,7 +143,7 @@ export async function paginaEvp(negocio: string, userId: string | null): Promise
   const x = await contexto(db(), negocio, ["NEG-FOOD"]);
   if (!x) return null;
   const aj = await ajustesEvp(negocio);
-  if (!aj.on || !x.cuenta) return null; // sin cuenta activa no se podría aceptar ninguno
+  if (!aj.on || !x.cuenta || !(await formaAbierta("mesa_deposito", negocio))) return null; // sin cuenta activa no se podría aceptar ninguno; DI (0787): ni donde el depósito está cerrado
   const cfg = await valores("evp_anticipacion_dias", "evp_dias_adelante", "evp_pendientes_max");
   const ciudad = (await db().query<{ n: string }>(`select name as n from cities where id = $1`, [x.city])).rows[0]?.n ?? "";
   const u = userId ? (await db().query<{ nombre: string; tel4: string; n: number }>(
@@ -172,6 +179,8 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
     const x = await contexto(c, negocio, ["NEG-FOOD"]);
     if (!x) return no("Este restaurante no está disponible.", "This restaurant is not available.");
     const aj = await ajustesEvp(negocio, c);
+    // DI (0787) · La solicitud termina en un depósito: solo nace donde esa forma está abierta. Aceptar la propuesta de una ya pedida no pregunta.
+    if (!(await formaExigir(c, "mesa_deposito", negocio))) return { ok: false, msg: FORMA_CERRADA };
     if (!aj.on || !x.cuenta) return no(`${x.name} no recibe eventos privados en la app por ahora: llámalo.`, `${x.name} is not taking private events in the app right now: call them.`);
     if (p < aj.minParty || p > aj.capacity) return no(`Desde ${aj.minParty} hasta ${aj.capacity} personas.`, `From ${aj.minParty} to ${aj.capacity} guests.`);
     const desde = masDias(x.hoy, Math.max(aj.leadDays, cfg.evp_anticipacion_dias)), hasta = masDias(x.hoy, cfg.evp_dias_adelante);
@@ -391,7 +400,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
   const pmOk = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
   if (!pmOk) return no("Elige la tarjeta del depósito.", "Choose the card for the deposit.", { tarjeta: true });
   const c = await db().connect();
-  let retenido: Retenida | null = null, opId = "", ya = false;
+  const gd = guardia(c);
+  let opId = "", ya = false, suya: Retenida | null = null;
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -415,9 +425,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada; la propuesta sigue.`, `${tv.mensaje.en} Nothing was charged; the proposal still stands.`); }
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
     const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${numero}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
-    if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada; la propuesta sigue.`, `${ret.mensaje.en} Nothing was charged; the proposal still stands.`, { tarjeta: true }); }
-    retenido = { pi: ret.pi, que: { es: `Evento privado ${numero} (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event ${numero} (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
-    if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return no(d.es, d.en, { tarjeta: true }); }
+    suya = { pi: ret.pi, que: { es: `Evento privado (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave: `evp-${numero}-${pmOk.slice(-24)}` };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+    await gd.tomar(suya);
     await registrarRetencion(c, { opId: o.id, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: pmOk, kind: "deposit" });
     // La aceptación: la base vuelve a revisar última versión, vigencia y estado; una sola con depósito por solicitud.
     await c.query(`insert into private_event_acceptances (quote_id, operation_id, kind, user_id, ip, payment_id) values ($1::bigint, $2::bigint, 'quote', $3, $4, (select id from payments where stripe_payment_intent = $5))`,
@@ -428,14 +439,14 @@ export async function aceptarEvp(userId: string, numero: string, version: number
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
     await cerrarLlave(c, userId, clave, "evento_privado_ok", numero, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await porDecir(c, opId);
+    await gd.guardar();
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;
+    await gd.fallo();
+    const cobrada = suya ? (await pasarela.intento(suya.pi).catch(() => null))?.estado === "succeeded" : false;
     const x = deLaBase(err);
     // 26 nov · Si Stripe ya la había cobrado (tiene su alerta), «No se cobró nada» sería falso: se quita.
-    if (x) return s?.e === "cobrada" ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
+    if (x) return cobrada ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
     if (/private_event_acceptances_deposito_uq|payments_operation_kind_seq_key/.test(String((err as Error)?.message))) return no("Este depósito ya se pagó.", "This deposit is already paid.");
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
@@ -443,9 +454,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     c.release();
   }
   if (ya) return { ok: true };
-  await cobrarOperacion(opId);
-  await avisarEvp(numero, "cliente", "evp_ok").catch(() => undefined);
-  await avisarEvp(numero, "negocio", "evp_biz_ok").catch(() => undefined);
+  await cobrarYDecir(opId, () => cobrarOperacion(opId), async (d) => {
+    await avisarEvp(numero, "cliente", "evp_ok_din", { dinero: d.cliente }).catch(() => undefined);
+    await avisarEvp(numero, "negocio", "evp_biz_ok_din", { dinero: d.negocio }).catch(() => undefined);
+  });
   return { ok: true };
 }
 export type CambioIn = { nota: string; personas?: number | null; fecha?: string | null; m?: number | null };
@@ -756,7 +768,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
   const quote = o.status === "change_proposed" || (["expired", "cancelled", "declined"].includes(o.status) && !acuerdo) ? (ult && ult.kind !== "change" ? ult : null) : null;
   const otros = ["declined", "expired"].includes(o.status) ? (await db().query<{ id: string; nombre: string; foto: string | null; cap: number }>(
     `select b.id, b.name as nombre, b.logo_url as foto, s.capacity as cap from private_event_settings s join businesses b on b.id = s.business_id
-      where s.is_on and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
+      where s.is_on and forma_abierta('mesa_deposito', b.id) and b.status = 'active' and b.city_id = $1 and b.id <> $2 and s.capacity >= $3 order by b.name limit 2`, [o.city, o.biz, o.p])).rows : [];
   const d = o.det as Record<string, unknown>, bb = b.rows[0]!;
   return {
     tz: bb.tz, tzYo: bb.tzYo, numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
@@ -804,7 +816,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
               (extract(epoch from a.created_at) * 1000)::float8 as at from private_event_asks a where a.operation_id = $1::bigint order by a.id`, [o.id, o.tz]),
     qAcceso<{ fee: number }>({ negocio }, `select fee_cents as fee from payments where operation_id = $1::bigint and kind = 'deposit'`, [o.id]),
 
-    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city]),
+    db().query<{ bp: number }>(`select t.parts_bp as bp from tax_rules t where t.city_id = $1 and t.category_id = 'NEG-FOOD' and ciudad_da_tasa($2) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1`, [o.city, o.biz]),
     qAcceso<{ id: string }>({ negocio }, `select id::text from chat_threads where user_id = $1::uuid and business_id = $2`, [o.uid, o.biz]),
     ajustesEvp(negocio),
     valores("evp_propuesta_h", "evp_cancelar_h"),

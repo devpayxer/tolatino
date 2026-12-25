@@ -12,11 +12,26 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · (despliegue, 24 dic) Al desplegar la 0774 en producción, se detiene la app anterior antes de aplicar y se arranca la nueva después (sin las dos a la vez).
 - [ ] **→ 9b** · (condición de abrir, 24 dic) Seguridad · S-112 en citas: va en la subida 7.
 - [ ] **→ 9b** · (condición para encender Fiestas, 24 dic) Con un depósito en disputa, el aviso de cancelar no promete devolución.
+- [ ] **→ 9b** · (condición para abrir Comida, 25 dic) Encender `panel.en_vivo` en producción desde Super Admin › Sistema › Interruptores: nace apagado (0568). Apagado, un pedido nuevo no aparece ni suena en el panel del restaurante hasta recargar. Comprobarlo con un pedido de verdad.
 - [ ] **→ 9b** · (mejora, 24 dic) El depósito en revisión ya está en la cuenta del negocio; si vuelve, sale de ahí, y un saldo negativo avisa al equipo de dinero: valorar retenerlo mientras se revisa.
 - [ ] **→ 9b** · (mejora, 24 dic) En Colas, ocultar o pausar un negocio no pide confirmar cuántas reservas vivas hay (sí las anota y avisa).
 - [ ] **→ 9b** · (mejora, 24 dic) En pedidos, el cuadro de cancelar con una disputa abierta dice «Le devolvemos todo» y luego no deja: que lo diga antes.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
+- [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.
+- [ ] **→ 9b** · (25 dic) Un cobro que Stripe da por hecho y que no llegó a tener fila en `payments` deja trabada la clave de ese intento: hay que poder repetirlo.
+- [ ] **→ 9b** · (condición para encender Noche) Noche: la ficha esconde una mesa con depósito donde el depósito está cerrado, aunque el motor la deja reservar sin él.
+- [ ] **→ 9b** · (25 dic) La retención que espera la verificación del banco no se suelta al momento si la forma de cobro se cierra a la mitad: la suelta el barrido.
+- [ ] **→ 9b** · (condición para encender Fiestas) Fiestas: si el depósito se abre con la reserva ya en pantalla, hay que recargarla para elegir tarjeta.
+- [ ] **→ 9b** · (25 dic) El estado de la dirección en los datos para buscadores (`n/[id]/page.tsx`) sale siempre como Pensilvania.
+- [ ] **→ 9b** · (25 dic) Hay dos mecanismos de aviso neutro (S-36 y S-97): juntarlos en uno.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: si se cancela (o no se llega a) la primera sesión de un paquete, la que sigue pasa a ser la primera y dice el precio, pero su total guardado se queda en $0. Nada se cobra en la app; solo afecta a los totales del panel.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: la pantalla cuenta la sesión de un paquete desde hoy y el servidor desde la hora elegida: a punto de cumplirse los 180 días, la pantalla puede decir «sesión 3» y guardarse un paquete nuevo. El precio de arriba sí es el correcto.
+- [ ] **→ 9b** · (condición para encender Doctores) Doctores: una sesión 2 o posterior cancelada enseña en el panel el precio del paquete, aunque su total es $0.
+- [ ] **→ 9b** · (25 dic) Las licencias que abren un viaje se miran sin el alcance de la regla (de la persona o del negocio).
+- [ ] **→ 9b** · (condición para encender Doctores) Por decidir (fundador): «Suspender por licencia o seguridad» de Doctores no congela los pagos del consultorio.
 - [ ] **→ 9b** · (diseño, 24 dic) Entrar, en computadora: el botón de abajo ocupa todo el ancho de la ventana (1328 px) y la columna es angosta.
 - [ ] **→ 9b** · (pruebas, 24 dic) 48 pruebas tocan dos botones seguidos: repasar que ninguna caiga en el rebote de 600 ms del panel, como le pasó a `fe-respuestas`.
 
@@ -1459,7 +1474,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       sirve» y cancelar de cita, noche, fiesta, inscripción y apartado; «No me sirve» del viaje; «No hay mesa / cupo / fecha», «No puedo» y «Rechazar» del
       panel (noche, fiesta, inscripciones, viajes, mercado, pedidos); también cancelar (a tiempo) de noche, fiesta e inscripción. Guardián
       liberarSoloPorLaRegla (7) y devueltoSoloSiSalio; al revés; din9z §5 (noche «No me sirve» ES/EN, panel «No hay mesa» ES/EN, apartado «Cancelar» con la
-      retención ya cobrada en el simulador)._ Queda: cancelar el viaje (cliente) no lleva soltada (su regla tarde con lo cobrado la dicen el aviso y la vista
+      retención ya cobrada en el simulador)._ _(23 dic, TR-1: si la devolución al cancelar un viaje no sale a la primera, el barrido la pide otra vez con la misma llave; tarde, cuando termina la otra.)_ Queda: cancelar el viaje (cliente) no lleva soltada (su regla tarde con lo cobrado la dicen el aviso y la vista
       del viaje); cancelar el pedido del mercado ya lo decía con su mensaje. (3) _Hecho en la revisión: el aceptado que Stripe ya no deja cobrar alerta y sale del barrido._
       Queda decidir qué se hace con él (¿se cancela el pedido? ¿se le pide otra tarjeta?): hoy lo resuelve el equipo a mano desde su alerta. (4) La
       cobrada de una cancelación A TIEMPO (Stripe ya lo había cobrado) no se devuelve sola: la alerta pide revisarlo; decidir si la regla «devolver todo»
@@ -2498,6 +2513,19 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [x] **→ 9b** · `con9w1` inestable (nocturna 51373266238, iPad, 23 dic): **era la prueba.** Sacaba sus cuatro teléfonos con cuatro cifras al azar sin mirar si ya eran de alguien (`users_phone_key`). Ahora los pide a `telLibre`. Reproducido forzando un número ocupado.
 - [ ] **→ 9b** · Pruebas INESTABLES del 23 dic (fallaron una vez y pasaron al repetirlas): `auto-fam-llantas` y `din9dd2` (corrida 51220082132); `auto-fam-taller` («lo que le pasa al carro queda en la cita») (corrida 51299487243). Sin causa todavía.
 - [ ] **→ 9b** · `din9paga` y `pcx9bx` fallan en una base de trabajo con muchas corridas encima y pasan en una recién sembrada (23 dic): cuentan datos de otras pruebas; que cuenten solo los suyos.
+- [ ] **→ 9b** · **Condición para ENCENDER Viajes y Noche** (24 dic, decidido por la coordinación) · En los dos, el rechazo del negocio y lo que vence sin respuesta todavía no pasan por la devolución que se reintenta sola (Seguridad · S-126). Se deja así con los motores apagados; antes de encenderlos, se pasan.
+- [ ] **→ 9b** · Citas y pedidos: la pantalla puede decir que el dinero «se liberó» cuando en realidad se devolvió. La cuenta sale bien; se arregla con `vistaDevuelta` (`lib/devolucion-cancelar.ts`), como en Viajes, Noche y Planes (24 dic).
+- [ ] **→ 9b** · Plan del Hogar: por el último cobro pueden salir dos alertas al equipo, nunca dos devoluciones (24 dic).
+- [ ] **→ 9b** · `noche-cuentas` inestable («dos pasadas a la vez: un aviso a cada uno»): falló 6 de 14 veces en la punta de Confianza, sin cambios encima, con un servidor encendido contra la misma base (24 dic).
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Stripe de verdad: repetir con cuenta real los cobros, las devoluciones y la disputa. Todo lo visto hasta hoy es con la pasarela de mentira. **Bloquea abrir.**
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Con una disputa del banco abierta, la cita en curso o terminada no lo dice, ni al cliente ni al taller (solo «Depósito pagado»); `docs/ayuda/ayuda-con-la-cita.md:39` promete que sí. En las canceladas y en Ayuda sí sale.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · El cliente no recibe ningún aviso cuando se abre su disputa ni cuando se cierra.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Con la disputa abierta y dinero que sobra, la cita dice «Vuelven $20 a tu tarjeta» sin aclarar que espera al banco. Perdida y cancelada tarde, dice que el taller se quedó con «$0» en vez de que el banco lo devolvió (`cita/[num]/Estado.tsx:119`). Ganada y cancelada a tiempo, dice «escríbenos en Soporte» hasta que corre el barrido.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · La evidencia que se manda al banco por una cita no nombra el estimado aprobado ni la entrega del carro (`lib/disputas.ts:278-296`).
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · Tras «No se hizo» del taller y el «sí» del cliente, el aviso al negocio todavía dice «Si no contestas antes del…», aunque ya contestó.
+- [ ] **→ 9b** · Autos (última vuelta, 24 dic) · `docs/ayuda/auto-a-domicilio.md` no menciona el botón «No llegó» del cliente (sí está en `tu-cita.md`).
+- [ ] **→ 9b** · Autos (último repaso, 25 dic) · Arreglo ya aprobado y depósito devuelto por el banco después: el encabezado de la cita lista dice «el depósito ya está pagado», mientras el desglose de abajo dice bien que lo devolvió el banco. Los montos salen bien.
+- [ ] **→ 9b** · Autos (último repaso, 25 dic) · «No llegó» con el depósito ya devuelto por el banco: el panel todavía dice que está en revisión y que «es tuyo» si el cliente no contesta; y si el cliente dice «Sí fui», el taller no puede contestar «Sí, sí llegó» (hay que esperar el plazo, que lo cierra bien). No sale dinero de más.
 - [ ] **→ 9b** · Visitas «Lista» sin cerrar (23 dic, D-3), lo que queda: (1) la que tenía una Ayuda y la resolvió el equipo después de 60 días no se cierra sola: la cierra el negocio o el cliente; falta que el equipo la pueda cerrar desde su cola; (2) la de más de 60 días sin Ayuda no se cierra ni se cobra y hoy no sale en ninguna cola del equipo.
 - [ ] **→ 9b** · **BLOQUEA ABRIR Comida, Mercados y Tiendas con envío:** «Nadie abre» pide dos llamadas con número oculto y hoy están apagadas (`reparto.llamada_oculta`). Mientras tanto solo se puede cerrar como «No pudimos llevarlo»: el cliente que no abrió recupera todo y el negocio pierde la comida. Hace falta: (1) la cuenta de voz de Telnyx con su número y sus claves en los secretos del entorno; (2) los topes de gasto por viaje y del mes, en Configuración; (3) una llamada real de prueba en cada tramo (Comida, Mercado y Tienda), con la persona sin contestar, y comprobar que cuenta como prueba; (4) encender el interruptor por ciudad. (A-1, 23 dic)
 - [ ] **→ 9b** · **BLOQUEA CERRAR Comida:** un pedido programado con el local cerrado vence a los 10 minutos de reloj, antes de abrir (Comida y Mercados; probado el 23 dic). Se pierde el pedido y la tarjeta se suelta sola. Se arregla con la función común del plazo (migración 0596); los textos dejan de prometer «10 minutos» con el local cerrado. En Comida en efectivo, además, no sale aviso de que venció.
@@ -2619,6 +2647,11 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Venta de Autos · AUT-55: el enlace de un carro oculto dice que el negocio no está; que diga que ese carro ya no está a la vista (24 dic).
 - [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
+- [ ] **→ 9k** · Pruebas INESTABLES del 24 dic (fallaron una vez y pasaron al repetirlas): `compa7d` (tiempo de espera, aquí) y `din9sf-cargos` (corrida 51661679259). Sin causa todavía.
+- [ ] **→ 9k** · «Cáscaras», Android, INESTABLE (51122104907 y 51655587491): `ruta` llega antes de que la página tenga el puente. `apps/mobile/scripts/humo-android.sh` espera 10 s fijos; que espere a `Capacitor.nativePromise`, con tope, y escriba el error en vez de «undefined». Sube solo (herramienta del CI).
+- [ ] **→ 9k** · «Cáscaras», Android, INESTABLE, otra causa (51655587491 con Puerta y la de `main` del 24 dic con la del cliente): la app se cierra al abrir justo tras «Failed to find ColorBuffer» del emulador gráfico. Al repetir, abre bien.
+- [ ] **→ 9k** · En envíos, patrocinio y solicitudes, si el mismo envío llega dos veces a la vez, el segundo recibe un error en vez de la respuesta del primero. No hay doble cobro (24 dic).
+- [ ] **→ 9k** · Seguridad · S-132: antes de encender producción.
 - [ ] **→ 9b** · Autos (recorrido del 24 dic) · Super Admin › Transacciones: tras devolver toda una cita, la fila sigue diciendo la comisión entera (C-4835, «$56.23»). Es solo el texto: la comisión se devuelve en proporción (`lib/admin-tx.ts:27`).
 - [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «Tiene razón», después de que el equipo devolvió todo, dice «No pagó nada en la app» cuando sí pagó.
 - [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «No puedo» rechaza una cita pendiente con un solo toque, sin preguntar.
@@ -2632,4 +2665,18 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · El panel enseña «No llegó» todo el día de la cita, y solo después de «Sí, no llegó» dice desde qué hora se puede. El servidor ya lo impide antes.
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · Cuando el taller calla ante un «Sí fui», su panel lee un texto escrito para el cliente («vale que sí fuiste… vuelve a ti»).
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · En inglés, la cita y el panel enseñan en español lo que la app escribió por el cliente: «Sí fui a mi cita.».
+- [ ] **→ 9o** · Antes de producción · **Velocidad · `subcategorias_a_la_vista` (1207):** con 2.000 negocios con control tarda 1,0 s en el CI y de 2,0 a 3,4 s en una máquina cargada; el tope de la prueba es 1,5 s y no se sube. La 1207 decía centésimas con 1.000: mirar si cambió con la 1235, porque `permiso_vigente` busca la licencia negocio por negocio. Dueño: Niños/Deporte (S-106).
+- [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
+- [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).
 - [ ] **→ 9b** · Autos: la visita para ver un carro en el lote dice «Cancelar la verlo en el lote» y «Tu verlo en el lote»; ponerle un nombre que concuerde (VisEstado) (25 dic).
+- [ ] **→ 9b** · Mercado con repartidor o DoorDash: la tarjeta se mira al pasar a «listo» y al salir; «entregado» lo marca quien lo lleva y no vuelve a preguntar. Si la retención muere en el camino, queda la alerta y un aviso a cada parte (25 dic).
+- [ ] **→ 9b** · La alerta «no se pudo soltar» de una retención que se soltó más tarde sin operación la cierra el equipo a mano: que se cierre sola al comprobarlo (25 dic).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Un negocio abierto 24 horas no puede aceptar directamente una cita que cruza la medianoche: el horario se mira día por día (`trabaja` en `lib/citas.ts`). Tiene salida («La atiendo igual») y las urgencias no pasan por ahí. El aviso «Ese día ya no abres a esa hora» no es cierto para ese negocio.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · La comprobación de textos de las pruebas al revés (`pruebas/alreves/textos.cjs`) no reconoce la frase «aparece 0 veces en»: un caso sin su texto solo cayó en el CI. Además, 41 archivos usan otro formato y no se miran.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Menores de la lista de Autos sin hacer: AUT-29 (ficha del concesionario), AUT-30 (en parte), AUT-55 y AUT-59 (`docs/diseno/plan/autos-cierre.md`).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · «Me equivoqué» puede dejar puesto el plazo anterior de la pregunta; por confirmar.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.
+- [ ] **→ 9b** · Si el proceso se corta justo entre soltar a propósito una retención y anotarlo, el vigilante puede mandar un aviso de más («tu banco soltó lo retenido»). No mueve dinero (25 dic).
+- [ ] **→ 9b** · (Transporte, antes de abrir) Seis avisos del trabajo del día solo le llegan al dueño porque dicen el monto: `biz_cx_tarde`, `biz_no_recogido`, `biz_sin_recoger`, `biz_dlv_falta`, `biz_may_cx` y `biz_dev_sola`. Que lleguen también a quien lleva «Hoy y pedidos», sin el monto (`sin` de avisarNegocio, en todos los sitios que los mandan), y salgan de la lista «solo del dueño» de `equipo-avisos.cjs`. Va después de servir la 1381 (25 dic).
+- [ ] **→ 9b** · Si la base guarda una solicitud y la respuesta se pierde, la persona ve un error (al reintentar sale bien) y el negocio no recibe el aviso de la solicitud nueva (25 dic).
+- [ ] **→ 9b** · Si el lugar confirma una inscripción y la persona la cancela antes de que se cobre, puede llegarle el aviso de confirmada con «no se pudo cobrar». No mueve dinero (25 dic).

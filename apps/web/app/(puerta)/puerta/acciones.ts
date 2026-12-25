@@ -2,6 +2,7 @@
 import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { abrirPuerta, accesoPuerta, buscar, cerrarPuerta, darMesa, incidencia, listaNoche, type CtxPuerta } from "@/lib/puerta";
+import { aparatoDeAhora, pedirPermiso, permitirConLlave, puedeConLlave } from "@/lib/puerta-aparatos";
 import { aceptarPortero, salirPortero } from "@/lib/puerta-equipo";
 import { mesasApp } from "@/lib/puerta-app";
 import { deshacerLlegada, entregar, llegadaMesa, notaMesa } from "@/lib/puerta-flujo";
@@ -24,7 +25,28 @@ export async function puertaAceptar(codigo: string): Promise<R> {
 export async function puertaAbrir(fecha: string, nombre: string, staff: string | null): Promise<R> {
   const u = await quien();
   if (!u) return NO;
-  return abrirPuerta(u.id, String(fecha ?? ""), String(nombre ?? ""), staff == null ? null : String(staff), await dispositivo(false));
+  return abrirPuerta(u.id, String(fecha ?? ""), String(nombre ?? ""), staff == null ? null : String(staff), await dispositivo(true));
+}
+/* S-67 · Este aparato no abre porque hay un teléfono revocado: pedirle permiso al negocio. */
+export async function puertaPedirPermiso(negocio: string): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  return pedirPermiso(u, String(negocio ?? ""), await aparatoDeAhora());
+}
+/* S-67 · El dueño que perdió su único teléfono: se lo permite él mismo con una llave de acceso guardada desde antes. */
+export async function puertaRetoLlave(negocio: string): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const L = await import("@/lib/llaves/llaves");
+  if (!(await puedeConLlave(u, String(negocio ?? ""), await aparatoDeAhora()))) return { ok: false, msg: L.mensajeConfirmar("sin_llave") };
+  try { return { ok: true, opciones: await L.retoConfirmar(u, "door_device") }; } catch (e) { return { ok: false, msg: L.mensajeConfirmar(String((e as { codigo?: string }).codigo ?? "")) }; }
+}
+export async function puertaPermitirLlave(negocio: string, respuesta: unknown): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const L = await import("@/lib/llaves/llaves");
+  try { return await permitirConLlave(u, String(negocio ?? ""), await aparatoDeAhora(), await L.confirmarConLlave(u, "door_device", respuesta)); }
+  catch (e) { if (!(e as { codigo?: string }).codigo) throw e; return { ok: false, msg: L.mensajeConfirmar(String((e as { codigo?: string }).codigo)) }; }
 }
 export async function puertaSalirEquipo(id: string): Promise<R> {
   const u = await quien();

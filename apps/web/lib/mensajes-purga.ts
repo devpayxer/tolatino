@@ -14,16 +14,19 @@ export async function purgarFotosSinEnviar(): Promise<number> {
   // salta en silencio (antes try/catch → continue y, con 200 así primeras en la tajada, ninguna otra salía nunca): las de detrás siguen, por tandas de 200
   // sin repetir en la corrida lo ya visto (la más vieja primero), y la tarea sale fallida diciendo cuál (se reintenta en la vuelta siguiente, como antes).
   const U = await import("./barrido-uno"), B = new U.Fallos("fotosSinEnviar");
+  const { conFotoLibre } = await import("./foto-libre");
   let n = 0;
   await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
     `select id::text, url, w, var_widths from media
       where owner_kind in ('chat', 'dm') and owner_id = 'pendiente' and purged_at is null and created_at < now() - interval '24 hours' and url like 'privado/m/%'
-        and not (id = any($1::uuid[]))
+        and not foto_se_queda(id) and not (id = any($1::uuid[]))
       order by created_at, media.id limit 200`, [vistos])).rows, (m) => m.id, async (m) => {
     // F3b · Con la maestra salen sus variantes (privado/m/<id>.w<ancho>.webp).
+    if (!(await conFotoLibre(m.id, async () => {
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await db().query(`update media set purged_at = now(), status = 'removed', removed_reason = 'sin_enviar', removed_at = now()
                        where id = $1::uuid and owner_id = 'pendiente' and purged_at is null`, [m.id]);
+    }))) return;
     n++;
   });
   B.fin();

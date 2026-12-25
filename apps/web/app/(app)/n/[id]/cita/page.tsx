@@ -24,7 +24,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // «Cambiar» desde Tu cita: el mismo servicio, opciones, extras y persona de esa cita.
   const cv = u && sp.cambiar && /^C-\d{1,10}$/.test(sp.cambiar) ? await citaVista(u.id, sp.cambiar) : null;
   if (cv?.rubro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.rubro)); // Auto y Hogar se cambian en su propia reserva
-  if (cv && (cv.salud || cv.pro)) redirect(`/cita/${cv.numero}`);
+  if (cv?.salud) redirect(paginaCambiar(cv.negocio.id, cv.numero, "salud"));
+  if (cv?.pro) redirect(`/cita/${cv.numero}`);
   const cambiar = cv && cv.negocio.id === id && (cv.st === "pend" || cv.st === "ok") ? cv : null;
   if (sp.cambiar && !cambiar) redirect(u ? `/cita/${sp.cambiar}` : `/entrar?volver=${encodeURIComponent(`/n/${id}/cita?cambiar=${sp.cambiar}`)}`);
   const op = u && cambiar ? await idCita(u.id, cambiar.numero) : null, cp = await citasPublica(id, u?.id ?? null, op);
@@ -48,7 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // BEL-4 · A domicilio: sus direcciones, cada una con si queda en la zona del negocio (sin el punto). Al cambiar una cita, su lugar no se toca.
   const dirs = cp.dom && u && !cambiar ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
   return (
-    <Booking cp={cp} dirs={dirs} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
+    <Booking cp={cp} dirs={dirs} svcId={s.id} pide={pide} edadMin={edadMin} ejemplo={notaEjemplo(subs)} mascota={subs.includes("NEG-TIENDA-46")} inicial={{ opts, adds, con, ...(cambiar ? {} : diaHora(sp.i, sp.h)) }} es={lang === "es"} pago={pago}
       yo={u?.first_name ? { nombre: [u.first_name, u.last_name].filter(Boolean).join(" "), tel: u.phone } : null}
       cambiar={cambiar ? { numero: cambiar.numero, st: cambiar.st as "pend" | "ok", dep: cambiar.dep, i: cambiar.i, m: cambiar.m, total: cambiar.total, dur: cambiar.dur, para: cambiar.para, nombre: cambiar.nombre, edad: cambiar.edad, nota: cambiar.nota ?? "", van: otras?.van ?? [], noVan: otras?.noVan ?? [], dom: cambiar.dom, lugar: cambiar.lugar ? `${cambiar.lugar.texto}${cambiar.lugar.ref ? ` · ${cambiar.lugar.ref}` : ""}` : null, nino: cambiar.para === "kid", tarde: cambioTarde({ status: cambiar.st === "ok" ? "confirmed" : "pending", mins: cambiar.mins }, cambiar.cxh) } : null} />
   );

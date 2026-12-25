@@ -49,7 +49,7 @@ const persona = async (nom) => {
       const it = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status, duration_min) values ($1, 'svc', $2::jsonb, 6000, 'priv', '{}', true, 'live', 60) returning id::text`, [VAN, JSON.stringify({ es: `Viaje ${RUN}`, en: `Trip ${RUN}` })])).id;
       fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [it]));
       const dir = (await q1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id::text`, [C.id])).id, dia = (await q1(`select ((now() at time zone 'America/New_York')::date + 2)::text as d`)).d;
-      const pedir = (clave, m = 720) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave }, 'pruebas');
+      const pedir = (clave, m = 720) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave, visto: { total: 6000 } }, 'pruebas');
       const viajes = () => n(`operations where user_id = $1 and kind = 'trip'`, [C.id]), abre = (como) => K.darLlave(C.id, 'viaje', VAN, como);
       const dos = await Promise.all([abre(), abre()]), a = dos[0].clave;
       ok(!!a && dos[1].clave === a && (await abre()).clave === a, 'al recargar y en otro teléfono suyo a la vez: la misma llave', dos);
@@ -90,14 +90,20 @@ const persona = async (nom) => {
       const RE = lib('rentas');
       const it = (await q1(`insert into items (business_id, module, name, price_cents, deposit_cents, stock_mode, stock_left, sell, status) values ($1, 'renta', '{"es":"Taladro","en":"Drill"}', 3000, 5000, 'qty', 3, true, 'live') returning id::text`, [T])).id;
       const o = await RE.opcionesRenta(T, it), clave = (await K.darLlave(C.id, 'renta', `${T}:${it}`)).clave;
-      const apartar = () => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave }, 'pruebas');
+      const apartar = (visto = { total: 3000, deposito: 5000 }) => RE.apartarRenta(C.id, { negocio: T, item: it, dias: 1, recoger: o.dias[0].f, pm: C.pm, clave, visto }, 'pruebas');
+      // La pantalla manda el precio y el depósito que enseña (S-48): sin ellos, o con los de antes, no se aparta y la misma llave sigue sirviendo.
+      const sin = [await apartar(null), await apartar({ total: 2900, deposito: 5000 }), await apartar({ total: 3000, deposito: 4000 })];
+      ok(sin.every((x) => !x.ok && x.cambio) && await n(`rentals where user_id = $1`, [C.id]) === 0, 'sin el precio que se veía, o con uno viejo: no se aparta', sin);
       const r = await Promise.all([apartar(), apartar()]), h = await K.darLlave(C.id, 'renta', `${T}:${it}`);
       ok(r.every((x) => x.ok) && r[0].numero === r[1].numero && await n(`rentals where user_id = $1`, [C.id]) === 1 && h.hecho?.numero === r[0].numero, 'dos envíos a la vez: una renta; al reabrir se enseña', { r, h });
-      const num = r[0].numero, rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);
+      const num = r[0].numero;
+      // De noche, con el negocio ya cerrado, el primer día para recoger es mañana: aquí se recoge hoy a cualquier hora (días de la ciudad, no de la base).
+      await db.query(`update rentals r set pick_on = pick_on - x.n, due_on = due_on - x.n from (select r2.id, greatest(0, r2.pick_on - (now() at time zone c.timezone)::date) as n from rentals r2 join operations o on o.id = r2.operation_id join cities c on c.id = o.city_id where o.number = $1) x where r.id = x.id`, [num]);
+      const rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);
       const due = async () => (await q1(`select r.due_on::text as d from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [num])).d;
       const veces = () => n(`offsession_charges q join operations o on o.id = q.operation_id where o.number = $1 and q.detail->>'que' = 'dia'`, [num]);
       const abre = (como) => K.darLlave(C.id, 'renta_dia', num, como), k1 = (await abre()).clave;
-      const mas = (k, hasta) => RE.rentaCliente(C.id, num, 'dia', undefined, k, hasta), antes = await due();
+      const mas = (k, hasta) => RE.rentaCliente(C.id, num, 'dia', undefined, k, undefined, hasta), antes = await due();
       const d1 = await mas(k1, antes), d2 = await mas(k1, antes), h2 = await abre();
       ok(rec.ok && d1.ok && d2.ok && await veces() === 1 && await due() !== antes, 'el mismo toque dos veces: un día y un cobro', { rec, d1, d2, v: await veces() });
       ok(h2.clave === null && !!h2.hecho, 'si no llegó a verlo, al reabrir se le dice', h2);
@@ -149,7 +155,9 @@ const persona = async (nom) => {
     console.log('5 · Aceptar el precio de una mudanza');
     {
       const EN = lib('envios'), num = `V-${Date.now() % 1e9}`; await cobra(VAN);
-      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, VAN, C.id])).id;
+      const mud = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status, duration_min) values ($1, 'svc', $2::jsonb, 6000, 'priv', '{}', true, 'live', 60) returning id::text`, [VAN, JSON.stringify({ es: `Mudanza ${RUN}`, en: `Move ${RUN}` })])).id;
+      fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [mud]));
+      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', jsonb_build_object('k', 'cotiza', 'svc', '{"es":"Mudanza","en":"Move"}'::jsonb, 'svcId', $4::text), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, VAN, C.id, mud])).id;
       const precio = (v) => db.query(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', $3, 50000, 50000, now() + interval '1 day', 'sent')`, [op, VAN, v]);
       const pagos = () => n(`payments where operation_id = $1::bigint`, [op]), k = (await K.darLlave(C.id, 'viaje_precio', num)).clave, acepta = (v, kk) => EN.aceptarPrecio(C.id, num, v, C.pm, null, kk);
       await precio(1); const a = await acepta(1, k), p1 = await pagos();

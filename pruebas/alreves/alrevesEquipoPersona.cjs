@@ -169,7 +169,7 @@ const casos = [
     '«update payments … refunded_cents» fuera de su camino', 'poner payments.refunded_cents a mano'],
   [BD, 'insert into refunds (', 'insert into refunds_otra (', '«insert into refunds» en anotarDevolucion está en la lista de escrituras directas permitidas y ya no está', 'la lista de escrituras directas no se acumula'],
   // ── La pantalla ──
-  [CT, 'if (k.puedeDinero && !suyaR && (r.st', 'if (k.puedeDinero && (r.st', 'Colas › Disputas y Daños de rentas', 'Colas › el daño de su renta con botones'],
+  [CT, 'if (k.puedeDinero && !suyaR) {', 'if (k.puedeDinero) {', 'Colas › Disputas y Daños de rentas', 'Colas › el daño de su renta con botones'],
   [CT, '&& k.puedeDinero && !suyaD) acts', '&& k.puedeDinero) acts', 'Colas › Disputas y Daños de rentas', 'Colas › la disputa de un cobro suyo con botones'],
   [CO, 'suya: await esSuPersona(db(), s.id, d?.pagador, d?.uid)', 'suya: false', 'Colas › Disputas y Daños de rentas', 'Colas › la disputa sin «suya»'],
   [PL, '...(a.revisar && !a.suya ? [{ l: E2("Elegir cuál vale"', '...(a.revisar ? [{ l: E2("Elegir cuál vale"', 'las alertas del dinero: lo de su propia persona', 'las alertas ofrecen «Elegir cuál vale» sobre lo suyo'],

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const m = /^\/panel\/([a-z0-9-]{1,80})\/cobros\?vuelta=1$/.exec(volver);
   if (!m || !/^acct_sim_[a-z0-9-]{1,100}$/.test(cuenta)) return new NextResponse("Enlace no válido", { status: 400 });
   const a = await accesoPanel(m[1]!, "pay");
-  if (!a) return new NextResponse("Sin acceso", { status: 403 });
+  if (!a || a.kind !== "owner") return new NextResponse("Sin acceso", { status: 403 }); // JT · la cuenta del banco, solo el dueño
   // 9n · La cuenta habilitada y su auditoría, en la misma transacción (guardián auditoriaEnLaTransaccion).
   const u = await tx(async (c) => {
     await ponerAcceso(c, { negocio: a.negocio.id });

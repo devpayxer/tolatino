@@ -18,8 +18,8 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | Caso | Qué pasa |
 |---|---|
 | Un seguro que aceptan | «Pregunta tu copago», con el precio sin seguro de referencia. |
-| Un servicio que el consultorio marcó «gratis con tu seguro» | «Sin costo · NORMALMENTE, CON TU SEGURO · LO CONFIRMA EL CONSULTORIO». |
-| El consultorio no puso su precio | «Pregunta el precio». La app nunca pone uno. |
+| Un servicio que el consultorio marcó «gratis con tu seguro» | «Sin costo · NORMALMENTE, CON TU SEGURO · CONFÍRMALO ANTES DE IR». |
+| El consultorio no puso su precio | «Pregunta el precio». La app nunca pone uno. Antes de pedir la cita te recuerda preguntarlo; en la app no se cobra nada. |
 | Seguro que no aceptan | «No aceptan …· sin seguro $85». Eliges pagar ese precio, otro seguro u otro consultorio. |
 | No aceptan tu seguro y no atienden sin seguro | Lo dice, y ahí no se puede pedir la cita. |
 | Sin seguro y el consultorio cobra según ingresos | «Desde $20 · SEGÚN TUS INGRESOS». |
@@ -45,8 +45,8 @@ _Pantallas: la página de un negocio de Doctores › Servicios y Resumen. Versi�
 | Case | What happens |
 |---|---|
 | Insurance they accept | «Ask your copay», with the price without insurance for reference. |
-| A service the clinic marked «free with your insurance» | «No cost · USUALLY, WITH YOUR INSURANCE · THE CLINIC CONFIRMS». |
-| The clinic did not set its price | «Ask the price». The app never makes one up. |
+| A service the clinic marked «free with your insurance» | «No cost · USUALLY, WITH YOUR INSURANCE · CONFIRM BEFORE YOU GO». |
+| The clinic did not set its price | «Ask the price». The app never makes one up. Before you book, it reminds you to ask; nothing is charged in the app. |
 | Insurance that they do not accept | «They do not take …· uninsured $85». You choose to pay that price, another insurance or another clinic. |
 | They do not take your insurance and do not see uninsured patients | It says so, and you cannot book there. |
 | No insurance and the clinic charges based on income | «From $20 · BASED ON YOUR INCOME». |

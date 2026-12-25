@@ -42,6 +42,7 @@ const OUT = S + '/cap/';
   for (const [tel, a, b] of [[P1, 'Fer', 'Portera'], [P2, 'Gus', 'Portero'], [P3, 'Hilda', 'Ajena']]) sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id) values ('+1${tel}', now(), '${a}', '${b}', 'hzl') on conflict (phone) do nothing`);
   const U1 = uid(P1), U2 = uid(P2), U3 = uid(P3);
   const limpiar = () => {
+    sql(`update door_revoked_devices set lifted_at = clock_timestamp(), lifted_kind = 'business' where lifted_at is null and business_id = '${NEG}'`); // S-67 · un teléfono revocado sigue fuera hasta que se permite: la siguiente prueba usa las mismas cuentas
     sql(`update door_staff set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where status <> 'removed' and phone_last4 in ('${P1.slice(-4)}', '${P2.slice(-4)}', '${P3.slice(-4)}', '${PINV.slice(-4)}')`);
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[p9c %')`);
     sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9c %')`);
@@ -160,8 +161,8 @@ const OUT = S + '/cap/';
     // «Mandar el código otra vez» (pantalla 36): el mismo código si sigue vigente, uno nuevo si venció; por el mismo canal de la invitación, sin el teléfono en
     // la pantalla ni en el registro, con tope por portero y día (la base).
     const DS = sql(`select id from door_staff where invite_code = '${K}'`);
-    // Se espera 650 ms: un toque en el mismo sitio antes de 600 ms, con la fila ya cambiada (dice el código nuevo), cuenta como rebote (toqueDeRebote, packages/ui › Bloques).
-    const reenviar = async () => { await pd.waitForTimeout(650); await clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`)); };
+    // Se espera: un toque en el mismo sitio antes de 600 ms, con la fila ya cambiada (dice el código nuevo), cuenta como rebote (toqueDeRebote, packages/ui › Bloques); y la lista se vuelve a dibujar tras cada acción: un clic en ese instante se pierde. Con 1500 ms, las dos.
+    const reenviar = async () => { await pd.waitForTimeout(1500); await clic(pd.locator(`xpath=//*[text()[contains(., "Daniela Reyes")]]/ancestor::*[.//*[normalize-space()="Mandar el código otra vez"]][1]//*[normalize-space()="Mandar el código otra vez"]`)); };
     const sms = () => Number(sql(`select count(*) from phone_messages where tpl = 'puerta_invitado' and ref_kind = 'door_staff' and ref_id = '${DS}'`));
     ok(await espera(() => sms() >= 1), 'el SMS de la invitación salió (después de responder)');
     const sms0 = sms();

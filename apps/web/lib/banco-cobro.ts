@@ -8,7 +8,7 @@ import { db, tx } from "./db";
 import type { Acceso } from "./panel";
 
 type Bi = { es: string; en: string };
-export const SOLO_DUENO: Bi = { es: "Solo el dueño puede cambiar el banco.", en: "Only the owner can change the bank." };
+export const SOLO_DUENO: Bi = { es: "Solo el dueño puede conectar la cuenta o cambiar el banco.", en: "Only the owner can connect the account or change the bank." };
 
 /* El dueño es la persona de businesses.owner_user_id (la que queda, si juntó cuentas); si el negocio no lo dice, quien es dueño en su equipo. «Ver como» del equipo, nunca. */
 export async function esElDueno(a: Acceso): Promise<boolean> {
@@ -34,6 +34,7 @@ export async function pedirCodigoBanco(tel: string): Promise<{ ok: true; codigoP
   try { return { ok: true, codigoPrueba: (await pedirCodigo(tel, "bank_change")).codigoPrueba }; }
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
+    if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return { ok: false, mensaje: e.detalle };
     return { ok: false, mensaje: k === "espera" ? { es: "Espera un momento para pedir otro código.", en: "Wait a moment to ask for another code." }
       : k === "demasiados" ? TOPE_DENTRO
       : { es: "No pudimos mandar el código ahora. Prueba más tarde.", en: "We could not send the code right now. Try later." } };

@@ -10,7 +10,7 @@ import { Escanear } from "../Escanear";
 import { Cabeza, Hoja, SinAcceso } from "../Marco";
 import { avisoSinSenal, EstadoPuerta, horaLista } from "./Estado";
 import * as L from "./local";
-import { usePuertaLocal } from "./usePuertaLocal";
+import { usePuertaLocal, revisarGuardadas } from "./usePuertaLocal";
 import { enIsla, irAlServidor } from "@/lib/nativo/puente";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -36,7 +36,9 @@ export function SinSenal() {
   }, []);
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const g = G?.find((x) => x.s === sel) ?? null;
-  if (g) return <PuertaGuardada g={g} es={es} onOtra={G && G.length > 1 ? () => setSel(null) : undefined} onCerrada={(rev) => { setG((x) => (x ?? []).filter((y) => y.s !== g.s)); setSel(null); setCerro(rev ? "revocada" : "cerrada"); }} />;
+  if (g) return <PuertaGuardada g={g} es={es} onOtra={G && G.length > 1 ? () => setSel(null) : undefined} onCerrada={(rev) => { setG((x) => (x ?? []).filter((y) => y.s !== g.s)); setSel(null); setCerro(rev ? "revocada" : "cerrada");
+    // S-67 · Las otras puertas guardadas también: el teléfono pudo quedar fuera del negocio entero.
+    void revisarGuardadas().then(async () => { const q = new Set((await L.sesionesGuardadas().catch(() => [])).map((x) => x.s)); setG((x) => (x ?? []).filter((y) => q.has(y.s))); }); }} />;
   // 35 · El negocio revocó este teléfono: la misma pantalla que con señal (la lista y la cola ya se borraron; lo que no subió no cuenta).
   if (cerro === "revocada") return <SinAcceso es={es} volver={() => { setCerro(""); void irAlServidor("/puerta"); }} ayuda={() => { void irAlServidor("/ayuda?t=puerta"); }} />;
   return (
@@ -44,7 +46,7 @@ export function SinSenal() {
       <Cabeza eye={E2("TO’LATINO PUERTA · SIN CONEXIÓN", "TO’LATINO DOOR · OFFLINE")} t={G === null ? E2("Abriendo…", "Opening…") : G.length ? E2("Tus puertas en este teléfono", "Your doors on this phone") : E2("No hay puertas guardadas", "No saved doors")}
         s={E2("Sin señal se escanea con la lista que bajó este teléfono al abrir la puerta. Lo que escanees se sube al volver la señal.", "Without signal you scan with the list this phone downloaded when the door opened. What you scan uploads when the signal is back.")} />
       <Hoja>
-        {cerro ? <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "key", t: E2("Esta puerta se cerró o se revocó: nada de ella quedó en este teléfono.", "This door was closed or revoked: nothing of it is left on this phone.") }]} /> : null}
+        {cerro ? <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "key", t: E2("Esta puerta ya no está abierta en este teléfono: su lista se borró. Con señal, entra a To’Latino Puerta para ver por qué.", "This door is no longer open on this phone: its list was erased. With signal, go to To’Latino Door to see why.") }]} /> : null}
         <PanelBloques bloques={G === null ? [] : G.length ? [{ type: "rows", items: G.map((x): Fila => ({ key: x.s, icon: "key", t: x.titulo, s: `${E2("Puerta", "Door")} ${x.puerta} · ${x.negocio} · ${E2(`lista de las ${horaLista(x.lista, x.tz)}`, `list from ${horaLista(x.lista, x.tz)}`)}`, chev: true, onClick: () => setSel(x.s) })) }]
           : [{ type: "empty", icon: "wifi", t: E2("Sin señal y sin puertas guardadas", "No signal and no saved doors"), s: E2("Abre tu puerta con señal: este teléfono baja la lista para seguir sin conexión.", "Open your door with signal: this phone downloads the list to keep going offline.") },
             { type: "acts", items: [{ l: E2("Probar con señal", "Try with signal"), v: "primary", icon: "key", onClick: () => { void irAlServidor("/puerta"); } }] }]} />

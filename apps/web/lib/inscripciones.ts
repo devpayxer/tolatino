@@ -11,7 +11,10 @@ import { edadNoCabe } from "./ninos-edad";
 import { pausaPorEstafa } from "./ayuda-estafa";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir, solicitudDe } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, soltadaO, vistaSoltada, type DevCancelar, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { sinCobro } from "./encendido-pendiente";
@@ -207,7 +210,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (!n.ok) return no(n.es, n.en);
   }
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
@@ -225,11 +228,11 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (x.off.svc) { await c.query("rollback"); return no(`${x.name} no recibe inscripciones en línea por ahora: llama al lugar.`, `${x.name} is not taking online enrollments right now: call the place.`); }
     const cerrado = x.kn ? await noRecibeNinos(c, x.id, x.kn) : null; // Seguridad · S-36
     if (cerrado) { await c.query("rollback"); return no(cerrado.es, cerrado.en); }
-    // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
+    const cierre = await puertaInsc(negocio, s, c); if (cierre) { await c.query("rollback"); return no(cierre.msg.es, cierre.msg.en); }
     if (x.llama) { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
+    // Iglesias con Free recibe solicitudes, hasta 10 al mes (§6 #6); Educación, Niños y Deporte siguen con Pro.
     if (x.plan !== "pro" && x.rubro !== "fe") { await c.query("rollback"); return no(`Aquí no te inscribes por la app: llama o escribe a ${x.name}.`, `You do not enroll in the app here: call or message ${x.name}.`); }
     if (x.plan !== "pro" && await topeFe(c, x.id)) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama a la oficina.`, `${x.name} already got this month's in-app requests: call the office.`); }
-    const cierre = await puertaInsc(negocio, s, c); if (cierre) { await c.query("rollback"); return no(cierre.msg.es, cierre.msg.en); }
     if (x.rubro === "ninos" && para !== "hijo") { await c.query("rollback"); return no("Los programas de niños se piden para tu hijo o hija.", "Kids programs are requested for your child."); }
     const nivel = s.lvl ? (NIVELES.includes(f.nivel as Nivel) ? (f.nivel as Nivel) : null) : null;
     if (s.lvl && !nivel) { await c.query("rollback"); return no("Elige el nivel.", "Pick the level."); }
@@ -305,9 +308,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
       await ponerAcceso(c, { usuario: userId }); // el libro de cobros tiene RLS
       if (!(await soltarOtroMonto(c, { base: idem, monto: mat, userId, negocio: x.id, ciudad: x.city, numero }))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
       ret = await pasarela.retener({ centavos: mat, comision: fee, destino: x.cuenta!, pm, cliente, idem: `insc-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { enrollment: numero, business_id: x.id } });
-      if (!ret.ok) { await c.query("rollback"); return no("Tu tarjeta fue rechazada. No se cobró nada.", "Your card was declined. Nothing was charged.", { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Inscripción ${numero} (se retuvo la matrícula y no se guardó)`, en: `Enrollment ${numero} (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city };
-      if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+      if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada.", en: "Nothing was charged." }); return no(d.es, d.en, { tarjeta: true }); }
+      const suya: Retenida = { pi: ret.pi, que: { es: `Inscripción (se retuvo la matrícula y no se guardó)`, en: `Enrollment (fee held and not saved)` }, monto: mat, persona: userId, negocio: x.id, ciudad: x.city, llave: idem };
+      if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+      await gd.tomar(suya);
     } else {
       // El banco ya había verificado una matrícula y ahora no se cobra ninguna: esa retención se suelta (si no se pudo, la suelta el barrido).
       await ponerAcceso(c, { usuario: userId });
@@ -329,11 +333,11 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     // El cupo, dentro del candado (la base no deja pasarse).
     if (g) {
       const u = await c.query(`update class_groups set seats_booked = seats_booked + 1, updated_at = now() where id = $1::bigint and seats_total - seats_outside - seats_booked >= 1`, [g.id]);
-      if (!u.rowCount) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no("Ese grupo se llenó. Elige otro o anótate en la lista de espera.", "That group filled up. Pick another or join the waitlist.", { grupo: true, espera: true }); }
+      if (!u.rowCount) { await gd.deshacer(); return no("Ese grupo se llenó. Elige otro o anótate en la lista de espera.", "That group filled up. Pick another or join the waitlist.", { grupo: true, espera: true }); }
     }
     if (b) {
       const u = await c.query(`update care_openings set openings = openings - 1, updated_at = now() where id = $1::bigint and openings >= 1`, [b.id]);
-      if (!u.rowCount) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no("No quedan cupos para esa edad. Anótate en la lista de espera.", "No openings left for that age. Join the waitlist.", { grupo: true, espera: true }); }
+      if (!u.rowCount) { await gd.deshacer(); return no("No quedan cupos para esa edad. Anótate en la lista de espera.", "No openings left for that age. Join the waitlist.", { grupo: true, espera: true }); }
     }
     // Si venía de una oferta de la lista de espera, la oferta queda usada.
     if (g?.mia || b?.mia) await c.query(`update waitlist_entries set status = 'accepted', operation_id = $2::bigint, updated_at = now() where user_id = $1 and status = 'offered' and ${g ? "group_id = $3::bigint" : "band_id = $3::bigint"}`, [userId, op, g?.id ?? b?.id]);
@@ -351,7 +355,7 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     if (para === "hijo") {
       await ponerAcceso(c, { usuario: userId });
       const r = await guardarNino(c, op, pideEscuela(x.kn) ? f.nino : { ...(f.nino as object), escuela: null }); // ND-8
-      if (!r.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); retenido = null; return no(r.es, r.en); }
+      if (!r.ok) { await gd.deshacer(); return no(r.es, r.en); }
     }
     if (planN && g) {
       await c.query(`insert into plan_terms (operation_id, version, text, schedule, total_cents, ip) values ($1::bigint, 1, $2::jsonb, $3::jsonb, $4, $5)`,
@@ -361,12 +365,10 @@ export async function inscribirme(userId: string, negocio: string, f: InscIn, en
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_sent', 'user', $2)`, [op, userId]);
     if (g1) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'insc_g1', 'user', $2)`, [op, userId]);
     await cerrarLlave(c, userId, f.clave, "inscripcion", negocio, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true, numero, ...(mv.bajo ? { bajo: true as const } : {}) };
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
   } finally {
@@ -420,6 +422,8 @@ async function avisarCliente(numero: string, tpl0: string, extra: Record<string,
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; return reservada(o) || !s?.es ? { es: "una inscripción", en: "an enrollment" } : { es: s.es, en: s.en || s.es }; };
 /* Seguridad · S-36 · El aviso al negocio de una solicitud delicada (la de Iglesias, siempre) sale en su forma neutra: biz_inscn_*, con el número y sin la persona, el servicio ni el grupo. */
+/* Lo que del dinero lee quien no lleva Cobros: sin montos. */
+const conSin = (x: Bi, sin: Bi): Bi & { sin: Bi } => ({ es: x.es, en: x.en, sin });
 const reservada = (o: Op) => !!o.det.neutro || o.det.rubro === "fe";
 export const tplNeg = (tpl: string, neutro: boolean) => (neutro ? tpl.replace(/^biz_insc/, "biz_inscn") : tpl);
 async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
@@ -427,14 +431,14 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   const r = reservada(o);
-  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
+  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...(r && tpl.endsWith("_din") ? { num: await solicitudDe(o.id) } : {}) /* sin Cobros, el día en vez del número */, ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
 }
 export async function avisarInscNueva(numero: string) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const rb = (await db().query<{ h: string; d: string; m: string }>(`select to_char(respond_by at time zone $2, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $2, 'FMDD/FMMM') as d, to_char(respond_by at time zone $2, 'FMMM/FMDD') as m from operations where id = $1::bigint`, [o.id, o.tz])).rows[0];
   const gr = o.det.group as Bi | undefined;
-  await avisarNeg(numero, "biz_insc", { grupo: gr?.es ? { es: ` · ${gr.es}`, en: ` · ${gr.en || gr.es}` } : "", mat: o.mat ? { es: ` Matrícula ${usdI(o.mat)} retenida.`, en: ` ${usdI(o.mat)} fee held.` } : "",
+  await avisarNeg(numero, "biz_insc", { grupo: gr?.es ? { es: ` · ${gr.es}`, en: ` · ${gr.en || gr.es}` } : "", mat: o.mat ? conSin({ es: ` Matrícula ${usdI(o.mat)} retenida.`, en: ` ${usdI(o.mat)} fee held.` }, { es: "", en: "" }) : "",
     vence: rb ? { es: `${rb.h} del ${rb.d}`, en: `${rb.h} on ${rb.m}` } : "" });
 }
 async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
@@ -524,7 +528,8 @@ export async function responderInsc(negocio: string, numero: string, paso: PasoI
     if (o.mat > 0 && o.pay !== "held") return no("La matrícula de esta inscripción ya no está retenida. Usa «No hay cupo»: la persona puede pedirla otra vez.", "This enrollment's fee is no longer held. Use “No openings”: the person can request again.");
     await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`, [o.id]);
     await ev(c, o.id, "insc_ok", "member", actorId);
-    despues = async () => { await cobrarOperacion(o.id); await avisarCliente(numero, "insc_ok", { mat: o.mat ? { es: ` Se cobró la matrícula de ${usdI(o.mat)}; se descuenta del total.`, en: ` The ${usdI(o.mat)} fee was charged; it comes off the total.` } : "" }); };
+    await porDecir(c, o.id);
+    despues = async () => { await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarCliente(numero, "insc_ok", { mat: d.e === "cobrado" ? { es: ` Se cobró la matrícula de ${d.monto}; se descuenta del total.`, en: ` The ${d.monto} fee was charged; it comes off the total.` } : d.cliente })); };
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
@@ -585,8 +590,8 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
         await avisarCliente(numero, "insc_cx", { dinero: dineroAlCancelarCliente(d, pierde ? (queda === o.mat ? { es: `La matrícula de ${usdI(queda)} se quedó con ${o.negocio}.`, en: `The ${usdI(queda)} fee stayed with ${o.negocio}.` }
           : { es: `Lo que quedaba de la matrícula (${usdI(queda)}) se quedó con ${o.negocio}.`, en: `What was left of the fee (${usdI(queda)}) stayed with ${o.negocio}.` }) : undefined) });
-        await avisarNeg(numero, "biz_insc_cx", { dinero: pierde ? (queda === o.mat ? { es: ` La matrícula de ${usdI(queda)} se queda contigo.`, en: ` The ${usdI(queda)} fee stays with you.` }
-          : { es: ` Lo que quedaba de la matrícula (${usdI(queda)}) se queda contigo.`, en: ` What was left of the fee (${usdI(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
+        await avisarNeg(numero, "biz_insc_cx", { dinero: conSin(pierde ? (queda === o.mat ? { es: ` La matrícula de ${usdI(queda)} se queda contigo.`, en: ` The ${usdI(queda)} fee stays with you.` }
+          : { es: ` Lo que quedaba de la matrícula (${usdI(queda)}) se queda contigo.`, en: ` What was left of the fee (${usdI(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }), { es: "", en: "" }) });
       };
       return { ok: true };
     }
@@ -611,7 +616,8 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
       [o.id, v.starts_on, v.start_min ?? 480, o.tz, JSON.stringify({ group_id: v.group_id ?? null, alt_group_id: null, group: v.label, starts_on: v.starts_on, ends_on: v.ends_on ?? null, start_min: v.start_min ?? null, dows: v.dows ?? [], ...(v.franja ? { franja: v.franja } : {}) })]);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "alt_accepted", "user", userId);
-    despues = async () => { await cobrarOperacion(o.id); const lb = v.label as Bi | undefined; await avisarNeg(numero, "biz_insc_alt_ok", { grupo: lb?.es ? { es: lb.es, en: lb.en || lb.es } : "" }); };
+    await porDecir(c, o.id);
+    despues = async () => { const lb = v.label as Bi | undefined; await cobrarYDecir(o.id, () => cobrarOperacion(o.id), (d) => avisarNeg(numero, "biz_insc_alt_ok_din", { grupo: lb?.es ? { es: lb.es, en: lb.en || lb.es } : "", dinero: d.negocio })); };
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE
   if (r.ok && despues) await (despues as () => Promise<void>)();
@@ -889,6 +895,7 @@ export async function anotarmeEspera(userId: string, negocio: string, svcId: str
     if (cerrado) return no(cerrado.es, cerrado.en);
     if (x.plan !== "pro" || x.llama) return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
     const cierre = await puertaInsc(negocio, s, c); if (cierre) return no(cierre.msg.es, cierre.msg.en);
+    if (x.llama) return no("Aquí no hay lista de espera en la app: llama al lugar.", "There is no waitlist in the app here: call the place.");
     if (grupo && !(await c.query(`select 1 from class_groups where id = $1::bigint and item_id = $2::bigint and status in ('open', 'started')`, [grupo, s.id])).rowCount) return no("Ese grupo ya no está.", "That group is gone.");
     if (banda && !(await c.query(`select 1 from care_openings where id = $1::bigint and business_id = $2 and removed_at is null`, [banda, negocio])).rowCount) return no("Esa edad ya no está.", "That age group is gone.");
     const ok = await c.query(`insert into waitlist_entries (business_id, city_id, item_id, group_id, band_id, user_id) values ($1, $2, $3::bigint, $4::bigint, $5::bigint, $6) on conflict do nothing`, [negocio, x.city, s.id, grupo, banda, userId]);

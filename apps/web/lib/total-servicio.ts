@@ -38,7 +38,7 @@ export const GRATIS_NO_COBRA: Bi = { es: "Un servicio gratis no lleva opciones, 
 /* Los datos de la forma de cobrar que en un servicio gratis no significan nada (se descuenta, según ingresos, plan de pagos, primera clase gratis). */
 export function sinCobros<T extends object>(a: T | null | undefined): T {
   const x = { ...(a ?? {}) } as Record<string, unknown>;
-  for (const k of ["cred", "free", "esc", "plan_n", "g1", "hr", "sz", "mes", ...COBRA_K]) delete x[k];
+  for (const k of ["cred", "free", "esc", "plan_n", "g1", "hr", "sz", "mes", "cov", ...COBRA_K]) delete x[k];
   return x as T;
 }
 

@@ -31,5 +31,5 @@ export type Vp = { fijos: boolean; puede: boolean; conFilas: boolean; tarde: str
 export const vpTardeDe = (vp: Vp) => !!vp?.conFilas && vp.puede && (vp.tarde === "tarde" || vp.tarde === "camino");
 /* La visita ya pagada que se puede cambiar de día (o usar el mes que viene) desde «Cancelar cita». `pagada` = como-cambia.ts › planPagadaDe. */
 export const vpDosDe = (vp: Vp, pagada: boolean) => pagada && !!vp?.puede && !vp.fijos && !vpTardeDe(vp) && vp.estado !== "review";
-/* La página donde se cambia la hora: Auto y Hogar en su reserva (/visita); Belleza en la suya (/cita). Guardián cambiarHoraSuPagina. */
-export const paginaCambiar = (negocio: string, numero: string, rubro: "auto" | "hogar" | null) => `/n/${negocio}/${rubro ? "visita" : "cita"}?cambiar=${encodeURIComponent(numero)}`;
+/* La página donde se cambia la hora: Auto y Hogar en su reserva (/visita); Doctores en la suya (/consulta); Belleza en la suya (/cita). Guardián cambiarHoraSuPagina. */
+export const paginaCambiar = (negocio: string, numero: string, rubro: "auto" | "hogar" | "salud" | null) => `/n/${negocio}/${rubro === "salud" ? "consulta" : rubro ? "visita" : "cita"}?cambiar=${encodeURIComponent(numero)}`;

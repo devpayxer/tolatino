@@ -10,10 +10,10 @@ const CUERPO = fs.readFileSync(path.join(R, M7), 'utf8').match(/function licenci
 const casos = [
   // La clase: un lector que da por buena una licencia solo por su sello.
   [L + 'pro-publico.ts', "l.member_id = m.id" + VAL, "l.member_id = m.id and l.status = 'valid'", 'la ficha de Profesionales'],
-  [L + 'viajes.ts', ' and licencia_vale(l.id) limit 1', ' limit 1', 'el transporte'],
+  [L + 'transporte.ts', " and l.status = 'valid' and licencia_con_fecha(l.id, ${momento})", " and l.status = 'valid'", 'el transporte'],
   [L + 'ninos.ts', "l.status = 'valid' and licencia_vale(l.id) and", "l.status = 'valid' and", 'la guardería'],
   [L + 'admin-analitica.ts', "l.status = 'valid' and licencia_vale(l.id))::int as vigentes,", "l.status = 'valid')::int as vigentes,", 'las cifras'],
-  [L + 'trans-publico.ts', "(l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id)))", "l.status in ('valid', 'review')", 'escrito con una lista'],
+  [L + 'trans-publico.ts', "l.status = 'valid' and licencia_vale(l.id)", "l.status in ('valid', 'review')", 'escrito con una lista'],
   ['apps/web/app/panel/acciones.ts', "l.status = 'valid' and licencia_vale(l.id) as vigente", "l.status = 'valid' as vigente", 'la renovación en el panel'],
   [L + 'citas-salud.ts', "l.status = 'valid'", "l.status = 'valid' and licencia_vale(l.id)", 'una excepción que ya no hace falta'],
   [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from licenses where business_id = $1 and status = \'valid\'`, [n]);\n', 'un lector nuevo sin alias'],

@@ -15,7 +15,7 @@ async function auditar(c: PoolClient, negocio: string, city: string, actor: stri
     [actor, action, negocio, city, JSON.stringify({ consulta: numero, ...(after as object) })]);
 }
 // En la auditoría, qué se tocó; nunca el motivo ni la fecha del caso.
-const PASO_AUD: Record<PasoPro, string> = { consulta: "consulta.paso", sipaso: "consulta.sipaso", sintotal: "consulta.sintotal", retirar: "total.retirar", nopuedo: "tramite.nopuedo", terminado: "tramite.terminado" };
+const PASO_AUD: Record<PasoPro, string> = { hecha: "cita.hecha", consulta: "consulta.paso", sipaso: "consulta.sipaso", sintotal: "consulta.sintotal", retirar: "total.retirar", nopuedo: "tramite.nopuedo", terminado: "tramite.terminado" };
 export async function proPaso(negocio: string, numero: string, paso: PasoPro, x?: NoPuedo): Promise<Res> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "ord") : null;
@@ -29,7 +29,7 @@ export async function totalMandar(negocio: string, numero: string, f: TotalIn): 
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "ord") : null;
   if (!a) return SIN_ACCESO;
   const r = await mandarTotal(a.negocio.id, String(numero ?? ""), f && typeof f === "object" ? f : { fee: 0, gov: 0 }, a.yo.id,
-    (c) => auditar(c, a.negocio.id, a.negocio.city_id, a.yo.id, "total.mandar", String(numero), { honorario: `${usd(Math.round(Number(f.fee)))}`, gobierno: `${usd(Math.round(Number(f.gov ?? 0)))}`, ...(f.motivo ? { cambio: String(f.motivo).slice(0, 12) } : {}) }));
+    (c) => auditar(c, a.negocio.id, a.negocio.city_id, a.yo.id, "total.mandar", String(numero), { honorario: `${usd(Math.round(Number(f.fee)))}`, gobierno: `${usd(Math.round(Number(f.gov ?? 0)))}`, ...(f.como ? { tarifa: String(f.como).slice(0, 8), ...(f.gobIn ? { incluida: usd(Math.round(Number(f.gobIn))) } : {}) } : {}), ...(f.motivo ? { cambio: String(f.motivo).slice(0, 12) } : {}) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

@@ -60,11 +60,13 @@ export function delicadoReservado({ existsSync, readFileSync, falla, sinComent, 
   const de = fn(d, "avisoDe");
   if (!/if \(!b \|\| b\.cat === "NEG-SALUD" \|\| b\.cat === "NEG-FE"\) return p\[0\];/.test(de) || !/return b\.cat === "NEG-PRO" \|\| b\.delicado !== false \? p\[1\] : tpl;/.test(de)) falla(G, D, 0, "Doctores, Iglesias o sin saber de quién es, el neutro; Profesionales y los delicados, sin el texto; los demás, el de siempre");
   const claves = new Set(mapa.map((x) => x[0]));
+  // Los del equipo del negocio (avisarNegocio y avisarHilo) ya dicen de qué negocio son: es su primer dato, y avisarNegocio lo pasa siempre.
+  if (!/const mas = \{ \.\.\.resto, [^;]*deNegocio: negocio \};/.test(fn(a, "avisarNegocio")) || !/avisar\(u\.id, tpl, u\.cobros \? v : sinCobros\(v\), \{ \.\.\.mas, equipo: /.test(fn(a, "avisarNegocio")) || !/await avisar\(tambien, tpl, sinCobros\(v\), mas\)/.test(fn(a, "avisarNegocio")) || !/return avisarNegocio\(negocio, tpl, v, /.test(fn(a, "avisarHilo"))) falla(G, A, 0, "el aviso al equipo del negocio dice de qué negocio es (deNegocio)");
   for (const f of codigo) {
     if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) || f === D || !existsSync(f)) continue;
     const t = readFileSync(f, "utf8");
     if (![...claves].some((c) => t.includes(`"${c}"`))) continue;
-    for (const x of sinComent(f).matchAll(/\bavisar\w*\([^;]*?"([a-z]+_[a-z0-9_]+)"[^;]*;/g)) if (claves.has(x[1]) && !/\bdeNegocio: /.test(x[0])) falla(G, f, 0, `el aviso ${x[1]} dice de qué negocio es (deNegocio)`);
+    for (const x of sinComent(f).matchAll(/\bavisar\w*\([^;]*?"([a-z]+_[a-z0-9_]+)"[^;]*;/g)) if (claves.has(x[1]) && !/^avisar(?:Negocio|Hilo)\(/.test(x[0]) && !/\bdeNegocio: /.test(x[0])) falla(G, f, 0, `el aviso ${x[1]} dice de qué negocio es (deNegocio)`);
   }
   if (!/n\.tpl in \('sal_oferta', 'del_oferta'\) and n\.created_at > now\(\) - interval '1 day'/.test(readFileSync("apps/web/lib/novedades.ts", "utf8"))) falla(G, "apps/web/lib/novedades.ts", 0, "la oferta reservada también cuenta para el tope de una al día");
   // (4) y (5): el texto de cada plantilla, con todas las migraciones.

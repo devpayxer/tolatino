@@ -42,7 +42,8 @@ const FRANJA = /^\d{1,2} (AM|PM)–\d{1,2} (AM|PM)$/, HORA = /^\d{1,2}:\d{2} (AM
       for (let k = 0; k < 10; k++) {
         await p.waitForFunction(() => !document.querySelector('[aria-busy="true"], .animate-pulse')); const libre = p.locator('[role="radio"]:not([disabled]):not([aria-disabled="true"]):visible').filter({ hasText: re }).first();
         if (await libre.count()) { await libre.click(); return true; }
-        const sig = p.getByRole('button', { name: /siguiente día libre|next open day/i }).locator('visible=true').first(); if (!(await sig.count())) { await p.waitForTimeout(1500); if (!(await libre.count()) && !(await sig.count())) return false; continue; } await sig.click({ timeout: 5000 }).catch(() => undefined); // puede irse solo al llegar las horas
+        const sig = p.getByRole('button', { name: /siguiente día libre|next open day/i }).locator('visible=true').first(); if (!(await sig.count())) return false; const era = await sig.elementHandle(); await sig.click();
+        await era?.waitForElementState('hidden', { timeout: 8000 }).catch(() => undefined); // el día cambia un instante después: sin esperar, la vuelta siguiente tocaba un botón que ya se iba (25 dic)
       }
       return false;
     };

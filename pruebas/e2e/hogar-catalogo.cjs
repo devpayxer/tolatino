@@ -136,6 +136,8 @@ async function enLaBase() {
     const capt = [], BPc = cargarApp('apps/web/lib/buscar-platos.ts', { 'apps/web/lib/db.ts': { db: () => ({ query: async (t, p) => { capt.push([t, p]); return q(t, p); } }) } }), E5 = await BU.entender('quitar aislamiento');
     await BPc.platos(E5, { punto }); await BPc.porQue(E5, { punto, ids: [NEG] });
     ok(capt.length >= 2, 'el SQL de platos() y de porQue(), capturado');
+    // Con las estadísticas y la lista de pendientes del índice al día, como las deja autovacuum: sin eso, lo que crean las pruebas de antes cambiaba el plan (25 dic).
+    await C.query(`select gin_clean_pending_list('items_search_gin')`); await C.query('analyze items, service_templates, businesses, item_sections, business_stats_cache');
     const plan = async (t, p) => { await C.query('set local enable_seqscan = off'); const r = (await q(`explain ${t}`, p)).rows.map((x) => x['QUERY PLAN']).join('\n'); await C.query('set local enable_seqscan = on'); return r; };
     for (const [n, t, p] of [['negocios()', BP.NEGOCIOS_POR_PLATO('$2'), [neg.ciudad, 'quitar:*A & aislamiento:*A']], ['platos()', ...capt.find(([t]) => /hit as \(/.test(t))], ['porQue()', ...capt.find(([t]) => /distinct on/.test(t))]]) {
       const x = await plan(t, p);

@@ -78,7 +78,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
         {v.que === "dia"
           ? E2(`Para quedarte la renta un día más se cobran ${money(v.monto)}, y tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To keep the rental one more day, ${money(v.monto)} is charged, and your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "tarde"
-          ? E2(`Para cobrar ${money(v.monto)} por los días tarde de tu renta, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for the late days of your rental, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
+          ? E2(`Para cobrar ${money(v.monto)} y cerrar tu renta, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} and close your rental, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "plan"
           ? E2(`Para cobrar ${money(v.monto)} de tu plan, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for your plan, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "patrocinio"

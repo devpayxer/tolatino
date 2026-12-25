@@ -96,6 +96,13 @@ const casos = [
   [AP, ' || !s.puede("cat", "encender")) return no(', ') return no(', 'cambia una regla quien solo edita', 'se cambian con cat:encender'],
   [AP, '  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));\n', '', 'una regla sin motivo', 'se cambian con cat:encender'],
   [AP, 'if (!k || k.alcohol) return', 'if (!k) return', 'una regla con una licencia de licor', 'una regla nueva es de una licencia que existe'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and license_need = $2 and status = $3", 'encender juntos toma lo que no es de permiso', 'solo los de ese permiso'],
+  [AP, "and control = 'permiso' and license_need = $2 and status = $3", "and (control = 'permiso' or license_need = $2) and status = $3", 'encender juntos toma otros permisos', 'solo los de ese permiso'],
+  [AP, 'if (encender && k.on !== true) return', 'if (false) return', 'encender juntos con la categoría apagada', 'con su categoría encendida'],
+  [AP, "status = 'on' limit 1 for share`, [clase])).rowCount) return", "limit 1 for share`, [clase])).rowCount) return", 'encender juntos con la regla apagada', 'con una regla viva'],
+  [AP, 'if (T.length !== vistos) return', 'if (T.length < vistos) return', 'encender juntos más de los que se vieron', 'los que la pantalla enseñaba'],
+  [AP, 'return !x.edad && !!p && (', 'return !!p && (', 'encender juntos se salta la edad', 'sin saltarse edad ni forma de cobrar'],
+  [AP, '[van, encender ? "on" : "off", s.id]', '[T.map((x) => x.id), encender ? "on" : "off", s.id]', 'encender juntos escribe también los que no pasaron', 'escribe solo los que pasaron'],
   [L + 'alreves-regla.ts', null, 'import { db } from "./db";\nexport const x = () => db().query(`update license_rules set status = \'on\'`);\n', 'otro archivo escribe las reglas', 'solo app/admin/acciones-permisos.ts'],
   [AS, '(control === "abogado" && x.control !== "abogado") || !regla ? "off" : x.status', '!regla ? "off" : x.status', 'pasar a abogado sin apagar', 'se queda encendido'],
 ];

@@ -4,7 +4,7 @@ import { avisarPedido } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
-import { qAcceso } from "@/lib/acceso-db";
+import { qAcceso, txAcceso } from "@/lib/acceso-db";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { cambiarPaso, guardarSeguimiento, type Paso } from "@/lib/pedidos";
 import { responderAyuda } from "@/lib/ayuda";
@@ -91,6 +91,15 @@ export async function pedidoCancelar(id: string, numero: string, motivo: string,
   return { ok: true, devolucion: r.devolucion };
 }
 
+/* 25 dic · La tarjeta no se dejó cobrar y el cliente no puso otra a tiempo: se cobra en persona (lib/otra-tarjeta.ts decide). Suelta la retención: el mismo permiso que cancelar. */
+export async function pedidoEnPersona(id: string, numero: string): Promise<Res & { monto?: number }> {
+  const a = await entrar(id, "ord");
+  if (!a) return SIN_ACCESO;
+  if (a.kind !== "owner" && !a.partes.includes("all") && !a.partes.includes("pay")) return no("Cobrar en persona quita el pago con tarjeta: lo hace el dueño o quien tiene «Cobros».", "Charging in person removes the card payment: the owner or someone with “Payouts” does it.");
+  const num = String(numero ?? ""), r = await (await import("@/lib/otra-tarjeta")).cobrarEnPersona(a.negocio.id, num, a.yo.id, (c) => auditar(c, a, "pedido.en_persona", { pedido: `#${num}`, pago: "tarjeta" }, { pedido: `#${num}`, pago: "en persona" }));
+  return r.ok ? { ok: true, monto: r.monto } : { ok: false, mensaje: r.msg };
+}
+
 /* S-89 · Un pedido que va tarde: proponer otra hora (la elige de las que da el servidor; no mueve dinero). El cliente puede decir que no y cancelar. */
 export async function pedidoOtraHora(id: string, numero: string, min: number, visto: string): Promise<Res> {
   const a = await entrar(id, "ord");
@@ -165,6 +174,20 @@ export async function pedidosModulo(id: string, on: boolean): Promise<Res & { vi
     return on ? 0 : (await c.query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind in ('order', 'market_order', 'hold') and status in ('pending', 'change_proposed', 'confirmed')`, [a.negocio.id])).rows[0]!.n;
   });
   return vivos ? { ok: true, vivos } : { ok: true };
+}
+
+/* MER-0b (S1) · Un mercado enciende o apaga la tarjeta en la app. Encenderla pide la cuenta de cobro activa; sin tarjeta su envío no se ofrece (lib/merc-publico › sinEnvioMerc). */
+export async function pedidosTarjeta(id: string, on: boolean): Promise<Res> {
+  const a = await entrar(id, "cat");
+  if (!a) return SIN_ACCESO;
+  if (a.negocio.category_id !== "NEG-MERC") return SIN_ACCESO;
+  const si = on === true;
+  return txAcceso({ negocio: a.negocio.id }, async (c): Promise<Res> => {
+    if (si && !(await c.query(`select 1 from stripe_accounts where business_id = $1 and charges_enabled`, [a.negocio.id])).rowCount) return no("Para cobrar con tarjeta, conecta tu cuenta en Cobros.", "To take cards, connect your account in Payouts.");
+    await c.query(`insert into delivery_settings (business_id, pay_card) values ($1, $2) on conflict (business_id) do update set pay_card = excluded.pay_card, updated_at = now()`, [a.negocio.id, si]);
+    await auditar(c, a, "pedidos.tarjeta", null, { modulo: "Pedidos en línea", tarjeta: si ? "Sí" : "No" });
+    return { ok: true };
+  });
 }
 
 /* Pedidos en línea: tiempo de preparación, programados, aceptar al instante y efectivo al recoger. */

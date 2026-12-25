@@ -17,7 +17,7 @@ import { depositoDe, faltaZip, PRECIO_CAMBIO, precioCambio, REVISA_ZIP, totalSin
 import { OPCIONES_CAMBIO, mismosNombres, nombresElegidos } from "./opciones-svc";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
-import { fotosListas } from "./deposito-comun";
+import { fotosListas, anotarEstados } from "./deposito-comun";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, kDeCita, normalizarMedida, paraDeposito, sinContar, porMedida, precioCitaL, puedeNoSaber, seDescuenta, siNoDe, TOTAL_MAX, unidadDe, valeCita, type Cotizado } from "./oficios-texto";
@@ -108,7 +108,7 @@ async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean)
   if (s.a?.pm && !conPre) return PM;
   const rubro = s.cat === "NEG-AUTO" ? "auto" as const : "hogar" as const;
   const G = (await gente(c, x)).filter((p) => p.recibe);
-  return { x, s, rubro, G, occ: await ocupadas(c, x) };
+  return { x, s, rubro, G, occ: await ocupadas(c, x, null, true) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
 export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
@@ -360,6 +360,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
                $26, case when $27::float8 is not null then st_setsrid(st_point($27::float8, $28::float8), 4326)::geography end) returning id::text`,
       [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), calc.cents, dep, dep > 0 ? "app" : "local", x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin,
        lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null, lugar?.dest?.texto ?? null, lugar?.dest?.lng ?? null, lugar?.dest?.lat ?? null])).rows[0]!.id;
+    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`,
       [op, s.id, JSON.stringify(s.name), calc.linea.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: o.p }))), calc.linea.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), a.cents]);

@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'cifrasDeOperaciones';
-const J = 'packages/db/lectura.json', M8 = 'packages/db/migrations/1300_cifras_de_mayoreo.sql';
+const J = 'packages/db/lectura.json', M8 = 'packages/db/migrations/1323_cifras_camino.sql';
 const D = 'packages/db/migrations', ultima = fs.readdirSync(path.join(R, D)).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().pop();
 const NUEVA = `${D}/${String(Number(ultima.slice(0, 4)) + 1).padStart(4, '0')}_zz_alreves_cifras.sql`;
 let bien = 0, total = 0;

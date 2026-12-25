@@ -24,7 +24,7 @@ const casos = [
   ['paqueteMinimo', C, 'datos: await cifrar(k, e) };', 'datos: { iv: new Uint8Array(12) as Uint8Array<ArrayBuffer>, c: new TextEncoder().encode(JSON.stringify(e)).buffer as ArrayBuffer } };'],
   ['paqueteMinimo', C, '  if (!pub || !(await verificarEd(pub, new TextEncoder().encode(`TLPK1\\n${sobre.j}`), b64url(sobre.sig)))) throw new Error("paquete_firma");\n', ''],
   ['paqueteMinimo', C, '  if (Date.parse(f.vence) < Date.now()) { await borrarSesion(s); return null; }\n', ''],
-  ['paqueteMinimo', H, 'if (r.j.cerrada) await olvidar(!!r.j.revocada); return false;', 'return false;'],
+  ['paqueteMinimo', H, 'if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); return false;', 'return false;'],
   ['paqueteMinimo', BR, '["puertaPaquetes", () => paq.vencerPaquetes()],', ''],
   // choqueDePuertaDeterminista
   ['choqueDePuertaDeterminista', MR, ') q order by q.eff, q.srv, q.id', ') q order by q.srv, q.id'],

@@ -32,7 +32,7 @@ const SIM = cargar('apps/web/lib/compa/modelo-simulador.ts', { './modelo': MO, '
 const contado = { motor: 'simulador', responder: (e) => { K.llamadas++; return SIM.simulador.responder(e); } };
 const LEC = cargar('apps/web/lib/compa/carta-lectura.ts', { '../db': dbDoble, './modelo': { ...MO, ErrorModelo: MO.ErrorModelo, motorActivo: () => K.motor, modelo: async (m) => (m === 'reglas' ? null : contado) }, './tope': { modeloDe: async () => 'simulador' } });
 const CI = cargar('apps/web/lib/clases-impuesto.ts'), ME = cargar('apps/web/lib/modulos-editor.ts');
-const EM = cargar('apps/web/lib/escrito-a-mano.ts', { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts'), './escrito-comun': cargar('apps/web/lib/escrito-comun.ts') });
+const EM = cargar('apps/web/lib/escrito-a-mano.ts', { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts'), './escrito-comun': cargar('apps/web/lib/escrito-comun.ts'), './visitas-inm': { visitasDelAnuncio: async () => undefined } });
 const CF = cargar('apps/web/lib/carta-foto.ts', { './escrito-a-mano': EM, './acceso-db': AC, './barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), './clases-impuesto': CI, './compa/carta-lectura': LEC,
   './config': { cfgSql: (k) => `cfg_int('${k}')` }, './db': dbDoble, './medios': medios, './modulos-editor': ME, './menu': { menuPanel: async (n) => ({ items: (await dbApp.query(`select name from items where business_id = $1 and module = 'menu' and removed_at is null`, [n])).rows }) }, './onb/alta-catalogo': { catalogoOn: async () => K.catalogo } });
 

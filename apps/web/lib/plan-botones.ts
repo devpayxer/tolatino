@@ -250,7 +250,7 @@ async function agendaFija(c: PoolClient, p: P, v: V): Promise<{ ok: true; origin
   const original = typeof v.det.dia0 === "string" ? v.det.dia0 : v.dia, hasta = masDias(original, DIAS_FIJA), plazo = Math.max(DIAS_FIJA, diasEntre(p.hoy, hasta)); // días cerrados y otras visitas se miran hasta el último que se ofrece
   const x = await contexto(c, p.biz, ["NEG-HOGAR"], { loAceptado: true }, plazo), per = x && (await puedeVisita(c, x)) !== "pausa" ? (await gente(c, x)).find((z) => z.id === o.mid) : undefined; // el plan pone sus visitas sin pedir el módulo de citas ni que esa persona reciba en línea: cambiarlas, tampoco
   if (!x || !per) return no("Este negocio no cambia citas en línea por ahora. Llama o escríbele.", "This business is not changing bookings online right now. Call or message them.");
-  const occ = await ocupadas(c, x, v.id, plazo);
+  const occ = await ocupadas(c, x, v.id, false, plazo);
   // Un día, una visita del plan: ni la de otra ya puesta, ni el día en que toca la siguiente.
   const otras = new Set((await c.query<{ d: string }>(`select (scheduled_at at time zone $3)::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and id <> $2::bigint and status in ('pending', 'confirmed', 'change_proposed', 'done')`, [p.num, v.id, p.tz])).rows.map((z) => z.d));
   if (p.next && p.next !== original) otras.add(p.next);

@@ -56,7 +56,7 @@ const avisados = [], muchos = [];
 const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async (ids, t, v, o) => { muchos.push({ ids, t, v, o }); }, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
   avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -65,11 +65,11 @@ const cargarProv = () => cargar('apps/web/lib/drive-proveedor.ts', { './db': D, 
 const DP = cargarProv();
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const MERC = { entregadoPorDoorDash: async () => false };
-const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+const depsDD = { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(D, P), './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 // El aviso REAL (lib/avisos.ts; sin push ni SMS) para ver la marca del soporte (notifications ref drive_soporte) escrita de verdad.
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './aviso-neutro': { neutroDe: async () => null }, './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const DDn = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './avisos': avisosReal });
@@ -557,6 +557,15 @@ async function main() {
     const fH3 = await fila(H3.d.id);
     ok(H3.listo && fH3.status === 'quote_rejected' && nadie(H3.P.num) && SIM.entregasDd.get(H3.d.ext)?.estado === 'quote',
       `D' · pausado, con el «aceptar» posible pero DoorDash dice «quote» (nunca la aceptó): rechazada y al panel, sin aceptarla (${fH3.status})`);
+    // D'') 25 dic (dinero) · El banco soltó lo retenido entre pedirla y el rescate: el barrido no la cotiza ni la acepta. Pagado con otra tarjeta, sí. Si ya se pudo mandar el «aceptar», sigue su curso.
+    { const suelta = (op, si) => enTx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`update payments set status = $2, failure_code = $3 where operation_id = $1::bigint`, [op, si ? 'released' : 'captured', si ? 'canceled' : null]); });
+      const H4 = await negocio('v8d'); await regla(H4.id, adm); const PH4 = await pedido(H4, u), d4 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [PH4.op]);
+      await suelta(PH4.op, true); await atrasar(d4.id, 2); await DD.barridoDrive(); const a = await fila(d4.id), pidio = SIM.entregasDd.has(d4.ext);
+      ok(a.status === 'requesting' && !pidio && !nadie(PH4.num), `D'' · sin cobro: el barrido no la cotiza ni la acepta, y todavía no va al panel (${JSON.stringify(a)})`);
+      await suelta(PH4.op, false); await atrasar(d4.id, 2); await DD.barridoDrive(); const b = await fila(d4.id); ok(b.status === 'created' && SIM.entregasDd.has(d4.ext), `D'' · pagado con otra: el barrido la manda (${b.status})`);
+      const H5 = await cotizada('v8e', { aceptada: true }); await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+        [CIU, H5.d.id, H5.d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: await DP.cuentaDrive() })]);
+      await suelta(H5.P.op, true); await atrasar(H5.d.id, 2); await DD.barridoDrive(); const e = await fila(H5.d.id); ok(e.status === 'created', `D'' · ya aceptada allá: sigue su curso (${e.status})`); }
     // Las pausas no se borran (solo inserción): se REANUDAN, para no dejar negocios pausados en la ciudad a las pruebas que corren después en esta base.
     for (const b of [H1.id, H2.B.id, H3.B.id]) await q(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, false, 'Fin de la prueba', $2::uuid)`, [b, adm]);
     ok((await q1(`select count(*)::int as n from unnest($1::text[]) b where drive_pausado(b)`, [[H1.id, H2.B.id, H3.B.id]])).n === 0, "D' · al terminar, los tres negocios reanudados");

@@ -94,8 +94,10 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   // Nombres al azar y distintos entre sí: un negocio oculto entra a «Posibles duplicados» (biz_dup_probe) si su nombre se parece al de otro de la ciudad, y
   // «Negocio de Hilda [eq9b …]» y los de otras corridas llenaban esa lista (neg9n8 no encontraba su par). Al final se cierran.
   const nombre = () => Array.from({ length: 2 }, () => Array.from({ length: 7 }, (_, i) => (i % 2 ? 'aeiou' : 'bcdfgjklmnprstvz')[crypto.randomInt(0, i % 2 ? 5 : 16)]).join('')).join(' ');
-  await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, $6, 'hidden'), ($7, 'hzl', 'NEG-FOOD', $8, $9, 'hidden')`,
-    [NH, nombre(), H, NG, nombre(), G, NV, nombre(), V]);
+  await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, null, 'hidden'), ($6, 'hzl', 'NEG-FOOD', $7, $8, 'hidden')`,
+    [NH, nombre(), H, NG, nombre(), NV, nombre(), V]);
+  // 24 dic (S-113) · Hoy una cuenta unida no recibe un negocio: el de Gabi es una fila de antes, puesta sin los disparadores.
+  await D.tx(async (c) => { await c.query(`set local session_replication_role = 'replica'`); await c.query(`update businesses set owner_user_id = $1::uuid where id = $2`, [G, NG]); });
   const cambio = async (type, kind, target, payload, quien = K) => {
     const id = (await q1(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ($1, $2, $3, 'hzl', $4::jsonb, $5, $6) returning id::text`, [type, kind, target, JSON.stringify(payload), `Prueba ${TAG}`, quien])).id;
     return (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'sensitive_change', $1, $2, 'hzl') returning id::text`, [id, kind === 'business' ? target : null])).id;
@@ -199,7 +201,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const AK = cargarApp('apps/web/app/admin/acciones-conciliacion.ts', STUBS), RN = cargarApp('apps/web/lib/rentas.ts', STUBS);
       const ACR = cargarApp('apps/web/app/admin/acciones-crecimiento.ts', STUBS);
       SESION.staff = equipo(H); SESION.lang = 'es';
-      const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text) as a,
+      const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text and action <> 'usuario.fusion.negada') as a,
         (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
         (select count(*)::int from sensitive_changes where requested_by = $1 or decided_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x,
         (select count(*)::int from claims where decided_by = $1) as r, (select count(*)::int from driver_sanctions where by_user = $1 or lifted_by = $1) as d,
@@ -218,6 +220,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         ok(r.every((x) => !x.ok && x.mensaje === SUYA), `Usuarios 360° no hace nada sobre ${quien} (sancionar, levantar, nota, sesiones, borrado, caso de red): «${SUYA}»`);
       }
       ok((await AU.pedirFusion(V, await telDe(H), 'Prueba equipo9b')).mensaje === 'Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.', 'Usuarios 360° no junta otra cuenta con la suya (pedir la fusión hacia Hilda)');
+      ok((await q1(`select count(*)::int as n from audit_entries where actor_id = $1::text and action = 'usuario.fusion.negada' and target_id = $2::text`, [H, V])).n === 1, 'y la negativa, sola, queda en la auditoría (S-113)');
       ok((await AG.usrAjustarPuntos(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta los puntos de su fusionada');
       ok((await AG.usrAjustarPuntos(H, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta sus propios puntos (la cuenta misma)');
       ok((await AG.usrAjustarMonedas(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propias monedas (ni las de una cuenta que se juntó con la suya).', 'no ajusta las monedas de su fusionada');
@@ -277,11 +280,11 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       for (const [quien, x] of [['su fusionada', AY.G], ['su propia cuenta', AY.H]]) {
         ok((await ACO.decidirDisputa(x.disp, 'aceptar', 'Prueba equipo9b: el pedido no llegó')).mensaje === DISP && (await ACO.decidirDisputa(x.disp, 'responder', 'The customer received the order as shown in the timeline.')).mensaje === DISP,
           `Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}`);
-        ok((await ACO.decidirRenta(x.renta, false, 'Prueba equipo9b')).mensaje === RENTA && (await ACO.decidirRenta(x.renta, true, 'Prueba equipo9b')).mensaje === RENTA,
+        ok((await ACO.decidirRenta(x.renta, { asunto: 'dano', monto: '0' }, 'Prueba equipo9b')).mensaje === RENTA && (await ACO.decidirRenta(x.renta, { asunto: 'dano', monto: '20' }, 'Prueba equipo9b')).mensaje === RENTA,
           `Daño de renta: ni «Descontar» ni «No descontar» la renta de ${quien}`);
         ok((await AK.alertaDecidir(x.rev, 'ninguno', 'Prueba equipo9b')).mensaje === VALE, `«Elegir cuál vale» no decide el dinero de ${quien} (la revisión de la pasarela de su devolución)`);
       }
-      const rd = await RN.resolverDano(AY.H.rnum, false, H);
+      const rd = await RN.resolverDano(AY.H.rnum, { asunto: 'dano', cents: 0 }, H);
       ok(!rd.ok && rd.msg?.es === RENTA && rd.msg?.en === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.',
         `rentas.ts › resolverDano tampoco libera el depósito de su propia renta (la segunda capa, antes del update)${rd.ok || rd.msg?.es !== RENTA ? ` (${JSON.stringify(rd)})` : ''}`);
       // 30 nov (revisión final de Fable, I1) · Crecimiento › Promotores: nadie del equipo se nombra promotor (el código le daría las recompensas).
@@ -296,7 +299,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         && (await ACO.decidirSop(AY.H.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === 'This help request is yours (from your account or one merged with yours): another team member resolves it.'
         && (await ATX.devolverOtraVezTx(AY.G.al, 'Prueba equipo9b')).mensaje === 'That money goes to your account, or one merged with yours: another team member makes the refund.'
         && (await ACO.decidirDisputa(AY.H.disp, 'aceptar', 'Prueba equipo9b: el pedido no llegó')).mensaje === 'That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it.'
-        && (await ACO.decidirRenta(AY.G.renta, false, 'Prueba equipo9b')).mensaje === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.'
+        && (await ACO.decidirRenta(AY.G.renta, { asunto: 'dano', monto: '0' }, 'Prueba equipo9b')).mensaje === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.'
         && (await AK.alertaDecidir(AY.H.rev, 'ninguno', 'Prueba equipo9b')).mensaje === 'That money belongs to your account, or one merged with yours: another team member decides which one counts.'
         && (await ACR.promotorNombrar(`+1${await telDe(H)}`, 'hzl', 'Prueba equipo9b')).mensaje === 'That phone belongs to your account, or one merged with yours: another team member names you as a promoter.', 'los mensajes en inglés');
       SESION.lang = 'es';
@@ -418,8 +421,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
             && !(await boton(p, 'Aceptar devolución')), `${w} · Colas › la disputa de un cobro suyo: el candado y sin botones`);
           await p.screenshot({ path: `${OUT}eq9b-disputa-propia-${w}.png`, fullPage: true });
           await p.goto(B + `/admin/colas?caso=${AY.H.renta}`);
-          ok(await contiene(p, 'Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.') && !(await boton(p, 'No descontar'))
-            && !(await boton(p, 'Descontar $20')), `${w} · Colas › el daño de su renta: el candado y sin botones`);
+          ok(await contiene(p, 'Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.') && !(await boton(p, 'Decidir el daño')), `${w} · Colas › el daño de su renta: el candado y sin botones`);
           await p.screenshot({ path: `${OUT}eq9b-renta-propia-${w}.png`, fullPage: true });
           await p.goto(B + `/admin/planes?tab=ing`);
           // La fila de SU alerta (otras pruebas dejan alertas que sí se deciden: los botones se miran en su fila, no en la página). Estas alertas de prueba no
@@ -450,7 +452,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         await p.goto(B + `/admin/colas?caso=${AY.H.disp}`);
         ok(await espera(() => boton(p, 'Aceptar devolución')) && await boton(p, 'Responder con evidencia') && !(await texto(p)).includes('Esa disputa es de un cobro tuyo'), 'control: Karla ve «Responder» y «Aceptar» en la disputa de Hilda');
         await p.goto(B + `/admin/colas?caso=${AY.H.renta}`);
-        ok(await espera(() => boton(p, 'No descontar')) && !(await texto(p)).includes('Esa renta es tuya'), 'control: Karla ve «Descontar» y «No descontar» en el daño de la renta de Hilda');
+        ok(await espera(() => boton(p, 'Decidir el daño')) && !(await texto(p)).includes('Esa renta es tuya'), 'control: Karla ve «Decidir el daño» en la renta de Hilda');
         await p.goto(B + `/admin/planes?tab=ing`);
         ok(await contiene(p, `Revisión de la pasarela ${TAG}`) && !(await texto(p)).includes('Ese dinero es de tu cuenta, o de una que se juntó con la tuya: lo decide otra persona del equipo.'), 'control: en las alertas de Karla, lo de Hilda no sale como suyo');
         await ctx.close();

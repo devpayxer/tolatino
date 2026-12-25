@@ -7,7 +7,32 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
-## 24 dic · Autos, segunda tanda del informe (sin servir todavía)
+## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
+- **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
+- **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
+- **Por decidir:** si el negocio cancela con el repartidor ya en el local, hoy ese viaje no se paga.
+- **Cocina en casa sin permiso:** su página dice «Todavía no recibe pedidos» y no invita a ir a su casa.
+- **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
+- **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
+
+## 25 dic · Paquete 6b: lo de País, la nocturna de Productos y el cierre de Comida (sin servir todavía)
+- **Comida, cierre (COM-27 a COM-36).** El restaurante recibe un aviso cuando el cliente cancela su mesa o dice «No, gracias» a la otra hora. En «En cocina» se ven los platos, la nota y la alergia aceptada, sin abrir cada pedido. La comisión se resta una sola vez y lo que se soltó sin cobrar no lleva. En el alta, «Lo que sigue» habla de platos o de productos, no de servicios. **Qué mirar:** panel de un restaurante › En cocina, con un pedido que lleve nota.
+- **Tiendas, TIE-0 (S4, S8, D4 y lo agotado).** La tienda o el equipo pueden soltar un apartado ya confirmado, con motivo: al cliente le vuelve todo, sin cargo, y lo que pagó en la tienda se lo devuelve la tienda. Lo pagado que nadie recoge avisa el día y a los 3 días; pasado el plazo de la tienda (30 días de fábrica) entra en la cola del equipo, y nada se cancela solo. Lo agotado se dice en Guardados, en la barra y en «Tu apartado». Comparado con Shopify y Target (soltar), y Best Buy y Walmart (recoger). Tiendas sigue apagada.
+- **Doctores, Iglesias, Noche, Profesionales, Transporte y Bienes Raíces:** lo que hizo cada carril está en su relevo (`docs/diseno/plan/`). Doctores sigue apagada.
+- **Seguridad · S-140.** Hecho. Lo escribió un modelo y lo leyó otro. Guardián condicionEntreParentesis con su al revés.
+- **Integración · pruebas que fallaban por la hora o el día, no por la app.** `prd2b-ui` y `prd2b-entrega`, de 12 a 1 de la mañana; `plan-visita-repuesta`, recién pasada la medianoche; `cobros-para-todos`, los viernes: elegía el domingo, que la barbería cierra. Y `axe23d` no llegaba a crear el aviso sin leer que tenía que mirar.
+
+## 25 dic · Paquete A3: Comida, Servicios y un arreglo del panel en el teléfono (sin servir todavía)
+- **HGR-52 · la lista de Servicios del panel en el teléfono.** Cuando una fila lleva a la derecha dos cosas o más (etiqueta, precio, cantidad, interruptor) y no caben, bajan juntas a otro renglón; el nombre ya no sale a una letra por línea. **Qué mirar:** panel › Servicios en el teléfono, en un negocio recién dado de alta.
+- **Integración · pruebas.** `cita-salidas` fallaba solo de 8 a 9 de la noche: la cita que sembraba cruzaba la medianoche. Era la prueba, no la app. Y `patrocinio-precio-visto` fallaba en iPad: salía de la pantalla antes de recibir la respuesta del pago; la app avisó de que el anterior sí quedó hecho y no volvió a cobrar, que es lo que debe hacer.
+
+## 25 dic · Autos A2: el cierre de la lista (en el sandbox: 390e25d42, 761 migraciones)
+**Qué mirar (capturas en la página privada «Autos: lo último de la lista»):** (1) el taller toca «No llegó»: pregunta antes y dice que el cliente puede contestar; (2) el cliente ve que lo marcaron, hasta cuándo puede contestar y que su depósito queda en revisión; (3) cambiar la hora de una visita sin cancelarla; (4) quien compra tu carro y no tiene local: «DÓNDE» pide acordar el lugar por Mensajes; (5) un servicio de grúa que no dice para qué es: «Sin urgencias» debajo de su nombre, y se abre para marcarlo.
+**Elegido mientras tanto (se puede cambiar):** varios servicios de grúa sin marcar no reciben urgencias hasta que el negocio diga para qué es cada uno; si es el único, sí. Los sugeridos del catálogo ya vienen marcados y el Super Admin los cambia (Catálogo).
+S-133 · servicios · migración 1373, revisada. Guardián depositoDelBanco con su al revés. Ayuda en tu-cita.md, ES/EN.
+Verificación: completa 51718987120 (tres rojas, las tres de prueba) y su repaso 51726539600 en verde.
+
+## 24 dic · Autos, segunda tanda del informe (en el sandbox desde el 25 dic)
 Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
 **Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
 **Elegido mientras tanto (se puede cambiar):** si cancelas tú, el taller que habías elegido vuelve a ser opción; si él no pudo, no. Dos lugares a menos de 80 metros cuentan como el mismo. Un negocio con varios servicios de grúa sin marcar no recibe la urgencia hasta que diga para qué es cada uno.
@@ -17,6 +42,7 @@ Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 
 - **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
 - **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
 - **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+- **Integración · la completa roja del 24 dic (51661679259).** 20 rojas. De la app o la base eran cuatro: la consulta que cambia la tarjeta de un patrocinio; el orden de Buscar en un negocio con especialidad con permiso; el mes de un plan ya cancelado, que se calculaba sin hacer falta; y las cifras de la visita mínima de la Analítica, que ahora salen de una vista con dos números (`citas_visita_aparte`, 0737). Nada cambia en lo que se ve. Siete guardianes quedaron más estrictos (miran cada sitio, no uno) y las demás eran pruebas atrasadas. `alrevesRls` corre en dos partes, con los mismos 275 casos. Lo revisó otro modelo.
 
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).

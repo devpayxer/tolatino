@@ -8,6 +8,7 @@ import { ENTORNO } from "./entorno";
 import { textoParteFuera } from "./partes-vivas";
 import { copiaDeLugar, diaLargo, franjaLibre, semanaAbierta } from "./planes";
 import { topePersona } from "./tope-persona";
+import { anotarEstados } from "./deposito-comun";
 
 /* 24 dic (HGR-3) · «Que vuelva sin cargo» sobre una visita de plan YA HECHA. Un servicio de plan no se reserva suelto, así que la visita sin cargo la pone el servidor: al aceptar el negocio
    (ayuda-cita › responderAyudaCita), al resolver el equipo (Colas › reponerSop) o con el botón de la persona si no se pudo, se aceptó antes o el negocio la canceló. Comparado: Thumbtack y Angi
@@ -32,6 +33,22 @@ export async function candadosDeGarantia(c: PoolClient, opId: string): Promise<v
   await c.query(`select 1 from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = 'plan' for update of s`, [o?.plan ?? null]);
 }
 
+/* El botón de la persona en su solicitud: solo la suya. Dos toques, o el negocio aceptando a la vez, dan la misma visita. */
+export async function ponerGarantiaCliente(userId: string, numero: string): Promise<{ ok: true; mensaje: Bi } | { ok: false; msg: Bi }> {
+  if (!/^C-\d{1,10}$/.test(numero)) return { ok: false, msg: { es: "Esa cita no existe.", en: "That booking does not exist." } };
+  const r = await tx(async (c) => {
+    await ponerAcceso(c, { usuario: userId });
+    const h = (await c.query<{ id: string; op: string; num: string }>(`select h.id::text, o.id::text as op, h.number as num from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and o.user_id = $2 and h.user_id = $2`, [numero, userId])).rows[0];
+    const p = h ? await ponerGarantiaDePlan(c, h.op, h.id) : null;
+    return p && { ...p, ayuda: h!.num };
+  });
+  if (!r) return { ok: false, msg: { es: "Esa visita sin cargo no está disponible. Actualiza la pantalla.", en: "That free visit is not available. Refresh the screen." } };
+  if (!r.num) return { ok: false, msg: r.motivo ?? { es: "Todavía no se pudo poner la fecha: el negocio no tiene un día libre en las próximas 8 semanas. Prueba más tarde o escríbele.", en: "The date could not be set yet: the business has no open day in the next 8 weeks. Try again later or message them." } };
+  if (r.nueva) await avisarGarantia(r.num, r.ayuda);
+  const d = diaLargo(r.dia!);
+  return { ok: true, mensaje: { es: `Tu visita sin cargo es el ${d.es}.`, en: `Your free visit is on ${d.en}.` } };
+}
+
 /* Dentro de la transacción de quien decide, con el «sí» ya escrito. equipo: lo acaba de dar To'Latino (un caso que el equipo cerró con solo un mensaje no da derecho). null: esa ayuda no da derecho a una visita sin cargo de un plan. */
 export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: string, equipo = false): Promise<GarantiaPuesta | null> {
   await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || business_id)) from operations where id = $1::bigint`, [opId]);
@@ -43,11 +60,14 @@ export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: st
   if (!v) return null;
   const s = (await c.query<{ next: string | null; access: string | null; home: string | null }>(
     `select case when s.status = 'active' then s.next_visit_on::text end as next, s.access, s.home_id::text as home from plan_subscriptions s join operations l on l.id = s.operation_id where l.number = $1 and l.kind = 'plan' for update of s`, [v.plan])).rows[0];
-  const h = (await c.query<{ num: string; ya: string | null; dia: string | null }>(
-    `select h.number as num, w.number as ya, (w.scheduled_at at time zone $4)::date::text as dia from help_requests h left join operations w on w.id = h.warranty_op_id and not garantia_perdida(w.id)
+  const h = (await c.query<{ num: string; ya: string | null; dia: string | null; clave: string }>(
+    `select md5('garantia-plan:' || h.id || ':' || coalesce(h.warranty_op_id, 0))::uuid::text as clave, h.number as num, w.number as ya, (w.scheduled_at at time zone $4)::date::text as dia from help_requests h left join operations w on w.id = h.warranty_op_id and not garantia_perdida(w.id)
       where h.id = $1::bigint and h.operation_id = $2::bigint and (${DA_GARANTIA_SQL} or ($3::boolean and h.wants = 'reponer' and h.status = 'resolved' and h.closed_by = 'admin')) for update of h`, [ayuda, opId, equipo, v.tz])).rows[0];
   if (!h) return null;
   if (h.ya) return { num: h.ya, dia: h.dia, nueva: false };
+  // La clave del envío sale de la solicitud y de la visita que se perdió, si hubo: acepte el negocio, el equipo o la persona, es el mismo envío. Se mira con el candado ya puesto.
+  const ya = (await c.query<{ num: string; dia: string }>(`select number as num, (scheduled_at at time zone $3)::date::text as dia from operations where user_id = $1 and client_key = $2::uuid`, [v.uid, h.clave, v.tz])).rows[0];
+  if (ya) return { ...ya, nueva: false };
   const tope = await topePersona(c, v.uid, { id: v.biz, name: v.neg }, "appointment", { garantia: ayuda });
   if (tope) return { num: null, dia: null, nueva: false, motivo: tope };
   // Quien la hizo, si sigue en el equipo; si no, el dueño (como las del plan).
@@ -68,8 +88,9 @@ export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: st
       const num = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
       const op = (await c.query<{ id: string }>(
         `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
-         values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', ($6::date + make_interval(mins => $7::int)) at time zone $8, 120, 0, $9::jsonb, 0, 0, 'none', now(), now(), gen_random_uuid(), $10) returning id::text`,
-        [num, v.city, v.biz, v.uid, mem, f, m, v.tz, JSON.stringify(det), ENTORNO !== "produccion"])).rows[0]!.id;
+         values ($1, 'appointment', $2, $3, $4, $5, 'confirmed', ($6::date + make_interval(mins => $7::int)) at time zone $8, 120, 0, $9::jsonb, 0, 0, 'none', now(), now(), $11::uuid, $10) returning id::text`,
+        [num, v.city, v.biz, v.uid, mem, f, m, v.tz, JSON.stringify(det), ENTORNO !== "produccion", h.clave])).rows[0]!.id;
+      await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
       await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1::bigint, $2::bigint, $3::jsonb, 1, 0, 0, 0, '[]'::jsonb)`, [op, v.svcId, JSON.stringify(v.svc)]);
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: `Visita sin cargo: vuelve por la ${v.num} (${h.num})`, en: `Free visit: coming back for ${v.num} (${h.num})` })]);
       // Una sola por solicitud: la misma condición que al reservarla (visitas › enviarVisita).
@@ -84,22 +105,6 @@ export async function ponerGarantiaDePlan(c: PoolClient, opId: string, ayuda: st
     }
   }
   return { num: null, dia: null, nueva: false };
-}
-
-/* El botón de la persona en su solicitud: solo la suya. Dos toques, o el negocio aceptando a la vez, dan la misma visita. */
-export async function ponerGarantiaCliente(userId: string, numero: string): Promise<{ ok: true; mensaje: Bi } | { ok: false; msg: Bi }> {
-  if (!/^C-\d{1,10}$/.test(numero)) return { ok: false, msg: { es: "Esa cita no existe.", en: "That booking does not exist." } };
-  const r = await tx(async (c) => {
-    await ponerAcceso(c, { usuario: userId });
-    const h = (await c.query<{ id: string; op: string; num: string }>(`select h.id::text, o.id::text as op, h.number as num from help_requests h join operations o on o.id = h.operation_id where o.number = $1 and o.user_id = $2 and h.user_id = $2`, [numero, userId])).rows[0];
-    const p = h ? await ponerGarantiaDePlan(c, h.op, h.id) : null;
-    return p && { ...p, ayuda: h!.num };
-  });
-  if (!r) return { ok: false, msg: { es: "Esa visita sin cargo no está disponible. Actualiza la pantalla.", en: "That free visit is not available. Refresh the screen." } };
-  if (!r.num) return { ok: false, msg: r.motivo ?? { es: "Todavía no se pudo poner la fecha: el negocio no tiene un día libre en las próximas 8 semanas. Prueba más tarde o escríbele.", en: "The date could not be set yet: the business has no open day in the next 8 weeks. Try again later or message them." } };
-  if (r.nueva) await avisarGarantia(r.num, r.ayuda);
-  const d = diaLargo(r.dia!);
-  return { ok: true, mensaje: { es: `Tu visita sin cargo es el ${d.es}.`, en: `Your free visit is on ${d.en}.` } };
 }
 
 /* A la persona, la fecha. Al negocio, solo cuando la puso ella (ayuda: H-…): si la puso él, ya lo leyó en su respuesta. */

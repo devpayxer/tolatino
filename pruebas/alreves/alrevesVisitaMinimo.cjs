@@ -14,7 +14,7 @@ const casos = [
   [E, 'apTotal = r.base - apCredito + aprobado;', 'apTotal = r.base - r.credit + aprobado;', 'salen del mismo descuento'],
   [E, '{ base: e.base, credit: e.credit, minimo: e.minimo }', '{ base: e.base, credit: e.credit, minimo: true }', 'no la de hoy'],
   [L + 'resenas.ts', '  const ok = o.ok == null', '  const zz = o.total - o.credit; const ok = o.ok == null', 'nadie resta la visita por su cuenta'],
-  [L + 'admin-tx.ts', 'coalesce(o.surplus_cents, 0) as "sobra"', '(select max(credit_cents) from estimates) as cr, coalesce(o.surplus_cents, 0) as "sobra"', 'la lee solo la cuenta de la cita'],
+  [L + 'admin-tx.ts', 'greatest(0, coalesce(o.surplus_cents, 0) - ', '(select max(credit_cents) from estimates) as cr, greatest(0, coalesce(o.surplus_cents, 0) - ', 'la lee solo la cuenta de la cita'],
   [M, 'visit_min boolean not null default false', 'visit_min boolean not null default true', 'la marca nace en la regla de antes'],
   [E, 'answered_at = now(), visit_min = $2 where', 'answered_at = now() where', 'en el momento de aprobar'],
   [E, 'if (vioMinimo !== minimo && ', 'if (false && ', 'no se guarda nada'],
