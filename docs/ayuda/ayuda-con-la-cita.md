@@ -31,6 +31,7 @@ Hoy («Ayuda que espera tu respuesta») y el detalle de la cita, Super Admin ›
 | Pasaron más de 7 días | «La ayuda con una cita se pide hasta 7 días después.» |
 | Cita cancelada o vencida, con depósito | Solo se puede preguntar por el depósito u otra cosa. |
 | Marcaron que no llegaste | Durante 24 horas, **Sí fui** (ver `tu-cita.md`). Después, con o sin depósito, puedes pedir ayuda y contar qué pasó. |
+| Avisaste que no estarías en casa y dicen que no pudieron entrar | Tu depósito vuelve a tu tarjeta, pidas ayuda o no. Durante 24 horas, **No fue así** pasa el caso al equipo de To'Latino. |
 | Cita cancelada sin depósito | No hay ayuda (no hubo cita ni cobro): Mensaje o Llamar. |
 | El negocio no contestó, no pudo o la otra hora no se aceptó | No hay que pedir nada: lo retenido se suelta y, si ya se había cobrado, vuelve completo a la misma tarjeta. Un solo aviso le dice a cada parte qué pasó con el dinero. Con una disputa abierta en el banco, se espera a que se cierre; si el banco ya te lo devolvió, no vuelve otra vez. |
 | Auto y Hogar: la cita está en marcha (van en camino, están en tu casa o tu carro está en el taller) | Se puede pedir ayuda. Todavía no se devuelve dinero: si el negocio (o To'Latino) acepta una rebaja, queda **acordada** y se aplica sola al cerrar la cita. Se cobra menos y, si ya pagaste más que el total rebajado, la diferencia vuelve a tu tarjeta. |
@@ -101,6 +102,7 @@ con la cita.
 | More than 7 days have passed | «Booking help can be asked up to 7 days after.» |
 | Appointment canceled or expired, with a deposit | You can only ask about the deposit or something else. |
 | You were marked as a no-show | For 24 hours, **I was there** (see `tu-cita.md`). After that, with or without a deposit, you can ask for help and say what happened. |
+| You said you would be out of the house and they say they could not get in | Your deposit goes back to your card, whether you ask for help or not. For 24 hours, **That is not right** sends the case to the To'Latino team. |
 | Appointment canceled with no deposit | No help (there was no appointment or charge): Message or Call. |
 | The business did not reply, could not take it, or the new time was not accepted | Nothing to ask for: a hold is released and, if it had already been charged, it goes back in full to the same card. One notice tells each side what happened with the money. With a dispute open at the bank, it waits until it closes. |
 | Auto and Home: the appointment is under way (they are on the way, at your home, or your car is at the shop) | You can ask for help. No money is refunded yet: if the business (or To'Latino) accepts a reduction, it is **agreed** and applied by itself when the appointment closes. You are charged less and, if you already paid more than the reduced total, the difference goes back to your card. |
