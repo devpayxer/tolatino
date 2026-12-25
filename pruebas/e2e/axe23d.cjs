@@ -6,7 +6,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { AxeBuilder } = require('@axe-core/playwright');
 const { execSync } = require('child_process'); const fs = require('fs'); const path = require('path');
-const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At`, { input: q }).toString().trim();
+const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 const { exentos: EXENTOS } = JSON.parse(fs.readFileSync(path.join(__dirname, '../visual/axe-exentos.json'), 'utf8'));
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const P = '/panel/antojitos-la-guera', Q = '?equipo=1';
@@ -29,7 +29,8 @@ const PANTALLAS = [
   };
   const ir = async (p, u) => { const r = await p.goto(B + u, { waitUntil: 'load', timeout: 45000 }); if (!r || r.status() >= 400) throw new Error(`${u} respondió ${r && r.status()}`); await p.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); };
   // Un aviso sin leer de la vecina: el número de la campana (blanco sobre rosa, 3,5:1) solo se ve con avisos y se escapó la primera vez.
-  const aviso = sql(`with x as (insert into notifications (user_id, tpl, title, body, seen_at) select id, 'axe23d', 'axe23d', 'axe23d', null from users where phone = '+15705550122' returning id) select id from x`);
+  const aviso = sql(`with x as (insert into notifications (user_id, tpl, title, body, seen_at) select id, 'msg_user', 'axe23d', 'axe23d', null from users where phone = '+15705550122' returning id) select id from x`);
+  if (!/^\d+$/.test(aviso)) throw new Error('no se creó el aviso sin leer: ' + aviso);
   try {
     for (const [quien, tel, L] of PANTALLAS) {
       const { x, p } = await abrir(tel);
