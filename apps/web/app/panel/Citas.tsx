@@ -416,8 +416,8 @@ function asignarCita(c: Ctx, x: CitaPanel): Bloque[] {
     : E2("Está por asignar: quien la llevaba ya no está en tu equipo. La hora sigue guardada.", "It needs someone: whoever had it is no longer on your team. The time is still held.") }];
   if (!A) out.push({ type: "acts", items: [{ l: E2("Asignar a alguien", "Assign someone"), v: "primary", icon: "users", off: c.pending, onClick: () => { void c.run(() => citaParaAsignar(d.id, x.numero), undefined, (r: { no: { es: string; en: string } | null; L: { id: string; nombre: string; foto: string | null }[] }) => c.setUi({ asgNum: x.numero, asg: { no: r.no, L: r.L } })); } }] });
   else if (A.no || !A.L.length) out.push({ type: "note", tone: "info", t: A.no ? (es ? A.no.es : A.no.en) : E2("Nadie está libre a esa hora. Proponle otra hora por mensaje o cancélala.", "Nobody is free at that time. Suggest another time by message or cancel it.") });
-  else out.push({ type: "rows", k: E2("¿QUIÉN LA ATIENDE?", "WHO TAKES IT?"), items: A.L.map((p): Fila => ({ key: p.id, img: p.foto ?? undefined, imgIni: p.nombre.charAt(0), t: p.nombre, chev: true,
-    onClick: () => { if (!c.pending) void c.run(() => citaAsignar(d.id, x.numero, p.id), E2(`Listo: la cita es de ${p.nombre.split(" ")[0]}. Le avisamos a ${n}.`, `Done: the booking is ${p.nombre.split(" ")[0]}’s. We tell ${n}.`), () => c.setUi({ asgNum: null, asg: undefined })); } })) });
+  else out.push({ type: "rows", k: E2("¿QUIÉN LA ATIENDE?", "WHO TAKES IT?"), items: A.L.map((p): Fila => ({ key: p.id, img: p.foto ?? undefined, imgIni: p.nombre.charAt(0), t: p.nombre, chev: true, dim: c.pending, // mientras carga se ve apagada y no es un botón: antes el toque se perdía sin decir nada
+    onClick: c.pending ? undefined : () => { void c.run(() => citaAsignar(d.id, x.numero, p.id), E2(`Listo: la cita es de ${p.nombre.split(" ")[0]}. Le avisamos a ${n}.`, `Done: the booking is ${p.nombre.split(" ")[0]}’s. We tell ${n}.`), () => c.setUi({ asgNum: null, asg: undefined })); } })) });
   return out;
 }
 
