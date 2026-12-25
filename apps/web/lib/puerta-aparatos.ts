@@ -41,6 +41,13 @@ export async function desdeFuera(negocio: string, userId: string, c: Q = db()): 
   return e === "ok" ? null : NO_ESTE(e);
 }
 
+/* S-147 · La puerta de Noche (la lista y las llegadas del panel, sin boletos) la pierde solo el teléfono dado de baja. El que espera o nunca se registró sigue: un local
+   que no usa boletos no tiene que registrar nada. */
+export async function dadoDeBaja(negocio: string, userId: string, c: Q = db()): Promise<{ ok: false; msg: Bi } | null> {
+  return (await estadoAparato(negocio, userId, await aparatoDeAhora(), c)) !== "revocado" ? null
+    : no("Este teléfono está dado de baja en la puerta de este negocio: desde aquí no se ve quién va esta noche ni se marcan llegadas.", "This phone was removed from this business’s door: from here you cannot see who is coming tonight or mark arrivals.");
+}
+
 /* ── Lo que ve la persona en To'Latino Puerta: los negocios donde este aparato no abre ── */
 export type MiAparato = { negocio: string; nombre: string; estado: "revocado" | "espera"; pedido: "waiting" | "refused" | null; dueno: boolean };
 export async function misAparatos(userId: string, ap: Aparato): Promise<MiAparato[]> {

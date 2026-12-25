@@ -12,13 +12,14 @@ import { cuentaNoche, hNoche, nocheCorta, usdN } from "@/lib/noche-comun";
 import type { CobroMesa, FilaNoche, NochePanelV, nocheHoy } from "@/lib/noche-reservas";
 import { notaCobros } from "./cobros-permiso";
 import { nocheAclarar, nocheAdelantar, nocheCancelarNeg, nocheDeshacer, nocheMarcar, nocheResponder } from "./acciones-noche";
+import { pideAcceso } from "./EventosPuerta";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
-export type NocPanel = { hoy?: Awaited<ReturnType<typeof nocheHoy>>; det?: NochePanelV | null };
+export type NocPanel = { hoy?: Awaited<ReturnType<typeof nocheHoy>>; det?: NochePanelV | null; baja?: Bi | null };
 const OCC = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { bailar: E2("A bailar", "Dancing"), cumple: E2("Cumpleaños", "Birthday"), despedida: E2("Despedida", "Farewell"), celebra: E2("Celebración", "Celebration") }; };
 
 function tagDe(c: Ctx, x: FilaNoche): [string, string] {
@@ -37,10 +38,14 @@ const entraron = (c: Ctx, t: string, s: string, x: FilaNoche): Bloque => { const
   tope: () => c.toast(desdeL(c, x)),
   save: (n, desde) => c.run(() => nocheMarcar(c.d.id, x.numero, "entraron", n), n > desde ? E2("Entró.", "Got in.") : E2("Listo.", "Done.")) }); };
 
+/* S-147 · El teléfono dado de baja en la puerta: qué no se ve desde aquí y a quién pedirle acceso. */
+const notaBaja = (c: Ctx, b: Bi): Bloque => ({ type: "note", tone: "danger", icon: "lock", t: `${c.es ? b.es : b.en} ${pideAcceso(c)}` });
+
 export function hoyNoche(c: Ctx): Bloque[] {
   const { E2, es, ui } = c, H = c.noc?.hoy, nm = (b: Bi) => (es ? b.es : b.en || b.es);
   if (!H) return [];
   const out: Bloque[] = [];
+  if (c.noc?.baja) out.push(notaBaja(c, c.noc.baja));
   const fila = (x: FilaNoche): Fila => {
     const [tag, tone] = tagDe(c, x);
     return { key: x.numero, icon: x.k === "lista" ? "check" : "drink", t: `${x.who} · ${nm(x.svc)} · ${x.pax} ${x.pax === 1 ? E2("persona", "person") : E2("personas", "people")}`,
@@ -64,6 +69,9 @@ export function hoyNoche(c: Ctx): Bloque[] {
 
 export function nocheDetalle(c: Ctx): Sec {
   const { E2, es, ui } = c, x = c.noc?.det, nm = (b: Bi) => (es ? b.es : b.en || b.es);
+  if (!x && c.noc?.baja) return { blocks: [{ type: "head", t: E2("Reserva de Noche", "Nightlife booking"), onBack: c.closeDet }, notaBaja(c, c.noc.baja),
+    // La ayuda que espera respuesta sí se contesta: con su plazo, dejarla sin respuesta decide el dinero.
+    ...ayudaCita(c, (c.ruta.det ?? "").slice(6), E2("tu cliente", "your customer"))], ed: null };
   if (!x) return { blocks: [{ type: "head", t: E2("Reserva no encontrada", "Booking not found"), onBack: c.closeDet }, { type: "empty", icon: "drink", t: E2("Esa reserva no existe", "That booking does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const lista = x.k === "lista";
   const stL = ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA HORA", "YOU PROPOSED ANOTHER TIME"), confirmed: lista ? E2("EN LA LISTA", "ON THE LIST") : E2("CONFIRMADA", "CONFIRMED"),

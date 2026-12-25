@@ -32,7 +32,7 @@ export async function evtGuardar(negocio: string, id: string | null, d: unknown,
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
-  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado },
+  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado, puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id)) },
     (c, g) => auditar(c, a, id ? "evento.editar" : "evento.crear", { evento: g.id, envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   return { ok: true, id: r.id, envio: r.envio };

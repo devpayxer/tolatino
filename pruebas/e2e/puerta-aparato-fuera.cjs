@@ -1,0 +1,115 @@
+// 25 dic (Seguridad · S-147) · El aparato que está fuera de la puerta, en el resto del panel. Las acciones y las páginas reales, con sesiones y aparatos reales:
+//   1. un evento publicado: ni la edad que pide ID, ni la entrada, ni el cupo; lo demás sí se guarda, y «pide ID» no cambia por el camino;
+//   2. Noche: el dado de baja no marca llegadas ni recibe quién va; el que espera y el de un local sin aparatos registrados siguen igual;
+//   3. los teléfonos de la puerta (nombres, aparato y motivo) no le llegan.
+// Precondiciones propias (corre dos veces seguidas): su negocio, sus personas, su evento y sus reservas.
+// Uso: node pruebas/e2e/puerta-aparato-fuera.cjs   (la base y el servidor de pruebas arriba). PRUEBAS_CAPTURAS=<carpeta> guarda las capturas.
+const ENT = require('../lib/entorno.cjs');
+const path = require('path'), crypto = require('crypto');
+const { chromium } = require('playwright');
+const { panelAcciones } = require('../lib/panel-acciones.cjs');
+const P = panelAcciones(), { q1 } = P, B = ENT.B, CAP = process.env.PRUEBAS_CAPTURAS || '';
+const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36';
+let malas = 0; const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; console.log('  ✗', m + (x === undefined ? '' : ' · ' + JSON.stringify(x))); };
+const crudo = async (fn) => { const k = await P.db.connect(); try { await k.query('set session_replication_role = replica'); return await fn(k); } finally { await k.query('set session_replication_role = default').catch(() => undefined); k.release(); } };
+// Una persona en un aparato: su sesión (con la marca y cómo se presentó), desde hace `min` minutos.
+const en = async (uid, ua, min = 0) => {
+  const dev = crypto.randomUUID(), tk = await P.sesion(uid);
+  await crudo((k) => k.query(`update sessions set device = $2, user_agent = $3, created_at = now() - make_interval(mins => $4) where id = (select x.id from sessions x where x.user_id = $1 order by x.created_at desc limit 1)`, [uid, dev, ua, min]));
+  return { uid, tk, dev, ua };
+};
+const usa = (a) => { P.jar.tl_s = a.tk; P.jar.tl_dev = a.dev; };
+const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::date`;
+(async () => {
+  let br, N, N2;
+  try {
+    const u = {}; for (const k of ['Ana', 'Cli', 'Ber']) u[k] = await P.persona(k);
+    const local = async (dueno, n) => { const id = (await P.negocio('NEG-NOCHE', dueno, n)).id;
+      await q1(`update businesses set owner_user_id = $2, modules_on = array(select distinct x from unnest(modules_on || array['eventos','svc']) x) where id = $1 returning id`, [id, dueno]);
+      await P.db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [id]); return id; };
+    N = await local(u.Ana, 'Sala Prueba Fuera'); N2 = await local(u.Ber, 'Sala Prueba Sin Aparatos');
+    const VE = P.accion('app/panel/acciones-eventos'), PT = P.accion('app/panel/acciones-puerta'), AN = P.accion('app/panel/acciones-noche'), EV = P.accion('lib/evt');
+    const casa = await en(u.Ana, WIN, 3000), iph = await en(u.Ana, IPH, 50), berta = await en(u.Ber, IPH);
+    const [ev, f] = await crudo(async (k) => {
+      const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at, kind, span_days, min_age, id_required, rsvp_capacity, party_max)
+        values ($1, 'hzl', $2, 'noche', '{"es":"Noche de fuera","en":"Outside night"}', (now() at time zone 'America/New_York')::date + 3, 1200, 1320, 'rsvp', 'live', now(), 'single', 1, 21, false, 50, 4) returning id::text`, ['s147-' + crypto.randomBytes(5).toString('hex'), N])).rows[0].id;
+      const d = (await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, day_index) values ($1::bigint, 'hzl', now() - interval '10 minutes', now() + interval '4 hours', now() - interval '20 minutes', (now() at time zone 'America/New_York')::date, 0) returning id::text`, [e])).rows[0].id;
+      await k.query(`insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by) values ('event', $1, '/media/prueba-s147-' || $1 || '.jpg', 800, 1000, 'visible', 1, $2)`, [e, u.Ana]);
+      return [e, d];
+    });
+    let cod = 5000 + crypto.randomInt(4000);
+    const reserva = async (neg, k, st = 'confirmed') => { const num = `N-${crypto.randomInt(1e8, 2 ** 31)}`, code = String(++cod);
+      await crudo((c) => c.query(`insert into operations (number, kind, city_id, business_id, user_id, status, night_date, party_size, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, is_test, door_code, confirmed_at, sent_at, respond_by)
+        values ($1, 'night', 'hzl', $2, $3, $4, ${NOCHE}, 4, jsonb_build_object('k', $5::text, 'item', '0', 'hold', 30, 'cut', 360, 'cover_cents', 0, 'svc', '{"es":"Mesa de prueba","en":"Test table"}'::jsonb,
+          'arrive', (extract(epoch from (now() at time zone 'America/New_York') - (${NOCHE} + time '12:00')) / 60)::int), 0, 0, 0, 'app', gen_random_uuid(), true, $6, now(), now(), now() + interval '30 minutes')`, [num, neg, u.Cli, st, k, code])); return { num, code }; };
+    const det = (n) => q1(`select details as d from operations where number = $1`, [n]).then((x) => x.d);
+
+    // El iPhone de Ana abre la puerta, lo pierde y lo da de baja desde su computadora. El teléfono nuevo espera.
+    usa(iph); const s = await PT.evtPuertaAbrir(N, f, 'Principal'); ok(s.ok, 'Ana abre la puerta en su iPhone', s);
+    usa(casa); let r = await PT.evtPuertaRevocar(N, s.sesion, 'Se lo robaron en el taxi'); ok(r.ok, 'y lo da de baja desde su computadora', r);
+    const nuevo = await en(u.Ana, IPH);
+
+    console.log('1 · El evento publicado');
+    const form = async () => ({ ...(await EV.eventoPanel(N, ev)).d }), fila = () => q1(`select min_age as edad, id_required as id, entry as entrada, rsvp_capacity as cupo, title->>'es' as t, description->>'es' as des, pending from events where id = $1::bigint`, [ev]);
+    const d0 = await form();
+    for (const [a, q] of [[iph, 'el dado de baja'], [nuevo, 'el que espera']]) {
+      usa(a); const antes = await fila();
+      for (const [c, n] of [[{ edad: 0, pideId: false }, 'la edad'], [{ cupo: 900 }, 'el cupo'], [{ cupo: 0 }, 'el cupo a «sin límite»'], [{ entrada: 'free' }, 'la entrada']]) {
+        r = await VE.evtGuardar(N, ev, { ...d0, ...c, desc: { es: 'No debe quedar', en: '' } }, false); const y = await fila();
+        ok(!r.ok && /fuera de la puerta/.test(r.mensaje.es) && /off this business/.test(r.mensaje.en) && JSON.stringify(y) === JSON.stringify(antes), `${q} no cambia ${n}, y no se guarda nada`, [r, y]);
+      }
+      r = await VE.evtGuardar(N, ev, { ...d0, pideId: true, desc: { es: `Texto nuevo de ${q}`, en: '' } }, false); const y = await fila();
+      ok(r.ok && y.des === `Texto nuevo de ${q}` && y.id === false && y.edad === 21 && y.cupo === 50 && !y.pending, `${q} sí cambia lo demás, y «pide ID» se queda como estaba`, [r, y]);
+    }
+    usa(casa); r = await VE.evtGuardar(N, ev, { ...(await form()), cupo: 60 }, false); ok(r.ok && (await fila()).cupo === 60, 'la computadora de siempre cambia el cupo', r);
+
+    // De varios días: el aforo por día hace de cupo en la puerta.
+    await crudo((k) => k.query(`update events set kind = 'span', span_days = 2, day_cap = 100 where id = $1::bigint`, [ev])); const dv = await form(), tope = async () => (await q1(`select day_cap as n from events where id = $1::bigint`, [ev])).n;
+    usa(iph); r = await VE.evtGuardar(N, ev, { ...dv, dcap: 5000 }, false); ok(dv.dcap === 100 && !r.ok && /fuera de la puerta/.test(r.mensaje.es) && await tope() === 100, 'de varios días, el dado de baja no cambia el aforo por día', r);
+    r = await VE.evtGuardar(N, ev, { ...dv, desc: { es: 'Dos noches seguidas', en: '' } }, false); ok(r.ok && await tope() === 100 && (await fila()).des === 'Dos noches seguidas', 'y lo demás sí', r);
+
+    console.log('2 · Noche');
+    const lista = await reserva(N, 'lista'), mesa = await reserva(N, 'mesa'), pide = await reserva(N, 'mesa', 'pending'), lista2 = await reserva(N2, 'lista');
+    usa(iph); const x = [await AN.nocheMarcar(N, lista.num, 'entraron', 1), await AN.nocheMarcar(N, mesa.num, 'llegaron'), await AN.nocheMarcar(N, mesa.num, 'noid'), await AN.nocheDeshacer(N, mesa.num), await AN.nocheAdelantar(N, mesa.num), await AN.nocheAclarar(N, mesa.num, true)];
+    ok(x.every((y) => !y.ok && /dado de baja/.test(y.mensaje.es) && /removed/.test(y.mensaje.en)) && (await det(lista.num)).in_n === undefined && (await det(mesa.num)).llego === undefined, 'el dado de baja no marca, no deshace, no adelanta ni aclara una llegada', x);
+    usa(nuevo); r = await AN.nocheMarcar(N, lista.num, 'entraron', 1); ok(r.ok && (await det(lista.num)).in_n === 1, 'el que espera sí marca', r);
+    usa(casa); r = await AN.nocheMarcar(N, mesa.num, 'llegaron'); ok(r.ok, 'la computadora de siempre también', r);
+    usa(berta); r = await AN.nocheMarcar(N2, lista2.num, 'entraron', 2); ok(r.ok && (await det(lista2.num)).in_n === 2, 'y un local que nunca registró aparatos sigue como siempre', r);
+
+    // La ayuda que un cliente pidió por una mesa sí se contesta desde ahí: tiene plazo, y sin respuesta decide el dinero.
+    const conAyuda = await reserva(N, 'mesa');
+    await crudo((k) => k.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, body) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, 'otro', 'No me guardaron la mesa que pedí' from operations where number = $1`, [conAyuda.num]));
+    console.log('Lo que manda la página, aunque no se enseñe');
+    br = await chromium.launch(); const errores = [];
+    const tam = [['telefono', { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true }], ['escritorio', { viewport: { width: 1440, height: 900 } }]];
+    const abrir = async (a, vp) => { const cx = await br.newContext({ ...vp, userAgent: a.ua, locale: 'es-US', deviceScaleFactor: CAP ? 2 : 1 }); await cx.addCookies([{ name: 'tl_s', value: a.tk, url: B }, { name: 'tl_dev', value: a.dev, url: B }]); const p = await cx.newPage(); p.on('pageerror', (e) => errores.push(e.message.slice(0, 160))); return p; };
+    const cap = async (p, n, l) => { if (!CAP) return; if (l) await l.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${n}.png`) }); };
+    const ve = async (p, t) => { const l = p.getByText(t, { exact: false }).first(); await l.waitFor({ timeout: 20000 }); return l; };
+    const trae = async (a, ruta) => { const p = await abrir(a, tam[0][1]), h = await (await p.request.get(`${B}/panel/${ruta}`)).text(); await p.context().close(); return h; };
+    for (const [a, ha, he, q] of [[casa, true, true, 'la computadora de siempre'], [nuevo, true, false, 'el que espera'], [iph, false, false, 'el dado de baja']]) {
+      const h = await trae(a, `${N}/hoy`), dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
+      ok(h.includes(lista.code) === ha && h.includes(mesa.num) === ha && h.includes(pide.num), `Hoy: ${q} ${ha ? 'recibe' : 'no recibe'} quién va esta noche, y sí lo que espera respuesta`, [h.includes(lista.code), h.includes(mesa.num), h.includes(pide.num)]);
+      ok(dm.includes('EN LA PUERTA') === ha && dp.includes('EN LA PUERTA'), `el detalle: ${q} ${ha ? 've' : 'no ve'} una mesa confirmada, y sí una que espera respuesta`, [dm.includes('EN LA PUERTA'), dp.includes('EN LA PUERTA')]);
+      ok(e.includes('Se lo robaron en el taxi') === he, `los teléfonos de la puerta ${he ? 'le llegan a' : 'no le llegan a'} ${q}`);
+    }
+
+    console.log('Las pantallas');
+    for (const [k, vp] of tam) {
+      const p = await abrir(iph, vp); await p.goto(`${B}/panel/${N}/hoy`); await cap(p, `noche-hoy-${k}`, await ve(p, 'desde aquí no se ve quién va esta noche')); ok(!(await p.getByText('LA LISTA DE ESTA NOCHE', { exact: false }).count()) && await ve(p, 'Pídele acceso al dueño'), `Hoy dice por qué y a quién pedirle acceso, sin la lista (${k})`);
+      await p.goto(`${B}/panel/${N}/hoy?det=noche:${mesa.num}`); await cap(p, `noche-mesa-${k}`, await ve(p, 'desde aquí no se ve quién va esta noche')); ok(!(await p.getByText('Esa reserva no existe').count()), `el detalle lo dice, y no que la reserva no existe (${k})`);
+      await p.goto(`${B}/panel/${N}/hoy?det=noche:${conAyuda.num}`); await cap(p, `noche-ayuda-${k}`, await ve(p, 'No me guardaron la mesa que pedí')); await (await ve(p, 'Tiene razón')).click(); ok(await ve(p, 'Enviar respuesta') && !(await p.content()).includes(conAyuda.code), `la ayuda que espera respuesta se contesta, sin el código de la mesa (${k})`);
+      await p.goto(`${B}/panel/${N}/eventos`); await cap(p, `eventos-${k}`, await ve(p, 'Pídele acceso al dueño')); ok(!(await p.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).count()), `Eventos no enseña los teléfonos de la puerta (${k})`);
+      await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); const nota = await ve(p, 'desde aquí no se cambian la entrada, el cupo ni la edad'); await cap(p, `editor-${k}`, nota);
+      ok(!(await p.getByText('Gratis · sin lista', { exact: false }).count()) && !(await p.getByText('No · todas las edades', { exact: false }).count()) && await p.getByText('60 personas').count() > 0, `el editor enseña la entrada, el cupo y la edad sin dejar cambiarlos, y dice por qué (${k})`);
+      const c = await abrir(casa, vp); await c.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); await ve(c, 'EDAD MÍNIMA'); ok(await c.getByText('No · todas las edades', { exact: false }).count() > 0 && !(await c.getByText('desde aquí no se cambian', { exact: false }).count()), `en la computadora de siempre todo se cambia (${k})`);
+    }
+    ok(!errores.length, 'sin errores de página', errores);
+  } catch (e) { malas++; console.log('  ✗', e.stack ?? e.message); }
+  finally {
+    if (br) await br.close();
+    await crudo(async (k) => { for (const n of [N, N2].filter(Boolean)) { await k.query(`update operations set status = 'cancelled', door_code = null where business_id = $1 and kind = 'night'`, [n]); await k.query(`update events set status = 'cancelled' where business_id = $1`, [n]); } }).catch(() => undefined);
+    await P.cerrarSesiones().catch(() => undefined); await P.db.end();
+  }
+  console.log(malas ? `${malas} en rojo` : 'todo en verde'); process.exit(malas ? 1 : 0);
+})();

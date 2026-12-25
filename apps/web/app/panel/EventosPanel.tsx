@@ -362,6 +362,8 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   const conSuEn = (v: string, antes: ({ es: string; en: string } | undefined)[]) => ({ es: v, en: enGuardado(v, antes) });
   const Fm = c.form<FormEvt>(`det:ev:${e0 ? e0.id : `new:${F0.key}`}`, base), d = Fm.d, F = fmtDe(c, d.fmt), tix = d.entrada === "tickets";
   const set = (p: Partial<FormEvt>) => Fm.set(p);
+  // S-147 · En un aparato que está fuera de la puerta, lo que decide quién entra se ve pero no se cambia (lo decide el servidor: lib/evt guardarEvento).
+  const fija = vivo && !!X.puertaFuera, porFija: Bloque = { type: "note", tone: "warn", icon: "lock", t: E2("Este aparato está fuera de la puerta de tu negocio: desde aquí no se cambian la entrada, el cupo ni la edad que pide ID. Eso se hace desde un aparato que sí abra la puerta. Lo demás del evento sí se cambia aquí.", "This device is off your business’s door: from here you cannot change the entry, the spots or the age that asks for ID. Do that from a device that can open the door. Everything else you can change here.") };
   const upA = <K extends "boletos" | "mesas" | "extras" | "lu" | "antes">(k: K, i: number, p: Partial<FormEvt[K][number]>) => set({ [k]: (d[k] as any[]).map((x, j) => (j === i ? (typeof x === "object" && !Array.isArray(x) ? { ...x, ...p } : p) : x)) } as Partial<FormEvt>);
   const delA = (k: "boletos" | "mesas" | "extras" | "lu" | "antes", i: number) => set({ [k]: (d[k] as unknown[]).filter((_, j) => j !== i) } as Partial<FormEvt>);
   const txt = (k: string, val: string, onChange: (v: string) => void, max: number, o: { ph?: string; area?: boolean; rows?: number; help?: string; pre?: string; suf?: string; im?: string } = {}): Bloque =>
@@ -439,13 +441,15 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     { type: "note", tone: "info", icon: "pin", t: E2("Con la dirección y el código postal lo ubicamos en el mapa para «Cómo llegar» y la distancia.", "With the address and ZIP we place it on the map for directions and distance.") });
 
   // Entrada (en la puerta no se vende: D1).
-  out.push({ type: "group", k: E2("ENTRADA", "ENTRY") }, { type: "chips", items: (["rsvp", "tickets", "free"] as const).map((v) => ({ l: entradaL(c, F, v), v: d.entrada === v ? "selected" : "filter", onClick: () => {
+  out.push({ type: "group", k: E2("ENTRADA", "ENTRY") }, { type: "chips", items: (["rsvp", "tickets", "free"] as const).filter((v) => !fija || v === d.entrada).map((v) => ({ l: entradaL(c, F, v), v: d.entrada === v ? "selected" : "filter", onClick: () => {
     if (v === d.entrada) return;
     set({ entrada: v, boletos: v === "tickets" && !d.boletos.length ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: F.f.p0, cap: F.f.c0, off: false }] : d.boletos, comidaLocal: v === "tickets" ? false : d.comidaLocal });
   } })) });
+  if (fija) out.push(porFija);
   if (d.entrada === "free") out.push({ type: "note", tone: "info", icon: "users", t: E2("Sin lista: la gente llega y entra. No se aparta lugar.", "No list: people just show up. No spots are held.") });
   if (d.entrada === "rsvp") {
-    out.push({ type: "step", t: E2("Cupo", "Spots"), s: d.cupo ? E2("Cuando se llena, la página dice «Cupo lleno».", "When full, the page says “Full”.") : E2("0 = sin límite.", "0 = no limit."), v: d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit"), onM: () => set({ cupo: Math.max(0, d.cupo - 10) }), onP: () => set({ cupo: Math.min(20000, d.cupo + 10) }) });
+    if (fija) out.push({ type: "kv", items: [{ k: E2("CUPO", "SPOTS"), v: d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit") }] });
+    else out.push({ type: "step", t: E2("Cupo", "Spots"), s: d.cupo ? E2("Cuando se llena, la página dice «Cupo lleno».", "When full, the page says “Full”.") : E2("0 = sin límite.", "0 = no limit."), v: d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit"), onM: () => set({ cupo: Math.max(0, d.cupo - 10) }), onP: () => set({ cupo: Math.min(20000, d.cupo + 10) }) });
     if (F.f.party) out.push({ type: "chips", k: E2("PERSONAS POR RSVP", "PEOPLE PER RSVP"), help: E2("UNA FAMILIA DICE CUÁNTOS VAN", "A FAMILY SAYS HOW MANY ARE GOING"), items: [1, 2, 4, 6, 8, 10].map((n) => ({ l: String(n), v: d.personas === n ? "selected" : "filter", onClick: () => set({ personas: n }) })) });
     out.push(tog("check", E2("Contar en la puerta", "Count at the door"), E2("Para saber cuántos llegaron de verdad. Opcional.", "To know how many actually came. Optional."), d.contar, () => set({ contar: !d.contar })));
   }
@@ -504,7 +508,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   // Lo de este formato.
   const ex: Bloque[] = [];
   if (F.f.gen) ex.push({ type: "chips", k: E2("MÚSICA · HASTA 3", "MUSIC · UP TO 3"), items: X.generos.map((g) => { const on = d.gen.includes(g.key); return { l: bi(g.label, es), v: on ? "selected" : "filter", onClick: () => set({ gen: on ? d.gen.filter((x) => x !== g.key) : [...d.gen, g.key].slice(0, 3) }) }; }) });
-  if (F.ages.length > 1) ex.push({ type: "chips", k: E2("EDAD MÍNIMA", "MINIMUM AGE"), help: d.edad ? E2("EL PORTERO PIDE ID", "DOOR STAFF CHECK ID") : E2("PUEDEN IR NIÑOS Y FAMILIAS", "KIDS AND FAMILIES CAN GO"), items: F.ages.map((a) => ({ l: a ? `${a}+` : E2("No · todas las edades", "No · all ages"), v: d.edad === a ? "selected" : "filter", onClick: () => set({ edad: a, pideId: a > 0 }) })) });
+  if (F.ages.length > 1) ex.push({ type: "chips", k: E2("EDAD MÍNIMA", "MINIMUM AGE"), help: d.edad ? E2("EL PORTERO PIDE ID", "DOOR STAFF CHECK ID") : E2("PUEDEN IR NIÑOS Y FAMILIAS", "KIDS AND FAMILIES CAN GO"), items: F.ages.filter((a) => !fija || a === d.edad).map((a) => ({ l: a ? `${a}+` : E2("No · todas las edades", "No · all ages"), v: d.edad === a ? "selected" : "filter", onClick: () => set({ edad: a, pideId: a > 0 }) })) });
   if (F.f.dress) ex.push(txt(E2("VESTIMENTA · OPCIONAL", "DRESS CODE · OPTIONAL"), d.vest.es, (v) => set({ vest: conSuEn(v, [base.vest]) }), LIM.vest, { ph: E2("Ej. Casual elegante: sin gorras ni chancletas", "e.g. Smart casual: no caps, no flip flops") }));
   if (F.f.kids) ex.push(tog(F.f.kids === "care" ? "heart" : "users", F.f.kids === "care" ? E2("Hay cuidado de niños", "Childcare available") : E2("Para toda la familia", "For the whole family"), E2("Sale como etiqueta en el evento.", "Shows as a tag on the event."), d.ninos, () => set({ ninos: !d.ninos })));
   if (F.f.payAt && !tix) ex.push(tog("restaurant", E2("La comida se paga en el local", "Food is paid at the venue"), E2("La entrada es libre; el cliente lo ve claro antes de ir.", "Entry is free; the client sees it clearly before going."), d.comidaLocal, () => set({ comidaLocal: !d.comidaLocal })));
