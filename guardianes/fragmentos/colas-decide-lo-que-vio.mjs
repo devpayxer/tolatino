@@ -1,4 +1,4 @@
-// 25 dic · Seguridad · S-141 · Guardián colasDecideLoQueVio (dinero: CE, nace con su «al revés»). Las decisiones de Colas que mueven dinero se toman sobre lo que miró quien decide.
+// 25 dic · Seguridad · S-141 · Guardián colasDecideLoQueVio (dinero: CE, nace con su «al revés»). Las decisiones de Colas sobre algo que otro puede cambiar (la ayuda, la renta, lo escrito a mano) se toman sobre lo que miró quien decide.
 //   (1) La versión de la ayuda es su updated_at, y todo lo que la cambia lo mueve; la de la renta, lo que la ficha enseña y puede cambiar.
 //   (2) decidirSop y reponerSop la comparan con la solicitud bloqueada, sin esperarla, ANTES de tocar dinero o crear nada; decidirRenta, con la renta tomada.
 //   (3) decidirSop, al cerrar, mira si la persona la amplió mientras salía el dinero.   (4) La ficha la enseña y cada botón la manda.
@@ -31,6 +31,10 @@ export function colasDecideLoQueVio({ existsSync, falla, sinComent, archivos }) 
   const da = trozo(re, "export async function resolverDano(");
   si(orden(da, "await tomarRenta(c, x)", '${VISTO_RENTA_SQL("r")} as v', "?.v !== d?.visto) return { ok: false, msg: RENTA_CAMBIO };", "update rentals set"), RE, "resolverDano decide sin mirar antes que la renta sea la que se vio");
   si(trozo(a, "export async function decidirRenta(").includes("visto: d?.visto ?? null }, s.id,"), AC, "decidirRenta deja caer lo que se vio");
+  const EM = "apps/web/lib/escrito-a-mano.ts", em = sinComent(EM);
+  for (const c of [".name", ".descr", ".status = 'hidden'", ".removed_at is not null", ".business_id and z.status <> 'withdrawn'"]) si((em.match(/VISTO_ESCRITO_SQL = [^\n]*/)?.[0] ?? "").includes("${i}" + c), EM, `la versión de lo escrito a mano no mira ${c}`);
+  si(em.includes('${VISTO_ESCRITO_SQL("i")} as visto'), EM, "la ficha de lo escrito a mano no trae su versión");
+  si(orden(trozo(a, "export async function decidirMano("), "from items where id = (select q.subject_id::bigint", "await abrir(c, s, id)", '${EM.VISTO_ESCRITO_SQL("i")} as v', "?.v !== visto) return E2(V.ESCRITO_CAMBIO.es", "EM.decidirEscrito(c,"), AC, "decidirMano decide sin mirar antes que lo escrito sea lo que se vio");
   // (3)
   si(orden(so, "select 1 from help_requests where id = $1::bigint for update`", "select widened_at::text as ampliada from help_requests where id = $1::bigint`", "if (hoy?.ampliada !== ampliada) {", "status = 'resolved'"), AC, "decidirSop cierra sin mirar si la ampliaron mientras salía el dinero");
   si(so.split("V.sinTrabarse(() => tx(").length === 3, AC, "decidirSop, al anotar y al cerrar, repite si se cruza con otro camino: si no, el dinero sale y el caso no se cierra");
@@ -41,5 +45,5 @@ export function colasDecideLoQueVio({ existsSync, falla, sinComent, archivos }) 
   // (4)
   si(co.includes('${VISTO_AYUDA_SQL("h")} as visto'), CO, "la ficha de la ayuda no trae su versión"); si(co.includes('${VISTO_RENTA_SQL("r")} as visto'), CO, "la ficha de la renta no trae su versión");
   const cada = (re1, re2, m) => { const L = ui.match(re1) ?? []; si(L.length > 0 && L.every((x) => re2.test(x)), UI, m); };
-  cada(/=> decidirSop\([^\n]*?\) ?\}/g, /, h\.visto\) ?\}$/, "un botón de «Resolver» no manda lo que se vio"); cada(/=> reponerSop\([^)]*\)/g, /, h\.visto\)$/, "un botón de «Reponer» no manda lo que se vio"); cada(/=> decidirRenta\([^\n]{0,40}/g, /\(k\.id, \{ visto: r\.visto,/, "un botón de la renta no manda lo que se vio");
+  cada(/=> decidirSop\([^\n]*?\) ?\}/g, /, h\.visto\) ?\}$/, "un botón de «Resolver» no manda lo que se vio"); cada(/=> reponerSop\([^)]*\)/g, /, h\.visto\)$/, "un botón de «Reponer» no manda lo que se vio"); cada(/=> decidirRenta\([^\n]{0,40}/g, /\(k\.id, \{ visto: r\.visto,/, "un botón de la renta no manda lo que se vio"); cada(/=> decidirMano\([^)]*\)/g, /, m\.visto\)$/, "un botón de lo escrito a mano no manda lo que se vio");
 }

@@ -1,6 +1,6 @@
 // 25 dic · Seguridad · S-141 · Colas › Ayuda decide sobre lo que se miró. Con las funciones REALES (la persona amplía con pedirAyudaCita; el equipo decide con decidirSop y reponerSop) y la pantalla.
 //   1. Ampliada con el caso abierto delante: no se decide nada, y mirándola otra vez sí.   2. Sin decir qué se miró, tampoco.   3. Ampliada mientras salía el dinero: sale una vez y lo nuevo sigue abierto.
-//   4. A la vez, muchas veces: nunca queda resuelto lo que nadie miró, y ninguna se traba.   5. Reponer.   6. La pantalla, en teléfono y computadora, ES y EN.
+//   5b. Lo que un negocio escribió a mano: cambiar la descripción mientras se decide.   4. A la vez, muchas veces: nunca queda resuelto lo que nadie miró, y ninguna se traba.   5. Reponer.   6. La pantalla, en teléfono y computadora, ES y EN.
 // Uso: node pruebas/e2e/colas-visto.cjs (o bash pruebas/servir/limpia.sh correr colas-visto)
 const ENT = require('../lib/entorno.cjs'), crypto = require('crypto'), fs = require('fs');
 const { negocioSinDueno, sql, telLibre } = require('../lib/negocio-nuevo.cjs'), { cargarApp } = require('../lib/ts-servidor.cjs');
@@ -16,7 +16,7 @@ const CAMBIO = /cambió mientras la mirabas/, AMPLIO = /amplió su solicitud/;
   const antes = sql(`select coalesce((select value::text from platform_config where key = 'ayuda_tope_dia'), '')`); sql(`insert into platform_config (key, value, note) values ('ayuda_tope_dia', to_jsonb(50), 'prueba colas-visto') on conflict (key) do update set value = excluded.value`);
   let nav = null, seq = 0;
   try {
-    const staff = { id: EQ.id, role: 'admin', colas: ['sop'], cities: [], ciudadesRol: [], ver: () => true, puede: () => true }; let lang = 'es';
+    const staff = { id: EQ.id, role: 'admin', colas: ['sop', 'mano'], cities: [], ciudadesRol: [], ver: () => true, puede: () => true }; let lang = 'es';
     const ST = { 'apps/web/lib/admin.ts': { staff: async () => staff, requerir: async () => staff, auditar: async () => undefined }, 'apps/web/lib/idioma.ts': { idioma: async () => lang }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
     const COL = app('lib/admin-colas', ST), ACO = app('app/admin/acciones-colas', ST);
     // Una cita cerrada hace una hora con $30 cobrados; su ayuda se pidió ANTES de cerrar (por eso se puede ampliar una vez) y ya la tiene el equipo.
@@ -68,6 +68,22 @@ const CAMBIO = /cambió mientras la mirabas/, AMPLIO = /amplió su solicitud/;
     x = nace('order'); v = await mira(x); sql(`update help_requests set reason = 'nollego', items = '[]'::jsonb, updated_at = clock_timestamp() where id = ${x.h}`);
     r = await ACO.reponerSop(x.q, 'Te reponemos lo que faltó.', v); const cuantos = () => sql(`select count(*) from operations where business_id = '${BIZ}' and kind = 'order' and total_cents = 0`); ok(!r.ok && CAMBIO.test(r.mensaje) && cuantos() === '0' && est(x).startsWith('escalated'), `lo que se repone cambió: no nace el pedido de $0 («${r.mensaje}»)`, r);
     r = await ACO.reponerSop(x.q, 'Te reponemos lo que faltó.'); ok(!r.ok && CAMBIO.test(r.mensaje) && cuantos() === '0', 'sin decir qué se miró, tampoco', r);
+
+    console.log('5b · Lo escrito a mano');
+    { const EM = app('lib/escrito-a-mano'), { tx } = app('lib/db'), PRO = sql(`select id from businesses where category_id = 'NEG-PRO' and status = 'active' order by id desc limit 1`), subs = sql(`select subcategory_ids::text from businesses where id = '${PRO}'`), I = [];
+      sql(`update businesses set subcategory_ids = array['NEG-PRO-03'] where id = '${PRO}'`);
+      try {
+        const escribe = async (i, d) => tx(async (c) => { await c.query(`update items set descr = jsonb_build_object('es', $2::text, 'en', $2::text), updated_at = now() where id = $1::bigint`, [i, d]); await EM.revisarEscritos(c, PRO, [i]); });
+        const nuevo = async () => { const i = uno(`insert into items (business_id, module, name, descr, price_cents, sort) values ('${PRO}', 'svc', '{"es":"Fianza estatal","en":"Fianza estatal"}', '{"es":"Papel para tu taller.","en":""}', 1000, 99) returning id`); I.push(i); await tx((c) => EM.revisarEscritos(c, PRO, [i])); return { i, q: sql(`select id from queue_items where queue = 'mano' and subject_id = '${i}' and status = 'open'`) }; };
+        const st = (m) => sql(`select i.status || '|' || q.status from items i join queue_items q on q.id = ${m.q} where i.id = ${m.i}`), ve = async (m) => (await COL.caso(staff, m.q)).mano.visto;
+        const m = await nuevo(), v0 = await ve(m); await escribe(m.i, 'Te sacamos de la cárcel hoy mismo.');
+        r = await ACO.decidirMano(m.q, true, 'Es otra cosa.', v0); ok(!r.ok && /cambió esto mientras lo mirabas/.test(r.mensaje) && st(m) === 'hidden|open', `cambió la descripción: no sale («${r.mensaje}»)`, [r, st(m)]);
+        lang = 'en'; r = await ACO.decidirMano(m.q, true, 'Es otra cosa.', v0); lang = 'es'; ok(!r.ok && /changed this while/.test(r.mensaje), 'en inglés también', r);
+        r = await ACO.decidirMano(m.q, true, 'Es otra cosa.'); ok(!r.ok && st(m) === 'hidden|open', 'sin decir qué se miró, tampoco', r);
+        const e2 = [], una = async () => { const y = await nuevo(), v1 = await ve(y); const [p] = await Promise.all([ACO.decidirMano(y.q, false, 'No se puede ofrecer.', v1), escribe(y.i, 'Otra descripción.')]); if (p.ok ? !st(y).endsWith('|decided') : !st(y).endsWith('|open')) e2.push([p, st(y)]); };
+        for (let k = 0; k < 8; k++) await una(); ok(!e2.length, 'a la vez, ocho veces: o se decidió antes de que cambiara, o no se decidió', e2[0]);
+        r = await ACO.decidirMano(m.q, true, 'Es otra cosa.', await ve(m)); ok(r.ok && st(m) === 'live|decided', 'mirado otra vez, sale', [r, st(m)]);
+      } finally { sql(`update businesses set subcategory_ids = '${subs}' where id = '${PRO}'`); for (const i of I) { sql(`update items set removed_at = now(), status = 'hidden' where id = ${i}`); sql(`update item_text_reviews set estado = 'cambiada', closed_at = coalesce(closed_at, now()) where item_id = ${i}`); sql(`update queue_items set status = 'decided', decided_at = now() where queue = 'mano' and subject_id = '${i}' and status = 'open'`); } } }
 
     console.log('6 · La pantalla');
     nav = await chromium.launch();

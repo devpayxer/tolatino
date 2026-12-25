@@ -1902,7 +1902,7 @@ export async function decidirReincide(id: string, accion: "cerrar" | "dejar", mo
   return { ok: true, mensaje: accion === "cerrar" ? E2("Cerrada. Recibe tu motivo.", "Closed. They get your reason.") : E2("Se queda abierta.", "It stays open.") };
 }
 /* 1146 (IX) · «Escrito a mano»: dejar salir lo que el negocio escribió, o dejarlo oculto con el motivo. */
-export async function decidirMano(id: string, mostrar: boolean, texto: string): Promise<ResAdm> {
+export async function decidirMano(id: string, mostrar: boolean, texto: string, visto: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
@@ -1915,7 +1915,9 @@ export async function decidirMano(id: string, mostrar: boolean, texto: string): 
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "mano" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
-    const x = await (await import("@/lib/escrito-a-mano")).decidirEscrito(c, { negocio: q.business_id, item: q.subject_id, ok: mostrar === true, motivo: m, staff: s.id });
+    const EM = await import("@/lib/escrito-a-mano"), V = await import("@/lib/visto-colas"); // S-141 · lo que se decide es lo que se miró
+    if (typeof visto !== "string" || (await c.query<{ v: string }>(`select ${EM.VISTO_ESCRITO_SQL("i")} as v from items i where i.id = $1::bigint and i.business_id = $2`, [q.subject_id, q.business_id])).rows[0]?.v !== visto) return E2(V.ESCRITO_CAMBIO.es, V.ESCRITO_CAMBIO.en);
+    const x = await EM.decidirEscrito(c, { negocio: q.business_id, item: q.subject_id, ok: mostrar === true, motivo: m, staff: s.id });
     await cerrar(c, q, s, mostrar === true ? "mostrar" : "ocultar", m);
     await auditar(c, { actor: s.id, action: mostrar === true ? "escrito.mostrar" : "escrito.no_mostrar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { articulo: x?.nombre ?? "ya no está", estado: x?.estabaOculto ? "oculto" : "publicado" }, after: { estado: mostrar === true ? "sale" : "oculto" }, reason: m });
     if (x && (mostrar !== true || x.estabaOculto)) avisa = { negocio: q.business_id, nombre: x.nombre }; // lo que ya salía y sigue saliendo no avisa

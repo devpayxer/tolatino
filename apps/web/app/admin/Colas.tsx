@@ -640,9 +640,9 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       else cuerpoB.push({ type: "note", tone: "info", icon: "law", t: E2("El negocio no ha subido ninguna licencia.", "The business has not uploaded any license.") });
       if (k.puedeDecidir) acts = [
         { l: m.oculto ? E2("Mostrar", "Show") : E2("Está bien", "It’s fine"), v: "action", icon: "check", onClick: () => setConf({ titulo: E2(`Dejar salir «${m.nombre}»`, `Let “${m.nombre}” show`), sub: E2("Sale en su página si tiene precio y está visible. No se vuelve a preguntar por ese nombre en este negocio.", "It shows on its page if it has a price and is set to show. That name is not asked about again for this business."), cta: E2("Dejar salir", "Let it show"),
-          plantillas: [E2("Es otra cosa: solo se parece en el nombre.", "It is something else: only the name is similar."), E2("Su licencia está verificada y lo cubre.", "Its license is verified and covers it.")], nota: "interna", hacer: (t) => decidirMano(k.id, true, t) }) },
+          plantillas: [E2("Es otra cosa: solo se parece en el nombre.", "It is something else: only the name is similar."), E2("Su licencia está verificada y lo cubre.", "Its license is verified and covers it.")], nota: "interna", hacer: (t) => decidirMano(k.id, true, t, m.visto) }) },
         { l: m.oculto ? E2("No se muestra", "Keep hidden") : E2("Ocultar", "Hide"), v: "danger", icon: "close", onClick: () => setConf({ titulo: E2(`No se muestra «${m.nombre}»`, `Keep “${m.nombre}” hidden`), sub: E2("Queda oculto con el motivo. El dueño recibe el aviso.", "It stays hidden with the reason. The owner is notified."), peligro: true,
-          plantillas: [E2("Pide una licencia que el negocio no ha mostrado.", "It needs a license the business has not shown."), E2("Todavía no se puede ofrecer en To’Latino.", "It can’t be offered on To’Latino yet.")], nota: "persona", hacer: (t) => decidirMano(k.id, false, t) }) },
+          plantillas: [E2("Pide una licencia que el negocio no ha mostrado.", "It needs a license the business has not shown."), E2("Todavía no se puede ofrecer en To’Latino.", "It can’t be offered on To’Latino yet.")], nota: "persona", hacer: (t) => decidirMano(k.id, false, t, m.visto) }) },
       ];
     }
     if (k.queue === "vivienda" && "vivienda" in k && k.vivienda) {
