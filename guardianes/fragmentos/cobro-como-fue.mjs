@@ -54,6 +54,8 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (!o.includes("if (!x.o.otra || !M.length || M.length !== x.P.length) return no(")) falla(G, O, 0, "cobrar en la tienda solo si ninguna retención sigue viva");
   const te = o.indexOf("export async function cobrarEnTienda("), yc = o.indexOf("and ${YA_COBRADO_SQL} limit 1`, [x.o.id])).rowCount) return no(", te), pl = o.indexOf("set pay_mode = 'local'", te);
   if (te < 0 || yc < te || pl < yc || !d.includes("payments.status in ('captured', 'partially_refunded', 'refunded')")) falla(G, O, 0, "si una parte ya se cobró en la app, no se cobra en la tienda");
+  const cc = o.indexOf("and ${CON_CARGOS_SQL}`, [x.o.id])).rowCount) return no(", te), sv = o.indexOf("await vieja(p, x.o)", te);
+  if (te < 0 || cc < te || sv < cc) falla(G, O, 0, "un pedido con cargos de la app no pasa a la tienda, y se dice antes de soltar la retención");
   // (6)
   const V = `${L}avisos.ts`, av = u(sinComent(V)), SQL = "packages/db/migrations/1378_cobro_dicho.sql", PERM = "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco";
   if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
@@ -65,7 +67,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   // Y en los que avisan por su cuenta: el local de noche, la inscripción reservada y la otra tarjeta; y al navegador del panel no le viaja cuánto falta.
   const nr = u(sinComent(`${L}noche-reservas.ts`)), cd = nr.slice(nr.indexOf("async function cobroDicho("), nr.indexOf("async function cobroDicho(") + 2600);
   if ((cd.match(/local: \{/g) ?? []).length !== 4 || (cd.match(/\bsin: /g) ?? []).length !== 4) falla(G, `${L}noche-reservas.ts`, 0, PERM);
-  if (!u(sinComent(`${L}inscripciones.ts`)).includes('num: tpl.endsWith("_din") ? await (await import("./cobro-dicho")).solicitudDe(o.id) : numero')) falla(G, `${L}inscripciones.ts`, 0, PERM);
+  if (!u(sinComent(`${L}inscripciones.ts`)).includes('...(r && tpl.endsWith("_din") ? { num: await solicitudDe(o.id) } : {})')) falla(G, `${L}inscripciones.ts`, 0, PERM);
   if (!o.includes('"biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice:')) falla(G, O, 0, PERM);
   if (!m.includes(".faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,") || !a.includes(".faltaTarjeta({ negocio }, numero) > 0 : false }")) falla(G, M, 0, PERM);
   const q = readFileSync(SQL, "utf8").split("\n").filter((l) => /^ {2}\('(biz_|evp_biz_)/.test(l));

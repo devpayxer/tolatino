@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { OTRA_TARJETA_SQL, YA_COBRADO_SQL, porDecir } from "./cobro-dicho";
+import { CON_CARGOS_SQL, OTRA_TARJETA_SQL, YA_COBRADO_SQL, porDecir } from "./cobro-dicho";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import { db } from "./db";
 import { alNoRetener, CAPTURA_TERMINAL } from "./deposito-comun";
@@ -110,7 +110,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
   return { ok: true, monto: total };
 }
 
-/* Un pedido del mercado que se recoge y cuya tarjeta ya no se deja cobrar pasa a pagarse en la tienda. Los cargos de la app no van. (El apartado pagado en línea ya lo hace al entregarlo.) */
+/* Un pedido del mercado que se recoge y cuya tarjeta ya no se deja cobrar pasa a pagarse en la tienda. Solo si no lleva cargos de la app y nada se cobró ya. (El apartado pagado en línea ya lo hace al entregarlo.) */
 export async function cobrarEnTienda(negocio: string, numero: string, actorId: string): Promise<{ ok: true; monto: number } | { ok: false; msg: Bi }> {
   if (!NUM.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
   type R = { ok: true; o: Op; ids: string[]; monto: number } | { ok: false; msg: Bi };
@@ -121,11 +121,13 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
     if (!x.o.otra || !M.length || M.length !== x.P.length) return no("La tarjeta de este pedido sí se puede cobrar, o el pedido ya cambió. Actualiza la pantalla.", "This order’s card can be charged, or the order already changed. Refresh the screen.");
     // Una parte ya se cobró en la app (lo primero salió y la diferencia no): en la tienda se cobraría otra vez. Queda otra tarjeta para la diferencia, o cancelar.
     if ((await c.query(`select 1 from payments where operation_id = $1::bigint and ${YA_COBRADO_SQL} limit 1`, [x.o.id])).rowCount) return no("Una parte de este pedido ya se cobró en la app: en la tienda se cobraría dos veces. Espera la otra tarjeta o cancélalo.", "Part of this order was already charged in the app: charging at the store would charge it twice. Wait for the other card or cancel it.");
+    // Los cargos de la app van congelados en el pedido: aquí se dice antes de soltar nada en el banco.
+    if ((await c.query(`select 1 from operations o where o.id = $1::bigint and ${CON_CARGOS_SQL}`, [x.o.id])).rowCount) return no("Este pedido lleva cargos de la app y no se puede cobrar en la tienda. Espera la otra tarjeta o cancélalo.", "This order has app fees and cannot be charged at the store. Wait for the other card or cancel it.");
     if (x.o.mode !== "pickup") return no("Este pedido se entrega: pide otra tarjeta o cancélalo.", "This order is delivered: ask for another card or cancel it.");
     if (!["pesado", "listo"].includes(x.o.detail ?? "")) return no("Primero pesa el pedido y manda el total.", "First weigh the order and send the total.");
     for (const p of M) if ((await vieja(p, x.o)).e !== "liberada") return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");
     await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = any($1::bigint[]) and status = 'held'`, [M.map((p) => p.id)]);
-    await c.query(`update operations set pay_mode = 'local', pay_status = 'released', service_fee_cents = 0, small_order_fee_cents = 0, updated_at = now() where id = $1::bigint`, [x.o.id]);
+    await c.query(`update operations set pay_mode = 'local', pay_status = 'released', updated_at = now() where id = $1::bigint`, [x.o.id]);
     const monto = (await (await import("./mercado")).totalesDe(c, x.o.id)).real;
     await evento(c, x.o.id, "a_caja", "member", actorId, { es: `La tarjeta no se dejó cobrar: se paga en la tienda (${usd(monto)})`, en: `The card could not be charged: paid at the store (${usd(monto)})` });
     return { ok: true, o: x.o, ids: M.map((p) => p.id), monto };

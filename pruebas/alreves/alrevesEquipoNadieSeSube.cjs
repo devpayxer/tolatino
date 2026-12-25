@@ -45,8 +45,8 @@ const casos = [
   ['apps/web/lib/traspaso.ts', 'import "server-only";\n', 'import "server-only";\nexport const otro = (c: { query: (s: string) => unknown }) => c.query(`update businesses set owner_user_id = null`);\n', 'por otro camino'],
   ['apps/web/app/admin/acciones-colas.ts', '.candadoEquipo(c, q.business_id!);', '.ponerNada(c, q.business_id!);', 'aprobar un reclamo toma el candado'],
   [R, '? await profesionalEspera(c, a.negocio.id, partes) : null;', '? null : null;', 'reservado, al dar partes'],
-  [A, 'await sinEspera(c, a, hoy.partes);\n    if (hoy.envios', 'if (hoy.envios', 'en equipoReenviar'],
-  [A, 'await sinEspera(c, a, hoy.partes);\n    ruta =', 'ruta =', 'en equipoEnlace'],
+  [A, 'await sinEspera(c, a, hoy.partes);\n    await desdeDentro(c, a);\n    if (hoy.envios', 'await desdeDentro(c, a);\n    if (hoy.envios', 'en equipoReenviar'],
+  [A, 'await sinEspera(c, a, hoy.partes);\n    await desdeDentro(c, a);\n    ruta =', 'await desdeDentro(c, a);\n    ruta =', 'en equipoEnlace'],
   [R, 'if (quedan.length && (await profesionalEspera(c, m.negocio, quedan as Parte[])))', 'if (false)', 'reservado, al aceptar'],
   [A, 'if (espera) throw new NoToca(espera);', '', 'reservado, al invitar'],
   // JT · Al cambiar de categoría o de especialidad
