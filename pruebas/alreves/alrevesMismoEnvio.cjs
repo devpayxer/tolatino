@@ -5,8 +5,9 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'mismoEnvio', L = 'apps/web/lib/', C = L + 'cobros.ts';
 const CANDADO = /^ *await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\('intento:' .*\n/m, SIN = 'sin tomar antes un candado';
 const casos = [
-  ...['citas', 'visitas', 'citas-salud', 'citas-pro', 'inscripciones', 'planes', 'evento-privado', 'visitas-inm', 'rentas', 'reparto-envios', 'reservas'].map((f) => [`${L}${f}.ts`, CANDADO, '', SIN]),
+  ...['citas', 'visitas', 'citas-salud', 'citas-pro', 'inscripciones', 'planes', 'evento-privado', 'visitas-inm', 'reparto-envios', 'reservas'].map((f) => [`${L}${f}.ts`, CANDADO, '', SIN]),
   [L + 'viajes.ts', /^ *await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\('intento:' .*\n/m, '', SIN],
+  [L + 'rentas.ts', /(?:^ *await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\('(?:rentar|intento):' .*\n){2}/m, '', SIN], // dos candados: el de la persona y el del envío
   [L + 'pedir.ts', /^ *const ya = await c\.query<\{ number: string \}>\(`select number from operations where user_id = \$1 and client_key = \$2`.*\n/m, '', 'no mira si ese envío ya entró'],
   [L + 'ayuda.ts', 'free_quota_month, client_key, is_test', 'free_quota_month, is_test', 'una excepción que ya no hace falta'],
   [C, 'if (await yaEsDeUnaOperacion(pi)) return', 'if (false) return', 'suelta la retención de una operación ya guardada'],

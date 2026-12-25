@@ -16,7 +16,7 @@ const casos = [
   [Y, '${YA_NO_SE_COBRA}', 'false', FIN],
   [Y, 'if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'if (r.codigo === "") await cob.alertarNoSeCobra(', SIN],
   [T, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
-  [T, 'and not (r.late_cents', 'and (r.late_cents', FIN],
+  [T, 'and not (coalesce(r.settle_cents, 0) > 0', 'and (coalesce(r.settle_cents, 0) > 0', FIN],
   [T, '${RR.HORAS_RENOVAR}) and not ${YA_NO_SE_COBRA}', '${RR.HORAS_RENOVAR})', 'se vuelve a retener'],
   [T, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(', 'if (false) await alertarNoSeCobra(', SIN],
   [T, 'set failure_code = $2, updated_at = now() where id = $1::bigint and status', 'set updated_at = now() where id = $1::bigint and $2::text is not null and status', SIN],
