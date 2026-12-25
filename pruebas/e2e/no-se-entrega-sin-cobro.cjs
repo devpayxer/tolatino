@@ -24,6 +24,14 @@ corre(async () => {
   { const x = await peso(); await muere(x); await x.paso('listo'); const D = await Promise.all([1, 2].map(() => seguro(O.cobrarEnTienda(x.b, x.num, x.du)))), o = await oper(x), l = await x.paso('listo'), e = await x.paso('entregado'), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
     ok(D.some((r) => r.ok) && o.modo === 'local' && l.ok && e.ok && await capt(x) === 0 && f === 0 && !(await alertas(await x.C.pagos())).length, 'cobrarle en la tienda: se entrega sin cobrar por la app y ya no se le pide tarjeta', { D, o, l, e, f }); }
   { const x = await peso(), r = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)); ok(!r.ok && (await oper(x)).modo === 'app' && await vivas(x) === 1, 'con la retención viva no se puede pasar a la tienda', r); }
+  // Lo primero se cobró y la diferencia no: en la tienda se cobraría dos veces.
+  { const x = await M.peso({ lb: 3 }); x.paso = (p) => MER.pasoMercado(x.b, x.num, p, x.du); const op = (await q1(`select id::text as o from operations where number = $1`, [x.num])).o;
+    const ap0 = await x.toca(), p1 = await x.C.pagos(), ex = p1.find((p) => p.kind === 'extra');
+    if (ex && ex.st === 'captured') await q(`update payments set status = 'held', captured_at = null, failure_code = 'canceled' where id = $1`, [ex.id]); await q(`update sim_intents set status = 'canceled', captured_cents = 0 where id = $1`, [ex?.pi]); await q(`update operations set details = details - 'settled_at', status = 'confirmed', pay_status = 'held' where id = $1::bigint`, [op]);
+    const l = await x.paso('listo'), t = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)), v = await MER.vistaMercado(x.num, { negocio: x.b }), A = (await avisos(x)).filter((y) => /^cobro_/.test(y.tpl)).map((y) => y.body), antes = await capt(x);
+    ok(ex && !l.ok && !/tienda/.test(l.msg.es) && !t.ok && /ya se cobró en la app/.test(t.msg.es) && v.sinCobro === true && v.sinCobroTienda === false && (await oper(x)).modo === 'app', 'cobrada una parte: ni se ofrece ni se deja cobrar en la tienda', { ap0, p1, l, t, v: [v.sinCobro, v.sinCobroTienda] });
+    ok(A.length > 0 && A.every((y) => !/no se te cobró nada/.test(y)), 'y a la persona no se le dice que no se le cobró nada', A);
+    const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), l2 = await x.paso('listo'), e = await x.paso('entregado'); ok(f > 0 && r.ok && l2.ok && e.ok && await capt(x) === 3000 && antes < 3000, 'con otra tarjeta se cobra solo la diferencia', { f, r, l2, e, antes, c: await capt(x) }); }
   { const x = await peso('0404'), l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && /todavía no está confirmado/.test(e.mensaje?.es ?? '') && await tpl(x, 'persona', /^cobro_/) === 0, 'el banco solo no contesta: se entrega y se dice que todavía no confirma', { l, e }); }
 
   console.log('2 · La tienda, con envío y pagado en línea');
