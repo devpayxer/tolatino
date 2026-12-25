@@ -27,6 +27,11 @@ const casos = [
   [O, '|| M.length !== x.P.length) return no(', ') return no(', 'ninguna retención sigue viva'],
   [O, 'if (!pn.ok) {', 'if (false) {', 'que ya no puede cobrar'],
   [L + 'stripe-eventos.ts', 'if (vivo.rowCount) return null;', '', 'el aviso de Stripe'],
+  [L + 'stripe-eventos.ts', " or ${HECHO_POR_COBRAR_SQL})", ')', 'se le quita a su barrido'], // S-150, el fallo real
+  [L + 'stripe-eventos.ts', "or p.kind in ('full', 'extra') and o.kind = 'market_order' and not o.mayoreo", '', 'se le quita a su barrido'],
+  [L + 'stripe-eventos.ts', 'if (H) await (await import("@/lib/cobros")).alertarNoSeCobra(', 'if (H) await (async (..._: unknown[]) => 0)(', 'se suelta sin su alerta'],
+  [L + 'stripe-eventos.ts', 'if ((await c.query(RENTA_POR_COBRAR_SQL, [String(o.id)])).rowCount) return null;', '', 'la renta con su cierre fijado'],
+  [L + 'dinero-alertas.ts', "z.kind in ('full', 'deposit', 'extra') and z.failure_code in", "z.kind in ('nada') and z.failure_code in", 'se cierra sola al soltarse'],
   [D, "and status = 'held' and stripe_payment_intent = $3`", "and status = 'held' and $3::text is not null`", 'en su propia retención'],
   [L + 'cobros.ts', "where id = $1 and status = 'held' and stripe_payment_intent = $3`", "where id = $1 and $3::text is not null`", 'en su propia retención'],
   [L + 'layaway.ts', "and seq = $2 and status in ('held', 'captured')`, [x.op, s.seq])).rowCount", "and seq = $2 and status = 'held'`, [x.op, s.seq])).rowCount", 'no se cobra otra vez en la tienda'],
