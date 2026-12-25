@@ -17,6 +17,7 @@ import { EN_SILLA, PAGO_DE_SILLA } from "../dinero-silla";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
+import { totalPagaSql } from "../reparto-comun";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -198,7 +199,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("catalogo", `select i.*${banderasDeNotas("items")} from items i where i.business_id = $1 order by i.id`, "items", ["hidden_by"]),
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
                              o.cancelled_at as cancelado, ${siD("case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end", "subtotal_cents")}, ${siX("case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end", "delivery_cents")}, ${si("tip_cents")}, ${siD("case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end", "tax_cents")},
-                             ${siD("o.discount_cents", "discount_cents")}, ${siD("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end", "total_cents")}, o.pay_mode as pago,
+                             ${siD("o.discount_cents", "discount_cents")}, ${siD(`case when o.mayoreo then mayoreo_debe(o.id) else ${totalPagaSql("o")} end`, "total_cents")}, o.pay_mode as pago,
                              case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente,
                              case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, 'silla rentada') end as cobra_quien_renta_silla
                         from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),

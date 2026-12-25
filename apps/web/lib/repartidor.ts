@@ -6,7 +6,7 @@ import type { PoolClient } from "pg";
 import { cobrarOperacion } from "./cobros";
 import { cfgSql, valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { encargoEnSuDiaSql, KIND_REPARTO, empezoSql, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, yaSalioSql } from "./reparto-comun";
+import { encargoEnSuDiaSql, KIND_REPARTO, empezoSql, llegoSql, NUM_REPARTO, propinaSinEntregar, repartoSql, efectivoFaltaSql, efectivoNegocioSql, propinaRealSql, efectivoMal, repartirEfectivo, yaSalioSql, totalPagaSql } from "./reparto-comun";
 import type { ResultadoId } from "./alcohol-id";
 import { abrirPase, avisoDeCambio, cerrarPasesDe, type AvisoPase } from "./repartidor-pase";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
@@ -211,7 +211,7 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
     mercado: boolean; franja: string | null; enc_franja: string | null; pide_rec: boolean; recogido: boolean; pide_prueba: boolean; agotado: boolean; mensajes: number; foto: boolean; del_cliente: { kind: string; body: string | null }[];
     alcohol: boolean; rev_ok: boolean; vuelta: boolean; pide_ubic: boolean; enc: boolean };
   const r = await qAcceso<FilaEntrega>({ usuario: userId },
-    `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, o.total_cents, o.tip_cents, o.pay_mode, o.pay_status, o.stage, o.status, o.cash_collected_cents as cobrado,
+    `select o.number, b.id as bid, b.name as bname, b.address as baddr, b.phone as btel, u.first_name, u.last_name, o.details as det, ${totalPagaSql("o")} as total_cents, o.tip_cents, o.pay_mode, o.pay_status, o.stage, o.status, o.cash_collected_cents as cobrado,
             coalesce(ds.pickup_code, false) as pide_rec, dc.recogido_at is not null as recogido, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba,
             coalesce(dc.intentos, 0) >= ${cfgSql("entrega_codigo_intentos")} as agotado, o.kind = 'market_order' as mercado,
             case when o.kind = 'market_order' or exists (select 1 from operation_encargos ee where ee.operation_id = o.id) then to_char(coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') end as franja, ${FRANJA_REP_SQL} as enc_franja,
@@ -268,7 +268,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   if (paso === "recogi") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ repartidor: userId, numero }); if (m) return { ok: false, msg: m }; } // 25 dic (dinero) · la tarjeta ya no se deja cobrar: no sale
   const r = await tx(async (c: PoolClient) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; tip: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean; enc: boolean }>(
-      `select o.id::text, o.status, o.stage, o.pay_mode as pay, o.total_cents as total, o.tip_cents as tip, d.id::text as did, o.city_id as city, o.business_id as negocio,
+      `select o.id::text, o.status, o.stage, o.pay_mode as pay, ${totalPagaSql("o")} as total, o.tip_cents as tip, d.id::text as did, o.city_id as city, o.business_id as negocio,
               coalesce(ds.pickup_code, false) as pide_rec, (coalesce(ds.proof, false) or o.kind = 'market_order') as pide_prueba, o.kind = 'market_order' as merc, o.status_detail as detail, o.alcohol,
               ubicacion_con_senales(o.id, d.user_id) as senales, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc
          from operations o join delivery_drivers d on d.id = o.driver_id left join delivery_settings ds on ds.business_id = o.business_id

@@ -51,17 +51,18 @@ const PLAZO_SQL = `(select n.at + make_interval(mins => ${cfgSql("pedido_otra_ta
 const MUERTO_SQL = `o.kind = 'order' and o.pay_mode = 'app' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'on_the_way' and p.kind = 'full' and p.status in ('held', 'released') and p.failure_code = any($2::text[])
   and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
 /* ¿Ya decide el negocio? Con los candados de quien pregunta (otra-tarjeta, pedido-cancelar). */
-export const decideElNegocio = async (c: Pick<PoolClient, "query">, opId: string): Promise<boolean> =>
-  !!(await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and ${MUERTO_SQL} and ${PLAZO_SQL} <= now()`, [opId, [...CAPTURA_TERMINAL]])).rowCount;
-/* Lo que se cobra en persona es lo mismo que vio el cliente. No se ofrece con DoorDash o un repartidor independiente (nadie del negocio recibe el dinero), con una app de fuera, con
-   alcohol (se paga con tarjeta), ni con cargos de la app: el precio de un pedido no cambia después de pedirlo y esos no los cobra el negocio. */
-export const EN_PERSONA_VALE_SQL = `(o.service_fee_cents + o.small_order_fee_cents = 0 and not coalesce(o.alcohol, false)
+export async function decideElNegocio(c: PoolClient, opId: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and ${MUERTO_SQL} and ${PLAZO_SQL} <= now()`, [opId, [...CAPTURA_TERMINAL]])).rowCount;
+}
+/* En persona se cobra lo que vio el cliente sin los cargos de la app (totalPagaSql), como un pedido en efectivo: el negocio no cobra lo de To'Latino. No se ofrece con DoorDash o un repartidor independiente (nadie del negocio recibe el dinero), con una app de fuera, ni con
+   alcohol (se paga con tarjeta). */
+export const EN_PERSONA_VALE_SQL = `(not coalesce(o.alcohol, false)
   and (o.mode <> 'delivery' or not exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('cancelled', 'quote_rejected'))
     and not exists (select 1 from delivery_drivers dr where dr.id = o.driver_id and dr.kind <> 'fixed') and exists (select 1 from delivery_settings ds where ds.business_id = o.business_id and ds.who = 'team')))`;
 /* Lo que lee el panel: hasta cuándo se espera (la hora de su ciudad), si ya decide y si puede cobrar en persona. null: su tarjeta está bien. */
-export type SinCobroPed = { hasta: string | null; decide: boolean; persona: boolean };
+export type SinCobroPed = { hasta: string | null; decide: boolean; persona: boolean; enPersona: number /* lo que se cobraría en persona: sin los cargos de la app */ };
 export async function sinCobroDe(negocio: string, opId: string): Promise<SinCobroPed | null> {
-  return (await qAcceso<SinCobroPed>({ negocio }, `select to_char(${PLAZO_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') as hasta, coalesce(${PLAZO_SQL} <= now(), false) as decide, ${EN_PERSONA_VALE_SQL} as persona
+  return (await qAcceso<SinCobroPed>({ negocio }, `select to_char(${PLAZO_SQL} at time zone (select z.timezone from cities z where z.id = o.city_id), 'HH24:MI') as hasta, coalesce(${PLAZO_SQL} <= now(), false) as decide, ${EN_PERSONA_VALE_SQL} as persona, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as "enPersona"
       from operations o join payments p on p.operation_id = o.id where o.id = $1::bigint and ${MUERTO_SQL} and o.business_id = $3 limit 1`, [opId, [...CAPTURA_TERMINAL], negocio])).rows[0] ?? null;
 }
 /* Las del repartidor que siguen en el local con la tarjeta muerta: su pantalla le dice que espere, sin montos ni nada de la tarjeta. */

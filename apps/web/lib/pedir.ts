@@ -37,7 +37,7 @@ import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
-import { llegoSql } from "./reparto-comun";
+import { llegoSql, cargosAppSql, totalPagaSql } from "./reparto-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
    con pago en el local (Fase 2 · bloque 2b). El servidor decide todo: qué se ve, qué se puede pedir, a qué precio,
@@ -835,8 +835,8 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
             o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
-            o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
-            o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
+            o.customer_note, o.subtotal_cents, o.tax_cents, ${totalPagaSql("o")} as total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
+            o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} - least(o.small_order_fee_cents, ${cargosAppSql("o")}) as service_fee_cents, least(o.small_order_fee_cents, ${cargosAppSql("o")}) as small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
             (select split_part(display_name, ' ', 1) from delivery_drivers where id = o.driver_id) as repartidor,
             ${llegoSql("o", "(select d.user_id from delivery_drivers d where d.id = o.driver_id)")} as llego, o.cancel_reason as cxr,
             (select jsonb_build_object('f', e.fecha::text, 'p', to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI'), 'r', to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI'),

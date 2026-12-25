@@ -146,8 +146,8 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
   return { ok: true, monto: r.monto };
 }
 
-/* Un pedido de comida cuyo cliente no puso otra tarjeta a tiempo pasa a pagarse en persona: en el local al recogerlo, o en efectivo al repartidor del negocio. Se cobra el total que vio
-   (el precio no cambia). Suelta antes la retención vieja: si el banco resulta haberla cobrado, no se manda a pagar otra vez. Prueba: pedido-cobro-dicho.cjs (P). */
+/* Un pedido de comida cuyo cliente no puso otra tarjeta a tiempo pasa a pagarse en persona: en el local al recogerlo, o en efectivo al repartidor del negocio. Se cobra lo que vio
+   sin los cargos de la app, como un pedido en efectivo; lo congelado al pedir no se toca (reparto-comun › totalPagaSql). Suelta antes la retención vieja: si el banco resulta haberla cobrado, no se manda a pagar otra vez. Prueba: pedido-cobro-dicho.cjs (P). */
 export async function cobrarEnPersona(negocio: string, numero: string, actorId: string, audita: (c: PoolClient) => Promise<void>): Promise<{ ok: true; monto: number } | { ok: false; msg: Bi }> {
   if (!/^\d{1,12}$/.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
   type R = { ok: true; o: Op; id: string; monto: number; nombre: string } | { ok: false; msg: Bi };
@@ -159,7 +159,7 @@ export async function cobrarEnPersona(negocio: string, numero: string, actorId: 
     if (!x || x.o.kind !== "order") return no("Ese pedido no existe.", "That order does not exist.");
     if (!x.o.otra || !p || x.P.length !== 1 || muertas(x.P).length !== 1) return no("Este pedido ya cambió: su pago con tarjeta sigue en pie. Actualiza la pantalla.", "This order already changed: its card payment still stands. Refresh the screen.");
     if (!(await D.decideElNegocio(c, x.o.id))) return no("El cliente todavía está a tiempo de poner otra tarjeta.", "The client still has time to add another card.");
-    const v = (await c.query<{ vale: boolean; total: number; nombre: string; cobrado: boolean }>(`select ${D.EN_PERSONA_VALE_SQL} as vale, o.total_cents as total, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
+    const v = (await c.query<{ vale: boolean; total: number; nombre: string; cobrado: boolean }>(`select ${D.EN_PERSONA_VALE_SQL} as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
         from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [x.o.id])).rows[0]!;
     if (v.cobrado) return no("Una parte de este pedido ya se cobró en la app: en persona se cobraría dos veces. Espera la otra tarjeta o cancélalo.", "Part of this order was already charged in the app: charging in person would charge it twice. Wait for the other card or cancel it.");
     if (!v.vale) return no("Este pedido no se puede cobrar en persona: espera la otra tarjeta o cancélalo.", "This order cannot be charged in person: wait for the other card or cancel it.");

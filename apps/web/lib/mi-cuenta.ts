@@ -13,6 +13,7 @@ import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 import { ESTADO_SOL } from "./solicitante";
+import { totalPagaSql } from "./reparto-comun";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -161,7 +162,7 @@ export async function resumen(userId: string) {
     // Tu apoyo al barrio · este mes (mes de la ciudad de la persona).
     q.query<{ gasto: number; negocios: number; pedidos: number; reservas: number; resenas: number }>(
       `with m as (select date_trunc('month', now() at time zone coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = $1), 'America/New_York')) as d)
-       select coalesce(sum(o.total_cents) filter (where o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))), 0)::int as gasto,
+       select coalesce(sum(${totalPagaSql("o")}) filter (where o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))), 0)::int as gasto,
               count(distinct o.business_id) filter (where (o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))) or (o.kind in ('table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'))::int as negocios,
               count(*) filter (where o.kind = 'order' and o.status not in ('declined', 'expired', 'cancelled'))::int as pedidos,
               count(*) filter (where o.kind in ('table', 'appointment') and o.status not in ('declined', 'expired', 'cancelled'))::int as reservas,
@@ -275,7 +276,7 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,
-            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, o.total_cents as tot, ${ISO("o.sent_at")} as at, (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
+            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, ${totalPagaSql("o")} as tot, ${ISO("o.sent_at")} as at, (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
        from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and o.kind in ('plan', 'rental', 'hold', 'enrollment', 'visit') order by o.id desc limit 30`, [userId])).rows;
 }
 
