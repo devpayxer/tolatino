@@ -35,7 +35,11 @@ const RUN = String(Date.now()).slice(-7);
       const muertas = [...Array(21)].map((_, i) => crea(B, 100 - i, i % 2 ? 'canceled' : 'charge_expired_for_capture', it)), buena = crea(B, 2, null, it), quiza = crea(B, 1, 'api_error', it);
       for (let i = 0; i < 6; i++) await barre(B);
       const t = muertas.map((p) => toques.get(p.pi) ?? 0);
-      ok(t.every((x) => x === 1) && alertas(muertas) === '21', `21 que ya no se dejan cobrar: un intento y una alerta cada una en seis barridos (${Math.min(...t)} a ${Math.max(...t)} intentos, ${alertas(muertas)} alertas)`);
+      // La renta cancelada no se queda retenida: se suelta, se avisa a los dos y su caso le llega al equipo por la cola de rentas, en vez de por una alerta de dinero.
+      const renta = que === CASOS.at(-1)[0], sueltas = renta ? muertas.filter((_, i) => i % 2) : [], conAlerta = muertas.filter((p) => !sueltas.includes(p));
+      ok(t.every((x) => x === 1) && alertas(conAlerta) === String(conAlerta.length) && alertas(sueltas.concat({ id: 0 })) === '0', `21 que ya no se dejan cobrar: un intento cada una en seis barridos (${Math.min(...t)} a ${Math.max(...t)}) y una alerta (${alertas(muertas)}${renta ? ', las demás con su caso' : ''})`);
+      if (renta) { const casos = sql(`select count(*) from rentals r join queue_items q on q.queue = 'renta' and q.subject_kind = 'rental' and q.subject_id = r.id::text and q.status = 'open' where r.hold_lost_at is not null and r.settle_cents is null and r.operation_id in (${sueltas.map((p) => p.op).join(', ')})`);
+        ok(sueltas.length === 10 && sueltas.every((p) => estado(p).startsWith('released|')) && casos === '10', `las canceladas, sueltas y cada una con su caso abierto para el equipo (${casos})`); }
       ok(estado(buena) === 'captured|' && toques.get(buena.pi) === 1, `la buena, más nueva que las 21, se cobra una vez (${estado(buena)})`);
       ok(toques.get(quiza.pi) >= 2 && estado(quiza) === 'held|api_error' && alertas([quiza]) === '0', 'un «no» que puede cambiar se sigue intentando, sin alerta');
       dice.delete(quiza.pi); await barre(B); ok(estado(quiza) === 'captured|', 'y cuando la pasarela contesta que sí, queda cobrada');

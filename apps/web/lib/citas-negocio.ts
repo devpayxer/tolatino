@@ -352,6 +352,16 @@ export type SalidasNegocio = {
   llegue: { puede: boolean; min: number } | null; // «Llegué»: solo a domicilio y sin llegar; la misma cuenta que lo acepta en citas-flujo. null: ya no se puede marcar
   nadie: { puede: boolean; no: Bi | null; ausente: { llamo: boolean } | null } | null; // ausente: el cliente avisó que no estaría, y hay que decir por qué no se pudo entrar (no-pude-entrar) · «No había nadie»: solo a domicilio y ya en la casa; por qué todavía no
 };
+/* E-6 · Lo mismo de `nadie`, solo eso, para «Mis citas» (quien la atiende no lee nada más de aquí). null: no se ofrece. */
+export async function nadieAusente(negocio: string, numero: string): Promise<{ puede: boolean; no: Bi | null; llamo: boolean } | null> {
+  if (!NUM.test(numero) || soloLectura()) return null;
+  return txAcceso({ negocio }, async (c) => {
+    const o = await citaDelNegocio(c, negocio, numero, false);
+    if (!o || !negocioCancela(o) || !aDom(o.det) || sinEmpezar(o) || !avisoAusente(o.det)) return null;
+    const falta = llegadaPuede(o, "nadie");
+    return { puede: !falta, no: falta, llamo: await llamoAlCliente(c, o.id) };
+  });
+}
 /* null: la cita no está confirmada, el cliente ya aprobó el trabajo, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
 export async function salidasNegocio(negocio: string, numero: string, pagar: boolean): Promise<SalidasNegocio | null> {
   if (!NUM.test(numero) || soloLectura()) return null;

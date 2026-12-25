@@ -71,18 +71,19 @@ function depDicho(c: Ctx, x: CitaPanel, pagado: boolean): string {
 }
 
 /* 24 dic · El cliente avisó que no estaría y dejó cómo entrar: «No pude entrar» pide llamarlo desde aquí, el motivo, qué pasó y la foto del lugar. Lo que falte lo dice el servidor. */
-function noPudeEntrar(c: Ctx, x: CitaPanel, nad: { puede: boolean; no: { es: string; en: string } | null; ausente: { llamo: boolean } }): Bloque[] {
+type HazNoEntro = { llamar: () => Promise<Awaited<ReturnType<typeof citaLlamar>>>; marcar: (a: { motivo: MotivoEntrar | null; nota: string; foto: string | null }) => ReturnType<typeof citaResponder>; dinero?: string; sinTel?: boolean }; // «Hoy y pedidos» y «Mis citas»: el mismo formulario, cada una con su acción
+export function noPudeEntrar(c: Ctx, x: { numero: string; who: string }, nad: { puede: boolean; no: { es: string; en: string } | null; ausente: { llamo: boolean } }, haz: HazNoEntro): Bloque[] {
   const { E2, es } = c, n = x.who.split(" ")[0], F = c.form(`aus:${x.numero}`, { on: false, m: "" as MotivoEntrar | "", t: "", foto: null as string | null, fotoU: null as string | null }), d = F.d;
-  const llamar = { l: nad.ausente.llamo ? E2("Llamar otra vez", "Call again") : E2("Llamar", "Call"), v: "secondary", icon: "phone", off: c.pending, onClick: () => c.run(() => citaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => { location.href = `tel:${r.tel}`; }) };
-  const out: Bloque[] = [{ type: "note", tone: "info", icon: "home", t: E2(`${n} avisó que no iba a estar y dejó cómo entrar. Si no puedes, llámale desde aquí primero.`, `${n} said they would be out and left a way in. If you cannot get in, call them from here first.`) }];
+  const llamar = { l: nad.ausente.llamo ? E2("Llamar otra vez", "Call again") : E2("Llamar", "Call"), v: "secondary", icon: "phone", off: c.pending, onClick: () => c.run(haz.llamar, undefined, (r: { tel: string }) => { location.href = `tel:${r.tel}`; }) };
+  const out: Bloque[] = [{ type: "note", tone: "info", icon: "home", t: E2(`${n} avisó que no iba a estar y dejó cómo entrar.${haz.sinTel ? "" : " Si no puedes, llámale desde aquí primero."}`, `${n} said they would be out and left a way in.${haz.sinTel ? "" : " If you cannot get in, call them from here first."}`) }];
   if (!nad.puede && nad.no) out.push({ type: "note", tone: "info", icon: "clock", t: es ? nad.no.es : nad.no.en });
-  if (!d.on) return [...out, { type: "acts", items: [llamar, ...(nad.puede ? [{ l: E2("No pude entrar", "I could not get in"), v: "secondary", icon: null, off: c.pending, onClick: () => F.set({ on: true }) }] : [])] }];
+  if (!d.on) return [...out, { type: "acts", items: [...(haz.sinTel ? [] : [llamar]), ...(nad.puede ? [{ l: E2("No pude entrar", "I could not get in"), v: "secondary", icon: null, off: c.pending, onClick: () => F.set({ on: true }) }] : [])] }];
   out.push({ type: "chips", k: E2("¿POR QUÉ NO PUDISTE ENTRAR?", "WHY COULD YOU NOT GET IN?"), items: (Object.keys(MOTIVOS_ENTRAR) as MotivoEntrar[]).map((k) => { const t = es ? MOTIVOS_ENTRAR[k].es : MOTIVOS_ENTRAR[k].en; return { l: t.charAt(0).toUpperCase() + t.slice(1), v: d.m === k ? "selected" : "filter", onClick: () => F.set({ m: k }) }; }) },
     { type: "field", area: true, rows: 3, max: 200, k: E2("QUÉ PASÓ · LO LEE EL CLIENTE", "WHAT HAPPENED · THE CUSTOMER READS IT"), val: d.t, count: `${d.t.length}/200`, onChange: (v) => F.set({ t: v.slice(0, 200) }) },
     { type: "photos", k: E2("FOTO DEL LUGAR · EL CLIENTE LA VE", "PHOTO OF THE PLACE · THE CUSTOMER SEES IT"), count: `${d.fotoU ? 1 : 0}/1`, cols: 3, items: d.fotoU ? [{ bg: `url("${d.fotoU}")`, key: d.fotoU, onClick: () => F.set({ foto: null, fotoU: null }) }] : [], addL: E2("Tomar o subir foto", "Take or upload photo"),
       onAdd: d.fotoU ? undefined : () => c.pickFiles(false, async (fs) => { const r = await subirFoto(fs[0]!, "privado"); if (r.ok && r.id && r.url) F.set({ foto: r.id, fotoU: r.url }); else c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); }) },
-    { type: "note", tone: "info", t: `${E2(`${n} recibe el motivo y la foto, y puede contestar.`, `${n} gets the reason and the photo, and can answer.`)}${x.plan ? ` ${deSuPlan(E2)}` : depDetenido(x) ? E2(` Mientras tanto, el depósito de ${money(depDetenido(x))} está en revisión.`, ` Meanwhile, the ${money(depDetenido(x))} deposit is under review.`) : ""}` },
-    { type: "acts", items: [llamar, { l: E2("Marcar que no pude entrar", "Mark that I could not get in"), v: "primary", icon: "check", off: c.pending || !nad.puede, onClick: () => c.run(() => citaResponder(c.d.id, x.numero, "nadie", null, null, { motivo: d.m || null, nota: d.t, foto: d.foto }), E2(`Anotado: ${n} ya lo sabe y puede contestar.`, `Noted: ${n} knows and can answer.`), () => F.set({ on: false })) },
+    { type: "note", tone: "info", t: `${E2(`${n} recibe el motivo y la foto, y puede contestar.`, `${n} gets the reason and the photo, and can answer.`)}${haz.dinero ?? ""}` },
+    { type: "acts", items: [...(haz.sinTel ? [] : [llamar]), { l: E2("Marcar que no pude entrar", "Mark that I could not get in"), v: "primary", icon: "check", off: c.pending || !nad.puede, onClick: () => c.run(() => haz.marcar({ motivo: d.m || null, nota: d.t, foto: d.foto }), E2(`Anotado: ${n} ya lo sabe y puede contestar.`, `Noted: ${n} knows and can answer.`), () => F.set({ on: false })) },
       { l: E2("Cancelar", "Cancel"), v: "secondary", icon: null, onClick: () => F.set({ on: false }) }] });
   return out;
 }
@@ -559,7 +560,10 @@ export function citaDetalle(c: Ctx): Sec {
     else if (xt) out.push(...estimadoArmar(c, x, true));
     else {
       if (x.st === "in") A(conEst ? [estB, b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)] : [b(E2("Empezar", "Start"), "empezar", "primary", "wrench"), b(auto && !dom ? E2("Listo para recoger", "Ready for pickup") : E2("Terminé", "Done"), "listo", "secondary", null)]);
-      if (nad?.ausente) out.push(...noPudeEntrar(c, x, nad as typeof nad & { ausente: { llamo: boolean } }));
+      if (nad?.ausente) out.push(...noPudeEntrar(c, x, nad as typeof nad & { ausente: { llamo: boolean } }, {
+        llamar: () => citaLlamar(c.d.id, x.numero), marcar: (a) => citaResponder(c.d.id, x.numero, "nadie", null, null, a),
+        dinero: x.plan ? ` ${deSuPlan(E2)}` : depDetenido(x) ? E2(` Mientras tanto, el depósito de ${money(depDetenido(x))} está en revisión.`, ` Meanwhile, the ${money(depDetenido(x))} deposit is under review.`) : "",
+      }));
       else if (nad?.puede) out.push({ type: "acts", items: [{ l: E2("No había nadie", "Nobody home"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] });
       else if (nad?.no) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`¿No hay nadie? ${nad.no.es}`, `Nobody home? ${nad.no.en}`) });
       if (x.st === "est") { out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`${n} está revisando ${auto ? "el estimado" : "el precio completo"}. Nada se hace hasta que apruebe.`, `${n} is reviewing the ${auto ? "estimate" : "full price"}. Nothing is done until they approve.`) }); if (x.esperaEst) out.push({ type: "note", tone: "info", icon: "clock", t: siNoContesta(x.esperaEst, "negocio")[es ? "es" : "en"] }); A([estB, retira(E2("Retirar", "Withdraw"))]); }

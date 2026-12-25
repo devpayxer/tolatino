@@ -21,7 +21,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
         values ($1, 'appointment', 'hzl', $2, $3, $4, $5, $6, date_trunc('minute', now()) + make_interval(mins => $7), 45, 0, $8::jsonb, 7777, 7777, 0, 'local', now(), now(), case when $5 = 'done' then now() - make_interval(days => $10) end, $9, gen_random_uuid(), true) returning id`,
         [num, n, u.cli, mid, o.st ?? 'confirmed', o.paso ?? null, min, JSON.stringify({ svc: { es: 'Corte y barba', en: 'Haircut and beard' }, sms: true, opts: [{ g: { es: 'Largo', en: 'Length' }, o: { es: 'Corto', en: 'Short' }, p: 1234 }], ...(o.det ?? {}) }), o.nota ?? 'Soy alérgica al látex', o.dias ?? 0]); return num; };
     const est = (n) => q1(`select status, status_detail as d, member_id::text as mid from operations where number = $1`, [n]);
-    const S = await nuevo('NEG-BELL', 'Barbería El Corte'), como = (k) => P.sesion(u[k]), marca = async (k, n, num, paso) => { await como(k); return MI.miCitaMarcar(n, num, paso); };
+    const S = await nuevo('NEG-BELL', 'Barbería El Corte'), como = (k) => P.sesion(u[k]), marca = async (k, n, num, paso, a) => { await como(k); return MI.miCitaMarcar(n, num, paso, a); };
 
     // Dar el puesto
     const ana = await P.equipoCon(S, u.ana, [], 'Ana Ruiz'), luis = await P.equipoCon(S, u.luis, ['own'], 'Luis Paz'), jefa = await P.equipoCon(S, u.jefa, ['ord', 'team'], 'Carmen Gil');
@@ -41,7 +41,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     let L = await Q.misCitas(S, u.ana);
     ok(L.vivas.map((x) => x.numero).join() === mia && L.hechas.map((x) => x.numero).join() === hecha, 've la suya confirmada y la terminada hace un día; ni la de Luis, ni la pendiente, ni la cancelada, ni la de hace nueve días', L);
     const f = await Q.miCita(S, u.ana, mia);
-    ok(Object.keys(f).sort().join() === 'desde,dia,dir,dur,entrada,m,nota,numero,pasos,pide,reservado,st,svc,tel,veh,viva,who,ymd' && !/7777|1234|deposit|total|cents/.test(JSON.stringify(f)), 'del servidor salen solo las llaves de la lista, sin un precio', f);
+    ok(Object.keys(f).sort().join() === 'ausente,desde,dia,dir,dur,entrada,m,nota,numero,pasos,pide,reservado,st,svc,tel,veh,viva,who,ymd' && f.ausente === null && !/7777|1234|deposit|total|cents/.test(JSON.stringify(f)), 'del servidor salen solo las llaves de la lista, sin un precio', f);
     ok(f.who === 'Marta S.' && f.tel && f.nota === 'Soy alérgica al látex' && f.pide[0].es === 'Corto', 'nombre corto, teléfono, nota y lo que pidió', f);
     const h = await Q.miCita(S, u.ana, hecha); ok(!h.tel && !h.nota && !h.dir && !h.pide.length && !h.pasos.length, 'terminada: ya sin teléfono, nota ni dirección', h);
     for (const n of [deLuis, pendiente, vieja, cancelada, 'C-1', "C-1' or 1=1"]) ok((await Q.miCita(S, u.ana, n)) === null, `la que no es suya o no toca no existe (${n === deLuis ? 'de Luis' : n === pendiente ? 'pendiente' : n === vieja ? 'vieja' : n === cancelada ? 'cancelada' : 'inventada'})`);
@@ -66,8 +66,17 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     await crudo((k) => k.query(`update operations set scheduled_at = now() - interval '10 minutes' where number = $1`, [casa]));
     r = await marca('luis', H, casa, 'nadie'); ok(!r.ok && /Llegué/.test(r.mensaje.es) && (await est(casa)).d === 'road', '«No había nadie» sin haber llegado, no', r);
     r = await marca('luis', H, casa, 'llegue'); ok(r.ok && (await est(casa)).d === 'in', '«Llegué»', r);
+    fc = await Q.miCita(H, u.luis, casa); ok(fc.ausente && !fc.ausente.puede && /Espera hasta/.test(fc.ausente.no?.es ?? ''), 'recién llegado, su pantalla dice hasta cuándo esperar', fc.ausente);
     await crudo((k) => k.query(`update operations set scheduled_at = now() - interval '40 minutes', details = jsonb_set(details, '{t_in}', to_jsonb(now() - interval '40 minutes')) where number = $1`, [casa])); await crudo((k) => k.query('begin').then(() => k.query(`set local session_replication_role = replica`)).then(() => k.query(`update operation_events set at = now() - interval '40 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = $1)`, [casa])).then(() => k.query('commit')));
-    r = await marca('luis', H, casa, 'nadie'); const an = await q1(`select title from notifications where user_id = $1 and tpl = 'biz_cita_nadie' and ref_id = $2`, [u.duena, casa]);
+    // El cliente dejó cómo entrar: «No pude entrar» pide lo mismo que en «Hoy y pedidos», y desde aquí se puede dar todo.
+    fc = await Q.miCita(H, u.luis, casa); ok(fc.ausente?.llamo === false && fc.ausente.puede && fc.pasos.includes('nadie'), 'su pantalla sabe que hay que llamar y decir por qué', fc.ausente);
+    r = await marca('luis', H, casa, 'nadie'); ok(!r.ok && /llamar al cliente desde la app, elegir por qué/.test(r.mensaje.es) && (await est(casa)).d === 'in', 'con el toque solo no se marca', r);
+    await como('ana'); r = await MI.miCitaLlamar(H, casa); ok(!r.ok && !r.tel, 'quien no lleva esa parte no la llama', r);
+    const ajena = await cita(H, null, 25, { det: { rubro: 'hogar', win: 999, casa: { dir: '9 E Pine St, 18201', tenure: 'dueno' }, acceso: 'llave', accesoNota: 'x' } });
+    await como('luis'); r = await MI.miCitaLlamar(H, ajena); ok(!r.ok && !r.tel && (await q1(`select count(*)::int as n from operation_events where kind = 'called' and operation_id = (select id from operations where number = $1)`, [ajena])).n === 0, 'ni él la de otro: no sale el teléfono ni queda anotado', r);
+    r = await MI.miCitaLlamar(H, casa); ok(r.ok && /^\+1\d{10}$/.test(r.tel) && (await Q.miCita(H, u.luis, casa)).ausente.llamo === true, 'llama a su cliente desde aquí y queda anotado', r);
+    const lugar = (await q1(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) select i, 'user', $1::text, '/api/medios/privada/' || i, $1::uuid, 'visible', true from (select gen_random_uuid() as i) x returning id::text`, [u.luis])).id;
+    r = await marca('luis', H, casa, 'nadie', { motivo: 'llave', nota: 'La llave no estaba bajo la maceta', foto: lugar }); const an = await q1(`select title from notifications where user_id = $1 and tpl = 'biz_cita_nadie' and ref_id = $2`, [u.duena, casa]);
     ok(r.ok && (await est(casa)).d === 'noshow' && /Luis Paz/.test(JSON.stringify(an ?? '')), '«No había nadie» cierra la cita y la dueña sabe quién lo marcó', [r, an]);
     fc = await Q.miCita(H, u.luis, casa); ok(fc && !fc.dir && !fc.entrada && !fc.tel, 'y la dirección se apaga', fc);
 

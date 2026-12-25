@@ -258,6 +258,9 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
 /* S-86 · Lo que todavía espera a alguien (con esto abierto no se cobra ni se suelta el depósito) y lo que le toca al equipo (un caso por renta en su cola). */
 const ABIERTA = `(coalesce(r.late_status in ('asked', 'disputed'), false) or (r.gap_cents > 0 and r.gap_decided_cents is null) or coalesce(r.damage_status in ('asked', 'disputed'), false))`;
 const APROBADO = `(coalesce(r.late_status = 'accepted', false) or coalesce(r.gap_decided_cents, 0) > 0 or coalesce(r.damage_status = 'accepted', false))`;
+/* La renta devuelta antes de S-86 trae sus días tarde sin respuesta (late_status vacío) y se cerraba como aceptada. Si su retención ya no está, se escribe así: sin eso el equipo no recibía el caso que se le promete al cliente. */
+const TARDE_DE_ANTES = `late_asked_cents = case when status = 'back' and late_status is null and late_cents > 0 then late_cents else late_asked_cents end,
+  late_status = case when status = 'back' and late_status is null and late_cents > 0 then 'accepted' else late_status end`;
 const DEL_EQUIPO = `((r.status = 'out' and r.review_at is not null) or (r.status = 'back' and (coalesce(r.late_status = 'disputed', false) or (r.gap_cents > 0 and r.gap_decided_cents is null) or coalesce(r.damage_status = 'disputed', false)
     or (r.hold_lost_at is not null and r.settle_cents is null and r.deposit_cents > 0 and not ${ABIERTA} and ${APROBADO}))))`;
 /* El último día que cuenta para lo tarde: el que dijo el cliente, si ya lo dijo; si no, hoy. */
@@ -1142,7 +1145,7 @@ async function fijarCierre(rid: string): Promise<Cierre | null> {
       if (r.fijo != null && !r.perdido) return null;
       if (r.fijo == null && (total <= 0 || (await c.query(`select 1 from payments where operation_id = $1::bigint and kind = 'security' and status in ('captured', 'partially_refunded', 'refunded')`, [x.op])).rowCount)) { await fijar(0, r.tarde); return null; }
       if (r.fijo != null) return null;
-      await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), updated_at = now() where id = $1::bigint`, [rid]);
+      await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), ${TARDE_DE_ANTES}, updated_at = now() where id = $1::bigint`, [rid]);
       await caso(c, rid);
       return { ...base, tarde, que: { e: "perdido" } };
     }
@@ -1165,7 +1168,7 @@ async function fijarCierre(rid: string): Promise<Cierre | null> {
 }
 /* La retención del depósito ya no está (no se pudo renovar, o la pasarela dice que se soltó): se anota, con la renta ya tomada, y si había algo aprobado pasa al equipo. */
 async function sinRetencion(c: PoolClient, rid: string) {
-  await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), updated_at = now() where id = $1::bigint and status in ('out', 'back')`, [rid]);
+  await c.query(`update rentals set hold_lost_at = coalesce(hold_lost_at, now()), ${TARDE_DE_ANTES}, updated_at = now() where id = $1::bigint and status in ('out', 'back')`, [rid]);
   await caso(c, rid);
 }
 async function liquidarDeposito(rid: string): Promise<void> {

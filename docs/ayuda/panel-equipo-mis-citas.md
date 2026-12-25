@@ -21,6 +21,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 | La cita está pendiente de respuesta | No sale todavía. Sale cuando el negocio la confirma. |
 | Marca «Ya llegó» muy temprano | Se puede desde una hora antes. |
 | Marca «No había nadie» | La cita se cierra con la regla del depósito de siempre. El dueño y quien lleva Hoy ven quién lo marcó. |
+| El cliente avisó que no estaría y dejó cómo entrar, y no pudo entrar | Toca Llamar desde la cita, luego No pude entrar: elige por qué, cuenta qué pasó y manda una foto del lugar. Sin las cuatro cosas no se marca. El cliente ve el motivo y la foto, y puede contestar. |
 | El cliente deja el carro en el taller | Quien lleva Hoy y pedidos marca «Recibí el carro»; desde ahí quien atiende marca Empezar y Terminé. |
 | El servicio lleva estimado | Lo manda quien lleva Hoy y pedidos. |
 | Le pasan la cita a otra persona, o le quitan el puesto | Deja de verla en ese momento; si la tenía abierta, en unos segundos. Si justo estaba tocando un botón, no entra. |
@@ -53,6 +54,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 | The booking is waiting for a reply | It does not show yet. It shows once the business confirms it. |
 | They mark “They are here” too early | It works from one hour before. |
 | They mark “Nobody home” | The booking closes under the usual deposit rule. The owner and whoever has Today see who marked it. |
+| The client said they would be out and left a way in, and they could not get in | Tap Call from the booking, then I could not get in: choose why, say what happened and send a photo of the place. Without all four it is not marked. The client sees the reason and the photo, and can answer. |
 | The client leaves the car at the shop | Whoever has Today and orders marks “Car received”; from there the worker marks Start and Done. |
 | The service needs an estimate | Whoever has Today and orders sends it. |
 | The booking goes to someone else, or they lose the role | They stop seeing it right then; if it was open, within seconds. If they were tapping a button at that moment, it does not go through. |
