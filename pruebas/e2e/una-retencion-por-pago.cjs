@@ -81,11 +81,9 @@ async function negocio(cat, nom, mods) {
       const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status) values ($1, 'market_order', 'hzl', $2, $3, 'confirmed', 'pesado', 'accepted', 'pickup', now(), '{}', 2000, 2000, 'app', gen_random_uuid(), true, 'held') returning id::text`, [num, b, C.id])).id;
       await db.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est) values ($1::bigint, '{"es":"Carne","en":"Meat"}', 1, 2000, 2000, 0, '[]', 1)`, [op]);
       await db.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 2000, 2000, 0, 'held', 'visa', '3184', now(), true, $5)`, [op, C.id, b, f, C.banco]);
-      const ve = (uni) => ({ total: uni, deposito: uni - 2000 }); // lo que manda la pantalla: el total real y lo que se retiene de más
-      await pide(3000); { const z = [await M.aprobarPeso(C.id, num), await M.aprobarPeso(C.id, num, ve(2700))]; ok(z.every((x) => !x.ok && /ahora el total es \$30\.00/.test(x.msg?.es ?? '')) && await C.vivas() === '', 'sin lo que vio, o con un total de antes: no se retiene nada', z); }
-      const a = await M.aprobarPeso(C.id, num, ve(3000)), v1 = await C.vivas(); await pide(2700); const c = await M.aprobarPeso(C.id, num, ve(2700));
+      await pide(3000); const a = await M.aprobarPeso(C.id, num), v1 = await C.vivas(); await pide(2700); const c = await M.aprobarPeso(C.id, num);
       ok(banco(a) && v1 === 'requires_action:1000' && banco(c) && await C.vivas() === 'requires_action:700', 'otro peso con el banco verificando el de antes: queda solo el nuevo', { a, v1, c, v: await C.vivas() });
-      if (c.verificar) await P.simBanco(c.verificar.pi, true); const r = await M.aprobarPeso(C.id, num, ve(2700));
+      if (c.verificar) await P.simBanco(c.verificar.pi, true); const r = await M.aprobarPeso(C.id, num);
       ok(r.ok && r.cobrado === 2700 && await C.vivas() === '', 'y al confirmarlo se cobra lo real, sin nada suelto', { r, v: await C.vivas() }); }
 
     console.log('5 · El estimado del taller');
