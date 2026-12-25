@@ -45,7 +45,7 @@ const casos = [
   [L + 'drive-despacho.ts', 'if (sinCobro) return falla("sin_cobro", false, sinCobro);', '', 'DoorDash pregunta antes'],
   [S, '|| (await retencionMuerta(o.id)).muerta)', '|| false)', 'no sale si el banco dijo que no'],
   [L + 'otra-tarjeta.ts', 'if (o.kind === "order") {', 'if (o.kind === "nada") {', 'se cobra al momento'],
-  [L + 'otra-tarjeta.ts', 'if (!(await D.decideElNegocio(c, x.o.id))) return no(', 'if (false) return no(', 'cobrar en persona: la misma'],
+  [L + 'otra-tarjeta.ts', 'if (!(await decideElNegocio(c, x.o.id))) return no(', 'if (false) return no(', 'cobrar en persona: la misma'],
   [L + 'otra-tarjeta.ts', '    if (v.cobrado) return no(', '    if (false) return no(', 'cobrar en persona: la misma'],
   [L + 'pedido-cancelar.ts', 'mo.m === SIN_PAGO && !(await', 'mo.m === SIN_PAGO && false && !(await', 'se comprueba con los candados'],
   [L + 'reparto-comun.ts', "${a}.pay_mode in ('local', 'entrega') then 0 else", "${a}.pay_mode in ('local') then 0 else", 'en persona el pedido va sin los cargos'],

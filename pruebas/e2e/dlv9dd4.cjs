@@ -68,7 +68,7 @@ const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobro
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
 const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: (s) => crypto.createHash('sha256').update(String(s)).digest('hex') } });
 const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
-const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'),
+const DD = cargar('apps/web/lib/drive-despacho.ts', { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(D, PAS), './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'),
   './avisos': avisos, './cobros': cobros, './mercado': { entregadoPorDoorDash: async () => false }, './correo/recibos': { reciboPedido: async () => undefined } });
 // crearPedido (lib/pedir.ts) y crearPedidoMercado (lib/mercado.ts) reales, con esta base, el despacho de arriba y la pasarela del sandbox (como sqldin9b-mercado).
 function cargarPedidos() {

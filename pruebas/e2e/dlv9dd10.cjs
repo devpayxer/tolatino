@@ -59,7 +59,9 @@ const RC = cargar('apps/web/lib/reparto-comun.ts');
 let MER = null, caeUnaVez = false;
 const merc = { entregadoPorDoorDash: (...a) => MER.entregadoPorDoorDash(...a),
   devueltoPorDoorDash: async (...a) => { if (caeUnaVez) { caeUnaVez = false; throw new Error('el proceso cayó'); } return MER.devueltoPorDoorDash(...a); } };
-const DD = cargar('apps/web/lib/drive-despacho.ts', { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+// 25 dic · La puerta de verdad: con la tarjeta muerta no sale (pedido-sin-cobro › noSaleSinCobro), con la pasarela simulada de aquí.
+const SINC = require('../lib/sin-cobro-real.cjs')(D, P);
+const DD = cargar('apps/web/lib/drive-despacho.ts', { './pedido-sin-cobro': SINC, './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './mercado': merc, './correo/recibos': { reciboPedido: async () => undefined }, './drive-firmas': { barridoFirmasDrive: async () => 0, FIRMA_HORAS: 24 } });
 const MG = cargar('apps/web/lib/margenes.ts', { './db': D, './admin': { auditar: async () => undefined }, './pagos/pasarela': { pasarela: P } });
 MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './alcohol-comun': cargar('apps/web/lib/alcohol-comun.ts'), './alcohol-edad': { declararEdad: async () => ({ ok: false, error: 'sin-edad' }) } }), './dias-especiales': {}, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './menu': { AGOTADO_SQL: 'false' },

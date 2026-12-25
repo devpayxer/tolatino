@@ -1,9 +1,10 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { CON_CARGOS_SQL, OTRA_TARJETA_SQL, YA_COBRADO_SQL, porDecir } from "./cobro-dicho";
+import { CON_CARGOS_SQL, deQueEs, OTRA_TARJETA_SQL, YA_COBRADO_SQL, porDecir } from "./cobro-dicho";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import { db } from "./db";
+import { decideElNegocio, EN_PERSONA_VALE_SQL } from "./pedido-sin-cobro";
 import { alNoRetener, CAPTURA_TERMINAL } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 import { guardia } from "./guardia-retencion";
@@ -114,7 +115,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     if (r && !r.ok && CAPTURA_TERMINAL.has(r.codigo)) return no("Esa tarjeta tampoco se dejó cobrar. No se cobró nada: prueba con otra.", "That card could not be charged either. Nothing was charged: try another one.", { tarjeta: true });
     cobrado = r?.ok === true;
   }
-  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice: { es: cobrado ? `se cobraron ${usd(total)} en otra tarjeta. Ya puedes seguir.` : `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: cobrado ? `${usd(total)} was charged to another card. You can continue.` : `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "order" ? "ped" : o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await deQueEs(o.id), dice: { es: cobrado ? `se cobraron ${usd(total)} en otra tarjeta. Ya puedes seguir.` : `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: cobrado ? `${usd(total)} was charged to another card. You can continue.` : `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "order" ? "ped" : o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
   return { ok: true, monto: total };
 }
 
@@ -153,15 +154,14 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
 export async function cobrarEnPersona(negocio: string, numero: string, actorId: string, audita: (c: PoolClient) => Promise<void>): Promise<{ ok: true; monto: number } | { ok: false; msg: Bi }> {
   if (!/^\d{1,12}$/.test(String(numero))) return no("Ese pedido no existe.", "That order does not exist.");
   type R = { ok: true; o: Op; id: string; monto: number; nombre: string } | { ok: false; msg: Bi };
-  const D = await import("./pedido-sin-cobro");
   const r = await txAcceso({ negocio }, async (c): Promise<R> => {
     // La misma cerradura que pagarConOtra: o paga con otra tarjeta o se cobra en persona, nunca las dos.
     await c.query(`select pg_advisory_xact_lock(hashtext('otra-tarjeta:' || $1))`, [numero]);
     const x = await leer(c, numero, "business_id", negocio), p = x?.P[0];
     if (!x || x.o.kind !== "order") return no("Ese pedido no existe.", "That order does not exist.");
     if (!x.o.otra || !p || x.P.length !== 1 || muertas(x.P).length !== 1) return no("Este pedido ya cambió: su pago con tarjeta sigue en pie. Actualiza la pantalla.", "This order already changed: its card payment still stands. Refresh the screen.");
-    if (!(await D.decideElNegocio(c, x.o.id))) return no("El cliente todavía está a tiempo de poner otra tarjeta.", "The client still has time to add another card.");
-    const v = (await c.query<{ vale: boolean; total: number; nombre: string; cobrado: boolean }>(`select ${D.EN_PERSONA_VALE_SQL} as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
+    if (!(await decideElNegocio(c, x.o.id))) return no("El cliente todavía está a tiempo de poner otra tarjeta.", "The client still has time to add another card.");
+    const v = (await c.query<{ vale: boolean; total: number; nombre: string; cobrado: boolean }>(`select ${EN_PERSONA_VALE_SQL} as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total, b.name as nombre, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado
         from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [x.o.id])).rows[0]!;
     if (v.cobrado) return no("Una parte de este pedido ya se cobró en la app: en persona se cobraría dos veces. Espera la otra tarjeta o cancélalo.", "Part of this order was already charged in the app: charging in person would charge it twice. Wait for the other card or cancel it.");
     if (!v.vale) return no("Este pedido no se puede cobrar en persona: espera la otra tarjeta o cancélalo.", "This order cannot be charged in person: wait for the other card or cancel it.");

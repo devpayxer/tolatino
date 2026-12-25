@@ -6,6 +6,7 @@ import { cfgSql } from "./config";
 import { db } from "./db";
 import { CAPTURA_TERMINAL, pagoDicho } from "./deposito-comun";
 import { usd } from "./dinero-comun";
+import { uuidONulo } from "./llave-sql";
 
 /* 25 dic (dinero) · Un pedido aceptado cuya tarjeta ya no se deja cobrar sigue en pie, y lo saben los dos: quien pidió (no se le cobró nada) y el negocio (que se ponga de acuerdo o lo
    cancele). Antes solo lo sabía el equipo de dinero. Lo que se dice sale de la base (pagoDicho), nunca de lo que contestó una llamada suelta: otro pudo cobrarlo a la vez.
@@ -45,9 +46,9 @@ export async function barrerSinCobro(): Promise<number> {
   return n;
 }
 
-/* El plazo de la otra tarjeta: corre desde que el aviso le quedó al cliente (su llave en notif_once; ahí mismo empieza de nuevo si la otra tampoco se deja). Pasado, el negocio decide:
+/* El plazo de la otra tarjeta: corre desde que el aviso le quedó al cliente (su llave en notif_once, que lleva a la persona; ahí mismo empieza de nuevo si la otra tampoco se deja). Pasado, el negocio decide:
    seguir esperando, cobrar en persona (otra-tarjeta › cobrarEnPersona) o cancelar sin que cuente en su tasa (motivo sin_pago). La tarjeta del cliente vale mientras el pedido siga en pie. */
-const PLAZO_SQL = `(select n.at + make_interval(mins => ${cfgSql("pedido_otra_tarjeta_min")}) from notif_once n where n.key = 'ord_sin_cobro:' || o.id::text || ':' || p.stripe_payment_intent)`;
+const PLAZO_SQL = `(select n.at + make_interval(mins => ${cfgSql("pedido_otra_tarjeta_min")}) from notif_once n where n.key = 'ord_sin_cobro:' || o.id::text || ':' || p.stripe_payment_intent || ':' || o.user_id::text)`;
 const MUERTO_SQL = `o.kind = 'order' and o.pay_mode = 'app' and o.status = 'confirmed' and coalesce(o.stage, '') <> 'on_the_way' and p.kind = 'full' and p.status in ('held', 'released') and p.failure_code = any($2::text[])
   and not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
 /* ¿Ya decide el negocio? Con los candados de quien pregunta (otra-tarjeta, pedido-cancelar). */
@@ -72,11 +73,12 @@ export const esperanPago = async (userId: string): Promise<Set<string>> => new S
 async function avisarPlazo(): Promise<void> {
   const L = (await qAcceso<{ op: string; num: string; biz: string; pi: string; persona: boolean }>({ sistema: "cobros" },
     `select o.id::text as op, o.number as num, o.business_id as biz, p.stripe_payment_intent as pi, ${EN_PERSONA_VALE_SQL} as persona from operations o join payments p on p.operation_id = o.id
-      where p.updated_at > now() - $1::interval and ${MUERTO_SQL} and ${PLAZO_SQL} <= now() and not exists (select 1 from notif_once n where n.key = 'biz_sin_cobro_plazo:' || o.id::text || ':' || p.stripe_payment_intent)
+      where p.updated_at > now() - $1::interval and ${MUERTO_SQL} and ${PLAZO_SQL} <= now() and not exists (select 1 from notif_once n where n.key = 'biz_sin_cobro_plazo_dicho:' || o.id::text || ':' || p.stripe_payment_intent)
       order by p.updated_at, p.id limit 50`, ["2 days", [...CAPTURA_TERMINAL]])).rows;
   const A = await import("./avisos"), decide = { es: "decide si sigues esperando, le cobras en persona o lo cancelas.", en: "decide whether to keep waiting, charge them in person or cancel it." }, sin = { es: "decide si sigues esperando o lo cancelas.", en: "decide whether to keep waiting or cancel it." };
   for (const x of L) { const d = x.persona ? decide : sin;
-    await A.avisarNegocio(x.biz, "biz_ord_sin_cobro", { num: x.num, dice: { es: `el cliente todavía no pone otra tarjeta: ${d.es}`, en: `the client has not added another card yet: ${d.en}`, sin: NO_ENTREGUES } }, { href: `/panel/${x.biz}/hoy?det=ped:${x.num}`, ref: ["order", x.num], unaVez: `biz_sin_cobro_plazo:${x.op}:${x.pi}` }).catch((e) => console.error(`[sin cobro] ${x.num}: el aviso del plazo no salió (el barrido lo repite): ${String((e as Error)?.message ?? e).slice(0, 200)}`)); }
+    const va = await A.avisarNegocio(x.biz, "biz_ord_sin_cobro", { num: x.num, dice: { es: `el cliente todavía no pone otra tarjeta: ${d.es}`, en: `the client has not added another card yet: ${d.en}`, sin: NO_ENTREGUES } }, { href: `/panel/${x.biz}/hoy?det=ped:${x.num}`, ref: ["order", x.num], unaVez: `biz_sin_cobro_plazo:${x.op}:${x.pi}` }).catch((e) => console.error(`[sin cobro] ${x.num}: el aviso del plazo no salió (el barrido lo repite): ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+    if (va) await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`biz_sin_cobro_plazo_dicho:${x.op}:${x.pi}`]); }
 }
 
 /* Las puertas por donde sale un pedido de comida pagado con tarjeta: el restaurante lo marca en camino o entregado, el repartidor lo recoge, se le pide a DoorDash. Con un «no» claro del
@@ -85,12 +87,16 @@ async function avisarPlazo(): Promise<void> {
    Prueba: pedido-cobro-dicho.cjs (O). */
 type Quien = { op: string } | { negocio: string; numero: string } | { repartidor: string; numero: string };
 export async function noSaleSinCobro(q: Quien): Promise<{ es: string; en: string } | null> {
-  const rep = "repartidor" in q;
+  const rep = "repartidor" in q, quien = rep ? uuidONulo(q.repartidor) : null;
+  if (rep && !quien) return null;
+  const id = "op" in q ? q.op : rep
+    ? (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2::uuid and d.status = 'active'`, [q.numero, quien])).rows[0]?.id
+    : (await qAcceso<{ id: string }>({ sistema: "cobros" }, `select o.id::text from operations o where o.number = $1 and o.business_id = $2`, [q.numero, q.negocio])).rows[0]?.id;
+  if (!id) return null;
   const o = (await qAcceso<{ id: string; suelto: boolean }>({ sistema: "cobros" },
     `select o.id::text, p.status = 'released' as suelto from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
-      where ${"op" in q ? "o.id = $1::bigint" : rep ? "o.number = $1 and exists (select 1 from delivery_drivers d where d.id = o.driver_id and d.user_id::text = $3 and d.status = 'active')" : "o.number = $1 and o.business_id = $3"}
-        and o.kind = 'order' and o.status = 'confirmed' and o.pay_mode = 'app' and coalesce(o.stage, '') <> 'on_the_way' and (p.status = 'held' or p.status = 'released' and p.failure_code = any($2::text[]))
-        and not exists (select 1 from operation_encargos e where e.operation_id = o.id) order by p.id desc limit 1`, "op" in q ? [q.op, [...CAPTURA_TERMINAL]] : [q.numero, [...CAPTURA_TERMINAL], rep ? q.repartidor : q.negocio])).rows[0];
+      where o.id = $1::bigint and o.kind = 'order' and o.status = 'confirmed' and o.pay_mode = 'app' and coalesce(o.stage, '') <> 'on_the_way' and (p.status = 'held' or p.status = 'released' and p.failure_code = any($2::text[]))
+        and not exists (select 1 from operation_encargos e where e.operation_id = o.id) order by p.id desc limit 1`, [id, [...CAPTURA_TERMINAL]])).rows[0];
   if (!o || !(o.suelto || (await retencionMuerta(o.id)).muerta)) return null;
   return rep ? { es: "Todavía no te lo puedes llevar: falta confirmar el pago. El negocio ya lo sabe y te dice si esperas.", en: "You cannot take it yet: the payment is not confirmed. The business already knows and will tell you whether to wait." }
     : { es: "El pago no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente; ábrelo para ver qué puedes hacer.", en: "The payment is not confirmed: do not hand it over or send it yet. We already asked the client for another card; open it to see what you can do." };

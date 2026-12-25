@@ -65,7 +65,7 @@ const cargarProv = () => cargar('apps/web/lib/drive-proveedor.ts', { './db': D, 
 const DP = cargarProv();
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const MERC = { entregadoPorDoorDash: async () => false };
-const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+const depsDD = { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(D, P), './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 // El aviso REAL (lib/avisos.ts; sin push ni SMS) para ver la marca del soporte (notifications ref drive_soporte) escrita de verdad.

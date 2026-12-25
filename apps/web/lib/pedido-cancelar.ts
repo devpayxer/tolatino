@@ -2,7 +2,7 @@ import "server-only";
 import { db, tx } from "./db";
 import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
-import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto, SIN_PAGO } from "./pedido-cancelar-comun";
+import { leerMotivoCxEq, leerMotivoCxNeg, motivoCxNegTexto, SIN_PAGO, SIN_PAGO_L } from "./pedido-cancelar-comun";
 import { auditar, type Staff } from "./admin";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { cancelarDriveConPedidoNegocio, cerrarCierreNegocio, turnoDelPedido } from "./drive-staff";
@@ -316,7 +316,7 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
         const ins = await c.query(`insert into order_business_cancellations (operation_id, business_id, city_id, reason, reason_text, stage, had_drive, had_driver, actor_id)
                                    values ($1::bigint, $2, $3, $4, $5, $6, $7 or exists (select 1 from audit_entries a where a.action = 'drive.cancelar_negocio' and a.target_kind = 'operation'
                                            and a.target_id = $1::text and a.after->>'cancelaPedido' = 'true' and a.after->>'ok' = 'true'), $8, $9::uuid) on conflict (operation_id) do nothing`,
-          [o.id, q.negocio, o.ciudad, mo.m, mo.t, z!.stage ?? "preparing", o.drive, !!o.drv, q.id]);
+          [o.id, q.negocio, o.ciudad, mo.m === SIN_PAGO ? "otro" : mo.m, mo.m === SIN_PAGO ? SIN_PAGO_L.es : mo.t, z!.stage ?? "preparing", o.drive, !!o.drv, q.id]);
         if (!ins.rowCount) return CANCELANDO;
       }
       await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $4, cancel_reason = $2,

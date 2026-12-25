@@ -36,7 +36,7 @@ export async function cancelacionesNegocio(id: string): Promise<CxNeg360> {
   const [T, L, C, CL, H, HL] = await Promise.all([
     db().query<{ aceptados: number; cancelados: number }>(`select aceptados, cancelados from tasa_cancelacion_negocio($1, 30)`, [id]),
     db().query<{ num: string; reason: string; reason_text: string | null; stage: string | null; had_drive: boolean; had_driver: boolean; quien: string; at: string }>(
-      `select o.number as num, x.reason, x.reason_text, x.stage, x.had_drive, x.had_driver,
+      `select o.number as num, case when o.cancel_reason = 'sin_pago' then 'sin_pago' else x.reason end as reason, case when o.cancel_reason is distinct from 'sin_pago' then x.reason_text end as reason_text, x.stage, x.had_drive, x.had_driver,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), ''), '—') as quien,
               to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from order_business_cancellations x join operations o on o.id = x.operation_id left join users u on u.id = x.actor_id
