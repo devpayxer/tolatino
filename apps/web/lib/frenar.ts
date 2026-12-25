@@ -47,7 +47,7 @@ export async function previoEvento(s: Staff, id: string): Promise<PrevioEvt | nu
      select count(distinct user_id) filter (where c > 0)::int as personas, coalesce(sum(greatest(c, 0)), 0)::int as centavos,
             (select count(*)::int from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id
               where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and e.id = $1::bigint and d.status in ('scheduled', 'done') and not (${SIN_EMPEZAR})
-                and not exists (select 1 from event_settlements s where s.event_date_id = d.id and s.status in ('paying', 'paid', 'reversed'))) as empezadas
+                and not exists (select 1 from event_settlements s where s.event_date_id = d.id and s.tramo = evt_tramo(o.business_id, o.sent_at) and s.status in ('paying', 'paid', 'reversed'))) as empezadas
        from k`, [id])).rows[0] ?? null;
 }
 
@@ -189,16 +189,18 @@ export async function casoCongelado(negocio: string): Promise<CasoCongelado | nu
                 and exists (select 1 from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status in ('valid', 'used'))) as faltan,
             coalesce((select sum(evt_liq_fallidas(d.id)) from event_dates d where d.event_id = e.id), 0)::int as fallidas,
             coalesce((select jsonb_agg(jsonb_build_object('dia', z.dia, 'ordenes', z.n, 'bruto', z.bruto) order by z.dia) from (
-               select d.local_date::text as dia, count(*)::int as n, (evt_liq_calc(d.id)).gross as bruto from event_dates d join operations o on o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id
-                where d.event_id = e.id and d.status in ('scheduled', 'done') and d.starts_at <= now() and not exists (select 1 from event_settlements s where s.event_date_id = d.id and s.status in ('paid', 'reversed'))
-                group by d.id, d.local_date order by d.local_date desc limit 12) z), '[]'::jsonb) as empezadas
+               select w.dia, sum(w.n)::int as n, sum((evt_tramo_calc(w.id, w.tramo)).gross)::int as bruto from (
+               select d.id, d.local_date::text as dia, evt_tramo(o.business_id, o.sent_at) as tramo, count(*)::int as n from event_dates d join operations o on o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id
+                where d.event_id = e.id and d.status in ('scheduled', 'done') and d.starts_at <= now() and not exists (select 1 from event_settlements s where s.event_date_id = d.id and s.tramo = evt_tramo(o.business_id, o.sent_at) and s.status in ('paid', 'reversed'))
+                group by 1, 2, 3) w group by w.id, w.dia order by w.dia desc limit 12) z), '[]'::jsonb) as empezadas
        from events e left join lateral (select sum(y.orders_n) as orders_n, sum(y.refunded_cents) as refunded_cents from event_cancellations y where y.event_id = e.id and y.by_kind = 'admin') x on true
       where e.business_id = $1 and (e.hidden_cause = 'seguridad' or exists (select 1 from audit_entries a join event_organizers g on g.business_id = $1
               where a.target_kind = 'event' and a.target_id = e.id::text and a.action = 'evt.ocultar' and a.after->>'causa' = 'seguridad' and a.at >= g.pay_frozen_at))
       order by e.hidden_at desc nulls last, e.id desc limit 20`, [negocio])).rows;
+  // Una fecha tiene una liquidación por dueño que vendió (1247): cada una suma lo suyo, y pagarle a uno no esconde lo del otro.
   // Lo que ya tocaba pagarle, de cualquiera de sus eventos, y lo que ya se había mandado al congelar (no se manda otra vez: se mira en Stripe).
   const H = (await qAcceso<{ fechas: number; centavos: number; camino: number }>({ sistema: "frenar" },
-    `select count(*) filter (where s.status = 'held')::int as fechas, coalesce(sum((evt_liq_calc(s.event_date_id)).base) filter (where s.status = 'held'), 0)::int as centavos,
+    `select count(distinct s.event_date_id) filter (where s.status = 'held')::int as fechas, coalesce(sum((evt_tramo_calc(s.event_date_id, s.tramo)).base) filter (where s.status = 'held'), 0)::int as centavos,
             count(*) filter (where s.status = 'paying')::int as camino from event_settlements s where s.business_id = $1 and (s.status = 'paying' or (s.status = 'held' and s.hold_kind = 'seguridad'))`, [negocio])).rows[0]!;
   return { negocio, ...b, retenido: H, eventos: E, negocioFrenado: await (await import("./frenar-negocio")).casoNegocio(negocio) };
 }

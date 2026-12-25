@@ -4,16 +4,17 @@ const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos 
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
 const R = ENT.RAIZ, G = 'parteQueSeVa';
-const M = 'packages/db/migrations/0555_partes_vivas.sql', M6 = 'packages/db/migrations/0556_lo_vivo_con_tope.sql', L = 'apps/web/lib/';
+const M = 'packages/db/migrations/0555_partes_vivas.sql', M6 = 'packages/db/migrations/0556_lo_vivo_con_tope.sql', M71 = 'packages/db/migrations/1271_plan_meses_partes.sql', L = 'apps/web/lib/';
 const PV = L + 'partes-vivas.ts', LA = L + 'layaway.ts', ES = L + 'estimados.ts', SU = L + 'suscripcion.ts', PA = L + 'patrocinio.ts', PE = L + 'patrocinio-evento.ts', ME = L + 'mercado.ts', PU = L + 'datos/purgar.ts', PC = L + 'partes-cierre.ts', M70 = 'packages/db/migrations/0700_pausa_de_pagos_por_causa.sql';
 const casos = [
   // El disparador: fuera, sin mirar lo ya aceptado, otra excepción, una excepción sin datos, el interruptor encendido.
   [G, M, 'create trigger operations_partes before insert on operations', 'create trigger operations_partes before insert on operation_lines'],
   [G, M, "old.confirmed_at is null and old.status <> 'confirmed'", "new.confirmed_at is null and old.status <> 'confirmed'"],
-  [G, M, "  if not negocio_recibe(new.business_id) then raise", "  if new.kind = 'visit' then return new; end if;\n  if not negocio_recibe(new.business_id) then raise"],
-  [G, M, "new.kind = 'shipment' or (", "new.kind in ('shipment', 'rental') or ("],
-  [G, M, 'and p.user_id = new.user_id', ''],
-  [G, M, '< s.next_charge_on) then', '< s.next_charge_on + 30) then'],
+  [G, M71, "  if not negocio_recibe(new.business_id) then raise", "  if new.kind = 'visit' then return new; end if;\n  if not negocio_recibe(new.business_id) then raise"],
+  [G, M71, "new.kind = 'shipment' or (", "new.kind in ('shipment', 'rental') or ("],
+  [G, M71, 'and p.user_id = new.user_id', ''],
+  [G, M71, 'c.timezone)::date < s.next_charge_on)', 'c.timezone)::date < s.next_charge_on + 30)'],
+  [G, M71, 'and not negocio_se_fue(new.business_id) and persona_recibe(new.user_id)', 'and persona_recibe(new.user_id)'],
   [G, M, "('operaciones.partes_vivas', false,", "('operaciones.partes_vivas', true,"],
   [G, M, 'p_negocio is null or exists', 'exists'],
   [G, 'packages/db/migrations/0998_negocio_frenado_por_seguridad.sql', "b.status in ('suspended', 'closed', 'merged')", "b.status in ('closed', 'merged')"],
@@ -66,7 +67,7 @@ const casos = [
   [G, L + 'planes.ts', 'await puedeCobrarNuevo({ negocio: s.biz, persona: userId }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   [G, L + 'planes.ts', "s.pause_reason = 'negocio' and s.business_id in (select business_id from vuelven)", "s.pause_reason = 'negocio'"],
   [G, L + 'planes.ts', '      if (s.parado) {', '      if (false) {'],
-  [G, L + 'planes.ts', 's.charges_ok = 0 or (v.scheduled_at at time zone ci.timezone)::date >= s.next_charge_on', 'true'],
+  [G, L + 'planes.ts', "(s.pause_reason = 'servicio' or not ${PAGADA})", 'true'],
   [G, L + 'rentas.ts', 'if (await noRecogida(x)) return', 'if (false) return'],
   [G, L + 'solicitudes.ts', 'await puedeEmpezarNuevo({ negocio, persona: t.uid }, c)', '{ ok: true } as { ok: true } | { ok: false; parte: "negocio" }'],
   // El interruptor que también apaga los cobros; una nota que no dice qué gobierna; un nombre que no existe en el guardián.
@@ -90,7 +91,7 @@ const casos = [
   [G, L + 'planes.ts', 'select business_id from parados where not negocio_se_fue(business_id)', 'select business_id from parados'],
   [G, M6, 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (business_id)', 'create index if not exists plan_subs_parado_negocio_idx on plan_subscriptions (updated_at)'],
   // La purga: una rama sin tope, sin tope total, contado desde el día 30, sin esperar, una tabla fuera, sin aviso.
-  [G, M6, "+ interval '2 days' > now())", '> t.created_at)'],
+  [G, M71, "+ interval '2 days' > now())", '> t.created_at)'],
   [G, M6, 'select operacion_en_curso(p_op) and not coalesce((select vivo_tope_cumplido(o.user_id) from operations o where o.id = p_op), false)', 'select operacion_en_curso(p_op)'],
   [G, M6, 'u.purged_at is not null or ', ''],
   [G, M6, "u.delete_at - interval '30 days' + make_interval", 'u.delete_at + make_interval'],
@@ -106,6 +107,7 @@ const casos = [
   [G, PC, ' and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok', ' as ok'],
   [G, PC, 'const llave = (op: string) => `cierre-op-${op}`;', 'const llave = (op: string) => `cierre-op-${op}-${Date.now()}`;'],
   [G, PC, 'await seDebe(c, { opId: id, idem: llave(id),', 'await seDebe(db(), { opId: id, idem: llave(id),'],
+  [G, PC, 'await avisarSuDinero(k, L)))', 'true))'],
   [G, PC, 'x.ido || await A.avisarNegocio', 'await A.avisarNegocio'],
   [G, PC, '  if (uno !== false && otro !== false) await dicho(llave(id));', '  await dicho(llave(id));'],
   [G, 'apps/web/app/admin/acciones-negocios.ts', 'cerrarLoNoAceptado({ negocio: id })', 'barrerCierres()'],
@@ -150,9 +152,10 @@ const casos = [
   [G, L + 'planes.ts', 'idem: llaveVisita(x)', 'idem: `eb-${x.pid}`'],
   [G, L + 'planes.ts', 'when $2::boolean then least(s.next_charge_on,', 'when $2::boolean then greatest(s.next_charge_on,'],
   [G, L + 'planes.ts', '[x.sub, x.ultimo]', '[x.sub, true]'],
-  [G, L + 'planes.ts', 'await fin("equipo");', ''],
+  [G, L + 'planes.ts', 'await fin("equipo");\n      return', 'return'],
+  [G, L + 'planes.ts', 'if (x.equipo) { await fin("equipo"); return', 'if (x.equipo) { return'],
   [G, L + 'planes.ts', "and not (v.details ? 'sinMarcarFin')", ''],
-  [G, L + 'planes.ts', "and not v.repuesta and v.dia >= p.desde", 'and v.dia >= p.desde'],
+  [G, L + 'planes.ts', "and not v.repuesta and case when s.filas then v.mes = p.desde else v.dia >= p.desde", 'and case when s.filas then v.mes = p.desde else v.dia >= p.desde'],
   [G, L + 'planes.ts', "v.details ? 'repuestaPor' as repuesta", 'false as repuesta'],
   [G, L + 'planes.ts', '    if ((await cobroDeVisita(c, id))?.pid !== p.pid) return { que: "nada" };\n', ''],
   [G, L + 'planes.ts', "    await c.query(`select 1 from operations where id = $1::bigint for update`, [id]);\n    await c.query(`select 1 from plan_subscriptions s join payments x", "    await c.query(`select 1 from payments where id = $1::bigint for update`, [p.pid]);\n    await c.query(`select 1 from plan_subscriptions s join payments x"],

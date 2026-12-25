@@ -207,11 +207,13 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/visto-colas': cargar('apps/web/lib/visto-colas.ts'), '@/lib/ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), '@/lib/ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
     '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
   });
+  // S-141 · la pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+  const decideSop = async (id, m, monto, clave) => AC.decidirSop(id, m, monto, clave, null, null, (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [id]))?.v);
   async function caso() {
     const c = await cobro(X);
     const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ($1, $2::bigint, $3, 'hzl', $4, 'falta', 'escalated') returning id::text`, [`B-${c.num}`, c.op, X.b, X.u])).id;
@@ -221,7 +223,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
   {
     const k = await caso();
     P.lento = 300;
-    const [a, b] = await Promise.all([1, 2].map(() => AC.decidirSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID())));
+    const [a, b] = await Promise.all([1, 2].map(() => decideSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID())));
     P.lento = 0;
     const h = await q1(`select status, refunded_cents::int as dev from help_requests where id = $1::bigint`, [k.h]);
     const n = Number((await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [k.p])).n);
@@ -236,9 +238,9 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
     await atrasar((await dev(`sop-q${k.qi}`)).id, 3);
     await cobros.barrerDevolucionesPago();
     ok((await dev(`sop-q${k.qi}`)).status === 'done' && P.vecesSalio(`sop-q${k.qi}`) === 1, 'el barrido termina el dinero del caso con su llave');
-    const otro = await AC.decidirSop(k.qi, 'Te devolvemos.', '20.00', crypto.randomUUID());
+    const otro = await decideSop(k.qi, 'Te devolvemos.', '20.00', crypto.randomUUID());
     ok(!otro.ok && /ya hay una devolución de \$9\.00 hecha/.test(otro.mensaje), `decidir con otro monto se rechaza y dice cuál salió («${otro.ok ? '' : otro.mensaje}»)`);
-    const r = await AC.decidirSop(k.qi, 'Te devolvemos lo de la cita.', '', null);
+    const r = await decideSop(k.qi, 'Te devolvemos lo de la cita.', '', null);
     const h = await q1(`select status, refunded_cents::int as dev from help_requests where id = $1::bigint`, [k.h]);
     ok(r.ok && h.status === 'resolved' && h.dev === 900 && P.vecesSalio(`sop-q${k.qi}`) === 1 && (await pago(k.p)).dev === 900, `decidirlo otra vez usa ESA devolución: el caso suma $9 y nada sale otra vez (${r.ok ? r.mensaje : r.mensaje})`);
   }

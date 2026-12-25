@@ -19,6 +19,8 @@ export const DINERO: readonly Falta[] = [
   { k: "semanal", ve: "tx", t: { es: "Un Mandao de cada semana sin terminar: la persona lo quita, o lo quitas tú en el envío, y lo vuelve a pedir en la cuenta que queda.", en: "An active weekly Mandao: the person removes it, or you remove it in the delivery, and they request it again in the account that stays." } },
   { k: "retencion", ve: "tx", t: { es: "Dinero retenido en su tarjeta: espera a que se cobre o se suelte (7 días como mucho).", en: "Money on hold on their card: wait until it is charged or released (7 days at most)." } },
   { k: "cobro", ve: "tx", t: { es: "Un cobro de una renta, de un plan o de un patrocinio en camino: espera a que el banco conteste.", en: "A rental, plan or sponsorship charge on its way: wait for the bank to answer." } },
+  { k: "plan", ve: "tx", t: { es: "Un plan que se cobra cada mes con su tarjeta: la tarjeta no pasa a la otra cuenta. Dile: «Entra con la cuenta que vas a dejar, abre tu plan y toca Cancelar el plan. Cuando estén unidas, lo empiezas otra vez con tu tarjeta».", en: "A plan charged every month to their card: the card does not move to the other account. Tell them: “Sign in with the account you are leaving, open your plan and tap Cancel the plan. Once they are merged, start it again with your card”." } },
+  { k: "renta", ve: "tx", t: { es: "Una renta sin cerrar que se cobra a su tarjeta: la tarjeta no pasa a la otra cuenta. Dile: «Si no la has recogido, abre tu renta y toca Ya no la necesito, o pídele al negocio que la cancele. Si ya la tienes, devuélvela y espera a que se cierre».", en: "An open rental charged to their card: the card does not move to the other account. Tell them: “If you have not picked it up, open your rental and tap No longer needed, or ask the business to cancel it. If you already have it, return it and wait for it to close”." } },
   { k: "patrocinio", ve: "tx", t: { es: "Un patrocinio que se renueva con su tarjeta: el negocio apaga la renovación, u otra persona del negocio pone la suya.", en: "A sponsorship that renews with their card: the business turns off the renewal, or someone else at the business adds their own." } },
   { k: "mesa", ve: "tx", t: { es: "La garantía de una mesa sin cerrar: espera a que pase la reservación o a que se cancele; si está por cobrar, en disputa o por devolver, decídela en Transacciones.", en: "An open table guarantee: wait until the reservation passes or is cancelled; if it is to be charged, disputed or owed back, decide it in Transactions." } },
   { k: "devolucion", ve: "tx", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
@@ -27,7 +29,15 @@ export const DINERO: readonly Falta[] = [
 /* Solo cuenta lo que alguien puede resolver: una devolución que Stripe rechazó cuenta mientras su alerta siga abierta, también la que solo quedó en una alerta por decidir (devolucion_solo_en_alerta, 1174: la misma lista que espera la purga), y una ayuda ya contestada espera a la persona, no al equipo (y pasa
    con ella). La que se manda de vuelta porque un cobro salió de más (gateway_refunds) se busca por quien pagó ese cobro. Lo que un negocio tiene por cobrar es del negocio:
    quien es dueña o de su equipo no se fusiona (fusionar.ts); pero quien pagó un patrocinio puede ya no ser de su equipo, y se busca por quien pagó. Las cuotas de un plan de pagos van con su operación, que pasa. Una retención que nadie contestó deja de existir a los 7 días.
+   25 dic · Lo que se cobra después con la tarjeta guardada: un plan activo, o en una pausa que termina sola, y una renta sin cerrar. El plan que paró el banco no cobra más y pasa: en la cuenta
+   que queda pide otra tarjeta. En una ya fusionada cuentan los que pasaron y siguen con la tarjeta de ella, hasta que la persona ponga una suya o terminen.
    La consulta, fija y una sola (la comprueba sql9u): de cada cuenta de $1, las claves de DINERO que tiene sin resolver. */
+const CON_TARJETA = `case when exists (select 1 from plan_subscriptions s where s.user_id in (u.id, cuenta_que_queda(u.id)) and (s.user_id = u.id or (tarjeta_ajena(s.payment_method, s.user_id) and not tarjeta_ajena(s.payment_method, u.id)))
+         and (s.status = 'active' or (s.status = 'paused' and (s.paused_until is not null or s.account_wait_at is not null or s.pause_reason is not null))))
+      then 'plan' end,
+    case when exists (select 1 from rentals r where r.user_id in (u.id, cuenta_que_queda(u.id)) and (r.user_id = u.id or (tarjeta_ajena(r.payment_method, r.user_id) and not tarjeta_ajena(r.payment_method, u.id)))
+         and (r.status in ('held', 'out') or (r.status = 'back' and r.settle_cents is null and (coalesce(r.late_status in ('asked', 'disputed', 'accepted'), false) or (r.gap_cents > 0 and coalesce(r.gap_decided_cents, 1) > 0) or coalesce(r.damage_status in ('asked', 'disputed', 'accepted'), false)))))
+      then 'renta' end`;
 const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from driver_balances b where b.user_id = u.id and b.balance_cents <> 0)
        or exists (select 1 from leg_charges l where l.driver_user = u.id and l.driver_cents > 0 and (l.status in ('pending', 'held') or (l.status in ('captured', 'partially_refunded', 'refunded') and not exists (select 1 from driver_ledger e where e.charge_id = l.id))))
@@ -48,6 +58,7 @@ const ATRAS = `select u.id::text, array_remove(array[
     case when exists (select 1 from offsession_charges f where f.payer_user_id = u.id and f.kind in ('plan', 'renta', 'patrocinio_negocio', 'patrocinio_evento') and f.status = 'pending')
        or exists (select 1 from subscription_charges f where f.payer_user_id = u.id and f.status = 'pending')
       then 'cobro' end,
+    ${CON_TARJETA},
     case when exists (select 1 from sponsorships s where s.payer_user_id = u.id and s.status in ('activo', 'reservado') and s.card_pm is not null and s.auto_renew)
        or exists (select 1 from event_sponsorships s where s.payer_user_id = u.id and s.status in ('activo', 'reservado') and s.card_pm is not null and s.auto_renew)
       then 'patrocinio' end,

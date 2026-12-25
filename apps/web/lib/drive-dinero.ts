@@ -404,7 +404,7 @@ export async function reintentarRecobrosDrive(limite = 100): Promise<number> {
 
 /* Culpa de DoorDash con el pedido ENTREGADO (lo que llegó mal o incompleto por el Dasher, §4.8): Ayuda devuelve al cliente lo que toque y lo paga
    To'Latino (sin tocar lo del negocio, que ya pagó la entrega) y lo reclama a DoorDash. Solo después del cierre «entregado» con su recobro. */
-export async function devolverCulpaDoorDash(x: { entrega: string; centavos: number; actorId: string; motivo: string; idem: string }): Promise<{ ok: true } | { ok: false; msg: Bi; enCamino?: true }> {
+export async function devolverCulpaDoorDash(x: { entrega: string; centavos: number; actorId: string; motivo: string; idem: string }): Promise<{ ok: true } | { ok: false; msg: Bi; enCamino?: true; otra?: true }> {
   const m = limpiarMotivo(x.motivo), n = Math.round(Number(x.centavos));
   if (!ID.test(String(x.entrega)) || !(n > 0) || m.length < 3 || m.length > 200 || typeof x.idem !== "string" || !/^[A-Za-z0-9-]{3,80}$/.test(x.idem) || typeof x.actorId !== "string") return no("Revisa el monto y el motivo.", "Check the amount and the reason.");
   const k = (await db().query<{ op: string; closing: string; uid: string }>(`select k.operation_id::text as op, k.closing, o.user_id::text as uid from drive_closures k join operations o on o.id = k.operation_id where k.delivery_id = $1::bigint`, [x.entrega])).rows[0];

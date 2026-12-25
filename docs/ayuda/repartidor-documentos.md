@@ -38,6 +38,7 @@ necesitan: a ellos los invita su negocio.
 |---|---|
 | Un documento está por vencer | A los **30, 7 y 1 día** te llega un aviso con la fecha. Sube el nuevo antes de que venza. |
 | Un documento venció | Te avisamos el mismo día. Tu estado pasa a **En pausa** y no recibes ofertas hasta que el nuevo esté aprobado. |
+| Un documento ya aprobado vuelve a revisarse | Lees **Estamos revisando tus papeles** y el documento dice **En revisión**. Terminas el viaje que llevas, pero no recibes ofertas nuevas hasta que haya respuesta. Si sigue valiendo, vuelves a **Activo** solo y te avisamos. |
 | Subes un documento nuevo del mismo tipo | El anterior queda reemplazado cuando aprueban el nuevo. Mientras tanto sigue valiendo el anterior si no ha vencido. |
 | Te rechazan un documento | Ves el motivo en la fila. El archivo que no se aprobó ya no se abre desde tu cuenta. Sube otro y vuelve a revisarse. |
 | El documento ya venció al subirlo | No se acepta: «Ese documento ya venció. Sube el vigente.» |
@@ -117,6 +118,7 @@ their business invites them.
 |---|---|
 | A document is about to expire | At **30, 7 and 1 day** you get a notice with the date. Upload the new one before it expires. |
 | A document expired | We tell you the same day. Your status becomes **Paused** and you receive no offers until the new one is approved. |
+| An approved document goes back to review | You read **We are reviewing your papers** and the document says **In review**. You finish the trip you are on, but you receive no new offers until there is an answer. If it is still valid you go back to **Active** by itself and we let you know. |
 | You upload a new document of the same type | The old one is replaced when the new one is approved. Meanwhile the old one keeps counting if it has not expired. |
 | A document is rejected | You see the reason in the row. The file that was not approved can no longer be opened from your account. Upload another and it is reviewed again. |
 | The document was already expired when uploaded | It is not accepted: "That document is already expired. Upload the current one." |

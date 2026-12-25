@@ -105,7 +105,8 @@ async function enFila(biz, a, b) {
     const f6 = pro(-6 * 1440, { paso: 'consulted' }), f8 = pro(-8 * 1440, { paso: 'consulted' }), f31 = pro(-31 * 1440, { paso: 'consulted' }), hv = await contratada();
     evento(f6, 'consulted', 6); evento(f8, 'consulted', 8); evento(f31, 'consulted', 31); evento(hv, 'consulted', 90); sql(`update operations set updated_at = now() - interval '90 days' where number = '${hv}'`);
     await barrido('totales'); await barrido('totales');
-    ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 1 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, un solo aviso a la oficina');
+    ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 2 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, avisa a la oficina');
+    ok(sql(`select string_agg(user_id::text, ',' order by user_id) from notifications where tpl = 'biz_pro_falta' and ref_id = '${f8}'`) === [Dora.id, Citas.id].sort().join(','), 'uno a la dueña y uno a quien lleva «Hoy», una sola vez cada uno; a quien lleva otra parte, no');
     // El borrado de lo privado corre a lo sumo una vez por minuto: se espera (hasta 80 s) a que pase, con vueltas reales del barrido.
     const borrado = () => sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true';
     for (let i = 0; i < 40 && !borrado(); i++) { await Ana.p.goto(B + `/cita/${viejo}`); await pausa(2000); }

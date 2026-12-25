@@ -22,7 +22,6 @@ import { verAviso } from "@/lib/ver-aviso";
 type N = "Icon" | "Button" | "OrderTracker";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, OrderTracker } = UI as unknown as Record<N, ComponentType<any>>;
-const dinero = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 const exacto = (c: number) => usd(c); // la regla única del dinero: «$99», «$99.50»
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
@@ -63,8 +62,8 @@ export function SolicitudAuto({ s, es }: { s: SolicitudVista; es: boolean }) {
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
   } : {
     sent: ["clock", "bg-action/10", "var(--tl-action)", E2("ENVIADA", "SENT"), E2(`A ${n} ${n === 1 ? U.s : U.p}`, `To ${n} ${n === 1 ? U.se : U.pe}`), E2(`Tienen hasta el ${s.vence?.es ?? ""} para responder. Te avisamos con cada respuesta.`, `They have until ${s.vence?.en ?? ""} to reply. We notify you with each reply.`)],
-    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look"), E2("Puedes reservar ya o esperar a los demás.", "Book now or wait for the others.")],
-    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${dinero(bajo)}`, `From ${dinero(bajo)}`) : E2("Hay que verlo", "Needs a look")) : E2("Nadie lo hace", "Nobody does it"), got.length ? E2("Compara y reserva con uno. Los otros se cierran solos.", "Compare and book with one. The others close on their own.") : E2(`Prueba con otros ${U.p}.`, `Try other ${U.pe}.`)],
+    part: ["dollar", "bg-pro/20", "var(--tl-pro-ink)", E2(`RESPONDIERON ${got.length} DE ${n}`, `REPLIED ${got.length} OF ${n}`), bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : E2("Hay que verlo", "Needs a look"), E2("Puedes reservar ya o esperar a los demás.", "Book now or wait for the others.")],
+    all: ["dollar", "bg-signal/[.18]", "var(--tl-open-text)", E2("YA RESPONDIERON TODOS", "EVERYONE REPLIED"), got.length ? (bajo ? E2(`Desde ${exacto(bajo)}`, `From ${exacto(bajo)}`) : E2("Hay que verlo", "Needs a look")) : E2("Nadie lo hace", "Nobody does it"), got.length ? E2("Compara y reserva con uno. Los otros se cierran solos.", "Compare and book with one. The others close on their own.") : E2(`Prueba con otros ${U.p}.`, `Try other ${U.pe}.`)],
     used: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("RESERVASTE", "YOU BOOKED"), elegido?.negocio.nombre ?? "", E2("Las otras cotizaciones se cerraron. No se cobró nada.", "The other quotes closed. Nothing was charged.")],
     exp: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", ...sinPrecio, E2(`Mándala otra vez o pide a otros ${U.p}.`, `Send it again or ask other ${U.pe}.`)],
     cx: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],

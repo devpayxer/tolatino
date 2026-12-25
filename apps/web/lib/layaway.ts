@@ -27,6 +27,7 @@ const NUM = /^A-\d{1,10}$/;
 export { VERSION_PLAN, DIAS_PARA_CANCELAR, cuotas, terminos, type ReglaPlan } from "./layaway-comun";
 import { DIAS_PARA_CANCELAR, cuotas, terminos, VERSION_PLAN, type ReglaPlan } from "./layaway-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 
 /* La regla del plan de la tienda (Tu herramienta) — solo si la tienda tiene plan y cobra con tarjeta ahora. */
 export async function reglaPlan(negocio: string): Promise<ReglaPlan | null> {
@@ -250,8 +251,9 @@ export async function liquidarCuota(paymentId: string, quien: Acceso, enPersona 
   if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, r.codigo ?? "error", p.pi]);
     // S-130 · Lo que la pasarela ya no deja cobrar: el equipo lo sabe una vez y el barrido deja de reintentarlo (YA_NO_SE_COBRA).
     const cob = await import("./cobros");
-    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "") && (await cerrarCuotaMuerta(p, enPersona))) return { ok: false, listo: false, ...(await seCancelo()), cerrada: true };
+    // La alerta va ANTES de soltar la cuota: soltarla la saca de lo retenido y el barrido ya no la vería. Si no se anotó, la repone repararPlanes.
     if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(p.op, p.id, p.monto, r.codigo!);
+    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "") && (await cerrarCuotaMuerta(p, enPersona))) return { ok: false, listo: false, ...(await seCancelo()), cerrada: true };
     return { ok: false, listo: false, ...(await seCancelo()) }; }
   const hecho = await txAcceso(quien, async (c) => {
     // 25 nov · Ya capturado con otro monto (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad.
@@ -478,6 +480,12 @@ export async function repararPlanes(negocio: string) {
          or p.kind = 'balance' and lp.status in ('active', 'late') and (p.status = 'captured' and exists (select 1 from layaway_payments y where y.plan_id = lp.id and y.seq = p.seq and y.status in ('due', 'late')) or p.status = 'held' and ${YA_NO_SE_COBRA}))
         and p.updated_at < now() - interval '2 minutes' order by p.id limit 20`, [negocio])).rows;
   await B.cada(Z, (x) => `pago ${x.pid}`, async (x) => { if (x.kind === "deposit") await activarPlan(x.op, { negocio }); else if (x.st === "captured") await liquidarCuota(x.pid, { negocio }); else await cerrarCuotaMuerta({ id: x.pid, pi: x.pi, op: x.op, monto: x.monto, seq: x.seq }, false); });
+  // La cuota que el banco no dejó cobrar, ya suelta y todavía sin pagar, que se quedó sin su alerta: se anota (una vez: el sujeto es su cobro). No se vuelve a llamar a la pasarela.
+  const N = (await qAcceso<{ op: string; pid: string; monto: number; codigo: string }>({ negocio },
+    `select o.id::text as op, p.id::text as pid, p.amount_cents as monto, p.failure_code as codigo from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id join layaway_payments y on y.plan_id = lp.id and y.seq = p.seq
+      where p.business_id = $1 and o.kind = 'hold' and o.status = 'confirmed' and lp.status in ('active', 'late') and p.kind = 'balance' and p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL} and y.status in ('due', 'late')
+        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text) order by p.id limit 20`, [negocio])).rows;
+  await B.cada(N, (x) => `alerta ${x.pid}`, async (x) => { await (await import("./cobros")).alertarNoSeCobra(x.op, x.pid, x.monto, x.codigo); });
   const C = (await qAcceso<{ op: string }>({ negocio },
     `select o.id::text as op from layaway_plans lp join operations o on o.id = lp.operation_id where o.business_id = $1 and lp.status = 'cancelled'
         and (select coalesce(sum(cobro_queda(p.id)), 0) from payments p where p.operation_id = o.id and p.kind in ('deposit', 'balance') and p.status in ('captured', 'partially_refunded')) > lp.fee_kept_cents

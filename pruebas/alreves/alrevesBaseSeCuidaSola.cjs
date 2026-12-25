@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'baseSeCuidaSola';
-const M09 = 'packages/db/migrations/0448_alcohol_linea_no_se_quita.sql', M20 = 'packages/db/migrations/0449_papeles_lecturas_exigen_quien.sql';
+const M09 = 'packages/db/migrations/0448_alcohol_linea_no_se_quita.sql', M20 = 'packages/db/migrations/0449_papeles_lecturas_exigen_quien.sql', M32 = 'packages/db/migrations/1132_papeles_vuelven_a_revision.sql'; // 1132 redefine driver_papeles_falta y driver_documentos_vigentes
 const OF = 'apps/web/lib/repartidor-ofertas.ts', MI = 'packages/db/migrar.sh', MT = 'pruebas/infra/migrar.test.sh', SE = 'infra/pruebas/semilla/0000_entorno.sql';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
@@ -21,8 +21,8 @@ const casos = [
   [M20, '(p_usuario is not null and acceso_usuario() is not distinct from p_usuario)', '(p_usuario is not null and acceso_usuario() = p_usuario)', S20],
   [M20, "  perform acceso_exigir_lectura(u, 'driver_antecedentes_vigentes');\n", '', S20],
   [M20, 'returns void language plpgsql stable set search_path = public, pg_temp as $$', 'returns void language plpgsql stable as $$', S20],
-  [M20, "  perform acceso_exigir_lectura(u, 'driver_documentos_vigentes');\n", "  perform 1;\n", S20],
-  [M20, "  perform acceso_exigir_lectura(u, 'driver_papeles_falta');\n", "  perform acceso_exigir_persona(u, 'driver_papeles_falta');\n", S20],
+  [M32, "  perform acceso_exigir_lectura(u, 'driver_documentos_vigentes');\n", "  perform 1;\n", S20],
+  [M32, "  perform acceso_exigir_lectura(u, 'driver_papeles_falta');\n", "  perform acceso_exigir_persona(u, 'driver_papeles_falta');\n", S20],
   [OF, 'tramo: (await qAcceso<{ t: string }>({ usuario: userId }, `select despacho_aceptar(', 'tramo: (await db().query<{ t: string }>(`select despacho_aceptar(', S20],
   [OF, 'const fase = (await qAcceso<{ f: string | null }>(DESPACHO, `select despacho_fase(', 'const fase = (await db().query<{ f: string | null }>(`select despacho_fase(', S20],
   [OF, '  const C = (await qAcceso<Candidato & { plat: number; plng: number }>(DESPACHO,\n', '  const C = (await db().query<Candidato & { plat: number; plng: number }>(\n', S20],

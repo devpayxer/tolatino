@@ -2,6 +2,7 @@
 /* 9w-con (parte 2) · Panel › Envíos: las pantallas aprobadas de 9w (envios-bloques.ts) con los datos de verdad. Solo existe con «reparto.envios» encendido
    en la ciudad (el servidor no manda `env` si está apagado). Lista, un envío (ya listo, link de la otra persona, cancelar, «Volver a buscar» con tope) y
    Cobros de independientes en solo lectura. Crear un envío NO está aquí: pide cotizar y cobrar (dinero), eso lo hace quien tiene la plata (ver reporte). */
+import { abrirTelefono } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { EnvioVisto } from "@/lib/reparto-envios";
 import type { CobroIndep, FilaPanel } from "@/lib/envios-buscar";
@@ -54,7 +55,7 @@ export function envioDetalle(c: Ctx): Sec | null {
     cancelar: () => (conRepartidorEnCamino ? void c.run(() => envCancelar(id, n), E2("Envío cancelado.", "Shipment cancelled.")) : c.setUi({ envCanc: { n, llave: nuevaLlave() } })),
     confirmar: () => { if (canc) void c.run(() => envCancelar(id, n, canc.llave), (r: { texto?: { es: string; en: string } }) => r?.texto?.[lang], () => c.setUi({ envCanc: undefined })); },
     asignar: (rid) => { if (det.tramoSin) void c.run(() => envAsignar(id, n, det.tramoSin!, rid), E2("Asignado a tu equipo. Le llega la oferta.", "Assigned to your team. They get the offer.")); },
-    llamar: det.llamarTramo ? () => void c.run(async () => { const r = await envLlamar(id, n, det.llamarTramo!); if (r.ok) { c.toast(E2(`PIN de esta llamada: ${r.pin}. Márcalo si te lo piden.`, `PIN for this call: ${r.pin}. Enter it if asked.`)); window.location.href = `tel:${r.numero}`; } return r.ok ? { ok: true as const } : r; }) : undefined,
+    llamar: det.llamarTramo ? () => void c.run(async () => { const r = await envLlamar(id, n, det.llamarTramo!); if (r.ok) { c.toast(E2(`PIN de esta llamada: ${r.pin}. Márcalo si te lo piden.`, `PIN for this call: ${r.pin}. Enter it if asked.`)); abrirTelefono(r.numero); } return r.ok ? { ok: true as const } : r; }) : undefined,
     compartir: () => void c.run(async () => { const r = await envCompartir(id, n); if (r.ok && r.ruta) { try { await navigator.clipboard.writeText(`${location.origin}${r.ruta}`); } catch { /* sin portapapeles */ } } return r; }, E2("Link de seguimiento copiado. Solo ve los pasos del envío.", "Tracking link copied. It only shows the shipment's steps.")),
     yaListo: () => void c.run(() => envYaListo(id, n), E2("Marcado como listo.", "Marked as ready.")),
     nuevoLink: () => void c.run(async () => { const r = await envLinkNuevo(id, n); if (r.ok && r.ruta) { try { await navigator.clipboard.writeText(`${location.origin}${r.ruta}`); } catch { /* sin portapapeles */ } } return r; }, E2("Link nuevo creado y copiado. El anterior ya no sirve.", "New link created and copied. The old one no longer works.")),

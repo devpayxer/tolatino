@@ -8,7 +8,7 @@ const casos = [
   [F, '\n      const hasta = await abrirEspera(c, o.id, o.detail);', "\n      const hasta = { es: '', en: '' };", '«No había nadie» no abre el tiempo'],
   [F, 'if (P && rep) {', 'if (rep || E) {', '«No había nadie» no abre el tiempo'],
   [F, '{ dinero: dineroEspera(hasta, queda, "casa") }', '{ dinero: QUEDA_BI(queda) }', 'de «No había nadie» da el depósito por perdido'],
-  [F, 'dineroEspera(hasta, queda, "ausente")', 'QUEDA_BI(queda)', 'de «No había nadie» da el depósito por perdido'],
+  [F, 'dineroEspera(hasta, queda, vuelve ? "vuelve" : "ausente")', 'QUEDA_BI(queda)', 'de «No había nadie» da el depósito por perdido'],
   [P, 'items: [{ l: E2("No había nadie", "Nobody home"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] });\n      else if', 'items: [{ l: E2("No había nadie", "Nobody home"), v: "secondary", icon: null, off: c.pending, onClick: () => paso(c, who, "nadie") }] });\n      else if', 'al primer toque'],
   [P, 'niega = Q.equipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : {', 'niega = Q.equipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : who.numero ? S1(E2("No llegó", "No-show"), "nollego", "secondary") : {', 'al primer toque'],
   [P, 'if (c.ui.nlNum !== x.numero) return null;', 'if (c.ui.nlNum !== x.numero) { marcar(); return null; }', 'sin que la confirmen'],

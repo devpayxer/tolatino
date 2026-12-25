@@ -19,6 +19,11 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (pulido, 25 dic) La primera visita en un iPad acostado pinta un instante la versión de teléfono antes de pasar a la de computadora (`lib/ancho.ts` estima por el agente).
+- [ ] **→ 9b** · (25 dic) Lo escrito en un formulario del panel se pierde si la página se recarga por otra causa: decidir si se guarda en el navegador, porque puede llevar códigos de entrada y fotos.
+- [ ] **→ 9b** · (25 dic) `pedirAyudaCita`: al repetir la transacción por un cruce, `alEquipo` no se recalcula desde cero. Sin caso real conocido.
+- [ ] **→ 9b** · (25 dic) Colas › Ayuda · `decidirSop`, al cerrar el caso: si se agotan los reintentos por un cruce en la base, el equipo ve un error genérico. No se duplica dinero y el caso queda abierto; falta un mensaje que diga que lo del dinero ya quedó y que se vuelva a resolver.
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · (25 dic) Cambio de categoría de un salón que renta sillas: reproducir y cerrar con Belleza.
 - [ ] **→ 9r** · (antes de producción) KR: el texto de privacidad que dice que se guarda la huella del teléfono, y el plazo que confirme el abogado; hoy no vence sola.
 - [ ] **→ 9r** · (antes de producción) KR: la llave de las huellas se deriva de `DATOS_SECRET`; decidir qué pasa con ellas antes de la primera rotación.
 - [ ] **→ 9r** · (pendiente del fundador) KR: una cuenta baneada que nunca pide el borrado conserva su teléfono sin fecha.
@@ -2697,3 +2702,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · (Mercado, antes de abrir) Al repartidor de un pedido de mercado sin pago confirmado se le dice que espere cuando toca «Recogí»; en Comida lo lee antes, en su lista. Igualarlo.
 - [ ] **→ 9b** · Si la base guarda una solicitud y la respuesta se pierde, la persona ve un error (al reintentar sale bien) y el negocio no recibe el aviso de la solicitud nueva (25 dic).
 - [ ] **→ 9b** · Si el lugar confirma una inscripción y la persona la cancela antes de que se cobre, puede llegarle el aviso de confirmada con «no se pudo cobrar». No mueve dinero (25 dic).
+- [ ] **→ 9b** · Super Admin › Colas, «Escrito a mano» (25 dic): si el equipo apaga la subcategoría o la categoría con un caso abierto, la ficha sale sin botones y el caso no se puede cerrar desde Colas (`vistoEscrito` en `lib/escrito-a-mano.ts` pasa por la subcategoría viva). Visto solo leyendo el código. Le toca a Super Admin.
+- [ ] **→ 9b** · Planes, el cargo de «Cobrar ahora» (S-114, 1383, 25 dic): mientras la app anterior siga viva en un despliegue, cada pasada del barrido toca el pago y la hora de espera vuelve a empezar; el cargo tarda más en volver, nunca vuelve de más. Se arregla en la base (devolver la fila de antes si solo cambia `fee_waived_at`). Le toca a Planes.
+- [ ] **→ 9b** · El barrido, a escala (25 dic, antes de abrir): recorre los negocios uno por uno (cobros por cerrar, retenciones, salidas de cada flujo), así que una vuelta crece con los negocios que haya. Medido aquí: de 15 a 18 s con 853 negocios. Salida: buscar por lote lo que toca hoy, no negocio por negocio, y medirlo con 10,000. Mientras tanto, `cita-plazo-cliente` puede caer en una base muy usada por su corte de 15 s («el barrido se quedó esperando»): no es un bloqueo (con la cita tomada, la vuelta tarda lo mismo) y en base recién sembrada pasa. Ese corte no se sube.

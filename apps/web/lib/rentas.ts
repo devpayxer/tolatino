@@ -1,7 +1,7 @@
 import { DE_DIA, SILENCIO } from "./silencio";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
-import { fijarTarjeta, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, noEstaGuardada, TARJETA_QUITADA, tarjetaParaCobrar } from "./tarjeta-viva";
 import { tomarFotoNueva } from "./foto-nueva";
 import { msgDuda, type Duda } from "./cobro-queda";
 import { FOTO_ITEM } from "./foto-se-ve";
@@ -10,6 +10,7 @@ import "server-only";
 import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { millasVistas, montoVisto } from "./monto-visto";
+import { RENTA_CAMBIO, VISTO_RENTA_SQL } from "./visto-colas";
 import { esSuPersona } from "./su-persona";
 import { contestarAdelanto, proponerAdelanto, yaEsHora } from "./ya-es-hora";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
@@ -327,7 +328,7 @@ async function cobroDe(op: string, quien: "cliente" | "negocio"): Promise<Bi | n
 }
 const NADA_COBRADO: Bi = { es: "No se cobró nada.", en: "Nothing was charged." };
 async function vista(x: Fila, quien: "cliente" | "negocio"): Promise<RentaVista> {
-  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa and not tarjeta_ajena($1, $2::uuid) as activa from tarjeta_resumen($1) limit 1`, [x.pm, x.uid])).rows[0];
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x), now = await ahoraDe(x.city), cobro = ["cancelled", "expired"].includes(x.st) ? await cobroDe(x.op, quien) : null;
@@ -590,7 +591,7 @@ async function cerrarTarjeta(id: string) {
 const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" ? { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco", en: "the deposit was not confirmed with the bank" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
-  : err === "tarjeta_quitada" ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
+  : noEstaGuardada(err ?? undefined) ? { es: "la tarjeta ya no está guardada", en: "the card is no longer saved" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
 /* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
    caía en «la tarjeta no pasó»). 29 nov (LAUNCH 9q «"no se cobró nada" aunque el depósito no se haya podido soltar») · Con el depósito que la intención
@@ -599,7 +600,7 @@ const negocioTarjeta = (err: string | null, dep: DepBarrido = null): Bi => err =
   ? { es: `no confirmó el cobro de la renta con su banco · ${dep ? depNegocio(dep).es : "no se cobró la renta"}`, en: `did not confirm the rent charge with their bank · ${dep ? depNegocio(dep).en : "the rent was not charged"}` }
   : err === "deposito_sin_verificar" ? { es: `no confirmó el depósito con su banco · ${depNegocio(dep).es}`, en: `did not confirm the deposit with their bank · ${depNegocio(dep).en}` }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
-  : err === "tarjeta_quitada" ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
+  : noEstaGuardada(err ?? undefined) ? { es: `su tarjeta ya no está guardada · ${depNegocio(dep).es}`, en: `their card is no longer saved · ${depNegocio(dep).en}` }
   : { es: `la tarjeta no pasó al recogerla · ${depNegocio(dep).es}`, en: `the card did not go through at pickup · ${depNegocio(dep).en}` };
 /* Lo anotado del depósito (hold_end) en palabras, para el aviso al negocio desde el barrido. */
 const depNegocio = (dep: DepBarrido): Bi => !dep ? { es: "no se cobró nada", en: "nothing was charged" }
@@ -1782,7 +1783,7 @@ async function caso(c: PoolClient, rid: string) {
    dano · tarde (el cliente no está de acuerdo, o calló y no se podía cobrar) · dif (los días entre lo que dijo cada uno) · volvio (sigue fuera: qué día volvió, o que no volvió, y cuánto) ·
    deposito (hay algo aprobado y la retención ya no está: se cierra sin cobrar en la app). enCaso cierra el caso y audita en la MISMA transacción (queda: quedan asuntos). */
 export type AsuntoRenta = "dano" | "tarde" | "dif" | "volvio" | "deposito";
-export type DecisionRenta = { asunto: AsuntoRenta; cents: number; dia?: string | null };
+export type DecisionRenta = { asunto: AsuntoRenta; cents: number; dia?: string | null; visto: string | null };
 class NoSeDecide extends Error { constructor(public msg: Bi) { super(msg.es); } }
 export async function resolverDano(numero: string, d: DecisionRenta, adminId: string, enCaso?: (c: PoolClient, queda: boolean) => Promise<Bi | null>): Promise<Res<{ queda: boolean }>> {
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
@@ -1797,6 +1798,8 @@ export async function resolverDano(numero: string, d: DecisionRenta, adminId: st
   const r = await tx(async (c): Promise<{ ok: true; queda: boolean } | { ok: false; msg: Bi } | "camino"> => {
     if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "rentas" });
     const y = await tomarRenta(c, x);
+    // Seguridad · S-141 · Con la renta bloqueada: se decide sobre lo que se miró. Guardián colasDecideLoQueVio.
+    if ((await c.query<{ v: string }>(`select ${VISTO_RENTA_SQL("r")} as v from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]?.v !== d?.visto) return { ok: false, msg: RENTA_CAMBIO };
     const m = (await c.query<{ dano: number | null; tarde: number; dif: number; perdido: boolean; aprobado: number }>(`select damage_cents as dano, late_asked_cents as tarde, gap_cents as dif, (${DEL_EQUIPO} and r.hold_lost_at is not null and r.status = 'back') as perdido,
         (case when late_status = 'accepted' then late_cents else 0 end + coalesce(gap_decided_cents, 0) + case when damage_status = 'accepted' then coalesce(damage_decided_cents, damage_cents) else 0 end) as aprobado from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
     const hasta$ = (max: number) => cents <= max ? null : no(`Va de $0 a ${money(max)}.`, `It goes from $0 to ${money(max)}.`);

@@ -30,7 +30,7 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
   ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts',
   M70 = 'packages/db/migrations/0470_rls_tanda2_mensajes.sql', MJ = 'apps/web/lib/mensajes.ts', SMS = 'apps/web/lib/sms/index.ts',
-  M1247 = 'packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql', M1333 = 'packages/db/migrations/1333_liquidacion_por_tramo_y_congelado.sql', M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
+  MCALC = require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'), M1333 = 'packages/db/migrations/1333_liquidacion_por_tramo_y_congelado.sql', M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -78,8 +78,8 @@ const casos = [
   [M71, "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   ['packages/db/migrations/0617_devolver_con_disputa.sql', 'function refunds_tope() returns trigger language plpgsql security definer set search_path = public, pg_temp as', 'function refunds_tope() returns trigger language plpgsql as'], // la 0617 la define entera
-  // 1247 la define otra vez (el cálculo de cada dueño): el caso va sobre la última definición, la que vale
-  [M1247, 'out vivos_cx int) language sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'out vivos_cx int) language sql stable as $$\n  with p as ('],
+  // La cuenta de la liquidación vive en evt_tramo_calc (hoy la 1372): el caso va sobre la última definición, la que vale
+  [MCALC, 'out vivos_cx int)\nlanguage sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'out vivos_cx int)\nlanguage sql stable as $$\n  with p as ('],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
   // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
@@ -139,7 +139,7 @@ const casos = [
   [M3, "  perform acceso_exigir_lectura(u, 'driver_indep_requisitos');\n", ''],
   [M3, "  perform acceso_exigir_lectura(u, 'driver_puede_recibir_indep');\n", "  perform acceso_exigir_persona(null, 'driver_puede_recibir_indep');\n"],
   [M3, 'alter function driver_payouts_antes() security definer set search_path = public, pg_temp;\n', ''],
-  [M3, "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
+  ['packages/db/migrations/1005_pagos_repartidor_en_revision.sql', "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
   [M3, "  perform acceso_exigir_ve_todo('tarjetas_en_varias_cuentas');\n", ''],
   [M3, 'from payment_methods m where m.stripe_pm_id = p_pm $$;', 'from payment_methods m where m.stripe_pm_id = p_pm or m.card_fingerprint = p_pm $$;'],
   [M3, 'where mp.member_id = p_miembro and mp.charges_enabled $$;', 'where mp.member_id = p_miembro $$;'],

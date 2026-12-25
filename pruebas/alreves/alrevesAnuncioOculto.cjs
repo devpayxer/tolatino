@@ -19,6 +19,9 @@ const casos = [
   ['apps/web/lib/autos.ts', '  await cerrarAnuncio(c, negocio, itemId); // S-40', '  // S-40', 'vender un carro sin esperar a quien pide la prueba'],
   ['apps/web/app/admin/acciones-negocios.ts', 'await visitasDelAnuncio(c, b.id, itemId, ocultar, false);', '', 'ocultar un servicio no toca sus visitas'],
   ['apps/web/lib/escrito-a-mano.ts', 'if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true);', '', 'lo escrito a mano se oculta y sus visitas siguen'],
+  [V, "or o.status <> 'confirmed' or o.scheduled_at > now())", "or ((o.status <> 'confirmed' or o.scheduled_at > now()) and not exists (select 1 from help_requests h where h.operation_id = o.id)))", 'S-112 (1)', 'e2e'],
+  [V, "and o.scheduled_at < now() + interval '2 hours' order by o.id", "and o.scheduled_at < now() + interval '2 hours' and not exists (select 1 from help_requests h where h.operation_id = o.id) order by o.id", 'S-112 (2)', 'e2e'],
+  [V, 'x.caso ? "vis_vendido_caso" : "vis_vendido"', '"vis_vendido"', 'S-112 (3)', 'e2e'],
   [V, 'await candadoAnuncio(c, negocio, f.item);', '', 'pedir sin esperar el candado'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };

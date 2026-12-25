@@ -2,6 +2,7 @@
    banco. Un solo recorte para todos los paneles; el de un pedido de comida, con sus campos, es pedidos › sinLoDeCobros. El total y los precios sí se ven.
    Lo usan la página del panel (lo que manda al abrir algo) y las acciones (lo que contestan). Guardián recorteDeCobros. */
 import { hayQueDevolver } from "./devolucion-cancelar";
+import type { CobroPlan } from "./plan-cobro-texto";
 import { cuentaNoche, type MesaCuenta } from "./noche-comun";
 type Bi = { es: string; en: string };
 
@@ -14,25 +15,26 @@ export const historialSinCobros = <T extends { kind: string; note: Bi | null }>(
 
 /* La nota con que To'Latino cierra un caso puede llevar montos: sin Cobros se lee «To'Latino lo resolvió», sin la nota ni lo devuelto. */
 export function ayudaSinCobros<T extends { offer?: number | null; resolution: string | null; refunded?: number; antes?: { resolution: string | null } | null; acuerdo?: { devuelve: number } | null }>(a: T): T {
-  return { ...a, resolution: null, ...("offer" in a ? { offer: null } : {}), ...("devolvible" in a ? { devolvible: 0, banco: null, tarjeta: null, tope: 0, retenido: 0 } : {}), ...("refunded" in a ? { refunded: 0 } : {}), ...(a.antes ? { antes: { ...a.antes, resolution: null, refunded: 0 } } : {}), ...(a.acuerdo ? { acuerdo: { ...a.acuerdo, devuelve: 0 } } : {}) };
+  return { ...a, resolution: null, ...("offer" in a ? { offer: null } : {}), ...("devolvible" in a ? { devolvible: 0, banco: null, tarjeta: null, tope: 0, retenido: 0 } : {}), ...("mes" in a ? { mes: null } : {}), ...("refunded" in a ? { refunded: 0 } : {}), ...(a.antes ? { antes: { ...a.antes, resolution: null, refunded: 0 } } : {}), ...(a.acuerdo ? { acuerdo: { ...a.acuerdo, devuelve: 0 } } : {}) };
 }
 
 /* Una cita. El depósito es un precio y se ve; si se cobró, sigue retenido o volvió, no. Lo que se paga en el local sale de la cuenta de siempre (cita-cuenta: persona y abono), la que lee el
    cliente. Quien renta su silla lo ve todo: es su dinero, en su cuenta. */
-type CitaCob = { silla: { mia: boolean } | null; pago: string | null; devuelto: number; tl: { t: Bi; at: Bi; cobro?: true; sin?: Bi }[]; falto: { detenido: boolean } | null;
+type CitaCob = { silla: { mia: boolean } | null; pago: string | null; devuelto: number; tl: { t: Bi; at: Bi; cobro?: true; sin?: Bi }[]; falto: { detenido: boolean; vuelve: boolean } | null;
   cuenta: { cobrado: number; devuelto: number; deposito: number; banco: number; despues: boolean } | null;
-  est: { mas: { retiene: number } | null; dinero: { tarjeta: boolean; dep: number; banco: number; objetivo: number; vuelve: number; volvio: number; retenido: number; cobrado: number; liberado: number; pagos: unknown[]; recibo: unknown; cierre: { tarjeta: number; local: number } } } | null };
+  est: { tope: unknown; mas: { sube: number; retiene: number } | null; dinero: { tarjeta: boolean; dep: number; banco: number; objetivo: number; vuelve: number; volvio: number; retenido: number; cobrado: number; liberado: number; pagos: unknown[]; recibo: unknown; cierre: { tarjeta: number; local: number } } } | null };
 export function citaSinCobros<T extends CitaCob>(x: T): T {
   if (x.silla?.mia) return x;
-  return { ...x, pago: "nodicho", devuelto: 0, falto: x.falto && { ...x.falto, detenido: false }, tl: x.tl.filter((e) => !e.cobro || e.sin).map(({ cobro, sin, ...e }) => (cobro && sin ? { ...e, t: sin } : e)),
+  return { ...x, pago: "nodicho", devuelto: 0, falto: x.falto && { ...x.falto, detenido: false, vuelve: false }, tl: x.tl.filter((e) => !e.cobro || e.sin).map(({ cobro, sin, ...e }) => (cobro && sin ? { ...e, t: sin } : e)),
     cuenta: x.cuenta && { ...x.cuenta, cobrado: 0, devuelto: 0, deposito: 0, banco: 0, despues: false },
-    est: x.est && { ...x.est, mas: x.est.mas && { ...x.est.mas, retiene: 0 }, dinero: { ...x.est.dinero, tarjeta: false, dep: 0, banco: 0, objetivo: 0, vuelve: 0, volvio: 0, retenido: 0, cobrado: 0, liberado: 0, pagos: [], recibo: null, cierre: { tarjeta: 0, local: x.est.dinero.cierre.local } } } };
+    est: x.est && { ...x.est, tope: null, mas: x.est.mas && { sube: x.est.mas.sube, retiene: 0 }, dinero: { ...x.est.dinero, tarjeta: false, dep: 0, banco: 0, objetivo: 0, vuelve: 0, volvio: 0, retenido: 0, cobrado: 0, liberado: 0, pagos: [], recibo: null, cierre: { tarjeta: 0, local: x.est.dinero.cierre.local } } } };
 }
 /* ¿Este renglón del historial de una cita habla del cobro? */
 export const pasoDelCobro = (kind: string, note: Bi | null): boolean => PASO_COBRO.test(kind) || NOTA_CITA.test(note?.es ?? "");
 const NOTA_CITA = /stripe|tarjeta|banco|depósito|devolvi|devoluci|devuelt|reembols|retenci|retenid/i;
-/* Los planes de Hoy: activo o en pausa, y su precio; ni cuántos cobros lleva, ni si la tarjeta o la cuenta fallan. */
-export const planesSinCobros = <P extends { cobros: number; fallos: number; banco: boolean; espera: boolean; parado: boolean }>(L: P[]): P[] => L.map((p) => ({ ...p, cobros: 0, fallos: 0, banco: false, espera: false, parado: p.parado || p.espera }));
+/* Los planes de Hoy: activo o en pausa, y su precio; ni cuántos cobros lleva, ni si la tarjeta o la cuenta fallan, ni cuándo es el próximo cobro. */
+const PLAN_SIN_COBRO = { fijos: true, conFilas: false, prox: null, fallos: 0, reintento: null, revisa: false, pagada: false, espera: false, parado: false };
+export const planesSinCobros = <P extends { st: string; cobros: number; fallos: number; banco: boolean; espera: boolean; parado: boolean; cobro: CobroPlan }>(L: P[]): P[] => L.map((p) => ({ ...p, cobro: { ...PLAN_SIN_COBRO, st: p.st }, cobros: 0, fallos: 0, banco: false, espera: false, parado: p.parado || p.espera }));
 
 /* Una inscripción. pideCobros: cancelarla devuelve dinero, así que la cancela quien lleva Cobros; se decide aquí y la pantalla solo lo lee. */
 export function inscSinCobros<T extends { estado: string; pago: string | null; dicho: string | null; monto: number; devuelto: number; devolucion: { camino: number; fallida: number }; historial: { at: string; kind: string; note: Bi | null }[] }>(x: T): T & { pideCobros: boolean } {

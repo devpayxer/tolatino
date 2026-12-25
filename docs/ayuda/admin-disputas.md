@@ -12,6 +12,8 @@ aceptar con «Transacciones: aprobar» (Finanzas y Admin). Versión: 21 nov 2026
   (sin teléfonos) y la **constancia de entrega** con la línea de tiempo. **Responder con evidencia** arma los archivos, los sube por la API de archivos de
   Stripe y los manda junto con tu resumen **en un solo envío**. Si un archivo no sube, no se envía nada (inténtalo otra vez). **Aceptar devolución**
   cierra la disputa y el dinero vuelve al cliente.
+  En una cita a domicilio, o de algo delicado, la conversación **no se manda** (puede llevar la dirección, cómo entrar o qué servicio era): el caso lo dice, y van el recibo
+  y la constancia del servicio.
 - **Expediente del tramo** (con «Transacciones: ver»): si la disputa es del cobro de un tramo de envío o Mandao, la fila trae «Ver el expediente del tramo»: la cotización
   aceptada (precio, ruta, hora pico, mal tiempo), cuándo se aceptó la lista de lo que no se manda, **los pasos del tramo con su hora** y **las fotos** (al recoger y en
   la puerta). Las fotos son privadas: «Ver foto» las abre por la ruta de siempre y **queda en la auditoría quién las vio**; una foto que ya se purgó dice «Ya se quitó».
@@ -50,6 +52,8 @@ Los archivos se guardan en el almacén privado (nunca públicos) y quedan anotad
   customer** (no phone numbers) and the **delivery record** with the timeline. **Respond with evidence** builds the files, uploads them through
   Stripe's file API and sends them together with your summary **in a single submission**. If a file fails to upload, nothing is sent (try again).
   **Accept refund** closes the dispute and the money goes back to the customer.
+  For a booking at the customer's home, or for something sensitive, the conversation is **not sent** (it may include the address, how to get in or which service it was): the
+  case says so, and the receipt and the proof of service go.
 - **Leg file** (with «Transactions: view»): when the dispute is about a delivery or errand leg's charge, the row has «See the leg file»: the accepted quote (price,
   route, peak, bad weather), when the list of what is not sent was accepted, **the leg's steps with their time** and **the photos** (pickup and doorstep). Photos are
   private: «See photo» opens them through the usual route and **the audit records who saw them**; a photo already purged says «Already removed». No phone numbers,

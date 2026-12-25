@@ -128,6 +128,7 @@ export type Persona = {
   id: string; kind: "owner" | "staff" | "renter"; st: "ok" | "inv" | "req" | "gone"; name: string; role: Bi | null; photo: string | null; langs: string[];
   sp: Bi[]; bio: Bi | null; wk: ([number, number] | null)[] | null; same: boolean; show: boolean; since: number | null; phone: string;
   invitedAt: string | null; expires: string | null; sends: number; msg: Bi | null; hidden: string | null; me: boolean; partes: string[]; dicho: boolean; fuera: boolean; antes: string[]; cambios?: { at: string; quien: string | null; antes: string[]; partes: string[] }[]; // E-2 · lo que abre del panel (la dueña, «all»), si alguien ya lo decidió («Sin panel» también es una decisión) y si To’Latino le quitó el acceso
+  saleTapada?: boolean; // Seguridad · S-99
   sale?: number | null; // Belleza pieza A · quitada y saliendo: las citas que le faltan (lib/equipo-salida.ts); null: no está saliendo
 };
 
@@ -231,11 +232,13 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   const sells = b.mods.some((m) => VENDE.includes(m)) || b.vivo.length > 0; // regla 6: con algo vivo, Hoy y Clientes siguen aunque el módulo esté apagado
   // E-2 · Equipo («team»): teléfonos, invitaciones, solicitudes y qué puede hacer cada quien. Con «Tu página» sin Equipo, solo lo que ya sale en la página.
   const suyas = eq ? await (await import("./equipo-permisos")).partesDelEquipo(id) : null;
+  const citasTap = acc.soloVer === true && (await (await import("./citas-panel")).citasTapadas(id)); // Seguridad · S-99
   const equipo: Persona[] = miembros.rows.filter((m) => eq || m.status === "active").map((m) => ({
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale != null && citasTap ? 0 : m.sale, saleTapada: m.sale != null && (citasTap || (!m.sale && !pay)), // S-148 · «falta una devolución», solo con Cobros
+     partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
