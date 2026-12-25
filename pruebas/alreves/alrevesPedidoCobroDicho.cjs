@@ -48,7 +48,7 @@ const casos = [
   [L + 'pedido-tarde-comun.ts', "then 'sin_pago'", "then 'sin_salir'", 'el que cierra el reloj'],
   [L + 'otra-tarjeta.ts', 'const espera = o.kind === "order" && !cobrado;', 'const espera = false;', 'no se da por cobrada'],
   [L + 'renovar-retencion.ts', 'if (f.enviada && f.muerta) return', 'if (false) return', 'se pregunta, no se manda'],
-  [L + 'renovar-retencion.ts', 'return n + (await soltarSobrantes()) +', 'return n +', 'la suelta el barrido'],
+  [L + 'renovar-retencion.ts', 'n += await soltarSobrantes();', '', 'la suelta el barrido'],
   [L + 'drive-despacho.ts', 'if (sinCobro) return falla("sin_cobro", false, sinCobro);', '', 'DoorDash pregunta antes'],
   [S, '|| (await retencionMuerta(o.id)).muerta)', '|| false)', 'no sale si el banco dijo que no'],
   [L + 'otra-tarjeta.ts', 'if (o.kind === "order") {', 'if (o.kind === "nada") {', 'se cobra al momento'],

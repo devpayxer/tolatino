@@ -353,6 +353,8 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     return { recogida: k?.pide_rec && o.status === "confirmed" ? k.recogida : null, recogido: !!k?.recogido, pideRec: !!k?.pide_rec, pidePrueba: !!k?.pide_prueba, prueba: k?.prueba ?? [], foto: k?.foto ?? null,
       oferta: of ? { seg: of.seg, a: of.a, rechazos: of.rechazos } : null, mensajes: k?.mensajes ?? 0 };
   })() : null;
+  // La nota de uno cancelado porque no se pudo cobrar se escribió para quien pidió («tu tarjeta»): aquí la lee el negocio.
+  if (o.cxr === "sin_pago") for (const e of ev.rows) if (e.note) e.note = { es: e.note.es.replace("cobrar tu tarjeta", "cobrar la tarjeta"), en: e.note.en.replace("Your card", "The card") };
   const T: Record<string, (q: string | null) => Bi> = {
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),
     accepted: (q) => (q ? { es: `Aceptado por ${q}`, en: `Accepted by ${q}` } : { es: "Aceptado al instante", en: "Accepted instantly" }),
@@ -378,7 +380,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
       drop: recorta ? null : o.details?.drop ?? null, ext: o.details?.ext ?? null, seguimiento: o.details?.tracking ?? null,
       llega: o.details?.eta ? `${hora(o.details.eta.d1)}–${hora(o.details.eta.d2)}` : null } : null,
     lineas: ls.rows.map((l) => ({ id: l.id, q: l.q, name: l.name, opts: (Array.isArray(l.options) ? l.options : []).map((x) => x.o), nota: soloVer ? null : l.instructions, cents: l.total, unidad: l.unit })),
-    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? (o.cxr === "sin_pago" ? { es: e.note.es.replace("cobrar tu tarjeta", "cobrar la tarjeta"), en: e.note.en.replace("Your card", "The card") } : e.note) /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
+    tl: ev.rows.map((e) => ({ t: e.kind === "cancelled" && e.note && (e.actor === "system" || esMotivoTarde(o.cxr)) || e.kind === "delivered" && !pago && e.note ? e.note /* JW · cuánto le dieron, qué es del negocio y si faltó: el corte manda a mirarlo aquí */ : (T[e.kind] ?? (() => (soloVer ? { es: "Actualización", en: "Update" } : e.note ?? { es: e.kind, en: e.kind })))(e.quien), at: hora(hm2m(e.at)) })),
     pago, sinCobro: pago?.estado === "failed" && o.status === "confirmed" ? await (await import("./pedido-sin-cobro")).sinCobroDe(negocio, o.id).then((s) => s && { ...s, hasta: s.hasta && hora(hm2m(s.hasta)) }) : null, repartidor: o.rid && o.rnombre ? { id: o.rid, nombre: o.rnombre } : null, equipo: o.equipo, rep9n,
     rechazo: o.status === "declined" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null } : null,
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,

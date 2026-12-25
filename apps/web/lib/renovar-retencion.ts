@@ -44,11 +44,13 @@ export type Renovar = {
 type Fila = { id: string; st: string; enviada: boolean; llave: boolean; viva: boolean; muerta: boolean; n: number; err: string | null; ciudad: string | null };
 export type Quedo = "hecha" | "fallida" | "no_llego" | "devuelto" | "soltada" | "sigue" | "ya_no_estaba";
 import { usd as money } from "./dinero-comun";
-import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
-/* viva: la vieja todavía sirve por su hora. muerta (25 dic): la de una cita que el banco ya soltó. */
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
+/* viva: la vieja todavía sirve por su hora. */
 const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(sent_at > now() - make_interval(hours => ${HORAS_LLAVE}), true) as llave,
-             old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva,
-             kind = 'estimado' and exists (select 1 from payments vp where vp.id = payment_id and vp.failure_code in ${CAPTURA_TERMINAL_SQL}) as muerta, attempts as n, last_error as err, city_id as ciudad`;
+             old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva, attempts as n, last_error as err, city_id as ciudad`;
+
+/* 25 dic · La de una cita que el banco ya soltó: su renovación en camino no se manda otra vez. Lee los cobros: solo donde ya se dijo quién pide. */
+const VIEJA_MUERTA_SQL = `(kind = 'estimado' and exists (select 1 from payments vp where vp.id = payment_id and vp.failure_code in ${CAPTURA_TERMINAL_SQL})) as muerta`;
 
 /* Paso 1 (idempotente): la intención de renovar ESTA retención (o la que ya estaba).
    29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros», Opus y Fable al hacer 10bd5c9) · La de una renta se anota
@@ -70,7 +72,7 @@ async function anotar(x: Renovar): Promise<Fila & { pm: string | null }> {
       `insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at)
        select p.id, $2, $3::bigint, $4, $5, $6, $7, $8, p.held_at from payments p where p.id = $1::bigint on conflict (payment_id) do nothing`,
       [x.pago, x.kind, x.op, x.negocio, x.ciudad, x.monto, Math.min(x.fee, x.monto), x.idem]);
-    return { ...(await c.query<Fila>(`select ${SEL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!, pm };
+    return { ...(await c.query<Fila>(`select ${SEL}, ${VIEJA_MUERTA_SQL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!, pm };
   });
 }
 
@@ -119,8 +121,8 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
    desde la base). La consulta va FUERA de cualquier transacción; el cierre, una vez. */
 export async function resolverRenovacion(id: string, o: import("./consulta-pasarela").Origen, x0?: Renovar): Promise<{ resultado: import("./consulta-pasarela").Resultado | null; quedo: Quedo }> {
   const K = await import("./consulta-pasarela");
-  const h = (await qAcceso<Fila & { monto: number; biz: string; pago: string; kind: "renta" | "estimado" }>({ sistema: "renovar" },
-    `select ${SEL}, amount_cents as monto, business_id as biz, payment_id::text as pago, kind from hold_renewals where id = $1::bigint`, [id])).rows[0];
+  const h = await txAcceso({ sistema: "renovar" }, async (c) => (await c.query<Fila & { monto: number; biz: string; pago: string; kind: "renta" | "estimado" }>(
+    `select ${SEL}, ${VIEJA_MUERTA_SQL}, amount_cents as monto, business_id as biz, payment_id::text as pago, kind from hold_renewals where id = $1::bigint`, [id])).rows[0]);
   if (!h || h.st !== "pending" || !h.enviada || (h.llave && h.viva && !h.muerta)) return { resultado: null, quedo: "ya_no_estaba" };
   const x = x0 ?? await flujoDe(h.kind, h.pago);
   if (!x) return { resultado: null, quedo: "ya_no_estaba" };
@@ -270,7 +272,8 @@ export async function barrerRenovaciones(): Promise<number> {
     const x = await flujoDe(h.kind, h.pago);
     if (x && (await renovarRetencion(x)) === "soltada") n++;
   });
-  return n + (await soltarSobrantes()) + (await reintentarViejas());
+  n += await soltarSobrantes();
+  return n + (await reintentarViejas());
 }
 /* 25 dic (dinero) · La nueva que ya no hacía falta se suelta DESPUÉS de anotarla «dropped»: si el proceso muere en medio, nadie más la conoce y quedaría retenida hasta vencer. El barrido
    vuelve a soltar las que no dicen cómo quedaron (soltar dos veces no hace nada). */

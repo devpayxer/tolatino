@@ -11,7 +11,7 @@ import { devolverInventarioMercado, dineroDelCancelado, DISPUTA_VIVA, porDevolve
 import { dichoDeLaOperacion } from "./devolucion-sola";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 import { CLIENTE_CANCELA_SQL, MOTIVO_TARDE_L, MOTIVO_TARDE_SQL, SE_CANCELA_SOLO_SQL, type MotivoTarde } from "./pedido-tarde-comun";
-import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "@/lib/acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso, type Acceso } from "@/lib/acceso-db";
 import type { PoolClient } from "pg";
 
 /* BX (fundador, 12 dic) · «El negocio puede cancelar un pedido ya aceptado, con motivo». Panel › Pedidos › el pedido › «Cancelar pedido».
@@ -71,7 +71,7 @@ const DRIVE_SQL = `exists (select 1 from drive_deliveries d where d.operation_id
    DoorDash reporte, aunque todavía no lo haya hecho. */
 const DRIVE_HECHO_SQL = `(${CON_DOORDASH_SQL} and not ${DRIVE_SQL})`;
 async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
-  return (await qAcceso<Op>(acceso(q),
+  return txAcceso(acceso(q), async (c) => (await c.query<Op>(
     `select o.id::text, o.status, o.stage, coalesce(o.mode, 'pickup') as mode, o.city_id as ciudad, o.user_id::text as uid, b.name as negocio, o.driver_id::text as drv,
             (select d.user_id::text from delivery_drivers d where d.id = o.driver_id) as "drvUid",
             ${RECOGIDO_SQL} as recogido, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, o.kind = 'market_order' as merc, o.status_detail as detalle, o.business_id as bid,
@@ -81,7 +81,7 @@ async function leerPedidoCx(q: Quien, numero: string): Promise<Op | null> {
        from operations o join businesses b on b.id = o.business_id
       where o.number = $2 and o.kind in ('order', 'market_order') and not o.mayoreo and ($3::boolean or o.business_id = $1) and (cardinality($4::text[]) = 0 or o.city_id = any($4::text[]))
         and ($6::uuid is null or o.user_id = $6::uuid) and (not $7::boolean or o.kind = 'order')`,
-    [q.k === "negocio" ? q.negocio : null, numero, q.k !== "negocio", q.k === "equipo" ? q.ciudades : [], q.k === "negocio" ? null : CX[q.k], q.k === "cliente" ? q.id : null, esTarde(q)])).rows[0] ?? null;
+    [q.k === "negocio" ? q.negocio : null, numero, q.k !== "negocio", q.k === "equipo" ? q.ciudades : [], q.k === "negocio" ? null : CX[q.k], q.k === "cliente" ? q.id : null, esTarde(q)])).rows[0] ?? null);
 }
 const DRIVE_VIVO: Bi = { es: "Cancela primero DoorDash: todavía tiene este pedido.", en: "Cancel DoorDash first: it still has this order." };
 const ETAPAS_MERC = ["preparando", "pesado", "listo"];
