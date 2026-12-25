@@ -53,6 +53,7 @@ const casos = [
   [L + 'repartidor.ts', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,', 'o.pay_mode as pay, o.total_cents as total,', 'el repartidor lee lo que se paga'],
   [L + 'cobro-dicho.ts', 'enc = antes && o.encargo;', 'enc = false;', 'el encargo que ya no se puede cobrar'],
   [L + 'pedidos.ts', 'marca: null, ultimos4: null }', 'marca: null }', 'no sale del servidor'],
+  [L + 'pedidos.ts', 'tl: x.tl.filter((e) => !e.cobro), pago:', 'pago:', 'no sale del servidor'],
   ['apps/web/app/panel/[id]/[[...r]]/page.tsx', '!puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x', 'false ? sinLoDeCobros(x) : x', 'recorta lo del cobro según el permiso'],
   [PP, 't: !tieneCobros(c) ? E2("El pago todavía', 't: false ? E2("El pago todavía', 'no dice el monto ni que la tarjeta falló'],
   [L + 'otra-tarjeta.ts', 'monto: usd(r.falto), sigue:', 'monto: m, sigue:', 'dice lo que falló'],
