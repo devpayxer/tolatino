@@ -1,0 +1,663 @@
+From 2053d028b261fbae1e5be907d1d470992c32bd28 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 01:40:32 +0000
+Subject: [PATCH] =?UTF-8?q?Seguridad=20=C2=B7=20S-133?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CAVQoeE6GDVbpF2W4qTGqE
+---
+ apps/web/app/(app)/cita/[num]/Estado.tsx      |   5 +-
+ .../app/(app)/cita/[num]/EstimadoCliente.tsx  |   6 +-
+ apps/web/app/panel/Citas.tsx                  |  18 +--
+ apps/web/app/panel/Estimado.tsx               |   1 +
+ apps/web/lib/admin-tx.ts                      |   2 +-
+ apps/web/lib/cita-cierre.ts                   |   2 +-
+ apps/web/lib/cita-cuenta-db.ts                |   5 +-
+ apps/web/lib/cita-cuenta.ts                   |   4 +-
+ apps/web/lib/citas-flujo.ts                   |   3 +-
+ apps/web/lib/cms-cadenas-e2.json              |   9 +-
+ apps/web/lib/estimados.ts                     |  11 +-
+ docs/ayuda/tu-cita.md                         |   2 +
+ guardianes/fragmentos/cuenta-de-la-cita.mjs   |   2 +-
+ .../deposito-que-devolvio-el-banco.mjs        |  33 ++++++
+ .../1373_deposito_que_devolvio_el_banco.sql   |  44 ++++++++
+ pruebas/alreves/alrevesCuentaDeLaCita.cjs     |   2 +-
+ pruebas/alreves/alrevesDepositoDelBanco.cjs   |  42 +++++++
+ pruebas/e2e/deposito-del-banco.cjs            | 106 ++++++++++++++++++
+ 18 files changed, 271 insertions(+), 26 deletions(-)
+ create mode 100644 guardianes/fragmentos/deposito-que-devolvio-el-banco.mjs
+ create mode 100644 packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql
+ create mode 100644 pruebas/alreves/alrevesDepositoDelBanco.cjs
+ create mode 100644 pruebas/e2e/deposito-del-banco.cjs
+
+diff --git a/apps/web/app/(app)/cita/[num]/Estado.tsx b/apps/web/app/(app)/cita/[num]/Estado.tsx
+index c0b3f325d..2f17f2cbe 100644
+--- a/apps/web/app/(app)/cita/[num]/Estado.tsx
++++ b/apps/web/app/(app)/cita/[num]/Estado.tsx
+@@ -272,9 +272,10 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
+       if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
+     } else if (ok || done) {
+       // Confirmada con la captura que no salió (el cobro sigue retenido): retenido, nunca «pagado».
+-      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
++      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${q?.banco && !q.deposito ? E2(" · ya no se descuenta del total", " · no longer comes off the total") : q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
+       else if (c.pago === "held") plata.push(["clock", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${E2(" · todavía no se cobró", " · not charged yet")}`]);
+       else if (c.pago === "refunded") plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
++      if (q?.banco && cobrado) plata.push(["check", E2("Te lo devolvió tu banco", "Returned by your bank"), dinero(q.banco), "var(--tl-open-text)", E2("Por la disputa", "Through the dispute")]);
+       if (volvioT > 0 && cobrado) plata.push(["check", E2("Volvió a tu tarjeta", "Back on your card"), dinero(volvioT), "var(--tl-open-text)", `${tarjeta}${E2(" · 3 a 5 días hábiles", " · 3 to 5 business days")}`]);
+       if (done && vuelve > volvio && cobrado) plata.push(fallida ? ["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]
+           : ["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(vuelve - volvio), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
+@@ -306,7 +307,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
+   else if (!dead && sal) plata.push(["store", E2("En la consulta", "At the visit"), nm(sal.precio).split(" · ")[0] ?? "", "var(--tl-ink)", E2("Copago o precio sin seguro. Nada se cobró en la app.", "Copay or uninsured price. Nothing was charged in the app.")]);
+   else if (!dead && dePlan) plata.push(["check", E2("La paga tu plan", "Your plan pays for it"), E2("Incluida", "Included"), "var(--tl-open-text)", c.repone ? E2(`Repone la visita ${c.repone}, sin costo.`, `Makes up visit ${c.repone}, at no cost.`) : E2("Esta visita va incluida en tu plan. Si no hay nadie, se repone una vez al mes sin costo; la siguiente cuenta como hecha.", "This visit is included in your plan. If nobody is home, it is made up once a month at no cost; the next one counts as done.")]);
+   else if (!dead && cero?.gratis) plata.push(["check", E2("La visita es gratis", "The visit is free"), cero.corto, "var(--tl-open-text)", E2("No pagas nada por la visita.", "You pay nothing for the visit.")]);
+-  else if (!dead && cero) plata.push(["check", cero.corto, dinero(0), "var(--tl-open-text)", q?.visita?.dep ? (done ? E2("No se aprobó ningún trabajo: tu depósito vuelve entero.", "No work was approved: your full deposit is refunded.") : E2("Solo pagas el trabajo que apruebes. Si no apruebas nada, tu depósito vuelve entero.", "You only pay for work you approve. If you approve nothing, your full deposit is refunded.")) : E2("Solo pagas el trabajo que apruebes.", "You only pay for work you approve.")]);
++  else if (!dead && cero) plata.push(["check", cero.corto, dinero(0), "var(--tl-open-text)", q?.visita?.dep && !q.banco ? (done ? E2("No se aprobó ningún trabajo: tu depósito vuelve entero.", "No work was approved: your full deposit is refunded.") : E2("Solo pagas el trabajo que apruebes. Si no apruebas nada, tu depósito vuelve entero.", "You only pay for work you approve. If you approve nothing, your full deposit is refunded.")) : E2("Solo pagas el trabajo que apruebes.", "You only pay for work you approve.")]);
+   // 22 dic (D5) · Cerrada: lo que se le paga al negocio, con lo que el negocio dijo; nunca «pagado» sin que alguien lo diga.
+   else if (done && !c.noshow && c.enPersona) { if (c.enPersona.falta > 0) { const z = reciboLocal(es, c.enPersona.como, c.negocio.nombre); plata.push([z.pagado ? "check" : "store", z.k, dinero(c.enPersona.falta), z.pagado ? "var(--tl-open-text)" : "var(--tl-ink)", c.precioPuesto ? `${z.s} ${E2(`${c.negocio.nombre} puso el precio final: ${dinero(c.total)}.`, `${c.negocio.nombre} set the final price: ${dinero(c.total)}.`)}` : porQue ? `${z.s} ${porQue}` : z.s]); } }
+   else if (!dead && c.rubro && c.desde) plata.push(["store", `${cap(diaL)}, ${restW}`, precioCitaL(c.total, c, es), "var(--tl-ink)", cot ? dep ? E2("Lo que te cotizaron, menos tu depósito. El negocio te confirma el precio final.", "What you were quoted, minus your deposit. The business confirms the final price.") : E2("Lo que te cotizaron. El negocio te confirma el precio final.", "What you were quoted. The business confirms the final price.")
+diff --git a/apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx b/apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx
+index e620e2408..b00963d5f 100644
+--- a/apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx
++++ b/apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx
+@@ -97,6 +97,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
+   const porTarjeta = [...vivosDe(false).reduce((M, p) => { const k = p.tarjeta ?? E2("tarjeta", "card"); return M.set(k, (M.get(k) ?? 0) + p.retenido); }, new Map<string, number>())];
+   const retenidoL = porTarjeta.length > 1 ? `${E2("Retenido: ", "Held: ")}${porTarjeta.map(([t, n]) => E2(`${dinero(n)} en tu ${t}`, `${dinero(n)} on your ${t}`)).join(E2(" y ", " and "))}` : `${E2("Retenido en tu ", "Held on your ")}${porTarjeta[0]?.[0] ?? E2("tarjeta", "card")}`;
+   const depL = d.dep ? E2(`Tu depósito de ${dinero(d.dep)} ya está pagado`, `Your ${dinero(d.dep)} deposit is already paid`) : depRet ? E2(`Tu depósito de ${dinero(depRet)} está retenido y todavía no se cobró`, `Your ${dinero(depRet)} deposit is held and not charged yet`) : "";
++  const bancoL = d.banco ? E2(`Tu banco ya te devolvió ${dinero(d.banco)} del depósito por la disputa: no se descuentan de este total.`, `Your bank already returned ${dinero(d.banco)} of the deposit to you through the dispute: it does not come off this total.`) : "";
+   // Sin aprobar nada se paga la base; lo que el depósito pase de ahí vuelve al cerrar (lib/deposito-sobra.ts).
+   const sobraNada = Math.max(0, d.dep + d.cobrado - base);
+   const garantia = c.garantia ? (() => { const [m, mi] = c.garantia.split("|").map(Number); return `${m} ${E2("meses", "months")}${mi ? ` / ${mi!.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}`; })() : null;
+@@ -199,7 +200,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
+         <div data-screen-label="Cita auto · listo" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
+           <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{recoge ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
+           <div className="mt-2.5">
+-            {[[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
++            {[[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.banco ? [[E2("TE LO DEVOLVIÓ TU BANCO", "RETURNED BY YOUR BANK"), dinero(d.banco)]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
+               ...(soloVisita ? [] : [[E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de pagar", "Ask before you pay"))]])].map(([k, v]) => (
+               <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] gap-2.5 border-t border-ink/[.06] py-[9px]"><span className="font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.12em] text-ink/60">{k}</span><span className="text-pretty text-[13px] font-semibold leading-[1.45]">{v}</span></div>))}
+           </div>
+@@ -232,8 +233,9 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
+             </div>
+             <div className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{d.retenido ? `${retenidoL}${seCobra < d.retenido ? E2(`. Al final se cobran ${dinero(seCobra)} y se sueltan ${dinero(d.retenido - seCobra)}.`, `. At the end ${dinero(seCobra)} is charged and ${dinero(d.retenido - seCobra)} is released.`) : E2(". Se cobra al final solo lo que aprobaste.", ". Only what you approved is charged at the end.")}${enLocal ? (recoge ? E2(` Pagas ${dinero(enLocal)} en el local.`, ` You pay ${dinero(enLocal)} in person.`) : E2(` Pagas ${dinero(enLocal)} al negocio, en persona.`, ` You pay ${dinero(enLocal)} to the business, in person.`)) : ""}`
+               : abierto && conTarjeta ? `${depL ? `${depL}${E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.")}` : E2("Todavía no se ha retenido nada.", "Nothing has been held yet.")} ${E2("Al aprobar se retiene en tu tarjeta solo lo que falte.", "When you approve, only what is left is held on your card.")}`
+-              : enLocal ? (recoge ? E2(`Pagas ${dinero(enLocal)} en ${who} al terminar.`, `You pay ${dinero(enLocal)} at ${who} when done.`) : E2(`Pagas ${dinero(enLocal)} al negocio, en persona, al terminar.`, `You pay ${dinero(enLocal)} to the business, in person, when done.`)) + (d.dep || d.mostrador ? "" : E2(" No se ha cobrado nada en la app.", " Nothing has been charged in the app.")) : d.mostrador ? E2("Lo de en persona ya está pagado. En la app no se cobra otra vez.", "The in-person part is already paid. The app does not charge it again.") : depL ? `${depL}${d.dep ? (d.vuelve ? E2(" y lo cubre todo. Lo que sobra vuelve a tu tarjeta al cerrar.", " and covers everything. What is left over goes back to your card at closing.") : abierto ? E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.") : E2(" y lo cubre todo.", " and covers everything.")) : "."}` : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
++              : enLocal ? (recoge ? E2(`Pagas ${dinero(enLocal)} en ${who} al terminar.`, `You pay ${dinero(enLocal)} at ${who} when done.`) : E2(`Pagas ${dinero(enLocal)} al negocio, en persona, al terminar.`, `You pay ${dinero(enLocal)} to the business, in person, when done.`)) + (d.dep || d.mostrador || d.banco ? "" : E2(" No se ha cobrado nada en la app.", " Nothing has been charged in the app.")) : d.mostrador ? E2("Lo de en persona ya está pagado. En la app no se cobra otra vez.", "The in-person part is already paid. The app does not charge it again.") : depL ? `${depL}${d.dep ? (d.vuelve ? E2(" y lo cubre todo. Lo que sobra vuelve a tu tarjeta al cerrar.", " and covers everything. What is left over goes back to your card at closing.") : abierto ? E2(": se descuenta de lo que apruebes.", ": it comes off what you approve.") : E2(" y lo cubre todo.", " and covers everything.")) : "."}` : d.banco ? E2("No hay nada más que pagar.", "There is nothing else to pay.") : E2("No se ha cobrado ni retenido nada.", "Nothing has been charged or held.")}</div>
+           </>}
++          {bancoL && !cuentaTxt(es, q) && <div data-screen-label="Cita · el banco devolvió el depósito" className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{bancoL}</div>}
+           {cuentaTxt(es, q) && <div data-screen-label="Cita · la cuenta" className="mt-2 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{cuentaTxt(es, q)}</div>}
+         </div>
+       )}
+diff --git a/apps/web/app/panel/Citas.tsx b/apps/web/app/panel/Citas.tsx
+index 922063706..f45d3e435 100644
+--- a/apps/web/app/panel/Citas.tsx
++++ b/apps/web/app/panel/Citas.tsx
+@@ -112,7 +112,9 @@ function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso
+ /* A domicilio: Hogar siempre; Auto y Belleza, si se pidió así (x.dom o x.of.dom). */
+ const enCasa = (x: CitaPanel) => x.rubro === "hogar" || x.dom || !!x.of?.dom;
+ /* Lo que queda del depósito, si se cobró: es lo que se detiene al marcar que no llegó o que no había nadie. La visita de un plan no tiene: la paga el mes. */
+-const depDetenido = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - x.devuelto) : 0);
++const depDetenido = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - x.devuelto - (x.cuenta?.banco ?? 0)) : 0);
++/* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
++const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
+ const deSuPlan = (E2: Ctx["E2"]) => E2("Es de su plan: la primera del mes se repone sin costo; si ya se repuso una, esta cuenta como hecha.", "It is part of their plan: the first one in the month is made up at no cost; if one was already made up, this one counts as done.");
+ /* BEL-10 y AUT-90 (24 dic) · «No llegó» y «No había nadie» se confirman antes de marcarse: le llega un aviso a la persona y el depósito queda detenido. El botón abre la pregunta en el mismo sitio. */
+ const abreNoLlego = (c: Ctx, numero: string) => c.setUi({ nlNum: numero });
+@@ -142,7 +144,7 @@ function trasNoLlego(c: Ctx, x: CitaPanel): Bloque[] {
+ function corrigeFinal(c: Ctx, x: CitaPanel, n: string): Bloque[] {
+   const { E2, es } = c;
+   if (!x.corrige) return [];
+-  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, fin = centavosDe(F.d.v), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
++  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = pisoFinal(x), fin = centavosDe(F.d.v), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
+   if (!F.d.on) return [{ type: "acts", items: [{ l: E2("Corregir el precio final", "Correct the final price"), v: "secondary", icon: "edit", off: c.pending, onClick: () => F.set({ on: true, v: String(x.total / 100) }) }] }];
+   return [cajaDinero(E2, { k: E2("PRECIO FINAL CORRECTO", "CORRECT FINAL PRICE"), val: F.d.v, cero: true, help: E2(`Hoy dice ${money(x.total)}. Lo puedes corregir ${antesDe(x.corrige, true)}; le avisamos a ${n}.`, `It now says ${money(x.total)}. You can correct it ${antesDe(x.corrige, false)}; we let ${n} know.`), onChange: (v) => F.set({ v }) }),
+     { type: "acts", items: [{ l: E2("Guardar y avisarle", "Save and let them know"), v: "primary", icon: "check", off: mal || c.pending, onClick: () => c.run(() => citaCorregirFinal(c.d.id, x.numero, fin, x.total), E2(`Corregido. ${n} ya ve ${money(fin)}.`, `Corrected. ${n} now sees ${money(fin)}.`), () => F.set({ on: false })) },
+@@ -393,7 +395,7 @@ export function citaDetalle(c: Ctx): Sec {
+       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
+       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
+       ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), ...(cero && !cero.gratis && !x.est?.estimado && !x.est?.extras.length && !x.est?.siNo ? [{ k: E2("LA VISITA · ASÍ LO LEE EL CLIENTE", "THE VISIT · WHAT THE CLIENT READS"), v: cero.largo }] : []), // HGR-40 · DO-1 · en Salud sin número, «En la consulta» lo dice
+-      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? (["pend", "seg", "alt"].includes(x.st) ? E2("retenido hasta que confirmes", "held until you confirm") : E2("todavía no se cobró: se sigue intentando", "not charged yet: we keep trying")) : x.pago === "failed" ? E2("no se cobró: la cita quedó sin depósito", "not charged: this booking has no deposit") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
++      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.cuenta?.banco ? E2(`${money(x.cuenta.banco)} los devolvió el banco`, `the bank returned ${money(x.cuenta.banco)}`) : x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? (["pend", "seg", "alt"].includes(x.st) ? E2("retenido hasta que confirmes", "held until you confirm") : E2("todavía no se cobró: se sigue intentando", "not charged yet: we keep trying")) : x.pago === "failed" ? E2("no se cobró: la cita quedó sin depósito", "not charged: this booking has no deposit") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
+       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
+     ] },
+     ...notaSilla(c, x),
+@@ -471,7 +473,7 @@ export function citaDetalle(c: Ctx): Sec {
+   const Q = x.pregunta, abre = !!Q?.abierta && (x.st === "ok" || x.st === "road"), S1 = (l: string, p: Paso, v: string) => ({ l, v, icon: v === "primary" ? "check" : null, off: c.pending, onClick: () => paso(c, who, p) });
+   if (Q?.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: Q.no ? E2(`Dijiste que no se hizo${Q.si ? ` y ${n} dice que sí` : ""}: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si sí se hizo, márcala.`, `You said it did not happen${Q.si ? ` and ${n} says it did` : ""}: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it did happen, mark it.`) : E2("Nadie ha dicho cómo terminó: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si ya terminó, márcala.", "Nobody has said how it ended: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it is finished, mark it.") });
+   if (Q && abre) {
+-    const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto) }, "negocio");
++    const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto - (x.cuenta?.banco ?? 0)) }, "negocio");
+     if (!Q.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: `${Q.si ? E2(`${n} dice que sí se hizo.`, `${n} says it happened.`) : E2("¿Se hizo la cita? Ya pasó y nadie la marcó.", "Did the booking happen? It has passed and nobody marked it.")} ${es ? s.es : s.en}` });
+     // «No», con el paso de siempre. Si no le queda ninguno (el cliente dijo que sí; o a domicilio, donde «No había nadie» pide haber marcado «Llegué»), «No se hizo»: lo revisa el equipo.
+     // AUT-19 · El taller tiene los dos: no trajo el carro («No llegó») o lo trajo y no se hizo.
+@@ -488,7 +490,7 @@ export function citaDetalle(c: Ctx): Sec {
+     out.push({ type: "note", tone: "info", t: E2(`Hasta que respondas, el cliente ve «Solicitud enviada». Nunca se confirma sola. «Otra hora» le propone tu siguiente hora libre.${x.responde ? ` Si no respondes ${antesDe(x.responde, true)}, vence${x.dep && x.pago === "held" ? " y pedimos que se suelte la retención del depósito de su tarjeta" : ""}.` : ""}`, `Until you reply, the client sees “Request sent”. It never confirms itself. “Other time” suggests your next open time.${x.responde ? ` If you don't reply ${antesDe(x.responde, false)}, it expires${x.dep && x.pago === "held" ? " and we ask for the deposit hold to come off their card" : ""}.` : ""}`) });
+   }
+   // HGR-14 · Lo que se cobra en persona sale de la cuenta del servidor, la misma que lee el cliente; si algo volvió, se explica igual (porQue).
+-  const porQue = cuentaTxt(es, x.cuenta), abierta = ["ok", "road", "in", "est", "work", "xtra", "ready"].includes(x.st), pagado = x.dep > 0 && !porQue && (x.cuenta?.deposito ?? 0) > 0;
++  const porQue = cuentaTxt(es, x.cuenta), abierta = ["ok", "road", "in", "est", "work", "xtra", "ready"].includes(x.st), pagado = x.dep > 0 && !porQue && !x.cuenta?.banco && (x.cuenta?.deposito ?? 0) > 0;
+   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
+   if (x.rubro) {
+     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
+@@ -568,11 +570,11 @@ export function citaDetalle(c: Ctx): Sec {
+   if (x.st === "ok" && x.dia <= 0 && !abre) out.push(...(confirmaNoLlego(c, x, () => paso(c, who, "nollego")) ?? [{ type: "acts", items: [
+     { l: x.dom ? E2("Llegué · en atención", "I arrived · in progress") : E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
+     { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] } as Bloque]));
+-  if (x.st === "ok" && x.dia <= 0 && x.dep > 0 && !noCobrado(x) && !(abre && Q?.si) && !Q?.equipo && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
++  if (x.st === "ok" && x.dia <= 0 && x.dep > 0 && !noCobrado(x) && !x.cuenta?.banco && !(abre && Q?.si) && !Q?.equipo && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
+   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
+   if (x.st === "in") {
+     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
+-    const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, pide = x.desde && !x.sal;
++    const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = pisoFinal(x), pide = x.desde && !x.sal;
+     const fin = pide ? centavosDe(FF.d.v) : x.total, mal = pide && !(fin >= dep && fin <= 2_000_000), como = formPago(c, x.numero).d.como, falta = mal ? 0 : faltaCon(x.cuenta, fin);
+     if (pide) out.push(cajaDinero(E2, { k: E2("PRECIO FINAL", "FINAL PRICE"), val: FF.d.v, cero: true, help: E2(`Reservó desde ${money(x.total)}. Este es el total que verá.`, `Booked from ${money(x.total)}. This is the total they will see.`), onChange: (v) => FF.set({ v: v }) }));
+     if (pide && !mal && fin !== x.total) puesto = { falta, dep: x.cuenta?.deposito ?? dep };
+@@ -580,7 +582,7 @@ export function citaDetalle(c: Ctx): Sec {
+     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
+   }
+   // Si algo del depósito ya volvió, se dice cuánto queda en la app (HGR-14).
+-  const depPuesto = (d: number) => (d && porQue ? E2(` (del depósito quedan ${money(d)} en la app)`, ` (${money(d)} of the deposit remains in the app)`) : depPagado(c, x, d));
++  const depPuesto = (d: number) => (d && porQue ? E2(` (del depósito quedan ${money(d)} en la app)`, ` (${money(d)} of the deposit remains in the app)`) : !d && x.cuenta?.banco ? E2(" (el depósito lo devolvió el banco)", " (the bank returned the deposit)") : depPagado(c, x, d));
+   if (x.st === "done") out.push(...corrigeFinal(c, x, n ?? x.who), ...pagoCerrada(c, x, n ?? x.who));
+   if (x.st === "nos") out.push(...trasNoLlego(c, x));
+   if (porQue && abierta && !puesto) out.push({ type: "note", tone: "info", icon: "card", t: porQue });
+diff --git a/apps/web/app/panel/Estimado.tsx b/apps/web/app/panel/Estimado.tsx
+index 17cbb3be1..a6f58fbf7 100644
+--- a/apps/web/app/panel/Estimado.tsx
++++ b/apps/web/app/panel/Estimado.tsx
+@@ -37,6 +37,7 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
+     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? d.credito < (e.estimado?.credit ?? 0) ? `${money(d.base)} · ${E2(`se descuentan ${money(d.credito)}`, `${money(d.credito)} credited`)}` : `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
+     ...(d.rebaja ? [{ k: E2("REBAJA ACORDADA", "AGREED DISCOUNT"), v: `−${money(d.rebaja)}` }] : []),
+     ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
++    ...(d.banco ? [{ k: E2("DEPÓSITO QUE DEVOLVIÓ EL BANCO", "DEPOSIT THE BANK RETURNED"), v: E2(`${money(d.banco)} · no se descuenta`, `${money(d.banco)} · not taken off`) }] : []),
+     ...(d.mostrador && !rc ? [{ k: E2("YA TE PAGÓ EN PERSONA", "ALREADY PAID IN PERSON"), v: `${money(d.mostrador)}${d.mostradorComo ? ` · ${comoPagoL(es)[d.mostradorComo]}` : ""}` }] : []),
+     ...(d.mostradorSobra ? [{ k: E2("DEVUÉLVESELO EN PERSONA", "GIVE BACK IN PERSON"), v: money(d.mostradorSobra) }] : []),
+     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),
+diff --git a/apps/web/lib/admin-tx.ts b/apps/web/lib/admin-tx.ts
+index e8eee60fb..043f25426 100644
+--- a/apps/web/lib/admin-tx.ts
++++ b/apps/web/lib/admin-tx.ts
+@@ -201,7 +201,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
+                            where e.operation_id = o.id and e.kind in ('cancelled', 'vis_cx', 'vis_biz_cx') order by e.at desc, e.id desc limit 1),
+                 'cobros', (select coalesce(jsonb_agg(jsonb_build_object('st', p4.status, 'monto', case when p4.status in ('held', 'released') then coalesce(p4.held_cents, p4.amount_cents) else p4.amount_cents end,
+                              'devuelto', p4.refunded_cents) order by p4.id), '[]'::jsonb) from payments p4 where p4.operation_id = o.id)) end as cierre,
+-              coalesce(o.surplus_cents, 0) as "sobra",
++              greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select sum(cobro_al_banco(p5.id)) from payments p5 where p5.operation_id = o.id and p5.kind in ('deposit', 'estimate', 'extra')), 0), case when o.surplus_cents > 0 then coalesce((select sum(r.amount_cents) from refunds r join payments p2 on p2.id = r.payment_id where p2.operation_id = o.id and r.status = 'done' and r.idem_key like 'dsb-' || o.id::text || '-p%'), 0)::int else 0 end)::int as "sobra",
+               case when o.surplus_cents > 0 then coalesce((select sum(r.amount_cents) from refunds r join payments p2 on p2.id = r.payment_id where p2.operation_id = o.id and r.status = 'done' and r.idem_key like 'dsb-' || o.id::text || '-p%'), 0)::int else 0 end as "volvio",
+               ${ESPERA_EST_SQL(TZ_OP)} as "espEst", ${FALTO_CON(LIMITE_SQL(SIFUI_HASTA, TZ_OP))} || jsonb_build_object('entro', not o.details ? 'ausencia') as "espFalto",
+               (select count(distinct l.estimate_id)::int from estimate_lines l where l.operation_id = o.id and not l.is_extra) as "estV",
+diff --git a/apps/web/lib/cita-cierre.ts b/apps/web/lib/cita-cierre.ts
+index c1eb724d8..8927940ec 100644
+--- a/apps/web/lib/cita-cierre.ts
++++ b/apps/web/lib/cita-cierre.ts
+@@ -44,7 +44,7 @@ export const CORRIGE_SQL = `coalesce(o.kind = 'appointment' and o.status = 'done
+    `visto` es el precio que veía quien corrige: si otra persona ya lo cambió, no se pisa. */
+ export async function corregirFinal(c: PoolClient, opId: string, final: unknown, visto: unknown): Promise<{ ok: true; antes: number; ahora: number } | { ok: false; msg: Bi }> {
+   const x = (await c.query<{ total: number; dep: number; ayuda: boolean; puede: boolean }>(
+-    `select o.total_cents as total, coalesce((select sum(p.amount_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) as dep,
++    `select o.total_cents as total, coalesce((select sum(p.amount_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) - coalesce(cita_banco(o.id), 0) as dep,
+             exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda, ${CORRIGE_SQL} as puede from operations o where o.id = $1::bigint for update of o`, [opId])).rows[0];
+   const mal = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+   if (!x?.puede) return mal("Ya no se puede corregir el precio de esta cita.", "The price of this booking can no longer be corrected.");
+diff --git a/apps/web/lib/cita-cuenta-db.ts b/apps/web/lib/cita-cuenta-db.ts
+index 56ff69ec4..c1ab0c4ed 100644
+--- a/apps/web/lib/cita-cuenta-db.ts
++++ b/apps/web/lib/cita-cuenta-db.ts
+@@ -7,12 +7,13 @@ import type { CuentaCita } from "./cita-cuenta";
+    cuenta, porque se cobra antes de cerrar (depositoPendiente), salvo que su cobro ya no se pueda hacer. Nulo en Salud y Profesionales: ahí nada se paga en la app. */
+ export async function cuentaCita(de: { usuario: string } | { negocio: string }, numero: string): Promise<CuentaCita | null> {
+   if (!/^C-\d{1,10}$/.test(numero)) return null;
+-  const r = (await qAcceso<{ total: number; cobrado: number; devuelto: number; deposito: number; abono: number; persona: number; despues: boolean; cero: boolean; gratis: boolean; dep: number }>(de,
+-    `select x.total, x.cobrado, x.devuelto, x.deposito, x.deposito + x.tarjeta as abono, x.cerrada and x.devuelto > x.dep_cobrado - x.deposito as despues,
++  const r = (await qAcceso<{ total: number; cobrado: number; devuelto: number; deposito: number; abono: number; banco: number; persona: number; despues: boolean; cero: boolean; gratis: boolean; dep: number }>(de,
++    `select x.total, x.cobrado, x.devuelto, x.deposito, x.deposito + x.tarjeta as abono, x.banco, x.cerrada and x.devuelto > x.dep_cobrado - x.deposito - x.banco as despues,
+             case when x.cerrada then coalesce(cita_en_persona(x.id), 0) else greatest(0, x.total - x.deposito - x.tarjeta - x.retenido) end as persona,
+             x.total = 0 and x.rubro in ('auto', 'hogar') and x.k not in ('cotiza', 'desde') and not x.abierto and not x.plan as cero, x.gratis, case when x.deposito > 0 then x.dep else 0 end as dep
+        from (select o.id, o.status = 'done' as cerrada, coalesce(o.details->>'rubro', '') as rubro, coalesce(o.details->>'k', '') as k, o.details ? 'plan' as plan, coalesce(o.details->>'desde', '') = 'true' as abierto /* S-107 · «Se cotiza» en $0 no es una visita sin cargo */, coalesce(o.details->>'gratis' = 'true', false) as gratis, coalesce(o.deposit_cents, 0) as dep,
+                     case when o.status <> 'done' and o.details->>'rubro' in ('auto', 'hogar') then f.total else o.total_cents end as total,
++                    coalesce(cita_banco(o.id), 0) as banco,
+                     cita_deposito(o.id) + case when o.status <> 'done' then coalesce(sum(coalesce(p.held_cents, p.amount_cents)) filter (where p.kind = 'deposit' and p.status = 'held' and coalesce(p.failure_code, '') <> all($3::text[])), 0)::int else 0 end as deposito,
+                     coalesce(sum(p.amount_cents) filter (where p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as dep_cobrado,
+                     coalesce(sum(p.amount_cents) filter (where p.kind <> 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as tarjeta,
+diff --git a/apps/web/lib/cita-cuenta.ts b/apps/web/lib/cita-cuenta.ts
+index ad74b3124..329be4b5e 100644
+--- a/apps/web/lib/cita-cuenta.ts
++++ b/apps/web/lib/cita-cuenta.ts
+@@ -8,6 +8,7 @@ export type CuentaCita = {
+   cobrado: number;    // lo que salió de su tarjeta en la app: el depósito y lo aprobado que ya se cobró
+   devuelto: number;   // de eso, lo que ya volvió
+   deposito: number;   // lo que el depósito cubre del total: lo retenido o lo cobrado, menos lo devuelto antes de cerrar
++  banco: number;      // S-133 · del depósito, lo que el banco le devolvió por una disputa antes de cerrar: tampoco cubre nada (cita_banco, 1373)
+   abono: number;      // el depósito que cuenta más lo cobrado de lo aprobado: lo que se le quita al total
+   persona: number;    // lo que se le paga al negocio en persona
+   despues: boolean;   // cerrada y con una devolución de después: no cambia lo que se paga en persona
+@@ -18,8 +19,9 @@ export const faltaCon = (q: Pick<CuentaCita, "abono"> | null, total: number): nu
+ /* La explicación, igual para los dos. Vacía si no volvió nada: ahí lo dicen las filas de siempre. */
+ export function cuentaTxt(es: boolean, q: CuentaCita | null): string {
+   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+-  if (!q || !q.devuelto || !q.persona) return "";
++  if (!q || !(q.devuelto || q.banco) || !q.persona) return "";
+   const p = E2(`En persona: ${dinero(q.persona)} de un total de ${dinero(q.total)}.`, `In person: ${dinero(q.persona)} of a ${dinero(q.total)} total.`);
++  if (q.banco) return `${E2(`El banco devolvió ${dinero(q.banco)} del depósito a la tarjeta por una disputa: ya no se descuentan del total.`, `The bank returned ${dinero(q.banco)} of the deposit to the card over a dispute: it no longer comes off the total.`)}${q.devuelto ? E2(` En la app se devolvieron ${dinero(q.devuelto)}.`, ` ${dinero(q.devuelto)} was refunded in the app.`) : ""} ${p}`;
+   return q.despues ? E2(`En la app se cobraron ${dinero(q.cobrado)}. ${p} Después de terminar volvieron ${dinero(q.devuelto)} a la tarjeta: eso no cambia lo que se paga en persona.`, `${dinero(q.cobrado)} was charged in the app. ${p} After it was finished, ${dinero(q.devuelto)} went back to the card: that does not change what is paid in person.`)
+     : E2(`En la app se cobraron ${dinero(q.cobrado)} y volvieron ${dinero(q.devuelto)} a la tarjeta. ${p}`, `${dinero(q.cobrado)} was charged in the app and ${dinero(q.devuelto)} went back to the card. ${p}`);
+ }
+diff --git a/apps/web/lib/citas-flujo.ts b/apps/web/lib/citas-flujo.ts
+index 1bdbdede5..47ddeae83 100644
+--- a/apps/web/lib/citas-flujo.ts
++++ b/apps/web/lib/citas-flujo.ts
+@@ -564,7 +564,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita,
+     if (o.detail !== "live") return ya;
+     const falta = await depositoPendiente(c, o.id);
+     if (falta) return { ok: false, msg: falta };
+-    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? o.dep : 0);
++    const banco = cierre?.final == null ? 0 : Number((await c.query<{ n: number | null }>(`select cita_banco($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0); // S-133 · lo que el banco ya devolvió no es piso
++    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, o.dep - banco) : 0);
+     if (malo) return { ok: false, msg: malo };
+     // 23 dic · Reservó con «desde» y el precio final es mayor: se le dice cuánto fue, cuánto vio al reservar y dónde pedir ayuda (antes se enteraba en la caja).
+     const visto = o.det?.desde === true && cierre?.final != null ? (await c.query<{ t: number }>(`select total_cents as t from operations where id = $1::bigint`, [o.id])).rows[0]!.t : null;
+diff --git a/apps/web/lib/cms-cadenas-e2.json b/apps/web/lib/cms-cadenas-e2.json
+index 151266cd0..dac89ee48 100644
+--- a/apps/web/lib/cms-cadenas-e2.json
++++ b/apps/web/lib/cms-cadenas-e2.json
+@@ -9803,7 +9803,7 @@
+   {"id":"APP-CITA-ESTADO.e2-157349d3fbab","es":"La visita que la reponía se quitó porque ese mes no se cobró. Si se cobra, te ponemos otra y te avisamos.","en":"The visit that made it up was removed because that month was not charged. If it is charged, we set another one and let you know.","max_len":200,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-1601048a6f22","es":"Ayuda con la cita · ya respondieron","en":"Appointment help · they replied","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-187d01dcd298","es":"Total por escrito","en":"Total in writing","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+-  {"id":"APP-CITA-ESTADO.e2-19d4ae7a6205","es":"Te lo devolvió tu banco","en":"Returned by your bank","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
++  {"id":"APP-CITA-ESTADO.e2-19d4ae7a6205","es":"Te lo devolvió tu banco","en":"Returned by your bank","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-19f9c2009692","es":"DONDE ESTÁ TU CARRO","en":"WHERE YOUR CAR IS","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-1a2f5a31f70e","es":"Listo: tu cita sigue como estaba","en":"Done: your booking stays as it was","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-1ad442223312","es":"La devolución no salió","en":"The refund did not go through","max_len":29,"locked":true,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+@@ -9852,7 +9852,7 @@
+   {"id":"APP-CITA-ESTADO.e2-35b70bcfac0f","es":"El precio final te lo mandan para que lo apruebes; se le resta tu depósito.","en":"They send you the final price to approve; your deposit is taken off it.","max_len":120,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-361350d255a4","es":"Aparte, a la agencia. Lo pagas tú.","en":"Separately, to the agency. You pay it.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-3759ad8c58e5","es":"Sí fui","en":"I was there","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+-  {"id":"APP-CITA-ESTADO.e2-3a39844e7c1f","es":"Por la disputa","en":"Through the dispute","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
++  {"id":"APP-CITA-ESTADO.e2-3a39844e7c1f","es":"Por la disputa","en":"Through the dispute","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-3af44381b434","es":"No habías pagado nada en la app","en":"You had not paid anything in the app","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-3c9c421adb19","es":"Ver tu presupuesto","en":"See your estimate request","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-3d5e3c6530ae","es":"No contrataste","en":"You did not hire","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/n/[id]/resena/Escribir.tsx"]},
+@@ -9970,6 +9970,7 @@
+   {"id":"APP-CITA-ESTADO.e2-9d6af716b5e3","es":"Retención soltada","en":"Hold released","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/Estado.tsx","app/admin/CierrePedido.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-9d8d2747eecd","es":"Efectivo o tarjeta.","en":"Cash or card.","max_len":40,"locked":false,"n":3,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/n/[id]/cita/Booking.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-a22b47389679","es":"mañana","en":"tomorrow","max_len":40,"locked":false,"n":7,"donde":["app/(app)/cita/[num]/Estado.tsx","app/(app)/n/[id]/visita/CambiarHora.tsx","app/(app)/n/[id]/visita/VisitaGarantia.tsx","app/(app)/renta/[num]/RentaEstado.tsx","app/(app)/reserva/[num]/Estado.tsx","lib/panel-reglas.ts"]},
++  {"id":"APP-CITA-ESTADO.e2-a2b73921811e","es":" · ya no se descuenta del total","en":" · no longer comes off the total","max_len":50,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-a3233e03eab6","es":"ESTIMADO LISTO · TU OK","en":"ESTIMATE READY · YOUR OK","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-a33b5bbc4d52","es":" · no se cobró nada","en":" · nothing was charged","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+   {"id":"APP-CITA-ESTADO.e2-a4cea5b9b81f","es":"La visita que la reponía se quitó con el cambio de tu plan.","en":"The visit that made it up was removed when your plan changed.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/Estado.tsx"]},
+@@ -10087,6 +10088,7 @@
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-1fd7cfa3b5a7","es":"PRECIO COMPLETO #","en":"FULL PRICE #","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-207c06ec2719","es":"Elige tu tarjeta","en":"Choose your card","max_len":40,"locked":false,"n":4,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx","app/(app)/n/[id]/plan/Plan.tsx","app/(app)/n/[id]/rentar/Rentar.tsx","app/(app)/privado/[num]/EstadoEvp.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-227aea81e660","es":"Le pagas al negocio, en persona, al terminar: en efectivo o tarjeta.","en":"You pay the business, in person, when done: cash or card.","max_len":110,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
++  {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-22a2b7b8cac7","es":"TE LO DEVOLVIÓ TU BANCO","en":"RETURNED BY YOUR BANK","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-2584f71be003","es":"Trabajos aprobados","en":"Work approved","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-26f4f8054d94","es":"¿Seguro que no quieres ningún trabajo?","en":"Sure you want no work done?","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-28217a94ea33","es":"Seguridad o la falla que traes.","en":"Safety or the problem you came in with.","max_len":60,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+@@ -10159,6 +10161,7 @@
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-d8293ac6ffab","es":"Precio completo","en":"Full price","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-da375ec0045d","es":"Se retiene solo lo que apruebas. Al final se cobra lo final y se libera el resto.","en":"Only what you approve is held. At the end the final amount is charged and the rest released.","max_len":140,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-ddb7efcd4bb4","es":" arreglo","en":" repair","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
++  {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-e3c905d7f5d9","es":"No hay nada más que pagar.","en":"There is nothing else to pay.","max_len":50,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-e3ffa442dbab","es":"Aprobado: empiezan con eso","en":"Approved: they start on it","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-e6f85a06a3f3","es":"La visita se descuenta","en":"Visit credited","max_len":40,"locked":false,"n":2,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+   {"id":"APP-CITA-ESTIMADO-CLIENTE.e2-e74fa1e054f4","es":"Retenido: ","en":"Held: ","max_len":40,"locked":false,"n":1,"donde":["app/(app)/cita/[num]/EstimadoCliente.tsx"]},
+@@ -19174,6 +19177,7 @@
+   {"id":"NEG-PANEL-CITAS.e2-f672fc53c301","es":"Aceptaste y la cita quedó cancelada","en":"You accepted and the booking was cancelled","max_len":70,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-f7d23dab567b","es":"To’Latino lo resolvió","en":"To’Latino resolved it","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/panel/Pedidos.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-f8d11fcb77ff","es":"FOTO DEL LUGAR · EL CLIENTE LA VE","en":"PHOTO OF THE PLACE · THE CUSTOMER SEES IT","max_len":70,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
++  {"id":"NEG-PANEL-CITAS.e2-fad918b6e263","es":" (el depósito lo devolvió el banco)","en":" (the bank returned the deposit)","max_len":60,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-fb23caa3a08d","es":"Vale","en":"Valid","max_len":40,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-fcaada2fc24e","es":"Ciérralo con «No se pudo entregar», aquí abajo, y después vuelve a responder.","en":"Close it with “Could not deliver”, just below, and then reply here.","max_len":120,"locked":false,"n":1,"donde":["app/panel/Citas.tsx"]},
+   {"id":"NEG-PANEL-CITAS.e2-fda6e7b0ee04","es":"A DÓNDE LO LLEVA","en":"TOW TO","max_len":40,"locked":false,"n":2,"donde":["app/panel/Citas.tsx","app/panel/Solicitudes.tsx"]},
+@@ -20033,6 +20037,7 @@
+   {"id":"NEG-PANEL-ESTIMADO.e2-28813ef439f7","es":"MANO DE OBRA","en":"LABOR","max_len":40,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
+   {"id":"NEG-PANEL-ESTIMADO.e2-2ae50a27937d","es":"¿QUÉ TAN URGENTE?","en":"HOW URGENT?","max_len":40,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
+   {"id":"NEG-PANEL-ESTIMADO.e2-36a0e136d5e9","es":"VOLVIÓ A SU TARJETA","en":"WENT BACK TO THEIR CARD","max_len":40,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
++  {"id":"NEG-PANEL-ESTIMADO.e2-36b1f97b7781","es":"DEPÓSITO QUE DEVOLVIÓ EL BANCO","en":"DEPOSIT THE BANK RETURNED","max_len":50,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
+   {"id":"NEG-PANEL-ESTIMADO.e2-39e7988f7ad0","es":"Mandar al cliente","en":"Send to the client","max_len":40,"locked":false,"n":3,"donde":["app/panel/Estimado.tsx","app/panel/EventoPrivado.tsx","app/panel/MercadoPanel.tsx"]},
+   {"id":"NEG-PANEL-ESTIMADO.e2-42caf095f098","es":"PRECIO DE LA PIEZA · DÓLARES","en":"PART PRICE · DOLLARS","max_len":50,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
+   {"id":"NEG-PANEL-ESTIMADO.e2-4c3d1d3f7382","es":"PRECIO DEL MATERIAL · DÓLARES","en":"MATERIAL PRICE · DOLLARS","max_len":50,"locked":false,"n":1,"donde":["app/panel/Estimado.tsx"]},
+diff --git a/apps/web/lib/estimados.ts b/apps/web/lib/estimados.ts
+index f2d1155e2..c90f521c7 100644
+--- a/apps/web/lib/estimados.ts
++++ b/apps/web/lib/estimados.ts
+@@ -88,6 +88,7 @@ export type PagoCita = { kind: string; seq: number; st: string; retenido: number
+ export type DineroCita = {
+   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
+   base: number; credito: number; aprobado: number; final: number; dep: number;
++  banco: number;             // 24 dic (S-133) · del depósito, lo que su banco ya le devolvió por una disputa antes de terminar: ya no cuenta en «dep» (cita_banco, 1373)
+   // credito y final salen de lo final; sobre lo aprobado, apTotal (antes de rebajas de «lo final») y apCredito
+   apTotal: number; apCredito: number;
+   objetivo: number;          // lo aprobado que falta pagar (apTotal − depósito − lo anotado en persona)
+@@ -143,7 +144,9 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo:
+   const final = Math.max(piso, r.base - credito + finLineas);
+   // 22 dic (S4) · La rebaja acordada en la Ayuda se resta después del piso, como en cita_total_final (0584): si el depósito ya la pasa, la diferencia se devuelve al cerrar.
+   const rebaja = Number((await c.query<{ n: number }>(`select coalesce(sum(agreed_cents), 0)::int as n from help_requests where operation_id = $1::bigint and agreed_state in ('agreed', 'applied')`, [o.id])).rows[0]?.n ?? 0), neto = Math.max(0, final - rebaja);
+-  const dep = P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0);
++  // S-133 · Lo que el banco ya le devolvió no está pagado: la misma cuenta que cita_deposito (1373). Lo retenido no sube: la diferencia se paga en persona.
++  const banco = Number((await c.query<{ n: number | null }>(`select cita_banco($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
++  const dep = Math.max(0, P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0) - banco);
+   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
+   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);
+   const cobrado = vivos.filter((p) => ["captured", "partially_refunded", "refunded"].includes(p.st)).reduce((n, p) => n + p.amount, 0);
+@@ -168,7 +171,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo:
+             (select ${PERDIDO} from operations o where o.id = $1::bigint) as perdido`, [o.id])).rows[0]! : null;
+   const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : !espera /* AUT-33 · con el estimado sin contestar no se sabe si sobra */ && oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
+   const recibo = cerrada ? (await c.query<FilaRecibo>(RECIBOS_SQL, [[o.numero]])).rows[0]?.r ?? null : null;
+-  return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre,
++  return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, banco, objetivo, retenido, cobrado, liberado, local, cierre,
+     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${MARCA[p.brand ?? ""] ?? p.brand ?? ""} ·· ${p.l4}` : null })) } };
+ }
+ 
+@@ -524,8 +527,8 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" |
+   const enCasa = !!(await c.query(`select 1 from operations where id = $1::bigint and (details->>'rubro' = 'hogar' or details->>'dom' = 'true')`, [opId])).rowCount;
+   for (const p of P) { const t = Math.min(resto, p.held); resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
+   await aplicarRebaja(c, opId); // 22 dic (S4) · lo acordado en la Ayuda queda aplicado aquí, una vez: d.final ya viene rebajado
+-  // La sobra la anotó la base al cerrar (0587); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
+-  const sobra = Number((await c.query<{ n: number | null }>(`select surplus_cents as n from operations where id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
++  // La sobra la anotó la base al cerrar (0587), sin lo que ya devolvió el banco (devolverSobra); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
++  const sobra = Number((await c.query<{ n: number | null }>(`select greatest(0, o.surplus_cents - ${PERDIDO}) as n from operations o where o.id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
+   if (!st.estimado && !st.extras.length && !sobra) return;
+   const tarj = d.cierre.tarjeta - resto, enP = Math.max(0, d.final - d.dep - tarj);
+   await ev(c, opId, "settled", actor, actorId, sobra > 0
+diff --git a/docs/ayuda/tu-cita.md b/docs/ayuda/tu-cita.md
+index 896c55cab..a5e855c50 100644
+--- a/docs/ayuda/tu-cita.md
++++ b/docs/ayuda/tu-cita.md
+@@ -48,6 +48,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
+ | Te devuelven parte del depósito antes de terminar | Esa parte se paga en persona. Ejemplo: total de $186, depósito de $50 y $20 devueltos: en persona pagas $156. Tú y el negocio leen el mismo número: «En la app se cobraron $50 y volvieron $20 a la tarjeta. En persona: $156 de un total de $186.» |
+ | Te devuelven algo después de terminar | No cambia lo que se paga en persona. Con el mismo ejemplo, siguen siendo $136, y tu cita dice cuánto volvió. |
+ | La visita cuesta $0 | «Gratis» es la que el negocio marcó así: no lleva depósito. Si dice «Sin cargo de visita» y pide depósito, dice cuánto es, y vuelve entero si no apruebas nada. |
++| Tu banco te devuelve el depósito por una disputa antes de terminar | Ya no se descuenta del total, y la cita se lo dice a los dos. Ejemplo: $186 de total y $50 de depósito que te devolvió el banco. Si ya habías aprobado, a tu tarjeta se le cobran los $136 que aprobaste y $50 se pagan en persona; si apruebas después, la hoja ya enseña los $186. Con la disputa abierta, o si la gana el negocio, el depósito cuenta igual que siempre. Una cita terminada no cambia. |
+ | El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
+ | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
+ | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
+@@ -155,6 +156,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
+ | Part of the deposit is refunded before the work is finished | That part is paid in person. Example: $186 total, $50 deposit and $20 refunded: you pay $156 in person. You and the business read the same number: “$50 was charged in the app and $20 went back to the card. In person: $156 of a $186 total.” |
+ | Something is refunded after the work is finished | It does not change what is paid in person. In the same example it is still $136, and your booking says how much went back. |
+ | The visit costs $0 | “Free” is one the business marked that way: it has no deposit. If it says “No visit charge” and asks for a deposit, it says how much, and it is fully refunded if you approve nothing. |
++| Your bank returns the deposit over a dispute before the work is finished | It is no longer deducted from the total, and the booking tells both sides. Example: $186 total and a $50 deposit your bank returned. If you had already approved, your card is charged the $136 you approved and $50 is paid in person; if you approve afterwards, the sheet already shows $186. While the dispute is open, or if the business wins it, the deposit counts as always. A finished booking does not change. |
+ | The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
+ | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
+ | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
+diff --git a/guardianes/fragmentos/cuenta-de-la-cita.mjs b/guardianes/fragmentos/cuenta-de-la-cita.mjs
+index f28558d4c..e2c7170f0 100644
+--- a/guardianes/fragmentos/cuenta-de-la-cita.mjs
++++ b/guardianes/fragmentos/cuenta-de-la-cita.mjs
+@@ -17,6 +17,6 @@ export function cuentaDeLaCita({ falla, sinComent }) {
+   if ((sinComent(PC).match(/money\(x\.cuenta\?\.persona \?\? x\.total\)/g) ?? []).length !== 2) falla(NOMBRE, PC, 0, "«Cobras en el local» no dice el número del servidor en los dos idiomas");
+   for (const a of [ES, EC, PC]) if (/(?:total|siNoTot|fin|final)\s*-\s*(?:[cx]\.)?(?:dep|cobro|devuelto|deposito)\b/.test(sinComent(a))) falla(NOMBRE, a, 0, "la pantalla resta el depósito por su cuenta: el número sale de lib/cita-cuenta.ts");
+   pide(TX, "Math.max(0, total - (q?.abono ?? 0))", "con otro total, lo que falta no quita lo que ya se cobró en la app");
+-  if (!/if \(!q \|\| !q\.devuelto \|\| !q\.persona\) return "";/.test(sinComent(TX))) falla(NOMBRE, TX, 0, "la explicación sale siempre que algo volvió y queda algo por pagar");
++  if (!/if \(!q \|\| !\(q\.devuelto \|\| q\.banco\) \|\| !q\.persona\) return "";/.test(sinComent(TX))) falla(NOMBRE, TX, 0, "la explicación sale siempre que algo volvió y queda algo por pagar");
+   for (const a of [ES, EC, PC]) pide(a, "cuentaTxt(es, ", "la pantalla no explica lo cobrado, lo devuelto y lo que queda con la frase común");
+ }
+diff --git a/guardianes/fragmentos/deposito-que-devolvio-el-banco.mjs b/guardianes/fragmentos/deposito-que-devolvio-el-banco.mjs
+new file mode 100644
+index 000000000..916f9b5d8
+--- /dev/null
++++ b/guardianes/fragmentos/deposito-que-devolvio-el-banco.mjs
+@@ -0,0 +1,33 @@
++// 24 dic · Seguridad · S-133 · Lo que el banco ya le devolvió a la persona de su depósito no cuenta como pagado en una cita que no terminó, y es una sola cuenta en la base y en la app.
++//   (1) La última cita_deposito resta cita_banco; la última cita_banco mira las disputas con la cita abierta y, terminada, lo anotado al terminar (depBanco), que pone la base.
++//   (2) lib/estimados.ts resta lo mismo y no promete devolver lo que ya devolvió el banco; lo que se cobra a la tarjeta no pasa de lo retenido. (3) El cliente y el negocio lo leen.
++// Al revés: pruebas/alreves/alrevesDepositoDelBanco.cjs. De verdad: pruebas/e2e/deposito-del-banco.cjs.
++import { readdirSync, readFileSync } from "node:fs";
++export const NOMBRE = "depositoDelBanco";
++const M = "packages/db/migrations/", L = "apps/web/lib/", P = "apps/web/app/";
++export function depositoDelBanco({ falla, sinComent }) {
++  const pide = (a, x, m) => { if (!sinComent(a).includes(x)) falla(NOMBRE, a, 0, m); };
++  const F = readdirSync(M).filter((f) => /^\d+_.*\.sql$/.test(f)).sort((a, b) => parseInt(a) - parseInt(b));
++  const ultima = (n) => { for (const f of [...F].reverse()) { const t = readFileSync(M + f, "utf8").replace(/--.*$/gm, ""), i = t.lastIndexOf(`create or replace function ${n}(`); if (i >= 0) return [M + f, t.slice(i, t.indexOf("$$;", i)).replace(/\s+/g, " ")]; } return [M, ""]; };
++  const [fd, dep] = ultima("cita_deposito"), [fb, ban] = ultima("cita_banco"), [ft, tr] = ultima("operations_dep_banco");
++  if (!dep.includes("- coalesce(cita_banco(p_op), 0))::integer")) falla(NOMBRE, fd, 0, "cita_deposito cuenta como pagado lo que el banco ya devolvió");
++  if (!/o\.status in \('pending', 'change_proposed', 'confirmed'\) then coalesce\(\(select sum\(least\(cobro_al_banco\(p\.id\), greatest\(0, p\.amount_cents - p\.refunded_cents\)\)\) from payments p where p\.operation_id = o\.id and p\.kind = 'deposit'/.test(ban)) falla(NOMBRE, fb, 0, "cita_banco no mira las disputas perdidas de una cita abierta");
++  if (!ban.includes("when o.status = 'done' then coalesce((o.details->>'depBanco')::int, 0) else 0 end")) falla(NOMBRE, fb, 0, "una cita terminada no se queda con lo anotado al terminar");
++  if (!/v := cita_banco\(new\.id\);.*jsonb_build_object\('depBanco', v\)/.test(tr)) falla(NOMBRE, ft, 0, "al terminar no se anota lo que devolvió el banco");
++  const disp = F.map((f) => readFileSync(M + f, "utf8").replace(/--.*$/gm, "")).join("\n"), i = disp.lastIndexOf("create or replace trigger operations_dep_banco ");
++  if (!disp.slice(i, i + 400).replace(/\s+/g, " ").includes("create or replace trigger operations_dep_banco before update of status on operations for each row when (new.kind = 'appointment' and new.status = 'done' and old.status is distinct from 'done') execute function operations_dep_banco();")) falla(NOMBRE, ft, 0, "el disparador del cierre no está en toda cita que termina");
++  pide(L + "estimados.ts", "select cita_banco($1::bigint) as n", "la app no pregunta a la base lo que devolvió el banco");
++  pide(L + "estimados.ts", "n + p.amount - p.refunded, 0) - banco);", "la hoja y lo que se cobra cuentan como pagado lo que el banco ya devolvió");
++  pide(L + "estimados.ts", "greatest(0, o.surplus_cents - ${PERDIDO})", "el historial promete devolver lo que ya devolvió el banco");
++  pide(L + "cuenta-cita.ts", "Math.min(x.vivo,", "al cerrar se le cobra a la tarjeta más de lo que aprobó");
++  pide(L + "cita-cuenta-db.ts", "coalesce(cita_banco(o.id), 0) as banco", "la cuenta de la cita no dice lo que devolvió el banco");
++  pide(L + "cita-cuenta-db.ts", "x.dep_cobrado - x.deposito - x.banco as despues", "lo que devolvió el banco esconde una devolución de después de terminar");
++  pide(L + "cita-cuenta.ts", "if (q.banco) return `", "ni el cliente ni el negocio leen por qué el depósito ya no se descuenta");
++  pide(P + "(app)/cita/[num]/EstimadoCliente.tsx", "{bancoL && !cuentaTxt(es, q) && <div", "la hoja del estimado no explica por qué el total va sin descuento");
++  if (/disable trigger (?:operations_dep_banco|all|user)|drop trigger (?:if exists )?operations_dep_banco/i.test(disp.slice(i))) falla(NOMBRE, ft, 0, "una migración apaga el disparador del cierre");
++  pide(P + "(app)/cita/[num]/Estado.tsx", "? 0 : q?.deposito ?? c.dep;", "la cita del cliente dice que se resta un depósito que ya le devolvió el banco");
++  pide(P + "panel/Citas.tsx", "!porQue && !x.cuenta?.banco && (x", "el panel dice que está pagado el depósito que devolvió el banco");
++  pide(L + "admin-tx.ts", "0)::int else 0 end)::int as \"sobra\"", "el Super Admin deja de decir lo que ya había vuelto de la sobra");
++  pide(L + "admin-tx.ts", "greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select sum(cobro_al_banco(p5.id))", "el Super Admin enseña como sobrante por volver lo que ya devolvió el banco");
++  pide(P + "panel/Estimado.tsx", "...(d.banco ? [{ k: E2(", "el negocio no ve en el estimado que el banco devolvió el depósito");
++}
+diff --git a/packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql b/packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql
+new file mode 100644
+index 000000000..46e738a4e
+--- /dev/null
++++ b/packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql
+@@ -0,0 +1,44 @@
++-- 1373 · Seguridad · S-133 (24 dic) · Lo que el banco ya le devolvió a la persona de su depósito no se descuenta de una cita que no terminó.
++--   · cita_banco(cita): del depósito cobrado, lo que el banco devolvió por una disputa perdida o aceptada (cobro_al_banco, 0617). Abierta, hasta ahora; terminada, lo que quedó anotado al
++--     terminar (details.depBanco). De cada cobro, nunca más de lo que le queda sin devolver. Con la disputa abierta o ganada, 0. Lee payments y disputes como su dueño y devuelve solo ese número; quien la llama ya comprobó que la cita es suya.
++--   · cita_deposito: igual que en la 0582, menos eso. La usan cita_total_final (el piso de lo que no es Auto ni Hogar), cita_en_persona, cita_por_pagar y la app (lib/estimados.ts).
++--   · operations_dep_banco: al terminar una cita (también con «No llegó»), la base anota details.depBanco, la cierre la versión de la app que la cierre. Lo que el banco decida después no cambia lo que se pagó.
++--   · Una cita ya terminada no se toca: no lleva depBanco y su cuenta sigue igual.
++--
++-- compatible: la app anterior no lee nada nuevo; mientras corre, en una cita abierta con la disputa perdida su pantalla puede enseñar todavía el depósito, y al cerrar vale la cuenta de la base.
++--   No recalcula ninguna fila. Repetible.
++-- Vuelta atrás: volver a crear cita_deposito como en la 0582 y quitar el disparador; cita_banco puede quedarse.
++begin;
++set local lock_timeout = '5s';
++set local statement_timeout = '1min';
++
++create or replace function cita_banco(p_op bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
++  select (case when o.status in ('pending', 'change_proposed', 'confirmed') then coalesce((select sum(least(cobro_al_banco(p.id), greatest(0, p.amount_cents - p.refunded_cents))) from payments p
++                  where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)
++               when o.status = 'done' then coalesce((o.details->>'depBanco')::int, 0) else 0 end)::integer
++    from operations o where o.id = p_op and o.kind = 'appointment'
++$$;
++
++create or replace function cita_deposito(p_op bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
++  select greatest(0, coalesce(sum(p.amount_cents - case when o.done_at is null then p.refunded_cents
++             else coalesce((o.details->>'depDev')::int, (select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'done' and r.done_at < o.done_at), 0) end), 0)
++             - coalesce(cita_banco(p_op), 0))::integer
++    from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')
++   where o.id = p_op and o.kind = 'appointment'
++$$;
++
++create or replace function operations_dep_banco() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
++declare v integer;
++begin
++  v := cita_banco(new.id); -- la fila guardada sigue abierta: es lo devuelto hasta ahora
++  if v > 0 then new.details := coalesce(new.details, '{}'::jsonb) || jsonb_build_object('depBanco', v); end if;
++  return new;
++end $$;
++create or replace trigger operations_dep_banco before update of status on operations for each row
++  when (new.kind = 'appointment' and new.status = 'done' and old.status is distinct from 'done')
++  execute function operations_dep_banco();
++
++revoke execute on function cita_banco(bigint), cita_deposito(bigint), operations_dep_banco() from public;
++grant execute on function cita_banco(bigint), cita_deposito(bigint) to tolatino_app;
++select tolatino_privilegios();
++commit;
+diff --git a/pruebas/alreves/alrevesCuentaDeLaCita.cjs b/pruebas/alreves/alrevesCuentaDeLaCita.cjs
+index 1364d2231..719f4c5b9 100644
+--- a/pruebas/alreves/alrevesCuentaDeLaCita.cjs
++++ b/pruebas/alreves/alrevesCuentaDeLaCita.cjs
+@@ -17,7 +17,7 @@ const casos = [
+   [PC, 'faltaCon(x.cuenta, fin);', 'fin - dep;', 'pregunta por otro monto'],
+   [PC, '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}', '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}', 'en los dos idiomas'],
+   [TX, 'Math.max(0, total - (q?.abono ?? 0))', 'Math.max(0, total)', 'con otro total'],
+-  [TX, '!q || !q.devuelto || !q.persona', '!q || !q.despues || !q.persona', 'siempre que algo volvió'],
++  [TX, '!q || !(q.devuelto || q.banco) || !q.persona', '!q || !q.despues || !q.persona', 'siempre que algo volvió'],
+   [TX, 'export const faltaCon', '// con otro total\nexport const faltaCon', null],
+ ];
+ let bien = 0;
+diff --git a/pruebas/alreves/alrevesDepositoDelBanco.cjs b/pruebas/alreves/alrevesDepositoDelBanco.cjs
+new file mode 100644
+index 000000000..52ee5158e
+--- /dev/null
++++ b/pruebas/alreves/alrevesDepositoDelBanco.cjs
+@@ -0,0 +1,42 @@
++// Prueba al revés de depositoDelBanco (Seguridad · S-133; guardianes/fragmentos/deposito-que-devolvio-el-banco.mjs): un defecto por regla; el guardián tiene que fallar con SU mensaje.
++// Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/deposito-del-banco.cjs.
++const ENT = require('../lib/entorno.cjs');
++const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
++const R = ENT.RAIZ, G = 'depositoDelBanco', M = 'packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql', E = 'apps/web/lib/estimados.ts', DB = 'apps/web/lib/cita-cuenta-db.ts';
++const casos = [
++  [M, '- coalesce(cita_banco(p_op), 0))::integer', ')::integer', 'cita_deposito cuenta como pagado'],
++  [M, 'select sum(least(cobro_al_banco(p.id),', 'select sum(0 * p.id)', 'no mira las disputas perdidas'],
++  [M, "coalesce((o.details->>'depBanco')::int, 0) else 0 end", "0 else 0 end", 'no se queda con lo anotado'],
++  [M, "jsonb_build_object('depBanco', v)", "jsonb_build_object('depOtro', v)", 'al terminar no se anota'],
++  [M, "new.status = 'done' and old.status", "new.status = 'done' and new.details->>'rubro' = 'auto' and old.status", 'el disparador del cierre no está'],
++  [E, 'select cita_banco($1::bigint) as n', 'select 0 * $1::bigint as n', 'no pregunta a la base'],
++  [E, 'n + p.amount - p.refunded, 0) - banco);', 'n + p.amount - p.refunded, 0));', 'cuentan como pagado lo que el banco'],
++  [E, 'greatest(0, o.surplus_cents - ${PERDIDO})', 'greatest(0, o.surplus_cents)', 'promete devolver'],
++  ['apps/web/lib/cuenta-cita.ts', 'Math.min(x.vivo,', 'Math.max(0,', 'más de lo que aprobó'],
++  [DB, 'coalesce(cita_banco(o.id), 0) as banco', '0 as banco', 'no dice lo que devolvió el banco'],
++  [DB, 'x.dep_cobrado - x.deposito - x.banco as despues', 'x.dep_cobrado - x.deposito as despues', 'esconde una devolución'],
++  ['apps/web/lib/cita-cuenta.ts', 'if (q.banco) return `', 'if (q.despues) return `', 'por qué el depósito ya no se descuenta'],
++  ['apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', '{bancoL && !cuentaTxt(es, q) && <div', '{!bancoL && <div', 'por qué el total va sin descuento'],
++  ['apps/web/app/panel/Estimado.tsx', '...(d.banco ? [{ k: E2(', '...(d.dep ? [{ k: E2(', 'el negocio no ve en el estimado'],
++  [M, "p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)", "p.status in ('captured', 'partially_refunded', 'refunded')), 0)", 'no mira las disputas perdidas'],
++  [M, 'select tolatino_privilegios();', 'drop trigger operations_dep_banco on operations;', 'apaga el disparador'],
++  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '? 0 : q?.deposito ?? c.dep;', '? 0 : c.dep;', 'se resta un depósito'],
++  ['apps/web/app/panel/Citas.tsx', '!porQue && !x.cuenta?.banco && (x', '!porQue && (x', 'está pagado el depósito'],
++  [M, 'sum(least(cobro_al_banco(p.id), greatest(0, p.amount_cents - p.refunded_cents)))', 'sum(cobro_al_banco(p.id))', 'no mira las disputas perdidas'],
++  ['apps/web/lib/admin-tx.ts', 'greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select sum(cobro_al_banco(p5.id))', 'greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select 0 * sum(cobro_al_banco(p5.id))', 'sobrante por volver'],
++  ['apps/web/lib/admin-tx.ts', '0)::int else 0 end)::int as "sobra"', '0)::int * 0 else 0 end)::int as "sobra"', 'lo que ya había vuelto'],
++  [M, '-- Vuelta atrás:', '-- Para volver atrás:', null],
++];
++let bien = 0;
++for (const [f, a, b, msg] of casos) {
++  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'), n = orig.split(a).length - 1;
++  if (n !== 1) { console.log(`  ✗ el lugar a cambiar aparece ${n} veces en ${f}: ${a.slice(0, 60)}`); continue; }
++  fs.writeFileSync(ruta, orig.replace(a, () => b));
++  let l = [];
++  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); } catch (e) { l = String(e.stderr).split('\n').filter((x) => x.includes(`[${G}]`)); } finally { fs.writeFileSync(ruta, orig); }
++  const suya = msg === null ? l.length === 0 : l.some((x) => x.includes(msg)); if (suya) bien++;
++  console.log(`  ${suya ? '✓' : '✗'} ${msg ?? 'control: no cae'}${suya ? '' : ` → ${l[0] ? 'otro mensaje: ' + l[0].trim().slice(0, 200) : 'el guardián no falló'}`}`);
++}
++const limpio = require('../lib/alreves-fin.cjs')(R);
++console.log(`${bien}/${casos.length} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
++process.exit(bien === casos.length && limpio ? 0 : 1);
+diff --git a/pruebas/e2e/deposito-del-banco.cjs b/pruebas/e2e/deposito-del-banco.cjs
+new file mode 100644
+index 000000000..60ad2515a
+--- /dev/null
++++ b/pruebas/e2e/deposito-del-banco.cjs
+@@ -0,0 +1,106 @@
++// 24 dic · Seguridad · S-133 · El depósito que el banco le devolvió a la persona ya no cuenta como pagado en una cita que no terminó. Con el servidor y las pantallas reales, en Auto y Hogar:
++//   A · aprobó y después se perdió la disputa: la tarjeta paga solo lo que aprobó y la diferencia se pide en persona.   B · se perdió antes de aprobar: la hoja enseña el total sin descuento y eso se retiene.
++//   Abierta o ganada, igual que siempre; en parte, solo esa parte; con una devolución además; la que se pierde después de terminar y la que ya estaba terminada no cambian; Belleza hace la misma cuenta.
++// Uso: node pruebas/e2e/deposito-del-banco.cjs (base y app arriba). Capturas (teléfono y computadora) en CAP_DIR.
++const { chromium } = require('playwright'); const fs = require('fs');
++const X = require('../lib/citas-negocio-base.cjs'); const { tarjeta } = require('../lib/negocio-nuevo.cjs');
++const { sql, bien, accion, idDe, deOp, B, ENT } = X;
++const OUT = (process.env.CAP_DIR || ENT.rec('capturas')) + '/'; fs.mkdirSync(OUT, { recursive: true });
++let n = 0, fallas = 0; const ok = (x, m) => { n++; if (!x) fallas++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
++const es = (a, b, m) => ok(String(a) === String(b), `${m} (${a}${String(a) === String(b) ? '' : `, y no ${b}`})`);
++const limpio = (t) => t.replace(/\s+/g, ' ').trim();
++const base = (num, f) => sql(`select coalesce(${f}(id)::text, 'nada') from operations where number = '${num}'`);
++const disputa = (num, st, monto = 5000) => sql(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated, closed_at)
++  select 'dp_ddb_' || p.id, p.id, o.id, o.business_id, o.city_id, ${monto}, 'general', '${st}', true, ${/lost|won|accepted/.test(st) ? 'now()' : 'null'} from operations o join payments p on p.operation_id = o.id and p.kind = 'deposit' where o.number = '${num}'`);
++const pasa = (num, st) => sql(`update disputes set status = '${st}', closed_at = now() where operation_id = ${deOp(num)}`);
++const L = (cents) => ({ urg: 'soon', t: 'Trabajo DB', why: 'Lo pide la revisión.', piezas: [{ n: 'Pieza', cents }], horas: 0, foto: null }); // más 6 % de la pieza
++const linea = (num) => sql(`select l.id from estimate_lines l join estimates e on e.id = l.estimate_id where l.operation_id = ${deOp(num)} and e.status <> 'superseded' order by l.id desc limit 1`);
++const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount_cents || '|' || held_cents, ',' order by id), 'nada') from payments where kind = 'estimate' and operation_id = ${deOp(num)}`);
++
++(async () => {
++  const br = await chromium.launch(), errores = [];
++  try {
++    const Ana = await X.persona(br, 'Ana'), Dora = await X.persona(br, 'Dora'), pm = tarjeta(Ana.tel);
++    for (const w of [Ana, Dora]) { w.p.on('pageerror', (e) => errores.push(e.message)); w.pc = await (await br.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 })).newPage(); await X.entrar(w.pc, w.tel); }
++    const N = { auto: X.negocio('NEG-AUTO', 'dbauto', Dora), hogar: X.negocio('NEG-HOGAR', 'dbhogar', Dora), '': X.negocio('NEG-BELL', 'dbbelleza', Dora) };
++    for (const z of Object.values(N)) sql(`insert into delivery_settings (business_id, pay_card) values ('${z.id}', true) on conflict (business_id) do update set pay_card = true`);
++    const S = { auto: X.servicio(N.auto.id, 'cotiza', 0), hogar: X.servicio(N.hogar.id, 'hora', 0), '': X.servicio(N[''].id, null, 18600) }, K = { auto: 'cotiza', hogar: 'hora' };
++    const PASO = idDe('citaResponder', 'acciones-citas'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones');
++    await Ana.p.goto(B + '/'); await Dora.p.goto(B + `/panel/${N.auto.id}/hoy`);
++    const nueva = (k) => X.cita(N[k].id, Ana, k, -60, { total: k ? 0 : 18600, dep: 5000, svc: S[k], paso: k ? 'in' : 'live', det: k ? { k: K[k] } : {} });
++    const manda = async (k, c, cents = 17547) => bien(await accion(Dora.p, MANDAR, [N[k].id, c, [L(cents)]]), 'mandar'); // $175.47 + 6 % = $186
++    const aprueba = async (c) => bien(await accion(Ana.p, DECIDIR, [c, [linea(c)], pm]), 'aprobar');
++    const paso = async (k, c, ...P) => { for (const p of P) bien(await accion(Dora.p, PASO, [N[k].id, c, p, null, null]), p); };
++    const lee = async (w, k, c, nom) => {
++      const url = B + (w === Ana ? `/cita/${c}` : `/panel/${N[k].id}/hoy?det=cita:${c}`); let t = '';
++      for (const [p, q] of [[w.p, 'telefono'], [w.pc, 'computadora']]) {
++        await p.goto(url); await p.getByText('Servicio CN').filter({ visible: true }).first().waitFor({ timeout: 20000 }); await p.waitForTimeout(1200);
++        if (p === w.p) t = limpio(await p.locator('body').innerText());
++        if (nom) { await p.getByText(/banco (ya te )?devolvió/i).filter({ visible: true }).first().evaluate((x) => x.scrollIntoView({ block: 'center' })).catch(() => undefined); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}banco-${nom}-${w === Ana ? 'cliente' : 'panel'}-${q}.png` }); }
++      }
++      return t;
++    };
++    const FRASE = 'El banco devolvió $50 del depósito a la tarjeta por una disputa: ya no se descuentan del total.';
++
++    for (const k of ['auto', 'hogar']) {
++      console.log(`${k} · A · Aprobó y después el banco le devolvió el depósito`);
++      const a = nueva(k); await manda(k, a); await aprueba(a); es(trabajo(a), 'held|13600|13600', 'al aprobar se retienen $136: el depósito cuenta');
++      disputa(a, 'needs_response'); es(base(a, 'cita_deposito'), 5000, 'con la disputa abierta, el depósito cuenta');
++      { const w = nueva(k); disputa(w, 'won'); es(base(w, 'cita_deposito'), 5000, 'ganada, también'); } pasa(a, 'lost'); es(base(a, 'cita_deposito'), 0, 'perdida, ya no');
++      await paso(k, a, 'listo');
++      const ca = await lee(Ana, k, a, `aprobado-antes-${k}`), na = await lee(Dora, k, a, `aprobado-antes-${k}`);
++      ok(ca.includes(FRASE) && na.includes(FRASE), `los dos leen por qué antes de cobrar${ca.includes(FRASE) ? '' : ' · CLIENTE ' + ca.slice(0, 1800)}${na.includes(FRASE) ? '' : ' · PANEL ' + na.slice(0, 1800)}`);
++      ok(ca.includes('En persona: $50 de un total de $186.') && na.includes('En persona: $50 de un total de $186.') && /se cobran \$136/.test(na), 'los dos leen $50 en persona, y el cierre dice $136 a la tarjeta');
++      await paso(k, a, 'entregado'); es(trabajo(a), 'captured|13600|13600', 'a la tarjeta solo lo que aprobó'); es(base(a, 'cita_en_persona'), 5000, 'y $50 quedan por pagar en persona');
++      ok(!/vuelven|goes back/.test(sql(`select string_agg(note::text, ' ') from operation_events where kind = 'settled' and operation_id = ${deOp(a)}`)), 'el historial no promete devolver nada');
++      ok((await lee(Ana, k, a)).includes(FRASE), 'cerrada, el cliente lo sigue leyendo');
++
++      console.log(`${k} · B · El banco le devolvió el depósito antes de aprobar`);
++      const b = nueva(k); disputa(b, 'accepted'); await manda(k, b);
++      const cb = await lee(Ana, k, b, `aprueba-despues-${k}`), nb = await lee(Dora, k, b, `aprueba-despues-${k}`);
++      ok(/\$50 del depósito/.test(cb) && !/−\$50\b/.test(cb), `la hoja no descuenta el depósito y dice por qué${/\$50 del depósito/.test(cb) ? '' : ' · ' + cb.slice(0, 2200)}`); ok(/devolvió el banco|banco devolvió/i.test(nb), `el negocio lo lee${/banco/i.test(nb) ? '' : ' · ' + nb.slice(0, 1800)}`);
++      await aprueba(b); es(trabajo(b), 'held|18600|18600', 'al aprobar se retiene el total entero, el de la hoja');
++      await paso(k, b, 'listo', 'entregado'); es(trabajo(b), 'captured|18600|18600', 'al cerrar se cobra eso'); es(base(b, 'cita_en_persona'), 0, 'y nada en persona');
++
++      console.log(`${k} · Lo demás`);
++      const c = nueva(k); disputa(c, 'lost', 2000); await manda(k, c); await aprueba(c); es(trabajo(c), 'held|15600|15600', 'devuelto en parte ($20): cuentan los $30 que quedan');
++      const d = nueva(k); sql(`update payments set refunded_cents = 2000, status = 'partially_refunded' where kind = 'deposit' and operation_id = ${deOp(d)}`); disputa(d, 'lost', 3000); es(base(d, 'cita_deposito'), 0, '$20 devueltos y $30 del banco: no queda nada');
++      const d2 = nueva(k); sql(`update payments set refunded_cents = amount_cents, status = 'refunded' where kind = 'deposit' and operation_id = ${deOp(d2)}`); disputa(d2, 'lost');
++      sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated) select id, user_id, business_id, city_id, 'deposit', 2, 'card', 'pi_sim_cn2_' || id, 2000, 2000, 0, 'captured', 'visa', '4242', now(), now(), true from operations where number = '${d2}'`);
++      es(base(d2, 'cita_deposito'), 2000, 'dos depósitos y uno perdido: el otro sigue contando');
++      const e = nueva(k); await manda(k, e); await aprueba(e); await paso(k, e, 'listo', 'entregado'); disputa(e, 'lost'); es(base(e, 'cita_deposito') + '|' + base(e, 'cita_en_persona'), '5000|0', 'perdida después de terminar: no se toca');
++      ok(!(await lee(Ana, k, e)).includes(FRASE), 'ni se dice que cambió el total');
++      const f = nueva(k); disputa(f, 'lost'); await manda(k, f); bien(await accion(Ana.p, DECIDIR, [f, [], pm]), 'no aprobar'); await paso(k, f, 'entregado');
++      es(sql(`select total_cents || '|' || coalesce(surplus_cents, 0) from operations where number = '${f}'`).split('|')[0] + '|' + base(f, 'cita_en_persona'), '0|0', 'no aprobó nada: no debe nada');
++      es(sql(`select count(*) from refunds r join payments p on p.id = r.payment_id where p.operation_id = ${deOp(f)}`), 0, 'y no se le devuelve otra vez lo que ya le devolvió el banco');
++    }
++    console.log('Auto · Un arreglo cerrado de $79 con depósito de $20 que el banco devolvió a medio trabajo');
++    const FJ = X.servicio(N.auto.id, 'fijo', 7900), t1 = X.cita(N.auto.id, Ana, 'auto', -60, { total: 7900, dep: 2000, svc: FJ, paso: 'work', det: { k: 'fijo' } }); disputa(t1, 'needs_response', 2000); pasa(t1, 'lost');
++    const p1 = await lee(Dora, 'auto', t1); ok(!/depósito de \$20 ya está pagado/.test(p1) && p1.includes('En persona: $79 de un total de $79.'), `el taller lee que cobra $79${p1.includes('$79 de un total') ? '' : ' · ' + p1.slice(0, 1500)}`);
++    await paso('auto', t1, 'listo', 'entregado'); es(base(t1, 'cita_en_persona'), 7900, 'y al cerrar faltan $79, no $59');
++    console.log('Auto · «Desde», con el arreglo de $169.60 aprobado después de perderse');
++    const DS = X.servicio(N.auto.id, 'desde', 14900), t2 = X.cita(N.auto.id, Ana, 'auto', -60, { total: 14900, dep: 2000, svc: DS, paso: 'in', det: { k: 'desde', desde: true } }); disputa(t2, 'needs_response', 2000); pasa(t2, 'lost');
++    bien(await accion(Dora.p, MANDAR, [N.auto.id, t2, [L(16000)]]), 'mandar'); await aprueba(t2); es(trabajo(t2), 'held|16960|16960', 'se retienen los $169.60'); await paso('auto', t2, 'listo', 'entregado'); es(trabajo(t2) + '|' + base(t2, 'cita_en_persona'), 'captured|16960|16960|0', 'y se cobran enteros');
++    console.log('Con la disputa todavía abierta al terminar');
++    const t3 = nueva('auto'); await manda('auto', t3); await aprueba(t3); disputa(t3, 'needs_response'); await paso('auto', t3, 'listo', 'entregado'); es(base(t3, 'cita_deposito') + '|' + base(t3, 'cita_en_persona'), '5000|0', 'el depósito cuenta, como hoy');
++    pasa(t3, 'lost'); es(base(t3, 'cita_deposito') + '|' + base(t3, 'cita_en_persona'), '5000|0', 'y si se pierde después, no cambia');
++    console.log('Super Admin · Transacciones: lo que sobró del depósito, antes y después de que el banco devuelva el resto');
++    const { cargarApp } = require('../lib/ts-servidor.cjs'), DB = cargarApp('apps/web/lib/db.ts'), TX = cargarApp('apps/web/lib/admin-tx.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': require('../lib/acceso-doble.cjs')(DB) });
++    const adm = async (num) => { const z = (await TX.listaTx({ id: Dora.id, cities: [], puede: () => true }, TX.leerFiltrosTx({ q: num }))).filas[0]; return z.sobra + '|' + z.volvio; };
++    for (const monto of [3000, 1000]) {
++      const y = nueva('hogar'); await manda('hogar', y, 2830); await aprueba(y); await paso('hogar', y, 'listo', 'entregado');
++      es(await adm(y), '2000|2000', 'final de $30 con $50 de depósito: sobraron $20 y volvieron'); disputa(y, 'lost', monto); es(await adm(y), '2000|2000', `el banco devuelve después $${monto / 100}: sigue diciendo los $20 que volvieron`);
++    }
++    const y2 = nueva('hogar'); disputa(y2, 'lost'); await manda('hogar', y2); bien(await accion(Ana.p, DECIDIR, [y2, [], pm]), 'no aprobar'); await paso('hogar', y2, 'entregado'); es(await adm(y2), '0|0', 'devuelto por el banco antes de terminar: no dice que sobró');
++    console.log('Belleza · la misma cuenta');
++    const g = nueva(''); disputa(g, 'lost'); const cg = await lee(Ana, '', g), ng = await lee(Dora, '', g);
++    ok(cg.includes(FRASE) && ng.includes(FRASE), 'los dos leen que el depósito ya no se descuenta'); await paso('', g, 'terminada'); es(base(g, 'cita_en_persona'), 18600, 'al cerrar se paga todo en persona');
++    const g2 = X.cita(N[''].id, Ana, '', -60, { total: 6000, dep: 5000, svc: S[''], paso: 'live', det: { desde: true } }); disputa(g2, 'lost'); bien(await accion(Dora.p, PASO, [N[''].id, g2, 'terminada', null, { final: 3000 }]), 'precio final'); es(base(g2, 'cita_en_persona'), 3000, 'y el precio final puede quedar por debajo de ese depósito');
++    console.log('Terminada antes de este cambio');
++    const h = nueva('auto'); await manda('auto', h); await aprueba(h); disputa(h, 'lost'); await paso('auto', h, 'listo', 'entregado');
++    sql(`update operations set details = details - 'depBanco' where number = '${h}'`); es(base(h, 'cita_deposito') + '|' + base(h, 'cita_en_persona'), '5000|0', 'sin la marca del cierre, su cuenta es la de siempre');
++    ok(!errores.length, 'sin errores en la pantalla ' + errores.join(' | '));
++  } catch (e) { fallas++; console.log('  ✗ ' + (e?.stack ?? e)); }
++  finally { X.limpiar(); await br.close(); }
++  console.log(`${n} comprobaciones, ${fallas} fallas`); process.exit(fallas ? 1 : 0);
++})();
+-- 
+2.43.0
+
