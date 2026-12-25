@@ -63,7 +63,7 @@ const verEnPanel = async (p, id, texto) => { await p.goto(B + `/panel/${id}/vend
 async function reservar(p, id, svc, { nota = null, dir = null, fotos = false, vin = null } = {}) {
   const bk = p.locator('[data-screen-label="APP-NEG-AUTO-BOOKING · móvil"], [data-screen-label^="APP-NEG-AUTO-BOOKING"]').first(), barra = p.locator('[data-screen-label="Booking · barra"]');
   await p.goto(B + `/n/${id}/visita?s=${svc}`, GO); await bk.getByText(/^TU VEHÍCULO/).first().waitFor({ timeout: 60000 }).catch(async (e) => { throw new Error('«Tu carro» no salió en ' + p.url() + ': ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 700)); });
-  if (nota) await bk.getByLabel('Qué le pasa').fill(nota);
+  if (nota) await (await require('./hidratado.cjs').hidratado(bk.getByLabel('Qué le pasa'), 60000)).fill(nota); // escrito antes de que la página despierte, se borra (25 dic)
   if (vin) { await bk.getByLabel(/^VIN/).fill(vin).catch(() => {}); }
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.waitForTimeout(2500); }
   if (dir && await p.locator('[data-pieza="lugar-carro"]:visible').count()) { await p.locator(`[data-pieza="lugar-carro"]:visible [data-lugar="${dir}"]`).first().click(); await p.waitForTimeout(1500); }
@@ -92,7 +92,7 @@ const foto = () => { // una imagen propia (la de los recursos no existe en una b
 /* Pre-estimado con fotos (/preestimado): nota, fotos si se pide, enviar. Devuelve el número (Q-/P-…) al llegar a /pre/. */
 async function preEstimar(p, id, svc, { nota = 'Prueba de familia', fotos = true, seguro = false } = {}) {
   await p.goto(B + `/n/${id}/preestimado?s=${svc}`, GO); await p.getByText('Pre-estimado con fotos').first().waitFor({ timeout: 240000 });
-  const n = p.getByLabel('Qué le pasa'); if (await n.count()) await n.first().fill(nota);
+  const n = p.getByLabel('Qué le pasa'); if (await n.count()) await (await require('./hidratado.cjs').hidratado(n.first(), 60000)).fill(nota);
   if (seguro) await clic(p.getByRole('button', { name: 'Sí, va por seguro' }));
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.getByText(/1 \/ 6/).first().waitFor({ timeout: 60000 }).catch(() => {}); }
   await clic(p.getByRole('button', { name: 'Enviar para pre-estimado' })); await p.waitForURL(/\/pre\/[A-Z]-\d+/, { timeout: 120000 });
