@@ -16,6 +16,10 @@ const casos = [
   [S, 'punto, { ...de, techo })', 'punto, de)', 'sale sola a quien hoy pide más'],
   [S, '${SALIDA_EM}) as salida,', 'i.price_cents) as salida,', 'antes de aceptar'],
   [S, "::int, t.precio_visto_cents, i.price_cents) else i.price_cents end as precio", '::int, i.price_cents) else i.price_cents end as precio', '/pre enseña'],
+  [S, '`i.template_id is null and coalesce(', '`coalesce(', 'por ser el más barato'], // el fallo de origen (AUT-75): la recuperación de $75 salía como remolque
+  [S, ' and (item_subcategoria(i.id) is null or item_subcategoria(g.id) = item_subcategoria(i.id))', ' and false', 'por ser el más barato'],
+  [S, ' and ${GRUA_SIN_MARCAR} end', ' end', 'por ser el más barato'],
+  [L + 'oficios-publico.ts', ': s.tpl ? false : s.sub ?', ': s.sub ?', 'que no saldría'],
   [A + 'acciones.ts', ', visto: vistoEm(x.visto)', '', 'deja caer'],
   [A + 'EmergenciaAuto.tsx', 'visto: si ?? (o?.n ? { lo: o.lo, hi: o.hi } : null)', 'visto: null', 'el rango que enseñó'],
 ];
