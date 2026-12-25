@@ -2593,3 +2593,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Revisar cada cierto tiempo las copias aparte que no tengan su fila (24 dic).
 - [ ] **→ 9b** · Cuando S-97 esté en main: una sola lista de categorías con aviso neutro (hoy también la llevan resenas.ts, partes-cierre.ts y negocio-se-fue.ts) (24 dic).
 - [ ] **→ 9o** · Seguridad · S-84: probar el vaciado real de Cloudflare al quitar una foto y con un video pedido por partes (24 dic).
+- [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
+- [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).
