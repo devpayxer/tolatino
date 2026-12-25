@@ -1,6 +1,6 @@
 // 24 dic (AUT-37 y AUT-90, pantallas) · «No había nadie» y «No pude entrar» por la PANTALLA real (teléfono 393 y escritorio 1440, ES y EN), en Hogar y en Auto a domicilio:
 //   1. «No había nadie» pregunta antes, con el depósito; «Volver» no marca nada; confirmado, el depósito queda detenido y «Me equivoqué» devuelve la cita a «Llegué».
-//   2. «No pude entrar»: llamar, motivo, qué pasó y foto. El cliente ve el motivo, la foto y «No fue así». En Hogar el depósito vuelve al cliente (S-134); en Auto, detenido.
+//   2. «No pude entrar»: llamar, motivo, qué pasó y foto. El cliente ve el motivo, la foto y «No fue así».
 // Uso: PRUEBAS_URL=http://localhost:32xx PRUEBAS_DB_CONT=… node pruebas/e2e/no-pude-entrar-ui.cjs [carpeta de capturas]
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -60,15 +60,14 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     for (const k of ['hogar', 'auto']) {
       const n = cita(k, { det: { acceso: 'llave' } });
       await ir(telD, panel(N[k], n)); await hay(telD, /Ana avisó que no iba a estar y dejó cómo entrar/, `${k}: recuerda que avisó`); ok(!(await cuantos(telD, /^No había nadie$/)), `${k}: no sale «No había nadie»`);
-      await cuatro(Dora, panel(N[k], n), `panel-no-pude-${k}`, async (p, es, m) => { await boton(p, es ? /^No pude entrar$/ : /^I could not get in$/).click(); await hay(p, k === 'hogar' ? es ? /Ana avisó y dejó cómo entrar: su depósito de \$20 vuelve a su tarjeta/ : /Ana said so and left a way in: their \$20 deposit goes back to their card/ : es ? /el depósito de \$20 está en revisión/ : /the \$20 deposit is under review/, `${k} ${m}: el formulario dice lo del depósito`); return p.getByText(es ? /^¿POR QUÉ NO PUDISTE ENTRAR\?$/ : /^WHY COULD YOU NOT GET IN\?$/).first(); });
+      await cuatro(Dora, panel(N[k], n), `panel-no-pude-${k}`, async (p, es, m) => { await boton(p, es ? /^No pude entrar$/ : /^I could not get in$/).click(); await hay(p, es ? /el depósito de \$20 está en revisión/ : /the \$20 deposit is under review/, `${k} ${m}: el formulario dice lo del depósito`); return p.getByText(es ? /^¿POR QUÉ NO PUDISTE ENTRAR\?$/ : /^WHY COULD YOU NOT GET IN\?$/).first(); });
       await ir(telD, panel(N[k], n)); await boton(telD, /^No pude entrar$/).click(); await boton(telD, /^Llamar$/).click(); await boton(telD, /^Llamar otra vez$/).waitFor({ timeout: 20000 });
       await telD.getByText(/^El código no funcionó$/).last().click(); await telD.getByLabel(/QUÉ PASÓ/).fill('El código 4411 no abre la puerta de atrás');
       const [sube] = await Promise.all([telD.waitForEvent('filechooser', { timeout: 15000 }), telD.getByText(/Tomar o subir foto/).last().click()]); await sube.setFiles({ name: 'puerta.jpg', mimeType: 'image/jpeg', buffer: lugar }); await hay(telD, /^1\/1$/, `${k}: la foto subió`);
       await foto(telD, `panel-no-pude-lleno-${k}-telefono-es`, boton(telD, /^Marcar que no pude entrar$/)); await boton(telD, /^Marcar que no pude entrar$/).click();
       await boton(telD, /^Me equivoqué: sí pude entrar$/).waitFor({ timeout: 20000 }); ok(est(n) === 'done|noshow|' && pago(n) === 'captured|0' && op(n, `details #>> '{ausencia,motivo}'`) === 'codigo', `${k}: queda anotado y el depósito detenido`);
-      if (k === 'hogar') { await hay(telD, /El depósito de \$20 vuelve al cliente, conteste o no/, 'hogar: el panel dice que vuelve'); await cuatro(Dora, panel(N[k], n), 'panel-no-pude-despues-hogar', async (p, es, m) => { await hay(p, es ? /El depósito de \$20 vuelve al cliente, conteste o no/ : /The \$20 deposit goes back to the customer, whether they answer or not/, `hogar ${m}: el depósito vuelve`); }); }
       await cuatro(Ana, `/cita/${n}`, `cliente-no-entraron-${k}`, async (p, es, m) => {
-        await hay(p, es ? /^No pudieron entrar$/ : /^They could not get in$/, `${k} ${m}: qué pasó`); await hay(p, /4411/, `${k} ${m}: con lo que contó el negocio`); await hay(p, k === 'hogar' ? es ? /Tu depósito de \$20 vuelve a tu tarjeta/ : /Your \$20 deposit goes back to your card/ : es ? /Si no contestas, se queda con el negocio/ : /If you do not answer, the business keeps it/, `${k} ${m}: qué pasa con el depósito`); ok((await cuantos(p, es ? /^Ver la foto del lugar$/ : /^See the photo of the place$/)) === 1, `${k} ${m}: con la foto`);
+        await hay(p, es ? /^No pudieron entrar$/ : /^They could not get in$/, `${k} ${m}: qué pasó`); await hay(p, /4411/, `${k} ${m}: con lo que contó el negocio`); ok((await cuantos(p, es ? /^Ver la foto del lugar$/ : /^See the photo of the place$/)) === 1, `${k} ${m}: con la foto`);
         return boton(p, es ? /^No fue así$/ : /^That is not right$/);
       });
       if (k === 'hogar') { await ir(tel, `/cita/${n}`); await boton(tel, /^No fue así$/).click(); await tel.waitForURL(/\/ayuda/); await hay(tel, /No fue así/, 'la Ayuda abre con «No fue así»'); await foto(tel, 'cliente-no-fue-asi-telefono-es'); }

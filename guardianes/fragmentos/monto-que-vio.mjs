@@ -24,7 +24,7 @@ const PIEZA = new Set([
   "cobros.ts:retenerPedido", "estimados.ts:retenerFalta", "mercado.ts:retenerMas", "patrocinio.ts:cobrar", "cobro-fuera.ts:terminarCobro", "cobro-fuera.ts:reanotar",
   "repartidor-dinero.ts:retenerTramo", "repartidor-dinero.ts:cobrarAlRepartidor", "mandao-cliente.ts:cobrarYAbrir", "mandao-cliente.ts:seguir", "mandao-cliente.ts:trasLaDireccion", "mandao-cliente.ts:retenerOtraVez",
   // Repiten o completan un monto que la persona ya aceptó y quedó escrito (una retención que se renueva, el mes de un plan, el día de una renta, un tramo, los boletos apartados).
-  "mesa-garantia.ts:empezarCobro" /* C-11a · la garantía: el monto que leyó y aceptó al reservar (tarjetaParaGarantia lo compara) */, "renovar-retencion.ts:renovarRetencion", "boletos.ts:pagarBoletos", "planes.ts:unPlan", "planes.ts:cobrarPeriodo", "planes.ts:cobrarMes", "rentas.ts:terminarCobroRenta", "rentas.ts:rentaCliente", "rentas.ts:rentaNegocio",
+  "mesa-garantia.ts:empezarCobro" /* C-11a · la garantía: el monto que leyó y aceptó al reservar (tarjetaParaGarantia lo compara) */, "renovar-retencion.ts:renovarRetencion", "boletos.ts:pagarBoletos", "planes.ts:unPlan", "planes.ts:cobrarPeriodo", "rentas.ts:terminarCobroRenta", "rentas.ts:rentaCliente", "rentas.ts:rentaNegocio",
   // S-86 · Los días tarde: el monto queda fijo al pedirlo y es el que se aceptó (o el que decidió el equipo, nunca más); lo cuida diasTardeConRespuesta.
   "rentas.ts:fijarCierre",
   "mandao-barrido.ts:retenerVuelta", "mandao-cliente.ts:cobrarSemana", "mandao-cliente.ts:terminarCancelacion",

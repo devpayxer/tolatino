@@ -34,10 +34,9 @@ const casos = [
   [F1, PL, 'if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }', 'if (!y) return;', FP, 'falloPlan cuenta el «no» aunque el plan ya no espere ese mes (o el cliente cambió la tarjeta)'],
   [F1, PL, '    await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [ref]);\n', '', FP, 'falloPlan sin el plan bloqueado antes de la intención'],
   [F1, PL, 'ref: ["plan", y.num], unaVez: `plan_fallo:${id}` }]);', 'ref: ["plan", y.num] }]);', FP, 'el aviso del «no» sin la llave de la intención (quien lo retoma lo repite)'],
-  [F1, PL, 'unaVez: `plan_fallo:${id}` },\n', '},\n', FP, 'lo mismo en un plan con registro por mes (KG + JP)'],
   // 29 nov (revisión de Fable de 7e9b28f, 0251) · Como estaba en 7e9b28f: el aviso ANTES de decidir, con lo leído sin candado; o sin mandarlo después.
   [F1, PL, '  if (ref) await tx(async (c) => {', '  await (await import("./avisos")).avisar(String(ref), "plan_rechazo", {}, { unaVez: `plan_fallo:${id}` });\n  if (ref) await tx(async (c) => {', FP, 'el aviso del «no» antes de decidir (prometía un reintento que no se aplicaba)'],
-  [F1, PL, '  if (sinCobro) await avisarPerdonadas([sinCobro]);\n  await CF.avisarFallo(id);\n}', '  if (sinCobro) await avisarPerdonadas([sinCobro]);\n}', FP, 'lo aplicado sin mandar su aviso después'],
+  [F1, PL, '\n  });\n  await CF.avisarFallo(id);\n}', '\n  });\n}', FP, 'lo aplicado sin mandar su aviso después'],
   [F1, PL, 'const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);', 'const sigue = sigueReintento(String(y.next));', FP, 'el aviso dice otra cosa que lo que se aplicó'],
   [F1, PL, '  if (r.enCamino) return false;\n  await falloPlan(a.id);', '  if (r.enCamino) return false;\n  await db().query(`update plan_subscriptions set fail_count = fail_count + 1 where id = $1::bigint`, [a.ref]);', 'el fallo del cobro del mes se cuenta en otro lugar que falloPlan', 'como estaba: el fallo contado aparte, después de rechazar'],
   [F1, PL, 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar");\n      await falloPlan(a.id);', 'if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await falloPlan(a.id);', 'terminarCobroPlan: después de rechazar la intención', 'el que no se confirmó con su banco, solo si lo rechazó él'],

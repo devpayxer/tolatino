@@ -55,10 +55,10 @@ Es por el **mismo trabajo**. Si necesitas algo más, resérvalo en otra cita: es
 |---|---|
 | El negocio aceptó que vuelva sin cargo | «Reservar la visita sin cargo» en tu solicitud. |
 | Ya la reservaste | No se reserva otra; ves la que tienes. |
-| La visita era de tu plan del hogar | No la reservas tú: la app la pone una semana después y ves la fecha en tu solicitud. Ver `ayuda-con-la-cita.md`. |
 | Quieres agregar un servicio, una opción o un extra que tu cita no llevaba | No entra en la visita sin cargo. Resérvalo en otra cita y se paga aparte. |
 | Tu cita vino de una emergencia, o el negocio ya no vende ese servicio | Se reserva igual, con lo que tu cita tenía guardado. |
 | El negocio cerró, está en pausa o no tiene horas libres | Tu solicitud dice por qué no se puede reservar. Escríbele al negocio o toca **Pedir revisión a To'Latino**: lo revisamos en 48 h. Lo que decidamos cierra tu solicitud: la visita sin cargo ya no queda pendiente. |
+| La visita era de tu plan del hogar | Escríbele al negocio para acordar cuándo vuelve. |
 | El negocio propuso otra cosa o dijo que no | No hay visita sin cargo; puedes pedir que To'Latino lo revise. |
 
 **¿Me piden tarjeta?** No: va en $0. **¿Puedo cambiar de servicio?** No: es por el mismo trabajo.
@@ -115,10 +115,10 @@ It is for the **same work**. If you need something else, book it separately: tha
 |---|---|
 | The business accepted to come back at no charge | «Book the free visit» in your request. |
 | You already booked it | You cannot book another; you see the one you have. |
-| The visit was part of your home plan | You do not book it: the app sets it one week later and you see the date in your request. See `ayuda-con-la-cita.md`. |
 | You want to add a service, an option or an extra your booking did not have | It is not part of the free visit. Book it separately and it is paid on its own. |
 | Your booking came from an emergency, or the business no longer sells that service | You book it all the same, with what your booking had on file. |
 | The business closed, is paused or has no open times | Your request says why it cannot be booked. Message the business or tap **Ask To'Latino to review**: we review it within 48 h. What we decide closes your request: the free visit is no longer pending. |
+| The visit was part of your home plan | Message the business to agree when they come back. |
 | The business proposed something else or said no | There is no free visit; you can ask To'Latino to review it. |
 
 **Do they ask for a card?** No: it is $0. **Can I change the service?** No: it is for the same job.

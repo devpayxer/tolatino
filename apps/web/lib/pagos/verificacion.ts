@@ -27,7 +27,7 @@ import { qAcceso } from "@/lib/acceso-db";
 type Bi = { es: string; en: string };
 /* siguiente (28 nov, LAUNCH 9q): la otra verificación de la misma renta que quedó esperando al confirmar esta (el depósito confirmado y el banco pide también
    el cobro de la renta): la hoja sigue con ella. */
-export type ResVerificar = { ok: true; listo: boolean; siguiente?: string } | { ok: false; msg: Bi; fin?: true /* HGR-27 · esta verificación ya terminó: tocar otra vez no la cambia */ };
+export type ResVerificar = { ok: true; listo: boolean; siguiente?: string } | { ok: false; msg: Bi };
 
 /* Lo que el flujo devuelve a la pantalla cuando el banco pide verificar (solo si la verificación quedó a nombre de quien paga). */
 export function pideVerificar(ret: Retencion): { verificar: Verificar } | null {
@@ -94,10 +94,10 @@ export async function verificacionDe(userId: string, pi: string): Promise<(Verif
    completa); rechazado → fallo; todavía pide → «tu banco no lo confirmó». */
 export async function confirmarVerificacion(userId: string, pi: string): Promise<ResVerificar> {
   const a = /^pi_[A-Za-z0-9_.:-]{3,250}$/.test(pi) ? await fila(pi) : null;
-  if (!a || a.user_id !== userId) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };
-  if (!(await aunPuede(a, userId))) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };
+  if (!a || a.user_id !== userId) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." } };
+  if (!(await aunPuede(a, userId))) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." } };
   if (a.status === "verificada") return { ok: true, listo: true, ...(a.kind === "renta" ? await siguienteDe(pi) : {}) };
-  if (a.status !== "pendiente" || !a.viva) return { ok: false, msg: { es: "La verificación venció. Vuelve a intentarlo: no se cobró nada.", en: "The verification expired. Try again: nothing was charged." }, fin: true };
+  if (a.status !== "pendiente" || !a.viva) return { ok: false, msg: { es: "La verificación venció. Vuelve a intentarlo: no se cobró nada.", en: "The verification expired. Try again: nothing was charged." } };
   const s = await pasarela.intento(pi);
   if (!s) return { ok: false, msg: { es: "No pudimos ver la respuesta de tu banco. Prueba de nuevo en un momento.", en: "We could not see your bank's answer. Try again in a moment." } };
   if (s.estado === "requires_capture" || s.estado === "succeeded") {
@@ -117,14 +117,14 @@ export async function confirmarVerificacion(userId: string, pi: string): Promise
   if (f.rowCount && a.kind === "renta") await sigueRenta(pi);
   if (f.rowCount && a.kind === "plan") await siguePlan(pi);
   if (f.rowCount && a.kind === "patrocinio") await siguePat(pi);
-  return { ok: false, msg: { es: "Tu banco no confirmó el pago. Prueba con otra tarjeta: no se cobró nada.", en: "Your bank did not confirm the payment. Try another card: nothing was charged." }, fin: true };
+  return { ok: false, msg: { es: "Tu banco no confirmó el pago. Prueba con otra tarjeta: no se cobró nada.", en: "Your bank did not confirm the payment. Try another card: nothing was charged." } };
 }
 
 /* Sandbox: la persona contesta al «banco» del simulador en la hoja (Confirmar / No fui yo). Solo su propia verificación pendiente. */
 export async function simularBanco(userId: string, pi: string, aprobar: boolean): Promise<ResVerificar> {
   if (!pasarela.haySimulador()) return { ok: false, msg: { es: "Solo en el sandbox.", en: "Sandbox only." } };
   const a = /^pi_sim_/.test(pi) ? await fila(pi) : null;
-  if (!a || a.user_id !== userId || !(await aunPuede(a, userId)) || a.status !== "pendiente" || !a.viva) return { ok: false, msg: { es: "Esa verificación no existe o ya venció.", en: "That verification does not exist or expired." }, fin: true };
+  if (!a || a.user_id !== userId || !(await aunPuede(a, userId)) || a.status !== "pendiente" || !a.viva) return { ok: false, msg: { es: "Esa verificación no existe o ya venció.", en: "That verification does not exist or expired." } };
   await pasarela.simBanco(pi, aprobar);
   return confirmarVerificacion(userId, pi);
 }

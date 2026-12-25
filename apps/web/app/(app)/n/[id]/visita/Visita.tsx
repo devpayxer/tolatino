@@ -21,7 +21,7 @@ import { horasDeVisita, pedirVisita, zonaCarro } from "./acciones";
 import { PlazoAntes } from "../../../pago/PlazoAntes";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { conVisitaCot, CASA_COT_FUERA } from "@/lib/solicitudes-comun";
+import { conVisitaCot } from "@/lib/solicitudes-comun";
 import { TOPE_UNIDAD, TOTAL_MAX, cantidadInicial, cantidadPregunta, cantidadTexto, cobroMinimo, minimoUnidad, normalizarMedida, porMedida, paraDeposito, precioCitaL, precioL as tarifaL, puedeNoSaber, rangoCot, gratisSiL, sinContar, siNoDe, visitaCero, unidadDe, unidadNota, valeCita, type Cotizado, type Unidad } from "@/lib/oficios-texto";
 import { nombresElegidos } from "@/lib/opciones-svc";
 import type { AskServicio } from "@/lib/catalogo-sub";
@@ -48,7 +48,7 @@ const EJ: Partial<Record<Unidad, number>> = { pie2: 500, pie: 100, cuarto: 2, cu
 
 export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, pide = null, dom = false, dirs = [], trLugares = null }: {
   op: OficiosPublico; svcId: string; inicial: { opts: Record<string, number>; adds: number[]; w: string | null; z: number | null; n?: number | null }; es: boolean;
-  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean; visita?: number | null; cot?: Cotizado | null; veh?: string | null; casa?: string | null } | null;
+  pago: { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null; yo: boolean; pre?: { num: string; lo: number; hi: number; nota: string; mode: string; lugar?: boolean; visita?: number | null; cot?: Cotizado | null; veh?: string | null } | null;
   dom?: boolean; dirs?: DirGuardada[]; // Auto C1 · servicio a domicilio y las direcciones guardadas (sin punto) para «dónde está tu carro»
   trLugares?: { origen: string; destino: string; millas: number | null } | null; // C-2b · con un traslado (pre tr): los dos lugares de la solicitud, sin editar; no se manda lugar
   pide?: AskServicio | null; // B3 · lo que pide el perfil de la subcategoría del servicio (null = sin perfil: todo como siempre)
@@ -73,7 +73,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, pide = nu
   const P = auto ? pide : null, vehM = P ? P.ask.veh ?? "req" : "req";
   const vehU = auto && vehM === "no" ? null : v.veh;
   // AUT-16 · Con una cotización, la cita es del carro cotizado (el servidor usa siempre ese): aquí no se cambia.
-  const vehFijo = auto && !!vehU && pre?.veh === vehU.id, casaPre = auto ? null : pre?.casa ?? null, casaFija = !!casaPre && v.casa?.id === casaPre /* HGR-60 · lo mismo con la casa */, fijo = vehFijo || !!casaPre, FilaDato = (fijo ? "div" : "button") as "button";
+  const vehFijo = auto && !!vehU && pre?.veh === vehU.id, FilaDato = (vehFijo ? "div" : "button") as "button";
   // Cierre de Auto (CT) · Un servicio por goma, sensor o eje pide cuántas (4 en llantas y sensores, 1 en ejes; con garantía, 1 y sin selector). El servidor valida y cobra.
   // Hogar H-1a · Por medida (pie², cuartos, salidas) y por hora también se pide; con garantía, pre-estimado o presupuesto no: esa cantidad la pone el negocio.
   // S-107 · Con lo cotizado por el trabajo tampoco se pregunta cuántas llantas o ejes (sinContar).
@@ -149,7 +149,7 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, pide = nu
   const extraT = al.reduce((m, x) => m + x.p, 0), unitL = uni && cant > 0 ? dinero(Math.round((total - extraT) / cant)) : "";
   const necesitaTarjeta = dep > 0;
   const listo = ok0 && hSel != null && (!inq || landlord) && (!necesitaTarjeta || !!tarjeta);
-  const falta = !okVeh ? (!dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : casaPre ? E2("Pide otra cotización", "Request a new quote") : E2("Agrega tu casa", "Add your home")) : cp?.t ?? "") : !okMide ? (midT && midN > tope ? E2(`Hasta ${tope.toLocaleString("en-US")}: para más, pide un presupuesto`, `Up to ${tope.toLocaleString("en-US")}: for more, request a quote`) : E2("Dinos cuánto mide", "Tell us the size")) : muyGrande ? E2("Para ese tamaño, pide un presupuesto", "For that size, request a quote") : !okTam ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : !okLugar ? faltaLugar() : !okFoto ? E2("Agrega al menos una foto", "Add at least one photo") : hSel == null ? (hora ? E2("Elige día y hora", "Choose day and time") : E2("Elige la franja", "Choose the window"))
+  const falta = !okVeh ? (!dato ? (auto ? E2("Agrega tu vehículo", "Add your vehicle") : E2("Agrega tu casa", "Add your home")) : cp?.t ?? "") : !okMide ? (midT && midN > tope ? E2(`Hasta ${tope.toLocaleString("en-US")}: para más, pide un presupuesto`, `Up to ${tope.toLocaleString("en-US")}: for more, request a quote`) : E2("Dinos cuánto mide", "Tell us the size")) : muyGrande ? E2("Para ese tamaño, pide un presupuesto", "For that size, request a quote") : !okTam ? E2("Elige el tamaño de tu vehículo", "Choose your vehicle size") : !okLugar ? faltaLugar() : !okFoto ? E2("Agrega al menos una foto", "Add at least one photo") : hSel == null ? (hora ? E2("Elige día y hora", "Choose day and time") : E2("Elige la franja", "Choose the window"))
     : inq && !landlord ? E2("Confirma el permiso de tu landlord", "Confirm your landlord’s permission") : necesitaTarjeta && !tarjeta ? E2("Elige la tarjeta para el depósito", "Choose the card for the deposit") : "";
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && necesitaTarjeta && !tarjeta && ok0 && hSel != null && (!inq || landlord);
@@ -204,17 +204,16 @@ export function Visita({ op, svcId, inicial, es, pago, yo, pre = null, pide = nu
       {pre && <div data-screen-label="Booking · con tu pre-estimado" className="flex items-start gap-2.5 rounded-[14px] bg-signal/[.14] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="dollar" size={16} color="var(--tl-open-text)" /></span>
         <span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-open-text">{pre.mode === "tr" ? E2(`Con tu traslado ${pre.num}: ${rangoPre}. Recoger y entregar ya van en la cita.`, `With your transport ${pre.num}: ${rangoPre}. Pickup and drop-off go with the booking.`) : pre.mode === "pq" ? E2(`Con tu presupuesto ${pre.num}: ${rangoPre}. Tus fotos ya van en la cita.`, `With your quote ${pre.num}: ${rangoPre}. Your photos go with the booking.`)
           : E2(`Con tu pre-estimado ${pre.num}: ${rangoPre}. Tus fotos ya van en la cita.`, `With your pre-estimate ${pre.num}: ${rangoPre}. Your photos go with the booking.`)}</span></div>}
-      {vehM !== "no" && <FilaDato {...(fijo ? {} : { type: "button" as const, onClick: () => v.setSheet(auto ? "veh" : "casa") })} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
+      {vehM !== "no" && <FilaDato {...(vehFijo ? {} : { type: "button" as const, onClick: () => v.setSheet(auto ? "veh" : "casa") })} className="flex w-full items-center gap-3 rounded-[15px] bg-paper px-3.5 py-[13px] text-left">
         <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name={auto ? "car" : "home"} size={20} color="var(--tl-white)" /></span>
         <span className="min-w-0 flex-1">
           <span className="block font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{auto ? (vehM === "opt" ? E2("TU VEHÍCULO · OPCIONAL", "YOUR VEHICLE · OPTIONAL") : E2("TU VEHÍCULO", "YOUR VEHICLE")) : E2("VA A TU CASA", "COMING TO YOUR HOME")}</span>
-          <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (vehU ? vehName(vehU, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : casaPre ? E2("Ya no está guardada", "No longer saved") : E2("Agrega tu casa", "Add your home")}</span>
+          <span className="mt-1 block text-[14.5px] font-bold leading-[1.3]">{auto ? (vehU ? vehName(vehU, es) : E2("Agrega tu vehículo", "Add your vehicle")) : v.casa ? v.casa.dir : E2("Agrega tu casa", "Add your home")}</span>
           {dato && <span className="mt-[3px] block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{auto && vehU ? vehMeta(vehU, es) : v.casa ? casaMeta(v.casa, es) : ""}</span>}
           {cp && <span className="mt-1.5 flex items-center gap-[5px] text-[11.5px] font-bold" style={{ color: cp.ok ? ("warn" in cp && cp.warn ? "var(--tl-pro-ink)" : "var(--tl-open-text)") : "var(--tl-danger)" }}><Icon name={cp.ok && !("warn" in cp && cp.warn) ? "check" : "warning"} size={13} color="currentColor" />{cp.t}</span>}
         </span>
-        {!fijo && <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>}
+        {!vehFijo && <span className="flex-none text-[12.5px] font-bold text-action">{dato ? E2("Cambiar", "Change") : E2("Agregar", "Add")}</span>}
       </FilaDato>}
-      {casaPre && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{casaFija ? E2("El precio es de esta casa. Para otra, pide otra cotización.", "This price is for this home. For another one, request a new quote.") : E2(CASA_COT_FUERA.es, CASA_COT_FUERA.en)}</div>}
       {vehFijo && <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("El precio es de este carro. Para otro, pide otra cotización.", "This price is for this car. For another one, request a new quote.")}</div>}
       {auto && a.sz && !vehU && (
         <div role="group" aria-labelledby={tamId}><div id={tamId} className={K}>{E2("TAMAÑO DE TU CARRO · CAMBIA EL PRECIO", "YOUR CAR SIZE · CHANGES THE PRICE")}</div>

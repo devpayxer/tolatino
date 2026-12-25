@@ -21,10 +21,6 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
   const b = await chromium.launch(); const err = [];
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(m, '5705550122');
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
-  // HGR-51 · La ficha llama «visita» a la visita de hoy, nunca «pedido».
-  sql(`update operations set done_at = now() where number = '${CH}'`);
-  await m.goto(B + `/n/${H}?tab=rev`); await m.getByText('TU VISITA DE HOY').first().waitFor();
-  ok(!!(await vis(m.getByText(new RegExp(`Visita ${CH} · toca las estrellas`)))) && !(await vis(m.getByText(/Pedido #/))), 'una visita no se llama pedido');
   // ── Hogar: 2 ★ ──
   await m.goto(B + `/n/${H}/resena?pedido=${CH}&e=2`); await m.getByText('TU VISITA · DATO DE LA VISITA').first().waitFor();
   ok(!!(await vis(m.getByText(new RegExp(`^Visita ${CH}`)))) && !!(await vis(m.getByText('VERIFICADA').first())), 'sobre qué visita: la visita verificada');

@@ -68,12 +68,6 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   // El otro: no lo hace (por la base: su dueño de prueba no tiene panel en el sandbox)
   sql(`update request_targets t set status = 'no', reply = '{"nota":"No hacemos tubería completa."}'::jsonb, answered_at = now() from service_requests r where r.id = t.request_id and r.number = '${Q}' and t.business_id <> '${H}'`);
   await m.goto(B + `/pre/${Q}`); await m.getByText('YA RESPONDIERON TODOS').first().waitFor();
-  // HGR-24 · Un rango con centavos se lee igual en los dos lados.
-  { const D = `from service_requests r where r.id = t.request_id and r.number = '${Q}' and t.business_id = '${H}'`, antes = sql(`select t.reply::text from request_targets t join service_requests r on r.id = t.request_id where r.number = '${Q}' and t.business_id = '${H}'`);
-    sql(`update request_targets t set reply = t.reply || '{"lo":18550,"hi":24050}'::jsonb ${D}`);
-    await m.goto(B + `/pre/${Q}`); await m.getByText('$185.50–$240.50').first().waitFor({ state: 'attached' }); await h.goto(B + `/panel/${H}/hoy?det=sol:${Q}`); await ht.getByText(/Mandaste el rango/).first().waitFor();
-    const tp = (await ht.innerText()).replace(/\s+/g, ' '); ok(tp.includes('$185.50–$240.50') && !/\$186|\$241/.test(tp), 'con centavos: «$185.50–$240.50» en el cliente y en el panel');
-    sql(`update request_targets t set reply = '${antes.replace(/'/g, "''")}'::jsonb ${D}`); await m.goto(B + `/pre/${Q}`); await m.getByText('YA RESPONDIERON TODOS').first().waitFor(); }
   ok(!!(await vis(m.getByText(/NO HACE ESTE TRABAJO/))) && !!(await vis(m.getByText(/\$1,200–\$1,600 · Sin cargo de visita · 2–3 DÍAS/i))), 'compara: rango, visita, días · el otro no lo hace');
   await m.screenshot({ path: OUT + 'q3-pq-compara-m.png', fullPage: true });
   // Reserva la visita de Plomería Rodríguez

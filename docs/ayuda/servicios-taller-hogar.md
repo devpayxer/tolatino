@@ -24,7 +24,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
   - Hogar: hasta dónde van (10, 15, 20 o 30 millas) y si atienden emergencias 24 h.
   - Las reglas que no se apagan (estimado línea por línea, nada extra sin el OK del cliente, la visita o el diagnóstico se
     descuenta si el cliente aprueba el trabajo, impuesto solo en piezas o materiales). Cada toque se guarda y la página lo dice.
-- **Citas:** si confirmas tú o al instante, cuánto sueles tardar en contestar (solo informa al cliente; la solicitud vence con el «Plazo para contestar una cita»), el depósito (de 5 en 5), en qué formas de cobrar se
+- **Citas:** si confirmas tú o al instante, cuánto tardas en contestar, el depósito (de 5 en 5), en qué formas de cobrar se
   pide, un depósito más alto para trabajos grandes y desde qué precio, y hasta cuándo se cancela gratis (2, 4, 12 o 24 h,
   o 3 días).
 - **Los filtros de tu categoría** (sin cita, a domicilio, diagnóstico gratis, presupuesto gratis, por hora, emergencias
@@ -100,7 +100,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
   - Home: how far they go (10, 15, 20 or 30 miles) and whether they handle 24 h emergencies.
   - The rules that can't be turned off (line-by-line estimate, nothing extra without the customer's OK, the visit or diagnosis is deducted
     if the customer approves the work, tax only on parts or materials). Every tap is saved and the page says so.
-- **Appointments:** whether you confirm or it confirms instantly, how long you usually take to reply (information for the client only; the request expires under “Time to reply to a booking”), the deposit (in steps of $5), which ways of charging
+- **Appointments:** whether you confirm or it confirms instantly, how long you take to reply, the deposit (in steps of $5), which ways of charging
   it applies to, a higher deposit for big jobs and from what price, and until when it can be canceled for free (2, 4, 12 or 24 h, or 3 days).
 - **The filters for your category** (no appointment, at home, free diagnosis, free estimate, hourly, 24 h emergencies, deposit, warranty…) are
   calculated by themselves from what you enter; nobody marks them by hand. “Free diagnosis” is only the one that costs $0, not the one that is

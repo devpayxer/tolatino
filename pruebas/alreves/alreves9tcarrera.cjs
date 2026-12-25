@@ -44,7 +44,7 @@ const casos = [
   [U, CL, 'D.responderDisputa(q.subject_id, s.id, m, audita) : await D.aceptarDisputa(q.subject_id, audita)', 'D.responderDisputa(q.subject_id, s.id, m) : await D.aceptarDisputa(q.subject_id)'],
   [U, CL, '  if (!r.ok) return no(r.msg);\n  listo();', '  if (!r.ok) return no(r.msg);\n  await tx((c) => auditar(c, { actor: s.id, action: "disputa.aceptar", targetKind: "dispute", targetId: q.subject_id }));\n  listo();'],
   // Las funciones de lib dejan de escribirla en la transacción del cambio.
-  [U, CB, '  await alGuardar?.(c, { pago: p.id, centavos: n });\n  await mesDelCobro(', '  await mesDelCobro('],
+  [U, CB, '  await alGuardar?.(c, { pago: p.id, centavos: n });\n  if (lla) await cerrarLlave(', '  if (lla) await cerrarLlave('],
   [U, CB, ',\n      alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);', ');'],
   [U, CN, '    await alGuardar?.(c, { estado, diferencias: unicas.length, corrida: run });\n  });', '  });\n  if (alGuardar) await tx((c) => alGuardar(c, { estado, diferencias: unicas.length, corrida: null }));'],
   [U, SU, '    await adminEvento(c, negocio, "trial_extended", actor, { dias: n, motivo });\n    await alGuardar?.(c);\n', '    await adminEvento(c, negocio, "trial_extended", actor, { dias: n, motivo });\n'],

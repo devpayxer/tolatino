@@ -37,9 +37,6 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
-// Hogar y Autos tienen sus propias reglas de citas (citasOficioGuardar): las de Belleza (del negocio, de cada silla y el modelo) no se guardan encima.
-const OTRAS_REGLAS = no("Las reglas de tus citas se cambian en Lo que vendes › Citas.", "Change your booking rules in What you sell › Bookings.");
-
 /* Un «no» después de haber escrito: se lanza para que la transacción se deshaga entera (tx confirma lo que solo retorna). */
 class SinGuardar extends Error { constructor(readonly res: Res) { super("sin guardar"); } }
 
@@ -302,7 +299,6 @@ async function conDepositoVivo(c: PoolClient, negocio: string): Promise<boolean>
    precio que el cliente aceptó (operations.total_cents). */
 export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null, confirmado?: CambioPrecio[] | null, visto?: string): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
-    if (rubroDe(a.negocio.category_id) && model !== "emp") return OTRAS_REGLAS; // volver a «Empleados» sí: la salida de quien llegó de otra categoría con sillas
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
     const lr = model === "chair" && renta != null ? leerDinero(renta, { max: 5000 }) : null;
     if (lr && !lr.ok) return no(lr.msg.es, lr.msg.en);
@@ -329,7 +325,6 @@ export async function modeloGuardar(negocio: string, model: string, renta: numbe
 const CORTES_CITA = [0, 15, 30, 60];
 export async function citasGuardar(negocio: string, p: { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte?: number; exp?: number }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
-    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
     const dep = [0, 500, 1000, 2000, 5000].includes(Number(p?.dep)) ? Number(p.dep) : 0;
     const corte = CORTES_CITA.includes(Number(p?.corte)) ? Number(p.corte) : 0, exp = plazoCitaH(p?.exp);
@@ -373,7 +368,6 @@ export async function servicioConCita(negocio: string, itemId: string): Promise<
 /* Una silla: confirma al instante, cuánto tarda en contestar, depósito y si recibe citas («Sillas y agenda»). */
 export async function sillaGuardar(negocio: string, miembro: string, p: { auto: boolean; resp: number; dep: number; recibe: boolean }): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
-    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;
     if (!UUID.test(String(miembro))) return no("Esa silla no existe.", "That chair does not exist.");
     if (!cadaSilla((await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1 for share`, [a.negocio.id])).rows[0]?.m)) return no("Con empleados o a comisión mandan las reglas del negocio, en Citas.", "With employees or on commission, the business’s rules apply, in Bookings.");
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, dep = [0, 500, 1000, 1500, 2000].includes(Number(p?.dep)) ? Number(p.dep) : 0;

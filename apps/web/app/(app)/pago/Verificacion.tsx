@@ -26,13 +26,10 @@ import { usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.16em] text-ink/60";
 
 // onListo(siguiente) · 28 nov (LAUNCH 9q): la otra verificación de la misma renta que quedó esperando (el depósito confirmado y el banco pide también el cobro).
-export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boolean; v: VerificarT; modo: ModoTarjeta; pk: string | null; onListo: (siguiente?: string) => void; onCerrar: (terminada?: boolean) => void }) {
+export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boolean; v: VerificarT; modo: ModoTarjeta; pk: string | null; onListo: (siguiente?: string) => void; onCerrar: () => void }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState("");
-  // HGR-27 · Cómo quedó, cuando ya no hay nada que confirmar (el banco dijo que no, o venció): la hoja lo dice y solo ofrece volver.
-  const [fin, setFin] = useState(""), cerrar = () => onCerrar(!!fin);
-  const despues = async (r: { ok: true; listo: boolean; siguiente?: string } | { ok: false; msg: { es: string; en: string }; fin?: true }) => {
-    if (!r.ok && r.fin) { setFin(es ? r.msg.es : r.msg.en); return; }
+  const despues = async (r: { ok: true; listo: boolean; siguiente?: string } | { ok: false; msg: { es: string; en: string } }) => {
     if (!r.ok) { setError(es ? r.msg.es : r.msg.en); return; }
     if (!r.listo) { setError(E2("Tu banco todavía no lo confirma. Termina en la ventana de tu banco o prueba otra vez.", "Your bank has not confirmed it yet. Finish in your bank's window or try again.")); return; }
     onListo(r.siguiente);
@@ -45,12 +42,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
       if (!pk) { setError(E2("El pago seguro no está disponible ahora.", "Secure payment is not available right now.")); return; }
       const s = await cargarStripe(pk, es ? "es" : "en");
       const r = conTarjeta(v) && v.pm ? await s.confirmCardPayment(v.secreto, { payment_method: v.pm }) : await s.handleNextAction({ clientSecret: v.secreto });
-      if (r.error) {
-        // En sesión, un «no» del banco cierra el intento: lo dice el servidor, que lo mira en Stripe. Fuera de sesión se puede volver a confirmar.
-        const s2 = conTarjeta(v) ? null : await verificarPago(v.pi).catch(() => null);
-        if (s2 && (s2.ok ? s2.listo : s2.fin)) await despues(s2); else setError(r.error.message);
-        return;
-      }
+      if (r.error) { setError(r.error.message); return; }
       await despues(await verificarPago(v.pi));
     } catch {
       setError(E2("No se pudo abrir tu banco. Revisa tu conexión y prueba de nuevo.", "Could not open your bank. Check your connection and try again."));
@@ -65,15 +57,11 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
     <div className="flex flex-col gap-3.5" data-pantalla="PAGO-3DS">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <div className="font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.03em]">{fin ? E2("La verificación terminó", "The verification is over") : E2("Tu banco pide confirmar", "Your bank asks you to confirm")}</div>
+          <div className="font-display text-[19px] font-extrabold leading-[1.2] tracking-[-0.03em]">{E2("Tu banco pide confirmar", "Your bank asks you to confirm")}</div>
           <div className="mt-1 font-mono text-[10px] font-bold tracking-[0.12em] text-ink/60">{`3-D SECURE · ${money(v.monto)}`}</div>
         </div>
-        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid size-11 flex-none place-items-center rounded-[11px] bg-ink/5"><Icon name="close" size={15} /></button>
+        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onCerrar} className="grid size-11 flex-none place-items-center rounded-[11px] bg-ink/5"><Icon name="close" size={15} /></button>
       </div>
-      {fin ? <>
-        <div role="alert" data-pieza="verificacion-terminada" className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/70">{fin}</div>
-        <div className="flex"><Button variant="primary" block onClick={cerrar}>{E2("Volver", "Go back")}</Button></div>
-      </> : <>
       <div className="text-pretty text-[13.5px] font-medium leading-[1.55] text-ink/70">
         {v.que === "dia"
           ? E2(`Para quedarte la renta un día más se cobran ${money(v.monto)}, y tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To keep the rental one more day, ${money(v.monto)} is charged, and your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
@@ -104,18 +92,17 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
         : v.que === "patrocinio" ? E2("Si no lo confirmas a tiempo, no se cobra nada y el patrocinio no se renueva.", "If you do not confirm it in time, nothing is charged and the sponsorship does not renew.")
         : v.que ? E2("Si no lo confirmas a tiempo, no se cobra nada.", "If you do not confirm it in time, nothing is charged.")
         : E2("Si cierras sin confirmar, no se cobra nada: lo retenido se suelta solo.", "If you close without confirming, nothing is charged: the hold is released on its own.")}</div>
-      </>}
       <div className="text-center font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("PAGO SEGURO CON STRIPE · 3D SECURE", "SECURED BY STRIPE · 3D SECURE")}</div>
     </div>
   );
   return (
     <>
       <div data-screen-label="Verificación del banco" className="fixed inset-0 z-[96] lg:hidden">
-        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="absolute inset-0 bg-ink/50" />
+        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onCerrar} className="absolute inset-0 bg-ink/50" />
         <div role="dialog" aria-modal="true" aria-label={E2("Verificación del banco", "Bank verification")} className="absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-[26px] bg-paper px-5 pb-7 pt-3"><div className="mx-auto mb-4 h-1 w-[38px] rounded-full bg-ink/15" />{cuerpo}</div>
       </div>
       <div data-screen-label="Verificación del banco · desktop" className="fixed inset-0 z-[96] hidden lg:block">
-        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="absolute inset-0 bg-ink/45" />
+        <button type="button" aria-label={E2("Cerrar", "Close")} onClick={onCerrar} className="absolute inset-0 bg-ink/45" />
         <div role="dialog" aria-modal="true" aria-label={E2("Verificación del banco", "Bank verification")} className="absolute left-1/2 top-[10vh] max-h-[80vh] w-[560px] -translate-x-1/2 overflow-y-auto rounded-[22px] bg-paper p-6 shadow-[0_30px_60px_-20px_rgba(11,14,18,.5)]">{cuerpo}</div>
       </div>
     </>

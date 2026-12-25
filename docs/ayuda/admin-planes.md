@@ -43,14 +43,6 @@ transacciones) queda en el Historial.
 _English:_ **Revenue** tab: 8-week fees (net of refunds), 8-week Pro charges (with MRR) and fees by category over 90
 days, for your cities; CSV export is audited.
 
-## Por convertir
-Pestaña **Por convertir**, solo para quien ve cobros: los planes del Hogar vendidos antes del registro por mes, en tus ciudades. Es un informe: no
-cambia ni cobra nada. Dice cuántos son, cómo quedaría cada mes (pagado, por cobrar, sin cobro, a revisión) y cuántos irían a revisión, con el enlace a cada
-plan. El botón **Convertir** está apagado: la conversión cambia cómo se cobran planes ya vendidos y se enciende aparte.
-
-_English:_ **To convert** tab: a read-only report of Home plans sold before the monthly record, with how each month would end up and how many would go to
-review. **Convert** is off.
-
 ## Impuestos
 Pestaña **Impuestos**: el impuesto de cada ciudad y categoría — Taller (Auto) y Hogar sobre partes o materiales y sobre la mano de obra,
 Venta de autos sobre el precio (entra en el total en la puerta) y Comida sobre el consumo de un evento privado — la vigente y las

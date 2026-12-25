@@ -98,7 +98,7 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
   pide(D, d, "p.st === \"held\" || p.espera || p.duda), disp", "lo retenido o en camino deja la deuda abierta");
-  pide(D, d, 'if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); }', "el barrido manda un segundo aviso de lo que ya avisa su propio motor");
+  pide(D, d, 'if (!DE_SU_MOTOR.test(x.idem)) await decir(', "el barrido manda un segundo aviso de lo que ya avisa su propio motor");
   for (const x of ["disputas", "conciliacion"]) pide(`${L}${x}.ts`, sinComent(`${L}${x}.ts`), 'warning_closed: "won"', "una consulta que el banco cerró sin contracargo no es dinero devuelto");
   // En producción, un motor de la lista no cobra: la cuenta se quita al leer el negocio (la pantalla dice «se paga en el lugar») y la pasarela lo rechaza por la marca del cobro.
   const p = sinComent(P);

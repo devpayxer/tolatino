@@ -12,9 +12,6 @@ export function direccionDelCliente({ readFileSync, existsSync, falla, sinComent
   const L = "apps/web/lib/", LA = `${L}lugar-auto.ts`, CP = `${L}citas-panel.ts`, S = `${L}solicitudes.ts`, F = `${L}fiestas-reservas.ts`, V = `${L}viajes.ts`, VI = `${L}visitas-inm.ts`, AP = `${L}apartados.ts`,
     CF = `${L}citas-flujo.ts`, IX = "packages/db/migrations/0581_operations_entrada_idx.sql";
   for (const f of [LA, CP, S, F, V, VI, AP, CF, IX]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la dirección del cliente");
-  // (5) 25 dic · Lo que se manda al banco en una disputa: a domicilio o delicada, sin la conversación (nadie puede tapar con certeza una dirección escrita a mano), sin la dirección del negocio y sin el nombre de lo aprobado.
-  { const D = `${L}disputas.ts`, d = sinComent(D);
-    if (!d.includes("sinChat: o.dom || o.neutro,") || !d.includes('...(e.sinChat ? [] : [{ kind: "conversacion" as const,') || d.split('kind: "conversacion"').length !== 2 || !d.includes("o.dir && !e.sinChat ?") || !d.includes("neutro ? `${SIN_SERVICIO.en} / ${SIN_SERVICIO.es}` : x.n") || !d.includes(": L, staffId, o.neutro);")) falla(G, D, 0, "la evidencia de una cita a domicilio o delicada puede llevar al banco la dirección, cómo entrar o qué servicio era"); }
   const una = (t) => t.replace(/\s+/g, " ");
   const fn = (f, nombre) => { const t = sinComent(f), i = t.search(new RegExp(`\\n(?:export )?(?:async )?function ${nombre}\\(`)); if (i < 0) { falla(G, f, 0, `falta ${nombre}`); return ""; } const j = t.indexOf("\n}", i + 1); return una(t.slice(i, j < 0 ? undefined : j)); };
   const pide = (t, f, trozo, msg) => { if (!t.includes(trozo)) falla(G, f, 0, msg); };

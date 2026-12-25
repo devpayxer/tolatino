@@ -125,12 +125,7 @@ const foto = async (p, boton) => { const fc = p.waitForEvent('filechooser'); awa
   await clic(ht.getByRole('button', { name: 'Preguntarle' }));
   ok(await espera(() => det(C), 'confirmed|xtra') === 'confirmed|xtra', 'algo más preguntado');
   const xt = Number(sql(`select line_total_cents from estimate_lines l join operations o on o.id = l.operation_id where o.number = '${C}' and is_extra`));
-  await m.goto(B + `/cita/${C}`); await m.locator('[data-screen-label="Cita auto · algo más"]').filter({ visible: true }).first().waitFor();
-  // HGR-11 · Las líneas y el impuesto de la tarjeta suman el precio que pide aprobar.
-  { const t = (await m.locator('[data-screen-label="Cita auto · algo más"]').filter({ visible: true }).first().innerText()).replace(/\s+/g, ' '), usd = require('../lib/usd.cjs');
-    const [pz, mo, im] = sql(`select l.parts_cents || '|' || l.labor_cents || '|' || l.tax_cents from estimate_lines l join operations o on o.id = l.operation_id where o.number = '${C}' and is_extra`).split('|').map(Number);
-    ok(im > 0 && pz + mo + im === xt && t.includes(`Impuesto ${usd(im)}`) && t.includes(usd(xt)) && (!mo || t.includes(`= ${usd(mo)}`)), `«Algo más» enseña el impuesto: ${usd(pz)} + ${usd(mo)} + ${usd(im)} = ${usd(xt)}`); }
-  await clic(m.getByRole('button', { name: /Sí, hazlo/ }));
+  await m.goto(B + `/cita/${C}`); await clic(m.getByRole('button', { name: /Sí, hazlo/ }));
   ok(await espera(() => det(C), 'confirmed|work') === 'confirmed|work', 'cliente dijo que sí');
   ok(sql(`select p.kind || '|' || p.held_cents from payments p join operations o on o.id = p.operation_id where o.number = '${C}' and p.kind = 'extra'`) === `extra|${xt}`, `retenido aparte el extra (${xt})`);
   // Lo final: la válvula sale $15 más barata

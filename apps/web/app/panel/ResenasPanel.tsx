@@ -15,10 +15,7 @@ const cuando = (c: Ctx, d: number) => {
   const E2 = c.E2;
   return d <= 0 ? E2("hoy", "today") : d === 1 ? E2("ayer", "yesterday") : d < 7 ? E2(`hace ${d} días`, `${d} days ago`) : d < 30 ? E2(`hace ${Math.floor(d / 7)} sem.`, `${Math.floor(d / 7)} wk ago`) : E2(`hace ${Math.floor(d / 30)} meses`, `${Math.floor(d / 30)} mo ago`);
 };
-/* HGR-51 · Lo que hay detrás de una reseña, según el negocio: «visita» en Hogar, «pedido» en lo que vende para llevar o entregar y «cita» en el resto. */
-const COSA = (c: Ctx): "visita" | "pedido" | "cita" => (c.d.cat === "NEG-HOGAR" ? "visita" : ["NEG-FOOD", "NEG-TIENDA", "NEG-MERC"].includes(c.d.cat) ? "pedido" : "cita");
-const VISITA = (c: Ctx): Record<FilaPanel["src"], string> => ({ dl: "Delivery", pk: c.E2("Recoger", "Pickup"), rsv: c.E2("Reservó mesa", "Reserved a table"), cita: COSA(c) === "visita" ? c.E2("Con visita", "Had a visit") : c.E2("Con cita", "Booked"),
-  vis: COSA(c) === "visita" ? c.E2("Visitante · sin visita", "Visitor · no visit") : COSA(c) === "cita" ? c.E2("Visitante · sin cita", "Visitor · no appointment") : c.E2("Visitante · sin pedido", "Visitor · no order") });
+const VISITA = (c: Ctx): Record<FilaPanel["src"], string> => ({ dl: "Delivery", pk: c.E2("Recoger", "Pickup"), rsv: c.E2("Reservó mesa", "Reserved a table"), cita: c.E2("Con cita", "Booked"), vis: c.E2("Visitante · sin pedido", "Visitor · no order") });
 
 /* Fila de una reseña (lista y Hoy). */
 function fila(c: Ctx, x: FilaPanel, compact = false): Fila {
@@ -40,13 +37,13 @@ export function resenasBloques(c: Ctx): Sec {
     { k: E2("CALIFICACIÓN", "RATING"), v: `★ ${k.avg != null ? k.avg.toFixed(1) : "—"}`, s: `${k.n} ${k.n === 1 ? E2("reseña", "review") : E2("reseñas", "reviews")}` },
     { k: E2("SIN RESPONDER", "UNANSWERED"), v: pro ? String(k.norep) : "—", bg: pro && k.norep ? "var(--tl-ink)" : "var(--tl-white)", fg: pro && k.norep ? "var(--tl-white)" : "var(--tl-ink)", bd: pro && k.norep ? "none" : "1px solid rgba(11,14,18,.08)" },
     { k: E2("RECOMIENDAN", "RECOMMEND"), v: `${pos}%`, s: E2("4 o 5 estrellas", "4 or 5 stars") },
-    { k: E2("VERIFICADAS", "VERIFIED"), v: `${k.ver}/${k.n}`, s: COSA(c) === "visita" ? E2("por una visita", "from a visit") : COSA(c) === "cita" ? E2("por una cita", "from an appointment") : E2("por pedido o reserva", "from an order or reservation") },
+    { k: E2("VERIFICADAS", "VERIFIED"), v: `${k.ver}/${k.n}`, s: E2("por pedido o reserva", "from an order or reservation") },
   ] });
   const ir = (x: string) => c.nav(`/panel/${d.id}/pagina/resenas${x === "all" ? "" : `?f=${x}`}`);
   out.push({ type: "chips", items: ([["all", E2("Todas", "All")], ["norep", E2("Sin responder", "Unanswered")], ["5", "5 ★"], ["low", "≤ 2 ★"]] as [string, string][]).map(([x, l]) => ({ l, v: f === x ? "selected" : "filter", onClick: () => ir(x) })) });
   const cols2 = c.desk && c.w >= 1100 && !c.detCol ? "repeat(2,minmax(0,1fr))" : undefined;
   out.push(L.filas.length ? { type: "rows", cols: cols2, items: L.filas.map((x) => fila(c, x)) }
-    : { type: "empty", icon: "star", t: k.n ? E2("Nada con ese filtro", "Nothing with that filter") : E2("Aún no tienes reseñas", "No reviews yet"), s: k.n ? "" : COSA(c) === "visita" ? E2("Después de cada visita, el cliente puede contar cómo le fue.", "After each visit, the client can say how it went.") : COSA(c) === "cita" ? E2("Después de cada cita, el cliente puede contar cómo le fue.", "After each appointment, the client can say how it went.") : E2("Después de cada pedido, el cliente puede contar cómo le fue.", "After each order, the client can say how it went.") });
+    : { type: "empty", icon: "star", t: k.n ? E2("Nada con ese filtro", "Nothing with that filter") : E2("Aún no tienes reseñas", "No reviews yet"), s: k.n ? "" : E2("Después de cada pedido, el cliente puede contar cómo le fue.", "After each order, the client can say how it went.") });
   if (!pro) out.push({ type: "note", tone: "warn", t: E2("Con Free tus reseñas se ven, pero no las respondes.", "On Free your reviews show, but you cannot reply."), ...ctaPro(c, "Pro") });
   out.push({ type: "note", tone: "info", icon: "help", t: E2("Las reseñas no se borran ni se editan desde aquí. Si una viola las reglas, pídele revisión a To'Latino desde la reseña.", "Reviews cannot be deleted or edited here. If one breaks the rules, ask To'Latino to review it from the review.") });
   return { blocks: out, ed: null };
@@ -59,7 +56,7 @@ export function resenaDetalle(c: Ctx): Sec {
     { type: "head", eye: `${E2("RESEÑA · ", "REVIEW · ")}${cuando(c, x.d)}`.toUpperCase(), t: `${estrellas(x.stars)} · ${x.who}`, onBack: c.closeDet },
     { type: "thread", items: [{ t: x.text }, ...(x.reply ? [{ t: x.reply, mine: true }] : [])] },
     ...(x.reply && x.offer ? [{ type: "note", tone: "info", icon: "chat", t: E2("Tu respuesta es una propuesta para arreglarlo: el cliente la ve como «quiere arreglarlo».", "Your reply is an offer to make it right: the client sees it as “wants to make it right”.") } as Bloque] : []),
-    { type: "kv", items: [{ k: E2("VISITA", "VISIT"), v: VISITA(c)[x.src] }, { k: COSA(c) === "visita" ? E2("DATO DE LA VISITA · NO SE EDITA", "VISIT DATA · NOT EDITABLE") : COSA(c) === "cita" ? E2("DATO DE LA CITA · NO SE EDITA", "APPOINTMENT DATA · NOT EDITABLE") : E2("DATO DEL PEDIDO · NO SE EDITA", "ORDER DATA · NOT EDITABLE"), v: x.extra ? (es ? x.extra.es : x.extra.en) : "—" }] },
+    { type: "kv", items: [{ k: E2("VISITA", "VISIT"), v: VISITA(c)[x.src] }, { k: E2("DATO DEL PEDIDO · NO SE EDITA", "ORDER DATA · NOT EDITABLE"), v: x.extra ? (es ? x.extra.es : x.extra.en) : "—" }] },
   ];
   if (!d.pro) out.push(candadoPro(c, E2("Responde tus reseñas", "Reply to your reviews"), E2("La respuesta se ve tanto como la reseña. Solo con Pro.", "The reply shows as much as the review. Pro only.")));
   else if (!x.reply) {

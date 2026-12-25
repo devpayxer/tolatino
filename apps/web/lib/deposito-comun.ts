@@ -16,11 +16,3 @@ export async function fotosListas(c: { query: (sql: string, v: unknown[]) => Pro
 type NoRetuvo = { codigo: string; mensaje: { es: string; en: string }; sinSaber?: true };
 export const nadaSalio = (r: NoRetuvo): boolean => !r.sinSaber && !["sin_respuesta", "red", "otro_monto"].includes(r.codigo);
 export const alNoRetener = (r: NoRetuvo, mas: { es: string; en: string }): { es: string; en: string } => (nadaSalio(r) ? { es: `${r.mensaje.es} ${mas.es}`, en: `${r.mensaje.en} ${mas.en}` } : r.mensaje);
-
-/* 25 dic (Hogar) · El estado del negocio y el de la casa, guardados en la cita al nacer, en su transacción: el tope del estado al aprobar (deposito-tope.ts) mira estos, no los de hoy.
-   La llama todo motor que crea una cita de Hogar. Guardián topeAntesDeTerminar. */
-export async function anotarEstados(c: { query: (t: string, p?: unknown[]) => Promise<unknown> }, opId: string): Promise<void> {
-  await c.query(`update operations o set details = o.details || jsonb_build_object('estados', jsonb_build_object('neg', estado_negocio(o.business_id),
-      'casa', (select coalesce(a.state, estado_de_zip(a.zip)) from user_homes h join user_addresses a on a.id = h.address_id where h.id = uuid_o_nulo(o.details#>>'{casa,id}') and h.user_id = o.user_id)))
-    where o.id = $1::bigint and o.kind = 'appointment' and o.details->>'rubro' = 'hogar' and not o.details ? 'estados'`, [opId]);
-}

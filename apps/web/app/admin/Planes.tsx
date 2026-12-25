@@ -2,8 +2,6 @@
 /* ADM-PLAN · Planes y suscripciones (Super Admin.dc.html secPlan): MRR, en prueba, cobro fallido y Free al techo; Planes
    (Free y Pro), Suscripciones (filtros por estado; extender prueba, cortesía, quitar cortesía, reintentar cobro) y
    Comisiones (vigentes y programadas con 30 días) e Ingresos (comisiones y Pro de 8 semanas, por categoría, CSV). */
-import { bloquesConvertir } from "./PlanesConvertir";
-import type { InformeSeco } from "@/lib/plan-convertir";
 import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import type { AmbitoClase, ReglaImpuesto, SinTasaFuera } from "@/lib/admin-impuestos";
@@ -64,7 +62,7 @@ const DE_FABRICA = (E2: EF): Record<string, string> => Object.fromEntries(([
   ["Comida para la casa que vende una tienda, sin impuesto (REV-717). Por confirmar con el contador.", E2("Comida para la casa que vende una tienda, sin impuesto (REV-717). Por confirmar con el contador.", "Groceries sold by a store, untaxed (REV-717). To be confirmed with the accountant.")],
 ] as [string, string][]));
 
-export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = false, conc = null, mar = null, conv = null, tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; fuera?: SinTasaFuera[]; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; conv?: { d: InformeSeco | null; ver: "revision" | "todos" } | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
+export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = false, conc = null, mar = null, tab, est, editar, aprobar, exportar, dinero = false, porConfirmar = 0 }: { d: DatosPlanes; ing?: Ingresos | null; imp?: ReglaImpuesto[] | null; clases?: AmbitoClase[] | null; fuera?: SinTasaFuera[]; todas?: boolean; conc?: Conc; mar?: VistaMargenes | null; tab: TabPlan; est: string | null; editar: boolean; aprobar: boolean; exportar?: boolean; dinero?: boolean; porConfirmar?: number /* P-3 · mayoristas que esperan la confirmación */ }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2();
   const en = E2("", "x") === "x", loc = en ? "en-US" : "es-US", KD = KIND_DIF(E2), PD = PROB_DIF(E2), ED = EST_DIA(E2), AL = ALERTA(E2), CO = CONSULTA(E2), ES = EST(E2), KI = KIND(E2), DF = DE_FABRICA(E2), dicho = (t: string) => DF[t] ?? t;
   const [ambito, setAmbito] = useState<string | null>(null); // C-b1 · Impuestos: el estado o la ciudad que se mira
@@ -175,9 +173,8 @@ export function Planes({ d, ing, imp = null, clases = null, fuera = [], todas = 
       { k: E2("COBRO FALLIDO", "FAILED CHARGE"), v: String(k.fallidos), s: E2("3 intentos en 7 días", "3 attempts in 7 days"), onClick: () => ir("subs", "past_due") },
       { k: E2("FREE AL TECHO", "FREE AT CAP"), v: String(k.techo), s: E2(`${d.cfg.tope} en línea este mes · solo Llamar`, `${d.cfg.tope} online this month · Call only`) },
     ] },
-    { type: "tabs", items: ([["res", E2("Planes", "Plans")], ["subs", E2("Suscripciones", "Subscriptions")], ["fees", E2("Comisiones", "Fees")], ["ing", E2("Ingresos", "Revenue")], ["tax", E2("Impuestos", "Taxes")], ["mar", E2("Márgenes", "Margins")], ...(conv ? [["conv", E2("Por convertir", "To convert")] as const] : [])] as const).map(([t, l]) => ({ l, on: tab === t, onClick: () => ir(t) })) },
+    { type: "tabs", items: ([["res", E2("Planes", "Plans")], ["subs", E2("Suscripciones", "Subscriptions")], ["fees", E2("Comisiones", "Fees")], ["ing", E2("Ingresos", "Revenue")], ["tax", E2("Impuestos", "Taxes")], ["mar", E2("Márgenes", "Margins")]] as const).map(([t, l]) => ({ l, on: tab === t, onClick: () => ir(t) })) },
   ];
-  if (tab === "conv" && conv) B.push(...bloquesConvertir(conv.d, conv.ver, (h) => router.push(h), E2));
   if (tab === "res") {
     B.push({ type: "group", k: "FREE" }, { type: "kv", items: [{ k: E2("TECHO MENSUAL EN LÍNEA", "MONTHLY ONLINE CAP"), v: E2(`${d.cfg.tope} pedidos o citas · después, Llamar`, `${d.cfg.tope} orders or appointments · then, Call`) }, { k: E2("PÁGINA", "PAGE"), v: E2("Una sola página, pocas fotos y los primeros ítems (el resto con «Ver todos»; el Menú, solo los primeros); reseñas sin respuesta", "A single page, few photos and the first items (the rest under “See all”; the Menu, only the first ones); no review replies") }] });
     B.push({ type: "group", k: "PRO" }, { type: "kv", items: [{ k: E2("PRECIO", "PRICE"), v: E2(`${money(d.cfg.precio)} al mes · anual = 10 meses`, `${money(d.cfg.precio)} a month · annual = 10 months`) }, { k: E2("PRUEBA", "TRIAL"), v: E2(`${d.cfg.prueba} días sin tarjeta · HZL30 = 60`, `${d.cfg.prueba} days, no card · HZL30 = 60`) }, { k: E2("COBRO FALLIDO", "FAILED CHARGE"), v: E2("3 intentos en 7 días con aviso; al tercero, Free (nada se borra)", "3 attempts in 7 days with notice; after the third, Free (nothing is deleted)") }, { k: E2("CORTESÍA", "COURTESY"), v: E2(`${k.cortesia} negocios`, `${k.cortesia} businesses`) }] });

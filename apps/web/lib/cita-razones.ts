@@ -5,7 +5,7 @@
    - repone: si era la visita de un plan, se le da otra (lib/planes.ts).   - garantia: si era la visita sin cargo de una garantía, se puede volver a reservar (la misma cuenta la hace la base:
      garantia_perdida, 0735).   - cuenta: a quién se le anota que no se dio.   - sinAyuda: ya volvió todo y no queda qué ampliar en la Ayuda.   - prevista: todavía no la escribe nadie.
    Una razón nueva entra aquí primero. Guardián razonesDeCita. Prueba: pruebas/e2e/llegada-devuelve.cjs. */
-export type Razon = "solicitud" | "a_tiempo" | "tarde" | "no_llego" | "negocio" | "no_atendio" | "lic_vencida" | "nadie_vino" | "silencio" | "no_entro";
+export type Razon = "solicitud" | "a_tiempo" | "tarde" | "no_llego" | "negocio" | "no_atendio" | "lic_vencida" | "nadie_vino" | "silencio";
 export type Llave = "cx-" | "cbx-" | "ayr-";
 export type QueRazon = { vuelve: true | "si_no_perdio"; llave: Llave; repone: boolean; garantia: boolean; cuenta: "negocio" | "cliente" | null; sinAyuda?: true; prevista?: true };
 export const RAZON: Record<Razon, QueRazon> = {
@@ -18,7 +18,6 @@ export const RAZON: Record<Razon, QueRazon> = {
   "lic_vencida": { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true },
   nadie_vino:  { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
   silencio:    { vuelve: true, llave: "cx-", repone: true, garantia: true, cuenta: "negocio", sinAyuda: true, prevista: true },
-  no_entro:    { vuelve: true, llave: "cx-", repone: false, garantia: false, cuenta: null }, // S-134 · no se cancela: se cierra como «No pude entrar» en Hogar y el depósito vuelve (cita-no-llego › barrerNoEntro)
 };
 /* Para el sql, escritas a mano (así se comprueban las consultas que las usan); razonesDeCita exige que digan lo mismo que la lista. */
 export const REPONEN_SQL = "('no_llego', 'negocio', 'nadie_vino', 'silencio', 'lic_vencida')"; // repone
@@ -33,5 +32,4 @@ export const MOTIVO: Partial<Record<Razon, { es: string; en: string }>> = {
   a_tiempo: { es: "Cancelación a tiempo", en: "Cancelled in time" }, no_llego: { es: "El negocio no llegó", en: "The business did not come" },
   negocio: { es: "El negocio canceló la cita", en: "The business cancelled the booking" }, no_atendio: { es: "No atendieron la cita", en: "The client was not seen" },
   lic_vencida: { es: "La licencia del negocio venció", en: "The business license expired" },
-  no_entro: { es: "No pudieron entrar y el cliente había avisado", en: "They could not get in and the customer had said so" },
 };

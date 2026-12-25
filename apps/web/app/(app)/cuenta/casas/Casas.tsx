@@ -15,10 +15,10 @@ type F = Record<"address" | "kind" | "tenure" | "beds" | "baths" | "sqft" | "yea
 const deCasa = (c: MiCasa | null, dir: string): F => ({ address: c?.address ?? dir, kind: c?.kind ?? "", tenure: c?.tenure ?? "", beds: c?.beds != null ? String(c.beds) : "", baths: c?.baths != null ? String(c.baths) : "", sqft: c?.sqft ? String(c.sqft) : "",
   year: c?.year ?? "", pets: c?.pets ?? "", heat: c?.heat ?? "", heatAge: c?.heatAge ?? "", wh: c?.wh ?? "", whAge: c?.whAge ?? "", access: c?.access ?? "" });
 
-export function Casas({ es, yo, casas, dirs, nueva }: { es: boolean; yo: Yo; casas: MiCasa[]; dirs: { id: string; t: string }[]; nueva: string | null }) {
+export function Casas({ es, yo, casas, dirs }: { es: boolean; yo: Yo; casas: MiCasa[]; dirs: { id: string; t: string }[] }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi(), [ocupado, start] = useTransition();
-  const [edita, setEdita] = useState<MiCasa | null>(null), [f, setF] = useState<F | null>(() => (dirs.some((d) => d.id === nueva) && !casas.some((c) => c.address === nueva) ? deCasa(null, nueva!) : null)), [err, setErr] = useState("");
+  const [edita, setEdita] = useState<MiCasa | null>(null), [f, setF] = useState<F | null>(null), [err, setErr] = useState("");
   const libres = dirs.filter((d) => !casas.some((x) => x.address === d.id)); // una casa por dirección: la que ya tiene casa se edita, no se agrega encima
   const abrir = (c: MiCasa | null) => {
     if (!c && !libres.length) return router.push(`/cuenta/direcciones/nueva?volver=${encodeURIComponent("/cuenta/casas")}`);
