@@ -25,6 +25,7 @@ Elegido por ser lo más prudente y reversible; se puede cambiar:
 - Cancelar la visita sin cargo cuenta como usada (HGR-3). No se nombra el servicio en lo delicado (HGR-46). Los casos viejos no se tocan (HGR-38).
 - La ayuda desde una visita de plan que canceló la persona va al equipo.
 - Si se edita la dirección de la misma casa tras cotizar, la visita va a la nueva (HGR-60).
+- 25 dic · Seguridad · S-145. Cerrada, con su prueba y su guardián. Leída por otro modelo.
 - **«Lo que guardas en el panel, queda guardado»:** prueba nueva, `panel-guarda`. En cada subida mira un negocio y tres pantallas; el recorrido de los siete negocios se corre aparte, en cada hito y antes de producción.
 
 ## 25 dic · Paquete 8: dinero, papeles y Colas (sin servir todavía)
