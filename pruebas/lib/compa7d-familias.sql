@@ -12,6 +12,8 @@ select distinct on (o.kind) o.kind, o.number, u.phone, o.status, b.name
    -- panel de dinero no lo usa) y /viaje/V-… se caía con «Cannot read properties of undefined (reading 'es')», así que la hoja de la familia nunca salía.
    -- Si no hay un viaje así, `requiere` corre tra4y (el que lo hace completo).
    and (o.kind <> 'trip' or (o.details ? 'svc' and jsonb_typeof(o.details->'svc') = 'object' and o.details->'svc' ? 'es'))
+   -- 25 dic · Una cita marcada «no llegó» que todavía se puede contestar abre «Sí fui» directo, sin la hoja (S-104).
+   and (o.kind <> 'appointment' or coalesce(o.status_detail, '') <> 'noshow')
    -- 24 dic · Una visita que venció o se canceló sin que pasara no tiene «Ayuda con …» (altfin-visitas las deja así): sin otra, `requiere` corre vis4ie.
    and (o.kind <> 'visit' or o.status not in ('cancelled', 'expired', 'declined', 'noshow'))
    and (o.kind <> 'tickets' or exists (select 1 from payments p where p.operation_id = o.id and p.status = 'captured'))
