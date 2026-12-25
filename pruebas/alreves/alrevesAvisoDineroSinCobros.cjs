@@ -29,8 +29,11 @@ const casos = [
   [D, 'biz_hold_fallo: "biz_hold_fallo_eq"', 'biz_hold_fallo: "biz_hold_fallo"', 'DE_EQUIPO dice qué lee de biz_hold_fallo '],
   [A, 'avisar(u.id, laDe(u.id, u.cobros),', 'avisar(u.id, tpl,', 'manda la plantilla del equipo'],
   [A, '(cobros || u === tambien ? tpl : suya)', '(cobros ? tpl : suya)', 'manda la plantilla del equipo'],
-  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'Cita {num}: el pago no está confirmado. Avísale a quien lleva los cobros. Se cobra', 'Cita {num}: el banco no dejó. Avísale a quien lleva los cobros. Se cobra', 'biz_hold_fallo_eq dice lo mismo que el panel'],
-  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'The visit on {dia} at {hora}: the payment is not confirmed.', 'The visit on {dia} at {hora}: the {dep} deposit was not charged.', 'biz_sal_dep_no_eq dice lo mismo que el panel'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'Cita {num}: el pago no está confirmado. Avísale a quien lleva los cobros. Se cobra', 'Cita {num}: el banco no dejó. Avísale a quien lleva los cobros. Se cobra', 'biz_hold_fallo_eq no cuenta cómo va el cobro'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'The visit on {dia} at {hora}: the payment is not confirmed.', 'The visit on {dia} at {hora}: the {dep} deposit was not charged.', 'biz_sal_dep_no_eq no cuenta cómo va el cobro'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'Cita {num}: el pago no está confirmado. Avísale a quien lleva los cobros.{dinero}', 'Cita {num}: mira tu panel.{dinero}', 'biz_hold_fallo_suelta_eq dice lo mismo que el panel'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'si no va a venir, cancélalo.', 'si no va a venir, cancélalo y se suelta lo retenido.', 'biz_merc_abierto_eq no cuenta cómo va el cobro'],
+  [D, 'biz_env_nadie_retenido: "biz_env_nadie_retenido_eq", ', '', 'DE_EQUIPO dice qué lee de biz_env_nadie_retenido '],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

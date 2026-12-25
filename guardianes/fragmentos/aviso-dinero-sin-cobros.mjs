@@ -11,8 +11,8 @@ export const NOMBRE = "avisoDineroSinCobros";
 const G = NOMBRE, L = "apps/web/lib/", D = L + "aviso-dinero.ts", A = L + "avisos.ts", MIG = "packages/db/migrations/";
 const LLAVES = ["dinero", "monto", "dep", "mat", "tarjeta", "precio", "dice"];
 const PARA_TODOS = new Set(["biz_cita_cliente_si", "biz_est_callo"]); // lo que se cobra en el local y lo que pasa si nadie contesta
-const EQUIPO = { biz_mesa_gar_disputa: 1, biz_mesa_gar_cobrada: 0, biz_mesa_gar_nopaso: 0, biz_hold_fallo: 1, biz_hold_fallo_suelta: 1, biz_cita_dep_no: 1, biz_sal_dep_no: 1 }; // 0: no le llega
-const COMO_VA = /banco|\bbank|reten|\bholds?\b|disput|de acuerdo|disagree|rechaz|declin|tarjeta|\bcard|dep[oó]sit|no se pudo|could not|\$|\{(monto|dep|mat|tarjeta|precio)\}/i;
+const EQUIPO = { biz_mesa_gar_disputa: 1, biz_mesa_gar_cobrada: 0, biz_mesa_gar_nopaso: 0, biz_hold_fallo: 1, biz_hold_fallo_suelta: 1, biz_cita_dep_no: 1, biz_sal_dep_no: 1, biz_env_nadie_retenido: 2, biz_env_nadie_vuelta_retenido: 2, biz_merc_abierto: 2, biz_merc_mas_venc: 2 }; // 0: no le llega; 1: lo mismo que el panel; 2: solo qué hacer con el envío o el pedido
+const COMO_VA = /banco|\bbank|reten|\bholds?\b|disput|de acuerdo|disagree|rechaz|declin|tarjeta|\bcard|dep[oó]sit|no se pudo|could not be|\$|\{(monto|dep|mat|tarjeta|precio)\}/i;
 const DEL_NEGOCIO = /^(biz_|evp_biz|evt_pago|pro_)/, MONTO = /\b(money|usd|usdI|usdN|usdE|usdTxt|dinero|dineroAlNegocio|dineroNegocio|dineroAlCancelar\w*|soltadaO|colaAviso)\(|\$\$\{/, EN_EL_LOCAL = /queda: 0 }|se arregla en el local|settle it in person|En persona te paga/, SUELTO = /\bnegocio: (?:\(\w+: string, tpl: string, \w+\??: |string; vars: )Record</;
 export function avisoDineroSinCobros({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [D, A]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
@@ -81,6 +81,7 @@ export function avisoDineroSinCobros({ existsSync, falla, sinComent, archivos, r
   for (const k of mapa.match(/"biz_\w+"/g) ?? []) {
     const c = k.slice(1, -1); let f = "", b = ""; // todo lo que la migración más nueva escribe en ella (título y texto)
     for (const m of migs) { const L1 = readFileSync(m, "utf8").replace(/^--[^\n]*$/gm, "").split("\n").filter((x) => x.includes(`'${c}'`)).join(" "); const n = L1.match(/'\{"es":[^']*\}'/g); if (n) { f = m; b = n.join(" "); } }
-    if (!b || COMO_VA.test(b) || !/el pago no está confirmado\. Avísale a quien lleva los cobros\./.test(b) || !/the payment is not confirmed\. Tell whoever handles payments\./.test(b)) falla(G, f || MIG, 0, `la plantilla ${c} dice lo mismo que el panel: el pago no está confirmado y a quién avisarle, en los dos idiomas`);
+    if (!b || COMO_VA.test(b)) falla(G, f || MIG, 0, `la plantilla ${c} no cuenta cómo va el cobro`);
+    else if (EQUIPO[c.replace(/_eq$/, "")] !== 2 && (!/el pago no está confirmado\. Avísale a quien lleva los cobros\./.test(b) || !/the payment is not confirmed\. Tell whoever handles payments\./.test(b))) falla(G, f || MIG, 0, `la plantilla ${c} dice lo mismo que el panel: el pago no está confirmado y a quién avisarle, en los dos idiomas`);
   }
 }
