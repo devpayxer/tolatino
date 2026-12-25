@@ -358,6 +358,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     ready: (q) => (o.mode === "delivery" ? { es: `Listo para llevar${q ? ` · ${q}` : ""}`, en: `Ready to deliver${q ? ` · ${q}` : ""}` } : { es: `Listo para recoger${q ? ` · ${q}` : ""}`, en: `Ready for pickup${q ? ` · ${q}` : ""}` }),
     on_the_way: (q) => ({ es: `Salió en camino${q ? ` · ${q}` : ""}`, en: `Out for delivery${q ? ` · ${q}` : ""}` }),
     delivered: (q) => (pago ? { es: `Entregado${q ? ` · ${q}` : ""}`, en: `Delivered${q ? ` · ${q}` : ""}` } : { es: `Entregado · cobrado en efectivo${q ? ` · ${q}` : ""}`, en: `Delivered · paid in cash${q ? ` · ${q}` : ""}` }),
+    otra_tarjeta: () => ({ es: "El cliente pagó con otra tarjeta", en: "The client paid with another card" }),
     tracking: (q) => ({ es: `Enlace de seguimiento${q ? ` · ${q}` : ""}`, en: `Tracking link${q ? ` · ${q}` : ""}` }),
     driver_unassigned: (q) => ({ es: `Sin repartidor${q ? ` · ${q}` : ""}`, en: `Driver removed${q ? ` · ${q}` : ""}` }),
     not_collected: (q) => (q ? { es: `Nadie lo recogió · ${q}`, en: `Nobody picked it up · ${q}` } : { es: "Se cerró solo: nadie lo recogió", en: "Closed automatically: nobody picked it up" }),
@@ -408,6 +409,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
   if (paso === "entregado" || paso === "encamino") await (await import("./encargos-ciclo")).cobrarAntesDeEntregar(negocio, numero);
+  // 25 dic (dinero) · Con un «no» claro del banco no sale ni se entrega (pedido-sin-cobro.ts); lo que ya va en camino se termina.
+  if (paso === "entregado" || paso === "encamino") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ negocio, numero }); if (m) return { ok: false, msg: m }; }
   // S-89 · Con DoorDash pedido, «Listo» también vale en un delivery del día: dice que la comida ya espera al Dasher (si él tarda, no es del negocio).
   return txAuditada(alGuardar, async (c) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; drive: boolean; enc: { listo: boolean; dia: boolean } | null }>(

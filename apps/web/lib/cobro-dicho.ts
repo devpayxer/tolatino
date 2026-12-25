@@ -24,10 +24,11 @@ export const NO_ENTREGUES: Bi = { es: "no lo entregues todavía: el cobro no est
 export const SIN_CONFIRMAR: Bi = { es: "el cobro no está confirmado. Avísale a quien lleva los cobros.", en: "the payment is not confirmed. Tell whoever handles payments." };
 const AVISA_COBROS: Bi = { es: "El cobro no está confirmado: avísale a quien lleva los cobros.", en: "The payment is not confirmed: tell whoever handles payments." };
 const DET: Record<string, string> = { trip: "viaje", enrollment: "insc", party: "fiesta", private_event: "evp", hold: "apt", market_order: "merc", night: "noche", appointment: "cita" };
-/* Lo que la persona puede pagar con otra tarjeta desde su pantalla (otra-tarjeta.ts): un pedido del mercado, o un apartado con envío o pagado en línea, que sigue en pie y no ha salido.
+/* Lo que la persona puede pagar con otra tarjeta desde su pantalla (otra-tarjeta.ts): un pedido del mercado, o un apartado con envío o pagado en línea, que sigue en pie y no ha salido. Y un pedido de comida aceptado, también si ya va en camino.
    También el abono de un plan que la tienda ya aceptó. Las cuotas, un encargo y un pedido al por mayor tienen su propio camino. */
 export const OTRA_TARJETA_SQL = `(o.pay_mode = 'app' and o.status in ('pending', 'change_proposed', 'confirmed') and (o.kind = 'market_order' and not coalesce(o.mayoreo, false)
   or o.kind = 'hold' and o.status = 'confirmed' and exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status = 'pending')
+  or o.kind = 'order' and o.status = 'confirmed' and not exists (select 1 from operation_encargos en where en.operation_id = o.id)
   or o.kind = 'hold' and o.stage is distinct from 'on_the_way' and o.details->>'como' in ('envio', 'pagado') and not exists (select 1 from operation_encargos en where en.operation_id = o.id)))`;
 const leer = async (opId: string): Promise<Leido | null> => (await qAcceso<Leido>({ sistema: "cobros" },
   `select o.id::text, o.number as num, o.kind, o.status as st, o.status_detail as detail, o.mode, o.user_id::text as uid, o.business_id as biz, o.details->>'cobroPorDecir' as marca,

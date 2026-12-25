@@ -180,6 +180,14 @@ async function main() {
     await DD.barridoDrive();
     ok((await entregas(A.op)).length === 1, 'el barrido siguiente no lo manda otra vez');
 
+    // 25 dic (dinero) · A su hora, pero la tarjeta ya no se deja cobrar: no se cotiza ni se pide. En cuanto queda cobrado con otra, el mismo barrido lo manda.
+    const Bm = await negocio('mu'); await regla(Bm.id, dueno); const Mu = await comida(Bm, u, { prog: 25, listo: 10 });
+    const antesMu = await q1(`select status, failure_code as f from payments where operation_id = $1::bigint and kind = 'full'`, [Mu.op]); await q(`update payments set status = 'held', failure_code = 'canceled' where operation_id = $1::bigint and kind = 'full'`, [Mu.op]);
+    const cMu = cotizaciones(); await DD.barridoDrive(); await DD.barridoDrive();
+    ok((await entregas(Mu.op)).length === 0 && cotizaciones() === cMu && !(await q1(`select details ? 'rep_nadie' as x from operations where id = $1::bigint`, [Mu.op])).x, 'con la tarjeta muerta DoorDash no recibe el pedido, y no se dice «nadie lo tomó»');
+    await q(`update payments set status = $2, failure_code = $3 where operation_id = $1::bigint and kind = 'full'`, [Mu.op, antesMu.status, antesMu.f]); await DD.barridoDrive();
+    ok(antesMu.status === 'captured' && (await entregas(Mu.op)).length === 1, 'cobrado, el barrido lo manda solo');
+
     // Cancelar ANTES de despachar (Panel › Cancelar pedido, el dueño): sin entrega, nada a DoorDash ni al negocio; al cliente, todo.
     const Bc = await negocio('cx'); await regla(Bc.id, dueno);
     const Cx = await comida(Bc, u, { prog: 120, listo: 105 });

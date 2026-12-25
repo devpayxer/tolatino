@@ -215,6 +215,9 @@ const falla = (motivo: string, panel: boolean, msg?: Bi): Mandado => ({ ok: fals
 export async function mandarDrive(opId: string, razon: Razon, actorId: string | null = null): Promise<Mandado> {
   if (!/^\d{1,18}$/.test(opId)) return falla("no_existe", false);
   if (modoDrive() === "apagado") return falla("sin_proveedor", true);
+  // 25 dic (dinero) · Con un «no» claro del banco no se le pide a nadie. No va al panel como «nadie lo tomó»: en cuanto se paga con otra tarjeta, el barrido lo manda.
+  const sinCobro = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId });
+  if (sinCobro) return falla("sin_cobro", false, sinCobro);
   // 1 · La fila (idempotente): el pedido bloqueado; si ya hay una viva, ESA.
   const p = await tx(async (c) => {
     await c.query(`select id from operations where id = $1::bigint for update`, [opId]);

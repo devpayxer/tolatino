@@ -29,8 +29,8 @@ const casos = [
   [CO, 'if (tocada) await (await import("./correo/recibos")).reciboPedido(opId)', 'if (false) await (await import("./correo/recibos")).reciboPedido(opId)', 'manda su recibo entonces'],
   [CO, 'if (CAPTURA_TERMINAL.has(codigo)) await (await import("./pedido-sin-cobro")).decirSinCobro(opId);', '', 'a quien pidió y al negocio'],
   [S, '!== "failed") return true;', '=== "captured") return true;', 'cuando la base dice'],
-  [S, ', unaVez: `ord_sin_cobro:${opId}`', '', 'una sola vez'],
-  [S, ', unaVez: `biz_ord_sin_cobro:${opId}`', '', 'una sola vez'],
+  [S, ', unaVez: `ord_sin_cobro:${opId}:${o.pi}`', '', 'una sola vez'],
+  [S, ', unaVez: `biz_ord_sin_cobro:${opId}:${o.pi}`', '', 'una sola vez'],
   [S, 'if (cliente === false || !negocio) return false;', '', 'cuando les quedó a los dos'],
   [L + 'barrido.ts', '["pedidosSinCobro", async () => (await import("./pedido-sin-cobro")).barrerSinCobro()],', '', 'el barrido repasa'],
   [P, 'estado: pagoDicho(o.status, pg.st, pg.fallo)!', 'estado: pg.st', 'la pantalla del pedido dice'],
@@ -40,6 +40,11 @@ const casos = [
   [PP, 'if (enPie && x.pago?.estado === "failed") out.push(', 'if (enc && x.pago?.estado === "failed") out.push(', 'en todo pedido'],
   [L + 'repartidor.ts', '&& ["held", "released"].includes(x.pay_status ?? "")', '&& false', 'todavía no se cobró'],
   [RP, ': x.sinCobrar ? E2(" · con tarjeta", " · by card")', '', 'el repartidor no dice'],
+  [L + 'pedidos.ts', 'if (paso === "entregado" || paso === "encamino") { const m = await (await import("./pedido-sin-cobro"))', 'if (paso === "entregado") { const m = await (await import("./pedido-sin-cobro"))', 'el restaurante pregunta antes'],
+  [L + 'repartidor.ts', 'noSaleSinCobro({ repartidor: userId, numero }); if (m) return { ok: false, msg: m }; }', 'noSaleSinCobro({ repartidor: userId, numero }); void m; }', 'el repartidor pregunta antes'],
+  [L + 'drive-despacho.ts', 'if (sinCobro) return falla("sin_cobro", false, sinCobro);', '', 'DoorDash pregunta antes'],
+  [S, '|| (await retencionMuerta(o.id)).muerta)', '|| false)', 'no sale si el banco dijo que no'],
+  [L + 'otra-tarjeta.ts', 'if (o.kind === "order") {', 'if (o.kind === "nada") {', 'se cobra al momento'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

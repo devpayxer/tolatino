@@ -18,19 +18,20 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
        queda escrita en la línea de tiempo del pedido.
      · cobrarEnTienda: si se recoge, el negocio lo pasa a pagarse en la tienda (sin los cargos de la app).
      · cancelar, que ya existía.
+   Un pedido de comida ya aceptado solo tiene la primera y cancelar, y se cobra al momento en la otra tarjeta.
    Las dos sueltan primero la retención vieja: si el banco resulta haberla cobrado, no se retiene otra ni se manda a pagar otra vez. Prueba: pruebas/e2e/no-se-entrega-sin-cobro.cjs. */
 type Bi = { es: string; en: string };
 export type ResOtra = { ok: true; monto: number } | { ok: false; msg: Bi; tarjeta?: true; verificar?: Verificar; cambio?: true };
 const no = (es: string, en: string, x: { tarjeta?: true; cambio?: true } = {}): Extract<ResOtra, { ok: false }> => ({ ok: false, msg: { es, en }, ...x });
 /* Lo de más del mercado que la persona todavía no aprobó: se suelta y no pasa a la otra tarjeta (se cobraría más de lo aprobado). */
 const SOBRA_SQL = `(payments.kind = 'extra' and exists (select 1 from operations z where z.id = payments.operation_id and not (coalesce(z.details, '{}'::jsonb) ? 'approved_at')))`;
-const NUM = /^[A-Z]-\d{1,10}$/;
+const NUM = /^(?:[A-Z]-\d{1,10}|\d{1,12})$/; // la comida va sin letra
 type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; svc: number; codigo: string | null; obo: string | null; sobra: boolean };
 type Op = { id: string; num: string; uid: string; biz: string; city: string; kind: string; mode: string; otra: boolean; detail: string | null };
 async function leer(c: PoolClient, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> {
   // Primero los cobros y después la operación, como todo lo que mueve dinero.
   const w = donde === "user_id" ? "o.user_id = $2::uuid" : "o.business_id = $2";
-  const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order')`, [numero, quien])).rows[0]?.id;
+  const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order', 'order')`, [numero, quien])).rows[0]?.id;
   if (!id) return null;
   const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, service_cents as svc, failure_code as codigo, stripe_on_behalf_of as obo, ${SOBRA_SQL} as sobra
       from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by payments.id for update`, [id])).rows;
@@ -106,7 +107,14 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
   for (const id of cobros) await A.cerrarAlertaSola("hold_stuck", `cobrar:${id}`, hecho).catch(() => undefined);
   const o = aviso as Op, plan = muertoEra === "deposit" && o.kind === "hold";
   if (plan) { await (await import("./layaway")).activarPlan(o.id, { usuario: userId }); return { ok: true, monto: total }; } // el abono se cobra ya y el plan empieza (avisa a los dos)
-  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice: { es: `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  // Un pedido de comida ya aceptado se cobra al momento, como al aceptar. Si el banco no contesta, queda retenido y el barrido lo cobra; si dice que no, se vuelve a decir (pedido-sin-cobro).
+  let cobrado = false;
+  if (o.kind === "order") {
+    const r = await (await import("./cobros")).cobrarOperacion(o.id).catch(() => null);
+    if (r && !r.ok && CAPTURA_TERMINAL.has(r.codigo)) return no("Esa tarjeta tampoco se dejó cobrar. No se cobró nada: prueba con otra.", "That card could not be charged either. Nothing was charged: try another one.", { tarjeta: true });
+    cobrado = r?.ok === true;
+  }
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice: { es: cobrado ? `se cobraron ${usd(total)} en otra tarjeta. Ya puedes seguir.` : `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: cobrado ? `${usd(total)} was charged to another card. You can continue.` : `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "order" ? "ped" : o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
   return { ok: true, monto: total };
 }
 

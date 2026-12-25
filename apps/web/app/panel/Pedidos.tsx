@@ -18,6 +18,7 @@ import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedid
 import { nombreUnidad } from "@/lib/unidad-venta";
 import type { Ctx, Editor } from "./Panel";
 import { ctaPro, siVendePro } from "./pro-cta";
+import { tieneCobros } from "./cobros-permiso";
 import { grandeNota, minutosBloques } from "./Cocina";
 import { clientesTabs, escribirle, hoyMesas } from "./Reservas";
 import { filaHoyBloques } from "./FilaHoy";
@@ -283,10 +284,13 @@ export function pedidoDetalle(c: Ctx): Sec {
   // 25 dic · En todo pedido con tarjeta, no solo en los encargos: aceptado y todavía sin cobrar, o que ya no se deja cobrar.
   const enPie = ["ok", "ready", "out", "done"].includes(x.st);
   if (enPie && x.pago?.estado === "held") out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`El cobro de ${money(x.pago.monto)} quedó pendiente: el banco no contestó. Se vuelve a intentar solo; revisa que diga «cobrado» antes de entregarlo.`, `The ${money(x.pago.monto)} charge is pending: the bank did not answer. It is retried automatically; check it says “charged” before handing it over.`) });
-  if (enPie && x.pago?.estado === "failed") out.push({ type: "note", tone: "danger", icon: "warning", t: x.st === "done"
-    ? E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. Ponte de acuerdo con el cliente para cobrarle.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. Work out payment with the customer.`)
-    : x.st === "out" ? E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. El pedido va en camino: ponte de acuerdo con el cliente para cobrarle.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. The order is on its way: work out payment with the customer.`)
-    : E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}. El pedido sigue en pie: ponte de acuerdo con el cliente para cobrarle, o cancélalo.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected. The order still stands: work out payment with the customer, or cancel it.`) });
+  // Lo que no ha salido no sale (el servidor también lo frena: pedido-sin-cobro.ts). Sin el permiso de Cobros se lee qué hacer, sin montos ni lo que dijo el banco.
+  const sinCobro = !enc && x.pago?.estado === "failed" && (x.st === "ok" || x.st === "ready"), conCobros = tieneCobros(c);
+  if (enPie && x.pago?.estado === "failed") out.push({ type: "note", tone: "danger", icon: "warning", t: `${conCobros ? E2(`La tarjeta no se dejó cobrar: no se cobraron los ${money(x.pago.monto)}.`, `The card could not be charged: the ${money(x.pago.monto)} was not collected.`) : E2("El pago no está confirmado.", "The payment is not confirmed.")} ${
+    x.st === "done" ? (conCobros ? E2("Ponte de acuerdo con el cliente para cobrarle.", "Work out payment with the customer.") : E2("Avísale a quien lleva los cobros.", "Tell whoever handles payments."))
+    : enc ? (conCobros ? E2("El pedido sigue en pie: ponte de acuerdo con el cliente para cobrarle, o cancélalo.", "The order still stands: work out payment with the customer, or cancel it.") : E2("No lo entregues todavía: avísale a quien lleva los cobros.", "Do not hand it over yet: tell whoever handles payments."))
+    : x.st === "out" ? E2("El pedido va en camino: ya le pedimos otra tarjeta al cliente.", "The order is on its way: we already asked the client for another card.")
+    : E2("No lo entregues ni lo envíes todavía: ya le pedimos otra tarjeta al cliente. Si no la pone, cancélalo.", "Do not hand it over or send it yet: we already asked the client for another card. If they do not add one, cancel it.")}` });
   out.push(avisoTarde(c, x.tarde), ...tardeBloques(c, x)); // S-89 · y lo que pasó su hora sin estar listo, o listo sin recoger
   if (enc && (x.st === "pend" || x.st === "ok" || x.st === "ready" || x.st === "out")) {
     if (ev?.noSalio && !x.otraHora) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("La franja ya pasó y no ha salido. Llama o escribe al cliente: llévalo hoy, entrégalo en tu local o cancélalo y se le devuelve todo.", "The window has passed and it has not left. Call or message the client: take it today, hand it over at your store, or cancel it and they get everything back.") });
@@ -434,7 +438,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   if (x.drive?.vivo && x.st === "ok" && (!ev || ev.puedeListo)) out.push({ type: "acts", items: [{ l: E2("La comida está lista", "The food is ready"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") }] });
   if (x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) out.push({ type: "note", tone: "ink", icon: "truck", t: E2("DoorDash marca «En camino» y «Entregado» solo, con lo que hace el Dasher.", "DoorDash marks “On the way” and “Delivered” on its own, as the Dasher moves.") });
   else if (x.st === "ok" && ev && !ev.puedeListo) out.push({ type: "note", tone: "info", icon: "clock", t: encEnt ? E2(`«Listo» aparece cuando empiece la preparación: ${ev.empieza.es}.`, `“Ready” shows once preparation starts: ${ev.empieza.en}.`) : E2(`«Listo para recoger» aparece cuando empiece la preparación: ${ev.empieza.es}.`, `“Ready for pickup” shows once preparation starts: ${ev.empieza.en}.`) });
-  else if (x.st === "ok") out.push({ type: "acts", items: [encEnt ? { l: E2("Listo", "Ready"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") } : ENT ? { l: E2("Salió en camino", "Out for delivery"), v: "primary", icon: "truck", off: c.pending, onClick: () => paso(c, x, "encamino") }
+  else if (x.st === "ok") out.push({ type: "acts", items: [encEnt ? { l: E2("Listo", "Ready"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") } : ENT ? { l: E2("Salió en camino", "Out for delivery"), v: "primary", icon: "truck", off: c.pending || sinCobro, onClick: () => paso(c, x, "encamino") }
     : { l: E2("Listo para recoger", "Ready for pickup"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "listo") }] });
   // P-2b · «En camino» solo cuando se puede; si no, se dice por qué.
   if (encEnt && x.st === "ready" && ev) {
@@ -442,7 +446,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     else out.push({ type: "note", tone: "info", icon: "clock", t: ev.cobroPendiente ? E2("No puede salir: el cobro de la tarjeta sigue pendiente.", "It cannot leave: the card charge is still pending.") : E2(`«En camino» aparece el día de su fecha (${fecha}).`, `“On the way” shows on its date (${fecha}).`) });
   }
   if (x.st === "ready" && ev && !ev.puedeEntregar) { if (!encEnt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«Entregado» aparece el día de su fecha (${fecha}).`, `“Handed over” shows on its date (${fecha}).`) }); }
-  else if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: alc && alc.modo !== "delivery" ? E2("Lo recogió", "Picked up") : E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => paso(c, x, "entregado") }] });
+  else if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: alc && alc.modo !== "delivery" ? E2("Lo recogió", "Picked up") : E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || sinCobro || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => paso(c, x, "entregado") }] });
   // Con una app externa: el enlace de seguimiento que ve el cliente.
   if (ENT?.ext && (x.st === "ok" || x.st === "out")) {
     const key = `seg:${x.numero}`, val = (c.ui[key] as string | undefined) ?? ENT.seguimiento ?? "";

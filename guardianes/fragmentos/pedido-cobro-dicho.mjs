@@ -3,6 +3,7 @@
 //   (2) el recibo sale solo con el cobro hecho, y cuando se cobra después sale entonces.
 //   (3) lo que ya no se deja cobrar se les dice a los dos, una vez, y el barrido repasa lo que no quedó.
 //   (4) la pantalla del cliente, la del panel y la del repartidor no dicen «retenido» ni «pagado» de lo que no se cobró.
+//   (5) con un «no» claro del banco un pedido no sale: el restaurante, el repartidor y DoorDash preguntan antes, y el cliente puede pagarlo con otra tarjeta, que se cobra al momento.
 // Al revés: pruebas/alreves/alrevesPedidoCobroDicho.cjs. De punta a punta: pruebas/e2e/pedido-cobro-dicho.cjs.
 export const NOMBRE = "pedidoCobroDicho";
 export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
@@ -37,10 +38,17 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(SE, "la de un pedido en pie que canceló la pasarela sigue anotada y la mira el vigilante", "set hold_checked_at = null, updated_at = now() from operations o", "if (vivo.rowCount) return null;");
   si(L + "cobro-dicho.ts", "el vigilante anota el código y después dice el pedido por su camino, no dos veces", "if (!o.cita && !o.comida && !(await avisarSinRetencion(", 'else if (sigue && o?.comida) await (await import("./pedido-sin-cobro")).decirSinCobro(opId);');
   si(S, "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco", 'sin: o.st === "confirmed" && !o.camino ? NO_ENTREGUES : SIN_CONFIRMAR } }');
-  si(S, "cada aviso de «no se cobró» va una sola vez", "unaVez: `ord_sin_cobro:${opId}`", "unaVez: `biz_ord_sin_cobro:${opId}`");
+  si(S, "cada aviso de «no se cobró» va una sola vez", "unaVez: `ord_sin_cobro:${opId}:${o.pi}`", "unaVez: `biz_ord_sin_cobro:${opId}:${o.pi}`");
   const s = t(S), f1 = s.indexOf("if (cliente === false || !negocio) return false;"), an = s.indexOf("insert into notif_once (key) values ($1)");
   if (f1 < 0 || an < f1) falla(G, S, 0, "se da por dicho solo cuando les quedó a los dos");
   si(B, "el barrido repasa los avisos de «no se cobró» que no quedaron", '["pedidosSinCobro", async () => (await import("./pedido-sin-cobro")).barrerSinCobro()],');
+  // (5) Con un «no» claro del banco no sale por ninguna de las tres puertas, y se pregunta ANTES de mover nada.
+  for (const [f, m, llama, antes] of [[L + "pedidos.ts", "el restaurante", 'if (paso === "entregado" || paso === "encamino") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ negocio, numero }); if (m) return { ok: false, msg: m }; }', "return txAuditada(alGuardar, async (c) => { const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean;"],
+    [RE, "el repartidor", 'if (paso === "recogi") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ repartidor: userId, numero }); if (m) return { ok: false, msg: m }; }', "update operations set stage = 'on_the_way'"],
+    [L + "drive-despacho.ts", "DoorDash", 'noSaleSinCobro({ op: opId }); if (sinCobro) return falla("sin_cobro", false, sinCobro);', "insert into drive_deliveries (operation_id, status, dispatch_reason, created_by)"]]) {
+    const s = t(f), i = s.indexOf(llama), j = s.indexOf(antes); if (i < 0 || j < i) falla(G, f, 0, `con un «no» claro del banco un pedido no sale: ${m} pregunta antes`); }
+  si(S, "un pedido no sale si el banco dijo que no, y lo que ya va en camino se termina", "coalesce(o.stage, '') <> 'on_the_way'", "if (!o || !(o.suelto || (await retencionMuerta(o.id)).muerta)) return null;");
+  si(L + "otra-tarjeta.ts", "la otra tarjeta de un pedido aceptado se cobra al momento", 'if (o.kind === "order") { const r = await (await import("./cobros")).cobrarOperacion(o.id)');
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
   si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");

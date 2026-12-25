@@ -3,7 +3,7 @@
 //   A · cobrado: un solo cobro, «PAGADO» y el recibo al entregar.      B · el banco no contesta: ni recibo ni «cobrado»; cuando el barrido cobra, el recibo sale una vez.
 //   C · ya no se deja cobrar: a quien pidió y al negocio, una vez; sin recibo.      D · el aviso que no quedó lo manda el barrido.
 //   E · no se guarda: se suelta y el mismo envío retiene de nuevo.     F · la pasarela calla al soltar.   G · se guarda y se pierde la respuesta: la retención sigue.   H · doble toque.
-//   J · el repartidor propio.   M · el cobro o la cancelación los anota el aviso de la pasarela.
+//   O · con un «no» claro del banco no sale (restaurante, repartidor, DoorDash) y con otra tarjeta sí.   J · el repartidor propio.   M · el cobro o la cancelación los anota el aviso de la pasarela.
 const ENT = require('../lib/entorno.cjs');
 const { randomUUID } = require('crypto');
 const { cargarApp } = require('../lib/ts-servidor.cjs');
@@ -52,9 +52,9 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
     console.log('C · la tarjeta ya no se deja cobrar');
     { const o = await pedido(); await cancelado(o.pi); await paso(o.num, 'aceptar'); let e = await est(o.num, o.u);
       ok(e.status === 'confirmed' && e.vista === 'failed' && e.panel === 'failed', 'el pedido sigue en pie y los dos lados dicen que no se cobró', e);
-      ok(e.cli.length === 1 && /no se te cobró nada/.test(e.cli[0].body) && e.neg.length === 1 && /cancélalo/.test(e.neg[0].body), 'lo saben quien pidió y el negocio', e);
+      ok(e.cli.length === 1 && /no se te cobró nada/.test(e.cli[0].body) && e.neg.length === 1 && /otra tarjeta/.test(e.cli[0].body) && /No lo entregues/.test(e.neg[0].body), 'lo saben quien pidió y el negocio', e);
       await paso(o.num, 'listo'); await paso(o.num, 'entregado'); await CO.repararPagos(N); await SC.decirSinCobro(e.id); await SC.barrerSinCobro(); e = await est(o.num, o.u);
-      ok(e.cli.length === 1 && e.neg.length === 1 && !e.recibos.length, 'entregado: ni segundo aviso ni recibo', e); }
+      ok(e.status === 'confirmed' && e.cli.length === 1 && e.neg.length === 1 && !e.recibos.length, 'no se entrega, y ni segundo aviso ni recibo', e); }
     { await q('update delivery_settings set auto_accept = true where business_id = $1', [N]); P.cobrar = async (pi, ...a) => { await cancelado(pi); return cob0.call(P, pi, ...a); };
       const o = await pedido(); P.cobrar = cob0; await q('update delivery_settings set auto_accept = false where business_id = $1', [N]);
       ok(o.status === 'confirmed' && o.cli.length === 1 && o.neg.length === 1 && o.vista === 'failed', 'el que se acepta solo, igual', o); }
@@ -144,6 +144,41 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       ok(e.pago === 'released' && e.vista === 'failed' && e.cli.length === 1 && e.neg.length === 1, 'cancelada la de uno ya entregado: también se dice, una vez', e);
       const s = await pedido(); await cancelado(s.pi); await ev('payment_intent.canceled', s.pi); await mira(s); e = await est(s.num, s.u); const solto = (await T.avisos(s.u, s.num)).filter((x) => x.tpl === 'cobro_solto').length;
       ok(e.status === 'pending' && !e.cli.length && !e.neg.length && solto === 1, 'la de una solicitud sin aceptar: sigue en pie y se le dice que lo retenido se soltó', { e, solto }); }
+    console.log('O · con la tarjeta muerta no sale, y con otra sí');
+    { process.env.TOLATINO_DRIVE_SIMULADOR = '1';
+      const OT = L('otra-tarjeta'), SE = L('stripe-eventos'), DD = L('drive-despacho'), rep = await T.persona('Rolo');
+      const did = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, status) values ($1, $2, 'Rolo', 'active') returning id::text`, [N, rep])).id;
+      const muere = async (o) => { await cancelado(o.pi); await SE.aplicar({ id: `evt_${randomUUID()}`, type: 'payment_intent.canceled', created: Math.floor(Date.now() / 1000), livemode: false, data: { object: { id: o.pi } } }); };
+      const st = async (o) => v1('select status, stage from operations where id = $1::bigint', [o.id]);
+      const envio = async (o, conRep) => q(`update operations set mode = 'delivery', driver_id = $2::bigint where id = $1::bigint`, [o.id, conRep ? did : null]);
+      const nada = (r) => !r.ok && /pago/.test(r.msg.es) && /payment/.test(r.msg.en), puertas = {
+        'recoger en el local': { prep: async (o) => { await paso(o.num, 'listo'); }, sale: (o) => paso(o.num, 'entregado'), fin: 'done' },
+        'el restaurante lo manda': { prep: (o) => envio(o, false), sale: (o) => paso(o.num, 'encamino'), fin: 'confirmed' },
+        'el restaurante lo cierra sin mandarlo': { prep: (o) => envio(o, false), sale: (o) => paso(o.num, 'entregado'), fin: 'done' },
+        'el repartidor lo recoge': { prep: (o) => envio(o, true), sale: (o) => REP.pasoRepartidor(rep, o.num, 'recogi'), fin: 'confirmed' } };
+      for (const [t, d] of Object.entries(puertas)) {
+        const o = await pedido('0404'); await paso(o.num, 'aceptar'); await d.prep(o); const a = await st(o); await muere(o);
+        const r = await d.sale(o), b = await st(o), e = await est(o.num, o.u); ok(nada(r) && b.status === 'confirmed' && b.stage === a.stage && e.cap === 0, `${t}: no sale`, { r, a, b });
+        if (/repartidor/.test(t)) ok(!/\$|tarjeta|banco/.test(r.msg.es), 'y al repartidor no se le habla de montos ni de la tarjeta', r);
+        ok(e.cli.length === 1 && e.neg.length === 1, `${t}: lo saben los dos, una vez`, { c: e.cli.length, n: e.neg.length });
+        const pm2 = await T.tarjeta(o.u), f = await OT.faltaTarjeta({ usuario: o.u }, o.num), D = await Promise.all([OT.pagarConOtra(o.u, o.num, pm2, f), OT.pagarConOtra(o.u, o.num, pm2, f)]), e2 = await est(o.num, o.u);
+        ok(f > 0 && D.some((x) => x.ok) && e2.pago === 'captured' && e2.cap === f && (await sims(pm2)).filter((x) => x.status === 'succeeded').length === 1 && (await sims(pm2)).every((x) => x.status !== 'requires_capture'), `${t}: con otra tarjeta se cobra una sola vez, lo mismo`, { f, D, e2, s: await sims(pm2) });
+        const r2 = await d.sale(o), c = await st(o); ok(r2.ok && c.status === d.fin && (d.fin === 'done' || c.stage === 'on_the_way'), `${t}: y ya sale`, { r2, c }); }
+      { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await envio(o, false); await muere(o); const m = await DD.mandarDrive(o.id, 'siempre'), n0 = (await v1('select count(*)::int as n from drive_deliveries where operation_id = $1::bigint', [o.id])).n;
+        ok(!m.ok && m.motivo === 'sin_cobro' && !m.panel && n0 === 0, 'DoorDash: no se le pide', m); const pm2 = await T.tarjeta(o.u); await OT.pagarConOtra(o.u, o.num, pm2, await OT.faltaTarjeta({ usuario: o.u }, o.num));
+        const m2 = await DD.mandarDrive(o.id, 'siempre'); ok(m2.ok || m2.motivo !== 'sin_cobro', 'DoorDash: pagado con otra, ya no lo frena el cobro', m2); }
+      { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await envio(o, true); await REP.pasoRepartidor(rep, o.num, 'recogi'); await muere(o); const r = await REP.pasoRepartidor(rep, o.num, 'entregado');
+        ok(r.ok && (await st(o)).status === 'done', 'el que ya iba en camino se termina', r); }
+      { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await paso(o.num, 'listo'); const r = await paso(o.num, 'entregado'); ok(r.ok, 'si el banco solo no contesta, sale: el barrido lo cobra', r); }
+      { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await muere(o); await paso(o.num, 'entregado'); const f = await OT.faltaTarjeta({ usuario: o.u }, o.num), otro = await T.persona('Otra'), pmO = await T.tarjeta(otro);
+        const mala = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u, '0002'), f), ajena = await OT.pagarConOtra(otro, o.num, pmO, f), menos = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u), f - 100);
+        ok(!mala.ok && !ajena.ok && !menos.ok && (await est(o.num, o.u)).cap === 0 && (await OT.faltaTarjeta({ usuario: o.u }, o.num)) === f, 'ni una rechazada, ni otra persona, ni un monto que no se vio', { mala, ajena, menos });
+        const cx = await L('pedido-cancelar').cancelarAceptadoNegocio({ negocio: N, numero: o.num, userId: T.duena, motivo: 'cierre', texto: null, puedeDrive: true }); ok(cx.ok && (await st(o)).status === 'cancelled' && !(await est(o.num, o.u)).cap, 'o el negocio lo cancela, sin cobro', cx);
+        ok((await OT.faltaTarjeta({ usuario: o.u }, o.num)) === 0, 'y ya no se le pide otra tarjeta', null); }
+      { const o = await pedido('0404'); await paso(o.num, 'aceptar'); await muere(o); await paso(o.num, 'entregado'); const f = await OT.faltaTarjeta({ usuario: o.u }, o.num); P.cobrar = async (pi, ...a) => { await cancelado(pi); return cob0.call(P, pi, ...a); };
+        const r = await OT.pagarConOtra(o.u, o.num, await T.tarjeta(o.u), f); P.cobrar = cob0; const e = await est(o.num, o.u), s = await paso(o.num, 'entregado');
+        ok(!r.ok && e.cli.length === 2 && e.neg.length === 2 && nada(s) && (await OT.faltaTarjeta({ usuario: o.u }, o.num)) === f, 'la segunda tarjeta tampoco se deja: se dice otra vez y sigue sin salir', { r, c: e.cli.length, n: e.neg.length, s }); }
+      delete process.env.TOLATINO_DRIVE_SIMULADOR; }
     console.log('J · el repartidor propio');
     { const [u, pm, k] = await uno('0404'), r = await enviar(u, pm, k), e0 = await est(r.numero, u), rep = await T.persona('Rita');
       const d = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, status) values ($1, $2, 'Rita', 'active') returning id::text`, [N, rep])).id;

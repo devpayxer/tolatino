@@ -263,6 +263,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
   const codigo = String(prueba.codigo ?? "").replace(/\D/g, "").slice(0, 4), foto = UUID.test(String(prueba.foto ?? "")) ? String(prueba.foto) : null;
   const maxIntentos = await valor("entrega_codigo_intentos");
   let incidente: string | null = null;
+  if (paso === "recogi") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ repartidor: userId, numero }); if (m) return { ok: false, msg: m }; } // 25 dic (dinero) · la tarjeta ya no se deja cobrar: no sale
   const r = await tx(async (c: PoolClient) => {
     const o = (await c.query<{ id: string; status: string; stage: string | null; pay: string; total: number; tip: number; did: string; city: string; negocio: string; pide_rec: boolean; pide_prueba: boolean; merc: boolean; detail: string | null; alcohol: boolean; senales: boolean; enc: boolean }>(
       `select o.id::text, o.status, o.stage, o.pay_mode as pay, o.total_cents as total, o.tip_cents as tip, d.id::text as did, o.city_id as city, o.business_id as negocio,
