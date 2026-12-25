@@ -48,3 +48,6 @@ export const quienLaDio = (v: unknown): string | null => { const s = typeof v ==
 export const RENUEVA_DIAS = 60;
 /* ¿Es un día que existe? «02/30/2027» no llega a la base. La función es la de todos (lib/fecha-real.ts). */
 export { diaReal } from "./fecha-real";
+/* 0792 · La inspección del estado y la de emisiones: su licencia es la copia de una etiqueta (la escribe solo la base), así que nadie la manda ni la decide como las demás. */
+export const CLASE_INSPECCION = "inspeccion_estado", KIND_INSPECTOR = "inspector_estatal", KIND_SIN_PROGRAMA = "inspeccion_sin_programa";
+export const esInspeccion = (kind: string) => kind === KIND_INSPECTOR || kind === KIND_SIN_PROGRAMA;

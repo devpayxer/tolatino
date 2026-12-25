@@ -304,7 +304,7 @@ const casos = [
   ["dineroConUsd", "el monto a la izquierda: «$15» === texto", 'apps/web/app/(app)/n/[id]/Salud.tsx', 'const pagoT = P.declarado ?', 'const pagoT = "$15" === P.l ?'],
   // ── liberarSoloPorLaRegla (26 nov, LAUNCH (1)) ──
   // El fallo de antes: un rollback vuelve a soltar directo tirando lo que contestó Stripe (citas, la fiesta, el pedido de comida con import dinámico).
-  ['liberarSoloPorLaRegla', 'citas: el rollback suelta directo', 'apps/web/lib/citas.ts', 'if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y la cita no se guardó', 'if (retenido) await pasarela.liberar(retenido.pi).catch(() => undefined); // se retuvo y la cita no se guardó'],
+  ['liberarSoloPorLaRegla', 'citas: el rollback suelta directo', 'apps/web/lib/citas.ts', 'if (retenido) await soltarSuelta(retenido.pi, retenido); // falló al guardar: primero se mira si la cita quedó', 'if (retenido) await pasarela.liberar(retenido.pi).catch(() => undefined); // falló al guardar: primero se mira si la cita quedó'],
   ['liberarSoloPorLaRegla', 'pedir: liberarSilencioso con import dinámico', 'apps/web/lib/pedir.ts', 'if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo', 'if (retenido) await (await import("./pagos/pasarela")).pasarela.liberar(retenido.pi).catch(() => undefined); // se retuvo'],
   ['liberarSoloPorLaRegla', 'desestructurar liberar de la pasarela (layaway)', 'apps/web/lib/layaway.ts', 'if (pi) await cob.soltarSuelta(pi.pi, pi);\n    throw e;', 'if (pi) { const { liberar } = (await import("./pagos/pasarela")).pasarela; await liberar(pi.pi); }\n    throw e;'],
   // (revisión de efe56b9, c/d/e; 26 nov) · c: la ventana de barrerCobradasTarde vuelve a medirse desde ahora (lo que sale en un barrido parado más de 23 días

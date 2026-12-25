@@ -23,7 +23,7 @@ const LECTORES = ["fiestas-publico.ts", "noche-publico.ts", "inscripciones-publi
 const EDITORES = ["Servicios.tsx", "Oficios.tsx", "Fiestas.tsx", "Deporte.tsx", "RentaArticulo.tsx", "Edu.tsx"];
 // Leen un depósito y no son un lector del cliente ni un motor (cada uno con su motivo). Uno nuevo se decide aquí.
 const OTROS = { "inmuebles.ts": "renta de vivienda: informa, no se cobra en la app", "inmuebles-publico.ts": "lo mismo", "visitas-inm.ts": "lo mismo", "servicios.ts": "panel", "admin-tx.ts": "Super Admin", "admin-buscar.ts": "Super Admin", "formas-lugar-admin.ts": "Super Admin: cuántas dejaría abiertas cerrar una forma", "admin-negocio-oper.ts": "Super Admin", "fiestas-dia.ts": "lo ya pedido: el depósito de esa fiesta", "deporte.ts": "panel",
-  "citas-salud.ts": "0 siempre", "citas-pro.ts": "0 siempre", "edu.ts": "panel", "solicitudes.ts": "lo ya pedido", "citas-flujo.ts": "lo ya pedido", "admin-negocios.ts": "Super Admin", "noche-vigilar.ts": "lo ya pedido", "fiestas.ts": "panel",
+  "citas-salud.ts": "0 siempre", "citas-pro.ts": "0 siempre", "edu.ts": "panel", "solicitudes.ts": "lo ya pedido", "citas-flujo.ts": "lo ya pedido", "cita-deposito.ts": "lo ya pedido: el aviso de lo que pasó con su depósito", "visita-garantia.ts": "0 siempre: la visita sin cargo", "admin-negocios.ts": "Super Admin", "noche-vigilar.ts": "lo ya pedido", "fiestas.ts": "panel",
   "citas-panel.ts": "lo ya pedido", "cita-cuenta-db.ts": "lo ya pedido: la cuenta de esa cita", "urgencia-otra.ts": "lo ya pedido", "sillas.ts": "la cuenta de la persona", "admin-colas.ts": "Super Admin", "oficios.ts": "panel", "planes.ts": "mira la cuenta" };
 
 export function cobrosParaTodos({ readFileSync, readdirSync, existsSync, falla, sinComent }) {

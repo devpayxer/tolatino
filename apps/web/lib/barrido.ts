@@ -135,6 +135,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // (el proceso murió antes de la pasarela o entre su «sí» y el cierre, o Stripe no contestó) se pregunta otra vez con la MISMA llave (una sola
         // devolución), se cierra o queda fallida con su saldo libre; pasadas 23 h, alerta al equipo de dinero.
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
+        // 24 dic · El depósito de una cita confirmada que no se cobró al momento: cuando el reintento lo cobra, o ya no se puede, se le dice una vez a cada quien.
+        ["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
         // P-3 · Lo retenido de un pedido al por mayor que ya no va y sigue en la tarjeta.

@@ -1611,11 +1611,11 @@ export async function aceptarEm(negocio: string, numero: string, actorId: string
         `select id::text, year::text as y, make, model as md, size, mileage as mi from user_vehicles where id = $1::uuid and user_id = $2::uuid`, [gana.veh, gana.uid])).rows[0] ?? null : null;
       if (veh) veh.t = vehiculoTexto(veh.y, veh.make, veh.md);
       det = { rubro: "auto", svc: it.name, svcId: it.item, k: "grua", w: "dom", dom: true, sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta, salida: it.cents },
-        ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), win: Math.min(1439, it.m + it.eta) };
+        ...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mi } } : {}), win: it.m + it.eta };
     } else {
       const f = gana.form as { ek: string; nota: string; acceso: string | null; casa: { dir: string; tenure: string } };
       det = { rubro: "hogar", svc: it.name, svcId: it.item, k: "emer", sel: {}, opts: [], adds: [], sms: true, emer: { num: numero, ek: f.ek, eta: it.eta, salida: it.cents },
-        casa: { id: gana.home, dir: f.casa.dir, tenure: f.casa.tenure }, win: Math.min(1439, it.m + it.eta), area: null, acceso: f.acceso ? "llave" : "casa", accesoNota: f.acceso, landlord: f.casa.tenure === "inq" ? true : null };
+        casa: { id: gana.home, dir: f.casa.dir, tenure: f.casa.tenure }, win: it.m + it.eta, area: null, acceso: f.acceso ? "llave" : "casa", accesoNota: f.acceso, landlord: f.casa.tenure === "inq" ? true : null };
     }
     const op = (await c.query<{ id: string }>(
       `insert into operations (number, kind, city_id, business_id, user_id, member_id, status, status_detail, scheduled_at, duration_min, buffer_min, customer_note, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)

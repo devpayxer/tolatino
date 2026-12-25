@@ -30,11 +30,12 @@ const FILAS = `select ${COLS} ${DESDE}`;
 const FILAS_CASA = `select l.issued_by as quien, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`; // solo el panel del negocio y el equipo
 const FILAS_EQUIPO = `select (select q.id::text from queue_items q where q.queue = 'lic' and q.subject_kind = 'license' and q.subject_id = l.id::text and q.status = 'open') as caso, l.issued_by as quien, ${RECOMPROBAR_TOPE_SQL("l")}::text as tope, ${VISTO_LIC_SQL("l")} as visto, ${COLS} ${DESDE}`;
 
+/* Lo que ve el público (ficha y /licencia). «El estado no tiene programa» no es una licencia: es la fila interna con la que la base sabe que ahí no se pide (0792). */
 /* La página pública: sin lo que es del panel y del equipo (la fecha que dice el negocio y su plazo). La que dejó de contar por falta de fecha, o porque toca volver a comprobarla,
    se enseña en revisión: no venció. */
 const publica = ({ falta: _f, plazo: _p, dicha: _d, noVence: _n, alcohol: _a, recomprobar, ...x }: LicFila): LicFila => (x.status === "sin_fecha" || tocaComprobar({ ...x, recomprobar }) ? { ...x, status: "review" } : x);
 export async function licenciasDe(businessId: string): Promise<LicFila[]> {
-  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' order by l.sort, l.created_at`, [businessId])).rows.map(publica);
+  return (await db().query<LicFila>(`${FILAS} where l.business_id = $1 and l.member_id is null and l.status <> 'withdrawn' and l.kind <> 'inspeccion_sin_programa' order by l.sort, l.created_at`, [businessId])).rows.map(publica);
 }
 /* Las licencias de cada persona del equipo (solo las que siguen en el equipo). */
 export async function licenciasEquipo(businessId: string): Promise<LicFila[]> {
@@ -80,7 +81,16 @@ function dibujaLey(lic: LicFila[], cant: string | null, lang: Lang) {
    decide. Un caso abierto por licencia (queue_items_abierto_idx); verificarla otra vez mueve la revisión 3 meses.
    9n-7 (15 nov) · Empezó con Iglesias, Bienes Raíces y Autos (4ig); ahora cubre TODAS las categorías con licencia (Salud, Profesionales,
    Niños, Educación, Transporte, Fiestas, Noche…): sin lista de categorías, ninguna se queda sin volver a revisión (guardián licenciasVuelvenTodas). */
+/* 0792 · Quita la etiqueta de inspector; nunca la pone (eso es de especialidadVerificar). Con negocio: el equipo dijo que no aparece. Sin él, el barrido: aquellas cuya fecha pasó y nadie volvió a comprobar. */
+export async function quitarInspector(c: { query: (t: string, p?: unknown[]) => Promise<unknown> }, negocio: string | null) {
+  await c.query(`update businesses b set filter_values = array_remove(b.filter_values, 'inspector'), updated_at = now() where b.category_id = 'NEG-AUTO' and 'inspector' = any (b.filter_values) and (b.id = $1::text or ($1::text is null
+      and exists (select 1 from licenses l where l.business_id = b.id and l.member_id is null and l.kind = 'inspector_estatal' and l.status = 'valid' and not licencia_vale(l.id) and l.expires_on < fecha_en_ciudad(l.city_id, now()) - 1)))`, [negocio]);
+}
 export async function barrerLicencias() {
+  // 0792 · «El estado no tiene programa» no es un documento: su fecha se renueva sola mientras su regla siga encendida (al apagarla, la base la retira). La etiqueta de inspector cuya fecha pasó y
+  // nadie volvió a comprobar se quita: vuelve a la cola del equipo (la inspección ya no salía desde ese día).
+  await db().query(`update licenses set status = 'valid', checked_at = now(), expires_on = licencia_comprobar_hasta(city_id), next_review = licencia_comprobar_hasta(city_id), updated_at = now() where kind = 'inspeccion_sin_programa' and status = 'valid' and recomprobar and expires_on < fecha_en_ciudad(city_id, now()) + 60`);
+  await quitarInspector(db(), null);
   // S-58 · Al pasar la fecha, las marcas «con licencia» de la tarjeta y del filtro se rehacen solas (la ficha no las usa: pregunta a licencia_vale en cada consulta).
   const V = (await db().query<{ b: string }>(
     `select distinct l.business_id as b from licenses l join business_stats_cache s on s.business_id = l.business_id

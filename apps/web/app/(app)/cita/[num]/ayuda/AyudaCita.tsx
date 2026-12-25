@@ -264,7 +264,8 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Vis
         : st === "no" ? [["shield", E2("Pedir revisión a To’Latino", "Ask To’Latino to review"), () => void hacer("revisar", E2("Listo: To’Latino la revisa en 48 h", "Done: To’Latino reviews it within 48 h"))]] : [];
     // 9n-4 · «Que vuelva sin cargo» aceptado (Auto y Hogar): la visita de garantía se reserva en el Booking, a $0 y sin tarjeta (una sola).
     const g = v.garantia;
-    if (g && !g.usada) acts.unshift(["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?s=${encodeURIComponent(g.svc)}${g.o ? `&o=${encodeURIComponent(g.o)}` : ""}${g.w ? `&w=${encodeURIComponent(g.w)}` : ""}&warr=${encodeURIComponent(g.num)}`)]);
+    if (g && !g.usada) acts.unshift(g.no ? ["shield", E2("Pedir revisión a To’Latino", "Ask To’Latino to review"), () => void hacer("revisar", E2("Listo: To’Latino la revisa en 48 h", "Done: To’Latino reviews it within 48 h"))]
+      : ["calendar", E2("Reservar la visita sin cargo", "Book the free visit"), () => router.push(`/n/${g.negocio}/visita?warr=${encodeURIComponent(g.num)}`)]);
     if (g?.usada) acts.unshift(["calendar", `${E2("Ver tu visita sin cargo · ", "See your free visit · ")}${g.usada}`, () => router.push(`/cita/${g.usada}`)]);
     if (v.ampliar) acts.push(["edit", v.trabajo?.otraVez ? E2("Reclamar la garantía", "Claim the warranty") : E2("Ampliar mi solicitud", "Add to my request"), () => { setError(""); setFlash(""); setOcupado(false); setR(solo ? v.motivos[0]! : null); setNota(""); setFotos([]); setAmt(""); setAmp(true); }]);
     const respondio = st !== "sent" && !!a.reply;
@@ -302,10 +303,12 @@ export function AyudaCita({ c, v, es, estaba = false }: { c: CabezaAyuda; v: Vis
     // La rebaja, cuando el estado de arriba no la está diciendo ya.
     const acuerdoB = ac && h[4] !== acT && <div role="status" className="rounded-[18px] border border-ink/[.07] bg-white p-4"><div className={K}>{E2("REBAJA ACORDADA", "AGREED REDUCTION")}</div><div className="mt-2 text-[14px] font-bold">{acT}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{acS}</div></div>;
     const botones = acts.length > 0 && <div className="grid grid-cols-1 gap-2">{acts.map(([icon, l, on]) => <div key={l} className="grid"><Button variant="secondary" size="md" icon={icon} block disabled={ocupado} onClick={on}>{l}</Button></div>)}</div>;
+    // 24 dic · La visita que aceptaron y hoy no se puede reservar: por qué, y qué hacer.
+    const garNo = g && !g.usada && g.no ? <div role="status" data-pieza="garantia-no" className={caja}><div className={K}>{E2("TU VISITA SIN CARGO", "YOUR FREE VISIT")}</div><div className="mt-2 text-pretty text-[14px] font-bold leading-[1.45]">{es ? g.no.es : g.no.en}</div><div className="mt-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Lo que te aceptaron sigue en pie. Escríbele al negocio o pide que To’Latino lo revise.", "What they agreed to still stands. Message the business or ask To’Latino to review it.")}</div></div> : null;
     const track = <div className="grid"><OrderTracker steps={steps} /></div>;
     return (
       <div data-pantalla="APP-NEG-CITA-AYUDA-ESTADO">
-        {marco(sub, <>{hdr}{acuerdoB}{rep}{res}<div className="lg:hidden">{track}</div>{mandaste}<div className="flex flex-col gap-3 lg:hidden">{nota1}{botones}</div></>,
+        {marco(sub, <>{hdr}{acuerdoB}{garNo}{rep}{res}<div className="lg:hidden">{track}</div>{mandaste}<div className="flex flex-col gap-3 lg:hidden">{nota1}{botones}</div></>,
           <div className="hidden flex-col gap-3.5 lg:flex">{track}{nota1}{botones}</div>)}
       </div>
     );

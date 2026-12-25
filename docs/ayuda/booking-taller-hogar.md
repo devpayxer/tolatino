@@ -24,7 +24,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 - **La cantidad:** en un servicio por llanta, por sensor o por eje sale **¿CUÁNTAS LLANTAS?** (o **¿CUÁNTOS SENSORES?**, o **¿CUÁNTOS EJES?**) con un selector de uno en uno
   (**Uno menos** y **Uno más**). Parte de 4 en llantas y sensores y de 1 en ejes; el tope es 6 llantas, 6 sensores o 3 ejes. Debajo ves la cuenta, por
   ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
-  total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
+  total. La visita sin cargo de una garantía tiene su propia pantalla: lo que cubre ya está puesto y solo eliges cuándo (ver `ayuda-con-la-visita.md`). La cantidad queda en la cita: en **Revisa y envía**
   («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en los registros de To'Latino.
 - **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
   medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
@@ -92,7 +92,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 - **The quantity:** on a per-tire, per-sensor or per-axle service, **HOW MANY TIRES?** (or **HOW MANY SENSORS?**, or **HOW MANY AXLES?**) shows with a one-by-one selector (**One less**
   and **One more**). It starts at 4 for tires and sensors and at 1 for axles; the limit is 6 tires, 6 sensors or 3 axles. Below it you see the math, for
   example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
-  If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
+  The free visit of a warranty has its own screen: what it covers is already set and you only pick when (see `ayuda-con-la-visita.md`). The quantity stays on the appointment: in **Review and
   send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in To'Latino's records.
 - **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
   comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
