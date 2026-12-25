@@ -2633,3 +2633,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · Cuando el taller calla ante un «Sí fui», su panel lee un texto escrito para el cliente («vale que sí fuiste… vuelve a ti»).
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · En inglés, la cita y el panel enseñan en español lo que la app escribió por el cliente: «Sí fui a mi cita.».
 - [ ] **→ 9b** · Autos: la visita para ver un carro en el lote dice «Cancelar la verlo en el lote» y «Tu verlo en el lote»; ponerle un nombre que concuerde (VisEstado) (25 dic).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Un negocio abierto 24 horas no puede aceptar directamente una cita que cruza la medianoche: el horario se mira día por día (`trabaja` en `lib/citas.ts`). Tiene salida («La atiendo igual») y las urgencias no pasan por ahí. El aviso «Ese día ya no abres a esa hora» no es cierto para ese negocio.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · La comprobación de textos de las pruebas al revés (`pruebas/alreves/textos.cjs`) no reconoce la frase «aparece 0 veces en»: un caso sin su texto solo cayó en el CI. Además, 41 archivos usan otro formato y no se miran.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Menores de la lista de Autos sin hacer: AUT-29 (ficha del concesionario), AUT-30 (en parte), AUT-55 y AUT-59 (`docs/diseno/plan/autos-cierre.md`).
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · «Me equivoqué» puede dejar puesto el plazo anterior de la pregunta; por confirmar.
+- [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.

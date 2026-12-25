@@ -7,7 +7,13 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
-## 24 dic · Autos, segunda tanda del informe (sin servir todavía)
+## 25 dic · Autos A2: el cierre de la lista (en el sandbox: 390e25d42, 761 migraciones)
+**Qué mirar (capturas en la página privada «Autos: lo último de la lista»):** (1) el taller toca «No llegó»: pregunta antes y dice que el cliente puede contestar; (2) el cliente ve que lo marcaron, hasta cuándo puede contestar y que su depósito queda en revisión; (3) cambiar la hora de una visita sin cancelarla; (4) quien compra tu carro y no tiene local: «DÓNDE» pide acordar el lugar por Mensajes; (5) un servicio de grúa que no dice para qué es: «Sin urgencias» debajo de su nombre, y se abre para marcarlo.
+**Elegido mientras tanto (se puede cambiar):** varios servicios de grúa sin marcar no reciben urgencias hasta que el negocio diga para qué es cada uno; si es el único, sí. Los sugeridos del catálogo ya vienen marcados y el Super Admin los cambia (Catálogo).
+S-133 · servicios · migración 1373, revisada. Guardián depositoDelBanco con su al revés. Ayuda en tu-cita.md, ES/EN.
+Verificación: completa 51718987120 (tres rojas, las tres de prueba) y su repaso 51726539600 en verde.
+
+## 24 dic · Autos, segunda tanda del informe (en el sandbox desde el 25 dic)
 Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
 **Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
 **Elegido mientras tanto (se puede cambiar):** si cancelas tú, el taller que habías elegido vuelve a ser opción; si él no pudo, no. Dos lugares a menos de 80 metros cuentan como el mismo. Un negocio con varios servicios de grúa sin marcar no recibe la urgencia hasta que diga para qué es cada uno.
