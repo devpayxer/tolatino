@@ -17,7 +17,7 @@ const casos = [
   [PC, 'faltaCon(x.cuenta, fin);', 'fin - dep;', 'pregunta por otro monto'],
   [PC, '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.cuenta?.persona ?? x.total)}', '"Cobras en el local"} ${x.desde ? "desde " : ""}${money(x.total - x.dep)}', 'en los dos idiomas'],
   [TX, 'Math.max(0, total - (q?.abono ?? 0))', 'Math.max(0, total)', 'con otro total'],
-  [TX, '!q || !(q.devuelto || q.banco) || !q.persona', '!q || !q.despues || !q.persona', 'siempre que algo volvió'],
+  [TX, '!q || !q.devuelto || !q.persona', '!q || !q.despues || !q.persona', 'siempre que algo volvió'],
   [TX, 'export const faltaCon', '// con otro total\nexport const faltaCon', null],
 ];
 let bien = 0;
