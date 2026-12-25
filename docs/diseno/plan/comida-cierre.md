@@ -2,6 +2,7 @@
 
 _Carril de revisión, 25 dic 2026. Recorrido hecho a mano, como una persona, en una copia local limpia de `claude/integracion` 0c3b54ade (A3), con la base recién sembrada y cobros simulados. **No es lo servido:** cuando A3 se sirva hay que decir «mismo commit, en copia» y falta el vistazo del fundador._
 
+**Segunda pasada (sección 7): la app del repartidor, los encargos con fecha y conectar el banco tampoco frenan. No entra nada nuevo en la lista.**
 **Resultado: nada de lo recorrido FRENA. Hay siete cosas que solo se notan (COM-27 a COM-33), y esa es la lista cerrada.**
 **Una parte del recorrido pedido no se pudo hacer:** pedir desde la mesa con un QR no existe en A3. Es la pieza C-11b del plan, sin construir. Lo que sí existe, y se recorrió, es reservar mesa. Si C-11b entra o no en este cierre es decisión del coordinador y del fundador.
 
@@ -76,5 +77,38 @@ El interruptor `panel.en_vivo` nace apagado en producción. Apagado, un pedido n
 - **Pruebas del repositorio en la misma copia:** pasan 19 de 19: alta con domicilio, rechazo, minutos, cerrar, pedido grande, plazo, cola, alergia, tarde, culpas, efectivo, doble toque, panel de hoy, vendido, salida (2), mesa, cierre con ayuda y pedido del día.
 - **Cuentas de cobro puestas a mano:** la cuenta simulada del restaurante sembrado se agregó por la base, no por la pantalla. Conectar el banco no se recorrió.
 - **El tiempo se adelantó en la base** para ver el pedido sin respuesta, el tardío, el no recogido y la llegada a la mesa.
-- **No se recorrió:** repartidor propio con su app, DoorDash, encargos con fecha y lo que sigue apagado a propósito (combos, foto de la carta, garantía de mesa).
+- **No se recorrió:** DoorDash (espera su acceso) y lo que sigue apagado a propósito (combos, foto de la carta, garantía de mesa). El repartidor con su app, los encargos y conectar el banco están en la sección 7.
 - **Refutado:** «el carrito dice efectivo aunque haya tarjeta» era una página abierta de antes; y «Cobros no lista los pedidos» venía de la cuenta puesta a mano.
+
+## 7. Segunda pasada: repartidor, encargos y banco
+
+Mismo commit (0c3b54ade), misma copia y misma regla: solo entra como nuevo lo que cobra mal, es seguridad o impide terminar un pedido. **No apareció nada de eso.**
+
+| Punto | Qué se vio | ¿Bien? | Captura |
+|---|---|---|---|
+| Invitar a un repartidor | El dueño pone nombre y teléfono y sale un código; uno equivocado no entra; con el bueno queda en el equipo y se conecta | Sí | `comida-23-repartidor-invitar` |
+| Entrega en efectivo | Código de recogida y código del cliente; los que no son se rechazan. De $26.56 el cliente dio $20: el repartidor lo anota, el negocio recibe aviso y «Efectivo de hoy» dice que faltaron $3.14 (lo que no cubrió la propina) | Sí | `comida-25-efectivo-de-hoy` |
+| Entrega con tarjeta | Se ofrece a los repartidores conectados con 60 segundos para aceptar | Sí | `comida-24-repartidor-oferta` |
+| Un repartidor le pasa el pedido a otro | Sigue siendo del primero hasta que el segundo dice que lo tiene en la mano; el cliente se entera del cambio | Sí, en español y en inglés | `comida-26-relevo-repartidores` |
+| Prueba de entrega | Foto obligatoria; el cliente la ve y el cobro no cambia | Sí | `comida-27-entrega-con-foto` |
+| Nadie abre | Pide 5 minutos, 2 llamadas desde la app y una foto. Las llamadas no funcionan en la copia, así que **no se pudo completar**. La salida sí funciona: «Reportar un problema» avisa al negocio, y ahí se cierra | En parte | |
+| No pudimos llevarlo | Vuelve todo: $12.19 de $12.19. El cliente recibe el aviso y la semana del negocio queda en $0 | Sí | `comida-35-no-pudimos-llevarlo` |
+| Poner un plato por encargo | Días de anticipación, mínimo y un dato obligatorio para el cliente | Sí | `comida-28-plato-por-encargo` |
+| Encargo a domicilio (teléfono, ES) | $45 + $3 + $8.10 + $2.70 + $3.60 = $62.40. Se retiene al enviar y se cobra todo al aceptar; dice hasta cuándo contesta el negocio y hasta cuándo se cancela gratis | Sí | `comida-30-agenda-encargos` |
+| Encargo para recoger (computadora, EN) | $51.30; aceptado, listo y entregado | Sí | `comida-29-encargo-pagar-en` |
+| El cliente cancela a tiempo | Vuelven los $62.40 completos y se avisa a los dos | Sí | `comida-31-encargo-cancelar` |
+| El cliente quiere cancelar tarde | Empezada la preparación ya no hay botón: dice que hable con el negocio | Sí | |
+| El negocio rechaza un encargo | Con motivo; se sueltan los $62.40 sin cobrar | Sí | |
+| Conectar el banco (simulador) | De cero a cuenta lista; se enciende la tarjeta en Pedidos y el primer pedido se cobra | Sí | `comida-32-conectar-cobros` |
+| Lo que le llega al negocio | $12.19 − $0.50 de comisión − $2.99 del cargo de servicio = $8.70, el martes | Sí | `comida-33-cobros-conectados` |
+| Cambiar banco | Código al teléfono del dueño; uno equivocado no abre; con el bueno se abre y le llega el aviso | Sí | |
+
+**Anotado aparte (no entra en este cierre, solo se nota):**
+- En Pedidos en línea, «Así lo ve el cliente» dice «No tiene cómo pagar el delivery» con la tarjeta encendida, y el cliente sí puede pagarlo con ella. Tampoco nombra la tarjeta al recoger. `apps/web/app/panel/Pedidos.tsx:584-585`, `comida-34-asi-lo-ve-el-cliente`.
+- En Cobros, el botón «Encender la tarjeta en Pedidos» sigue ahí cuando ya está encendida. `apps/web/app/panel/Cobros.tsx:104`.
+- En la lista de pedidos del repartidor, uno ya entregado sigue diciendo «cobrar $26.56» aunque se anotaron $20.
+
+**Qué respalda esta parte y qué no:**
+- Diez pruebas del repo sobre estas tres partes, corridas en la misma copia: diez en verde (`cambiar-banco`, `cobros-para-todos`, `qa5-repartidor`, `repartidor-pase-base`, `repartidor-pase-ui`, `domicilio-sin-punto`, `prd2-comida`, `prd2-motor`, `prd2b-entrega`, `prd2b-ui`).
+- **Preparado a mano en la base:** se adelantó la fecha de un encargo para poder entregarlo hoy, y se cargó un tramo de calle, porque la copia no trae el mapa de calles que el servidor sí carga. Sin ese punto el restaurante solo ofrece recoger, y Entrega se lo dice al dueño.
+- **El simulador no es Stripe:** conecta de un toque. Los formularios reales de identidad y banco no se han visto. El repartidor se probó en el navegador del teléfono, no en la app instalada.
