@@ -15,6 +15,18 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
+## 25 dic · Paquete 9: Hogar (sin servir todavía)
+Elegido por ser lo más prudente y reversible; se puede cambiar:
+- **Lo recibido en persona antes de terminar cuenta para el tope del estado;** lo confirma el abogado.
+- **Quien cancela el plan tras su primera visita solo pagó un mes.** Los meses fijos cambian al instante.
+- Una visita tarde con el plan cancelado o pausado cuenta como hecha; una visita pasada sin marcar cuenta como dada en la alerta.
+- «Nadie en casa» sin fecha nueva va al equipo. «Cambiar de día» ofrece 14 días; con meses fijos y la visita lejana, empieza hasta 60 días antes.
+- La cola «plan» usa los permisos de Disputas y un plazo de 48 h. El informe llega a 5000 planes. El tercer rechazo de la tarjeta avisa al negocio.
+- Cancelar la visita sin cargo cuenta como usada (HGR-3). No se nombra el servicio en lo delicado (HGR-46). Los casos viejos no se tocan (HGR-38).
+- La ayuda desde una visita de plan que canceló la persona va al equipo.
+- Si se edita la dirección de la misma casa tras cotizar, la visita va a la nueva (HGR-60).
+- **«Lo que guardas en el panel, queda guardado»:** prueba nueva, `panel-guarda`. En cada subida mira un negocio y tres pantallas; el recorrido de los siete negocios se corre aparte, en cada hito y antes de producción.
+
 ## 25 dic · Paquete 8: dinero, papeles y Colas (sin servir todavía)
 - Seguridad · S-114. El cargo de un «Cobrar ahora» que hicimos esperar vuelve solo cuando se sabe que el dinero no salió: si se intentó mandar, se le pregunta a Stripe y cuenta la respuesta dada una hora o más después del último intento. La hora la eligió Claude; la coordinadora estuvo de acuerdo. Si el equipo reanuda antes de saberse, el pago sale y el cargo se queda.
 - 25 dic · Seguridad · S-99 · Ajuste en la vista del equipo, con sus guardianes, su «al revés» y sus pruebas. Revisado por otro modelo.
