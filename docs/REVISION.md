@@ -7,6 +7,11 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Paquete A3: Comida, Servicios y un arreglo del panel en el teléfono (sin servir todavía)
+- **S-133 · servicios** · migración 1373, revisada. Guardián depositoDelBanco con su al revés. Ayuda en tu-cita.md, ES/EN.
+- **HGR-52 · la lista de Servicios del panel en el teléfono.** Cuando una fila lleva a la derecha dos cosas o más (etiqueta, precio, cantidad, interruptor) y no caben, bajan juntas a otro renglón; el nombre ya no sale a una letra por línea. **Qué mirar:** panel › Servicios en el teléfono, en un negocio recién dado de alta.
+- **Integración · pruebas.** `cita-salidas` fallaba solo de 8 a 9 de la noche: la cita que sembraba cruzaba la medianoche. Era la prueba, no la app.
+
 ## 24 dic · Autos, segunda tanda del informe (sin servir todavía)
 Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
 **Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
