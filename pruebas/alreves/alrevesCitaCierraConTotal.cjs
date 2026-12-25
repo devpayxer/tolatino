@@ -24,6 +24,10 @@ const casos = [
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && !aDom(o.det) && !o.det?.emer;', 'de Belleza se rechazan en Auto y Hogar'], // Hogar
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && rubro === "auto" && !o.det?.emer;', 'de Belleza se rechazan en Auto y Hogar'], // a domicilio
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det);', 'de Belleza se rechazan en Auto y Hogar'], // una urgencia
+  ['apps/web/lib/estimados.ts', '  await pasarAEnPersona(opId);\n', '', 'se queda retenido'], // el fallo real
+  ['apps/web/lib/estimados.ts', '(x) => pasarAEnPersona(x.op)', 'async () => undefined', 'se queda retenido'],
+  ['apps/web/lib/estimados.ts', "p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} order by p.id", "p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' order by p.id", 'se queda retenido'],
+  [C, 'if (como !== "unpaid") {', 'if (false) {', 'la alerta del equipo se queda abierta'],
   [C, "(o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid'))", 'true', 'marcarPagoLocal: se anota una vez'],
   [C, 'const n = NOTA[como], m = usd(u.rows[0].falta);', 'const n = NOTA[como], m = usd(u.rows[0].falta); await c.query(`update payments set status = \'captured\' where operation_id = $1::bigint`, [opId]);', 'no crea pagos ni comisión'],
   [F, 'set late_notice_at = now(), details = details ||', "set late_notice_at = now(), local_paid = 'cash', details = details ||", 'solo lo anota marcarPagoLocal'],

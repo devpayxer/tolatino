@@ -1,9 +1,10 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { ponerAcceso, qAcceso } from "./acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { cfgSql } from "./config";
 import { txAuditada, type AlGuardar } from "./db";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 import { esComoPago, type ComoPago } from "./pago-local";
 
@@ -98,6 +99,13 @@ export async function marcarPagoLocal(c: PoolClient, opId: string, como: ComoPag
   await c.query(`update operations set local_paid = $2, local_paid_at = now(), updated_at = now() where id = $1::bigint`, [opId, como]);
   const n = NOTA[como], m = usd(u.rows[0].falta);
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'local_paid', 'member', $2, $3::jsonb)`, [opId, actorId, JSON.stringify({ es: `${n.es} · ${m}`, en: `${n.en} · ${m}` })]);
+  // Lo que la tarjeta no dejó cobrar ya se pagó en persona: el equipo no tiene nada que resolver.
+  if (como !== "unpaid") {
+    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" });
+    const { cerrarAlertaSola } = await import("./dinero-alertas");
+    for (const p of (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'released' and capture_target_cents > 0 and failure_code in ${CAPTURA_TERMINAL_SQL} order by payments.id`, [opId])).rows)
+      await cerrarAlertaSola("hold_stuck", `cobrar:${p.id}`, { es: "Cerrada sola: el negocio anotó que se lo pagaron en persona.", en: "Closed by itself: the business noted that it was paid in person." }, c);
+  }
   return { ok: true };
 }
 

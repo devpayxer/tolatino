@@ -44,6 +44,8 @@ const RUN = String(Date.now()).slice(-7);
       ok(toques.get(quiza.pi) >= 2 && estado(quiza) === 'held|api_error' && alertas([quiza]) === '0', 'un «no» que puede cambiar se sigue intentando, sin alerta');
       dice.delete(quiza.pi); await barre(B); ok(estado(quiza) === 'captured|', 'y cuando la pasarela contesta que sí, queda cobrada');
       // Sin su alerta anotada, se vuelve a intentar: nunca queda retenida en silencio.
+      // Lo de una cita ya hecha se suelta solo con su alerta anotada: sin ella sigue retenido, como aquí.
+      if (que === CASOS[0][0]) sql(`update payments set status = 'held' where id = ${muertas[0].id}`);
       sql(`set session_replication_role = replica; delete from money_alerts where kind = 'hold_stuck' and subject_id = 'cobrar:${muertas[0].id}'`); await barre(B); await barre(B);
       // La cuota del layaway ya está suelta (se puede pagar de otra forma): se repone su alerta sin volver a llamar a la pasarela.
       const cuota = que === CASOS[2][0];

@@ -551,6 +551,19 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | 
     : { es: `Lo final: ${money(d.final)} · se paga ${enCasa ? "al negocio, en persona" : "en el local"}${d.dep ? ` (menos el depósito de ${money(d.dep)})` : ""}`, en: `Final: ${money(d.final)} · paid ${enCasa ? "to the business, in person" : "in person"}${d.dep ? ` (minus the ${money(d.dep)} deposit)` : ""}` });
 }
 
+/* 25 dic (dinero) · Lo aprobado de una cita ya hecha que la tarjeta no dejó cobrar, con su alerta anotada: se suelta y pasa a pagarse en persona (cita_en_persona solo descuenta lo retenido). Conserva su monto
+   por cobrar: la alerta sigue abierta y la cuenta de la cita dice qué no se cobró. Si no se pudo soltar, lo repite el barrido. */
+async function pasarAEnPersona(opId: string): Promise<void> {
+  const L = (await qAcceso<{ id: string; pi: string; t: number; num: string }>({ sistema: "estimados" },
+    `select p.id::text, p.stripe_payment_intent as pi, p.capture_target_cents as t, o.number as num from payments p join operations o on o.id = p.operation_id
+      where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} order by p.id`, [opId])).rows;
+  for (const p of L) {
+    const s = await soltarSuelta(p.pi, { que: { es: `Cita ${p.num} (la tarjeta no se dejó cobrar)`, en: `Appointment ${p.num} (the card could not be charged)` }, monto: p.t, luego: "deja", ultimo: false });
+    if (s.e !== "liberada") continue;
+    const u = await qAcceso({ sistema: "estimados" }, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $2`, [p.id, p.pi]);
+    if (u.rowCount) await ev(db(), opId, "payment_released", "system", null, { es: `${money(p.t)} no se pudieron cobrar en la tarjeta: se pagan en persona`, en: `${money(p.t)} could not be charged to the card: it is paid in person` });
+  }
+}
 export async function cobrarLiquidacion(opId: string): Promise<void> {
   // 22 dic (S4) · Lo que la rebaja acordada pasa de lo que faltaba por cobrar vuelve de lo ya pagado. Un error aquí no detiene los cobros: lo termina barrerRebajas.
   await devolverRebaja(opId).catch((e) => { console.error(`[ayuda] rebaja de la operación ${opId}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); });
@@ -601,6 +614,7 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
       if (u.rowCount) { lib += p.held; await ev(db(), opId, "payment_released", "system", null, { es: `Se liberaron ${money(p.held)} retenidos`, en: `${money(p.held)} held was released` }); }
     }
   }
+  await pasarAEnPersona(opId);
   await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
   const num = P[0]!.num;
   if (cob > 0) {
@@ -695,6 +709,10 @@ export async function repararEstimados(negocio: string): Promise<void> {
       await cobrarLiquidacion(x.op);
     }
   });
+  // Lo que ya no se deja cobrar y sigue retenido (no se pudo soltar en el momento): aparte, para que no ocupe la tajada de lo que sí.
+  const N = (await qAcceso<{ op: string }>({ sistema: "estimados" }, `select p.operation_id::text as op from payments p join operations o on o.id = p.operation_id
+      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} group by p.operation_id order by min(p.updated_at), p.operation_id limit 20`, [negocio])).rows;
+  await B.cada(N, (x) => `en persona ${x.op}`, (x) => pasarAEnPersona(x.op));
   await B.uno("renovar", () => renovarRetenciones(negocio));
   B.fin();
 }
