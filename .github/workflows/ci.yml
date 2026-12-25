@@ -122,7 +122,7 @@ jobs:
   rapida:
     name: verificación · señal rápida (tipos · guardianes · textos)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 25 dic: hasta 11 min medidos
     steps:
       # 22 nov · Con el commit anterior: migracionReversible busca en HEAD~1 quién lee lo que una migración borra o renombra. Con un solo commit
       # (lo de antes) HEAD~1 no existía y esa mitad no corría aquí, solo en el carril «al revés»; ahora el guardián falla si en el CI no lo ve.
@@ -202,7 +202,7 @@ jobs:
     needs: cambios
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # 25 dic: normal 10-13 min; con una máquina lenta pasó de 15 y se cortó sin fallo (51765216890, 51770035908)
     steps:
       - uses: actions/checkout@v4
       # Las imágenes primero, sin node_modules ni .next del anfitrión en el contexto (como las construye el servidor desde su copia).
