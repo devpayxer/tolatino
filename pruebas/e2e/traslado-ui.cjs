@@ -107,6 +107,8 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
       await hoja.getByRole('button', { name: 'Cotizar', exact: true }).click(); await p.waitForURL(/\/presupuestos\?s=/, { timeout: 60000 }); await p.waitForLoadState('networkidle');
       await p.getByText('Traslado a hasta 3').first().waitFor();
       ok(await p.locator('[data-pieza="lugar-carro"]').count() === 2, '«Cotizar» abre el formulario del traslado, con Recoger y Entregar');
+      { const L = p.locator('[data-pieza="lugar-carro"]'), a = await L.nth(0).innerText(), b = await L.nth(1).innerText();
+        ok(/Escribe la dirección donde está el carro/.test(a) && /Escribe la dirección a donde va el carro/.test(b) && !/donde está el carro/.test(b), 'en «Entregar», «Otra dirección» pide a donde va el carro'); }
       ok(await p.getByText('Recoger', { exact: true }).first().isVisible() && await p.getByText('Entregar', { exact: true }).first().isVisible(), 'los dos selectores: Recoger y Entregar');
       ok(await p.getByLabel('Fecha deseada').isVisible() && await p.getByText('¿ENCIENDE?').first().isVisible() && await p.getByText('¿RUEDA?').first().isVisible(), 'fecha, «¿Enciende?» y «¿Rueda?»');
       ok(await p.getByText('No escribas direcciones aquí: ya van aparte y el transportista las ve al confirmar.').first().isVisible(), 'el aviso de la nota: no escribir direcciones');

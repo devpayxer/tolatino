@@ -28,7 +28,7 @@ import { ProximaCita } from "./ProximaCita";
 import { OtrosConsultorios } from "./OtrosConsultorios";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cantidadTexto, gratisSiL, precioCitaL, rangoCot, visitaCero } from "@/lib/oficios-texto";
-import { cuentaTxt, faltaCon, pagaAlResponder, type CuentaCita } from "@/lib/cita-cuenta";
+import { cuentaTxt, faltaCon, pagaAlResponder, partePersona, type CuentaCita } from "@/lib/cita-cuenta";
 import { siNadieContesta } from "@/lib/silencio-texto";
 import { fotoFondo } from "@tolatino/ui";
 import { cabezaCita, UrgenciaEnCita } from "../../emergencia/UrgenciaEstado";
@@ -287,9 +287,9 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   const dep = c.pago === "failed" || (c.pago === "released" && (ok || done)) ? 0 : q?.deposito ?? c.dep;
   const rest = q ? q.persona : c.total, porQue = cuentaTxt(es, q), volvioT = q?.devuelto ?? 0, tarjeta = c.tarjeta ?? E2("tu tarjeta", "your card");
   const restW = silla && c.con && !bellDom ? E2(`en la silla de ${c.con.corto}`, `at ${c.con.corto}'s chair`) : aDom ? E2("al terminar la visita", "when the visit is done") : E2("en el local", "at the shop");
-  // 25 dic (Autos) · Taller que cobra con tarjeta, antes del estimado: el resto no se paga «en el local», se retiene al responderlo.
-  const conTj = !done && !porQue && pagaAlResponder(c.rubro, c.est, c.paso), tjK = E2("Al responder el estimado", "When you answer the estimate");
-  const tjT = E2(`Lo que falte se retiene en tu tarjeta y se cobra al terminar. Si no llegas a responder uno, lo pagas ${restW}.`, `What is left is held on your card and charged when they finish. If you do not get to answer one, you pay ${restW}.`);
+  // 25 dic (Autos y Hogar) · Negocio que cobra con tarjeta, antes del estimado: el resto no se paga en persona, se retiene al responderlo.
+  const conTj = !done && !porQue && pagaAlResponder(c.rubro, c.est, c.paso), tjK = c.rubro === "hogar" ? E2("Al responder el precio completo", "When you answer the full price") : E2("Al responder el estimado", "When you answer the estimate");
+  const tjT = E2(`Lo que falte se retiene en tu tarjeta y se cobra al terminar.${partePersona(es, c.est)} Si no llegas a responder uno, lo pagas ${restW}.`, `What is left is held on your card and charged when they finish.${partePersona(es, c.est)} If you do not get to answer one, you pay ${restW}.`);
   const plata: [string, string, string, string, string][] = [], descDep = !!c.dep && !(q?.banco && !q.deposito); // S-133 · el que devolvió el banco ya no se resta
   if (c.dep) {
     // 25 nov (restos de la clase) · Un cobro que no se hizo (failed) dice eso en cualquier estado, nunca «cobrado» ni «pagado»; mientras espera respuesta,
