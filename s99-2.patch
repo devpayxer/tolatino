@@ -1,0 +1,84 @@
+From 834a5665bf6a8b72e2dfbed52128fcc3b6eb4159 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 07:12:13 +0000
+Subject: [PATCH] =?UTF-8?q?Seguridad=20=C2=B7=20S-99?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CAVQoeE6GDVbpF2W4qTGqE
+---
+ apps/web/app/panel/Actividad.tsx             | 2 +-
+ apps/web/lib/cms-cadenas-e2.json             | 1 +
+ apps/web/lib/panel-actividad.ts              | 4 ++--
+ pruebas/e2e/inscripcion-reservada-equipo.cjs | 6 +++---
+ 4 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/apps/web/app/panel/Actividad.tsx b/apps/web/app/panel/Actividad.tsx
+index 632dc1d53..3f18522c0 100644
+--- a/apps/web/app/panel/Actividad.tsx
++++ b/apps/web/app/panel/Actividad.tsx
+@@ -32,7 +32,7 @@ export function actividadBloques(c: Ctx, a: ActividadPanel | undefined): Sec {
+   const head: Bloque = { type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Tu actividad por servicio", "Your activity by service"),
+     s: E2(`Últimos ${a?.dias ?? 30} días. Cada servicio que se pide, contado por tipo.`, `Last ${a?.dias ?? 30} days. Every service that is requested, counted by type.`), onBack: () => c.go("mod") } as Bloque;
+   if (!a) return { blocks: [head, { type: "note", tone: "info", icon: "lock", t: E2("Esta parte no está disponible para tu acceso.", "This part is not available for your access.") } as Bloque], ed: null };
+-  if (!a.filas.length) return { blocks: [head, { type: "note", tone: "info", icon: "clock", t: E2("Todavía no hay solicitudes ni citas en estos días. Cuando lleguen, las verás aquí por servicio.", "No requests or bookings yet in these days. When they arrive you will see them here by service.") } as Bloque], ed: null };
++  if (!a.filas.length) return { blocks: [head, { type: "note", tone: "info", icon: "clock", t: a.sinCitas ? E2("Todavía no hay solicitudes en estos días. Las citas las ve quien lleva el negocio.", "No requests yet in these days. Whoever runs the business can see the bookings.") : E2("Todavía no hay solicitudes ni citas en estos días. Cuando lleguen, las verás aquí por servicio.", "No requests or bookings yet in these days. When they arrive you will see them here by service.") } as Bloque], ed: null };
+   const tot = a.filas.reduce((s, x) => ({ s: s.s + x.solicitudes, r: s.r + x.respondidas, e: s.e + x.elegidas, c: s.c + (x.citas ?? 0) }), { s: 0, r: 0, e: 0, c: 0 });
+   return { blocks: [head,
+     { type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [{ k: E2("SOLICITUDES", "REQUESTS"), v: String(tot.s) }, { k: E2("RESPONDIDAS", "REPLIED"), v: String(tot.r) }, { k: E2("ELEGIDAS", "CHOSEN"), v: String(tot.e) }, { k: E2("CITAS", "BOOKINGS"), v: a.filas.some((x) => x.citas === null) ? "—" : String(tot.c) }] } as Bloque,
+diff --git a/apps/web/lib/cms-cadenas-e2.json b/apps/web/lib/cms-cadenas-e2.json
+index 2882985ac..c04f95048 100644
+--- a/apps/web/lib/cms-cadenas-e2.json
++++ b/apps/web/lib/cms-cadenas-e2.json
+@@ -19196,6 +19196,7 @@
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-8402310a64f5","es":"Mediana de tu ciudad: aún sin suficientes negocios para compararte","en":"Your city median: not enough businesses yet to compare you","max_len":100,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-9ebd360e9a8b","es":"1 respondida","en":"1 replied","max_len":40,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-ad2947600fa6","es":"MÁS RÁPIDO","en":"FASTER","max_len":40,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
++  {"id":"NEG-PANEL-ACTIVIDAD.e2-b84d444a4608","es":"Todavía no hay solicitudes en estos días. Las citas las ve quien lleva el negocio.","en":"No requests yet in these days. Whoever runs the business can see the bookings.","max_len":130,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-c202daeb65fe","es":"Todavía no hay solicitudes ni citas en estos días. Cuando lleguen, las verás aquí por servicio.","en":"No requests or bookings yet in these days. When they arrive you will see them here by service.","max_len":150,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-c405fd5b3bb7","es":"Todavía no respondes aquí en estos días","en":"You have not replied here in these days","max_len":60,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+   {"id":"NEG-PANEL-ACTIVIDAD.e2-d6890a2f36e4","es":"1 elegida","en":"1 chosen","max_len":40,"locked":false,"n":1,"donde":["app/panel/Actividad.tsx"]},
+diff --git a/apps/web/lib/panel-actividad.ts b/apps/web/lib/panel-actividad.ts
+index 0758131ac..95cf5e7cc 100644
+--- a/apps/web/lib/panel-actividad.ts
++++ b/apps/web/lib/panel-actividad.ts
+@@ -16,7 +16,7 @@ export type FilaActividad = {
+   minResp: number | null;                        // la mediana propia, en minutos (con al menos una respuesta)
+   ciudad: { mediana: number; negocios: number } | null; // la de la ciudad: nula si no llega al mínimo sin el propio
+ };
+-export type ActividadPanel = { dias: number; filas: FilaActividad[]; minNegocios: number };
++export type ActividadPanel = { dias: number; filas: FilaActividad[]; minNegocios: number; sinCitas: boolean }; // sinCitas: S-99
+ export const DIAS_ACTIVIDAD = 30, VIEJA_H = 6;
+ 
+ export async function actividadPanel(acc: Acceso): Promise<ActividadPanel | null> {
+@@ -58,5 +58,5 @@ export async function actividadPanel(acc: Acceso): Promise<ActividadPanel | null
+     return { sub: x.sub, es: x.sub ? x.es ?? x.sub : "Sin subcategoría", en: x.sub ? x.en ?? x.es ?? x.sub : "No subcategory", solicitudes: x.sol, respondidas: x.resp, elegidas: x.elegidas, citas: tapadas ? null : x.citas,
+       minResp: x.med != null ? Math.round(Number(x.med)) : null, ciudad: c && otros >= minN ? { mediana: c.m, negocios: otros } : null };
+   });
+-  return { dias: DIAS_ACTIVIDAD, filas, minNegocios: minN };
++  return { dias: DIAS_ACTIVIDAD, filas, minNegocios: minN, sinCitas: tapadas };
+ }
+diff --git a/pruebas/e2e/inscripcion-reservada-equipo.cjs b/pruebas/e2e/inscripcion-reservada-equipo.cjs
+index f29cc49f1..2975a1d30 100644
+--- a/pruebas/e2e/inscripcion-reservada-equipo.cjs
++++ b/pruebas/e2e/inscripcion-reservada-equipo.cjs
+@@ -84,11 +84,11 @@ const nums = [];
+     const NA = X.negocio('NEG-AUTO', 'rsvcta', dueno), mec = X.miembro(NA.id, 'Mateo Sol'), sa = X.servicio(NA.id, null, 3000);
+     sql(`update businesses set subcategory_ids = array[(select s.id from subcategories s where s.category_id = 'NEG-AUTO' and not subcategoria_delicada(s.id) order by s.id limit 1)] where id = '${NA.id}'; update business_members set leaving = '{}'::jsonb where id = '${mec}'`);
+     const acc = (solo) => ({ yo: { id: dueno.id, sus: [] }, negocio: { id: NA.id, name: 'x', city_id: 'hzl', category_id: 'NEG-AUTO', status: 'active' }, kind: 'owner', partes: ['all'], ...(solo ? { soloVer: true } : {}) });
+-    const cuentas = (on) => con(on, async () => { const a = await AC.actividadPanel(acc(on)), d = await PA.datosPanel(acc(on), 'es'), m = d.equipo.find((x) => x.id === String(mec)); return JSON.stringify([a.filas.map((x) => x.citas), m?.sale, !!m?.saleTapada]); });
++    const cuentas = (on) => con(on, async () => { const a = await AC.actividadPanel(acc(on)), d = await PA.datosPanel(acc(on), 'es'), m = d.equipo.find((x) => x.id === String(mec)); return JSON.stringify([a.filas.map((x) => x.citas), m?.sale, !!m?.saleTapada, a.sinCitas]); });
+     X.cita(NA.id, gente('Eva'), 'auto', { d: 2, h: 9 }, { svc: sa, con: mec });
+-    ok((await cuentas(true)) === '[[1],1,false]' && (await cuentas(false)) === '[[1],1,false]', `sin ninguna reservada, el equipo ve las cuentas como siempre (${await cuentas(true)})`);
++    ok((await cuentas(true)) === '[[1],1,false,false]' && (await cuentas(false)) === '[[1],1,false,false]', `sin ninguna reservada, el equipo ve las cuentas como siempre (${await cuentas(true)})`);
+     X.cita(NA.id, gente('Ana'), 'auto', { d: 3, h: 9 }, { svc: sa, con: mec, det: { neutro: true } });
+-    ok((await cuentas(true)) === '[[],0,true]' && (await cuentas(false)) === '[[2],2,false]', `con una reservada: el equipo, sin cuentas por servicio ni por persona; el negocio, sí (${await cuentas(true)} ${await cuentas(false)})`);
++    ok((await cuentas(true)) === '[[],0,true,true]' && (await cuentas(false)) === '[[2],2,false,false]', `con una reservada: el equipo, sin cuentas por servicio ni por persona; el negocio, sí (${await cuentas(true)} ${await cuentas(false)})`);
+     console.log('  · El aviso de otra hora');
+     // Quien la tenía ya no hace ese servicio: la propone con otra, Zulma.
+     const NB = X.negocio('NEG-BELL', 'rsvprop', dueno), zul = X.miembro(NB.id, 'Zulma Rey'), sv = X.servicio(NB.id, null, 3000); X.hace(sv, zul);
+-- 
+2.43.0
+
