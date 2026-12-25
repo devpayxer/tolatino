@@ -11,7 +11,7 @@ export function llegadaConTope({ existsSync, falla, sinComent }) {
   const orden = (x, ...p) => { let i = -1; for (const y of p) { i = x.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   const entre = (x, a, b) => { const i = x.indexOf(a), j = i < 0 ? -1 : x.indexOf(b, i); return i < 0 || j < 0 ? "" : x.slice(i, j); };
   // (1)
-  const ca = entre(f, 'if (paso === "camino")', 'if (paso === "llegue")'), ll = entre(f, 'if (paso === "llegue")', 'if (paso === "recibido")'), na = entre(f, 'llegadaPuede(o, "nadie")', 'if (rubro === "auto" || rubro === "hogar") return no(');
+  const ca = entre(f, 'if (paso === "camino")', 'if (paso === "llegue")'), ll = entre(f, 'if (paso === "llegue")', 'if (paso === "recibido")'), na = entre(f, 'llegadaPuede(o, "nadie")', 'if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no(');
   for (const [k, x, escribe] of [["camino", ca, 'await pasa("road"'], ["llegue", ll, 'await pasa("in"'], ["nadie", na, "status_detail = 'noshow'"]])
     if (!orden(x, `llegadaPuede(o, "${k}")`, "if (espera) return { ok: false, msg: espera };", escribe)) mal(F, `«${k}» pasa por llegadaPuede antes de escribir nada`);
   if (!["camino", "llegue", "nadie"].every((k) => n.includes(`llegadaPuede(o, "${k}")`))) mal(N, "el panel ofrece cada paso con la misma cuenta que lo acepta");

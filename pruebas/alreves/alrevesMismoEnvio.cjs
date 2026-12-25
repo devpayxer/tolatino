@@ -10,9 +10,9 @@ const casos = [
   [L + 'pedir.ts', /^ *const ya = await c\.query<\{ number: string \}>\(`select number from operations where user_id = \$1 and client_key = \$2`.*\n/m, '', 'no mira si ese envío ya entró'],
   [L + 'ayuda.ts', 'free_quota_month, client_key, is_test', 'free_quota_month, is_test', 'una excepción que ya no hace falta'],
   [C, 'if (await yaEsDeUnaOperacion(pi)) return', 'if (false) return', 'suelta la retención de una operación ya guardada'],
-  [C, 'if (x.luego === undefined && !x.pago) {', 'if (x.luego === "deja" && !x.pago) {', 'suelta la retención de una operación ya guardada'],
-  [C, 'if (sinSaber) return { ok: false, codigo: "sin_comprobar" };', '', 'sin haber podido mirar de quién es'],
-  [C, 'sinSaber = true;', '', 'sin haber podido mirar de quién es'],
+  [C, 'if (x.luego === undefined && !x.pago && !x.llave) {', 'if (x.luego === "deja" && !x.pago && !x.llave) {', 'suelta la retención de una operación ya guardada'],
+  [C, 'return noSeSabe(pi, x); }\n', '}\n', 'sin haber podido mirar de quién es'],
+  [C, 'if (libro === "guardada") return { e: "retenida", alertada: false };', '', 'sin haber podido mirar de quién es'],
   [C, "and operation_id is not null and status in ('held', 'captured', 'partially_refunded') limit 1", "and operation_id is not null and status = 'released' limit 1", 'no mira en el libro'],
 ];
 let bien = 0;

@@ -4,6 +4,7 @@ import { DOMICILIO_LISTO } from "./lugar-auto";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
 import { estadoDeKind } from "./estados";
+import { esInspeccion } from "./licencias-comun";
 import { motivoParaNegocio } from "./motivo-seguridad";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
 import { quienValido } from "./quien-belleza";
@@ -302,7 +303,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     owner: b.owner, equipo, equipoFree: lim.free_equipo, tope: tope.cap, usadosMes: tope.usados, citasSinTope: citasSinTope(b.cat), sinTope: citasSinTope(b.cat) && !b.mods.includes("pedidos"),
     hoy: { fecha: b.hoy, tz: b.tz, dow: b.dow, hm: b.hm, saludo: ahoraHora < 12 ? (es ? "Buenos días" : "Good morning") : ahoraHora < 19 ? (es ? "Buenas tardes" : "Good afternoon") : es ? "Buenas noches" : "Good evening" },
     // Tus licencias (Trámites y profesionales): las del negocio con su estado y las del catálogo que puede agregar.
-    lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !esAlcohol(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !esAlcohol(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
+    lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !aparte(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !aparte(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
     sinRecibir: await faltaParaRecibir(db(), b.id), // nadie recibe citas: la página no deja reservar y el panel dice qué falta
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
@@ -320,5 +321,5 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
   };
 }
 export type EspecialPanel = { id: string; kind: "holiday" | "vacation" | "own" | "season" | "scheduled"; desde: string; hasta: string; cerrado: boolean; ranges: [string, string][]; label: { es: string; en: string } | null; feriado: string | null };
-const esAlcohol = (kind: string) => kind.startsWith("pa_plcb"); // las de licor tienen su motor (license_kinds.alcohol)
+const esAlcohol = (kind: string) => kind.startsWith("pa_plcb"), aparte = (kind: string) => esAlcohol(kind) || esInspeccion(kind); // las de licor tienen su motor (license_kinds.alcohol)
 export type DatosPanel = NonNullable<Awaited<ReturnType<typeof datosPanel>>> & { cerradas?: Array<import("./formas-lugar-comun").Forma> /* DI (0787): las formas de vender cerradas en su estado */ };

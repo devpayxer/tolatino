@@ -46,8 +46,10 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · **Código de arranque del primer Admin:** su huella vive en `lib/admin.ts` y solo sirve mientras no exista _E4 (10 dic): mecanismo listo: en producción solo vale ADMIN_ARRANQUE_HUELLA sellada (la del repo nunca), con tope de intentos (5 por persona, 20 por IP en 10 min) y auditoría sin el código; `scripts/produccion/arranque-admin.mjs sellar produccion` genera el código y lo enseña una vez. Falta el paso del día de apertura (paquete §11)._
       ningún Admin. En producción se genera uno nuevo (otra huella) y se usa el día de la apertura. — _9 dic (triaje BLOQUEA): no es código; es un paso del día de apertura: generar la huella nueva de producción y usarla ese día. Sigue abierta hasta la apertura._
 - [ ] **→ 9q** · **Publica tu negocio — lo que falta (bloque 1g-2):** (1) **ubicar la dirección en el mapa** (geocodificar con un
-  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); hoy el negocio publicado no tiene punto, así que no
-  sale como pin y cuenta como «dentro» del radio; (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
+  servicio propio sobre OpenStreetMap: Photon o Nominatim autoalojado); el que publica no tiene punto hasta que lo pone
+  en «Dirección y mapa», y mientras no sale como pin. Qué pasa sin punto (24 dic): **Auto** no atiende a domicilio (se le pide en «Lo que sigue» y en su
+  panel, y su página lo dice); **Hogar** cuenta como dentro en reservas y planes, y queda fuera de urgencias y cotizaciones (se le pide el punto; una sola
+  regla para Hogar es HGR-45); (2) **la prueba Pro de 30 días** queda en category_attrs.onb.trial: la
   baja a Free al terminar llega con Suscripciones (Dinero); (3) **códigos de promotor** (HZL30 = 60 días, del diseño)
   como tabla del Super Admin; (4) «Tómale foto a tu lista: El Compa la lee» (el prototipo lo simulaba e inventaba
   precios) con El Compa; (5) «Es mío · recuperarlo» abre «Recuperar negocio» (pantalla propia); (6) H1 «Ir a mi panel» y
@@ -2619,5 +2621,20 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
 - [ ] **→ 9k** · Pruebas INESTABLES del 24 dic (fallaron una vez y pasaron al repetirlas): `compa7d` (tiempo de espera, aquí) y `din9sf-cargos` (corrida 51661679259). Sin causa todavía.
 - [ ] **→ 9k** · «Cáscaras», Android, INESTABLE (51122104907 y 51655587491): `ruta` llega antes de que la página tenga el puente. `apps/mobile/scripts/humo-android.sh` espera 10 s fijos; que espere a `Capacitor.nativePromise`, con tope, y escriba el error en vez de «undefined». Sube solo (herramienta del CI).
+- [ ] **→ 9k** · «Cáscaras», Android, INESTABLE, otra causa (51655587491 con Puerta y la de `main` del 24 dic con la del cliente): la app se cierra al abrir justo tras «Failed to find ColorBuffer» del emulador gráfico. Al repetir, abre bien.
 - [ ] **→ 9k** · En envíos, patrocinio y solicitudes, si el mismo envío llega dos veces a la vez, el segundo recibe un error en vez de la respuesta del primero. No hay doble cobro (24 dic).
 - [ ] **→ 9k** · Seguridad · S-132: antes de encender producción.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Super Admin › Transacciones: tras devolver toda una cita, la fila sigue diciendo la comisión entera (C-4835, «$56.23»). Es solo el texto: la comisión se devuelve en proporción (`lib/admin-tx.ts:27`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «Tiene razón», después de que el equipo devolvió todo, dice «No pagó nada en la app» cuando sí pagó.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Panel › «No puedo» rechaza una cita pendiente con un solo toque, sin preguntar.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · «Preguntar algo» desde un pre-estimado abre «Consulta general», sin decir de qué solicitud es.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Mis vehículos sin señal: «Actualizar millaje» dice «Revisa el millaje» y «Quitar» dice «Recarga la página», en vez de «Revisa tu conexión». No se guarda nada en falso (`cuenta/vehiculos/[id]/Historial.tsx:53-54`).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · El aviso de que el equipo quitó un acceso dice «El motivo está en Equipo», y ahí no sale ni el motivo ni que está sin acceso.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Una precalificación u oferta ya pasada ofrece la ayuda de la prueba de manejo («¿El precio en la puerta fue más…?»).
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Un taller a domicilio cuya dirección no encuentra el mapa no puede poner el punto a mano en Dirección y mapa: tiene que ponerlo el equipo.
+- [ ] **→ 9b** · Autos (recorrido del 24 dic) · Al cerrar por días con citas dentro, si el dueño no decide qué hacer con ellas, al cliente no se le avisa solo (resto de AUT-85).
+- [ ] **→ 9b** · Bienes Raíces: un negocio sin ninguna especialidad a la vista conserva la etiqueta «sin seguro social», porque sin especialidades su tipo vuelve a ser «renta» (`filtros_a_la_vista`, 1207) (25 dic).
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · El panel enseña «No llegó» todo el día de la cita, y solo después de «Sí, no llegó» dice desde qué hora se puede. El servidor ya lo impide antes.
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · Cuando el taller calla ante un «Sí fui», su panel lee un texto escrito para el cliente («vale que sí fuiste… vuelve a ti»).
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · En inglés, la cita y el panel enseñan en español lo que la app escribió por el cliente: «Sí fui a mi cita.».
+- [ ] **→ antes de producción** · **Velocidad · `subcategorias_a_la_vista` (1207):** con 2.000 negocios con control tarda 1,0 s en el CI y de 2,0 a 3,4 s en una máquina cargada; el tope de la prueba es 1,5 s y no se sube. La 1207 decía centésimas con 1.000: mirar si cambió con la 1235, porque `permiso_vigente` busca la licencia negocio por negocio. Dueño: Niños/Deporte (S-106).

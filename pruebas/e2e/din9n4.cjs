@@ -420,12 +420,11 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await v.goto(B + `/cita/${C}/ayuda`);
       await clic(v.getByRole('button', { name: 'Reservar la visita sin cargo' }));
       await v.waitForURL(new RegExp(`warr=${HN}`), { timeout: 15000 });
-      const bk = v.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]').or(v.locator('body')).first();
-      await v.getByText(/SIN CARGO/i).first().waitFor({ timeout: 15000 });
-      ok(true, 'el Booking del mismo servicio dice «Sin cargo» (sin depósito ni tarjeta)');
+      // 24 dic · La visita sin cargo se reserva en su propia pantalla: lo que cubre ya está puesto, solo se elige cuándo.
+      const cubre = v.locator('[data-pieza="garantia-cubre"]:visible').first(); await cubre.waitFor({ timeout: 15000 });
+      ok(/Visita y diagnóstico/.test(await cubre.innerText()) && /\$0/.test(await cubre.innerText()), 'dice lo que cubre: el mismo servicio, a $0 (sin depósito ni tarjeta)');
       await shot(v, 'f-garantia-booking-390');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500); // 1 · Tu casa → 2 · Franja de llegada
-      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"]'));
+      await v.waitForFunction(() => !document.querySelector('[aria-busy="true"], .animate-pulse'));
       let hecho = false;
       for (let k = 0; k < 7 && !hecho; k++) {
         const libres = v.locator('[role="radio"][aria-checked="false"]:not([disabled]):not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}(:\d{2})? ?(AM|PM)?–/ });
@@ -435,9 +434,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
         if (vd.length > k + 1) { await vd[k + 1].click(); await v.waitForTimeout(500); }
       }
       ok(hecho, 'una franja de llegada libre');
-      await clic(v.getByRole('button', { name: 'Continuar' })); await v.waitForTimeout(500);
-      void bk;
-      await clic(v.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita|Confirmar visita)$/ }));
+      await clic(v.getByRole('button', { name: 'Reservar sin cargo' }));
       await v.waitForURL(/\/cita\/C-\d+$/, { timeout: 20000 });
       const C2 = v.url().split('/').pop();
       ok(sql(`select total_cents || '|' || deposit_cents || '|' || pay_mode || '|' || (details->>'warr') || '|' || (free_quota_month is null)::text from operations where number = '${C2}'`) === `0|0|none|${HN}|true`, `visita de garantía ${C2}: $0, sin depósito, ligada a la solicitud ${HN}`);

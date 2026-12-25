@@ -1,6 +1,7 @@
 import "server-only";
 import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
+import { pagoDicho } from "./deposito-comun";
 import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
 import { cuentaCita } from "./cita-cuenta-db";
 import type { Pregunta } from "./silencio-texto";
@@ -127,11 +128,11 @@ export type CitaPanel = FilaCita & {
 export async function citaPanel(negocio: string, numero: string, actorId: string): Promise<CitaPanel | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
   await vencerCitas({ negocio, numero });
-  const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
+  const r = (await qAcceso<FilaCita & { id: string; viva: boolean; nota: string | null; det: Record<string, unknown>; total: number; pago: string | null; pfallo: string | null; devuelto: number; fotos: string[]; responde: Limite | null; tz: string; auto: boolean; resp: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chgp: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_id: string | null; chg_con: string | null;
     eta_ymd: string | null; eta_m: number | null; eta_txt: string | null; falto: Falto | null; corrige: Limite | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_at_en: string | null; lp_falta: number | null; uid: string; ee: import("./silencio-texto").EsperaEstimado | null } & FilaPregunta>({ negocio },
     `select o.id::text, o.user_id::text as uid, o.status in ('pending', 'change_proposed', 'confirmed') as viva, ${COLS(4)}, case when not $3::boolean then o.customer_note end as nota, o.details as det, case when not $3::boolean then o.customer_answers end as resp,
-            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${ESPERA_EST_SQL("c.timezone")} as ee,
+            case when not $3::boolean and ${PV_VISIBLE} then o.customer_plate end as placa, case when not $3::boolean and ${PV_VISIBLE} then o.customer_vin end as vin, o.total_cents as total, p.status as pago, p.failure_code as pfallo, coalesce(p.refunded_cents, 0) as devuelto, c.timezone as tz, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${ESPERA_EST_SQL("c.timezone")} as ee,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
             case when o.respond_by is not null then ${LIMITE_SQL("o.respond_by", "c.timezone")} end as responde,
@@ -184,7 +185,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", dom: d.dom === true,
     casaDom: d.dom === true && !d.rubro ? await direccionCita(db(), { negocio, opId: r.id, mira: actorId }) : null, // BEL-4 · la misma puerta: millas, la dirección confirmada, y nada al terminar
     tel, nota: d.para === "kid" ? nino?.nota ?? null : r.nota, para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me", nombre: d.para === "kid" ? nino?.nombre ?? null : d.nombre ?? null, edad: nino?.rango ?? null, opts: d.opts ?? [], adds: d.adds ?? [], gratis: (r.det as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.st === "done"), // S-107 · con el estimado contestado, lo aprobado
-    pago: r.pago, devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
+    pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
     tl: tl.map((e) => ({ t: ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),

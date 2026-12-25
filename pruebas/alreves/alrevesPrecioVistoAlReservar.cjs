@@ -15,7 +15,7 @@ const casos = [
   [L + 'citas-salud.ts', 'dice === null && visto > 0', 'false', 'calla cuando dejó de decirlo'],
   [L + 'citas.ts', 'cita-${f.clave}-${pm', 'cita-${f.clave}-${dep}-${pm', 'no es la del intento con su tarjeta'],
   [L + 'pagos/pasarela.ts', 'if (!a || a.monto === centavos ||', 'if (!a ||', 'nadie compara el monto'],
-  [L + 'citas.ts', (o) => { const l = '    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }\n', z = '    const op = (await c.query'; return o.replace(l, '').replace('const dep = Math.min(quien.dep, calc.cents), subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });', 'const dep = Math.min(quien.dep, calc.cents);').replace(z, () => '    const subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });\n' + l + z); }, null, 'después de retener'],
+  [L + 'citas.ts', (o) => { const l = '    if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }\n', z = '    const op = (await c.query'; return o.replace(l, '').replace('    const subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });\n', '').replace(z, () => '    const subio = subioLoVisto(f.visto, { total: calc.cents, dep, cxh: P.x.pol.cxh });\n' + l + z); }, null, 'después de retener'],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

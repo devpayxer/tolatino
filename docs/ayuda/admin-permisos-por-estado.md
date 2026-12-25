@@ -50,6 +50,8 @@ Cambiar algo pide **cat/encender** (hoy, el rol Admin), un motivo, y queda en la
 | Otra persona cambió el grupo mientras mirabas | No cambia nada y dice cuántos son ahora. |
 | Un negocio de Transporte cambia de especialidades y el tipo nuevo pide menos | Sus servicios siguen pidiendo lo de antes hasta que alguien del equipo lo revise. Si ya tienen ese permiso, no hay nada que revisar. |
 | Le pones una especialidad a un negocio de Transporte por error y se la quitas | Sus servicios sin tipo propio quedan por revisar: dalos por revisados desde su ficha. |
+| El permiso **Inspector autorizado por el estado** (inspección y emisiones de Auto) | No lleva número: es la etiqueta que el taller declara y el equipo verifica. La regla **Federal** la pide en todo estado. Si comprobaste en la página oficial de un estado que no tiene ni inspección ni emisiones, agrega ahí la regla **El estado no tiene programa de inspección**: sus talleres la venden sin etiqueta desde ese momento. Hoy solo Kansas. No se puede poner para todo el país. Si comprobaste que un estado sí la pide, agrega ahí la regla **Inspector autorizado por el estado** (hoy, Pensilvania): su panel deja de decir que no lo hemos comprobado. |
+| Un taller ofrece la inspección y no la ha declarado | Sale en **Colas › Licencias** como **Inspección sin etiqueta**, con los servicios que no salen. Escríbele y ciérralo con **Ya le escribimos**: no vuelve solo. Si la declara o deja de ofrecerla, se cierra sin que hagas nada. |
 | Tu rol no tiene cat/encender | Ves todo y no cambias nada; el servidor también lo rechaza. |
 
 ## Preguntas frecuentes
@@ -107,6 +109,8 @@ Changing anything needs **cat/encender** (today, the Admin role) and a reason, a
 | Someone else changed the group while you were looking | Nothing changes and it says how many there are now. |
 | A Transportation business changes specialties and the new type needs less | Its services keep needing what they needed until someone on the team reviews it. If they already have that permit, there is nothing to review. |
 | You give a Transportation business a specialty by mistake and remove it | Its services without their own type are left to review: mark them reviewed from its page. |
+| The **State-authorized inspector** permit (Auto inspection and emissions) | It has no number: it is the label the shop declares and the team verifies. The **Federal** rule asks for it in every state. If you confirmed on a state’s official page that it has neither inspections nor emissions tests, add the rule **The state has no inspection program** there: its shops sell it without the label from then on. Today, only Kansas. It cannot be set for the whole country. If you confirmed a state does ask for it, add the **State-authorized inspector** rule there (today, Pennsylvania): its panels stop saying we haven’t checked it. |
+| A shop offers the inspection and hasn’t declared it | It shows in **Queues › Licenses** as **Inspección sin etiqueta**, with the services that don’t show. Write to them and close it with **We wrote to them**: it doesn’t come back on its own. If they declare it or stop offering it, it closes without you doing anything. |
 | Your role lacks cat/encender | You see everything and change nothing; the server rejects it too. |
 
 ### FAQ

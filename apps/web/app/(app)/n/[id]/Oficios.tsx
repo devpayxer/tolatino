@@ -353,7 +353,8 @@ export function OfHoja({ v }: { v: Of }) {
             {op.negocio.direccion && op.negocio.telefono && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="pin" block onClick={() => void abrirComoLlegar({ dir: op.negocio.direccion! })}>{E2("Cómo llegar", "Directions")}</Button></div>}
           </div>
         )}
-        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
+        {/* AUT-16 · con una cotización el carro ya es el cotizado, y se ve en el paso siguiente: aquí no se ofrece otro */}
+        {!llamar && !desp && !pm && !a.walk && !(auto && (vehM === "no" || conPre)) && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
             <div className="flex items-start gap-[11px]">

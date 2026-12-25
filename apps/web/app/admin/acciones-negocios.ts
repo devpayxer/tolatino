@@ -25,7 +25,7 @@ import type { ResAdm } from "./acciones-colas";
 import type { Retenida } from "@/lib/retencion-decidir";
 import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
-import { diaReal, LIC_CAMBIO, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
+import { diaReal, esInspeccion, LIC_CAMBIO, motivoLic, VISTO_LIC_SQL, LIC_TOPE, RECOMPROBAR_TOPE_SQL } from "@/lib/licencias-comun";
 import { colasVisibles } from "@/lib/admin-colas";
 import { FORZADO, FORZADO_OV_SQL, TIPO_SQL } from "@/lib/tipo-negocio";
 import { nivelValido } from "@/lib/precio-nivel";
@@ -519,6 +519,7 @@ export async function licencia(id: string, licId: string, accion: "valid" | "not
     if (l.alcohol) return E2("Es una licencia de licor: se verifica en Colas › Licencias con dos personas, o se revoca en la pestaña Alcohol.", "It’s a liquor license: it’s verified in Queues › Licenses by two people, or revoked in the Alcohol tab.");
     // 0690 · La que da una autoridad local se verifica donde están la guía, la dirección y la fecha: Colas › Licencias.
     if (accion === "valid" && l.local) return E2("Esta la da una autoridad local: verifícala en Colas › Licencias, donde están quién la da, la dirección y su fecha.", "A local authority issues this one: verify it in Queues › Licenses, where you have who issues it, the address and its date.");
+    if (esInspeccion(l.kind)) return E2("Sale de la etiqueta de inspector: se verifica o se quita en la ficha del negocio, en «Lo que declara».", "It comes from the inspector label: verify it or remove it on the business profile, under “What it declares”."); // 0792
     if (otraVez && l.pasa_tope) return E2(LIC_TOPE.es, LIC_TOPE.en);
     if (otraVez && !hasta) hasta = l.tope;
     // CA-7a · Con su fecha pasada no se da por buena sin la nueva.
@@ -779,8 +780,11 @@ export async function especialidadVerificar(id: string, clave: string, si: boole
     const r = (await c.query<{ cat: string; dec: boolean | null; ver: boolean }>(`select category_id as cat, (category_attrs->'declarado'->>$2::text)::boolean as dec, coalesce(filter_values, '{}') @> array[$3::text] as ver
                                                              from businesses where id = $1 for update`, [b.id, k, FILTRO_ETIQUETA[k]])).rows[0];
     if (r?.cat !== "NEG-AUTO") return E2("Esto es solo de Auto.", "This is only for Auto.");
-    if (r.ver === si) return si ? E2("Ya está verificado.", "It is already verified.") : E2("No está verificado.", "It is not verified.");
+    // 0792 · La etiqueta de inspector se vuelve a comprobar (su fecha, a 12 meses): verificarla otra vez la quita y la pone, y la base le da la fecha nueva.
+    const otra = si && r.ver && k === "inspector_pa" && !!(await c.query(`select 1 from licenses l where l.business_id = $1 and l.member_id is null and l.kind = 'inspector_estatal' and l.status = 'valid' and (not licencia_vale(l.id) or l.expires_on < fecha_en_ciudad(l.city_id, now()) + 60)`, [b.id])).rowCount;
+    if (r.ver === si && !otra) return si ? E2("Ya está verificado.", "It is already verified.") : E2("No está verificado.", "It is not verified.");
     if (si && r.dec !== true) return E2("El negocio no lo declara: primero lo marca en su panel.", "The business does not declare it: they mark it in their dashboard first.");
+    if (otra) await c.query(`update businesses set filter_values = array_remove(filter_values, $2::text) where id = $1`, [b.id, FILTRO_ETIQUETA[k]]);
     await c.query(si ? `update businesses set filter_values = array_append(coalesce(filter_values, '{}'), $2::text), updated_at = now() where id = $1` : `update businesses set filter_values = array_remove(filter_values, $2::text), updated_at = now() where id = $1`, [b.id, FILTRO_ETIQUETA[k]]);
     await auditar(c, { actor: s.id, action: si ? "negocio.declarado.verificar" : "negocio.declarado.quitar", targetKind: "business", targetId: b.id, city: b.city_id, before: { [k]: r.ver ? "verificado" : "sin verificar" }, after: { [k]: si ? "verificado" : "sin verificar" }, reason: m });
     negocio = b.name;
@@ -1024,6 +1028,7 @@ export async function puntoCorregir(id: string, lat: number, lng: number, motivo
     if (x.lejos > 60000) return E2("Ese punto queda a más de 60 km de su ciudad. Revisa el mapa.", "That point is more than 60 km from its city. Check the map.");
     await c.query(`update businesses set geo = st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, geo_fixed_at = now(), geo_fixed_by = $4, geo_fixed_reason = $5, updated_at = now() where id = $1`,
       [b.id, lng, lat, s.id, m]);
+    await (await import("@/lib/oficios")).recalcularFiltros(c, b.id); // «A domicilio» de Auto pide su punto
     await auditar(c, { actor: s.id, action: "negocio.punto", targetKind: "business", targetId: b.id, city: b.city_id, before: { lat: x.lat, lng: x.lng }, after: { lat, lng }, reason: m });
     return null;
   }, E2("Punto guardado. Su página y el mapa ya lo muestran; el dueño lo ve en su panel.", "Point saved. Its page and the map already show it; the owner sees it in their panel."));
