@@ -5,7 +5,8 @@ const { panelAcciones } = require('../lib/panel-acciones.cjs'), { cargarApp } = 
 let n = 0, mal = 0; const ok = (x, m) => { n++; if (!x) mal++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
 (async () => {
   const P = panelAcciones(), { db, q1 } = P, PIN = [40.95873, -75.97461], LOCAL = [40.9551, -75.9752];
-  const eq = (await q1(`select user_id::text as u from staff_members where status = 'active' and role = 'admin' order by user_id limit 1`)).u, ADM = P.accion('app/admin/acciones-negocios');
+  const eq = (await q1(`select m.user_id::text as u from staff_members m join users u on u.id = m.user_id join staff_mfa_pruebas x on x.phone = u.phone where m.status = 'active' and m.role = 'admin' and cardinality(m.cities) = 0 order by u.phone limit 1`)).u, ADM = P.accion('app/admin/acciones-negocios');
+  // 25 dic · Un administrador de las pruebas, con sus dos pasos: «el primero» podía ser uno que dejó otra prueba, sin ellos, y el Super Admin lo echa.
   const PET = require(require.resolve('next/dist/server/app-render/work-async-storage.external', { paths: [require('path').join(__dirname, '../../apps/web')] })).workAsyncStorage; // revalidatePath pide estar dentro de una petición
   const NEG = { cocinaCambiar: async (...a) => { const antes = P.jar.tl_s; await P.sesion(eq); try { return await PET.run({ route: '/admin', incrementalCache: {}, pendingRevalidatedTags: [], pathWasRevalidated: false }, () => ADM.cocinaCambiar(...a)); } finally { P.jar.tl_s = antes; } } }; // el equipo, con su sesión real
   const DIR = P.accion('app/panel/acciones-direccion'), ficha = cargarApp('apps/web/lib/direccion-negocio.ts');

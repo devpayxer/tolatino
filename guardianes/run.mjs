@@ -26748,7 +26748,10 @@ const guardianes = {
         || !/return \{ aplicado: !!ev\.account && \(await \(await import\("@\/lib\/pagos-banco"\)\)\.registrarPayout\(ev\.account, o, c\)\), motivo: "el payout/.test(ae)
         || !/return !!\(await \(c \?\? db\(\)\)\.query\(/.test(cuerpoFn(sinComent("apps/web/lib/pagos-banco.ts"), "registrarPayout")))
         falla(G, L, 0, "n1 · aplicarEstado dice si escribió su estado (la cuenta sin fila, el cierre con un estado desconocido o el payout sin cuenta: sin aplicar) y solo entonces se marca applied_at");
-      if (!/unaVez: `disputa-fin-\$\{d\.id\}` \}\)\.catch\(\(\) => false\);/.test(acd) || /catch\(\(\) => undefined\)/.test(acd)
+      // 25 dic · Todos los avisos del cierre (la cita, quien vendió antes, el negocio) con su llave, no uno cualquiera.
+      const fines = [...acd.matchAll(/unaVez: (`[^`]*`|[^,}]+)/g)].map((m) => m[1].trim()), salenFin = (acd.match(/\)\)\.avisar(?:Negocio)?\(/g) ?? []).length;
+      if (!salenFin || fines.length !== salenFin || fines.some((x) => x !== "`disputa-fin-${d.id}`") || !/avisarDeCita\(\{ biz: d\.biz, op: d\.op \}, CITA_FIN, \{[^}]*\}, `disputa-fin-\$\{d\.id\}`\)/.test(acd)
+        ||!/unaVez: `disputa-fin-\$\{d\.id\}` \}\)\.catch\(\(\) => false\);/.test(acd) || /catch\(\(\) => undefined\)/.test(acd)
         || !/if \(yaEstaba\) \{\s*await efectosCierreEn\(c, x, x\.antes\);\s*return \{ \.\.\.x, st: x\.antes, cambio: false, yaEstaba \};/.test(cd)
         || !/if \(\(await avisarCierreDisputa\(d\)\) === false\) await avisoQueNoQuedo\(ev, "biz_dispute_end", [^\n]*, d\.biz, `disputa-fin:\$\{d\.id\}`\);/.test(adc) || !/return \{ aplicado: d\.cambio \|\| d\.yaEstaba, despues: avisoDeCierre\(ev, d\) \};/.test(ae)
         || !/if \(!x\) return null;\s*await efectosCierreEn\(c, \{ id: x\.id, city: x\.city, antes: x\.st \}, x\.st\);\s*return avisoDeCierre\(ev, x\);/.test(ade))
@@ -38216,7 +38219,9 @@ const guardianes = {
     if (!ut) falla(G, DA, 0, "barrerAlertasDinero: falta la selección de las disputas unidas tarde (const UT)");
     else if (!/and exists \(select 1 from business_members m where m\.business_id = d\.business_id and m\.status = 'active' and m\.kind = 'owner'\s+and not exists \(select 1 from notif_once o where o\.key = 'disputa-' \|\| d\.id \|\| ':' \|\| m\.user_id\)\)/.test(ut))
       falla(G, DA, 0, "barrerAlertasDinero: las disputas unidas tarde, solo las que a algún dueño activo le falta la marca de su aviso (notif_once 'disputa-<id>:<dueño>')");
-    if (!cuerpoFn(sinComent(DI), "avisarDisputa").includes('unaVez: `disputa-${r.id}`')) falla(G, DI, 0, "avisarDisputa: su aviso lleva la llave disputa-<id> (la que mira barrerAlertasDinero)");
+    // 25 dic · TODOS sus avisos (la cita, quien vendió antes, el negocio), no uno cualquiera: con dos iguales, cambiar uno no se veía (CI 51778699608).
+    const ad = cuerpoFn(sinComent(DI), "avisarDisputa"), llaves = [...ad.matchAll(/unaVez: (`[^`]*`|[^,}]+)/g)].map((m) => m[1].trim()), salen = (ad.match(/\)\)\.avisar(?:Negocio)?\(/g) ?? []).length;
+    if (!salen || llaves.length !== salen || llaves.some((x) => x !== "`disputa-${r.id}`") || !/avisarDeCita\(\{ biz: r\.biz, op: r\.op \}, CITA_ABRE, \{[^}]*\}, `disputa-\$\{r\.id\}`\)/.test(ad)) falla(G, DI, 0, "avisarDisputa: su aviso lleva la llave disputa-<id> (la que mira barrerAlertasDinero)");
     if (!cuerpoFn(sinComent(AV), "avisar").includes("const llave = o.unaVez ? `${o.unaVez}:${userId}`.slice(0, 200) : null;"))
       falla(G, AV, 0, "avisar: la marca de unaVez es <unaVez>:<persona> (la que leen las selecciones de los barridos)");
     // (4) Las pruebas con el montaje del dinero del repartidor cuentan SOLO los avisos de sus personas.
