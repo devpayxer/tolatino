@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'depositoDelBanco', M = 'packages/db/migrations/1373_deposito_que_devolvio_el_banco.sql', E = 'apps/web/lib/estimados.ts', DB = 'apps/web/lib/cita-cuenta-db.ts';
 const casos = [
   [M, '- coalesce(cita_banco(p_op), 0))::integer', ')::integer', 'cita_deposito cuenta como pagado'],
-  [M, 'select sum(cobro_al_banco(p.id))', 'select sum(0 * p.id)', 'no mira las disputas perdidas'],
+  [M, 'select sum(least(cobro_al_banco(p.id),', 'select sum(0 * p.id)', 'no mira las disputas perdidas'],
   [M, "coalesce((o.details->>'depBanco')::int, 0) else 0 end", "0 else 0 end", 'no se queda con lo anotado'],
   [M, "jsonb_build_object('depBanco', v)", "jsonb_build_object('depOtro', v)", 'al terminar no se anota'],
   [M, "new.status = 'done' and old.status", "new.status = 'done' and new.details->>'rubro' = 'auto' and old.status", 'el disparador del cierre no está'],
