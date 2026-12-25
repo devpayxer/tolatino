@@ -163,7 +163,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           <div className="mt-[7px] font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{V.title}</div>
           <div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{V.sub}</div>
           {guarda && !cerrado && !fin && <div data-guarda className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{es ? guarda.es : guarda.en}</div>}
-          {p.masMin > 0 && !cerrado && !fin && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
+          {p.masMin > 0 && !cerrado && !fin && p.stage !== "ready" && p.stage !== "on_the_way" /* COM-28 · ya listo, no es noticia */ && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
         </div>
       </div>
       <div className="mt-[18px] flex flex-wrap items-end justify-between gap-3 border-t border-ink/[.07] pt-4">

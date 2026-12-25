@@ -14,6 +14,7 @@ const casos = [
   [V, " and details->>'siFuimos' is null`", '`', 'se dice una vez'],
   [V, "set status_detail = null, updated_at = now() where id = $1 and kind = 'table' and status = 'done' and status_detail = 'noshow' and", "set status_detail = null, updated_at = now() where id = $1 and kind = 'table' and", 'corrige solo'],
   [AC, 'await avisarSiFuimos(', 'void (', 'el restaurante se entera'],
+  [V, 'if (x.ok && que === "cancelar") await avisarRespuestaMesa(', 'if (x.ok && que === "cancelar") void (', 'cuando el cliente cancela su mesa'],
   [M, "      where o.business_id = $1 and o.number = $2 and o.kind in ('table', 'order')", "      where $1::text is not null and o.number = $2 and o.kind in ('table', 'order')", 'solo a quien tiene'],
   [M, "then greatest(o.scheduled_at, o.sent_at) else", "then now() else", 'a los 7 días'],
   [M, ' and t.blocked_at is not null) order by', ' and false) order by', 'a quien bloqueó'],

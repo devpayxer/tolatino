@@ -6,7 +6,7 @@ import { yo } from "@/lib/cuenta";
 import { valor } from "@/lib/config";
 import { guardados } from "@/lib/categoria";
 import { contexto, evento } from "@/lib/eventos";
-import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoySinPedidos } from "@/lib/ficha";
+import { ficha, fusionadoEn, registrarVista, hoyConTarjeta, hoyLoQueSePide, hoySinPedidos } from "@/lib/ficha";
 import { menuPublico } from "@/lib/pedir";
 import { tarjetaDe } from "@/lib/cobros";
 import { conUnidades } from "@/lib/unidades-menu";
@@ -147,6 +147,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const conTarjeta = menu && !menu.vacio && menu.pide && menu.tarjeta ? { otra: menu.efectivo }
     : merc && merc.ord && merc.tarjeta ? { otra: merc.h.pk && merc.h.cash ? (merc.h.env ? "recoger" as const : "siempre" as const) : null }
     : tienda?.mia.pagoLinea ? { otra: "local" as const } : null;
+  if (menu && !menu.vacio && menu.pide) f.hoy = hoyLoQueSePide(f.hoy, { dl: !!menu.estado.dlv || menu.estado.encargos.entrega, pk: menu.estado.modes.includes("pickup") || menu.estado.encargos.on }, lang); // COM-33
   if (conTarjeta) f.hoy = hoyConTarjeta(f.hoy, conTarjeta.otra, lang);
   // C-1 · Comida pide por su menú (o por encargo), Mercados por sus productos y Tiendas aparta lo que tiene en catálogo; sin eso, delivery o recoger es llamando.
   const conCupo = f.pro || (menu?.estado.freeLeft ?? 0) > 0; // Free con el tope del mes gastado: tampoco se pide en la app
