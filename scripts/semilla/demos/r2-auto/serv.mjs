@@ -194,12 +194,12 @@ export const SERV = {
   dpf: S("Limpieza de DPF y EGR", "DPF and EGR cleaning", "Limpieza, sin alterar los sistemas de emisiones.", "Cleaning, without altering emissions systems.", "desde", 45000, 240, { w: "deja", sym: ["s:luz", "s:insp"] }),
   aceite_dsl: S("Cambio de aceite diésel", "Diesel oil change", "Hasta 12 cuartos y filtro.", "Up to 12 quarts and filter.", "fijo", 18900, 60, { w: "ambos" }),
   frenos_aire: S("Frenos de aire", "Air brakes", "Revisión y ajuste de zapatas y cámaras.", "Shoe and chamber inspection and adjustment.", "desde", 39000, 180, { w: "deja", per: "eje", sym: ["s:ruido"] }),
-  dot: S("Inspección anual DOT", "Annual DOT inspection", "Para camiones y remolques comerciales.", "For commercial trucks and trailers.", "fijo", 12900, 90, { w: "deja", sym: ["s:insp"] }),
+  dot: S("Inspección anual DOT", "Annual DOT inspection", "Para camiones y remolques comerciales.", "For commercial trucks and trailers.", "insp", 12900, 90, { w: "deja", sym: ["s:insp"] }),
   pm_dsl: S("Mantenimiento preventivo (PM)", "Preventive maintenance (PM)", "Aceite, filtros, grasa y revisión de 30 puntos.", "Oil, filters, grease and a 30-point check.", "fijo", 24900, 120, { w: "deja" }),
   gomas_cam: S("Gomas de camión", "Truck tires", "Montaje en rines de 22.5 pulgadas. Precio por goma.", "Mounting on 22.5-inch wheels. Price per tire.", "goma", 6500, 60, { w: "deja", per: "goma" }),
   // 30 Flotas
   flota_pm: S("Mantenimiento programado por vehículo", "Scheduled service per vehicle", "Aceite, filtros y revisión; recibes aviso antes de cada fecha.", "Oil, filters and inspection; you get a notice before each date.", "fijo", 8900, 45, { w: "ambos" }),
-  flota_insp: S("Inspección de seguridad de flota", "Fleet safety inspection", "Calcomanías de varios vehículos en una visita.", "Stickers for several vehicles in one visit.", "fijo", 5000, 40, { w: "ambos", sym: ["s:insp"] }),
+  flota_insp: S("Inspección de seguridad de flota", "Fleet safety inspection", "Calcomanías de varios vehículos en una visita.", "Stickers for several vehicles in one visit.", "insp", 5000, 40, { w: "ambos", sym: ["s:insp"] }),
   flota_visita: S("Servicio en tu estacionamiento", "Service at your lot", "Vamos a tu empresa: aceite, frenos y baterías.", "We come to your business: oil, brakes and batteries.", "desde", 9500, 60, { w: "dom" }),
   flota_diag: S("Diagnóstico de flota", "Fleet diagnostics", "Escáner y reporte por vehículo.", "Scan and per-vehicle report.", "diag", 6500, 45, { w: "ambos", cred: true, sym: ["s:luz"] }),
   flota_plan: S("Plan de flota a medida", "Custom fleet plan", "Cotizamos por cantidad de vehículos y por kilometraje.", "Quoted by vehicle count and mileage.", "cotiza", 0, null, { w: "ambos", rng: [50000, 400000], days: [1, 3] }),
@@ -216,7 +216,7 @@ export const SERV = {
   moto_carb: S("Limpieza de carburador", "Carburetor cleaning", "Para motos y cuatrimotos que estuvieron paradas.", "For bikes and ATVs that sat unused.", "desde", 15000, 120, { w: "deja" }),
   moto_inv: S("Preparación para el invierno", "Winter storage prep", "Estabilizador, batería y revisión antes de guardarla.", "Stabilizer, battery and check before storing.", "fijo", 14900, 60, { w: "ambos" }),
   // 32 Casas rodantes y tráileres
-  rv_insp: S("Inspección de casa rodante o tráiler", "RV or trailer inspection", "Frenos, luces, gomas, techo y sistemas.", "Brakes, lights, tires, roof and systems.", "fijo", 14900, 120, { w: "deja", sym: ["s:insp"] }),
+  rv_insp: S("Inspección de casa rodante o tráiler", "RV or trailer inspection", "Frenos, luces, gomas, techo y sistemas.", "Brakes, lights, tires, roof and systems.", "insp", 14900, 120, { w: "deja", sym: ["s:insp"] }),
   rv_frenos: S("Frenos de tráiler", "Trailer brakes", "Zapatas, imanes y controlador.", "Shoes, magnets and controller.", "desde", 24900, 120, { w: "deja", per: "eje", sym: ["s:ruido"] }),
   rv_techo: S("Sellado de techo", "Roof sealing", "Goteras y juntas agrietadas. Rango por escrito.", "Leaks and cracked seams. Written range.", "cotiza", 0, null, { w: "deja", rng: [20000, 90000], days: [1, 3] }),
   rv_inv: S("Preparación para el invierno", "Winterizing", "Drenado de tuberías y anticongelante del sistema de agua.", "Line drain and water-system antifreeze.", "fijo", 14900, 60, { w: "deja" }),
@@ -269,10 +269,10 @@ export const SERV = {
   tras_aero: S("Entrega puerta a puerta", "Door-to-door delivery", "Un conductor lleva tu carro y te avisa al llegar.", "A driver delivers your car and notifies you on arrival.", "desde", 12000, 90, { w: "dom" }),
   tras_taller: S("Traslado entre talleres", "Shop-to-shop transfer", "Entre talleres o concesionarios de la zona.", "Between local shops or dealerships.", "desde", 9500, 90, { w: "dom" }),
   // 40 Revisión antes de comprar
-  pre_taller: S("Revisión completa en el taller", "Full pre-purchase inspection", "Elevador, escáner y prueba en carretera. Informe con fotos.", "Lift, scan and road test. Report with photos.", "fijo", 11900, 90, { w: "ambos", sym: ["s:insp"], inc: inc(["Informe por escrito con fotos", "Written report with photos"], ["Estimado de lo que necesite", "Estimate for anything it needs"]) }),
-  pre_vin: S("Historial y revisión del VIN", "History and VIN check", "Historial, retiros y señales de manipulación.", "History, recalls and signs of tampering.", "fijo", 3500, 30, { w: "espera", walk: true, sym: ["s:insp"] }),
-  pre_suv: S("Revisión de camioneta o SUV", "Truck or SUV inspection", "Con 4x4 y remolque si lo tiene.", "Including 4x4 and towing if equipped.", "fijo", 14900, 120, { w: "ambos", sym: ["s:insp"] }),
+  pre_taller: S("Revisión completa en el taller", "Full pre-purchase inspection", "Elevador, escáner y prueba en carretera. Informe con fotos.", "Lift, scan and road test. Report with photos.", "insp", 11900, 90, { w: "ambos", sym: ["s:insp"], inc: inc(["Informe por escrito con fotos", "Written report with photos"], ["Estimado de lo que necesite", "Estimate for anything it needs"]) }),
+  pre_vin: S("Historial y revisión del VIN", "History and VIN check", "Historial, retiros y señales de manipulación.", "History, recalls and signs of tampering.", "insp", 3500, 30, { w: "espera", walk: true, sym: ["s:insp"] }),
+  pre_suv: S("Revisión de camioneta o SUV", "Truck or SUV inspection", "Con 4x4 y remolque si lo tiene.", "Including 4x4 and towing if equipped.", "insp", 14900, 120, { w: "ambos", sym: ["s:insp"] }),
   pre_opinion: S("Segunda opinión de reparación", "Second opinion on a repair", "Te decimos si lo que te cotizaron tiene sentido.", "We tell you whether the quote you got makes sense.", "diag", 5900, 45, { w: "ambos", cred: true }),
-  pre_inund: S("Revisión por inundación o choque", "Flood or collision check", "Buscamos señales de agua, masilla y reparaciones ocultas.", "We look for signs of water, filler and hidden repairs.", "fijo", 7900, 60, { w: "ambos", sym: ["s:insp"] }),
+  pre_inund: S("Revisión por inundación o choque", "Flood or collision check", "Buscamos señales de agua, masilla y reparaciones ocultas.", "We look for signs of water, filler and hidden repairs.", "insp", 7900, 60, { w: "ambos", sym: ["s:insp"] }),
   pre_precio: S("Informe antes de negociar", "Pre-negotiation report", "Lista de fallas con su costo para que negocies el precio.", "Fault list with costs so you can negotiate the price.", "diag", 4500, 30, { w: "ambos", cred: true }),
 };

@@ -1,5 +1,4 @@
 import "server-only";
-import { fotosListas, pagoDicho } from "./deposito-comun";
 import { alguienRecibe } from "./recibe-citas";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { cadaSilla } from "./modelo-precios";
@@ -442,7 +441,7 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
   // Seguridad · S-65 · sobre qué es la llave: el negocio, o la cita que se cambia
   const cambia = typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? f.cambiar : null, sobre = cambia ? `${negocio}:${cambia}` : negocio;
   const c = await db().connect();
-  let retenido: Retenida | null = null, mandado = false; // mandado: ya se pidió guardar la cita (si falla después, no se sabe si quedó)
+  let retenido: Retenida | null = null;
   try {
     await c.query("begin");
     await c.query(`select pg_advisory_xact_lock(hashtextextended('intento:' || $1::text || ':' || lower($2::text), 0))`, [userId, f.clave]); // Seguridad · S-65
@@ -458,9 +457,6 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     }
     // Un candado por negocio: la hora se revisa y se toma sin que otra solicitud se cruce.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
-    // 24 dic · Otra vez con el candado: el doble toque que esperaba encuentra la cita del primero y no toca su retención.
-    const yaD = (await c.query<{ number: string; status: string }>(`select number, status from operations where user_id = $1 and client_key = $2`, [userId, f.clave])).rows[0];
-    if (yaD) { await c.query("rollback"); return { ok: true, numero: yaD.number, st: yaD.status === "confirmed" ? "ok" : "pend" }; }
     // Cambiar una cita propia (pendiente o confirmada): mismo servicio, mismo total y lo que eligió; su hora actual no cuenta como ocupada.
     const cam = typeof f.cambiar === "string" && /^C-\d{1,10}$/.test(f.cambiar) ? (await c.query<{ id: string; number: string; status: string; mid: string; svc: string; start: string; mins: number; detail: string | null; nino: boolean }>(
       `select id::text, number, status, coalesce(details->>'para' = 'kid', false) as nino, member_id::text as mid, details->>'svcId' as svc, scheduled_at::text as start, floor(extract(epoch from scheduled_at - now()) / 60)::int as mins, status_detail as detail from operations
@@ -536,10 +532,6 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Depósito: se retiene antes de guardar la cita (si el banco la rechaza, no hay cita).
-    // 24 dic · Las fotos se miran y se bloquean ANTES de retener: la que ya no está no deja una retención a medias.
-    if (!(await fotosListas(c, userId, fotos))) {
-      await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again.");
-    }
     // Si el depósito o la tarjeta cambian después de verificar con el banco (3-D Secure), la pasarela suelta lo de antes y retiene lo de ahora (soltarPrevioDeOtroMonto y, por `pago`, soltarOtrasDelPago).
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {
@@ -549,19 +541,16 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
       const tv = await tarjetaParaCobrar(userId, pm);
       if (!tv.ok) { await c.query("rollback"); return no(tv.mensaje.es, tv.mensaje.en); }
       const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-      // La llave es la del intento con su tarjeta (sin el monto: con otro, la pasarela suelta lo de antes); su metadata no cambia entre intentos (con el número de cita, que cambia, Stripe rechaza la repetición).
-      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, pago: `cita-${f.clave}-`, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { booking_key: f.clave, business_id: P.x.id } });
+      ret = await pasarela.retener({ centavos: dep, comision: fee, destino: quien.cuenta, pm, cliente, pago: `cita-${f.clave}-`, idem: `cita-${f.clave}-${pm.slice(-24)}`, usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, meta: { appointment: numero, business_id: P.x.id } });
       if (!ret.ok) { await c.query("rollback"); return no(ret.mensaje.es, ret.mensaje.en, { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city, llave: `cita-${f.clave}-${pm.slice(-24)}` };
+      retenido = { pi: ret.pi, que: { es: `Cita ${numero} (se retuvo el depósito y no se guardó)`, en: `Appointment ${numero} (deposit held and not saved)` }, monto: dep, persona: userId, negocio: P.x.id, ciudad: P.x.city };
       if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
-      await c.query("savepoint retenida"); // 24 dic · un fallo de aquí en adelante no suelta el candado del negocio: la retención se suelta antes de que otro envío pueda tomarla
     }
     const det = {
       svc: P.s.name, svcId: P.s.id, opts: calc.ol, adds: calc.al.map((a) => ({ id: a.id, name: a.name, cents: a.cents })), para, ...(nino ? { guardian_v: tutorV, guardian_at: new Date().toISOString() } : { nombre: para === "me" ? null : nombre }),
       sms: f.sms !== false, cualquiera: f.con === "any", base: calc.base, sel: opts, ...(edadMin ? { mayor: edadMin } : {}), ...(P.s.desde ? { desde: true } : {}), ...(P.s.gratis && !calc.cents ? { gratis: true } : {}),
       ...(lugar ? { dom: true } : {}), // BEL-4 · es a domicilio; la dirección va en sus columnas, nunca aquí
       ...(dep > 0 ? { cuenta: cadaSilla(P.x.model) && quien.kind === "renter" ? "silla" : "negocio" } : {}), // dónde quedó el depósito, aunque después cambie cómo trabaja el negocio
-      ...(auto && dep > 0 ? { depPorDecir: "nuevo" } : {}), // lo que se le dice del depósito sale del cobro (lib/cita-deposito.ts)
     };
     const op = (await c.query<{ id: string }>(
       `${PLAZO_CITA("$3", EN("$7", "$8", "$9"))}
@@ -582,23 +571,20 @@ export async function enviarCita(userId: string, negocio: string, f: CitaIn, ent
     if (fotos.length) {
       const ok = await c.query(`update media set owner_kind = 'appointment', owner_id = $1, sort = array_position($3::uuid[], id)
                                  where id = any($3::uuid[]) and uploaded_by = $2 and owner_kind = 'user' and status = 'visible'`, [op, userId, fotos]);
-      if (ok.rowCount !== fotos.length) { if (retenido) { await c.query("rollback to savepoint retenida"); await soltarSuelta(retenido.pi, { ...retenido, sinGuardar: true }); retenido = null; } await c.query("rollback"); return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
+      if (ok.rowCount !== fotos.length) { await c.query("rollback"); if (retenido) { await soltarSuelta(retenido.pi, retenido); retenido = null; } return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); }
     }
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [op, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [op, JSON.stringify({ es: "Confirmada al instante", en: "Confirmed instantly" })]);
     // Ya no hace falta avisarle de una hora libre ese día en este negocio.
     await c.query(`update appointment_alerts set removed_at = now() where user_id = $1 and business_id = $2 and day = $3::date and removed_at is null`, [userId, P.x.id, ymd]);
     await cerrarLlave(c, userId, f.clave, "cita", sobre, { numero }); // Seguridad · S-65
-    mandado = true;
     await c.query("commit");
     retenido = null;
     if (auto && dep > 0) await cobrarOperacion(op); // confirma al instante: el depósito se cobra al confirmar
     return { ok: true, numero, st: auto ? "ok" : "pend" };
   } catch (e) {
-    // Se retuvo y la cita no se guardó: se suelta con el candado del negocio todavía puesto, así el doble toque que espera retiene de nuevo.
-    if (retenido && !mandado) { await c.query("rollback to savepoint retenida").catch(() => undefined); await soltarSuelta(retenido.pi, { ...retenido, sinGuardar: true }); retenido = null; }
     await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido); // falló al guardar: primero se mira si la cita quedó
+    if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y la cita no se guardó
     const fuera = textoParteFuera(e, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw e;
   } finally {
@@ -662,9 +648,7 @@ export async function avisarCitaNueva(numero: string, cliente: string) {
   const href = `/panel/${o.biz}/hoy?det=cita:${numero}`;
   const { venceDeAviso } = await import("./plazo-negocio");
   await avisarNegocio(o.biz, o.st === "confirmed" ? "biz_cita_ok" : "biz_cita", { cliente, servicio: o.neutro ? SIN_SERVICIO : svcDom({ es: o.svc, en: o.svc_en }, o.dom), dia, hora: o.hora, con, min: o.resp, ...(o.st === "confirmed" ? {} : await venceDeAviso(numero)) }, { href, ref: ["appointment", numero] });
-  // 24 dic · Con depósito, lo que se dice sale de lo que pasó con el cobro (lib/cita-deposito.ts).
-  if (o.st === "confirmed" && o.dep > 0) return (await import("./cita-deposito")).decirDeposito(numero);
-  if (o.st === "confirmed") await avisar(o.uid, "cita_ok", { negocio: o.negocio, dia, hora: horaDom(o.hora, o.dom), dep: usd(o.dep) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
+  if (o.st === "confirmed") await avisar(o.uid, o.dep > 0 ? "cita_ok_dep" : "cita_ok", { negocio: o.negocio, dia, hora: horaDom(o.hora, o.dom), dep: usd(o.dep) }, { href: `/cita/${numero}`, ref: ["appointment", numero] });
 }
 
 /* ── La cita (APP-NEG-CITA): solo la ve quien la pidió. ── */
@@ -750,7 +734,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     numero: string; status: string; biz: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null; model: CitasPublica["model"]; subs: string[];
     con: string | null; silla: number | null; cfoto: string | null; det: Record<string, unknown>; mid: string | null; razon: string | null; mins: number; resena: boolean;
     alt: { ymd: string; m: number } | null; alt_hasta: Limite | null; chg: { ymd: string; m: number; nota?: boolean } | null; chg_hasta: Limite | null; chg_con: string | null; ymd: string; hm: string; hoy: string; dur: number; total: number; dep: number; nota: string | null;
-    enviada: string; contestada: string | null; cancelada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; pfallo: string | null; cobro: number | null; devuelto: number | null; disputa: boolean; del_banco: number; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
+    enviada: string; contestada: string | null; cancelada: string | null; cxh: number; tol: number; brand: string | null; l4: string | null; pago: string | null; cobro: number | null; devuelto: number | null; disputa: boolean; del_banco: number; auto: boolean; resp: number; exp: number; cx: string | null; fotos: string[];
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; falto: Falto | null; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
@@ -770,7 +754,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
             o.local_paid as lp, to_char(o.local_paid_at at time zone c.timezone, 'FMDD/FMMM') as lp_at, cita_por_pagar(o.id) as lp_falta,
             coalesce(o.duration_min, 30) as dur, o.total_cents as total, o.deposit_cents as dep, o.customer_note as nota,
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviada, to_char(coalesce(o.answered_at, o.confirmed_at) at time zone c.timezone, 'HH24:MI') as contestada, to_char(o.cancelled_at at time zone c.timezone, 'HH24:MI') as cancelada,
-            p.card_brand as brand, p.card_last4 as l4, p.status as pago, p.failure_code as pfallo, coalesce(nullif(p.amount_cents, 0), p.held_cents) as cobro, p.refunded_cents as devuelto, coalesce(cobro_en_disputa(p.id), false) as disputa, coalesce(cobro_al_banco(p.id), 0) as del_banco,
+            p.card_brand as brand, p.card_last4 as l4, p.status as pago, coalesce(nullif(p.amount_cents, 0), p.held_cents) as cobro, p.refunded_cents as devuelto, coalesce(cobro_en_disputa(p.id), false) as disputa, coalesce(cobro_al_banco(p.id), 0) as del_banco,
             coalesce(case when b.svc_model = 'chair' then m.chair_auto end, bp.auto_approve, false) as auto,
             coalesce(case when b.svc_model = 'chair' then m.chair_response_min end, bp.response_min, 30) as resp, coalesce(bp.expires_h, 2) as exp, o.cancelled_by as cx, coalesce(bp.cancel_free_h, 2) as cxh, coalesce(bp.tolerance_min, 15) as tol,
             array(select x.url from media x where x.owner_kind = 'appointment' and x.owner_id = o.id::text and x.status = 'visible' order by x.sort) as fotos,
@@ -800,7 +784,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
     gratis: (d as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
-    enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, cancelada: r.cancelada ? hm2m(r.cancelada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: pagoDicho(r.status, r.pago, r.pfallo), cxPor: r.cx,
+    enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, cancelada: r.cancelada ? hm2m(r.cancelada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 }, banco: { abierta: r.disputa, devolvio: r.del_banco },
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,

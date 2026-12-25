@@ -32,7 +32,7 @@ export function formulario(p: Params, prefijo = ""): string[] {
   return out;
 }
 
-export async function stripe<T>(metodo: "GET" | "POST", ruta: string, p?: Params, o: { idem?: string; cuenta?: string; eco?: { repetida?: boolean } } = {}): Promise<T> {
+export async function stripe<T>(metodo: "GET" | "POST", ruta: string, p?: Params, o: { idem?: string; cuenta?: string } = {}): Promise<T> {
   const key = await llave("STRIPE_SECRET_KEY");
   if (!key) throw new ErrorStripe("config", null, null, "Falta STRIPE_SECRET_KEY", 0);
   const base = API();
@@ -45,8 +45,6 @@ export async function stripe<T>(metodo: "GET" | "POST", ruta: string, p?: Params
   let r: Response;
   try { r = await fetch(url, { method: metodo, headers: h, body: metodo === "POST" ? cuerpo : undefined, signal: AbortSignal.timeout(15000) }); }
   catch { throw new ErrorStripe("red", null, null, "No hubo respuesta de Stripe", 0); }
-  // 24 dic · Stripe dice cuándo contesta otra vez lo que ya contestó con esa Idempotency-Key: es la respuesta de entonces, no el estado de ahora.
-  if (o.eco) o.eco.repetida = r.headers.get("idempotent-replayed") === "true";
   const j = (await r.json().catch(() => ({}))) as { error?: { type?: string; code?: string; decline_code?: string; message?: string; payment_intent?: { id?: string; client_secret?: string; status?: string } } };
   if (!r.ok) {
     const pi = j.error?.payment_intent;

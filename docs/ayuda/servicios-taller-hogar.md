@@ -44,7 +44,6 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Cambias un servicio con extras a grúa o plan | El editor avisa: esas formas de cobrar no llevan extras y al guardar se quitan. |
 | Auto: un servicio de precio según la medida deja de cobrarse por goma | El editor avisa: al guardar, el precio deja de depender de la medida. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
-| Pides el depósito **solo en** algunas formas de cobrar | Se pide solo en esas. En un taller también puedes elegir «Desde» y «Se cotiza después de verlo». Cambiar otra cosa y guardar no toca lo que elegiste. Si no eliges ninguna, se pide en todas. |
 | El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
 | Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
@@ -119,7 +118,6 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | You change a service with add-ons to towing or plan | The editor warns you: those ways of charging have no add-ons and they are removed on save. |
 | Auto: a price-by-size service stops being charged per tire | The editor warns you: on save, the price no longer depends on the tire size. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
-| You ask for the deposit **only on** some ways of charging | It is asked only on those. A shop can also pick “From” and “Quoted after seeing it”. Changing something else and saving does not touch your choice. If you pick none, it is asked on all of them. |
 | The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
 | A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |

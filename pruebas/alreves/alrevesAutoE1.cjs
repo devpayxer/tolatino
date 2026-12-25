@@ -125,13 +125,13 @@ const casos = [
   [D, 'apps/web/lib/inscripciones.ts', 'case when i.is_free then 0 else coalesce(i.deposit_cents, 0) end as mat', 'coalesce(i.deposit_cents, 0) as mat'], // un curso gratis retiene
   // DG (0536) · el tope del depósito, por estado
   [D, 'apps/web/lib/visitas.ts', "    const auto = pol.auto, ymd = fecha(x.hoy, i);", "    const auto = pol.auto, ymd = fecha(x.hoy, i), tope = Math.floor(calc.cents / 3);"], // vuelve un tope escrito en el motor
-  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = depositoVer(op, sDep, total, auto ? null : v.casa);', '  let dep = depositoVer(op, sDep, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
+  [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', '  const dep = warr ? 0 : depositoVer(op, sDep, total, auto ? null : v.casa);', '  let dep = warr ? 0 : depositoVer(op, sDep, total, auto ? null : v.casa); if (!auto && total > 100000) dep = Math.min(dep, total);'], // y en la pantalla
   [D, 'apps/web/lib/total-servicio.ts', 'if (L.some((r) => !r)) return "cero";', 'if (L.some((r) => !r)) return [];'], // un estado sin regla queda sin tope
   [D, 'apps/web/lib/total-servicio.ts', 'r.on && !!e && r.scope === e', 'r.scope === e'], // una regla apagada sigue contando
   [D, 'apps/web/lib/oficios-publico.ts', 'e?.neg, casa ? { estado: e?.casa } : null', 'e?.neg'], // el estado de la casa del cliente no cuenta
   [D, 'apps/web/lib/visitas.ts', 'await topesDeposito(c, negocio, casa?.id ?? null)', '[]'], // se retiene sin mirar la regla
   // 22 dic · la revisión de P: el código postal de ningún estado, «Gratis» en mesas y cursos, y el precio que cambió
-  [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
+  [D, 'apps/web/lib/visitas.ts', 'if (quien.cuenta && !warr && faltaZip(', 'if (false && faltaZip('], // un código postal inventado reserva sin depósito
   [D, 'apps/web/app/(app)/n/[id]/visita/Visita.tsx', ': zipM || compatCasa', ': compatCasa'], // la pantalla no lo dice al elegir la casa
   [D, M36, ' order by c.id limit 1), estado_de_zip3(p_zip))', ' order by c.id limit 1))'], // un vecino fuera de las ciudades de la app, sin estado
   [D, AS, '{ ...sinCobros(p?.a), dep: 0, plan_n: 0 }', 'sinCobros(p?.a)'], // una mesa o un curso «Gratis» no se guarda
