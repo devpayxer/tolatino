@@ -54,7 +54,10 @@ async function negocio(cat, nom, mods) {
 
     console.log('2 · El precio de una mudanza');
     { const { b } = await negocio('NEG-TRANS', 'mud', ['envios', 'viajes']), EN = lib('envios'), C = await persona(), num = `V-${crypto.randomInt(1e8, 1e9)}`;
-      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, C.id])).id;
+      const svcId = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Mudanza","en":"Move"}', 0, 'cotiza', 60, '{}', true, 'live') returning id::text`, [b])).id; // S-62 · la mudanza dice de qué servicio es, y ese servicio sigue a la vista y con sus permisos
+      await db.query(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on) select $1, k.kind, '{"es":"Prueba","en":"Test"}', 'X-1', 'valid', now(), 'hzl', current_date + 90
+        from viaje_clases($2::bigint) c(clase) cross join lateral (select r.kind from license_rules r where r.license_class = c.clase and r.status = 'on' order by (r.scope = 'US') desc, r.kind limit 1) k`, [b, svcId]);
+      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}'::jsonb || jsonb_build_object('svcId', $4::text), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, C.id, svcId])).id;
       const precio = async (v, n) => { await db.query(`update written_totals set status = 'superseded' where operation_id = $1::bigint and status = 'sent'`, [op]); await db.query(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', $3, $4, $4, now() + interval '1 day', 'sent')`, [op, b, v, n]); };
       const abre = (como) => K.darLlave(C.id, 'viaje_precio', num, como), acepta = (v, k, pm) => EN.aceptarPrecio(C.id, num, v, pm, null, k);
       await precio(1, 50000); const k = (await abre()).clave, a = await acepta(1, k, C.banco), v1 = await C.vivas(); await precio(2, 42000);
@@ -78,9 +81,11 @@ async function negocio(cat, nom, mods) {
       const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, stage, mode, scheduled_at, details, subtotal_cents, total_cents, pay_mode, client_key, is_test, pay_status) values ($1, 'market_order', 'hzl', $2, $3, 'confirmed', 'pesado', 'accepted', 'pickup', now(), '{}', 2000, 2000, 'app', gen_random_uuid(), true, 'held') returning id::text`, [num, b, C.id])).id;
       await db.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options, weight_est) values ($1::bigint, '{"es":"Carne","en":"Meat"}', 1, 2000, 2000, 0, '[]', 1)`, [op]);
       await db.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method) values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 2000, 2000, 0, 'held', 'visa', '3184', now(), true, $5)`, [op, C.id, b, f, C.banco]);
-      await pide(3000); const a = await M.aprobarPeso(C.id, num), v1 = await C.vivas(); await pide(2700); const c = await M.aprobarPeso(C.id, num);
+      const ve = (uni) => ({ total: uni, deposito: uni - 2000 }); // lo que manda la pantalla: el total real y lo que se retiene de más
+      await pide(3000); { const z = [await M.aprobarPeso(C.id, num), await M.aprobarPeso(C.id, num, ve(2700))]; ok(z.every((x) => !x.ok && /ahora el total es \$30\.00/.test(x.msg?.es ?? '')) && await C.vivas() === '', 'sin lo que vio, o con un total de antes: no se retiene nada', z); }
+      const a = await M.aprobarPeso(C.id, num, ve(3000)), v1 = await C.vivas(); await pide(2700); const c = await M.aprobarPeso(C.id, num, ve(2700));
       ok(banco(a) && v1 === 'requires_action:1000' && banco(c) && await C.vivas() === 'requires_action:700', 'otro peso con el banco verificando el de antes: queda solo el nuevo', { a, v1, c, v: await C.vivas() });
-      if (c.verificar) await P.simBanco(c.verificar.pi, true); const r = await M.aprobarPeso(C.id, num);
+      if (c.verificar) await P.simBanco(c.verificar.pi, true); const r = await M.aprobarPeso(C.id, num, ve(2700));
       ok(r.ok && r.cobrado === 2700 && await C.vivas() === '', 'y al confirmarlo se cobra lo real, sin nada suelto', { r, v: await C.vivas() }); }
 
     console.log('5 · El estimado del taller');
