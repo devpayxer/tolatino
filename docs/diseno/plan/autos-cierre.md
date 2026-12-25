@@ -12,6 +12,8 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 
 Lo que salió, sin que ninguno cobre mal (en LAUNCH): antes del estimado, la cita y el panel de un taller que cobra con tarjeta dicen que el resto se paga en el local (no es AUT-38, que era la pantalla del estimado y está bien); y un trabajo empezado puede quedar sin nadie que lo tome si sale del equipo la única persona marcada en ese servicio.
 
+**Repaso sobre el 7 definitivo, 25 dic, en copia limpia de befd7012e** (cobros simulados; sin servir todavía): se repitió lo que cambió desde 4770ceb8e. El trabajo empezado que se queda sin nadie se vio en pantalla, terminado y cancelado, con su dinero comprobado en la base. AUT-18 se vio en pantalla con la ciudad puesta en las 11 PM: la persona y la grúa leen «11:29 PM – 12:59 AM», en teléfono y computadora, en español. Corrieron 65 pruebas y cayeron dos, las dos por la propia prueba: cotizado-vale (cae solo por la mañana de Hazleton) y auto-e3-textos (tomaba a una persona ya quitada del equipo; corregida, pasa).
+
 **La fecha de «Presupuestos» en WebKit** (traslado, página dormida, 25 dic): tecleada y como la deja un selector, la página la reconoce al despertar. Se probó con WebKitGTK, que no es un iPhone. **Falta verla en un iPhone de verdad**, puesta con su selector.
 
 ## Frenan abrir (14 de 14)
