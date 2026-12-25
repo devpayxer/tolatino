@@ -30103,15 +30103,18 @@ const guardianes = {
         for (const m of t.matchAll(/\bseDebe\(/g)) {
           const k = /^seDebe\(c, \{ opId: [\w.!]+, idem: (llaveSalida\([\w.]+\))/.exec(t.slice(m.index, m.index + 200)), fin = t.indexOf("\n}", m.index), resto = t.slice(m.index, fin < 0 ? undefined : fin);
           if (!k) { falla(G, f, linea(m.index), "la deuda de una reserva se escribe con la llave de su salida (seDebe(c, { opId, idem: llaveSalida(número) …)): con otra, nadie comprueba que se salde"); continue; }
-          if (!resto.includes(`await saldar(${k[1]})`)) falla(G, f, linea(m.index), "escribe la deuda (seDebe) y no la salda en su misma función (saldar con la misma llave): la retención esperaría al barrido y la pantalla no sabría qué pasó");
+          // Después del commit (despues = async …) y antes de la siguiente deuda: la de otra rama no cuenta por esta.
+          const otra = resto.indexOf("seDebe(", 1), suya = otra < 0 ? resto : resto.slice(0, otra), dp = suya.indexOf("despues = async");
+          if (dp < 0 || !suya.slice(dp).includes(`await saldar(${k[1]})`)) falla(G, f, linea(m.index), "escribe la deuda (seDebe) y no la salda después del commit en su misma rama (despues = async … saldar con la misma llave): la retención esperaría al barrido y la pantalla no sabría qué pasó");
         }
         for (const m of t.matchAll(/\bsaldar\(/g)) {
           const l0 = t.lastIndexOf("\n", m.index) + 1, antes = t.slice(l0, m.index), tras = t.slice(m.index, t.indexOf("\n", m.index));
           if (/(^|[;{}]|=>|\belse\b|\)\s)\s*(?:void\s+)?await\s+(?:\w+\.)?$/.test(antes) || /\bvoid\s+(?:\w+\.)?$/.test(antes) || /^saldar\([^\n]*?\)\.then\(/.test(tras)) falla(G, f, linea(m.index), "se tira lo que contestó saldar (qué se soltó, qué vuelve): guárdalo y míralo antes de decir «se liberó»");
           else if (/const L = await $/.test(antes) && /^saldar\(llaveSalida\([\w.]+\)\); soltada = vistaSoltada\(L\[0\]\) \?\? vistaDevuelta\(L\[0\]\);/.test(tras)) llamadas++;
+          else if (!/\(await $/.test(antes) || !/^saldar\(llaveSalida\([\w.]+\)\)\)\[0\] \?\? /.test(tras)) falla(G, f, linea(m.index), "guarda lo que contestó saldar y no lo mira (vistaSoltada(L[0]) ?? vistaDevuelta(L[0])): la pantalla no sabría qué pasó");
         }
       }
-      if (!/const s = await soltarRetencion\(d\.op, d\.reason\); if \(s\.e === "retenida"/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "mover")) || !/await mover\(d\)/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "saldar"))) falla(G, "apps/web/lib/devolucion-sola.ts", 0, "saldar no suelta por soltarRetencion o no mira lo que dijo la pasarela: lo que no se soltó se diría soltado");
+      if (!/if \(P\.some\(\(p\) => p\.st === "held" && \["full", "deposit"\]\.includes\(p\.kind\)\)\) \{ const s = await soltarRetencion\(d\.op, d\.reason\); if \(s\.e === "retenida"/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "mover")) || !/await mover\(d\)/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "saldar"))) falla(G, "apps/web/lib/devolucion-sola.ts", 0, "saldar no suelta por soltarRetencion o no mira lo que dijo la pasarela: lo que no se soltó se diría soltado");
       if (llamadas < 19) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 19 llamadas que sueltan una retención (soltarRetencion, o la función común de deuda) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
       const SUELTAN = ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts", "apps/web/lib/viajes.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/apartados.ts", "apps/web/lib/mercado.ts", "apps/web/lib/pedidos.ts", "apps/web/lib/layaway.ts"];
       for (const f of SUELTAN) {

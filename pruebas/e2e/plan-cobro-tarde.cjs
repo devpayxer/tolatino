@@ -18,7 +18,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
   const pool = new Pool({ connectionString: ENT.DBURL, max: 10 }), q = (t, p) => pool.query(t, p), v1 = async (t, p) => (await q(t, p)).rows[0];
   const tx = async (f) => { const c = await pool.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => undefined); throw e; } finally { c.release(); } };
   const D = { db: () => pool, tx, txAuditada: (al, f) => tx(async (c) => { const r = await f(c); if (r?.ok && al) await al(c, r); return r; }) };
-  const avisos = new Proxy({}, { get: (_o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : async () => true) });
+  const avisados = [], avisos = new Proxy({}, { get: (_o, k) => (k === '__esModule' ? true : k === 'then' ? undefined : async (...a) => { if (k === 'avisar') avisados.push(a); return true; }) });
   const nextHeaders = { cookies: async () => ({ get: () => undefined, set() {}, delete() {} }), headers: async () => new Map([['host', 'pruebas.local']]) };
   const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': D, 'next/headers': nextHeaders }, REF);
   // La pasarela simulada, con dos llaves: `espera` detiene la respuesta de un cobro ya hecho (Stripe cobró y nadie lo anotó todavía) y `calla` deja sin respuesta a quien pregunta después.
@@ -80,7 +80,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const R = [], esp = (ms) => new Promise((s) => setTimeout(s, ms));
       for (let i = 0; i < RONDAS; i++) {
         p = await plan(); const ms = (i >> 1) * 4, y = p; let c, m;
-        await enMedio(y, async () => { if (ido) await ESTADO('suspended'); c = (i % 2 ? esp(ms) : Promise.resolve()).then(() => cancela(y)).catch((e) => ({ lanzo: String(e?.message ?? e) })); if (!(i % 2)) await esp(ms); }).catch((e) => { m = String(e?.message ?? e); });
+        // Las dos primeras, una en cada orden seguro; las demás, según caigan.
+        await enMedio(y, async () => { if (ido) await ESTADO('suspended'); if (i === 1) return; c = (i % 2 ? esp(ms) : Promise.resolve()).then(() => cancela(y)).catch((e) => ({ lanzo: String(e?.message ?? e) })); if (!i) await c; else if (!(i % 2)) await esp(ms); }).catch((e) => { m = String(e?.message ?? e); });
+        if (i === 1) c = cancela(y).catch((e) => ({ lanzo: String(e?.message ?? e) }));
         c = await c; const z = await como(y); await ESTADO('active');
         R.push({ i, c, m, z, vuelve: unaVuelta(y, z) && z.cita === 'cancelled', enPie: z.pagos === 1 && z.dev === 0 && !z.refs.length && z.cita === 'confirmed', limpio: await sinAlerta(y, z) });
       }
@@ -88,6 +90,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       let M = mal((z) => z.c?.ok && !z.c.lanzo && !z.m); ok(!M.length, `${que}: nadie se traba y el plan se cancela`, M);
       M = mal((z) => z.vuelve || (!ido && z.enPie)); ok(!M.length, `${que}: ${ido ? 'vuelve entero, una vez' : 'o la visita sigue en pie, o vuelve entero: nunca se queda sin las dos'}`, M);
       M = mal((z) => z.limpio); ok(!M.length, `${que}: sin alerta al equipo`, M);
+      const tras = R.filter((z) => /ya cancelado/.test(z.z.nota.join())).length; ok(tras > 0 && tras < R.length, `${que}: se vieron los dos órdenes`, tras);
       console.log(`    anotado antes de cancelar: ${R.filter((z) => z.enPie || !/ya cancelado/.test(z.z.nota.join())).length} · después: ${R.filter((z) => /ya cancelado/.test(z.z.nota.join())).length}`);
     }
 
@@ -97,6 +100,17 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     ok(r.ok && x.pagos === 1 && !x.refs.length && await alerta('offsession_unapplied', x.llave) && /lo revisa To'Latino/.test(x.nota.join()), 'la visita ya empezó: no vuelve solo, lo decide el equipo con su alerta', { r, x });
     p = await plan(); r = await enMedio(p, async () => { await cita(p.cita, `status = 'done', status_detail = 'done'`); return cancela(p); }); x = await como(p);
     ok(r.ok && x.pagos === 1 && !x.refs.length && !(await alerta('offsession_unapplied', x.llave)) && /su visita ya se hizo/.test(x.nota.join()), 'la visita ya se hizo: ese cobro la paga y se queda', { r, x });
+    // La visita de ese mes ya pasó y el día de cobro cae después: hecha o sin marcar, ese cobro no vuelve solo (con el mes de calendario de la base, no con la ventana del cobro).
+    for (const st of ['done', 'confirmed']) { p = await plan(); const n = `C-8${String(Date.now()).slice(-6)}${st === 'done' ? 1 : 2}`;
+      await q(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test)
+        select $1, kind, city_id, business_id, user_id, member_id, $3, (date_trunc('month', now() at time zone 'America/New_York') + interval '10 hours') at time zone 'America/New_York', duration_min, details, 0, 0, 'app', gen_random_uuid(), true from operations where number = $2`, [n, p.cita, st]);
+      r = await enMedio(p, () => cancela(p)); x = await como(p); const primero = (await v1(`select extract(day from now() at time zone 'America/New_York')::int as d`)).d === 1; // el día 1 la visita cae en su ventana
+      ok(r.ok && x.pagos === 1 && !x.refs.length && (await alerta('offsession_unapplied', x.llave) || primero && st === 'done'), `la visita de ese mes ya pasó (${st}): no vuelve solo, lo decide el equipo`, { r, x }); }
+    p = await plan(); await q(`update plan_subscriptions set visit_months = '{4,10}' where id = $1::bigint`, [p.sub]); r = await enMedio(p, () => cancela(p)); x = await como(p);
+    ok(r.ok && x.pagos === 1 && !x.refs.length && await alerta('offsession_unapplied', x.llave), 'un plan de meses fijos: lo decide el equipo', { r, x });
+    // El equipo frena el negocio por seguridad con el cobro en medio: vuelve solo y el aviso no dice «No se cobró nada».
+    p = await plan(); avisados.length = 0; await enMedio(p, async () => { await q(`update businesses set status = 'suspended', hidden_cause = 'seguridad' where id = $1`, [b]); await PL.cancelarPlanSeguridad(p.sub); }); x = await como(p); await q(`update businesses set status = 'active', hidden_cause = null where id = $1`, [b]);
+    { const a = avisados.find((z) => z[1] === 'seg_cx')?.[2]?.dinero; ok(unaVuelta(p, x) && a && /149/.test(a.es) && /149/.test(a.en) && !/No se cobró nada/.test(a.es), 'cancelado por seguridad: vuelve entero y el aviso lo dice', { x, a }); }
     p = await plan(); comoDev = { ok: false, codigo: 'red' }; devs.length = 0; r = await enMedio(p, () => cancela(p)); x = await como(p); const l1 = devs[0]; comoDev = null;
     ok(r.ok && x.dev === 0 && x.refs.length === 1 && x.refs[0].st === 'pending', 'la pasarela no contesta la devolución: queda anotada', { r, x });
     devs.length = 0; await CB.ejecutarDevolucionPago(x.refs[0].id, { barrido: true }); x = await como(p); ok(unaVuelta(p, x) && devs.length === 1 && devs[0] === l1, 'el barrido la termina con la misma llave', { x, devs, l1 });

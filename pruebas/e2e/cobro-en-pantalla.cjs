@@ -67,6 +67,8 @@ corre(async () => {
     // El banco soltó la retención y ya quedó anotado en su cobro, como lo deja el vigilante.
     const cae = async (x) => { const p = (await x.C.pagos())[0]; await cancela(p.pi); await q(`update payments set failure_code = 'canceled' where id = $1`, [p.id]); };
     const OT = lib('otra-tarjeta'), otra = async (x, visto) => bien(await OT.pagarConOtra(x.C.id, x.num, await x.C.tarjeta('4242'), visto), 'otra tarjeta');
+    // El negocio dejó de dar servicio: la página ya no enseña dónde elegir otra tarjeta, y no manda a buscarla.
+    const ido = async (x, que, ruta, dice, nunca) => { await q(`update businesses set status = 'suspended' where id = $1`, [x.b]); try { await mira(que, x.C.id, ruta, x.num, dice, [ELIGE[0], ELIGE[1], /cuando elijas otra tarjeta|once you choose another card/, ...nunca]); } finally { await q(`update businesses set status = 'active' where id = $1`, [x.b]); } };
     // Alguien del equipo con solo «Hoy y pedidos»: no cancela ni suelta lo que mueve dinero.
     const solo = async (x) => { const u = (await persona()).id; await q(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Ana Hoy', 'active', '{ord}')`, [x.b, u]); return u; };
     const AVISA = [/avísale a quien lleva los cobros/, /tell whoever handles payments/], ELIGE = [/La tarjeta de antes ya no se deja cobrar: elige otra arriba/, /The earlier card can no longer be charged: choose another one above/];
@@ -79,12 +81,14 @@ corre(async () => {
       await mira('tienda tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], [/suelta el apartado\./, /release the hold\./], PNO], NUNCA);
       await mira('tienda tarjeta caída · equipo', u, deten(x, 'apt'), x.num, [[/no lo envíes/, /do not ship it/], AVISA], [...NUNCA, /suelta el apartado|, release the hold/]);
       await mira('tienda tarjeta caída · cliente', x.C.id, `/apartado/${x.num}`, x.num, [ELIGE, [/TOTAL · NO SE COBRÓ/, /TOTAL · NOT CHARGED/]], [/se cobra al enviarlo|you are charged then|charged when it ships/i, MAL]);
+      await ido(x, 'tienda ida tarjeta caída · cliente', `/apartado/${x.num}`, [[/Todavía no se envía/, /Not shipped yet/], NO], [MAL]);
       await otra(x, (await x.C.pagos())[0].monto ?? (await q1(`select held_cents as n from payments where operation_id = (select id from operations where number = $1)`, [x.num])).n);
       await mira('tienda otra tarjeta · cliente', x.C.id, `/apartado/${x.num}`, x.num, [[/Se cobra al enviarlo/, /You are charged then/]], [ELIGE[0], ELIGE[1]]);
       await mira('tienda otra tarjeta · panel', x.du, deten(x, 'apt'), x.num, [[/se cobra al enviarlo/, /charged when it ships/]], [/no lo envíes|do not ship it/]); }
 
     { const x = await pide('pagado'); bien(await x.paso('tengo'), 'tengo'); await cae(x); const DICE = [/se cobra cuando te lo entregan|se cobran cuando te lo entregan|en ese momento se cobra|charged when they hand it over|that is when you are charged/i, MAL];
       await mira('recogida tarjeta caída · cliente', x.C.id, `/apartado/${x.num}`, x.num, [ELIGE, [/TOTAL · NO SE COBRÓ/, /TOTAL · NOT CHARGED/]], DICE);
+      await ido(x, 'recogida ida tarjeta caída · cliente', `/apartado/${x.num}`, [NO], DICE);
       await mira('recogida tarjeta caída · panel', x.du, deten(x, 'apt'), x.num, [PNO], [RETP]);
       await mira('recogida tarjeta caída · lista', x.du, `/panel/${x.b}/hoy`, x.num, [[/NO SE COBRÓ/, /NOT CHARGED/]], []); }
     { const x = await M.peso({ lb: 2 }); await cae(x); const u = await solo(x);
@@ -95,6 +99,12 @@ corre(async () => {
       await mira('mercado tarjeta caída · equipo', u, deten(x, 'merc'), x.num, [AVISA, PNO], [/cancela el pedido|cancel the order|cancelarlo|or cancel it|Cancelar pedido|Cancel order/, RET]);
       await otra(x, 2200); ok(await rec() === true, 'con otra tarjeta puesta, el recordatorio vuelve');
       await mira('mercado otra tarjeta · cliente', x.C.id, `/mercado/${x.num}`, x.num, [[/Se cobra cuando digas que está bien/, /It is charged when you say it is OK/], [/Retenido/, /Held/]], [ELIGE[0], ELIGE[1]]); }
+
+    // Pesó más de lo aceptado con la tarjeta caída: se compara con lo que aceptó, no con algo retenido que ya no está.
+    { const x = await M.peso({ lb: 3 }); await cae(x); await q(`update operations set details = details - 'ok_mas' - 'ok_mas_no' where number = $1`, [x.num]);
+      await mira('mercado peso de más, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/pasa en \$8 lo que el cliente aceptó \(\$22\)/, /is \$8 over what the client agreed to \(\$22\)/], [/El cobro espera a que ponga otra tarjeta/, /The charge waits for another card/]], [RET]);
+      await q(`update operations set details = details || jsonb_build_object('ok_mas', 800, 'ok_mas_no', now()) where number = $1`, [x.num]);
+      await mira('mercado sin su OK, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/Sin su OK para pagar más/, /Without their OK to pay more/]], [RET]); }
 
     { const x = await pide('fiesta'); await muere(x); bien(await x.confirma(), 'fiesta'); const u = await solo(x);
       await mira('fiesta sin cobro · equipo', u, deten(x, 'fiesta'), x.num, [PNO, [/Aquí hay dinero de por medio\. Pídele al dueño/, /There is money involved here\. Ask the owner/]], [/dinero que devolver|money to refund/, RET]); }

@@ -152,6 +152,7 @@ const casos = [
   // S-117 · El cobro que se anota con el plan ya cancelado.
   [G, L + 'planes.ts', 'const tarde = aplicado ? null : await cobroTrasCancelar(c, a.ref, pi);', 'const tarde = null as Tarde | null;'],
   [G, L + 'planes.ts', 'if (x.que !== "sin_dar" || x.vivas.length) return null;', 'if (x.que !== "sin_dar") return null;'],
+  [G, L + 'planes.ts', 's.visit_months is not null or exists (', 'exists ('],
   [G, L + 'planes.ts', "s.status = 'cancelled' and p.stripe_payment_intent = $2", 'p.stripe_payment_intent = $2'],
   [G, L + 'planes.ts', 'no pagó ninguna visita`, idem: llaveVisita({ sub: x.sub, pid: x.pid })', 'no pagó ninguna visita`, idem: `tarde-${x.pid}`'],
   [G, L + 'planes.ts', 'else if (tarde) await mandarTarde(tarde, p.num);\n', 'else if (tarde) return true;\n'],

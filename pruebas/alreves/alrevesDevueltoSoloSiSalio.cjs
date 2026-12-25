@@ -286,6 +286,9 @@ const casos = [
   ['viaje: «No me sirve» escribe la deuda y no la salda', 'apps/web/lib/viajes.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L: Awaited<ReturnType<typeof saldar>> = []; soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);'],
   ['noche: «No me sirve» salda y tira lo que contestó', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'await saldar(llaveSalida(numero)); soltada = undefined;'],
   ['viaje: la deuda con una llave que nadie salda', 'apps/web/lib/viajes.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida', 'await seDebe(c, { opId: o.id, idem: `otra-${numero}`, motivo: { es: "No le sirvió la otra salida'],
+  ['noche: «No me sirve» guarda lo que contestó y no lo mira', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L = await saldar(llaveSalida(numero)); soltada = undefined;'],
+  ['viaje: cancelar a tiempo escribe la deuda y no la salda en su rama', 'apps/web/lib/viajes.ts', 'd: (await saldar(llaveSalida(numero)))[0] ?? {', 'd: ([] as Awaited<ReturnType<typeof saldar>>)[0] ?? {'],
+  ['la función común deja de soltar el depósito', 'apps/web/lib/devolucion-sola.ts', '["full", "deposit"].includes(p.kind)', '["full"].includes(p.kind)'],
   ['la función común suelta sin mirar a la pasarela', 'apps/web/lib/devolucion-sola.ts', 'const s = await soltarRetencion(d.op, d.reason); if (s.e === "retenida"', 'const s = { e: "liberada" as string }; await soltarRetencion(d.op, d.reason); if (s.e === "retenida"'],
 ];
 let bien = 0, total = 0;
