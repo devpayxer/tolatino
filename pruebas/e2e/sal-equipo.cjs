@@ -61,7 +61,7 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     ok(!h.includes(LIBRE) && !/noseg/.test(h), 'ni qué pasó ni lo que escribió, hasta dar un motivo');
     await eq.goto(`${B}/admin/colas?cola=sop&caso=${QI}`); const ver = eq.getByRole('button', { name: 'Ver con motivo' }).filter({ visible: true }).first(); await ver.waitFor();
     await eq.screenshot({ path: OUT + 'sal-ayuda-tapada-390.png', fullPage: true }); await eq.setViewportSize({ width: 1440, height: 900 }); await eq.waitForTimeout(400); await eq.screenshot({ path: OUT + 'sal-ayuda-tapada-1440.png' }); await eq.setViewportSize({ width: 390, height: 844 });
-    await ver.click(); await eq.getByText('Revisar la factura para decidir la ayuda.').filter({ visible: true }).first().click(); await eq.getByRole('button', { name: 'Ver', exact: true }).filter({ visible: true }).first().click();
+    await ver.click(); await eq.getByText('La persona pidió ayuda y hay que revisar su caso.').filter({ visible: true }).first().click(); await eq.getByRole('button', { name: 'Abrir', exact: true }).filter({ visible: true }).first().click();
     ok(await eq.getByText(LIBRE).filter({ visible: true }).first().waitFor({ timeout: 15000 }).then(() => true, () => false), 'con motivo: se lee'); await eq.screenshot({ path: OUT + 'sal-ayuda-abierta-390.png', fullPage: true });
     ok(sql(`select count(*) from audit_entries where action = 'ayuda.foto.vidrio' and target_id = '${HID}' and actor_id = '${E}' and reason is not null`) === '1', 'y queda en la auditoría');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);

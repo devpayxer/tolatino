@@ -95,6 +95,7 @@ export const REGLAS = [
   [L + "pago-en-revision.ts", "limit 200`, [negocio]))).rows.map(sinSuNumero);", "los pagos en revisión salen sin el número reservado"],
   [L + "frenar-negocio.ts", "empezadas: E.map(R.sinSuNumero)", "lo que ya empezó en un negocio frenado sale sin el número reservado"],
   [L + "ver-como.ts", "vaciaAlEquipo(q.tabla, x) ? `case when not coalesce(t.", "«Ver como» no dice el monto ni el negocio de lo reservado"],
+  ["apps/web/app/admin/Colas.tsx", "if (k.reservado) { const rs = k.reservado; if (conf) return", "en un caso reservado de Colas, «Ver con motivo» abre la hoja del motivo"],
   [L + "admin-negocio-oper.ts", 'x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x', "Negocio 360 › Operación no dice la persona ni el número de lo reservado"],
   [L + "admin-negocio-oper.ts", 'num: r.res ? "" : r.num,', "las cancelaciones de Negocio 360 no dicen el número de lo reservado", 2],
   ["apps/web/app/panel/acciones-citas.ts", 'a.negocio.category_id === "NEG-PRO" || resv ?', "lo escrito en una cita reservada no va a la auditoría", 2],

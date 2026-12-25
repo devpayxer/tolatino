@@ -186,7 +186,7 @@ const DEL = 'NEG-DEALER-06', NOR = 'NEG-DEALER-01', NOR2 = 'NEG-DEALER-02';
     ok(['zznotadel', 'zznotanor', 'zznotaprin', 'zzayudadel', 'zzcosadel', 'zzayudanor', 'zznotaotro'].every((z) => mio.includes(z)), 'el que pide la persona: todo');
     ok(suyo.includes('zznotaotro') && !/zznotadel|zzsvcdel|zznotanor|zzsvcnor|zznotaprin/.test(suyo), 'el que saca el equipo: nada de ninguno de los dos negocios; lo del otro, sí');
     ok(suyo.includes('zzayudaotro') && suyo.includes('zzcosaotro') && !/zzayuda(del|nor)|zzcosa(del|nor)/.test(suyo), 'y sus ayudas, igual');
-    const f = async (n) => JSON.stringify((await TX.listaTx({ id: OW, cities: [] }, { tab: 'all', st: [], q: n, pag: 1, sub: null })).filas); ok((await f(ot.number)).includes('zzsvcotro') && !/zzsvc(nor|del|prin)/.test((await f(on.number)) + (await f(od.number)) + (await f(oa2.number))), 'Transacciones: igual');
+    const f = async (n) => JSON.stringify((await TX.listaTx({ id: OW, cities: [], puede: () => true }, { tab: 'all', st: [], q: n, pag: 1, sub: null })).filas); ok((await f(ot.number)).includes('zzsvcotro') && !/zzsvc(nor|del|prin)/.test((await f(on.number)) + (await f(od.number)) + (await f(oa2.number))), 'Transacciones: igual');
     const t = async (b, n) => (await OP.operacion360(b, 'cita', null)).filas.find((z) => z.num === n || (z.reservado && !z.num))?.total; ok((await t(N9.id, ot.number)) === 777700 && (await t(B.id, on.number)) === null && (await t(B.id, od.number)) === null, 'Negocio 360: el monto, igual');
     // Las copias que guarda El Compa.
     const AC = L('compa/admin-compa'), SA = { id: dueno(`select user_id from staff_members where status = 'active' and role = 'admin' order by user_id limit 1`), cities: [], puede: () => true };
