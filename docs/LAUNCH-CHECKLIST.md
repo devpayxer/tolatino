@@ -19,6 +19,8 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
+- [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Un cobro que Stripe da por hecho y que no llegó a tener fila en `payments` deja trabada la clave de ese intento: hay que poder repetirlo.
 - [ ] **→ 9b** · (condición para encender Noche) Noche: la ficha esconde una mesa con depósito donde el depósito está cerrado, aunque el motor la deja reservar sin él.
 - [ ] **→ 9b** · (25 dic) La retención que espera la verificación del banco no se suelta al momento si la forma de cobro se cierra a la mitad: la suelta el barrido.
