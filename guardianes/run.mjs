@@ -12528,6 +12528,8 @@ const guardianes = {
     if (!/pnpm audit --audit-level high/.test(j)) falla(G, Y, 0, "«seguridad» tiene que correr pnpm audit --audit-level high");
     if (!/semgrep==\d+\.\d+\.\d+/.test(j)) falla(G, Y, 0, "Semgrep con versión EXACTA (semgrep==x.y.z)");
     if (!/semgrep" scan --config semgrep\/ --error/.test(j)) falla(G, Y, 0, "«seguridad» tiene que correr semgrep scan --config semgrep/ --error (un hallazgo rompe el CI)");
+    if (!(Number(/semgrep" scan [^\n]*--timeout (\d+) /.exec(j)?.[1]) >= 60)) falla(G, Y, 0, "Semgrep con 60 s o más por archivo (--timeout 60): con los 5 de fábrica, uno grande queda sin leer");
+    if (/semgrep" scan [^\n]*--(?:exclude|timeout-threshold|max-target-bytes)/.test(j)) falla(G, Y, 0, "Semgrep no se salta ningún archivo (ni --exclude, ni --timeout-threshold, ni --max-target-bytes)");
     if (/^\s+if:/m.test(j) || /continue-on-error/.test(j)) falla(G, Y, 0, "«seguridad» no se puede apagar: ni «if» ni continue-on-error");
     const t = readFileSync(SG, "utf8");
     for (const id of ["tolatino-sql-con-texto-interpolado", "tolatino-html-crudo", "tolatino-proceso-con-texto-interpolado", "tolatino-secreto-en-el-codigo"]) if (!t.includes(`id: ${id}`)) falla(G, SG, 0, `falta la regla ${id}`);
