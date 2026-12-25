@@ -2661,3 +2661,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · Menores de la lista de Autos sin hacer: AUT-29 (ficha del concesionario), AUT-30 (en parte), AUT-55 y AUT-59 (`docs/diseno/plan/autos-cierre.md`).
 - [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · «Me equivoqué» puede dejar puesto el plazo anterior de la pregunta; por confirmar.
 - [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.
+- [ ] **→ 9b** · Super Admin › Colas, «Escrito a mano» (25 dic): si el equipo apaga la subcategoría o la categoría con un caso abierto, la ficha sale sin botones y el caso no se puede cerrar desde Colas (`vistoEscrito` en `lib/escrito-a-mano.ts` pasa por la subcategoría viva). Visto solo leyendo el código. Le toca a Super Admin.
