@@ -84,6 +84,8 @@ function citasLine(c: Ctx) {
 }
 
 /* ── Servicios: la lista ── */
+/* Cuántos de los marcados siguen en el equipo (la marca de quien salió se queda escrita). */
+const enEquipo = (X: SvcPanel, s: { hacen: { id: string }[] }) => s.hacen.filter((h) => X.gente.some((p) => p.id === h.id)).length;
 export function serviciosBloques(c: Ctx): Sec {
   const { E2, ui } = c, X = S(c), chair = X.model === "chair", v = ui.svT || "svc";
   const W = X.gente.length === 1 ? null : E2("Equipo", "Team");
@@ -138,7 +140,7 @@ function fila(c: Ctx, X: SvcPanel, s: Servicio, j: number, n: number): Fila {
     : s.k === "fijo" && s.a?.gov ? `${fp(s.cents + s.a.gov)}${E2(" total", " total")}` : s.k === "hora" ? `${fp(s.cents)}/h` : s.extra ? `+${fp(s.cents)}` : chair && cs.length && lo !== hi ? `${fp(lo)}–${fp(hi)}` : `${s.desde ? E2("desde ", "from ") : ""}${fp(chair && cs.length ? lo : s.cents)}`;
   return {
     key: s.id, img: s.foto ? `url("${s.foto}")` : undefined, imgIni: s.foto ? undefined : s.name.es.slice(0, 1), imgW: "52px", t: s.name.es, s: s.desc.es || undefined,
-    m: `${durL(s.dur)}${X.rubro === "pro" && !s.a?.gov && (s.k === "fijo" || s.k === "cotiza" || s.k === "hora") && (s.gx || s.a?.gx) ? E2(" · LA TARIFA DEL GOBIERNO, APARTE", " · GOVERNMENT FEE SEPARATE") : ""}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN LA PERSONA", " · PRICE BY PERSON") : X.gente.length > 1 ? E2(` · LO HACEN ${s.hacen.length} DE ${X.gente.length}`, ` · ${s.hacen.length} OF ${X.gente.length} DO IT`) : ""}${s.opts.length && X.rubro !== "salud" ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
+    m: `${durL(s.dur)}${X.rubro === "pro" && !s.a?.gov && (s.k === "fijo" || s.k === "cotiza" || s.k === "hora") && (s.gx || s.a?.gx) ? E2(" · LA TARIFA DEL GOBIERNO, APARTE", " · GOVERNMENT FEE SEPARATE") : ""}${s.buf ? E2(` + ${s.buf} de limpieza`, ` + ${s.buf} cleanup`) : ""}${s.extra ? "" : chair ? E2(" · PRECIO SEGÚN LA PERSONA", " · PRICE BY PERSON") : X.gente.length > 1 ? E2(` · LO HACEN ${enEquipo(X, s)} DE ${X.gente.length}`, ` · ${enEquipo(X, s)} OF ${X.gente.length} DO IT`) : ""}${s.opts.length && X.rubro !== "salud" ? E2(` · ${s.opts.length} ${s.opts.length === 1 ? "OPCIÓN" : "OPCIONES"}`, ` · ${s.opts.length} OPTION${s.opts.length === 1 ? "" : "S"}`) : ""}`,
     r: precio, tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.oculto ? E2("OCULTO", "HIDDEN") : null, tone: s.adm != null ? "danger" : "neutral", dim: s.oculto || s.adm != null,
     ...(s.adm == null && !s.oculto && !!s.permiso && s.permiso !== "ok" ? { tag: E2("SE RESERVA LLAMANDO", "BOOKED BY PHONE"), tone: "warn" } : {}), // S-37
     ...(s.adm == null ? ponPrecioTag(c, X.sug, s.id) ?? {} : {}),
@@ -449,7 +451,7 @@ export function servicioDetalle(c: Ctx, id: string): Sec {
       out.push({ type: "acts", items: [...(V.length < MAX_FASES ? [{ l: V.length ? E2("Agregar otra visita", "Add another visit") : E2("Va en varias visitas", "It takes several visits"), v: "secondary", icon: "plus", onClick: () => setF({ fases: [...V, ...(V.length ? [] : [{ es: "", en: "", p: "" }]), { es: "", en: "", p: "" }] }) }] : []),
         ...(V.length ? [{ l: V.length > 2 ? E2("Quitar la última", "Remove the last one") : E2("Quitar las visitas", "Remove the visits"), v: "ghost", icon: "trash", onClick: () => setF({ fases: V.length > 2 ? V.slice(0, -1) : [] }) }] : [])] });
     }
-    if (!ex && X.gente.length > 1) out.push({ type: "chips", k: E2("QUIÉN LO HACE", "WHO DOES IT"), help: X.model === "comm" ? E2("A CADA UNO LE TOCA SU PORCENTAJE", "EACH GETS THEIR PERCENTAGE") : undefined,
+    if (!ex && (X.gente.length > 1 || (!!s0?.hacen.length && !enEquipo(X, s0)) /* quien lo hacía salió y queda una sola persona: que se pueda marcar */)) out.push({ type: "chips", k: E2("QUIÉN LO HACE", "WHO DOES IT"), help: X.model === "comm" ? E2("A CADA UNO LE TOCA SU PORCENTAJE", "EACH GETS THEIR PERCENTAGE") : undefined,
       items: X.gente.map((p) => { const on = d.hacen[p.id] != null; return { l: `${first(p.nombre)}${p.kind === "owner" ? E2(" · tú", " · you") : ""}`, v: on ? "selected" : "filter", onClick: () => setF({ hacen: { ...d.hacen, [p.id]: on ? null : "" } }) }; }) });
   }
   if (!ex && rub !== "salud" /* la reserva de Doctores no pide opciones ni extras: no se prometen (LAUNCH) */ && rub !== "noche" && rub !== "edu" && rub !== "ninos" && rub !== "dep" && rub !== "fe") {
@@ -531,10 +533,10 @@ export function citasBloques(c: Ctx): Sec {
   else if (!X.on) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Citas está apagado: tu página no recibe solicitudes en línea.", "Bookings is off: your page takes no online requests."), cta: E2("Encender", "Turn on"), onCta: () => c.guardaHorario(() => citasModulo(c.d.id, true), E2("Citas encendido.", "Bookings on.")) });
   // PR-2a · Lo que nadie puede tomar dice «Llama» en la página: aquí se sabe y se arregla.
   if (X.sinQuien?.length) {
-    const L = X.servicios.filter((s) => X.sinQuien!.includes(s.id)), todos = L.length === X.servicios.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk").length, n = L.map((s) => (c.es ? s.name.es : s.name.en || s.name.es)).slice(0, 3).join(" · ");
+    const L = X.servicios.filter((s) => X.sinQuien!.includes(s.id)), todos = !!c.d.sinRecibir && L.length === X.servicios.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk").length, n = L.map((s) => (c.es ? s.name.es : s.name.en || s.name.es)).slice(0, 3).join(" · ");
     out.push({ type: "note", tone: "warn", icon: "users", t: todos ? E2("Nadie toma citas todavía: tu página dice «Llama». En Equipo, revisa que quien atiende reciba citas y salga en tu página. Si alguien tiene licencia verificada, solo esa persona las toma.", "No one takes bookings yet: your page says “Call”. In Team, check that whoever sees clients takes bookings and shows on your page. If someone has a verified license, only they take them.")
       : E2(`Nadie puede tomar: ${n}${L.length > 3 ? "…" : ""}. Tu página dice «Llama» en ${L.length === 1 ? "ese servicio" : "esos servicios"}. Revisa quién lo hace, si recibe citas y si sale en tu página.`, `No one can take: ${n}${L.length > 3 ? "…" : ""}. Your page says “Call” for ${L.length === 1 ? "that service" : "those services"}. Check who does it, whether they take bookings and show on your page.`),
-      cta: E2("Ver mi equipo", "See my team"), onCta: () => c.go("pag", "equipo") });
+      ...(todos || !c.d.sinQuien.length ? { cta: E2("Ver mi equipo", "See my team"), onCta: () => c.go("pag", "equipo") } : { cta: E2("Marcar", "Pick"), onCta: () => c.det(`svc:${c.d.sinQuien[0]!.id}`) }) });
   }
   if (chair) out.push({ type: "rows", k: E2("CADA SILLA", "EACH CHAIR"), items: [{ icon: "users", t: E2("Sillas y agenda", "Chairs and schedule"), s: E2("Si confirma al instante, cuánto tarda en contestar y el depósito: lo decide cada silla.", "Instant approval, reply time and deposit: each chair decides."), chev: true, onClick: () => c.go("mod", "sillas") }] });
   if (!chair) out.push({ type: "rows", items: [{ icon: "check", t: E2("Aprobar citas al instante", "Approve bookings instantly"), s: sal ? E2("Solo las de quien va sin seguro. Si trae un seguro que aceptas, la cita te espera para que lo revises.", "Only for uninsured patients. If they bring insurance you take, the visit waits for you to check it.") : d.auto ? E2("Encendido: se confirman solas.", "On: they are confirmed automatically.") : E2("Apagado: tú confirmas cada una. Recomendado.", "Off: you confirm each one. Recommended."), tgOn: d.auto, onTg: () => F.set({ auto: !d.auto }) }] });

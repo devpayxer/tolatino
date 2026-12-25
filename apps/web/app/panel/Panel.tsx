@@ -533,10 +533,21 @@ function notaSinRecibir(c: Ctx): Bloque | null {
     cta: E2("Ver el equipo", "See the team"), onCta: () => c.go("pag", "equipo") };
 }
 /* CA-7a · En Lo que vendes, arriba de sus servicios, platos o productos: cuántos no salen porque falta un permiso. */
+/* Un servicio que ya nadie hace deja de ofrecerse: se dice en Hoy, en Servicios y en Citas, y el enlace abre ese servicio para marcar a otra persona. */
+function notaSinQuien(c: Ctx, sub: string): Bloque | null {
+  const { E2, d } = c, L = d.sinQuien, pro = d.cat === "NEG-PRO", uno = L.length === 1;
+  if (!L.length || (pro && sub === "citas")) return null; // en Citas de Profesionales ya lo dice su propia nota
+  const n = `${L.slice(0, 3).map((s) => `«${E2(s.name.es, s.name.en || s.name.es)}»`).join(", ")}${L.length > 3 ? E2(` y ${L.length - 3} más`, ` and ${L.length - 3} more`) : ""}`;
+  return { type: "note", tone: "warn", icon: "users", t: E2(
+    `Nadie que reciba citas hace ${n}: ${pro ? "tu página dice «Llama»" : uno ? "no sale en tu página" : "no salen en tu página"}. Marca a otra persona.`,
+    `No one who takes bookings does ${n}: ${pro ? "your page says “Call”" : uno ? "it does not show on your page" : "they do not show on your page"}. Pick someone else.`),
+    cta: E2("Marcar", "Pick"), onCta: () => c.det(`svc:${L[0]!.id}`) };
+}
 function secciones(c: Ctx): Sec {
   const S = seccionesDe(c), sec = c.ruta.sec, sub = c.ruta.sub ?? "";
   const notas = [sec === "mod" && ["servicios", "menu", "productos"].includes(sub) ? notaSinPermiso(c) : null,
-    (sec === "hoy" && !sub) || (sec === "mod" && ["servicios", "citas"].includes(sub)) ? notaSinRecibir(c) : null].filter((x) => x !== null);
+    (sec === "hoy" && !sub) || (sec === "mod" && ["servicios", "citas"].includes(sub)) ? notaSinRecibir(c) : null,
+    (sec === "hoy" && !sub) || (sec === "mod" && ["servicios", "citas"].includes(sub)) ? notaSinQuien(c, sub) : null].filter((x) => x !== null);
   if (!notas.length) return S;
   const i = S.blocks.reduce((a, b, k) => (b && k <= a + 1 && (b.type === "head" || b.type === "tabs") ? k : a), -1);
   return { ...S, blocks: [...S.blocks.slice(0, i + 1), ...notas, ...S.blocks.slice(i + 1)] };
