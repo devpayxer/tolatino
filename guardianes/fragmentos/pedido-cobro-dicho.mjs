@@ -59,6 +59,14 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(L + "otra-tarjeta.ts", "lo que se manda a cobrar en persona va sin los cargos de la app", "as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total,");
   for (const [f, m, ...xs] of [[RE, "el repartidor", '${totalPagaSql("o")} as total_cents,', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,'], [L + "repartidor-ofertas.ts", "la oferta al repartidor", '${totalPagaSql("o")} as total, o.tip_cents as tip, o.pay_mode as pay'], [L + "repartidor-pase.ts", "el pase a otro repartidor", "case when o.pay_mode = 'entrega' then ${totalPagaSql(\"o\")} end as efectivo"], [L + "pedidos.ts", "el panel", '${totalPagaSql("o")} as total_cents,'], [P, "la pantalla del cliente", '${totalPagaSql("o")} as total_cents,']])
     si(f, `${m} lee lo que se paga, no el total con cargos que ya no van`, ...xs);
+  // (8) Lo que halló la revisión del 25 dic.
+  si(CO, "el «no» de una tarjeta que ya se cambió no se anota ni se dice", "if (!anotado.rowCount) return { ok: false, codigo: \"cambio\" };");
+  { const s = t(L + "drive-despacho.ts"), i = s.indexOf('const no = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId }); if (no) return falla("sin_cobro", false, no);');
+    if (i < 0 || i > s.indexOf("const P = await pedidoDe(db(), entrega);") || !s.includes("await cotizarYAceptar(x.id, x.op, true)")) falla(G, L + "drive-despacho.ts", 0, "el rescate de DoorDash pregunta por el cobro antes de cotizar"); }
+  si(L + "pedido-tarde-comun.ts", "el que cierra el reloj con la tarjeta sin cobrar dice eso, no que el negocio no lo sacó", "tp.kind = 'full' and tp.status in ('held', 'released') and tp.failure_code in ${CAPTURA_TERMINAL_SQL}) then 'sin_pago' when o.stage");
+  si(L + "otra-tarjeta.ts", "con el banco callado, la otra tarjeta no se da por cobrada", 'const espera = o.kind === "order" && !cobrado;', "el banco todavía no confirma el cobro");
+  si(L + "renovar-retencion.ts", "la renovación que salió con la vieja ya muerta se pregunta, no se manda otra vez", 'if (f.enviada && f.muerta) return (await resolverRenovacion(f.id, { origen: "barrido" }, x)).quedo;');
+  si(L + "renovar-retencion.ts", "la renovación que sobró y no se llegó a soltar la suelta el barrido", "return n + (await soltarSobrantes()) + (await reintentarViejas());", "h.status = 'dropped' and h.stripe_pi is not null and not exists (select 1 from notif_once n where n.key = 'renov_suelta:' || h.id::text)");
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
   si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");

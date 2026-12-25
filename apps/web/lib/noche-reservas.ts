@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import "server-only";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { soloLectura } from "./vista-equipo";
@@ -930,6 +931,14 @@ async function devolverNadieDijo(numero: string) {
   });
   if (o === "en_ayuda") await avisarFinDuda(numero, o);
   if (!o || o === "en_ayuda") return;
+  // 25 dic · Una pasada a la vez: la otra leería la devolución a medias y diría «va en camino» de una que ya llegó. Vence solo a los 2 minutos si el proceso muere.
+  const turno = randomUUID(), t = await db().query(`update operations set details = details || jsonb_build_object('duda_turno', jsonb_build_object('m', $2::text, 'hasta', now() + interval '2 minutes'))
+    where id = $1::bigint and details->>'duda_dev' is null and (not (details ? 'duda_turno') or (details->'duda_turno'->>'hasta')::timestamptz < now())`, [o.id, turno]);
+  if (!t.rowCount) return;
+  try { await devolverYDecir(numero, o, x); }
+  finally { await db().query(`update operations set details = details - 'duda_turno' where id = $1::bigint and details->'duda_turno'->>'m' = $2`, [o.id, turno]).catch(() => undefined); }
+}
+async function devolverYDecir(numero: string, o: Op, x: { actorId: null; motivo: string; idem: string; por: "policy" }) {
   const alCliente = async (z: Op) => (z.pay === "released" ? { e: "liberada" as const, monto: z.amount ?? z.dep } : devolverAlCancelar(z, x));
   let d = await alCliente(o);
   if (d.e === "cobrada") { const y = await leerNocheComo({ sistema: "barrido-noche" }, "o.number = $1", [numero]); if (y) d = await alCliente(y); }

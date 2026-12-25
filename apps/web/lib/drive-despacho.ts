@@ -244,7 +244,7 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
 }
 
 /* Cotizar y aceptar UNA entrega que está pidiendo (la que acaba de nacer o la que el barrido rescata). */
-async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> {
+async function cotizarYAceptar(entrega: string, opId: string, rescate = false): Promise<Mandado> {
   // 9dd-8 (revisión) · La PAUSA del equipo (0430) y cualquier otro «este negocio ya no puede llevar DoorDash» (drive_puede_negocio) cortan lo que está en vuelo
   // y todavía no se aceptó: la entrega pasa a quote_rejected y el pedido vuelve al equipo del negocio (alPanelSiRechazo), como un rechazo normal. Si ya se
   // le pudo mandar el «aceptar» (hay cuenta anotada: la respuesta se pudo perder), decide la LECTURA de DoorDash: «viva» sigue su curso (lo ya aceptado no
@@ -268,6 +268,12 @@ async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> 
   const pr = await driveSePuede(db(), opId, { alCotizar: true });
   if (!pr.ok && pr.prohibido && !(sigue && (await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount))
     return alPanelSiRechazo(entrega, opId, pr.motivo, pr.motivo);
+  // 25 dic (dinero) · Entre pedirla (mandarDrive ya lo miró) y el rescate del barrido el banco pudo soltar lo retenido: con un «no» claro no se acepta. Queda pidiendo: si se paga con otra
+  // tarjeta, el barrido la manda; si no, a los 10 minutos vuelve al panel (soltarAtascada). Si ya se le pudo mandar el «aceptar», sigue su curso.
+  if (rescate && !(sigue && (await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount)) {
+    const no = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId });
+    if (no) return falla("sin_cobro", false, no);
+  }
   const P = await pedidoDe(db(), entrega);
   if (!P) return alPanelSiRechazo(entrega, opId, "datos", "datos");
   const neg = (await db().query<{ b: string }>(`select business_id as b from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.b;
@@ -761,7 +767,7 @@ export async function barridoDrive(): Promise<number> {
     `select id::text, operation_id::text as op, external_delivery_id as ext, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and (support_at is null or support_reason = 'sin_respuesta') and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
   for (const x of P) {
     if (x.viejo) { await soltarAtascada(x.id, x.op, x.ext).catch(() => undefined); n++; continue; }
-    await cotizarYAceptar(x.id, x.op).catch(() => undefined); n++;
+    await cotizarYAceptar(x.id, x.op, true).catch(() => undefined); n++;
   }
   // 2 · Activas sin leer en 5 min (un aviso perdido): se leen.
   const A = (await db().query<{ id: string }>(

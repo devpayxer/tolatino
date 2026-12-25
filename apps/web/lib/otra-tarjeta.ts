@@ -113,9 +113,13 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
   if (o.kind === "order") {
     const r = await (await import("./cobros")).cobrarOperacion(o.id).catch(() => null);
     if (r && !r.ok && CAPTURA_TERMINAL.has(r.codigo)) return no("Esa tarjeta tampoco se dejó cobrar. No se cobró nada: prueba con otra.", "That card could not be charged either. Nothing was charged: try another one.", { tarjeta: true });
-    cobrado = r?.ok === true;
+    cobrado = r?.ok === true || !!(await qAcceso({ sistema: "cobros" }, `select 1 from payments where operation_id = $1::bigint and kind = 'full' and status = 'captured'`, [o.id])).rowCount; // lo que quedó en la base: otro pudo cobrarlo a la vez
   }
-  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await deQueEs(o.id), dice: { es: cobrado ? `se cobraron ${usd(total)} en otra tarjeta. Ya puedes seguir.` : `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`, en: cobrado ? `${usd(total)} was charged to another card. You can continue.` : `${usd(total)} is on hold on another card. You can continue.`, sin: { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "order" ? "ped" : o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
+  // Por cobrar: un pedido de comida que el banco todavía no confirma (se reintenta solo). Lo demás se cobra a su hora: ahí «retenido» es lo que hay.
+  const espera = o.kind === "order" && !cobrado;
+  await (await import("./avisos")).avisarNegocio(o.biz, "biz_otra_tarjeta", { num: await deQueEs(o.id), dice: { es: cobrado ? `se cobraron ${usd(total)} en otra tarjeta. Ya puedes seguir.` : espera ? `hay ${usd(total)} retenidos en otra tarjeta y el banco todavía no confirma el cobro: lo seguimos intentando. Ya puedes seguir.` : `hay ${usd(total)} retenidos en otra tarjeta. Ya puedes seguir.`,
+    en: cobrado ? `${usd(total)} was charged to another card. You can continue.` : espera ? `${usd(total)} is on hold on another card and the bank has not confirmed the charge yet: we keep trying. You can continue.` : `${usd(total)} is on hold on another card. You can continue.`,
+    sin: espera ? { es: "ya puedes seguir: el banco todavía no confirma el cobro y lo seguimos intentando.", en: "you can continue: the bank has not confirmed the charge yet and we keep trying." } : { es: "ya puedes seguir: el pago está en orden.", en: "you can continue: the payment is in order." } } }, { href: `/panel/${o.biz}/hoy?det=${o.kind === "order" ? "ped" : o.kind === "hold" ? "apt" : "merc"}:${o.num}`, ref: (await import("./cobros")).refDe(o.kind, o.num).ref }).catch(() => undefined);
   return { ok: true, monto: total };
 }
 
