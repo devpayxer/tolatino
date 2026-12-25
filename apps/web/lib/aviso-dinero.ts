@@ -12,6 +12,13 @@ export const soloCobros = (x: string | Bi, sin: Bi = { es: "", en: "" }): Dinero
 /* Lo que lee todo el que atiende: el total o lo que se cobra en el local. */
 export const paraTodos = (x: string | Bi): DineroEquipo => ({ ...bi(x), sin: bi(x) });
 
+/* Los avisos que cuentan cómo va el cobro: a quien no lleva Cobros le llega su propia plantilla (1386), que dice lo mismo que el panel y qué hacer; null: no tiene nada que hacer y no le llega. */
+export const DE_EQUIPO: Record<string, string | null> = {
+  biz_mesa_gar_disputa: "biz_mesa_gar_disputa_eq", biz_mesa_gar_cobrada: null, biz_mesa_gar_nopaso: null,
+  biz_hold_fallo: "biz_hold_fallo_eq", biz_hold_fallo_suelta: "biz_hold_fallo_suelta_eq",
+  biz_cita_dep_no: "biz_cita_dep_no_eq", biz_sal_dep_no: "biz_sal_dep_no_eq",
+};
+
 /* La red: lo que quedó guardado antes de esta regla (offsession_charges.fail_notice) o se escape de los tipos sale sin el monto; antes una frase corta que un monto de más. Solo en las variables
    (y en el {que} de una renta) que escribimos nosotros: lo que escribió una persona (un mensaje, el nombre de un servicio) no se toca. */
 const MONTO = /\s*\(?\$\s?\d[\d.,]*\)?/g, RED = new Set<string>(LLAVES_DINERO);

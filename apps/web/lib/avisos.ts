@@ -1,6 +1,6 @@
 import { SILENCIO } from "./silencio";
 import "server-only";
-import { sinMontos, type VarsNegocio } from "./aviso-dinero";
+import { DE_EQUIPO, sinMontos, type VarsNegocio } from "./aviso-dinero";
 import { neutroDe } from "./aviso-neutro";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
@@ -285,8 +285,10 @@ export async function avisarNegocio(negocio: string, tpl: string, v: VarsNegocio
     `select (t.h24_noche_at is null and extract(hour from now() at time zone c.timezone) not between 7 and 21) as si from businesses b join cities c on c.id = b.city_id left join trade_settings t on t.business_id = b.id where b.id = $1`, [negocio])
     .then((r) => r.rows[0]?.si === true, () => true) : false;
   let todos = true;
+  const suya = tpl in DE_EQUIPO ? DE_EQUIPO[tpl] ?? "" : tpl; // la plantilla de quien no lleva Cobros; vacía: no le llega
+  const laDe = (u: string, cobros: boolean) => (cobros || u === tambien ? tpl : suya); // quien renta la silla es dueño de ese depósito: lee la de siempre, sin el monto
   const mas = { ...resto, ...(sinSms ? { sinSms } : {}), negocio, deNegocio: negocio };
-  for (const u of q.rows) if ((await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
+  for (const u of q.rows) if (laDe(u.id, u.cobros) && (await avisar(u.id, laDe(u.id, u.cobros), u.cobros ? v : sinCobros(v), { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
   if (tambien && !q.rows.some((u) => u.id === tambien) && (await avisar(tambien, tpl, sinCobros(v), mas)) === false) todos = false;
   return todos;
 }

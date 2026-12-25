@@ -25,6 +25,12 @@ const casos = [
   [L + 'inscripciones.ts', 'en: x.en, sin });', 'en: x.en, ...{ s: sin } } as never);', 'conSin pone'],
   ['packages/db/migrations/1385_encargo_que_no_quedo_en_pie.sql', 'no quedó en pie: el pago no se completó. No lo armes', 'no quedó en pie: la tarjeta no pasó. No lo armes', 'biz_may_tarjeta dice lo mismo'],
   ['packages/db/migrations/1385_encargo_que_no_quedo_en_pie.sql', 'no quedó en pie: el pago no se completó. No lo prepares', 'no quedó en pie{dinero}. No lo prepares', 'biz_enc_tarjeta dice lo mismo'],
+  [D, 'biz_mesa_gar_nopaso: null,', '', 'DE_EQUIPO dice qué lee de biz_mesa_gar_nopaso'],
+  [D, 'biz_hold_fallo: "biz_hold_fallo_eq"', 'biz_hold_fallo: "biz_hold_fallo"', 'DE_EQUIPO dice qué lee de biz_hold_fallo '],
+  [A, 'avisar(u.id, laDe(u.id, u.cobros),', 'avisar(u.id, tpl,', 'manda la plantilla del equipo'],
+  [A, '(cobros || u === tambien ? tpl : suya)', '(cobros ? tpl : suya)', 'manda la plantilla del equipo'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'Cita {num}: el pago no está confirmado. Avísale a quien lleva los cobros. Se cobra', 'Cita {num}: el banco no dejó. Avísale a quien lleva los cobros. Se cobra', 'biz_hold_fallo_eq dice lo mismo que el panel'],
+  ['packages/db/migrations/1386_avisos_del_equipo_con_su_texto.sql', 'The visit on {dia} at {hora}: the payment is not confirmed.', 'The visit on {dia} at {hora}: the {dep} deposit was not charged.', 'biz_sal_dep_no_eq dice lo mismo que el panel'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {
