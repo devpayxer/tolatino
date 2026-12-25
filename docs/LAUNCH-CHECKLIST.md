@@ -23,7 +23,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (25 dic) Lo escrito en un formulario del panel se pierde si la página se recarga por otra causa: decidir si se guarda en el navegador, porque puede llevar códigos de entrada y fotos.
 - [ ] **→ 9b** · (25 dic) Impuesto del estimado cuando la casa está en otro estado que el negocio: lo confirma el contador; hoy todo es PA.
 - [ ] **→ 9b** · (25 dic) Planes de Hogar: si el banco abre una disputa en los milisegundos entre que el equipo decide «no se dio» y sale la devolución, la devolución no se manda (bien) y el mes vuelve a la cola, pero el aviso al cliente y al negocio dice igual que el dinero «vuelve a la tarjeta» (`trasDecidir`, `lib/plan-cola.ts`). No mueve dinero de más. Leído en el código, no reproducido.
-- [ ] **→ 9b** · (CI, va solo; detrás de las inestables `cf7b7563a` y de `250f62691`, 25 dic) `panel-guarda.cjs todos` cada noche: los siete negocios enteros, unas dos horas.
+- [ ] **→ 9b** · (CI, va solo; detrás de las inestables `033fde68a` y de `250f62691`, 25 dic) `panel-guarda.cjs todos` cada noche: los siete negocios enteros, unas dos horas.
 - [ ] **→ 9b** · (herramienta, va solo, 25 dic) `textos.cjs`: que aprenda a leer las 49 suites «al revés» con otro formato; una quedó con un texto viejo y solo la vio la completa.
 - [ ] **→ 9b** · (herramienta, va solo, 25 dic) `subir.mjs --dirigida --ensayo` lanza de verdad: debe negarse o ensayar, nunca lanzar.
 - [ ] **→ 9b** · (herramienta, 25 dic) `scripts/tiendas/ci.mjs:77`: el paso que pide las llaves falla a la primera si el servidor contesta 503 mientras cambia de versión (corrida 51837131928, Android · checkin). Que espere y reintente solo ante un 503, con tope; cualquier otra respuesta sigue siendo fallo.
