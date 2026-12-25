@@ -27,13 +27,15 @@ export function comoSePago(x: { c: Cobro; pm: string; en: Momento; delivery: boo
     if (c.dev > 0) return E2(`DEVUELTOS ${usd(c.dev)}`, `${usd(c.dev)} REFUNDED`);
     return en === "cerrado" ? E2(`SE COBRÓ ${usd(c.cob)}`, `${usd(c.cob)} CHARGED`) : E2("PAGADO", "PAID");
   }
-  if (en !== "cerrado" && (c.nunca ?? 0) > 0) return E2("NO SE PUDO COBRAR", "COULD NOT BE CHARGED"); // 25 dic · aceptado y la tarjeta ya no se deja cobrar
+  // 25 dic · Aceptado y la tarjeta ya no se deja cobrar; si el negocio lo pasó a pagar en persona, se dice cómo se paga.
+  const persona = (pm === "local" || pm === "entrega") && !(c.ret > 0) && (c.nunca ?? 0) > 0;
+  if (en !== "cerrado" && (c.nunca ?? 0) > 0 && !persona) return E2("NO SE PUDO COBRAR", "COULD NOT BE CHARGED");
   if (c.ret > 0) return en === "cerrado" ? E2("RETENIDO · SIN SOLTAR TODAVÍA", "HELD · NOT RELEASED YET")
     : en === "hecho" || x.encargoAceptado ? E2("COBRO PENDIENTE", "CHARGE PENDING")
     : x.porPeso ? E2("ESTIMADO · RETENIDO", "ESTIMATE · HELD") : E2("TARJETA RETENIDA", "CARD HELD");
   if (en === "cerrado") return E2("NO SE COBRÓ", "NOT CHARGED");
   if (c.mal > 0) return E2("LA TARJETA NO PASÓ", "THE CARD DID NOT GO THROUGH");
-  if (c.lib > 0) return E2("NO SE COBRÓ", "NOT CHARGED");
+  if (c.lib > 0 && !persona) return E2("NO SE COBRÓ", "NOT CHARGED");
   if (pm === "app") return E2("PAGO CON TARJETA", "CARD PAYMENT");
   if (en === "hecho" || pm === "none") return undefined;
   if (x.porPeso) return E2("ESTIMADO · EN EL LOCAL", "ESTIMATE · IN STORE") /* corto: en la lista de teléfono un rótulo largo aplasta la fila */;

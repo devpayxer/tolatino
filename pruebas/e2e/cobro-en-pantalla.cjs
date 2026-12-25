@@ -51,6 +51,8 @@ corre(async () => {
       // Lo primero cobrado y la diferencia no: como queda cuando el banco cancela la segunda retención.
       await q(`update payments set status = 'held', captured_at = null, failure_code = 'canceled' where id = $1`, [ex.id]); await q(`update sim_intents set status = 'canceled', captured_cents = 0 where id = $1`, [ex.pi]);
       await q(`update operations set details = details - 'settled_at', status = 'confirmed', pay_status = 'held' where id = $1::bigint`, [op]);
+      await q(`update payments set failure_code = 'red' where id = $1`, [ex.id]); await q(`update sim_intents set status = 'requires_capture' where id = $1`, [ex.pi]); await mira('mercado con una parte · el banco callado', x.C.id, `/mercado/${x.num}`, x.num, [[/Pagaste \$22\. Tu banco todavía no confirma los otros \$8/, /You paid \$22\. Your bank has not confirmed the other \$8/]], [NADA]);
+      await q(`update payments set failure_code = 'canceled' where id = $1`, [ex.id]); await q(`update sim_intents set status = 'canceled' where id = $1`, [ex.pi]);
       await mira('mercado con una parte · otra tarjeta', x.C.id, `/mercado/${x.num}`, x.num, [[/Ya se cobraron \$[\d.,]+\. Los \$/, /\$[\d.,]+ was already charged\. The \$/]], [NADA]);
       await q(`update operations set status = 'done', status_detail = 'entregado', done_at = now() where id = $1::bigint`, [op]);
       await mira('mercado con una parte · entregado', x.C.id, `/mercado/${x.num}`, x.num, [[/Los otros \$[\d.,]+ no se pudieron cobrar/, /The other \$[\d.,]+ could not be charged/]], [NADA]); }

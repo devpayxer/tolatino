@@ -46,7 +46,7 @@ export function tardeBloques(c: Ctx, x: Pick<DetallePed, "numero" | "otraHora" |
   if (z) {
     const m = L(MOTIVO_TARDE_L[z.m]), q = z.m === "no_recogido" ? (z.por === "business" ? E2("Cerraste este pedido: nadie lo recogió.", "You closed this order: nobody picked it up.") : E2("Este pedido se cerró solo: nadie lo recogió.", "This order closed automatically: nobody picked it up."))
       : z.por === "user" ? E2(`El cliente canceló este pedido. Motivo: ${m}.`, `The client cancelled this order. Reason: ${m}.`) : E2(`Este pedido se canceló solo. Motivo: ${m}.`, `This order was cancelled automatically. Reason: ${m}.`);
-    out.push({ type: "note", tone: "ink", icon: "close", t: `${q} ${L(z.dinero)}` });
+    out.push({ type: "note", tone: "ink", icon: "close", t: `${q} ${L(z.dinero)}`.trim() });
   }
   return out;
 }

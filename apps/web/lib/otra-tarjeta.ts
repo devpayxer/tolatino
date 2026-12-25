@@ -81,7 +81,7 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     // Una sola retención por lo que falta. Se queda en el primer renglón; los demás (lo de más del mercado) quedan soltados.
     for (const p of Q) {
       if ((await vieja(p, x.o)).e !== "liberada") { await c.query("rollback"); return EN_REVISION; }
-      if (p !== p0) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
+      if (p !== p0) await c.query(`update payments set status = 'released', released_at = now(), failure_code = null, updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
     }
     const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), svc = Math.min(M.reduce((s, p) => s + p.svc, 0), fee), base = `otra-${x.o.id}-${p0.id}-${p0.pi.slice(-10)}-` /* una llave por retención muerta: elegir la misma tarjeta otra vez retiene de nuevo */, idem = `${base}${pm.slice(-24)}`;
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);

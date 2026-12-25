@@ -318,7 +318,7 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
 }
 /* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona. El estado sí: con él se frena la entrega. */
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 } };
+  return { ...x, pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } } };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
