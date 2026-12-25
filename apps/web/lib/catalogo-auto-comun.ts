@@ -68,12 +68,3 @@ export const VEH_FILTRO: Record<string, string> = { moto: "veh-moto", diesel: "v
 
 /* C-2b · Las dos formas de cotizar del perfil (ask.pq): traslado de un vehículo (dos lugares, fecha, si enciende y rueda) y flota (cuántos, tipos, cada cuánto). */
 export const PQ_ETIQ: Record<"flota" | "traslado", Bi2> = { flota: { es: "Flota", en: "Fleet" }, traslado: { es: "Traslado", en: "Transport" } };
-
-/* Las cinco urgencias de Auto: clave, nombre y las especialidades que las hacen. Una sola lista: el motor de urgencias (solicitudes.ts), el panel y el catálogo del Super Admin (catalogo-kinds.ts). */
-export const EMER_AUTO: Record<string, [string, string, string[]]> = {
-  "u:grua": ["Remolque", "Tow", ["NEG-AUTO-34"]],
-  "u:ponch": ["Ponchadura", "Flat tire", ["NEG-AUTO-35"]],
-  "u:gas": ["Sin gasolina", "Out of gas", ["NEG-AUTO-35"]],
-  "u:corr": ["Paso de corriente", "Jump start", ["NEG-AUTO-15", "NEG-AUTO-35"]],
-  "u:llave": ["Abrir el carro", "Car lockout", ["NEG-AUTO-33"]],
-};

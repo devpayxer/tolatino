@@ -44,7 +44,7 @@ export const CORRIGE_SQL = `coalesce(o.kind = 'appointment' and o.status = 'done
    `visto` es el precio que veía quien corrige: si otra persona ya lo cambió, no se pisa. */
 export async function corregirFinal(c: PoolClient, opId: string, final: unknown, visto: unknown): Promise<{ ok: true; antes: number; ahora: number } | { ok: false; msg: Bi }> {
   const x = (await c.query<{ total: number; dep: number; ayuda: boolean; puede: boolean }>(
-    `select o.total_cents as total, coalesce((select sum(p.amount_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) - coalesce(cita_banco(o.id), 0) as dep,
+    `select o.total_cents as total, coalesce((select sum(p.amount_cents)::int from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) as dep,
             exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda, ${CORRIGE_SQL} as puede from operations o where o.id = $1::bigint for update of o`, [opId])).rows[0];
   const mal = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
   if (!x?.puede) return mal("Ya no se puede corregir el precio de esta cita.", "The price of this booking can no longer be corrected.");

@@ -564,8 +564,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     if (o.detail !== "live") return ya;
     const falta = await depositoPendiente(c, o.id);
     if (falta) return { ok: false, msg: falta };
-    const banco = cierre?.final == null ? 0 : Number((await c.query<{ n: number | null }>(`select cita_banco($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0); // S-133 · lo que el banco ya devolvió no es piso
-    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? Math.max(0, o.dep - banco) : 0);
+    const malo = finalMalo(cierre?.final, o.pay === "captured" || o.pay === "partially_refunded" ? o.dep : 0);
     if (malo) return { ok: false, msg: malo };
     // 23 dic · Reservó con «desde» y el precio final es mayor: se le dice cuánto fue, cuánto vio al reservar y dónde pedir ayuda (antes se enteraba en la caja).
     const visto = o.det?.desde === true && cierre?.final != null ? (await c.query<{ t: number }>(`select total_cents as t from operations where id = $1::bigint`, [o.id])).rows[0]!.t : null;
