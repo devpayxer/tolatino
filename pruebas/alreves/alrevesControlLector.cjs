@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'controlEnTodoLector', L = 'apps/web/lib/', DM = 'packages/db/migrations/';
 const VP = L + 'visible-publico.ts', AO = 'apps/web/app/panel/acciones-oficios.ts', AM = 'apps/web/app/panel/acciones-menu.ts', AP = 'apps/web/app/admin/acciones-permisos.ts', AS = 'apps/web/app/admin/acciones-catalogo-sub.ts';
-const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0859_cocinas_de_casa.sql' /* perfil_fuerza, desde el 24 dic */, M30 = DM + '1330_articulo_permitido_una_sola.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', NUEVA = DM + '9999_alreves_control.sql';
+const M4 = DM + '0534_nadie_se_quita_el_control.sql', M8 = DM + '0859_cocinas_de_casa.sql' /* perfil_fuerza, desde el 24 dic */, M30 = DM + '1330_articulo_permitido_una_sola.sql', M0 = DM + '0570_control_de_subcategoria.sql', M9 = DM + '0807_licencia_vigente.sql', M39 = DM + '1379_permiso_guarda_su_plan.sql', M60 = M39, NUEVA = DM + '9999_alreves_control.sql';
 const C = ' and ${CONTROL_OK("i")}', SIN = 'sin el control', LIC = 'permiso_vigente ya no exige';
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
