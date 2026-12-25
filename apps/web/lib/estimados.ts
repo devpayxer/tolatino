@@ -88,7 +88,6 @@ export type PagoCita = { kind: string; seq: number; st: string; retenido: number
 export type DineroCita = {
   tarjeta: boolean;          // el negocio cobra con tarjeta en la app (si no, todo se paga en el local)
   base: number; credito: number; aprobado: number; final: number; dep: number;
-  banco: number;             // 24 dic (S-133) · del depósito, lo que su banco ya le devolvió por una disputa antes de terminar: ya no cuenta en «dep» (cita_banco, 1373)
   // credito y final salen de lo final; sobre lo aprobado, apTotal (antes de rebajas de «lo final») y apCredito
   apTotal: number; apCredito: number;
   objetivo: number;          // lo aprobado que falta pagar (apTotal − depósito − lo anotado en persona)
@@ -144,9 +143,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
   const final = Math.max(piso, r.base - credito + finLineas);
   // 22 dic (S4) · La rebaja acordada en la Ayuda se resta después del piso, como en cita_total_final (0584): si el depósito ya la pasa, la diferencia se devuelve al cerrar.
   const rebaja = Number((await c.query<{ n: number }>(`select coalesce(sum(agreed_cents), 0)::int as n from help_requests where operation_id = $1::bigint and agreed_state in ('agreed', 'applied')`, [o.id])).rows[0]?.n ?? 0), neto = Math.max(0, final - rebaja);
-  // S-133 · Lo que el banco ya le devolvió no está pagado: la misma cuenta que cita_deposito (1373). Lo retenido no sube: la diferencia se paga en persona.
-  const banco = Number((await c.query<{ n: number | null }>(`select cita_banco($1::bigint) as n`, [o.id])).rows[0]?.n ?? 0);
-  const dep = Math.max(0, P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0) - banco);
+  const dep = P.filter((p) => p.kind === "deposit" && ["captured", "partially_refunded"].includes(p.st)).reduce((n, p) => n + p.amount - p.refunded, 0);
   const vivos = P.filter((p) => ["estimate", "extra"].includes(p.kind));
   const retenido = vivos.filter((p) => p.st === "held").reduce((n, p) => n + (p.held ?? p.amount), 0);
   const cobrado = vivos.filter((p) => ["captured", "partially_refunded", "refunded"].includes(p.st)).reduce((n, p) => n + p.amount, 0);
@@ -171,7 +168,7 @@ async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: 
             (select ${PERDIDO} from operations o where o.id = $1::bigint) as perdido`, [o.id])).rows[0]! : null;
   const volvio = v?.volvio ?? 0, vuelve = v ? Math.max(volvio, (o.sobra ?? 0) + v.due - v.perdido) : !espera /* AUT-33 · con el estimado sin contestar no se sabe si sobra */ && oficio && ["pending", "change_proposed", "confirmed"].includes(o.status) ? Math.max(0, dep + cobrado - neto) : 0;
   const recibo = cerrada ? (await c.query<FilaRecibo>(RECIBOS_SQL, [[o.numero]])).rows[0]?.r ?? null : null;
-  return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, banco, objetivo, retenido, cobrado, liberado, local, cierre,
+  return { mas, dinero: { recibo, tarjeta, mostrador, mostradorComo: o.mostComo, mostradorSobra: Math.max(0, mostrador - Math.max(0, neto - dep - cobrado)), base: r.base, credito, aprobado, apTotal, apCredito, final: neto, rebaja, vuelve, volvio, dep, objetivo, retenido, cobrado, liberado, local, cierre,
     pagos: P.map((p) => ({ kind: p.kind, seq: p.seq, st: p.st, retenido: p.held ?? p.amount, cobrado: ["captured", "partially_refunded", "refunded"].includes(p.st) ? p.amount : 0, tarjeta: p.l4 ? `${MARCA[p.brand ?? ""] ?? p.brand ?? ""} ·· ${p.l4}` : null })) } };
 }
 
@@ -527,8 +524,8 @@ export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | 
   const enCasa = !!(await c.query(`select 1 from operations where id = $1::bigint and (details->>'rubro' = 'hogar' or details->>'dom' = 'true')`, [opId])).rowCount;
   for (const p of P) { const t = Math.min(resto, p.held); resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
   await aplicarRebaja(c, opId); // 22 dic (S4) · lo acordado en la Ayuda queda aplicado aquí, una vez: d.final ya viene rebajado
-  // La sobra la anotó la base al cerrar (0587), sin lo que ya devolvió el banco (devolverSobra); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
-  const sobra = Number((await c.query<{ n: number | null }>(`select greatest(0, o.surplus_cents - ${PERDIDO}) as n from operations o where o.id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
+  // La sobra la anotó la base al cerrar (0587); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
+  const sobra = Number((await c.query<{ n: number | null }>(`select surplus_cents as n from operations where id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
   if (!st.estimado && !st.extras.length && !sobra) return;
   const tarj = d.cierre.tarjeta - resto, enP = Math.max(0, d.final - d.dep - tarj);
   await ev(c, opId, "settled", actor, actorId, sobra > 0

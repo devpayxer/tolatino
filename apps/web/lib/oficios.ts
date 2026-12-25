@@ -6,7 +6,7 @@ import { db } from "./db";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
 import { perfilesDe, perfilesEncendidosDe, plantillasDe, sinAbogado, type Perfil, type Plantilla } from "./catalogo-sub";
 import { ESP, ESP_FILTRO, ESP_GUARDA, MARCAS_TALLER, TIPOS_VEH_IDS, VEH_COMPAT, VEH_FILTRO } from "./catalogo-auto-comun";
-import { EMER_AUTO, gruaSinMarcarVale, marcasU } from "./solicitudes";
+import { EMER_AUTO } from "./solicitudes";
 import { rotulosEsp } from "./esp-etiquetas";
 import { AUTO } from "./cobro/auto";
 import { HOGAR } from "./cobro/hogar";
@@ -42,8 +42,6 @@ export type Oficio = {
   sinPrecio?: boolean;
   /* H-1b (P3) · Un plan que no es de una vez al mes (ni «por temporada»): no sale en la página ni se contrata hasta H-5 (PLAN_OFRECIDO). */
   fuera?: boolean;
-  /* AUT-75 · Un servicio de grúa que escribió el negocio, a la vista y sin marcar para qué urgencia es: no recibe ninguna hasta que lo marque. */
-  sinUrg?: boolean;
   /* CZ (0531) · El negocio lo marcó «Gratis»: a $0 sí sale y se reserva. */
   gratis?: boolean;
   /* GUA-1 · ask.ubic del perfil de SU subcategoría, el mismo que oficioGuardar aplica: el editor no ofrece dónde hacerlo que no se vaya a guardar. */
@@ -123,9 +121,7 @@ export async function oficiosPanel(negocio: string, cat: string): Promise<OfiPan
   // H-2 · Las marcas, solo en Hogar y con su categoría encendida (perfiles): apagada, el panel queda como antes.
   const marcasDe = (s: Oficio) => (cat === "NEG-HOGAR" && s.sub && perfiles.has(s.sub) ? s.marcas : null);
   const conPrecio = I.rows.map(({ con, ...s }) => (con && !tienePrecio(cat, s.k, s.cents, s.dur, s.a, s.gratis) ? { ...s, sinPrecio: true } : s));
-  const gruas = rubro === "auto" ? conPrecio.filter((s) => s.k === "grua" && !s.oculto && s.adm == null && s.cents > 0) : [];
-  const sinUrg = new Set(gruas.filter((s) => !s.tpl && !marcasU(s.a).length && !gruaSinMarcarVale(s, gruas)).map((s) => s.id));
-  const servicios: Oficio[] = conPrecio.map((s) => ({ ...s, marcas: marcasDe(s), ...(sinUrg.has(s.id) ? { sinUrg: true } : {}) }));
+  const servicios: Oficio[] = conPrecio.map((s) => ({ ...s, marcas: marcasDe(s) }));
   return {
     etq: rubro === "auto" ? await rotulosEsp() : {},
     rubro, secciones: S.rows, servicios, model: x.model, esp: x.esp ?? {}, declarado: x.declarado ?? {}, verificadas: x.fv ?? [], sinPunto: x.sinPunto, rentas: R.rows, espec, perfiles: Object.fromEntries(perfiles), sug, subNombres, urgAuto: rubro === "auto" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [],

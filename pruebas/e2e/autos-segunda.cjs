@@ -82,15 +82,6 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
     const m1 = mio('Mi remolque', 8800); propios.push(...m1); const s3 = await pedir(); ok(s3.it === 'Mi remolque', 'el único suyo de esa especialidad, sin marcar, sale · ' + JSON.stringify(s3).slice(0, 200));
     const m2 = mio('Sacar de zanja', 6000); propios.push(...m2); const s4 = await pedir(); ok(s4.it === '', 'con dos suyos sin marcar, no sale el más barato · ' + JSON.stringify(s4).slice(0, 200));
     quitar([...m1, ...m2]);
-    // La especialidad de auxilio en carretera es de tres urgencias: ni siendo el único se manda un servicio sin marcar por otro.
-    const subs0 = sql(`select subcategory_ids::text from businesses where id = 'demo-auto'`), pedirDe = async (ek) => { const r = await llamar(p, '/emergencia', 'emergencia/acciones.ts', 'pedirEmergencia', { ek, clave: require('crypto').randomUUID(), cuando: 'now', nota: 'No prende.', lugar: { dir, ref: 'Frente a la farmacia' } }); const it = sql(`select coalesce(string_agg(i.name->>'es', ','), '') from service_requests r join request_targets t on t.request_id = r.id join items i on i.id = t.item_id where r.user_id = '${U}' and r.mode = 'em' and r.status = 'sent' and t.business_id = 'demo-auto'`); sql(`update service_requests set status = 'cancelled', created_at = created_at - interval '2 days' where user_id = '${U}' and mode = 'em'`); return { r, it }; };
-    try {
-      sql(`update businesses set subcategory_ids = array_append(subcategory_ids, 'NEG-AUTO-35') where id = 'demo-auto' and not 'NEG-AUTO-35' = any(subcategory_ids)`);
-      const m3 = nuevo(`'{"es":"Corriente","en":"Jump"}'::jsonb, '{"es":"","en":""}'::jsonb, 4500, 'grua', '{"w":"call"}'::jsonb, 'NEG-AUTO-35', null, true, 'live'`); propios.push(...m3);
-      const s5 = await pedirDe('u:gas'); ok(s5.it === '', 'un paso de corriente sin marcar no sale como entrega de gasolina · ' + JSON.stringify(s5).slice(0, 200));
-      sql(`update items set svc_attrs = svc_attrs || '{"sym":["u:corr"]}'::jsonb where id = ${m3[0]}`);
-      const s6 = await pedirDe('u:corr'); ok(s6.it === 'Corriente', 'y marcado, sale para lo suyo · ' + JSON.stringify(s6).slice(0, 200)); quitar(m3);
-    } finally { sql(`update businesses set subcategory_ids = '${subs0}'::text[] where id = 'demo-auto'`); }
     console.log(`  ✓ autos-segunda: OK (${n})`);
   } finally {
     if (propios.length) sql(`update items set removed_at = coalesce(removed_at, now()), sell = false where id in (${propios.join(',')})`);
