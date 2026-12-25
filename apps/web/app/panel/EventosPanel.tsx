@@ -450,7 +450,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     set({ entrada: v, boletos: v === "tickets" && !d.boletos.length ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: F.f.p0, cap: F.f.c0, off: false }] : d.boletos, comidaLocal: v === "tickets" ? false : d.comidaLocal });
   } })) });
   if (fija) out.push(porFija);
-  if (noSale) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Hay un cambio que no salió y que toca quién entra. Se manda desde un aparato que sí abra la puerta; aquí ves lo que está publicado.", "There is a change that did not go out and that affects who gets in. Send it from a device that can open the door; here you see what is live.") });
+  if (noSale) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Hay un cambio que no salió y que toca la entrada, los boletos, las fechas o la edad. Se manda desde un aparato que sí abra la puerta; aquí ves lo que está publicado. Si desde aquí cambias la hora, el lugar o un precio, tu cambio toma su lugar.", "There is a change that did not go out and that affects the entry, the tickets, the dates or the age. Send it from a device that can open the door; here you see what is live. If you change the time, the place or a price from here, your change takes its place.") });
   if (d.entrada === "free") out.push({ type: "note", tone: "info", icon: "users", t: E2("Sin lista: la gente llega y entra. No se aparta lugar.", "No list: people just show up. No spots are held.") });
   if (d.entrada === "rsvp") {
     if (fija) out.push(cuanto(E2("CUPO", "SPOTS"), d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit")));
