@@ -1,6 +1,6 @@
 # Hogar: cierre
 
-Lista cerrada de Servicios del Hogar: los 58 hallazgos de la revisión (HGR-1 a HGR-58) y, de las otras listas, HOG-5, HOG-6, HOG-7, S-88 y GUA-2. Nada nuevo entra aquí. El detalle de cada punto está en `revision-hogar.md`; los de dinero y datos llevan solo su número.
+Lista cerrada de Servicios del Hogar: los 58 hallazgos de la revisión (HGR-1 a HGR-58) y, de las otras listas, HOG-5, HOG-6, HOG-7, S-88 y GUA-2. Nada nuevo entra aquí. El detalle de cada punto está en `revision-hogar.md` (en la rama de Iglesias y Noche hasta que suba); los de dinero y datos llevan solo su número.
 
 **Hecho** quiere decir que el código ya no tiene el fallo. **Visto en pantalla**: un «sí» solo, en lo ya servido, lo vio otra sesión sobre 576ed3d8e el 25 dic, en teléfono y computadora, español e inglés. En lo de la última entrega dice exactamente dónde se miró; lo demás lo cubre solo su prueba. **Subida:** servida = en `main` 576ed3d8e; A2 = la entrega de Autos; última = la entrega de Hogar con KG + JP, HGR-3 y los puntos del 25 dic, en `claude/carril-hogar2`, pendiente de turno para subir.
 
@@ -36,7 +36,7 @@ Lista cerrada de Servicios del Hogar: los 58 hallazgos de la revisión (HGR-1 a 
 | HGR-34 | Dinero (privado) | Hecho | en 576ed3d8e | las de su arreglo | servida | sí |
 | HGR-35 | Dinero (privado) | Hecho | 799688336, 67c2f5cf5 | plan-meses-cambio, con sus carreras | última | no tiene pantalla propia; en la base |
 | HGR-36 | Dinero (privado) | Hecho | 799688336, 67c2f5cf5 | plan-meses-cambio, con sus carreras | última | no tiene pantalla propia; en la base |
-| HGR-37 | Dinero (privado) | Hecho | 2efa1fff5, 8bf5aca9d | plan-ayuda-devuelve; guardián planUnMesUnPago | última | sí: teléfono ES y computadora EN |
+| HGR-37 | Dinero (privado) | Hecho | 2efa1fff5, 8bf5aca9d | plan-ayuda-devuelve (con la repetición tras un rechazo del banco); guardián planUnMesUnPago | última | sí: teléfono ES y computadora EN |
 | HGR-38 | Seguridad · S-134 | Hecho | d82918541 (Autos), 14d1a4045 | no-pude-entrar, no-pude-entrar-ui; guardianes noPudeEntrar y noLlegoSeContesta | última | sí: panel y cliente, teléfono, ES/EN |
 | HGR-39 | Dinero (privado) | Hecho | en 576ed3d8e | las de su arreglo | servida | sí |
 | HGR-40 | Dinero (privado) | Hecho | 35ad729fc | importe-tope y guardián importeSinRecorte | servida | sí |
