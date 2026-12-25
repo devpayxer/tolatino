@@ -12,6 +12,7 @@ import { randomInt } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import { vigilarNoche } from "./noche-vigilar";
 import { sinCobro } from "./encendido-pendiente";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, SWEEP, type Retenida } from "./cobros";
 import { guardia } from "./guardia-retencion";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
@@ -399,12 +400,14 @@ export async function responderMesa(negocio: string, numero: string, paso: PasoM
     }
     const cut = corteAlConfirmar(Number(o.det.cut ?? corteMin(Number(o.det.arrive), await valor("noche_corte_min"))), o.nowN, Number(o.det.arrive));
     await c.query(`update operations set status = 'confirmed', answered_at = now(), confirmed_at = now(), respond_by = null, details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ cut })]);
+    if (o.dep) await porDecir(c, o.id);
     await ev(c, o.id, "night_ok", "member", actorId);
     despues = async () => {
-      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al confirmar", numero, e instanceof Error ? e.message : e));
-      const x = await cobroDicho(o); cobro = x.cobro;
-      const gratis: Bi = o.dep && o.nowN < cut ? { es: ` Cancelas gratis antes de las ${hNoche(cut)} de esa noche.`, en: ` Cancel free before ${hNoche(cut)} that night.` } : { es: "", en: "" };
-      await avisarCliente(numero, "noche_ok", { dep: { es: `${x.cliente.es}${gratis.es}`, en: `${x.cliente.en}${gratis.en}` } });
+      const dice = async () => {
+        const x = await cobroDicho(o); cobro = x.cobro;
+        const gratis: Bi = o.dep && o.nowN < cut ? { es: ` Cancelas gratis antes de las ${hNoche(cut)} de esa noche.`, en: ` Cancel free before ${hNoche(cut)} that night.` } : { es: "", en: "" };
+        await avisarCliente(numero, "noche_ok", { dep: { es: `${x.cliente.es}${gratis.es}`, en: `${x.cliente.en}${gratis.en}` } }); };
+      await (o.dep ? cobrarYDecir(o.id, () => cobrarOperacion(o.id), dice) : dice()); // lo que quede por decir (se cobró después, o ya no se puede), a los dos: cobro-dicho.ts
     };
     return { ok: true };
   }).catch(sinParte("negocio")); // Decisión DE
@@ -485,11 +488,12 @@ export async function nocheCliente(userId: string, numero: string, que: QueNoche
     if (!v.vale || !w.vale || f.m !== p.m) { dice = { mesa: nueva }; return no(`Revisa antes de aceptar: te proponen las ${hNoche(p.m)}. ${nueva.puerta.es}. Todavía no se confirmó nada.${visto ? "" : " Si vuelve a salir, actualiza la pantalla."}`, `Check before you accept: they propose ${hNoche(p.m)}. ${nueva.puerta.en}. Nothing has been confirmed yet.${visto ? "" : " If this shows up again, refresh the screen."}`); }
     await c.query(`update operations set status = 'confirmed', scheduled_at = ($2::date + time '12:00' + make_interval(mins => $3::int)) at time zone $4, details = details || $5::jsonb, confirmed_at = now(), respond_by = null, updated_at = now() where id = $1::bigint`,
       [o.id, o.night, p.m, o.tz, JSON.stringify({ arrive: p.m, cut: corteAlConfirmar(corteMin(p.m, await valor("noche_corte_min")), o.nowN, p.m) })]);
+    if (o.dep) await porDecir(c, o.id);
     await c.query(`update change_proposals set status = 'accepted', answered_at = now() where id = $1`, [p.id]);
     await ev(c, o.id, "alt_accepted", "user", userId);
     despues = async () => {
-      if (o.dep) await cobrarOperacion(o.id).catch((e) => console.error("[noche] cobro al aceptar la otra hora", numero, e instanceof Error ? e.message : e));
-      await avisarNeg(numero, "biz_noche_alt_ok_dinero", { hora: hNoche(p.m), dinero: (await cobroDicho(o)).local });
+      const dice = async () => avisarNeg(numero, "biz_noche_alt_ok_dinero", { hora: hNoche(p.m), dinero: (await cobroDicho(o)).local });
+      await (o.dep ? cobrarYDecir(o.id, () => cobrarOperacion(o.id), dice) : dice());
     };
     return { ok: true };
   }).catch(sinParte("cliente")); // Decisión DE

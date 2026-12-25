@@ -1,0 +1,54 @@
+// 25 dic (dinero) · Con un «no» claro del banco no se entrega ni se envía, y la salida que se ofrece funciona de verdad:
+//   mercado para recoger, apartado con envío y pagado en línea: el paso se niega y dice qué hacer; con otra tarjeta sigue y se cobra lo justo; en la tienda se cobra allí;
+//   el banco que solo no contesta NO frena; el plan de pagos (abono y cuotas) se puede pagar con otra tarjeta, pagar en la tienda o cancelar;
+//   y el vigilante: una retención que el banco soltó con la operación en pie da UNA alerta y un aviso a cada parte, sin cobrar ni cancelar.
+// Corre dos veces seguidas. Uso: node pruebas/e2e/no-se-entrega-sin-cobro.cjs
+const crypto = require('crypto'), { q, q1, lib, M, persona, cancela, seguro, avisos, alertas, cuenta } = require('../lib/motores-dinero.cjs');
+const { ok, corre } = cuenta(), O = lib('otra-tarjeta'), MER = lib('mercado'), LAY = lib('layaway');
+const oper = (x) => q1(`select status as st, pay_status as pay, pay_mode as modo, total_cents as total from operations where number = $1`, [x.num]);
+const pide = async (m, l4 = '4242') => { const x = await M[m](), r = await x.toca(await x.C.tarjeta(l4), await x.llave()); if (!r.ok) throw new Error(`${m} ${JSON.stringify(r)}`); return x; };
+const peso = async (l4 = '4242') => { const pm = `pm_sim_visa_${l4}_${crypto.randomUUID().slice(0, 8)}`, x = await M.peso({ lb: 2, pm }); x.paso = (p) => MER.pasoMercado(x.b, x.num, p, x.du); return x; };
+const muere = async (x) => cancela((await x.C.pagos())[0].pi), tpl = async (x, a, t) => (await avisos(x)).filter((y) => y.a === a && t.test(y.tpl)).length;
+const vivas = async (x) => (await x.C.sims()).filter((s) => s.st === 'requires_capture').length, capt = async (x) => (await x.C.sims()).reduce((s, y) => s + y.cap, 0);
+const plan = async (x) => q1(`select pl.status as st, (select string_agg(y.status, ',' order by y.seq) from layaway_payments y where y.plan_id = pl.id) as cu from layaway_plans pl join operations o on o.id = pl.operation_id where o.number = $1`, [x.num]);
+corre(async () => {
+  console.log('1 · El mercado, para recoger');
+  { const x = await peso(); await muere(x); const a = await x.paso('listo'), b = await x.paso('listo'), o = await oper(x), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
+    ok(!a.ok && a.sinCobro && /otra tarjeta/.test(a.msg.es) && /tienda/.test(a.msg.es) && o.st === 'confirmed' && f > 0, 'el banco dijo que no: no pasa a listo y dice qué hacer', { a, o, f });
+    ok(!b.ok && await tpl(x, 'persona', /^cobro_otra$/) === 1 && await tpl(x, 'negocio', /^biz_cobro_no$/) === 1 && (await alertas(await x.C.pagos())).length === 1, 'aunque se insista: un aviso a cada parte y una alerta', await avisos(x));
+    const mala = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta('0002'), f), otro = await persona('Eva'), ajena = await seguro(O.pagarConOtra(otro.id, x.num, await otro.tarjeta(), f)), suya = await seguro(O.pagarConOtra(x.C.id, x.num, await otro.tarjeta(), f)), menos = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f - 1);
+    ok(!mala.ok && !ajena.ok && !suya.ok && !menos.ok && await vivas(x) === 0, 'ni una tarjeta rechazada, ni la de otra persona, ni el pedido de otra persona, ni un monto que no se vio', { mala, ajena, suya, menos });
+    const pm = await x.C.tarjeta(), D = await Promise.all([1, 2].map(() => seguro(O.pagarConOtra(x.C.id, x.num, pm, f))));
+    ok(D.some((r) => r.ok) && await vivas(x) === 1 && (await x.C.pagos()).filter((p) => p.st === 'held').length === 1 && !(await alertas(await x.C.pagos())).length && await tpl(x, 'negocio', /^biz_otra_tarjeta$/) === 1, 'dos toques con otra tarjeta: una retención, la alerta se cierra y el negocio lo sabe', { D, v: await vivas(x), p: await x.C.pagos() });
+    const l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && await capt(x) === 2000 && (await oper(x)).pay === 'captured', 'y ya se entrega, cobrando lo que pesó', { l, e, c: await capt(x) }); }
+  { const x = await peso(); await muere(x); await x.paso('listo'); const D = await Promise.all([1, 2].map(() => seguro(O.cobrarEnTienda(x.b, x.num, x.du)))), o = await oper(x), l = await x.paso('listo'), e = await x.paso('entregado'), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
+    ok(D.some((r) => r.ok) && o.modo === 'local' && l.ok && e.ok && await capt(x) === 0 && f === 0 && !(await alertas(await x.C.pagos())).length, 'cobrarle en la tienda: se entrega sin cobrar por la app y ya no se le pide tarjeta', { D, o, l, e, f }); }
+  { const x = await peso(), r = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)); ok(!r.ok && (await oper(x)).modo === 'app' && await vivas(x) === 1, 'con la retención viva no se puede pasar a la tienda', r); }
+  { const x = await peso('0404'), l = await x.paso('listo'), e = await x.paso('entregado'); ok(l.ok && e.ok && /todavía no confirma/.test(e.mensaje?.es ?? '') && await tpl(x, 'persona', /^cobro_/) === 0, 'el banco solo no contesta: se entrega y se dice que todavía no confirma', { l, e }); }
+
+  console.log('2 · La tienda, con envío y pagado en línea');
+  { const x = await pide('envio'); await x.paso('tengo'); await muere(x); const a = await x.paso('enviado'), o = await oper(x); x.total = o.total; const f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), e = await x.paso('enviado');
+    ok(!a.ok && o.st === 'confirmed' && f === x.total && r.ok && e.ok && await capt(x) === x.total, 'no se envía; con otra tarjeta sale y se cobra', { a, o, f, r, e, c: await capt(x) }); }
+  { const x = await pide('envio'); await x.paso('tengo'); await muere(x); await x.paso('enviado'); const r = await lib('apartado-soltar').soltarApartadoNegocio({ negocio: x.b, userId: x.du, cobros: true, numero: x.num, motivo: 'cliente_pidio' }); const o = await oper(x);
+    ok(r.ok && o.st === 'cancelled' && await capt(x) === 0 && !/devuel/.test(r.dinero.es), 'o la tienda lo suelta, sin cobro', { r, o }); }
+  { const x = await pide('pagado'); await x.paso('tengo'); await muere(x); await q(`update operations set scheduled_at = now() - interval '5 minutes' where number = $1`, [x.num]); const a = await x.paso('recogio'), A = await avisos(x);
+    ok(await capt(x) === 0 && !A.some((y) => /\bse cobr(ó|aron)(?![a-z])/i.test(y.body.replace(/no se (te )?cobró/gi, ''))), 'pagado en línea y la tarjeta murió: nadie dice que se cobró', { a, o: await oper(x), A: A.map((y) => y.body) }); }
+
+  console.log('3 · El plan de pagos');
+  { const x = await pide('apartadoPlan'); await muere(x); const t = await x.paso('tengo'), p0 = await plan(x), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num), r = await O.pagarConOtra(x.C.id, x.num, await x.C.tarjeta(), f), p1 = await plan(x);
+    ok(t.ok && p0.st === 'pending' && f === 1800 && r.ok && p1.st === 'active' && await capt(x) === 1800, 'el abono: con otra tarjeta el plan empieza', { t, p0, f, r, p1 }); }
+  { const x = await pide('apartadoPlan'); await muere(x); await x.paso('tengo'); const r = await LAY.cancelarPlan({ numero: x.num, negocio: x.b }, 'business', x.du), o = await oper(x); ok(r.ok && o.st === 'cancelled' && await capt(x) === 0, 'o la tienda lo cancela, sin cargo', { r, o }); }
+  { const x = await pide('apartadoPlan'); await muere(x); await x.paso('tengo'); const v = await LAY.cancelarPlan({ numero: x.num, userId: x.C.id, visto: 0 }, 'user', x.C.id), o = await oper(x); ok(v.ok && v.devuelto === 0 && o.st === 'cancelled', 'o lo cancela la persona, sin cargo', { v, o }); }
+  const PL = require('../lib/motores-dinero.cjs').plan;
+  for (const [que, luego] of [['otra tarjeta', (x) => LAY.pagarCuota(x.C.id, x.num, null, { seq: 1, monto: 4000 })], ['en la tienda', (x) => LAY.pagoEnTienda(x.b, x.num, 1, x.du)]]) {
+    const x = await M.cuota(); PL.cobrar = cancela; const a = await seguro(x.toca(await x.C.tarjeta())); PL.cobrar = null; const p0 = await plan(x);
+    const r = que === 'otra tarjeta' ? await x.toca(await x.C.tarjeta()) : await luego(x), p1 = await plan(x);
+    ok(!a.ok && /no se te cobró nada/i.test(a.msg?.es ?? '') && /due/.test(p0.cu) && r.ok && /^waived,(paid|waived),due$/.test(p1.cu) && await capt(x) === (que === 'otra tarjeta' ? 4000 : 0), `una cuota que el banco no dejó cobrar se paga ${que === 'otra tarjeta' ? 'con ' : ''}${que}`, { a, p0, r, p1, c: await capt(x) }); }
+
+  console.log('4 · El vigilante');
+  { const x = await pide('viaje'), y = await pide('viaje'); x.num ??= (await x.C.pagos())[0].num; y.num ??= (await y.C.pagos())[0].num; await muere(x); const P = [...await x.C.pagos(), ...await y.C.pagos()].map((p) => p.id), V = lib('cobro-dicho'), mira = async () => { await q(`update payments set held_at = now() - interval '1 hour', hold_checked_at = now() - interval '9 days' where id = any($1::bigint[])`, [P]);
+      for (let i = 0; i < 60 && (await q1(`select count(*)::int as n from payments where id = any($1::bigint[]) and status = 'held' and hold_checked_at < now() - interval '1 day' and coalesce(failure_code, '') <> 'canceled'`, [P])).n; i++) await V.vigilarRetenciones(); };
+    await mira(); await mira(); const o = await oper(x), oy = await oper(y);
+    ok((await alertas(await x.C.pagos())).length === 1 && await tpl(x, 'persona', /^cobro_/) === 1 && await tpl(x, 'negocio', /^biz_cobro_no$/) === 1 && o.st === 'pending' && await capt(x) === 0, 'la que el banco soltó: una alerta, un aviso a cada parte, y sigue en pie', { o, al: await alertas(await x.C.pagos()), A: await avisos(x) });
+    ok(!(await alertas(await y.C.pagos())).length && !(await tpl(y, 'persona', /^cobro_/)) && oy.st === 'pending' && await vivas(y) === 1, 'la que sigue viva no se toca', { oy }); }
+});

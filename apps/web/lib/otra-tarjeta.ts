@@ -119,6 +119,8 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
     return { ok: true, o: x.o, ids: M.map((p) => p.id), monto };
   });
   if (!r.ok) return r;
+  const A = await import("./dinero-alertas");
+  for (const id of r.ids) await A.cerrarAlertaSola("hold_stuck", `cobrar:${id}`, { es: "Cerrada sola: la tarjeta no se dejó cobrar y se paga en la tienda.", en: "Closed by itself: the card could not be charged and it is paid at the store." }).catch(() => undefined);
   const R = (await import("./cobros")).refDe("market_order", r.o.num);
   await (await import("./avisos")).avisar(r.o.uid, "cobro_tienda", { num: r.o.num, monto: usd(r.monto) }, { href: R.href, ref: R.ref }).catch(() => undefined);
   return { ok: true, monto: r.monto };

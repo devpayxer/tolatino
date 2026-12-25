@@ -6,7 +6,7 @@ import { CAPTURA_TERMINAL, depositoCobrado, pagoDicho } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 
 /* 25 dic (dinero) · Lo que se dice de un cobro sale de la base DESPUÉS de intentarlo, nunca de lo que se pidió. Lo usan los que cobran al confirmar (viajes, mudanzas, eventos privados,
-   inscripciones, fiestas) y los que cobran al enviar o entregar (apartados con envío, mercado). Las citas tienen el suyo (cita-deposito.ts) y el local de noche también (cobroDicho).
+   inscripciones, fiestas) y los que cobran al enviar o entregar (apartados con envío, mercado). El local de noche lo dice con sus palabras (cobroDicho) y lo de después va por aquí. Las citas tienen el suyo (cita-deposito.ts).
      · se cobró → se dice con su monto real;
      · el banco no contesta → «todavía no confirma»; la marca details.cobroPorDecir sigue y barrerCobrosPorDecir avisa una vez cuando se cobre (o cuando ya no se pueda);
      · ya no se puede cobrar → a los dos, una vez: a la persona, que no se le cobró nada; al negocio, que no cuente con ese dinero y qué puede hacer.
