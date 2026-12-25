@@ -59,6 +59,8 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(L + "otra-tarjeta.ts", "lo que se manda a cobrar en persona va sin los cargos de la app", "as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total,");
   for (const [f, m, ...xs] of [[RE, "el repartidor", '${totalPagaSql("o")} as total_cents,', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,'], [L + "repartidor-ofertas.ts", "la oferta al repartidor", '${totalPagaSql("o")} as total, o.tip_cents as tip, o.pay_mode as pay'], [L + "repartidor-pase.ts", "el pase a otro repartidor", "case when o.pay_mode = 'entrega' then ${totalPagaSql(\"o\")} end as efectivo"], [L + "pedidos.ts", "el panel", '${totalPagaSql("o")} as total_cents,'], [P, "la pantalla del cliente", '${totalPagaSql("o")} as total_cents,']])
     si(f, `${m} lee lo que se paga, no el total con cargos que ya no van`, ...xs);
+  // (8) Un encargo sin aceptar con la tarjeta muerta se cancela al aceptarlo: a nadie se le promete arreglar el pago después.
+  si(L + "cobro-dicho.ts", "el encargo que ya no se puede cobrar se dice como es", "enc = antes && o.encargo;", 'enc ? "cobro_no" : antes ? "cobro_solto"', ": enc ? { es: `Si lo aceptas".replace("`", '"'));
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
   si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");
