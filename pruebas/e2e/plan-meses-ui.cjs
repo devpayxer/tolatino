@@ -92,6 +92,24 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   if (!prox()) await cuatro('4', { es: 'Tu próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Your next visit is already paid for: there is no next charge today.' },
     { es: 'Su próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Their next visit is already paid for: there is no next charge today.' });
 
+  console.log('4b · KG · La visita ya pagada que se cancela a tiempo');
+  const V1 = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' order by scheduled_at limit 1`), sale = sql(`select ((now() at time zone 'America/New_York')::date + 4)::text`), esteMes = sql(`select (now() at time zone 'America/New_York')::date::text`).slice(0, 7);
+  if (sale.startsWith(esteMes)) {
+    sql(`update operations set scheduled_at = ('${sale}'::date + time '08:00') at time zone 'America/New_York' where number = '${V1}'`);
+    for (const l of ['es', 'en']) for (const [p, n] of [[m, 'm'], [md, 'd']]) {
+      await lang(p, l); await p.goto(B + `/plan/${P}`); const L4 = (await espera(p, l === 'es' ? /PRÓXIMAS VISITAS/ : /UPCOMING VISITS/)).split(l === 'es' ? 'PRÓXIMAS VISITAS' : 'UPCOMING VISITS')[1].split(l === 'es' ? /TU PLAN/ : /YOUR PLAN/)[0];
+      const mes = { es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] }[l][Number(esteMes.slice(5)) - 1];
+      ok((L4.match(new RegExp(`\\b${mes}\\b`, 'g')) || []).length === 1, `${l} ${n}: movida de día, este mes sale una sola visita`); await foto(p, `4b-plan-${l}-${n}`);
+      await p.goto(B + `/cita/${V1}`); await clic(p.getByRole('button', { name: l === 'es' ? /^Cancelar/ : /^Cancel/ }));
+      const T = await espera(p, l === 'es' ? /Ya pagaste este mes/ : /You already paid for this month/); ok(l === 'es' ? /Usarla el mes que viene/.test(T) && /Cambiar (de|el) día/.test(T) && !/No se cobró nada/.test(T) : /Use it next month/.test(T) && /Change the day/.test(T) && !/Nothing was charged/.test(T), `${l} ${n}: «Ya pagaste este mes» y los dos caminos`); await p.waitForTimeout(500); await p.screenshot({ path: OUT + `4b-cancelar-${l}-${n}.png` });
+    }
+    await lang(m, 'es'); await m.goto(B + `/cita/${V1}`); await clic(m.getByRole('button', { name: /^Cancelar/ })); await clic(m.getByRole('button', { name: /^Usarla el mes que viene$/ })); await m.waitForTimeout(2500);
+    await m.goto(B + `/cita/${V1}`); const T = await texto(m); await foto(m, '4b-cancelada-es-m'); ok(!/No se cobró nada/.test(T) && /Ayuda con la visita/.test(T), 'cancelada: no dice «No se cobró nada» y se puede pedir ayuda: ' + T.slice(0, 900));
+    await clic(m.getByRole('button', { name: /^Ayuda con la visita$/ })); await m.waitForURL(/\/soporte/); const TA = await espera(m, new RegExp(V1)); ok(!/La ayuda se pide cuando/.test(TA), 'y la ayuda lleva a una persona, con su visita puesta'); await m.waitForTimeout(500); await m.screenshot({ path: OUT + '4b-cancelada-ayuda-es-m.png' });
+    ok(sql(`select state from plan_months where plan_id = ${SUB} and month = '${esteMes}-01'`) === 'moved' && sql(`select count(*) from plan_months where plan_id = ${SUB} and state = 'paid' and month > '${esteMes}-01'`) === '1', 'el pago pasó al mes que viene, una sola vez');
+    await m.goto(B + `/plan/${P}`); await m.waitForTimeout(800); await foto(m, '4b-plan-despues-es-m');
+  }
+
   console.log('5 · HGR-31 · La visita que ya se terminó no es la próxima');
   sql(`update operations set status = 'done' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
   const hoy = sql(`select (now() at time zone 'America/New_York')::date`);
