@@ -63,7 +63,7 @@ export async function avisarRevision(u: string): Promise<void> {
   // Desde el día 8, urgente y cada día; si alguien del equipo ya escribió por qué sigue, hasta mañana.
   if (h.vencida && !h.sigue) await D.recordarCadaDia("driver_hold", `repartidor-vencida:${u}`, { monto, ciudad: h.ciudad, detalle: {
     es: `URGENTE. Pasaron los 7 días y los pagos de ${n} siguen sin decidirse (${usd(monto)} por cobrar). Elige hoy en su ficha, en Repartidores: pagarle, o seguir con tu motivo escrito.`,
-    en: `URGENT. The 7 days are over and ${n}'s payouts are still undecided (${usd(monto)} to be paid). Choose today on their page, in Couriers: pay them, or continue with your written reason.` } }).catch(() => undefined);
+    en: `URGENT. The 7 days are over. ${n}'s payouts are still undecided (${usd(monto)} to be paid). Choose today on their page, in Couriers: pay them, or continue with your written reason.` } }).catch(() => undefined);
 }
 /* El barrido: cada revisión abierta tiene su aviso y su alerta, y la que pasó su fecha, otra cada día; y lo que ya no frena nada se cierra y se dice. */
 export async function terminarRevisiones(B: { cada: <T>(L: T[], n: (x: T) => string, f: (x: T) => Promise<unknown>) => Promise<unknown> }): Promise<void> {
