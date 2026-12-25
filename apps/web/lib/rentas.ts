@@ -328,7 +328,7 @@ async function cobroDe(op: string, quien: "cliente" | "negocio"): Promise<Bi | n
 }
 const NADA_COBRADO: Bi = { es: "No se cobró nada.", en: "Nothing was charged." };
 async function vista(x: Fila, quien: "cliente" | "negocio"): Promise<RentaVista> {
-  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa from tarjeta_resumen($1) limit 1`, [x.pm])).rows[0];
+  const t = (await db().query<{ marca: string; l4: string; activa: boolean }>(`select marca, l4, activa and not tarjeta_ajena($1, $2::uuid) as activa from tarjeta_resumen($1) limit 1`, [x.pm, x.uid])).rows[0];
   const sim = /^pm_sim_(visa|mc|amex|disc)_(\d{4})/.exec(x.pm);
   const tarjeta = t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : sim ? `${sim[1]!.toUpperCase()} ·· ${sim[2]}` : null;
   const d = await depositoDe(x), now = await ahoraDe(x.city), cobro = ["cancelled", "expired"].includes(x.st) ? await cobroDe(x.op, quien) : null;

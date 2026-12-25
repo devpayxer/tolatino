@@ -30,6 +30,14 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
   const patDev = (id, st) => `insert into sponsorship_payments (id, kind, ref_id, business_id, city_id, payer_user_id, amount_cents, pi, idem_key, reason) overriding system value values (${id}, 'negocio', ${id}, '${NEG}', 'hzl', '${U}', 900, 'pi_fusd_${RUN}_${id}', 'fusd-${RUN}-sp${id}', 'compra');
     insert into sponsorship_refunds (id, kind, ref_id, payment_id, business_id, city_id, pi, amount_cents, idem_key, status) overriding system value values (${id}, 'negocio', ${id}, ${id}, '${NEG}', 'hzl', 'pi_fusd_${RUN}_${id}', 300, 'fusd-${RUN}-sr${id}', '${st}')`;
   const quitaPat = (id) => `delete from money_alerts where subject_id = 'sponsorship_refunds:${id}'; delete from sponsorship_refunds where id = ${id}; delete from sponsorship_payments where id = ${id}`;
+  const PM = `pm_sim_visa_fusd${RUN}`, PM2 = `pm_sim_visa_fusdq${RUN}`, PLAN = 'Un plan que se cobra cada mes con su tarjeta', RENTA = 'Una renta sin cerrar que se cobra a su tarjeta';
+  const ITEM = sql(`select id from items where business_id = '${NEG}' order by id limit 1`) || sql(`select id from items order by id limit 1`);
+  const plan = (id, { st = 'active', hasta = 'null', razon = 'null', de = U } = {}) => `insert into plan_subscriptions (id, operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_charge_on, status, paused_until, pause_reason, payment_method, fail_count)
+    overriding system value values (${id}, ${id}, '${NEG}', '${de}', 'hzl', ${ITEM}, 4500, 2, 1, 600, 5, current_date, current_date + 20, '${st}', ${hasta}, ${razon}, '${PM}', ${st === 'paused' && hasta === 'null' && razon === 'null' ? 3 : 0})`;
+  const quitaPlan = (id) => `delete from plan_subscriptions where id = ${id}`, quitaRenta = (id) => `delete from rentals where id = ${id}`;
+  const renta = (id, st, tarde = 'null', de = U) => `insert into rentals (id, operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, status, payment_method, late_status, late_asked_cents) overriding system value
+    values (${id}, ${id}, '${NEG}', '${de}', 'hzl', ${ITEM}, '{"es":"Taladro","en":"Drill"}', 2500, 0, 1, 2500, current_date, current_date + 1, now() + interval '2 days', '${st}', '${PM}', ${tarde}, ${tarde === 'null' ? 0 : 500})`;
+  sinDisp(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, status, simulated) values ('${U}', '${PM}', 'visa', '4242', '12/30', 'active', true), ('${H}', '${PM2}', 'visa', '1111', '12/30', 'active', true)`);
   const C = [
     ['Saldo de repartidor sin pagar', `insert into driver_balances (user_id, city_id, balance_cents) values ('${U}', 'hzl', 2500)`, `delete from driver_balances where user_id = '${U}'`],
     ['Saldo de repartidor sin pagar', cobro(NUM, 'captured', 'reparte'), `delete from leg_charges where id = ${NUM}`],
@@ -54,6 +62,11 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     ['Una devolución sin terminar', `${patDev(NUM + 10, 'failed')}; insert into money_alerts (kind, subject_id) values ('refund_stuck', 'sponsorship_refunds:${NUM + 10}')`, quitaPat(NUM + 10)],
     // 24 dic (S-82) · Un cobro que el equipo tiene que decidir y que solo quedó en su alerta (cerrada deja de contar: purga-devolucion).
     ['Una devolución sin terminar', `insert into payments (id, operation_id, user_id, business_id, amount_cents, status, seq) overriding system value values (${NUM + 11}, ${OP}, '${U}', '${NEG}', 1500, 'captured', 497); insert into money_alerts (kind, subject_id, detail) values ('refund_stuck', 'revisada:${NUM + 11}', '{"es":"Prueba","en":"Test"}')`, `delete from money_alerts where subject_id = 'revisada:${NUM + 11}'; delete from payments where id = ${NUM + 11}`],
+    // 25 dic · Lo que se cobra después con la tarjeta guardada: un plan activo o en una pausa que termina sola, y una renta apartada, en la calle o devuelta sin cerrar.
+    [PLAN, plan(NUM + 12), quitaPlan(NUM + 12)],
+    [PLAN, plan(NUM + 13, { st: 'paused', hasta: 'current_date + 20' }), quitaPlan(NUM + 13)],
+    [PLAN, plan(NUM + 14, { st: 'paused', razon: "'servicio'" }), quitaPlan(NUM + 14)],
+    [RENTA, renta(NUM + 15, 'held'), quitaRenta(NUM + 15)], [RENTA, renta(NUM + 16, 'out'), quitaRenta(NUM + 16)], [RENTA, renta(NUM + 17, 'back', "'accepted'"), quitaRenta(NUM + 17)],
   ];
   const limpiar = () => { for (const [, , q] of C) try { sinDisp(q); } catch (e) { console.log('  (limpiar)', String(e.stderr ?? e).slice(0, 160)); } };
   const b = await chromium.launch();
@@ -78,6 +91,8 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     await pt.goto(URLC); await contiene(pt, 'Un reclamo abierto'); await shot(pt, 'falta-390'); await pe.goto(URLC); await contiene(pe, 'Un reclamo abierto'); await shot(pe, 'falta-1360');
     await aplicar(pe); ok(await contiene(pe, 'No se pueden unir todavía.') && (await texto(pe)).includes('Saldo de repartidor sin pagar'), 'lo dice al aplicar');
     ok(sql(`select status from users where id = '${U}'`) === 'active' && sql(`select count(*) from account_merges where from_user_id = '${U}'`) === '0', 'la cuenta sigue activa y no hay fusión');
+    const dile = await texto(pe); await pe.goto(URLC); await contiene(pe, PLAN); const hoja = await texto(pe);
+    ok(/abre tu plan y toca Cancelar el plan/.test(dile) && /toca Ya no la necesito, o pídele al negocio que la cancele/.test(hoja) && hoja.includes('Dile lo que arriba dice «Dile»') && hoja.includes('No se pueden unir ahora; escríbenos'), 'y trae qué decirle a la persona del plan y de la renta');
     limpiar();
 
     console.log('3 · Lo que nace mientras se aplica no se cuela');
@@ -90,11 +105,23 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     limpiar();
 
     console.log('4 · Con todo en cero, se fusiona');
+    // El plan que paró el banco no cobra más: no frena, pasa, y en la cuenta que queda la persona pone otra tarjeta.
+    const PNUM = `PL-${String(NUM).slice(-7)}`;
+    sinDisp(`insert into operations (id, number, kind, city_id, business_id, user_id, status, pay_mode, client_key, details, subtotal_cents, total_cents, service_fee_cents, small_order_fee_cents) overriding system value values (${NUM + 18}, '${PNUM}', 'plan', 'hzl', '${NEG}', '${U}', 'confirmed', 'app', gen_random_uuid(), '{"svc":{"es":"Plan de prueba","en":"Test plan"},"casa":{"dir":"1 Main St, 18201"}}', 4500, 4500, 0, 0); ${plan(NUM + 18, { st: 'paused' })}; ${renta(NUM + 19, 'back')}; update rentals set gap_cents = 100, gap_decided_cents = 0 where id = ${NUM + 19}`); // y una renta devuelta a la que el equipo no le aprobó nada: tampoco frena
     await pe.goto(URLC); await contiene(pe, 'Se mueve a la cuenta que queda'); ok(!/FALTA RESOLVER/i.test(await texto(pe)), 'la hoja ya no pide nada');
     await aplicar(pe); ok(await espera(async () => sql(`select status from users where id = '${U}'`) === 'merged'), 'la cuenta queda fusionada');
+    ok(sql(`select user_id::text || status from plan_subscriptions where id = ${NUM + 18}`) === `${H}paused` && sql(`select status from payment_methods where stripe_pm_id = '${PM}'`) === 'active', 'el plan parado por el banco pasó, y la tarjeta se quedó');
+    sinDisp(`update plan_subscriptions set status = 'active', fail_count = 0 where id = ${NUM + 18}`); // aunque siga activo y todavía no haya fallado ningún cobro
+    const cr = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), pr = await cr.newPage(); await entrarComo(pr, Q); await pr.goto(B + `/plan/${PNUM}`);
+    ok(await contiene(pr, 'Elegir otra tarjeta'), 'en la cuenta que queda, su plan pide una tarjeta suya'); await shot(pr, 'plan-queda-390'); sinDisp(`update plan_subscriptions set status = 'paused', pause_reason = null, fail_count = 3 where id = ${NUM + 18}`);
 
     console.log('5 · Las ya fusionadas con algo atrás, en Colas');
     await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); ok(!(await texto(pe)).includes(`${NOM} Atrás → Rosa Nueva`), 'sin nada atrás, no sale');
+    // Las que se unieron antes con un plan o una renta que sigue con la tarjeta de la que se fue: salen hasta que la persona ponga una suya.
+    const sale = async (x) => { await pe.goto(B + '/admin/colas?cola=cambio'); await contiene(pe, 'Colas'); const y = await texto(pe); return y.includes(`${NOM} Atrás → Rosa Nueva`) && y.includes(x); };
+    sinDisp(plan(NUM + 12, { de: H })); ok(await sale(PLAN), 'un plan que pasó y sigue con la tarjeta de la que se fue, sale');
+    sinDisp(`update plan_subscriptions set payment_method = '${PM2}' where id = ${NUM + 12}`); ok(!(await sale(PLAN)), 'con una tarjeta suya, deja de salir'); sinDisp(quitaPlan(NUM + 12));
+    sinDisp(renta(NUM + 15, 'out', 'null', H)); ok(await sale(RENTA), 'y una renta, igual'); sinDisp(quitaRenta(NUM + 15));
     sinDisp(C[0][1]); sinDisp(C[8][1]);
     for (const [p, nom] of [[pt, '390'], [pe, '1360']]) { await p.goto(B + '/admin/colas?cola=cambio'); ok(await contiene(p, `${NOM} Atrás → Rosa Nueva`) && /Saldo de repartidor sin pagar · Un reclamo abierto/.test(await texto(p)), `sale con lo que falta (${nom})`); await shot(p, `atras-${nom}`); }
     await pe.goto(B + '/admin/colas'); ok(await contiene(pe, `${NOM} Atrás → Rosa Nueva`), 'y también en «Todas»');
@@ -109,6 +136,7 @@ const shot = (p, nom) => p.screenshot({ path: OUT + `fusd-${nom}.png`, fullPage:
     console.log(`\n${n} comprobaciones en verde`);
   } finally {
     limpiar(); await b.close();
+    sinDisp(`delete from plan_subscriptions where id = ${NUM + 18}; delete from rentals where id = ${NUM + 19}; delete from operations where id = ${NUM + 18}; delete from payment_methods where stripe_pm_id in ('${PM}', '${PM2}')`);
     sinDisp(`update queue_items set status = 'decided' where queue = 'cambio' and status = 'open' and subject_id in (select id::text from sensitive_changes where target_id = '${U}')`);
   }
 })().catch((e) => { console.error(e); process.exit(1); });
