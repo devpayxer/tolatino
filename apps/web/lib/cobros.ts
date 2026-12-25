@@ -699,7 +699,8 @@ const DEPOSITO_LIBRE = `${DEPOSITO_POR_PI} and (${DEPOSITO_DE_MAS} or (q.kind = 
   and not exists (select 1 from disputes di where di.payment_intent = $1::text and di.status <> 'won')`;
 async function depositoDeMas(pi: string, pago: string | null): Promise<boolean> {
   return !!(pago ? await qAcceso({ sistema: "cobros" }, `select 1 from payments p join rentals r on r.operation_id = p.operation_id where p.id = $1::bigint and ${LIBRE_DE_MAS} and ${DE_MAS_SIEMPRE}`, [pago])
-    : await qAcceso({ sistema: "cobros" }, `select 1 from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE}`, [pi])).rowCount;
+    : await qAcceso({ sistema: "cobros" }, `select 1 from offsession_charges q join rentals r on r.id = q.ref_id::bigint where ${DEPOSITO_LIBRE}
+        and not exists (select 1 from payments p join refunds d on d.payment_id = p.id and ${SU_LLAVE} where p.stripe_payment_intent = $1::text and d.status = 'failed')`, [pi])).rowCount; // su devolución ya falló: no se promete que vuelve solo
 }
 /* El depósito cobrado que no se debía: al libro con lo que Stripe cobró, su intención cerrada («alert») y su devolución anotada, todo en una transacción; y se
    manda. Quien llega segundo (otro barrido, o el mismo si el proceso se cortó antes de cerrar «La recogió») encuentra la fila (una por intento) y la misma

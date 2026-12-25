@@ -52,7 +52,7 @@ export async function miCita(negocio: string, persona: string, numero: string): 
   if (!NUM.test(numero) || !UUID.test(persona)) return null;
   const r = (await db().query<MiFila & { id: string; viva: boolean; cat: string; subs: string[] | null; rubro: string | null; dom: boolean; aviso: Record<string, unknown>; veh: string | null; tel: string | null; nota: string | null; pide: Bi[] | null }>(
     `select ${COLS}, o.id::text, o.status = 'confirmed' as viva, b.category_id as cat, b.subcategory_ids as subs, o.details->>'rubro' as rubro,
-            (o.details->>'rubro' = 'hogar' or coalesce(o.details->>'dom' = 'true', false)) as dom, jsonb_build_object('acceso', o.details->'acceso', 'emer', o.details->'emer', 'plan', o.details->'plan') as aviso, case when o.status = 'confirmed' then o.details #>> '{veh,t}' end as veh,
+            (o.details->>'rubro' = 'hogar' or coalesce(o.details->>'dom' = 'true', false)) as dom, o.details as aviso, case when o.status = 'confirmed' then o.details #>> '{veh,t}' end as veh,
             case when o.status = 'confirmed' then u.phone end as tel, case when o.status = 'confirmed' then o.customer_note end as nota,
             case when o.status = 'confirmed' then (select jsonb_agg(x.n) from (select z->'o' as n from jsonb_array_elements(case when jsonb_typeof(o.details->'opts') = 'array' then o.details->'opts' else '[]' end) z
                union all select z->'name' from jsonb_array_elements(case when jsonb_typeof(o.details->'adds') = 'array' then o.details->'adds' else '[]' end) z) x where jsonb_typeof(x.n) = 'object') end as pide

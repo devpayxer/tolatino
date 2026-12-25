@@ -22537,6 +22537,7 @@
   {"id":"NEG-PANEL-MIS-CITAS.e2-4f1370644011","es":"Solo las que atiendes tú.","en":"Only the ones you take.","max_len":40,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
   {"id":"NEG-PANEL-MIS-CITAS.e2-550937e0a9bb","es":"Anotado: ya llegaste.","en":"Noted: you arrived.","max_len":40,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
   {"id":"NEG-PANEL-MIS-CITAS.e2-77445fc8cf58","es":"Lo que sigue lo marca quien lleva «Hoy y pedidos».","en":"Whoever has “Today and orders” marks what comes next.","max_len":80,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
+  {"id":"NEG-PANEL-MIS-CITAS.e2-78fc9b131de5","es":"Anotado: el cliente ya lo sabe y puede contestar.","en":"Noted: the customer knows and can answer.","max_len":80,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
   {"id":"NEG-PANEL-MIS-CITAS.e2-c60976f8613c","es":"El cliente ya sabe que vas en camino.","en":"The client knows you are on the way.","max_len":60,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
   {"id":"NEG-PANEL-MIS-CITAS.e2-c81728c76e5e","es":"TRABAJANDO","en":"WORKING","max_len":40,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
   {"id":"NEG-PANEL-MIS-CITAS.e2-cbdfdf9f4432","es":"PIDIÓ","en":"THEY ASKED FOR","max_len":40,"locked":false,"n":1,"donde":["app/panel/MisCitas.tsx"]},
