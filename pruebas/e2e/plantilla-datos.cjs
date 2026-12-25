@@ -59,6 +59,7 @@ const CASOS = [
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
       await C.query(`update service_templates set attrs = attrs - 'u' where attrs->>'u' in ('pie', 'cuadro', 'yarda', 'punto')`); // las unidades de la 0750 no existían cuando corrió la 0535
+      await C.query(`update service_templates set attrs = attrs - 'sym' where attrs ? 'sym'`); // tampoco la marca de urgencia de los sugeridos de grúa (1375)
       await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'cred', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
