@@ -1895,6 +1895,7 @@ export async function barrerRentas(f: { negocio?: string; userId?: string; numer
     await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: ((d) => ({ es: `se pasó del día de devolver (${d.es})`, en: `went past the return day (${d.en})` }))(diaCorto(x.due)), articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero] });
   });
   // ── S-86 · Los plazos. Cada paso toma la renta y vuelve a mirar: la respuesta del cliente, del negocio o del equipo que llegó antes, gana. Los recordatorios, uno.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — cond y por son textos fijos de esta función (los de abajo, con horas de rentas-reglas); lo de la persona va en $n
   const lee = async (cond: string, por = "r.updated_at") => (await db().query<Fila>(`${SEL} where ${W} and ${cond} order by ${por}, r.id limit 50`, A)).rows;
   const hc = (x: Fila) => ({ href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }), quien = (x: Fila) => x.cliente ?? { es: "Cliente", en: "Customer" };
   // 3a. «Ya la devolví» sin que el negocio conteste: a las 24 h se le recuerda; a las 48 pasa al equipo.
