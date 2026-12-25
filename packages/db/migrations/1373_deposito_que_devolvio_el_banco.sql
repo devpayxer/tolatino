@@ -1,6 +1,6 @@
 -- 1373 · Seguridad · S-133 (24 dic) · Lo que el banco ya le devolvió a la persona de su depósito no se descuenta de una cita que no terminó.
 --   · cita_banco(cita): del depósito cobrado, lo que el banco devolvió por una disputa perdida o aceptada (cobro_al_banco, 0617). Abierta, hasta ahora; terminada, lo que quedó anotado al
---     terminar (details.depBanco). Con la disputa abierta o ganada, 0. Lee payments y disputes como su dueño y devuelve solo ese número; quien la llama ya comprobó que la cita es suya.
+--     terminar (details.depBanco). De cada cobro, nunca más de lo que le queda sin devolver. Con la disputa abierta o ganada, 0. Lee payments y disputes como su dueño y devuelve solo ese número; quien la llama ya comprobó que la cita es suya.
 --   · cita_deposito: igual que en la 0582, menos eso. La usan cita_total_final (el piso de lo que no es Auto ni Hogar), cita_en_persona, cita_por_pagar y la app (lib/estimados.ts).
 --   · operations_dep_banco: al terminar una cita (también con «No llegó»), la base anota details.depBanco, la cierre la versión de la app que la cierre. Lo que el banco decida después no cambia lo que se pagó.
 --   · Una cita ya terminada no se toca: no lleva depBanco y su cuenta sigue igual.
@@ -13,7 +13,7 @@ set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 create or replace function cita_banco(p_op bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
-  select (case when o.status in ('pending', 'change_proposed', 'confirmed') then coalesce((select sum(cobro_al_banco(p.id)) from payments p
+  select (case when o.status in ('pending', 'change_proposed', 'confirmed') then coalesce((select sum(least(cobro_al_banco(p.id), greatest(0, p.amount_cents - p.refunded_cents))) from payments p
                   where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)
                when o.status = 'done' then coalesce((o.details->>'depBanco')::int, 0) else 0 end)::integer
     from operations o where o.id = p_op and o.kind = 'appointment'
@@ -34,8 +34,7 @@ begin
   if v > 0 then new.details := coalesce(new.details, '{}'::jsonb) || jsonb_build_object('depBanco', v); end if;
   return new;
 end $$;
-drop trigger if exists operations_dep_banco on operations;
-create trigger operations_dep_banco before update of status on operations for each row
+create or replace trigger operations_dep_banco before update of status on operations for each row
   when (new.kind = 'appointment' and new.status = 'done' and old.status is distinct from 'done')
   execute function operations_dep_banco();
 
