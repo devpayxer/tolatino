@@ -1,4 +1,4 @@
--- 0798 · 24 dic · AUT-75 · Los servicios sugeridos de grúa dicen para qué urgencia son (attrs.sym). Venían sin marca: con varios de la misma especialidad, la urgencia
+-- 1375 · 24 dic · AUT-75 · Los servicios sugeridos de grúa dicen para qué urgencia son (attrs.sym). Venían sin marca: con varios de la misma especialidad, la urgencia
 --   salía con el más barato aunque fuera otro trabajo. Los que no son una de las cinco urgencias (recuperación, rescate, remolque de moto, inflado) se quedan sin marca y no salen solos.
 --   También los servicios ya creados desde esos sugeridos que el negocio nunca marcó. El motor: apps/web/lib/solicitudes.ts › GRUA_SIN_MARCAR.
 --

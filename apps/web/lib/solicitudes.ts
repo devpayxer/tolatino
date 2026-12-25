@@ -1354,7 +1354,7 @@ const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_targets ff where ff.request_id = ${rid}::bigint and ff.business_id = b.id and ff.fell_at is not null)`;
-/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (0798), y sin marca no es ninguna de las cinco
+/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (1375), y sin marca no es ninguna de las cinco
    urgencias o el negocio la quitó. El que escribió el negocio vale por su especialidad solo si esa especialidad es de un único tipo (la de auxilio en carretera es de tres: «Paso de corriente» no
    es una goma) y es el único suyo de grúa en ella. En lo demás no se adivina con el más barato: no sale hasta que lo marque, y el panel se lo dice. $4 = las especialidades del tipo pedido que son
    solo de él (SOLO_DE). La misma regla, para la ficha y el panel: gruaSinMarcarVale. */
