@@ -439,10 +439,10 @@ export async function apartarPieza(userId: string, f: ApartarPiezaIn, entorno: s
     // C-2b · La línea: la cantidad de la solicitud (n, del servidor) y el precio de la respuesta por unidad; su total, precio × n.
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct) values ($1::bigint, null, $2::jsonb, $4::int, $3::int, $3::int * $4::int, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);
     await ev(c, op, "sent", "user", userId, { es: `Apartó la pieza de la solicitud ${f.numero}`, en: `Held the part from request ${f.numero}` });
-    await c.query(`update request_targets set status = 'used' where id = $1::bigint`, [v.tid]);
+    await c.query(`update request_targets set closed_from = status, status = 'used' where id = $1::bigint`, [v.tid]);
     await c.query(`update service_requests set status = 'used', operation_id = $2::bigint, updated_at = now() where id = $1::bigint`, [v.rid, op]);
     // Los demás negocios se cierran (y se les avisa después).
-    const cerrados = (await c.query<{ b: string }>(`update request_targets set status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
+    const cerrados = (await c.query<{ b: string }>(`update request_targets set closed_from = status, status = 'closed' where request_id = $1::bigint and id <> $2::bigint and status in ('sent', 'ten', 'con') returning business_id as b`, [v.rid, v.tid])).rows.map((x) => x.b);
     aviso = { cliente: (await c.query<{ n: string }>(`select coalesce(nullif(first_name, ''), '') as n from users where id = $1`, [userId])).rows[0]?.n || { es: "Un cliente", en: "A customer" }, cerrados };
     await cerrarLlave(c, userId, f.clave, "pieza", f.numero, { numero }); // Seguridad · S-65
     return { ok: true, numero };

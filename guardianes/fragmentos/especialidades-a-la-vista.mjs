@@ -22,7 +22,7 @@ export const CRUDO = {
   "lib/deporte.ts": [1, "herramientaDeporte: no salen de aquí"],
   "lib/especialidad-servicio.ts": [3, `${PANEL}: escoger la especialidad de cada servicio (S-91)`],
   "lib/fe.ts": [2, `${PANEL}; la ficha lee subsVista`],
-  "lib/inmuebles.ts": [2, PANEL],
+  "lib/inmuebles.ts": [3, `${PANEL}; y faltaLicencia, que mira TODAS para pedir la licencia`],
   "lib/inscripciones.ts": [1, "el contexto del motor: no salen de aquí"],
   "lib/negocio-cambios.ts": [1, "escribe: al cambiar de categoría"],
   "lib/ninos.ts": [1, "herramientaNinos: no salen de aquí"],
@@ -98,14 +98,14 @@ export function especialidadesALaVista({ readdirSync, existsSync, falla, sinCome
     || !w.includes("array(select x from unnest(b.filter_values) with ordinality u(x, n) where not (x = any (quita)) order by n)") || !["sincredito", "repatria", "primera", "enganche", "reporta", "comprar", "nocom", "gratis", "sinssn", "sincontrato"].every((x) => w.includes(`quita := quita || '${x}'::text`)))
     falla(G, M, 0, "filtros_a_la_vista ya no quita lo que solo da una especialidad que no está a la vista");
   // Las listas de tipos que la base repite de la app: iguales.
-  for (const [f, re] of [[`${LIB}/deporte-comun.ts`, /esMembresia = [^\n]*/], [`${LIB}/noche-comun.ts`, /POR_FECHA: KindNoche\[\] = [^\n]*/], [`${LIB}/inmuebles.ts`, /VIVIENDA = [^\n]*/]]) {
+  for (const [f, re] of [[`${LIB}/deporte-comun.ts`, /esMembresia = [^\n]*/], [`${LIB}/noche-comun.ts`, /POR_FECHA: KindNoche\[\] = [^\n]*/], [`${LIB}/inmuebles-comun.ts`, /esVivienda = [^\n]*/]]) {
     const L2 = [...(sinComent(f).match(re)?.[0] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
     if (!L2.length || !w.includes(`(${L2.map((x) => `'${x}'`).join(", ")})`)) falla(G, f, 0, "la lista de tipos cambió y filtros_a_la_vista (1207) lleva otra");
   }
   // Una etiqueta nueva que salga de una especialidad entra en DE_ESPECIALIDAD (las de los motores, además, en filtros_a_la_vista).
   for (const m of u(ultimaFn("filtros_derivados")).matchAll(/if ([^;]*?subcategory_ids[^;]*?) then pone := pone \|\| '(\w+)'::text/g)) if (!DE_ESPECIALIDAD.includes(m[2])) falla(G, M, 0, `filtros_derivados da «${m[2]}» por la especialidad y no está en DE_ESPECIALIDAD`);
   for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*\bsubs\.(?:includes|some)\([^\n;]*\bF\.add\("(\w+)"\)/g)) if (!DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `la especialidad da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
-  // Y la que sale del TIPO del negocio, que también lo dan sus especialidades. «misaesp» sale de una misa de su horario.
-  for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*(?:\bbhph\b|\bh\.memb\b|\bh\.kind === )[^\n;]*\bF\.add\("(\w+)"\)/g)) if (m[1] !== "misaesp" && !DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `el tipo del negocio da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
+  // Y la que sale del TIPO del negocio, que también lo dan sus especialidades. «misaesp» sale de una misa de su horario; «itin», en Bienes Raíces, de su herramienta: el tipo solo la quita.
+  for (const f of L.filter((x) => x.startsWith(`${LIB}/`))) for (const m of sinComent(f).matchAll(/if \([^\n;]*(?:\bbhph\b|\bh\.memb\b|\bh\.kind === )[^\n;]*\bF\.add\("(\w+)"\)/g)) if (m[1] !== "misaesp" && !(m[1] === "itin" && f === `${LIB}/inmuebles.ts`) && !DE_ESPECIALIDAD.includes(m[1])) falla(G, f, 0, `el tipo del negocio da la etiqueta «${m[1]}»: entra en DE_ESPECIALIDAD y en filtros_a_la_vista (1207)`);
   if (!s.includes("new.subcategory_since := old.subcategory_since;") || !s.includes("new.subcategory_since := new.subcategory_since || jsonb_build_object(x, now());")) falla(G, M, 0, "desde cuándo tiene el negocio una especialidad lo pone la base: la que se agrega hoy, desde hoy");
 }

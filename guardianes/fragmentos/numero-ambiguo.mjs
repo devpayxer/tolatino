@@ -11,7 +11,7 @@
 //   (6) un precio ya guardado que cambia diez veces o más se confirma en el servidor (pideConfirmar en cada archivo de CONFIRMAN);
 //   (8) un monto que cambió de unidad sin cambiar de nombre rechaza la forma vieja (FORMA_VIEJA);
 //   (9) los límites que se le dan al lector van en dólares: un tope en centavos sin dividir entre 100 no pasa;
-//   (7) numero-escrito.ts, el puente viejo, solo lo usa Inmuebles.tsx (lista cerrada PENDIENTES: solo puede bajar; sin nadie que lo use, se borra).
+//   (7) numero-escrito.ts, el puente viejo, ya se borró: nadie lo importa y no vuelve.
 // No son números: lo que conserva letras (códigos, licencias), los puntos de «dic.» en una fecha ya escrita, y las listas cerradas de abajo (cada una con su porqué y su cuenta).
 // Al revés: pruebas/alreves/alrevesNumeroAmbiguo.cjs. Unidad: pruebas/unidad/numero-escrito.cjs. De punta a punta: pruebas/e2e/numero-ambiguo.cjs.
 const G = "numeroAmbiguo";
@@ -39,10 +39,9 @@ const LO_QUE_NO_ES_UN_NUMERO = [
 ];
 // (2) toda la app. Lo que no es de la app servida o no lee lo que escribe una persona, fuera.
 const APP = /^apps\/web\/(?:app|lib)\/.*\.tsx?$/, FUERA = /^apps\/web\/(?:app\/diseno-|lib\/qr\/|lib\/dinero-comun\.ts$)/;
-// Cajas de dinero fuera de la pieza común: UNA sola excepción, PENDIENTE, las de Inmuebles (las pasa otra sesión); su número solo baja, hasta 0. Lo demás de la lista no es una caja: archivos, sumas y valores ya leídos.
+// Cajas de dinero fuera de la pieza común: ninguna (las últimas, las de Inmuebles, pasaron el 24 dic). Lo de la lista no es una caja: archivos, sumas y valores ya leídos.
 // [regla, archivo, cuántas veces, por qué]
 const CERRADAS = [
-  ["caja", "app/panel/Inmuebles.tsx", 5, "PENDIENTE: lo pasa la sesión de Inmuebles"],
   ["coma", "lib/drive-conciliacion-calculo.ts", 1, "un archivo de DoorDash, no lo escribe una persona"], ["coma", "lib/compa/verificar.ts", 2, "compara lo que dijo El Compa, no lee un campo"],
   ["x100", "lib/drive-conciliacion-calculo.ts", 1, "el mismo archivo de DoorDash, ya partido en dólares y centavos"], ["x100", "lib/margenes-calculo.ts", 1, "después de enPunto, ya partido"],
   ["x100", "lib/autos.ts", 1, "el cargo del alta, de botones"], ["x100", "lib/mercado.ts", 1, "el peso, ya leído por mercPesar"], ["x100", "lib/salud-pro.ts", 1, "dato guardado, en dólares"],
@@ -110,9 +109,8 @@ export function numeroAmbiguo({ existsSync, falla, sinComent, codigo }) {
   for (const [x, L] of cuenta) if (L.length !== x[2]) falla(G, W + x[1], L[0] ?? 0, `la lista cerrada (${x[0]}: ${x[3]}) dice ${x[2]} y salen ${L.length}: ${L.length > x[2] ? "no puede subir, usa lib/dinero-comun.ts" : "bájala en el guardián"}`);
   // (7) el puente
   const usan = codigo.filter((f) => APP.test(f) && f !== PUENTE && /lib\/numero-escrito"|\.\/numero-escrito"/.test(sinComent(f)));
-  for (const f of usan) if (f !== `${W}app/panel/Inmuebles.tsx`) falla(G, f, 0, "importa numero-escrito (el puente viejo): usa lib/dinero-comun.ts");
-  if (existsSync(PUENTE) && !usan.length) falla(G, PUENTE, 0, "ya nadie usa el puente numero-escrito.ts: bórralo");
-  if (existsSync(PUENTE) && sinComent(PUENTE).trim() !== 'export * from "./dinero-comun";') falla(G, PUENTE, 0, "el puente solo reexporta dinero-comun: ningún otro lector");
+  for (const f of usan) falla(G, f, 0, "importa numero-escrito (el puente viejo): usa lib/dinero-comun.ts");
+  if (existsSync(PUENTE)) falla(G, PUENTE, 0, "ya nadie usa el puente numero-escrito.ts: bórralo");
   if (mirados < 100) falla(G, "guardianes/fragmentos/numero-ambiguo.mjs", 0, `solo miró ${mirados} archivos del Super Admin y del panel: cambió el lugar`);
   for (const [x, n] of vistas) if (n !== x[2]) falla(G, W + x[0], 0, `la excepción «${x[1]}» (${x[3]}) sale ${n} veces y la lista dice ${x[2]}: revísala`);
   const u = (f) => sinComent(f).replace(/\s+/g, " "), c = u(CFG), p = u(PAN), mo = u(MOD);

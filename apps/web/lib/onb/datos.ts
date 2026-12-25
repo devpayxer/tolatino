@@ -394,7 +394,7 @@ const window = {};
         { k: 'fin', type: 'opt', def: null, opts: [O('si', 'wallet', 'Sí, financiamos', 'Yes, we finance', 'En el lote o con bancos.', 'In-house or with banks.'), O('itin', 'card', 'Sí, también con ITIN', 'Yes, with ITIN too', 'Sin seguro social.', 'No SSN needed.'), O('no', 'dollar', 'Solo de contado', 'Cash only', '', '')] },
         { k: 'trade', type: 'yn', t: ['Aceptas trade-in', 'You take trade-ins'], def: false },
         { k: 'gar', type: 'yn', t: ['Das garantía', 'You give a warranty'], s: ['Al menos 3 meses o 3,000 millas.', 'At least 3 months or 3,000 miles.'], def: false },
-        { k: 'fee', type: 'money', t: ['Cargo del dealer', 'Dealer doc fee'], s: ['Se suma al precio en la puerta.', 'Added to the out-the-door price.'], min: 0, max: 1000, step: 25, def: null }] },
+        { k: 'fee', type: 'money', t: ['Cargo del dealer', 'Dealer doc fee'], s: ['Se suma al precio en la puerta.', 'Added to the out-the-door price.'], min: 0, max: 475, step: 25, def: null }] },
       sell: { t: ['Tu inventario', 'Your inventory'], who: ['los lotes', 'car lots'], photo: ['Tómale foto al precio del parabrisas', 'Snap the windshield price'] },
       pick: () => 'def',
       panel: { t: ['Tus carros se agregan en tu panel', 'You add your cars in your panel'], s: ['Cada uno lleva sus fotos, sus millas y su precio total. Están en «Lo que vendes».', 'Each one has its photos, miles and total price. Look under “What you sell”.'] }, lists: { def: [] },

@@ -1494,6 +1494,7 @@ export async function decidirVivienda(id: string, accion: "confirmar" | "rechaza
       nombre = V.nombre;
       await auditar(c, { actor: s.id, action: accion === "confirmar" ? "inm.mayores.confirmar" : "inm.mayores.rechazar", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { propiedad: V.nombre, mayores: "por revisar" }, after: accion === "confirmar" ? { mayores: "confirmada" } : { mayores: "no confirmada", causa: "otra" }, reason: m });
     } else {
+      if ((await (await import("@/lib/vivienda-textos")).textosPorRevisar(c, q.business_id)).length) return E2("Faltan textos publicados por decidir en este caso.", "There are published texts left to decide in this case.");
       if (accion === "advertir") await c.query(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('business', $1, $2, 'adv', $3, $4)`, [q.business_id, q.city_id, `Vivienda justa: ${m}`.slice(0, 500), s.id]);
       await cerrar(c, q, s, accion, m);
       await auditar(c, { actor: s.id, action: accion === "advertir" ? "vivienda.advertir" : "vivienda.revisado", targetKind: "business", targetId: q.business_id, city: q.city_id, before: { caso: "abierto" }, after: { caso: accion === "advertir" ? "advertencia al negocio" : "revisado, sin acción" }, reason: m });
@@ -1838,4 +1839,33 @@ export async function decidirMano(id: string, mostrar: boolean, texto: string): 
   if (av) await avisarNegocio(av.negocio, mostrar === true ? "biz_mano_ok" : "biz_mano_no", { item: `«${av.nombre}»`, ...(mostrar === true ? {} : { motivo: /[.!?]$/.test(m) ? m : `${m}.` }) }, { href: `/panel/${encodeURIComponent(av.negocio)}/vendes` }).catch(() => undefined);
   listo();
   return { ok: true, mensaje: mostrar === true ? E2("Listo: ya no está oculto.", "Done: it is no longer hidden.") : E2("Queda oculto con el motivo. El dueño recibe el aviso.", "It stays hidden with the reason. The owner is notified.") };
+}
+
+/* Br-2 (23 dic) · Un texto ya publicado que el repaso marcó (lib/vivienda-textos.ts): «Se queda» lo da por bueno mientras no cambie; «Quitar» lo saca de la vista con el motivo y avisa al
+   negocio. Lo que decía queda en la auditoría. El caso se cierra solo cuando no queda ningún texto ni frenada por mirar. */
+export async function decidirTextoVivienda(id: string, textoId: string, vista: string, accion: "queda" | "quitar", texto: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await quien();
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  if (accion !== "queda" && accion !== "quitar") return no(E2("Elige qué decides.", "Pick what you decide."));
+  const m = motivoOk(texto);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const T = await import("@/lib/vivienda-textos");
+  let biz = "", que = { es: "", en: "" };
+  const r = await tx(async (c) => {
+    const q = await abrir(c, s, id);
+    if (typeof q === "string") return q;
+    if (q.queue !== "vivienda" || q.subject_kind !== "business" || !q.business_id) return E2("Ese caso no es de esta cola.", "That case is not in this queue.");
+    const d = await T.decidirTexto(c, q.business_id, String(textoId), accion, m, s.id, String(vista));
+    if (!d.ok) return E2(d.error.es, d.error.en);
+    biz = q.business_id; que = T.FUENTE_L[d.fuente];
+    await auditar(c, { actor: s.id, action: accion === "quitar" ? "vivienda.texto.quitar" : "vivienda.texto.queda", targetKind: "business", targetId: biz, city: q.city_id, before: { [que.es]: d.antes.join(" · ").slice(0, 1500) }, after: { texto: accion === "quitar" ? "quitado" : "se queda" }, reason: m });
+    if (!d.quedan && !(await c.query(`select 1 from audit_entries where action = 'inm.vivienda_justa.frenada' and target_id = $1 and at > now() - interval '30 days' limit 1`, [biz])).rowCount && !(await (await import("@/lib/vivienda-cola")).quedaPorMirar(c, biz))) await cerrar(c, q, s, "revisado", m);
+    return "";
+  });
+  if (r) return no(r);
+  if (accion === "quitar") await (await import("@/lib/visitas-inm")).avisarRetiradas(biz).catch(() => undefined); // S-40 · si era un anuncio con visitas; si falla, lo manda el barrido
+  if (accion === "quitar") await avisarNegocio(biz, "biz_vivienda_quitado", { item: que, motivo: m.endsWith(".") ? m : `${m}.` }, { href: `/panel/${encodeURIComponent(biz)}` }).catch(() => undefined);
+  listo();
+  return { ok: true, mensaje: accion === "quitar" ? E2("Quitado de su página. El negocio recibe el aviso.", "Removed from their page. The business gets the notice.") : E2("Se queda. No vuelve a la cola mientras no cambie.", "It stays. It won't come back to the queue unless it changes.") };
 }

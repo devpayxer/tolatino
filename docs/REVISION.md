@@ -7,11 +7,17 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 24 dic · Autos, segunda tanda del informe (sin servir todavía)
+Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
+**Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
+**Elegido mientras tanto (se puede cambiar):** si cancelas tú, el taller que habías elegido vuelve a ser opción; si él no pudo, no. Dos lugares a menos de 80 metros cuentan como el mismo. Un negocio con varios servicios de grúa sin marcar no recibe la urgencia hasta que diga para qué es cada uno.
+
 ## 24 dic · Dinero de citas + cierre de Belleza, lo que hizo cada carril (en el sandbox; reversible salvo que se diga)
 - **Servicios · Cierre de Belleza (FM).** Lo revisó otro modelo en una ronda, con 6 hallazgos: tres arreglados (la hora aceptada con otra persona, quién ve la dirección, lo vendido hoy), deshacer «No había nadie» lo puso Autos, y dos quedan en LAUNCH.
 - **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
 - **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
 - **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+- **Integración · la completa roja del 24 dic (51661679259).** 20 rojas. De la app o la base eran cuatro: la consulta que cambia la tarjeta de un patrocinio; el orden de Buscar en un negocio con especialidad con permiso; el mes de un plan ya cancelado, que se calculaba sin hacer falta; y las cifras de la visita mínima de la Analítica, que ahora salen de una vista con dos números (`citas_visita_aparte`, 0737). Nada cambia en lo que se ve. Siete guardianes quedaron más estrictos (miran cada sitio, no uno) y las demás eran pruebas atrasadas. `alrevesRls` corre en dos partes, con los mismos 275 casos. Lo revisó otro modelo.
 
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).

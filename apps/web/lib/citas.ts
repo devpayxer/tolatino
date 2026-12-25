@@ -18,6 +18,8 @@ import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { valor } from "./config";
 import { domicilioDe, guardarLugar, lugarDomicilio, lugarMio, type EntradaLugar, type Lugar } from "./lugar-auto";
 import { cambioTarde, noCambia, type NoCambia } from "./cambio-cita";
+import { ESPERA_EST_SQL } from "./estimado-silencio";
+import { esMotivoEntrar, MOTIVOS_ENTRAR } from "./no-pude-entrar-texto";
 import type { Limite } from "./plazo-txt";
 import { EN, LIMITE_SQL, noCabeMover, PLAZO_CAMBIO, PLAZO_CITA, plazoDeSolicitud, type PlazoCita } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
@@ -31,7 +33,7 @@ import { cobrarOperacion, comision, devolucionesDe, registrarRetencion, soltarSu
 import { usd } from "./dinero-comun";
 import { cantidadMedidaDe } from "./oficios-texto";
 import { precioCambio, subioLoVisto, type Visto } from "./total-servicio";
-import { seDescuenta } from "./oficios-texto";
+import { precioDe, precioVivo, seDescuenta } from "./oficios-texto";
 import { enteroONulo } from "./llave-sql";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
 
@@ -671,7 +673,7 @@ export type CitaVista = {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
-  svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; precioPuesto: boolean; /* 22 dic (D4) · Belleza: reservó con «desde» y el negocio puso el precio final al cerrar */ dep: number;
+  svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; hasta: number | null; precioPuesto: boolean; /* 22 dic (D4) · Belleza: reservó con «desde» y el negocio puso el precio final al cerrar */ dep: number;
   para: "me" | "other" | "kid"; purga: number | null; /* Ni-1 · días del borrado, solo si guarda datos de un niño */ nombre: string | null; edad: string | null; nota: string | null; fotos: string[]; auto: boolean; resp: number; exp: number;
   enviada: number; contestada: number | null; cancelada: number | null; /* AUT-71 */ tarjeta: string | null; pago: string | null; cxPor: string | null;
   // 9v (sexta tanda) · El depósito como está en la base: cuánto se cobró (o retuvo), cuánto se devolvió y lo que de la devolución no está hecho (en camino o
@@ -686,6 +688,9 @@ export type CitaVista = {
   pedirAyuda: PedirAyuda; // 23 dic · la Ayuda con la cita abierta (lib/ayuda-etapa.ts): si ya se puede, por qué, y desde qué hora se abre «No me atendieron»
   motivoNeg: string | null; // 23 dic · por qué la canceló el negocio (cxRazon 'negocio'), con sus palabras
   // 21 dic (Auto D-3, cambio 4) · La hora de cada paso (solo `paso` y la hora, de una lista blanca de eventos: nunca la nota ni quién lo hizo) y «Listo aprox.» si el taller lo puso.
+  esperaEst: import("./silencio-texto").EsperaEstimado | null; // 24 dic · el estimado o «Algo más» que espera tu respuesta: hasta cuándo (lib/estimado-silencio.ts)
+  parar: boolean; // 24 dic · el negocio pidió parar y decide el equipo: por ahora no hay nada que contestar
+  ausencia: { motivo: Bi; nota: string; foto: string | null } | null; // 24 dic · el negocio no pudo entrar aunque avisaste que no estarías; hasta cuándo contestas lo dice `falto`
   prog: ProgresoPaso[]; eta: { hora: string; dia: Bi | null } | null;
   // Auto y Hogar (4b–4c): el rubro, el paso en curso y el vehículo o la casa.
   rubro: "auto" | "hogar" | null; paso: string | null; veh: string | null; casa: string | null; w: string | null; win: number | null;
@@ -705,11 +710,11 @@ export type CitaVista = {
   pro: ({ modo: string; precio: Bi; legal: boolean } & import("./total-escrito").VistaPro) | null; // Profesionales (4l): la consulta y el total por escrito
   salud: { seguro: Bi; acepta: boolean; ninguno: boolean; precio: Bi; para: "yo" | "hijo" | "otro" | null; tele: boolean; seg: boolean; segHasta: string | null; segH: number; sinSeg: number; sinid: boolean; sin: boolean; esc: boolean } | null;
 };
-const cotizadoDe = (d: { pre?: { lo: number; hi: number; visita?: number } | null; k?: string; adds?: { cents: number }[] }) => {
-  if (!d.pre || d.pre.visita != null || seDescuenta(String(d.k))) return null; // H-2 · con un presupuesto de Hogar se reserva la visita: su precio es el de la visita
-  const x = (d.adds ?? []).reduce((n, a) => n + (Number(a.cents) || 0), 0);
-  return { lo: d.pre.lo + x, hi: d.pre.hi + x };
-};
+/* S-107 · Lo que quedó escrito al reservar (valeCita) es lo que se dice: el total y, si es un rango, su tope. Una cita de antes que guardó otro precio no dice que eso le cotizaron. */
+const cotizadoDe = (d: { pre?: { lo?: number; visita?: number } | null; k?: string; opts?: { p?: number }[]; adds?: { cents?: number }[] }, total: number) => {
+  if (!d.pre || d.pre.visita != null || seDescuenta(String(d.k))) return null;
+  const x = Number(d.pre.lo) + (d.adds ?? []).reduce((t, a) => t + (Number(a.cents) || 0), 0), op = (d.opts ?? []).reduce((t, o) => t + (Number(o.p) || 0), 0);
+  return total === x || total === x + op ? { lo: total, hi: precioDe(d).hasta ?? total } : null; };
 /* Lo elegido, para «Reservar otra vez» y «Cambiar». Viaja por posición: en Auto y Hogar, si el negocio cambió las opciones y en ese lugar hay otra (o ninguna), no se manda y la persona elige
    de nuevo en la hoja del servicio (H-2, pieza 4). */
 async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
@@ -717,6 +722,11 @@ async function eleccionVigente(det: Record<string, unknown>): Promise<string> {
   if (!L.length || !d.rubro || !/^\d{1,18}$/.test(String(d.svcId))) return t;
   const G = (await db().query<{ o: OpcionPub[] | null }>(`select i.svc_opts as o from items i where i.id = $1::bigint and ${CONTROL_OK("i")}`, [d.svcId])).rows[0]?.o ?? [];
   return L.length === G.length && L.every(([g, k], i) => { const x = G[Number(g)], y = d.opts?.[i]; return !!x && !!y && x.t.es === y.g.es && x.o[k]?.n.es === y.o.es; }) ? t : "";
+}
+/* Lo que dijo el negocio al no poder entrar; la foto, por su ruta con permiso. */
+export function ausenciaDe(det: Record<string, unknown>): CitaVista["ausencia"] {
+  const a = det?.ausencia as { motivo?: string; nota?: string; foto?: string } | undefined;
+  return a && esMotivoEntrar(a.motivo) ? { motivo: MOTIVOS_ENTRAR[a.motivo], nota: a.nota ?? "", foto: a.foto ? `/api/medios/privada/${a.foto}` : null } : null;
 }
 export async function citaVista(userId: string, numero: string): Promise<CitaVista | null> {
   if (!/^C-\d{1,10}$/.test(numero)) return null;
@@ -728,11 +738,11 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     ayuda: { n: string; st: "open" | "answered" | "escalated" | "resolved" } | null; noshow: boolean; falto: Falto | null; paso: string | null; oid: string; warr: { m: number | null; mi: number | null } | null; seg_hasta: string | null;
     answers: Array<import("./catalogo-sub").Respuesta> | null; placa: string | null; vin: string | null;
     fin: number; nl_min: number; nl_h: string; ido: boolean; cierre: Cierre; conf_tarde: boolean; ay_momento: PedirAyuda["momento"]; ay_desde: string | null;
-    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean; rep_dia: string | null;
+    eta_h: string | null; eta_ymd: string | null; eta_es: string | null; eta_en: string | null; lp: import("./pago-local").ComoPago | null; lp_at: string | null; lp_falta: number | null; dos: boolean; flota: boolean; rep_dia: string | null; ee: import("./silencio-texto").EsperaEstimado | null;
   } & FilaPregunta>({ usuario: userId }, 
     `select o.number as numero, o.status, b.id as biz, b.name as nombre, case when b.works_from_home and not ${VE_LA_CASA("o")} then null else b.address end as direccion, (b.works_from_home and b.address is not null and o.status not in ('confirmed', 'done')) as "alConfirmar", b.phone as telefono, ${LOGO_NEG("b")} as foto, b.svc_model as model, ${SUBS_A_LA_VISTA("b")} as subs,
             m.display_name as con, case when b.svc_model = 'chair' then m.chair_seat end as silla, ${FOTO_PERSONA("m")} as cfoto, o.details as det, o.member_id::text as mid, o.cancel_reason as razon,
-            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL},
+            floor(extract(epoch from o.scheduled_at - now()) / 60)::int as mins, ${SALIDA_SQL}, ${PREGUNTA_SQL}, ${REVISA_EQUIPO} as sm_dec, ${PEDIR_AYUDA_SQL}, ${CIERRE_SQL}, ${ESPERA_EST_SQL("c.timezone")} as ee,
             exists (select 1 from reviews r where r.user_id = o.user_id and r.business_id = o.business_id and r.status <> 'removed') as resena,
             (select (x.scheduled_at at time zone c.timezone)::date::text from operations x where x.number = o.details->>'repuesta') as rep_dia,
             (select p.proposed from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' order by p.id desc limit 1) as alt,
@@ -764,6 +774,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
   const idx = (ymd: string) => Math.round((Date.parse(ymd) - Date.parse(r.hoy)) / 864e5);
   const BR: Record<string, string> = { visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" };
   const barberia = (r.subs ?? []).includes("NEG-BELL-01");
+  const est = ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await txAcceso({ usuario: userId }, (c) => estadoEstimado(c, r.oid)) : null;
   const S = { status: r.status, detail: r.paso, det: r.det, mins_to: r.mins, cxh: r.cxh, conf_tarde: r.conf_tarde, fin: r.fin, nl_min: r.nl_min, nl_h: r.nl_h, ido: r.ido, dep: r.dep, pay: r.pago, amount: r.cobro, refunded: r.devuelto };
   return {
     cancelar: alCancelar(S), noLlego: noLlegoVista(S), sinMarcar: r.status === "expired" && r.paso === "sinmarcar", hablada: r.sm_hab, vuelve: r.sm_dev, pregunta: preguntaVista(r), cierre: r.cierre, repuesta: (r.det as { repuesta?: string }).repuesta ?? null, repuestaDia: r.rep_dia,
@@ -772,13 +783,14 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     negocio: { id: r.biz, nombre: r.nombre, direccion: vaAlCliente(r.det) ? null : r.direccion, alConfirmar: !vaAlCliente(r.det) && r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    total: r.total, gratis: (d as { gratis?: boolean }).gratis === true, desde: d.desde === true, precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    gratis: (d as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, cancelada: r.cancelada ? hm2m(r.cancelada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: r.pago, cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 }, banco: { abierta: r.disputa, devolvio: r.del_banco },
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,
     late: d.late ?? null, perdio: !!d.perdio, cxRazon: r.razon, mins: r.mins, resena: r.resena, cxh: r.cxh, tol: r.tol,
     alt: r.alt ? { ymd: r.alt.ymd, i: idx(r.alt.ymd), m: r.alt.m, hasta: r.alt_hasta } : null, chg: r.chg ? { ymd: r.chg.ymd, i: idx(r.chg.ymd), m: r.chg.m, hasta: r.chg_hasta, con: r.chg_con?.split(" ")[0] ?? null, nota: r.chg.nota === true } : null, plazo: r.status === "pending" && r.paso !== "seg" ? await plazoDeSolicitud(r.oid) : null,
     ayuda: r.ayuda, noshow: r.noshow, falto: r.falto, pedirAyuda: pedirAyuda(r), motivoNeg: r.razon === "negocio" ? (r.det as { motivoNeg?: string }).motivoNeg ?? null : null,
+    esperaEst: r.ee, parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } }).sm?.pide, ausencia: ausenciaDe(r.det),
     prog: (r.det as { rubro?: string }).rubro === "auto" ? await progresoCita(userId, numero) : [],
     eta: r.eta_h && ["in", "est", "work", "xtra"].includes(r.paso ?? "") && r.status === "confirmed" ? { hora: r.eta_h, dia: r.eta_ymd === r.hoy ? null : { es: r.eta_es ?? "", en: r.eta_en ?? "" } } : null,
     rubro: ((r.det as { rubro?: string }).rubro === "auto" || (r.det as { rubro?: string }).rubro === "hogar" ? (r.det as { rubro: "auto" | "hogar" }).rubro : null), paso: r.paso, veh: (r.det as { veh?: { t: string } }).veh?.t ?? null, casa: (r.det as { casa?: { dir: string } }).casa?.dir ?? null,
@@ -786,11 +798,11 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     noCambia: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? noCambia(r.det, r) : null, plan: (r.det as { plan?: string }).plan ?? null,
     dom: (r.det as { dom?: boolean }).dom === true, lugar: (r.det as { dom?: boolean }).dom === true ? await lugarMio(db(), userId, { opId: r.oid }) : null,
     respuestas: nino?.resp ?? r.answers ?? [], seguro: typeof (r.det as { seguro?: unknown }).seguro === "boolean" ? (r.det as { seguro: boolean }).seguro : null, placa: r.placa, vin: r.vin,
-    est: ["auto", "hogar"].includes(String((r.det as { rubro?: string }).rubro)) ? await txAcceso({ usuario: userId }, (c) => estadoEstimado(c, r.oid)) : null,
+    est,
     enPersona: r.lp_falta != null && !["salud", "pro"].includes(String((r.det as { rubro?: string }).rubro)) ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at } : null,
     garantia: r.warr?.m ? `${r.warr.m}|${r.warr.mi ?? 0}` : null, cant: cantidadMedidaDe(r.det),
     pre: (r.det as { pre?: { num: string; lo: number; hi: number } }).pre ?? null,
-    cotizado: cotizadoDe(r.det as Parameters<typeof cotizadoDe>[0]),
+    cotizado: cotizadoDe(r.det as Parameters<typeof cotizadoDe>[0], r.total),
     pro: (r.det as { rubro?: string }).rubro === "pro" ? await (async () => { const z = r.det as { modo?: string; precio?: Bi; legal?: boolean }; const { vistaPro } = await import("./total-escrito"); return { modo: z.modo ?? "oficina", precio: z.precio ?? { es: "", en: "" }, legal: !!z.legal, ...(await vistaPro({ usuario: userId }, r.oid)) }; })() : null,
     salud: (r.det as { rubro?: string }).rubro === "salud" ? await (async () => {
       const z = r.det as { seguro?: { kind?: string; acepta?: boolean; nombre?: Bi }; precio?: Bi; para?: "yo" | "hijo" | "otro"; tele?: boolean; sinSeg?: number | null; sinid?: boolean; esc?: boolean };

@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { spawnSync } = require('child
 const R = ENT.RAIZ, I = 'apps/web/lib/inmuebles.ts', G = 'anuncioDeViviendaRevisado';
 const casos = [
   ['apps/web/lib/inmuebles-publico.ts', '${MAYORES_OK("pl")} and ', '', 'la ficha enseña lo que está por revisar', 'e2e'],
-  ['apps/web/lib/inventario-buscar.ts', '${MAYORES_OK("p")} and ', '', 'Buscar enseña lo que está por revisar', 'e2e'],
+  ['apps/web/lib/inventario-buscar.ts', ' and ${MAYORES_OK("p")}', '', 'Buscar enseña lo que está por revisar', 'e2e'],
   ['apps/web/lib/visitas-inm.ts', '${MAYORES_O_SUYA("pl", "i", "$3")} and ', '', 'se pide visita a lo que está por revisar', 'e2e'],
   [I, ' and ${MAYORES_OK("pl")}) as vis', ') as vis', 'el filtro «con visita» cuenta lo que está por revisar'],
   [I, ' && (p.seniorSt === "none" || p.seniorSt === "ok")', '', 'la tarjeta cuenta lo que está por revisar', 'e2e'],

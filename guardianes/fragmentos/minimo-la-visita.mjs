@@ -48,7 +48,9 @@ export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFil
     const s = sinComent(f);
     if (/\bcredit_cents\b/.test(s) && /\b(?:from|join|into|update) estimates\b/.test(s) && !LEEN.includes(f)) falla(G, f, 0, "la visita que se descuenta la lee solo la cuenta de la cita");
     if (RESTAN.test(f) && /[-−]\s*\(?\$?\{?(?:\w+[!?]?\.)+credit\b(?!_)/.test(s)) falla(G, f, 0, "nadie resta la visita por su cuenta: descuentoVisita o totalCita");
-    if (f !== E && /\bvisit_min\s*=/.test(s)) falla(G, f, 0, "la regla nueva la pone solo decidirEstimado");
+    // 24 dic · El silencio (lib/estimado-silencio.ts) contesta lo mismo que «No hacer arreglos»: la escribe una vez y con la misma regla.
+    const calla = f === "apps/web/lib/estimado-silencio.ts" && (s.match(/\bvisit_min\s*=/g) ?? []).length === 1 && s.includes("visit_min = $2 where id = $1::bigint and status = 'sent'`, [id, !siNoCita(o)]");
+    if (f !== E && !calla && /\bvisit_min\s*=/.test(s)) falla(G, f, 0, "la regla nueva la pone solo decidirEstimado");
   }
   // (3)
   if (!migs.some((f) => /add column if not exists visit_min boolean not null default false/.test(sql(f))) || migs.some((f) => /set visit_min|visit_min\s*=\s*true|visit_min set default true/.test(sql(f)))) falla(G, M, 0, "la marca nace en la regla de antes y ninguna migración la pone");

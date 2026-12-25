@@ -110,6 +110,12 @@
   outline: 2px solid var(--tl-brand) !important;
   outline-offset: 2px !important;
 }
+/* 24 dic · Los campos y el buscador del panel (Bloques: «$», texto y sufijo en una misma caja): el mismo anillo, pero alrededor de la caja entera. En el
+   input salía un marco dentro del otro. */
+[data-foco-marco]:has(> [data-foco="caja"]:focus-visible) {
+  outline: 2px solid var(--tl-brand) !important;
+  outline-offset: 2px !important;
+}
 
 /* 24 dic · Una pieza del panel que todavía no tiene nada que decir (el porqué de un campo, _aviso/avisoPanel.tsx) no deja su hueco entre los bloques. */
 [data-bloque="pieza"]:empty { display: none; }

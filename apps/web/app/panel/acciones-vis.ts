@@ -15,10 +15,10 @@ async function entrar(id: unknown) {
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   return a && ["NEG-INMUEBLE", "NEG-DEALER"].includes(a.negocio.category_id) ? a : null;
 }
-export async function visResponder(id: string, numero: string, paso: PasoVis, alt?: string): Promise<Res> {
+export async function visResponder(id: string, numero: string, paso: PasoVis, alt?: string, motivo?: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
   if (!["confirmar", "otra", "nopuede"].includes(paso)) return no("Ese paso no existe.", "That step does not exist.");
-  return r2(await responderVisita(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : String(alt)));
+  return r2(await responderVisita(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : String(alt), motivo == null ? undefined : String(motivo)));
 }
 export async function visProponer(id: string, numero: string, hora: string): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;

@@ -127,10 +127,10 @@ const LAT = 40.95613, LNG = -75.97987, CALLE = '200 N Wyoming St', REF = 'Frente
     const rha = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'e:fuga', clave: uuid(), cuando: 'now', nota: 'Gotea bajo el fregadero.' });
     ok(rha.ok === true && /^E-\d+$/.test(rha.numero), `una de Hogar abierta: ${rha.numero ?? JSON.stringify(rha)}`);
     const EHA = rha.numero;
-    // La grúa de gruas-el-primo (la única que atiende ponchaduras aquí) sin precio de salida: no recibe. Se restaura su precio en el acto.
-    const [GI, GP] = sql(`select id || '|' || price_cents from items where business_id = 'gruas-el-primo' and module = 'svc' and svc_kind = 'grua' and removed_at is null order by id limit 1`).split('|');
-    sql(`update items set price_cents = 0 where id = ${GI}`);
-    let r0; try { r0 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:ponch', clave: uuid(), cuando: 'now', lugar: { dir: DIR } }); } finally { sql(`update items set price_cents = ${GP} where id = ${GI}`); }
+    // Todas las grúas que atienden ponchaduras aquí (gruas-el-primo y, marcada desde la semilla 0075, demo-auto) sin precio de salida: nadie la recibe. Se restaura en el acto.
+    const GR = sql(`select id || '|' || price_cents from items where module = 'svc' and svc_kind = 'grua' and removed_at is null and svc_attrs->'sym' ? 'u:ponch' order by id`).split('\n').map((l) => l.split('|'));
+    sql(`update items set price_cents = 0 where id in (${GR.map((g) => g[0]).join(',')})`);
+    let r0; try { r0 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:ponch', clave: uuid(), cuando: 'now', lugar: { dir: DIR } }); } finally { sql(GR.map(([i, c]) => `update items set price_cents = ${c} where id = ${i};`).join(' ')); }
     ok(r0.ok === false && /Ningún negocio Pro 24\/7 llega/.test(JSON.stringify(r0)), 'una grúa sin precio de salida no recibe la urgencia');
     const r2 = await llamar(cl, '/emergencia', ...PEDIR, { ek: 'u:ponch', clave: uuid(), cuando: 'now', lugar: { dir: DIR } });
     ok(r2.ok === true && r2.numero !== E1 && r2.numero !== EHA, `con una de Hogar abierta, la de Auto sale aparte: ${r2.numero}`);

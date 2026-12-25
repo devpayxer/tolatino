@@ -1,5 +1,6 @@
 import "server-only";
 import { slugCat } from "./directorio";
+import { PRECIO_VALE } from "./fotos-privadas";
 import { db } from "./db";
 import type { Bi } from "./partes-vivas";
 
@@ -25,7 +26,7 @@ const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind
   and (o.kind not in ('table', 'trip') or coalesce(o.scheduled_at, now()) > now() - case o.kind when 'table' then interval '3 hours' else interval '24 hours' end)
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
-const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con')`;
+const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con') and ${PRECIO_VALE}`;
 
 /* La franja de la página de algo suyo: el nombre del negocio y si ya se lo había aceptado; null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
 export async function franjaSeFue(persona: string, numero: string): Promise<{ negocio: string; aceptado: boolean } | null> {
