@@ -123,6 +123,25 @@ if (id) {
         return fill.call(this, v, o);
       };
       LP.__tlFill = true;
+      // DIAGNÓSTICO 2: un clic que no llega en 6 s dice cuadro a cuadro qué hace el botón y qué pasa al insistir.
+      const click = LP.click;
+      LP.click = async function (o = {}) {
+        if (o.timeout || o.trial || o.force) return click.call(this, o);
+        try { return await click.call(this, { ...o, timeout: 8000 }); } catch (e) {
+          if (e.name !== 'TimeoutError') throw e;
+          const pg = this.page(), el = this;
+          console.log('  DIAG2 clic sin llegar: ' + e.message.replace(/\s+/g, ' ').slice(0, 1500));
+          const med = async (n) => console.log('  DIAG2 ' + n + ' ' + JSON.stringify(await Promise.race([el.evaluate(async (x) => { const R = [], M = {}; let nm = 0; const mo = new MutationObserver((l) => { nm += l.length; for (const m of l) { const k = m.type + ':' + (m.target.id || m.target.className || m.target.nodeName).toString().slice(0, 40) + ':' + (m.attributeName || ''); M[k] = (M[k] || 0) + 1; } }); mo.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+            const t0 = performance.now(); let c = 0; await new Promise((r) => { const k = () => { const b = x.getBoundingClientRect(); const s = [b.x, b.y, b.width, b.height].map((v) => Math.round(v * 100) / 100).join(','); if (R[R.length - 1] !== s) R.push(s); c++; performance.now() - t0 < 2000 ? requestAnimationFrame(k) : r(); }; requestAnimationFrame(k); setTimeout(r, 4000); }); mo.disconnect();
+            const b = x.getBoundingClientRect(), p = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return { cuadros: c, cajas: R.length, R: R.slice(0, 8), mutaciones: nm, M: Object.entries(M).slice(0, 8), conectado: x.isConnected, scroll: [scrollX, scrollY, innerWidth, innerHeight, document.documentElement.scrollHeight], encima: p ? (p === x || x.contains(p) ? 'el botón' : p.outerHTML.slice(0, 160)) : 'fuera de la vista', foco: document.hasFocus(), anim: document.getAnimations().map((z) => z.playState + ':' + (z.animationName || z.transitionProperty)).slice(0, 6) }; }), new Promise((r) => setTimeout(() => r('no contesta'), 8000))]).catch((x) => String(x.message).slice(0, 200))));
+          await med('caja');
+          const prueba = async (n, f) => { const t = Date.now(); const r = await f().then(() => 'sí', (x) => 'no: ' + x.message.replace(/\s+/g, ' ').slice(0, 300)); console.log('  DIAG2 ' + n + ' → ' + r + ' en ' + (Date.now() - t) + ' ms'); return r === 'sí'; };
+          await prueba('traer a la vista a mano', () => el.evaluate((x) => x.scrollIntoView({ block: 'center' })));
+          if (!await prueba('ensayo tras centrar', () => click.call(el, { trial: true, timeout: 5000 }))) { await pg.bringToFront(); if (!await prueba('ensayo tras traer la página al frente', () => click.call(el, { trial: true, timeout: 5000 }))) await prueba('ensayo tras captura', async () => { await pg.screenshot(); await click.call(el, { trial: true, timeout: 5000 }); }); }
+          await med('caja al final');
+          return click.call(this, { ...o, timeout: 12000 });
+        }
+      };
     }
     const shot = page.screenshot.bind(page);
     // WebKit espera las fuentes antes de la captura y, en una página cuyo «load» nunca sale (el polyfills «nomodule», ver arriba), se queda ahí
