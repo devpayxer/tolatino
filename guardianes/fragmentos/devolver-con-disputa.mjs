@@ -36,7 +36,7 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   // (3)
   if (!orden(fn("bol", "anotarDevolucion"), "for update`", "await quedaDe(", "if (q.disputa) throw", "if (q.banco > 0 && x.k.total > q.queda) throw", "insert into refunds")) mal("bol", "boletos: con el cobro tomado y antes de anotar");
   if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", '"charge_disputed", true)', "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
-  for (const [n, f, c] of [["cobros", "ejecutarDevolucionPago", "refunds.payment_id"], ["bol", "ejecutarDevolucion", "r.payment_id"]]) if (!fn(n, f).includes(`- \${DEVUELTO_AL_MANDAR("${c}")} < cobro_al_banco(${c})`)) mal(n, "antes de mandar, lo resuelto a mano no se cuenta dos veces");
+  for (const [n, f, c] of [["cobros", "ejecutarDevolucionPago", "refunds"], ["bol", "ejecutarDevolucion", "r"]]) if (!fn(n, f).includes(`- \${DEVUELTO_AL_MANDAR("${c}")} < cobro_al_banco(${c}.payment_id)`)) mal(n, "antes de mandar, lo resuelto a mano no se cuenta dos veces");
   // (4)
   const cx = fn("cobros", "devolverAlCancelar");
   if (!/if \(q\.disputa\) \{[\s\S]{0,220}?await deber\(\);\s*return \{ e: "disputada"/.test(cx) || !/if \(!f && r\.disputa\) \{ await deber\(\);/.test(cx)) mal("cobros", "cancelar con una disputa deja la deuda, que espera al banco");

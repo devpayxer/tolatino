@@ -1188,7 +1188,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   if (r.vieja) return { ok: false, msg: VIEJA, enCamino: true };
   if (r.sinsaber) return aRevision(r);
   // S-98 · Si el banco abrió (o cerró) una disputa entre anotarla y mandarla, no se manda. Queda fallida, como si Stripe hubiera dicho que no: libera el saldo y, si nadie mira, alerta al equipo.
-  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - ${DEVUELTO_AL_MANDAR("refunds.payment_id")} < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
+  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - ${DEVUELTO_AL_MANDAR("refunds")} < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
   if (d) {
     if (!(await fallarDevolucionPago(r, "charge_disputed", o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null, false, true))) return { ok: false, msg: enCamino(r.amt), enCamino: true }; // otro la mandó mientras tanto
     return { ok: false, msg: d.abierta ? EN_DISPUTA : DEL_BANCO, ...(d.abierta ? { disputa: true as const } : {}) };
