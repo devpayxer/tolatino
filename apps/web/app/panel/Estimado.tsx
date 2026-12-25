@@ -37,6 +37,7 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
     ...(d.base ? [{ k: x.rubro === "hogar" ? E2("VISITA O SERVICIO", "VISIT OR SERVICE") : E2("SERVICIO O DIAGNÓSTICO", "SERVICE OR DIAGNOSIS"), v: d.credito ? d.credito < (e.estimado?.credit ?? 0) ? `${money(d.base)} · ${E2(`se descuentan ${money(d.credito)}`, `${money(d.credito)} credited`)}` : `${money(d.base)} · ${E2("se descuenta", "credited")}` : money(d.base) }] : []),
     ...(d.rebaja ? [{ k: E2("REBAJA ACORDADA", "AGREED DISCOUNT"), v: `−${money(d.rebaja)}` }] : []),
     ...(d.dep || d.volvio ? [{ k: E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), v: `−${money(d.dep + d.volvio)}` }] : []),
+    ...(d.banco ? [{ k: E2("DEPÓSITO QUE DEVOLVIÓ EL BANCO", "DEPOSIT THE BANK RETURNED"), v: E2(`${money(d.banco)} · no se descuenta`, `${money(d.banco)} · not taken off`) }] : []),
     ...(d.mostrador && !rc ? [{ k: E2("YA TE PAGÓ EN PERSONA", "ALREADY PAID IN PERSON"), v: `${money(d.mostrador)}${d.mostradorComo ? ` · ${comoPagoL(es)[d.mostradorComo]}` : ""}` }] : []),
     ...(d.mostradorSobra ? [{ k: E2("DEVUÉLVESELO EN PERSONA", "GIVE BACK IN PERSON"), v: money(d.mostradorSobra) }] : []),
     ...(d.volvio ? [{ k: E2("VOLVIÓ A SU TARJETA", "WENT BACK TO THEIR CARD"), v: money(d.volvio) }] : []),

@@ -354,7 +354,7 @@ export function citaDetalle(c: Ctx): Sec {
       { k: E2("CLIENTE", "CLIENT"), v: x.para === "me" || !x.nombre ? x.who : `${x.nombre}${x.edad ? ` · ${x.edad}${E2(" años", " yrs")}` : ""} (${E2("la pidió", "booked by")} ${x.who})` },
       { k: E2("CUÁNDO", "WHEN"), v: cuando }, ...(x.con ? [{ k: E2("CON", "WITH"), v: x.con }] : []),
       ...(x.salud && !x.total && !x.gratis ? [] : [{ k: E2("TOTAL", "TOTAL"), v: totalL(c, x) }]), ...(cero && !cero.gratis && !x.est?.estimado && !x.est?.extras.length && !x.est?.siNo ? [{ k: E2("LA VISITA · ASÍ LO LEE EL CLIENTE", "THE VISIT · WHAT THE CLIENT READS"), v: cero.largo }] : []), // HGR-40 · DO-1 · en Salud sin número, «En la consulta» lo dice
-      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
+      ...(x.dep ? [{ k: E2("DEPÓSITO", "DEPOSIT"), v: `${money(x.dep)} · ${x.cuenta?.banco ? E2(`${money(x.cuenta.banco)} los devolvió el banco`, `the bank returned ${money(x.cuenta.banco)}`) : x.pago === "captured" ? E2("cobrado", "charged") : x.pago === "held" ? E2("retenido hasta que confirmes", "held until you confirm") : x.pago === "refunded" ? E2("devuelto", "refunded") : x.pago === "partially_refunded" ? `${money(x.devuelto)} ${E2("devueltos", "refunded")}` : x.pago === "released" ? E2("liberado", "released") : "—"}` }] : []),
       ...(x.tel ? [{ k: E2("TELÉFONO", "PHONE"), v: x.tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3") }] : x.telYa ? [{ k: E2("TELÉFONO", "PHONE"), v: E2("Ya no se ve: escríbele por Mensajes", "No longer shown: write through Messages") }] : []),
     ] },
     ...notaSilla(c, x),
@@ -537,7 +537,7 @@ export function citaDetalle(c: Ctx): Sec {
     out.push({ type: "acts", items: [{ l: E2("Terminada · cobrar", "Done · charge"), v: "primary", icon: "check", off: c.pending || mal, onClick: () => paso(c, who, "terminada", { pago: falta > 0 && como ? como : null, final: pide ? fin : null }) }] });
   }
   // Si algo del depósito ya volvió, se dice cuánto queda en la app (HGR-14).
-  const depPuesto = (d: number) => (d && porQue ? E2(` (del depósito quedan ${money(d)} en la app)`, ` (${money(d)} of the deposit remains in the app)`) : depPagado(c, x, d));
+  const depPuesto = (d: number) => (d && porQue ? E2(` (del depósito quedan ${money(d)} en la app)`, ` (${money(d)} of the deposit remains in the app)`) : !d && x.cuenta?.banco ? E2(" (el depósito lo devolvió el banco)", " (the bank returned the deposit)") : depPagado(c, x, d));
   if (x.st === "done") out.push(...corrigeFinal(c, x, n ?? x.who), ...pagoCerrada(c, x, n ?? x.who));
   if (x.st === "nos") out.push(...trasNoLlego(c, x));
   if (porQue && abierta && !puesto) out.push({ type: "note", tone: "info", icon: "card", t: porQue });
