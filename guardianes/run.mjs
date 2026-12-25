@@ -35267,6 +35267,10 @@ const guardianes = {
     }
     if (!/if \(r\.vieja\) \{[\s\S]*?return \(await resolverDevolucionTramo\(r\.id, \{ origen: "barrido" \}\)\)\.st;/.test(cuerpoFn(rd, "ejecutarDevolucionTramo"))) falla(G, RD, 0, "ejecutarDevolucionTramo: pasada la llave, alerta y consulta; nunca la misma llave");
     if (!/if \(r\.vieja\) \{[\s\S]*?return \(await resolverReversionRepartidor\(r\.id, \{ origen: "barrido" \}\)\)\.st === "done";/.test(cuerpoFn(rd, "ejecutarReversionRepartidor"))) falla(G, RD, 0, "ejecutarReversionRepartidor: pasada la llave, alerta y consulta; nunca la misma llave");
+    // 25 dic · La segunda consulta de un pago (el que se frenó después de intentarse): también fuera de transacción y una vez cada CADA_MIN.
+    const ps = cuerpoFn(rd, "preguntarSiSalio");
+    if (!/\n  if \(!\(await K\.tocaConsultar\("driver_payouts", id\)\)\) return;/.test(ps) || !/\n  const resultado = await K\.consultar\(\{ tabla: "driver_payouts"/.test(ps) || /\btx\(async/.test(ps))
+      falla(G, RD, 0, "preguntarSiSalio: la consulta va fuera de transacción y una vez cada CADA_MIN");
     const rt = cuerpoFn(rd, "retenerTramo");
     if (!/created_at <= now\(\) - make_interval\(hours => \$2::int\) as vieja from leg_charges where idem_key = \$1`, \[`tramo:\$\{x\.llave\}`, HORAS_LLAVE_TRAMO\]/.test(rt) || !/if \(ya\.estado === "pending" && ya\.vieja\) throw new Error\("vieja"\);/.test(rt)
         || !/const HORAS_LLAVE_TRAMO = \(await import\("\.\/cobros"\)\)\.HORAS_LLAVE_STRIPE;/.test(rt))
