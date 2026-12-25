@@ -60,6 +60,7 @@ const casos = [
   [L + 'otra-tarjeta.ts', 'as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total,', 'as vale, o.total_cents as total,', 'lo que se manda a cobrar en persona'],
   [L + 'repartidor.ts', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,', 'o.pay_mode as pay, o.total_cents as total,', 'el repartidor lee lo que se paga'],
   [L + 'cobro-dicho.ts', 'enc = antes && o.encargo;', 'enc = false;', 'el encargo que ya no se puede cobrar'],
+  [L + 'mi-cuenta.ts', 'else o.total_cents end - ${cargosQuitadosSql("o")} as total,', 'else o.total_cents end as total,', '«Mis pedidos» lee lo que se paga'],
   [L + 'pedidos.ts', 'marca: null, ultimos4: null }', 'marca: null }', 'no sale del servidor'],
   [L + 'pedidos.ts', 'tl: x.tl.filter((e) => !e.cobro), pago:', 'pago:', 'no sale del servidor'],
   ['apps/web/app/panel/[id]/[[...r]]/page.tsx', '!puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x', 'false ? sinLoDeCobros(x) : x', 'recorta lo del cobro según el permiso'],

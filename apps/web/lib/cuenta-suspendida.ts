@@ -5,6 +5,7 @@ import { cookieSegura } from "./cookie-segura";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { secretoAuth } from "./entorno";
+import { totalPagaSql } from "./reparto-comun";
 
 /* 24 dic (S-92) · Una cuenta suspendida (o baneada) entra SOLO a lo suyo que nadie le puede quitar: ver por qué y hasta cuándo, apelar, bajar sus datos, borrar su cuenta
    y mirar lo que tiene con dinero en curso. No es una sesión: yo() (lib/cuenta.ts) sigue diciendo que no hay nadie, así que todo lo demás está cerrado en el servidor sin
@@ -42,7 +43,7 @@ export async function dineroEnCurso(uid: string): Promise<EnCurso[]> {
   return (await qAcceso<EnCurso>({ usuario: uid },
     `select x.number as num, x.kind, x.negocio, to_char(x.scheduled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fecha, x.total_cents as total, x.curso, x.devuelve, x.parado, x.hecho,
             to_char(x.hecho_el at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "hechoEl"
-       from (select o.id, o.number, o.kind, b.name as negocio, o.scheduled_at, coalesce(o.total_cents, 0) as total_cents, r.*,
+       from (select o.id, o.number, o.kind, b.name as negocio, o.scheduled_at, coalesce(${totalPagaSql("o")}, 0) as total_cents, r.*,
                     o.status in ('pending', 'change_proposed', 'confirmed') and operacion_en_curso(o.id) and (coalesce(o.total_cents, 0) > 0 or exists (select 1 from payments p where p.operation_id = o.id)) as curso
                from operations o left join businesses b on b.id = o.business_id
                cross join lateral (select coalesce(sum(f.amount_cents) filter (where f.status = 'pending' and f.manual_at is null), 0)::int as devuelve,
