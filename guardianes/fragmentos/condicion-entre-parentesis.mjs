@@ -1,6 +1,7 @@
 // Guardián condicionEntreParentesis (Seguridad · S-140): un trozo de SQL con un «or» suelto (fuera de paréntesis y de case … end) no se pega a un «and» ni a un «not»:
 // se envuelve entero en paréntesis, él o el sitio donde se usa. Mira constantes, funciones cortas y con cuerpo, objetos, condicionales, lo escrito en el sitio y
 // join(" or "), en su archivo y donde se importan. Lo que entra como parámetro de una función no lo sigue.
+// Tampoco ve tres formas (se miran al leer el cambio): «… and a or b» escrito entero en un solo texto, los trozos unidos con +, y join(" and ") con un «or» suelto dentro.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesCondicionEntreParentesis.cjs. En vivo: pruebas/e2e/a1-callejon.cjs, sección 9.
 const G = "condicionEntreParentesis";
 export const NOMBRE = G;
