@@ -26,7 +26,7 @@ const casos = [
   [F, "and kind = 'instant' and fee_cents > 0 and fee_waived_at is null and", "and kind = 'instant' and fee_cents > 0 and false and", 'S-114 (22)', 'e2e'],
   [MJ, 'case when p.fee_waived_at is null then p.fee_cents else 0 end', 'p.fee_cents', 'S-114 (23)'],
   [MK, "if old.fee_waived_at is not null or old.status <> 'created'", "if old.status <> 'created'", 'S-114 (24)'],
-  [F, ' and driver_cargo_puede_volver(id) and driver_pago_freno', ' and driver_pago_freno', 'S-114 (30)'],
+  [F, ' and driver_cargo_puede_volver(id) and driver_pago_freno', ' and driver_pago_freno', 'S-114 (30)', 'e2e'],
   [MK, "h.user_id = new.user_id and h.released_at is null) then raise", "false) then raise", 'S-114 (31)'],
   [RD, 'await preguntarSiSalio(id).catch(() => undefined);', '', 'S-114 (32)', 'e2e'],
   [RD, 'v?.stripe && (await anotarTransferencia(id, v.stripe, det)))\n    await tx', 'v?.stripe && false)\n    await tx', 'S-114 (33)', 'e2e'],

@@ -127,6 +127,7 @@ const ok = (c, m, x) => { checks++; if (!c) fallas++; console.log(`  ${c ? '✓'
       const { u } = await con('Olga'), s0 = await saldo(u), x = await cobra(u, 'olga'); ok(x.ok && x.cargo > 0 && (await saldo(u)) === s0 - 500 - x.cargo && (await asientos(u)).n === 0, 'sin freno, su cargo se queda', x);
       await RD.pausarPagos(S, u, true, 'Datos por confirmar'); await RD.ejecutarPago(x.pago); ok((await asientos(u)).n === 0, 'recién intentado y Stripe no lo tiene: todavía no se sabe, el cargo espera');
       await pasaHora(x.pago); process.env.TOLATINO_SIM_CONSULTA = 'caida'; await RD.ejecutarPago(x.pago); delete process.env.TOLATINO_SIM_CONSULTA; ok((await asientos(u)).n === 0, 'Stripe no contesta: el cargo espera');
+      ok((await v1(`select updated_at <= now() - interval '1 hour' as v from driver_payouts where id = $1::bigint`, [x.pago])).v, 'y esperar no toca el pago: la hora desde el último intento sigue contando');
       await pasaHora(x.pago); await RD.ejecutarPago(x.pago); await RD.ejecutarPago(x.pago); const a = await asientos(u);
       ok(a.n === 1 && a.m === x.cargo && (await saldo(u)) === s0 - 500, 'una hora después Stripe dice que no lo tiene: el cargo vuelve a su saldo, una vez', { a, s: await saldo(u) });
       await RD.pausarPagos(S, u, false, 'Datos confirmados'); await RD.ejecutarPago(x.pago); ok((await pago(x.pago)).st === 'in_transit' && (await saldo(u)) === s0 - 500, 'y al reanudar sale, sin cargo');
