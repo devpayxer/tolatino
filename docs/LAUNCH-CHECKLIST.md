@@ -19,6 +19,8 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (pulido, 25 dic) La primera visita en un iPad acostado pinta un instante la versión de teléfono antes de pasar a la de computadora (`lib/ancho.ts` estima por el agente).
+- [ ] **→ 9b** · (25 dic) Lo escrito en un formulario del panel se pierde si la página se recarga por otra causa: decidir si se guarda en el navegador, porque puede llevar códigos de entrada y fotos.
 - [ ] **→ 9b** · (25 dic) `pedirAyudaCita`: al repetir la transacción por un cruce, `alEquipo` no se recalcula desde cero. Sin caso real conocido.
 - [ ] **→ 9b** · (25 dic) Colas › Ayuda · `decidirSop`, al cerrar el caso: si se agotan los reintentos por un cruce en la base, el equipo ve un error genérico. No se duplica dinero y el caso queda abierto; falta un mensaje que diga que lo del dinero ya quedó y que se vuelva a resolver.
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · (25 dic) Cambio de categoría de un salón que renta sillas: reproducir y cerrar con Belleza.
