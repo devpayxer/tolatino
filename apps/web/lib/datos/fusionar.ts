@@ -246,6 +246,9 @@ async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
   await c.query(`select id from reservation_waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
   await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
   await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
+  // 25 dic · Un plan o una renta que la persona está cambiando (reanudar, otra tarjeta): se espera y se mira como quedó.
+  await c.query(`select id from plan_subscriptions where user_id = $1::uuid and status <> 'cancelled' order by id for update`, [desde]);
+  await c.query(`select id from rentals where user_id = $1::uuid and status in ('held', 'out', 'back') order by id for update`, [desde]);
 }
 
 /* Pasa LO_VIVO, dentro de la fusión (con su marca puesta) y en su transacción. */
