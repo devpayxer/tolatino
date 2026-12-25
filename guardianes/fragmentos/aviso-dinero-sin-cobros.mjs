@@ -4,12 +4,15 @@
 //   (3) un monto escrito en cualquier variable de un aviso del negocio va dentro de soloCobros(), de paraTodos() o con su `sin`; solo {total} es de todos;
 //   (4) `sin` no trae montos, salvo lo que se cobra en el local; y paraTodos() es solo para los avisos de la lista;
 //   (5) el aviso de un encargo que no quedó en pie no lleva escrito por qué falló el pago (la última migración que toca cada plantilla).
+//   (6) los avisos que cuentan cómo va el cobro tienen su plantilla para quien no lleva Cobros (DE_EQUIPO y la migración que la escribe), con lo mismo que dice el panel, o no le llegan.
 // Al revés: pruebas/alreves/alrevesAvisoDineroSinCobros.cjs. De punta a punta: pruebas/e2e/aviso-dinero-sin-cobros.cjs.
 import ts from "typescript";
 export const NOMBRE = "avisoDineroSinCobros";
 const G = NOMBRE, L = "apps/web/lib/", D = L + "aviso-dinero.ts", A = L + "avisos.ts", MIG = "packages/db/migrations/";
 const LLAVES = ["dinero", "monto", "dep", "mat", "tarjeta", "precio", "dice"];
 const PARA_TODOS = new Set(["biz_cita_cliente_si", "biz_est_callo"]); // lo que se cobra en el local y lo que pasa si nadie contesta
+const EQUIPO = { biz_mesa_gar_disputa: 1, biz_mesa_gar_cobrada: 0, biz_mesa_gar_nopaso: 0, biz_hold_fallo: 1, biz_hold_fallo_suelta: 1, biz_cita_dep_no: 1, biz_sal_dep_no: 1 }; // 0: no le llega
+const COMO_VA = /banco|\bbank|reten|\bholds?\b|disput|de acuerdo|disagree|rechaz|declin|tarjeta|\bcard|dep[oó]sit|no se pudo|could not|\$|\{(monto|dep|mat|tarjeta|precio)\}/i;
 const DEL_NEGOCIO = /^(biz_|evp_biz|evt_pago|pro_)/, MONTO = /\b(money|usd|usdI|usdN|usdE|usdTxt|dinero|dineroAlNegocio|dineroNegocio|dineroAlCancelar\w*|soltadaO|colaAviso)\(|\$\$\{/, EN_EL_LOCAL = /queda: 0 }|se arregla en el local|settle it in person|En persona te paga/, SUELTO = /\bnegocio: (?:\(\w+: string, tpl: string, \w+\??: |string; vars: )Record</;
 export function avisoDineroSinCobros({ existsSync, falla, sinComent, archivos, readFileSync }) {
   for (const f of [D, A]) if (!existsSync(f)) return falla(G, f, 0, "no existe");
@@ -70,5 +73,14 @@ export function avisoDineroSinCobros({ existsSync, falla, sinComent, archivos, r
     for (const m of migs) { const t = readFileSync(m, "utf8").replace(/^--[^\n]*$/gm, ""); if (!t.includes(`'${k}'`)) continue;
       const n = new RegExp(`body = '(\\{[^']*\\})'\\s*where key = '${k}'`).exec(t)?.[1] ?? new RegExp(`\\('${k}', 'biz'[^\\n]*\\n?\\s*'(\\{"es":[^']*\\})'`).exec(t)?.[1]; if (n) { f = m; b = n; } }
     if (!b || /tarjeta|\bcard\b|\$|\{(?!num\}|dia\}|")/.test(b)) falla(G, f || MIG, 0, `la plantilla ${k} dice lo mismo a todo el equipo, sin la tarjeta ni variables nuevas`);
+  }
+  // (6)
+  const mapa = /export const DE_EQUIPO: Record<string, string \| null> = \{([^}]*)\}/.exec(d)?.[1] ?? "";
+  for (const [k, le] of Object.entries(EQUIPO)) if (!new RegExp(`\\b${k}: ${le ? `"${k}_eq"` : "null"},`).test(mapa)) falla(G, D, 0, `DE_EQUIPO dice qué lee de ${k} quien no lleva Cobros`);
+  if (!a.includes("const suya = tpl in DE_EQUIPO ? DE_EQUIPO[tpl] ?? \"\" : tpl;") || !a.includes("const laDe = (u: string, cobros: boolean) => (cobros || u === tambien ? tpl : suya);") || !a.includes("if (laDe(u.id, u.cobros) && (await avisar(u.id, laDe(u.id, u.cobros), ")) falla(G, A, 0, "avisarNegocio manda la plantilla del equipo a quien no lleva Cobros");
+  for (const k of mapa.match(/"biz_\w+"/g) ?? []) {
+    const c = k.slice(1, -1); let f = "", b = ""; // todo lo que la migración más nueva escribe en ella (título y texto)
+    for (const m of migs) { const L1 = readFileSync(m, "utf8").replace(/^--[^\n]*$/gm, "").split("\n").filter((x) => x.includes(`'${c}'`)).join(" "); const n = L1.match(/'\{"es":[^']*\}'/g); if (n) { f = m; b = n.join(" "); } }
+    if (!b || COMO_VA.test(b) || !/el pago no está confirmado\. Avísale a quien lleva los cobros\./.test(b) || !/the payment is not confirmed\. Tell whoever handles payments\./.test(b)) falla(G, f || MIG, 0, `la plantilla ${c} dice lo mismo que el panel: el pago no está confirmado y a quién avisarle, en los dos idiomas`);
   }
 }

@@ -67,7 +67,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   { const im = sinComent(`${L}inscripciones.ts`); if (!im.includes("mat: o.mat ? conSin(") || !im.includes('"biz_insc_cx", { dinero: conSin(')) falla(G, `${L}inscripciones.ts`, 0, "a quien no lleva Cobros no le llega el monto"); }
   // (6)
   const V = `${L}avisos.ts`, av = u(sinComent(V)), SQL = "packages/db/migrations/1378_cobro_dicho.sql", PERM = "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco";
-  if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
+  if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, laDe(u.id, u.cobros), u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
   // Cada `sin` escrito: sin montos, sin banco y sin tarjeta.
   let sines = 0;
   for (const f of [D, O, `${L}envios.ts`, `${L}noche-reservas.ts`, `${L}pedido-sin-cobro.ts`]) for (const x of u(sinComent(f)).matchAll(/\b(?:sin:|(?:NO_ENTREGUES|SIN_CONFIRMAR|AVISA_COBROS): Bi =) \{ es: (["`])(.*?)\1, en: (["`])(.*?)\3 \}/g)) { sines++; if (/usd\(|money\(|monto|\$\{m\}|\$\d|banco|bank|tarjeta|\bcard\b/i.test(x[2] + x[4])) falla(G, f, 0, PERM); }
