@@ -7,6 +7,7 @@ import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { alertarNoSeCobra, CAPTURA_TERMINAL, comision, soltarSuelta, type Retenida } from "./cobros";
 import { txConRetencion, type Guardia } from "./guardia-retencion";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { pasarela } from "./pagos/pasarela";
 import { bancoPide } from "./pagos/verificacion";
 import { soloLectura } from "./vista-equipo";
@@ -134,7 +135,7 @@ export async function estadoEstimado(c: Q, opId: string): Promise<EstadoEstimado
 
 async function dineroDe(c: Q, o: Op, r: { base: number; credit: number; minimo: boolean }, L: LineaEst[], espera = false): Promise<Pick<EstadoEstimado, "dinero" | "mas">> {
   const P = (await c.query<{ kind: string; seq: number; st: string; held: number | null; amount: number; refunded: number; l4: string | null; brand: string | null; vieja: boolean }>(
-    `select kind, seq, status as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
+    `select kind, seq, case when status = 'held' and coalesce(capture_target_cents, 0) = 0 and not (${NO_MUERTA}) then 'released' else status end as st, held_cents as held, amount_cents as amount, refunded_cents as refunded, card_last4 as l4, card_brand as brand,
             exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) as vieja
        from payments where operation_id = $1::bigint order by created_at, id`, [o.id])).rows;
   const ap = L.filter((l) => l.dec === "ok"), regulares = ap.filter((l) => !l.extra);
@@ -205,8 +206,11 @@ async function retenerFalta(c: PoolClient, o: Op, kind: "estimate" | "extra", se
   await ev(c, o.id, "payment_held", "system", null, { es: `Se retuvieron ${money(falta)} en la tarjeta`, en: `${money(falta)} held on the card` });
   return { ok: true, pi: r.pi };
 }
+/* 25 dic (dinero) · La que el banco ya soltó (su código lo anota el vigilante, cobro-dicho.ts) sigue 'held' en el libro mientras la cita está en pie, pero ya no es dinero retenido: no cuenta en la
+   cuenta, no se renueva y no se cobra al cerrar; ese monto se paga en persona. Prueba: pruebas/e2e/estimado-retencion-muerta.cjs. */
+const NO_MUERTA = `coalesce(payments.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}`;
 /* 26 nov (LAUNCH (i)) · Una retención vieja con su renovación cerrada (hold_renewals done/failed) ya no cuenta, aunque Stripe todavía no la haya soltado. */
-const vivoRetenido = async (c: Q, opId: string) => Number((await c.query<{ n: number }>(`select coalesce(sum(held_cents), 0)::int as n from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'
+const vivoRetenido = async (c: Q, opId: string) => Number((await c.query<{ n: number }>(`select coalesce(sum(held_cents), 0)::int as n from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and ${NO_MUERTA}
     and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed'))`, [opId])).rows[0]!.n);
 
 /* ── Validar las líneas que manda el negocio (el servidor decide; el cliente solo muestra) ── */
@@ -527,14 +531,14 @@ export async function anotarMostrador(negocio: string, numero: string, actorId: 
    confirmar la transacción, `cobrarLiquidacion` hace las llamadas a la pasarela (idempotentes; repararPagos reintenta). ── */
 export async function planLiquidar(c: PoolClient, opId: string, actor: "user" | "member" | "system", actorId: string | null): Promise<void> {
   const st = await estadoEstimado(c, opId), d = st.dinero;
-  const P = (await c.query<{ id: string; held: number }>(
-    `select id::text, held_cents as held from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'
+  const P = (await c.query<{ id: string; held: number; viva: boolean }>(
+    `select id::text, held_cents as held, ${NO_MUERTA} as viva from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'
         and not exists (select 1 from hold_renewals h where h.payment_id = payments.id and h.status in ('done', 'failed')) order by case kind when 'estimate' then 0 else 1 end, seq`, [opId])).rows;
   // Lo que se cobra a la tarjeta es lo que dijo la pantalla (d.cierre): lo de en persona no pasa a la tarjeta.
   let resto = d.cierre.tarjeta;
   // A domicilio no hay local: se paga al negocio, en persona.
   const enCasa = !!(await c.query(`select 1 from operations where id = $1::bigint and (details->>'rubro' = 'hogar' or details->>'dom' = 'true')`, [opId])).rowCount;
-  for (const p of P) { const t = Math.min(resto, p.held); resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
+  for (const p of P) { const t = p.viva ? Math.min(resto, p.held) : 0; resto -= t; await c.query(`update payments set capture_target_cents = $2, updated_at = now() where id = $1::bigint`, [p.id, t]); }
   await aplicarRebaja(c, opId); // 22 dic (S4) · lo acordado en la Ayuda queda aplicado aquí, una vez: d.final ya viene rebajado
   // La sobra la anotó la base al cerrar (0587), sin lo que ya devolvió el banco (devolverSobra); d.vuelve la trae junto con la parte de la rebaja, que ya tiene su línea.
   const sobra = Number((await c.query<{ n: number | null }>(`select greatest(0, o.surplus_cents - ${PERDIDO}) as n from operations o where o.id = $1::bigint`, [opId])).rows[0]?.n ?? 0);
@@ -578,7 +582,8 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
       const r = await pasarela.cobrar(p.pi, p.t, fee);
       if (!r.ok) { await qAcceso({ sistema: "estimados" }, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, r.codigo ?? "error", p.pi]);
         // S-130 · Lo que la pasarela ya no deja cobrar: el equipo lo sabe una vez y el barrido deja de reintentarlo (YA_NO_SE_COBRA).
-        if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(opId, p.id, p.t, r.codigo!);
+        if (CAPTURA_TERMINAL.has(r.codigo ?? "")) { await alertarNoSeCobra(opId, p.id, p.t, r.codigo!);
+          await (await import("./cobro-dicho")).avisarSinCobro(opId, { pid: p.id, pi: p.pi, monto: p.t }).catch((e) => console.error(`[estimados] cobro ${p.id}: el aviso no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`)); }
         continue; }
       // 25 nov · Ya capturado (reintento o respuesta perdida): se anota lo que Stripe capturó de verdad (r.cobrado), no lo pedido.
       const t = r.cobrado ?? p.t;
@@ -616,7 +621,7 @@ export async function renovarRetenciones(negocio: string): Promise<void> {
   const RR = await import("./renovar-retencion");
   const L = (await qAcceso<{ id: string }>({ sistema: "estimados" }, 
     `select p.id::text from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed'
+      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))
         and p.held_at < now() - make_interval(hours => ${RR.HORAS_RENOVAR})
         and not exists (select 1 from hold_renewals h join gateway_checks g on g.subject_kind = 'hold_renewals' and g.subject_id = h.id

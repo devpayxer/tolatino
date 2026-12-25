@@ -176,7 +176,7 @@ export async function vigilarRetenciones(): Promise<void> {
   B.fin();
 }
 /* Al enviar, el cobro contestó un «no» claro: el aviso a cada parte (la alerta ya la puso quien cobró). */
-export async function avisarSinCobro(opId: string): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion(o); }
+export async function avisarSinCobro(opId: string, de: Partial<Pick<Leido, "pid" | "pi" | "monto">> = {}): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion({ ...o, ...de }); }
 /* Lo que lee el negocio cuando quiere entregar o enviar algo que ya no se puede cobrar, y qué puede hacer. */
 export const NO_SALGA = (como: "apartado" | "recoge" | "envio" | "camino"): Bi => {
   const fin = { apartado: ["; si no la pone, suelta el apartado", "; if they do not add one, release the hold"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo", "; you can also charge them at the store or cancel it"],

@@ -56,6 +56,14 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (te < 0 || yc < te || pl < yc || !d.includes("payments.status in ('captured', 'partially_refunded', 'refunded')")) falla(G, O, 0, "si una parte ya se cobró en la app, no se cobra en la tienda");
   const cc = o.indexOf("and ${CON_CARGOS_SQL}`, [x.o.id])).rowCount) return no(", te), sv = o.indexOf("await vieja(p, x.o)", te);
   if (te < 0 || cc < te || sv < cc) falla(G, O, 0, "un pedido con cargos de la app no pasa a la tienda, y se dice antes de soltar la retención");
+  // (7) Lo que el banco ya soltó no es dinero retenido: ni en la cuenta de la cita, ni al cerrar, ni en el tope del depósito, ni se renueva solo.
+  const ES = `${L}estimados.ts`, es = sinComent(ES), MU = "lo que el banco ya soltó no cuenta como retenido, no se renueva y no se cobra al cerrar";
+  for (const x of ["coalesce(capture_target_cents, 0) = 0 and not (${NO_MUERTA}) then 'released'", "status = 'held' and ${NO_MUERTA}", "const t = p.viva ? Math.min(resto, p.held) : 0", "o.status = 'confirmed' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}"])
+    if (!es.includes(x)) falla(G, ES, 0, MU);
+  if (!es.includes(".avisarSinCobro(opId, { pid: p.id, pi: p.pi, monto: p.t })")) falla(G, ES, 0, "si el banco dice que no al cobrar, se les dice a los dos");
+  if (!sinComent(`${L}deposito-tope.ts`).includes("p.status = 'held' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}")) falla(G, `${L}deposito-tope.ts`, 0, MU);
+  if (!sinComent(`${L}cita-cuenta-db.ts`).includes("p.kind <> 'deposit' and p.status = 'held' and coalesce(p.failure_code, '') <> all($3::text[])")) falla(G, `${L}cita-cuenta-db.ts`, 0, MU);
+  { const im = sinComent(`${L}inscripciones.ts`); if (!im.includes("mat: o.mat ? conSin(") || !im.includes('"biz_insc_cx", { dinero: conSin(')) falla(G, `${L}inscripciones.ts`, 0, "a quien no lleva Cobros no le llega el monto"); }
   // (6)
   const V = `${L}avisos.ts`, av = u(sinComent(V)), SQL = "packages/db/migrations/1378_cobro_dicho.sql", PERM = "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco";
   if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);
