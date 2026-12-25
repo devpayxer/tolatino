@@ -45,8 +45,9 @@ const TEL = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
       const E2 = await X.pedir(rubro), D = await X.tomada(R.a, E2);
       ok(sql(`select (abs(extract(epoch from arrive_by - (scheduled_at + make_interval(mins => (details#>>'{emer,eta}')::int)))) < 5)::text from operations where number = '${D}'`) === 'true', 'guarda la hora prometida, con su fecha');
       X.prometida(D, 1); await X.barrido(); await X.barrido();
-      const DU = sql(`select count(*) from business_members where business_id = '${R.a}' and kind = 'owner' and status = 'active'`);
-      ok(X.avisos('biz_em_tarde', D) === +DU && X.avisos('em_llego', D) === 0, 'a la hora prometida: al negocio, una vez; a la persona, todavía no');
+      // 1381: lo de una urgencia ya tomada le llega al dueño y a quien la lleva, y a nadie más del equipo.
+      const DU = sql(`select count(distinct m.user_id) from business_members m join operations o on o.business_id = m.business_id where o.number = '${D}' and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or m.id = o.member_id)`);
+      ok(X.avisos('biz_em_tarde', D) === +DU && X.avisos('em_llego', D) === 0, 'a la hora prometida: al dueño y a quien va, una vez; a la persona, todavía no');
       X.prometida(D, 14); const pronto = await X.cita(D, 'nollego'); ok(pronto.ok === false && /Podrás buscar a otro desde/.test(TXT(pronto)) && X.st(E2) === 'taken', 'a los 14 minutos todavía no');
       X.prometida(D, 15); await X.barrido(); await X.barrido(); ok(X.avisosMios('em_llego', D) === 1, 'a los 15 se le pregunta, una sola vez aunque el barrido pase dos');
       const bo = await X.cita(D, 'nollego'); ok(bo.ok === true && X.st(E2) === 'sent' && !X.viva(E2).includes(R.a), '«Buscar a otro» cancela y la manda a los demás, sin él');
