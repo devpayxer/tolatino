@@ -72,10 +72,13 @@ const casos = [
   [L + 'boletos-deuda.ts', "|| case when ${DEL_BANCO} > 0 then '-parte' else '' end", '', 'con su llave'],
   [MG + '1366_boletos_resto_tras_el_banco.sql', ' and new.amount_cents <= f.amount_cents - refunds_banco_libre(new.payment_id)', '', 'nunca pasa de lo que el banco no dio'],
   [MG + '1366_boletos_resto_tras_el_banco.sql', '  usado := greatest(usado, tope - refunds_banco_libre(pid));\n', '', 'no da por pagado también'],
-  [MG + '1366_boletos_resto_tras_el_banco.sql', "raise exception 'por_fuera: el banco ya devolvió una parte; lo que falta vuelve solo';", 'null;', 'no se paga entera por fuera'],
+  [MG + '1366_boletos_resto_tras_el_banco.sql', "raise exception 'por_fuera: el banco ya devolvió una parte; solo se devuelve lo que falta';", 'null;', 'no se paga entera por fuera'],
   [L + 'boletos-deuda.ts', "exists (select 1 from refunds h where h.id = coalesce(r.lines_of, r.id) and h.initiated_by in ('event_cancelled', 'event_moved'))", "r.initiated_by in ('event_cancelled', 'event_moved')", 'decide la primera de su cadena'], // el fallo real
   [MG + '1366_boletos_resto_tras_el_banco.sql', "exists (select 1 from refunds h where h.id = coalesce(old.lines_of, old.id) and h.initiated_by in ('event_cancelled', 'event_moved'))", "old.initiated_by in ('event_cancelled', 'event_moved')", 'decide la primera de su cadena'], // el fallo real
   [MG + '1366_boletos_resto_tras_el_banco.sql', 'if cobro_tras_banco(pid) = 0 and not exists', 'if false and not exists', 'no retiene la liquidación para siempre'],
+  [L + 'boletos-devolucion-equipo.ts', '  : p.solo ? { es:', '  : p.cxf ? { es:', 'solo dice que sale solo si'], // el fallo real
+  [L + 'boletos-devolucion-equipo.ts', 'if (p.op === opId && p.disp && p.deOtro && !solo.has(p.id) && p.validos + p.usados === 0) p.disp = false;', '', 'solo dice que sale solo si'], // el fallo real
+  [MG + '1366_boletos_resto_tras_el_banco.sql', ' or cobro_sin_boletos(old.payment_id))', ')', 'por fuera tampoco se paga entera'], // el fallo real
   // (6) S-69
   [A + 'panel/[id]/[[...r]]/page.tsx', 'const cobra = puedeParte(acc.partes, "pay");', 'const cobra = true;', 'se piden solo con la parte'],
   [A + 'panel/[id]/[[...r]]/page.tsx', 'cobra ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null', '(await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)', 'se piden solo con la parte'],
