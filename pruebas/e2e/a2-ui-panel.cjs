@@ -199,8 +199,10 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     const CORTE = () => { const f = window.fetch; window.__corte = null; window.__cortadas = 0; window.fetch = function (u, o) {
       if (!window.__corte || !String(u?.url ?? u).includes('/api/panel/vivo')) return f.apply(this, arguments);
       window.__cortadas++;
-      return Promise.resolve(new Response('', { status: 500 })); }; };
-    for (const [corte, ms, que] of [['500', 8000, 'el servidor falla']]) {
+      if (window.__corte === '500') return Promise.resolve(new Response('', { status: 500 }));
+      if (window.__corte > 0) return new Promise((r) => setTimeout(r, window.__corte)).then(() => f.call(window, u, o)); // un teléfono lento: contesta, pero tarde
+      return new Promise((_r, no) => { o.signal.addEventListener('abort', () => no(o.signal.reason)); }); }; }; // 'cuelga': ni contesta ni falla
+    for (const [corte, ms, que] of [['500', 8000, 'el servidor falla'], ['cuelga', 16000, 'la red no contesta ni falla']]) {
       await cerrarPendientes(); await op('order');
       const tq = await contexto(false, TEL.DUE, [CORTE]), sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
       await sq.evaluate((c) => { window.__corte = c; window.dispatchEvent(new Event('online')); }, corte);
@@ -209,6 +211,17 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
       const otro = await op('order'); ok(await espera(() => seVe(sq, otro.num), 22000), 'y el respaldo trae el pedido nuevo');
       await sq.evaluate(() => { window.__corte = null; window.dispatchEvent(new Event('online')); });
       ok(await espera(() => enFranja(sq, /2 pedidos esperan tu respuesta/), 8000) && !(await enFranja(sq, /Sin conexión en vivo/)), 'al volver, deja de decirlo');
+      await sq.close();
+    }
+    // Un teléfono lento que sí va a contestar: a los 9 s no se dice nada; a los 15 s se dice mientras tanto y se quita solo, sin abrir otra conexión.
+    for (const [tarda, seDice] of [[9000, false], [15000, true]]) {
+      await cerrarPendientes(); await op('order');
+      const tq = await contexto(false, TEL.DUE, [CORTE]), sq = await pantalla(tq, `/panel/${N}/hoy`, 'lento'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
+      await sq.evaluate((c) => { window.__corte = c; window.dispatchEvent(new Event('online')); }, tarda);
+      const dijo = await espera(() => enFranja(sq, /Sin conexión en vivo/), tarda - 500);
+      ok(dijo === seDice, `contesta a los ${tarda / 1000} s: ${seDice ? 'lo dice mientras tanto' : 'no dice que se cayó'}`, await franja(sq).allInnerTexts());
+      await op('order');
+      ok(await espera(() => enFranja(sq, /2 pedidos esperan tu respuesta/), 12000) && !(await enFranja(sq, /Sin conexión en vivo/)) && await sq.evaluate(() => window.__cortadas) === 1, 'y al llegar sigue en vivo con esa misma conexión');
       await sq.close();
     }
 
