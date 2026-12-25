@@ -17,6 +17,7 @@ Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 
 - **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
 - **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
 - **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+- **Integración · la completa roja del 24 dic (51661679259).** 20 rojas. De la app o la base eran cuatro: la consulta que cambia la tarjeta de un patrocinio; el orden de Buscar en un negocio con especialidad con permiso; el mes de un plan ya cancelado, que se calculaba sin hacer falta; y las cifras de la visita mínima de la Analítica, que ahora salen de una vista con dos números (`citas_visita_aparte`, 0737). Nada cambia en lo que se ve. Siete guardianes quedaron más estrictos (miran cada sitio, no uno) y las demás eran pruebas atrasadas. `alrevesRls` corre en dos partes, con los mismos 275 casos. Lo revisó otro modelo.
 
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).
