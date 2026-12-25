@@ -9,7 +9,7 @@ set -euo pipefail
 AQUI="$(cd "$(dirname "$0")" && pwd)"
 DIR="${1:?carpeta de datos}"; shift
 COMPOSE=("$@")
-psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt "$@"; }
+psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U tolatino -d tolatino -qAt "$@"; }
 URL="${RETIROS_URL:-https://static.nhtsa.gov/odi/ffdd/rcl/FLAT_RCL.zip}"
 mkdir -p "$DIR"
 if [ "${FORZAR:-0}" != 1 ] && [ "$(psql -c "select count(*) from geo_loads where kind = 'retiros' and status = 'ok' and at > now() - interval '30 days'")" != 0 ]; then

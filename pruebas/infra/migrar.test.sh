@@ -139,6 +139,26 @@ conc 0055 "$(printf -- "-- create unique index concurrently if not exists otro_i
 M; ok "con salto de línea, tabulación, mayúsculas y un comentario con la frase: crea tc_n (no el del comentario), válido y anotado" "$?:$(ix tc_n):$(ix otro_ix):$(anotada 0055_c.sql)" "0:valido:no:1"
 conc 0056 "$(printf -- "/* create index concurrently if not exists tc_n on tc (x); */\ndrop index concurrently\n  if exists tc_n;")"
 M; ok "un drop con un comentario que dice create: lo quita (no espera que quede creado) y queda anotada" "$?:$(ix tc_n):$(anotada 0056_c.sql)" "0:no:1"
+# 24 dic · Seguridad · S-75 · Una migración que falla dice el código, la restricción, su archivo y la línea, sin la fila (ni lo que sale ni el motivo).
+echo "lo que deja escrito una migración que falla:"
+MARCA=zzmarca75
+Q "create table vecinos (tel text constraint vecinos_tel_uno unique, nota text constraint vecinos_nota_corta check (length(nota) < 12)); insert into vecinos values ('$MARCA', 'x')" >/dev/null
+falla_sql() { printf 'begin;\n%s\ncommit;\n' "$1" > "$T/db/migrations/0057_t.sql"; rm -f "$T/motivo"; MIGRAR_MOTIVO="$T/motivo" M; r=$?; }
+sin() { echo "$r:$(cat "$T/salida" "$T/motivo" | grep -c "$MARCA"):$(grep -cE 'DETAIL|CONTEXT|QUERY|LOCATION' "$T/salida")"; }
+falla_sql "insert into vecinos select tel, 'x' from vecinos;"
+ok "clave repetida: sin la fila" "$(sin)" "3:0:0"
+ok "… con su código, su restricción, su archivo y su línea, en la salida y en el motivo" "$(grep -cE '^psql:<stdin>:2: ERROR:  23505: .*"vecinos_tel_uno"$' "$T/salida"):$(grep -c '^CONSTRAINT NAME:  vecinos_tel_uno$' "$T/salida"):$(grep -cE '^0057_t.sql: falló \(.*<stdin>:2: ERROR:  23505: .*vecinos_tel_uno' "$T/motivo")" "1:1:1"
+falla_sql "update vecinos set nota = tel || chr(10) || 'larga de $MARCA';"
+ok "una restricción, con un salto de línea en la fila" "$(sin):$(grep -cE 'ERROR:  23514: .*"vecinos_nota_corta"$' "$T/salida")" "3:0:0:1"
+falla_sql "do \$\$ begin execute format('insert into vecinos values (%L)', (select tel from vecinos)); end \$\$;"
+ok "una consulta armada dentro de un do" "$(sin):$(grep -cE '^psql:<stdin>:[0-9]+: ERROR:  23505: ' "$T/salida")" "3:0:0:1"
+rm -f "$T/db/migrations/0057_t.sql"
+printf 'insert into vecinos select tel from vecinos;\n' > "$T/db/seeds/vec.sql"; r=0; M || r=$?; : > "$T/motivo"
+ok "una semilla que falla, igual" "$(sin):$(grep -cE '^psql:<stdin>:[0-9]+: ERROR:  23505: ' "$T/salida")" "3:0:0:1"
+rm -f "$T/db/seeds/vec.sql"
+Q "create function refrescar_busqueda() returns void language plpgsql as \$\$ begin insert into vecinos select tel from vecinos; end \$\$" >/dev/null
+r=0; M || r=$?; ok "y el refresco del final" "$([ "$r" != 0 ] && echo falla):$(grep -c "$MARCA" "$T/salida"):$(grep -c 'vecinos_tel_uno' "$T/salida")" "falla:0:1"
+Q "drop function refrescar_busqueda()" >/dev/null
 M --verificar; ok "--verificar con los concurrentes" "$?:$(grep -c 'verificado: 56 migraciones' "$T/salida")" "0:1"
 echo "$bien/$total casos"
 [ "$bien" = "$total" ]

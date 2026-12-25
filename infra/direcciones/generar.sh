@@ -32,7 +32,7 @@ AQUI="$(cd "$(dirname "$0")" && pwd)"
 if [ "${1:-}" = "--estado" ]; then UNO="$2"; shift 2; else UNO=""; fi
 DIR="${1:?carpeta de datos}"; shift
 COMPOSE=("$@")
-psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt "$@"; }
+psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U tolatino -d tolatino -qAt "$@"; }
 ANIO="${TIGER_ANIO:-2024}"
 BASE="${DIRECCIONES_ESPEJO:-https://www2.census.gov/geo/tiger}"
 GDAL="${GDAL_IMAGEN:-ghcr.io/osgeo/gdal:alpine-small-3.9.2}"

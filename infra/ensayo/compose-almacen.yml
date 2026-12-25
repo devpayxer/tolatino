@@ -17,7 +17,7 @@ services:
       - /bin/sh
       - -c
       - >-
-        printf 'server { listen 3443 ssl; ssl_certificate /tls/cert.pem; ssl_certificate_key /tls/key.pem; client_max_body_size 0;
+        printf 'server { listen 3443 ssl; access_log off; error_log /dev/stderr emerg; ssl_certificate /tls/cert.pem; ssl_certificate_key /tls/key.pem; client_max_body_size 0;
         location / { proxy_pass http://medios:3900; proxy_set_header Host $$host; proxy_request_buffering off; proxy_buffering off; } }'
         > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'
     volumes:
@@ -25,9 +25,16 @@ services:
     ports:
       - "${RED_YO:?falta la IP privada}:3443:3443"
 
+  # Seguridad · S-75 · Sin registro de peticiones, como todo nginx de infra/ (guardián registroSinDatos).
   sobres:
     image: nginx:1.27.3-alpine
     restart: unless-stopped
+    command:
+      - /bin/sh
+      - -c
+      - >-
+        printf 'server { listen 80; access_log off; error_log /dev/stderr emerg; root /usr/share/nginx/html; }'
+        > /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'
     volumes:
       - /var/lib/tolatino/sobres-servidos:/usr/share/nginx/html:ro
     ports:

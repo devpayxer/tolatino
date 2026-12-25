@@ -269,7 +269,7 @@ fi
 #     legales (9e: docs/legal/ → legal_pages; un archivo que cambió es una versión NUEVA en borrador, publicar es del Super Admin) y las cadenas de la
 #     interfaz (9f: apps/web/lib/cms-cadenas.json → cms_strings; lo editado en el Super Admin se respeta). Cada uno con el node de la imagen base, sin
 #     red, imprime SQL que psql aplica en una transacción; lo mismo otra vez no cambia nada. Si uno falla, la app sigue con lo de antes.
-PSQL=("${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt)
+PSQL=("${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U tolatino -d tolatino -qAt)
 indexar_docs "$REPO" "${PSQL[@]}"
 # 3c-vivo) 16 dic · El contenido de muestra al día (infra/pruebas/vivo.sql): la semilla se carga cuando su archivo cambia, con las fechas de ese día,
 #     y semanas después Comunidad, «Hoy en el barrio» y «Esta semana» salían vacíos o viejos. Mueve hacia adelante SOLO las filas de muestra (con su

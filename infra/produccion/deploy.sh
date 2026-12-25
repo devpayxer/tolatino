@@ -9,6 +9,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 REPO=$(pwd)
+# Uno a la vez: el mismo candado de tolatino-sync. Llamado por él, el descriptor 9 ya viene con el candado puesto y volver a pedirlo pasa; corrido a mano,
+# se abre aquí: si hay otro en marcha no entra (y el temporizador, mientras dure este, tampoco).
+CANDADO=/var/lock/tolatino-sync.lock
+[ /proc/$$/fd/9 -ef "$CANDADO" ] || exec 9>"$CANDADO"
+flock -n 9 || { echo "PARADO: hay otro despliegue en marcha en esta máquina (candado $CANDADO); espera a que termine" >&2; exit 1; }
+# fin del candado
 # shellcheck source=/dev/null
 . /etc/tolatino/rol.conf
 case "${TOLATINO_ENTORNO:-}" in produccion|ensayo) ;; *) echo "entorno desconocido: ${TOLATINO_ENTORNO:-}" >&2; exit 2 ;; esac
@@ -24,6 +30,8 @@ case "${TOLATINO_ENTORNO:-}" in produccion|ensayo) ;; *) echo "entorno desconoci
 . "$REPO/infra/comun/sobres-privados.sh"
 # shellcheck source=../comun/recuperacion.sh
 . "$REPO/infra/comun/recuperacion.sh"
+# shellcheck source=nginx-sitio.sh
+. "$REPO/infra/produccion/nginx-sitio.sh"
 # shellcheck source=../comun/azulverde.sh
 . "$REPO/infra/comun/azulverde.sh"
 # shellcheck source=../comun/respaldos/pgbackrest.sh
@@ -54,10 +62,9 @@ env_poner "$ENV_FILE" TOLATINO_COMMIT "$CORTO"
 
 # 0) En la máquina de la app, /estado/ se ve desde el primer minuto (antes de que exista el sitio completo): ahí se publica la llave age, también la
 #    provisional de una máquina que se está reconstruyendo.
-if [ "$ROL" = app ] && command -v nginx >/dev/null && [ ! -e /etc/nginx/sites-enabled/tolatino ]; then
-  printf 'server {\n    listen 80 default_server;\n    location /estado/ { alias /var/www/estado/; add_header Cache-Control "no-store"; }\n    location / { return 503; }\n}\n' > /etc/nginx/sites-available/tolatino-estado
-  ln -sf /etc/nginx/sites-available/tolatino-estado /etc/nginx/sites-enabled/tolatino-estado; rm -f /etc/nginx/sites-enabled/default
-  nginx -t -q && systemctl reload nginx || true
+#    Si no arranca se para aquí: sin él nadie ve /estado/, y el sitio completo tampoco arrancaría.
+if [ "$ROL" = app ] && command -v nginx >/dev/null && [ ! -e "$NGINX_ENLACE" ]; then
+  nginx_provisional || { log "PARADO: $NGINX_MOTIVO"; echo "$NGINX_MOTIVO" > /var/lib/tolatino/last-motivo; exit 1; }
 fi
 
 # 1) El sobre sellado: la llave age de esta máquina (publicada en /estado/llave.txt) y, si se está reconstruyendo, sus llaves de siempre ANTES de que
@@ -67,7 +74,14 @@ FP_AGE=$(sellado_preparar /var/www/estado/llave.txt || true)
 # provisional, que se quita en cuanto vuelve a tener sus llaves.
 if [ "${TOLATINO_RECONSTRUIR:-0}" = 1 ] && [ "$ROL" != app ] && [ ! -f /var/lib/tolatino/recuperada ]; then
   mkdir -p /var/lib/tolatino/sobres-servidos/estado; cp /var/www/estado/llave.txt /var/lib/tolatino/sobres-servidos/estado/ 2>/dev/null || true
-  docker run -d --rm --name tolatino-estado-provisional -p "$RED_YO:8099:80" -v /var/lib/tolatino/sobres-servidos:/usr/share/nginx/html:ro nginx:1.27.3-alpine >/dev/null 2>&1 || true
+  printf 'server {\n    listen 80;\n    access_log off;\n    error_log /dev/stderr emerg;\n    root /usr/share/nginx/html;\n}\n' > /var/lib/tolatino/estado-provisional.conf
+  if [ -z "$(docker ps -q -f name=^tolatino-estado-provisional$)" ]; then
+    docker rm -f tolatino-estado-provisional >/dev/null 2>&1 || true
+    docker run -d --name tolatino-estado-provisional -p "$RED_YO:8099:80" -v /var/lib/tolatino/estado-provisional.conf:/etc/nginx/conf.d/default.conf:ro \
+      -v /var/lib/tolatino/sobres-servidos:/usr/share/nginx/html:ro nginx:1.27.3-alpine >/dev/null || true
+    sleep 2
+    [ -n "$(docker ps -q -f name=^tolatino-estado-provisional$)" ] || log "el nginx provisional no arrancó: la app no puede mostrar /estado/$ROL/ · $(docker logs --tail 3 tolatino-estado-provisional 2>&1 | tr '\n' ' ')"
+  fi
 fi
 if ! recuperar_si_hace_falta "$REPO" "$ENV_FILE"; then exit 1; fi
 docker rm -f tolatino-estado-provisional >/dev/null 2>&1 || true
@@ -77,7 +91,7 @@ disco_liberar
 
 # psql contra la base: en la base, por el socket del contenedor; en las demás, por la red privada.
 DB_CONT=tolatino-base-db-1
-psql_local() { docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt "$@"; }
+psql_local() { docker exec -i "$DB_CONT" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt "$@"; }
 envval() { grep -m1 "^$1=" "$ENV_FILE" | cut -d= -f2- | sed -e "s/^'//" -e "s/'$//"; }
 
 # Los temporizadores de systemd (respaldos, sobres, restauración, mantenimiento): una unidad por tarea, idempotente.
@@ -182,34 +196,26 @@ paso_app() {
   local IMG="tolatino/web:$CORTO"
   docker image inspect "$IMG" >/dev/null 2>&1 || docker build -q -f "$REPO/infra/pruebas/Dockerfile" --build-arg "TOLATINO_COMMIT=$CORTO" -t "$IMG" "$REPO" >/dev/null
 
-  # nginx: el sitio con su dominio, la IP real desde Cloudflare, el certificado de origen y la página de mantenimiento.
+  # La base, por la red privada (la usan el registro de abajo, las migraciones y el azul/verde).
+  export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD)
+  export DB_HOST="$RED_BASE"
+  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
+
+  # nginx: el sitio con su dominio, la IP real desde Cloudflare, el certificado de origen y la página de mantenimiento (nginx-sitio.sh). Si no queda, el
+  # despliegue PARA aquí, antes de los fijos, de migrar y de cambiar de color: sigue sirviendo la versión anterior con la última configuración buena. Se
+  # entera el equipo por lo de siempre: /estado/ (FALLO y su motivo), deploy_releases y el incidente. tolatino-sync lo reintenta a los 15 min.
   mkdir -p /var/www/mantenimiento /var/lib/tolatino/mantenimiento
   install -m 0644 "$REPO/infra/comun/mantenimiento/index.html" /var/www/mantenimiento/index.html
-  if [ "${DETRAS_DE_CLOUDFLARE:-0}" = 1 ]; then
-    { curl -fsS -m 10 https://www.cloudflare.com/ips-v4; echo; curl -fsS -m 10 https://www.cloudflare.com/ips-v6; } 2>/dev/null | grep -E '^[0-9a-f:.]+/[0-9]+$' > /tmp/cf.txt \
-      || cp "$REPO/infra/comun/cloudflare-rangos.txt" /tmp/cf.txt
-    [ -s /tmp/cf.txt ] || cp "$REPO/infra/comun/cloudflare-rangos.txt" /tmp/cf.txt
-    { grep -E '^[0-9a-f:.]+/[0-9]+$' /tmp/cf.txt | sed 's/^/set_real_ip_from /; s/$/;/'; echo "real_ip_header CF-Connecting-IP;"; } > /etc/nginx/tolatino-cloudflare.conf
-  else : > /etc/nginx/tolatino-cloudflare.conf; fi
-  # El certificado de origen: la llave nace aquí (nunca sale) y la solicitud se publica en /estado/csr.txt; el certificado llega sellado (ORIGEN_CERT).
-  if [ ! -s /etc/tolatino/origen.key ] && [ -n "$TOLATINO_DOMINIO" ]; then
-    ( umask 077; openssl req -new -newkey rsa:2048 -nodes -keyout /etc/tolatino/origen.key -subj "/CN=$TOLATINO_DOMINIO" -out /var/www/estado/csr.txt 2>/dev/null ) || true
-    chmod 644 /var/www/estado/csr.txt 2>/dev/null || true
+  if ! nginx_sitio; then
+    log "PARADO: $NGINX_MOTIVO"; echo "$NGINX_MOTIVO" > /var/lib/tolatino/last-motivo
+    registrar_despliegue "$TOLATINO_ENTORNO" "$CORTO" "$(cat "$AV_ESTADO/commit" 2>/dev/null || true)" "" "" "$(date -u +%FT%TZ)" "" fallo "$NGINX_MOTIVO" "" "" "${TOLATINO_OK_REF:-}" >/dev/null
+    abrir_incidente "$TOLATINO_ENTORNO" alta despliegue-malo "$CORTO: $NGINX_MOTIVO" "el despliegue paró antes de migrar y de cambiar de versión" despliegue
+    return 1
   fi
-  if [ -n "$(envval ORIGEN_CERT)" ]; then
-    envval ORIGEN_CERT | base64 -d > /etc/tolatino/origen.crt 2>/dev/null || true
-    printf 'listen 443 ssl http2;\nlisten [::]:443 ssl http2;\nssl_certificate /etc/tolatino/origen.crt;\nssl_certificate_key /etc/tolatino/origen.key;\nssl_protocols TLSv1.2 TLSv1.3;\n' > /etc/nginx/tolatino-ssl.conf
-    PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
-    anotar_llave "$TOLATINO_ENTORNO" cloudflare_origen app "$(openssl x509 -in /etc/tolatino/origen.crt -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 | tr -d ':' | tr 'A-F' 'a-f' | cut -c1-32)" \
-      "$(date -d "$(openssl x509 -in /etc/tolatino/origen.crt -noout -enddate 2>/dev/null | cut -d= -f2)" +%F 2>/dev/null)"
-  else : > /etc/nginx/tolatino-ssl.conf; fi
-  [ -f "$AV_UPSTREAM" ] || printf 'upstream tolatino_app {\n    server 127.0.0.1:3001;\n    keepalive 16;\n}\n' > "$AV_UPSTREAM"
-  sed -e "s|__DOMINIO__|${TOLATINO_DOMINIO:-_}|" -e "s|__RED_APP__|$RED_APP|g" -e "s|__RED_BASE__|$RED_BASE|g" -e "s|__RED_RED__|$RED_RED|g" \
-      -e "s|__RED_REPLICA__|$RED_REPLICA|g" -e "s|__RED_ALMACEN__|${RED_ALMACEN:-127.0.0.1}|g" \
-    "$REPO/infra/produccion/nginx-produccion.conf" > /etc/nginx/sites-available/tolatino
-  ln -sf /etc/nginx/sites-available/tolatino /etc/nginx/sites-enabled/tolatino
-  rm -f /etc/nginx/sites-enabled/default /etc/nginx/sites-enabled/tolatino-estado
-  nginx -t && systemctl reload nginx
+  if [ -s "$NGINX_BUENA/origen.crt" ]; then
+    anotar_llave "$TOLATINO_ENTORNO" cloudflare_origen app "$(openssl x509 -in "$NGINX_BUENA/origen.crt" -noout -fingerprint -sha256 2>/dev/null | cut -d= -f2 | tr -d ':' | tr 'A-F' 'a-f' | cut -c1-32)" \
+      "$(date -d "$(openssl x509 -in "$NGINX_BUENA/origen.crt" -noout -enddate 2>/dev/null | cut -d= -f2)" +%F 2>/dev/null)"
+  fi
 
   # Lo fijo (barrido, push, moderación, node_exporter); el traductor y el mapa aparte, como en el sandbox (nunca frenan el despliegue).
   "${F[@]}" up -d --build barrido push moderacion-img node-exporter || log "fijos: algo no arrancó (ver /estado/diag.txt)"
@@ -227,8 +233,6 @@ paso_app() {
   # El azul/verde: migraciones (por la red privada; terminan antes de arrancar el color nuevo) → color nuevo → puerta de salud → nginx → 10 minutos
   # de vigilancia → ok o vuelta atrás sola (la base queda migrada: por eso cada migración es compatible con la versión anterior, migracionReversible).
   # Lo de arriba (imagen, nginx del sitio, los fijos) no toca la base ni la app que sirve: barrido y push solo llaman a /api/interno por nginx.
-  export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD)
-  export DB_HOST="$RED_BASE"
   # 9m · Direcciones de TODO EE. UU. (decisión AC: los 50 estados + DC + PR, por estado, 4 a la vez, reanudable; la carpeta en el volumen aparte) y los
   # retiros de NHTSA, aparte y sin esperar: nunca frenan el despliegue. La base es la de la otra máquina (psql-remoto); la clave viaja por el entorno.
   if ! systemctl is-active --quiet tolatino-direcciones; then
@@ -238,7 +242,6 @@ paso_app() {
   if ! systemctl is-active --quiet tolatino-retiros; then
     systemd-run --unit tolatino-retiros --collect --setenv=PGPASSWORD --setenv=DB_HOST bash "$REPO/infra/retiros/generar.sh" /var/lib/tolatino/retiros bash "$REPO/infra/comun/psql-remoto.sh" || true
   fi
-  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
   av_compose() { local c="$1"; shift; TOLATINO_COLOR="$c" TOLATINO_PUERTO="$(puerto_de "$c")" TOLATINO_IMAGEN="$IMG" \
     docker compose -p "tolatino-$c" --env-file "$ENV_FILE" -f "$REPO/infra/produccion/compose-app.yml" "$@"; }
   # 26 nov · El paso de la base del azul/verde: migrar y, SOLO si las migraciones entraron, lo que sale del repo (ayuda, legal, cadenas), como en el
@@ -306,7 +309,7 @@ PY
   temporizador restauracion-prueba "Sun *-*-* 05:20:00" "bash $REPO/infra/comun/respaldos/restaurar-prueba.sh"
   temporizador respaldo-sobre "*-*-* 04:50:00" "bash $REPO/infra/comun/respaldos/respaldar.sh sobre"
   export PGPASSWORD; PGPASSWORD=$(envval POSTGRES_PASSWORD); export DB_HOST="$RED_BASE"
-  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+  PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
   anotar_llave "$TOLATINO_ENTORNO" age_servidor replica "${FP_AGE:-}"
   diag "réplica después"
 }

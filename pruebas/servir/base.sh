@@ -31,8 +31,11 @@ if existe "$DB_CONT"; then
 else
   bash "$RAIZ/pruebas/servir/imagen.sh" "$IMG_BASE" "$HUELLA_BASE"
   CLAVE=$(openssl rand -hex 24)
+  # Seguridad · S-75 · El registro de Postgres, como el del sandbox y producción (guardián registroSinDatos).
   docker run -d --pull never --name "$DB_CONT" -e POSTGRES_DB=tolatino -e POSTGRES_USER=tolatino -e POSTGRES_PASSWORD="$CLAVE" -e TZ=America/New_York \
-    -p "127.0.0.1:$PUERTO:5432" -v "${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" >/dev/null
+    -p "127.0.0.1:$PUERTO:5432" -v "${DB_CONT}-data:/var/lib/postgresql/data" "$IMG_BASE" postgres \
+    -c log_error_verbosity=terse -c log_min_error_statement=panic -c log_statement=none -c log_min_duration_statement=-1 -c log_min_duration_sample=-1 \
+    -c log_transaction_sample_rate=0 -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c 'log_line_prefix=%m [%p] %u@%d %e ' >/dev/null
   sed -i '/^DATABASE_URL=/d' "$SEC"; echo "DATABASE_URL=postgres://tolatino:$CLAVE@127.0.0.1:$PUERTO/tolatino" >> "$SEC"
   echo "[base] $DB_CONT creada (DATABASE_URL en $SEC)"
 fi

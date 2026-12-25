@@ -21,7 +21,7 @@ set +a
 # shellcheck source=../lib.sh
 . "$REPO/infra/comun/lib.sh"
 PGPASSWORD=${POSTGRES_PASSWORD:-}; export PGPASSWORD
-PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt)
+PSQL=(bash "$REPO/infra/comun/psql-remoto.sh" exec -T db psql -h x -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt)
 # Seguridad · S-47 · --conservado: baja de legal/ del respaldo la copia que toca hoy (una al día, por turno), la abre con la llave de los datos y la compara con
 # su huella. Corre en la máquina de la app (respaldar.sh sobre, cada día): la réplica no tiene esa llave. No deja ningún archivo.
 if [ "${1:-}" = --conservado ]; then
@@ -69,8 +69,11 @@ if ! docker run --rm -u postgres -v "$C":/var/lib/postgresql/data -v "$CONF":/et
 fi
 # Arranca la base restaurada sin escuchar por TCP (solo su socket; la red es para que restore_command baje el WAL del almacén) y sin archivar
 # (no ensucia el almacén de la base de verdad).
+# Su registro, como el de la base (compose-base.yml): sin la fila ni la consulta.
 docker run -d --name "$C" -u postgres -v "$C":/var/lib/postgresql/data -v "$CONF":/etc/pgbackrest/pgbackrest.conf:ro tolatino/base:produccion \
-  postgres -c archive_mode=off -c listen_addresses= -c hba_file=/var/lib/postgresql/data/pg_hba.conf >/dev/null
+  postgres -c archive_mode=off -c listen_addresses= -c hba_file=/var/lib/postgresql/data/pg_hba.conf \
+  -c log_error_verbosity=terse -c log_min_error_statement=panic -c log_statement=none -c log_min_duration_statement=-1 -c log_min_duration_sample=-1 \
+  -c log_transaction_sample_rate=0 -c log_parameter_max_length=0 -c log_parameter_max_length_on_error=0 -c 'log_line_prefix=%m [%p] %u@%d %e ' >/dev/null
 listo=0
 for _ in $(seq 1 360); do
   docker exec "$C" pg_isready -U tolatino -d tolatino >/dev/null 2>&1 && docker exec "$C" psql -U tolatino -d tolatino -qAtc "select not pg_is_in_recovery()" 2>/dev/null | grep -q t && { listo=1; break; }
@@ -87,7 +90,7 @@ if ! TL_CONT="$C" bash "$REPO/packages/db/migrar.sh" --verificar bash "$CONF.psq
   rm -f "$CONF.psql"; anotar fallo "" "migrar.sh --verificar: $(tail -c 200 /tmp/tl-verificar.log | tr '\n' ' ')"; exit 1
 fi
 rm -f "$CONF.psql"
-checks=$(docker exec -i "$C" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt < "$REPO/infra/comun/respaldos/consultas-control.sql" 2>/tmp/tl-control.log)
+checks=$(docker exec -i "$C" psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -v VERBOSITY=terse -qAt < "$REPO/infra/comun/respaldos/consultas-control.sql" 2>/tmp/tl-control.log)
 if [ -z "$checks" ] || ! printf '%s' "$checks" | python3 -c 'import json,sys; d=json.load(sys.stdin); sys.exit(0 if d["migraciones"] > 0 and d["ciudades"] > 0 else 1)' 2>/dev/null; then
   anotar fallo "" "las consultas de control no cuadran: $(tail -c 200 /tmp/tl-control.log | tr '\n' ' ')"; exit 1
 fi

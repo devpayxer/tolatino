@@ -7,7 +7,7 @@
 # de infra/comun/lib.sh): nunca hace falta escapar nada. Va por la entrada de psql, nunca en la línea de órdenes; no se imprime. Idempotente.
 set -euo pipefail
 COMPOSE=("$@")
-psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -U tolatino -d tolatino -qAt "$@"; }
+psql() { "${COMPOSE[@]}" exec -T db psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -v VERBOSITY=terse -U tolatino -d tolatino -qAt "$@"; }
 hex() { [[ "$1" =~ ^[0-9a-f]{32,128}$ ]]; }
 [ -n "${DB_APP_PASSWORD:-}" ] || { echo "[roles] ✗ falta DB_APP_PASSWORD (la clave del rol de la app): la app nueva no entraría; se detiene aquí" >&2; exit 1; }
 hex "$DB_APP_PASSWORD" || { echo "[roles] ✗ DB_APP_PASSWORD no es hex de 32 a 128 caracteres" >&2; exit 1; }
