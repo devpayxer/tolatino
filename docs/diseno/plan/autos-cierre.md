@@ -1,6 +1,6 @@
 # Autos: cierre
 
-> **Cerrada el 25 dic (KV) sobre 4c290b3e8.** Quedan, fuera de la lista: ver servidos los arreglos de la 10 (1bb008a47, addfbdd98 y be6ea5e7a), repasar «Llamar» en Safari al servirse la 9 y, antes de abrir, repetir el recorrido con Stripe de verdad. Lo nuevo va a `docs/LAUNCH-CHECKLIST.md`, salvo un fallo de verdad.
+> **Cerrada el 25 dic (KV) sobre 4c290b3e8.** Quedan, fuera de la lista: ver servidos los arreglos de la 10 (1bb008a47, addfbdd98, be6ea5e7a y 4bc5e2fba), repasar «Llamar» en Safari al servirse la 9 y, antes de abrir, repetir el recorrido con Stripe de verdad. Lo nuevo va a `docs/LAUNCH-CHECKLIST.md`, salvo un fallo de verdad.
 
 Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88), los 39 que se notan (AUT-4 a 19, 35 a 38, 44, 45, 51 a 53, 63, 64, 71, 72, 74 a 79 y 83 a 86) y AUT-90. Son 54 puntos: **54 hechos** (AUT-19, el último, en A2). Revisado contra el código en 2ab4f91b5. «Hecho» quiere decir que el código ya no tiene el fallo; no se corrió ninguna prueba para esta tabla. Subida: servida = en main (598ddd5fa); citas + Belleza = c59521840, sin servir; A1 = 2ab4f91b5, sin servir; A2 = la siguiente.
 
