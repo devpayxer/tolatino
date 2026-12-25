@@ -72,7 +72,7 @@ export const sigueT = (k: Sigue["k"], es: unknown): { t: string; s: string } => 
   h24: { t: E2("Atiende las 24 horas", "Be open 24 hours"), s: E2("Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours.") },
   pro: { t: E2("Sigue con Pro", "Stay on Pro"), s: E2("Las urgencias llegan a los talleres Pro.", "Emergencies go to Pro shops.") },
   punto: { t: E2("Pon tu punto en el mapa", "Put your point on the map"), s: E2("Con él calculamos quién está más cerca del carro varado.", "We use it to find who is closest to the stranded car.") },
-  grua: { t: E2("Ponle precio a tu servicio de grúa", "Set the price of your tow service"), s: E2("Sin precio de salida no se manda ninguna urgencia.", "Without a call-out price no emergency is sent.") },
+  grua: { t: E2("Prepara tu servicio de grúa", "Get your tow service ready"), s: E2("Ponle precio de salida y marca qué urgencias atiende. Sin las dos cosas no te llega ninguna.", "Set its call-out price and mark which emergencies it covers. Without both, none reach you.") },
   cotiza: { t: E2("Muestra un servicio que se cotiza", "Show a quoted service"), s: E2("Así te llegan las solicitudes de precio de tu especialidad.", "So price requests for your specialty reach you.") },
   medida: { t: E2("Marca tus llantas por medida", "Mark your tires by size"), s: E2("En el servicio de llantas: «el precio depende de la medida».", "In the tire service: “price depends on the size”.") },
   // Transporte (TR-2, regla 5): lib/viajes-falta.ts

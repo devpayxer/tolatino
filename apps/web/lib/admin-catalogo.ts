@@ -8,6 +8,7 @@ import { slugCat } from "./directorio";
 import { familiasDe, perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
 import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe } from "./catalogo-kinds";
 import { rubroDe } from "./oficios";
+import { EMER_AUTO } from "./solicitudes";
 import type { Control } from "./catalogo-sub-comun";
 
 /* ADM-CAT · Catálogo (Super Admin.dc.html secCat / catDetail / filtDetail): las 17 categorías con sus subcategorías,
@@ -296,5 +297,5 @@ export async function subExperiencia(id: string) {
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
   // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
   const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
-  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, urg: s.cat === "NEG-AUTO" ? Object.entries(EMER_AUTO).map(([k, t]) => ({ k, es: t[0], en: t[1] })) : [], kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }
