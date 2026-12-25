@@ -127,7 +127,8 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('3 · Un solo cierre');
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
-    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p), dice = n === A && p === 'nollego' ? /^Esta cita ya cambió/ : /se cierra cuando la entregas/; if (r?.ok !== false || !dice.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    // AUT-19 · «No llegó» sí existe en el taller, pero solo antes de recibir el carro: aquí ya está recibido y contesta que la cita cambió.
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
     sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); bien(await paso(H, h2, 'llegue'), 'llegué'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${h2}')`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');

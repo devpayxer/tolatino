@@ -110,6 +110,12 @@ async function hastaD1(p, capturas, pre) {
     const svc = sql(`select id from items where business_id = '${id}' and module = 'svc' and svc_kind = 'fijo' order by sort limit 1`);
     ok(!!svc, `servicio fijo para probar: ${svc}`);
     await p.goto(B + `/panel/${id}/vendes/servicios`); await p.getByText('PON EL PRECIO').first().waitFor({ timeout: 20000 });
+    // 25 dic (HGR-52) · En el teléfono la lista se lee: ningún nombre aplastado por lo que va a su derecha (salía a una letra por línea) y la página no se desborda.
+    for (const w of [360, 393]) {
+      await p.setViewportSize({ width: w, height: 852 }); await p.waitForTimeout(300);
+      const L = await p.locator('[role=listitem]:has([role=switch])').evaluateAll((F) => F.map((f) => Math.round((f.querySelector('[role=button]') ?? f).getBoundingClientRect().width)));
+      ok(L.length === 7 && L.every((x) => x >= 100) && await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `panel a ${w}: los 7 servicios se leen (texto más angosto: ${Math.min(...L)} px) y la página no se desborda`);
+    }
     await foto(p, 'alta-tel-5-panel-pon-el-precio', null);
     const VIS = idDe('servicioVisible', 'acciones-servicios'), GU = idDe('oficioGuardar', 'acciones-oficios');
     const r1 = await accion(p, VIS, [id, svc, true]);
