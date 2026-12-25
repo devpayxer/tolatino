@@ -11,7 +11,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
-import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
+import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, CON_CARGOS_SQL, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
@@ -1011,7 +1011,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   const { esNoEntrega } = await import("./encargo-no-entregado-comun");
   return {
     noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, o.bid) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(o.bid, o.id) : false,
-    sinCobroTienda: panel && o.pay === "app" && o.mode === "pickup" && !(await qAcceso({ negocio: o.bid }, `select 1 from payments where operation_id = $1::bigint and ${YA_COBRADO_SQL} limit 1`, [o.id])).rowCount,
+    sinCobroTienda: panel && o.pay === "app" && o.mode === "pickup" && !(await qAcceso({ negocio: o.bid }, `select 1 from operations o where o.id = $1::bigint and (${CON_CARGOS_SQL} or exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}))`, [o.id])).rowCount,
     sinCobro: panel && o.pay === "app" ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,
     cancelado: panel && o.status === "cancelled" && o.cxr ? { m: o.cxr, t: (o.det.cxNeg as { t?: string | null } | undefined)?.t ?? null, noEntrega: esNoEntrega(o.cxr) } : null,
     rechazo: o.status === "declined" && cx ? motivoCxNegTexto(cx.m, cx.t ?? null) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,

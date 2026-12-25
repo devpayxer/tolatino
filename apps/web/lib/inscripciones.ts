@@ -12,7 +12,7 @@ import { pausaPorEstafa } from "./ayuda-estafa";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
-import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { cobrarYDecir, porDecir, solicitudDe } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener } from "./deposito-comun";
 import { cargoVisto, montoVisto } from "./monto-visto";
@@ -422,21 +422,23 @@ async function avisarCliente(numero: string, tpl0: string, extra: Record<string,
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; return reservada(o) || !s?.es ? { es: "una inscripción", en: "an enrollment" } : { es: s.es, en: s.en || s.es }; };
 /* Seguridad · S-36 · El aviso al negocio de una solicitud delicada (la de Iglesias, siempre) sale en su forma neutra: biz_inscn_*, con el número y sin la persona, el servicio ni el grupo. */
+/* Lo que del dinero lee quien no lleva Cobros: sin montos. */
+const conSin = (x: Bi, sin: Bi): Bi & { sin: Bi } => ({ es: x.es, en: x.en, sin });
 const reservada = (o: Op) => !!o.det.neutro || o.det.rubro === "fe";
 export const tplNeg = (tpl: string, neutro: boolean) => (neutro ? tpl.replace(/^biz_insc/, "biz_inscn") : tpl);
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi | import("./cobro-dicho").BiEquipo> = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   const r = reservada(o);
-  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: tpl.endsWith("_din") ? await (await import("./cobro-dicho")).solicitudDe(o.id) : numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
+  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...(r && tpl.endsWith("_din") ? { num: await solicitudDe(o.id) } : {}) /* sin Cobros, el día en vez del número */, ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
 }
 export async function avisarInscNueva(numero: string) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const rb = (await db().query<{ h: string; d: string; m: string }>(`select to_char(respond_by at time zone $2, 'FMHH12:MI AM') as h, to_char(respond_by at time zone $2, 'FMDD/FMMM') as d, to_char(respond_by at time zone $2, 'FMMM/FMDD') as m from operations where id = $1::bigint`, [o.id, o.tz])).rows[0];
   const gr = o.det.group as Bi | undefined;
-  await avisarNeg(numero, "biz_insc", { grupo: gr?.es ? { es: ` · ${gr.es}`, en: ` · ${gr.en || gr.es}` } : "", mat: o.mat ? { es: ` Matrícula ${usdI(o.mat)} retenida.`, en: ` ${usdI(o.mat)} fee held.` } : "",
+  await avisarNeg(numero, "biz_insc", { grupo: gr?.es ? { es: ` · ${gr.es}`, en: ` · ${gr.en || gr.es}` } : "", mat: o.mat ? conSin({ es: ` Matrícula ${usdI(o.mat)} retenida.`, en: ` ${usdI(o.mat)} fee held.` }, { es: "", en: "" }) : "",
     vence: rb ? { es: `${rb.h} del ${rb.d}`, en: `${rb.h} on ${rb.m}` } : "" });
 }
 async function ev(c: PoolClient, op: string, kind: string, actor: "user" | "member" | "system", actorId: string | null, note?: Bi) {
@@ -588,8 +590,8 @@ export async function inscCliente(userId: string, numero: string, que: QueInsc, 
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
         await avisarCliente(numero, "insc_cx", { dinero: dineroAlCancelarCliente(d, pierde ? (queda === o.mat ? { es: `La matrícula de ${usdI(queda)} se quedó con ${o.negocio}.`, en: `The ${usdI(queda)} fee stayed with ${o.negocio}.` }
           : { es: `Lo que quedaba de la matrícula (${usdI(queda)}) se quedó con ${o.negocio}.`, en: `What was left of the fee (${usdI(queda)}) stayed with ${o.negocio}.` }) : undefined) });
-        await avisarNeg(numero, "biz_insc_cx", { dinero: pierde ? (queda === o.mat ? { es: ` La matrícula de ${usdI(queda)} se queda contigo.`, en: ` The ${usdI(queda)} fee stays with you.` }
-          : { es: ` Lo que quedaba de la matrícula (${usdI(queda)}) se queda contigo.`, en: ` What was left of the fee (${usdI(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
+        await avisarNeg(numero, "biz_insc_cx", { dinero: conSin(pierde ? (queda === o.mat ? { es: ` La matrícula de ${usdI(queda)} se queda contigo.`, en: ` The ${usdI(queda)} fee stays with you.` }
+          : { es: ` Lo que quedaba de la matrícula (${usdI(queda)}) se queda contigo.`, en: ` What was left of the fee (${usdI(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }), { es: "", en: "" }) });
       };
       return { ok: true };
     }

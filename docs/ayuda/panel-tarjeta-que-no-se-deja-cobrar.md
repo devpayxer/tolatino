@@ -19,7 +19,7 @@ _Pantallas: Panel › Hoy (el pedido del mercado o el apartado abierto) y tus av
 | Viaje, matrícula, fiesta o mesa ya confirmada | Sigue en pie: ponte de acuerdo con el cliente para el pago. |
 
 ## Preguntas frecuentes
-**¿Puedo cobrarle en la tienda si la tarjeta sí funciona?** No. Ese botón sale solo cuando la tarjeta ya no se deja cobrar.
+**¿Puedo cobrarle en la tienda si la tarjeta sí funciona?** No. Ese botón sale solo cuando la tarjeta ya no se deja cobrar. Tampoco sale si el pedido lleva cargos de la app o si una parte ya se cobró: ahí queda esperar la otra tarjeta o cancelarlo.
 
 **¿Quién ve el monto?** Tú y quien lleva los Cobros. El resto del equipo solo lee qué hacer: no entregarlo todavía y avisarte.
 

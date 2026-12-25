@@ -2677,3 +2677,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · «Me equivoqué» puede dejar puesto el plazo anterior de la pregunta; por confirmar.
 - [ ] **→ 9b** · Autos (cierre de A2, 25 dic) · `docs/ayuda/servicios-citas.md` (líneas 63 y 143): repasar que diga lo mismo que la app.
 - [ ] **→ 9b** · Si el proceso se corta justo entre soltar a propósito una retención y anotarlo, el vigilante puede mandar un aviso de más («tu banco soltó lo retenido»). No mueve dinero (25 dic).
+- [ ] **→ 9b** · Si la base guarda una solicitud y la respuesta se pierde, la persona ve un error (al reintentar sale bien) y el negocio no recibe el aviso de la solicitud nueva (25 dic).
+- [ ] **→ 9b** · Si el lugar confirma una inscripción y la persona la cancela antes de que se cobre, puede llegarle el aviso de confirmada con «no se pudo cobrar». No mueve dinero (25 dic).

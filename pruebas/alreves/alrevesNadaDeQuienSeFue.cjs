@@ -29,7 +29,7 @@ const casos = [
   [F, 'if (ok && (await porAsignar(c, o))) return SIN_QUIEN;', '', 'no se confirma sin decir'],
   [F, '    if (await porAsignar(c, o)) return SIN_QUIEN;\n', '', 'no se acepta otra hora'],
   [F, 'if (await porAsignar(c, o)) return SIN_QUIEN; // E-4 · ni', '// E-4 · ni', 'ningún paso de la cita'],
-  ['apps/web/lib/total-escrito.ts', 'if (await sinNadie(c, o.id)) return SIN_QUIEN;\n    if (paso', 'if (paso', 'pasoPro: sin nadie'],
+  ['apps/web/lib/total-escrito.ts', 'if (await sinNadie(c, o.id)) return SIN_QUIEN;\n    if (una && paso', 'if (una && paso', 'pasoPro: sin nadie'],
   ['apps/web/lib/citas-salidas.ts', 'and not ${POR_ASIGNAR}', '', 'no se cierra sola'],
   [R, 'and not exists (select 1 from payments p where p.operation_id = o.id', 'and not exists (select 1 from payments p where false', 'mirando el dinero'],
   [A, 'if (debe) return no(', 'if (false) return no(', 'con una devolución sin salir'],

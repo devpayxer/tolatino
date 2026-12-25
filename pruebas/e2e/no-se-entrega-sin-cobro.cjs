@@ -24,6 +24,9 @@ corre(async () => {
   { const x = await peso(); await muere(x); await x.paso('listo'); const D = await Promise.all([1, 2].map(() => seguro(O.cobrarEnTienda(x.b, x.num, x.du)))), o = await oper(x), l = await x.paso('listo'), e = await x.paso('entregado'), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
     ok(D.some((r) => r.ok) && o.modo === 'local' && l.ok && e.ok && await capt(x) === 0 && f === 0 && !(await alertas(await x.C.pagos())).length, 'cobrarle en la tienda: se entrega sin cobrar por la app y ya no se le pide tarjeta', { D, o, l, e, f }); }
   { const x = await peso(), r = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)); ok(!r.ok && (await oper(x)).modo === 'app' && await vivas(x) === 1, 'con la retención viva no se puede pasar a la tienda', r); }
+  // Con cargos de la app (se congelan al pedir): en la tienda no; se dice antes de soltar nada y queda otra tarjeta o cancelar.
+  { const x = await peso(), C = await require('../lib/motores-dinero.cjs').conCargo(x.num, 100); await muere(x); const l = await x.paso('listo'), v = await MER.vistaMercado(x.num, { negocio: x.b }), t = await seguro(O.cobrarEnTienda(x.b, x.num, x.du)), p = await x.C.pagos(), f = await O.faltaTarjeta({ usuario: x.C.id }, x.num);
+    ok(C === 1 && !l.ok && !/tienda/.test(l.msg.es) && v.sinCobro && !v.sinCobroTienda && !t.ok && /cargos de la app/.test(t.msg?.es ?? '') && p.every((y) => y.st === 'held') && f > 0 && (await oper(x)).modo === 'app', 'con cargos de la app no se ofrece ni se deja la tienda, y sigue pendiente de otra tarjeta', { C, l, v: [v.sinCobro, v.sinCobroTienda], t, p, f }); }
   // Lo primero se cobró y la diferencia no: en la tienda se cobraría dos veces.
   { const x = await M.peso({ lb: 3 }); x.paso = (p) => MER.pasoMercado(x.b, x.num, p, x.du); const op = (await q1(`select id::text as o from operations where number = $1`, [x.num])).o;
     const ap0 = await x.toca(), p1 = await x.C.pagos(), ex = p1.find((p) => p.kind === 'extra');

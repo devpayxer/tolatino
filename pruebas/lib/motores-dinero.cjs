@@ -130,10 +130,12 @@ Object.assign(M, {
   envio: () => M.tienda('envio'), pagado: () => M.tienda('pagado'), apartadoPlan: () => M.tienda('plan'),
 });
 const seguro = (p) => p.catch((e) => ({ ok: false, tiro: String(e.message).slice(0, 160) }));
+/* Un pedido con el cargo de servicio encendido: se congela al pedir, así que aquí se pone como si hubiera nacido con él (sin los disparadores, solo en esta base de pruebas). */
+const conCargo = async (num, svc) => { if (!/^[A-Z]-\d+$/.test(num)) throw new Error(num); await q(`begin; set local session_replication_role = replica; update operations set service_fee_cents = ${Number(svc)}, margin_rule_id = (select id from margin_rules where city_id = 'hzl' order by effective_from desc, id desc limit 1) where number = '${num}'; commit`); return Number((await q1(`select count(*)::int as n from operations where number = $1 and service_fee_cents = $2::int`, [num, svc])).n); };
 const avisos = async (x) => (await q(`select case when user_id = $1::uuid then 'persona' else 'negocio' end as a, tpl, title, body from notifications where user_id = any($2::uuid[]) and ref_id = $3 order by id`, [x.C.id, [x.C.id, x.du], x.num])).rows;
 const alertas = async (pagos) => (await q(`select a.subject_id as s, (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as ult from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = any($1::text[])`, [pagos.flatMap((p) => ['cobrar:' + p.id, 'suelta:' + p.pi])])).rows.filter((a) => !/^resuelta/.test(a.ult ?? ''));
 const cierra = () => q(`update businesses set status = 'hidden' where id = any($1::text[])`, [negocios.map((x) => x.b)]).catch(() => undefined);
 // Cuenta y termina, como las demás pruebas.
 const cuenta = () => { let f = 0, n = 0; const ok = (c, m, d) => { n++; if (c) console.log(`  ✓ ${m}`); else { f++; console.log(`  ✗ ${m}${d === undefined ? '' : ' → ' + J(d).slice(0, 700)}`); } };
   return { ok, corre: async (t) => { try { await t(); } catch (e) { f++; console.log('✗', String(e.stack ?? e).slice(0, 900)); } finally { await cierra(); } console.log(`\n${n - f}/${n} comprobaciones · ${f ? 'FALLA' : 'OK'}`); process.exit(f ? 1 : 0); } }; };
-module.exports = { q, q1, id, J, dormir, lib, PAS, P, plan, cortaUna, cancela, M, persona, negocio, seguro, avisos, alertas, cuenta };
+module.exports = { conCargo, q, q1, id, J, dormir, lib, PAS, P, plan, cortaUna, cancela, M, persona, negocio, seguro, avisos, alertas, cuenta };
