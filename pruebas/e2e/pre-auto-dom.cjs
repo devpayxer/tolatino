@@ -97,7 +97,10 @@ const dir = (u, street, lat, lng) => sql(`insert into user_addresses (user_id, l
     const q = { svc: item, opts, adds: [], z: null, w: null };
     let hueco = null; for (let i = 1; i < 14 && !hueco; i++) { const h = await accion(p, HORAS, [T, q, i, null]); const x = h && h.sl && h.sl.find((y) => y.free); if (x) hueco = { i, m: x.m }; }
     if (!hueco) throw new Error('el taller no tiene franjas libres');
-    const rv = await accion(p, VISITA, [T, { ...q, i: hueco.i, m: hueco.m, clave: crypto.randomUUID(), sms: false, pre: P }]);
+    // Lo cotizado vale: la reserva dice el precio que se vio (S-107); sin decirlo, no se reserva.
+    const manda = (visto) => accion(p, VISITA, [T, { ...q, i: hueco.i, m: hueco.m, clave: crypto.randomUUID(), sms: false, pre: P, ...visto }]), sinV = await manda({});
+    ok(sinV && sinV.ok === false && /\$180–\$260/.test(sinV.msg?.es ?? ''), 'sin el precio que se vio, no se reserva y dice el cotizado');
+    const rv = await manda({ visto: { total: 18000, dep: 0, hasta: 26000 } });
     ok(rv && rv.ok === true && /^C-/.test(rv.numero), `reserva con el pre-estimado (${rv && (rv.numero || rv.msg && rv.msg.es)})`);
     const C = rv && rv.numero;
     const g = JSON.parse(sql(`select json_build_object('txt', address_text, 'ref', address_ref, 'geo', address_geom is not null, 'det', details::text, 'st', status) from operations where number = '${C}'`) || '{}');
