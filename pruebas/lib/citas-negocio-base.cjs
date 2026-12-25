@@ -44,9 +44,6 @@ const hace = (item, ...quienes) => quienes.forEach((m) => sql(`insert into staff
 
 /* n: el negocio · rubro: '' (Belleza), auto, hogar, salud, pro · at: minutos desde ahora, o { d, h } = dentro de d días a las h:00 en Hazleton. */
 const M0 = (at) => `(extract(hour from (${at}) at time zone '${TZ}') * 60 + extract(minute from (${at}) at time zone '${TZ}'))::int`;
-/* 25 dic · Los minutos para una cita de dentro de `min` que no cruce la medianoche: ningún horario cubre dos días y, de 10 a 11 PM, pasarla a otro contesta «no está libre». Si cruza, empieza justo
-   para acabar a las 11:59 PM y, si ya no cabe, a las 12:01 AM: nunca a más de min + dur. */
-const sinCruzar = (min, dur = 60) => { const quedan = 1440 - Number(sql(`select ${M0('now()')}`)); return quedan <= min || quedan > min + dur ? min : quedan > dur + 6 ? quedan - dur - 1 : quedan + 1; };
 function cita(n, cli, rubro, at, o = {}) {
   const num = 'C-' + sql(`select nextval('operations_appt_seq')`), nom = { es: 'Servicio CN', en: 'Service CN' };
   const cuando = typeof at === 'number' ? `date_trunc('minute', now()) + interval '${at} minutes'` : `(((now() at time zone '${TZ}')::date + ${at.d} + make_interval(hours => ${at.h})) at time zone '${TZ}')`;
@@ -93,4 +90,4 @@ function limpiar() {
   if (citas.length) sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number in (${citas.map((x) => `'${x}'`).join(',')}) and status in ('pending', 'change_proposed', 'confirmed')`);
   for (const n of negocios) sql(`update businesses set status = 'closed' where id = '${n}'`);
 }
-module.exports = { sinCruzar, B, TZ, TEL, RUN, ENT, sql, ok, primero, entrar, idDe, accion, msg, bien, malo, persona, negocio, miembro, servicio, hace, cita, M0, deOp, op, est, pago, salio, cobros, avisos, aviso, eventos, abiertas, barrido, callada, configurar, limpiar };
+module.exports = { B, TZ, TEL, RUN, ENT, sql, ok, primero, entrar, idDe, accion, msg, bien, malo, persona, negocio, miembro, servicio, hace, cita, M0, deOp, op, est, pago, salio, cobros, avisos, aviso, eventos, abiertas, barrido, callada, configurar, limpiar };
