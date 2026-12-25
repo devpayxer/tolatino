@@ -217,10 +217,13 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   const motivo2 = sinEntregar ? null : en?.cerrado ? "tarde" : (PRIVADA(rubro) || SIN_DINERO.has(rubro)) && !hecho && !abierta && !falto && !motivo ? "aun" : motivo;
   const momento: Momento = motivo2 ? "aun" : hecho ? "dada" : abierta ? (o.status as "media" | "noatendio" | "sifui") : "sindar";
   const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && (a.decision === "ok" || a.closedBy === "admin") && ["answered", "resolved"].includes(a.status)
-    ? (await db().query<GarantiaAyuda>(
-        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada,
-                ${DADA_DE_PLAN_SQL} as plan, (select (w.scheduled_at at time zone ci.timezone)::date::text from operations w join cities ci on ci.id = w.city_id where w.id = h.warranty_op_id and w.status in ('pending', 'confirmed', 'change_proposed')) as dia
-           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ${DA_GARANTIA_SQL} and (${DADA_DE_PLAN_SQL} or h.closed_by is distinct from 'admin')`, [a.id])).rows[0] ?? null : null; // lo que decidió el equipo cierra la visita (la de un plan la pone él mismo)
+    ? (await db().query<GarantiaAyuda>( // la de un plan la pone el servidor, también si la decidió el equipo: aquí solo se dice su fecha
+        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada, true as plan,
+                (select (w.scheduled_at at time zone ci.timezone)::date::text from operations w join cities ci on ci.id = w.city_id where w.id = h.warranty_op_id and w.status in ('pending', 'confirmed', 'change_proposed')) as dia
+           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ${DA_GARANTIA_SQL} and ${DADA_DE_PLAN_SQL}`, [a.id])).rows[0]
+      ?? (await db().query<GarantiaAyuda>(
+        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada, false as plan, null as dia
+           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and h.closed_by is distinct from 'admin'`, [a.id])).rows[0] ?? null : null; // lo que decidió el equipo cierra la visita
   // 24 dic · Si el negocio ya no la puede recibir, se dice por qué y se ofrece la revisión, en vez de un botón que no lleva a nada. La de un plan la pone el servidor y dice lo suyo.
   if (garantia && !garantia.usada && !garantia.plan) garantia.no = await (await import("./visita-garantia")).garantiaSinSalida(userId, garantia.num);
   if (garantia?.dia) garantia.diaL = (await import("./planes")).diaLargo(garantia.dia);
