@@ -20,7 +20,7 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
   const U = sql(`select id from users where phone = '+1${T}'`);
   const veh = (mk, md, def) => sql(`insert into user_vehicles (user_id, year, make, model, mileage, veh_type, size, is_default) values ('${U}', 2018, '${mk}', '${md}', 60000, 's', 's', ${def}) returning id`).split('\n')[0];
   const COTIZADO = veh('honda', 'Civic', false); veh('toyota', 'Sienna', true);
-  const [A, OTRO] = sql(`select distinct b.id from businesses b where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = 'hzl' and b.id <> 'taller-hermanos-pena' order by b.id limit 1`).split('\n').concat('taller-hermanos-pena'); // el segundo recibe citas en la semilla: ahí se reserva
+  const [A, OTRO] = sql(`select distinct b.id from businesses b where b.category_id = 'NEG-AUTO' and b.status = 'active' and b.city_id = 'hzl' and b.id <> 'taller-hermanos-pena' and exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and i.svc_kind in ('diag', 'fijo', 'desde')) order by b.id limit 1`).split('\n').concat('taller-hermanos-pena'); // el segundo recibe citas en la semilla: ahí se reserva
   const svc = (b) => sql(`select id from items where business_id = '${b}' and module = 'svc' and removed_at is null and sell and status = 'live' and svc_kind in ('diag', 'fijo', 'desde') order by (svc_kind = 'diag') desc, id limit 1`);
   const SA = svc(A), SO = svc(OTRO); ok(SA && SO, `dos talleres con servicio: ${A} y ${OTRO}`);
   // Una cotización usada cuya cita terminó como diga `cita` (columnas de operations).
