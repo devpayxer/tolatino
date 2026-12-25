@@ -22,7 +22,7 @@ const P = {
   cobrar: async (pi, n) => ({ ok: true, cobrado: n }), cliente: async () => null, buscarCobro: async () => ({ ok: false }),
 };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-cancelar-consulta': {}, './devolucion-consulta': {} });
 const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
 // Lo que todo módulo de reservas importa y la prueba no necesita de verdad.

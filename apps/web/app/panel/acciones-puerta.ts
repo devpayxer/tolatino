@@ -134,6 +134,10 @@ export async function evtPuertaReglas(negocio: string, evento: string, cambio: R
   // Lo de aforo que falle deshace también lo demás (la transacción entera); su mensaje sale tal cual, no se traga.
   let fallo: { ok: false; msg: { es: string; en: string } } | null = null;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await reglasPuerta(a.negocio.id, String(evento ?? ""), y, c);
     if (!r.ok) return r;
     await auditar(c, a, "puerta.reglas", { evento: String(evento), ...r.ahora }, r.antes ?? null);
@@ -231,6 +235,10 @@ export async function evtIncidenciaCerrar(negocio: string, id: string, nota: str
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await cerrarIncidencia(a.negocio.id, String(id ?? ""), String(nota ?? ""), a.yo.id, c);
     if (r.ok) await auditar(c, a, "puerta.incidencia_cerrar", { incidencia: String(id) });
     return r;

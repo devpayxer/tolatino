@@ -3,16 +3,16 @@
    siempre (PanelBloques, ConfirmarMotivo). Cada decisión lleva la versión y la última petición que se ve aquí: si cambió, el servidor lo dice y no decide. */
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { Caso } from "@/lib/admin-colas";
+import { horaLugar } from "@/lib/hora-admin";
 import { fechaCorta } from "@/lib/inscripciones-comun";
 import { MOTIVOS_EQUIPO_VEL, MOTIVOS_QUITAR, PARENTESCOS_VEL, TIPOS_VEL, cuandoVel, lugarVel, type DecisionVel, type LugarVel, type MotivoQuitar, type ParentescoVel, type PublicoVel, type TipoVel } from "@/lib/velorio-comun";
-import { fechaEn } from "@/lib/zona";
 import { decidirVelorio } from "./acciones-velorio";
 import type { Confirmar } from "./Colas";
 
 type EF = (es: string, en: string) => string;
 const ES: EF = (es) => es;
 type Acc = { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void };
-const cuando = (d: string, en: boolean, tz: string) => fechaEn(d, !en, tz, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const cuando = (d: string, en: boolean, tz: string) => horaLugar(d, en, tz);
 /* Devolver: lo que pasa después con otra petición (también en Negocios 360°). */
 export const DEVOLVER_VEL = (E2: EF) => E2("Vuelve a verse. Una petición de otra persona lo esconde otra vez; una más desde la misma conexión no lo esconde sola: entra urgente en Colas.", "It becomes visible again. A request from someone else hides it again; one more from the same connection does not hide it by itself: it goes to Queues as urgent.");
 export const tituloVelorio = (k: Caso, E2: EF = ES): string | null => (k.queue === "velorio" ? E2(`Aviso de velorio · ${k.negocio?.name ?? ""}`, `Funeral notice · ${k.negocio?.name ?? ""}`) : null);

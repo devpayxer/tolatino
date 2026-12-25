@@ -57,6 +57,9 @@ const casos = [
   // El envoltorio de la 1379: el que guarda su plan, y solo ese.
   [M79, "begin return (\n  select exists (\n    select 1 from licenses l left", "begin return true or (\n  select exists (\n    select 1 from licenses l left", 'algo de más delante del cuerpo', 'ninguno de los revisados'],
   [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n) or true; end $$;", 'algo de más detrás del cuerpo', 'ninguno de los revisados'],
+  [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n); end $$ security definer;", 'otra cabecera detrás del cuerpo', 'no sé leer lo que le hace a licencia_vale'],
+  [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n); end $$ set plan_cache_mode = auto;", 'el plan, deshecho detrás del cuerpo', 'no sé leer lo que le hace a licencia_vale'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text ${GUARDA} begin return (select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $$ set search_path = otro, public;\ncommit;\n`, 'el estado, con otra cabecera detrás', 'no sé leer lo que le hace a estado_negocio'],
   [M79, `returns text ${GUARDA}`, 'returns text language plpgsql stable as $$', 'el estado vuelve a planear', 'estado_negocio no guarda su plan'],
   [M79, `p_state text default null) returns boolean ${GUARDA}`, 'p_state text default null) returns boolean language plpgsql stable security definer as $$', 'el permiso con otro envoltorio', 'permiso_de_persona no guarda su plan'],
   [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function licencia_vale${FIRMA} as $$${CUERPO}$$;\ncommit;\n`, 'una migración posterior la deja como antes', 'licencia_vale no guarda su plan'],

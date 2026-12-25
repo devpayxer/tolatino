@@ -109,6 +109,7 @@ export type ClaveConfig =
   | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
   | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
+  | "pedido_otra_tarjeta_min" // 25 dic · cuánto se espera la otra tarjeta de un pedido de comida aceptado (1287, lib/pedido-sin-cobro.ts)
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
@@ -125,7 +126,7 @@ export type ClaveConfig =
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
   | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
-  | "cola_sla_firmar"
+  | "cola_sla_firmar" | "cola_sla_plan"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
   | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)

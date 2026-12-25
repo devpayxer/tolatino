@@ -7,7 +7,7 @@ import { SinAcceso } from "../../SinAcceso";
 import { menuPanel } from "@/lib/menu";
 import { comboPanel } from "@/lib/combos";
 import { verCarta } from "@/lib/carta-foto";
-import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, type FiltroPed } from "@/lib/pedidos";
+import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, sinLoDeCobros, type FiltroPed } from "@/lib/pedidos";
 import type { PedPanel } from "../../Pedidos";
 import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa } from "@/lib/reservas";
 import { citaPanel, citasLista, citasVivas, type FiltroCita } from "@/lib/citas-panel";
@@ -180,7 +180,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     hoy: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "pedidos")) ? await pedidosHoy(d.id, ruta.sec === "hoy" ? { persona: acc.soloVer ? null : acc.yo.id, h: sp.h, q, modo: sp.m, quien: sp.l, prog: sp.p === "1", antes: typeof sp.antes === "string" ? sp.antes : null } : {}) : undefined,
     vivos: ord && ruta.sec === "hoy" && d.st.closedToday ? await (await import("@/lib/cerrar-hoy")).vivosDeHoy(d.id) : undefined, // C-4a
     lista: ord && ruta.sec === "cli" && sp.t !== "rsv" ? await pedidosLista(d.id, f, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f, q,
-    det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
+    det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer).then((x) => (x && !puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x)) : undefined,
     aj: ruta.sec === "mod" || ruta.sec === "dlv" ? await ajustesPedidos(d.id) : undefined,
     drv: ruta.sec === "dlv" ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined, // 9dd-6 · DoorDash de respaldo (null con «reparto.drive» apagado)
     ayuda: ruta.det?.startsWith("ped:") && ord ? await ayudaPanel(d.id, ruta.det.slice(4)) : undefined,
@@ -397,7 +397,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     lista: verCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null, acc.yo.id) : undefined, f: fC, q,
     det: verCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
     seg: verCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
-    salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay"))) : undefined,
+    salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay")), acc.yo.id) : undefined,
     ayuda: verCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)).then(async (a) => a && { ...a, porGarantia: await notaGarantia(ruta.det!.slice(5), d.id) }) /* HGR-4 */ : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
     revisa: /^(insc|vis):/.test(ruta.det ?? "") ? await enRevisionDelEquipo(d.id, ruta.det!.replace(/^(insc|vis):/, "")) : undefined,
     ayudas: (verCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,
@@ -476,7 +476,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const PE = await import("@/lib/patrocinio-evento"), cobra = acc.partes.includes("all") || acc.partes.includes("pay");
     const pat = ruta.det?.startsWith("evt:pat:") && /^\d+$/.test(eid) && cobra ? await PE.patEvtPanel(d.id, eid, acc.yo.id, lang) : null;
     const patVivo = det6 && cobra ? await PE.patEvtVivo(d.id, eid) : false;
-    return { pat, patVivo, cobra, puerta, puertaFuera: fuera ? fuera.msg : null, telefonos: await (await import("@/lib/puerta-aparatos")).telefonosDe(d.id), porteros: d.pro ? [] : await (await import("@/lib/puerta-equipo")).porterosDe(d.id), cambios, liq, lista, masPasados: lista0.mas, formatos, generos, org, det: det6, fver: fv6, chart, cfg: { revisionH: cfg.evt_revision_h, fotosMax: cfg.evt_fotos_max, diasAdelante: cfg.evt_dias_adelante, fechasMax: cfg.evt_fechas_max, diasMax: cfg.evt_dias_seguidos_max, pagoDia: cfg.evt_pago_dia, bancoDia: cfg.pagos_banco_dia },
+    return { pat, patVivo, cobra, puerta, puertaFuera: fuera ? fuera.msg : null, telefonos: await (await import("@/lib/puerta-aparatos")).telefonosDe(d.id), porteros: d.pro ? [] : await (await import("@/lib/puerta-equipo")).porterosDe(d.id).then((L) => (fuera ? [] : L)), cambios, liq, lista, masPasados: lista0.mas, formatos, generos, org, det: det6, fver: fv6, chart, cfg: { revisionH: cfg.evt_revision_h, fotosMax: cfg.evt_fotos_max, diasAdelante: cfg.evt_dias_adelante, fechasMax: cfg.evt_fechas_max, diasMax: cfg.evt_dias_seguidos_max, pagoDia: cfg.evt_pago_dia, bancoDia: cfg.pagos_banco_dia },
       fee: fee.rows[0] ?? null, hoy: d.hoy.fecha, dir: b.rows[0]?.dir ?? null, mod: mod.rows[0] ?? { aplica: false, on: false, pausa: null }, quien: fuera ? [] : quien, ventas: fuera && ventas ? { ...ventas, compradores: [], mesas: [] } : ventas, codigos, vendidos, despues: fuera ? null : despues, espera: fuera ? null : espera };
   })() : undefined;
   // 6i · Evento privado (restaurantes): las solicitudes en Hoy y su detalle piden «Hoy y pedidos»; los ajustes (Reservaciones › Evento privado),

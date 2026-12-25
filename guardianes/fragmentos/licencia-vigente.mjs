@@ -26,7 +26,7 @@ function sqlLimpio(t) {
    o alter de una función que la nombre (cuerpo entre comillas simples, return, begin atomic, drop routine, varias en un drop, rename, otro esquema…): no se sabe cuál queda. */
 function pasosDe(s, n) {
   const pasos = [], P = "(?:function|routine|procedure|aggregate)";
-  const LEE = new RegExp(`\\bdrop function (?:if exists )?${n}(?: ?\\([^()]*\\))?(?: cascade| restrict)? ?;|\\bcreate (?:or replace )?function ${n} ?\\(([^;$]*)(\\$[^\\s$]*\\$)(?! ?;)(.*?)\\2`, "gi");
+  const LEE = new RegExp(`\\bdrop function (?:if exists )?${n}(?: ?\\([^()]*\\))?(?: cascade| restrict)? ?;|\\bcreate (?:or replace )?function ${n} ?\\(([^;$]*)(\\$[^\\s$]*\\$)(?! ?;)(.*?)\\2(?= ?(?:;|\\$|$))`, "gi"); // tras el cuerpo, solo su fin: lo demás de la función va en la cabecera, que es lo que se compara
   const resto = s.replace(LEE, (_m, cabeza, _e, cuerpo) => { pasos.push(cuerpo === undefined ? { cuerpo: "" } : { cabeza: cabeza.trim().toLowerCase(), cuerpo }); return " ; "; });
   const NOMBRA = new RegExp(`\\bcreate (?:or replace )?${P} (?:(?!\\b(?:returns|language|as|return|begin)\\b)[^;$])*|\\b(?:drop|alter) ${P} [^;]*`, "gi");
   return { pasos, raro: [...resto.matchAll(NOMBRA)].map((m) => m[0]).find((x) => new RegExp(`\\b${n}\\b`, "i").test(x)) };

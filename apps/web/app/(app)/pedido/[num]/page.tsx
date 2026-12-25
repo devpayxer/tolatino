@@ -17,6 +17,10 @@ import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
 import { guardaDelCliente, tardeDelCliente } from "@/lib/pedido-tarde";
 import { titulo } from "@/lib/titulo";
+import { misTarjetas, modoDeOperacion } from "@/lib/cobros";
+import { faltaTarjeta } from "@/lib/otra-tarjeta";
+import { llave } from "@/lib/llaves-proveedores";
+import { OtraTarjeta } from "../../pago/OtraTarjeta";
 
 export const dynamic = "force-dynamic";
 export const generateMetadata = titulo("Tu pedido · To'Latino", "Your order · To'Latino");
@@ -39,6 +43,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cierre = p.status === "cancelled" ? await cierreDelCliente(u.id, num) : null; // A-1 · qué pasó y qué fue del dinero
   const tarde = p.status === "confirmed" ? await tardeDelCliente(u.id, num) : null; // S-89 · pasó su hora, o el negocio propuso otra
   const guarda = p.status === "confirmed" && !p.delivery && p.stage === "ready" ? await guardaDelCliente(u.id, num) : null; // listo: hasta cuándo se lo guardan
+  // 25 dic (dinero) · Aceptado y la tarjeta ya no se deja cobrar: se paga con otra desde aquí (lib/otra-tarjeta.ts decide).
+  const falta = p.pago?.estado === "failed" && p.status === "confirmed" ? await faltaTarjeta({ usuario: u.id }, num) : 0, modo = falta ? await modoDeOperacion(num) : "apagado";
+  const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }

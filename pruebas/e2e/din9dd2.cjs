@@ -43,10 +43,10 @@ const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': {
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': { preguntarViejas: async () => 0 } });
 // 9dd-6 (revisión, A) · Cobros del panel (cobrosPanel) con la base y el simulador reales; sin viajes de repartidores propios ni cobros a medias que reparar.
-const COBP = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const COBP = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './drive-dinero': { anotarParteDevolucion: (...a) => DR.anotarParteDevolucion(...a), mandarPartesDevolucion: (...a) => DR.mandarPartesDevolucion(...a) }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {},
   './reparto-paga': { viajesDeLaSemana: async () => ({ n: 0, cubierto: 0, devuelto: 0, neto: 0 }) },
   './mercado': { repararMercado: async () => {} }, './apartados': { repararApartados: async () => {} }, './estimados': { repararEstimados: async () => {} } });
@@ -785,9 +785,11 @@ async function main() {
         const St = { id: adm, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
         Object.assign(SE, cargar('apps/web/lib/soporte-equipo.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './reportar': {}, './admin': { auditar }, './compa/tapar': { tapar: (t) => ({ texto: String(t) }) }, './lecturas-equipo': { anotarLectura: async () => undefined, lecturasDe: async () => [] }, './db': D, './panel': { telefonoBonito: (x) => x },
           './soporte': { NUM_TK: /^TK-\d{4,12}$/, avisarCaso: async () => undefined, horario: () => null, prometido: () => null }, './soporte-comun': { TEMAS: {} }, './cobros': cobros }));
-        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}), 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => St },
+        const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/visto-colas': cargar('apps/web/lib/visto-colas.ts'), '@/lib/ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), '@/lib/ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}), 'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => St },
           '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined } });
-        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  // S-141 · la pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+  const decideSop = async (id, m, monto, clave) => AC.decidirSop(id, m, monto, clave, null, null, (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [id]))?.v);
+        const AYC = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), './ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
           './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos,
           './entrega-tarde': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/entrega-tarde.ts', { 'apps/web/lib/db.ts': D }) });
         const cola = async (suf) => {
@@ -800,7 +802,7 @@ async function main() {
         // (a) Colas › Ayuda: sale → el caso dice el TOTAL y queda resuelto; una marca (una devolución). Stripe la da por fallida días después: el caso lo
         //     resta entero y, como al negocio ya se le había revertido su parte, el equipo de dinero lo sabe.
         const Ka = await cola('qa');
-        let r = await AC.decidirSop(Ka.qi, 'Te devolvemos el pedido entero.', Ka.monto, crypto.randomUUID());
+        let r = await decideSop(Ka.qi, 'Te devolvemos el pedido entero.', Ka.monto, crypto.randomUUID());
         let h = await Ka.ayuda();
         const marcas = await q(`select z.amount_cents::int as n from help_queue_refunds z where z.help_request_id = $1::bigint order by z.refund_id`, [Ka.h]);
         ok(r.ok && rx(`devueltos ${usd(Ka.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Ka.T && marcas.length === 1 && marcas[0].n === Ka.T,
@@ -817,26 +819,26 @@ async function main() {
         // (b) Stripe no contesta: en camino, el caso abierto; sin monto no se cierra; con otro monto se rechaza; el mismo toque (o el barrido) la termina.
         const Kb = await cola('qb');
         stripe = () => 'red';
-        r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID());
+        r = await decideSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID());
         h = await Kb.ayuda();
         ok(!r.ok && /en camino/.test(r.mensaje) && (await filas(Kb.pid)).length === 1 && h.st === 'escalated' && h.dev === 0, `Colas, Stripe sin respuesta: en camino, el caso sigue abierto y no suma nada («${r.mensaje}»)`);
-        const sinMonto = await AC.decidirSop(Kb.qi, 'Listo.', '', null); h = await Kb.ayuda();
+        const sinMonto = await decideSop(Kb.qi, 'Listo.', '', null); h = await Kb.ayuda();
         ok(!sinMonto.ok && h.st === 'escalated' && h.dev === 0, `resolverlo sin monto con la devolución en camino no cierra el caso: «${sinMonto.mensaje}»`);
-        const otroMonto = await AC.decidirSop(Kb.qi, 'Listo.', '5.00', crypto.randomUUID());
+        const otroMonto = await decideSop(Kb.qi, 'Listo.', '5.00', crypto.randomUUID());
         ok(!otroMonto.ok && rx(usd(Kb.T)).test(otroMonto.mensaje) && (await filas(Kb.pid)).length === 1, `con otro monto se rechaza y dice el de la devolución del caso («${otroMonto.mensaje}»)`);
         stripe = () => null;
-        r = await AC.decidirSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID()); h = await Kb.ayuda();
+        r = await decideSop(Kb.qi, 'Te devolvemos el pedido entero.', Kb.monto, crypto.randomUUID()); h = await Kb.ayuda();
         ok(r.ok && h.st === 'resolved' && h.dev === Kb.T, `el mismo toque con el mismo monto la termina y el caso dice ${h.dev} («${r.mensaje}»)`);
         await cuadra(Kb, `sop-q${Kb.qi}`, 'Colas (en camino + mismo toque)');
 
         // (c) Stripe dice que no: nada sale, el caso sigue abierto en cero; el mismo toque otra vez la hace (otra fila, la misma llave del caso).
         const Kc = await cola('qc');
         stripe = () => 'no';
-        r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID());
+        r = await decideSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID());
         stripe = () => null;
         h = await Kc.ayuda();
         ok(!r.ok && h.st === 'escalated' && h.dev === 0 && (await cobrosDe(Kc)).c.cliente === 0, `Colas, Stripe dice que no: nada sale y el caso sigue abierto («${r.mensaje}»)`);
-        r = await AC.decidirSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID()); h = await Kc.ayuda();
+        r = await decideSop(Kc.qi, 'Te devolvemos el pedido entero.', Kc.monto, crypto.randomUUID()); h = await Kc.ayuda();
         ok(r.ok && rx(`devueltos ${usd(Kc.T)}`).test(r.mensaje) && h.st === 'resolved' && h.dev === Kc.T, `tocar otra vez la hace: resuelto por ${usd(Kc.T)} («${r.mensaje}»)`);
         await cuadra(Kc, `sop-q${Kc.qi}`, 'Colas (reintento)');
 

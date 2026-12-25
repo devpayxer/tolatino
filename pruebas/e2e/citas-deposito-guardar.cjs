@@ -58,6 +58,22 @@ const pol = (n) => sql(`select deposit_cents || '|' || coalesce(deposit_big_cent
     malo(await manda({ dep: 2050 }), /de 5 en 5/, 'a medias, no'); malo(await manda({ dep: -500 }), /de 5 en 5/, 'negativo, no'); bien(await manda({ dep: 2000, big: 0, bigOver: 0, min: '' }), 'vacío o 0'); ok(pol(n) === '2000|nulo|nulo|nulo', 'vacío o 0 es «no lo puso»');
     bien(await manda({ dep: 0, big: 15000, bigOver: 100000, min: 5000 }), 'sin depósito'); ok(pol(n) === '0|nulo|nulo|nulo', 'sin depósito no queda guardado un trabajo grande que no se ve');
 
+    console.log('la dirección de Sillas y las reglas de Belleza');
+    const todas = (z) => sql(`select md5((to_jsonb(p) - 'updated_at' - 'updated_by')::text) || (select svc_model from businesses where id = p.business_id) from booking_policies p where business_id = '${z.id}'`);
+    for (const [k, z] of Object.entries(N)) {
+      sql(`update booking_policies set deposit_cents = 2500, deposit_big_cents = 15000, deposit_big_over_cents = 100000, close_cut_min = 15, response_min = 30 where business_id = '${z.id}'`);
+      for (const [l, p] of [['tel', Dora.p], ['pc', pc]]) {
+        await p.goto(B + `/panel/${z.id}/vendes/sillas`); await ver(p, p.getByText(/DEPÓSITO AL PEDIR LA CITA/)).waitFor({ timeout: 20000 });
+        ok(await campo(p, 'DEPÓSITO').inputValue() === '25' && await grande(p).getAttribute('aria-checked') === 'true', `${k} · ${l}: abre sus Citas con lo que guardó`); await foto(p, `${k}-sillas-${l}`);
+        const otro = l === 'tel' ? '1 h' : '3 h'; await ver(p, p.getByRole('button', { name: otro, exact: true })).click(); await guarda(p);
+        ok(pol(z).startsWith('2500|15000|100000|') && sql(`select response_min from booking_policies where business_id = '${z.id}'`) === (l === 'tel' ? '60' : '180'), `${k} · ${l}: guardar cambia eso y nada más (${pol(z)})`);
+      }
+      const era = todas(z), yo = sql(`select id from business_members where business_id = '${z.id}' and status = 'active' order by sort limit 1`), S = (f, a) => accion(Dora.p, idDe(f, 'acciones-servicios'), [z.id, ...a]), RE = /Lo que vendes › Citas/;
+      malo(await S('citasGuardar', [{ auto: true, resp: 15, dep: 0, cxh: 72, pick: false }]), RE, `${k}: las reglas de Belleza no se guardan`); malo(await S('sillaGuardar', [yo, { auto: true, resp: 15, dep: 0, recibe: true }]), RE, 'ni las de una silla'); malo(await S('modeloGuardar', ['chair', null, null]), RE, 'ni «Rentan silla»');
+      ok(todas(z) === era, 'y todo sigue como estaba');
+      sql(`update businesses set svc_model = 'chair' where id = '${z.id}'`); bien(await S('modeloGuardar', ['emp', null, null]), 'volver a «Empleados» sí'); ok(todas(z) === era, 'quien llegó de otra categoría con sillas puede salir de ahí');
+    }
+
     console.log('lo que se cobra');
     bien(await manda({ dep: 2000, big: 15000, bigOver: 100000, min: 5000 }), 'guardar'); const q = { dep: 2000, big: 15000, bigOver: 100000, min: 5000, kinds: [] }, d = (c) => depositoDe(q, { k: 'fijo', a: null }, c, []);
     ok(d(4900) === 0 && d(5000) === 2000 && d(99900) === 2000 && d(100000) === 15000, 'debajo del mínimo, nada; después el normal; desde $1,000, el grande');

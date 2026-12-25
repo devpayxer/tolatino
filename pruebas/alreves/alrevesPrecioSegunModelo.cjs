@@ -14,6 +14,10 @@ const casos = [
   [A, 'p.model !== modelo) return no(', 'p.model !== modelo) void no(', 'un editor abierto'],
   [C, 'export async function citasPublica(', 'const otra = `select z.price_cents from staff_services z`;\nexport async function citasPublica(', 'en 2 consultas'],
   [N, '=== "silla") return nadie(', '=== "otra") return nadie(', 'cuyo depósito quedó en la cuenta de una silla'],
+  [A, 'if (rubroDe(a.negocio.category_id) && model !== "emp") return OTRAS_REGLAS;', '', 'modeloGuardar guarda reglas de Belleza'],
+  [A, '    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;\n    const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh', '    const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh', 'citasGuardar guarda reglas de Belleza'],
+  [A, '    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;\n    if (!UUID.test(String(miembro))) return no("Esa silla no existe."', '    if (!UUID.test(String(miembro))) return no("Esa silla no existe."', 'sillaGuardar guarda reglas de Belleza'],
+  ['apps/web/app/panel/Panel.tsx', '(c.ruta.sub === "sillas" && c.ofi)', 'false', 'no abre sus propias Citas'],
   ['apps/web/lib/oficios.ts', 'export ', 'const otra = `select s.price_cents from staff_services s`;\nexport ', 'entra en la lista'],
 ];
 for (const [f, a, b, dice] of casos) {

@@ -126,7 +126,7 @@ export async function citaCambioResponder(id: string, numero: string, que: "acep
    retirar esa propuesta y cancelarla. Todas piden «ord»; cancelar con un depósito de por medio pide además «pay» (lo decide el servidor, dentro de la transacción). */
 export async function citaSalidas(id: string, numero: string): Promise<SalidasNegocio | null> {
   const a = await entrar(id);
-  return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay"))) : null;
+  return a ? salidasNegocio(a.negocio.id, String(numero ?? ""), !!(await accesoPanel(id, "pay")), a.yo.id) : null;
 }
 export async function citaHorasNuevas(id: string, numero: string, dia: number): Promise<HorasNegocio | null> {
   const a = await entrar(id);
@@ -182,7 +182,7 @@ export async function citaAyudaResponder(id: string, numero: string, decision: "
   const r = respuestaDePedido(String(numero ?? ""), await responderAyudaCita(a.negocio.id, String(numero ?? ""), { decision: String(decision ?? ""), texto: String(texto ?? ""), monto: monto == null ? null : String(monto), clave: String(clave ?? "") }, a.yo.id, pagar,
     (c) => auditar(c, a, "cita.ayuda.responder", { cita: numero, decision: { ok: "Acepta", alt: "Propone un monto", no: "No puede" }[decision] ?? decision, monto: monto ?? null, ...(a.negocio.category_id === "NEG-SALUD" || a.negocio.category_id === "NEG-PRO" ? {} : { respuesta: String(texto).trim().slice(0, 120) }) })));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.cerrar ? { cerrar: r.cerrar } : {}) };
-  return { ok: true };
+  return { ok: true, ...(r.mensaje ? { aviso: r.mensaje } : {}) }; // HGR-3: la fecha de la visita sin cargo, o que no se pudo poner
 }
 
 /* 24 dic (cierre de Belleza) · Corregir el precio final después de «Terminada». Lo valida lib/cita-cierre.ts; el cliente recibe el aviso. */

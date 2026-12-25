@@ -41,7 +41,7 @@ import { PASOS_SUYOS, quienCita } from "./citas-quien-regla";
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
-import { avisoAusente } from "./no-pude-entrar-texto";
+import { avisoAusente, depVuelve } from "./no-pude-entrar-texto";
 import { abrirEspera, deshacerNoLlego, dineroEspera } from "./cita-no-llego";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { sinPrecio } from "./oficios-texto";
@@ -553,15 +553,15 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (aus && !aus.ok) return aus;
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       await cerrarCambio(c, o.id);
-      const queda = seQueda(o);
+      const queda = seQueda(o), vuelve = depVuelve(rubro, !!aus?.ok); // S-134
       const que = aus?.ok ? { es: `No se pudo entrar: ${aus.motivo.es}`, en: `Could not get in: ${aus.motivo.en}` } : { es: "No había nadie", en: "Nobody home" };
-      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `${que.es} · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `${que.en} · ${money(queda)} deposit under review while they can reply` } : que);
+      await ev(c, o.id, "noshow", "member", actorId, queda ? vuelve ? { es: `${que.es} · el depósito de ${money(queda)} vuelve al cliente`, en: `${que.en} · the ${money(queda)} deposit goes back to the customer` } : { es: `${que.es} · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `${que.en} · ${money(queda)} deposit under review while they can reply` } : que);
       // 24 dic (S-88, decisión KA) · La visita de un plan ya está pagada: la primera del mes se repone y la siguiente cuenta como hecha (lib/planes.ts › reponerVisita).
       const P = typeof o.det?.plan === "string" ? await import("./planes") : null, rep = P ? await P.reponerVisita(c, o.id, "nadie") : null;
       if (P && rep) { despues = async () => { await P.avisarReposicion(numero, rep, "nadie"); }; return { ok: true }; } // sin depósito propio: reclama por la Ayuda del plan («Sí estaba en casa»)
       // S-104 · La misma espera que «No llegó»: puede contestar «Sí estuve» y hasta entonces el depósito no es de nadie.
       const hasta = await abrirEspera(c, o.id, o.detail);
-      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, "ausente"))); else { const v = { dinero: dineroEspera(hasta, queda, "casa") }; await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", v); } };
+      despues = async () => { if (E && aus?.ok) await avisarCliente(numero, "cita_noentro", E.avisoNoEntro(aus, dineroEspera(hasta, queda, vuelve ? "vuelve" : "ausente"))); else { const v = { dinero: dineroEspera(hasta, queda, "casa") }; await avisarCliente(numero, autoDom ? "cita_nadie_auto" : "cita_nadie", v); } };
       return { ok: true };
     }
     // Un solo cierre: Auto y Hogar terminan con «entregado» o «recibí», nunca con los pasos de Belleza (el total y la liquidación van ahí).
@@ -734,7 +734,8 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (!S.puede || (que === "nollego" && (o.status !== "confirmed" || !vaAlCliente(o.det)))) return ya;
       if (que === "nollego" && !nadie && !o.ido) return no(`Todavía no. Podrás marcarlo desde las ${o.nl_h} si nadie llega.`, `Not yet. You can mark it from ${o.nl_h} if nobody comes.`);
       // KG · La visita de un plan que ya se pagó no se cancela aquí: se perdería lo pagado. «No llegó» y la licencia vencida sí, porque se repone.
-      if (!nadie && !lic && typeof o.det?.plan === "string" && (await (await import("./planes")).visitaYaPagada(c, numero))) return no("Ya la pagaste: no la canceles. Escríbele al negocio o pide ayuda para cambiarla.", "You already paid for it: do not cancel it. Message the business or ask for help to change it.");
+      // KG + JP · Con registro por mes: a tiempo y sin pagar, sigue aquí; pagada o tarde se decide en la visita, sabiendo qué pasa (plan-botones › visitaPlanCliente).
+      if (!nadie && !lic && typeof o.det?.plan === "string") { const delPlan = await (await import("./plan-botones")).antesDeCancelar(c, o.id, numero); if (delPlan) return delPlan; }
       const conf = o.status === "confirmed", aTiempo = S.razon !== "tarde" && S.razon !== "camino", pierde = S.queda > 0;
       const razon: Razon = nadie ? "no_llego" : lic ? "lic_vencida" : conf ? (aTiempo ? "a_tiempo" : "tarde") : "solicitud";
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = $2, details = details || $3::jsonb, updated_at = now() where id = $1::bigint`,
@@ -745,6 +746,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (nadie) await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "La cita quedó cancelada porque el negocio no llegó: se devuelve lo pagado.");
       // La visita de un plan que se perdió así se repone (lib/planes.ts): el plan ya la pagó.
       const rep = (nadie || lic) && typeof o.det?.plan === "string" ? await (await import("./planes")).reponerVisita(c, o.id, lic ? "licencia" : "nollego") : null;
+      if (!rep && typeof o.det?.plan === "string") await (await import("./plan-botones")).trasCerrar(c, o.id); // KG + JP · su mes se cierra aquí mismo
       await ev(c, o.id, "cancelled", por, userId, nadie ? { es: "Canceló: el negocio no llegó", en: "Cancelled: the business did not come" } : lic ? { es: "Canceló sin costo: venció la licencia del negocio", en: "Cancelled at no cost: the business license expired" } : pierde && S.razon === "camino" ? { es: "Canceló con el negocio en camino: el depósito se queda", en: "Cancelled with the business on the way: deposit kept" } : pierde ? { es: `Canceló con menos de ${o.cxh} h: el depósito se queda`, en: `Cancelled less than ${o.cxh} h before: deposit kept` } : S.razon === "confirmo_tarde" ? { es: `Canceló sin costo: se confirmó cuando ya faltaban menos de ${o.cxh} h`, en: `Cancelled at no cost: it was confirmed less than ${o.cxh} h before` } : undefined);
       // 9v (sexta tanda) · Lo que de verdad pasó con el depósito (devolucion-sola › saldar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida,
       // que alerta hold_stuck · en disputa · nada), nunca tirar lo que contestó la pasarela. Al negocio, {dinero} de biz_cita_cx (0223) con lo que pasó, y lo que se queda

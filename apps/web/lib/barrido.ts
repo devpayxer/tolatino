@@ -48,7 +48,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["citasPlazo", async () => (await import("./cierre-citas")).avisarPlazos()], // CIT-3 · el plazo que se alargó porque el negocio cambió su horario
         ["citasDecisiones", async () => (await import("./cierre-citas")).barrerDecisiones()], // Belleza, pieza A · lo decidido que se cortó a la mitad, y la baja de quien ya no tiene citas
         // 22 dic (Citas · salidas) · «No me atendieron» sin respuesta del negocio a tiempo: la cita se cancela y vuelve lo pagado. Y la rebaja acordada a media cita que no se terminó de aplicar.
-        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["citasSiFui", async () => (await import("./cita-no-llego")).barrerSiFui()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
+        ["citasNoAtendidas", async () => (await import("./citas-no-atendida")).barrerNoAtendidas()], ["citasSiFui", async () => (await import("./cita-no-llego")).barrerSiFui()], ["citasNoEntro", async () => (await import("./cita-no-llego")).barrerNoEntro()], ["ayudaRebajas", async () => (await import("./ayuda-acuerdo")).barrerRebajas()],
         ["cuentasDeCobro", async () => (await import("./cobro-queda-alertas")).revisarCuentas()], // Seguridad · S-95
         ["relevos", async () => (await import("./citas-relevo")).barrerRelevos()], // E-4 · la cita de quien se fue del equipo: su devolución y el aviso
         ["misCitas", async () => (await import("./citas-quien")).avisarMisCitas()], // E-6 · a quien atiende: cita nueva, cambió la hora, salió de su agenda
@@ -142,6 +142,11 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["devolucionesPago", () => cobros.barrerDevolucionesPago()],
         // 24 dic · El depósito de una cita confirmada que no se cobró al momento: cuando el reintento lo cobra, o ya no se puede, se le dice una vez a cada quien.
         ["citasDeposito", async () => (await import("./cita-deposito")).barrerDepositos()],
+        // 25 dic · Un pedido aceptado cuya tarjeta no se dejó cobrar: a quien pidió y al negocio, una vez, si no se les pudo decir al momento.
+        // 25 dic · Lo que el banco no contestó al retener y nadie volvió a intentar; y las alertas de retenciones que ya son de una operación guardada.
+        ["tarjetasSinRespuesta", async () => (await import("./pagos/pasarela")).barrerSinRespuesta()],
+        ["sueltasGuardadas", async () => (await import("./guardia-retencion")).cerrarSueltasGuardadas()],
+        ["pedidosSinCobro", async () => (await import("./pedido-sin-cobro")).barrerSinCobro()],
         // P-2 · Un encargo que ya no va y resultó cobrado (la captura iba en camino al cancelar) se devuelve completo, una vez.
         ["encargosSinDevolver", async () => (await import("./encargos")).barrerEncargosSinDevolver()],
         // P-3 · Lo retenido de un pedido al por mayor que ya no va y sigue en la tarjeta.
@@ -296,6 +301,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["avisoComision", async () => (await import("./comision-aviso")).avisarCambiosDeComision()],
         // ADM-40 · Y el de una comisión programada que se anuló, a quien recibió el primero.
         ["avisoComisionAnulada", async () => (await import("./comision-aviso")).avisarComisionesAnuladas()],
+        ["retencionesVivas", async () => (await import("./cobro-dicho")).vigilarRetenciones()],
+        ["cobrosPorDecir", async () => (await import("./cobro-dicho")).barrerCobrosPorDecir()],
         ["verificaciones", async () => (await import("./pagos/verificacion")).vencerVerificaciones()], ["tarjetasDesligar", async () => (await import("./tarjeta-depende")).barrerDesligues()], ["pagosAlBanco", async () => (await import("./pagos-banco")).pagarAlBanco()],
         // 9t2 · Pausar o reanudar los pagos al banco se anota antes de Stripe: lo que Stripe no confirmó se le vuelve a pedir (fijar un estado).
         ["pausasStripe", async () => (await import("./pagos-banco")).sincronizarPausas()],

@@ -13,8 +13,10 @@ const casos = [
   [M, "not ((o.status = 'done'", "((o.status = 'done'", FIN],
   [M, 'if (!nadie) await alertarNoSeCobra(opId, p.id, monto, r.codigo!);', 'if (!nadie) await Promise.resolve();', SIN],
   [Y, "and not (((p.kind = 'balance'", "and (((p.kind = 'balance'", FIN],
-  [Y, '${YA_NO_SE_COBRA}', 'false', FIN],
+  [Y, "o.status = 'confirmed')) and ${YA_NO_SE_COBRA})", "o.status = 'confirmed')) and false)", FIN],
   [Y, 'if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'if (r.codigo === "") await cob.alertarNoSeCobra(', SIN],
+  [Y, '    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', '    if (await cerrarCuotaMuerta(p, enPersona)) return { ok: false, listo: false, cerrada: true };\n    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'antes de avisar al equipo'], // el fallo real
+  [Y, "p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL}", 'false', 'no repone la alerta'],
   [T, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
   [T, 'and not (coalesce(r.settle_cents, 0) > 0', 'and (coalesce(r.settle_cents, 0) > 0', FIN],
   [T, '${RR.HORAS_RENOVAR}) and not ${YA_NO_SE_COBRA}', '${RR.HORAS_RENOVAR})', 'se vuelve a retener'],

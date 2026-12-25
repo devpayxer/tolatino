@@ -2,8 +2,10 @@ import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { hoyEn } from "./fecha-local";
+import { DADA_DE_PLAN_SQL, mesParaVer, mirarPagoDeVisita } from "./ayuda-plan";
+import type { MesVisita } from "./ayuda-plan-txt";
 import { ACUERDO_SQL, ANTES_SQL, DE_PLAN_SQL, FOTOS_AHORA_SQL, type AyudaAntes, type AyudaCita } from "./ayuda-cita";
-import { A_DOMICILIO, ETAPA_SQL, type Etapa } from "./ayuda-etapa";
+import { A_DOMICILIO, DEP_VUELVE_SQL, ETAPA_SQL, type Etapa } from "./ayuda-etapa";
 const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "Ofensivo o amenaza", pii: "Pide datos o dinero", otro: "Otra cosa", compa: "Una respuesta de El Compa" };
 export const MOTIVO_DM: Record<string, string> = { acoso: "Acoso o amenazas", spam: "Spam o ventas", priv: "Pide o comparte datos privados", otro: "Otra cosa" };
 import type { Staff } from "./admin";
@@ -24,8 +26,10 @@ import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 import { ALC_CASO } from "./admin-alcohol-comun";
 import { MOTIVOS_NEG } from "./reportar-negocio-comun";
+import { VISTO_AYUDA_SQL, VISTO_RENTA_SQL } from "./visto-colas";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
 import { nombreOTel } from "./nombre-equipo";
+import { mesLargo, motivoMes } from "./plan-cola-comun";
 import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
@@ -49,7 +53,7 @@ export async function slasColas(): Promise<Record<Cola, number>> {
 
 export type CasoLista = {
   id: string; queue: Cola; title: string; sub: string; who: { name: string; image?: string; initials?: string } | null;
-  assignee: string | null; mine: boolean; esp: ReturnType<typeof espera>; priority: string; tk?: string;
+  assignee: string | null; mine: boolean; esp: ReturnType<typeof espera>; priority: string; tk?: string; plan?: { numero: string; mes: string; motivo: string; cents: number; negocio: string };
 };
 
 /* 9n-3 · Antes la lista traía 200 casos y todo lo demás (los conteos de las pestañas, los vencidos, los filtros «Míos / Sin asignar / Vencidos») se
@@ -83,7 +87,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; revnum: string | null; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: string | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null; trp: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
@@ -105,6 +109,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopk,
             (select h.reason from help_requests h where not ${AYUDA_SALUD} and q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
             (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpamt,
+            (select o.number || '|' || to_char(m.month, 'YYYY-MM') || '|' || m.motivo || '|' || coalesce(p.amount_cents, ps.price_cents) from plan_months m join plan_subscriptions ps on ps.id = m.plan_id join operations o on o.id = ps.operation_id left join payments p on p.id = m.payment_id where q.queue = 'plan' and m.id = entero_o_nulo(q.subject_id)) as plmes,
             (select d.reason from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpreason,
             (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
             (select l.status from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lst,
@@ -161,7 +166,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     const b = x.bname ?? "";
     const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
-    const fs = (x.fsig ?? "|").split("|");
+    const fs = (x.fsig ?? "|").split("|"), pm = x.plmes?.split("|"), pl = pm ? { numero: pm[0]!, mes: pm[1]!, motivo: pm[2]!, cents: Number(pm[3]) } : null; // KG + JP · el mes del plan
     const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
       // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
       // Ig-7 · Aviso de velorio: nunca el nombre de la persona en la lista.
@@ -194,6 +199,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
       : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
+      : x.queue === "plan" ? { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, false)} · $${(pl.cents / 100).toFixed(2)}` : `Mes de un plan · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").es}` } /* dinero fijo: super admin */
       : x.queue === "renta" ? { title: `Renta por decidir · ${b}`, sub: "Días tarde, daño o devolución · no se cobra hasta decidirlo" }
       : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${new Date(x.dpdue).toLocaleDateString("es-US", { timeZone: "America/New_York", day: "numeric", month: "short" })}` : ""}` } /* dinero fijo: super admin */
       : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad` }
@@ -225,7 +231,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
         : x.subject_kind === "user" ? { name: x.uname ?? "Vecino", initials: (x.uname ?? "V").slice(0, 1) }
         // QA6 · Un caso de Soporte sin negocio mostraba una pastilla vacía: sale quien lo abrió (la persona).
         : x.queue === "ticket" && !b && x.tuname ? { name: x.tuname, initials: x.tuname.slice(0, 1) } : x.queue === "rec" ? { name: x.rname ?? "", initials: (x.rname ?? "?").slice(0, 1) } : x.subject_kind === "sensitive_change" ? { name: x.sname ?? "", initials: (x.sname ?? "?").slice(0, 1) } : { name: b, image: x.cover ?? undefined, initials: b.slice(0, 1) },
-      assignee: x.assignee, mine: x.assigned_to === s.id, esp: e, ...(x.queue === "ticket" && x.tk ? { tk: x.tk.split("|")[0] } : {}),
+      assignee: x.assignee, mine: x.assigned_to === s.id, esp: e, ...(x.queue === "ticket" && x.tk ? { tk: x.tk.split("|")[0] } : {}), ...(pl ? { plan: { ...pl, negocio: b } } : {}),
     };
   });
   return { casos, conteo, vencidos, total, hay: nHay, pag, porPagina: CASOS_POR_PAGINA };
@@ -543,13 +549,13 @@ export async function caso(s: Staff, id: string) {
     // fotos no salen de la base hasta que esta persona la reabre con motivo (break_glass, 10 minutos; lib/sistema/vidrio.ts).
     await (await import("./rastro-lectura")).rastroLectura(s.id, { kind: "help_request", id: q.subject_id, city: q.city_id, por: `Colas · caso ${q.id}` });
     const h = (await txAcceso({ equipo: s.id }, (c) => c.query<{ tapada: boolean; resolucion: string | null; number: string; reason: string | null; items: { n: string; q: number }[]; wants: string; body: string | null; status: string; reply: string | null; escalated_by: string | null; creada: string; num: string; total: number | null; aprobado: number | null; desde: boolean; hasta: number | null; quien: string; uid: string; cliente: string;
-      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; otros: number; ya: { salido: number; sigue: boolean } | null; banco: "disputa" | "parte" | "devuelto" | null; retCamino: number; mesa: { monto: number; a: "cliente" | "local" | null } | null; /* No-1 · el depósito retenido de una mesa en revisión */ hid: string; salud: boolean; vidrio: boolean; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; dePlan: boolean;
+      k: "order" | "appointment" | "market_order" | "hold" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets"; amount: number | null; decision: string | null; offer: number | null; fotos: string[]; pago: number; otros: number; ya: { salido: number; sigue: boolean } | null; banco: "disputa" | "parte" | "devuelto" | null; retCamino: number; mesa: { monto: number; a: "cliente" | "local" | null } | null; /* No-1 · el depósito retenido de una mesa en revisión */ hid: string; salud: boolean; vidrio: boolean; visto: string; svc: string | null; rub: string | null; encargo: boolean; visitaPlan: boolean; garantiaPlan: boolean; dePlan: boolean; op: string; dada: boolean; mes?: MesVisita | null; aparte?: number;
       // 22 dic (S4) · Ampliada (cuándo y cómo estaba), la rebaja acordada, en qué momento está la cita y, en marcha, cuánto se le puede rebajar.
-      plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null; ausencia: { motivo?: string; nota?: string; foto?: string } | null; casa: boolean }>(
+      plazoH: number; ampliada: string | null; antes: (Omit<AyudaAntes, "wants"> & { wants: string }) | null; acuerdo: AyudaCita["acuerdo"]; etapa: Etapa; tope: number | null; ausencia: { motivo?: string; nota?: string; foto?: string } | null; vuelve: boolean; casa: boolean }>(
       `select ${AYUDA_TAPADA} as tapada, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) then h.resolution end as resolucion, h.number, case when not (${AYUDA_SALUD} and ${AYUDA_TAPADA}) or h.reason = 'noatendio' then h.reason end as reason, case when ${SAL_TAPADA} then '[]'::jsonb else h.items end as items, h.wants, case when not ${AYUDA_TAPADA} then h.body end as body, h.status, case when not ${AYUDA_TAPADA} then h.reply end as reply, h.escalated_by, h.created_at as creada, ${AYUDA_HORAS("h.")} as "plazoH", o.number as num, case when o.details->>'rubro' = 'salud' or ${AYUDA_SALUD} then null else o.total_cents end as total, ${CITA_APROBADO("o")} as aprobado, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
               ${nombreOTel("u")} as quien, u.id::text as uid, o.user_id::text as cliente,
               o.kind as k, case when not ${SAL_TAPADA} then h.amount_cents end as amount, case when not ${SAL_TAPADA} then h.decision end as decision, case when not ${SAL_TAPADA} then h.offer_cents end as offer, case when o.details->>'rubro' = 'salud' or ${OPERACION_DELICADA("o")} then null else coalesce(o.details->'svc'->>'es', o.details#>>'{item,es}', o.details#>>'{title,es}') end as svc, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'enrollment' then o.details->>'rubro' when 'market_order' then 'merc' when 'hold' then 'tienda' when 'tickets' then 'evt' end) as rub,
-              case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, case when not ${SAL_TAPADA} then ${ACUERDO_SQL} end as acuerdo, ${ETAPA_SQL} as etapa, case when not ${AYUDA_TAPADA} then o.details->'ausencia' end as ausencia, ${A_DOMICILIO} as casa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
+              case when ${AYUDA_TAPADA} then '{}'::text[] else ${FOTOS_AHORA_SQL} end as fotos, h.widened_at as ampliada, case when not ${AYUDA_TAPADA} then ${ANTES_SQL} end as antes, case when not ${SAL_TAPADA} then ${ACUERDO_SQL} end as acuerdo, ${ETAPA_SQL} as etapa, case when not ${AYUDA_TAPADA} then o.details->'ausencia' end as ausencia, ${DEP_VUELVE_SQL} as vuelve, ${A_DOMICILIO} as casa, case when o.kind = 'appointment' and coalesce(o.details->>'rubro', '') <> 'salud' then (select t.total from cita_total_final(o.id) t) end as tope,
               -- Un pedido del mercado puede tener dos cobros (el primero y lo de más con su OK) y una devolución sale contra uno solo: «pago» es lo más que se puede de uno (decidirSop elige el que alcanza); «otros», lo que queda en los demás (Transacciones).
               coalesce(case when o.kind = 'appointment' then ${QUEDA_CITA}
                 when o.kind = 'market_order' then (select max(${TOPE_COBRO_SQL}) from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded'))
@@ -561,11 +567,17 @@ export async function caso(s: Staff, id: string) {
                  when o.kind = 'market_order' then (select case when bool_or(cobro_en_disputa(p.id)) then case when max(${TOPE_COBRO_SQL}) > 0 then 'parte' else 'disputa' end when sum(cobro_al_banco(p.id)) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded'))
                 else (select case when cobro_en_disputa(p.id) then 'disputa' when cobro_al_banco(p.id) > 0 then 'devuelto' end from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded') order by p.id desc limit 1) end as banco,
               case when o.status = 'confirmed' and o.stage = 'on_the_way' then (select coalesce(sum(coalesce(p.held_cents, p.amount_cents)), 0)::int from payments p where p.operation_id = o.id and p.status = 'held') else 0 end as "retCamino",
-              exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${DE_PLAN_SQL} and not (o.details ? 'repuesta') as "visitaPlan", o.kind = 'appointment' and o.details ? 'plan' as "dePlan",
+              exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${DE_PLAN_SQL} and not (o.details ? 'repuesta') as "visitaPlan", ${DADA_DE_PLAN_SQL} and h.wants = 'reponer' and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id)) as "garantiaPlan", o.kind = 'appointment' and o.details ? 'plan' as "dePlan", o.id::text as op, ${DADA_DE_PLAN_SQL} as dada,
               h.id::text as hid, (select jsonb_build_object('monto', p.amount_cents, 'a', case when o.status_detail = 'resuelta' then o.details->>'a_favor' end) from payments p where p.operation_id = o.id and p.kind = 'deposit' and o.kind = 'night' and o.status = 'done'
                 and ((o.status_detail = 'en_ayuda' and p.status = 'held') or (o.status_detail = 'resuelta' and o.details->>'a_favor_caso' = $3))) as mesa, coalesce((select b.category_id = 'NEG-SALUD' from businesses b where b.id = h.business_id), false) as salud,
-              exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()) as vidrio
+              exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()) as vidrio, ${VISTO_AYUDA_SQL("h")} as visto
          from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where h.id = $1::bigint`, [q.subject_id, s.id, String(q.id)]))).rows[0];
+    // S-111 · La visita de un plan que sí se dio: lo cobrado por su mes y hasta cuánto puede devolver el equipo (la misma cuenta que decidirSop). Lo pagado aparte en esa visita va en Transacciones.
+    if (h?.dada) {
+      const m = await mirarPagoDeVisita(h.op), tope = m?.que === "cobrado" && m.no !== "disputa" && m.no !== "camino" ? m.equipo : 0;
+      h.mes = mesParaVer(m);
+      if (tope > 0) { h.aparte = h.pago; h.pago = tope; } else if (m?.que === "cobrado" && m.no) h.pago = 0;
+    }
     // 4if · «Posible estafa»: qué está en pausa (la propiedad o el carro, o «Pedir fecha» de la iglesia), desde cuándo, lo que vio la persona al
     // pedir (la copia del total) y cuántas otras ayudas directas tiene el negocio en 90 días. Nunca hay dinero que devolver: no pasó por la app.
     const pausa = q.queue === "estafa" ? (await db().query<{ kind: string | null; ref: string | null; at: string | null; fin: string | null; item: string | null; vivo: boolean | null; copia: Record<string, unknown> | null; otras: number }>(
@@ -592,8 +604,8 @@ export async function caso(s: Staff, id: string) {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.
     const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null; cliente_id: string;
       renta_st: string; p: number; rent: number; pick: string; salio: string | null; hoy: string; dicho: string | null; dicho_mi: number | null; dicho_foto: string | null; negado: boolean; revisa: boolean; recibida: string | null; late_d: number; late_pide: number; late_st: string | null; late_calla: boolean | null;
-      dif: number; dif_dec: number | null; dmg_calla: boolean; dmg_dec: number | null; sin_dep: boolean; fijo: number | null; dicho_at: string | null; no_volvio_at: string | null; recibio_at: string | null; tz: string }>(
-      `select o.number as numero, r.item_name as n, r.damage_cents as cents, r.damage_note as nota, m.url as foto, r.deposit_cents as dep, r.late_cents as late, r.damage_status as st,
+      dif: number; dif_dec: number | null; dmg_calla: boolean; dmg_dec: number | null; sin_dep: boolean; fijo: number | null; dicho_at: string | null; no_volvio_at: string | null; recibio_at: string | null; tz: string; visto: string }>(
+      `select o.number as numero, ${VISTO_RENTA_SQL("r")} as visto, r.item_name as n, r.damage_cents as cents, r.damage_note as nota, m.url as foto, r.deposit_cents as dep, r.late_cents as late, r.damage_status as st,
               r.status as renta_st, r.price_cents as p, r.rent_cents as rent, r.pick_on::text as pick, (r.out_at at time zone ci.timezone)::date::text as salio, (now() at time zone ci.timezone)::date::text as hoy, r.said_on::text as dicho, r.said_miles as dicho_mi, ms.url as dicho_foto,
               r.not_back_at is not null as negado, to_char(r.said_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as dicho_at, to_char(r.not_back_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as no_volvio_at, (select to_char(e.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from operation_events e where e.operation_id = r.operation_id and e.kind = 'returned' and e.actor = 'business' order by e.id desc limit 1) as recibio_at, ci.timezone as tz, r.review_at is not null as revisa, r.received_on::text as recibida, r.late_days as late_d, r.late_asked_cents as late_pide, r.late_status as late_st, r.late_answer_by = 'silence' as late_calla, r.gap_cents as dif, r.gap_decided_cents as dif_dec,
               r.damage_timeout_at is not null as dmg_calla, r.damage_decided_cents as dmg_dec, r.hold_lost_at is not null as sin_dep, r.settle_cents as fijo,
@@ -603,6 +615,11 @@ export async function caso(s: Staff, id: string) {
     // S-86 · Una disputa del banco abierta sobre un cobro de esta renta: quien decide lo ve (y si por eso la cuenta no se cobró sola, la pantalla lo dice).
     const disputaBanco = (await qAcceso<{ cents: number }>({ equipo: s.id }, `select d.amount_cents as cents from disputes d join payments p on p.id = d.payment_id join rentals r on r.operation_id = p.operation_id where r.id = $1::bigint and d.status in ('needs_response', 'under_review') order by d.id desc limit 1`, [q.subject_id])).rows[0]?.cents ?? null;
     return { ...base, negocio, renta: r ?? null, disputaBanco, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
+  }
+  if (q.queue === "plan") {
+    // KG + JP, pieza 6a · El mes del plan en revisión: su visita, su pago y qué hace cada decisión (lib/plan-cola.ts). «suya»: el plan es de su propia persona; sin botones (decidirPlanMes lo exige).
+    const mes = await (await import("./plan-cola")).mesDeLaCola(s.id, q.subject_id);
+    return { ...base, negocio, planMes: mes, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, mes?.persona) };
   }
   if (q.queue === "disputa") {
     // La disputa, el cliente y la evidencia que ya tenemos del pedido (línea de tiempo).

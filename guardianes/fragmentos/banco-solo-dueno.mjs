@@ -11,6 +11,12 @@ export function bancoSoloDueno({ falla, sinComent, readFileSync }) {
   const orden = (s, ...x) => { let i = -1; return x.every((y) => { const k = s.indexOf(y, i + 1); if (k < 0) return false; i = k; return true; }); };
   if (!orden(abre, "await entrar(id)", "const acct = ", "if (!(await esElDueno(a))) return", "const mal = await gastarCodigoBanco(a,", "if (mal) return { ok: false, mensaje: mal };", "await avisarBancoAbierto(a);", "pasarela.cuentaPanel(")) falla(G, A, 0, "abrir la cuenta en Stripe no pide, en orden, ser el dueño, el código y el aviso");
   if (!/owner_user_id is null or cuenta_que_queda\(owner_user_id\) = cuenta_que_queda\(\$2::uuid\)/.test(abre)) falla(G, A, 0, "la cuenta que se abre no se comprueba que sea de quien pide");
+  // 25 dic · Lo mismo en TODAS las lecturas de la cuenta de este archivo (abrir, conectar y lo que venga), no en una cualquiera: con tres iguales, quitarla de otra no se veía.
+  const cuentas = a.match(/select stripe_account_id\b[^`]*? from stripe_accounts\b[^`]*`/g) ?? [];
+  if (cuentas.length < 3 || cuentas.some((x) => !/where business_id = \$1 and \(owner_user_id is null or cuenta_que_queda\(owner_user_id\) = cuenta_que_queda\(\$2::uuid\)\)`$/.test(x))) falla(G, A, 0, "una lectura de la cuenta de cobro no comprueba que sea de quien pide");
+  // 24 dic · «Conectar» también la lee, antes y después de crearla: cada lectura lleva la misma comprobación (la de «Cambiar banco» sola dejaba pasar esta).
+  const DE_QUIEN = /select stripe_account_id as a(?:, charges_enabled as on)? from stripe_accounts where business_id = \$1 and \(owner_user_id is null or cuenta_que_queda\(owner_user_id\) = cuenta_que_queda\(\$2::uuid\)\)/g;
+  for (const [n, s, min] of [["cobrosConectar", con, 2], ["cobrosStripe", abre, 1]]) { const k = (s.match(DE_QUIEN) ?? []).length; if (k < min || k !== (s.match(/select stripe_account_id\b/g) ?? []).length) falla(G, A, 0, `${n}: lee la cuenta de cobro sin comprobar que sea de quien pide`); }
   if (!orden(cod, "await entrar(id)", "if (!(await esElDueno(a))) return", "return pedirCodigoBanco(a.yo.phone);")) falla(G, A, 0, "el código del banco lo pide otro, o sale a otro teléfono");
   if (!orden(con, "await actualizarCuenta(a.negocio.id);", "if (await cuentaProtegida(a.negocio.id)) return no(", "if (!(await cuentaSigueSinBanco(a.negocio.id, acct))) return", "pasarela.cuentaEnlace(")) falla(G, A, 0, "«Conectar» abre una cuenta que ya recibe: se cambia el banco sin código");
   pide(L, l, /if \(a\.soloVer\) return false;/, "la vista del equipo pasa por dueño");

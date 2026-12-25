@@ -40,6 +40,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 | El taller no trabaja con tu vehículo | La hoja lo dice y no deja seguir. |
 | Tu casa queda fuera de su zona | «Tu casa queda a X mi: llegan hasta Y mi»; no deja seguir. |
 | Eres inquilino y el negocio solo trabaja con dueños | No deja seguir. |
+| Eliges «No: dejo cómo entrar» y no escribes cómo | No se envía: escribe cómo entrar, o elige «Sí, estaré en casa». |
 | Alguien tomó la hora mientras enviabas | «Esa hora ya no está libre»: vuelves a elegir. |
 | Tarjeta rechazada | No se crea la cita ni se cobra nada. |
 | Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
@@ -108,6 +109,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 | The shop does not work on your vehicle | The sheet says so and does not let you continue. |
 | Your home is outside their area | «Your home is X mi away: they reach up to Y mi»; it does not let you continue. |
 | You are a renter and the business only works with owners | It does not let you continue. |
+| You choose «No: I leave access instructions» and do not write how | It is not sent: write how to get in, or choose «Yes, I will be home». |
 | Someone took the time while you were sending | «That time is no longer free»: you choose again. |
 | Card declined | The appointment is not created and nothing is charged. |
 | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |

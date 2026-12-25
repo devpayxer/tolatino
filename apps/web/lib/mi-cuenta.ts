@@ -1,4 +1,5 @@
 import "server-only";
+import { PLAN_COBRO_SQL } from "./planes";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { FOTO_NEG } from "./foto-se-ve";
 import { QUEDA_PRECIO } from "./fotos-privadas";
@@ -13,6 +14,7 @@ import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 import { ESTADO_SOL } from "./solicitante";
+import { cargosQuitadosSql, totalPagaSql } from "./reparto-comun";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
    ISO con Z y la zona de la ciudad para mostrarlas. Listas con cursor (sent_at, id). Solo lo de quien pregunta. */
@@ -35,7 +37,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
   const [L, n] = await Promise.all([
     // A-2 · D1 · Cómo se paga sale de los cobros (payments tiene RLS: quién pide, declarado), en la misma consulta de la página.
     txAcceso({ usuario: userId }, (t) => t.query<MiPedido>(
-      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total,
+      `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, coalesce(o.mode, 'pickup') as mode, ${EST_PED} as st, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} as total,
               ${ISO("o.sent_at")} as at, c.timezone as tz, to_char(o.sent_at at time zone c.timezone, 'YYYY-MM') as mes,
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
@@ -161,7 +163,7 @@ export async function resumen(userId: string) {
     // Tu apoyo al barrio · este mes (mes de la ciudad de la persona).
     q.query<{ gasto: number; negocios: number; pedidos: number; reservas: number; resenas: number }>(
       `with m as (select date_trunc('month', now() at time zone coalesce((select c.timezone from users u join cities c on c.id = u.home_city_id where u.id = $1), 'America/New_York')) as d)
-       select coalesce(sum(o.total_cents) filter (where o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))), 0)::int as gasto,
+       select coalesce(sum(${totalPagaSql("o")}) filter (where o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))), 0)::int as gasto,
               count(distinct o.business_id) filter (where (o.kind = 'order' and (o.status = 'done' or o.stage in ('delivered', 'picked_up'))) or (o.kind in ('table', 'appointment') and o.status = 'done' and coalesce(o.status_detail, '') <> 'noshow'))::int as negocios,
               count(*) filter (where o.kind = 'order' and o.status not in ('declined', 'expired', 'cancelled'))::int as pedidos,
               count(*) filter (where o.kind in ('table', 'appointment') and o.status not in ('declined', 'expired', 'cancelled'))::int as reservas,
@@ -265,7 +267,7 @@ export type MisSolicitudes = Awaited<ReturnType<typeof misSolicitudes>>;
 
 /* Mi cuenta › Citas y reservas (4g-3): tus planes, rentas y apartados, y tus inscripciones (4ee) (abiertos en «Próximas», cerrados en «Pasadas»).
    Cada uno abre su página; los barridos corren al abrirla. */
-export type MiOtro = { kind: "plan" | "rental" | "hold" | "enrollment" | "visit"; num: string; biz: string; bname: string; foto: string | null; st: string; abierto: boolean; svc: { es: string; en: string } | null; tot: number; at: string; para: string | null };
+export type MiOtro = { kind: "plan" | "rental" | "hold" | "enrollment" | "visit"; num: string; biz: string; bname: string; foto: string | null; st: string; abierto: boolean; svc: { es: string; en: string } | null; tot: number; at: string; para: string | null; cobro: import("./plan-cobro-texto").CobroPlan | null };
 export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
   return (await db().query<MiOtro>(
     `select o.kind, o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto,
@@ -275,7 +277,9 @@ export async function misPlanesRentas(userId: string): Promise<MiOtro[]> {
             case o.kind when 'rental' then exists (select 1 from rentals r where r.operation_id = o.id and r.status in ('held', 'out'))
                         when 'plan' then exists (select 1 from plan_subscriptions s where s.operation_id = o.id and s.status <> 'cancelled')
                         else o.status in ('pending', 'change_proposed', 'confirmed') end as abierto,
-            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, o.total_cents as tot, ${ISO("o.sent_at")} as at, (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para
+            coalesce(o.details->'svc', o.details->'art', o.details->'item') as svc, ${totalPagaSql("o")} as tot, ${ISO("o.sent_at")} as at, (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para,
+            (select to_jsonb(x) from (select s.status as st, s.next_charge_on::text as prox, s.fail_count::int as fallos, s.retry_on::text as reintento, s.status = 'paused' and s.account_wait_at is not null as espera,
+                                             s.status = 'paused' and s.pause_reason is not null as parado, ${PLAN_COBRO_SQL} from plan_subscriptions s where s.operation_id = o.id and (s.status <> 'cancelled' or s.next_charge_on is not null)) x) as cobro
        from operations o join businesses b on b.id = o.business_id where o.user_id = $1 and o.kind in ('plan', 'rental', 'hold', 'enrollment', 'visit') order by o.id desc limit 30`, [userId])).rows;
 }
 

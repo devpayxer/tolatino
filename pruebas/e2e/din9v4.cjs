@@ -76,8 +76,8 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     for (const V of [V1, V2]) {
       const m = await (await telefono(b)).newPage(); m.on('pageerror', (e) => err.push(e.message));
       await entrarComo(m, V.tel); await m.goto(B + `/viaje/${V.num}`);
-      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar']);
-      ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by from operations where number = '${V.num}'`) === 'cancelled|user', `${V.num}: el cliente canceló`);
+      const r = await accion(m, 'viajeAccion', [V.num, 'cancelar', 0]); // 0 = «es gratis», lo que enseña la pantalla
+      ok(r.j?.ok === true && sql(`select status || '|' || cancelled_by from operations where number = '${V.num}'`) === 'cancelled|user', `${V.num}: el cliente canceló (${r.j?.msg?.es ?? 'sin texto'})`);
       V.m = m;
     }
     ok(devoluciones(V1.num) === 'done' && pago(V1.num) === 'refunded|4500' && alertas(V1.num) === '0', `${V1.num}: la devolución salió ($45 devueltos) y no hay alerta`);
@@ -154,7 +154,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const K = {}, DC = {};
   const alertasM = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC,
     './evt-liquidacion': {}, './revision-pasarela': {}, './cobro-fuera': {}, './suscripcion': {}, './renovar-retencion': {} });
-  const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
+  const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertasM,
     './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
   const DCX = cargar('apps/web/lib/devolucion-cancelar.ts');
   try {

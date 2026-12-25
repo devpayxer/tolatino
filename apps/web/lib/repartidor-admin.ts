@@ -5,6 +5,8 @@ import { enmascarar } from "./reclamos";
 import { efectivoFaltaSql, efectivoNegocioSql, KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
+import { ponerAcceso } from "./acceso-db";
+import { avisarRevision, cerrarRevision, pagosSiguen } from "./repartidor-freno";
 
 /* 9n · Super Admin › Repartidores (ADM-DLV; apps-delivery-checkin.md §1.5): la lista de las personas que reparten para un negocio (por
    persona, no por equipo: una puede repartir para varios), su 360° (equipos, entregas, pruebas, incidencias, sanciones), las incidencias
@@ -246,8 +248,10 @@ const QUE = (es: unknown): Record<string, string> => { const E2 = (a: string, b:
    de las sanciones de la Comunidad) tampoco sobre su propia persona: alguien del equipo que también reparte no se levanta su suspensión ni se sanciona (su
    cuenta, una fusionada o la cuenta en que terminó). `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián
    equipoNoActuaSobreSuPersona. */
-export async function sancionar(s: Staff, uid: string, kind: string, dias: number, motivo: string, incidente: string | null, E2: (a: string, b: string) => string = (a) => a): Promise<ResD> {
+/* S-114 · «suspension_grave»: por seguridad o fraude. Como el baneo, pasa sus pagos a revisión (lo abre la base). */
+export async function sancionar(s: Staff, uid: string, que: string, dias: number, motivo: string, incidente: string | null, E2: (a: string, b: string) => string = (a) => a): Promise<ResD> {
   const m = motivoOk(motivo);
+  const grave = que === "suspension_grave" || que === "baneo", kind = que === "suspension_grave" ? "suspension" : que;
   if (!UUIDRE.test(uid) || !["aviso", "suspension", "baneo"].includes(kind)) return { ok: false, mensaje: "Elige la sanción." };
   if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo: lo ve la persona." };
   if (kind === "baneo" && s.role !== "admin") return { ok: false, mensaje: "Solo un Admin banea a un repartidor." };
@@ -260,10 +264,14 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`dlv-sancion:${uid}`]);
     // S-113 · Una cuenta unida a otra ya no recibe sanciones: van a la que quedó (la base también lo exige, 0714). Si se está uniendo ahora, espera.
     if ((await c.query<{ status: string }>(`select status from users where id = $1::uuid for key share`, [uid])).rows[0]?.status === "merged") return { ok: false, mensaje: E2("Esa cuenta se unió con otra: sanciona la que quedó.", "That account was merged into another: sanction the one that stayed.") };
-    if (kind !== "aviso" && (await c.query(`select repartidor_sancionado($1::uuid) as k`, [uid])).rows[0]?.k === (kind === "baneo" ? "baneo" : "suspension")) return { ok: false, mensaje: "Ya tiene esa sanción vigente." };
+    if (kind !== "aviso" && (await c.query(`select repartidor_sancionado($1::uuid) as k`, [uid])).rows[0]?.k === (kind === "baneo" ? "baneo" : "suspension")) {
+      // Una suspensión leve vigente puede pasar a grave; la misma, no.
+      const g = kind === "suspension" && grave && !(await c.query(`select 1 from driver_sanctions where user_id = $1::uuid and lifted_at is null and grave and (until is null or until > now()) limit 1`, [uid])).rowCount;
+      if (!g) return { ok: false, mensaje: "Ya tiene esa sanción vigente." };
+    }
     const inc = incidente && /^\d{1,18}$/.test(incidente) ? incidente : null;
-    await c.query(`insert into driver_sanctions (user_id, city_id, kind, until, reason, incident_id, by_user) values ($1, $2, $3, case when $3 = 'suspension' then now() + make_interval(days => $4) end, $5, $6::bigint, $7)`,
-      [uid, city, kind, d || 0, m, inc, s.id]);
+    await c.query(`insert into driver_sanctions (user_id, city_id, kind, until, reason, incident_id, by_user, grave) values ($1, $2, $3, case when $3 = 'suspension' then now() + make_interval(days => $4) end, $5, $6::bigint, $7, $8)`,
+      [uid, city, kind, d || 0, m, inc, s.id, grave]);
     let quitados: { biz: string; numero: string }[] = [];
     if (kind !== "aviso") {
       // Suspendido o baneado: fuera de línea en todos sus equipos; las ofertas abiertas ya no le salen (repartidor_sancionado).
@@ -283,13 +291,14 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
         await c.query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'To''Latino', online = false, invite_code = null where user_id = $1 and status <> 'removed'`, [uid]);
       }
     }
-    await auditar(c, { actor: s.id, action: `repartidor.sancion.${kind}`, targetKind: "user", targetId: uid, city, after: { sancion: kind, ...(kind === "suspension" ? { dias: d } : {}), ...(inc ? { incidencia: inc } : {}) }, reason: m });
+    await auditar(c, { actor: s.id, action: `repartidor.sancion.${kind}`, targetKind: "user", targetId: uid, city, after: { sancion: kind, ...(kind === "suspension" ? { dias: d } : {}), ...(grave ? { pagos: "en revisión" } : {}), ...(inc ? { incidencia: inc } : {}) }, reason: m });
     return { ok: true, mensaje: kind === "aviso" ? "Aviso dejado. Le llegó el motivo." : kind === "suspension" ? `Suspendido ${d} ${d === 1 ? "día" : "días"}. Le llegó el motivo.` : "Baneado: salió de sus equipos. Le llegó el motivo.", quitados };
   });
   if (r.ok) {
     const { avisar, avisarNegocio } = await import("./avisos");
     const q = [QUE(true)[kind]!, QUE(false)[kind]!], hasta = kind === "suspension" ? ` por ${d} ${d === 1 ? "día" : "días"}` : "", hastaEn = kind === "suspension" ? ` for ${d} ${d === 1 ? "day" : "days"}` : "";
     await avisar(uid, "drv_sancion", { que: `${q[0]}${hasta}`, que_en: `${q[1]}${hastaEn}`, motivo: m }, { href: "/repartidor?t=perfil", actor: s.id }).catch(() => undefined);
+    if (grave) await avisarRevision(uid).catch(() => undefined); // si se corta aquí, lo termina el barrido
     for (const x of ("quitados" in r ? r.quitados ?? [] : [])) await avisarNegocio(x.biz, "biz_dlv_issue", { repartidor: "To'Latino", num: x.numero, motivo: { es: "el repartidor ya no reparte en To'Latino: asígnalo a otro", en: "the driver no longer delivers on To'Latino: assign it to someone else" } }, { href: `/panel/${x.biz}/hoy?det=ped:${x.numero}`, ref: ["order", x.numero] }).catch(() => undefined);
   }
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
@@ -299,7 +308,7 @@ export async function levantarSancion(s: Staff, id: string, motivo: string, E2: 
   const m = motivoOk(motivo);
   if (!/^\d{1,18}$/.test(id)) return { ok: false, mensaje: "Esa sanción no existe." };
   if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo." };
-  const r = await tx(async (c): Promise<ResD & { uid?: string }> => {
+  const r = await tx(async (c): Promise<ResD & { uid?: string; rev?: number }> => {
     const x = (await c.query<{ uid: string; kind: string; city: string | null; lifted: boolean; by: string }>(`select user_id::text as uid, kind, city_id as city, lifted_at is not null as lifted, by_user::text as by from driver_sanctions where id = $1::bigint for update`, [id])).rows[0];
     if (!x || !enSusCiudades(s, x.city)) return { ok: false, mensaje: "Esa sanción no existe." };
     if (await esSuPersona(c, s.id, x.uid)) return { ok: false, mensaje: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") };
@@ -312,9 +321,13 @@ export async function levantarSancion(s: Staff, id: string, motivo: string, E2: 
     if (x.kind === "baneo")
       await c.query(`update driver_profiles set indep_status = 'paused', indep_status_reason = 'baneo levantado'
                       where user_id = $1 and indep_status = 'suspended' and indep_status_reason = 'baneo' and repartidor_sancionado($1) is distinct from 'baneo'`, [x.uid]);
+    // S-114 · Levantar la sanción grave cierra su revisión solo si quien levanta puede decidir pagos; si no, sigue en la cola del equipo de dinero.
+    await ponerAcceso(c, { equipo: s.id });
+    const rev = s.puede("tx", "aprobar") ? await cerrarRevision(c, s.id, x.uid, m, id) : 0;
     await auditar(c, { actor: s.id, action: "repartidor.sancion.levantar", targetKind: "user", targetId: x.uid, city: x.city, after: { sancion: ({ aviso: "aviso", suspension: "suspensión", baneo: "baneo" } as Record<string, string>)[x.kind] ?? "sanción" }, reason: m });
-    return { ok: true, mensaje: x.kind === "baneo" ? "Levantado. Para volver a repartir, el negocio lo invita otra vez." : "Levantada. Ya puede ponerse en línea.", uid: x.uid };
+    return { ok: true, mensaje: x.kind === "baneo" ? "Levantado. Para volver a repartir, el negocio lo invita otra vez." : "Levantada. Ya puede ponerse en línea.", uid: x.uid, rev };
   });
   if (r.ok && "uid" in r && r.uid) await (await import("./avisos")).avisar(r.uid, "drv_sancion", { que: "Levantamos la sanción de tu cuenta de repartidor", que_en: "We lifted the sanction on your driver account", motivo: m }, { href: "/repartidor", actor: s.id }).catch(() => undefined);
+  if (r.ok && "rev" in r && r.uid && r.rev) await pagosSiguen(r.uid);
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
 }
