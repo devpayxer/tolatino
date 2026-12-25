@@ -141,14 +141,6 @@ async function registrarAccion(x: { pi: string; base: string; idem: string; quie
     ...(x.que ? { que: x.que } : {}) };
 }
 export { registrarAccion };
-/* 24 dic · Una llave cuya retención se soltó o caducó: queda anotada con su intento ('soltada') y accionPrevia da otra llave (base-vN) a quien la vuelva a usar. Una por intento, repetible. */
-async function anotarGastada(x: { pi: string; base: string; quien: Quien; monto: number; pm?: string | null }): Promise<void> {
-  const u = await db().query(`update payment_actions set status = 'soltada' where pi = $1::text and status in ('pendiente', 'verificada')`, [x.pi]);
-  if (!u.rowCount) await db().query(
-    `insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, status, expires_at, done_at)
-     values ($1::text, $2::text, 'gastada-' || $1::text, $3::uuid, $4::text, $5::text, 'en_sesion', $6::int, $7::text, 'soltada', now(), now()) on conflict do nothing`,
-    [x.pi, x.base, x.quien.id, x.quien.negocio ?? null, x.quien.ciudad ?? null, x.monto, x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null]);
-}
 /* 28 nov (LAUNCH 9q) · De una verificación 'renta': la del COBRO de la renta lleva la base `<llave de la intención>-cobro`; la del depósito, `<llave>-dep`. */
 export const esCobroRenta = (base: string) => base.endsWith("-cobro");
 const VERIFICAR_MSG = { es: "Tu banco pide confirmar que eres tú. Confírmalo para seguir.", en: "Your bank asks you to confirm it is you. Confirm it to continue." };
@@ -269,15 +261,7 @@ export const pasarela = {
     if (metaSinCobro(x.meta)) return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el lugar.", en: "Card payment is not available. Pay on site." } };
     const obo = vendedor(x.aNombreDe, x.destino);
     if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
-    const pedido = x;
     if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
-    // 24 dic · La llave trajo una retención que ya no está (se soltó o caducó): se anota gastada y se retiene de nuevo con la llave que sigue. Sin quien paga no hay a nombre de quién
-    // anotarla: se dice que no, nunca «retenido».
-    const otraVez = async (pi: string): Promise<Retencion> => {
-      if (!x.usuario) return { ok: false, codigo: "canceled", mensaje: traducir("processing_error") };
-      await anotarGastada({ pi, base: x.idem, quien: x.usuario, monto: x.centavos, pm: x.pm });
-      return this.retener(pedido);
-    };
     // 9al-3 · Toda respuesta «ok» dice a nombre de quién salió (aNombreDe): Stripe, el simulador y la verificación previa del mismo cobro (su llave ya
     // lleva al vendedor). Quien la anota (cobros › registrarRetencion, el extra por peso) la toma de aquí. Sin alcohol, la misma respuesta de siempre.
     const r = await (async (): Promise<Retencion> => {
@@ -300,7 +284,6 @@ export const pasarela = {
       const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);
       const ya = (await db().query<{ id: string; status: string; monto: number }>(`select id, status, amount_cents as monto from sim_intents where id = $1`, [id])).rows[0];
       if (ya && ya.monto !== x.centavos) return { ok: false, codigo: "idempotency_error", mensaje: traducir(null), otraLlave: true }; // S-100 · como Stripe: la misma llave con otro monto es un error
-      if (ya?.status === "canceled") return otraVez(ya.id);
       if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
       // 9t6 · La renovación fuera de sesión (fuera) ensaya «sin respuesta» como los cobros: ···· 0404 nada sale; ···· 0408 la retención sale y la respuesta
       // se pierde (el siguiente intento con la misma llave dice «retenido», como Stripe con Idempotency-Key).
@@ -318,15 +301,13 @@ export const pasarela = {
     if (modo === "apagado") return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el local.", en: "Card payment is not available. Pay at the store." } };
     if (modoPm(x.pm) !== "stripe") return { ok: false, codigo: "modo", mensaje: MEZCLA }; // nunca una tarjeta simulada hacia Stripe
     try {
-      const eco: { repetida?: boolean } = {};
       const pi = await stripe<{ id: string; status: string; amount?: number; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", capture_method: "manual", confirm: true, payment_method: x.pm, customer: x.cliente ?? undefined, off_session: x.fuera ? true : undefined,
         // Tarjeta y billeteras, sin salir de la app. El dinero va al negocio (destino) y To'Latino cobra su comisión.
         automatic_payment_methods: { enabled: true, allow_redirects: "never" }, application_fee_amount: x.comision, transfer_data: { destination: x.destino },
         // 9al-3 · Con alcohol, a nombre del negocio (la misma cuenta que el destino); sin alcohol, undefined: el formulario no lo manda (lo de siempre).
         on_behalf_of: obo ?? undefined, metadata: x.meta, expand: ["payment_method"],
-      }, { idem: `ret-${idem}`, eco });
-      if (eco.repetida && pi.status === "requires_capture" && (await this.intento(pi.id))?.estado === "canceled") return await otraVez(pi.id);
+      }, { idem: `ret-${idem}` });
       const card = pi.payment_method?.card;
       if (pi.amount !== undefined && pi.amount !== x.centavos) return OTRO_MONTO;
       if (pi.status === "requires_capture") return { ok: true, pi: pi.id, estado: "retenido", marca: card?.brand ?? null, ultimos4: card?.last4 ?? null, huella: card?.fingerprint ?? null };
@@ -899,9 +880,6 @@ export const pasarela = {
     return c.id;
   },
   simId,
-
-  /* 24 dic · Quien suelta una retención que no se guardó gasta su llave antes (cobros › soltarSuelta). */
-  gastarLlave: (x: { pi: string; base: string; quien: Quien; monto: number }) => anotarGastada(x),
 
   /* ── 9k · 3-D Secure ── */
   /* La verificación previa del mismo cobro (por la llave del flujo). `r`: lo que se contesta sin volver a cobrar; `idem`: la llave nueva si la

@@ -8,7 +8,7 @@
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, mudarteTexto, usd } from "@/lib/inmuebles-comun";
-import { MOTIVO_INM, QUE, cuandoVis, slotDe, type Bi, type TradeIn } from "@/lib/visitas-inm-comun";
+import { MOTIVO_INM, QUE, cuandoVis, type Bi, type TradeIn } from "@/lib/visitas-inm-comun";
 import { hastaEl } from "@/lib/plazo-txt";
 import type { FilaVis, VisDetalle, VisPanel } from "@/lib/visitas-inm";
 import { visCancelarNeg, visMarcar, visProponer, visResponder, visRetirar } from "./acciones-vis";
@@ -31,8 +31,6 @@ const confirmadaL = ({ E2 }: Ctx, que: string) => (que === "precal" || que === "
 function pie(es: boolean): Bloque {
   return { type: "note", tone: "ink", icon: "home", t: `${bi(EHO, es)} · ${bi(ANIMALES_SERVICIO, es)}` };
 }
-/* AUT-53 · La hora que se está mirando va con la respuesta: si la persona la cambió, el servidor no contesta sobre la vieja. */
-const visto = (x: { dia: string; min: number }) => slotDe(x.dia, x.min);
 const icono = (x: { que: string }) => (x.que === "prueba" || x.que === "lote" ? "car" : x.que === "visita" ? "key" : "calendar");
 
 function fila(c: Ctx, x: FilaVis, acts = false): Fila {
@@ -43,12 +41,12 @@ function fila(c: Ctx, x: FilaVis, acts = false): Fila {
   const base: Fila = { key: x.numero, icon: icono(x), t: `${x.cliente} · ${nm(c, QUE[x.que].t)}`,
     s: [x.numero, nm(c, x.item), cuandoVis(x.dia, x.min, c.es), x.alt ? E2(`propusiste ${cuandoVis(x.alt.dia, x.alt.min, true)}`, `you proposed ${cuandoVis(x.alt.dia, x.alt.min, false)}`) : "", x.enCasa ? E2("en su casa", "at their home") : "", tradeL(c, x.trade)].filter(Boolean).join(" · "), tag, tone, chev: !acts, onClick: () => c.det(`vis:${x.numero}`) };
   if (acts && x.estado === "pending") return { ...base, acts: [
-    { l: E2("Confirmar", "Confirm"), v: "primary", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar", undefined, undefined, visto(x)), confirmadaL(c, x.que)) },
+    { l: E2("Confirmar", "Confirm"), v: "primary", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), confirmadaL(c, x.que)) },
     { l: E2("Otra hora", "Another time"), v: "secondary", off: c.pending || x.enPausa, onClick: () => c.det(`vis:${x.numero}`) },
     // Br-2 · En Bienes Raíces, «No se puede» pide uno de los motivos cerrados: se elige en el detalle.
-    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => { if (!c.vis?.dl) { c.setUi({ vNo: x.numero }); c.det(`vis:${x.numero}`); return; } c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, undefined, visto(x)), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")); } }] };
+    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => { if (!c.vis?.dl) { c.setUi({ vNo: x.numero }); c.det(`vis:${x.numero}`); return; } c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")); } }] };
   if (acts && x.estado === "change_proposed") return { ...base, acts: [
-    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, undefined, visto(x)), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] };
+    { l: E2("No se puede", "Cannot"), v: "ghost", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] };
   if (acts && x.estado === "confirmed" && x.yaPaso) return { ...base, acts: [
     { l: E2("Pasó", "It happened"), v: "primary", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "paso"), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) },
     { l: E2("No vino", "No-show"), v: "ghost", off: c.pending, onClick: () => c.run(() => visMarcar(c.d.id, x.numero, "no_vino"), E2("Anotado: no vino. No hay multa.", "Noted: no-show. No penalty.")) }] };
@@ -104,11 +102,9 @@ export function visDetalleBloques(c: Ctx): Sec {
     : carro && cp.puerta ? `${usdA(cp.puerta.otd)} · ${puertaTexto(cp.puerta, es)}${cp.est ? `. ${pagoTexto(cp.est, es)}` : ""}` : cp.svcCents ? usd(cp.svcCents) : "";
   const donde = llama ? (x.tel ? E2("Por teléfono · tú llamas", "By phone · you call") : x.estado === "pending" || x.estado === "change_proposed" ? E2("Por teléfono · su número sale cuando confirmas", "By phone · their number shows once you confirm") : E2("Por teléfono", "By phone"))
     : x.enCasa ? (x.casa ? `${x.casa.calle}, ${x.casa.zip}` : x.casaOculta ? E2("En su casa · la dirección se ve cuando confirmas", "At their home · the address shows once you confirm") : E2("En su casa", "At their home")) : x.direccion ?? x.zona;
-  const cambio = x.historial.filter((e) => e.kind === "vis_cambio").pop()?.note; // AUT-53 · la persona cambió la hora: lo nuevo y lo de antes, arriba
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${nm(c, Q.t).toUpperCase()} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.item)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Si no, vence y la hora vuelve a quedar libre.`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. Otherwise it expires and the time is free again.`).replace(/\.\./g, ".") } : null,
-    x.estado === "pending" && cambio ? { type: "note", tone: "info", icon: "calendar", t: nm(c, cambio) } : null,
     x.enPausa ? { type: "note", tone: "info", icon: "clock", t: c.citas?.revisa ? E2("La solicitud espera: ya se lo dijimos a la persona. No la atiendas hasta que te avisemos.", "The request is on hold: we already told the person. Do not attend it until we let you know.") : E2("Este anuncio está en pausa mientras To'Latino lo revisa. La solicitud espera: ya se lo dijimos a la persona. El motivo está en tu lista de lo que vendes.", "This listing is paused while To'Latino reviews it. The request is on hold: we already told the person. The reason is in your listings.") } : null,
     { type: "kv", items: [
       { k: E2("QUÉ", "WHAT"), v: nm(c, Q.t) }, { k: carro ? E2("CARRO", "CAR") : x.que === "visita" ? E2("PROPIEDAD", "PROPERTY") : E2("SERVICIO", "SERVICE"), v: `${nm(c, x.item)}${nm(c, x.sub) ? ` · ${nm(c, x.sub)}` : ""}` },
@@ -127,16 +123,16 @@ export function visDetalleBloques(c: Ctx): Sec {
   if (x.estado === "pending") {
     const otra = ui.vOtra === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar", undefined, undefined, visto(x)), confirmadaL(c, x.que)) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.enPausa, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "confirmar"), confirmadaL(c, x.que)) },
       { l: E2("Otra hora", "Another time"), v: "secondary", icon: "calendar", off: c.pending || x.enPausa || !x.otras.length, onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
-      { l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => (inm ? c.setUi({ vNo: ui.vNo === x.numero ? null : x.numero }) : c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, undefined, visto(x)), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged."))) }] });
-    if (inm && ui.vNo === x.numero) out.push(...porQueNo(c, x, (m) => c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, m, visto(x)), listoNo(c, m), () => c.setUi({ vNo: null }))));
+      { l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => (inm ? c.setUi({ vNo: ui.vNo === x.numero ? null : x.numero }) : c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged."))) }] });
+    if (inm && ui.vNo === x.numero) out.push(...porQueNo(c, x, (m) => c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, m), listoNo(c, m), () => c.setUi({ vNo: null }))));
     if (otra) out.push({ type: "chips", k: E2("¿A QUÉ HORA SÍ PUEDES?", "WHAT TIME WORKS?"), help: E2("LA PERSONA TIENE HASTA 24 H PARA ACEPTAR, Y NUNCA MENOS DE 1 H ANTES DE LA HORA NUEVA", "THEY HAVE UP TO 24 H TO ACCEPT, AND NO LATER THAN 1 H BEFORE THE NEW TIME"),
-      items: x.otras.map((h) => ({ l: cuandoVis(h.dia, h.min, es), v: "filter", onClick: () => c.run(() => visResponder(c.d.id, x.numero, "otra", h.id, undefined, visto(x)), E2("Propusiste otra hora.", "You proposed another time."), () => c.setUi({ vOtra: null })) })) });
+      items: x.otras.map((h) => ({ l: cuandoVis(h.dia, h.min, es), v: "filter", onClick: () => c.run(() => visResponder(c.d.id, x.numero, "otra", h.id), E2("Propusiste otra hora.", "You proposed another time."), () => c.setUi({ vOtra: null })) })) });
   }
   if (x.estado === "change_proposed") {
     if (x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Propusiste ${cuandoVis(x.alt.dia, x.alt.min, true)}. Si no contesta a tiempo, la solicitud se cancela y la hora queda libre.`, `You proposed ${cuandoVis(x.alt.dia, x.alt.min, false)}. With no reply in time, the request is cancelled and the time is free again.`) });
-    out.push({ type: "acts", items: [{ l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede", undefined, undefined, visto(x)), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] });
+    out.push({ type: "acts", items: [{ l: E2("No se puede", "Cannot"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => visResponder(c.d.id, x.numero, "nopuede"), E2("Listo: la persona sabe. No se cobró nada.", "Done: they know. Nothing was charged.")) }] });
   }
   if (x.estado === "confirmed" && x.alt) {
     const p = x.alt, h = x.altHasta;
@@ -187,7 +183,7 @@ function porQueNo(c: Ctx, x: VisDetalle, hacer: (m: "rentada" | "dia") => void):
 function verbo(k: string, es: boolean) {
   const V: Record<string, [string, string]> = { vis_sent: ["Lo pidió", "Requested"], vis_ok: ["Confirmaste", "You confirmed"], vis_no: ["No se pudo", "Declined"], vis_alt: ["Propusiste otra hora", "You proposed another time"],
     alt_accepted: ["Aceptó la otra hora", "Accepted the other time"], alt_declined: ["No le sirvió la otra hora", "The other time did not work"], vis_alt_ret: ["Retiraste la otra hora", "You withdrew the other time"], vis_alt_exp: ["No contestó la otra hora", "No answer to the other time"], vis_exp: ["Venció sin respuesta", "Expired without reply"],
-    vis_cambio: ["Cambió la hora", "Changed the time"], vis_cx: ["Canceló", "Cancelled"], vis_biz_cx: ["Cancelaste", "You cancelled"], vis_done: ["Pasó", "It happened"], vis_noshow: ["No vino", "No-show"], vis_remind: ["Le recordamos 2 horas antes", "Reminded 2 hours before"],
+    vis_cx: ["Canceló", "Cancelled"], vis_biz_cx: ["Cancelaste", "You cancelled"], vis_done: ["Pasó", "It happened"], vis_noshow: ["No vino", "No-show"], vis_remind: ["Le recordamos 2 horas antes", "Reminded 2 hours before"],
     vis_listing_gone: ["Se canceló: el anuncio ya no estaba", "Cancelled: the listing was gone"], vis_gone_sent: ["Le avisamos que ya no estaba", "We told them it was gone"],
     vis_pausa: ["En espera: To'Latino revisa el anuncio", "On hold: To'Latino is reviewing the listing"], vis_pausa_sent: ["Le avisamos que espere", "We told them to wait"], vis_sigue: ["Sigue en pie", "Back on"], vis_sigue_sent: ["Le avisamos que sigue en pie", "We told them it is back on"] };
   const v = V[k]; return v ? v[es ? 0 : 1] : k;

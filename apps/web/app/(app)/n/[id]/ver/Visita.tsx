@@ -9,22 +9,21 @@ import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ComponentType } from "react";
+import { useMemo, useRef, useState, type ComponentType } from "react";
 import { bhphTexto, pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, NO_PAGUES, cuotaTexto, mudarteTexto, usd } from "@/lib/inmuebles-comun";
 import { AVISO_NOTA, LICENCIA, QUE, QUIEN, SIN_MOVERLO, TENGO_LICENCIA, diaVis, vistoDe, horaVis, soloLlamada, type Bi } from "@/lib/visitas-inm-comun";
 import type { BookingVis } from "@/lib/visitas-inm";
 import { pedirVisitaAccion } from "./acciones";
-import { ElegirHora } from "./ElegirHora";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { ResumenPago } from "../../../pago/ResumenPago";
 import { enteroDe, leerEntero, malEscrito, primerMal, tecleo } from "@/lib/dinero-comun";
 
-type N = "Icon" | "Button" | "StepHeader";
+type N = "Icon" | "Button" | "Chip" | "StepHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, Chip, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "box-border w-full rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[14px] font-medium outline-none";
@@ -43,6 +42,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z), nm = (x: Bi | null | undefined) => (x ? (es ? x.es : x.en || x.es) : "");
   const router = useRouter();
   const it = b.item, Q = QUE[it.que], cp = it.copia, llamada = soloLlamada(it.que), prueba = it.que === "prueba", carro = prueba || it.que === "lote";
+  const dias = useMemo(() => [...new Set(b.horas.map((h) => h.dia))], [b.horas]);
   const libre = (h: BookingVis["horas"][number]) => h.libres == null || h.libres > 0;
   const [paso, setPaso] = useState(0), [dia, setDia] = useState<string | null>(b.horas.find(libre)?.dia ?? null), [hora, setHora] = useState<string | null>(null);
   const [casa, setCasa] = useState(false), [calle, setCalle] = useState(""), [zip, setZip] = useState("");
@@ -97,6 +97,15 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
       <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
     </div>
   );
+  const opcion = (k: string, sel: boolean, ok: boolean, titulo: string, der: string, on: () => void) => (
+    <button key={k} type="button" role="radio" aria-checked={sel} aria-disabled={!ok} disabled={!ok} onClick={on}
+      className={`flex w-full items-center gap-3 rounded-[15px] px-3.5 py-[13px] text-left ${sel ? "border-[1.5px] border-ink bg-white" : "border border-ink/[.1] bg-white"} ${ok ? "" : "opacity-50"}`}>
+      <span className={`grid h-[20px] w-[20px] flex-none place-items-center rounded-full ${sel ? "bg-ink" : "border-[1.5px] border-ink/30"}`}>{sel && <span className="h-2 w-2 rounded-full bg-white" />}</span>
+      <span className="min-w-0 flex-1 text-[14px] font-bold leading-[1.3]">{titulo}</span>
+      <span className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: ok ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{der}</span>
+    </button>
+  );
+  const libresL = (h: BookingVis["horas"][number]) => (h.libres == null ? E2("LIBRE", "OPEN") : h.libres ? E2(h.libres === 1 ? "QUEDA 1" : `QUEDAN ${h.libres}`, `${h.libres} LEFT`) : E2("TOMADA", "TAKEN"));
   const toggle = (on: boolean, set: (v: boolean) => void, t: string, s: string, label: string) => (
     <div role="switch" aria-checked={on} aria-label={label} tabIndex={0} onClick={() => set(!on)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(!on); } }} className="flex cursor-pointer items-center gap-3">
       <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{t}</div>{s && <div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{s}</div>}</div>
@@ -113,7 +122,10 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
           {b.negocio.telefono && <Button variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button>}
         </div>
       ) : <>
-        <ElegirHora horas={b.horas} dia={dia} hora={hora} titulo={nm(Q.dia)} es={es} alDia={(d) => { setDia(d); setHora(null); }} alHora={setHora} />
+        <div className={K}>{nm(Q.dia).toUpperCase()}</div>
+        <div role="radiogroup" aria-label={nm(Q.dia)} className="flex flex-wrap gap-2">{dias.map((d) => <Chip key={d} variant={dia === d ? "selected" : "filter"} role="radio" aria-checked={dia === d} onClick={() => { setDia(d); setHora(null); }}>{diaVis(d, es)}</Chip>)}</div>
+        <div className={K}>{E2("HORA", "TIME")}</div>
+        <div role="radiogroup" aria-label={E2("Hora", "Time")} className="flex flex-col gap-2">{b.horas.filter((h) => h.dia === dia).map((h) => opcion(h.id, hora === h.id, libre(h), horaVis(h.min), libresL(h), () => setHora(h.id)))}</div>
         {llamada && <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Es la hora en que te llaman. El negocio ve el teléfono de tu cuenta solo cuando confirma. No se piden ingresos, crédito ni papeles por la app.", "It is the time they call you. The business sees your account phone only once it confirms. No income, credit or papers are asked in the app.")}</div>}
       </>}
       {b.casa && !bloqueado && (

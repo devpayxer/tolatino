@@ -132,8 +132,6 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
-    // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
-    if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
     // almacén real). Un doble diría que nada está retenido.
     if (/(^|\/)cifrado$/.test(m) && (rel === 'apps/web/lib/retencion-legal.ts' || rel === 'apps/web/lib/datos/purgar.ts')) return cargar('apps/web/lib/cifrado.ts');

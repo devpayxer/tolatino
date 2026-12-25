@@ -76,10 +76,10 @@ const LEGITIMAS = [
   ["cómo se comporta Auto y Hogar con algunas formas (sin cita, «desde», depósito, estimado previo, unidad, gancho): un subconjunto, no la lista", {
     "apps/web/app/(app)/n/[id]/Oficios.tsx": ["arr:desde pres"], "apps/web/lib/opciones-svc.ts": ["arr:emer plan grua"],
     "apps/web/app/(app)/n/[id]/visita/Visita.tsx": ["arr:desde cotiza pres diag visita hora area", "arr:desde pres", "arr:diag desde cotiza", "arr:visita hora area pres", "arr:lav insp"],
-    "apps/web/app/(app)/n/[id]/visita/page.tsx": ["arr:grua emer plan"], "apps/web/lib/visitas.ts": ["arr:grua emer plan"], "apps/web/lib/total-servicio.ts": ["arr:desde cotiza pres", "arr:fijo desde cotiza diag goma insp lav", "arr:visita fijo hora area pres"],
-    "apps/web/app/panel/Oficios.tsx": ["arr:fijo desde goma x4", "arr:desde hora area emer plan", "arr:fijo insp goma grua"],
+    "apps/web/app/(app)/n/[id]/visita/page.tsx": ["arr:grua emer plan"], "apps/web/lib/visitas.ts": ["arr:grua emer plan"], "apps/web/lib/total-servicio.ts": ["arr:desde cotiza pres"],
+    "apps/web/app/panel/Oficios.tsx": ["arr:fijo desde goma x4", "arr:desde hora area emer plan", "arr:fijo insp goma grua", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
     "apps/web/lib/cita-cuenta-db.ts": ["sql:cotiza desde"],
-    "apps/web/app/panel/acciones-oficios.ts": ["arr:visita pres diag", "arr:fijo insp goma grua", "arr:desde cotiza pres"],
+    "apps/web/app/panel/acciones-oficios.ts": ["arr:visita pres diag", "arr:fijo insp goma grua", "arr:desde cotiza pres", "arr:fijo diag lav goma insp", "arr:visita fijo hora area pres"],
     "apps/web/lib/estimados.ts": ["#EST_K x2"], "apps/web/lib/solicitudes-comun.ts": ["#SOL x2"], "apps/web/lib/oficios-texto.ts": ["#SIN_DESDE", "#CON_ESTIMADO x2", "arr:fijo desde goma"],
     "apps/web/lib/oficios.ts": ["arr:fijo desde goma", "arr:fijo desde", "arr:fijo area"], "apps/web/lib/solicitudes.ts": ["sql:diag visita x2"] }],
   ["qué formas se guardan como «desde» o pueden ir sin precio al crear la fila: un subconjunto", {

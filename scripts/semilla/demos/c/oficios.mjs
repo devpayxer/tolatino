@@ -92,10 +92,8 @@ export function planOficio(mod, B) {
   const modulos = ["svc", "citas", "cot", "staff", "nov"];
   if (tienda.length) { modulos.push("shop"); F.add("tienda"); }
   if (renta.length) { modulos.push("renta"); F.add("renta"); }
-  // 24 dic · La inspección del estado pide la etiqueta verificada (0792): estos la declararon y la tienen. El que la declaró y sigue sin comprobar está en la semilla de siempre.
-  const oficial = !hogar && items.some((s) => s.kind === "insp");
   if (hogar) { F.add("lic"); if (r.chance(0.75)) F.add("seguro"); if (B.founded <= 2016) F.add("y10"); if (r.chance(0.6)) F.add("sameday"); if (semana[0] || semana[6]) F.add("finde"); F.add("galeria"); const t = new Set(items.map((x) => x.kind)); F.add(t.has("pres") ? "tg" : "tm"); if (items.some((x) => x.kind === "fijo" && x.price < 12000)) F.add("tp"); }
-  else { if (r.chance(0.5)) F.add("ase"); if (oficial) F.add("inspector"); if (r.chance(0.7)) F.add("seguro"); if (cutoff) F.add("sameday"); if (r.chance(0.3)) F.add("cortesia"); if (r.chance(0.25)) F.add("financia"); if (B.founded <= 2016) F.add("y10"); }
+  else { if (r.chance(0.5)) F.add("ase"); if (items.some((s) => s.kind === "insp")) F.add("inspector"); if (r.chance(0.7)) F.add("seguro"); if (cutoff) F.add("sameday"); if (r.chance(0.3)) F.add("cortesia"); if (r.chance(0.25)) F.add("financia"); if (B.founded <= 2016) F.add("y10"); }
   // Tarjeta
   const primeraVisita = items.find((x) => x.kind === "visita" || x.kind === "diag");
   const tarjeta = {
@@ -104,7 +102,7 @@ export function planOficio(mod, B) {
     offer: oferta(mod, B, items, tienda, r),
   };
   const aten = r.pick([[1, 2], [2, 3], [3, 4]]);
-  const attrs = hogar ? { m: modelo, crew, hogar: 1, tarjeta } : { m: modelo, mk: r.some(mod.MARCAS, r.int(8, 14)), veh: r.pick([["c", "s"], ["c", "s"], ["c", "s", "t"]]), auto: 1, ...(oficial ? { declarado: { inspector_pa: true } } : {}), ...(modelo === "bay" ? { bays: r.int(3, 8) } : {}), warr: [warrM, warrMi], tarjeta };
+  const attrs = hogar ? { m: modelo, crew, hogar: 1, tarjeta } : { m: modelo, mk: r.some(mod.MARCAS, r.int(8, 14)), veh: r.pick([["c", "s"], ["c", "s"], ["c", "s", "t"]]), auto: 1, ...(modelo === "bay" ? { bays: r.int(3, 8) } : {}), warr: [warrM, warrMi], tarjeta };
   // Equipo
   const first = (m) => (m ? r.pick(NOMBRE_STAFF_M) : r.pick(NOMBRE_STAFF_H));
   const ownerName = `${B.owner.nombre} ${B.owner.ap}`;

@@ -38,7 +38,7 @@ export function citaCierraConTotal({ readFileSync, existsSync, falla, sinComent,
   if (!/if \(d !== "ready" \|\| !\(await cerrarCita\(c, o\.id\)\)\) return ya;/.test(cp)) falla(G, F, 0, "«entregado» cierra con cerrarCita");
   if (!/o\.detail !== "ready" \|\| !\(await cerrarCita\(c, o\.id\)\)\) return ya;/.test(cp)) falla(G, F, 0, "«recibí» cierra con cerrarCita");
   if (!/if \(!\(await cerrarCita\(c, o\.id, cierre\?\.final \?\? null\)\)\) return ya;/.test(cp)) falla(G, F, 0, "«terminada» cierra con cerrarCita");
-  const corte = cp.indexOf('const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer; if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no(') /* la única salida: «No llegó» en el taller (AUT-19) */, llego = cp.indexOf('if (paso === "llego")');
+  const corte = cp.indexOf('if (rubro === "auto" || rubro === "hogar") return no('), llego = cp.indexOf('if (paso === "llego")');
   if (corte < 0 || llego < 0 || corte > llego) falla(G, F, 0, "«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar");
   if (!/\(o\.local_paid is null or \(o\.local_paid = 'unpaid' and \$2 <> 'unpaid'\)\) and cita_en_persona\(o\.id\) > 0 for update of o`/.test(ma) || ma.indexOf("for update of o") > ma.indexOf("set local_paid")) falla(G, C, 0, "marcarPagoLocal: se anota una vez; de «todavía no» se pasa a pagado, y solo si queda algo por pagar en persona");
   if (/into payments|update payments|comision\(/.test(c)) falla(G, C, 0, "cómo se pagó en persona es un dato: no crea pagos ni comisión");

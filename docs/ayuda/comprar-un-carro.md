@@ -15,7 +15,7 @@ antes de firmar. También el millaje, el **título** (limpio, reconstruido o sal
 2. **Abre el carro:** el desglose EN LA PUERTA (precio + impuesto + placas + cargo = total), los datos y lo que debes saber.
 3. **Prueba de manejo:** día y hora libre; si el dealer la ofrece, **en tu casa**. Marcas «Sí, tengo licencia vigente» (la enseñas en
    persona) y, si quieres, el carro que das a cambio. Hoy pagas $0.
-4. **Tu prueba:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje, Cambiar la hora y Cancelar (gratis).
+4. **Tu prueba:** PENDIENTE → CONFIRMADA → PASÓ, con Mensaje y Cancelar (gratis).
 
 ## Qué pasa en cada caso
 - **Financiamiento por escrito:** con ITIN, la tasa y los meses van por escrito antes de firmar. «Compre aquí pague aquí» dice enganche,
@@ -53,7 +53,7 @@ sign. It also shows the mileage, the **title** (clean, rebuilt or salvage), the 
 2. **Open the car:** the AT THE DOOR breakdown (price + tax + plates + fee = total), the details and what you should know.
 3. **Test drive:** a free day and time; if the dealer offers it, **at your home**. You check «Yes, I have a valid license» (you show it in
    person) and, if you want, the car you are trading in. Today you pay $0.
-4. **Your test drive:** PENDING → CONFIRMED → IT HAPPENED, with Message, Change the time and Cancel (free).
+4. **Your test drive:** PENDING → CONFIRMED → IT HAPPENED, with Message and Cancel (free).
 
 ### What happens in each case
 - **Financing in writing:** with ITIN, the rate and the months are in writing before you sign. «Buy here pay here» states the down payment,

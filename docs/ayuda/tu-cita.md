@@ -82,8 +82,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | «Otra hora» sin horas libres en 14 días | El panel pide usar «No puedo». |
 | Antes de confirmar «Cancelar» o «No, gracias» | La hoja dice lo que se va a pedir, no lo que ya pasó: «Pedimos que se suelte la retención de $X» (si solo estaba retenido) o «Pedimos la devolución de $X» (lo que queda del depósito cobrado). |
 | Después | Tu cita dice lo que de verdad pasó: retención soltada, devuelto, devolución en camino, devolución que no salió (escríbenos en Soporte) o retención que la tarjeta no soltó todavía (la seguimos soltando sola). |
-| Confirman tu cita y el cobro del depósito tarda | Te avisamos que está confirmada, sin decir que se cobró. Lo seguimos intentando, y cuando se cobra te lo decimos una vez. |
-| El cobro del depósito ya no se puede hacer (por ejemplo, tu banco soltó la retención) | Tu cita **sigue confirmada**. Te avisamos que no se te cobró nada: pagas el total con el negocio. Tu cita dice «El depósito no se cobró». |
+| El cobro del depósito no se hizo | Tu cita dice «El depósito no se cobró»: no se te cobró nada. |
 | El negocio responde una solicitud que ya venció | El panel le dice lo que pasó con el depósito (se soltó la retención, o todavía no), nunca «se devolvió» sin mirar. |
 
 ## Preguntas frecuentes
@@ -186,8 +185,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | «Another time» with no free times in 14 days | The dashboard asks to use «I can't». |
 | Before you confirm «Cancel» or «No, thanks» | The sheet says what will be requested, not what already happened: «We ask for the $X hold to come off your card» (if it was only held) or «We request a refund of $X» (what is left of the charged deposit). |
 | Afterwards | Your appointment says what really happened: hold released, refunded, refund on its way, refund that did not go through (write to us in Support) or a hold the card has not released yet (we keep releasing it automatically). |
-| Your appointment is confirmed and the deposit charge takes a while | We tell you it is confirmed, without saying it was charged. We keep trying, and we tell you once when it goes through. |
-| The deposit can no longer be charged (for example, your bank dropped the hold) | Your appointment **stays confirmed**. We tell you that you were not charged: you pay the full amount to the business. Your appointment says «The deposit was not charged». |
+| The deposit charge did not go through | Your appointment says «The deposit was not charged»: you were not charged. |
 | The business answers a request that already expired | The dashboard tells them what happened to the deposit (the hold was released, or not yet), never «it was refunded» without checking. |
 
 ### FAQ

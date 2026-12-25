@@ -11,7 +11,7 @@ import { tx } from "@/lib/db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ESTADOS, estadoDeKind, estadoNombre } from "@/lib/estados";
 import { idioma } from "@/lib/idioma";
-import { CLASE_INSPECCION, diaReal, esInspeccion, KIND_SIN_PROGRAMA } from "@/lib/licencias-comun";
+import { diaReal } from "@/lib/licencias-comun";
 import type { ResAdm } from "./acciones-colas";
 import { NO_EXISTE } from "@/lib/fecha-real";
 
@@ -42,9 +42,6 @@ export async function reglaAgregar(clase: string, scope: string, kind: string, m
     if (!k || k.alcohol) return E2("Esa licencia no existe.", "That license does not exist.");
     const e = estadoDeKind(kind);
     if (e && e !== scope) return E2(`Esa licencia la da ${estadoNombre(e).es}: solo sirve para ese estado.`, `That license is issued by ${estadoNombre(e).en}: it only works for that state.`);
-    // 0792 · La inspección del estado se cumple con su etiqueta, o con que el estado no tenga programa (nunca para todo el país); esas dos no sirven para otro permiso.
-    if ((clase === CLASE_INSPECCION) !== esInspeccion(kind)) return E2("Esa licencia no es la de este permiso.", "That license is not the one for this permit.");
-    if (kind === KIND_SIN_PROGRAMA && scope === "US") return E2("«No tiene programa» se dice estado por estado, no para todo el país.", "“No program” is set state by state, not for the whole country.");
     const n = await c.query(`insert into license_rules (license_class, scope, kind, status, updated_by) values ($1, $2, $3, 'on', $4) on conflict do nothing`, [clase, scope, kind, s.id]);
     if (!n.rowCount) return E2("Esa regla ya existe: enciéndela en la lista.", "That rule already exists: turn it on in the list.");
     await auditar(c, { actor: s.id, action: "catalogo.permiso.regla_agregar", targetKind: "license_rule", targetId: `${clase}:${scope}:${kind}`, before: { permiso: PERMISO_ETIQ[clase]!.es, estado: estadoNombre(scope).es, licencia: "—" }, after: { licencia: k.es, regla: "encendida" }, reason: m });

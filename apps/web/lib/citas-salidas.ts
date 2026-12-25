@@ -292,12 +292,6 @@ export const EQ_NUEVO = `jsonb_build_object('eq', now(), 'ep', coalesce(o.status
 export const LA_TIENE_EL_EQUIPO = `(o.details #>> '{sm,eq}' is not null and case when coalesce(o.status_detail, '') in ('', 'road') then coalesce(o.details #>> '{sm,ep}', '') in ('', 'road')
           else (${DOM_SQL} or o.details #>> '{sm,pide}' is not null) and o.status_detail in ('in', 'est', 'work', 'xtra')
             and (o.status_detail = o.details #>> '{sm,ep}' or (o.details #>> '{sm,pide}' is not null and o.status_detail in ('work', 'xtra') and o.details #>> '{sm,ep}' in ('work', 'xtra'))) end)`;
-/* Lo mismo sin SQL, para la que todavía no ha empezado: nadie contestó o el negocio dijo «No se hizo», y la revisa el equipo. Desde ahí «No llegó» y «No había nadie» no valen: cerrarían su revisión y el negocio se
-   quedaría un depósito que se le dijo a la persona que no se mueve. */
-export const enManosDelEquipo = (det: Record<string, unknown> | null | undefined, paso: string | null | undefined): boolean => {
-  const s = det?.sm as { eq?: string; ep?: string } | undefined;
-  return !!s?.eq && ["", "road"].includes(paso ?? "") && ["", "road"].includes(s.ep ?? "");
-};
 /* El equipo ya dio por resuelta su alerta (después de tenerla): la cita se cierra sin mover dinero. */
 const EQUIPO_RESOLVIO = `exists (select 1 from money_alerts m where m.kind = 'visit_stuck' and m.subject_id = 'cita:' || o.id
           and (select n.action in ('resuelta', 'resuelta_a_mano') and n.at >= (o.details #>> '{sm,eq}')::timestamptz from money_alert_notes n where n.alert_id = m.id order by n.at desc, n.id desc limit 1))`;

@@ -21,17 +21,12 @@ const casos = [
   [L, V, '[veh.id, userId, medida]', '[String(f.veh ?? veh.id), userId, medida]'], // el vehículo lo dice la pantalla
   [L, V, '...(calc.u === "goma" && medida ? { medida } : {}),', '...(medida ? { medida } : {}),'], // la medida en un servicio que no es por llanta
   [L, V, '  if (s.a?.pm && !conPre) return PM;\n', ''], // un servicio pm se reserva directo
-  [L, V, 'const P = await preparar(c, negocio, q, !!f.pre);', 'const P = await preparar(c, negocio, q, true);'], // enviarVisita sin mirar el pre
+  [L, V, 'const P = await preparar(c, negocio, q, !!f.pre || !!f.warr);', 'const P = await preparar(c, negocio, q, true);'], // enviarVisita sin mirar el pre
   [L, V, 'const c = db(), P = await preparar(c, negocio, q1, conPre);', 'const c = db(), P = await preparar(c, negocio, q1, true);'], // horasVisita da horas a un pm
   [L, OT, '({ ...cantidadDe(det), m: medidaCita(det),', '({ n: Number((det as { n?: number })?.n ?? 1), u: null, m: medidaCita(det),'], // la vista lee la cantidad cruda
   // ── garantiaSinCargo ──
-  [W, 'apps/web/lib/visita-garantia.ts', 'name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1,', 'name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 4,'], // garantía por varias llantas
-  [W, 'apps/web/lib/visita-garantia.ts', 'if (r.decidida) return DECIDIDA;', ''], // el equipo devolvió y además se reserva gratis
-  [W, 'apps/web/lib/ayuda-cita.ts', " and h.closed_by is distinct from 'admin'`, [h.id])", '`, [h.id])'], // lo decidido vuelve a revisión sin fin
-  [W, 'apps/web/lib/ayuda-cita.ts', " and h.closed_by is distinct from 'admin'`, [a.id])", '`, [a.id])'], // la ayuda sigue ofreciendo la visita
-  [W, 'apps/web/app/(app)/n/[id]/visita/page.tsx', ' and h.user_id = $3`, [id, sp.warr, u.id]', '`, [id, sp.warr]'], // el teléfono de un negocio que no se ve
-  [W, 'apps/web/lib/visita-garantia.ts', 'if (!v.ok) return await mal(', 'if (false) return await mal('], // una garantía inventada abre un servicio pm sin pre
-  ['trasladoDosLugares', 'apps/web/lib/lugar-auto.ts', 'o.user_id = $3::uuid and x.id = $2::bigint and x.user_id = $3::uuid', 'o.user_id = $3::uuid and x.id = $2::bigint'], // el lugar se copia sin mirar de quién es la cita
+  [W, V, 'if (warr && calc.n !== 1) {', 'if (warr && calc.n > 6) {'], // garantía por varias llantas
+  [W, V, 'if (f.warr && !warr) { await c.query("rollback");', 'if (false) { await c.query("rollback");'], // una garantía inventada abre un servicio pm sin pre
   // ── piezaRespuestaForma ──
   [F, A, "case when r.form ? 'medida' and r.form->>'n' ~ '^[1-6]$' then (r.form->>'n')::int else 1 end as n", "coalesce((r.form->>'n')::int, 1) as n"], // la cantidad sin tope
   [F, A, '$4::int, $3::int, $3::int * $4::int, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);', '$4::int, $3::int, $3::int, 0)`, [op, JSON.stringify(LINEA_PIEZA), v.precio, v.n]);'], // el total de la línea por una llanta

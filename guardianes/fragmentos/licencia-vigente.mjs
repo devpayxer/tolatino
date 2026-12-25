@@ -38,7 +38,7 @@ export const SIN_CUENTA = {
 };
 // Los que miran el sello a propósito, sin decidir con él si vale.
 export const PROPIOS = {
-  [`${L}licencias.ts`]: [6, "la fecha de «sin programa», que se renueva sola; el estado que se enseña (vencida en cuanto pasa su fecha), a cuáles les toca volver a revisión, los avisos de la que vence y los dos barridos de la de licor"],
+  [`${L}licencias.ts`]: [5, "el estado que se enseña (vencida en cuanto pasa su fecha), a cuáles les toca volver a revisión, los avisos de la que vence y los dos barridos de la de licor"],
   [`${L}ninos.ts`]: [1, "el orden en que se elige cuál enseñar, después de la vigente"],
   [`${L}ayuda-cita.ts`]: [1, "cuáles vuelven a la cola para que el equipo las mire otra vez, venza cuando venza"],
 };
