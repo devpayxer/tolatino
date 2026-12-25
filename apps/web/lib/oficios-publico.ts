@@ -99,15 +99,15 @@ export async function oficiosPublico(negocio: string, userId: string | null): Pr
   if (!I.rows.length) return null;
   // La grúa que el despacho puede elegir (la misma condición que candEm, con precio de salida, salvo la zona y la ciudad, que dependen de dónde está el carro).
   const h24 = !!T.rows[0]?.h24, subs = b.subs ?? [], tiposSub = Object.values(EMER_AUTO).some((t) => t[2].some((x) => subs.includes(x)));
-  const gruas = I.rows.filter((x) => x.k === "grua").length;
-  const despacha = (s: { k: string; a: Attrs | null; cents: number; sub: string | null }) => {
+  const gruas = I.rows.filter((x) => x.k === "grua");
+  const despacha = (s: { k: string; a: Attrs | null; cents: number; sub: string | null; tpl: string | null }) => {
     if (rubro === "hogar" && s.k === "emer") {
       const marca = (s.a as { sym?: unknown } | null)?.sym;
       return b.plan === "pro" && h24 && Object.entries(EMER).some(([ek, t]) => t[2].some((x) => subs.includes(x)) && (marca === undefined || (Array.isArray(marca) && marca.includes(ek))));
     }
     if (rubro !== "auto" || s.k !== "grua" || !(s.cents > 0) || b.plan !== "pro" || !h24 || !b.ubic) return false;
     const sym = Array.isArray((s.a as { sym?: unknown } | null)?.sym) ? ((s.a as { sym: unknown[] }).sym).map(String) : [];
-    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : s.sub ? subs.includes(s.sub) && Object.values(EMER_AUTO).some((t) => t[2].includes(s.sub!)) : tiposSub && gruas === 1; // AUT-75 · sin marcar, por su especialidad; varias sin nada no se adivinan
+    return sym.some((z) => z.startsWith("u:")) ? sym.some((z) => !!EMER_AUTO[z]) : s.tpl ? false : s.sub ? subs.includes(s.sub) && Object.values(EMER_AUTO).some((t) => t[2].includes(s.sub!)) && gruas.filter((x) => x.sub === s.sub).length === 1 : tiposSub && gruas.length === 1; // AUT-75 · la misma regla que GRUA_SIN_MARCAR
   };
   const offC: OficiosPublico["off"] = !mods.includes("citas") ? "apagado" : off.citas ? "pausa" : b.plan !== "pro" && !!U.rows[0] && U.rows[0].usados >= U.rows[0].cap ? "tope" : null;
   const at = b.attrs ?? {}, fv = b.fv ?? [];

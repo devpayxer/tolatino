@@ -36,6 +36,7 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
   const est = (x) => sql(`select r.status || ' ' || string_agg(t.status || coalesce(':' || t.closed_from, ''), ',' order by t.sort) || ' ' || (r.operation_id is null)::text from service_requests r join request_targets t on t.request_id = r.id where r.id = ${x.id} group by r.id`);
   const br = await chromium.launch(), p = await (await br.newContext({ ...devices['iPhone 13'], locale: 'es-US' })).newPage();
   const sucio = sql(`select id::text || '~' || coalesce(svc_attrs::text, '{}') from items where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null`).split('\n').filter(Boolean);
+  const propios = [], vende = sql(`select id from items where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null and sell`).split('\n').filter(Boolean);
   try {
     await entrar(p, T);
     const fallo = usada(`status = 'declined'`, '3 days'), suya = usada(`status = 'cancelled', cancelled_by = 'user', cancelled_at = now()`, '3 days'), vieja = usada(`status = 'declined'`, '-1 hour'), viva = usada(`status = 'confirmed', confirmed_at = now()`, '3 days');
@@ -62,10 +63,29 @@ const llamar = async (p, ruta, archivo, nombre, arg) => { const t = await p.eval
     ok(sucio.length >= 2, `el negocio de ejemplo vende ${sucio.length} servicios de grúa`);
     sql(`update items set svc_attrs = coalesce(svc_attrs, '{}'::jsonb) - 'sym' where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null`);
     const sin = await pedir(); ok(sin.it === '', 'dos servicios de grúa sin marcar: no se manda el más barato como remolque · ' + JSON.stringify(sin).slice(0, 200));
-    sql(`update items set svc_attrs = coalesce(svc_attrs, '{}'::jsonb) || (case when name->>'es' ilike '%goma%' then '{"sym":["u:ponch"]}' else '{"sym":["u:grua"]}' end)::jsonb where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null`);
+    sql(`update items set svc_attrs = coalesce(svc_attrs, '{}'::jsonb) || (case when name->>'es' ilike '%goma%' then '{"sym":["u:ponch"]}' when name->>'es' ilike 'remolque%' then '{"sym":["u:grua"]}' else '{}' end)::jsonb where business_id = 'demo-auto' and svc_kind = 'grua' and removed_at is null`);
     const con = await pedir(); ok(/Remolque/.test(con.it) && !/goma/i.test(con.it), 'marcados: llega con el remolque, no con el cambio de goma · ' + JSON.stringify(con).slice(0, 200));
+    // AUT-75 · El taller como queda al agregar los sugeridos de grúa: la recuperación, el más barato y sin marca, nunca sale como remolque.
+    const marcas = sql(`select string_agg(key || '=' || coalesce(attrs->>'sym', '-'), ' ' order by subcategory_id, key) from service_templates where svc_kind = 'grua'`);
+    ok(/remolque_local=\["u:grua"\]/.test(marcas) && /entrega_de_gasolina=\["u:gas"\]/.test(marcas) && /cambio_de_llanta_en_carretera=\["u:ponch"\]/.test(marcas) && /recuperacion_tras_un_accidente=-/.test(marcas) && /inflado_de_llanta=-/.test(marcas) && (marcas.match(/"u:corr"/g) || []).length === 3 && (marcas.match(/"u:llave"/g) || []).length === 2, 'cada sugerido de grúa dice para qué urgencia es · ' + marcas);
+    sql(`update items set sell = false where id in (${vende.join(',')})`);
+    const nuevo = (sel) => sql(`insert into items (business_id, module, section_id, name, descr, price_cents, svc_kind, svc_attrs, subcategory_id, template_id, sell, status) select 'demo-auto', 'svc', (select id from item_sections where business_id = 'demo-auto' and module = 'svc' and removed_at is null order by id limit 1), ${sel} returning id`).split('\n').filter((l) => /^\d+$/.test(l));
+    const quitar = (L) => { if (L.length) sql(`update items set removed_at = now(), sell = false where id in (${L.join(',')})`); };
+    const sug = nuevo(`t.name, t.descr, case when t.key = 'recuperacion_tras_un_accidente' then 7500 else 9000 + t.sort end, 'grua', t.attrs, t.subcategory_id, t.id, true, 'live' from service_templates t where t.subcategory_id = 'NEG-AUTO-34' and t.svc_kind = 'grua'`); propios.push(...sug);
+    ok(sug.length === 5, 'el taller agrega los cinco sugeridos de su especialidad');
+    const s1 = await pedir(); ok(/^Remolque (local|en plataforma)$/.test(s1.it), 'con los sugeridos llega un remolque, no la recuperación de $75 · ' + JSON.stringify(s1).slice(0, 200));
+    sql(`update items set sell = false where id in (${sug.join(',')}) and svc_attrs ? 'sym'`);
+    const s2 = await pedir(); ok(s2.it === '', 'si solo le quedan los que no son un remolque, no sale ninguno · ' + JSON.stringify(s2).slice(0, 200));
+    quitar(sug);
+    // Los que escribió el negocio, sin marcar: uno solo en su especialidad vale por ella; dos ya no se adivinan.
+    const mio = (nom, c) => nuevo(`jsonb_build_object('es', '${nom}', 'en', '${nom}'), '{"es":"","en":""}'::jsonb, ${c}, 'grua', '{"w":"call"}'::jsonb, 'NEG-AUTO-34', null, true, 'live'`);
+    const m1 = mio('Mi remolque', 8800); propios.push(...m1); const s3 = await pedir(); ok(s3.it === 'Mi remolque', 'el único suyo de esa especialidad, sin marcar, sale · ' + JSON.stringify(s3).slice(0, 200));
+    const m2 = mio('Sacar de zanja', 6000); propios.push(...m2); const s4 = await pedir(); ok(s4.it === '', 'con dos suyos sin marcar, no sale el más barato · ' + JSON.stringify(s4).slice(0, 200));
+    quitar([...m1, ...m2]);
     console.log(`  ✓ autos-segunda: OK (${n})`);
   } finally {
+    if (propios.length) sql(`update items set removed_at = coalesce(removed_at, now()), sell = false where id in (${propios.join(',')})`);
+    if (vende.length) sql(`update items set sell = true where id in (${vende.join(',')})`);
     for (const l of sucio) { const i = l.indexOf('~'); sql(`update items set svc_attrs = $x$${l.slice(i + 1)}$x$::jsonb where id = ${l.slice(0, i)}`); }
     sql(`update service_requests set status = 'cancelled' where user_id = '${U}' and status in ('sent', 'answered'); update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${U}' and status = 'confirmed'; update user_addresses set removed_at = now() where user_id = '${U}' and removed_at is null`);
     await br.close();

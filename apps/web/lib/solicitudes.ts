@@ -1354,10 +1354,11 @@ const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_targets ff where ff.request_id = ${rid}::bigint and ff.business_id = b.id and ff.fell_at is not null)`;
-/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es: vale por su propia especialidad (un cambio de goma no es un remolque). Sin especialidad, solo si es el único
-   de grúa que vende ese negocio; con dos o más no se adivina con el más barato: no sale hasta que el negocio marque para qué es cada uno. $4 = las especialidades del tipo pedido. */
-const GRUA_SIN_MARCAR = `coalesce(item_subcategoria(i.id) = any($4::text[]), not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc' and g.svc_kind = 'grua'
-  and g.removed_at is null and g.sell and g.status = 'live' and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")}))`;
+/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (0798), y sin marca no es ninguna de las
+   cinco urgencias o el negocio la quitó. El que escribió el negocio vale por su especialidad ($4 = las del tipo pedido) solo si es el único de grúa que tiene en ella; sin especialidad, solo si
+   es el único de todos. Con dos o más no se adivina con el más barato: no sale hasta que el negocio marque para qué es cada uno. */
+const GRUA_SIN_MARCAR = `i.template_id is null and coalesce(item_subcategoria(i.id) = any($4::text[]), true) and not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc'
+  and g.svc_kind = 'grua' and g.removed_at is null and g.sell and g.status = 'live' and (item_subcategoria(i.id) is null or item_subcategoria(g.id) = item_subcategoria(i.id)) and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")})`;
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
 /* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). `techo`: sale sola, y solo a quien hoy no pide más. */
 async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null; techo?: number | null } | null = null): Promise<CandEm[]> {
