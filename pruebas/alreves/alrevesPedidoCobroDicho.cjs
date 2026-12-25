@@ -61,7 +61,7 @@ const casos = [
   [L + 'repartidor.ts', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,', 'o.pay_mode as pay, o.total_cents as total,', 'el repartidor lee lo que se paga'],
   [L + 'cobro-dicho.ts', 'enc = antes && o.encargo;', 'enc = false;', 'el encargo que ya no se puede cobrar'],
   [L + 'mi-cuenta.ts', 'else o.total_cents end - ${cargosQuitadosSql("o")} as total,', 'else o.total_cents end as total,', '«Mis pedidos» lee lo que se paga'],
-  [L + 'pedidos.ts', 'marca: null, ultimos4: null }', 'marca: null }', 'no sale del servidor'],
+  [L + 'pedidos.ts', 'marca: null, ultimos4: null, estado', 'marca: null, estado', 'no sale del servidor'],
   [L + 'pedidos.ts', 'cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null', 'noEntrega: null', 'no sale del servidor'],
   [L + 'pedidos.ts', 'dinero: "" }, noEntrega: null', 'dinero: "" }', 'no sale del servidor'],
   [L + 'pedidos.ts', 'cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, ', '', 'no sale del servidor'],

@@ -1529,7 +1529,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
   }
   if (a.que === "recogio") {
     if (x.st !== "held") return no("Ya no está apartada.", "It is no longer on hold.");
-    if (await noRecogida(x)) return loCobrado(x.op).then((n) => no(`Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. ${n.es} Ya se le avisó al cliente.`, `Your page is not taking anything new: nobody had picked up this rental and it was cancelled. ${n.en} The customer was told.`));
+    if (await noRecogida(x)) return loCobrado(x.op).then((n) => ({ ...no(`Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. ${n.es} Ya se le avisó al cliente.`, `Your page is not taking anything new: nobody had picked up this rental and it was cancelled. ${n.en} The customer was told.`), neutro: { es: "Tu página no está recibiendo nada nuevo: esta renta nadie la había recogido y se canceló. Ya se le avisó al cliente.", en: "Your page is not taking anything new: nobody had picked up this rental and it was cancelled. The customer was told." } }));
     // Vehículo: la licencia y la edad se revisan en persona; las millas al salir quedan anotadas (antes de cobrar nada).
     const odoOut = x.vehiculo && x.mpd ? odoOk(a.odo) : null;
     if (x.vehiculo && a.lic !== true) return no("Antes de entregarla, revisa la licencia y que tenga 21 años o más.", "Before handing it over, check the license and that they are 21 or older.");

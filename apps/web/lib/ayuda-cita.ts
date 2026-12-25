@@ -480,7 +480,12 @@ async function avisarPersona(negocio: string, numero: string, t: { salio: number
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
-export type AyudaCitaPanel = AyudaCita & { plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+export type AyudaCitaPanel = AyudaCita & { plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; pideCobros: { ok: boolean; alt: boolean } /* S-148 · lo que solo contesta quien lleva Cobros */; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+/* S-148 · Contestar que sí, o proponer un monto, mueve dinero cuando hay un cobro de la app (o la cita está en marcha y se rebaja): lo hace quien lleva Cobros. La misma pregunta para lo que
+   enseña la pantalla y para lo que se ejecuta; no distingue si está retenido, devuelto o en disputa. */
+const pideCobros = (h: { reason: string; etapa: Etapa; wants: string }, dec: string, cobro: boolean): boolean => dec === "alt" ? h.etapa === "media" || cobro
+  : dec === "ok" && (h.reason === "sifui" || h.reason === "noatendio" && h.etapa === "sin" ? cobro : h.wants === "devolver" && (h.etapa === "media" || cobro));
+const hayCobro = (p: { status: string } | null): boolean => !!p && p.status !== "failed";
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -495,7 +500,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   if (soloLectura()) Object.assign(r, { body: null, reply: null, resolution: null, antes: null, fotos: [] });
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
-  return { ...fila(r), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
+  return { ...fila(r), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, pideCobros: { ok: pideCobros(r, "ok", hayCobro(p)), alt: pideCobros(r, "alt", hayCobro(p)) }, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).
@@ -519,6 +524,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // 4if · Sin dinero en la app: nada vuelve a una tarjeta; si acepta devolver, lo devuelve fuera de la app y la persona lo confirma.
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }), maxi = devolvible(p);
+  if (!pagar && pideCobros(h, dec, hayCobro(p))) return no("Solo el dueño puede devolver dinero, o quien lleva «Cobros». Avísale para que responda.", "Only the owner can refund money, or whoever handles “Payouts”. Let them know so they can reply.");
   // S-98 · Con la disputa abierta, o con el dinero ya devuelto por el banco, no se acepta ni se propone devolver: nada saldría de aquí, o saldría dos veces.
   if (h.etapa === "fuera" && bancoDice(p) && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: bancoDice(p) === "disputa" ? EN_DISPUTA : DEL_BANCO };
   if (p?.duda && h.etapa === "fuera" && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: msgDuda(p.duda) }; // S-95

@@ -376,7 +376,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
     return {
       pasar: { puede: !q.no, no: q.no, personas: q.L.map(({ id, nombre, corto, foto }) => ({ id, nombre, corto, foto })) }, hora: { puede: !h, no: h },
       propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
-      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0, banco },
+      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: !pagar ? 0 : dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: pagar && o.pay === "held" ? o.amount ?? o.dep : 0, banco: pagar && banco },
       camino: llega && quieta ? { puede: !llegadaPuede(o, "camino"), min: o.cam_min } : null,
       llegue: llega ? { puede: !llegadaPuede(o, "llegue"), min: LLEGUE_ANTES_MIN } : null,
       nadie: dom ? { puede: !quieta && !nadie, no: nadie, ausente: avisoAusente(o.det) ? { llamo: await llamoAlCliente(c, o.id) } : null } : null,

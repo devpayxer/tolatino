@@ -1042,7 +1042,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
     `select count(*) filter (where status = 'done' and status_detail = 'noshow')::int as nos, count(*) filter (where status = 'done' and coalesce(status_detail, '') <> 'noshow')::int as vino
        from operations where business_id = $1 and kind = 'table' and user_id = (select user_id from operations where number = $2 and kind = 'table') and number <> $2 and sent_at > now() - interval '365 days'`, [negocio, numero])).rows[0];
   const proponer = v.st === "ok" || v.st === "pend" ? await proponerVista(negocio, numero) : null, horas = proponer?.dias.find((d) => d.ymd === v.ymd)?.horas ?? []; // horas: las de su mismo día
-  return { ...v, ...(lee ? {} : { nota: null, occ: null, needs: [], otro: null }), horas, proponer, historial: { nos: h?.nos ?? 0, vino: h?.vino ?? 0 }, tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien, e.note), at: hora(hm2m(e.at)) })) };
+  return { ...v, ...(lee ? {} : { nota: null, occ: null, needs: [], otro: null }), horas, proponer, historial: { nos: h?.nos ?? 0, vino: h?.vino ?? 0 }, tl: ev.rows.map((e) => ({ t: (T[e.kind] ?? (() => e.note ?? { es: e.kind, en: e.kind }))(e.quien, e.note), at: hora(hm2m(e.at)), ...(["guarantee", "payment_captured", "guarantee_disputed"].includes(e.kind) ? { cobro: true as const } : {}) })) };
 }
 
 /* Cuántas solicitudes esperan respuesta del negocio (pestañas de Clientes). */

@@ -506,7 +506,7 @@ export type ApartadoCliente = ApartadoVista & { codigo: string | null; codigoCer
 export type RecogerPanel = { quedan: number; agotado: boolean; idDesde: string; idYa: boolean };
 export type ApartadoPanelVista = ApartadoVista & { recoger: RecogerPanel | null;
   // A-1 · Un envío en camino: cuánto vuelve si no se pudo entregar y si ya pasó su plazo; uno cerrado así, con qué motivo.
-  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null; sinCobro: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */ };
+  noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; tarde: boolean; noEntregado: import("./encargo-no-entregado-comun").NoEntrega | null; noEntregar?: boolean /* encargo sin su pago confirmado, para quien no lleva Cobros (sin-cobros) */; sinCobro: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */ };
 type FilaApt = Omit<ApartadoVista, "cliente"> & { cliente: string | null; op: string; uid: string };
 /* Seguridad · S-02 · quien: la persona (lo suyo) o el panel del negocio; lo retenido, lo cobrado y la tarjeta salen de los cobros, con RLS. */
 async function leerApartado(quien: { usuario: string } | { negocio: string }, where: string, args: unknown[], soloVer = false): Promise<FilaApt | null> {
@@ -746,7 +746,7 @@ export type QueNegocioApt = { que: "tengo" | "no" | "entregado" | "cancelarPlan"
   | { que: "listo" } | { que: "cancelarEncargo"; motivo: string; texto?: string };
 /* P-1 · Lo que contesta «Lo recogió» de un pagado en línea. cobro: «cobrado» o «pendiente» (la pasarela no contestó; el barrido lo termina). Si la tarjeta dijo que
    no, la respuesta es un «no» con caja: lo que se cobra en la caja antes de entregarlo. */
-export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; dicho?: Bi; devolucion?: import("./devolucion-cancelar").DevCancelar; dinero?: Bi /* S-82 · lo que pasó con el dinero, con espacio delante */; ya?: true } | { ok: false; msg: Bi; caja?: { monto: number }; agotado?: true; sinCobro?: true /* el banco ya no deja cobrar: no se envía */ };
+export type ResNegocioApt = { ok: true; cobro?: "cobrado" | "pendiente"; monto?: number; dicho?: Bi; devolucion?: import("./devolucion-cancelar").DevCancelar; dinero?: Bi /* S-82 · lo que pasó con el dinero, con espacio delante */; ya?: true } | { ok: false; msg: Bi; neutro?: Bi /* para quien no lleva Cobros (sin-cobros) */; caja?: { monto: number }; agotado?: true; sinCobro?: true /* el banco ya no deja cobrar: no se envía */ };
 /* 9n · alGuardar: la auditoría de la acción del panel, escrita en la misma transacción que el cambio de cada paso. */
 export async function apartadoNegocio(negocio: string, numero: string, a: QueNegocioApt, actorId: string, alGuardar?: AlGuardar): Promise<ResNegocioApt> {
   const x = NUM.test(String(numero)) ? await leerApartado({ negocio }, "o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
@@ -937,7 +937,7 @@ async function entregarPagado(x: FilaApt, negocio: string, a: { codigo?: string 
     await alGuardar?.(c);
     return { ok: true };
   });
-  const enCaja = (tot: number): ResNegocioApt => ({ ...no(`La tarjeta no pasó. Cóbrale ${money(tot)} en la caja y después toca «Lo recogió».`, `The card did not go through. Charge ${money(tot)} at the register, then tap “Picked up”.`), caja: { monto: tot } });
+  const enCaja = (tot: number): ResNegocioApt => ({ neutro: { es: `Cóbrale ${money(tot)} en la caja y después toca «Lo recogió».`, en: `Charge ${money(tot)} at the register, then tap “Picked up”.` }, ...no(`La tarjeta no pasó. Cóbrale ${money(tot)} en la caja y después toca «Lo recogió».`, `The card did not go through. Charge ${money(tot)} at the register, then tap “Picked up”.`), caja: { monto: tot } });
   if (suelta) return (await pasarACaja(x.op, { negocio })) ? enCaja(x.tot) : r;
   if (!r.ok) return r;
   const q = await cobrarApartado(x.op, { negocio }, true);

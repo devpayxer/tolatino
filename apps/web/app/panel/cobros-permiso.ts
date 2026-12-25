@@ -5,4 +5,6 @@ import { FALTA_COBROS } from "@/lib/devolucion-cancelar";
 import type { Ctx } from "./Panel";
 
 export const tieneCobros = (c: Ctx) => c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
+/* S-148 · Lo que dice un aviso: con Cobros, lo que pasó con el dinero; sin Cobros, lo que se hizo, sin nombrarlo (el servidor tampoco lo manda). */
+export const segunCobros = <T>(c: Ctx, con: T, sin: T): T => (tieneCobros(c) ? con : sin);
 export const notaCobros = (c: Ctx, hayDinero: boolean): Bloque | null => (hayDinero && !tieneCobros(c) ? { type: "note", tone: "info", icon: "shield", t: c.E2(FALTA_COBROS.es, FALTA_COBROS.en) } : null);
