@@ -3,6 +3,7 @@
 -- compatible: misma respuesta que antes (sin regla, «se ve»). Vuelta atrás: la función de la 1130. Repetible.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
 create or replace function archivo_se_ve(p_tipo text, p_id text) returns boolean language plpgsql stable security definer set search_path = public, pg_temp as $$
 declare v boolean;
@@ -35,7 +36,9 @@ create or replace function estado_negocio(p_business text) returns text language
 $$;
 comment on function estado_negocio(text) is 'El estado (PA, NJ…) donde está el negocio: el de su dirección comprobada o, sin él, el de su ciudad.';
 grant execute on function estado_negocio(text) to tolatino_app;
--- (b) media_owner_kind_check (1029 y 1130): conoce el video, el papel y el velorio. Sin validar aquí, como en ellas: el candado de media dura lo mínimo.
+select tolatino_privilegios();
+
+-- (b) media_owner_kind_check (1029 y 1130): conoce el video, el papel y el velorio. Al final y sin validar aquí, como en ellas: el candado de media dura lo mínimo.
 do $$ declare d text; k text; falta text := ''; begin
   select pg_get_constraintdef(oid) into d from pg_constraint where conname = 'media_owner_kind_check' and conrelid = 'media'::regclass;
   if d is null then raise exception '1341: no existe el check media_owner_kind_check'; end if;
@@ -43,8 +46,6 @@ do $$ declare d text; k text; falta text := ''; begin
     if position(quote_literal(k) in d) = 0 then falta := falta || quote_literal(k) || '::text, '; end if;
   end loop;
   if falta = '' then return; end if;
-  alter table media drop constraint media_owner_kind_check;
-  execute 'alter table media add constraint media_owner_kind_check ' || replace(replace(d, ' NOT VALID', ''), 'ARRAY[', 'ARRAY[' || falta) || ' not valid';
+  execute 'alter table media drop constraint media_owner_kind_check, add constraint media_owner_kind_check ' || replace(replace(d, ' NOT VALID', ''), 'ARRAY[', 'ARRAY[' || falta) || ' not valid';
 end $$;
-select tolatino_privilegios();
 commit;

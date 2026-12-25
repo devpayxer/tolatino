@@ -64,6 +64,12 @@ const parte = (t) => console.log(`\n${t}`);
     await T.q(`update license_rules set status = 'off' where license_class = 'inspeccion_estado' and scope = 'KS'`); reglas.push('KS');
     ok(!(await enFicha(insp)), 'si el equipo apaga esa regla, se vuelve a pedir'); await T.q(`update license_rules set status = 'on' where license_class = 'inspeccion_estado' and scope = 'KS'`); ok(await enFicha(insp), 'y al encenderla, sale otra vez');
     await ciudad('hzl'); const p6 = await permiso(); ok(p6?.estado === 'falta' && !(await enFicha(insp)), 'de vuelta en Pensilvania, la pide', p6);
+    // 25 dic · El estado es el de su dirección comprobada (businesses.state), no el de la ciudad en que figura.
+    const estado = (s) => T.q(`update businesses set state = $2 where id = $1`, [taller, s]);
+    await estado('KS'); const pk = await permiso(); ok(pk?.estado === 'verificada' && pk.sinPrograma === true && await enFicha(insp), 'su dirección está en un estado sin programa: sale sin etiqueta aunque su ciudad la pida', pk);
+    await ciudad(KS); await estado('PA'); const pp = await permiso(); ok(pp?.estado === 'falta' && !(await enFicha(insp)), 'y al revés: su ciudad no la pide y su dirección sí', pp);
+    await ciudad('hzl'); await estado(null); await declara(true); await etiqueta(true); const antesEst = await enFicha(insp); await estado('NJ'); const pn = await permiso(); ok(antesEst && pn?.estado === 'revision' && !(await enFicha(insp)), 'verificada, su dirección pasa a otro estado: se pide otra vez', pn);
+    await etiqueta(true); ok(await enFicha(insp), 'verificada en ese estado, sale'); await etiqueta(false); await declara(false); await estado(null); ok((await permiso())?.estado === 'falta' && !(await enFicha(insp)), 'y de vuelta, la pide');
 
     parte('E · «No aparece», y la declara otra vez');
     const jefa = await T.persona('Eva'), staff = { id: jefa, nombre: 'Eva Equipo', rol: 'super', cities: [], colas: ['lic'], puede: () => true, puedeEn: () => true, ve: () => true, ciudadOk: () => true };
