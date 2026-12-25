@@ -2,7 +2,8 @@
 -- · sin transferencia anotada; y
 -- · si alguna vez se intentó mandar, con la última consulta a la pasarela (gateway_checks) en «no_hallado», hecha una hora o más después del último toque al pago
 --   (cada intento toca su fila: updated_at): nada que estuviera en vuelo llega después.
--- compatible: no cambia tablas; la app anterior sigue devolviendo el cargo del que nunca se intentó mandar.
+-- compatible: no cambia tablas. La app anterior sigue devolviendo el cargo del que nunca se intentó mandar; en los demás la base lo deja sin devolver, sin error (su pago
+-- espera y su alerta sale igual).
 begin;
 set local lock_timeout = '5s';
 create or replace function driver_cargo_puede_volver(pago bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
@@ -30,7 +31,7 @@ begin
     if not exists (select 1 from driver_stripe_accounts a where a.user_id = new.user_id and a.payouts_paused)
        and not exists (select 1 from driver_pay_holds h where h.user_id = new.user_id and h.released_at is null) then raise exception 'driver_payouts: el cargo solo vuelve si sus pagos están en pausa o en revisión'; end if;
     -- (1383) y solo si el dinero no salió: la fila guardada todavía es la de antes.
-    if not driver_cargo_puede_volver(old.id) or new.transfer_id is not null then raise exception 'driver_payouts: el cargo no vuelve si el dinero salió o no se sabe'; end if;
+    if not driver_cargo_puede_volver(old.id) or new.transfer_id is not null then new.fee_waived_at := null; return new; end if;
     new.fee_waived_at := now();
   end if;
   return new;
