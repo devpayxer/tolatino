@@ -91,8 +91,8 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
 
     // Un aumento que To'Latino devolvió o no aprobó (o que esperaba revisión y el negocio ya se publica solo) no sale desde fuera: reenviarlo es como cambiarlo.
     const VI = async () => (await EV.eventoPanel(N, evS)), cuantas = async () => (await q1(`select count(*)::int as n from event_dates where event_id = $1::bigint and status = 'scheduled'`, [evS])).n;
-    const deja = async (st) => { const v = (await VI()).vivo, x = Object.fromEntries(['dia', 'h0', 'h1', 'puertas', 'donde', 'lugar', 'dir', 'cp', 'edad', 'entrada', 'boletos', 'mesas', 'extras', 'span', 'dh', 'dcap'].map((k) => [k, v[k]]));
-      await crudo((k) => k.query(`update events set pending = $2::jsonb, pending_status = $3, pending_at = now(), pending_note = 'Falta algo' where id = $1::bigint`, [evS, JSON.stringify({ ...x, rep: { ...v.rep, n: 12 } }), st])); };
+    const deja = async (st, n = 12) => { const v = (await VI()).vivo, x = Object.fromEntries(['dia', 'h0', 'h1', 'puertas', 'donde', 'lugar', 'dir', 'cp', 'edad', 'entrada', 'boletos', 'mesas', 'extras', 'span', 'dh', 'dcap'].map((k) => [k, v[k]]));
+      await crudo((k) => k.query(`update events set pending = $2::jsonb, pending_status = $3, pending_at = now(), pending_note = 'Falta algo' where id = $1::bigint`, [evS, JSON.stringify({ ...x, rep: { ...v.rep, n } }), st])); };
     const pend = async () => q1(`select pending_status as st, pending->'rep'->>'n' as n, description->>'es' as des from events where id = $1::bigint`, [evS]);
     for (const st of ['changes', 'rejected']) {
       await deja(st); usa(iph); r = await VE.evtGuardar(N, evS, await dS(), false); let y = await pend(); ok(!r.ok && y.st === st && y.n === '12', `un aumento ${st} no se reenvía desde fuera`, [r, y]);
@@ -101,7 +101,7 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     const n0 = await cuantas(); await crudo((k) => k.query(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now()`, [N]));
     for (const st of ['rejected', 'review']) { await deja(st); usa(iph); r = await VE.evtGuardar(N, evS, await dS(), false); ok(!r.ok && await cuantas() === n0, `negocio verificado: un aumento ${st} no se publica desde fuera`, [r, n0, await cuantas()]); }
     await deja('rejected'); usa(casa); r = await VE.evtGuardar(N, evS, await dS(), false); ok(r.ok && r.envio === 'cambio_publicado' && await cuantas() > n0, 'la computadora de siempre lo reenvía y se publica', [r, n0, await cuantas()]);
-    await crudo((k) => k.query(`update event_organizers set verified_at = null where business_id = $1`, [N])); await deja('rejected');
+    await crudo((k) => k.query(`update event_organizers set verified_at = null where business_id = $1`, [N])); await deja('rejected', 20);
 
     // Con boletos: ni cuántos hay, ni otro boleto, ni las mesas, ni el aforo por día. El nombre y el precio, sí.
     const tcfg = [{ id: 't1', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p: 2000, cap: 100, off: false }], mcfg = [{ id: 'm1', z: { es: 'Balcón', en: 'Balcony' }, seats: 4, min: 12000, dep: 4000, cap: 3 }];
@@ -162,7 +162,7 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
       await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${evT}`); await ve(p, 'las cantidades de boletos, la duración'); const cu = await ve(p, 'CUÁNTOS'); await cap(p, `editor-boletos-${k}`, cu);
       ok(await p.getByText('137', { exact: true }).count() > 0 && !(await p.getByText('+ Mesa', { exact: true }).count()) && !(await p.locator('input').evaluateAll((L) => L.some((x) => x.value === '137'))), `con boletos, las cantidades se ven y no se tocan (${k})`);
       await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${evS}`); const du = await ve(p, 'DURACIÓN'); await cap(p, `editor-serie-${k}`, du); ok(!(await p.getByText('Varios días seguidos', { exact: true }).count()) && !(await p.getByText('CUÁNTAS FECHAS', { exact: true }).count()), `la duración y las fechas se ven y no se tocan (${k})`);
-      await cap(p, `editor-devuelto-${k}`, await ve(p, 'un cambio que no salió')); ok(!(await p.getByText(/12 fechas/).count()), `con un aumento devuelto, el editor parte de lo publicado (${k})`);
+      await cap(p, `editor-devuelto-${k}`, await ve(p, 'un cambio que no salió')); ok(!(await p.getByText(/20 fechas/).count()), `con un aumento devuelto, el editor parte de lo publicado (${k})`);
       const pl = await abrir(leo, vp); await pl.goto(`${B}/panel/${N}/hoy`); await cap(pl, `noche-sin-aprobar-${k}`, await ve(pl, 'este todavía no está aprobado')); await (await ve(pl, 'Pedir permiso')).click(); await pl.waitForURL(/\/puerta/, { timeout: 20000 }); ok(true, `del equipo sin aprobar: Hoy dice por qué y lleva a pedir permiso (${k})`);
       const pz = await abrir(luz, vp); await pz.goto(B + '/puerta'); await ve(pz, 'Le pedimos permiso a'); ok(true, `quien solo atiende Hoy ve su petición en la app (${k})`);
       const c = await abrir(casa, vp); await c.goto(`${B}/panel/${N}/eventos`); await cap(c, `aprobar-${k}`, await ve(c, 'tiene otro aparato dado de baja: ')); ok(true, `quien lo aprueba ve que tiene otro de baja (${k})`); await c.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); await ve(c, 'EDAD MÍNIMA'); ok(await c.getByText('No · todas las edades', { exact: false }).count() > 0 && !(await c.getByText('desde aquí no se cambian', { exact: false }).count()), `en la computadora de siempre todo se cambia (${k})`);
