@@ -11,21 +11,16 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { tx } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { modulosDe, reglasDe, type Modulo, type ReglasCat } from "@/lib/catalogo-kinds";
+import { modulosDe, reglasDe, type Modulo, type ReglasCat, urgOk, urgTxt } from "@/lib/catalogo-kinds";
 import { perfilesDe, validarPerfil, validarPlantilla, wPlantilla, type Ask } from "@/lib/catalogo-sub";
 import { ASK_ETIQ, DONDE_ETIQ, PERMISO_ETIQ, kindEtiqueta, type Control } from "@/lib/catalogo-sub-comun";
 import { espEtiqueta } from "@/lib/catalogo-auto-comun";
-import { EMER_AUTO } from "@/lib/solicitudes";
 import type { ResAdm } from "./acciones-colas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const SUB = /^NEG-[A-Z]+-\d{2,3}$/, ID = /^\d{1,18}$/;
 type Datos = Record<string, unknown>;
-/* AUT-75 · La marca de urgencia de un sugerido: solo en grúa de Auto y solo un tipo que existe (la misma regla que oficioGuardar). */
-const urgOk = (sub: string, k: string, sym: unknown): boolean => sym === undefined || (Array.isArray(sym) && sym.length <= 8 && new Set(sym).size === sym.length
-  && sym.every((z) => typeof z === "string" && /^[a-z]:[a-z0-9]{2,12}$/.test(z) && (!z.startsWith("u:") || (sub.startsWith("NEG-AUTO-") && k === "grua" && Object.hasOwn(EMER_AUTO, z)))));
-const urgTxt = (sym: unknown) => (Array.isArray(sym) ? sym.map((z) => EMER_AUTO[String(z)]?.[0]).filter(Boolean).join(", ") : "") || "—";
 
 async function hacer(fn: (c: PoolClient, s: Staff, E2: (a: string, b: string) => string) => Promise<string | null>, ok: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -120,7 +115,7 @@ export async function plantillaAgregar(sub: string, datos: Datos, motivo: string
     let key = base; for (let i = 2; usadas.has(key); i++) key = `${base}_${i}`;
     const v = validarPlantilla({ kinds: p.kinds, modulos: k.modulos }, { ...datos, key });
     if (!v.ok) return es ? v.es : v.en;
-    if (!urgOk(sub, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
+    if (!urgOk(k.cat, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
     const w = v.v.mod === "svc" ? wPlantilla(p.ask.ubic, v.v.a.w) : ({ ok: true } as const); // un producto no tiene lugar
     if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
@@ -156,7 +151,7 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     const v = validarPlantilla({ kinds: p.kinds, modulos: ab.modulos }, { mod: x.mod, ...datos, key: x.key });
     if (v.ok && v.v.mod !== x.mod) return E2("Un servicio sugerido no cambia de clase: crea otro.", "A suggested item does not change kind: create a new one.");
     if (!v.ok) return es ? v.es : v.en;
-    if (!urgOk(x.sub, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
+    if (!urgOk(ab.cat, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
     const w = v.v.mod === "svc" ? wPlantilla(p.ask.ubic, v.v.a.w) : ({ ok: true } as const); // un producto no tiene lugar
     if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
@@ -166,7 +161,7 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     await c.query(`update service_templates set name = $2::jsonb, descr = $3::jsonb, svc_kind = $4, duration_min = $5, attrs = $6::jsonb, questions = $7::jsonb, coordina = $8, updated_at = now(), updated_by = $9, unit = $10, shop_kind = $11 where id = $1`,
       [id, JSON.stringify(t.name), JSON.stringify(t.desc), t.mod === "svc" ? t.k : null, t.dur, JSON.stringify(t.a), JSON.stringify(t.preguntas), t.coordina, s.id, t.unit, t.sk]);
     const claro = (p: { name: { es: string; en?: string }; desc: { es?: string } | null; k: string; dur: number | null; a: { w?: unknown; sym?: unknown } | null; q: { es: string }[] | null; coordina: boolean }) => ({
-      servicio: p.name.es, nombre_en: p.name.en || "—", descripcion: p.desc?.es || "—", cobra: kindEtiqueta(p.k), minutos: p.dur ?? "—", donde: dondeTxt(p.a?.w ?? ""), ...(p.k === "grua" ? { urgencias: urgTxt(p.a?.sym) } : {}),
+      servicio: p.name.es, nombre_en: p.name.en || "—", descripcion: p.desc?.es || "—", cobra: kindEtiqueta(p.k), minutos: p.dur ?? "—", donde: dondeTxt(p.a?.w ?? ""), ...(p.k === "grua" ? { urgencias: urgTxt(ab.cat, p.a?.sym) } : {}),
       preguntas: (p.q ?? []).map((y) => y.es).join(" · ") || "—", se_coordina: p.coordina ? "sí" : "no" });
     const d = cambios(claro({ name: x.name, desc: x.descr, k: x.k, dur: x.dur, a: x.a, q: x.q, coordina: x.coordina }), claro({ name: t.name, desc: t.desc, k: t.k, dur: t.dur, a: t.a, q: t.preguntas, coordina: t.coordina }),
       { servicio: x.name.es, plantilla: id });

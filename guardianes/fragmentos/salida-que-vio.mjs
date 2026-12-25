@@ -38,7 +38,7 @@ export function salidaQueVio({ existsSync, falla, sinComent, readFileSync }) {
   const gm = /const GRUA_SIN_MARCAR = `[\s\S]*?`;/.exec(s)?.[0] ?? "", gv = /export const gruaSinMarcarVale = [\s\S]*?;\n/.exec(s)?.[0] ?? "";
   si(ce.includes("then i.svc_attrs->'sym' ? $3 else ${TIENE_SUB_A_LA_VISTA(\"b\", \"$4\")} and ${GRUA_SIN_MARCAR} end") && ce.includes("ek, SOLO_DE(ek), punto.ciudad") && gm.includes("`i.template_id is null and item_subcategoria(i.id) = any($4::text[]) and not exists (select 1 from items g")
     && gm.includes("item_subcategoria(g.id) = item_subcategoria(i.id)") && s.includes("filter((t) => t[2].includes(x)).length === 1);"), S, "candEm: un servicio de grúa sin marcar se manda por ser el más barato");
-  si(gv.includes("!s.tpl && !!s.sub && ") && gv.includes("SOLO_DE(ek).includes(s.sub!)") && gv.includes("!vivas.some("), S, "gruaSinMarcarVale: la misma regla que candEm");
+  si(gv.includes("!s.tpl && !!s.sub && ") && gv.includes("SOLO_DE(ek).includes(s.sub!)") && gv.includes("vivas.filter((g) => g.sub === s.sub") && gv.includes(".length <= 1;"), S, "gruaSinMarcarVale: la misma regla que candEm");
   for (const f of ["oficios-publico.ts", "oficios.ts", "onb/alta-auto.ts"]) si(sinComent(`${L}${f}`).replace(/^import .*$/gm, "").includes("gruaSinMarcarVale("), `${L}${f}`, "dice que recibe urgencias un servicio de grúa que no saldría");
   // (5)
   const ep = fn(s, "emergenciasPanel"), vi = fn(s, "solicitudVista");

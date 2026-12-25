@@ -41,7 +41,7 @@ const nums = (L) => L.map((x) => x.numero).sort().join(), de = (L, num) => L.fin
     g = await F.guardarMirando(n, (c) => ES.empezarSalida(c, luz, due.id)); await ES.terminarSalidas(n); ok(g.dentro.length === 0 && miembro(luz).startsWith('removed'), 'quien no tenía citas sale en el momento');
 
     console.log('Cancelar gratis la que se pasó');
-    const gr = X.cita(n, cli, '', 60, { con: eva, svc: it, dep: 1000 }), DU = B.dueno; X.hace(it, DU); r = await CN.pasarCita(n, gr, DU, due.id); ok(r.ok, 'pasar una de dentro de una hora');
+    const gr = X.cita(n, cli, '', X.sinCruzar(60), { con: eva, svc: it, dep: 1000 }), DU = B.dueno; X.hace(it, DU); r = await CN.pasarCita(n, gr, DU, due.id); ok(r.ok, 'pasar una de dentro de una hora');
     r = await CF.citaCliente(cli.id, gr, 'cancelar', undefined, 'user', 0); ok(r.ok && X.salio(gr) === '1|1000', 'la persona la cancela a última hora y le vuelve todo');
 
     console.log('Las de antes, a nombre de quien ya no está');
