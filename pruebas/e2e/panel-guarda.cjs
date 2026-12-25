@@ -6,13 +6,18 @@
 //   3 · vaciar un campo borra otro campo que la persona no tocó
 // No es rojo: el botón apagado, un renglón vacío que se quita, y las opciones que solo filtran la lista.
 // Precondiciones: base sembrada y app servida (pruebas/servir). Cambia y repone datos de los negocios de ejemplo: conviene correrla en una base propia.
-// Uso: node pruebas/e2e/panel-guarda.cjs [negocio …] · RUTAS=<regex> para una sola pantalla · tarda unos 10 minutos por negocio (no está en pruebas/reparto.json).
+// Uso:
+//   node pruebas/e2e/panel-guarda.cjs            la CORTA, la que corre el CI: un negocio (CORTA_NEGOCIO) y las pantallas que más guardan (CORTA_PANTALLAS), unos 5 min
+//   node pruebas/e2e/panel-guarda.cjs todos      el recorrido ENTERO: los siete negocios y todas sus pantallas, 15 a 20 min por negocio. Se corre aparte y antes de subir un cambio grande del panel
+//   node pruebas/e2e/panel-guarda.cjs negocio …  todas las pantallas de esos negocios · RUTAS=<regex> para unas pantallas
+// La corta mira menos pantallas; en cada una comprueba lo mismo. La salida termina diciendo qué se recorrió y qué no.
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright');
 const { sql, entrarComo, medios } = require('../lib/negocio-nuevo.cjs');
 const B = ENT.B;
 // Uno por categoría, y los que tienen otra forma de trabajar (grúa, a domicilio). El dueño sale de la base; al que no tiene, se le pone uno mientras corre la prueba.
 const NEGOCIOS = ['hermanos-diaz-multiservicios', 'plomeria-rodriguez', 'taller-hermanos-pena', 'gruas-el-primo', 'ramon-mecanico-a-domicilio', 'barberia-el-primo', 'sabor-dominicano'];
+const CORTA_NEGOCIO = 'hermanos-diaz-multiservicios', CORTA_PANTALLAS = ['/pagina/hor', '/vendes/citas', '/vendes/servicios'];
 const PRESTADO = '5705550222'; // el de plomeria-rodriguez
 const dueno = (z) => sql(`select substr(u.phone, 3) from business_members m join users u on u.id = m.user_id where m.business_id = '${z}' and m.kind = 'owner' and m.status = 'active' order by m.sort limit 1`);
 // Rechazos que la persona entiende porque hablan de lo que acaba de tocar.
@@ -110,16 +115,18 @@ function prestar(z) {
 }
 
 (async () => {
-  const pedidos = process.argv.slice(2), rx = process.env.RUTAS ? new RegExp(process.env.RUTAS) : null, fallos = []; let total = 0;
+  const args = process.argv.slice(2), corta = !args.length, todos = args.includes('todos'), negocios = corta ? [CORTA_NEGOCIO] : todos ? NEGOCIOS : args, si = [], no = [];
+  const rx = process.env.RUTAS ? new RegExp(process.env.RUTAS) : null, fallos = []; let total = 0;
   const b = await chromium.launch();
-  for (const z of pedidos.length ? pedidos : NEGOCIOS) {
+  for (const z of negocios) {
     const suyo = dueno(z), total0 = total, quitar = suyo ? null : prestar(z);
     const c = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); c.setDefaultTimeout(12000);
     try {
       await medios(c); const p = await c.newPage(); await entrarComo(p, suyo || PRESTADO);
       for (const u of rutas(z)) {
-        if (rx && !rx.test(u)) continue;
-        const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) continue;
+        if ((rx && !rx.test(u)) || (corta && !CORTA_PANTALLAS.includes(u))) { no.push(`${z}${u}`); continue; }
+        const n0 = fallos.length, n = await pantalla(p, z, u, fallos); if (n === null) { no.push(`${z}${u} (no es de este negocio)`); continue; }
+        si.push(`${z}${u}`);
         total += n; console.log(`  ${fallos.length > n0 ? '✗' : n ? '✓' : '·'} ${z}${u}: ${n ? `${n} cambios` : 'nada que cambiar'}`);
         for (const f of fallos.slice(n0)) console.log(`      ${f}`);
       }
@@ -127,6 +134,12 @@ function prestar(z) {
     } finally { await c.close(); if (quitar) quitar(); }
   }
   await b.close();
+  const fuera = NEGOCIOS.filter((z) => !negocios.includes(z)), entero = !rx && !fuera.length;
+  if (corta) for (const u of CORTA_PANTALLAS) if (!si.includes(`${CORTA_NEGOCIO}${u}`)) fallos.push(`${CORTA_NEGOCIO}${u}: la corta la pide y no se recorrió`);
+  console.log(`RECORRIDO ${entero ? 'ENTERO' : corta ? 'CORTO (el entero: panel-guarda.cjs todos)' : 'PARCIAL (el entero: panel-guarda.cjs todos)'}`);
+  console.log(`  recorrido (${si.length}): ${si.join(' · ') || 'nada'}`);
+  console.log(`  sin recorrer: ${[...no, ...fuera.map((z) => `${z} (el negocio entero)`)].join(' · ') || 'nada'}`);
+  for (const f of fallos.filter((x) => /la corta la pide|no se probó ningún cambio/.test(x))) console.log(`      ${f}`);
   if (!total) { console.error('✗ no se probó ningún cambio: revisa la base y la app'); process.exit(1); }
   if (fallos.length) { console.error(`✗ ${fallos.length} fallos en ${total} cambios`); process.exit(1); }
   console.log(`✓ ${total} cambios guardados de verdad`);
