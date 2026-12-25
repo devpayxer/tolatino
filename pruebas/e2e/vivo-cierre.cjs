@@ -281,8 +281,10 @@ const DELATA = /fraude|fraud|suspen|sanci|sanction|clos|cerr|motivo|reason|borr|
     {
       const b = await negocio(DU); let mal = [], gana = { acepta: 0, cancela: 0 };
       await S.query(`insert into business_hours (business_id, weekday, open, ranges, module) select $1, d, true, '[["00:00","00:00"]]'::jsonb, '' from generate_series(0, 6) d on conflict do nothing`, [b]); // CIT-3: sin abrir a esa hora no se acepta
+      // 25 dic · Ningún horario cubre dos días: de 10 PM en adelante, «dentro de 3 días a esta hora» cruza la medianoche y aceptarla contesta que no. Tres horas más tarde cabe entera.
+      const cuando = (await v1(`select extract(hour from now() at time zone 'America/New_York')::int as h`)).h >= 22 ? '3 days 3 hours' : '3 days';
       for (let i = 0; i < 12; i++) {
-        await estado(b, 'active'); const o = await op(b, cli, 'appointment', { pago: 'held' }); await estado(b, 'suspended');
+        await estado(b, 'active'); const o = await op(b, cli, 'appointment', { pago: 'held', cuando }); await estado(b, 'suspended');
         const par = [() => PCB.cerrarUna(o.id), () => CF.citaPaso(b, o.numero, 'confirmar', DU).catch((e) => ({ ok: false, e: e.message }))]; 
         if (i === 0) for (const f of par) await f(); else if (i === 11) for (const f of [...par].reverse()) await f(); // la primera y la última, en orden: así siempre se ven los dos resultados
         else await Promise.all([new Promise((s) => setTimeout(s, i * 5)).then(par[0]), par[1]()]); // y entre medio el cierre sale cada vez un poco más tarde
