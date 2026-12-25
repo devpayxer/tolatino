@@ -2,6 +2,7 @@
 //   1. HGR-57: el panel cuenta como «se ven en tu página» solo los servicios que de verdad salen; el que no tiene precio no cuenta, y con su precio sí.
 //   2. HGR-54: la visita de un plan, y la que vuelve sin cargo por garantía, dicen que no se cobra nada; la normal sigue con su total.
 //   4. HGR-60: la reserva con cotización enseña la casa cotizada, no la principal.   5. HGR-59: un plan de meses fijos se contrata con la visita a meses; sin días, se dice y se ofrece llamar.
+//   6. Al comparar presupuestos sale lo que incluye cada uno; el plan en pausa por la tarjeta no dice «Próxima visita»; «No lo hacemos» no promete otros negocios.
 //   3. HGR-30: «Agregar casa» sin una dirección libre: se guarda la dirección y al volver el formulario de esa casa ya está abierto; una dirección ajena en el enlace no abre nada.
 // Uso: PRUEBAS_URL=http://localhost:32xx PRUEBAS_DB_CONT=… node pruebas/e2e/hogar-cierre-ui.cjs [carpeta de capturas]
 const { chromium } = require('playwright');
@@ -73,6 +74,31 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
       sql(`update businesses set phone = '+15705550999' where id = '${N.id}'; insert into special_hours (business_id, date_from, date_to, kind, closed, status) values ('${N.id}', current_date - 1, current_date + 400, 'holiday', true, 'active')`);
       await cada(Luz, `/n/${N.id}/plan?s=${plan2}`, 'plan-sin-dias', async (p, es, m) => { const l = p.locator('[data-pieza="plan-sin-dias"]'); await l.waitFor({ timeout: 20000 }); ok((await l.innerText()).includes(es ? 'Llama al negocio' : 'Call the business') && (await l.getByRole('button', { name: es ? 'Llamar' : 'Call', exact: true }).count()) === 1 && !(await p.getByRole('radio').count()), `${m}: sin ningún día, lo dice y ofrece llamar`); return l; });
     }
+
+    console.log('6 · Lo que incluye un presupuesto, el plan en pausa por la tarjeta y «No lo hacemos»');
+    { const Sol = await X.persona(br, 'Sol'), N2 = X.negocio('NEG-HOGAR', 'hcierrb', Otra); sql(`delete from special_hours where business_id = '${N.id}'`);
+      const item = primero(sql(`select id from items where business_id = '${N.id}' and price_cents = 18500`)), Q = `Q-${(Date.now() + 7) % 1e9}`, casa = primero(sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) values ('${Sol.id}', '${dir(Sol.id, '5 Sol St')}', 'casa', 'dueno', true) returning id`));
+      const pide = (num, st) => primero(sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, status, respond_by, valid_until) values ('${num}', 'pq', '${Sol.id}', 'hzl', 'NEG-HOGAR', 'hogar', '${casa}', '{"svc":{"es":"Destape","en":"Drain"},"nota":"El fregadero no baja.","origen":"${item}"}', '${st}', now() + interval '3 hours', ${st === 'answered' ? "now() + interval '3 days'" : 'null'}) returning id`)), r = pide(Q, 'answered');
+      const de = (b, i, k, st, rep) => sql(`insert into request_targets (request_id, business_id, item_id, sort, status, reply, answered_at) values (${r}, '${b}', ${i}, ${k}, '${st}', ${rep ? `'${JSON.stringify(rep)}'` : 'null'}, ${rep ? 'now()' : 'null'})`);
+      de(N.id, item, 0, 'rng', { lo: 20000, hi: 30000, inc: ['Destape de la línea principal', 'Limpieza al terminar'], chg: ['Si hay que cambiar tubería'] }); de(N2.id, 'null', 1, 'see', { lo: 15000, hi: 40000, chg: ['El acceso al sótano'] });
+      await cada(Sol, `/pre/${Q}`, 'comparar-incluye', async (p, es, m) => { const c = p.locator('[data-screen-label="Presupuestos · comparar"]').locator('visible=true').first(); await c.waitFor({ timeout: 20000 }); const A = await c.getByRole('button', { name: /hcierre/i }).innerText(), Bx = await c.getByRole('button', { name: /hcierrb/i }).innerText();
+        ok(A.includes(es ? 'INCLUYE' : 'INCLUDES') && /Destape de la línea principal/.test(A) && /Limpieza al terminar/.test(A) && A.includes(es ? 'PUEDE CAMBIAR EL PRECIO' : 'CAN CHANGE THE PRICE') && /Si hay que cambiar tubería/.test(A), `${m}: junto al precio, lo que incluye y lo que puede cambiarlo`);
+        ok(/El acceso al sótano/.test(Bx) && !/INCLUYE|INCLUDES/.test(Bx) && !/tubería/.test(Bx), `${m}: cada negocio con lo suyo, y sin título si no lo escribió`); return c; });
+
+      // En pausa por la tarjeta: la fila lo dice, sin «Próxima visita». Con una visita ya puesta, la nombra.
+      const dia = primero(sql(`select (now() at time zone 'America/New_York')::date + 20`)), pl = (k, meses) => { const num = `PL-${(Date.now() + k) % 1e9}`, it = primero(sql(`insert into items (business_id, module, name, price_cents, svc_kind, sell, status, svc_attrs) values ('${N.id}', 'svc', '{"es":"Plan ${k}","en":"Plan ${k}"}', 14900, 'plan', true, 'live', '{"fr":"mes"}') returning id`));
+        const o = primero(sql(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ('${num}', 'plan', 'hzl', '${N.id}', '${Sol.id}', 'confirmed', '{"rubro":"hogar"}', 14900, 14900, 'app', gen_random_uuid(), true) returning id`));
+        sql(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, visit_months, status, fail_count, charges_ok) values (${o}, '${N.id}', '${Sol.id}', 'hzl', ${it}, 14900, extract(dow from '${dia}'::date), 1, 600, 1, '${dia}', '${dia}', null, 'pm_sim_visa_4242', ${meses}, 'paused', 3, 1)`); return num; };
+      const m1 = pl(1, 'null'), m2 = pl(2, `array[extract(month from '${dia}'::date)::int]::smallint[]`);
+      await cada(Dora, `/panel/${N.id}/hoy`, 'panel-plan-en-pausa', async (p, es, m) => { const l = await hay(p, es ? /TUS PLANES/ : /YOUR PLANS/, `${m}: salen los planes`); const t = await texto(p);
+        ok(!(es ? /Próxima visita/ : /Next visit/).test(t) && (t.match(es ? /TARJETA RECHAZADA/g : /CARD DECLINED/g) ?? []).length === 2, `${m}: en pausa por la tarjeta, sin «Próxima visita»`);
+        ok(t.includes(es ? 'En pausa por la tarjeta del cliente: sin visitas nuevas ni cobros hasta que la cambie' : 'Paused because of the customer’s card: no new visits or charges until they change it') && t.includes(es ? 'En pausa por la tarjeta del cliente: no se cobra hasta que la cambie.' : "Paused because of the customer's card: nothing is charged until they change it."), `${m}: y dice por qué, en el de meses fijos y en el de cada mes`); return l; });
+      X.cita(N.id, Sol, 'hogar', 60 * 24 * 20, { total: 0, det: { plan: m2 } }); { const p = await tab(Dora, VISTAS[0], 'es'); await ir(p, `/panel/${N.id}/hoy`); await hay(p, /Queda la visita del/, 'con una visita ya puesta, dice cuál queda'); } void m1;
+
+      // «No lo hacemos» no promete a nadie.
+      const Q2 = `Q-${(Date.now() + 99) % 1e9}`, r2 = pide(Q2, 'sent'); sql(`insert into request_targets (request_id, business_id, item_id, sort, status) values (${r2}, '${N.id}', ${item}, 0, 'sent')`);
+      await cada(Dora, `/panel/${N.id}/hoy?det=sol:${Q2}`, 'panel-no-lo-hacemos', async (p, es, m) => { await p.getByText(es ? 'No lo hacemos' : 'We don’t do it', { exact: true }).locator('visible=true').first().click(); return hay(p, es ? /Si otros negocios de la ciudad lo hacen, se los enseñamos/ : /If other businesses in the city do it, we show them/, `${m}: solo si los hay`); });
+      ok(!/otros que sí|others that do/.test(sql(`select body::text from notif_templates where key = 'preest_no'`)), 'y el aviso tampoco'); }
 
     ok(!errores.length, `sin errores de página (${errores.join(' | ').slice(0, 300)})`); console.log('\nOK');
   } finally { X.limpiar(); await br.close(); }

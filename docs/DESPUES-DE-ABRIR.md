@@ -77,3 +77,5 @@ Uber Direct sigue fuera.
 - **El lugar diario del camión de comida, desde el teléfono (KH, 24 dic):** el dueño dice dónde está hoy desde el teléfono o compartiendo su ubicación. Comparado con DoorDash, que deja cambiarlo en su portal o compartir la ubicación del camión. Al abrir, el dueño cambia de lugar en su panel, con calle, número y código postal.
 - **HGR-55 (Hogar, 25 dic):** la Ayuda ofrece «No me devolvieron el depósito» en una visita sin depósito (`cita/[num]/ayuda/AyudaCita.tsx`).
 - **HGR-58 (Hogar, 25 dic):** textos menores: en el panel en inglés, servicios en español, «$0/room» y «minimum $0»; en solicitudes cerradas, el título «Te piden un presupuesto», «No respondió» en quien perdió por otro y «Se mandó a varios» cuando fue a uno; «¿Dónde es?» no ofrece «Techo».
+- **HGR-61 (Hogar, 25 dic):** si la visita del mes se hace antes de su día, el plan dice «Hoy no hay próximo cobro» sin explicar por qué (`lib/plan-cobro-texto.ts`).
+- **HGR-62 (Hogar, 25 dic):** al mover una visita de meses fijos que está lejos, la lista de días empieza hasta 60 días antes y hay que deslizar mucho (`lib/plan-botones.ts` › `agendaFija`).

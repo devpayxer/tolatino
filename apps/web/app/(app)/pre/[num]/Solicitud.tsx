@@ -186,6 +186,9 @@ export function Solicitud({ s, es, urg = null }: { s: SolicitudVista; es: boolea
                 <span className="min-w-0 flex-1"><span className="block truncate text-[13.5px] font-bold">{x.negocio.nombre}</span>
                   <span className="mt-0.5 block font-mono text-[9.5px] font-semibold leading-[1.5] text-ink/60">{meta.toUpperCase()}</span>
                   {r.nota && <span className="mt-1 block text-pretty text-[12px] font-medium leading-[1.45] text-ink/70">{r.nota}</span>}
+                  {["rng", "see", "used"].includes(x.st) && ([["inc", E2("INCLUYE", "INCLUDES"), "check", "var(--tl-open)", r.inc], ["chg", E2("PUEDE CAMBIAR EL PRECIO", "CAN CHANGE THE PRICE"), "info", "rgba(11,14,18,.6)", r.chg]] as const).map(([k, titulo, icono, color, L]) => (L ?? []).length > 0 && (
+                    <span key={k} data-pieza={`cot-${k}`} className="mt-2 block"><span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{titulo}</span>
+                      {L!.map((t) => <span key={t} className="mt-1 flex items-start gap-1.5 text-[12px] font-medium leading-[1.45] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name={icono} size={12} color={color} /></span><span className="min-w-0 [overflow-wrap:anywhere]">{t}</span></span>)}</span>))}
                   {puede && x.vale && <span className="mt-1 block text-[11.5px] font-semibold text-ink/60">{E2(`Vale hasta el ${x.vale.es}.`, `Good until ${x.vale.en}.`)}</span>}</span>
                 {puede && <Icon name="chevronRight" size={15} color="rgba(11,14,18,.35)" />}</button>; })}</div>
           </div>
