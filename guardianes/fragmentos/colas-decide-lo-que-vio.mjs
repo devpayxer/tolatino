@@ -33,7 +33,7 @@ export function colasDecideLoQueVio({ existsSync, falla, sinComent, archivos }) 
   si(trozo(a, "export async function decidirRenta(").includes("visto: d?.visto ?? null }, s.id,"), AC, "decidirRenta deja caer lo que se vio");
   const EM = "apps/web/lib/escrito-a-mano.ts", em = sinComent(EM);
   for (const c of [".name", ".descr", ".status = 'hidden'", ".removed_at is not null", ".business_id and z.status <> 'withdrawn'"]) si((em.match(/VISTO_ESCRITO_SQL = [^\n]*/)?.[0] ?? "").includes("${i}" + c), EM, `la versión de lo escrito a mano no mira ${c}`);
-  si(em.includes('select ${VISTO_ESCRITO_SQL("i")} as v from items i where i.id = $1::bigint and i.business_id = $2`, [item, negocio]'), EM, "vistoEscrito no lee la versión de ese artículo");
+  si(em.includes("vistoEscrito = async (c") && em.includes("(await casoEscrito(c, item, negocio))?.visto ?? null"), EM, "vistoEscrito no lee la versión de ese artículo");
   si(em.includes('${VISTO_ESCRITO_SQL("i")} as visto'), EM, "la ficha de lo escrito a mano no trae su versión");
   si(orden(trozo(a, "export async function decidirMano("), "from items where id = (select q.subject_id::bigint", "await abrir(c, s, id)", 'typeof visto !== "string" || (await EM.vistoEscrito(c, q.subject_id, q.business_id)) !== visto) return E2(V.ESCRITO_CAMBIO.es', "EM.decidirEscrito(c,"), AC, "decidirMano decide sin mirar antes que lo escrito sea lo que se vio");
   // (3)
