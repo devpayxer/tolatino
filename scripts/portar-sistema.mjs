@@ -335,9 +335,10 @@ const TACTIL = {
   "cards/BusinessRow.js": [
     // «Abierto ahora» (Inicio) a 320 con letra grande: la fila medía 303 px en 275 (se salía; a11y9c lo cazó al medir allí). Ahora se encoge
     // y, si no cabe, la etiqueta («Pickup 25 min») baja a otra línea; el texto no se aplasta por debajo de 130 px.
+    // 25 dic · Y una etiqueta larga («Marketing digital para tu negocio…», en el mapa) se encoge y parte línea: sin eso se salía de la fila y movía la página de lado.
     ["      display: 'flex',\n      gap: 12,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,", "      display: 'flex',\n      flexWrap: 'wrap',\n      gap: 12,\n      rowGap: 10,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,"],
     ["  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 1,\n      minWidth: 0\n    }", "  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '1 1 130px',\n      minWidth: 0\n    }"],
-    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 'none',\n      padding: '9px 13px',"],
+    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '0 1 auto',\n      padding: '9px 13px',"],
   ],
   "community/PostCard.js": [
     ["  const circ = {\n    width: 36,\n    height: 36,", `  const circ = {\n    width: ${T44},\n    height: ${T44},`],
