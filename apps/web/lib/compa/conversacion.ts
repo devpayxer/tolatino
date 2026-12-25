@@ -415,7 +415,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
       : { es: `Te abro ${tu.es}: ahí ${op.f ? "la" : "lo"} cancelas y ves si tiene algún costo.`, en: `I'll open ${tu.en}: you cancel it there and see if there is any cost.` },
       { label: { es: `SEGÚN LA POLÍTICA DE ${N.toUpperCase()}`, en: `PER THE POLICY OF ${N.toUpperCase()}` }, porque: "paso:cancel_politica", ir: op.cancelarHref });
   }
-  if (k === "alt") return decir({ es: `Te abro ${tu.es} para pedirle otra hora a ${N}.`, en: `I'll open ${tu.en} so you can ask ${N} for another time.` }, { porque: "paso:alt", ir: op.opHref });
+  if (k === "alt") return decir(op.cambio === "dia" || op.cambio === "fija" ? { es: `Te abro ${tu.es} para cambiar de día tu visita con ${N}.`, en: `I'll open ${tu.en} so you can change the day of your visit with ${N}.` } : { es: `Te abro ${tu.es} para pedirle otra hora a ${N}.`, en: `I'll open ${tu.en} so you can ask ${N} for another time.` }, { porque: "paso:alt", ir: op.opHref });
   if (k === "late") return decir({ es: `Te abro ${tu.es}: ahí le avisas a ${N} que vas tarde.`, en: `I'll open ${tu.en}: let ${N} know you're running late from there.` }, { porque: "paso:late", ir: op.opHref });
   if (k === "wrong" || k === "pay") return decir(k === "pay"
     ? { es: "Te abro la ayuda con el pago: la revisa To'Latino.", en: "I'll open payment help: To'Latino reviews it." }

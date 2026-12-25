@@ -1709,7 +1709,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     const a = aviso as { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi }, av = await import("./avisos");
     if (dinero) { a.tpl = "plan_cancelado_dev"; a.v = { ...a.v, dinero }; }
     if (a.tpl) await av.avisar(userId, a.tpl, a.v, { href: `/plan/${numero}`, ref: ["plan", numero] });
-    await av.avisarNegocio(a.biz, "biz_plan_cambio", { cliente: a.cl ?? { es: "El cliente", en: "The customer" }, que: a.que, plan: a.plan }, { ref: ["plan", numero] });
+    await av.avisarNegocio(a.biz, "biz_plan_cambio", { cliente: a.cl ?? { es: "El cliente", en: "The customer" }, que: a.que, plan: a.plan }, { href: `/panel/${a.biz}/hoy`, ref: ["plan", numero] });
   }
   if (r.ok && (que === "tarjeta" || que === "reanudar")) await barrerPlanes({ numero });
   // 29 nov (LAUNCH 9q, revisión de 0243: «si el plan se cancela o pausa con la hoja abierta y el cliente confirma, Stripe cobra») · El cobro del mes que el

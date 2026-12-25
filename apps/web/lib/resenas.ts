@@ -117,10 +117,10 @@ const NEG_SQL = `(select b.id, b.name, b.category_id as cat, coalesce(s.plan, 'f
 
 /* La operación terminada que hace verificada una reseña: pedido entregado/recogido o mesa terminada (no «no llegaron»),
    de esa persona en ese negocio, de los últimos 30 días y sin reseña. Con número, esa; sin número, la más reciente. */
-export type OpResena = { id: string; numero: string; kind: "order" | "table" | "appointment" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit"; src: Src; hoy: boolean; lineas: string[] };
+export type OpResena = { id: string; numero: string; kind: "order" | "table" | "appointment" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit"; src: Src; hoy: boolean; visita: boolean; lineas: string[] };
 export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negocio: string, userId: string, numero?: string | null): Promise<OpResena | null> {
-  const r = await c.query<{ id: string; number: string; kind: OpResena["kind"]; mode: string | null; hoy: boolean; lineas: string[] }>(
-    `select o.id::text, o.number, o.kind, o.mode, (o.done_at at time zone ci.timezone)::date = (now() at time zone ci.timezone)::date as hoy,
+  const r = await c.query<{ id: string; number: string; kind: OpResena["kind"]; mode: string | null; hoy: boolean; visita: boolean; lineas: string[] }>(
+    `select o.id::text, o.number, o.kind, o.mode, (o.kind = 'visit' or (o.kind = 'appointment' and (o.details->>'rubro' is not distinct from 'hogar' or o.details->>'dom' is not distinct from 'true'))) as visita, (o.done_at at time zone ci.timezone)::date = (now() at time zone ci.timezone)::date as hoy,
             (select coalesce(array_agg(linea_nombre(l.item_id, l.name, l.operation_id)->>'es' order by l.id), '{}') from operation_lines l where l.operation_id = o.id) as lineas
        from operations o join cities ci on ci.id = o.city_id
       where o.business_id = $1 and o.user_id = $2 and o.kind in ('order', 'table', 'appointment', 'hold', 'market_order', 'party', 'trip', 'night', 'enrollment', 'visit')
@@ -134,7 +134,7 @@ export async function opParaResena(c: PoolClient | ReturnType<typeof db>, negoci
       order by o.done_at desc limit 1`, [negocio, userId, numero ?? null]);
   const o = r.rows[0];
   if (!o) return null;
-  return { id: o.id, numero: o.number, kind: o.kind, src: o.kind === "table" ? "rsv" : o.kind === "appointment" || o.kind === "party" || o.kind === "trip" || o.kind === "night" || o.kind === "enrollment" || o.kind === "visit" ? "cita" : o.mode === "delivery" ? "dl" : "pk", hoy: o.hoy, lineas: o.lineas };
+  return { id: o.id, numero: o.number, kind: o.kind, src: o.kind === "table" ? "rsv" : o.kind === "appointment" || o.kind === "party" || o.kind === "trip" || o.kind === "night" || o.kind === "enrollment" || o.kind === "visit" ? "cita" : o.mode === "delivery" ? "dl" : "pk", hoy: o.hoy, visita: o.visita, lineas: o.lineas };
 }
 
 /* Lo que va en la ficha: cifras, barras, verificadas, lo que importa (Comida, de pedidos calificados en 90 días), los más
@@ -288,7 +288,7 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
     temas: fm ? [] : await (await import("./temas")).temasDe(negocio).catch(() => []),
     mine: fm ? null : mine, tengo, destacadas, miembro: fm ? miembro! : null,
     // «TU PEDIDO DE HOY · ¿Cómo estuvo?»: solo si terminó hoy y aún no tiene reseña.
-    prompt: !tengo && !propio && op?.hoy ? { numero: op.numero, kind: op.kind } : null,
+    prompt: !tengo && !propio && op?.hoy ? { numero: op.numero, kind: op.kind, visita: op.visita } : null,
   };
 }
 export type ResumenResenas = NonNullable<Awaited<ReturnType<typeof resumenResenas>>>;

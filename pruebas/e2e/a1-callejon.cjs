@@ -332,6 +332,13 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
     // 23 dic · La hoja de «Ayuda con el pedido» ofrece primero «No me llegó» cuando va tarde, y no antes. El repartidor ve lo suyo mientras está en el equipo.
     { const H = L('lib/compa/hoja'), tarde = await hace(F, 400), pronto = await hace(F, 5), z = async (m) => H.razonesDe(await H.opVecino(m.cli, m.num)).map((r) => r.l.es);
       const a = await z(tarde), b = await z(pronto); ok(a[0] === 'No me llegó' && !a.includes('Cancelarlo') && b[0] === 'Cancelarlo' && !b.includes('No me llegó'), 'la hoja: tarde, «No me llegó» primero; a tiempo, lo de siempre', [a, b]); }
+    // HGR-56 · La hoja solo ofrece mover una visita con el botón que de verdad tiene su pantalla.
+    { const H = L('lib/compa/hoja'), CC = L('lib/como-cambia'), op = { kind: 'appointment', grupo: 'cita', negocio: 'N', f: true, vivo: true, momento: null, ayudaHref: null, estado: { tone: 'signal' } };
+      const c = { st: 'ok', noCambia: 'plan', rubro: 'hogar', paso: null, alt: null, chg: null, pro: false, noLlego: null, cancelar: { puede: true, razon: 'libre' } }, vp = { fijos: false, puede: true, conFilas: true, tarde: null, estado: 'paid', pagada: true };
+      const alt = (cambio) => H.razonesDe({ ...op, cambio }).find((r) => r.k === 'alt')?.l.es ?? null;
+      ok(CC.comoCambia(c, vp) === 'dia' && alt('dia') === 'Cambiar de día', 'visita de plan pagada: «Cambiar de día», no «otra hora»');
+      ok(CC.comoCambia(c, { ...vp, pagada: false }) === null && alt(null) === null, 'sin botón para moverla, la hoja no lo ofrece');
+      ok(CC.comoCambia({ ...c, noCambia: null }, vp) === 'hora' && alt('hora') === 'Pedir otra hora' && alt(undefined) === 'Pedir otra hora', 'la que repone otra (y las demás citas): «Pedir otra hora»'); }
     { const m = await salio(F), v = async () => (await L('lib/repartidor').misEntregas(R2, m.num)).length, st = (x) => db.query(`update delivery_drivers set status = $2, removed_at = case when $2 = 'removed' then now() end where id = $1::bigint`, [DVR[F][R2], x]);
       await db.query(`update operations set driver_id = $2::bigint where id = $1::bigint`, [m.op, DVR[F][R2]]); const n0 = await v(); await st('removed'); const n1 = await v(); await st('active');
       ok(n0 === 1 && n1 === 0 && (await v()) === 1, 'el repartidor ve sus entregas solo mientras está en el equipo', [n0, n1]); }

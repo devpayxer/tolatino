@@ -15,7 +15,7 @@ import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
 import type { CitaVista } from "@/lib/citas";
 import { antesDe, cierraSola, horasTxt, plazoFrase, sueleContestar } from "@/lib/plazo-txt";
-import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
+import { noCambiaTxt, paginaCambiar, vpDosDe, vpTardeDe } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
@@ -372,7 +372,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
     </div>
   ) : null;
   // KG + JP · Lo que se puede hacer con la visita de un plan, dicho antes de confirmar y con los montos de su mes.
-  const vpTarde = !!vp?.conFilas && vp.puede && (vp.tarde === "tarde" || vp.tarde === "camino"), vpDos = pagada && !!vp?.puede && !vp.fijos && !vpTarde && vp.estado !== "review";
+  const vpTarde = vpTardeDe(vp), vpDos = vpDosDe(vp, pagada);
   const tocarPlan = async (que: "mes" | "tarde" | "cambiar" | "devolver") => {
     if (ocupado) return; setOcupado(true); setCxCambio(null);
     const r = await visitaPlanAccion(c.numero, que, que === "tarde" ? (vp?.repone ?? undefined) : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));

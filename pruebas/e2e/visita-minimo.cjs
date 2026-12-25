@@ -196,6 +196,11 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
     const tot = async (z) => { await h.goto(B + `/panel/${H.id}/hoy?det=cita:${z.num}`); await visto(h.getByText('TOTAL', { exact: true })).waitFor({ timeout: 20000 }); return texto(h); };
     ok(/TOTAL Por definir/.test(await tot(await cita(H, cli, 'hogar', { k: 'pres', sub: 0, paso: 'in' }))), 'sin precio todavía: «Por definir»');
     ok(/TOTAL Por definir/.test(await tot(await cita(H, cli, 'hogar', { k: 'hora', sub: 12000, base: 0, lineas: [3180] }))), 'mandado y sin aprobar, por hora: «Por definir»');
+    // HGR-54 · La visita de un plan y la de una garantía no dicen «Por definir» ni mandan cobrar.
+    for (const [marca, total] of [[{ plan: 'PL-1' }, /TOTAL Incluida en su plan/], [{ warr: 'H-1' }, /TOTAL Sin cargo · garantía/]]) {
+      const z = await cita(H, cli, 'hogar', { k: 'fijo', sub: 0, paso: 'in' }); await db.query(`update operations set details = details || $2::jsonb where id = $1::bigint`, [z.id, JSON.stringify(marca)]);
+      const t9 = await tot(z); ok(total.test(t9) && !/Por definir|Cobras el/.test(t9) && /no cobras nada al terminar/.test(t9), `ya cubierta (${Object.keys(marca)[0]}): no se cobra`);
+    }
     const lejos = await cita(H, cli, 'hogar', { paso: null, mins: 180 }), cerca = await cita(H, cli, 'hogar', { paso: null, mins: 20 });
     await db.query(`update operations set status_detail = null where id = any($1::bigint[])`, [[lejos.id, cerca.id]]);
     ok(/odrás marcar [^.]*«Llegué» desde la/.test(await tot(lejos)), 'a tres horas: dice desde cuándo se marca «Llegué»');
