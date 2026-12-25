@@ -141,10 +141,10 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok([t1, t2].filter((t) => t.ok).length === 1, 'dos a la vez: lo toma uno', [t1, t2]);
     const me = (await REP.misEntregas(G.u))[0];
     ok(me?.calle === CALLE && me.pidePrueba && me.entrega.drop === 'mano' && me.llega && (await activos(G)) === 1 && !JSON.stringify(me).includes(SECRETO) && (await REP.misEntregas(P.u)).length === 0, 'quien lo lleva ve la dirección, en la mano y con prueba; nunca lo personalizado', me);
-    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día.
+    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día. 26 horas y no 24: la franja empieza una hora antes de «listo» y recién pasada la medianoche todavía sería hoy.
     const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, (scheduled_at at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
     ok(enc0 && (hoyY.h === hoyY.d ? enc0.dia === null && mo[0].encargo?.dia === null : !!enc0.dia), 'la oferta y el pedido llevan su franja, y el día solo si no es hoy', [enc0, mo[0].encargo, hoyY]);
-    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
+    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day 2 hours', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
     const meD = (await REP.misEntregas(G.u))[0]; ok(!!meD.encargo.dia?.es && !!meD.encargo.dia?.en, 'pasó a mañana: el repartidor ve el día en su pedido', meD.encargo);
     await REP.asignarRepartidor(B, a.numero, null, DU); const asD = await REP.asignarRepartidor(B, a.numero, G.id, DU);
     ok(asD.ok && asD.aviso.vars.calle.es.includes(meD.encargo.dia.es) && asD.aviso.vars.calle.en.includes(meD.encargo.dia.en), 'y en el aviso', asD.aviso);

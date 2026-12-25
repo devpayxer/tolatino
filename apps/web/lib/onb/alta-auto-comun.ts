@@ -57,11 +57,18 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: { es: string; en: string }; k: "revision" | "permiso" | "precio" | "vender" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro" | "destino" | "salidas" | "asientos" | "muestra" | "citas" | "foto"; ok: boolean; n?: number; vence?: string | null; rev?: boolean; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
+export type Sigue = { que?: { es: string; en: string }; k: "revision" | "permiso" | "precio" | "vender" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro" | "destino" | "salidas" | "asientos" | "muestra" | "citas" | "foto"; ok: boolean; n?: number; vence?: string | null; rev?: boolean; mod?: "menu" | "shop"; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
 /* 24 dic · Por qué se pide el punto a quien va a domicilio (Auto: sin él no se le reserva; Hogar: con él se sabe quién queda en su zona y le llegan las emergencias). */
 export const SIGUE_PUNTO: Record<"auto" | "hogar", [string, string]> = {
   auto: ["Vas donde está el carro: hasta que lo pongas, tu página no ofrece ese servicio a domicilio.", "You go to the car: until you add it, your page does not offer that home service."],
   hogar: ["Con él sabemos quién está dentro de tu zona y te llegan las emergencias.", "We use it to know who is in your area and to send you emergencies."],
+};
+/* COM-29 · El paso del precio, con la palabra de lo que se vende: un plato se pide y un producto se vende (un servicio se reserva: sigueT). */
+export const SIGUE_PRECIO: Record<"menu" | "shop", { uno: [string, string]; n: (n: number) => [string, string]; t: [string, string]; s: [string, string] }> = {
+  menu: { uno: ["Pon el precio a tu plato", "Set the price of your dish"], n: (n) => [`Pon el precio a tus ${n} platos`, `Set the price of your ${n} dishes`], t: ["Pon el precio a tus platos", "Set the price of your dishes"],
+    s: ["Sin precio no salen en tu página ni se pueden pedir.", "Without a price they do not show on your page and cannot be ordered."] },
+  shop: { uno: ["Pon el precio a tu producto", "Set the price of your product"], n: (n) => [`Pon el precio a tus ${n} productos`, `Set the price of your ${n} products`], t: ["Pon el precio a tus productos", "Set the price of your products"],
+    s: ["Sin precio no salen en tu página ni se venden.", "Without a price they do not show on your page or get sold."] },
 };
 /* Los textos de cada paso, en el idioma que se pide (E2 con los textos fijos: entran al catálogo de cadenas). */
 export const sigueT = (k: Sigue["k"], es: unknown): { t: string; s: string } => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return ({

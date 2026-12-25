@@ -92,6 +92,17 @@ export async function peticionDe(opId: string, l: LectorAlergia): Promise<Petici
   return f ? { alergenos: f.alergenos ?? [], nota: f.nota, ajuste: f.ajuste, respuesta: f.respuesta, hecha: f.hecha.toISOString(), contestada: f.contestada?.toISOString() ?? null, borrada: f.borrada } : null;
 }
 
+/* COM-31 · Lo que la cocina tiene que ver sin abrir cada pedido: las peticiones ACEPTADAS de los pedidos que está haciendo, en una sola consulta. La misma puerta que peticionDe: quien
+   atiende pedidos en ese negocio, y nunca el equipo que mira el panel. */
+export type AlergiaCocina = Pick<Peticion, "alergenos" | "nota" | "ajuste">;
+export async function alergiasEnCocina(negocio: string, persona: string, numeros: string[]): Promise<Map<string, AlergiaCocina>> {
+  if (soloLectura() || !uuidONulo(persona) || !numeros.length) return new Map();
+  const r = await qAcceso<{ num: string } & Pick<Fila, "alergenos" | "nota" | "ajuste">>({ negocio },
+    `select o.number as num, a.alergenos, a.nota, a.ajuste from operation_allergies a join operations o on o.id = a.operation_id
+      where o.business_id = $1 and o.number = any ($2::text[]) and o.kind = 'order' and o.status = 'confirmed' and a.respuesta = 'aceptada' and a.purged_at is null and atiende_pedidos(o.business_id, $3::uuid)`, [negocio, numeros, persona]);
+  return new Map(r.rows.map((x) => [x.num, { alergenos: x.alergenos ?? [], nota: x.nota, ajuste: x.ajuste }]));
+}
+
 /* Lo mismo, con el número del pedido (las pantallas no conocen su id). El lector decide si le toca. */
 export async function peticionDePedido(numero: string, l: LectorAlergia): Promise<Peticion | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;

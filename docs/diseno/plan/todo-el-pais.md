@@ -196,7 +196,7 @@ y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; 
 - Un apartado soltado que debe dinero lo termina `barrerDeudas`; si la tienda se queda con un cargo, primero se suelta la cuota retenida y lo abonado vuelve a la vuelta siguiente.
 **Comprobado aquí:** tipos, semgrep, redefiniciones y todos los guardianes (salvo los dos repartos); más de 130 pruebas de lo tocado en base recién sembrada, y los «al revés» de lo que cambió en la unión.
 **Sin correr aquí:** la batería completa, los 9 dispositivos, el contrato con Stripe (no se pudo bajar `stripe-mock`) y `registro-nginx.test.sh` (no hay nginx). Los corre la completa.
-**Los textos para REVISION y LAUNCH** están en `docs/diseno/plan/paquete-6b-pendientes.md`: los pega Integración.
+**Los textos para REVISION y LAUNCH** ya están pegados en `docs/REVISION.md` y `docs/LAUNCH-CHECKLIST.md` (25 dic).
 
 ## 13. Lo que va encima, para el 7 (24 dic)
 Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mirada de otro modelo. Migraciones 1357 a 1362 y 1374: no queda ninguna libre. De la 1360 en adelante son índices para borrar avisos viejos sin recorrer la tabla. La 6b sola es la rama sin estos commits.

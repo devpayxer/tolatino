@@ -41,7 +41,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 
     const cuando = async () => { const d = [...(await APT.opcionesApartar(T, C)).dias].reverse().find((x) => x.horas.length); return { dia: d.f, hora: d.horas[0] }; };
     const cuenta = async (item, como, dir) => { await P.sesion(C); const v = await verCuenta({ negocio: T, lineas: [{ item, qty: 1, v: null }], como, dir }); return v.total; };
-    const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...x }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
+    const pedir = async (item, x) => { await P.sesion(C); const r = await mandarApartado({ negocio: T, lineas: [{ item, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...(await require('../lib/apartado-visto.cjs')(APT, T, C, [{ item, qty: 1 }], x)) }); if (!r.ok) throw new Error('no se pudo apartar: ' + JSON.stringify(r)); return r.numero; };
     const cuota = async (num) => (await q1(`select min(z.seq)::int as s from layaway_payments z join layaway_plans y on y.id = z.plan_id join operations o on o.id = y.operation_id where o.number = $1 and z.seq >= 1 and z.status in ('due', 'late')`, [num]))?.s; // S-65 · la que se ve en la pantalla
     const panel = async (num, a) => { await P.sesion(duena); const r = await apartadoAccionPanel(T, num, a); if (!r.ok) throw new Error(`panel ${a.que}: ` + JSON.stringify(r)); return r; };
     const pago = (num) => q1(`select p.status as st, p.amount_cents as amt, p.refunded_cents as ref, (select count(*)::int from refunds r where r.payment_id = p.id and r.status = 'done') as devs, (select coalesce(sum(r.amount_cents), 0)::int from refunds r where r.payment_id = p.id and r.status = 'done') as salio
@@ -52,7 +52,7 @@ const ok = (c, m, d) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fal
 
     const cajera = await P.persona('Cajera'); await P.equipoCon(T, cajera, ['ord']);
     await db.query(`update items set name = '{"es":"Placa grabada","en":"Engraved plaque"}' where id = $1::bigint`, [PLACA]); await db.query(`update items set name = '{"es":"Camisa de lino","en":"Linen shirt"}' where id = $1::bigint`, [CAMISA]);
-    await P.sesion(C); const caja = (await mandarApartado({ negocio: T, lineas: [{ item: CAMISA, qty: 2, v: null }, { item: PLACA, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID() })).numero; await panel(caja, { que: 'tengo' });
+    await P.sesion(C); const caja = (await mandarApartado({ negocio: T, lineas: [{ item: CAMISA, qty: 2, v: null }, { item: PLACA, qty: 1, v: null }], ...(await cuando()), clave: crypto.randomUUID(), ...(await require('../lib/apartado-visto.cjs')(APT, T, C, [{ item: CAMISA, qty: 2, v: null }, { item: PLACA, qty: 1, v: null }])) })).numero; await panel(caja, { que: 'tengo' });
     const linea = await pagado(); await panel(linea, { que: 'tengo' });
     const enPlan = await pedir(VAJILLA, { plan: { pm: PM, acepto: true } }); await panel(enPlan, { que: 'tengo' }); await panel(enPlan, { que: 'pagoTienda', cuota: await cuota(enPlan) });
     const est = (num) => q1(`select status as st, cancelled_by as por, cancel_reason as m from operations where number = $1`, [num]), tel = async (u) => (await q1(`select phone from users where id = $1::uuid`, [u])).phone.replace(/^\+1/, '');

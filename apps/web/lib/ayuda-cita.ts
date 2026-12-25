@@ -183,10 +183,10 @@ const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coa
 export const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and (o.status_detail = 'noshow' or o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego', 'lic_vencida') or o.status = 'expired'), false)`;
 /* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. Las que ya devolvieron todo por esto mismo, no (cita-razones › sinAyuda), ni el viaje que se canceló devolviendo todo.
    23 dic (TR-1) · También el viaje: la caja que preguntaste en camino puede llegar dañada. */
-const AMPLIABLE_SQL = `(o.kind in ('appointment', 'trip') and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
+const AMPLIABLE_SQL = `((o.kind in ('appointment', 'trip') and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
     or h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
     or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL} and not (o.kind = 'trip' and coalesce(o.cancel_reason, '') in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo')))
-    or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at)`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda
+    or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at))`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda (Seguridad · S-140)
 /* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
 const PRO_SIN_CONTRATO = new Set(["consulted", "quote", "nohire", "sintotal"]), PRO_ANTES: MotivoCita[] = ["cobro", "ley", "contesta", "trato", "otro"];
 const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "sifui" ? ["sifui"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? (r === "pro" && PRO_SIN_CONTRATO.has(detalle ?? "") ? PRO_ANTES : MOTIVOS[r]) : m === "sindar" ? [...SIN_CITA] : [];

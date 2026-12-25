@@ -258,7 +258,7 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
   // PR-2a F · Profesionales: lo que guardó el alta ya trae precio y está sin vender; se revisa y se pone en la página. La marca «alta» se va en cuanto la oficina lo guarda, lo muestra o lo oculta: lo que decidió ocultar no se le recuerda.
   const porSacar = I.filter((i) => i.cat === "NEG-PRO" && !i.sell && i.alta && !sin.includes(i)).length;
   if (porSacar) return [...(sin.length ? [{ k: "precio" as const, ok: false, n: sin.length, href: `${base}/servicios` }] : []), { k: "vender", ok: false, n: porSacar, href: `${base}/servicios` }];
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, ...(mod === "svc" ? {} : { mod: mod as "menu" | "shop" }), href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */

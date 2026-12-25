@@ -6,7 +6,7 @@
 import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { MARCAS_TALLER, TIPOS_VEH } from "@/lib/catalogo-auto-comun";
-import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_PUNTO, sigueT, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
+import { GARANTIAS, marcadas, pide, PREG_ESP, SIGUE_PRECIO, SIGUE_PUNTO, sigueT, subsElegidas, sugeridosDe, TOPE_ALTA, ZONAS, type AutoAlta, type Sigue } from "@/lib/onb/alta-auto-comun";
 import { espEtiqueta } from "@/lib/catalogo-auto-comun";
 import { durL, needZone, opOf, type Borrador } from "./logica";
 import { K } from "./PasosBC";
@@ -120,10 +120,10 @@ export function SigueAuto({ sigue, es }: { sigue: Sigue[]; es: boolean }) {
   return (
     <div data-sigue-auto style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8 }}>
       <span style={K}>{E2("PARA EMPEZAR A RECIBIR CLIENTES", "TO START GETTING CUSTOMERS")}{falta.length ? E2(` · ${falta.length === 1 ? "FALTA" : "FALTAN"} ${falta.length}`, ` · ${falta.length} LEFT`) : ""}</span>
-      {sigue.map((s, i) => { const T = sigueT(s.k, es), t = s.que && s.ok ? E2(s.que.es, s.que.en) : s.que && (s.rev || s.k === "revision") ? E2(`En revisión: ${s.que.es}`, `Under review: ${s.que.en}`) : s.que ? E2(`Te falta un permiso: ${s.que.es}`, `You need a permit: ${s.que.en}`) : s.k === "precio" && s.n === 1 ? E2("Pon el precio a tu servicio", "Set the price of your service") : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : T.t; return (
+      {sigue.map((s, i) => { const pv = s.k === "precio" && s.mod ? SIGUE_PRECIO[s.mod] : null, T = sigueT(s.k, es), t = pv ? E2(...(s.n === 1 ? pv.uno : s.n ? pv.n(s.n) : pv.t)) : s.que && s.ok ? E2(s.que.es, s.que.en) : s.que && (s.rev || s.k === "revision") ? E2(`En revisión: ${s.que.es}`, `Under review: ${s.que.en}`) : s.que ? E2(`Te falta un permiso: ${s.que.es}`, `You need a permit: ${s.que.en}`) : s.k === "precio" && s.n === 1 ? E2("Pon el precio a tu servicio", "Set the price of your service") : s.k === "precio" && s.n ? E2(`Pon el precio a tus ${s.n} servicios`, `Set the price of your ${s.n} services`) : T.t; return (
         <div key={`${s.k}${i}`} role="link" onClick={() => { window.location.href = s.href; }} {...tec(() => { window.location.href = s.href; })} style={{ ...fila, cursor: "pointer" }}>
           <span style={{ width: 34, height: 34, borderRadius: 11, background: s.ok ? "rgba(0,229,196,.14)" : "var(--tl-paper)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={s.ok ? "check" : "chevronRight"} size={16} /></span>
-          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{s.dom ? E2(...SIGUE_PUNTO[s.dom]) : T.s}</div></div>
+          <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.3 Manrope,sans-serif" }}>{t}</div><div style={{ marginTop: 2, ...ayuda, fontSize: 12 }}>{s.dom ? E2(...SIGUE_PUNTO[s.dom]) : pv ? E2(...pv.s) : T.s}</div></div>
           {s.ok ? <Tag tone="signal">{E2("LISTO", "DONE")}</Tag> : <Tag tone="action">{E2("PENDIENTE", "TO DO")}</Tag>}
         </div>); })}
     </div>

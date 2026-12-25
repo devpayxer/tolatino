@@ -194,7 +194,7 @@ const casos = [
   ['avisoNegUnIdioma', 'noche: el depósito en español', 'apps/web/lib/noche-reservas.ts', '{ dep: o.dep ? { es: ` Depósito ${usdN(o.dep)} retenido.`, en: ` ${usdN(o.dep)} deposit held.` } : "" }', '{ dep: o.dep ? ` Depósito ${usdN(o.dep)} retenido.` : "" }'],
   ['avisoNegUnIdioma', 'fiesta: «N invitados» en español', 'apps/web/lib/fiestas-reservas.ts', 'invitados: g ? { es: `${g} invitados`, en: `${g} guests` } : ""', 'invitados: g ? `${g} invitados` : ""'],
   ['avisoNegUnIdioma', 'inscripción: el grupo con .es', 'apps/web/lib/inscripciones.ts', 'avisarNeg(numero, "biz_insc_alt_ok_din", { grupo: lb?.es ? { es: lb.es, en: lb.en || lb.es } : "",', 'avisarNeg(numero, "biz_insc_alt_ok_din", { grupo: lb?.es ?? "",'],
-  ['avisoNegUnIdioma', 'visita: {que} con .es', 'apps/web/lib/visitas-inm.ts', 'que: { es: q.es.toLowerCase(), en: q.en.toLowerCase() }', 'que: q.es.toLowerCase()'],
+  ['avisoNegUnIdioma', 'visita: {que} con .es', 'apps/web/lib/visitas-inm.ts', 'que: QUE[queDe(o)].n, extra: ""', 'que: QUE[queDe(o)].n.es, extra: ""'],
   // (LAUNCH «promete antes de actuar» d/e) · El aviso a quien lo recibe en el idioma de quien lo recibe, y UNA regla para el dinero que ve el cliente.
   ["avisoNegUnIdioma", "fiesta (cliente): el día con diaFiesta(…, true)", 'apps/web/lib/fiestas-reservas.ts', "dia: { es: diaFiesta(o.ymd, true), en: diaFiesta(o.ymd, false) }, hora: hora(o.m), dev: \"\", dep: \"\", dinero: \"\"", "dia: diaFiesta(o.ymd, true), hora: hora(o.m), dev: \"\", dep: \"\", dinero: \"\""],
   ["avisoNegUnIdioma", "noche (cliente): la noche con .es", 'apps/web/lib/noche-reservas.ts', "noche: nocheL(o), hora: hNoche(Number(o.det.arrive)), guarda:", "noche: nocheL(o).es, hora: hNoche(Number(o.det.arrive)), guarda:"],

@@ -344,13 +344,20 @@ const neg = (m, motivo = 'agotado', texto = '') => ACC.mercCancelarNegocio(m.b, 
     const contesta = (m, dec = 'ok', monto = null) => { dueno(m.b); return CIT.citaAyudaResponder(m.b, m.num, dec, 'Lo revisamos contigo', monto, crypto.randomUUID()); };
     const conDrive = (m, st, rec) => D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`insert into drive_deliveries (city_id, business_id, operation_id, attempt, external_delivery_id, status, picked_up_at) values ('hzl', $1, $2::bigint, 1, $3, $4, case when $5 then now() end)`, [m.b, m.op, `tl-a1-${RUN}-${m.op}`, st, rec]); });
     const conDD = [];
+    // Seguridad · S-140
+    const ajena = await hace(M, PLAZO[M] + 3), suya = async () => (await q1(`select to_jsonb(h)::text as t from help_requests h where operation_id = $1::bigint`, [ajena.op]))?.t;
+    const deFiesta = (kind, st) => D.tx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`update operations set kind = $2, status = $3, done_at = case when $3 = 'done' then now() end where id = $1::bigint`, [ajena.op, kind, st]); });
+    ok((await pide(ajena, 'nollego')).ok, 'otra persona pide la suya');
+    await db.query(`update help_requests set status = 'resolved', resolved_at = now(), created_at = now() - interval '1 hour' where operation_id = $1::bigint`, [ajena.op]);
+    await deFiesta('party', 'done'); const ajena0 = await suya();
     for (const b of [F, M, T]) {
       const pronto = await hace(b, PLAZO[b] - 3), v0 = await ver(pronto), r0 = await pide(pronto, 'nollego');
       ok(!v0.puede && !r0.ok && (await suAyuda(pronto)).length === 0, `${NOM[b]}, en camino y dentro del plazo: todavía no`, [v0, r0]);
       const m = await hace(b, PLAZO[b] + 3), f = await como(m), v = await ver(m), malos = [await pide(m, 'otro'), await pide(m, b === F ? 'frio' : 'dano'), await pide(m, 'pago'), await pide(m, 'nollego', 'reponer'), await pide(m, 'nollego', 'devolver', U)];
       ok(v.puede && v.soloNoLlego && !v.noEntregado && malos.every((r) => !r.ok && r.msg.en) && (await suAyuda(m)).length === 0, 'pasado el plazo: solo «No me llegó», sin reposición y solo quien lo pidió', [v, malos]);
-      const dos = await Promise.all([pide(m, 'nollego'), pide(m, 'nollego')]), H = await suAyuda(m);
+      const dos = await Promise.all([pide(m, 'nollego'), pide(m, 'nollego')]), H = await suAyuda(m), suNum = (await q1(`select number as n from help_requests where operation_id = $1::bigint`, [m.op]))?.n;
       ok(dos.filter((r) => r.ok).length === 1 && H.length === 1 && H[0].st === 'open' && H[0].r === 'nollego' && await como(m) === f, 'se pide una vez y no mueve dinero ni estado', [dos, H]);
+      ok(!!ajena0 && await suya() === ajena0 && dos.filter((r) => r.ok).every((r) => r.numero === suNum), 'S-140: cada solicitud, la suya', dos);
       await db.query(`update help_requests set created_at = now() - interval '10 days', respond_by = now() - interval '1 minute' where id = $1::bigint`, [H[0].id]); await AYU.escalarVencidas();
       ok((await suAyuda(m))[0].st === 'escalated' && (await q1(`select count(*)::int as n from queue_items where subject_kind = 'help_request' and subject_id = $1`, [H[0].id])).n === 1 && await como(m) === f, 'si el negocio no contesta, pasa al equipo, y el dinero sigue igual', await suAyuda(m));
       // Marcado entregado y cerrado como no entregado: 7 días.

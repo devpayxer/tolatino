@@ -9,7 +9,7 @@ const casos = [
   [S, 'return W.length || cat === "NEG-PRO" ? W : T;', 'return W.length ? W : T;', 'toma un servicio quien recibe citas'],
   [S, 'quienToma(await gente(c, x), lic, s.who, cat);', '(await gente(c, x)).filter((p) => p.recibe);', 'usan la misma regla de quién atiende'],
   [S, '|| x.off.citas || x.off.svc) return null;', ') return null;', 'con las citas apagadas o pausadas'],
-  [S, 'if (r?.lleno) return null;', '', 'con el tope del mes lleno'],
+  [S, 'if (x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, x.mes))) return null;', '', 'con el tope del mes lleno'],
   [U, 'booking: hay.size > 0', 'booking: true', 'ofrece pedir solo lo que alguien puede tomar'],
   [N + 'tramite/page.tsx', '!s.toma.length', 's.k === "walk"', 'vuelve a la ficha'],
   [N + 'Pro.tsx', '!walk && !s.toma.length;', 'false;', 'dice que se llame'],
