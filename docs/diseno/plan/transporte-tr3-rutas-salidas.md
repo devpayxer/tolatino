@@ -32,10 +32,10 @@ Por buscador: desde aquí esas páginas no abren enteras. Es referencia, no fund
 | 14 | Super Admin: las salidas de hoy y mañana con riesgo (sin mínimo, sin chofer, atrasadas, o en un día que el negocio cerró) |
 
 ## Piezas, en serie
-1. **Días, feriados y paradas:** 0880; una función para saber si sale ese día. Reglas 1 a 3.
-2. **Mínimo y recordatorio:** 0881. Reglas 4, 5 y 10. Dinero: guardián y «al revés».
-3. **Ida y vuelta, cambiar y cancelar parte, quién viaja:** 0882. Reglas 6 a 9 y 12. Dinero: guardián y «al revés».
-4. **Pases:** 0883, apagados hasta que su estado tenga regla. Regla 11. Dinero: guardián y «al revés».
+1. **Días, feriados y paradas:** 0881; una función para saber si sale ese día. Reglas 1 a 3.
+2. **Mínimo y recordatorio:** 0882. Reglas 4, 5 y 10. Dinero: guardián y «al revés».
+3. **Ida y vuelta, cambiar y cancelar parte, quién viaja:** 0883. Reglas 6 a 9 y 12. Dinero: guardián y «al revés».
+4. **Pases:** 0884, apagados hasta que su estado tenga regla. Regla 11. Dinero: guardián y «al revés».
 5. **Pedir otra vez, Super Admin, ayuda ES/EN y capturas.** Reglas 13 y 14.
 
 Un negocio con paradas en dos ciudades se encuentra desde las dos: se ve en la pieza 1 si cabe en el filtro de la categoría; si no, queda anotado para TR-11.

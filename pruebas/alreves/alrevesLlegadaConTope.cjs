@@ -8,6 +8,8 @@ const casos = [
   [F, 'const espera = llegadaPuede(o, "camino"); if (espera) return { ok: false, msg: espera };', '', '«camino» pasa por llegadaPuede'],
   [F, 'const espera = llegadaPuede(o, "nadie"); if (espera) return { ok: false, msg: espera };', 'void llegadaPuede(o, "nadie");', '«nadie» pasa por llegadaPuede'],
   [N, 'llegadaPuede(o, "nadie")', 'null', 'la misma cuenta que lo acepta'],
+  [N, 'nadie = dom && !quieta ? llegadaPuede(o, "nadie") : null', 'nadie = null', 'la misma cuenta que lo acepta'],
+  [N, 'puede: !falta, no: falta,', 'puede: true, no: falta,', 'la misma cuenta que lo acepta'],
   [S, 'if (o.fin < o.lleg_tope) return null;', 'return null;', 'tienen tope después de la franja'],
   [S, 'least(${cfgSql("llegue_tope_min")}, ${cfgSql("cita_nollego_min")})', '${cfgSql("llegue_tope_min")}', 'nunca pasa de la hora'],
   [F, 'if (o.det?.emer) await (await import("./urgencia-otra")).avisarLlego(numero); else await avisarCliente(numero, "cita_llego");', '', 'le avisa siempre'],

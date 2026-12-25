@@ -1,3 +1,4 @@
+import { soloCobros } from "./aviso-dinero";
 import { leerMotivoCxNeg, motivoCxNegTexto, SOLO_ENTREGA_CX } from "./pedido-cancelar-comun";
 import { VE_LA_CASA } from "./lugar-pedido";
 import { pesarUna } from "./pesar";
@@ -11,6 +12,9 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
+import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, CON_CARGOS_SQL, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
 import { alcoholOkSql, datoPublico, decidirAlcohol, decisionDeOperacion, edadAlPedir, errorAlcohol, esAlcoholSql, VENTA_NEGOCIO_SQL } from "./alcohol-venta";
 import type { MotivoAlcohol } from "./alcohol-comun";
@@ -68,7 +72,7 @@ type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol del pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
-export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
+export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; sinCobro?: true /* el banco ya no deja cobrar: no sale */; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
   edad?: true; opciones?: { linea: number; item: string }; /* P-1 · qué línea del cuerpo (posición) hay que volver a elegir */ alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NUM = /^M-\d{1,10}$/;
@@ -201,8 +205,8 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
   const edad = await edadAlPedir(userId, p.edad, p.negocio, lineas.map((l) => String(l?.item ?? "")));
   if (edad && !edad.ok) return { ...no(edad.msg.es, edad.msg.en), edad: true };
   if (edad?.resultado === "menor") return { ...no(edad.msg?.es ?? "", edad.msg?.en ?? ""), alcohol: { motivo: "edad", items: edad.alcohol } };
-  let retenido: Retenida | null = null;
   const c = await db().connect();
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId }); // quién pide, como en comida (lib/pedir.ts)
@@ -310,14 +314,15 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total: retener, subtotal: subt, pm, userId, numero: num, tipo: "merc", alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); return { ...no(ret.mensaje.es, ret.mensaje.en), ...(noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }) }; }
-      retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${num} (se retuvo y no se guardó)`, en: `Market order ${num} (held and not saved)` }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city };
+      const suya: Retenida = { pi: ret.pi, que: { es: "Pedido del mercado (se retuvo y no se guardó)", en: "Market order (held and not saved)" }, monto: retener, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: la hoja verifica y la pantalla vuelve a enviar con la misma clave (la retención verificada se reusa).
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) { retenido = null; return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v }; }
-        await soltarSuelta(ret.pi, retenido); return { ...no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el mercado.", "Your bank asks for an extra verification. Try another card or pay at the market."), tarjeta: true };
+        if (v) return { ...no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet."), tarjeta: true, ...v };
+        await soltarSuelta(ret.pi, suya); return { ...no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el mercado.", "Your bank asks for an extra verification. Try another card or pay at the market."), tarjeta: true };
       }
+      await gd.tomar(suya);
     }
     const fecha = d.f, min = Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5));
     const op = (await c.query<{ id: string }>(
@@ -346,13 +351,11 @@ export async function crearPedidoMercado(userId: string, p: MercIn, entorno: str
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'sent', 'user', $2, $3::jsonb)`, [op.id, userId,
       JSON.stringify(ret?.ok ? { es: `Se retuvieron ${money(retener)} (estimado + 10 % de lo que va por peso)`, en: `${money(retener)} held (estimate + 10% of by-weight items)` } : { es: "Paga en el mercado al recoger", en: "Pays at the market at pickup" })]);
     await cerrarLlave(c, userId, p.clave, "mercado", p.negocio, { numero: num }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     await avisar(num, "biz_merc", { modo: modo === "delivery" ? { es: "envío", en: "delivery" } : { es: "recoger", en: "pickup" }, cuando: { es: `${dia === "hoy" ? "hoy" : "mañana"} ${fr.l}`, en: `${dia === "hoy" ? "today" : "tomorrow"} ${fr.l}` }, n: String(L.length) });
     return { ok: true, numero: num, ...(vio.bajo ? { mensaje: { es: `El precio bajó: ahora ${conTarjeta ? "se retienen" : "son"} ${money(conTarjeta ? retener : est)}.`, en: `The price went down: ${conTarjeta ? "the hold is" : "it is"} now ${money(conTarjeta ? retener : est)}.` } } : {}) };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     const fuera = textoParteFuera(e, "cliente"); // Decisión DE · la base no deja nacer el pedido (operations_partes); lo retenido ya se soltó
     if (fuera) return { ok: false, msg: fuera };
     // 9al-5 · Lo que la base vuelve a exigir al confirmar (alc_venta, alc_edad, alc_licencia…) es un «no» con su texto ES/EN, no un error 500.
@@ -415,13 +418,14 @@ async function unaVezAviso(llave: string, f: () => Promise<unknown>) {
 export type Totales = { est: number; real: number; sub: number; tax: number; envio: number; ret: number;
   /* BO, DF · El cargo de servicio y el de pedido pequeño (solo con tarjeta) sobre lo que de verdad se recibe: el menor entre el que vio al pedir y la misma cuenta
      con la regla de ese pedido (la base: cargos_de_lo_recibido, 0557). Nunca suben. Ya cobrado: los que se cobraron (payments.service_cents). */
-  servicio: number; pequeno: number; regla: string | null; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; extra: number; mas: number;
+  servicio: number; pequeno: number; regla: string | null; cobrado: number; liberado: number; tarjeta: string | null; pendiente: boolean; noSale: boolean /* el banco ya no deja cobrar lo que sigue retenido en el libro */; extra: number; mas: number;
   /* 9v (sexta tanda) · Lo que sigue retenido en la tarjeta y lo devuelto de lo cobrado (la pantalla de un pedido que no se dio dice lo que pasó). */
   retenido: number; devuelto: number;
   /* MER-0a · Lo de más ya soltado en la base que la pasarela todavía no soltó, y lo retenido de más que sigue vivo. */
   soltando: number; viva: number };
+export { totales as totalesDe };
 async function totales(c: Q, opId: string): Promise<Totales> {
-  const r = (await c.query<{ svc: number; peq: number; vioSvc: number; vioPeq: number; anotado: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; xviva: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; sigue: number; sol: number; dev: number }>(
+  const r = (await c.query<{ svc: number; peq: number; vioSvc: number; vioPeq: number; anotado: number; regla: string | null; est: number; sub: number; tax: number; envio: number; ret: number; xtra: number; xviva: number; cob: number; lib: number; tarjeta: string | null; pend: boolean; nosale: boolean; sigue: number; sol: number; dev: number }>(
     `select z.*, k.servicio as svc, k.pequeno as peq from (
      select coalesce((o.details->>'est_cents')::int, o.total_cents) as est, coalesce(sum(l.final_cents), 0)::int as sub, coalesce(sum(round(l.final_cents * tasa_de_linea(l) / 100)), 0)::int as tax,
             coalesce(o.delivery_cents, 0) as envio, o.service_fee_cents as "vioSvc", o.small_order_fee_cents as "vioPeq", o.margin_rule_id::text as regla,
@@ -433,16 +437,17 @@ async function totales(c: Q, opId: string): Promise<Totales> {
             (select coalesce(sum(case when p.status = 'released' then case when p.failure_code = 'soltar' then 0 else p.held_cents end when p.status in ('captured', 'partially_refunded', 'refunded') then p.held_cents - p.amount_cents else 0 end), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as lib,
             (select case when p.card_last4 is null then null else upper(coalesce(p.card_brand, '')) || ' ·· ' || p.card_last4 end from payments p where p.operation_id = o.id and p.kind = 'full' limit 1) as tarjeta,
             exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as pend,
+            exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held' and p.failure_code = any($2::text[])) as nosale,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra') and p.status = 'held') as sigue,
             (select coalesce(sum(p.held_cents), 0)::int from payments p where p.operation_id = o.id and p.kind = 'extra' and p.status = 'released' and p.failure_code = 'soltar') as sol,
             (select coalesce(sum(p.refunded_cents), 0)::int from payments p where p.operation_id = o.id and p.kind in ('full', 'extra')) as dev
-       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id) z cross join lateral cargos_de_lo_recibido(z.regla::bigint, z."vioSvc", z."vioPeq", z.sub) k`, [opId])).rows[0]!;
+       from operations o left join operation_lines l on l.operation_id = o.id where o.id = $1::bigint group by o.id) z cross join lateral cargos_de_lo_recibido(z.regla::bigint, z."vioSvc", z."vioPeq", z.sub) k`, [opId, [...CAPTURA_TERMINAL]])).rows[0]!;
   // Ya cobrado, la cuenta no se vuelve a hacer: los cargos son los que se anotaron con el cobro. Sin nada recibido no se cobra nada: tampoco el envío.
   const cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq;
   const servicio = igual ? r.svc : Math.min(r.vioSvc, r.anotado), pequeno = igual ? r.peq : Math.min(r.vioPeq, r.anotado - servicio), envio = r.sub > 0 || cerrado ? r.envio : 0;
   if (r.svc == null || r.peq == null) throw new Error(`mercado: el pedido ${opId} no encuentra su regla de cargos`); // nunca cobrar sin saber el cargo
   const real = r.sub + r.tax + envio + servicio + pequeno;
-  return { est: r.est, real, sub: r.sub, tax: r.tax, envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, extra: r.xtra, mas: r.ret > 0 && real > r.ret ? real - (r.ret - r.xviva) : 0, retenido: r.sigue, soltando: r.sol, viva: r.xviva, devuelto: r.dev };
+  return { est: r.est, real, sub: r.sub, tax: r.tax, envio, servicio, pequeno, regla: r.regla, ret: r.ret, cobrado: r.cob, liberado: r.lib, tarjeta: r.tarjeta, pendiente: r.pend, noSale: r.nosale, extra: r.xtra, mas: r.ret > 0 && real > r.ret ? real - (r.ret - r.xviva) : 0, retenido: r.sigue, soltando: r.sol, viva: r.xviva, devuelto: r.dev };
 }
 
 /* ── Cobrar lo real y liberar el resto (idempotente; repararMercado reintenta si la pasarela falla) ──
@@ -495,7 +500,7 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
     const ultimo = p === P[P.length - 1] || resto - monto <= 0;
     const svc = Math.min(svcResto, fee, ultimo ? svcResto : Math.round((svcTot * fee) / Math.max(1, feeTot)));
     const r = await pasarela.cobrar(p.pi, monto, fee);
-    if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint`, [p.id, r.codigo ?? "error"]);
+    if (!r.ok) { await qAcceso(quien, `update payments set failure_code = $2, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $3`, [p.id, r.codigo ?? "error", p.pi]);
       // S-130 · Lo que la pasarela ya no deja cobrar: el equipo lo sabe una vez y el barrido deja de reintentarlo (YA_NO_SE_COBRA). También el viaje de uno que nadie abrió (cancelado).
       if (CAPTURA_TERMINAL.has(r.codigo ?? "")) {
         if (!nadie) await alertarNoSeCobra(opId, p.id, monto, r.codigo!);
@@ -518,6 +523,7 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
     svcResto = Math.max(0, svcResto - (an ? an.svc : svc));
     resto = Math.max(0, resto - (an ? an.amt : monto));
   }
+  if (falla && !nadie) await quedaPorDecir(opId).catch((e) => console.error(`[mercado] ${num}: lo del cobro queda por decir: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   if (!cobrado && (falla || !liberado)) return { cobrado, liberado };
   const hecho = await txAcceso(quien, async (c) => {
     const { o, P: T } = await tomarCobros(c, opId);
@@ -969,7 +975,7 @@ export type MercadoVista = {
   // los dos a la vez (lo decide quién pide la vista).
   reparto: RepartoMerc | null;
   // A-1 · Solo para el panel: cuánto vuelve si no se pudo entregar, si ya pasó su plazo en camino y por qué se canceló.
-  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null;
+  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; tiendaNo?: "cargos" | "cobrado" | null /* y si no, por qué */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
 };
 export type RepartoMerc = {
   rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string; de: string | null }[]; // de: quien lo escribió (nombre de pila), aunque ya lo lleve otro
@@ -978,6 +984,12 @@ export type RepartoMerc = {
   conRepartidores: boolean;
 };
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+/* ¿Se le puede cobrar en la tienda? Y si no, por qué: lleva cargos de la app (se congelan al pedir) o una parte ya se cobró. Lo mismo mira otra-tarjeta › cobrarEnTienda antes de soltar nada. */
+async function deTienda(opId: string, negocio: string): Promise<{ sinCobroTienda: boolean; tiendaNo: "cargos" | "cobrado" | null }> {
+  const r = (await qAcceso<{ cobrado: boolean; cargos: boolean }>({ negocio }, `select exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as cobrado, coalesce((${CON_CARGOS_SQL}), false) as cargos from operations o where o.id = $1::bigint`, [opId])).rows[0];
+  return { sinCobroTienda: !!r && !r.cobrado && !r.cargos, tiendaNo: r?.cobrado ? "cobrado" : r?.cargos ? "cargos" : null };
+}
+
 export async function vistaMercado(numero: string, filtro: { userId?: string; negocio?: string; equipo?: boolean }): Promise<MercadoVista | null> { // equipo = To'Latino mirando el panel: sin la nota de cada línea
   if (!NUM.test(numero)) return null;
   await vencerMercado({ numero });
@@ -1006,6 +1018,8 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   const { esNoEntrega } = await import("./encargo-no-entregado-comun");
   return {
     noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, o.bid) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(o.bid, o.id) : false,
+    ...(panel && o.pay === "app" && o.mode === "pickup" ? await deTienda(o.id, o.bid) : { sinCobroTienda: false }),
+    sinCobro: panel && o.pay === "app" ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,
     cancelado: panel && o.status === "cancelled" && o.cxr ? { m: o.cxr, t: (o.det.cxNeg as { t?: string | null } | undefined)?.t ?? null, noEntrega: esNoEntrega(o.cxr) } : null,
     rechazo: o.status === "declined" && cx ? motivoCxNegTexto(cx.m, cx.t ?? null) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,
     numero, st: o.status, detalle: o.detail, modo: o.mode, cuando: o.cuando, win: typeof o.det.window_end === "string" ? hl(Number(o.det.window_end.slice(0, 2)) * 60 + Number(o.det.window_end.slice(3, 5))) : null, negocio: { id: o.bid, nombre: o.bname, dir: o.addr ?? "", alConfirmar: !!o.alConfirmar, tel: o.tel },
@@ -1102,7 +1116,7 @@ export async function decidirSustituto(userId: string, numero: string, prop: str
    El monto lo calcula la base (nunca el teléfono).
    Seguridad · S-48 (Mercados) · La pantalla manda lo que mostró: el total real y, si se retiene de más, cuánto. Se compara con el pedido bloqueado (mirarYAprobar),
    antes de retener y otra vez después; lo aprobado queda escrito (approved_total) en esa misma transacción y es el tope de lo que se cobra (liquidarMercado). */
-export async function aprobarPeso(userId: string, numero: string, visto?: unknown): Promise<ResM & { cobrado?: number; liberado?: number; bajo?: boolean }> {
+export async function aprobarPeso(userId: string, numero: string, visto?: unknown): Promise<ResM & { cobrado?: number; liberado?: number; bajo?: boolean; dice?: Bi }> {
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   let m = await mirarYAprobar(userId, numero, visto, 0);
   if (m.q === "falta") {
@@ -1115,8 +1129,10 @@ export async function aprobarPeso(userId: string, numero: string, visto?: unknow
   if (m.q === "no") return m.r;
   if (m.q === "falta") return { ...no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen."), cambio: true };
   const t = await liquidarMercado(m.id, { usuario: userId });
-  if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: money(t.cobrado) });
-  return { ok: true, ...t, ...(m.bajo ? { bajo: true } : {}) };
+  if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: soloCobros(money(t.cobrado), { es: "los artículos", en: "the total" }) });
+  // No se cobró nada: se le dice por qué (el banco todavía no confirma, o ya no se puede), según lo que quedó en la base.
+  const d = t.cobrado ? null : await cobroDe(m.id);
+  return { ok: true, ...t, ...(m.bajo ? { bajo: true } : {}), ...(d && (d.e === "despues" || d.e === "nunca") ? { dice: { es: d.cliente.es.trim(), en: d.cliente.en.trim() } } : {}) };
 }
 type Mirada = { q: "no"; r: ResM } | { q: "ya" } | { q: "cerrado" } | { q: "falta"; id: string; mas: number } | { q: "ok"; id: string; bajo: boolean };
 /* Una mirada entera bajo candado (merc-mas → cobros → pedido): estado, cambios sin contestar, el OK por más y los totales, contra lo que la persona vio. Si no falta
@@ -1165,7 +1181,7 @@ async function noAprobado(numero: string, userId: string): Promise<ResM> {
 /* 9n-4 · Retener lo que falta (el OK por más) en la tarjeta del primer cobro. Idempotente por pedido y tarjeta (la misma llave al volver de la hoja); si cambió el monto, la pasarela suelta lo de antes. */
 async function retenerMas(userId: string, opId: string, numero: string, mas: number): Promise<ResM> {
   const c = await db().connect();
-  let retenido: Retenida | null = null;
+  const gd = guardia(c);
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -1199,17 +1215,16 @@ async function retenerMas(userId: string, opId: string, numero: string, mas: num
     const aNombreDe = await vendedorDeOperacion(c, opId);
     const ret = await pasarela.retener({ centavos: mas, comision: fee, destino: cuenta, pm: p.pm, cliente, pago: `merc-mas-${opId}-`, idem: `merc-mas-${opId}-${linea}-${p.pm.slice(-24)}`, /* la misma de arriba */ usuario: { id: userId, negocio: p.biz, ciudad: p.city }, meta: { order: numero, business_id: p.biz, kind: "extra" },
       ...(aNombreDe ? { aNombreDe } : {}) });
-    if (!ret.ok) { await c.query("rollback"); return { ...no(`${ret.mensaje.es} No se cobró nada: pídele al mercado que corte menos.`, `${ret.mensaje.en} Nothing was charged: ask the market to cut less.`), tarjeta: true }; }
-    retenido = { pi: ret.pi, que: { es: `Pedido del mercado ${numero} (se retuvo lo de más con su OK y no se guardó)`, en: `Market order ${numero} (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city };
-    if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada: pídele al mercado que corte menos.", en: "Nothing was charged: ask the market to cut less." }); return { ...no(d.es, d.en), tarjeta: true }; }
+    const demas: Retenida = { pi: ret.pi, que: { es: `Pedido del mercado (se retuvo lo de más con su OK y no se guardó)`, en: `Market order (the extra was held with their OK and not saved)` }, monto: mas, persona: userId, negocio: p.biz, ciudad: p.city, llave: aNombreDe ? `${idem}-a-${aNombreDe}` : idem };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, demas); }
+    await gd.tomar(demas);
     await registrarRetencion(c, { opId, userId, negocio: p.biz, city: p.city, total: mas, comision: fee, r: ret, pm: p.pm, kind: "extra", seq });
     await ev(c, opId, "extra_held", "user", userId, { es: `Se retuvieron ${money(mas)} más con su OK`, en: `${money(mas)} more held with their OK` });
-    await c.query("commit");
-    retenido = null;
+    await gd.guardar();
     return { ok: true };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido);
+    await gd.fallo();
     throw e;
   } finally { c.release(); }
 }
@@ -1274,6 +1289,12 @@ export type PasoMerc = "aceptar" | "rechazar" | "mandar" | "mas" | "listo" | "ca
 export async function pasoMercado(negocio: string, numero: string, paso: PasoMerc, actorId: string, motivo?: unknown): Promise<ResM> {
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   await vencerMercado({ negocio });
+  // Con un «no» claro del banco no sale ni se entrega (si solo no contesta, sí: el barrido lo cobra). Se pregunta antes de tomar los candados.
+  if (paso === "listo" || paso === "camino" || paso === "entregado") {
+    const v = (await db().query<{ id: string; como: "recoge" | "camino" | "envio" }>(`select id::text, case when mode = 'pickup' then 'recoge' when status_detail = 'camino' then 'camino' else 'envio' end as como from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
+    const mu = v ? await retencionMuerta(v.id) : null;
+    if (v && mu?.muerta) { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+  }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
     await ponerAcceso(c, { negocio });
@@ -1391,7 +1412,9 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     await c.query(`update operations set status = 'done', status_detail = 'done', stage = $2, done_at = now(), updated_at = now() where id = $1::bigint`, [o.id, o.mode === "delivery" ? "delivered" : "picked_up"]);
     await ev(c, o.id, o.mode === "delivery" ? "delivered" : "picked_up", "member", actorId, o.mode === "delivery" ? { es: "Entregado", en: "Delivered" } : { es: "Lo recogió", en: "Picked up" });
     // Si el cliente no tocó «Está bien», se cobra lo real al recoger o entregar (nunca más de lo retenido).
-    despues = async () => { await liquidarMercado(o.id, { negocio }); };
+    await porDecir(c, o.id);
+    // El monto cobrado lo dice «Pedido cobrado» al liquidar; aquí se le dice al negocio lo que de verdad pasó.
+    if (o.pay === "app") despues = async () => { const d = await cobrarYDecir(o.id, () => liquidarMercado(o.id, { negocio }), async () => undefined); if (d.e !== "sin") dice = { es: `Listo.${d.negocio.sin.es}`, en: `Done.${d.negocio.sin.en}` }; };
     return { ok: true };
   }).catch((e: unknown): ResM => {
     suelta = []; // la transacción no quedó: nada se soltó en la base
@@ -1513,7 +1536,9 @@ export async function repararMercado(negocio: string) {
     `select p.operation_id::text as op, o.status as st, o.cancel_reason as motivo from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo and
         not ((o.status = 'done' or (o.status = 'cancelled' and o.cancel_reason = '${NADIE}')) and exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held' and ${YA_NO_SE_COBRA}))
-        and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
+        and (o.status in ('declined', 'expired', 'cancelled', 'done')
+          or o.status = 'confirmed' and o.details ? 'approved_at' and not (o.details ? 'settled_at') and not ${YA_NO_SE_COBRA} and p.updated_at < now() - interval '2 minutes') -- 25 dic · aprobó el peso y el banco no contestó
+      order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   const C = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, CERRADOS_COBRADOS_SQL, [negocio, 20])).rows;
   const N = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, COMISION_NADIE_SQL, [negocio, null, 20])).rows; // A-1 · la comisión del viaje que falta devolverle
   // MER-0a · Lo de más que se soltó en la base y la pasarela todavía no contestó.
@@ -1536,7 +1561,9 @@ export async function repararMercado(negocio: string) {
 /* Avisos (al cliente con enlace a su pedido; al negocio con enlace al detalle). */
 /* {dinero} de merc_no y merc_exp (0222; antes la plantilla decía «No se cobró nada» a secas, también con la retención todavía en la tarjeta). */
 const conMotivo = (m: Bi, d: Bi | string): Bi => { const y = typeof d === "string" ? { es: d, en: d } : d; return { es: ` Motivo: ${m.es}.${y.es}`, en: ` Reason: ${m.en}.${y.en}` }; };
-async function avisar(numero: string, tpl: string, extra: Record<string, string | Bi>) {
+async function avisar(numero: string, tpl: `biz_${string}`, extra: import("./aviso-dinero").VarsNegocio): Promise<void>;
+async function avisar(numero: string, tpl: `${"merc" | "ord"}_${string}`, extra: Record<string, string | Bi>): Promise<void>;
+async function avisar(numero: string, tpl: string, extra: import("./aviso-dinero").VarsNegocio | Record<string, string | Bi>) {
   const { avisar: a, avisarNegocio } = await import("./avisos");
   const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null }>(
     `select o.user_id::text as uid, b.id as biz, b.name as negocio, u.first_name as cliente from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.number = $1`, [numero])).rows[0];

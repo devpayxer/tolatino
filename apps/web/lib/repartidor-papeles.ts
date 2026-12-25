@@ -300,8 +300,8 @@ export async function misPapeles(userId: string): Promise<MisPapeles | null> {
   if (!UUID.test(userId)) return null;
   const r = (await qAcceso<{ estado: string; falta: string | null; docs: { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null }[] | null;
     bgc: { estado: string; renovar: string | null; espera: string | null; dias: number | null } | null }>({ usuario: userId },
-    `select p.indep_status as estado, driver_papeles_falta(p.user_id) as falta,
-            (select json_agg(json_build_object('id', n.id::text, 'tipo', n.kind, 'estado', n.status, 'vence', n.expires_on::text,
+    `select driver_indep_visible(p.user_id) as estado, driver_papeles_falta(p.user_id) as falta,
+            (select json_agg(json_build_object('id', n.id::text, 'tipo', n.kind, 'estado', driver_documento_visible(n.user_id, n.kind, n.status), 'vence', n.expires_on::text,
                                                'dias', n.expires_on - hoy_en_ciudad(n.city_id), 'rechazo', n.reject_code) order by n.kind) from driver_documents_now n where n.user_id = p.user_id) as docs,
             (select json_build_object('estado', c.status, 'renovar', c.renew_due::text, 'espera', ${ISO("c.adverse_wait_until")}, 'dias', c.renew_due - hoy_en_ciudad(c.city_id))
                from driver_background_checks c where c.user_id = p.user_id order by c.id desc limit 1) as bgc

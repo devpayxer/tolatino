@@ -28,7 +28,7 @@ export async function apartadoAccionPanel(id: string, numero: string, a: QueNego
     [x.yo.id, `apartado.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ apartado: numero, ...(a.que === "recogio" && a.identificacion === true ? { con: "identificacion" } : {}) })]));
   if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.caja ? { caja: r.caja } : {}), ...(r.agotado ? { agotado: true as const } : {}) };
   // P-2 · «Lo tengo» de un encargo también dice su cobro (al confirmar se cobra todo), y cancelarlo, qué pasó con la devolución.
-  return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}), ...(r.ya ? { ya: true as const } : {}) };
+  return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}), ...(r.dicho ? { dicho: r.dicho } : {}), ...(r.ya ? { ya: true as const } : {}) };
 }
 /* A-1 · «No se pudo entregar» de un envío de la tienda que ya salió: solo «No pudimos llevarlo», con todo de vuelta (lib/encargo-no-entregado.ts decide). Mueve
    dinero: el dueño, «todo el panel» o quien tiene «Hoy y pedidos» Y «Cobros». */

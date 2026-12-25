@@ -1,3 +1,4 @@
+import { soloCobros } from "./aviso-dinero";
 import { notaLinea } from "./nota-linea";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { LOGO_NEG } from "./foto-se-ve";
@@ -11,7 +12,10 @@ import { hayAcceso, type Acceso, ponerAcceso, qAcceso, txAcceso } from "./acceso
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { PoolClient } from "pg";
 import { contexto } from "./citas";
-import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, soltarSuelta, type Retenida } from "./cobros";
+import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, reclamarAvisoCobro, registrarRetencion, type Retenida } from "./cobros";
+import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { guardia } from "./guardia-retencion";
+import { alNoRetener, pagoDicho } from "./deposito-comun";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, sinDevoluciones, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
 import { cargoVisto } from "./monto-visto";
 import { valores } from "./config";
@@ -211,13 +215,13 @@ export async function pedirEvp(userId: string, negocio: string, f: EvpIn, entorn
 }
 
 /* ── Leer una solicitud ── */
-type Op = { id: string; num: string; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; dur: number; p: number; tz: string; city: string;
+type Op = { id: string; num: string; codigo: string | null; biz: string; negocio: string; uid: string; cliente: string | null; status: string; detail: string | null; ymd: string; m: number; dur: number; p: number; tz: string; city: string;
   det: Record<string, unknown>; tot: number; dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; pst: string | null; h_left: number; past: boolean; nota: string | null; cxr: string | null };
 const SEL = `select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.user_id::text as uid,
                     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente, o.status, o.status_detail as detail,
                     (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
                     o.duration_min as dur, o.party_size as p, c.timezone as tz, o.city_id as city, o.details as det, o.total_cents as tot, o.deposit_cents as dep, o.pay_status as pay,
-                    p.id::text as pid, p.amount_cents as amount, p.refunded_cents as refunded, p.status as pst,
+                    p.id::text as pid, p.failure_code as codigo, p.amount_cents as amount, p.refunded_cents as refunded, p.status as pst,
                     (extract(epoch from (o.scheduled_at - now())) / 3600)::float8 as h_left, o.scheduled_at < now() as past, o.customer_note as nota, o.cancel_reason as cxr
                from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id
                left join payments p on p.operation_id = o.id and p.kind = 'deposit'`;
@@ -251,14 +255,14 @@ async function ev(c: Q, op: string, kind: string, actor: "user" | "member" | "sy
 
 /* ── Avisos ── */
 /* 25 nov (revisión de efe56b9 y de ae940a7) · unaVez: el aviso que se reintenta no se repite a quien ya lo tiene (quien pagó o cada dueño: avisos › avisar). */
-async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
+async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | (Bi & { sin?: Bi })> = {}, unaVez?: string) {
   const o = await leerEvpComo({ sistema: "avisos-evp" }, "o.number = $1", [numero]);
   if (!o) return false;
   const A = await import("./avisos"), cfg = await valores("evp_responder_h", "evp_propuesta_h");
   const vars = { negocio: o.negocio, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, dia: { es: diaEvp(o.ymd, true), en: diaEvp(o.ymd, false) }, hora: horaL(o.m), personas: String(o.p), total: dinero(o.tot), dep: dinero(o.dep), resto: dinero(Math.max(0, o.tot - o.dep)),
     horas: String(quien === "negocio" ? cfg.evp_responder_h : cfg.evp_propuesta_h), dev: "", motivo: "", que: "", ...extra };
   if (quien === "cliente") return A.avisar(o.uid, tpl, vars, { href: `/privado/${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
-  return A.avisarNegocio(o.biz, tpl, vars, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
+  return A.avisarNegocio(o.biz, tpl, { ...vars, dep: soloCobros(vars.dep, tpl === "evp_biz_ok" ? { es: "sí", en: "yes" } : undefined), dinero: extra.dinero && typeof extra.dinero === "object" && extra.dinero.sin ? { ...extra.dinero, sin: extra.dinero.sin } : soloCobros(extra.dinero ?? "") }, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
 }
 export async function avisarEvpNueva(numero: string) { await avisarEvp(numero, "negocio", "evp_nueva"); }
 
@@ -397,7 +401,8 @@ export async function aceptarEvp(userId: string, numero: string, version: number
   const pmOk = typeof pm === "string" && /^pm_[A-Za-z0-9_]{3,200}$/.test(pm) ? pm : null;
   if (!pmOk) return no("Elige la tarjeta del depósito.", "Choose the card for the deposit.", { tarjeta: true });
   const c = await db().connect();
-  let retenido: Retenida | null = null, opId = "", ya = false;
+  const gd = guardia(c);
+  let opId = "", ya = false, suya: Retenida | null = null;
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -421,9 +426,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     if (!tv.ok) { await c.query("rollback"); return no(`${tv.mensaje.es} No se cobró nada; la propuesta sigue.`, `${tv.mensaje.en} Nothing was charged; the proposal still stands.`); }
     const cliente = await pasarela.cliente(userId, pmOk).catch(() => null);
     const ret = await pasarela.retener({ centavos: dep, comision: fee, destino: x.cuenta, pm: pmOk, cliente, idem: `evp-${numero}-${pmOk.slice(-24)}`, usuario: { id: userId, negocio: x.id, ciudad: x.city }, meta: { private_event: numero, business_id: x.id } });
-    if (!ret.ok) { await c.query("rollback"); return no(`${ret.mensaje.es} No se cobró nada; la propuesta sigue.`, `${ret.mensaje.en} Nothing was charged; the proposal still stands.`, { tarjeta: true }); }
-    retenido = { pi: ret.pi, que: { es: `Evento privado ${numero} (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event ${numero} (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city };
-    if (ret.estado === "accion") { await c.query("rollback"); const r0 = retenido; retenido = null; return bancoPide(ret, r0); }
+    if (!ret.ok) { await c.query("rollback"); const d = alNoRetener(ret, { es: "No se cobró nada; la propuesta sigue.", en: "Nothing was charged; the proposal still stands." }); return no(d.es, d.en, { tarjeta: true }); }
+    suya = { pi: ret.pi, que: { es: `Evento privado (se retuvo el depósito y la aceptación no se guardó)`, en: `Private event (deposit held and the acceptance was not saved)` }, monto: dep, persona: userId, negocio: x.id, ciudad: x.city, llave: `evp-${numero}-${pmOk.slice(-24)}` };
+    if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
+    await gd.tomar(suya);
     await registrarRetencion(c, { opId: o.id, userId, negocio: x.id, city: x.city, total: dep, comision: fee, r: ret, pm: pmOk, kind: "deposit" });
     // La aceptación: la base vuelve a revisar última versión, vigencia y estado; una sola con depósito por solicitud.
     await c.query(`insert into private_event_acceptances (quote_id, operation_id, kind, user_id, ip, payment_id) values ($1::bigint, $2::bigint, 'quote', $3, $4, (select id from payments where stripe_payment_intent = $5))`,
@@ -434,14 +440,14 @@ export async function aceptarEvp(userId: string, numero: string, version: number
       [o.id, q.ymd, q.m, o.tz, q.dur, q.p, q.sub, q.tax, q.tot, q.dep]);
     await ev(c, o.id, "quote_ok", "user", userId, { es: `Aceptó la propuesta v${q.v}: total ${dinero(q.tot)} · depósito ${dinero(q.dep)}`, en: `Accepted proposal v${q.v}: total ${dinero(q.tot)} · deposit ${dinero(q.dep)}` });
     await cerrarLlave(c, userId, clave, "evento_privado_ok", numero, { numero }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await porDecir(c, opId);
+    await gd.guardar();
   } catch (err) {
-    await c.query("rollback").catch(() => undefined);
-    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;
+    await gd.fallo();
+    const cobrada = suya ? (await pasarela.intento(suya.pi).catch(() => null))?.estado === "succeeded" : false;
     const x = deLaBase(err);
     // 26 nov · Si Stripe ya la había cobrado (tiene su alerta), «No se cobró nada» sería falso: se quita.
-    if (x) return s?.e === "cobrada" ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
+    if (x) return cobrada ? { ...x, msg: { es: x.msg.es.replace(" No se cobró nada.", ""), en: x.msg.en.replace(" Nothing was charged.", "") } } : x;
     if (/private_event_acceptances_deposito_uq|payments_operation_kind_seq_key/.test(String((err as Error)?.message))) return no("Este depósito ya se pagó.", "This deposit is already paid.");
     const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera }; // Decisión DE · lo retenido ya se soltó
     throw err;
@@ -449,9 +455,10 @@ export async function aceptarEvp(userId: string, numero: string, version: number
     c.release();
   }
   if (ya) return { ok: true };
-  await cobrarOperacion(opId);
-  await avisarEvp(numero, "cliente", "evp_ok").catch(() => undefined);
-  await avisarEvp(numero, "negocio", "evp_biz_ok").catch(() => undefined);
+  await cobrarYDecir(opId, () => cobrarOperacion(opId), async (d) => {
+    await avisarEvp(numero, "cliente", "evp_ok_din", { dinero: d.cliente }).catch(() => undefined);
+    await avisarEvp(numero, "negocio", "evp_biz_ok_din", { dinero: d.negocio }).catch(() => undefined);
+  });
   return { ok: true };
 }
 export type CambioIn = { nota: string; personas?: number | null; fecha?: string | null; m?: number | null };
@@ -767,7 +774,7 @@ export async function evpVista(userId: string, numero: string): Promise<EvpVista
   return {
     tz: bb.tz, tzYo: bb.tzYo, numero, status: o.status, detalle: o.detail, negocio: { id: o.biz, nombre: o.negocio, foto: bb.foto, direccion: bb.dir, alConfirmar: bb.alConfirmar, telefono: bb.tel, lat: bb.lat, lng: bb.lng },
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: o.nota },
-    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, quote, acuerdo, cambio, pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, marca: bb.marca, l4: bb.l4 },
+    ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, quote, acuerdo, cambio, pago: { st: pagoDicho(o.status, o.pst, o.codigo), monto: o.amount ?? 0, devuelto: o.refunded ?? 0, marca: bb.marca, l4: bb.l4 },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },
     cancelH: acuerdo?.cancelH ?? ult?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left, pasada: o.past, motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null,
     motivoCambioNo: (d.motivoCambioNo as string | undefined) ?? null, perdio: !!d.perdio, asks: A.rows, linea: E.rows, resena: bb.resena, otros, yo: u.rows[0] ?? { nombre: "", tel4: "" }, cambiosMax: cfg.evp_cambios_max,
@@ -789,7 +796,7 @@ export async function evpHoy(negocio: string): Promise<FilaEvp[]> {
 }
 export type EvpPanelV = {
   numero: string; st: string; detail: string | null; who: string; pedido: EvpVista["pedido"]; ymd: string; m: number; dur: number; p: number; resp: number | null; pasada: boolean;
-  quotes: Quote[]; acuerdo: Quote | null; asks: { kind: string; nota: string; p: number | null; ymd: string | null; m: number | null; at: number }[]; pago: { st: string | null; monto: number; devuelto: number; comision: number };
+  quotes: Quote[]; acuerdo: Quote | null; asks: { kind: string; nota: string; p: number | null; ymd: string | null; m: number | null; at: number }[]; dicho: string | null /* el pago como se dice (pagoDicho) */; pago: { st: string | null; monto: number; devuelto: number; comision: number };
   taxBp: number; aj: AjustesEvp; hilo: string | null; eventos: { at: number; kind: string; note: Bi | null }[]; motivoNo: string | null; motivoNeg: string | null; perdio: boolean; cancelH: number; hLeft: number;
   cfg: { propuestaH: number; cancelarH: number };
   /* 25 nov (regla 13) · Lo que de la devolución no está hecho (cobros › devolucionesDe): el panel dice lo que pasó con el depósito, nunca «se le devuelve». */
@@ -822,7 +829,7 @@ export async function evpPanel(negocio: string, numero: string): Promise<EvpPane
     numero, st: o.status, detail: o.detail, who: o.cliente ?? "Cliente",
     pedido: { occ: String(d.occ ?? ""), personas: o.p, area: String(d.area ?? "salon"), ymd: o.ymd, m: o.m, horas: Number(d.horas ?? Math.round(o.dur / 60)), menu: menuDe(d), bud: String(d.bud ?? ""), ext: extrasDe(d), nota: lee ? o.nota : null },
     ymd: o.ymd, m: o.m, dur: o.dur, p: o.p, resp: null, pasada: o.past, quotes: Q, acuerdo, asks: lee ? A.rows : A.rows.map((z) => ({ ...z, nota: "" })),
-    pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
+    dicho: pagoDicho(o.status, o.pst, o.codigo), pago: { st: o.pst, monto: o.amount ?? 0, devuelto: o.refunded ?? 0, comision: P.rows[0]?.fee ?? 0 }, taxBp: T.rows[0]?.bp ?? 0, aj, hilo: H.rows[0]?.id ?? null, eventos: E.rows,
     motivoNo: (d.motivoNo as string | undefined) ?? null, motivoNeg: (d.motivoNeg as string | undefined) ?? null, perdio: !!d.perdio, cancelH: acuerdo?.cancelH ?? cfg.evp_cancelar_h, hLeft: o.h_left,
     cfg: { propuestaH: cfg.evp_propuesta_h, cancelarH: cfg.evp_cancelar_h },
     devolucion: o.status === "cancelled" ? await devolucionesDe(o.id) : { camino: 0, fallida: 0 },

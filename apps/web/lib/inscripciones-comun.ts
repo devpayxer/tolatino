@@ -40,7 +40,7 @@ export const VOC: Record<RubroInsc, { grupo: Bi; grupos: Bi; mat: Bi; inscribir:
 /* Las líneas fijas (verbatim; nunca se suavizan). */
 export const LINEA_EDU: Bi = { es: "El precio del curso es el total: libros y examen incluidos o dichos aparte.", en: "The course price is the total: books and exam included or listed separately." };
 
-export type GrupoH = { id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; total: number; fuera: number; ocupados: number; libres: number; estado: "open" | "cancelled" | "started" | "finished"; sigue: boolean; enLinea: boolean };
+export type GrupoH = { tapado?: boolean; id: string; label: Bi; inicio: string; fin: string | null; dows: number[]; min: number | null; total: number; fuera: number; ocupados: number; libres: number; estado: "open" | "cancelled" | "started" | "finished"; sigue: boolean; enLinea: boolean };
 export type CursoH = { id: string; name: Bi; k: KindInsc; cents: number; mat: number; plan: number; g1: boolean; sem: number | null; hrs: number | null; cert: Bi | null; oficial: boolean; grupos: GrupoH[]; vende: boolean };
 export type HerrEdu = { hoy: string; how: { presencial: boolean; linea: boolean; hibrido: boolean; esp: boolean }; cursos: CursoH[]; abiertos: number; libres: number; gratis: number };
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { paraTodos, soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { ES_UNA_SQL, esUna } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { VIAJE_CUMPLIO } from "./viaje-purga";
@@ -113,7 +114,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 }
 /* KC (24 dic) · La silla rentada: el depósito está en la cuenta de quien la renta, y es quien sabe si la cita se hizo. Estos avisos le llegan también, con la misma llave (una vez a cada persona). */
 const TAMBIEN_SILLA = new Set(["biz_cita_sehizo", "biz_cita_sehizo2", "biz_cita_cliente_si", "biz_cita_dijo_si", "biz_cita_equipo", "biz_cita_sinmarcar", "biz_cita_hablada", "biz_cita_dep_no"]);
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | number | Bi> = {}, o: { unaVez?: string } = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}, o: { unaVez?: string } = {}) {
   const d = await datos(numero);
   if (!d) return;
   const silla = TAMBIEN_SILLA.has(tpl) ? d.silla : null;
@@ -260,12 +261,12 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   for (const x of venc) {
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'expired', 'system', $2::jsonb)`, [x.id, JSON.stringify({ es: "Sin respuesta: venció", en: "No reply: expired" })]);
     const L = await saldar(llaveSalida(x.number));
-    await avisarCliente(x.number, "cita_exp", { dev: devDe(L) }); await avisarNeg(x.number, "biz_cita_exp", { dinero: L.length ? dineroNegocio(L) : "" }); await dicho(llaveSalida(x.number)); await horaLibre(x.number);
+    await avisarCliente(x.number, "cita_exp", { dev: devDe(L) }); await avisarNeg(x.number, "biz_cita_exp", { dinero: soloCobros(L.length ? dineroNegocio(L) : "") }); await dicho(llaveSalida(x.number)); await horaLibre(x.number);
   }
   for (const x of alt) {
     await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'alt_expired', 'system', $2::jsonb)`, [x.id, JSON.stringify({ es: "Venció la otra hora", en: "The new time expired" })]);
     const L = await saldar(llaveSalida(x.number));
-    await avisarCliente(x.number, "cita_alt_fin", { dev: devDe(L) }); await avisarNeg(x.number, "biz_cita_alt_fin", { dinero: L.length ? dineroNegocio(L) : "" }); await dicho(llaveSalida(x.number)); await horaLibre(x.number);
+    await avisarCliente(x.number, "cita_alt_fin", { dev: devDe(L) }); await avisarNeg(x.number, "biz_cita_alt_fin", { dinero: soloCobros(L.length ? dineroNegocio(L) : "") }); await dicho(llaveSalida(x.number)); await horaLibre(x.number);
   }
   for (const x of chg) await avisarCliente(x.number, "cita_chg_no");
   for (const x of prop) {
@@ -756,9 +757,9 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         soltada = vistaSoltada(L[0]);
         if (deuda) await avisarSuDinero(deuda, L);
         if (rep) await (await import("./planes")).avisarReposicion(numero, rep, "otro");
-        if (nadie) { await avisarNeg(numero, "biz_cita_nollego", { dinero: dineroNegocio(L) }); if (deuda) await dicho(deuda); return; }
-        await avisarNeg(numero, "biz_cita_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }
-          : { es: ` Lo que quedaba del depósito (${money(queda)}) se queda contigo.`, en: ` What was left of the deposit (${money(queda)}) stays with you.` }) : dineroNegocio(L) });
+        if (nadie) { await avisarNeg(numero, "biz_cita_nollego", { dinero: soloCobros(dineroNegocio(L)) }); if (deuda) await dicho(deuda); return; }
+        await avisarNeg(numero, "biz_cita_cx", { dinero: soloCobros(pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }
+          : { es: ` Lo que quedaba del depósito (${money(queda)}) se queda contigo.`, en: ` What was left of the deposit (${money(queda)}) stays with you.` }) : dineroNegocio(L)) });
         if (deuda) await dicho(deuda);
         await horaLibre(numero);
       };
@@ -781,7 +782,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
         await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', updated_at = now() where id = $1::bigint`, [o.id]);
         await ev(c, o.id, "alt_declined", "user", userId);
         await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }, por: "policy", actorId: userId });
-        despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]); await avisarSuDinero(llaveSalida(numero), L); await avisarNeg(numero, "biz_cita_alt_fin", { dinero: L.length ? dineroNegocio(L) : "" }); await dicho(llaveSalida(numero)); await horaLibre(numero); };
+        despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]); await avisarSuDinero(llaveSalida(numero), L); await avisarNeg(numero, "biz_cita_alt_fin", { dinero: soloCobros(L.length ? dineroNegocio(L) : "") }); await dicho(llaveSalida(numero)); await horaLibre(numero); };
         return { ok: true };
       }
       const freno = await frenoPorReclamo(c, o.id, "cliente"); if (freno) return { ok: false, msg: freno }; // S-85
@@ -816,7 +817,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       if (!t) return { ok: true };
       await ev(c, o.id, "client_done", "user", userId, { es: "El cliente dice que sí se hizo", en: "The customer says it happened" });
       const dinero = colaAviso({ ...t, pago: null, queda: 0 }, "negocio");
-      despues = async () => { await avisarNeg(numero, "biz_cita_cliente_si", { dinero }, { unaVez: `biz_cita_cliente_si:${o.id}:${o.ymd} ${o.hm}` }); };
+      despues = async () => { await avisarNeg(numero, "biz_cita_cliente_si", { dinero: paraTodos(dinero) }, { unaVez: `biz_cita_cliente_si:${o.id}:${o.ymd} ${o.hm}` }); };
       return { ok: true };
     }
     // Voy tarde: confirmada, hasta 2 h antes y hasta 15 min después de la hora.

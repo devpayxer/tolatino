@@ -5,6 +5,7 @@
    El detalle: personas, hora, ocasión, nota, depósito, lo de la puerta, cuántas mesas de ese tipo quedan esa noche; Confirmar (cobra el
    depósito) · Otra hora · No hay mesa; «Cancelar la mesa» con motivo (devolución completa). «Pasó la noche» no es un botón: el barrido
    cierra la noche a las 6 AM. */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -68,7 +69,7 @@ export function nocheDetalle(c: Ctx): Sec {
   const lista = x.k === "lista";
   const stL = ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA HORA", "YOU PROPOSED ANOTHER TIME"), confirmed: lista ? E2("EN LA LISTA", "ON THE LIST") : E2("CONFIRMADA", "CONFIRMED"),
     declined: E2("NO HABÍA MESA", "NO TABLE"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: E2("CERRADA", "CLOSED") } as Record<string, string>)[x.st] ?? x.st.toUpperCase();
-  const pay = x.pay === "held" ? E2("retenido", "held") : x.pay === "captured" ? E2("cobrado", "charged") : x.pay === "released" ? E2("liberado", "released") : x.pay === "refunded" ? E2("devuelto", "refunded") : x.pay === "partially_refunded" ? E2("devuelto en parte", "partly refunded") : "—";
+  const pay = rotuloPago(x.st, x.dicho, E2) ?? "—";
   const cu = x.mesa ? cuentaNoche(x.mesa, x.pay === "captured" ? x.dep : 0) : null;
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${lista ? E2("LISTA", "LIST") : E2("MESA", "TABLE")} · ${stL}`, t: x.numero, s: `${x.who} · ${x.esHoy ? E2("esta noche", "tonight") : nocheCorta(x.night, es)} · ${hNoche(x.llega)}`, onBack: c.closeDet },

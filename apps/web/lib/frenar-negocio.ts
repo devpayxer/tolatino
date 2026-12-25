@@ -71,13 +71,14 @@ export async function porDevolver(c: PoolClient, negocio: string): Promise<PorDe
     `select count(*)::int as n, coalesce(sum(r.amount_cents), 0)::int as centavos, count(*) filter (where r.status = 'failed')::int as fallidas,
             md5(coalesce(string_agg(r.id || ':' || r.status || ':' || r.amount_cents, ',' order by r.id), '')) as clave
        from refunds r join payments p on p.id = r.payment_id where (p.business_id = $1 or exists (select 1 from operations o where o.id = p.operation_id and o.business_id = $1)) and ${SIN_RESOLVER}`, [negocio])).rows[0]!;
-  // Lo que se debe (lib/devolucion-sola.ts) y todavía no tiene su devolución anotada, cobro por cobro. Con disputa no cuenta: lo decide el banco.
+  // Lo que se debe (lib/devolucion-sola.ts) y todavía no tiene su devolución anotada, cobro por cobro; lo que se queda el negocio sale del más viejo. Con disputa no cuenta: lo decide el banco.
   const d = (await c.query<{ n: number; centavos: number; clave: string }>(
-    `select count(*)::int as n, coalesce(sum(x.falta), 0)::int as centavos, coalesce(string_agg(x.id || ':' || x.falta, ',' order by x.id), '') as clave from (
-       select p.id, cobro_queda(p.id) - sum(d.keep_cents) - coalesce((select sum(f.amount_cents) from refunds f where f.payment_id = p.id and f.status = 'failed' and (f.manual_at is not null or f.outside_at is not null)), 0) as falta
+    `with p0 as (select p.id, o.id as op, sum(d.keep_cents) as keep, greatest(0, cobro_queda(p.id) - coalesce((select sum(f.amount_cents) from refunds f where f.payment_id = p.id and f.status = 'failed' and (f.manual_at is not null or f.outside_at is not null)), 0)) as resto,
+         exists (select 1 from disputes x where (x.payment_id = p.id or (x.payment_id is null and x.operation_id = o.id)) and x.status in ${DISPUTA}) or exists (select 1 from refunds r where r.payment_id = p.id and ${SIN_RESOLVER}) as aparte
          from refund_dues d join operations o on o.id = d.operation_id join payments p on p.operation_id = o.id and p.status in ('captured', 'partially_refunded') and (cardinality(d.kinds) = 0 or p.kind = any(d.kinds))
-        where o.business_id = $1 and d.status <> 'done' and not exists (select 1 from disputes x where x.payment_id = p.id and x.status in ${DISPUTA})
-          and not exists (select 1 from refunds r where r.payment_id = p.id and ${SIN_RESOLVER}) group by p.id) x where x.falta > 0`, [negocio])).rows[0]!;
+        where o.business_id = $1 and d.status <> 'done' group by p.id, o.id),
+       x as (select id, aparte, resto - least(resto, greatest(0, keep - coalesce(sum(resto) over (partition by op order by id rows between unbounded preceding and 1 preceding), 0))) as falta from p0)
+     select count(*)::int as n, coalesce(sum(x.falta), 0)::int as centavos, coalesce(string_agg(x.id || ':' || x.falta, ',' order by x.id), '') as clave from x where x.falta > 0 and not x.aparte`, [negocio])).rows[0]!;
   return d.n ? { n: r.n + d.n, centavos: r.centavos + d.centavos, fallidas: r.fallidas, clave: `${r.clave}:${d.clave}` } : r;
 }
 
@@ -269,7 +270,7 @@ export async function cerrarDinero(id: string): Promise<boolean> {
   const cob = await import("./cobros"), k = (pid: string) => llave(id, pid);
   type P = { id: string; kind: string; st: string; falta: number; disputa: boolean; duda: boolean };
   const pagos = async () => (await qAcceso<P>({ sistema: "cobros" },
-    `select p.id::text, p.kind, p.status as st, cobro_queda(p.id) as falta, cobro_en_duda(p.id) is not null as duda,
+    `select p.id::text, p.kind, p.status as st, greatest(0, cobro_queda(p.id) - coalesce((select sum(f.amount_cents) from refunds f where f.payment_id = p.id and f.status = 'failed' and (f.manual_at is not null or f.outside_at is not null)), 0))::int as falta /* lo que el equipo resolvió por fuera ya no falta */, cobro_en_duda(p.id) is not null as duda,
             exists (select 1 from disputes d where d.payment_id = p.id and d.status in ${DISPUTA}) as disputa from payments p where p.operation_id = $1::bigint and p.amount_cents > 0 order by p.id`, [id])).rows;
   // Una cancelada antes de que existiera la deuda la escribe aquí; con la suya, no pasa nada. Lo que ya volvió o va en camino se descuenta.
   await tx(async (c) => { await ponerAcceso(c, { sistema: "cobros" }); await seDebe(c, deudaDe(id)); });
@@ -282,7 +283,9 @@ export async function cerrarDinero(id: string): Promise<boolean> {
       await ponerAcceso(c, { sistema: "cobros" });
       await c.query(`select 1 from payments where id = $1::bigint for update`, [p.id]);
       const q = await quedaDe(c, p.id); // con el cobro tomado: lo que queda ahora
-      return q.duda || q.queda <= 0 ? null : cob.anotarDevolucionPago(c, { paymentId: p.id, centavos: q.queda, por: "policy", actorId: null, motivo: "La canceló To'Latino", idem: k(p.id), nadieMira: true });
+      const fuera = (await c.query<{ n: number }>(`select coalesce(sum(f.amount_cents), 0)::int as n from refunds f where f.payment_id = $1::bigint and f.status = 'failed' and (f.manual_at is not null or f.outside_at is not null)`, [p.id])).rows[0]!.n;
+      const falta = q.queda - fuera; // lo resuelto por fuera ya lo tiene
+      return q.duda || falta <= 0 ? null : cob.anotarDevolucionPago(c, { paymentId: p.id, centavos: falta, por: "policy", actorId: null, motivo: "La canceló To'Latino", idem: k(p.id), nadieMira: true });
     });
     if (!a) continue;
     if (!a.ok) throw new Error(`la devolución no se pudo anotar: ${a.msg.es}`);

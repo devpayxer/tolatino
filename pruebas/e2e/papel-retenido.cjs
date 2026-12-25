@@ -224,6 +224,61 @@ const pdf = (x) => Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R
       for (let i = 0; i < 12 && !(await apartado('constancia', x.id)); i++) await RL.barrerRetenciones(); await decidir((await caso('constancia', x.id)).id, 'confirmar'); await como(revisor, () => AM.rampRevocar(y.id, 'Nota de la prueba'));
       ok((await ramp.fila(x.id)).status === 'withdrawn' && (await ramp.fila(y.id)).status === 'withdrawn' && (await leeRamp(u1, x.id)) === (await leeRamp(u2, y.id)), 'aprobada → revocada: lo mismo'); }
 
+    console.log('P7 · Un documento ya aprobado que se aparta: no recibe viajes nuevos mientras el Admin decide');
+    { const TIPOS_D = ['license', 'insurance', 'registration'], TURNO = app('apps/web/app/repartidor/turno.ts'), GAN = app('apps/web/lib/repartidor-ganancias.ts'), ADM = app('apps/web/lib/repartidor-admin.ts'), EXP = app('apps/web/lib/datos/exportar.ts'), DD = D.tx;
+      let semilla = suf % 300 + 700;
+      // Alguien activo de verdad: los tres documentos aprobados, la verificación al día y su cuenta de pagos.
+      const activo = async (nombre) => {
+        const u = await conductor(nombre), docs = {}, img = {};
+        await q(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Neutra', 'active')`, [u]);
+        for (const t of TIPOS_D) { img[t] = await papel(++semilla, {}); const r = await doc.subir(u, img[t], t); docs[t] = r.id; await doc.revisar(r.id, true); }
+        await q(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, status, payouts_enabled, simulated) values ($1, 'hzl', $2, 'enabled', true, true)`, [u, `acct_sim_${crypto.randomBytes(6).toString('hex')}`]);
+        const c = await DUENO.connect();
+        try { await c.query('begin'); await c.query('set local session_replication_role = replica');
+          const k = (await c.query(`insert into driver_background_consents (user_id, city_id, disclosure_version) select $1, 'hzl', version from driver_background_disclosures order by created_at desc limit 1 returning id::text`, [u])).rows[0].id;
+          await c.query(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package, report_ref, status, result, completed_at, renew_due) values ($1, 'hzl', $2, 'simulador', 'basico', 'rep_' || gen_random_uuid(), 'clear', 'clear', now(), hoy_en_ciudad('hzl') + 300)`, [u, k]);
+          await c.query('commit'); } finally { c.release(); }
+        await q(`select driver_indep_al_dia($1)`, [u]); return { u, docs, img };
+      };
+      const est = async (u) => { const r = await q1(`select indep_status as s, indep_status_reason as m from driver_profiles where user_id = $1`, [u]); return [r.s, r.m].filter(Boolean).join(' '); };
+      const puede = async (u) => (await q1(`select driver_puede_recibir_indep($1) as v`, [u])).v;
+      const apartar = async (x, t) => { await retenida(x.img[t], await cuenta('Vecino')); for (let i = 0; i < 12 && !(await apartado('documento', x.docs[t])); i++) await RL.barrerRetenciones(); return (await casos((await apartado('documento', x.docs[t])).id))[0]; };
+      const lee = async (u) => ({ papeles: await PAP.misPapeles(u), perfil: (await GAN.miPerfilRep(u)).estado, fuentes: (await TURNO.miTurno(u)).fuentes.map((f) => [f.kind, f.puede, f.estado]) });
+      const avisosDe = (u) => AVISOS.filter((x) => x.u === u).map((x) => x.tpl);
+      const A = await activo('Noa'); ok((await est(A.u)) === 'active' && (await puede(A.u)), 'control: activo, recibe');
+      AVISOS.length = 0; const k = await apartar(A, 'license');
+      ok((await est(A.u)) === 'paused papeles:license' && !(await puede(A.u)), 'en el momento en que se aparta deja de recibir');
+      ok(avisosDe(A.u).length === 0, 'sin ningún aviso a la persona');
+      ok(avisosDe(admin.id).filter((t) => t === 'adm_caso_espera').length === 1 && !avisosDe(revisor.id).length, 'el Admin recibe el suyo; quien no es Admin, no');
+      // Lo que lee: lo mismo que cualquiera cuyo documento está en revisión, estando todo lo demás listo.
+      const N = await activo('Noa'); await q(`update driver_documents set status = 'replaced', replaced_at = now() where id = $1`, [N.docs.license]);
+      const nuevo = await doc.subir(N.u, await papel(++semilla, {}), 'license'); await q(`update driver_profiles set indep_status = 'review', indep_status_reason = null where user_id = $1`, [N.u]);
+      const plano = (x, ids) => ids.reduce((t, id, i) => t.replaceAll(`"id":"${id}"`, `"id":"${i}"`), JSON.stringify(x));
+      const la = await lee(A.u), ln = await lee(N.u);
+      const pa = plano(la, TIPOS_D.map((t) => A.docs[t])), pn = plano(ln, [nuevo.id, N.docs.insurance, N.docs.registration]);
+      if (pa !== pn) console.log('   ', pa, '\n   ', pn);
+      ok(la.papeles.estado === 'review' && la.perfil === 'review' && la.papeles.documentos.find((x) => x.tipo === 'license').estado === 'pending' && pa === pn, 'lee lo mismo que cualquiera con papeles en revisión');
+      const archivo_ = async (u, id) => { const L = (await EXP.datosDeCuenta(u)).filter((z) => ['driver_profiles', 'driver_documents'].includes(z.tabla)), V = await DD(async (c) => { await ACC.ponerAcceso(c, { sistema: 'exportar' }); return EXP.vistaPrevia(L, c, 20); });
+        return [V.length, V.flatMap((z) => z.filas).filter((z) => z.kind === undefined || String(z.id) === id).map((z) => [z.indep_status, z.status, z.reviewed_at ?? null])]; };
+      const [ea, en] = [await archivo_(A.u, A.docs.license), await archivo_(N.u, nuevo.id)]; if (JSON.stringify(ea) !== JSON.stringify(en)) console.log('   ', JSON.stringify([ea, en]));
+      ok(ea[0] === 2 && ea[1].some((z) => z[0] === 'review') && ea[1].some((z) => z[1] === 'pending') && JSON.stringify(ea) === JSON.stringify(en), 'y su archivo de datos dice lo mismo');
+      const BL = cargar('apps/web/app/repartidor/alta-bloques.ts'), pinta = (p) => JSON.stringify(BL.bloquesAlta({ E2: (es) => es, es: true, d: { estado: p.estado, papeles: p, pagos: { cuenta: { estado: 'enabled', pagos: true } } }, ir: () => {}, volver: () => {} }));
+      ok(/Estamos revisando tus papeles/.test(pinta(la.papeles)) && !/en pausa|reten|menor/i.test(pinta(la.papeles) + pa), 'y su pantalla dice «Estamos revisando tus papeles»');
+      ok((await ADM.rep360(revisor, A.u)).indep.motivo.texto.es === 'En pausa por sus papeles' && (await ADM.rep360(admin, A.u)).indep.motivo.texto.es === 'En pausa por sus papeles: licencia de conducir', 'el equipo lee lo de cualquier papel que falta');
+      ok(!(await PAP.enlaceDocumento(A.u, A.docs.license)), 'su archivo sigue sin abrirse');
+      await PAP.barrerPapeles(); await RL.barrerRetenciones(); ok((await est(A.u)) === 'paused papeles:license' && !avisosDe(A.u).length, 'el barrido no lo reactiva ni le avisa');
+      // Subir otro no lo saca de la revisión.
+      const otro = await doc.subir(A.u, await papel(++semilla, {}), 'license'); await doc.revisar(otro.id, true);
+      ok((await doc.fila(A.docs.license)).status === 'replaced' && (await est(A.u)) === 'paused papeles:license' && !(await puede(A.u)) && (await PAP.misPapeles(A.u)).estado === 'review' && (await PAP.misPapeles(A.u)).documentos.find((x) => x.tipo === 'license').estado === 'pending', 'con otro ya aprobado, sigue esperando al Admin');
+      AVISOS.length = 0; const lv = await decidir(k.id, 'levantar');
+      ok(lv.ok && (await est(A.u)) === 'active' && (await puede(A.u)) && avisosDe(A.u).join() === 'drv_indep_activo', 'el Admin lo levanta: vuelve a recibir solo, con el aviso de siempre');
+      const C = await activo('Noa'), kc = await apartar(C, 'insurance'), pasos = [];
+      ok((await decidir(kc.id, 'confirmar')).ok && (await est(C.u)) === 'paused papeles:insurance' && !(await puede(C.u)), 'el Admin lo confirma: en pausa, le falta ese documento');
+      const c2 = await doc.subir(C.u, await papel(++semilla, {}), 'insurance'); await doc.revisar(c2.id, true); ok((await est(C.u)) === 'active', 'y al aprobarle otro, vuelve');
+      // Uno que todavía no se aprobó no pone en pausa a quien ya recibe.
+      const o = await otraEscena(); await retenida(await achicada(o, 800, 80), await cuenta('Vecino')); const r5 = await doc.subir(C.u, o, 'registration');
+      ok(!!(await apartado('documento', r5.id)) && (await est(C.u)) === 'active', 'uno por aprobar que espera al Admin no detiene a quien ya recibe'); }
+
     console.log('P4 · Un papel normal se guarda como siempre');
     { const u = await conductor('Mara'), b = await papel(suf % 500 + 3, {}), r = await doc.subir(u, b), g = await hay((await doc.fila(r.id)).clave);
       const espera = await sharp(b).rotate().resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85, mozjpeg: true }).toBuffer();

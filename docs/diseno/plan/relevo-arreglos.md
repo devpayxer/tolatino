@@ -1,6 +1,6 @@
 # Relevo · Carril ARREGLOS (24 dic 2026)
 
-Rama `claude/carril-arreglos`. Todo está entregado a Integración; nada a medias. Migraciones usadas del rango 1120–1139: 1120 y 1123 a 1131.
+Rama `claude/carril-arreglos`. Todo está entregado a Integración; nada a medias. Migraciones usadas del rango 1120–1139: 1120 y 1123 a 1132.
 
 | Pieza | Qué queda hecho | Prueba |
 |---|---|---|

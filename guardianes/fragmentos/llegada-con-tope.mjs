@@ -14,7 +14,8 @@ export function llegadaConTope({ existsSync, falla, sinComent }) {
   const ca = entre(f, 'if (paso === "camino")', 'if (paso === "llegue")'), ll = entre(f, 'if (paso === "llegue")', 'if (paso === "recibido")'), na = entre(f, 'llegadaPuede(o, "nadie")', 'if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no(');
   for (const [k, x, escribe] of [["camino", ca, 'await pasa("road"'], ["llegue", ll, 'await pasa("in"'], ["nadie", na, "status_detail = 'noshow'"]])
     if (!orden(x, `llegadaPuede(o, "${k}")`, "if (espera) return { ok: false, msg: espera };", escribe)) mal(F, `«${k}» pasa por llegadaPuede antes de escribir nada`);
-  if (!["camino", "llegue", "nadie"].every((k) => n.includes(`llegadaPuede(o, "${k}")`)) || n.split('llegadaPuede(o, "nadie")').length < 3) mal(N, "el panel ofrece cada paso con la misma cuenta que lo acepta");
+  // 25 dic · En CADA sitio que lo ofrece, no en uno cualquiera: «No había nadie» se ofrece en dos («No pude entrar» y el menú de la cita) y quitarlo de uno no se veía.
+  if (!['puede: !llegadaPuede(o, "camino")', 'puede: !llegadaPuede(o, "llegue")', 'const falta = llegadaPuede(o, "nadie");', 'puede: !falta, no: falta,', 'nadie = dom && !quieta ? llegadaPuede(o, "nadie") : null'].every((k) => n.includes(k))) mal(N, "el panel ofrece cada paso con la misma cuenta que lo acepta");
   // (2)
   const lp = entre(s, "export function llegadaPuede(", "export const negocioCancela"), dos = entre(lp, 'if (paso !== "nadie") {', "if (o.aprobado)");
   if (!dos.includes("if (o.fin < o.lleg_tope) return null;") || (dos.match(/return null/g) ?? []).length !== 1) mal(S, "«Voy en camino» y «Llegué» tienen tope después de la franja");

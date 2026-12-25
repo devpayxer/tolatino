@@ -10,6 +10,8 @@ import { platosGuardadosDe } from "./platos-guardados";
 import { PUNTO_PUBLICO } from "./punto";
 import { noEstaGuardada } from "./tarjeta-viva";
 import "server-only";
+import { pagoDicho } from "./deposito-comun";
+import { guardia } from "./guardia-retencion";
 import { esNoEntrega, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cfgSql } from "./config";
 import { EN, LIMITE_SQL, PEDIDO_MIN, plazoPedidoAhora, type PlazoPedido } from "./plazo-negocio";
@@ -35,7 +37,7 @@ import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
-import { llegoSql } from "./reparto-comun";
+import { llegoSql, cargosAppSql, totalPagaSql } from "./reparto-comun";
 
 /* El menú que ve el cliente (pestaña Menú de la ficha, Resumen · menú y checkout) y las reglas del pedido de Comida
    con pago en el local (Fase 2 · bloque 2b). El servidor decide todo: qué se ve, qué se puede pedir, a qué precio,
@@ -483,9 +485,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
   if (edad && !edad.ok) return no(edad.msg.es, edad.msg.en, { edad: true });
   if (edad?.resultado === "menor") return no(edad.msg?.es ?? "", edad.msg?.en ?? "", { alcohol: { motivo: "edad", items: edad.alcohol } });
   // 26 nov · La retención recién creada y de quién es: si el pedido no se guarda, se suelta por cobros › soltarSuelta (alerta si Stripe no la suelta).
-  let retenido: Retenida | null = null;
-
-  const c = await db().connect();
+  const c = await db().connect(), dinero = guardia(c); // 25 dic · lo retenido que no llega a pedido se suelta por una sola regla (lib/guardia-retencion.ts)
   try {
     await c.query("begin");
     await ponerAcceso(c, { usuario: userId });
@@ -680,15 +680,16 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       // 9al-3/9al-5 · Con alcohol, el cobro sale a nombre del negocio (retenerPedido lee su cuenta; la base lo exige: 0441).
       ret = await retenerPedido({ negocio: b.id, cuenta: T.cuenta, clave: p.clave, total, subtotal: sub - desc, pm, userId, numero: num, alcohol: conAlcohol, regla: RC.regla, cargos: K.servicio + K.pequeno }, c);
       if (!ret.ok) { await c.query("rollback"); if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm); return no(ret.mensaje.es, ret.mensaje.en, noEstaGuardada(ret.codigo) ? {} : { tarjeta: true }); }
-      retenido = { pi: ret.pi, que: { es: `Pedido #${num} (se retuvo y no se guardó)`, en: `Order #${num} (held and not saved)` }, monto: total, persona: userId, negocio: b.id };
+      const retenido: Retenida = { pi: ret.pi, que: { es: "Un pedido de comida que no se guardó", en: "A food order that was not saved" }, monto: total, persona: userId, negocio: b.id, ciudad: b.city, llave: ret.llave };
       if (ret.estado === "accion") {
         // 9k · 3-D Secure: el pedido no se guarda todavía; la hoja completa la verificación y la pantalla lo vuelve a enviar con la misma clave (la
         // retención verificada se reusa: nada se cobra dos veces). Sin verificación a su nombre, como antes: se suelta y se pide otra tarjeta.
         await c.query("rollback");
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) { retenido = null; return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...v }); }
+        if (v) { return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...v }); }
         await soltarSuelta(ret.pi, retenido); return no("Tu banco pide una verificación extra. Prueba con otra tarjeta o paga en el local.", "Your bank asks for an extra verification. Try another card or pay at the store.", { tarjeta: true });
       }
+      await dinero.tomar(retenido);
     }
     const drop: DropPref | null = modo === "delivery" && p.entrega && typeof p.entrega === "object" ? {
       drop: p.entrega.drop === "puerta" ? "puerta" : "mano", at: Array.isArray(p.entrega.at) ? p.entrega.at.filter((x) => ["timbre", "noTimbre", "llamar", "texto"].includes(x)).slice(0, 4) : [],
@@ -727,7 +728,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         topeResponder(b, est, { programado: E ? null : programado, modo, extra })],
     );
     const opId = op.rows[0]!.id;
-    if (pa.peticion) { const g = await guardarPeticion(c, { opId, userId, negocio: b.id, peticion: pa.peticion }); if (!g.ok) { await c.query("rollback"); if (retenido) await soltarSuelta(retenido.pi, retenido); return g; } }
+    if (pa.peticion) { const g = await guardarPeticion(c, { opId, userId, negocio: b.id, peticion: pa.peticion }); if (!g.ok) { await dinero.deshacer(); return g; } }
     // 9n-21 · El uso del cupón (una vez por persona: el índice único lo cierra aunque lleguen dos a la vez; vuelve solo si el pedido no sigue).
     if (cup) await c.query(`insert into follower_coupon_uses (post_id, business_id, city_id, user_id, operation_id, code, off_cents) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`,
       [cup.post, b.id, b.city, userId, opId, cup.code, desc]);
@@ -759,14 +760,12 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, 'sent', 'user', $2)`, [opId, userId]);
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [opId, JSON.stringify({ es: "Aceptado al instante", en: "Accepted instantly" })]);
     await cerrarLlave(c, userId, p.clave, "comida", p.negocio, { numero: num }); // Seguridad · S-65
-    await c.query("commit");
-    retenido = null;
+    await dinero.guardar();
     if (ret?.ok && auto) await cobrarOperacion(opId); // acepta pedidos al instante: se cobra al enviar
     if (pocos.length) await quedanPocos(b.id, b.name, pocos).catch(() => undefined);
     return { ok: true, numero: num };
   } catch (e) {
-    await c.query("rollback").catch(() => undefined);
-    if (retenido) await soltarSuelta(retenido.pi, retenido); // se retuvo y el pedido no se guardó: se suelta completo (y alerta si Stripe no la suelta)
+    await dinero.fallo();
     // P-2 · Lo que la base vuelve a exigir al guardar un encargo (el cupo, la foto): un «no» con su texto.
     const X = errorEncargo(e);
     if (X) return no(X.es, X.en, { encargo: { fecha: (e as { hint?: string }).hint === "encargo_lleno" } });
@@ -836,8 +835,8 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
             to_char(o.sent_at at time zone c.timezone, 'HH24:MI') as enviado, to_char(${LISTO_AHORA_SQL} at time zone c.timezone, 'HH24:MI') as listo,
             o.extra_min as extra, to_char((o.scheduled_at + make_interval(mins => o.extra_min)) at time zone c.timezone, 'HH24:MI') as programado, to_char(o.respond_by at time zone c.timezone, 'HH24:MI') as responde,
             case when o.status = 'pending' and o.respond_by > now() then json_build_object('hasta', ${LIMITE_SQL("o.respond_by", "c.timezone")}, 'abierto', coalesce(o.answer_from <= now(), true), 'abre', case when o.answer_from > now() then ${LIMITE_SQL("o.answer_from", "c.timezone")} end) end as plazo,
-            o.customer_note, o.subtotal_cents, o.tax_cents, o.total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
-            o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, o.service_fee_cents, o.small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
+            o.customer_note, o.subtotal_cents, o.tax_cents, ${totalPagaSql("o")} as total_cents, o.details->'pickupNote' as pickup_note, o.cancelled_by,
+            o.mode, o.delivery_cents, o.tip_cents, o.discount_cents, ${cargosAppSql("o")} - least(o.small_order_fee_cents, ${cargosAppSql("o")}) as service_fee_cents, least(o.small_order_fee_cents, ${cargosAppSql("o")}) as small_order_fee_cents, (select p.coupon_code from business_posts p where p.id = o.coupon_post_id) as cupon, o.details as det,
             (select split_part(display_name, ' ', 1) from delivery_drivers where id = o.driver_id) as repartidor,
             ${llegoSql("o", "(select d.user_id from delivery_drivers d where d.id = o.driver_id)")} as llego, o.cancel_reason as cxr,
             (select jsonb_build_object('f', e.fecha::text, 'p', to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI'), 'r', to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI'),
@@ -859,8 +858,8 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       where e.operation_id = $1 order by e.at, e.id`, [o.id]);
   const tiempos: Record<string, string> = {};
   for (const e of ev.rows) tiempos[e.kind] = hora(hm2m(e.at));
-  const pg = (await qAcceso<{ st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>({ usuario: userId }, 
-    `select status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full'`, [o.id])).rows[0];
+  const pg = (await qAcceso<{ fallo: string | null; st: string; amount: number; refunded: number; brand: string | null; l4: string | null }>({ usuario: userId }, 
+    `select failure_code as fallo, status as st, amount_cents as amount, refunded_cents as refunded, card_brand as brand, card_last4 as l4 from payments where operation_id = $1 and kind = 'full' and not (status = 'released' and exists (select 1 from operations z where z.id = $1 and z.pay_mode <> 'app'))`, [o.id])).rows[0];
   const MARCA: Record<string, string> = { visa: "Visa", mc: "Mastercard", mastercard: "Mastercard", amex: "Amex", disc: "Discover", discover: "Discover" };
   // 9n · El código del cliente (se lo dice al repartidor al recibir), la foto de la entrega y lo que le escribió su repartidor. Solo de SU pedido
   // (pedidoDe ya filtró por user_id). El código solo mientras el pedido está en curso.
@@ -875,7 +874,7 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
       personal: await (await import("./encargos")).leerPersonalizado(o.id, { usuario: userId }) } : null,
     repartidor: o.repartidor ? { nombre: o.repartidor, llego: o.llego } : null,
     rep9n: o.mode === "delivery" ? { codigo: k9?.codigo ?? null, foto: k9?.foto ?? null, mensajes: msgs.map((m) => ({ t: es ? m.t.es : m.t.en, at: m.at, de: m.de })) } : null,
-    pago: pg ? { estado: pg.st, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
+    pago: pg ? { estado: pagoDicho(o.status, pg.st, pg.fallo)!, monto: money(pg.amount), devuelto: pg.refunded ? money(pg.refunded) : null, tarjeta: pg.brand && pg.l4 ? `${MARCA[pg.brand] ?? pg.brand} ·· ${pg.l4}` : null } : null,
     numero: o.number, negocio: { id: o.business_id, nombre: o.name, direccion: o.address, alConfirmar: o.alConfirmar, telefono: o.phone, lat: o.lat, lng: o.lng },
     status: o.status, stage: o.stage, sinRespuesta: o.vencido, enviado: horaO(o.enviado), listo: horaO(o.listo), programado: horaO(o.programado),
     respondeHasta: horaO(o.responde), plazo: o.plazo,

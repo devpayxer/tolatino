@@ -12,18 +12,18 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   for (const f of [CP, AY, TX, CO, AC, ES]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las citas de Doctores");
   // (1)
   const cp = sinComent(CP);
-  if (!/\(soloLectura\(\) && x\.salud \? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: x\.st === "seg" \? "pend" : x\.st === "nos" \? "done" : x\.st \} : x\)/.test(cp)) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
+  if (!/\(soloLectura\(\) && \(x\.salud \|\| reservada\)\s+\? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: PASO_TAPADO\[x\.st\] \?\? x\.st, tapada: true,/.test(cp) || !cp.includes('= { seg: "pend",') || !cp.includes('nos: "done" }')) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
   if (!/\.map\(paraEquipo\)/.test(cuerpoFn(cp, "citasVivas"))) falla(G, CP, 0, "citasVivas pasa por paraEquipo");
   if (!/paraEquipo/.test(cuerpoFn(cp, "citasLista"))) falla(G, CP, 0, "citasLista pasa por paraEquipo");
   if (!/Object\.assign\(r, paraEquipo\(r\)\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "citaPanel pasa por paraEquipo");
-  if (!/if \(soloLectura\(\) && r\.salud\) Object\.assign\(r, \{ det: \{ rubro: "salud" \}, nota: null, total: 0, fotos: \[\], falto: null \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
+  if (!/if \(r\.tapada\) Object\.assign\(r, \{ det: r\.salud \? \{ rubro: "salud" \} : \{\}, nota: null, total: 0, fotos: \[\],[^}]* falto: null \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
   if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(cp)) falla(G, CP, 0, "la ficha de salud (motivo, nota, intérprete) no se arma en la vista del equipo");
-  if (!/\(\(soloLectura\(\) \|\| \(!r\.viva && e\.kind === "accepted"\)\) && r\.salud \? null : e\.note\)/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
-  if (!/r\.salud && e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
+  if (!/\(r\.tapada \? null : \(\(soloLectura\(\) \|\| \(!r\.viva && e\.kind === "accepted"\)\) && r\.salud \? null : e\.note\)\)/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
+  if (!/!\(r\.tapada && e\.kind === "declined" && r\.st !== "no"\)/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
   // (2)
   const ay = sinComent(AY);
-  if (!/if \(!r \|\| \(r\.cat === "NEG-SALUD" && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
-  if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
+  if (!/if \(!r \|\| \(\(r\.cat === "NEG-SALUD" \|\| r\.reservada\) && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
+  if (!/\(x\.rub === "salud" \|\| reservada\) && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
   // (3)
   const tx = sinComent(TX);
   if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");

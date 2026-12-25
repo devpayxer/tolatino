@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { A_DOMICILIO, DESHACE_SQL, SIFUI_HASTA } from "./ayuda-etapa";
@@ -76,7 +77,7 @@ export async function barrerSiFui(): Promise<number> {
          from operations o join businesses b on b.id = o.business_id join cities ci on ci.id = o.city_id join users u on u.id = o.user_id where o.id = $1::bigint`, [x.op])).rows[0]!;
     const { avisar, avisarNegocio } = await import("./avisos"), con = P.length > 0, t = dineroCliente(P), dia = { es: o.dia, en: o.dia_en };
     await avisar(o.uid, o.sal ? "sal_sifui_ok" : x.dom ? "cita_siestuve_ok" : "cita_sifui_ok", { negocio: o.negocio, dia, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
-    await avisarNegocio(x.biz, o.sal ? "biz_sal_sifui_ok" : x.dom ? "biz_cita_siestuve_ok" : "biz_cita_sifui_ok", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: x.num, dia, dinero: con ? dineroNegocio(P) : "" }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
+    await avisarNegocio(x.biz, o.sal ? "biz_sal_sifui_ok" : x.dom ? "biz_cita_siestuve_ok" : "biz_cita_sifui_ok", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: x.num, dia, dinero: soloCobros(con ? dineroNegocio(P) : "") }, { href: `/panel/${x.biz}/hoy?det=cita:${x.num}`, ref: ["appointment", x.num], unaVez: `sifui:${x.id}` });
     await dicho(llave);
   });
   B.fin();

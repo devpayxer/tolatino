@@ -1,5 +1,6 @@
 import { SILENCIO } from "./silencio";
 import "server-only";
+import { sinMontos, type VarsNegocio } from "./aviso-dinero";
 import { neutroDe } from "./aviso-neutro";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
@@ -18,7 +19,9 @@ import { enviarSms, hayEnvioSms } from "./sms";
    al negocio). El SMS sigue el sms_mode de la plantilla: «siempre» (solo el grupo crit, como hoy), «sin_push» (solo si la persona no tiene
    ningún teléfono con avisos para esa plantilla, o el push no llegó: queda «respaldo» y lo suelta smsRespaldo) o «nunca». Guardián smsSoloRespaldo. */
 /* AO · Un valor puede venir en los dos idiomas ({ es, en }): sale el de quien lo recibe (la marca «Anfitriona» · «Host» junto al nombre de una voz). */
-type Vars = Record<string, string | number | { es: string; en: string }>;
+/* 25 dic (permisos) · Un valor con `sin` lleva un monto o lo que dijo el banco: a quien es del equipo y no lleva Cobros le llega `sin` en su lugar (avisarNegocio). Guardián cobroComoFue. */
+type Vars = Record<string, string | number | { es: string; en: string; sin?: { es: string; en: string } }>;
+const sinCobros = (v: Vars): Vars => Object.fromEntries(Object.entries(sinMontos(v)).map(([k, x]) => [k, typeof x === "object" && x.sin ? x.sin : x]));
 /* 23 dic (ADM-2) · «{motivo}. Puedes apelar.» con un motivo que ya termina en punto (o ? ! …) salía «..»: el punto de la plantilla solo va si el valor no cierra ya la frase. */
 const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: string, punto: string) => {
   const x = v[k], s = x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x);
@@ -271,10 +274,10 @@ export async function plantillaFalta(tpl: string): Promise<boolean> {
    quedó): va a cada persona con avisar(…, { unaVez }), que anota la marca <unaVez>:<persona> con la fila; el reintento solo le llega a los que faltan.
    Guardián liberarMira. */
 /* 24 dic (KC) · tambien: otra persona del equipo a la que le toca (la silla rentada, cuyo depósito es suyo). Le llega aunque el grupo esté apagado o no lleve esa parte, y una sola vez si ya le tocaba. */
-export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string; actor?: string | null; asignada?: string | null; tambien?: string } = {}): Promise<boolean> {
+export async function avisarNegocio(negocio: string, tpl: string, v: VarsNegocio, o: { href?: string; ref?: [string, string]; unaVez?: string; actor?: string | null; asignada?: string | null; tambien?: string } = {}): Promise<boolean> {
   const { asignada, tambien, ...resto } = o;
-  const q = await db().query<{ id: string; member: string; sms: boolean; fuera: boolean }>(
-    `select user_id::text as id, member_id::text as member, duena or asignada as sms, fuera from avisos_equipo($1, $2, $3, $4, $5::uuid)`,
+  const q = await db().query<{ id: string; member: string; sms: boolean; fuera: boolean; cobros: boolean }>(
+    `select a.user_id::text as id, a.member_id::text as member, a.duena or a.asignada as sms, a.fuera, a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros from avisos_equipo($1, $2, $3, $4, $5::uuid) a`,
     [negocio, tpl, o.ref?.[0] ?? null, o.ref?.[1] ?? null, asignada ?? null]).catch(() => null);
   if (!q) return false;
   // 24 dic · Las urgencias suenan de noche: el mensaje de texto, solo a quien lo aceptó al encender 24/7 (trade_settings.h24_noche_at). La notificación sale igual. Ante la duda, sin mensaje.
@@ -283,12 +286,12 @@ export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { 
     .then((r) => r.rows[0]?.si === true, () => true) : false;
   let todos = true;
   const mas = { ...resto, ...(sinSms ? { sinSms } : {}), negocio, deNegocio: negocio };
-  for (const u of q.rows) if ((await avisar(u.id, tpl, v, { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
-  if (tambien && !q.rows.some((u) => u.id === tambien) && (await avisar(tambien, tpl, v, mas)) === false) todos = false;
+  for (const u of q.rows) if ((await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
+  if (tambien && !q.rows.some((u) => u.id === tambien) && (await avisar(tambien, tpl, sinCobros(v), mas)) === false) todos = false;
   return todos;
 }
 /* E-3 · Lo de una conversación (mensaje nuevo, lo que El Compa pasó): si alguien la lleva, a la dueña y a esa persona; si no, a todo el que lleva Mensajes. */
-export async function avisarHilo(negocio: string, tpl: string, v: Vars, hilo: string): Promise<boolean> {
+export async function avisarHilo(negocio: string, tpl: string, v: VarsNegocio, hilo: string): Promise<boolean> {
   const a = (await qAcceso<{ u: string | null }>({ sistema: "avisos" }, `select assigned_user_id::text as u from chat_threads where id = $1::bigint and business_id = $2`, [hilo, negocio]).catch(() => null))?.rows[0]?.u;
   return avisarNegocio(negocio, tpl, v, { href: `/panel/${negocio}/mensajes?det=msg:${hilo}`, ref: ["chat", hilo], asignada: a });
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import type { VarsNegocio } from "./aviso-dinero";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita, venceTxt } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
@@ -369,7 +370,7 @@ async function avisarCliente(o: Op, tpl: string, extra: Record<string, string | 
 }
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
-async function avisarNeg(o: Op, tpl: string, extra: Record<string, string | Bi> = {}) {
+async function avisarNeg(o: Op, tpl: string, extra: VarsNegocio = {}) {
   const { avisarNegocio } = await import("./avisos");
     await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
     que: QUE[queDe(o)].n, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });
@@ -753,11 +754,11 @@ export async function marcarVisita(negocio: string, numero: string, que: "paso" 
 /* ── Se rentó o se vendió (o se ocultó): las visitas vivas se cancelan SIN CULPA en la misma transacción del cambio de estado; el aviso
    sale después (avisarRetiradas, también desde el barrido por si algo falló). La reseña no se abre. ── */
 export async function retirarAnuncio(c: PoolClient, negocio: string, itemId: string, por: "rented" | "sold" | "hidden" | "equipo"): Promise<number> {
-  // S-40 · Si lo saca el equipo, la que ya llegó a su hora y la que tiene una ayuda abierta se quedan como están: son lo que se revisa.
+  // S-40 · Si lo saca el equipo, la que ya llegó a su hora se queda como está. Las demás se cancelan todas a la vez: un caso de ayuda no cambia lo que ve el negocio, y sigue abierto por dentro.
   const L = (await c.query<{ id: string }>(
     `select o.id::text from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and o.status = any($3::text[])
-        and (not $4::boolean or ((o.status <> 'confirmed' or o.scheduled_at > now()) and not exists (select 1 from help_requests h where h.operation_id = o.id)))
+        and (not $4::boolean or o.status <> 'confirmed' or o.scheduled_at > now())
       order by o.id for update of o`, [negocio, itemId, VIVAS, por === "equipo"])).rows;
   return retirarVarias(c, L.map((x) => x.id), por);
 }
@@ -789,8 +790,8 @@ async function avisarNegAnuncio(L: Op[], tpl: string) {
   for (const { una, n } of G.values()) await avisarNegocio(una.biz, tpl, { item: itemL(una), n: String(n) }, { href: `/panel/${una.biz}/hoy`, ref: ["visit", una.num] });
 }
 export async function avisarRetiradas(negocio?: string): Promise<number> {
-  const L = (await db().query<{ num: string; id: string; por: string }>(
-    `select o.number as num, o.id::text, o.cancelled_by as por from operations o where o.kind = 'visit' and o.status = 'cancelled' and o.cancel_reason = 'retirado' and o.cancelled_at > now() - interval '2 days'${negocio ? " and o.business_id = $1" : ""}
+  const L = (await db().query<{ num: string; id: string; por: string; caso: boolean }>(
+    `select o.number as num, o.id::text, o.cancelled_by as por, exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as caso from operations o where o.kind = 'visit' and o.status = 'cancelled' and o.cancel_reason = 'retirado' and o.cancelled_at > now() - interval '2 days'${negocio ? " and o.business_id = $1" : ""}
         and not exists (select 1 from operation_events e where e.operation_id = o.id and e.kind = 'vis_gone_sent') limit 200`, negocio ? [negocio] : [])).rows;
   let n = 0;
   const equipo: Op[] = [], fallo: unknown[] = [];
@@ -802,7 +803,7 @@ export async function avisarRetiradas(negocio?: string): Promise<number> {
     });
     if (!ok) continue;
     const o = await leer(db(), "o.number = $1", [x.num]);
-    if (o) { n++; if (x.por === "system") equipo.push(o); await avisarCliente(o, "vis_vendido").catch((e) => fallo.push(e)); }
+    if (o) { n++; if (x.por === "system") equipo.push(o); await avisarCliente(o, x.caso ? "vis_vendido_caso" : "vis_vendido").catch((e) => fallo.push(e)); }
   }
   await avisarNegAnuncio(equipo, "biz_vis_retiradas"); // aunque falle el aviso de una persona, el del negocio sale
   if (fallo.length) throw fallo[0];
@@ -813,7 +814,7 @@ const ULT_PAUSA = `(select e.kind from operation_events e where e.operation_id =
 export async function pausarVisitas(c: PoolClient, negocio: string, itemId: string): Promise<number> {
   // La que ya no tiene tiempo (2 horas o menos) no espera: se cancela de una vez, con un solo aviso.
   const ya = (await c.query<{ id: string }>(`select o.id::text from operations o where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and ${EN_PAUSA}
-      and o.status = 'confirmed' and o.scheduled_at < now() + interval '2 hours' and not exists (select 1 from help_requests h where h.operation_id = o.id) order by o.id for update of o`, [negocio, itemId])).rows;
+      and o.status = 'confirmed' and o.scheduled_at < now() + interval '2 hours' order by o.id for update of o`, [negocio, itemId])).rows;
   await retirarVarias(c, ya.map((x) => x.id), "equipo");
   return (await c.query(`insert into operation_events (operation_id, kind, actor) select o.id, 'vis_pausa', 'system' from operations o
       where o.kind = 'visit' and o.business_id = $1 and o.details->>'item_id' = $2 and ${EN_PAUSA} and coalesce(${ULT_PAUSA}, '') <> 'vis_pausa'`, [negocio, itemId])).rowCount ?? 0;
@@ -898,7 +899,6 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
   let n = 0;
   // 0. S-40 · En espera por una pausa del equipo y ya no hay tiempo (venció su plazo o faltan 2 horas): se cancela sin culpa, con el aviso del paso 4.
   const E = (await db().query<{ num: string }>(`select o.number as num from operations o where o.kind = 'visit' and ${EN_PAUSA} and (o.respond_by < now() or (o.status = 'confirmed' and o.scheduled_at < now() + interval '2 hours'))
-      and not exists (select 1 from help_requests h where h.operation_id = o.id)
       and ($1::text is null or o.business_id = $1) and ($2::uuid is null or o.user_id = $2) and ($3::text is null or o.number = $3) limit 200`, [f.negocio ?? null, f.userId ?? null, f.numero ?? null])).rows;
   for (const p of E) {
     const o0 = await leer(db(), "o.number = $1", [p.num]);
@@ -1000,7 +1000,7 @@ export type VisVista = {
   pasos: { k: string; t: Bi; hecho: boolean }[];
   cambio: { no: Bi | null } | null; // AUT-53 · «Cambiar la hora»: si no se puede, por qué; null: no toca (ya llegó la hora, en espera o cerrada)
   // 4if · Ayuda: se pide cuando pasó (o, confirmada, ya llegó la hora) y hasta 7 días después; una por visita.
-  ayuda: { puede: boolean; hay: boolean; h: number }; // h: las horas que tendría el negocio para responder si se pide ahora (plazo_ayuda)
+  ayuda: { puede: boolean; hay: boolean; abierta: boolean; h: number }; // h: las horas que tendría el negocio para responder si se pide ahora (plazo_ayuda)
 };
 function copiaDe(det: Record<string, any>): VisVista["copia"] {
   return { rent: det.rent_cents ?? null, dep: det.deposit_cents ?? 0, appFee: det.app_fee_cents ?? 0, fees: det.fees ?? [], moveIn: det.move_in_cents ?? null, price: det.price_cents ?? null,
@@ -1008,12 +1008,12 @@ function copiaDe(det: Record<string, any>): VisVista["copia"] {
     miles: det.miles ?? null, year: det.year ?? null, svcCents: det.svc_cents ?? null, papers: det.papers ?? null, ssnReq: det.ssn_req ?? null };
 }
 async function vista(o: Op, cliente: boolean): Promise<VisVista> {
-  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number; falta: boolean; sinLocal: boolean }>(
+  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; abierta: boolean; puedeAy: boolean; ayH: number; falta: boolean; sinLocal: boolean }>(
     `select o.scheduled_at > now() as falta, (b.works_from_home or b.address is null) as "sinLocal", ${FOTO_NEG("b")} as foto, b.phone,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota,
             (select ${LIMITE_SQL("p.respond_by", "$2")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and o.status = 'confirmed' order by p.id desc limit 1) as "altHasta",
             exists (select 1 from reviews r where r.operation_id = o.id) as resena,
-            exists (select 1 from help_requests h where h.operation_id = o.id) as ay, ${AYUDA_HORAS_AHORA("o.business_id")} as "ayH",
+            exists (select 1 from help_requests h where h.operation_id = o.id) as ay, exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as abierta, ${AYUDA_HORAS_AHORA("o.business_id")} as "ayH",
             (o.status = 'done' or (o.status = 'confirmed' and o.scheduled_at <= now() + interval '15 minutes')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as "puedeAy"
        from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [o.id, o.tz])).rows[0]!;
   const conf = o.status === "confirmed" || (o.status === "done" && o.detail !== "noshow");
@@ -1025,7 +1025,7 @@ async function vista(o: Op, cliente: boolean): Promise<VisVista> {
     alt: ["change_proposed", "confirmed"].includes(o.status) && o.det.alt ? (o.det.alt as { dia: string; min: number }) : null, altHasta: x.altHasta, copia: copiaDe(o.det), zona: `${o.det.ciudad ?? ""}${o.det.zip ? ` · ${o.det.zip}` : ""}`,
     direccion, sinLocal: x.sinLocal, enCasa: !!o.det.at_home, licencia: !!o.det.has_license, trade: (o.det.trade_in as TradeIn) ?? null, nota: x.nota,
     negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone }, cancelo: x.cxr, motivoNeg: x.mn, rechazo: (o.det.rechazo as MotivoInm | undefined) ?? null, enviada: o.sent, vence: x.vence, resena: x.resena, enPausa: o.pausa,
-    cambio, ayuda: { puede: cliente && x.puedeAy && !x.ay, hay: cliente && x.ay, h: x.ayH },
+    cambio, ayuda: { puede: cliente && x.puedeAy && !x.ay, hay: cliente && x.ay, abierta: cliente && x.abierta, h: x.ayH },
     pasos: [{ k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true }, { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },
       { k: "paso", t: QUE[queDe(o)].paso, hecho: o.status === "done" && o.detail !== "noshow" }],
   };

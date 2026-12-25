@@ -18,7 +18,7 @@ export async function mercAprobar(numero: string, visto: { total: number; deposi
   const u = await yo(); if (!u) return SIN;
   const r = await aprobarPeso(u.id, String(numero ?? ""), visto);
   if (!r.ok) return r;
-  return { ok: true, mensaje: r.cobrado ? { es: `${r.bajo ? "El total bajó. " : ""}Cobrado ${money(r.cobrado)}${r.liberado ? ` · se liberan ${money(r.liberado)}` : ""}`, en: `${r.bajo ? "The total went down. " : ""}${money(r.cobrado)} charged${r.liberado ? ` · ${money(r.liberado)} released` : ""}` } : undefined };
+  return { ok: true, mensaje: r.cobrado ? { es: `${r.bajo ? "El total bajó. " : ""}Cobrado ${money(r.cobrado)}${r.liberado ? ` · se liberan ${money(r.liberado)}` : ""}`, en: `${r.bajo ? "The total went down. " : ""}${money(r.cobrado)} charged${r.liberado ? ` · ${money(r.liberado)} released` : ""}` } : r.dice };
 }
 /* 9n-4 · «No, que corten»: no quiere pagar más de lo retenido. */
 export async function mercNoMas(numero: string): Promise<R> {

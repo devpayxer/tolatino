@@ -57,7 +57,7 @@ const casos = [
   [G, L + 'reservas.ts', '}).catch(sinParte("negocio"));', '});'],
   [G, L + 'citas-flujo.ts', '}).catch(sinParte("cliente"));', '});'],
   [G, L + 'planes.ts', 'crearVisita(c, numero, fecha, entorno); } catch (e) { if (!parteFuera(e)) throw e;', 'crearVisita(c, numero, fecha, entorno); } catch (e) { throw e;'],
-  [G, L + 'envios.ts', '    if (retenido) await soltarSuelta(retenido.pi, retenido);\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    if (retenido) await soltarSuelta(retenido.pi, retenido);'],
+  [G, L + 'envios.ts', '    await gd.fallo();\n    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };', '    const fuera = textoParteFuera(err, "cliente"); if (fuera) return { ok: false, msg: fuera };\n    await gd.fallo();'],
   [G, PV, "::boolean and b.status not in ('draft', 'merged')))`;", '::boolean))`;'],
   [G, L + 'citas.ts', '${ESTADO_NEGOCIO("$3")} and b.category_id', "b.status <> 'merged' and b.category_id"],
   // El plan del Hogar: cobra sin preguntar, no vuelve, vuelve antes, la tarjeta lo despierta, quita lo pagado. La renta y el precio de una solicitud.
@@ -106,6 +106,7 @@ const casos = [
   [G, PC, ' and (negocio_se_fue(o.business_id) or not persona_recibe(o.user_id)) as ok', ' as ok'],
   [G, PC, 'const llave = (op: string) => `cierre-op-${op}`;', 'const llave = (op: string) => `cierre-op-${op}-${Date.now()}`;'],
   [G, PC, 'await seDebe(c, { opId: id, idem: llave(id),', 'await seDebe(db(), { opId: id, idem: llave(id),'],
+  [G, PC, 'await avisarSuDinero(k, L)))', 'true))'],
   [G, PC, 'x.ido || await A.avisarNegocio', 'await A.avisarNegocio'],
   [G, PC, '  if (uno !== false && otro !== false) await dicho(llave(id));', '  await dicho(llave(id));'],
   [G, 'apps/web/app/admin/acciones-negocios.ts', 'cerrarLoNoAceptado({ negocio: id })', 'barrerCierres()'],

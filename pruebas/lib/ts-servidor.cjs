@@ -68,6 +68,8 @@ function cargar(rel, stubs = {}) {
     // ('es'), así que todo texto E2 sale en español. Para el inglés, pasa tu propio doble en stubs (van antes que esto), con la llave tal como la escribe
     // el import: { './idioma': { idioma: async () => 'en' } } (o '@/lib/idioma'). Con cargarApp la llave es la ruta resuelta y este doble no aplica (carga
     // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
+    // 24 dic (S-114) · Lo que frena un pago a un repartidor: el real, con los dobles de quien lo carga.
+    if (m === './repartidor-freno') return cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), ...stubs });
     if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
     if (/(^|\/)idioma$/.test(m)) return { idioma: async () => 'es' };
@@ -145,6 +147,9 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // 25 dic (dinero) · Guardar con la retención en la mano (lib/guardia-retencion.ts) y decir lo que pasó con el cobro (lib/cobro-dicho.ts): las reales, con la base, los cobros y los avisos que
+    // la prueba pasó en stubs. Lo que les falte falla en voz alta: un doble diría que se soltó o que se cobró sin que pasara.
+    { const x = /(?:^|\/)(guardia-retencion|cobro-dicho)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, { './dinero-alertas': { alertar: async () => undefined, alertarOReabrir: async () => undefined, cerrarAlertaSola: async () => false }, ...stubs, './db': stubs['./db'] ?? { db: () => { throw new Error(`${x[1]} usó la base: pásala en stubs`); } }, './cobros': stubs['./cobros'] ?? {} }); }
     // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
     if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
@@ -186,6 +191,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
     // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales. Y el freno de los reintentos de cobro (S-130, lib/cobro-freno.ts).
     { const x = /(?:^|\/)(dinero-silla|operacion-delicada|cobro-freno)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
+    // 25 dic (S-149) · Lo que un aviso del negocio dice del dinero (lib/aviso-dinero.ts): solo cuentas de texto, sin importaciones; la real.
+    if (/(^|\/)aviso-dinero$/.test(m)) return cargar('apps/web/lib/aviso-dinero.ts');
     // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
     // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
     if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;

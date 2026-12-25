@@ -5,6 +5,7 @@
    Otra salida (las que tienen cupo) · No hay cupo; confirmado: Abordó / No llegó.
    4y-2: la caja (destinatario descifrado solo aquí; Recogida hecha → Salió del almacén con rastreo → Entregada) y la mudanza (sus
    fotos, recogida y destino; «Mandar el precio cerrado» con monto y qué incluye, vale 48 h; confirmada: Salió · Llegó). */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
@@ -90,7 +91,7 @@ export function viajeDetalle(c: Ctx): Sec {
   if (!x) return { blocks: [{ type: "head", t: E2("Viaje no encontrado", "Trip not found"), onBack: c.closeDet }, { type: "empty", icon: "truck", t: E2("Ese viaje no existe", "That trip does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   const stL = ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRA SALIDA", "YOU PROPOSED ANOTHER DEPARTURE"), confirmed: x.detalle === "camino" ? E2("EN CAMINO", "ON THE WAY") : E2("CONFIRMADO", "CONFIRMED"),
     declined: E2("NO HABÍA CUPO", "NO ROOM"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADO", "CANCELLED"), done: E2("LLEGÓ", "ARRIVED") } as Record<string, string>)[x.st] ?? x.st.toUpperCase();
-  const h = restan(x.resp), payL = x.pay === "held" ? E2("retenido", "held") : x.pay === "captured" ? E2("cobrado", "charged") : x.pay === "released" ? E2("liberado", "released") : x.pay === "refunded" ? E2("devuelto", "refunded") : x.pay === "partially_refunded" ? E2("la mitad", "half") : "—";
+  const h = restan(x.resp), payL = rotuloPago(x.st, x.dicho, E2) ?? "—";
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${x.k === "priv" ? E2("VEHÍCULO COMPLETO", "WHOLE VEHICLE") : x.k === "caja" ? E2("ENVÍO DE CAJA", "BOX SHIPMENT") : x.k === "cotiza" ? E2("MUDANZA", "MOVE") : E2("ASIENTO", "SEAT")} · ${stL}`, t: x.numero, s: `${x.who} · ${dia(x.ymd, es)} · ${horaL(x.m)}`, onBack: c.closeDet },
     x.st === "pending" && x.k === "cotiza" ? (x.precio ? null : { type: "note", tone: "info", icon: "clock", t: h ? E2(`Manda el precio cerrado en ${h} h. Si no, vence. No se cobra nada hasta que el cliente lo acepte.`, `Send the fixed price within ${h} h. Otherwise it expires. Nothing is charged until the client accepts it.`) : E2("Está por vencer.", "About to expire.") })

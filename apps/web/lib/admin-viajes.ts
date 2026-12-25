@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { auditar, type Staff } from "./admin";
 import { ponerAcceso } from "./acceso-db";
 import { cfgSql } from "./config";
@@ -47,7 +48,7 @@ export async function viajeEquipo(s: Staff, x: { numero: string; que: "cancelar"
   if (x.que === "cerrar") { await AVISOS_VIAJE.cliente(x.numero, "viaje_equipo_fin", { motivo: mot }); return r; }
   const d = await devolverEntero(o.id, x.numero, "equipo", s.id);
   await AVISOS_VIAJE.cliente(x.numero, "viaje_equipo_cx", { motivo: mot, dinero: dineroAlCancelar(d) });
-  await AVISOS_VIAJE.negocio(x.numero, "biz_viaje_equipo_cx", { motivo: mot, dinero: dineroAlNegocio(d) });
+  await AVISOS_VIAJE.negocio(x.numero, "biz_viaje_equipo_cx", { motivo: mot, dinero: soloCobros(dineroAlNegocio(d)) });
   return { ok: true, devolucion: contar(sinDevoluciones(), d) };
 }
 
