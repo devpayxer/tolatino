@@ -14,7 +14,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type Cuentas = Record<string, number>;
 type Estado = { partes: string[]; esperan: Cuentas; caido: boolean; fin: boolean; pide: boolean; audio: "ok" | "bloqueado" | "no" };
 const VACIO: Estado = { partes: [], esperan: {}, caido: false, fin: false, pide: false, audio: "bloqueado" };
-const CADA_SONIDO = 5000, RESPALDO = 15_000, MUDA = 45_000;
+const CADA_SONIDO = 5000, RESPALDO = 15_000, MUDA = 45_000, SIN_RESPUESTA = 12_000;
 const LLAVE = "tl-panel-sonido"; // por aparato
 const suma = (c: Cuentas) => Object.values(c).reduce((a, b) => a + b, 0);
 const aLaVista = () => document.visibilityState === "visible";
@@ -113,6 +113,8 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
     const a = ctl = new AbortController();
     visto = Date.now();
     let listo = false;
+    // Una red que ni contesta ni falla deja la conexión esperando para siempre: si a los 12 s no llegó «listo», es una caída (se dice y empieza el respaldo).
+    const tope = setTimeout(() => { if (a === ctl && !listo) caer(); }, SIN_RESPUESTA);
     try {
       const r = await fetch(`/api/panel/vivo?negocio=${encodeURIComponent(negocio)}`, { signal: a.signal, cache: "no-store", headers: { accept: "text/event-stream" } });
       if (a !== ctl) return;
@@ -137,7 +139,7 @@ function crear(negocio: string, router: Tienda["router"]): Tienda {
       }
       // Se acabó su tiempo (10 min): otra vez, sin decir nada. Si no llegó ni «listo», es una caída.
       if (listo) reintento = setTimeout(() => void conectar(), 500); else caer();
-    } catch { if (a === ctl && !a.signal.aborted) caer(); }
+    } catch { if (a === ctl && !a.signal.aborted) caer(); } finally { clearTimeout(tope); }
   }
   const vigila = setInterval(() => { if (!parado && ctl && aLaVista() && Date.now() - visto > MUDA) void conectar(); }, 10_000);
   const sonando = setInterval(() => { insistir(); tocar(); }, 1000);
