@@ -155,8 +155,11 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
         <Button size="md" variant="secondary" disabled={ocupado} onClick={() => void hacer(() => mercNoMas(v.numero), E2("Listo: le dijimos al mercado que corte menos.", "Done: we told the market to cut less."))}>{E2("No, que corten", "No, cut less")}</Button></div>
       {v.okMasVence && <div data-plazo-ok className="text-[12px] font-medium text-ink/60">{E2(`Contesta antes de las ${horaDe(v.okMasVence)}. Si no, no se cobra más de lo retenido: el mercado corta menos o lo quita.`, `Answer before ${horaDe(v.okMasVence)}. Otherwise nothing over the hold is charged: the market cuts less or removes it.`)}</div>}
     </div>);
+  // La tarjeta se cayó con el OK pedido: no se pregunta nada hasta que haya otra (el servidor tampoco lo deja).
+  const espera = v.okEspera && sinCobro ? v.okEspera : null, pideOtra = espera && (
+    <div role="status" data-ok-espera className="rounded-[14px] bg-paper px-3.5 py-3 text-pretty text-[12.5px] font-semibold leading-[1.45] text-ink/70">{E2(`Lo que va por peso pesó más de lo que aceptaste (${money(t.ret)}): son ${money(espera.mas)} más. Primero elige otra tarjeta y después tú dices si está bien o que corten.`, `By-weight items came out heavier than what you agreed to (${money(t.ret)}): ${money(espera.mas)} more. First choose another card, then you say if it is OK or they cut less.`)}{espera.vence ? E2(` Si no la pones antes de las ${horaDe(espera.vence)}, no se cobra más y el mercado decide.`, ` If you do not add it before ${horaDe(espera.vence)}, nothing more is charged and the market decides.`) : ""}</div>);
   const noMas = v.st === "confirmed" && !v.aprobado && v.noMas && (
-    <div role="status" className="rounded-[14px] bg-paper px-3.5 py-3 text-[12.5px] font-semibold text-ink/70">{v.noMasSolo ? E2("No contestaste a tiempo, así que no se cobra más de lo retenido: el mercado corta menos o lo quita y te manda el total otra vez.", "You did not answer in time, so nothing over the hold is charged: the market cuts less or removes it and sends you the total again.") : E2("Le dijiste al mercado que corte menos. Te mandan el peso otra vez; no se cobra más de lo retenido.", "You told the market to cut less. They send the weight again; no more than the hold is charged.")}</div>);
+    <div role="status" className="rounded-[14px] bg-paper px-3.5 py-3 text-[12.5px] font-semibold text-ink/70">{t.caida ? E2("El mercado corta menos o quita algo y te manda el total otra vez. No se cobra más de lo que aceptaste.", "The market cuts less or removes something and sends you the total again. No more than what you agreed to is charged.") : v.noMasSolo ? E2("No contestaste a tiempo, así que no se cobra más de lo retenido: el mercado corta menos o lo quita y te manda el total otra vez.", "You did not answer in time, so nothing over the hold is charged: the market cuts less or removes it and sends you the total again.") : E2("Le dijiste al mercado que corte menos. Te mandan el peso otra vez; no se cobra más de lo retenido.", "You told the market to cut less. They send the weight again; no more than the hold is charged.")}</div>);
   const lineas = (
     <div data-screen-label="Pedido del mercado · tus productos" className={caja}>
       <div className={K}>{E2("TUS PRODUCTOS", "YOUR PRODUCTS")}</div>
@@ -192,7 +195,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
       {v.st === "confirmed" && !sinCobro && D !== "preparando" && !v.aprobado && !v.local && !v.props.length && v.okMas == null && t.mas === 0 && <Button block icon="check" disabled={ocupado} onClick={() => void aprobar()}>{`${E2("Está bien, cobrar ", "Looks good, charge ")}${money(t.real)}`}</Button>}
       {cancelaMercado(v) && (cx ? (
         <div data-merc-cancelar className="grid gap-2 rounded-[18px] border-[1.5px] border-ink bg-white p-3.5">
-          <div className="text-[13px] font-semibold">{v.local ? E2("¿Cancelar este pedido?", "Cancel this order?") : E2("¿Cancelar este pedido? Lo retenido se suelta: no se cobra nada.", "Cancel this order? The hold is released: nothing is charged.")}</div>
+          <div className="text-[13px] font-semibold">{v.local ? E2("¿Cancelar este pedido?", "Cancel this order?") : sinCobro ? E2("¿Cancelar este pedido? No se cobró nada.", "Cancel this order? Nothing was charged.") : E2("¿Cancelar este pedido? Lo retenido se suelta: no se cobra nada.", "Cancel this order? The hold is released: nothing is charged.")}</div>
           <Button block size="md" disabled={ocupado} onClick={() => void hacer(() => mercCancelar(v.numero), E2("Cancelado. No se cobró nada.", "Cancelled. Nothing was charged."))}>{E2("Sí, cancelar el pedido", "Yes, cancel the order")}</Button>
           <Button block size="md" variant="secondary" disabled={ocupado} onClick={() => setCx(false)}>{E2("No, dejarlo", "No, keep it")}</Button>
         </div>) : <Button block variant="secondary" icon="close" disabled={ocupado} onClick={() => setCx(true)}>{E2("Cancelar pedido", "Cancel order")}</Button>)}
@@ -223,7 +226,7 @@ export function MercadoEstado({ v, es, pago = null, ruta = false, llamarRep = fa
             {alc && <AvisoEstadoAlcohol a={alc} es={es} />}
             {/* 9n · El repartidor en el mapa, desde «Recogí» hasta que entrega (el servidor decide si se ve). */}
             {ruta && del && v.st === "confirmed" ? <MapaVivo pedido={v.numero} es={es} repartidor={rep} /> : null}
-            {conDD}{reparto}{props}{mas}{noMas}{lineas}<div className="lg:hidden">{dinero}</div><div className="lg:hidden">{acts}</div>
+            {conDD}{reparto}{props}{mas}{pideOtra}{noMas}{lineas}<div className="lg:hidden">{dinero}</div><div className="lg:hidden">{acts}</div>
           </div>
           <div className="flex flex-col gap-3 lg:sticky lg:top-6"><div className="grid">{noEnt && alc ? <PasosAlcoholNoEntregado a={alc} es={es} enviado="" /> : cierre || !vivo ? null : <OrderTracker steps={pasos} />}</div><div className="hidden lg:block">{dinero}</div><div className="hidden lg:block">{acts}</div></div>
         </div>

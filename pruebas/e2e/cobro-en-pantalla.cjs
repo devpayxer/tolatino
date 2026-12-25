@@ -103,9 +103,17 @@ corre(async () => {
 
     // Pesó más de lo aceptado con la tarjeta caída: se compara con lo que aceptó, no con algo retenido que ya no está.
     { const x = await M.peso({ lb: 3 }); await cae(x); await q(`update operations set details = details - 'ok_mas' - 'ok_mas_no' where number = $1`, [x.num]);
-      await mira('mercado peso de más, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/pasa en \$8 lo que el cliente aceptó \(\$22\)/, /is \$8 over what the client agreed to \(\$22\)/], [/El cobro espera a que ponga otra tarjeta/, /The charge waits for another card/]], [RET]);
+      await mira('mercado peso de más, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/pasa en \$8 lo que el cliente aceptó \(\$22\)/, /is \$8 over what the client agreed to \(\$22\)/], [/primero tiene que poner otra tarjeta/, /they first have to add another card/]], [RET, /Pedir OK por|Ask OK for/]);
       await q(`update operations set details = details || jsonb_build_object('ok_mas', 800, 'ok_mas_no', now()) where number = $1`, [x.num]);
       await mira('mercado sin su OK, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/Sin su OK para pagar más/, /Without their OK to pay more/]], [RET]); }
+
+    // Y con el OK ya pedido ($50 sobre $22): no se pregunta por más hasta que haya otra tarjeta; con otra, vuelve.
+    { const x = await M.peso({ lb: 5 }); await cae(x); const SI = /Está bien, cobrar|Looks good, charge/, MAS = /Se retienen \$28|se retienen \$28|\$28 more is held/;
+      await mira('mercado OK por más, tarjeta caída · cliente', x.C.id, `/mercado/${x.num}`, x.num, [ELIGE, [/Primero elige otra tarjeta y después tú dices/, /First choose another card, then you say/], [/Si no la pones antes de las/, /If you do not add it before/], PNO], [SI, MAS, RET, MAL]);
+      await mira('mercado OK por más, tarjeta caída · panel', x.du, deten(x, 'merc'), x.num, [[/Pediste su OK por \$28 más, pero su tarjeta/, /You asked their OK for \$28 more, but their card/], PNO], [/tiene 10 minutos para contestar|they have 10 minutes to answer/, /Pedir OK por|Ask OK for/, RET]);
+      await otra(x, 2200); await mira('mercado OK por más, otra tarjeta · cliente', x.C.id, `/mercado/${x.num}`, x.num, [[/Está bien, cobrar \$50/, /Looks good, charge \$50/], [/más de lo que retuvimos \(\$22\)/, /heavier than the hold \(\$22\)/]], [ELIGE[0], ELIGE[1], /Primero elige otra tarjeta|First choose another card/]);
+      await q(`update payments set failure_code = 'canceled', updated_at = now() - interval '1 hour' where operation_id = (select id from operations where number = $1)`, [x.num]); await q(`update operations set details = details || jsonb_build_object('weighed_at', now() - interval '1 hour') where number = $1`, [x.num]);
+      await mira('mercado sin otra tarjeta a tiempo · cliente', x.C.id, `/mercado/${x.num}`, x.num, [ELIGE, [/No se cobra más de lo que aceptaste/, /No more than what you agreed to is charged/]], [SI, RET, MAL]); }
 
     { const x = await pide('fiesta'); await muere(x); bien(await x.confirma(), 'fiesta'); const u = await solo(x);
       await mira('fiesta sin cobro · equipo', u, deten(x, 'fiesta'), x.num, [PNO, [/Aquí hay dinero de por medio\. Pídele al dueño/, /There is money involved here\. Ask the owner/]], [/dinero que devolver|money to refund/, RET]); }

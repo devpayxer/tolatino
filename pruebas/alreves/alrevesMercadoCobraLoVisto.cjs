@@ -50,6 +50,17 @@ const casos = [
   [ME, 'if (!va || (await totales(c, opId)).mas !== mas)', 'if (!va)', 'su número y su llave'],
   [ME, "p.kind in ('full', 'extra') and p.status <> 'released') as ret,", "p.kind in ('full', 'extra')) as ret,", 'lo soltado no cuenta'],
   [`${P}MercadoEstado.tsx`, ', ...(v.okMas != null ? { deposito: v.okMas } : {}) })', ' })', 'la pantalla manda el total'],
+  // 25 dic · La tarjeta caída y el OK por más.
+  [ME, 'or ${SIN_OK_SQL} or ${CAIDA_SQL})', 'or ${SIN_OK_SQL})', 'no se acepta ni se retiene el OK por más'],
+  [ME, 'and not ${CAIDA_SQL} and ${PIDE_MAS_SQL}`, [opId])).rowCount, mas', 'and ${PIDE_MAS_SQL}`, [opId])).rowCount, mas', 'no se acepta ni se retiene el OK por más'],
+  [ME, '    if (t.caida && (t.mas > 0 || t.viva > 0)) return para({ ...PRIMERO_OTRA, cambio: true });\n', '', 'no se acepta ni se retiene el OK por más'],
+  [ME, 'if (m.q === "falta" && (await retencionMuerta(m.id)).muerta) {', 'if (false) {', 'se le pregunta al banco por la primera retención'],
+  [ME, '      if (pide && t.caida) return no(', '      if (false) return no(', 'el mercado no pide el OK'],
+  [ME, '${MAS_VIVO_SQL} and not ${CAIDA_SQL} and not', '${MAS_VIVO_SQL} and not', 'no gasta los 10 minutos del OK'],
+  [ME, '((${MAS_VENCIDO_SQL} and not ${CAIDA_SQL}) or (${MAS_VIVO_SQL} and ${CAIDA_SQL} and ${TARJETA_HASTA_SQL} <= now()))', '${MAS_VENCIDO_SQL}', 'también se acaba'],
+  ['apps/web/lib/otra-tarjeta.ts', "(o.details - 'rec10') || jsonb_build_object('weighed_at', now())", 'o.details', 'el plazo del OK cuenta desde la otra tarjeta'],
+  [ME, 'tt.mas > 0 && !tt.caida ? tt.mas : null', 'tt.mas > 0 ? tt.mas : null', 'la pantalla no pregunta por más'],
+  ['apps/web/app/panel/MercadoPanel.tsx', 'x.okMas == null && !t.caida;', 'x.okMas == null;', 'la pantalla no pregunta por más'],
   [`${P}acciones.ts`, '), visto);', '));', 'la acción pasa lo que la persona vio'],
 ];
 let bien = 0;
