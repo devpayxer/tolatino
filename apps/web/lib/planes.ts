@@ -1023,7 +1023,8 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
             not exists (select 1 from ${COBROS_DEL_PLAN} z where (z.seq, z.id) > (p.seq, p.id)) as ultimo
        from s join lateral ${COBROS_DEL_PLAN} p on p.id = $1::bigint
        left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN} z where z.desde > p.desde) sig on true
-       left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'done' and coalesce(v.status_detail, '') <> 'noshow') as recibida, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
+       left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
+                                 bool_or(v.status = 'done' and coalesce(v.status_detail, '') <> 'noshow') as recibida,
                                  array_agg(v.id::text) filter (where v.status <> 'done') as vivas
                             from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and not v.repuesta and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
   if (!r) return null;
@@ -1413,7 +1414,8 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   if (r.ok) await avisarPerdonadas(perd);
   if (r.ok) for (const detalle of perdidas) await (await import("./dinero-alertas")).avisarAlEquipo("plan_visit_lost", { ciudad, detalle });
   if (r.ok && que === "cancelar" && (visita || perdidas.length)) {
-    const ultimo = visita ? { pid: (visita as DevVisita).pid, texto: await devolverVisita(visita as DevVisita, numero) } : null;
+    if (visita) dinero = await devolverVisita(visita as DevVisita, numero);
+    const ultimo = visita && dinero ? { pid: (visita as DevVisita).pid, texto: dinero as Bi } : null;
     dinero = await dineroDelPlan(numero, ultimo).catch((e) => { console.error(`[planes] plan ${numero}: lo que se dice del dinero no se pudo leer entero: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return ultimo?.texto ?? null; });
   }
   if (r.ok && aviso) {

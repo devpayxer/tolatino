@@ -457,13 +457,14 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
 
 /* Lo que quedó a medias con el plan: abono retenido de un apartado confirmado → cobrar y empezar; pago retenido → cobrar;
    plan cancelado con devolución pendiente → devolver. */
-/* La cuota que el banco no dejó cobrar, ya suelta y todavía sin pagar, sin una alerta que la cuide: ninguna, o una que se cerró sola. La que cerró el equipo a mano no se toca. */
-const CUOTA_SIN_ALERTA = `from layaway_plans lp join operations o on o.id = lp.operation_id join layaway_payments y on y.plan_id = lp.id join payments p on p.operation_id = o.id and p.seq = y.seq
+/* $1: el negocio, o null para todos. $2: tope. La cuota que el banco no dejó cobrar, ya suelta y todavía sin pagar, sin una alerta que la cuide: ninguna, o una que se cerró sola. La que cerró el equipo a mano no se toca. */
+const CUOTA_SIN_ALERTA = `select o.id::text as op, p.id::text as pid, p.business_id as biz, p.amount_cents as monto, p.failure_code as codigo from layaway_plans lp join operations o on o.id = lp.operation_id join layaway_payments y on y.plan_id = lp.id join payments p on p.operation_id = o.id and p.seq = y.seq
       where lp.status in ('active', 'late') and o.kind = 'hold' and o.status = 'confirmed' and y.status in ('due', 'late') and p.kind = 'balance' and p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL}
-        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') <> 'resuelta_sola')`;
+        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') <> 'resuelta_sola')
+        and p.business_id is not null and ($1::text is null or p.business_id = $1) order by p.updated_at, p.id limit $2::int`;
 /* Los negocios que la tienen: el barrido los visita aunque no les quede nada más retenido ni reciente (lib/barrido.ts). */
 export async function negociosConCuotaSinAlerta(): Promise<string[]> {
-  return (await qAcceso<{ b: string }>({ sistema: "barrido" }, `select p.business_id as b ${CUOTA_SIN_ALERTA} and p.business_id is not null group by p.business_id order by min(p.updated_at), b limit 500`)).rows.map((x) => x.b);
+  return [...new Set((await qAcceso<{ biz: string }>({ sistema: "barrido" }, CUOTA_SIN_ALERTA, [null, 1000])).rows.map((x) => x.biz))];
 }
 const cerrarAlertaCuota = async (pid: string) => (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrar:${pid}`, { es: "Cerrada sola: ese pago del plan ya se hizo.", en: "Closed by itself: that plan payment was already made." }).catch(() => false); // si no, la cierra el barrido
 export async function repararPlanes(negocio: string) {
@@ -493,8 +494,7 @@ export async function repararPlanes(negocio: string) {
         and p.updated_at < now() - interval '2 minutes' order by p.id limit 20`, [negocio])).rows;
   await B.cada(Z, (x) => `pago ${x.pid}`, async (x) => { if (x.kind === "deposit") await activarPlan(x.op, { negocio }); else if (x.st === "captured") await liquidarCuota(x.pid, { negocio }); else await cerrarCuotaMuerta({ id: x.pid, pi: x.pi, op: x.op, monto: x.monto, seq: x.seq }, false); });
   // La que se quedó sin su alerta: se anota, o se reabre la que se cerró sola (una por cobro). No se vuelve a llamar a la pasarela.
-  const N = (await qAcceso<{ op: string; pid: string; monto: number; codigo: string }>({ negocio },
-    `select o.id::text as op, p.id::text as pid, p.amount_cents as monto, p.failure_code as codigo ${CUOTA_SIN_ALERTA} and p.business_id = $1 order by p.id limit 20`, [negocio])).rows;
+  const N = (await qAcceso<{ op: string; pid: string; monto: number; codigo: string }>({ negocio }, CUOTA_SIN_ALERTA, [negocio, 20])).rows;
   await B.cada(N, (x) => `alerta ${x.pid}`, async (x) => { await (await import("./cobros")).alertarNoSeCobra(x.op, x.pid, x.monto, x.codigo); });
   const C = (await qAcceso<{ op: string }>({ negocio },
     `select o.id::text as op from layaway_plans lp join operations o on o.id = lp.operation_id where o.business_id = $1 and lp.status = 'cancelled'
