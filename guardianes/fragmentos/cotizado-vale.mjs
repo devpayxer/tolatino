@@ -51,4 +51,9 @@ export function cotizadoVale({ falla, sinComent, archivos }) {
     P, "«hay que verlo» en Hogar: la fila, el botón y el toque salen de visitaDe (el mismo servicio y su precio)");
   si(sc.includes('k === "cotiza" && pausa && !conCot;') && env.includes("if (cotEnPausa(P.s.k, !!P.x.off.cot, !!f.pre)) { await c.query(\"rollback\"); return no(") && v.includes("if (cotEnPausa(P.s.k, !!P.x.off.cot, conPre)) return null;") && of.includes("(cotEnPausa(s.k, op.cotOff, pre) && !a.walk) ||") && pg.includes("if (cotEnPausa(s.k, op.cotOff, !!pre)) redirect("),
     SC, "con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: la ficha llama, la página vuelve y el servidor lo rechaza (cotEnPausa)");
+  // HGR-60 (25 dic) · Con dos casas, la visita salía para la principal de hoy y no para la que se cotizó.
+  si(env.includes("const casaPre = f.pre ? (await c.query<{ h: string | null }>(`select home_id::text as h from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.h ?? null : null;")
+    && env.includes("and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc") && env.includes("[userId, negocio, casaPre])") && env.includes('if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }'),
+    V, "con una cotización, la visita va a la casa que se cotizó y es de esa persona; si ya no está guardada, no se manda a otra");
+  si(s.includes("r.home_id::text as casa") && pg.includes("op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }))") && vi.includes("fijo = vehFijo || !!casaPre"), `${N}visita/page.tsx`, "la pantalla enseña la casa que se cotizó y no deja cambiarla");
 }

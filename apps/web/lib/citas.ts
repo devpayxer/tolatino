@@ -238,7 +238,8 @@ export function calcular(s: ServicioPub, extras: ServicioPub[], e: Eleccion, per
 
 /* ── Disponibilidad ── */
 type Ocupa = { m: string; ymd: string; s: number; e: number };
-export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocupa[]> {
+/* dias: hasta dónde se mira. Quien ofrece más allá de la agenda normal lo dice (HGR-59: la visita de un plan se mueve hasta 60 días). */
+export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null, dias = DIAS): Promise<Ocupa[]> {
   // Lo que ocupa la agenda: pendientes y confirmadas en su hora; con «otra hora» del negocio, la hora propuesta (la pedida
   // quedó libre); con un cambio pedido por el cliente, su hora actual y la que pide.
   const r = await c.query<{ m: string; ymd: string; hm: string; d: number; b: number }>(
@@ -252,8 +253,8 @@ export async function ocupadas(c: Q, x: Ctx, sinOp?: string | null): Promise<Ocu
        ) t
       where o.business_id = $1 and o.kind = 'appointment' and o.member_id is not null and o.status in ('pending', 'change_proposed', 'confirmed')
         and coalesce(o.status_detail, '') not in ('done', 'noshow')
-        and t.at >= ($3::date at time zone $2) and t.at < (($3::date + ${DIAS + 1}) at time zone $2) and ($4::bigint is null or o.id <> $4::bigint)`,
-    [x.id, x.tz, x.hoy, sinOp ?? null]);
+        and t.at >= ($3::date at time zone $2) and t.at < (($3::date + $5::int) at time zone $2) and ($4::bigint is null or o.id <> $4::bigint)`,
+    [x.id, x.tz, x.hoy, sinOp ?? null, dias + 1]);
   return r.rows.map((o) => { const s = hm2m(o.hm); return { m: o.m, ymd: o.ymd, s, e: s + o.d + o.b }; });
 }
 /* Si esa persona trabaja a esa hora: el tramo entero cabe en su horario de ese día (el suyo o el del negocio, con días cerrados y temporadas). */

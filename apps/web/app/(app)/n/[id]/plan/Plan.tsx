@@ -41,7 +41,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const win = dia ? `${hL(dia.m)}–${hL(dia.m + 120)}` : "";
   const cp = compatCasa(op, v.casa, es);
-  const miss = [!v.casa ? E2("Agrega tu casa", "Add your home") : null, cp && !cp.ok ? cp.t : null, !fecha ? E2("Elige el día", "Pick the day") : null, !tarjeta ? E2("Elige la tarjeta del plan", "Choose the plan card") : null].filter(Boolean) as string[];
+  const miss = [!v.casa ? E2("Agrega tu casa", "Add your home") : null, cp && !cp.ok ? cp.t : null, !fecha ? (o.dias.length ? E2("Elige el día", "Pick the day") : E2("Un día para la primera visita", "A day for the first visit")) : null, !tarjeta ? E2("Elige la tarjeta del plan", "Choose the plan card") : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const enviar = async () => {
     if (!yo) return entrar();
@@ -91,9 +91,15 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
         <div className={`flex flex-col gap-3 p-4 ${caja}`}>
           <div><div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("¿Qué día?", "Which day?")}</div>
             <div className="mt-1 text-[12px] font-medium text-ink/60">{mesesL ? E2(`Tus visitas son en ${mesesL}.`, `Your visits are in ${mesesL}.`) : E2("Tu día fijo cada mes.", "Your fixed day each month.")}</div></div>
-          <div><div className={K}>{E2("DÍA FIJO", "FIXED DAY")}</div>
-            <div className="mt-2 flex flex-wrap gap-2">{o.dias.map((d) => <Chip key={d.dow} variant={dow === d.dow ? "selected" : "filter"} onClick={() => { setDow(d.dow); setFi(0); }}>{DC(es)[d.dow]}</Chip>)}</div></div>
+          {o.dias.length > 0 && <div><div className={K}>{E2("DÍA FIJO", "FIXED DAY")}</div>
+            <div className="mt-2 flex flex-wrap gap-2">{o.dias.map((d) => <Chip key={d.dow} variant={dow === d.dow ? "selected" : "filter"} onClick={() => { setDow(d.dow); setFi(0); }}>{DC(es)[d.dow]}</Chip>)}</div></div>}
         </div>
+        {!o.dias.length && (
+          <div data-pieza="plan-sin-dias" className="flex flex-col gap-3 rounded-[14px] bg-pro/[.14] px-3.5 py-3">
+            <div className="text-pretty text-[12.5px] font-semibold leading-[1.5] text-pro-ink">{op.negocio.telefono ? E2("Ahora mismo no hay días para la primera visita. Llama al negocio y pregunta cuándo puede ir.", "There are no days open for the first visit right now. Call the business and ask when they can come.") : E2("Ahora mismo no hay días para la primera visita. Vuelve a mirar más adelante.", "There are no days open for the first visit right now. Check again later.")}</div>
+            {op.negocio.telefono && <div className="grid"><Button variant="secondary" icon="phone" onClick={v.llamar}>{E2("Llamar", "Call")}</Button></div>}
+          </div>
+        )}
         {dia && (
           <div className={`flex flex-col gap-2.5 p-4 ${caja}`} role="radiogroup" aria-label={E2("Primera visita", "First visit")}>
             <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Primera visita", "First visit")}</div>

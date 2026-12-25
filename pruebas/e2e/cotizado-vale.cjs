@@ -64,6 +64,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla
       for (const [x, it] of [[b, item], ...mas]) await q(`insert into request_targets (request_id, business_id, item_id) values ($1::bigint, $2, $3::bigint)`, [s, x, it]);
       return num; };
     const contesta = (b, num, lo, hi, mas = {}) => S.responderSolicitud(b, num, DU, { que: 'rng', lo, hi, inc: [], chg: [], nota: '', ...mas });
+    const cotiza2 = async (p, b, item, casa) => { const num = await pide({ ...p, casa }, b, item, { auto: false }); await contesta(b, num, 24500, 24500); return num; };
     let dia = 0;
     const manda = async (p, b, svc, visto, mas = {}) => { let r; dia = (dia % 10) + 1; for (let i = dia; i < dia + 3; i++) for (let m = 480; m < 1200; m += 120) { r = await V.enviarVisita(p.u, b, { svc, opts: {}, adds: [], z: null, w: 'deja', visto: visto && { u: null, o: [], hasta: null, ...visto }, pm: p.pm, i, m, acceso: 'casa', lugar: null, ...mas, clave: randomUUID() }, 'pruebas'); if (r.ok || !r.hora) return r; } return r; };
     const equipo = { id: DU, cities: [], ciudadesRol: [], role: 'super', puede: () => true, colas: [] };
@@ -146,6 +147,18 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla
       const p2 = await nuevo(), n2 = await pide(p2, H, item, { auto: false, ...opc }); await contesta(H, n2, 10000, 20000, { que: 'see', visita }); await q(`update items set sell = false where id = $1::bigint`, [item]); const d2 = (await S.solicitudVista(p2.u, n2)).destinos[0], z2 = reservable(d2, opc.mode === 'pq');
       const r2 = await manda(p2, H, z2?.svc ?? item, { total: z2?.cents, dep: 0 }, { pre: n2, w: null }); ok(z2?.svc === hV2 && z2?.cents === 4000 && r2.ok && (await todos(p2, H, r2.numero)).o.total === 4000, 'si ese ya no se reserva: el otro, con su precio a la vista', { z2, r2 }); await q(`update items set sell = true where id = $1::bigint`, [item]);
     }
+
+    console.log('6b · Dos casas (HGR-60): la visita va a la que se cotizó');
+    { const p = await nuevo(), otra = async (calle, lat = LAT) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, city_id, geo, geo_quality) values ($1, $2, '18201', 'hzl', st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, 'numero') returning id`, [p.u, calle, LNG, lat])).id;
+        const h = (await v1(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', false) returning id::text`, [p.u, a])).id; return { a, h }; };
+      const principal = (h) => q(`update user_homes set is_default = (id = $2::uuid) where user_id = $1`, [p.u, h]), casaDe = async (r) => (r.ok ? (await v1(`select details->'casa' as c from operations where number = $1`, [r.numero])).c : r);
+      const B = await otra('700 Otra St'), cotiza = async () => { const num = await pide(p, H, hA, { auto: false }); await contesta(H, num, 24500, 24500); return num; }, va = (num) => manda(p, H, hA, { total: 24500, dep: 0, u: 'pie2' }, { pre: num, w: null });
+      const n1 = await cotiza(); await principal(B.h); // se cotizó la primera y después la principal es otra
+      const pv = await S.preVigente(p.u, n1, H, hA), r1 = await va(n1), c1 = await casaDe(r1); ok(pv?.casa === p.casa && c1?.id === p.casa && /100 W Broad St/.test(c1.dir), 'con otra casa de principal, la visita va a la casa cotizada', { pv, c1 });
+      const ajena = await nuevo(), na = await pide(ajena, H, hA, { auto: false }); await contesta(H, na, 24500, 24500); const rx = await va(na); ok(!rx.ok, 'con la cotización de otra persona no se reserva', rx);
+      const r2 = await manda(p, H, hV, { total: 8900, dep: 0 }, { w: null }), c2 = await casaDe(r2); ok(c2?.id === B.h, 'sin cotización, a la principal', c2);
+      const n3 = await cotiza2(p, H, hA, B.h), lejos = await otra('900 Lejos Rd', LAT + 3); await principal(lejos.h); const r3 = await va(n3), c3 = await casaDe(r3); ok(c3?.id === B.h, 'con una principal fuera de la zona, la cotizada sigue valiendo', c3);
+      const n4 = await cotiza2(p, H, hA, B.h); await q(`update user_homes set removed_at = now() where id = $1::uuid`, [B.h]); const r4 = await va(n4); ok(!r4.ok && /ya no está en Mi casa/.test(r4.msg.es) && /no longer in My home/.test(r4.msg.en) && (await S.solicitudVista(p.u, n4)).st === 'answered', 'si la cotizada ya no está guardada, no se manda a otra: se dice y la solicitud sigue', r4); }
 
     console.log('7 · Cotizaciones en pausa');
     { const p = await nuevo(), num = await pide(p, T, sC); await contesta(T, num, 20000, 20000); await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [T]);

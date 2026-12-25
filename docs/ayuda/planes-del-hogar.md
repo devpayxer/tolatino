@@ -68,6 +68,8 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Tu plan quedó en pausa con una visita de repuesto pendiente y ese mes no se había cobrado | La visita se quita. Si después ese mes se cobra (cambias la tarjeta o el negocio conecta su cuenta), la visita **vuelve a quedar puesta sola** y te llega la fecha. |
 | La visita no se puede reponer sola (el plan está en pausa o el negocio no recibe nada nuevo) | Te lo decimos y lo revisa el equipo de To'Latino. |
 | Saltas la próxima | Esa visita se quita. Sin pagar, ese mes no se cobra; pagada, lo pagado pasa a la siguiente. En un plan de meses fijos no se salta: se cambia de día. |
+| Contratas un plan de meses fijos y su próximo mes está lejos | Eliges igual la primera visita: salen los días de ese mes, aunque falten meses. No se cobra nada hasta el día de esa visita. |
+| No sale ningún día para la primera visita | La pantalla lo dice y te deja **Llamar** al negocio. |
 | Tu plan es de meses fijos y ese día no puedes | En tu visita toca **Cambiar el día** y elige día y franja, hasta 60 días después de su fecha original. Puedes cambiarla otra vez, siempre dentro de ese plazo. Con menos horas de las que pide el negocio ya no se cambia. |
 | Pausas un mes | Igual que saltar, y el plan dice «En pausa» hasta la fecha en que vuelve (o hasta que toques «Reanudar»). |
 | Tu plan es de meses fijos (abril y octubre) y quieres pausarlo | «Pausar un mes» no sale en esos planes. Cambia de día la próxima visita o cancela el plan. |
@@ -172,6 +174,8 @@ conditioning in April), charged every month to your card.
 | The business says no, or agreed and no money went back | Tap **“Ask To'Latino to review”**. The team sees what was charged and can refund it to your card. |
 | The visit cannot be made up automatically (the plan is paused or the business is not taking anything new) | We tell you and the To'Latino team reviews it. |
 | You skip the next one | That visit is removed. If unpaid, that month is not charged; if paid, the payment moves to the following one. In a plan with fixed months it is not skipped: you change its day. |
+| You start a plan with fixed months and its next month is far away | You still pick the first visit: the days of that month show, even if it is months away. Nothing is charged until the day of that visit. |
+| No day shows for the first visit | The screen says so and lets you **Call** the business. |
 | Your plan has fixed months and you cannot make that day | On your visit tap **Change the day** and pick a day and window, up to 60 days after its original date. You can change it again, always within that period. With fewer hours to go than the business asks for, it can no longer be changed. |
 | You pause a month | Same as skipping, and the plan says "Paused" until the date it returns (or until you tap "Resume"). |
 | Your plan has fixed months (April and October) and you want to pause it | "Pause one month" is not shown on those plans. Change the day of the next visit or cancel the plan. |

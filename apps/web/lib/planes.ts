@@ -84,8 +84,9 @@ export async function opcionesPlan(negocio: string, svc: string): Promise<Opcion
   if (!it) return null;
   const hoy = await hoyDe(db(), it.city);
   const H = (await db().query<{ weekday: number; open: boolean; ranges: [string, string][] }>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [negocio])).rows;
-  const de = await diasEspeciales(db(), negocio, hoy, 60); // 9n-10 · la primera visita no cae en un feriado, vacaciones ni fuera de temporada
   const meses = Array.isArray(it.a?.vis) && it.a!.vis!.length ? it.a!.vis!.filter((m) => m >= 1 && m <= 12) : null;
+  // HGR-59 · Con meses fijos la primera visita puede quedar lejos: se busca un año entero. Con visita cada mes, los próximos 60 días.
+  const plazo = meses ? 366 : 60, de = await diasEspeciales(db(), negocio, hoy, plazo); // 9n-10 · la primera visita no cae en un feriado, vacaciones ni fuera de temporada
   const dias: OpcionesPlan["dias"] = [];
   for (const dow of [1, 2, 3, 4, 5, 6]) {
     const h = H.find((x) => x.weekday === dow);
@@ -94,7 +95,7 @@ export async function opcionesPlan(negocio: string, svc: string): Promise<Opcion
     if (fin && fin - m < 120 && fin > m) continue;
     // Las 3 primeras de ese día (desde mañana), como el N-ésimo del mes (si cae en el 5.º, no se ofrece).
     const fechas: string[] = [];
-    for (let i = 1; i < 60 && fechas.length < 3; i++) { const f = addD(hoy, i), d = s2d(f); if (d.getUTCDay() !== dow || d.getUTCDate() > 28) continue; if (meses && !meses.includes(d.getUTCMonth() + 1)) continue; if (cerradoElDia(de, f)) continue; fechas.push(f); }
+    for (let i = 1; i < plazo && fechas.length < 3; i++) { const f = addD(hoy, i), d = s2d(f); if (d.getUTCDay() !== dow || d.getUTCDate() > 28) continue; if (meses && !meses.includes(d.getUTCMonth() + 1)) continue; if (cerradoElDia(de, f)) continue; fechas.push(f); }
     if (fechas.length) dias.push({ dow, m, fechas });
   }
   return { dias, meses, precio: it.cents, tarjeta: !!(await cuentaDe(db(), negocio)) };
@@ -329,7 +330,8 @@ export type Reposicion = { repone: string | null; dia: string | null; cuenta: bo
 const SIN_PLAN: Reposicion = { repone: null, dia: null, cuenta: false, perdida: false };
 /* Los días en que se puede reponer una visita, de semana en semana: por venir, abiertos y sin ser el de la que toca. La misma lista dice antes si se repone y dónde se pone. */
 export async function diasParaReponer(c: PoolClient, s: { biz: string; hoy: string; next: string | null }, ymd: string): Promise<string[]> {
-  const E = await diasEspeciales(c, s.biz, s.hoy, 90), abre = await semanaAbierta(c, s.biz), L: string[] = [];
+  const lejos = Math.round((s2d(ymd).getTime() - s2d(s.hoy).getTime()) / 86_400_000) + 70; // HGR-59 · hasta el último día que se mira (7 semanas después), aunque la visita esté lejos
+  const E = await diasEspeciales(c, s.biz, s.hoy, Math.max(90, lejos)), abre = await semanaAbierta(c, s.biz), L: string[] = [];
   let f0 = addD(ymd, 7);
   for (let j = 0; j < 6 && !abre(f0); j++) f0 = addD(f0, 1);
   for (let k = 0, f = f0; k < 8; k++, f = addD(f, 7)) if (f > s.hoy && f !== s.next && abre(f) && !cerradoElDia(E, f)) L.push(f);

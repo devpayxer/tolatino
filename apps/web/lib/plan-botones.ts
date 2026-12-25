@@ -239,20 +239,22 @@ export async function visitaPlanCliente(userId: string, cita: string, que: QueVi
 export const DIAS_FIJA = 60;
 export const FIJA_NO_SALTA: Bi = { es: `En este plan no se salta la visita, porque la vas pagando cada mes: cámbiala de día, hasta ${DIAS_FIJA} días después.`, en: `On this plan a visit is not skipped, because you pay for it every month: change its day, up to ${DIAS_FIJA} days later.` };
 const masDias = (f: string, n: number) => { const d = new Date(`${f}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-/* Los días que tiene una visita de meses fijos: desde hoy hasta 60 después de su fecha ORIGINAL (details.dia0, que pone la base la primera vez que se mueve), con las franjas libres de su misma persona del equipo. */
+const diasEntre = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 86_400_000);
+/* Los días que tiene una visita de meses fijos: desde hoy (si está lejos, desde 60 antes: HGR-59) hasta 60 después de su fecha ORIGINAL (details.dia0, que pone la base la primera vez que se mueve), con las franjas libres de su misma persona del equipo. */
 async function agendaFija(c: PoolClient, p: P, v: V): Promise<{ ok: true; original: string; hasta: string; dias: { ymd: string; sl: { m: number; free: boolean }[] }[] } | No> {
   if (v.tarde || !v.futura) return no(`Faltan menos de ${v.cxh} h: ya no se puede cambiar de día.`, `Less than ${v.cxh} h to go: its day can no longer be changed.`);
   const abierta = await propuestaAbierta(c, v.id);
   if (abierta) return { ok: false, msg: YA_HAY_PROPUESTA[abierta] };
   const o = (await c.query<{ mid: string | null; dur: number; buf: number }>(`select member_id::text as mid, coalesce(duration_min, 120)::int as dur, buffer_min::int as buf from operations where id = $1::bigint`, [v.id])).rows[0]!;
-  const x = await contexto(c, p.biz, ["NEG-HOGAR"], { loAceptado: true }), per = x && (await puedeVisita(c, x)) !== "pausa" ? (await gente(c, x)).find((z) => z.id === o.mid) : undefined; // el plan pone sus visitas sin pedir el módulo de citas ni que esa persona reciba en línea: cambiarlas, tampoco
+  const original = typeof v.det.dia0 === "string" ? v.det.dia0 : v.dia, hasta = masDias(original, DIAS_FIJA), plazo = Math.max(DIAS_FIJA, diasEntre(p.hoy, hasta)); // días cerrados y otras visitas se miran hasta el último que se ofrece
+  const x = await contexto(c, p.biz, ["NEG-HOGAR"], { loAceptado: true }, plazo), per = x && (await puedeVisita(c, x)) !== "pausa" ? (await gente(c, x)).find((z) => z.id === o.mid) : undefined; // el plan pone sus visitas sin pedir el módulo de citas ni que esa persona reciba en línea: cambiarlas, tampoco
   if (!x || !per) return no("Este negocio no cambia citas en línea por ahora. Llama o escríbele.", "This business is not changing bookings online right now. Call or message them.");
-  const original = typeof v.det.dia0 === "string" ? v.det.dia0 : v.dia, hasta = masDias(original, DIAS_FIJA), occ = await ocupadas(c, x, v.id);
+  const occ = await ocupadas(c, x, v.id, plazo);
   // Un día, una visita del plan: ni la de otra ya puesta, ni el día en que toca la siguiente.
   const otras = new Set((await c.query<{ d: string }>(`select (scheduled_at at time zone $3)::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and id <> $2::bigint and status in ('pending', 'confirmed', 'change_proposed', 'done')`, [p.num, v.id, p.tz])).rows.map((z) => z.d));
   if (p.next && p.next !== original) otras.add(p.next);
   const dias = [];
-  for (let k = 0, ymd = x.hoy; ymd <= hasta; k++, ymd = masDias(x.hoy, k)) dias.push({ ymd, sl: otras.has(ymd) ? [] : franjas(huecos(x, [per], k, o.dur, o.buf, occ)).map((h) => ({ m: h.m, free: h.free && !(ymd === v.dia && h.m === v.m) })) });
+  for (let k = Math.max(0, diasEntre(x.hoy, original) - DIAS_FIJA), ymd = masDias(x.hoy, k); ymd <= hasta; k++, ymd = masDias(x.hoy, k)) dias.push({ ymd, sl: otras.has(ymd) ? [] : franjas(huecos(x, [per], k, o.dur, o.buf, occ)).map((h) => ({ m: h.m, free: h.free && !(ymd === v.dia && h.m === v.m) })) });
   // El negocio no tiene horario puesto: la hora de siempre de la visita, el día que esté libre.
   if (!dias.some((d) => d.sl.length)) for (const d of dias) if (d.ymd > x.hoy && d.ymd !== v.dia && !(x.cerradoHasta && d.ymd <= x.cerradoHasta) && !x.especiales.some((z) => z.closed && z.desde <= d.ymd && d.ymd <= z.hasta) && !otras.has(d.ymd)) d.sl.push({ m: v.m, free: !occ.some((z) => z.m === per.id && z.ymd === d.ymd && v.m < z.e && z.s < v.m + o.dur + o.buf) });
   return { ok: true, original, hasta, dias };

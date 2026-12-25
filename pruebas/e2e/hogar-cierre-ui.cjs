@@ -1,6 +1,7 @@
 // 25 dic (cierre de Hogar) · Por la PANTALLA real, teléfono 393 y escritorio 1440, ES y EN, con un negocio y personas propios:
 //   1. HGR-57: el panel cuenta como «se ven en tu página» solo los servicios que de verdad salen; el que no tiene precio no cuenta, y con su precio sí.
 //   2. HGR-54: la visita de un plan, y la que vuelve sin cargo por garantía, dicen que no se cobra nada; la normal sigue con su total.
+//   4. HGR-60: la reserva con cotización enseña la casa cotizada, no la principal.   5. HGR-59: un plan de meses fijos se contrata con la visita a meses; sin días, se dice y se ofrece llamar.
 //   3. HGR-30: «Agregar casa» sin una dirección libre: se guarda la dirección y al volver el formulario de esa casa ya está abierto; una dirección ajena en el enlace no abre nada.
 // Uso: PRUEBAS_URL=http://localhost:32xx PRUEBAS_DB_CONT=… node pruebas/e2e/hogar-cierre-ui.cjs [carpeta de capturas]
 const { chromium } = require('playwright');
@@ -39,7 +40,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
     { const p = await tab(Dora, VISTAS[0], 'es'); await ir(p, `/panel/${N.id}/hoy?det=cita:${normal}`); const l = await hay(p, /\$185/, 'la normal sigue con su total'); void l; ok(!/Incluida en su plan|Sin cargo · garantía/.test(await texto(p)), 'y no dice que está cubierta'); }
 
     console.log('3 · «Agregar casa»');
-    const dir = (u, calle) => primero(sql(`insert into user_addresses (user_id, street, zip, is_default) values ('${u}', '${calle}', '18201', true) returning id`)), d1 = dir(Ana.id, '12 W Broad St'), ajena = dir(Otra.id, '99 Ajena St');
+    const dir = (u, calle, def = true) => primero(sql(`insert into user_addresses (user_id, street, zip, is_default) values ('${u}', '${calle}', '18201', ${def}) returning id`)), d1 = dir(Ana.id, '12 W Broad St'), ajena = dir(Otra.id, '99 Ajena St');
     sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) values ('${Ana.id}', '${d1}', 'casa', 'dueno', true)`);
     let i = 0;
     for (const v of VISTAS) { const p = await tab(Ana, v, 'es'), calle = `${40 + ++i} N Laurel St`; await ir(p, '/cuenta/casas'); await p.getByRole('button', { name: 'Agregar casa', exact: true }).first().click(); await p.waitForURL(/\/cuenta\/direcciones\/nueva/);
@@ -48,6 +49,24 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
       for (const b of ['Casa', 'Soy dueño']) await p.getByText(b, { exact: true }).first().click();
       await g.click(); for (let k = 0; k < 60 && sql(`select count(*) from user_homes where user_id = '${Ana.id}'`) !== String(1 + i); k++) await p.waitForTimeout(200); ok(sql(`select count(*) from user_homes where user_id = '${Ana.id}'`) === String(1 + i), `${v.k}: la casa queda guardada`); }
     { const p = await tab(Ana, VISTAS[0], 'es'); await ir(p, `/cuenta/casas?dir=${ajena}`); ok(!(await p.getByRole('button', { name: 'Guardar casa', exact: true }).count()) && !(await texto(p)).includes('Ajena'), 'con la dirección de otra persona en el enlace no se abre nada'); }
+
+    console.log('4 · HGR-60: la casa que se cotizó');
+    { const Luz = await X.persona(br, 'Luz'), casa = (calle, def) => primero(sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) values ('${Luz.id}', '${dir(Luz.id, calle, def)}', 'casa', 'dueno', ${def}) returning id`));
+      const cot = casa('31 Cotizada St', false); casa('77 Principal St', true); const item = primero(sql(`select id from items where business_id = '${N.id}' and price_cents = 18500`)), Q = `Q-${Date.now() % 1e9}`;
+      const r = primero(sql(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, home_id, form, status, respond_by, valid_until) values ('${Q}', 'pq', '${Luz.id}', 'hzl', 'NEG-HOGAR', 'hogar', '${cot}', '{"svc":{"es":"Destape","en":"Drain"},"nota":"El fregadero no baja.","origen":"${item}"}', 'answered', now(), now() + interval '3 days') returning id`));
+      sql(`insert into request_targets (request_id, business_id, item_id, sort, status, reply, answered_at) values (${r}, '${N.id}', ${item}, 0, 'rng', '{"lo":20000,"hi":30000}', now())`);
+      const url = `/n/${N.id}/visita?s=${item}&pre=${Q}`;
+      await cada(Luz, url, 'visita-casa-cotizada', async (p, es, m) => { const l = await hay(p, /31 Cotizada St/, `${m}: sale la casa cotizada`); const t = await texto(p); ok(!/77 Principal/.test(t) && t.includes(es ? 'El precio es de esta casa. Para otra, pide otra cotización.' : 'This price is for this home. For another one, request a new quote.') && !(await p.getByRole('button', { name: /VA A TU CASA|COMING TO YOUR HOME/ }).count()), `${m}: no la principal, y no se cambia aquí`); return l; });
+      sql(`update user_homes set removed_at = now() where id = '${cot}'`);
+      await cada(Luz, url, 'visita-casa-quitada', async (p, es, m) => { const l = await hay(p, es ? /La casa que te cotizaron ya no está en Mi casa/ : /The home this quote was for is no longer in My home/, `${m}: si ya no está guardada, lo dice`); ok(!/77 Principal/.test(await texto(p)), `${m}: y no pone la otra`); return l; });
+      sql(`update user_homes set removed_at = null where id = '${cot}'`); await ir(await tab(Luz, VISTAS[0], 'es'), `/n/${N.id}/visita?s=${item}`); ok(/77 Principal/.test(await texto(await tab(Luz, VISTAS[0], 'es'))), 'sin cotización sale la principal, como siempre');
+
+      console.log('5 · HGR-59: contratar un plan cuya visita está a meses');
+      const hoy = new Date(), mes = (n) => ((hoy.getUTCMonth() + n) % 12) + 1, plan2 = primero(sql(`insert into items (business_id, module, name, price_cents, svc_kind, sell, status, svc_attrs) values ('${N.id}', 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 1800, 'plan', true, 'live', '{"fr":"mes","vis":[${[mes(4), mes(9)].sort((x, y) => x - y)}]}') returning id`));
+      await cada(Luz, `/n/${N.id}/plan?s=${plan2}`, 'plan-lejos', async (p, es, m) => { const l = p.getByRole('radio').first(); await l.waitFor({ timeout: 20000 }); const t = await texto(p); ok((await p.getByRole('radio').count()) === 3 && !/Elige el día|Pick the day/.test(t) && !/no hay días|no days open/.test(t), `${m}: con la próxima visita a cuatro meses salen sus tres fechas`); return l; });
+      sql(`update businesses set phone = '+15705550999' where id = '${N.id}'; insert into special_hours (business_id, date_from, date_to, kind, closed, status) values ('${N.id}', current_date - 1, current_date + 400, 'holiday', true, 'active')`);
+      await cada(Luz, `/n/${N.id}/plan?s=${plan2}`, 'plan-sin-dias', async (p, es, m) => { const l = p.locator('[data-pieza="plan-sin-dias"]'); await l.waitFor({ timeout: 20000 }); ok((await l.innerText()).includes(es ? 'Llama al negocio' : 'Call the business') && (await l.getByRole('button', { name: es ? 'Llamar' : 'Call', exact: true }).count()) === 1 && !(await p.getByRole('radio').count()), `${m}: sin ningún día, lo dice y ofrece llamar`); return l; });
+    }
 
     ok(!errores.length, `sin errores de página (${errores.join(' | ').slice(0, 300)})`); console.log('\nOK');
   } finally { X.limpiar(); await br.close(); }

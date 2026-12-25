@@ -9,11 +9,13 @@ type Q = { query: <T extends object = Record<string, unknown>>(q: string, v?: un
 export type Rango = [string, string];
 export type DiasEsp = { esp: { desde: string; hasta: string; closed: boolean; ranges: Rango[] }[]; temporadas: { desde: string; hasta: string }[]; cerradoHasta: string | null };
 
+/* Un año y los 60 días en que se mueve una visita de plan (HGR-59). */
+const MAX_DIAS = 460;
 export async function diasEspeciales(c: Q, negocio: string, desde: string, dias: number): Promise<DiasEsp> {
   const e = await c.query<{ desde: string; hasta: string; closed: boolean; ranges: Rango[] | null; season: boolean }>(
     `select date_from::text as desde, date_to::text as hasta, closed, ranges, kind = 'season' as season from special_hours
       where business_id = $1 and status = 'active' and (kind = 'season' or (date_to >= $2::date and date_from <= $2::date + $3::int))
-      order by closed desc, id desc`, [negocio, desde, Math.max(1, Math.min(400, dias))]);
+      order by closed desc, id desc`, [negocio, desde, Math.max(1, Math.min(MAX_DIAS, dias))]);
   const b = await c.query<{ hasta: string | null }>(
     `select (b.temp_closed_until at time zone ci.timezone)::date::text as hasta from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.temp_closed_until > now()`, [negocio]);
   return {
@@ -30,7 +32,7 @@ export async function diasEspecialesVarios(c: Q, negocios: string[], desde: stri
   const e = await c.query<{ b: string; desde: string; hasta: string; closed: boolean; ranges: Rango[] | null; season: boolean }>(
     `select business_id as b, date_from::text as desde, date_to::text as hasta, closed, ranges, kind = 'season' as season from special_hours
       where business_id = any($1::text[]) and status = 'active' and (kind = 'season' or (date_to >= $2::date and date_from <= $2::date + $3::int))
-      order by business_id, closed desc, id desc`, [negocios, desde, Math.max(1, Math.min(400, dias))]);
+      order by business_id, closed desc, id desc`, [negocios, desde, Math.max(1, Math.min(MAX_DIAS, dias))]);
   const b = await c.query<{ b: string; hasta: string }>(
     `select b.id as b, (b.temp_closed_until at time zone ci.timezone)::date::text as hasta from businesses b join cities ci on ci.id = b.city_id
       where b.id = any($1::text[]) and b.temp_closed_until > now()`, [negocios]);

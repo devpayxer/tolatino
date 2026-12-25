@@ -2,7 +2,7 @@ import "server-only";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ligarCita, usarPre, visitaDeCot } from "./solicitudes";
-import { conVisitaCot, cotEnPausa } from "./solicitudes-comun";
+import { conVisitaCot, cotEnPausa, CASA_COT_FUERA } from "./solicitudes-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
@@ -234,11 +234,14 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       const cls = veh.size === "v" ? "s" : veh.size, V = attrs.at?.veh as string[] | undefined, MK = attrs.at?.mk as string[] | undefined;
       if ((V && !V.includes(cls)) || (MK && veh.make !== "otra" && !MK.includes(veh.make))) { await c.query("rollback"); return no(`${x.name} no trabaja con tu vehículo.`, `${x.name} does not work on your vehicle.`); }
     } else if (rubro === "hogar") {
+      // HGR-60 · Con una cotización, la visita va a la casa que se cotizó, aunque ahora la principal sea otra: su precio es de esa.
+      const casaPre = f.pre ? (await c.query<{ h: string | null }>(`select home_id::text as h from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.h ?? null : null;
       casa = (await c.query<{ id: string; dir: string; tenure: string; access: string | null; enZona: boolean }>(
         `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, h.access_note as access,
                 coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
            from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
-          where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio])).rows[0] ?? null;
+          where h.user_id = $1 and h.removed_at is null and a.removed_at is null and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio, casaPre])).rows[0] ?? null;
+      if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }
       if (!casa) { await c.query("rollback"); return no("Agrega tu casa.", "Add your home."); }
       if (!casa.enZona) { await c.query("rollback"); return no(`Tu casa queda fuera de la zona de ${x.name}.`, `Your home is outside ${x.name}'s area.`); }
       const fv = attrs.fv ?? [];
