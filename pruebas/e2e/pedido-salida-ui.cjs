@@ -62,7 +62,9 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     }
     // Desde Hoy, en el teléfono: el pedido se abre con la pregunta a la vista, no arriba del todo.
     await nt.goto(P); await fila(nt).getByRole('button', { name: 'Rechazar', exact: true }).click(); await vis(nt, /POR QUÉ NO PUEDES/).waitFor(); await nt.waitForTimeout(1500);
-    const y = (await vis(nt, /POR QUÉ NO PUEDES/).boundingBox()).y; ok(y >= 60 && y < 420, 'rechazar desde Hoy (tel): la pregunta queda a la vista', y); await foto(nt, '2b-rechazar-desde-hoy-tel');
+    /* En un teléfono, en la mitad de arriba. En una pantalla más alta (iPad) la página puede acabarse antes de subir tanto: entonces, la pregunta con todos sus motivos dentro de la pantalla. */
+    const m = await vis(nt, /POR QUÉ NO PUEDES/).evaluate((e) => { const a = e.closest('[data-ancla]').getBoundingClientRect(); return { y: e.getBoundingClientRect().y, abajo: a.bottom, alto: innerHeight, fin: innerHeight + scrollY >= document.documentElement.scrollHeight - 2 }; });
+    ok(m.y >= 60 && (m.y < 420 || (m.alto > 1000 && m.fin && m.abajo <= m.alto)), 'rechazar desde Hoy (tel): la pregunta queda a la vista', m); await foto(nt, '2b-rechazar-desde-hoy-tel');
     await boton(nt, 'Cierre imprevisto').click(); await boton(nt, 'Rechazar pedido').click(); await hasta(n, (z) => z.status === 'declined', 'no se rechazó');
     await ct.goto(`${U}/pedido/${n}`); await vis(ct, /Cierre imprevisto|cierre imprevisto/).waitFor(); await foto(ct, '3-rechazado-tel'); ok(true, 'el cliente lee el motivo');
     ok(await vis(ct, 'ERA PARA ENTREGAR EN').isVisible() && !await ct.getByText('ENTREGA', { exact: true }).locator('visible=true').count(), 'delivery rechazado: la dirección se lee en pasado');

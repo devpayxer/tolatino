@@ -49,7 +49,7 @@ const persona = async (nom) => {
       const it = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status, duration_min) values ($1, 'svc', $2::jsonb, 6000, 'priv', '{}', true, 'live', 60) returning id::text`, [VAN, JSON.stringify({ es: `Viaje ${RUN}`, en: `Trip ${RUN}` })])).id;
       fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [it]));
       const dir = (await q1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id::text`, [C.id])).id, dia = (await q1(`select ((now() at time zone 'America/New_York')::date + 2)::text as d`)).d;
-      const pedir = (clave, m = 720) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave }, 'pruebas');
+      const pedir = (clave, m = 720) => V.reservarViaje(C.id, VAN, { svc: it, day: dia, m, adults: 2, kids: 0, bagsExtra: 0, pickup: dir, pm: C.pm, clave, visto: { total: 6000 } }, 'pruebas');
       const viajes = () => n(`operations where user_id = $1 and kind = 'trip'`, [C.id]), abre = (como) => K.darLlave(C.id, 'viaje', VAN, como);
       const dos = await Promise.all([abre(), abre()]), a = dos[0].clave;
       ok(!!a && dos[1].clave === a && (await abre()).clave === a, 'al recargar y en otro teléfono suyo a la vez: la misma llave', dos);
@@ -149,7 +149,9 @@ const persona = async (nom) => {
     console.log('5 · Aceptar el precio de una mudanza');
     {
       const EN = lib('envios'), num = `V-${Date.now() % 1e9}`; await cobra(VAN);
-      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, VAN, C.id])).id;
+      const mud = (await q1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status, duration_min) values ($1, 'svc', $2::jsonb, 6000, 'priv', '{}', true, 'live', 60) returning id::text`, [VAN, JSON.stringify({ es: `Mudanza ${RUN}`, en: `Move ${RUN}` })])).id;
+      fin.push(() => db.query(`update items set removed_at = now(), status = 'hidden' where id = $1::bigint`, [mud]));
+      const op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', jsonb_build_object('k', 'cotiza', 'svc', '{"es":"Mudanza","en":"Move"}'::jsonb, 'svcId', $4::text), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, VAN, C.id, mud])).id;
       const precio = (v) => db.query(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', $3, 50000, 50000, now() + interval '1 day', 'sent')`, [op, VAN, v]);
       const pagos = () => n(`payments where operation_id = $1::bigint`, [op]), k = (await K.darLlave(C.id, 'viaje_precio', num)).clave, acepta = (v, kk) => EN.aceptarPrecio(C.id, num, v, C.pm, null, kk);
       await precio(1); const a = await acepta(1, k), p1 = await pagos();

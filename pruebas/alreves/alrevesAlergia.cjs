@@ -25,6 +25,9 @@ const casos = [
   [P, 'No escribas nombres ni edades', 'Cuenta lo que quieras', 'no lleva el nombre de nadie'],
   [L, "s.user_id = $3::uuid and s.status = 'active'", 's.user_id = $3::uuid', 'solo en sus ciudades y estando activo'],
   [L, AL_FINAL, '\nexport async function todas(c: Q) { return c.query(`select nota from operation_allergies`); }\n', 'otra función toca operation_allergies'],
+  [L, "a.purged_at is null and atiende_pedidos(o.business_id, $3::uuid)`, [negocio", "a.purged_at is null and $3::uuid is not null`, [negocio", 'la cocina ve las alergias aceptadas'],
+  [L, 'if (soloLectura() || !uuidONulo(persona)', 'if (!uuidONulo(persona)', 'la cocina ve las alergias aceptadas'],
+  ['apps/web/app/panel/[id]/[[...r]]/page.tsx', 'persona: acc.soloVer ? null : acc.yo.id', 'persona: acc.yo.id', 'sin ella para el equipo'],
   // (d) Nada se copia.
   [L, 'JSON.stringify({ pedido: `#${o.number}` })', 'JSON.stringify({ pedido: `#${o.number}`, respuesta: x.respuesta })', 'nunca la alergia'],
   [L, '  if (!r.rowCount) return YA;\n', '  if (!r.rowCount) { console.error("alergia", x); return YA; }\n', 'no va a registros ni avisos'],

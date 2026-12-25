@@ -61,7 +61,8 @@ const casos = [
   // 0249, luego 0267, ahora 0269 con connect_cost): una migración nueva que lo vuelve a definir no deja este caso sembrando donde el guardián ya no mira.
   ['alertasDelDinero', ULTIMO_CHECK_ALERTAS, "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
   // 23 dic (A-1, 0561) · Una migración que amplía la lista desde su definición viva: el tipo que añade cuenta (en la app y en la base) y no la reescribe a ciegas.
-  ['alertasDelDinero', AL, '| "entrega_stuck";', ';'],
+  ['alertasDelDinero', AL, '| "entrega_stuck"\n', '\n'],
+  ['alertasDelDinero', AL, '| "sin_recoger";', ';'], // TIE-0 · S8 (0930)
   ['alertasDelDinero', M561, "tipo_nuevo constant text := 'entrega_stuck';", "tipo_nuevo constant text := 'entrega_otra';"],
   ['alertasDelDinero', M561, 'select pg_get_constraintdef(oid) into de_hoy from', 'select null::text into de_hoy from'],
   ['alertasDelDinero', M561, "then raise exception 'money_alerts_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;", 'then return; end if;'],

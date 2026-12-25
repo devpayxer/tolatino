@@ -63,7 +63,7 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "conf", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu):new|fin|video)|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu|pais):new|fin|video|vel:(new|[0-9a-f-]{36}(:(datos|permiso|cancelar|fecha:(new|\d{1,18})))?))|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
@@ -175,7 +175,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const f = (FILTROS.has(sp.f ?? "") ? sp.f : "all") as FiltroPed, q = typeof sp.q === "string" ? sp.q.slice(0, 40) : "";
   const ped: PedPanel | undefined = food ? {
     // PERM · Lo que trae pedidosHoy (nombres, montos) es de «Hoy y pedidos»: Lo que vendes › Pedidos (que pide «cat») solo lo recibe con «ord».
-    hoy: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "pedidos")) ? await pedidosHoy(d.id, ruta.sec === "hoy" ? { h: sp.h, q, modo: sp.m, quien: sp.l, prog: sp.p === "1", antes: typeof sp.antes === "string" ? sp.antes : null } : {}) : undefined,
+    hoy: ord && (ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "pedidos")) ? await pedidosHoy(d.id, ruta.sec === "hoy" ? { persona: acc.soloVer ? null : acc.yo.id, h: sp.h, q, modo: sp.m, quien: sp.l, prog: sp.p === "1", antes: typeof sp.antes === "string" ? sp.antes : null } : {}) : undefined,
     vivos: ord && ruta.sec === "hoy" && d.st.closedToday ? await (await import("@/lib/cerrar-hoy")).vivosDeHoy(d.id) : undefined, // C-4a
     lista: ord && ruta.sec === "cli" && sp.t !== "rsv" ? await pedidosLista(d.id, f, q, typeof sp.antes === "string" ? sp.antes : null) : undefined, f, q,
     det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
@@ -301,7 +301,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const nocheHoy = d.cat === "NEG-NOCHE" && ruta.sec === "hoy" && (catOk || acc.partes.includes("ord"));
   const svc = conCitas && !oficio && (((ruta.sec === "mod" || ruta.det?.startsWith("svc:") || ruta.det?.startsWith("grp:") || ruta.det?.startsWith("fe:") || ruta.det?.startsWith("inm:") || ruta.det?.startsWith("auto:") || ruta.det === "svm") && catOk) || nocheHoy) ? await serviciosPanel(d.id) : undefined;
   // PERM · Noche: quien solo tiene «Hoy y pedidos» recibe de Lo que vendes solo «Esta noche» (la fila); ni servicios, ni equipo, ni renta o comisión de sillas.
-  const svcVis: typeof svc = svc && !catOk ? { rubro: null, model: svc.model, rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: svc.pol, plazoMin: svc.plazoMin, on: svc.on, off: { svc: null, citas: null },
+  const svcVis: typeof svc = svc && !catOk ? { rubro: null, model: svc.model, rent: null, comm: null, secciones: [], servicios: [], gente: [], pol: svc.pol, plazoMin: svc.plazoMin, on: svc.on, off: { svc: null, citas: null }, porPasar: [],
     sp: null, fiesta: null, trans: null, noche: svc.noche, edu: null, ninos: null, dep: null, fe: null, feEdu: null, inm: null, autos: null } : svc;
   const ofi = oficio && (ruta.sec === "mod" || ruta.det?.startsWith("of:")) && catOk ? (await oficiosPanel(d.id, d.cat)) ?? undefined : undefined;
   if (ruta.det?.startsWith("of:") && !ofi) ruta.det = null;
@@ -369,7 +369,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Mercados y Tiendas (4s): la ayuda con el pedido / la compra usa el mismo motor y bloque que la ayuda con la cita.
   const compra = d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA";
   // 6i · Restaurantes: la ayuda con un evento privado (EP-…) usa el mismo motor y bloque que la ayuda con la cita.
-  const citas = (verCitas || compra || food) && ord ? {
+  const citas = (verCitas || compra || food || d.cat === "NEG-SALUD") && ord ? {
     vivas: verCitas && ruta.sec === "hoy" ? await citasVivas(d.id, acc.yo.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
     sol: oficio && ruta.sec === "hoy" ? await solicitudesPanel(d.id) : undefined,
@@ -377,6 +377,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     solDet: oficio && /^sol:[PQZ]-/.test(ruta.det ?? "") ? await solicitudPanel(d.id, ruta.det!.slice(4)) : undefined,
     // Emergencias 24/7 abiertas que puede tomar (arriba en Hoy) y el detalle de una.
     em: oficio && ruta.sec === "hoy" ? await emergenciasPanel(d.id) : undefined,
+    fila: d.cat === "NEG-SALUD" && ruta.sec === "hoy" ? await (await import("@/lib/salud-fila")).filaConsultorio(d.id) : undefined, // DO-4 · la fila de hoy sin cita
+    espera: d.cat === "NEG-SALUD" && conCitas && ruta.sec === "hoy" ? await (await import("@/lib/salud-espera")).esperasDelConsultorio(d.id) : undefined, // DO-3 · cuántas personas esperan cada día lleno
     urg: oficio && (ruta.sec === "hoy" || ruta.det?.startsWith("cita:")) ? await pausaDe(d.id, ruta.det?.startsWith("cita:") ? ruta.det.slice(5) : undefined) : undefined,
     planes: oficio && ruta.sec === "hoy" ? await planesNegocio(d.id) : undefined,
     // 4f-2: las rentas de herramienta (apartadas, fuera, devueltas con algo pendiente) y el detalle de una.
@@ -384,6 +386,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // 4f-3: apartados de la Tienda (por confirmar, guardados, recogidos hoy) y el detalle de uno.
     apartados: aptOk && ruta.sec === "hoy" ? await apartadosNegocio(d.id) : undefined,
     aptDet: aptOk && ruta.det?.startsWith("apt:") ? await apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
+    aptGuarda: aptOk && ruta.det?.startsWith("apt:") ? await (await import("@/lib/sin-recoger")).guardaDe({ negocio: d.id }, ruta.det.slice(4)) : undefined, // S8 · hasta cuándo lo guarda
     rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? await rentaPanel(d.id, ruta.det.slice(6)) : undefined,
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
     lista: verCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null, acc.yo.id) : undefined, f: fC, q,
@@ -499,6 +502,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // PERM · Lo que se renta es de «Lo que vendes»: ?det=art: desde otra sección no lo abre sin esa parte.
   if (ruta.det?.startsWith("art:") && !catOk) ruta.det = null;
   const arts = d.mods.includes("renta") && catOk && (ruta.sec === "mod" || ruta.det?.startsWith("art:")) ? await articulosRentaPanel(d.id) : undefined;
+  // DI (0787) · Lo que está cerrado en su estado se le dice donde se enciende.
+  if (ruta.sec === "mod" || ruta.det?.startsWith("art:") || ruta.det === "evp:aj") (d as import("@/lib/panel").DatosPanel).cerradas = await (await import("@/lib/formas-lugar")).formasCerradas(d.id);
   const evp = food ? await (async () => {
     const E = await import("@/lib/evento-privado"), { valores } = await import("@/lib/config"), { tarjetaDe } = await import("@/lib/cobros");
     const ajOn = catOk && ((ruta.sec === "mod" && ruta.sub === "reservaciones") || ruta.det === "evp:aj");

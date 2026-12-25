@@ -1051,17 +1051,19 @@ export const SWEEP: Msg = { es: "El barrido de pagos", en: "The payments sweep" 
    retenido para siempre sin que nadie lo supiera; así el barrido lo vuelve a intentar (y a alertar) hasta que la alerta exista. */
 export async function repararPagos(negocio: string) {
   if (soloLectura()) return; // 9n-23 · la vista del equipo (solo lectura) no cobra ni libera nada al mirar: lo hace el barrido de cada minuto
-  const L = (await qAcceso<{ op: string; st: string }>({ sistema: "cobros" }, 
-    `select p.operation_id::text as op, o.status as st from payments p join operations o on o.id = p.operation_id
+  // No-1 (Noche) · Una mesa que falta aclarar o que decide el equipo no se cobra ni se suelta; la que nadie aclaró, o que el equipo decidió a favor del cliente, se suelta: nunca se cobra.
+  const L = (await qAcceso<{ op: string; st: string; suelta: boolean }>({ sistema: "cobros" }, 
+    `select p.operation_id::text as op, o.status as st, (o.kind = 'night' and (coalesce(o.status_detail, '') = 'nadie_dijo' or coalesce(o.details->>'a_favor', '') = 'cliente')) as suelta from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and not (o.status in ('confirmed', 'done') and coalesce(p.failure_code, '') = any($2::text[])
                                          and exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text))
+        and not (o.kind = 'night' and o.status = 'done' and coalesce(o.status_detail, '') in ('por_aclarar', 'en_ayuda'))
         and p.status = 'held' and o.status not in ('pending', 'change_proposed') and o.kind not in ('market_order', 'hold', 'tickets')
       order by p.held_at nulls first, p.id limit 20`, [negocio, [...CAPTURA_TERMINAL]])).rows;
   // 9t9 · Cada cobro y cada paso por su cuenta (lib/barrido-uno.ts), lo más viejo primero: uno que falla no deja a los demás (ni al mercado, la tienda o
   // los estimados) sin reparar; al final, un solo error que dice cuáles.
   const B = new (await import("./barrido-uno")).Fallos(`pagos.reparar ${negocio}`);
   await B.cada(L, (x) => `op ${x.op}`, async (x) => {
-    if (x.st === "confirmed" || x.st === "done") await cobrarOperacion(x.op);
+    if (!x.suelta && (x.st === "confirmed" || x.st === "done")) await cobrarOperacion(x.op);
     // Sigue retenida: la alerta hold_stuck ya la tiene el equipo (soltarRetencion) y el próximo barrido la vuelve a soltar.
     else if ((await soltarRetencion(x.op, SWEEP)).e === "retenida") return;
   });

@@ -2,10 +2,10 @@
 // limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-vale.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql'; // licencia_vale vive ahora en la 1235
+const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packages/db/migrations/1234_licencia_vale.sql', M5 = 'packages/db/migrations/1235_licencia_con_fecha.sql', M7 = 'packages/db/migrations/1379_permiso_guarda_su_plan.sql'; // licencia_vale vive ahora en la 1379
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
-  [G, `${LIB}/viajes.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'],
+  [G, `${LIB}/trans-publico.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'], // viajes.ts ya no lee licencias: lo pregunta a permisoDelGuardado
   [G, `${LIB}/ninos.ts`, "licencia_vale(l.id)", "true", 'sin mirar si valen', true],
   [G, `${LIB}/admin-analitica.ts`, "not licencia_vale(l.id)", "l.next_review < now()::date", 'usa next_review para decidir', true],
   [G, M7, "       and (k.alcohol is not true or al.license_id is not null)\n", "", 'el sello saldría donde no se puede vender'],

@@ -1,5 +1,7 @@
 import "server-only";
+import { ES_UNA_SQL, esUna } from "./pro-camino";
 import { cfgSql, valor } from "./config";
+import { VIAJE_CUMPLIO } from "./viaje-purga";
 import { sinParte, textoParte } from "./partes-vivas";
 import { horasTxt, limiteAviso, minTxt } from "./plazo-txt";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
@@ -33,7 +35,7 @@ export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok:
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 /* Las categorías que dan citas: responder, proponer y aceptar otra hora vale para todas (Doctores y Profesionales también). */
-const CON_CITA = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const CON_CITA = ["NEG-BELL", "NEG-TIENDA", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 import { usd as money } from "./dinero-comun";
 import { cargoVisto } from "./monto-visto";
 import { yaEsHora } from "./ya-es-hora";
@@ -74,8 +76,8 @@ export const ev = (c: Q, op: string, kind: string, actor: "user" | "member" | "s
 
 /* ── Avisos ── */
 async function datos(numero: string) {
-  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null; silla: string | null; dom: boolean; neutro: boolean }>({ sistema: "avisos-citas" }, 
-    `select o.details->>'rubro' as rubro, ${OPERACION_DELICADA("o")} as neutro, coalesce(o.details->>'dom' = 'true' and not (o.details ? 'rubro'), false) as dom, o.user_id::text as uid, o.business_id as biz, b.name as negocio,
+  return (await qAcceso<{ uid: string; biz: string; negocio: string; dia: string; dia_en: string; hora: string; cliente: string; servicio: string; servicio_en: string; dep: number; pay: string | null; alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null; rubro: string | null; una: boolean; silla: string | null; dom: boolean; neutro: boolean }>({ sistema: "avisos-citas" }, 
+    `select o.details->>'rubro' as rubro, ${ES_UNA_SQL("o")} as una, ${OPERACION_DELICADA("o")} as neutro, coalesce(o.details->>'dom' = 'true' and not (o.details ? 'rubro'), false) as dom, o.user_id::text as uid, o.business_id as biz, b.name as negocio,
             case when o.details->>'cuenta' = 'silla' then (select m.user_id::text from business_members m where m.id = o.member_id and m.kind = 'renter' and m.status = 'active') end as silla, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora,
             coalesce(u.first_name, '') as cliente, coalesce(o.details #>> '{svc,es}', '') as servicio, coalesce(nullif(o.details #>> '{svc,en}', ''), o.details #>> '{svc,es}', '') as servicio_en, o.deposit_cents as dep, p.status as pay,
             to_char((cp.proposed->>'ymd')::date, 'FMDD/FMMM') as alt_dia, to_char((cp.proposed->>'ymd')::date, 'FMMM/FMDD') as alt_dia_en, case when cp.proposed ? 'm' then to_char(make_time(((cp.proposed->>'m')::int / 60), ((cp.proposed->>'m')::int % 60), 0), 'FMHH12:MI AM') end as alt_hora
@@ -90,10 +92,11 @@ const diaBi = (es: string, en: string): Bi => ({ es, en });
 const altBi = (d: { alt_dia: string | null; alt_dia_en: string | null; alt_hora: string | null }): Bi | string => (d.alt_dia && d.alt_hora ? { es: `${d.alt_dia} ${d.alt_hora}`, en: `${d.alt_dia_en} ${d.alt_hora}` } : "");
 /* Doctores (4j · §3): cada aviso tiene su versión neutra (sin consultorio, servicio ni paciente); el que no la tiene no sale. */
 const SAL_C: Record<string, string> = { cita_ok: "sal_cita_ok", cita_ok_dep: "sal_cita_ok", cita_no: "sal_cita_no", cita_alt: "sal_cita_alt", cita_exp: "sal_cita_exp", cita_rec: "sal_cita_rec", cita_alt_fin: "sal_cita_alt_fin", cita_sinmarcar: "sal_cita_sinmarcar", cita_sehizo: "sal_cita_sehizo", cita_sehizo2: "sal_cita_sehizo2", cita_dijo_si: "sal_cita_dijo_si", cita_equipo: "sal_cita_equipo", cita_equipo_no: "sal_cita_equipo_no", cita_hablada: "sal_cita_hablada",
-  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow", cita_noshow_fix: "sal_cita_noshow_fix", cita_dep_cobrado: "sal_dep_cobrado", cita_dep_no: "sal_dep_no" };
-const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_sehizo: "biz_sal_sehizo", biz_cita_sehizo2: "biz_sal_sehizo2", biz_cita_cliente_si: "biz_sal_cliente_si", biz_cita_dijo_si: "biz_sal_dijo_si", biz_cita_equipo: "biz_sal_equipo", biz_cita_hablada: "biz_sal_hablada", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no", biz_cita_exp: "biz_sal_cita_exp", biz_cita_alt_fin: "biz_sal_cita_alt_fin", biz_cita_dep_no: "biz_sal_dep_no" };
+  cita_prop: "sal_cita_prop", cita_prop_ret: "sal_cita_prop_ret", cita_pasada: "sal_cita_pasada", cita_biz_cx: "sal_cita_biz_cx", cita_noshow: "sal_cita_noshow", cita_noshow_fix: "sal_cita_noshow_fix", cita_dep_cobrado: "sal_dep_cobrado", cita_dep_no: "sal_dep_no",
+  cita_chg_ok: "sal_cita_chg_ok", cita_chg_no: "sal_cita_chg_no" }; // DO-3 (S8) · el paciente cambia la hora sin cancelar
+const SAL_N: Record<string, string> = { biz_cita_cx: "biz_sal_cx", biz_cita_alt_ok: "biz_sal_alt_ok", biz_cita_tarde: "biz_sal_tarde", biz_cita_sinmarcar: "biz_sal_sinmarcar", biz_cita_sehizo: "biz_sal_sehizo", biz_cita_sehizo2: "biz_sal_sehizo2", biz_cita_cliente_si: "biz_sal_cliente_si", biz_cita_dijo_si: "biz_sal_dijo_si", biz_cita_equipo: "biz_sal_equipo", biz_cita_hablada: "biz_sal_hablada", biz_cita_prop_no: "biz_sal_prop_no", biz_cita_prop_fin: "biz_sal_prop_no", biz_cita_chg: "biz_sal_chg", biz_cita_exp: "biz_sal_cita_exp", biz_cita_alt_fin: "biz_sal_cita_alt_fin", biz_cita_dep_no: "biz_sal_dep_no" };
 // Profesionales (4l): al negocio nunca el trámite (los avisos que lo nombran tienen su versión sin {servicio}).
-const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" };
+const PRO_N: Record<string, string> = { biz_cita_cx: "biz_pro_cx" }, PRO_UNA_N: Record<string, string> = { biz_cita_cx: "biz_pro_una_cx" };
 const DICEN_DOM = new Set(["cita_ok", "cita_ok_dep", "cita_rec", "cita_chg_ok"]); // BEL-4
 async function avisarCliente(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, o: { unaVez?: string } = {}) {
   const d = await datos(numero);
@@ -110,7 +113,7 @@ async function avisarNeg(numero: string, tpl: string, extra: Record<string, stri
   if (!d) return;
   const silla = TAMBIEN_SILLA.has(tpl) ? d.silla : null;
   if (d.rubro === "salud") { const t = SAL_N[tpl]; if (!t) return; tpl = t; }
-  if (d.rubro === "pro" && PRO_N[tpl]) tpl = PRO_N[tpl]!;
+  if (d.rubro === "pro" && PRO_N[tpl]) tpl = d.una ? PRO_UNA_N[tpl]! : PRO_N[tpl]!;
   const { avisarNegocio } = await import("./avisos");
   await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.neutro ? SIN_SERVICIO : d.servicio ? svcDom({ es: d.servicio, en: d.servicio_en || d.servicio }, d.dom) : "", dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
 }
@@ -267,7 +270,7 @@ export async function vencerCitas(f: { negocio?: string; userId?: string; numero
   // Las citas confirmadas que nadie marcó (lib/citas-salidas.ts): la que se está mirando, ya; todas, en el barrido central (lib/barrido.ts).
   if (f.numero && (await db().query(`select 1 from operations where number = $1 and ($2::text is null or business_id = $2) and ($3::uuid is null or user_id = $3)`, [f.numero, f.negocio ?? null, f.userId ?? null])).rowCount) await barrerSalidas(AVISOS, f.numero).catch((e) => console.error(`[salidas] ${f.numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   // Recordatorios: a lo sumo una vez por minuto por proceso.
-  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
+  if (Date.now() - ultimoBarrido > 60_000) { ultimoBarrido = Date.now(); await recordatorios().catch(() => undefined); await borrarNotas().catch(() => undefined); await borrarEntradas().catch(() => undefined); await olvidarNoLlego().catch((e) => console.error(`[no-llego] ${String((e as Error)?.message ?? e).slice(0, 200)}`)); await import("./total-escrito").then((t) => t.vencerTotales()).catch(() => undefined); await import("./ayuda-cita").then((a) => a.purgarFotosAyuda()).catch(() => undefined); }
 }
 
 /* Seguridad · S-36 · Lo privado de una cita de Doctores o Profesionales sale junto, en una sola sentencia: la nota, el motivo o la situación, el nombre del
@@ -281,9 +284,10 @@ async function borrarNotas() {
   await qAcceso({ sistema: "barrido-citas" },
     `with z as (
        select p.operation_id from op_private p join operations o on o.id = p.operation_id
-        where (p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
+        where (p.note_enc is not null or p.answers_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario')
           and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')
-          and ((o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO}))
+          and (case when o.kind = 'trip' then ${VIAJE_CUMPLIO} -- S-38 · el destinatario de una caja, con la regla de los datos de un viaje (lib/viaje-purga.ts)
+                 else (o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO})) end
             or (o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed')
                 and coalesce(o.scheduled_at, o.sent_at) < now() - make_interval(days => ${ESPERA_TOTAL_DIAS} + ${DIAS_PRIVADO})))
         order by p.operation_id limit 500 for update of p, o skip locked),
@@ -291,8 +295,16 @@ async function borrarNotas() {
        update operations o set details = (o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none'
                 then jsonb_build_object('seguro', jsonb_build_object('acepta', coalesce((o.details->'seguro'->>'acepta')::boolean, false))) else '{}'::jsonb end
          from z where o.id = z.operation_id and o.details->>'rubro' in ('salud', 'pro') and (o.details ? 'para' or o.details ? 'seguro'))
-     update op_private p set note_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
+     update op_private p set note_enc = null, answers_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()
        from z where p.operation_id = z.operation_id`);
+}
+
+/* DO-3 · Doctores: un «No llegó» se guarda sp_nollego_meses (Configuración, 6 como mucho); después la cita queda «sin marcar», como la que nadie marcó: sin done_at y con su
+   updated_at de entonces, para que no vuelva a parecer reciente. La marca no está en ningún otro sitio: la línea de tiempo y la auditoría, que no se borran, dicen «Cerrada». Índice 1081. */
+async function olvidarNoLlego() {
+  await db().query(`update operations set status = 'expired', status_detail = 'sinmarcar', done_at = null, details = details - 'nl'
+    where id in (select o.id from operations o where o.kind = 'appointment' and o.details->>'rubro' = 'salud' and o.status = 'done' and o.status_detail = 'noshow'
+                    and o.done_at < now() - make_interval(months => ${cfgSql("sp_nollego_meses")}) order by o.done_at limit 500 for update skip locked)`);
 }
 
 /* Cómo entrar a la casa (la llave, el código): la copia de la cita (details.accesoNota) se borra a los mismos días de que termina, y con ella la de la urgencia
@@ -412,7 +424,8 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
     }
     if (paso === "deshacer") {
       const d = await deshacerNoLlego(c, o.id); if (!d.ok) return d;
-      await ev(c, o.id, "noshow_undone", "member", actorId, { es: "Corrigió que no llegó: la cita sigue", en: "Corrected the no-show: the booking stands" });
+      if (o.det?.rubro === "salud") await ev(c, o.id, "reopened", "member", actorId, { es: "Se abrió otra vez", en: "Reopened" }); // como «Cerrada»: lo que no se borra no dice que faltó
+      else await ev(c, o.id, "noshow_undone", "member", actorId, { es: "Corrigió que no llegó: la cita sigue", en: "Corrected the no-show: the booking stands" });
       despues = async () => { await avisarCliente(numero, "cita_noshow_fix"); };
       return { ok: true };
     }
@@ -549,12 +562,13 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       await c.query(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
       if (pro) { // no gasta la cuota del plan gratis (vuelve si dice «Sí estuve»), y el cliente lo sabe en el momento
         await c.query(`update operations set details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null where id = $1::bigint`, [o.id]);
-        despues = async () => { await avisarCliente(numero, "pro_nollego"); };
+        despues = async () => { await avisarCliente(numero, esUna(o.det) ? "pro_una_nollego" : "pro_nollego"); };
       }
       await cerrarCambio(c, o.id);
       // POR-8 (23 dic) · Al cliente se le dice que marcaron que no llegó, qué pasó con su depósito y cómo reclamar.
       const queda = seQueda(o);
-      await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `No-show · ${money(queda)} deposit under review while they can reply` } : undefined);
+      if (rubro === "salud") await ev(c, o.id, "done", "member", actorId, { es: "Cerrada", en: "Closed" }); // la línea de tiempo no se borra y esta marca sí (olvidarNoLlego)
+      else await ev(c, o.id, "noshow", "member", actorId, queda ? { es: `No llegó · el depósito de ${money(queda)} está en revisión mientras puede contestar`, en: `No-show · ${money(queda)} deposit under review while they can reply` } : undefined);
       if (!pro) { // S-104 · puede contestar «Sí fui»; hasta entonces el depósito no es de nadie
         const hasta = await abrirEspera(c, o.id, o.detail);
         despues = async () => { const v = { dinero: dineroEspera(hasta, queda, bellDom(o.det) ? "casa" : "local") }; await avisarCliente(numero, bellDom(o.det) ? "cita_nadie" : "cita_noshow", v); }; // un aviso por cada vez que se marca: el paso solo pasa una vez
@@ -617,8 +631,8 @@ export async function citaCambio(negocio: string, numero: string, que: "aceptar"
     }
     if (o.detail) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen."); // ya empezó: su hora no se mueve
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
-    const x = await contexto(c, negocio, undefined, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
-    const G = await gente(c, x), con = p.con ?? o.mid, per = G.find((z) => z.id === con), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
+    const x = await contexto(c, negocio, CON_CITA, { loAceptado: true }); if (!x) return { ok: false, msg: textoParte("negocio", "negocio") }; // Decisión DE · la cita ya está aceptada
+    const G = await gente(c, x), lic = o.det?.rubro === "salud" ? await (await import("./citas-salud")).licenciados(c, negocio) : null, con = p.con ?? o.mid, per = G.find((z) => z.id === con && (!lic?.size || lic.has(z.id))), i = Math.round((Date.parse(p.ymd) - Date.parse(x.hoy)) / 864e5);
     // BEL-3 · La persona pedida (o la misma) se vuelve a mirar: sigue, recibe citas y hace ese servicio; y otra, sin una silla rentada de por medio.
     if (!per?.recibe || !(await haceServicio(c, o.det?.svcId, per.id)) || (con !== o.mid && x.model === "chair" && [per, G.find((z) => z.id === o.mid)].some((z) => z?.kind === "renter")))
       return no("Quien la atendería ya no puede tomarla: no recibe citas o ya no hace ese servicio. Usa «No se puede».", "Whoever would take it no longer can: they do not take bookings or no longer do that service. Use “Can’t”.");
@@ -678,7 +692,7 @@ export async function citaCliente(userId: string, numero: string, que: QueClient
       const sin = Math.max(0, Math.round(Number(o.det?.sinSeg ?? 0))), esc = o.det?.esc === true, L = sin ? money(sin) : "", gratis = o.det?.gratis === true; // DO-1 · sin precio dicho no es «Gratis»
       await c.query(`update operations set status = 'confirmed', status_detail = null, respond_by = null, confirmed_at = now(), total_cents = $2, subtotal_cents = $2,
                        details = jsonb_set(jsonb_set(details, '{seguro,acepta}', 'false'::jsonb), '{precio}', $3::jsonb), updated_at = now() where id = $1::bigint`,
-        [o.id, sin, JSON.stringify(gratis ? { es: "Gratis", en: "Free" } : { es: L ? (esc ? `Desde ${L} · SEGÚN TUS INGRESOS` : `${L} · SIN SEGURO`) : "Pregunta el precio · SIN SEGURO", en: L ? (esc ? `From ${L} · INCOME-BASED` : `${L} · UNINSURED`) : "Ask the price · UNINSURED" })]);
+        [o.id, sin, JSON.stringify(o.det?.precioSin ?? (gratis ? { es: "Gratis", en: "Free" } : { es: L ? (esc ? `Desde ${L} · SEGÚN TUS INGRESOS` : `${L} · SIN SEGURO`) : "Pregunta el precio · SIN SEGURO", en: L ? (esc ? `From ${L} · INCOME-BASED` : `${L} · UNINSURED`) : "Ask the price · UNINSURED" }))]);
       await ev(c, o.id, "accepted", "user", userId, { es: "Sigue con el precio sin seguro", en: "Continues at the uninsured price" });
       despues = async () => { const d = await datos(numero); if (!d) return; const { avisar, avisarNegocio } = await import("./avisos");
         await avisarNegocio(d.biz, "biz_sal_seg_ok", { dia: diaBi(d.dia, d.dia_en), hora: d.hora }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero] });

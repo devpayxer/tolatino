@@ -2,6 +2,8 @@ import "server-only";
 import { cfgSql } from "./config";
 import { AYUDA_HORAS_AHORA, LIMITE_SQL, plazoVisita, venceTxt } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
+import { formaAbierta, formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { FOTO_NEG } from "./foto-se-ve";
 import { puedeEmpezarNuevo, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
@@ -94,12 +96,13 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
          from vehicle_listings v join items i on i.id = v.item_id
         where v.item_id = $2::bigint and v.business_id = $1 and i.removed_at is null and i.status = 'live' and v.status in ('lot', 'pending') and (${CONTROL_OK("i")} or ${DE_LA_OPERACION("i", "$3")})`, [x.id, itemId, op])).rows[0];
     if (v) {
+      const fin = await formaAbierta("auto_financiamiento", x.id, c); // DI (0787) · donde está cerrado, la prueba de manejo se pide igual y no copia el pago
       const mi = v.miles != null ? v.miles.toLocaleString("en-US") : null;
       return { id: v.id, que: noCircula(v) ? "lote" : "prueba", apartado: v.st === "pending", name: v.name, foto: v.foto, kind: null,
         sub: { es: [String(v.year), mi ? `${mi} millas` : "", { limpio: "Título limpio", reconstruido: "Título reconstruido", salvage: "Título salvage" }[v.title]].filter(Boolean).join(" · "), en: [String(v.year), mi ? `${mi} miles` : "", { limpio: "Clean title", reconstruido: "Rebuilt title", salvage: "Salvage title" }[v.title]].filter(Boolean).join(" · ") },
         copia: { ...COPIA0, price: v.price, puerta: { price: v.price, taxBp: v.taxBp, tax: v.tax, tags: v.tags, fee: v.fee, otd: v.otd },
-          est: v.ep != null ? { down: v.ed!, aprBp: v.ea!, months: v.em!, pago: v.ep, total: v.et! } : null,
-          bhph: v.bt != null ? { down: v.bd!, week: v.bw!, weeks: v.bk!, months: Math.round((v.bk! * 12) / 52), total: v.bt, aprBp: v.ba! } : null, titulo: v.title, miles: v.miles, year: v.year },
+          est: fin && v.ep != null ? { down: v.ed!, aprBp: v.ea!, months: v.em!, pago: v.ep, total: v.et! } : null,
+          bhph: fin && v.bt != null ? { down: v.bd!, week: v.bw!, weeks: v.bk!, months: Math.round((v.bk! * 12) / 52), total: v.bt, aprBp: v.ba! } : null, titulo: v.title, miles: v.miles, year: v.year },
         papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
     }
   }
@@ -111,6 +114,7 @@ async function itemDe(c: Q, x: Ctx & { rubro: RubroVis }, itemId: string, op: st
   if (!s) return null;
   const que = queServicio(x, s.cents, s.name);
   if (!que) return null;
+  if (que === "precal" && x.rubro === "dealer" && !op && !(await formaAbierta("auto_financiamiento", x.id, c))) return null;
   return { id: s.id, que, name: s.name, foto: s.foto, kind: null, sub: { es: s.cents ? `Precio total ${usdI(s.cents)}` : s.gratis ? "Gratis" : "Pregunta el precio", en: s.cents ? `Total price ${usdI(s.cents)}` : s.gratis ? "Free" : "Ask for the price" }, gratis: s.gratis,
     copia: { ...COPIA0, svcCents: s.cents }, papers: null, ssnReq: null, soloZona: false, zip: null, groupItem: false };
 }
@@ -208,6 +212,8 @@ export async function pedirVisita(userId: string, negocio: string, f: VisIn, ent
     if (f.visto !== vistoDe(it.copia)) { await c.query("rollback"); return no("El precio o las condiciones cambiaron mientras mirabas. Revísalos y vuelve a enviar.", "The price or the terms changed while you were looking. Check them and send again.", { precio: true }); }
     const notaVa = x.rubro === "inm" ? "" : nota;
     if (x.off.svc || x.off.citas) { await c.query("rollback"); return no(`${x.name} no recibe solicitudes en la app por ahora: llama al lugar.`, `${x.name} is not taking requests in the app right now: call the place.`); }
+    // DI (0787) · Precalificarse con un dealer, solo donde el financiamiento de autos está abierto (la hipoteca de Bienes Raíces no entra aquí).
+    if (it.que === "precal" && x.rubro === "dealer" && !(await formaExigir(c, "auto_financiamiento", x.id))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; }
     // Free recibe solicitudes, hasta 10 al mes (§6 #6).
     if (x.plan !== "pro" && x.usados >= x.cap) { await c.query("rollback"); return no(`${x.name} ya recibió las solicitudes de este mes en la app: llama al lugar.`, `${x.name} already got this month's in-app requests: call the place.`); }
     // La hora: tiene que ser una de las que se ofrecen ahora.
@@ -365,9 +371,8 @@ async function avisarCliente(o: Op, tpl: string, extra: Record<string, string | 
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 async function avisarNeg(o: Op, tpl: string, extra: Record<string, string | Bi> = {}) {
   const { avisarNegocio } = await import("./avisos");
-  const q = QUE[queDe(o)].t;
-  await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
-    que: { es: q.es.toLowerCase(), en: q.en.toLowerCase() }, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });
+    await avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, cuando: cuandoL(o), item: itemL(o),
+    que: QUE[queDe(o)].n, extra: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=vis:${o.num}`, ref: ["visit", o.num] });
 }
 export async function avisarVisitaNueva(numero: string) {
   const o = await leer(db(), "o.number = $1", [numero]);

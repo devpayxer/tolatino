@@ -50,7 +50,7 @@ async function entrar(id: unknown, accion: "editar" | "retirar", motivo: unknown
 }
 async function negocio(c: PoolClient, s: Staff, id: string): Promise<B | null> {
   return (await c.query<B>(
-    `select id, city_id, status, name, temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0] ?? null;
+    `select id, city_id, status, name, temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for no key update`, [id, s.cities])).rows[0] ?? null;
 }
 const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/negocios"); };
 /* 24 dic (Belleza, pieza A) · Un cambio del equipo que puede dejar reservas sin resolver (pausar, ocultar, suspender, cerrar) pasa por la puerta, dentro de esta transacción. `visto`: cuántas vio quien
@@ -223,6 +223,48 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
     await (await import("@/lib/partes-cierre")).cerrarLoNoAceptado({ negocio: id }).catch((e) => console.error(`[suspender] lo no aceptado de ${id}: lo retoma el barrido`, e));
   }
   return seguridad ? r : que ? decidirVivas(id, que, motivoOk(motivo), r, V.dentro) : conAviso(id, r, V.dentro);
+}
+
+/* DO-3 (Doctores; decisión 6 del fundador) · Suspender por la licencia o por la seguridad de los pacientes (neg:retirar): además de salir de todo, sus citas por venir se cancelan en el
+   mismo paso y se avisa primero a quien va antes, sin decirle el motivo (lib/salud-parada.ts). También a uno que ya estaba oculto o suspendido. */
+export async function suspenderSalud(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const P = await import("@/lib/salud-parada");
+  let n = 0;
+  const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
+    const x = (await c.query<{ cat: string; ya: boolean }>(`select category_id as cat, safety_stop_at is not null as ya from businesses where id = $1`, [b.id])).rows[0];
+    if (x?.cat !== "NEG-SALUD") return E2("Esto es solo para Doctores.", "This is only for Doctors.");
+    if (x.ya) return E2("Ya está suspendido por licencia o seguridad.", "It is already suspended over its license or safety.");
+    if (!["active", "temp_closed", "hidden", "suspended"].includes(b.status)) return E2("El negocio ya no está activo.", "The business is no longer active.");
+    await ponerAcceso(c, { equipo: s.id }); // como cambiarEstado
+    await c.query(`update businesses set status = 'suspended', safety_stop_at = now(), status_reason = $2, status_at = now(), status_by = $3, updated_at = now() where id = $1`, [b.id, m, s.id]);
+    n = await P.pararCitas(c, b.id, s.id);
+    await auditar(c, { actor: s.id, action: "negocio.suspender_seguridad", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] ?? b.status }, after: { estado: "suspendido por licencia o seguridad", citas_canceladas: n }, reason: m });
+    return null;
+  }, "", false, { dentro: [] }); // por la puerta: toma los candados de sus citas antes que el negocio
+  if (!r.ok) return r;
+  if (n) await P.avisarParadas(id).catch(() => undefined); // lo que no salga lo repite el barrido
+  return { ok: true, mensaje: n ? E2(`Suspendido. ${n === 1 ? "Se canceló 1 cita y se le avisa a la persona" : `Se cancelaron ${n} citas y se les avisa a las personas`}, sin decir por qué. Quien va hoy y no lo abra en ${P.LLAMAR_MIN} minutos sale en Colas para llamarle.`, `Suspended. ${n === 1 ? "1 appointment was cancelled and the person is being told" : `${n} appointments were cancelled and people are being told`}, without saying why. Anyone booked today who does not open it in ${P.LLAMAR_MIN} minutes shows up in Queues to be called.`)
+    : E2("Suspendido. No tenía citas por venir.", "Suspended. It had no upcoming appointments.") };
+}
+/* Colas › «Avisar por teléfono»: quien ya le habló lo dice, con su nota. Pide lo mismo que decidir en Colas, en su ciudad. */
+export async function paradaLlamada(caso: string, numero: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await requerir("colas", "aprobar"), m = motivoOk(motivo);
+  if (m.length < 4) return no(E2("Escribe qué pasó.", "Write what happened."));
+  if (!(await import("@/lib/admin-colas")).colasVisibles(s).includes("sop")) return no(E2("Tu rol no ve esta cola.", "Your role cannot see this queue."));
+  const { marcarLlamada } = await import("@/lib/salud-parada");
+  const mal = await tx(async (c) => {
+    const q = (await c.query<{ biz: string; city: string }>(`select business_id as biz, city_id as city from queue_items where id = $1::bigint and queue = 'sop' and subject_kind = 'business' and status = 'open' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [String(caso), s.cities])).rows[0];
+    if (!q) return E2("Ese caso ya no está.", "That case is gone.");
+    if (await esSuNegocio(c, s.id, q.biz)) return E2("Este negocio es tuyo: lo hace otra persona del equipo.", "This business is yours: another team member does it.");
+    if (!(await marcarLlamada(c, q.biz, String(numero)))) return E2("Esa persona ya lo sabe.", "That person already knows.");
+    await auditar(c, { actor: s.id, action: "cita.parada_llamada", targetKind: "case", targetId: String(caso), city: q.city, after: { cita: String(numero) }, reason: m });
+    return null;
+  });
+  if (mal) return no(mal);
+  revalidatePath("/admin/colas");
+  return { ok: true, mensaje: E2("Guardado.", "Saved.") };
 }
 
 export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
@@ -833,6 +875,26 @@ export async function tipoForzado(id: string, kind: string | null, motivo: strin
     { href: `/panel/${encodeURIComponent(String(id))}`, ref: ["business", String(id)] }).catch(() => undefined);
   return r;
 }
+/* Seguridad · S-56 · Dar por revisado el cambio de tipo de un servicio de Transporte: desde ahí se le pide solo lo de su tipo de hoy. Lo hace quien puede encender categorías (el mismo que
+   cambia las reglas de permisos), nunca sobre su propio negocio (hacer), con motivo y auditoría. */
+export async function tipoServicioRevisado(id: string, itemId: string, vistos: string[], motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return no(E2("Ese servicio no existe.", "That service does not exist."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    if (!s.puede("cat", "encender")) return E2("Tu rol no decide qué permiso se pide.", "Your role can’t decide which permit is needed.");
+    const x = (await c.query<{ es: string; tipos: string[]; revisar: boolean; faltan: string[] }>(`select name->>'es' as es, kinds_before as tipos, viaje_por_revisar(id) as revisar, array(select k from viaje_clases_antes(items.id) k where k not in (select viaje_clases_hoy(items.id)) order by k) as faltan from items where id = $1::bigint and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, b.id])).rows[0];
+    if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
+    if (!x.revisar) return E2("Ese servicio no tiene un cambio por revisar.", "That service has no change to review.");
+    if (!Array.isArray(vistos) || [...vistos].sort().join() !== [...x.faltan].sort().join()) return E2("Lo que pedía cambió mientras lo mirabas. Vuelve a abrir la ficha.", "What it needed changed while you were looking. Open the page again.");
+    const antes = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);
+    await c.query(`update items set kinds_before = '{}', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id]);
+    const ahora = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);
+    await (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id);
+    await auditar(c, { actor: s.id, action: "negocio.servicio.tipo_revisado", targetKind: "business", targetId: b.id, city: b.city_id, before: { servicio: x.es, "tipos de antes": x.tipos.join(", "), pide: antes.join(", ") }, after: { pide: ahora.join(", ") || "nada" }, reason: m });
+    return null;
+  }, E2("Revisado: desde ahora se le pide lo de su tipo de hoy.", "Reviewed: from now on it needs what its current type needs."));
+}
+
 export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "delivery" | "rsv" | "nov" | "jobs" | "svc" | "citas" | "eventos" | "cot" | "staff", pausar: boolean, motivo: string, visto: number | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!["menu", "pedidos", "delivery", "rsv", "nov", "jobs", "svc", "citas", "eventos", "cot", "staff"].includes(modulo)) return no(E2("Ese módulo no existe.", "That module does not exist."));

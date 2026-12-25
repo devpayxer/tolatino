@@ -52,9 +52,10 @@ const radio = (on: boolean) => (on ? "border-[1.5px] border-ink" : "border borde
 const anillo = (on: boolean) => (on ? "border-[6px] border-ink" : "border-[1.5px] border-ink/25");
 
 type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
-export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo }: {
+export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide, edadMin, ejemplo, mascota }: {
   dirs: DirGuardada[]; // BEL-4 · sus direcciones, si el negocio va a domicilio
   cp: CitasPublica; svcId: string; inicial: { opts: Record<string, number>; adds: string[]; con: string; i?: number; h?: number }; es: boolean; pago: Pago; yo: { nombre: string; tel: string | null } | null; // C-005 · i/h: día y hora ya elegidos en la ficha nueva
+  mascota: boolean; // TIE-1b · estética canina: no se pregunta «para quién» y se avisa del carnet de vacunas (se revisa en la tienda y no se guarda: decisión 7)
   ejemplo: EjemploNota; pide: AskServicio | null; edadMin: number; // S-1 · fotos y preguntas de la subcategoría del servicio (null = como siempre) y edad mínima (0 = cualquiera)
   cambiar?: { numero: string; st: "pend" | "ok"; dep: number; i: number; m: number; tarde: boolean; nino: boolean;
     total: number; dur: number; para: "me" | "other" | "kid"; nombre: string | null; edad: string | null; nota: string; van: string[]; noVan: { corto: string; por: PorQueNo }[]; dom: boolean; lugar: string | null } | null; // BEL-3 · lo que la cita ya tiene, quién la puede tomar y quién no. «Cambiar» desde Tu cita: el depósito pasa a la nueva hora. tarde: ya no queda sola, la acepta el negocio
@@ -334,7 +335,7 @@ export function Booking({ cp, dirs, svcId, inicial, es, pago, yo, cambiar, pide,
   );
   const bloqueDet = (
     <div className={`flex flex-col gap-4 p-4 ${caja}`}>
-      {!cambiar && <div>
+      {mascota ? <div data-screen-label="Booking · carnet" className="flex items-start gap-2.5 rounded-[14px] bg-ink/[.04] px-3.5 py-3 text-pretty text-[12.5px] font-medium leading-[1.45] text-ink/60"><Icon name="info" size={16} color="rgba(11,14,18,.6)" />{E2("Lleva el carnet de vacunas de tu mascota: la tienda lo revisa al llegar. Aquí no se sube ni se guarda.", "Bring your pet’s vaccination record: the shop checks it when you arrive. It is not uploaded or saved here.")}</div> : !cambiar && <div>
         <div className={K}>{E2("¿PARA QUIÉN ES?", "WHO IS IT FOR?")}</div>
         <div className="mt-2.5 flex flex-col gap-2" role="radiogroup">
           {whos.map(([k, l, sub]) => (

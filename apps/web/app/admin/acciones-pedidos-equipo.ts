@@ -6,6 +6,7 @@ import { staff } from "@/lib/admin";
 import { textoPanelCancelar } from "@/lib/devolucion-cancelar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
+import { soltarApartadoEquipo } from "@/lib/apartado-soltar";
 import { cancelarAceptadoEquipo } from "@/lib/pedido-cancelar";
 import type { ResAdm } from "./acciones-colas";
 
@@ -13,6 +14,13 @@ export async function pedidoCancelarEquipo(numero: string, motivo: string, texto
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no cancela pedidos aceptados.", "Your role does not cancel accepted orders.") };
+  // TIE-0 · S4 · Un apartado confirmado (A-…) lo suelta su propio motor: mismo permiso, su ciudad y nunca lo suyo.
+  if (/^A-/.test(String(numero ?? ""))) {
+    const a = await soltarApartadoEquipo(s, { numero: String(numero), motivo, texto });
+    if (!a.ok) return { ok: false, mensaje: E2(a.msg.es, a.msg.en) };
+    revalidatePath("/admin/transacciones");
+    return { ok: true, mensaje: E2(`Apartado cancelado. ${a.dinero.es} Quedó en la auditoría.`, `Hold cancelled. ${a.dinero.en} It's in the audit log.`) };
+  }
   const r = await cancelarAceptadoEquipo(s, { numero: String(numero ?? ""), motivo, texto });
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   revalidatePath("/admin/transacciones");

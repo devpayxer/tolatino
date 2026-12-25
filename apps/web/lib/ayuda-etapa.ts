@@ -14,6 +14,9 @@ export const CITA_SIN_EMPEZAR = `(o.kind = 'appointment' and o.status = 'confirm
 export const CITA_A_MEDIAS = `(o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.details->>'rubro', '') in ('auto', 'hogar') and o.status_detail in ('road', 'in', 'est', 'work', 'xtra', 'ready'))`;
 export const ETAPA_SQL = `case when ${CITA_A_MEDIAS} then 'media' when ${CITA_SIN_EMPEZAR} then 'sin'
     when o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') not in ('consulted', 'quote', 'hired') then 'otra' else 'fuera' end`;
+/* 23 dic (Transporte TR-1, regla 10) · El viaje en marcha: el negocio ya marcó que salió, que recogió la caja, que abordó o que no se presentó. Desde ahí se puede pedir ayuda, sin esperar a que llegue. */
+export const VIAJE_MARCADO = `(coalesce(o.status_detail, '') in ('camino', 'recogida') or exists (select 1 from run_seats s where s.operation_id = o.id and s.status in ('boarded', 'noshow')))`;
+export const VIAJE_EN_MARCHA = `(o.kind = 'trip' and o.status = 'confirmed' and ${VIAJE_MARCADO})`;
 /* En el local del negocio (Hogar va siempre a la casa; Auto y Belleza, si se pidió a domicilio: ahí está «No llegó»), pasados los minutos de Configuración desde la hora, y hasta 7 días. */
 export const A_DOMICILIO = `(coalesce(o.details->>'rubro', '') = 'hogar' or coalesce(o.details->>'dom', '') = 'true')`;
 /* KC (24 dic) · Quien ya dijo que sí se hizo no dice además que no lo atendieron (tiene su Ayuda cuando quede hecha); y si el negocio dijo que no se hizo, ya lo revisa el equipo. */

@@ -1,4 +1,6 @@
 import { notaLinea } from "./nota-linea";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { FOTO_ITEM, LOGO_NEG } from "./foto-se-ve";
 import { VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
@@ -173,18 +175,23 @@ export const cuentaDe = (L: { p: number; qty: number; tax: number }[], envio: En
   return { sub, imp, envio: fee, total: sub + imp + fee };
 };
 /* P-1 · La tasa de cada artículo (tasa_articulo de la base) en la ciudad que toca: al recoger, la del negocio; por envío, la del DESTINO si la dirección cae en una de
-   nuestras ciudades (user_addresses.city_id, de su código postal); si no, la del negocio cuando es su mismo estado. A otro estado (sin regla cargada) sale sin
+   nuestras ciudades (user_addresses.city_id, de su código postal); si no, la del negocio cuando es su mismo estado (el de su dirección, 0782). A otro estado (sin regla cargada) sale sin
    impuesto, como siempre salió: nunca se cobra el de un estado ajeno. La base da error si no hay tasa (nunca un valor supuesto): aquí es
    SinTasa, y no se paga en línea. */
 export class SinTasa extends Error {}
 export const NO_TASA = no("No se puede pagar en línea ahora. Prueba más tarde o elige pagar en la tienda.", "Online payment is not available right now. Try later or choose to pay in store.");
 export async function tasasDe(c: PoolClient | ReturnType<typeof db>, negocio: string, items: string[], dir: { userId: string; id: string } | null): Promise<Map<string, number>> {
   try {
-    const R = (await c.query<{ id: string; t: number }>(`select i.id::text, case when exists (select 1 from user_addresses a join cities bc on bc.id = b.city_id where a.id = $3::uuid and a.user_id = $4::uuid and a.city_id is null and a.state <> bc.state) then 0
+    const R = (await c.query<{ id: string; t: number | null }>(`select i.id::text, case when exists (select 1 from user_addresses a where a.id = $3::uuid and a.user_id = $4::uuid and a.city_id is null and a.state = estado_negocio(b.id)) then tasa_articulo(i.id, b.city_id)
+              when exists (select 1 from user_addresses a join cities bc on bc.id = b.city_id where a.id = $3::uuid and a.user_id = $4::uuid and a.city_id is null and a.state <> bc.state) then 0
+              when exists (select 1 from user_addresses a join cities bc on bc.id = b.city_id where a.id = $3::uuid and a.user_id = $4::uuid and coalesce(a.city_id, b.city_id) = b.city_id and bc.state <> estado_negocio(b.id)) then null
               else tasa_articulo(i.id, coalesce((select a.city_id from user_addresses a where a.id = $3::uuid and a.user_id = $4::uuid and a.removed_at is null), b.city_id)) end::float as t
        from items i join businesses b on b.id = i.business_id where i.business_id = $1 and i.id = any($2::bigint[])`, [negocio, [...new Set(items)], dir?.id ?? null, dir?.userId ?? null])).rows;
-    return new Map(R.map((x) => [x.id, x.t]));
+    // 0782 · Un negocio en otro estado que su ciudad enviando a esa ciudad: la tasa del destino no es la suya y no se supone.
+    if (R.some((x) => x.t === null)) throw new SinTasa();
+    return new Map(R.map((x) => [x.id, x.t!]));
   } catch (e) {
+    if (e instanceof SinTasa) throw e;
     if ((e as { code?: string }).code !== "P0001") throw e;
     console.error(`[apartar] ${negocio}: ${String((e as Error).message).slice(0, 200)}`);
     throw new SinTasa();
@@ -212,6 +219,12 @@ export async function cuentaApartar(userId: string | null, f: { negocio: string;
     return { ok: true, ...cuentaDe(L.map((l) => ({ ...l, tax: t.get(l.id)! })), envio) };
   } catch (e) { if (e instanceof SinTasa) return NO_TASA; throw e; }
 }
+/* Repetir un plan que ya se guardó (se perdió la respuesta) contesta lo mismo aunque la forma se haya cerrado después. Solo se mira cuando ya se iba a decir que no: lo que decide
+   entre dos toques a la vez sigue siendo la clave leída con el candado de la persona, abajo. */
+async function yaGuardado(userId: string, clave: string): Promise<{ ok: true; numero: string } | null> {
+  const r = (await db().query<{ number: string }>(`select number from operations where user_id = $1 and client_key = $2::uuid`, [userId, clave])).rows[0];
+  return r ? { ok: true, numero: r.number } : null;
+}
 export async function apartar(userId: string, f: ApartarIn, entorno: string, ip: string | null = null): Promise<Res<{ numero: string }>> {
   if (f?.encargo) return (await import("./apartados-encargo")).encargar(userId, f, entorno); // P-2 · con su propio camino: otra retención, otro plazo y otro cobro
   const conPlan = !!f?.plan, conPago = !!f?.pago, ship = !!f?.envio || conPlan;  // el plan, como el envío, no pide «cuándo pasas» y se paga con tarjeta
@@ -234,7 +247,7 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
   if (f.envio && !o.envio) return no("Esta tienda no está enviando ahora. Elige recogerlo en la tienda.", "This store is not shipping right now. Choose pickup.");
   if (conPago && !o.pagoLinea) return no("Esta tienda no está cobrando en línea lo que se recoge. Elige pagar en la tienda.", "This store is not taking online payment for pickup. Choose to pay in store.");
   const lay = await import("./layaway"), regla = conPlan ? await lay.reglaPlan(f.negocio) : null;
-  if (conPlan && !regla) return no("Esta tienda no está tomando planes ahora.", "This store is not taking layaway right now.");
+  if (conPlan && !regla) return (await yaGuardado(userId, f.clave)) ?? no("Esta tienda no está tomando planes ahora.", "This store is not taking layaway right now.");
   const cob = await import("./cobros"), T = ship || conPago ? await cob.tarjetaDe(f.negocio) : null;  // envío, plan o pagado en línea: con tarjeta
   if (ship && (!T?.on || !T.cuenta)) return no("Esta tienda no está cobrando con tarjeta ahora. Elige recogerlo en la tienda.", "This store is not taking cards right now. Choose pickup.");
   if (conPago && (!T?.on || !T.cuenta)) return no("Esta tienda no está cobrando con tarjeta ahora. Elige pagar en la tienda.", "This store is not taking cards right now. Choose to pay in store.");
@@ -279,6 +292,8 @@ export async function apartar(userId: string, f: ApartarIn, entorno: string, ip:
     const enPlan = I.filter((x) => x.k === "plan").length;
     if (enPlan && enPlan !== I.length) return no("Lo que va en plan se aparta solo. Quita lo demás de tu apartado.", "Layaway items are held on their own. Remove the rest from your hold.");
     if (!!enPlan !== conPlan) return no(enPlan ? "Ese artículo va en plan: lee y acepta el acuerdo." : "Ese apartado no es un plan.", enPlan ? "That item is on layaway: read and accept the agreement." : "That hold is not a layaway.");
+    // DI (0787) · Un plan nuevo, solo donde el apartado con abonos está abierto; antes de retener. Los que ya están en curso no pasan por aquí.
+    if (conPlan && !(await formaExigir(c, "apartado_abonos", f.negocio))) return { ok: false, msg: FORMA_CERRADA };
     const holdH = o.horas;
     const b = (await c.query<{ city: string; tz: string }>(`select b.city_id as city, ci.timezone as tz from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [f.negocio])).rows[0]!;
     const tot = L.reduce((s, l) => s + (I.find((x) => x.id === l.item)?.p ?? 0) * l.qty, 0);

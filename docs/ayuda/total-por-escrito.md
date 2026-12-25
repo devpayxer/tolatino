@@ -26,6 +26,8 @@ se descuenta), la tarifa del gobierno **aparte** y los extras opcionales. Lo rev
 - **La oficina no puede seguir:** te avisamos en el momento. Si dijo que hay una fecha cerca, sale arriba: confírmala con ella ese mismo día.
   Pídele tus papeles y busca otro profesional desde la misma pantalla.
 - **Marcaron que no llegaste y sí estuviste:** tienes 7 días para tocar «Sí estuve». La consulta se vuelve a abrir. No te cuesta nada.
+- **El total dice «Gobierno: aparte».** El trámite lleva una tarifa del gobierno y la oficina no puso cuánto es: no está en ese total. Pregúntale antes de
+  aceptar. Si la pone en una versión nueva, la ves con su cantidad.
 - **Nada se cobra en la app.** Le pagas a la oficina; la tarifa del gobierno la pagas tú a la agencia (To'Latino nunca la cobra).
 - **Nadie te garantiza un resultado:** el total es lo que cobran por el trabajo, no una promesa de resultado.
 - Si te cobran más de lo escrito: **Ayuda con el trámite**.
@@ -72,6 +74,8 @@ government fee **separately** and the optional extras. You review it calmly and 
 - **The office cannot continue:** we tell you right away. If they said there is a date coming up, it shows at the top: confirm it with them that
   same day. Ask for your papers and find another professional from the same screen.
 - **You were marked as a no-show and you were there:** you have 7 days to tap «I was there». The consultation opens again. It costs you nothing.
+- **The total says «Government: separate».** The case has a government fee and the office did not say how much: it is not in that total. Ask before
+  accepting. If they add it in a new version, you see the amount.
 - **Nothing is charged in the app.** You pay the office; the government fee you pay yourself to the agency (To'Latino never charges it).
 - **Nobody guarantees you a result:** the total is what they charge for the work, not a promise of a result.
 - If you are charged more than what is written: **Case help**.

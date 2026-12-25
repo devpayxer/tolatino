@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { db } from "./db";
 import { estadoDeKind } from "./estados";
 import { PERMISO_ETIQ } from "./catalogo-sub-comun";
+import { nombreCiudad } from "./onb/ciudad-plantilla";
 import { CLASE_INSPECCION, esInspeccion, KIND_SIN_PROGRAMA, PLAZO_SQL, SIN_FECHA_SQL } from "./licencias-comun";
 
 /* CA-7a, porción P (P5 · docs/diseno/plan/ca7a.md) · Qué permisos piden los servicios y las subcategorías de UN negocio, en SU estado, y cómo está cada uno. Lo lee «Tus
@@ -33,19 +34,23 @@ export const permisoNombre = (clase: string): Bi => PERMISO_ETIQ[clase] ?? { es:
 /* Los artículos del negocio que piden un permiso, con la clase que piden (la de su plantilla y la de su subcategoría) y si hoy lo tienen. Casi siempre vacío: el
    cortocircuito es el mismo de CONTROL_OK (plantillas_con_control y subcategorias_en_permiso). Lo escrito a mano sin subcategoría sigue la regla de la base (negocio_en_permiso,
    0807: en Profesionales, si ALGUNA de las suyas lo pide; en las demás, si TODAS). Clase nula = lo que está en revisión: se dice, y no se manda a buscar una licencia. */
-const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at) as sale
+const ITEMS_PIDEN = `select i.id::text, i.name, z.clase, articulo_permitido(i.business_id, i.template_id, i.subcategory_id, i.created_at) and coalesce(z.viaje, true) as sale
    from items i join lateral (
-     select t.license_need as clase from service_templates t where t.id = i.template_id and t.control = 'permiso'
+     select t.license_need as clase, null::boolean as viaje from service_templates t where t.id = i.template_id and t.control = 'permiso'
      union
-     select p.license_need from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
+     select p.license_need, null from subcategorias_piden_permiso p join businesses b on b.id = i.business_id
       where (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))
      union
-     select null from subcategorias_controladas p join businesses b on b.id = i.business_id
+     -- Transporte (TR-2): lo que pide el viaje por lo que vende y a dónde va (viaje_clases, 0870), ya marcado su estado.
+     select k, viaje_permiso(i.id) <> 'no' from viaje_clases(i.id) k where i.svc_attrs->>'st' is not null and k not in ('por_telefono', 'sin_regla')
+     union
+     select null, null from subcategorias_controladas p join businesses b on b.id = i.business_id
       where p.control = 'abogado' and (p.subcategory_id = i.subcategory_id or (i.subcategory_id is null and (select negocio_en_permiso($1)) and p.subcategory_id = any (b.subcategory_ids)))
         and not (coalesce(i.created_at < p.control_at, false) and (p.control_grace_until is null or now() < p.control_grace_until))
      union
-     select 'licencia_alimentos_casa' where i.business_id = any (cocinas_de_casa())) z on true
-  where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0)
+     select 'licencia_alimentos_casa', null where i.business_id = any (cocinas_de_casa())) z on true
+  where i.business_id = $1 and i.removed_at is null and (i.template_id = any (plantillas_con_control()) or cardinality(subcategorias_en_permiso()) > 0
+         or (i.module = 'svc' and i.svc_kind is not null and exists (select 1 from businesses b where b.id = i.business_id and b.category_id = 'NEG-TRANS')))
   order by i.sort, i.id limit 500`;
 
 /* Quién da cada permiso donde está el negocio (license_guides, 0690): la fila de su ciudad y, si no hay, la de su estado. Lo que el equipo no ha confirmado NO sale de aquí: si la de su
@@ -68,8 +73,8 @@ export async function clasesVigentes(negocio: string, clases: readonly string[],
 
 export const SIN_PERMISOS: PermisosNeg = { st: "", permisos: [], sinPermiso: [], revision: [], pide: {} };
 export async function permisosDe(negocio: string, c: Q = db()): Promise<PermisosNeg> {
-  const b = (await c.query<{ st: string; cat: string; subs: string[]; on: boolean; casa: boolean }>(
-    `select estado_negocio(b.id) as st, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on, b.id = any (cocinas_de_casa()) as casa from businesses b join categories k on k.id = b.category_id where b.id = $1`, [negocio])).rows[0];
+  const b = (await c.query<{ st: string; ciudad: string; cat: string; subs: string[]; on: boolean; casa: boolean }>(
+    `select estado_negocio(b.id) as st, ci.name as ciudad, b.category_id as cat, b.subcategory_ids as subs, k.catalog_on as on, b.id = any (cocinas_de_casa()) as casa from businesses b join categories k on k.id = b.category_id join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return SIN_PERMISOS;
   const I = (await c.query<{ id: string; name: Bi; clase: string | null; sale: boolean }>(ITEMS_PIDEN, [negocio])).rows;
   // Lo que podría ofrecer: los sugeridos encendidos de sus subcategorías que piden permiso, y sus subcategorías enteras en permiso (solo con el catálogo encendido).
@@ -80,7 +85,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
      select p.license_need, s.name, null from subcategorias_piden_permiso p join subcategorias_vivas s on s.id = p.subcategory_id where p.subcategory_id = any ($1::text[])
      union all
      select p.license_need, t.name, t.id::text from subcategorias_piden_permiso p join service_templates t on t.subcategory_id = p.subcategory_id and t.status = 'on' and t.control = 'normal'
-      where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows : [];
+      where p.subcategory_id = any ($1::text[])`, [b.subs, negocio])).rows.map((x) => ({ ...x, name: nombreCiudad(x.name, b.ciudad) })) : [];
   // 24 dic · Declaró que cocina en su casa: el permiso de comida casera es para todo lo que vende, también antes de poner su primer plato.
   if (b.casa && !S.some((x) => x.clase === "licencia_alimentos_casa" && x.tpl === null)) S.push({ clase: "licencia_alimentos_casa", name: { es: "Lo que cocinas en tu casa", en: "What you cook at home" }, tpl: null });
   if (b.casa) S.push(...(await c.query<{ clase: string; name: Bi; tpl: string }>( // y lo que se le sugiere lo dice antes de agregarlo
@@ -127,7 +132,7 @@ export async function permisosDe(negocio: string, c: Q = db()): Promise<Permisos
 /* La licencia que el negocio puede agregar desde el panel: una de su categoría (license_kind_categories; nunca de licor, que tiene su motor) o una que cumple un permiso que
    piden sus servicios o subcategorías. El estado sale de la regla: nulo = el del negocio (o la federal). Lo llama licenciaAgregar dentro de su transacción. */
 export async function licenciaAdmitida(c: Q, negocio: string, cat: string, kind: string): Promise<{ estado: string | null } | null> { // si la da una autoridad local, licenciaAgregar pide además quién la dio (0690)
-  const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2) as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
+  const k = (await c.query<{ alcohol: boolean; de_cat: boolean }>(`select k.alcohol, exists (select 1 from license_kind_categories x where x.kind = k.key and x.category_id = $2 and k.holder <> 'persona') as de_cat from license_kinds k where k.key = $1`, [kind, cat])).rows[0];
   if (!k || k.alcohol || esInspeccion(kind)) return null;
   const P = await permisosDe(negocio, c);
   for (const p of P.permisos) {

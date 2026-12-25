@@ -145,6 +145,14 @@ const CASOS = {
       values ($1, $2, $3, 'hzl', $4, 3000, 2, 1, 600, 5, current_date + 7, 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
   'service_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, vehicle_id)
       values ($1, 'pre', $2, 'hzl', 'NEG-AUTO', 'auto', '{}'::jsonb, now() + interval '1 day', $3) returning id`, [`P-9${crypto.randomInt(1e8, 1e9)}`, x.D, x.carro])).id}` }],
+  'health_waits.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into health_waits (user_id, business_id, item_id, day) values ($1, $2, $3, current_date + 3) returning id`, [x.D, x.biz, x.item])).id}` }],
+  'wake_saves.user_id': async (x) => {
+    await x.q1(`select set_config('tl.velorio', '1', true)`); // la marca de sus funciones: aquí solo interesa la fila
+    const n = (await x.q1(`insert into wake_notices (business_id, city_id, first_name, last_name, closes_on) values ($1, 'hzl', 'Ramona', 'Peralta', current_date + 5) returning id`, [x.biz])).id;
+    await x.q1(`insert into wake_saves (notice_id, user_id) values ($1, $2) returning notice_id`, [n, x.D]);
+    await x.q1(`select set_config('tl.velorio', '', true)`);
+    return [{ donde: `notice_id = '${n}'` }];
+  },
   'waitlist_entries.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into waitlist_entries (business_id, city_id, item_id, user_id) values ($1, 'hzl', $2, $3) returning id`, [x.biz, x.item, x.D])).id}` }],
   'help_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status) values ($1, $2, $3, 'hzl', $4, 'falta', 'resolved') returning id`,
     [`H-f9b${RUN}`, x.op, x.biz, x.D])).id}` }],

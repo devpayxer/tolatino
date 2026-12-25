@@ -3,7 +3,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', G = 'loPrivadoDeLaCita', P = 'purgaPorRazon', S = 'privacidadSalud';
 const CF = L + 'citas-flujo.ts', CP = L + 'citas-panel.ts', RE = L + 'resenas.ts', RF = L + 'resenas-filtro.ts', PC = 'apps/web/app/panel/Citas.tsx', NI = L + 'ninos-privado.ts', PA = L + 'paciente-cita.ts',
-  RT = 'apps/web/app/(app)/n/[id]/Resenas.tsx', ES = 'apps/web/app/(app)/n/[id]/resena/Escribir.tsx', M = 'packages/db/migrations/0806_privado_de_la_cita.sql', MA = 'packages/db/mapa-de-datos.json';
+  RT = 'apps/web/app/(app)/n/[id]/Resenas.tsx', ES = 'apps/web/app/(app)/n/[id]/resena/Escribir.tsx', M = 'packages/db/migrations/1325_privado_de_la_cita_respuestas_idx.sql', MA = 'packages/db/mapa-de-datos.json';
 const casos = [
   [P, CF, "coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')\n", "p.reason not in ('nino', 'fe', 'casa', 'otro')\n", 'las citas sin motivo no se borran'],
   [P, CF, "coalesce(p.reason, 'destinatario') <> 'destinatario'", "p.reason <> 'destinatario'", '«<>» sobre una columna que admite nulo'],

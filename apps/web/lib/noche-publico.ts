@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { cuentaActiva, depositoVisible, esPro } from "./cuenta-activa";
 import { enLugar } from "./encendido-pendiente";
+import { formaAbierta } from "./formas-lugar";
 import { herramientaNoche, programaSemana } from "./noche";
 import { SERVICIO_NOCHE, SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import { POR_FECHA, type Bi, type EstaNoche, type FilaNoche, type KindNoche, type NocheDia } from "./noche-comun";
@@ -32,12 +33,13 @@ export type NochePublica = {
 const hm = (s: string) => { const [h, m] = s.split(":").map(Number) as [number, number]; return h * 60 + m; };
 export async function nochePublica(negocio: string): Promise<NochePublica | null> {
   const b = (await db().query<{ id: string; name: string; phone: string | null; foto: string | null; off: Record<string, unknown> | null; fv: string[]; cat: string; mods: string[];
-    ahora: number; hay: boolean }>(
+    ahora: number; hay: boolean; cobra: boolean }>(
     `select b.id, b.name, b.phone, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             b.modules_off as off, ${FILTROS_A_LA_VISTA("b")} as fv, b.category_id as cat, b.modules_on as mods,
             (extract(hour from now() at time zone ci.timezone) * 60 + extract(minute from now() at time zone ci.timezone))::int as ahora,
-            exists (select 1 from noche_settings s where s.business_id = b.id) as hay
-       from businesses b join cities ci on ci.id = b.city_id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
+            exists (select 1 from noche_settings s where s.business_id = b.id) as hay,
+            (coalesce(st.plan, 'free') = 'pro' and exists (select 1 from negocio_cuenta_cobro(b.id) k where k.cobra)) as cobra
+       from businesses b join cities ci on ci.id = b.city_id left join business_stats_cache st on st.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b || b.cat !== "NEG-NOCHE") return null;
   const h = await herramientaNoche(negocio);
   if (!h) return null;
@@ -59,7 +61,11 @@ export async function nochePublica(negocio: string): Promise<NochePublica | null
         and ${SERVICIO_NOCHE("i")} order by i.sort, i.id`, [negocio]);
   // La Lista sigue a «Esta noche»: sin lista esa noche, no sale; la hora es la de la herramienta.
   // La noche especial sale solo con su evento en vivo (6b).
-  const servicios = I.rows.filter((s) => (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }));
+  // DI (0787) · Donde las mesas con depósito están cerradas, la que lo lleva no sale (la lista y la mesa sin depósito siguen).
+  const conDep = !I.rows.some((s) => s.dep > 0 && (s.k === "mesa" || s.k === "vip")) || (await formaAbierta("mesa_deposito", negocio));
+  const servicios = I.rows.filter((s) => (conDep || !(s.dep > 0 && (s.k === "mesa" || s.k === "vip"))) && (s.k !== "lista" || h.lista) && (s.k !== "evento" || !!s.ev)).map((s) => ({ ...s, dep: enLugar("noche-reservas") ? 0 : depositoVisible(s.dep, activa), ...(s.k === "lista" && h.listaHasta != null ? { until: h.listaHasta } : {}) }))
+    // D6 · El depósito sale solo si el local puede cobrarlo (la misma regla que al reservar, noche-reservas › bookingNoche): si no, no se retiene nada y no se dice.
+    .map((s) => (b.cobra && !s.gratis ? s : { ...s, dep: 0 }));
   const usados = new Set(servicios.map((x) => x.sec));
   const lic = (await db().query(`select 1 from licenses l where l.business_id = $1 and l.kind = 'pa_plcb' and l.status = 'valid' and l.member_id is null and licencia_vale(l.id) limit 1`, [negocio])).rowCount! > 0;
   // Hoy (la fecha de la noche, corte 6 AM): ¿abrió, abre más tarde o no abre? Con los días especiales (los lee herramientaNoche).

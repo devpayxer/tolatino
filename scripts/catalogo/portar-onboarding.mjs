@@ -11,12 +11,16 @@ const D = RAIZ + "docs/diseno/pantallas/datos/";
 // 23 nov · El prototipo trae un ayudante P(id, h) que arma una dirección de images.pexels.com y que nadie usa (el P que sí se usa lo declara otra función con otros
 // argumentos). Se quita al portar: nada que corra en producción lleva la dirección de otra empresa (guardián sinFotosAjenasEnProduccion).
 const datos = readFileSync(D + "onb-neg-data.js", "utf8").replace(/^[ \t]*const P = \(id, h\) => 'https:\/\/images\.pexels\.com[^\n]*\n/m, "").replace("FREE_PHOTOS, P, cat", "FREE_PHOTOS, cat");
-const flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
+let flujo = readFileSync(D + "onb-neg-flow.js", "utf8");
 // 23 dic · Nada viene marcado hasta que el consultorio lo diga: el prototipo ya no trae seguros puestos (si vuelven, esto se para; también lo mira altaConDestino).
 if (/k: 'ins'[^\n]*def: \['/.test(flujo)) throw new Error("el prototipo trae seguros ya marcados: el alta diría que el consultorio los acepta sin haberlo dicho");
-// 24 dic (Va-1 · D4) · El cargo del dealer venía en $399 y subía a $1,000, por encima del tope de Pensilvania ($477): nace en $0 y no pasa del tope al darse de alta
-// (en un estado sin ese tope, el resto se pone en el panel). Y «Aceptas trade-in» no viene marcado: lo dice el dealer.
-for (const [a, b] of [["min: 0, max: 1000, step: 25, def: 399 }", "min: 0, max: 475, step: 25, def: 0 }"], ["t: ['Aceptas trade-in', 'You take trade-ins'], def: true", "t: ['Aceptas trade-in', 'You take trade-ins'], def: false"]]) {
+// 24 dic · PR-2a de Profesionales: el aviso de notario vale en todos los estados y no nombra ninguno (el texto por estado, PR-2b). «Primera consulta gratis» y «Por video» ya empiezan en no en el prototipo (guardián proDicho).
+const SIN_ESTADO = [["['En Pennsylvania un notario público no puede", "['Un notario público no puede"], ["'In Pennsylvania a notary public cannot", "'A notary public cannot"]];
+flujo = SIN_ESTADO.reduce((t, [de, a]) => { if (t.split(de).length !== 2) throw new Error("el prototipo cambió, revisar: " + de); return t.replace(de, a); }, flujo);
+// 24 dic (Va-1 · D4) · El cargo del dealer subía a $1,000, por encima del tope de Pensilvania ($477): no pasa del tope al darse de alta (en un estado sin ese tope, el resto se
+// pone en el panel). Ni él ni «Aceptas trade-in» vienen contestados (los dice el dealer): así están ya en el prototipo, y si cambian, esto se para.
+if (!flujo.includes("'You take trade-ins'], def: false")) throw new Error("el prototipo trae «Aceptas trade-in» marcado: revisar");
+for (const [a, b] of [["min: 0, max: 1000, step: 25, def: null }", "min: 0, max: 475, step: 25, def: null }"]]) {
   if (!flujo.includes(a)) throw new Error(`el prototipo ya no trae «${a}»: revisar este paso`);
   flujo = flujo.replace(a, b);
 }

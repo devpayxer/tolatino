@@ -16,11 +16,13 @@ export const CRUDO = {
   "lib/autos.ts": [2, PANEL],
   "lib/catalogo-sub.ts": [1, "edadMinima: la edad que se exige sale de todas las del negocio"],
   "lib/categoria.ts": [1, "LUGAR_SQL: si la especialidad que decide el tipo de lugar no está a la vista, no se dice ninguno"],
+  "lib/citas-salud.ts": [1, "tipoSalud: si se pregunta el seguro al pedir; no enseña la especialidad"],
+  "lib/citas-tienda.ts": [1, `${PANEL}: si la tienda puede encender Citas`],
   "lib/compa/interruptores.ts": [2, "decide si El Compa puede leer los mensajes: mira TODAS las elegidas, porque con las que están a la vista protegería menos"],
   "lib/confianza.ts": [4, PANEL],
   "lib/datos/exportar.ts": [1, "la copia de los datos del dueño"],
   "lib/deporte.ts": [1, "herramientaDeporte: no salen de aquí"],
-  "lib/fe.ts": [2, `${PANEL}; la ficha lee subsVista`],
+  "lib/fe.ts": [3, `${PANEL}; la ficha lee subsVista; y MIXTA_SQL: si además de tienda es otra cosa`],
   "lib/inmuebles.ts": [3, `${PANEL}; y faltaLicencia, que mira TODAS para pedir la licencia`],
   "lib/inscripciones.ts": [1, "el contexto del motor: no salen de aquí"],
   "lib/negocio-cambios.ts": [1, "escribe: al cambiar de categoría"],
@@ -30,8 +32,12 @@ export const CRUDO = {
   "lib/onb/alta-catalogo.ts": [3, ALTA],
   "lib/onb/alta-lista.ts": [1, ALTA],
   "lib/permisos-negocio.ts": [3, PANEL],
+  "lib/salud-parada.ts": [1, "de lo mismo que el consultorio que ya no atiende; el otro, solo con lo que tiene a la vista"],
+  "lib/salud-publico.ts": [1, "tipoSalud: decide la forma de la ficha, no enseña la especialidad"],
+  "lib/servicios.ts": [3, PANEL],
   "lib/salud-pro.ts": [1, "herramientaSP: no salen de aquí"],
   "lib/solicitudes.ts": [1, "el índice primero; en la misma consulta va lo que está a la vista"],
+  "lib/transporte.ts": [2, "kindTrans: decide las formas del negocio, no enseña la especialidad"],
   "lib/tipo-cambio.ts": [1, "el aviso del equipo antes de cambiar el tipo"],
   "lib/tipo-negocio.ts": [1, "TIPO_SQL: decide el tipo del negocio, no enseña la especialidad"],
 };
@@ -54,6 +60,7 @@ export const CRUDO_FILTROS = {
   "lib/onb/destinos.ts": [2, ALTA],
   "lib/pide-en-app.ts": [1, "solo mira pickup y envio"],
   "lib/platos-guardados.ts": [2, "solo mira pickup y envio"],
+  "lib/proxima-hora.ts": [4, "escribe: solo pone y quita «hoy»"],
   "lib/retail.ts": [3, PANEL],
   "lib/salud-pro.ts": [3, PANEL],
   "lib/solicitudes.ts": [1, "al pedir: solo mira quién vive en la casa (dueno, land, inq), no las enseña"],
@@ -66,7 +73,7 @@ export function especialidadesALaVista({ readdirSync, existsSync, falla, sinCome
   const vp = sinComent(VP), def = (n) => (vp.match(new RegExp(`export const ${n} = [^\\n]*(?:\\n[^\\n]*)?`)) ?? [""])[0];
   const CASO = "(case when ${b}.subcategory_ids && (select subcategorias_en_permiso())::text[] then ";
   for (const [n, x] of [["SUBS_A_LA_VISTA", CASO + "subcategorias_a_la_vista(${b}.id) else ${b}.subcategory_ids end)`;"], ["DOC_A_LA_VISTA", CASO + "documento_a_la_vista(${b}.id) else ${b}.search_doc end)`;"],
-    ["FILTROS_A_LA_VISTA", CASO + "filtros_a_la_vista(${b}.id) else ${b}.filter_values end)`;"],
+    ["FILTROS_A_LA_VISTA", "`formas_a_la_vista(${b}.id, ${b}.category_id, " + CASO + "filtros_a_la_vista(${b}.id) else ${b}.filter_values end))`;"],
     ["CON_FILTRO", "`(${b}.filter_values ${op} ${ks}::text[] and ${FILTROS_A_LA_VISTA(b)} ${op} ${ks}::text[])`;"], ["TIENE_SUB_A_LA_VISTA", "`(${b}.subcategory_ids && ${ids}::text[] and ${SUBS_A_LA_VISTA(b)} && ${ids}::text[])`;"]])
     if (!def(n).includes(x)) falla(G, VP, 0, `${n} ya no pregunta a la base por las especialidades con control`);
   // (2)

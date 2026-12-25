@@ -36,6 +36,7 @@ async function alta(br, efectivo, nombre, enE1 = null) {
   await p.waitForFunction(() => document.querySelectorAll('[aria-label="Quitar foto"]').length === 2, null, { timeout: 20000 }); await p.waitForTimeout(800);
   await p.locator('text=/^Publicar · /').last().click(); await p.getByText('PUBLICADA', { exact: true }).first().waitFor({ timeout: 20000 });
   const id = sql(`select b.id from businesses b join users u on u.id = b.owner_user_id where u.phone = '+1${tel}'`);
+  if (efectivo) { const s = p.locator('[data-sigue-auto]').locator('visible=true').first(); await s.waitFor(); const t = await s.innerText(); ok(/Sin precio no salen en tu página ni se pueden pedir/.test(t) && !/servicio|reservan/.test(t), 'COM-29 · un restaurante lee «platos» y «pedir», no «servicios»'); await foto(p, 'alta-sigue-platos'); }
   N.abiertoTodoElDia(id); // la hora del día no decide esta prueba
   return { ctx, p, id };
 }

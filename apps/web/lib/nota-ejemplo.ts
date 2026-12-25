@@ -15,8 +15,13 @@ const POR: Record<string, EjemploNota> = {
   "13": MAQUILLAJE, "14": UNAS, "15": UNAS, "16": UNAS, "17": PESTANAS, "18": PESTANAS, "19": CEJAS, "20": CEJAS, "25": MASAJE, "26": MASAJE, "27": MASAJE, "29": MASAJE,
   "32": con("Ej.: letras finas en el antebrazo, en negro", "E.g.: fine lettering on the forearm, in black"), "34": con("Ej.: aro pequeño, color plata", "E.g.: small hoop, silver color"), "35": CEJAS,
 };
+/* TIE-1b · Tiendas que reciben citas: vestidos y trajes, sastrería y estética canina (la nota habla del animal, nunca de una persona). */
+const TIENDA: Record<string, EjemploNota> = {
+  "04": con("Ej.: es para una quince en mayo, talla 8", "E.g.: it's for a quinceañera in May, size 8"), "05": con("Ej.: traje para una boda en junio", "E.g.: suit for a wedding in June"),
+  "11": con("Ej.: dos pantalones, los necesito el viernes", "E.g.: two pairs of pants, I need them by Friday"), "46": con("Ej.: perro mediano, tranquilo, con el pelo enredado", "E.g.: medium dog, calm, matted coat"),
+};
 /* Varias especialidades sin saber cuál: el ejemplo solo si todas dan el mismo; si no, el general. */
 export function notaEjemplo(subs: readonly string[]): EjemploNota {
-  const L = new Set(subs.map((s) => (s.startsWith("NEG-BELL-") ? POR[s.slice(9)] : undefined) ?? GEN));
+  const L = new Set(subs.map((s) => (s.startsWith("NEG-BELL-") ? POR[s.slice(9)] : s.startsWith("NEG-TIENDA-") ? TIENDA[s.slice(11)] : undefined) ?? GEN));
   return L.size === 1 ? [...L][0]! : GEN;
 }

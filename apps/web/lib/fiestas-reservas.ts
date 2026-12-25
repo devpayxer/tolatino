@@ -1,4 +1,5 @@
 import "server-only";
+import { formaAbierta, formaExigir } from "./formas-lugar";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { LOGO_NEG } from "./foto-se-ve";
@@ -8,7 +9,7 @@ import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import type { PoolClient } from "pg";
 import { sinCobro } from "./encendido-pendiente";
 import { contexto, type Ctx } from "./citas";
-import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, SWEEP, type Retenida, soltarOtroMonto } from "./cobros";
+import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarRetencion, soltarSuelta, soltarVerificacion, SWEEP, type Retenida, soltarOtroMonto } from "./cobros";
 import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, vistaSoltada, type DevCuenta, type SoltadaVista } from "./devolucion-cancelar";
 import { db, tx } from "./db";
 import { AHORA_PIDE } from "./cuenta-activa";
@@ -101,6 +102,7 @@ export async function bookingFiesta(negocio: string, svcId: string, userId: stri
   const s = await servicio(c, negocio, svcId);
   if (!s) return null;
   const aj = await ajustes(c, negocio), hasta = sumarDias(x.hoy, s.k === "visita" ? 60 : aj.ahead);
+  if (aj.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) aj.dep = 0; // DI (0789) · donde está cerrada, la fecha se pide sin depósito
   const b = (await c.query<{ zone: number | null; ciudad: string }>(`select b.service_radius_mi as zone, ci.name as ciudad from businesses b join cities ci on ci.id = b.city_id where b.id = $1`, [negocio])).rows[0]!;
   const D = await diasOcupados(negocio, x.hoy, hasta, c);
   const T = (await c.query<{ dia: string; m: number; d: number }>(
@@ -133,6 +135,13 @@ export type FiestaIn = { vistoGratis?: boolean;
   vistoCancel?: number; // los días para cancelar gratis que vio antes de la tarjeta
 };
 type Res = { ok: true; numero: string; bajo?: true } | { ok: false; msg: Bi; precio?: true; regla?: true; tarjeta?: true; fecha?: true; verificar?: import("./pagos/pasarela").Verificar };
+/* Las verificaciones del banco (3-D Secure) que dejó este mismo envío, vivas y sin cobro en el libro: true si no queda ninguna. */
+async function soltarSinDeposito(c: PoolClient, userId: string, x: { id: string; city: string }, clave: string): Promise<boolean> {
+  const L = (await c.query<{ pi: string; amt: number }>(`select a.pi, a.amount_cents as amt from payment_actions a where a.user_id = $1::uuid and a.kind = 'en_sesion' and a.status in ('pendiente', 'verificada')
+      and left(a.base_idem, 44) = $2::text and not exists (select 1 from payments p where p.stripe_payment_intent = a.pi) order by a.created_at`, [userId, `fiesta-${clave}-`])).rows;
+  for (const a of L) if ((await soltarVerificacion(a.pi, { que: { es: "Verificación del banco de una fiesta que ya no pide depósito", en: "Bank verification of a party that no longer asks for a deposit" }, monto: a.amt, persona: userId, negocio: x.id, ciudad: x.city, luego: "sigue", ultimo: false })).e !== "liberada") return false;
+  return true;
+}
 export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, entorno: string, ip: string | null): Promise<Res> {
   if (!UUID.test(String(f?.clave)) || !ID.test(String(f?.svc)) || !YMD.test(String(f?.day))) return no("Revisa tu solicitud y vuelve a intentarlo.", "Check your request and try again.");
   const nota = String(f.nota ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 300);
@@ -165,6 +174,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       if (r && r.usados >= r.cap) { await c.query("rollback"); return no(`${x.name} no recibe más solicitudes en línea este mes. Llama para tu fecha.`, `${x.name} takes no more online requests this month. Call about your date.`); }
     }
     const aj = await ajustes(c, negocio), vis = s.k === "visita";
+    if (!vis && x.cuenta && aj.dep > 0 && !(await formaExigir(c, "fiesta_deposito", negocio))) aj.dep = 0; // DI (0789) · donde está cerrada, la solicitud nace sin depósito
     // El día: desde mañana y hasta lo que aparta en la app; libre en el calendario real (la visita no aparta nada).
     const hasta = sumarDias(x.hoy, vis ? 60 : aj.ahead);
     if (f.day <= x.hoy || f.day > hasta) { await c.query("rollback"); return no(vis ? "Elige un día de las próximas semanas." : `Esa fecha no se aparta en la app: llama a ${x.name}.`, vis ? "Pick a day in the coming weeks." : `That date is not booked in the app: call ${x.name}.`, { fecha: true }); }
@@ -217,6 +227,11 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
       return no(`La regla para cancelar de ${x.name} cambió: ahora es gratis hasta ${plazo.dias} días antes. Revísala y vuelve a enviar.`, `${x.name}'s cancellation rule changed: it is now free up to ${plazo.dias} days before. Check it and send again.`, { regla: true });
     }
     const arr = (await c.query<{ h: number; d: number }>(`select ${cfgSql("fiesta_arrepentirse_h")}::int as h, ${cfgSql("fiesta_flexible_d")}::int as d`)).rows[0]!;
+    // DI (0789) · Si mientras el banco verificaba la tarjeta el depósito dejó de pedirse, esa retención ya no se usa: se suelta ahora, no cuando venza. Si no se suelta, no se sigue.
+    if (dep === 0) {
+      await ponerAcceso(c, { usuario: userId }); // es su verificación
+      if (!(await soltarSinDeposito(c, userId, x, f.clave))) { await c.query("rollback"); return no("Tu banco no respondió. Prueba de nuevo en un momento.", "Your bank did not respond. Try again in a moment."); }
+    }
     const numero = `F-${(await c.query<{ n: string }>(`select nextval('party_seq')::text as n`)).rows[0]!.n}`;
     let ret: Awaited<ReturnType<typeof pasarela.retener>> | null = null, fee = 0;
     if (dep > 0) {

@@ -200,6 +200,9 @@ const FAM_ICONO: Record<string, Record<string, string>> = {
   "NEG-NOCHE": { bar: "cocktail", baile: "disco", lounge: "armchair", escena: "notes", juego: "mic", fecha: "bunting" },
   "NEG-FOOD": { mesa: "fc-lugar-rest", mostrador: "fc-taco", encargo: "cake", casera: "bowl", evento: "cocktail", calle: "truck" },
   "NEG-MERC": { despensa: "cart", fresco: "banana", mayoreo: "forklift", edad: "champagne", especial: "candle" },
+  "NEG-TRANS": { rutas: "van", privado: "car", escolar: "wheelchair", mensajeria: "parcel", envios: "airplane", mudanza: "hc-mud", carga: "truck", grua: "ac-urgencia", renta: "steering" },
+  // Provisionales: el paquete no trae un diente ni una mascota; «dental» y «vet» llevan lo más cercano hasta tener los suyos.
+  "NEG-SALUD": { primaria: "firstaid", mujer: "vase", dental: "cross", vista: "sunglasses", especialistas: "heart", terapia: "dumbbell", mente: "consejo", pruebas: "pharmacy", casa: "wheelchair", vet: "fc-fish" },
   "NEG-TIENDA": { ropa: "sneakers", medida: "dress", mostrador: "parcel", unico: "chain", hogar: "armchair", tecnologia: "phone", obra: "hammer", general: "toyblock" },
 };
 /* S-1b · Las de Belleza, con los íconos que ya tenían «Qué buscas» y «Tipo de lugar» (C-019, el mismo estilo). */

@@ -5,6 +5,8 @@ import { tomarFotoNueva } from "./foto-nueva";
 import { FOTO_ITEM } from "./foto-se-ve";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import "server-only";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
@@ -72,6 +74,7 @@ export async function tiendaPublica(negocio: string): Promise<ArticuloRenta[]> {
             case when b.category_id = 'NEG-TRANS' then jsonb_build_object('mpd', (i.svc_attrs->>'mpd')::int, 'mi', (i.svc_attrs->>'mi')::int) end as veh
        from items i join businesses b on b.id = i.business_id
       where i.business_id = $1 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} and b.status = 'active' and 'renta' = any(b.modules_on) and not (b.modules_off ? 'renta')
+        and (coalesce(i.deposit_cents, 0) = 0 or forma_abierta('renta_deposito', b.id)) -- DI · con depósito, solo donde está abierta
       order by i.sort, i.id limit 60`, [negocio])).rows.map((x) => ({ ...x, dep: depositoVisible(x.dep, activa), d: { es: x.d?.es ?? "", en: x.d?.en ?? "" } }));
 }
 
@@ -145,6 +148,8 @@ export async function apartarRenta(userId: string, f: RentaIn, entorno: string):
          from items i join businesses b on b.id = i.business_id join cities ci on ci.id = b.city_id
         where i.id = $1::bigint and i.business_id = $2 and i.module = 'renta' and i.removed_at is null and i.sell and i.status = 'live' and ${CONTROL_OK("i")} for update of i`, [f.item, f.negocio])).rows[0];
     if (!it) return no("Ese artículo ya no se renta.", "That item is no longer for rent.");
+    // DI (0787) · Con depósito, solo donde esa forma está abierta. Aquí, antes de guardar nada: recoger, devolver y «un día más» de lo ya apartado no preguntan.
+    if (it.dep > 0 && !(await formaExigir(c, "renta_deposito", f.negocio))) return { ok: false, msg: FORMA_CERRADA };
     if (it.mode === "qty" && it.left < 1) return no("Ya no quedan para rentar. Mira otro día o llama al negocio.", "None left to rent. Try another day or call the business.");
     if ((await c.query(`select 1 from rentals where user_id = $1 and item_id = $2::bigint and status in ('held', 'out')`, [userId, f.item])).rowCount) return no("Ya tienes esta herramienta apartada o rentada.", "You already have this tool on hold or rented.");
     const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar la renta

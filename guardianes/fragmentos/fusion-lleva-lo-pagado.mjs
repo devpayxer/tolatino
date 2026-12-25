@@ -26,7 +26,9 @@ const SE_QUEDA = {
   usado: { t: { es: "Ya pasó: es la historia de lo que se compró, se usó o se pidió.", en: "It already happened: the history of what was bought, used or requested." },
     cols: ["ticket_choices.user_id", "follower_coupon_uses.user_id", "discount_attempts.user_id", "private_event_asks.user_id", "private_event_acceptances.user_id", "review_requests.user_id", "operation_delays.proposed_by", "delivery_handoffs.requested_by"] },
   hoy: { t: { es: "El lugar en la fila de hoy de un local dura horas y no cambia de persona (lo guarda la base): el local lo sigue viendo y llama a su nombre.", en: "A place in today’s line lasts hours and never changes person (the database keeps it so): the business still sees it and calls their name." },
-    cols: ["walkin_queue.user_id"] },
+    cols: ["walkin_queue.user_id", "health_queue.user_id"] },
+  ayuda: { t: { es: "Los turnos de una ayuda y el «puedes volver» los pasa aid_turnos_fusionar: con dos turnos vivos queda el más próximo. La constancia de quién abrió una lista no cambia de persona.", en: "Aid turns and “you can come back” are moved by aid_turnos_fusionar: with two live turns the nearest one stays. The record of who opened a list never changes person." },
+    cols: ["aid_turns.user_id", "aid_turn_again.user_id", "aid_turn_opens.user_id"] },
   garantia: { t: { es: "La garantía de una mesa sigue con su reservación y la tarjeta que se aceptó; se mira siempre por la cuenta que queda.", en: "A table guarantee stays with its reservation and the card that was accepted; it is always looked up by the account that stays." },
     cols: ["reservation_guarantees.user_id"] },
   mandao: { t: { es: "Un Mandao en camino frena la fusión; los que terminaron se quedan con su cobro. Con uno de cada semana sin terminar tampoco se fusiona.", en: "A Mandao on its way stops the merge; finished ones stay with their charge. An active weekly one also stops it." },
@@ -50,7 +52,7 @@ const SE_QUEDA = {
     cols: ["legal_acceptances.user_id", "compa_canal_consent.user_id", "age_attestations.user_id", "alcohol_id_checks.customer_user_id", "alcohol_id_checks.by_user_id", "alcohol_license_events.actor_id", "business_alcohol_rules.created_by",
       "data_exports.user_id", "data_exports.requested_by", "purge_runs.user_id", "account_merges.from_user_id", "account_merges.to_user_id"] },
   negocio: { t: { es: "Es de un negocio: quien es dueña o de su equipo no se fusiona hasta transferirlo.", en: "It belongs to a business: an owner or team member is not merged until it is transferred." },
-    cols: ["claims.user_id", "claims.had_owner_id", "negocio_traspasos.from_user", "negocio_traspasos.to_user", "business_owner_changes.from_owner", "business_owner_changes.to_owner", "stripe_accounts.owner_user_id", "stripe_accounts_past.owner_user_id", "business_declarations.declared_by", "business_members.user_id", "businesses.owner_user_id", "subscriptions.payer_user_id", "subscription_charges.payer_user_id", "offsession_charges.payer_user_id", "business_videos.uploaded_by",
+    cols: ["claims.user_id", "wake_consents.noted_by", "claims.had_owner_id", "negocio_traspasos.from_user", "negocio_traspasos.to_user", "business_owner_changes.from_owner", "business_owner_changes.to_owner", "stripe_accounts.owner_user_id", "stripe_accounts_past.owner_user_id", "business_declarations.declared_by", "business_members.user_id", "businesses.owner_user_id", "subscriptions.payer_user_id", "subscription_charges.payer_user_id", "offsession_charges.payer_user_id", "business_videos.uploaded_by",
       "sponsorships.payer_user_id", "sponsorships.ended_by", "sponsorship_payments.payer_user_id", "sponsorship_entries.user_id", "event_sponsorships.payer_user_id", "event_sponsorships.ended_by", "business_notif_prefs.updated_by", "special_hours.created_by", "work_warranties.updated_by",
       "driver_terms.proposed_by", "business_drive_rules.created_by", "drive_deliveries.created_by", "drive_deliveries.cap_override_by", "order_business_cancellations.actor_id", "delivery_offers.created_by",
       "menu_readings.created_by", "menu_readings.closed_by", "menu_reading_photos.uploaded_by",
@@ -73,7 +75,7 @@ const CLASES = [
   ["boletos enviados sin recibir", "pasa", ["ticket_transfers.from_user_id"]],
   ["compras de boletos a medias", "pasa", ["ticket_holds.user_id"]],
   ["lugares apartados (RSVP)", "pasa", ["rsvps.user_id"]],
-  ["listas de espera (evento, mesa y fila del negocio) y mesas ofrecidas", "pasa", ["waitlist.user_id", "reservation_waitlist.user_id", "reservation_holds.user_id", "waitlist_entries.user_id"]],
+  ["listas de espera (evento, mesa, cita de Doctores y fila del negocio) y mesas ofrecidas", "pasa", ["waitlist.user_id", "health_waits.user_id", "reservation_waitlist.user_id", "reservation_holds.user_id", "waitlist_entries.user_id"]],
   ["cupones canjeados sin usar", "pasa", ["coupon_redemptions.user_id"]],
   ["postulaciones a empleos y alertas", "pasa", ["job_applications.user_id", "search_alerts.user_id", "appointment_alerts.user_id"]],
   ["casa, direcciones, carros y seguros", "pasa", ["user_homes.user_id", "user_addresses.user_id", "user_vehicles.user_id", "user_insurances.user_id"]],
@@ -123,6 +125,7 @@ export function fusionLlevaLoPagado({ existsSync, falla, readdirSync, readFileSy
   // (3)
   const f = trozo(t, "export async function fusionar(", "\n}"), candado = f.indexOf("await candadosDeLoVivo(c, o.desde)"), cuentas = f.indexOf("for update of u"), prende = f.indexOf("set_config('tl.fusion', $1::text, true)"),
     mueve = f.indexOf("await moverLoVivo(c, o, tablas, quedan)"), apaga = f.indexOf("set_config('tl.fusion', '', true)");
+  if (prende < 0 || f.indexOf("await c.query(`select aid_turnos_fusionar($1, $2)`, [o.desde, o.hacia]);") < prende) falla(G, F, 0, "los turnos de una ayuda pasan con la persona (aid_turnos_fusionar), con tl.fusion encendida");
   if (candado < 0 || cuentas < candado) falla(G, F, 0, "fusionar bloquea lo vivo antes que las cuentas (el mismo orden que pagar, mandar o cancelar un boleto)");
   if (prende < 0 || mueve < prende || apaga < mueve) falla(G, F, 0, "fusionar mueve lo vivo con tl.fusion encendida");
   if (!/for \(const v of LO_VIVO\)/.test(trozo(t, "async function moverLoVivo(", "\n}"))) falla(G, F, 0, "moverLoVivo recorre LO_VIVO");

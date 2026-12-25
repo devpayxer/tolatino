@@ -6,8 +6,8 @@ import { horasSalud } from "@/lib/citas-salud";
 import { ENTORNO } from "@/lib/entorno";
 
 // solo lectura
-export async function horasDeTramite(negocio: string, svc: string, con: string, i: number, remoto: boolean) {
-  return horasSalud(String(negocio ?? ""), String(svc ?? ""), String(con ?? "any"), Number(i), "NEG-PRO", remoto === true);
+export async function horasDeTramite(negocio: string, svc: string, con: string, i: number, remoto: boolean, elige: (number | null)[] = []) {
+  return horasSalud(String(negocio ?? ""), String(svc ?? ""), String(con ?? "any"), Number(i), "NEG-PRO", remoto === true, Array.isArray(elige) ? elige.slice(0, 5) : []);
 }
 export async function pedirTramite(negocio: string, f: CitaProIn) {
   if (!(await mismoOrigen())) return { ok: false as const, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };

@@ -1,4 +1,5 @@
 import "server-only";
+import { neutroDe } from "./aviso-neutro";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { AVISO_CERRADO, TEXTO_CERRADO } from "./solicitud-cerrada";
@@ -67,9 +68,12 @@ export async function enBajaSms(tel: string): Promise<boolean> {
    sin leer quedan unidos a este (leídos y vistos, merged_into: no salen ni cuentan; nada se borra; lo une lib/avisos-comunidad.ts). sinPush: solo a la campana (el Me gusta que no es el
    primero del grupo, o el tope de push por hora de la Comunidad). */
 /* Seguridad · S-36 · deNegocio: de qué negocio habla el aviso. Los de AVISOS_DELICADOS (lib/delicado.ts) eligen con él su plantilla: la de siempre, la que no lleva el texto o la neutra. */
-export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegocio?: string; href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] } } = {}): Promise<boolean | undefined> {
+export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegocio?: string; href?: string; ref?: [string, string]; sinSms?: boolean; actor?: string | null; unaVez?: string; sinPush?: boolean; grupo?: { key: string; actores: string[] }; negocio?: string } = {}): Promise<boolean | undefined> {
   try {
     tpl = await avisoDe(tpl, o.deNegocio);
+    // Seguridad · S-97 · El aviso de un mensaje: neutro según la categoría del negocio (lib/aviso-neutro.ts), sin ninguna variable.
+    const nt = await neutroDe(tpl, o.negocio);
+    if (nt) { tpl = nt.tpl; v = {}; o = { ...o, sinSms: o.sinSms || nt.sinSms }; }
     const r = (await db().query<{ grp: string; pref: string | null; sms: boolean; sms_mode: string; push: boolean; enlace: boolean; title: { es: string; en: string }; body: { es: string; en: string }; lang: string; phone: string; prefs: Record<string, boolean>; city: string | null; tz: string; silencio: boolean; pn: number }>(
       `select tp.grp, tp.pref, tp.sms, tp.sms_mode, tp.push, tp.sms_enlace as enlace, tp.title, case when $4 then coalesce(tp.body_plazo, tp.body) else tp.body end as body, u.lang, u.phone, u.notif_prefs as prefs, u.home_city_id as city, coalesce(c.timezone, 'America/New_York') as tz,
               extract(hour from now() at time zone coalesce(c.timezone, 'America/New_York')) not between 7 and 21 as silencio,
@@ -110,7 +114,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     // lo que pasó con él está en sms_outbox (origen aviso:<id>).
     try {
       if (pst === "pendiente") await encolar([id]);
-    } catch (e) { console.error(`[avisos] ${tpl} ${id}: quedó en la campana, pero el push no se encoló: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+    } catch (e) { console.error(tpl.startsWith("turno_") ? `[avisos] ${tpl}: el push no se encoló` : `[avisos] ${tpl} ${id}: quedó en la campana, pero el push no se encoló: ${String((e as Error)?.message ?? e).slice(0, 200)}`); } // Ig-6 · el de un turno, sin el número del aviso: con él se llega a la persona
     try {
       if (st === "pendiente" || st === "pruebas") await salirSms("notifications", id, r.phone, body, tpl, r.city, st === "pruebas", r.enlace ? o.href : null);
     } catch (e) {
@@ -118,7 +122,7 @@ export async function avisar(userId: string, tpl: string, v: Vars, o: { deNegoci
     }
     return true;
   } catch (e) {
-    // Un aviso nunca rompe la acción que lo dispara; pero no se traga en silencio (revisión de ae940a7: un «false» sin rastro costó encontrar por qué).
+    if (tpl.startsWith("turno_")) { console.error(`[avisos] ${tpl}: el aviso no quedó`); return false; } // Ig-6 · un turno de ayuda, sin la persona ni el detalle // Un aviso nunca rompe la acción que lo dispara; pero no se traga en silencio (revisión de ae940a7: un «false» sin rastro costó encontrar por qué).
     console.error(`[avisos] ${tpl}: el aviso a ${userId} no quedó: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     return false;
   }
@@ -338,7 +342,8 @@ const SIN_BLOQUEO_AVISO = `(n.actor_user_id is null or not exists (select 1 from
 const SIN_BLOQUEO_GRUPO = `(n.actor_ids is null or not exists (select 1 from user_blocks ub where ub.removed_at is null and ub.kind = 'block'
   and ((ub.user_id = n.user_id and ub.target_user_id = any(n.actor_ids)) or (ub.target_user_id = n.user_id and ub.user_id = any(n.actor_ids)))))`;
 /* 18 dic (0483) · Lo de la Comunidad que se ocultó o se borró después de avisar deja de verse y de contar (comentario y su publicación, o la publicación). */
-const VISIBLE_AVISO = `(n.tpl not in ('com_comment', 'com_reply', 'com_mention', 'com_react') or n.ref_id !~ '^[0-9]{1,18}$' or exists (
+/* 24 dic (Ig-7) · Un aviso vaciado (título en blanco: el de velorio al cerrarse, 1030; el turno de despensa, 1026) no se ve ni se cuenta. */
+const VISIBLE_AVISO = `n.title <> '' and (n.tpl not in ('com_comment', 'com_reply', 'com_mention', 'com_react') or n.ref_id !~ '^[0-9]{1,18}$' or exists (
   select 1 from com_comments c join com_posts p on p.id = c.post_id where n.ref_kind = 'com_comment' and c.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and c.status = 'visible' and p.status = 'visible'
   union all select 1 from com_posts p where n.ref_kind = 'com_post' and p.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and p.status = 'visible'))`;
 /* La bandeja (APP-NOTIF): los avisos de la persona, los nuevos primero, con cursor. 18 dic · Como Facebook: «Nuevas» (sin leer) y «Anteriores»; lo

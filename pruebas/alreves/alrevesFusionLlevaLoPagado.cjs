@@ -13,6 +13,7 @@ const casos = [
   [F, '{ tabla: "tickets", columna: "holder_user_id", t:', '{ tabla: "tickets", columna: "comp_by", t:', 'tickets.holder_user_id: lo pagado o apartado que sigue vivo pasa'],
   [GU, 'es: "Las monedas y los puntos se ganan en una cuenta y su libro no se reescribe."', 'es: ""', 'SE_QUEDA.monedas: falta su porqué'],
   [F, '  await candadosDeLoVivo(c, o.desde);\n', '', 'bloquea lo vivo antes que las cuentas'],
+  [F, 'await c.query(`select aid_turnos_fusionar($1, $2)`, [o.desde, o.hacia]);', '', 'los turnos de una ayuda pasan con la persona'],
   [F, '  await moverLoVivo(c, o, tablas, quedan);\n', '', 'mueve lo vivo con tl.fusion encendida'],
   [archivoUltimaFn('tickets_antes'), `fusion_en_curso(old.holder_user_id, new.holder_user_id)${SOLO('holder_user_id')}`, 'fusion_en_curso(old.holder_user_id, new.holder_user_id)', 'tickets_antes: deja cambiar la persona solo dentro'],
   [archivoUltimaFn('ticket_transfers_antes'), `fusion_en_curso(old.from_user_id, new.from_user_id)${SOLO('from_user_id')}`, 'true', 'ticket_transfers_antes: deja cambiar la persona solo dentro'],

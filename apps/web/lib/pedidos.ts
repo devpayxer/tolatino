@@ -5,10 +5,11 @@ import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
 import type { PoolClient } from "pg";
 import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
 import { cobrarOperacion, pagoDe, repararPagos, vendidoHoy, type PagoVista } from "./cobros";
-import { alergiaEspera, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
+import { alergiaEspera, alergiasEnCocina, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
 import { textoParteFuera } from "./partes-vivas";
+import { soloLectura } from "./vista-equipo";
 import { vistaSoltada } from "./devolucion-cancelar";
 import type { Lang } from "./idioma";
 import { hora } from "./pedir";
@@ -85,11 +86,11 @@ export const enCurso = (s: Est) => s === "ok" || s === "ready" || s === "out";
 /* P-2 · Un encargo con fecha: el día y la hora para los que es (reloj del negocio), hasta cuándo se contesta y si su preparación todavía no empieza (futuro:
    no va «En cocina» ni cuenta entre los del día). null = un pedido de siempre. */
 export type EncargoFila = { entrega: boolean; /* P-2b · lo lleva el negocio: `hora` es su franja */ fecha: string; dia: Bi; hora: string; responde: Bi | null; futuro: boolean };
-export type Fila = { vaTarde?: true; /* S-89 · pasó su hora sin estar listo */ encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; grande?: boolean /* C-4a · «Aceptar al instante» no lo aceptó por grande: lo decide una persona */; trae?: { platos: Bi; nota: boolean; alergia: "negocio" | "cliente" | null /* C-6 · hay una petición de alergia y a quién espera (nunca cuál) */ } /* 24 dic · antes de aceptar: qué pidió y si dejó una nota (la nota se lee en el detalle) */; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
+export type Fila = { vaTarde?: true; /* S-89 · pasó su hora sin estar listo */ encargo: EncargoFila | null; numero: string; who: string; modo: string; count: number; amt: number; st: Est; s: Bi; programado: string | null; responde: string | null; grande?: boolean /* C-4a · «Aceptar al instante» no lo aceptó por grande: lo decide una persona */; trae?: { platos: Bi; nota: boolean; alergia: "negocio" | "cliente" | null /* C-6 · hay una petición de alergia y a quién espera (nunca cuál) */; notaTxt?: Bi | null /* COM-31 · en cocina, lo que escribió el cliente, sin abrir el pedido */; peticion?: import("./alergia-pedido").AlergiaCocina | null } /* 24 dic · antes de aceptar: qué pidió y si dejó una nota (la nota se lee en el detalle) */; viaDrive?: boolean /* 9dd-6 · lo lleva (o llevó) DoorDash: la etiqueta de la lista */ };
 type FilaDb = { no_entrega?: boolean; cxr?: string | null; hoy?: string; efectiva?: string | null; otra?: boolean; tarde?: boolean;
   number: string; first_name: string | null; last_name: string | null; mode: string | null; n: number; total_cents: number; status: string; stage: string | null;
   sent: string; mins: number; listo: string | null; programado: string | null; responde: string | null; hecho: string | null; dias_hecho: number | null; cancelado: string | null; cancelled_by: string | null; drive?: boolean; grande: boolean;
-  enc: { f: string; r: string | null } | null; trae: { platos: { q: number; n: Bi }[]; mas: number; nota: boolean; alergia: "negocio" | "cliente" | null } | null;
+  enc: { f: string; r: string | null } | null; trae: { platos: { q: number; n: Bi }[]; mas: number; nota: boolean; alergia: "negocio" | "cliente" | null } | null; notas?: { n: string | null; l: { n: Bi; i: string }[] } | null;
 };
 const estado = (x: { status: string; stage: string | null }): Est =>
   x.status === "pending" ? "pend" : x.status === "confirmed" ? (x.stage === "ready" ? "ready" : x.stage === "on_the_way" ? "out" : "ok") : x.status === "done" ? "done"
@@ -137,14 +138,16 @@ const COLS = `o.number, u.first_name, u.last_name, o.mode, (select coalesce(sum(
   (${SIN_LISTO_SQL} and now() >= ${EFECTIVA_SQL} and not ${ESPERA_DOORDASH_SQL}) as tarde, exists (select 1 from operation_delays td where td.operation_id = o.id and td.new_at > now()) as otra,
   (flag_en_ciudad('reparto.drive', o.city_id) and exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('quote_rejected', 'cancelled'))) as drive,
   (select jsonb_build_object('f', e.fecha::text, 'r', to_char(o.respond_by at time zone c.timezone, 'YYYY-MM-DD HH24:MI')) from operation_encargos e where e.operation_id = o.id) as enc,
-  case when o.status = 'pending' then (select jsonb_build_object('platos', coalesce(jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) filter (where l.k <= 3), '[]'::jsonb), 'mas', greatest(0, count(*) - 3),
+  case when o.status = 'pending' or (o.status = 'confirmed' and o.stage is distinct from 'ready' and o.stage is distinct from 'on_the_way') then (select jsonb_build_object('platos', coalesce(jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) filter (where l.k <= case o.status when 'pending' then 3 else 8 end), '[]'::jsonb), 'mas', greatest(0, count(*) - case o.status when 'pending' then 3 else 8 end),
      'nota', coalesce(btrim(o.customer_note), '') <> '' or coalesce(bool_or(btrim(l.instructions) <> ''), false), 'alergia', alergia_espera(o.id)) from (select x.*, row_number() over (order by x.id) as k from operation_lines x where x.operation_id = o.id) l) end as trae`;
 const platosDe = (t: NonNullable<FilaDb["trae"]>, k: "es" | "en") => `${t.platos.map((p) => `${p.q > 1 ? `${p.q} × ` : ""}${p.n?.[k] || p.n?.es || ""}`).join(", ")}${t.mas ? (k === "es" ? ` y ${t.mas} más` : ` and ${t.mas} more`) : ""}`;
+/* COM-31 · La nota del pedido y las de cada plato, enteras: una alergia cortada con puntos suspensivos sería peor que ninguna. */
+const notasDe = (n: FilaDb["notas"]): Bi | null => { const t = (k: "es" | "en") => [n?.n?.trim(), ...(n?.l ?? []).map((x) => `${x.n?.[k] || x.n?.es || ""}: ${x.i.trim()}`)].filter(Boolean).join(" · "); return t("es") ? { es: t("es"), en: t("en") } : null; };
 const fila = (x: FilaDb): Fila => {
   const st = estado(x);
   return { ...(x.tarde && st === "ok" ? { vaTarde: true as const } : {}), encargo: encargoDe(x, st), numero: x.number, who: quien(x.first_name, x.last_name), modo: x.mode === "delivery" ? "Delivery" : "Pickup", count: x.n, amt: x.total_cents, st, s: sub(x, st),
     programado: x.programado ? hora(hm2m(x.programado)) : null, responde: st === "pend" && !x.enc && x.responde ? hora(hm2m(x.responde)) : null, viaDrive: !!x.drive, grande: x.grande,
-    ...(st === "pend" && x.trae ? { trae: { platos: { es: platosDe(x.trae, "es"), en: platosDe(x.trae, "en") }, nota: x.trae.nota, alergia: x.trae.alergia } } : {}) };
+    ...((st === "pend" || st === "ok") && x.trae ? { trae: { platos: { es: platosDe(x.trae, "es"), en: platosDe(x.trae, "en") }, nota: x.trae.nota, alergia: x.trae.alergia, notaTxt: st === "ok" ? notasDe(x.notas) : null } } : {}) };
 };
 
 /* Panel › Hoy: el tablero de pedidos. Pestañas por estado con su número (UNA consulta agrupada), buscador (nombre o número), filtros (Delivery /
@@ -152,7 +155,7 @@ const fila = (x: FilaDb): Fila => {
    son los urgentes. Lo vendido hoy y los contadores de arriba no dependen de la búsqueda ni de los filtros. */
 export type TabHoy = "pend" | "cocina" | "listos" | "camino" | "hechos" | "todos";
 export type QuienHoy = "equipo" | "doordash" | "ext";
-export type OpcHoy = { h?: string | null; q?: string | null; modo?: string | null; quien?: string | null; prog?: boolean; antes?: string | null };
+export type OpcHoy = { h?: string | null; q?: string | null; modo?: string | null; quien?: string | null; prog?: boolean; antes?: string | null; persona?: string | null /* quien mira, si atiende pedidos: sin ella no viaja ninguna alergia */ };
 export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
 /* P-2 · Hoy no mezcla los encargos de otro día: los que esperan respuesta y los aceptados cuya preparación no empieza van en su agenda (lib/encargos-panel.ts)
    y se cuentan aparte (nEncPend, nEncFuturos). Desde que empieza su preparación salen en «En cocina» como los demás. */
@@ -215,13 +218,17 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   else if (antes) w.push(`(${K1}, ${K2}, o.id) > (${ts(val(antes[1] === "i" ? null : antes[1]))}, ${ts(val(antes[2] === "i" ? null : antes[2]))}, ${val(antes[3])}::bigint)`);
   // Por urgencia: la hora límite para responder, luego la hora prometida. Hechos y búsqueda: lo más reciente primero. Por aceptar: todos (con un tope
   // de seguridad de 200; tras vencer() solo quedan los que siguen en su plazo).
+  // COM-31 · Lo escrito por el cliente, solo con el pedido en marcha y nunca para el equipo que mira el panel (lib/lugar-pedido.ts).
+  const NOTAS = soloLectura() ? "null::jsonb" : `case when o.status = 'confirmed' and ${VE_LA_NOTA("o")} then jsonb_build_object('n', nullif(btrim(o.customer_note), ''), 'l', (select coalesce(jsonb_agg(jsonb_build_object('n', l.name, 'i', l.instructions) order by l.id), '[]'::jsonb) from operation_lines l where l.operation_id = o.id and btrim(l.instructions) <> '')) end`;
   const r = await db().query<FilaDb & { drive: boolean; ext: string | null; clave: string }>(
-    // nosemgrep: tolatino-sql-con-texto-interpolado — COLS, DD, clave, BASE, orden, K1 y K2 son fijos; w solo lleva condiciones fijas (ESTADOS por pestaña de lista fija) con $n (val(): la búsqueda, el modo y el cursor validado por regex van como parámetros); el límite es un número fijo
-    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${clave} as clave ${BASE} and ${w.join(" and ")}
+    // nosemgrep: tolatino-sql-con-texto-interpolado — COLS, DD, clave, NOTAS, BASE, orden, K1 y K2 son fijos; w solo lleva condiciones fijas (ESTADOS por pestaña de lista fija) con $n (val(): la búsqueda, el modo y el cursor validado por regex van como parámetros); el límite es un número fijo
+    `select ${COLS}, ${DD} as drive, o.details->>'ext' as ext, ${clave} as clave, ${NOTAS} as notas ${BASE} and ${w.join(" and ")}
       order by ${orden ? `${orden} desc, o.id desc` : `${K1}, ${K2}, o.id`}
       limit ${h === "pend" ? 200 : PAGINA_HOY + 1}`, v);
   const pag = r.rows.slice(0, h === "pend" ? undefined : PAGINA_HOY);
-  const filas: FilaHoy[] = pag.map((x) => ({ ...fila(x), viaDrive: !!x.drive && drive, lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
+  const enCocina = pag.filter((x) => estado(x) === "ok").map((x) => x.number), al = op.persona ? await alergiasEnCocina(negocio, op.persona, enCocina) : null;
+  const conAlergia = (f: Fila): Fila => (f.trae && al?.has(f.numero) ? { ...f, trae: { ...f.trae, peticion: al.get(f.numero)! } } : f);
+  const filas: FilaHoy[] = pag.map((x) => ({ ...conAlergia(fila(x)), viaDrive: !!x.drive && drive, lleva: x.mode !== "delivery" ? null : x.drive && drive ? "doordash" as const : x.ext ? "ext" as const : "equipo" as const }));
   return {
     h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,

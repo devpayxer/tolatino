@@ -10,17 +10,17 @@ const una = (t) => t.replace(/\s+/g, " ");
 
 export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, codigo }) {
   const L = "apps/web/lib/", CF = `${L}citas-flujo.ts`, CP = `${L}citas-panel.ts`, R = `${L}resenas.ts`, RF = `${L}resenas-filtro.ts`, PC = "apps/web/app/panel/Citas.tsx",
-    RT = "apps/web/app/(app)/n/[id]/Resenas.tsx", ES = "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", M = "packages/db/migrations/0806_privado_de_la_cita.sql";
+    RT = "apps/web/app/(app)/n/[id]/Resenas.tsx", ES = "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", M = "packages/db/migrations/1325_privado_de_la_cita_respuestas_idx.sql";
   for (const f of [CF, CP, R, RF, PC, RT, ES, M]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo privado de una cita");
   const pide = (t, f, trozo, msg) => { if (!t.includes(trozo)) falla(G, f, 0, msg); };
 
   // (1) El borrado.
   const cf = una(sinComent(CF)), i = cf.indexOf("async function borrarNotas() {"), b = i < 0 ? "" : cf.slice(i, cf.indexOf("const DIAS_ENTRADA", i));
-  const FALTA = "(p.note_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario') and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')";
+  const FALTA = "(p.note_enc is not null or p.answers_enc is not null or p.patient_enc is not null or p.patient_age is not null or p.purge_at is null or coalesce(p.reason, 'destinatario') <> 'destinatario') and coalesce(p.reason, '') not in ('nino', 'fe', 'casa', 'otro')";
   pide(cf, CF, 'const DIAS_PRIVADO = cfgSql("sp_notas_purga_dias");', "los días de lo privado de una cita salen de Configuración (sp_notas_purga_dias)");
   pide(cf, CF, "await borrarNotas()", "el barrido de citas no borra lo privado");
   pide(b, CF, `where ${FALTA}`, "borrarNotas alcanza cualquier cita con algo privado, también sin motivo, y deja lo de los niños, la iglesia y la casa a su barrido");
-  pide(b, CF, "set note_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()", "borrarNotas vacía juntos la nota, el motivo, el nombre del paciente y su edad");
+  pide(b, CF, "set note_enc = null, answers_enc = null, near_enc = null, close_code = null, patient_enc = null, patient_age = null, interp = false, reason = case when p.reason = 'destinatario' then p.reason end, purge_at = now()", "borrarNotas vacía juntos la nota, las respuestas, el motivo, el nombre del paciente y su edad");
   pide(b, CF, "(o.details - 'para' - 'seguro') || case when jsonb_typeof(o.details->'seguro') = 'object' and coalesce(o.details->'seguro'->>'kind', '') <> 'none' then jsonb_build_object('seguro', jsonb_build_object('acepta',", "«para quién» y el seguro salen con la nota: queda solo si lo aceptaron");
   pide(b, CF, "o.status in ('done', 'cancelled', 'expired', 'declined') and coalesce(o.done_at, o.cancelled_at, o.updated_at) < now() - make_interval(days => ${DIAS_PRIVADO})", "el plazo corre desde que la cita termina");
   pide(b, CF, "o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed') and coalesce(o.scheduled_at, o.sent_at) < now() - make_interval(days => ${ESPERA_TOTAL_DIAS} + ${DIAS_PRIVADO})", "lo privado de una cita que no llega a cerrarse también vence, desde su fecha");
@@ -35,7 +35,7 @@ export function loPrivadoDeLaCita({ readFileSync, existsSync, falla, sinComent, 
   pide(cp, CP, 'para: d.rubro === "salud" || d.rubro === "pro" ? "me" : d.para ?? "me",', "«para quién» de una cita de Doctores o Profesionales no sale por otro lado");
   if ((cp.match(/z\.seguro\b/g) ?? []).length !== 1 || (cp.match(/\.last4\b/g) ?? []).length !== 1) falla(G, CP, 0, "el panel lee el seguro de la cita sin pasar por «viva»");
   const pc = una(sinComent(PC));
-  pide(pc, PC, '...(s.ninguno || s.seguro ? [{ k: E2("SEGURO", "INSURANCE")', "sin seguro que enseñar, la fila SEGURO no sale");
+  pide(pc, PC, '...(s.para !== "mascota" && (s.ninguno || s.seguro) ? [{ k: E2("SEGURO", "INSURANCE")', "sin seguro que enseñar, la fila SEGURO no sale");
   pide(pc, PC, '...(s.para ? [{ k: E2("PARA", "FOR")', "sin «para quién», la fila PARA no sale");
   // Quién puede nombrar el seguro de una cita (details.seguro.last4): quien la crea y el panel.
   for (const f of codigo) if (/^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) && f !== CP && /details->'seguro'->>?'(?:last4|insurer|plan|nombre)'|seguro,(?:last4|insurer|plan|nombre)\}/.test(sinComent(f))) falla(G, f, 0, "lee de quién es el seguro de una cita: de una cita solo se lee si lo aceptaron");
