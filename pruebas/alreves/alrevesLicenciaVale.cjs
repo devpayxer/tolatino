@@ -6,6 +6,8 @@ const R = ENT.RAIZ, G = 'licenciaValeUnaSola', LIB = 'apps/web/lib', M = 'packag
 // [guardián, archivo, texto, defecto, mensaje que tiene que salir, varias]
 const casos = [
   [G, `${LIB}/trans-publico.ts`, " and licencia_vale(l.id)", "", 'sin mirar si valen'], // viajes.ts ya no lee licencias: lo pregunta a permisoDelGuardado
+  // …y permisoDelGuardado › permisoViaje › viaje_permiso › permiso_vigente acaba en permiso_de_persona (1260): si ahí deja de mirarse que la licencia valga, lo caza licenciaVigente.
+  ['licenciaVigente', 'packages/db/migrations/1260_permiso_vigente_una_sola.sql', "\n             and licencia_vale(l.id, p_at)))", "))", 'permiso_de_persona: la licencia vale en ese momento'],
   [G, `${LIB}/ninos.ts`, "licencia_vale(l.id)", "true", 'sin mirar si valen', true],
   [G, `${LIB}/admin-analitica.ts`, "not licencia_vale(l.id)", "l.next_review < now()::date", 'usa next_review para decidir', true],
   [G, M7, "       and (k.alcohol is not true or al.license_id is not null)\n", "", 'el sello saldría donde no se puede vender'],
