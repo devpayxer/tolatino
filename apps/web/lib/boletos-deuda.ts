@@ -29,8 +29,8 @@ const FALLIDA = `select r.id, r.amount_cents from refunds r where r.payment_id =
 /* El banco corrige después (0611: solo había sido una consulta) y de esa cadena ya se había mandado solo el resto: lo que falta de la primera. Espera p. */
 const FALTA_CADENA = `select h.amount_cents - r.amount_cents - coalesce((select sum(z.amount_cents) from refunds z where z.payment_id = p.id and z.idem_key like 'evtdsp-%' and z.retry_of is null and z.status in ('pending', 'done')), 0) as falta
                          from refunds r join refunds h on h.id = r.lines_of where r.payment_id = p.id and r.amount_cents < h.amount_cents and not exists (select 1 from refunds y where y.retry_of = r.id) order by r.id desc limit 1`;
-/* El cargo que se quedó To'Latino cuando la persona canceló un boleto antes no se le debe. */
-const CARGOS = `coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0)`;
+/* El cargo que se quedó To'Latino cuando la persona canceló un boleto antes no se le debe (tampoco si esa devolución falló). */
+const CARGOS = `coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id), 0)`;
 const YA_ANOTADA = (k: string) => `exists (select 1 from refunds r where r.payment_id = p.id and split_part(r.idem_key, '~fallida-', 1) = ${k})`;
 
 type Vuelta = { pid: string; op: string; num: string; city: string | null; cx: boolean; duda: boolean; ya: boolean; monto: number; de: string | null; llave: string; banco: number };
@@ -66,6 +66,10 @@ export async function anotarVueltaDisputa(disputa: string): Promise<{ rf: string
       en: `${v.banco > 0 ? `The bank returned ${usd(v.banco)} to them` : "The bank sided with us"} and ${v.cx ? "the event was cancelled" : "the person had asked for a refund because of the date change"}: ${usd(v.monto)} goes back to them. The organizer gets nothing` });
     return { rf, monto: v.monto };
   });
+}
+/* De qué cobros de una orden va a salir algo solo (la hoja solo lo promete entonces). */
+export async function vuelveSolo(c: Q, op: string): Promise<Set<string>> {
+  return new Set((await c.query<Vuelta>(`${VUELTA} and o.id = $1::bigint`, [op])).rows.filter((v) => !v.ya && v.monto > 0).map((v) => v.pid));
 }
 async function dejarEscrito(c: Q, v: { op: string; num: string; city: string | null; monto: number }, rf: string, accion: string, tipo: string, id: string, que: Bi) {
   await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'tickets_refunded', 'system', $2::jsonb)`, [v.op, JSON.stringify(que)]);

@@ -3,9 +3,10 @@
 --   (2) refunds_otra_vez (la de 0822): además, el resto de una fallida que el banco cubrió en parte, solo por el sistema y con la llave de la disputa (evtdsp-<disputa>-parte).
 --   (3) refunds_al_banco (la de 0471): cuenta con (1).
 --       Y si entre el banco y lo ya devuelto la persona lo tiene todo, la fallida que siga abierta se cierra sola: no se puede volver a pagar y no retiene la liquidación para siempre.
---   (4) refunds_por_fuera (la de 0611): una fallida que el banco cubrió en parte no se marca pagada por fuera por más de lo que falta. Lo decide la primera de su cadena de «otra vez».
+--   (4) refunds_por_fuera (la de 0611): una fallida que el banco cubrió en parte no se marca pagada por fuera por más de lo que falta. De cancelación o cambio de fecha lo decide la primera de su cadena; de las
+--       demás, si a la orden no le queda ningún boleto (lo que falta se devuelve desde el caso).
 -- compatible: la app anterior no escribe evtdsp-…-parte; (3) da lo mismo si no hay restos; (4) solo rechaza el caso en que se pagaría de más.
--- Vuelta atrás: volver a crear refunds_otra_vez() como en 0822, refunds_al_banco(bigint) como en 0471 y refunds_por_fuera() como en 0611, y después drop function refunds_banco_libre(bigint), cobro_tras_banco(bigint).
+-- Vuelta atrás: volver a crear refunds_otra_vez() como en 0822, refunds_al_banco(bigint) como en 0471 y refunds_por_fuera() como en 0611, y después drop function refunds_banco_libre(bigint), cobro_tras_banco(bigint), cobro_sin_boletos(bigint).
 begin;
 
 create or replace function refunds_banco_libre(pid bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
@@ -13,13 +14,17 @@ create or replace function refunds_banco_libre(pid bigint) returns integer langu
                    - coalesce((select sum(x.amount_cents) from refunds x where x.payment_id = pid and x.chargeback_at is not null), 0)
                    - coalesce((select sum(f.amount_cents - y.amount_cents) from refunds y join refunds f on f.id = y.retry_of where y.payment_id = pid and y.amount_cents < f.amount_cents), 0))::int
 $$;
--- Lo que le falta a la persona de un cobro después de lo devuelto, de lo que dio el banco y del cargo de lo que canceló ella (ese no se le debe).
+-- Lo que le falta a la persona de un cobro después de lo devuelto, de lo que dio el banco y del cargo de lo que canceló ella (ese no se le debe, tampoco si esa devolución falló).
 create or replace function cobro_tras_banco(pid bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
   select greatest(0, p.amount_cents - cobro_devuelto(p.id) - coalesce((select sum(d.amount_cents) from disputes d where d.payment_id = p.id and d.status in ('lost', 'accepted')), 0)
-                   - coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0))::int from payments p where p.id = pid
+                   - coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id), 0))::int from payments p where p.id = pid
 $$;
-revoke execute on function refunds_banco_libre(bigint), cobro_tras_banco(bigint) from public;
-do $$ begin if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function refunds_banco_libre(bigint), cobro_tras_banco(bigint) to tolatino_app; end if; end $$;
+-- La orden de ese cobro no tiene ningún boleto que valga (ni usado): lo que falte de él es todo de la persona.
+create or replace function cobro_sin_boletos(pid bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select not exists (select 1 from payments p join tickets t on t.operation_id = p.operation_id and t.kind = 'paid' and t.status in ('valid', 'used') where p.id = pid)
+$$;
+revoke execute on function refunds_banco_libre(bigint), cobro_tras_banco(bigint), cobro_sin_boletos(bigint) from public;
+do $$ begin if exists (select 1 from pg_roles where rolname = 'tolatino_app') then grant execute on function refunds_banco_libre(bigint), cobro_tras_banco(bigint), cobro_sin_boletos(bigint) to tolatino_app; end if; end $$;
 
 create or replace function refunds_otra_vez() returns trigger language plpgsql as $$
 declare f refunds;
@@ -165,11 +170,11 @@ begin
     if exists (select 1 from disputes d where d.payment_id = old.payment_id and d.status in ('needs_response', 'under_review')) then
       raise exception 'por_fuera: el cobro tiene una disputa abierta con el banco; se espera a que se cierre';
     end if;
-    -- S-123 · El banco ya dio una parte de una devolución por cancelación o cambio de fecha: por fuera no se paga más de lo que falta (lo que falta lo manda solo el sistema).
-    if exists (select 1 from refunds h where h.id = coalesce(old.lines_of, old.id) and h.initiated_by in ('event_cancelled', 'event_moved'))
+    -- S-123 · El banco ya dio una parte: por fuera no se paga más de lo que falta. De cancelación o cambio de fecha lo manda solo el sistema; las demás, el equipo desde el caso.
+    if (exists (select 1 from refunds h where h.id = coalesce(old.lines_of, old.id) and h.initiated_by in ('event_cancelled', 'event_moved')) or cobro_sin_boletos(old.payment_id))
        and old.amount_cents > cobro_tras_banco(old.payment_id)
        and exists (select 1 from disputes d where d.payment_id = old.payment_id and d.status in ('lost', 'accepted')) then
-      raise exception 'por_fuera: el banco ya devolvió una parte; lo que falta vuelve solo';
+      raise exception 'por_fuera: el banco ya devolvió una parte; solo se devuelve lo que falta';
     end if;
     new.outside_at := now();
   end if;
