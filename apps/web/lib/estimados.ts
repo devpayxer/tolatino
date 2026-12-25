@@ -559,10 +559,16 @@ async function pasarAEnPersona(opId: string): Promise<void> {
       where p.operation_id = $1::bigint and p.kind in ('estimate', 'extra') and p.status = 'held' and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} order by p.id`, [opId])).rows;
   for (const p of L) {
     const s = await soltarSuelta(p.pi, { que: { es: `Cita ${p.num} (la tarjeta no se dejó cobrar)`, en: `Appointment ${p.num} (the card could not be charged)` }, monto: p.t, luego: "deja", ultimo: false });
-    if (s.e !== "liberada") continue;
+    // La que no se pudo soltar pasa al final de la fila: vuelve a los 10 minutos y no tapa a las demás.
+    if (s.e !== "liberada") { await qAcceso({ sistema: "estimados" }, `update payments set updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]); continue; }
     const u = await qAcceso({ sistema: "estimados" }, `update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $2`, [p.id, p.pi]);
     if (u.rowCount) await ev(db(), opId, "payment_released", "system", null, { es: `${money(p.t)} no se pudieron cobrar en la tarjeta: se pagan en persona`, en: `${money(p.t)} could not be charged to the card: it is paid in person` });
   }
+  if (L.length) await ponerEstadoPago(opId);
+}
+/* Cómo quedó el pago de la cita: retenido si queda algo retenido, cobrado si algo se cobró y, si todo se soltó, suelto. */
+async function ponerEstadoPago(opId: string): Promise<void> {
+  await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' when bool_and(status in ('released', 'failed')) then 'released' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
 }
 export async function cobrarLiquidacion(opId: string): Promise<void> {
   // 22 dic (S4) · Lo que la rebaja acordada pasa de lo que faltaba por cobrar vuelve de lo ya pagado. Un error aquí no detiene los cobros: lo termina barrerRebajas.
@@ -615,7 +621,7 @@ export async function cobrarLiquidacion(opId: string): Promise<void> {
     }
   }
   await pasarAEnPersona(opId);
-  await qAcceso({ sistema: "estimados" }, `update operations set pay_status = (select case when bool_or(status = 'held') then 'held' when bool_or(status = 'captured') then 'captured' else pay_status end from payments where operation_id = $1::bigint) where id = $1::bigint`, [opId]);
+  await ponerEstadoPago(opId);
   const num = P[0]!.num;
   if (cob > 0) {
     // 21 dic (Auto D-3, cambio 21) · Una cita de Auto que se entrega: el aviso de la entrega trae el monto cobrado y REEMPLAZA a «Pagado» (no se suman dos push por la misma entrega).
@@ -711,7 +717,7 @@ export async function repararEstimados(negocio: string): Promise<void> {
   });
   // Lo que ya no se deja cobrar y sigue retenido (no se pudo soltar en el momento): aparte, para que no ocupe la tajada de lo que sí.
   const N = (await qAcceso<{ op: string }>({ sistema: "estimados" }, `select p.operation_id::text as op from payments p join operations o on o.id = p.operation_id
-      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} group by p.operation_id order by min(p.updated_at), p.operation_id limit 20`, [negocio])).rows;
+      where p.business_id = $1 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} and p.updated_at < now() - interval '10 minutes' group by p.operation_id order by min(p.updated_at), p.operation_id limit 20`, [negocio])).rows;
   await B.cada(N, (x) => `en persona ${x.op}`, (x) => pasarAEnPersona(x.op));
   await B.uno("renovar", () => renovarRetenciones(negocio));
   B.fin();

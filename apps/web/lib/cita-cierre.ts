@@ -88,20 +88,36 @@ const NOTA: Record<ComoPago, Bi> = {
   cash: { es: "Le pagaron en efectivo", en: "Paid in cash" }, card: { es: "Le pagaron con tarjeta en el local", en: "Paid by card in person" },
   other: { es: "Le pagaron de otra forma", en: "Paid another way" }, unpaid: { es: "Todavía no le pagan", en: "Not paid yet" },
 };
-export async function marcarPagoLocal(c: PoolClient, opId: string, como: ComoPago, actorId: string): Promise<Res> {
+/* 25 dic · Qué le pagaron de lo que falta: todo, solo lo que siempre fue en persona, o solo lo que la tarjeta no dejó cobrar. Lo que falta de cada una sale del servidor. */
+export const PARTES = ["todo", "persona", "tarjeta"] as const;
+export type ParteLocal = (typeof PARTES)[number];
+export async function marcarPagoLocal(c: PoolClient, opId: string, como: ComoPago, actorId: string, parte: ParteLocal = "todo", vio?: number): Promise<Res> {
   if (!esComoPago(como)) return no("Elige cómo te pagó.", "Choose how they paid.");
+  if (!PARTES.includes(parte)) return no("Elige qué te pagó.", "Choose what they paid.");
+  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" });
   // Primero se mira (con la cita bloqueada) y después se escribe: un «no» nunca deja nada a medias en la transacción de quien llama.
   const u = await c.query<{ falta: number }>(
     `select cita_por_pagar(o.id) as falta from operations o
       where o.id = $1::bigint and o.kind = 'appointment' and o.status = 'done' and o.status_detail = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar')
         and (o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid')) and cita_en_persona(o.id) > 0 for update of o`, [opId, como]);
   if (!u.rows[0] || u.rows[0].falta <= 0) return no("Esta cita no tiene nada por anotar, o ya se anotó cómo pagó.", "There is nothing to note on this booking, or it was already noted.");
-  await c.query(`update operations set local_paid = $2, local_paid_at = now(), updated_at = now() where id = $1::bigint`, [opId, como]);
-  const n = NOTA[como], m = usd(u.rows[0].falta);
+  const falta = u.rows[0].falta;
+  // Con la cita ya bloqueada: lo que la tarjeta no dejó cobrar y nadie anotó todavía, y si queda algo en la tarjeta por resolverse (se puede cobrar, o caerse después).
+  const T = (await c.query<{ suelto: number; viva: boolean }>(`select greatest(0, coalesce(sum(p.capture_target_cents) filter (where p.status in ('released', 'failed')), 0) - max(coalesce((o.details->>'ptj')::int, 0)))::int as suelto, coalesce(bool_or(p.status = 'held' and p.capture_target_cents > 0), false) as viva
+    from operations o left join payments p on p.operation_id = o.id and p.kind in ('estimate', 'extra') where o.id = $1::bigint`, [opId])).rows[0]!;
+  const tarj = Math.min(falta, T.suelto), monto = como === "unpaid" || parte === "todo" ? falta : parte === "tarjeta" ? tarj : falta - tarj;
+  if (monto <= 0) return no("Esa parte ya está anotada.", "That part is already noted.");
+  if (vio !== undefined && vio !== monto) return no(`El monto cambió: ahora son ${usd(monto)}. Revísalo y vuelve a tocar.`, `The amount changed: it is now ${usd(monto)}. Check it and tap again.`);
+  // «Pagado» en local_paid dice que no falta nada. Si se anotó solo una parte, o la tarjeta todavía puede caerse, se guarda con su monto (counter_cents, como lo anotado antes de cerrar):
+  // lo que falte después sale solo de la cuenta y el recibo nunca dice que se pagó lo que no.
+  const conMonto = como !== "unpaid" && (T.viva || monto < falta);
+  if (conMonto) await c.query(`update operations set counter_cents = counter_cents + $2::int, counter_how = $3, local_paid = case when $4 then null else local_paid end, local_paid_at = case when $4 then null else local_paid_at end,
+      details = case when $5::int > 0 then coalesce(details, '{}'::jsonb) || jsonb_build_object('ptj', coalesce((details->>'ptj')::int, 0) + $5::int) else details end, updated_at = now() where id = $1::bigint`, [opId, monto, como, monto === falta, parte === "persona" ? 0 : Math.min(monto, tarj)]);
+  else await c.query(`update operations set local_paid = $2, local_paid_at = now(), updated_at = now() where id = $1::bigint`, [opId, como]);
+  const n = NOTA[como], m = usd(monto);
   await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'local_paid', 'member', $2, $3::jsonb)`, [opId, actorId, JSON.stringify({ es: `${n.es} · ${m}`, en: `${n.en} · ${m}` })]);
-  // Lo que la tarjeta no dejó cobrar ya se pagó en persona: el equipo no tiene nada que resolver.
-  if (como !== "unpaid") {
-    if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "cobros" });
+  // Lo que la tarjeta no dejó cobrar ya se pagó en persona y no falta nada: el equipo no tiene nada que resolver.
+  if (como !== "unpaid" && monto === falta) {
     const { cerrarAlertaSola } = await import("./dinero-alertas");
     for (const p of (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'released' and capture_target_cents > 0 and failure_code in ${CAPTURA_TERMINAL_SQL} order by payments.id`, [opId])).rows)
       await cerrarAlertaSola("hold_stuck", `cobrar:${p.id}`, { es: "Cerrada sola: el negocio anotó que se lo pagaron en persona.", en: "Closed by itself: the business noted that it was paid in person." }, c);
@@ -117,11 +133,11 @@ export async function mostradorPuesto(c: Pick<PoolClient, "query">, opId: string
 }
 
 /* Desde el panel, con la cita ya cerrada (la cerró el cliente, o quedó en «todavía no me pagó»). */
-export async function citaPagoLocal(negocio: string, numero: string, como: ComoPago, actorId: string, alGuardar?: AlGuardar): Promise<Res> {
+export async function citaPagoLocal(negocio: string, numero: string, como: ComoPago, actorId: string, alGuardar?: AlGuardar, parte: ParteLocal = "todo", vio?: number): Promise<Res> {
   if (!/^C-\d{1,10}$/.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
   return txAuditada(alGuardar, async (c): Promise<Res> => {
     await ponerAcceso(c, { negocio });
     const o = (await c.query<{ id: string }>(`select id::text from operations where business_id = $1 and number = $2 and kind = 'appointment' for update`, [negocio, numero])).rows[0];
-    return o ? marcarPagoLocal(c, o.id, como, actorId) : no("Esa cita no existe.", "That booking does not exist.");
+    return o ? marcarPagoLocal(c, o.id, como, actorId, parte, vio) : no("Esa cita no existe.", "That booking does not exist.");
   });
 }
