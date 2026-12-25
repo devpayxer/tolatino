@@ -551,9 +551,11 @@ async function noSeSabe(pi: string, x: ContextoSuelta): Promise<Suelta> {
   catch (e) { console.error(`[suelta] ${pi}: no se sabe si se guardó y la alerta no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { e: "retenida", alertada: false }; }
 }
 /* S-119 · La petición que se deshizo pudo ser el segundo envío de lo mismo: la pasarela le contesta con la retención del primero, que ya es de una operación guardada.
-   Esa no se suelta. Solo pregunta quien deshace una petición (sin fila de pago y sin barrido detrás); con `llave` lo mira gastarLlave. Si no se pudo preguntar, no se suelta: queda retenida y con su alerta (noSeSabe). */
+   Esa no se suelta. Solo pregunta quien deshace una petición (sin fila de pago y sin barrido detrás); con `llave` lo mira gastarLlave. Si no se pudo preguntar, no se suelta: queda retenida y con su alerta (noSeSabe).
+   La del depósito que salió cobrado de más y ya se está devolviendo (S-82, SU_LLAVE) no cuenta: no es de nadie que la espere, y decir «retenida» le contaría al negocio que no se cobró nada. */
 async function yaEsDeUnaOperacion(pi: string): Promise<boolean> {
-  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from payments where stripe_payment_intent = $1 and operation_id is not null and status in ('held', 'captured', 'partially_refunded') limit 1`, [pi])).rowCount;
+  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from payments p where p.stripe_payment_intent = $1 and p.operation_id is not null and p.status in ('held', 'captured', 'partially_refunded')
+    and not exists (select 1 from refunds d where d.payment_id = p.id and ${SU_LLAVE}) limit 1`, [pi])).rowCount;
 }
 export async function soltarSuelta(pi: string, x: ContextoSuelta): Promise<Suelta> {
   if (x.luego === undefined && !x.pago && !x.llave) {

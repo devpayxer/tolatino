@@ -183,6 +183,8 @@ const ZONA = 's70z';
     console.log('7 · Otra zona horaria, alrededor de la medianoche');
     ok((await q1(`select extract(epoch from inicio_de('2027-01-15'::date, 0, 'America/Chicago') - inicio_de('2027-01-15'::date, 0, 'America/New_York'))::int as s`)).s === 3600, 'el día empieza en Texas una hora después que en Pennsylvania');
     await db.query(`insert into cities select (jsonb_populate_record(null::cities, to_jsonb(c) || '{"id":"${ZONA}","name":"Zona S70","state":"TX","timezone":"America/Chicago","status":"off"}')).* from cities c where c.id = 'hzl' on conflict (id) do nothing`);
+    // Allá la renta con depósito viene cerrada (formas_por_lugar): se abre solo en esta ciudad de prueba.
+    await db.query(`insert into formas_por_lugar (forma, state, city_id, abierta, reason) values ('renta_deposito', 'TX', $1, true, 'Prueba S-70')`, [ZONA]);
     // Dos zonas vecinas (una hora, como Pennsylvania y Texas): en una faltan minutos para las 12 y en la otra ya pasaron.
     { const h = (await q1(`select extract(hour from now() at time zone 'UTC')::int as h`)).h, sig = (n) => (n > 12 ? n - 24 : n), zona = (n) => `Etc/GMT${n > 0 ? '-' : '+'}${Math.abs(n)}`, ya = sig((24 - h) % 24), falta = sig((23 - h + 24) % 24), Z = await negocio('NEG-HOGAR');
       await db.query(`update businesses set city_id = '${ZONA}' where id = $1`, [Z]); const T2 = await art(Z, 'Taladro Texas S70', 'Texas drill S70');
@@ -194,7 +196,7 @@ const ZONA = 's70z';
     // La ciudad de la prueba no se queda (se vería en el Super Admin): lo suyo pasa a la de siempre y se quita. Sin disparadores: son datos de prueba ya cerrados.
     { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica');
       for (const t of ['businesses', 'operations', 'payments', 'rentals', 'offsession_charges']) await c.query(`update ${t} set city_id = 'hzl' where city_id = $1`, [ZONA]);
-      for (const t of ['metricas_dinero_dia', 'business_dup_pairs']) await c.query(`delete from ${t} where city_id = $1`, [ZONA]);
+      for (const t of ['metricas_dinero_dia', 'business_dup_pairs', 'formas_por_lugar']) await c.query(`delete from ${t} where city_id = $1`, [ZONA]);
       await c.query('set local session_replication_role = origin'); await c.query(`delete from cities where id = $1`, [ZONA]); await c.query('commit'); } catch (z) { await c.query('rollback'); throw z; } finally { c.release(); } }
 
     console.log('8 · «No la recogió»');

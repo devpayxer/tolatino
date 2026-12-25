@@ -14,7 +14,8 @@ const casos = [
   [C, 'if (x.luego === undefined && !x.pago && !x.llave) {', 'if (x.luego === "deja" && !x.pago && !x.llave) {', 'suelta la retención de una operación ya guardada'],
   [C, 'return noSeSabe(pi, x); }\n', '}\n', 'sin haber podido mirar de quién es'],
   [C, 'if (libro === "guardada") return { e: "retenida", alertada: false };', '', 'sin haber podido mirar de quién es'],
-  [C, "and operation_id is not null and status in ('held', 'captured', 'partially_refunded') limit 1", "and operation_id is not null and status = 'released' limit 1", 'no mira en el libro'],
+  [C, "and p.operation_id is not null and p.status in ('held', 'captured', 'partially_refunded')", "and p.operation_id is not null and p.status = 'released'", 'no mira en el libro'],
+  [C, "and not exists (select 1 from refunds d where d.payment_id = p.id and ${SU_LLAVE}) limit 1`, [pi]", 'limit 1`, [pi]', 'depósito cobrado de más que ya se está devolviendo'],
 ];
 let bien = 0;
 for (const [f, a, b, dice] of casos) {

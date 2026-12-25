@@ -34,5 +34,6 @@ export function mismoEnvio({ readdirSync, falla, sinComent }) {
   const C = sinComent(`${L}/cobros.ts`), i = C.indexOf("export async function soltarSuelta("), s = C.slice(i, C.indexOf("const sujeto = `suelta:${pi}`", i));
   if (i < 0 || !s.includes('if (x.luego === undefined && !x.pago && !x.llave) {') || !s.includes('if (await yaEsDeUnaOperacion(pi)) return { e: "retenida", alertada: false };')) no("cobros.ts", "suelta la retención de una operación ya guardada");
   if (!/catch \(e\) \{ console\.error\([^\n]*\); return noSeSabe\(pi, x\); \}/.test(s) || s.indexOf("return noSeSabe(pi, x); }") > s.indexOf("pasarela.liberar(") || !s.includes('if (libro === "guardada") return { e: "retenida", alertada: false };')) no("cobros.ts", "suelta una retención sin haber podido mirar de quién es");
-  if (!C.includes("select 1 from payments where stripe_payment_intent = $1 and operation_id is not null and status in ('held', 'captured', 'partially_refunded') limit 1")) no("cobros.ts", "no mira en el libro si la retención ya es de una operación");
+  if (!C.includes("select 1 from payments p where p.stripe_payment_intent = $1 and p.operation_id is not null and p.status in ('held', 'captured', 'partially_refunded')")) no("cobros.ts", "no mira en el libro si la retención ya es de una operación");
+  if (!/function yaEsDeUnaOperacion[\s\S]{0,420}and not exists \(select 1 from refunds d where d\.payment_id = p\.id and \$\{SU_LLAVE\}\) limit 1/.test(C)) no("cobros.ts", "llama «retenido» al depósito cobrado de más que ya se está devolviendo");
 }
