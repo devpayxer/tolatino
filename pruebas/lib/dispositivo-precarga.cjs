@@ -48,6 +48,16 @@ if (id) {
   const filtrar = (page) => {
     if (disp.motor !== 'webkit' || page.__tlFiltro) return page;
     page.__tlFiltro = true;
+    // DIAGNÓSTICO (rama suelta, no se une): qué ve la página cuando una espera pasa de 12 s.
+    { const vivas = new Map(), dicho = []; let ult = Date.now(), n = 0;
+      page.on('request', (r) => vivas.set(r, Date.now())); for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => { vivas.delete(r); if (e === 'requestfailed') dicho.push('FALLÓ ' + r.url().slice(-70) + ' ' + r.failure()?.errorText); });
+      page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') dicho.push(m.text().slice(0, 260)); }); page.on('pageerror', (e) => dicho.push('PAGEERROR ' + e.message.slice(0, 260)));
+      page.on('framenavigated', (f) => { if (f === page.mainFrame()) { ult = Date.now(); n = 0; global.__ultima = page; } });
+      const T = setInterval(async () => { if (page.isClosed()) return clearInterval(T); if (global.__ultima !== page || Date.now() - ult < 12000 || n++ > 2) return;
+        const est = await Promise.race([page.evaluate(async () => { const t0 = performance.now(); let c = 0; const k = () => { c++; requestAnimationFrame(k); }; requestAnimationFrame(k); await new Promise((r) => setTimeout(r, 1000));
+          const con = [...document.querySelectorAll('body *')], hid = con.filter((e) => Object.keys(e).some((y) => y.startsWith('__react'))).length;
+          return { rs: document.readyState, vis: document.visibilityState, w: innerWidth, rafEn1s: c, ms: Math.round(performance.now() - t0), nodos: con.length, conReact: hid, anim: document.getAnimations().filter((x) => x.playState === 'running').length, texto: document.body.innerText.replace(/\s+/g, ' ').slice(0, 260) }; }), new Promise((r) => setTimeout(() => r('la página no contesta en 6 s'), 6000))]).catch((e) => 'evaluate: ' + e.message.slice(0, 200));
+        console.log('  DIAG ' + page.url() + ' ' + JSON.stringify(est) + ' · abiertas: ' + [...vivas].map(([r, t]) => r.url().slice(-60) + ' ' + Math.round((Date.now() - t) / 1000) + 's').slice(0, 8).join(' | ') + ' · dijo: ' + dicho.slice(-6).join(' | ')); }, 4000); T.unref(); }
     let nav = 0;
     page.on('request', (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) nav = Date.now(); });
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) nav = Date.now(); });
