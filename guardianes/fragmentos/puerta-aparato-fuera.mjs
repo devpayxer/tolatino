@@ -1,6 +1,7 @@
 // 25 dic (Seguridad · S-147) · Guardián puertaAparatoFuera. Lo que un aparato que está fuera de la puerta no cambia ni recibe en el resto del panel:
 //   (1) un evento publicado: la edad que pide ID, la entrada y el cupo se quedan como están; lo decide el servidor y la pantalla dice por qué;
-//   (2) Noche: el teléfono dado de baja (y solo él, no el que espera ni el que nunca se registró) no marca llegadas ni recibe quién va;
+//   (2) Noche: el teléfono dado de baja, y quien tiene uno de baja y entra desde otro sin aprobar (salvo el dueño), no marca llegadas ni recibe quién va; quien nunca tuvo uno
+//       de baja sigue igual. Quien queda fuera puede pedir permiso, y a quien lo aprueba se le dice que esa persona tiene otro aparato de baja;
 //   (3) la lista de teléfonos de la puerta no le llega.
 // Al revés: pruebas/alreves/alrevesPuertaAparatoFuera.cjs. Lo que pasa de verdad: pruebas/e2e/puerta-aparato-fuera.cjs.
 const G = "puertaAparatoFuera";
@@ -13,14 +14,24 @@ export function puertaAparatoFuera({ falla, sinComent, archivos }) {
   // (1)
   const ev = lee(EV), g = cuerpo(ev, "guardarEvento"), ae = lee(AE);
   pide(AE, cuerpo(ae, "evtGuardar"), /puertaFija: !!\(await desdeFuera\(a\.negocio\.id, a\.yo\.id\)\) \}/, "guardar un evento no mira desde qué aparato");
-  const iF = g.search(/if \(e && vivo && o\.puertaFija\) \{ if \(d\.edad !== \(e\.pending\?\.edad \?\? e\.min_age\) \|\| d\.entrada !== \(e\.pending\?\.entrada \?\? e\.entry\) \|\| \(d\.entrada !== "tickets" && \(d\.cupo !== e\.rsvp_capacity \|\| d\.dcap !== \(e\.pending\?\.dcap \?\? e\.day_cap\)\)\)\) return no\(/),
+  const iF = g.search(/if \(e && vivo && o\.puertaFija\) \{ if \(d\.edad !== \(e\.pending\?\.edad \?\? e\.min_age\) \|\| d\.entrada !== \(e\.pending\?\.entrada \?\? e\.entry\) \|\| \(d\.entrada !== "tickets" && d\.cupo !== e\.rsvp_capacity\) \|\| d\.dcap !== \(e\.pending\?\.dcap \?\? e\.day_cap\) \|\| cuantos\(d\.boletos, d\.mesas\) !== cuantos\(e\.pending\?\.boletos \?\? e\.tickets_cfg, e\.pending\?\.mesas \?\? e\.tables_cfg\)\) return no\(/),
     iP = g.search(/d\.pideId = e\.id_required; d\.cupo = e\.rsvp_capacity; \}/), iE = g.search(/await escribir\(/);
   if (iF < 0 || iP < iF || iE < iP) falla(G, EV, 0, "desde fuera de la puerta se cambia quién entra a un evento publicado");
-  const ep = lee(EP);
-  if (!/const fija = vivo && !!X\.puertaFuera,/.test(ep) || !/\.filter\(\(v\) => !fija \|\| v === d\.entrada\)/.test(ep) || !/F\.ages\.filter\(\(a\) => !fija \|\| a === d\.edad\)/.test(ep) || !/if \(fija\) out\.push\(porFija\);/.test(ep) || !/if \(fija\) out\.push\(\{ type: "kv", items: \[\{ k: E2\("CUPO", "SPOTS"\)/.test(ep))
+  pide(EV, ev, /const cuantos = [^;]*\[x\.id, x\.cap, x\.dy \?\? null, !!x\.off\][^;]*\[x\.id, x\.cap, x\.seats\]/, "desde fuera de la puerta se cambia quién entra a un evento publicado");
+  const ep = lee(EP), quietas = (ep.match(/fija \? cuanto\(/g) ?? []).length; // los boletos, las personas de la mesa y las mesas
+  if (!/const fija = vivo && !!X\.puertaFuera,/.test(ep) || !/\.filter\(\(v\) => !fija \|\| v === d\.entrada\)/.test(ep) || !/F\.ages\.filter\(\(a\) => !fija \|\| a === d\.edad\)/.test(ep) || !/if \(fija\) out\.push\(porFija\);/.test(ep) || !/if \(fija\) out\.push\(cuanto\(E2\("CUPO", "SPOTS"\)/.test(ep) || !/if \(d\.span > 1 && fija\) out\.push\(cuanto\(E2\("AFORO POR DÍA"/.test(ep) || quietas !== 3 || !/if \(!fija\) out\.push\(crearPorDia\(/.test(ep) || !/link: !fija && d\.boletos\.length < /.test(ep) || !/link: !fija && d\.boletos\.length > 1/.test(ep) || !/link: !fija && d\.mesas\.length < /.test(ep) || !/link: fija \? undefined : E2\("Quitar", "Remove"\), onLink: \(\) => delA\("mesas"/.test(ep) || !/fija \? \(d\.span > 1 \? cuanto\(E2\("VALE PARA"[^:]*:[^:]*: null\) : valePara\(/.test(ep))
     falla(G, EP, 0, "el editor ofrece cambiar lo que no se va a guardar, o no dice por qué");
   // (2)
-  pide(AP, cuerpo(lee(AP), "dadoDeBaja"), /return \(await estadoAparato\(negocio, userId, await aparatoDeAhora\(\), c\)\) !== "revocado" \? null : no\(/, "Noche: se cierra a quien solo espera, o no se cierra al dado de baja");
+  const ap = lee(AP), db = cuerpo(ap, "dadoDeBaja");
+  if (!/const e = await estadoAparato\(negocio, userId, await aparatoDeAhora\(\), c\); if \(e === "ok"\) return null; if \(e === "revocado"\) return \{ \.\.\.no\([^;]*pide: false \}; if \(\(await c\.query\(`select 1 from businesses where id = \$1 and owner_user_id = \$2::uuid`, \[negocio, userId\]\)\)\.rowCount\) return null; return \{ \.\.\.no\([^;]*pide: true \}; \}/.test(db))
+    falla(G, AP, 0, "Noche: con un teléfono de baja se entra desde otro sin aprobar, o se cierra a quien no toca");
+  if (!/const TIENE_PUERTA = `[^`]*or \(equipo_hoy_puede\(\$1, \$2::uuid, '\{ord\}'\) and exists \(select 1 from businesses b where b\.id = \$1 and b\.category_id = 'NEG-NOCHE'\)\)\)`/.test(ap) || !/b\.category_id = 'NEG-NOCHE' and 'ord' = any\(m\.partes\)/.test(cuerpo(ap, "misAparatos")))
+    falla(G, AP, 0, "quien atiende la noche queda fuera sin poder pedir permiso");
+  const otro = /t\.que = 'espera' then \(select o\.aparato from puerta_telefonos o where o\.negocio = t\.negocio and o\.user_id = t\.user_id and o\.que = 'revocado'/.test(ap) && (ap.match(/\$\{OTRO_DE_BAJA\} from puerta_telefonos t/g) ?? []).length === 2;
+  const PA = W + "app/admin/PuertaAdmin.tsx", PP = W + "app/panel/EventosPuerta.tsx";
+  if (!otro) falla(G, AP, 0, "quien aprueba un teléfono no sabe que esa persona tiene otro de baja");
+  pide(PP, lee(PP), /conOtro\(E2, es, x\.otroDeBaja\), x\.motivo\]/, "quien aprueba un teléfono no sabe que esa persona tiene otro de baja");
+  pide(PA, lee(PA), /x\.otroDeBaja && E2\(/, "quien aprueba un teléfono no sabe que esa persona tiene otro de baja");
   const an = lee(AN);
   // Toda acción de Noche que llama a marcar, deshacer, adelantar o aclarar una llegada.
   for (const m of an.matchAll(/export async function (\w+)\(/g)) {

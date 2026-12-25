@@ -19,7 +19,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
-export type NocPanel = { hoy?: Awaited<ReturnType<typeof nocheHoy>>; det?: NochePanelV | null; baja?: Bi | null };
+export type NocPanel = { hoy?: Awaited<ReturnType<typeof nocheHoy>>; det?: NochePanelV | null; baja?: (Bi & { pide: boolean }) | null };
 const OCC = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { bailar: E2("A bailar", "Dancing"), cumple: E2("Cumpleaños", "Birthday"), despedida: E2("Despedida", "Farewell"), celebra: E2("Celebración", "Celebration") }; };
 
 function tagDe(c: Ctx, x: FilaNoche): [string, string] {
@@ -39,7 +39,7 @@ const entraron = (c: Ctx, t: string, s: string, x: FilaNoche): Bloque => { const
   save: (n, desde) => c.run(() => nocheMarcar(c.d.id, x.numero, "entraron", n), n > desde ? E2("Entró.", "Got in.") : E2("Listo.", "Done.")) }); };
 
 /* S-147 · El teléfono dado de baja en la puerta: qué no se ve desde aquí y a quién pedirle acceso. */
-const notaBaja = (c: Ctx, b: Bi): Bloque => ({ type: "note", tone: "danger", icon: "lock", t: `${c.es ? b.es : b.en} ${pideAcceso(c)}` });
+const notaBaja = (c: Ctx, b: Bi & { pide: boolean }): Bloque => ({ type: "note", tone: "danger", icon: "lock", t: `${c.es ? b.es : b.en} ${pideAcceso(c, b.pide)}`, ...(b.pide ? { cta: c.E2("Pedir permiso", "Ask for permission"), onCta: () => c.nav("/puerta") } : {}) });
 
 export function hoyNoche(c: Ctx): Bloque[] {
   const { E2, es, ui } = c, H = c.noc?.hoy, nm = (b: Bi) => (es ? b.es : b.en || b.es);

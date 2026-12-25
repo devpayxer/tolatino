@@ -24,12 +24,13 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
 (async () => {
   let br, N, N2;
   try {
-    const u = {}; for (const k of ['Ana', 'Cli', 'Ber']) u[k] = await P.persona(k);
+    const u = {}; for (const k of ['Ana', 'Cli', 'Ber', 'Leo', 'Eva', 'Luz']) u[k] = await P.persona(k);
     const local = async (dueno, n) => { const id = (await P.negocio('NEG-NOCHE', dueno, n)).id;
       await q1(`update businesses set owner_user_id = $2, modules_on = array(select distinct x from unnest(modules_on || array['eventos','svc']) x) where id = $1 returning id`, [id, dueno]);
       await P.db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [id]); return id; };
     N = await local(u.Ana, 'Sala Prueba Fuera'); N2 = await local(u.Ber, 'Sala Prueba Sin Aparatos');
-    const VE = P.accion('app/panel/acciones-eventos'), PT = P.accion('app/panel/acciones-puerta'), AN = P.accion('app/panel/acciones-noche'), EV = P.accion('lib/evt');
+    const VE = P.accion('app/panel/acciones-eventos'), PT = P.accion('app/panel/acciones-puerta'), AN = P.accion('app/panel/acciones-noche'), EV = P.accion('lib/evt'), AP = P.accion('app/(puerta)/puerta/acciones'), AD = P.accion('lib/puerta-aparatos');
+    for (const [k, partes] of [['Leo', '{ord,evt}'], ['Eva', '{ord,evt}'], ['Luz', '{ord,evt}']]) await crudo((c) => c.query(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2, 'staff', $3, $4, 'active')`, [N, u[k], k + ' Prueba', partes]));
     const casa = await en(u.Ana, WIN, 3000), iph = await en(u.Ana, IPH, 50), berta = await en(u.Ber, IPH);
     const [ev, f] = await crudo(async (k) => {
       const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at, kind, span_days, min_age, id_required, rsvp_capacity, party_max)
@@ -69,14 +70,37 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     usa(iph); r = await VE.evtGuardar(N, ev, { ...dv, dcap: 5000 }, false); ok(dv.dcap === 100 && !r.ok && /fuera de la puerta/.test(r.mensaje.es) && await tope() === 100, 'de varios días, el dado de baja no cambia el aforo por día', r);
     r = await VE.evtGuardar(N, ev, { ...dv, desc: { es: 'Dos noches seguidas', en: '' } }, false); ok(r.ok && await tope() === 100 && (await fila()).des === 'Dos noches seguidas', 'y lo demás sí', r);
 
+    // Con boletos: ni cuántos hay, ni otro boleto, ni las mesas, ni el aforo por día. El nombre y el precio, sí.
+    const tcfg = [{ id: 't1', n: { es: 'General', en: 'General' }, s: { es: '', en: '' }, p: 2000, cap: 100, off: false }], mcfg = [{ id: 'm1', z: { es: 'Balcón', en: 'Balcony' }, seats: 4, min: 12000, dep: 4000, cap: 3 }];
+    const evT = await crudo(async (k) => { const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at, kind, span_days, min_age, id_required, tickets_cfg, tables_cfg, party_max)
+        values ($1, 'hzl', $2, 'noche', '{"es":"Noche con boletos","en":"Ticketed night"}', (now() at time zone 'America/New_York')::date + 4, 1200, 1320, 'tickets', 'live', now(), 'single', 1, 21, true, $3, $4, 4) returning id::text`, ['s147b-' + crypto.randomBytes(5).toString('hex'), N, JSON.stringify(tcfg), JSON.stringify(mcfg)])).rows[0].id;
+      await k.query(`insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by) values ('event', $1, '/media/prueba-s147b-' || $1 || '.jpg', 800, 1000, 'visible', 1, $2)`, [e, u.Ana]); return e; });
+    const formT = async () => ({ ...(await EV.eventoPanel(N, evT)).d }), cfgT = async () => JSON.stringify(await q1(`select tickets_cfg as t, tables_cfg as m, pending from events where id = $1::bigint`, [evT])), t0 = await formT(), c0 = await cfgT();
+    usa(iph);
+    for (const [c, n] of [[{ boletos: [{ ...t0.boletos[0], cap: 5000 }] }, 'cuántos boletos hay'], [{ boletos: [...t0.boletos, { ...t0.boletos[0], id: 't2' }] }, 'otro boleto más'], [{ mesas: [{ ...t0.mesas[0], cap: 30 }] }, 'cuántas mesas'], [{ mesas: [{ ...t0.mesas[0], seats: 20 }] }, 'las personas de una mesa']]) {
+      r = await VE.evtGuardar(N, evT, { ...t0, ...c }, false); ok(!r.ok && /las cantidades de boletos/.test(r.mensaje.es) && /ticket quantities/.test(r.mensaje.en) && await cfgT() === c0, `con boletos, el dado de baja no cambia ${n}`, r); }
+    r = await VE.evtGuardar(N, evT, { ...t0, desc: { es: 'Con DJ invitado', en: '' }, boletos: [{ ...t0.boletos[0], n: { es: 'Entrada', en: 'Entry' } }] }, false); ok(r.ok && /Entrada/.test(await cfgT()) , 'y lo demás sí, también el nombre del boleto', r);
+    usa(casa); r = await VE.evtGuardar(N, evT, { ...(await formT()), boletos: [{ ...(await formT()).boletos[0], cap: 137 }] }, false); ok(r.ok && /137/.test(await cfgT()), 'la computadora de siempre cambia la cantidad', r);
+
     console.log('2 · Noche');
     const lista = await reserva(N, 'lista'), mesa = await reserva(N, 'mesa'), pide = await reserva(N, 'mesa', 'pending'), lista2 = await reserva(N2, 'lista');
     usa(iph); const x = [await AN.nocheMarcar(N, lista.num, 'entraron', 1), await AN.nocheMarcar(N, mesa.num, 'llegaron'), await AN.nocheMarcar(N, mesa.num, 'noid'), await AN.nocheDeshacer(N, mesa.num), await AN.nocheAdelantar(N, mesa.num), await AN.nocheAclarar(N, mesa.num, true)];
     ok(x.every((y) => !y.ok && /dado de baja/.test(y.mensaje.es) && /removed/.test(y.mensaje.en)) && (await det(lista.num)).in_n === undefined && (await det(mesa.num)).llego === undefined, 'el dado de baja no marca, no deshace, no adelanta ni aclara una llegada', x);
-    usa(nuevo); r = await AN.nocheMarcar(N, lista.num, 'entraron', 1); ok(r.ok && (await det(lista.num)).in_n === 1, 'el que espera sí marca', r);
+    usa(nuevo); r = await AN.nocheMarcar(N, lista.num, 'entraron', 1); ok(r.ok && (await det(lista.num)).in_n === 1, 'el dueño en su teléfono nuevo sí marca: a él no se le cierra', r);
     usa(casa); r = await AN.nocheMarcar(N, mesa.num, 'llegaron'); ok(r.ok, 'la computadora de siempre también', r);
     usa(berta); r = await AN.nocheMarcar(N2, lista2.num, 'entraron', 2); ok(r.ok && (await det(lista2.num)).in_n === 2, 'y un local que nunca registró aparatos sigue como siempre', r);
 
+    // Del equipo: con un teléfono dado de baja, entrar desde otro que nadie aprobó es lo mismo que el de baja, hasta que se lo aprueben.
+    const cae = async (k) => { const a = await en(u[k], IPH, 50); usa(a); const z = await PT.evtPuertaAbrir(N, f, 'Barra'); if (!z.ok) throw new Error(JSON.stringify(z)); usa(casa); const q = await PT.evtPuertaRevocar(N, z.sesion, 'Lo perdió en el metro'); if (!q.ok) throw new Error(JSON.stringify(q)); return a; };
+    await cae('Leo'); await cae('Luz'); const leo = await en(u.Leo, IPH), eva = await en(u.Eva, IPH), m2 = await reserva(N, 'mesa'), l2 = await reserva(N, 'lista'), vale = (y) => y.ok === true;
+    usa(leo); const y = [await AN.nocheMarcar(N, l2.num, 'entraron', 1), await AN.nocheMarcar(N, m2.num, 'llegaron'), await AN.nocheDeshacer(N, m2.num), await AN.nocheAdelantar(N, m2.num), await AN.nocheAclarar(N, m2.num, true)];
+    ok(y.every((z) => !z.ok && /todavía no está aprobado/.test(z.mensaje.es) && /not approved yet/.test(z.mensaje.en)) && (await det(l2.num)).in_n === undefined && (await det(m2.num)).llego === undefined, 'del equipo, con uno de baja y otro sin aprobar: no marca nada', y);
+    usa(eva); r = await AN.nocheMarcar(N, l2.num, 'entraron', 1); ok(vale(r), 'del equipo, sin ninguno de baja: marca desde cualquier aparato', r);
+    // Quien solo atiende Hoy también puede pedir permiso: si no, se quedaría fuera para siempre.
+    await crudo((c) => c.query(`update business_members set panel_access = '{ord}' where business_id = $1 and user_id = $2`, [N, u.Luz])); const luz = await en(u.Luz, IPH);
+    usa(luz); ok(!(await AN.nocheMarcar(N, m2.num, 'llegaron')).ok, 'quien solo atiende Hoy, igual: fuera hasta que se lo aprueben'); r = await AP.puertaPedirPermiso(N); ok(vale(r), 'y puede pedirlo', r);
+    usa(casa); const T = (await AD.telefonosDe(N)).find((z) => z.que === 'espera' && z.nombre.startsWith('Luz')); ok(T?.otroDeBaja === 'iphone', 'al que lo aprueba le llega que esa persona tiene otro de baja', T);
+    ok((await AD.telefonosDe(N)).filter((z) => z.que === 'revocado').every((z) => z.otroDeBaja === null), 'y solo en las peticiones');
     // La ayuda que un cliente pidió por una mesa sí se contesta desde ahí: tiene plazo, y sin respuesta decide el dinero.
     const conAyuda = await reserva(N, 'mesa');
     await crudo((k) => k.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, body) select 'H-' || nextval('help_request_number_seq'), id, business_id, city_id, user_id, 'otro', 'No me guardaron la mesa que pedí' from operations where number = $1`, [conAyuda.num]));
@@ -87,7 +111,7 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
     const cap = async (p, n, l) => { if (!CAP) return; if (l) await l.scrollIntoViewIfNeeded(); await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${n}.png`) }); };
     const ve = async (p, t) => { const l = p.getByText(t, { exact: false }).first(); await l.waitFor({ timeout: 20000 }); return l; };
     const trae = async (a, ruta) => { const p = await abrir(a, tam[0][1]), h = await (await p.request.get(`${B}/panel/${ruta}`)).text(); await p.context().close(); return h; };
-    for (const [a, ha, he, q] of [[casa, true, true, 'la computadora de siempre'], [nuevo, true, false, 'el que espera'], [iph, false, false, 'el dado de baja']]) {
+    for (const [a, ha, he, q] of [[casa, true, true, 'la computadora de siempre'], [nuevo, true, false, 'el dueño que espera'], [leo, false, false, 'el del equipo con otro sin aprobar'], [eva, true, true, 'el del equipo sin ninguno de baja'], [iph, false, false, 'el dado de baja']]) {
       const h = await trae(a, `${N}/hoy`), dm = await trae(a, `${N}/hoy?det=noche:${mesa.num}`), dp = await trae(a, `${N}/hoy?det=noche:${pide.num}`), e = await trae(a, `${N}/eventos`);
       ok(h.includes(lista.code) === ha && h.includes(mesa.num) === ha && h.includes(pide.num), `Hoy: ${q} ${ha ? 'recibe' : 'no recibe'} quién va esta noche, y sí lo que espera respuesta`, [h.includes(lista.code), h.includes(mesa.num), h.includes(pide.num)]);
       ok(dm.includes('EN LA PUERTA') === ha && dp.includes('EN LA PUERTA'), `el detalle: ${q} ${ha ? 've' : 'no ve'} una mesa confirmada, y sí una que espera respuesta`, [dm.includes('EN LA PUERTA'), dp.includes('EN LA PUERTA')]);
@@ -100,10 +124,16 @@ const NOCHE = `((now() at time zone 'America/New_York') - interval '6 hours')::d
       await p.goto(`${B}/panel/${N}/hoy?det=noche:${mesa.num}`); await cap(p, `noche-mesa-${k}`, await ve(p, 'desde aquí no se ve quién va esta noche')); ok(!(await p.getByText('Esa reserva no existe').count()), `el detalle lo dice, y no que la reserva no existe (${k})`);
       await p.goto(`${B}/panel/${N}/hoy?det=noche:${conAyuda.num}`); await cap(p, `noche-ayuda-${k}`, await ve(p, 'No me guardaron la mesa que pedí')); await (await ve(p, 'Tiene razón')).click(); ok(await ve(p, 'Enviar respuesta') && !(await p.content()).includes(conAyuda.code), `la ayuda que espera respuesta se contesta, sin el código de la mesa (${k})`);
       await p.goto(`${B}/panel/${N}/eventos`); await cap(p, `eventos-${k}`, await ve(p, 'Pídele acceso al dueño')); ok(!(await p.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).count()), `Eventos no enseña los teléfonos de la puerta (${k})`);
-      await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); const nota = await ve(p, 'desde aquí no se cambian la entrada, el cupo ni la edad'); await cap(p, `editor-${k}`, nota);
+      await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); const nota = await ve(p, 'desde aquí no se cambian la entrada, el cupo, las cantidades de boletos ni la edad'); await cap(p, `editor-${k}`, nota);
       ok(!(await p.getByText('Gratis · sin lista', { exact: false }).count()) && !(await p.getByText('No · todas las edades', { exact: false }).count()) && await p.getByText('60 personas').count() > 0, `el editor enseña la entrada, el cupo y la edad sin dejar cambiarlos, y dice por qué (${k})`);
-      const c = await abrir(casa, vp); await c.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); await ve(c, 'EDAD MÍNIMA'); ok(await c.getByText('No · todas las edades', { exact: false }).count() > 0 && !(await c.getByText('desde aquí no se cambian', { exact: false }).count()), `en la computadora de siempre todo se cambia (${k})`);
+      await p.goto(`${B}/panel/${N}/eventos?det=evt:edit:${evT}`); await ve(p, 'las cantidades de boletos ni la edad'); const cu = await ve(p, 'CUÁNTOS'); await cap(p, `editor-boletos-${k}`, cu);
+      ok(await p.getByText('137', { exact: true }).count() > 0 && !(await p.getByText('+ Mesa', { exact: true }).count()) && !(await p.locator('input').evaluateAll((L) => L.some((x) => x.value === '137'))), `con boletos, las cantidades se ven y no se tocan (${k})`);
+      const pl = await abrir(leo, vp); await pl.goto(`${B}/panel/${N}/hoy`); await cap(pl, `noche-sin-aprobar-${k}`, await ve(pl, 'este todavía no está aprobado')); await (await ve(pl, 'Pedir permiso')).click(); await pl.waitForURL(/\/puerta/, { timeout: 20000 }); ok(true, `del equipo sin aprobar: Hoy dice por qué y lleva a pedir permiso (${k})`);
+      const pz = await abrir(luz, vp); await pz.goto(B + '/puerta'); await ve(pz, 'Le pedimos permiso a'); ok(true, `quien solo atiende Hoy ve su petición en la app (${k})`);
+      const c = await abrir(casa, vp); await c.goto(`${B}/panel/${N}/eventos`); await cap(c, `aprobar-${k}`, await ve(c, 'tiene otro aparato dado de baja: ')); ok(true, `quien lo aprueba ve que tiene otro de baja (${k})`); await c.goto(`${B}/panel/${N}/eventos?det=evt:edit:${ev}`); await ve(c, 'EDAD MÍNIMA'); ok(await c.getByText('No · todas las edades', { exact: false }).count() > 0 && !(await c.getByText('desde aquí no se cambian', { exact: false }).count()), `en la computadora de siempre todo se cambia (${k})`);
     }
+    // Aprobado, entra.
+    usa(casa); r = await PT.evtTelefonoDecidir(N, T.id, true); usa(luz); const fin = await AN.nocheMarcar(N, m2.num, 'llegaron'); ok(r.ok && fin.ok, 'en cuanto se lo aprueban, marca llegadas', [r, fin]);
     ok(!errores.length, 'sin errores de página', errores);
   } catch (e) { malas++; console.log('  ✗', e.stack ?? e.message); }
   finally {

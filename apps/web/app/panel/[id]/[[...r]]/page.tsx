@@ -411,7 +411,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     // S-147 · Al teléfono dado de baja en la puerta no le llega quién va: solo lo que espera respuesta.
     const baja = equipo ? null : await (await import("@/lib/puerta-aparatos")).dadoDeBaja(d.id, acc.yo.id);
     const hoyN = ruta.sec === "hoy" ? await N.nocheHoy(d.id) : undefined, detN = ruta.det?.startsWith("noche:") ? await N.nochePanel(d.id, ruta.det.slice(6)) : undefined;
-    return { baja: baja ? baja.msg : null, hoy: baja && hoyN ? { ...hoyN, dudas: [], mesas: [], lista: [] } : hoyN, det: baja && detN && detN.st !== "pending" && detN.st !== "change_proposed" ? null : detN };
+    return { baja: baja ? { ...baja.msg, pide: baja.pide } : null, hoy: baja && hoyN ? { ...hoyN, dudas: [], mesas: [], lista: [] } : hoyN, det: baja && detN && detN.st !== "pending" && detN.st !== "change_proposed" ? null : detN };
   })() : undefined;
   // Inscripciones (4ee): esperan, bajas pedidas, grupos, lista de espera y el detalle (datos del niño solo aquí, auditados). Pide «Hoy y pedidos».
   const insOk = ["NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE"].includes(d.cat) && ord;

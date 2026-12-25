@@ -168,6 +168,9 @@ export function aBorrador(e: Fila, x: { lu: Linea[]; fotos: { id: string; url: s
 const conPendiente = (d: BorradorEvt, p: Partial<BorradorEvt> | null): BorradorEvt => (p ? { ...d, ...Object.fromEntries(IMPORTA.filter((k) => k in p).map((k) => [k, p[k]])) } as BorradorEvt : d);
 const soloImporta = (d: BorradorEvt) => Object.fromEntries(IMPORTA.map((k) => [k, d[k]]));
 
+/* S-147 · Cuánta gente cabe con boletos: cuáles hay, cuántos de cada uno, para qué día y si se venden; las mesas, con sus personas. Sin nombres ni precios. */
+const cuantos = (b: Boleto[], m: Mesa[]): string => JSON.stringify([(b ?? []).map((x) => [x.id, x.cap, x.dy ?? null, !!x.off]), (m ?? []).map((x) => [x.id, x.cap, x.seats])].map((l) => l.map(String).sort()));
+
 /* Escribe en la fila lo que no importa (siempre) y, si `todo`, también lo que importa. */
 async function escribir(c: PoolClient, id: string, d: BorradorEvt, F: FormatoEvt, todo: boolean, geo: string | null) {
   const p: unknown[] = [id, d.fmt, JSON.stringify(d.ti), JSON.stringify(d.desc), d.gen, d.pideId, F.f.dress && (d.vest.es || d.vest.en) ? JSON.stringify(d.vest) : null,
@@ -248,9 +251,10 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     // S-147 · Desde un aparato que está fuera de la puerta, lo que decide quién entra a un evento publicado se queda como está. La edad es la que pide ID, y la entrada
     // la que lleva el cupo: por eso van con ellos. Un cambio que ya esperaba revisión tampoco se retira desde ahí.
     if (e && vivo && o.puertaFija) {
-      if (d.edad !== (e.pending?.edad ?? e.min_age) || d.entrada !== (e.pending?.entrada ?? e.entry) || (d.entrada !== "tickets" && (d.cupo !== e.rsvp_capacity || d.dcap !== (e.pending?.dcap ?? e.day_cap)))) return no(
-        "Desde este aparato no se cambia la edad (la que pide ID), la entrada ni el cupo: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
-        "From this device you cannot change the age (which asks for ID), the entry or the spots: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
+      if (d.edad !== (e.pending?.edad ?? e.min_age) || d.entrada !== (e.pending?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
+          || d.dcap !== (e.pending?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)) return no(
+        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo ni las cantidades de boletos: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
+        "From this device you cannot change the age (which asks for ID), the entry, the spots or the ticket quantities: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
       d.pideId = e.id_required; d.cupo = e.rsvp_capacity;
     }
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.

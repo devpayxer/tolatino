@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'puertaAparatoFuera', W = 'apps/web/', AP = W + 'lib/puerta-aparatos.ts', EV = W + 'lib/evt.ts', AE = W + 'app/panel/acciones-eventos.ts', AN = W + 'app/panel/acciones-noche.ts',
-  PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx';
+  PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx', PP = W + 'app/panel/EventosPuerta.tsx', PA = W + 'app/admin/PuertaAdmin.tsx';
 const ENTRA = 'se cambia quién entra a un evento publicado', EDITOR = 'el editor ofrece cambiar', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147\n';
 const sinBaja = (n) => { const t = fs.readFileSync(path.join(R, AN), 'utf8'), i = t.indexOf(`export async function ${n}(`), j = t.indexOf(BAJA, i); return [t.slice(i, j + BAJA.length), t.slice(i, j)]; };
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
@@ -12,13 +12,23 @@ const casos = [
   [EV, 'if (e && vivo && o.puertaFija) {', 'if (e && !vivo && o.puertaFija) {', ENTRA],
   [EV, 'd.edad !== (e.pending?.edad ?? e.min_age) || ', '', ENTRA],
   [EV, 'd.entrada !== (e.pending?.entrada ?? e.entry) || ', '', ENTRA],
-  [EV, 'd.cupo !== e.rsvp_capacity || ', '', ENTRA],
+  [EV, '(d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)', 'false', ENTRA],
   [EV, ' || d.dcap !== (e.pending?.dcap ?? e.day_cap)', '', ENTRA],
+  [EV, ' || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)', '', ENTRA],
+  [EV, '[x.id, x.cap, x.dy ?? null, !!x.off]', '[x.id]', ENTRA],
+  [EP, 'fija ? cuanto(E2("CUÁNTOS", "HOW MANY"), String(t.cap)) : numC(', 'numC(', EDITOR],
+  [EP, 'if (d.span > 1 && fija) out.push(cuanto(', 'if (false) out.push(cuanto(', EDITOR],
   [EV, 'd.pideId = e.id_required; d.cupo = e.rsvp_capacity;', 'd.cupo = e.rsvp_capacity;', ENTRA],
   [EP, '.filter((v) => !fija || v === d.entrada)', '', EDITOR],
   [EP, 'F.ages.filter((a) => !fija || a === d.edad)', 'F.ages', EDITOR],
   [EP, '  if (fija) out.push(porFija);\n', '', EDITOR],
-  [AP, '!== "revocado" ? null', '=== "ok" ? null', 'se cierra a quien solo espera'],
+  [AP, '  if (e === "ok") return null;\n  if (e === "revocado")', '  if (e !== "revocado") return null;\n  if (e === "revocado")', 'se entra desde otro sin aprobar'],
+  [AP, '  if ((await c.query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) return null;\n', '', 'se cierra a quien no toca'],
+  [AP, "\n  or (equipo_hoy_puede($1, $2::uuid, '{ord}') and exists (select 1 from businesses b where b.id = $1 and b.category_id = 'NEG-NOCHE'))", '', 'sin poder pedir permiso'],
+  [AP, " and b.category_id = 'NEG-NOCHE' and 'ord' = any(m.partes)", ' and false', 'sin poder pedir permiso'],
+  [AP, "and o.que = 'revocado' order by", 'order by', 'no sabe que esa persona tiene otro de baja'],
+  [PP, 'conOtro(E2, es, x.otroDeBaja)', 'conOtro(E2, es, null)', 'no sabe que esa persona tiene otro de baja'],
+  [PA, 'x.otroDeBaja && E2(', 'null && E2(', 'no sabe que esa persona tiene otro de baja'],
   ...['nocheMarcar', 'nocheAdelantar', 'nocheDeshacer', 'nocheAclarar'].map((n) => [AN, ...sinBaja(n), `${n}: el teléfono dado de baja marca`]),
   [AN, 'export async function nocheCancelarNeg(', 'export async function nocheEntro(id: string, numero: string): Promise<Res> {\n  const a = await entrar(id); if (!a) return SIN_ACCESO;\n  return r2(await marcarNoche(a.negocio.id, numero, "llegaron", a.yo.id));\n}\nexport async function nocheCancelarNeg(', 'nocheEntro: el teléfono dado de baja marca'],
   [PG, '{ ...hoyN, dudas: [], mesas: [], lista: [] }', '{ ...hoyN, mesas: [] }', 'le llega quién va esta noche'],
