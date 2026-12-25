@@ -166,6 +166,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const hoyCard = {
     ...({ modos: modosTxt } as { modos?: string }), // A-2 · para volver a decir el pago cuando el negocio cobra con tarjeta (hoyConTarjeta)
     ...({ ofrece: { dl, pk, di } } as { ofrece?: { dl: boolean; pk: boolean; di: boolean } }), // C-1 · lo que dice ofrecer, para hoySinPedidos cuando no se puede pedir en la app
+    ...({} as { noVende?: boolean }), // hoyNoVende: la ficha nueva enseña la tarjeta aunque no traiga más datos
     eyebrow: `${L("HOY", "TODAY")} · ${fecha}`, title: tituloHoy, dot: b.open ? "var(--tl-open)" : "var(--tl-danger)",
     sub: `${modosTxt}${hogar ? L("Pagas al terminar la visita.", "You pay when the visit is done.") : L("Pagas en el local.", "You pay in store.")}`, cols,
   };
@@ -269,7 +270,7 @@ export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: str
 
 /* 25 dic · Quien cocina en su casa y todavía no tiene su permiso no puede vender, ni en la app ni por teléfono, y su casa no es un local: ni cómo pedir, ni cómo pagar, ni tiempos de entrega. */
 export function hoyNoVende<H extends { sub: string; cols: { k: string; v: string }[] }>(hoy: H, lang: Lang): H {
-  return { ...hoy, sub: lang === "es" ? "Todavía no recibe pedidos." : "Not taking orders yet.", cols: [] };
+  return { ...hoy, sub: lang === "es" ? "Todavía no recibe pedidos." : "Not taking orders yet.", cols: [], noVende: true };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */

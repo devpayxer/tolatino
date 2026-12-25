@@ -309,6 +309,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   // ── La tarjeta de hoy: lo que importa sin repetir el estado ni la barra (Belleza: cómo confirma, el depósito, el pago) ──
   const hoy = useMemo(() => {
     if (porContrato) return { eyebrow: f.hoy.eyebrow, title: f.hoy.title, cols: [] as { k: string; v: string }[] };
+    if (f.hoy.noVende) return { eyebrow: f.hoy.eyebrow, title: f.hoy.sub, cols: f.hoy.cols }; // cocina en su casa sin permiso: lo único que hay que decir
     if (!sv) return { eyebrow: f.hoy.eyebrow, title: vende?.hoy?.title || (mn && !mn.est.canOrd && !mn.est.encargos.on ? mn.est.closedT : "") || f.hoy.sub || f.subsLinea || L(cfg.title), cols: vende?.hoy?.cols ?? f.hoy.cols };
     const cp = sv.cp, todosAuto = cp.gente.length > 0 && cp.gente.every((p) => p.auto), resp = Math.min(...cp.gente.map((p) => p.resp).concat(cp.pol.resp));
     const title = !cp.can ? (cp.off === "apagado" ? E2("Sin cita: llegas y esperas turno", "Walk-in: come in and wait your turn") : sv.escribir ? E2("Va a domicilio: escríbele", "Goes to your place: message them") : E2("Pide tu hora por teléfono", "Call for your time"))
@@ -322,7 +323,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
     return { eyebrow: f.hoy.eyebrow, title, cols };
   }, [sv, f, es]); // eslint-disable-line react-hooks/exhaustive-deps
   // Sin nada que pedir ni reservar y sin datos de hoy (solo quedaría la frase general del pago), la tarjeta no sale: arriba ya está si abre y hasta cuándo.
-  const hoyVacia = !porContrato && !sv && !vende && !hoy.cols.length;
+  const hoyVacia = !porContrato && !sv && !vende && !hoy.cols.length && !f.hoy.noVende;
 
   // ── La barra de abajo (una sola acción) y la tarjeta de la derecha ──
   const primera = useMemo(() => {
