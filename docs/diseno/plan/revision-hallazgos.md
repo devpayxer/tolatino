@@ -1465,3 +1465,10 @@ Si el barrido de las deudas llega antes que el aviso, el que paga en el mercado 
 ### MER-65 · El banco devuelve una parte después de cerrar: la página resta esa parte dos veces · se nota (nuevo)
 
 Cobro de $22 en revisión y el banco devuelve $5: quedan $17 y la página dice $12. Con $15: quedan $7 y dice «No se cobró nada» o que los $22 van en camino. No se mueve dinero. Código: `lib/mercado.ts:760`, `803` y `820`: `cobro_queda` ya trae restado lo del banco.
+
+**MER-63, 64 y 65: vistos arreglados en copia, `023cd3d45` (25 dic).** Base nueva. Falta que se sirvan.
+- MER-63: 18 combinaciones de nota posterior y barrido, ninguna devuelve sola; la alerta nueva sigue abierta. Sin pantalla.
+- MER-64: en una tanda larga, el que paga en el mercado recibe el aviso de vencido, una vez. Con tarjeta, solo el del dinero. Sin pantalla.
+- MER-65: página del pedido en teléfono ES y computadora EN: con $5 del banco dice $17, con $15 dice $7.
+- Se mantiene: 60 carreras sin nada de más y los 42 cierres sin cobro revisado, iguales. `mercado-no-puede` 167, `salidas-tienda` 258, `purga-devolucion` 55, `fusion-dinero` 32, sin rojas.
+- Al borrar la cuenta, un cobro en revisión retiene el teléfono hasta que el equipo cierra su alerta, y no retiene el de otra persona.
