@@ -21,7 +21,7 @@ const casos = [
   [G, M, 'negocio_recibe(p_negocio text) returns boolean language sql stable security definer', 'negocio_recibe(p_negocio text) returns boolean language sql stable'],
   [G, M, 'puerta_sigue(bigint), operations_partes() from public', 'puerta_sigue(bigint) from public'],
   // La puerta.
-  [G, archivoUltimaFn('puerta_puede'), "where d.id = fid and puerta_sigue(d.id) and", "where d.id = fid and"],
+  [G, archivoUltimaFn('puerta_puede'), "puerta_sigue(d.id) and", ""],
   [G, M, "b.status not in ('draft', 'merged')\n       and (", "b.status not in ('draft', 'merged')\n       or ("],
   [G, L + 'puerta.ts', "where puerta_sigue(d.id) and", "where b.status = 'active' and"],
   // Un cobro nuevo que no pregunta; uno de lo aceptado que sí; responder sí sin saber.
