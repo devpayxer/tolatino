@@ -36,8 +36,8 @@ export function colasDecideLoQueVio({ existsSync, falla, sinComent, archivos }) 
   si(so.split("V.sinTrabarse(() => tx(").length === 3, AC, "decidirSop, al anotar y al cerrar, repite si se cruza con otro camino: si no, el dinero sale y el caso no se cierra");
   si(/onBack=\{\(\) => \{ if \(err\) refrescar\(alDia\); onBack\(\); \}\}/.test(ui), UI, "volver después de un «no» deja el caso como se abrió: se mandaría siempre lo viejo");
   // (3b) Ampliar y cerrar la devolución toman lo mismo en otro orden: la que la base tumbe se repite; si no, el dinero sale y la decisión se corta.
-  for (const [f, fn] of [["apps/web/lib/cobros.ts", "export async function cerrarDevolucionPago("], ["apps/web/lib/ayuda-cita.ts", "export async function pedirAyudaCita("]])
-    si(orden(trozo(sinComent(f), fn), "const guardar = () => tx(", 'await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); })'), f, `${fn.slice(22, -1)} no se repite si se cruza con otra`);
+  for (const [f, fn, g] of [["apps/web/lib/cobros.ts", "export async function cerrarDevolucionPago(", "const guardar = async () => { const h = await tx("], ["apps/web/lib/ayuda-cita.ts", "export async function pedirAyudaCita(", "const guardar = () => tx("]])
+    si(orden(trozo(sinComent(f), fn), g, 'await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); })'), f, `${fn.slice(22, -1)} no se repite si se cruza con otra`);
   // (4)
   si(co.includes('${VISTO_AYUDA_SQL("h")} as visto'), CO, "la ficha de la ayuda no trae su versión"); si(co.includes('${VISTO_RENTA_SQL("r")} as visto'), CO, "la ficha de la renta no trae su versión");
   const cada = (re1, re2, m) => { const L = ui.match(re1) ?? []; si(L.length > 0 && L.every((x) => re2.test(x)), UI, m); };
