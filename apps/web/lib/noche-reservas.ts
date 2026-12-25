@@ -296,7 +296,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
 const bi = (x: unknown, otro = ""): Bi | string => { const b = x as Bi | null | undefined; return b?.es ? { es: b.es, en: b.en || b.es } : otro; };
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi | import("./cobro-dicho").BiEquipo> = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerNocheComo({ sistema: "avisos-noche" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");

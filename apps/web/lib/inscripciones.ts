@@ -12,7 +12,7 @@ import { pausaPorEstafa } from "./ayuda-estafa";
 import { negocioSeFue, sinParte, textoParte, textoParteFuera } from "./partes-vivas";
 import type { Pool, PoolClient } from "pg";
 import { cobrarOperacion, comision, devolucionesDe, devolverAlCancelar, registrarRetencion, soltarOtroMonto, soltarRetencion, type Retenida } from "./cobros";
-import { cobrarYDecir, porDecir } from "./cobro-dicho";
+import { cobrarYDecir, porDecir, solicitudDe } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener } from "./deposito-comun";
 import { cargoVisto, montoVisto } from "./monto-visto";
@@ -424,12 +424,12 @@ const svcAvisoBi = (o: Op): Bi => { const s = o.det.svc as Bi | undefined; retur
 /* Seguridad · S-36 · El aviso al negocio de una solicitud delicada (la de Iglesias, siempre) sale en su forma neutra: biz_inscn_*, con el número y sin la persona, el servicio ni el grupo. */
 const reservada = (o: Op) => !!o.det.neutro || o.det.rubro === "fe";
 export const tplNeg = (tpl: string, neutro: boolean) => (neutro ? tpl.replace(/^biz_insc/, "biz_inscn") : tpl);
-async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi | import("./cobro-dicho").BiEquipo> = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
   const r = reservada(o);
-  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: tpl.endsWith("_din") ? await (await import("./cobro-dicho")).solicitudDe(o.id) : numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
+  await avisarNegocio(o.biz, tplNeg(tpl, r), { ...(r ? { num: numero } : { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, servicio: svcAvisoBi(o) }), grupo: "", mat: "", vence: "", ...(r && tpl.endsWith("_din") ? { num: await solicitudDe(o.id) } : {}) /* sin Cobros, el día en vez del número */, ...extra }, { href: `/panel/${o.biz}/hoy?det=insc:${numero}`, ref: ["enrollment", numero] });
 }
 export async function avisarInscNueva(numero: string) {
   const o = await leerInscComo({ sistema: "avisos-insc" }, "o.number = $1", [numero]);
