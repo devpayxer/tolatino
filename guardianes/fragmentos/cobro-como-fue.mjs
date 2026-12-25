@@ -76,7 +76,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   const nr = u(sinComent(`${L}noche-reservas.ts`)), cd = nr.slice(nr.indexOf("async function cobroDicho("), nr.indexOf("async function cobroDicho(") + 2600);
   if ((cd.match(/local: \{/g) ?? []).length !== 4 || (cd.match(/\bsin: /g) ?? []).length !== 4) falla(G, `${L}noche-reservas.ts`, 0, PERM);
   if (!u(sinComent(`${L}inscripciones.ts`)).includes('...(r && tpl.endsWith("_din") ? { num: await solicitudDe(o.id) } : {})')) falla(G, `${L}inscripciones.ts`, 0, PERM);
-  if (!o.includes('"biz_otra_tarjeta", { num: await (await import("./cobro-dicho")).deQueEs(o.id), dice:')) falla(G, O, 0, PERM);
+  if (!/"biz_otra_tarjeta", \{ num: await (?:\(await import\("\.\/cobro-dicho"\)\)\.)?deQueEs\(o\.id\), dice:/.test(o)) falla(G, O, 0, PERM);
   if (!m.includes(".faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,") || !a.includes(".faltaTarjeta({ negocio }, numero) > 0 : false }")) falla(G, M, 0, PERM);
   const q = readFileSync(SQL, "utf8").split("\n").filter((l) => /^ {2}\('(biz_|evp_biz_)/.test(l));
   if (q.length < 10 || q.some((l) => /\{(monto|dep|total|mat|resto|sigue)\}|\bbanco\b|\btarjeta\b/.test(l))) falla(G, SQL, 0, PERM);
