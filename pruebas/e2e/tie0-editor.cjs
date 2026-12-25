@@ -31,7 +31,7 @@ const COCINA = /Cuenta del día|MÁXIMO POR PEDIDO|CUÁNDO SE OFRECE|OPCIONES DE
     const S1 = { 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null } }, APT = cargarApp('apps/web/lib/apartados.ts', S1);
     for (let d = 0; d < 7; d++) sql(`insert into business_hours (business_id, module, weekday, open, ranges) values ('${N}', '', ${d}, true, '[["09:00","18:00"]]')`);
     const U = sql(`select id from users where phone = '+15705550122'`), O = await APT.opcionesApartar(N, U), DIA = O.dias.find((x) => x.k !== 'hoy' && x.horas.length);
-    const R = await APT.apartar(U, { negocio: N, lineas: [{ item: BOLSO, qty: 1 }], dia: DIA.f, hora: DIA.horas[0], clave: crypto.randomUUID() }, 'pruebas'); ok(R.ok, 'un apartado por confirmar' + (R.ok ? '' : ': ' + R.msg.es));
+    const R = await APT.apartar(U, { negocio: N, lineas: [{ item: BOLSO, qty: 1 }], dia: DIA.f, hora: DIA.horas[0], clave: crypto.randomUUID(), ...(await require('../lib/apartado-visto.cjs')(APT, N, U, [{ item: BOLSO, qty: 1 }])) }, 'pruebas'); ok(R.ok, 'un apartado por confirmar' + (R.ok ? '' : ': ' + R.msg.es));
     b = await chromium.launch(); const err = [];
     for (const [cual, opt] of [['m', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }], ['d', { viewport: { width: 1360, height: 900 }, deviceScaleFactor: 2 }]]) {
       const cx = await b.newContext(opt), p = await cx.newPage(); await entrar(p); p.on('pageerror', (e) => err.push(e.message));
