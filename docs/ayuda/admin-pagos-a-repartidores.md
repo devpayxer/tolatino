@@ -2,7 +2,7 @@
 
 _Pantallas: Super Admin › Repartidores › **Pagos y costos** (lo que espera a Stripe, pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Transacciones › **Ajustes por aprobar** (la cola global), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
-con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
+con «Transacciones: aprobar». Versión: 25 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Cargos y transferencias separados.** Cada tramo de un Mandao con repartidor independiente se cobra en la cuenta de To'Latino (no en la de un negocio): se **retiene** al pedir y se
@@ -33,7 +33,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Si ya había un pago apartado que espera, **Devolver a su saldo** lo
   deshace entero para poder descontar de ahí. Desde el día 8 llega una alerta **urgente** cada día, la primera de la lista, y tienes que elegir: **Reanudar pagos**, o **Seguir revisando** con tu motivo
   escrito (hasta mañana). Nada se paga ni se pierde solo.
-- **El cargo de un «Cobrar ahora» que hicimos esperar** (pausa o revisión) vuelve a su saldo solo, una vez; el pago sale después sin cargo. Si el dinero ya había empezado a salir (ya se había transferido), el cargo se queda. Si se intentó mandar y no se sabe, el servidor le pregunta a Stripe: si lo tiene, el cargo se queda; si no lo tiene una hora después del último intento, vuelve; si Stripe no contesta, espera y se vuelve a preguntar solo.
+- **El cargo de un «Cobrar ahora» que hicimos esperar** (pausa o revisión) vuelve a su saldo solo, una vez; el pago sale después sin cargo. Si el dinero ya había empezado a salir (ya se había transferido), el cargo se queda. Si se intentó mandar y no se sabe, el servidor le pregunta a Stripe: si lo tiene, el cargo se queda; si no lo tiene una hora después del último intento, vuelve; si Stripe no contesta, espera y se vuelve a preguntar solo. Si reanudas sus pagos antes de saberlo, el pago sale y el cargo se queda.
 - **Una disputa por fraude:** si un cliente le dice a su banco que no reconoce el cobro de un viaje, te llega una alerta con cuántas lleva ese repartidor en 90 días. Sus pagos no esperan por eso. Si ves
   fraude suyo, sanciónalo por seguridad o fraude: eso abre la revisión.
 - **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
@@ -160,7 +160,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 
 _Screens: Super Admin › Drivers › **Payouts and costs** (what is waiting on Stripe, failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Transactions › **Adjustments to approve** (the global queue), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
-«Transactions: approve». Version: Dec 5, 2026._
+«Transactions: approve». Version: Dec 25, 2026._
 
 ### What it does
 - **Separate charges and transfers.** Each leg of a Mandao with an independent driver is charged on To'Latino's account (not a business's): it is **held** when ordered and
@@ -193,7 +193,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   **clawback**, then **Resume payouts** with your note. What they worked is always paid. If a payout was already set aside and is waiting,
   **Return to their balance** undoes it in full so you can take from it. From day 8 an **urgent** alert arrives every day, first on the list, and you have to choose: **Resume payouts**, or **Keep reviewing** with your
   written reason (until tomorrow). Nothing is paid or lost by itself.
-- **The fee of a «Cash out now» we made wait** (pause or review) goes back to their balance by itself, once; the payout then goes out without a fee. If the money had already started to go out (already transferred), the fee stays. If it was attempted and the result is unknown, the server asks Stripe: if Stripe has it, the fee stays; if it does not have it one hour after the last attempt, the fee goes back; if Stripe does not answer, it waits and the server asks again by itself.
+- **The fee of a «Cash out now» we made wait** (pause or review) goes back to their balance by itself, once; the payout then goes out without a fee. If the money had already started to go out (already transferred), the fee stays. If it was attempted and the result is unknown, the server asks Stripe: if Stripe has it, the fee stays; if it does not have it one hour after the last attempt, the fee goes back; if Stripe does not answer, it waits and the server asks again by itself. If you resume their payouts before it is known, the payout goes out and the fee stays.
 - **A fraud dispute:** if a customer tells their bank they do not recognize the charge for a trip, you get an alert with how many that driver has had in 90 days. Their payouts do not wait for it. If you see
   fraud on their side, sanction them for safety or fraud: that opens the review.
 - **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;
