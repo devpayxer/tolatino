@@ -304,7 +304,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     ok(I.length === 2 && I[1].st === 'done' && I[1].k.endsWith('-i1') && I[0].k !== I[1].k && P.cobrosCon(L.pref) === 1 && s.fails === 0 && s.cobros === 1, `el reintento va con otra llave (${I.map((x) => x.k.split('-').pop())}) y cobra una vez`);
   }
   {
-    // En camino y la persona cancela: el cobro que salió queda en el libro (sin aplicarse) y el equipo de dinero decide; el plan sigue cancelado.
+    // En camino y la persona cancela: el cobro que salió queda en el libro y se devuelve solo, entero y una vez (Seguridad · S-117, 25 dic); el plan sigue cancelado.
     const L = await plan(X);
     P.para = L.pref; P.plan = ['red-pero-hizo'];
     await PL.barrerPlanes({ numero: L.num });
@@ -313,7 +313,9 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
     const s = await sub(L.id), I = await intenciones('plan', L.id);
     ok(s.st === 'cancelled' && s.cobros === 0 && I[0].st === 'done' && P.cobrosCon(L.pref) === 1 && await pagosDe(L.op, 'plan') === 1, `cancelado en camino: el plan sigue cancelado, el cobro que salió está en el libro (${s.st}, ${I[0].st})`);
-    ok(await alertasDe('offsession_unapplied', L.idem0) === 1, 'y el equipo de dinero recibe UNA alerta offsession_unapplied');
+    const dv = (await db.query(`select p.amount_cents as a, p.refunded_cents as r, g.id::text as g, g.status as st, g.amount_cents as m from payments p left join refunds g on g.payment_id = p.id where p.operation_id = $1::bigint and p.kind = 'plan'`, [L.op])).rows;
+    // La pasarela de esta prueba no sabe devolver: la devolución se anota sola, entera y una vez, y como no pudo salir lo sabe el equipo. La que sí sale: plan-cobro-tarde.
+    ok(dv.length === 1 && dv[0].a > 0 && dv[0].m === dv[0].a && dv[0].st === 'failed' && dv[0].r === 0 && await alertasDe('refund_stuck', dv[0].g) === 1 && await alertasDe('offsession_unapplied', L.idem0) === 0, `la devolución se pide sola, entera y una vez; si no puede salir, UNA alerta refund_stuck (${JSON.stringify(dv)})`);
     // Anotada y nunca mandada, y el plan se pausó: se suelta sin preguntar a Stripe.
     const L2 = await plan(X);
     await db.query(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)

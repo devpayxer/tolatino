@@ -1225,7 +1225,9 @@ export async function terminarPlanSeguridad(op: string): Promise<void> {
   const tarde = x.pid ? null : (await qAcceso<{ pid: string; monto: number }>({ sistema: "planes" }, `select p.id::text as pid, p.amount_cents as monto from payments p join operations o on o.id = p.operation_id where o.id = $1::bigint and p.kind = 'plan' and p.captured_at >= o.cancelled_at order by p.id desc limit 1`, [op])).rows[0];
   if (tarde) {
     const d = await cob.devDeLaLlave(tarde.pid, llaveVisita({ sub: x.sub, pid: tarde.pid }));
-    dinero = d ? DC.dineroAlCancelar(d) : { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(tarde.monto)} de tu último cobro.`, en: `The To'Latino team is reviewing whether you are due a ${money(tarde.monto)} refund for your last charge.` };
+    // Sin devolución y con su visita ya hecha, ese cobro se queda y nadie lo está revisando: no se dice que sí.
+    const hecha = !d && (await tx((c) => visitaDelCobro(c, tarde.pid)))?.que === "hecha";
+    dinero = d ? DC.dineroAlCancelar(d) : hecha ? { es: `Tu último cobro (${money(tarde.monto)}) es de la visita que ya recibiste.`, en: `Your last charge (${money(tarde.monto)}) is for the visit you already received.` } : { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(tarde.monto)} de tu último cobro.`, en: `The To'Latino team is reviewing whether you are due a ${money(tarde.monto)} refund for your last charge.` };
   }
   if (x.pid && x.revisar) {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
