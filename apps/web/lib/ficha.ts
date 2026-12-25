@@ -56,7 +56,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   const r = await db().query<{
     id: string; cat: string; city: string; name: string; plan: string; verified: boolean; rating: number | null; reviews: number;
     subs: string[]; tags: string[]; attrs: Record<string, unknown>; about: Bi | null; founded: number | null; phone: string | null;
-    address: string | null; radius: number | null; from_home: boolean; lat: number | null; lng: number | null; mi: number | null;
+    address: string | null; radius: number | null; from_home: boolean; cocina_no: boolean; lat: number | null; lng: number | null; mi: number | null;
     open: boolean; ciudad: string; estado: string; dow: number; hm: string; dia: number; mes: number; logo: string | null; cerrado_hoy: boolean; cerrado_temp: boolean; chat: boolean;
     st: string; staff_off: boolean; items_free: number;
   }>(
@@ -64,6 +64,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
             ${SUBS_A_LA_VISTA("b")} as subs, ${FILTROS_A_LA_VISTA("b")} as tags, b.category_attrs as attrs, b.about, b.founded_year as founded, b.phone,
             case when b.works_from_home then null else b.address end as address, b.service_radius_mi as radius, b.works_from_home as from_home,
             ${PUNTO_PUBLICO("b")},
+            b.category_id = 'NEG-FOOD' and b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa') as cocina_no,
             case when b.geo_publico is null then null else round((st_distance(b.geo_publico, ${desde}) / 1609.34)::numeric, 1)::float end as mi,
             negocio_abierto(b.id, now() at time zone c.timezone) as open,
             exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
@@ -205,6 +206,7 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
     // C-006 · El equipo de la ficha nueva (Pro): quien aceptó salir en la página, el dueño primero (lo mismo que «Quién está detrás»).
     // 9n · Staff en pausa (modules_off.staff, Negocios 360° o el Catálogo por ciudad): la página no presenta al equipo (pestaña, riel, «Ver equipo», tarjetas y «Quién está detrás»); reservar no cambia.
     equipoOff: b.staff_off,
+    cocinaNo: b.cocina_no, // cocina en su casa y todavía no tiene el permiso: no puede vender (0859)
     equipo: pro ? gente.rows.map((x, i) => ({ id: `m${i}`, name: x.name, role: x.role?.[lang] || x.role?.es || (x.kind === "owner" ? L("Dueño", "Owner") : ""), foto: x.photo, owner: x.kind === "owner" })) : [],
     amen: pro ? amen.rows.map((a) => ({ icon: a.icon ?? "check", l: a.l })) : [],
     amenK: enCasa ? L("CÓMO TRABAJA", "HOW THEY WORK") : L("EN EL LOCAL", "AT THE PLACE"),
@@ -263,6 +265,11 @@ export function hoySinPedidos<H extends { sub: string; cols: { k: string; v: str
   if (di && cols.length < 3 && !cols.some((c) => c.k === local)) cols.push({ k: local, v: L("Para comer aquí", "Eat in") });
   if (cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: dl ? L("Al recibir o en el local", "On delivery or in store") : L("En el local", "In store") }); // con la fila vacía quedaba una raya sola
   return { ...hoy, sub: `${dl || pk ? `${que}: ${como}. ` : ""}${dl ? L("Pagas al recibir o en el local.", "You pay on delivery or in store.") : L("Pagas en el local.", "You pay in store.")}`, cols };
+}
+
+/* 25 dic · Quien cocina en su casa y todavía no tiene su permiso no puede vender, ni en la app ni por teléfono, y su casa no es un local: ni cómo pedir, ni cómo pagar, ni tiempos de entrega. */
+export function hoyNoVende<H extends { sub: string; cols: { k: string; v: string }[] }>(hoy: H, lang: Lang): H {
+  return { ...hoy, sub: lang === "es" ? "Todavía no recibe pedidos." : "Not taking orders yet.", cols: [] };
 }
 
 /* Cuándo cierra (si está abierto) o cuándo abre (si no), mirando hasta 7 días adelante. */
