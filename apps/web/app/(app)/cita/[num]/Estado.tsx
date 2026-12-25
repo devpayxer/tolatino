@@ -115,7 +115,8 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // Reglas 6 y 7 · Hasta cuándo contesta (con su día) y, con el local abierto, lo que suele tardar. Nada de «en 2 horas».
   const cuando = c.plazo ? `${plazoFrase(c.plazo, who1, !!es)}${c.plazo.abierto && !c.plazo.poco ? ` ${sueleContestar(c.resp, !!es)}` : ""}` : E2(`${who1} todavía no contestó.`, `${who1} has not replied yet.`);
   // HGR-14 · Si una parte del depósito volvió antes de terminar, se dice lo que de verdad se descontó (cuenta del servidor).
-  const descontado = cobrado && q && q.deposito < c.cobro ? (q.deposito ? E2(` Se descontaron ${dinero(q.deposito)} de tu depósito del total.`, ` ${dinero(q.deposito)} of your deposit came off the total.`) : "")
+  // HGR-49 · Con la disputa perdida, lo del banco va primero: ese dinero ya volvió.
+  const descontado = c.banco.devolvio ? ` ${bancoT}` : cobrado && q && q.deposito < c.cobro ? (q.deposito ? E2(` Se descontaron ${dinero(q.deposito)} de tu depósito del total.`, ` ${dinero(q.deposito)} of your deposit came off the total.`) : "")
     : `${c.dep && cobrado ? E2(` El depósito de ${dinero(c.dep)} se descontó del total.`, ` The ${dinero(c.dep)} deposit came off the total.`) : ""}`;
   const H: Record<CitaVista["st"], [string, string, string, string, string, string, string, string]> = {
     pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${cuando} ${E2("Te avisamos en Avisos apenas responda.", "We notify you in Alerts as soon as they do.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
@@ -285,7 +286,11 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
       if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
     } else if (ok || done) {
       // Confirmada con la captura que no salió (el cobro sigue retenido): retenido, nunca «pagado».
-      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
+      // HGR-49 · Lo que el banco devolvió por la disputa no sigue pagado: va en su fila, y aquí solo queda el resto.
+      const delBanco = Math.min(c.cobro, c.banco.devolvio);
+      if (delBanco && cobrado) plata.push(["check", E2("Te lo devolvió tu banco", "Returned by your bank"), dinero(delBanco), "var(--tl-open-text)", E2("Por la disputa", "Through the dispute")]);
+      if (!cobrado || delBanco < c.cobro)
+      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro - delBanco), "var(--tl-open-text)", delBanco ? `${tarjeta}${E2(" · lo que queda después de la disputa", " · what is left after the dispute")}` : `${tarjeta}${q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
       else if (c.pago === "held") plata.push(["clock", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${E2(" · todavía no se cobró", " · not charged yet")}`]);
       else if (c.pago === "refunded") plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
       if (volvioT > 0 && cobrado) plata.push(["check", E2("Volvió a tu tarjeta", "Back on your card"), dinero(volvioT), "var(--tl-open-text)", `${tarjeta}${E2(" · 3 a 5 días hábiles", " · 3 to 5 business days")}`]);

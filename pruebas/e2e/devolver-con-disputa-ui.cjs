@@ -16,10 +16,10 @@ const lee = (p, re) => espera(async () => re.test((await p.innerText('body')).re
       const abre = async (tel, nombre) => { const c = await br.newContext(marco); await c.addCookies([{ name: 'tl_lang', value: lang, url: B }]); const p = await c.newPage(); p.setDefaultTimeout(20000); p.on('pageerror', (e) => err.push(e.message));
         await entrarComo(p, tel, { nombre, apellido: 'Prueba' }); const id = sql(`select id from users where phone = '+1${tel}'`); sql(`update users set lang = '${lang}' where id = '${id}'`); return { p, id }; };
       const { p, id: U } = await abre(telLibre(), 'Rosa'), BIZ = negocioSinDueno('barberia-el-primo', 'Disputa').id;
-      const nace = (estado, monto) => { const num = 'C-' + sql(`select nextval('operations_appt_seq')`);
+      const nace = (estado, monto, cancelada = true) => { const num = 'C-' + sql(`select nextval('operations_appt_seq')`);
         const op = sql(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, duration_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, pay_status, client_key, sent_at, confirmed_at, is_test)
           values ('${num}', 'appointment', 'hzl', '${BIZ}', '${U}', 'done', 'done', now() - interval '1 hour', 30, '{"svc":{"es":"Corte","en":"Cut"},"para":"me"}'::jsonb, 3000, 3000, 3000, 'app', 'captured', gen_random_uuid(), now(), now(), true) returning id`).split('\n')[0];
-        sql(`set session_replication_role = replica; update operations set status = 'cancelled', status_detail = null, cancelled_at = now(), cancelled_by = 'business', cancel_reason = 'negocio' where id = ${op}`);
+        if (cancelada) sql(`set session_replication_role = replica; update operations set status = 'cancelled', status_detail = null, cancelled_at = now(), cancelled_by = 'business', cancel_reason = 'negocio' where id = ${op}`);
         const pi = `pi_sim_dsu_${op}`; sql(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('${pi}', 3000, 0, 'acct_sim_dsp', 'succeeded', 3000, 'pm_sim_visa_4242')`);
         const pid = sql(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, captured_at, simulated)
           values (${op}, '${U}', '${BIZ}', 'hzl', 'deposit', 'card', '${pi}', 3000, 3000, 0, 'captured', 'visa', '4242', now(), now(), true) returning id`).split('\n')[0];
@@ -35,6 +35,12 @@ const lee = (p, re) => espera(async () => re.test((await p.innerText('body')).re
       await p.goto(`${B}/cita/${ab.num}`); ok(await lee(p, new RegExp(T('Tu banco está revisando la disputa de este cobro', 'Your bank is reviewing the dispute on this charge'))), 'abierta: su cita dice que lo ve el banco'); await foto(p, 'cita-abierta');
       await p.goto(`${B}/cita/${pe.num}`); ok(await lee(p, new RegExp(T('Tu banco ya te devolvió \\$30', 'Your bank already returned \\$30'))), 'perdida: dice que el banco ya lo devolvió'); await foto(p, 'cita-perdida');
       await p.goto(`${B}/cita/${pa.num}`); ok(await lee(p, new RegExp(T('Tu banco ya te devolvió \\$20', 'Your bank already returned \\$20'))), 'perdida en parte: dice cuánto');
+      // HGR-49 · En una cita TERMINADA, lo que devolvió el banco no sigue «pagado».
+      const te = nace('lost', 3000, false), tp = nace('lost', 2000, false), DP = T('Depósito pagado', 'Deposit paid'), TB = T('Te lo devolvió tu banco', 'Returned by your bank');
+      await p.goto(`${B}/cita/${te.num}`); ok(await lee(p, new RegExp(`${TB}[^$]*\\$30`)), 'terminada y perdida: «Te lo devolvió tu banco · $30»'); await foto(p, 'cita-terminada-perdida', new RegExp(TB));
+      let x9 = (await p.innerText('body')).replace(/\s+/g, ' '); ok(!x9.includes(DP) && !/se descontó del total|came off the total/.test(x9), 'y nada dice que el depósito está pagado');
+      await p.goto(`${B}/cita/${tp.num}`); ok(await lee(p, new RegExp(`${TB}[^$]*\\$20`)), 'perdida en parte: los $20 del banco'); x9 = (await p.innerText('body')).replace(/\s+/g, ' ');
+      ok(new RegExp(`${DP}[^$]*\\$10(?!\\d)`).test(x9), 'y «Depósito pagado» solo por los $10 que quedan');
       await p.goto(`${B}/cita/${ab.num}/ayuda`); await foto(p, 'ayuda-abierta'); ok(await lee(p, new RegExp(T('Tu banco está revisando este cobro', 'Your bank is reviewing this charge'))), 'su Ayuda lo dice');
 
       console.log(`${lang} · El equipo`);

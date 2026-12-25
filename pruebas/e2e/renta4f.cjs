@@ -317,6 +317,9 @@ const limpiar = () => {
   // «No fui yo»: el intento del cobro queda rechazado y cancelado; el depósito se suelta; cambia la tarjeta. Una vez.
   await clic(hoja.getByRole('button', { name: 'No fui yo' })); await m.getByText(/Tu banco no confirmó el pago/).first().waitFor();
   await m.screenshot({ path: OUT + 'r22-hoja-cobro-no-m.png' });
+  // HGR-27 · Al volver, la página tampoco ofrece confirmar lo que ya terminó.
+  await clic(hoja.getByRole('button', { name: 'Volver' })); await m.getByText('Esta confirmación ya no sirve').first().waitFor();
+  ok(!(await vis(m.getByRole('button', { name: 'Confirmar con mi banco' }))), 'la hoja terminada se cierra y la página ya no ofrece confirmar');
   ok(SIM(PC10) === 'failed' && SIM(PD10) === 'canceled', 'el cobro rechazado (nada salió) y el depósito soltado en Stripe');
   ok(INT(T10) === 'failed|renta_sin_verificar' && R(T10, "r.status || '|' || r.card_failed") === 'held|true' && !P(T10), 'la intención rechazada; sigue apartada, la tarjeta no pasó y nada en el libro');
   ok(VA(T10) === 'renta:verificada:10000,renta:fallo:5500', 'la verificación del cobro: fallo');

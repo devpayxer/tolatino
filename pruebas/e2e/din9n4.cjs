@@ -85,6 +85,9 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await clic(hoja(m).getByRole('button', { name: 'No fui yo' }));
       await m.getByText(/Tu banco no confirmó el pago/).first().waitFor({ timeout: 15000 });
       ok(sql(`select status from payment_actions where pi = '${P1[0]}'`) === 'fallo' && sql(`select count(*) from operations where user_id = ${U(T)} and kind = 'appointment'`) === citas0, '«No fui yo»: la verificación falla y no hay cita');
+      // HGR-27 · La hoja dice cómo quedó y solo ofrece volver.
+      ok(/La verificación terminó/.test(await hoja(m).first().innerText()) && !!(await vis(hoja(m).getByRole('button', { name: 'Volver' }))) && !(await vis(hoja(m).getByRole('button', { name: 'Confirmar con mi banco' }))) && !(await vis(hoja(m).getByRole('button', { name: 'No fui yo' }))), 'terminada: sin «Confirmar con mi banco» ni «No fui yo», solo «Volver»');
+      await shot(m, 'a-cita-hoja-terminada-390', false);
       await clic(hoja(m).getByRole('button', { name: 'Cerrar' }));
       // Otra vez: «Confirmar con mi banco» → la cita sale con la MISMA retención verificada.
       await reservar();

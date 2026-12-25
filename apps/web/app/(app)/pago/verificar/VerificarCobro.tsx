@@ -21,9 +21,11 @@ import { pedirLlave } from "../../llave/acciones";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
-export function VerificarCobro({ es, v, estado, negocio, rentaNum, planNum, patHref, modo, pk }: { es: boolean; v: VerificarT; estado: string; negocio: string | null; rentaNum: string | null; planNum: string | null; patHref: string | null; modo: ModoTarjeta; pk: string | null }) {
+export function VerificarCobro({ es, v, estado: alAbrir, negocio, rentaNum, planNum, patHref, modo, pk }: { es: boolean; v: VerificarT; estado: string; negocio: string | null; rentaNum: string | null; planNum: string | null; patHref: string | null; modo: ModoTarjeta; pk: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
+  // HGR-27 · Terminó en la hoja (el banco dijo que no, o venció): la página lo dice y no vuelve a ofrecer confirmarla.
+  const [terminada, setTerminada] = useState(false), estado = terminada ? "fallo" : alAbrir;
   const [abierta, setAbierta] = useState(estado === "pendiente"), [listo, setListo] = useState(estado === "verificada");
   // Seguridad · S-65 · Aquí ya leyó que el día de más quedó hecho: su renta no se lo vuelve a decir, y puede pedir otro.
   const diaVisto = listo && v.que === "dia" ? rentaNum : null;
@@ -61,7 +63,7 @@ export function VerificarCobro({ es, v, estado, negocio, rentaNum, planNum, patH
         <Button variant="secondary" block onClick={() => router.push(plan)}>{rentaNum ? E2("Ir a mi renta", "Go to my rental") : patHref ? E2("Ir a mi patrocinio", "Go to my sponsorship") : planNum || negocio ? E2("Ir a mi plan", "Go to my plan") : E2("Ir a mi cuenta", "Go to my account")}</Button>
       </div>
     </main>
-    {abierta && !listo && <Verificacion es={es} v={v} modo={modo} pk={pk} onCerrar={() => setAbierta(false)} onListo={(sig) => { setAbierta(false); if (sig) { router.push(`/pago/verificar?pi=${encodeURIComponent(sig)}`); return; } setListo(true); refrescar(router); }} />}
+    {abierta && !listo && <Verificacion es={es} v={v} modo={modo} pk={pk} onCerrar={(t2) => { setAbierta(false); if (t2) setTerminada(true); }} onListo={(sig) => { setAbierta(false); if (sig) { router.push(`/pago/verificar?pi=${encodeURIComponent(sig)}`); return; } setListo(true); refrescar(router); }} />}
     </>
   );
 }
