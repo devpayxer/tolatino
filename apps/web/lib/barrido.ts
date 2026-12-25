@@ -22,7 +22,8 @@ export async function negociosConRetenido(): Promise<string[]> {
                                where o.kind = 'hold' and o.status = 'done' and o.pay_mode = 'app' and o.details->>'como' = 'pagado' and p.released_at > now() - interval '2 days' group by o.business_id) x
       group by b order by min(t) nulls first, b limit 2000`)).rows.map((x) => x.b);
   // A-1 · Y el que solo tiene un pedido del mercado cancelado y cobrado sin su devolución (la misma consulta que repararMercado), aparte de la tajada de arriba.
-  return [...new Set([...L, ...(await (await import("./mercado")).negociosPorDevolver())])];
+  // 25 dic · Y el que solo tiene una cuota de un apartado que no se dejó cobrar y se quedó sin su alerta (la misma consulta que repararPlanes).
+  return [...new Set([...L, ...(await (await import("./mercado")).negociosPorDevolver()), ...(await (await import("./layaway")).negociosConCuotaSinAlerta())])];
 }
 
 export type ResultadoBarrido = { corrio: boolean; ms: number; tareas: { name: string; ok: boolean; ms: number; error?: string }[] };
