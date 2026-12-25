@@ -30094,7 +30094,25 @@ const guardianes = {
             falla(G, f, i + 1, "se tira lo que dijo la pasarela al soltar la retención («liberada» · «nada» · «retenida»): guárdalo y míralo (const s = await soltarRetencion(…)) antes de decir «se liberó»");
         });
       }
-      if (llamadas < 18) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 18 llamadas que sueltan una retención (soltarRetencion) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
+      // 25 dic · La salida de una reserva que pasó a la función común de deuda (lib/devolucion-sola.ts: seDebe en la transacción, saldar después) cuenta como la
+      // llamada directa que era, y solo si (h) quien escribe la deuda la salda en su misma función, con su misma llave; (i) mira lo que contestó: nunca lo tira;
+      // (j) la función común suelta por soltarRetencion y mira lo que dijo la pasarela.
+      for (const f of ["viajes", "noche-reservas", "fiestas-reservas", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {
+        if (!existsSync(f)) continue; // que falte lo dice SUELTAN, abajo
+        const t = sinComent(f), linea = (i) => t.slice(0, i).split("\n").length;
+        for (const m of t.matchAll(/\bseDebe\(/g)) {
+          const k = /^seDebe\(c, \{ opId: [\w.!]+, idem: (llaveSalida\([\w.]+\))/.exec(t.slice(m.index, m.index + 200)), fin = t.indexOf("\n}", m.index), resto = t.slice(m.index, fin < 0 ? undefined : fin);
+          if (!k) { falla(G, f, linea(m.index), "la deuda de una reserva se escribe con la llave de su salida (seDebe(c, { opId, idem: llaveSalida(número) …)): con otra, nadie comprueba que se salde"); continue; }
+          if (!resto.includes(`await saldar(${k[1]})`)) falla(G, f, linea(m.index), "escribe la deuda (seDebe) y no la salda en su misma función (saldar con la misma llave): la retención esperaría al barrido y la pantalla no sabría qué pasó");
+        }
+        for (const m of t.matchAll(/\bsaldar\(/g)) {
+          const l0 = t.lastIndexOf("\n", m.index) + 1, antes = t.slice(l0, m.index), tras = t.slice(m.index, t.indexOf("\n", m.index));
+          if (/(^|[;{}]|=>|\belse\b|\)\s)\s*(?:void\s+)?await\s+(?:\w+\.)?$/.test(antes) || /\bvoid\s+(?:\w+\.)?$/.test(antes) || /^saldar\([^\n]*?\)\.then\(/.test(tras)) falla(G, f, linea(m.index), "se tira lo que contestó saldar (qué se soltó, qué vuelve): guárdalo y míralo antes de decir «se liberó»");
+          else if (/const L = await $/.test(antes) && /^saldar\(llaveSalida\([\w.]+\)\); soltada = vistaSoltada\(L\[0\]\) \?\? vistaDevuelta\(L\[0\]\);/.test(tras)) llamadas++;
+        }
+      }
+      if (!/const s = await soltarRetencion\(d\.op, d\.reason\); if \(s\.e === "retenida"/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "mover")) || !/await mover\(d\)/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "saldar"))) falla(G, "apps/web/lib/devolucion-sola.ts", 0, "saldar no suelta por soltarRetencion o no mira lo que dijo la pasarela: lo que no se soltó se diría soltado");
+      if (llamadas < 19) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 19 llamadas que sueltan una retención (soltarRetencion, o la función común de deuda) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
       const SUELTAN = ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts", "apps/web/lib/viajes.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/apartados.ts", "apps/web/lib/mercado.ts", "apps/web/lib/pedidos.ts", "apps/web/lib/layaway.ts"];
       for (const f of SUELTAN) {
         if (!existsSync(f)) { falla(G, f, 0, "falta el archivo (suelta retenciones)"); continue; }

@@ -282,6 +282,11 @@ const casos = [
   ['viajes.ts: «la captura no salió» de una captura sin respuesta', 'apps/web/lib/viajes.ts', ': cobra ? (fallo || capturaSinRespuesta(cap) ? "Cancelación tarde (no se sabe si la captura salió)" :', ': cobra ? (fallo ? "Cancelación tarde (no se sabe si la captura salió)" :'],
   ['cancelarEvp: lo soltado por otro sin decirlo', 'apps/web/lib/evento-privado.ts', '      else if (o2?.pst === "released") d = { e: "liberada", monto: P.dep };', ''],
   ['no(…): «held» de otra sentencia', 'apps/web/lib/fiestas-reservas.ts', '      if (d?.ocupada) return o.dep > 0 && o.pay === "held" ? no(', '      const conRetencion = o.pay === "held";\n      if (d?.ocupada) return o.dep > 0 ? no('],
+  // 25 dic · La salida que pasó a la función común de deuda: se salda en la misma función, se mira lo que contestó, y la función común mira a la pasarela.
+  ['viaje: «No me sirve» escribe la deuda y no la salda', 'apps/web/lib/viajes.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L: Awaited<ReturnType<typeof saldar>> = []; soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);'],
+  ['noche: «No me sirve» salda y tira lo que contestó', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'await saldar(llaveSalida(numero)); soltada = undefined;'],
+  ['viaje: la deuda con una llave que nadie salda', 'apps/web/lib/viajes.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida', 'await seDebe(c, { opId: o.id, idem: `otra-${numero}`, motivo: { es: "No le sirvió la otra salida'],
+  ['la función común suelta sin mirar a la pasarela', 'apps/web/lib/devolucion-sola.ts', 'const s = await soltarRetencion(d.op, d.reason); if (s.e === "retenida"', 'const s = { e: "liberada" as string }; await soltarRetencion(d.op, d.reason); if (s.e === "retenida"'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
