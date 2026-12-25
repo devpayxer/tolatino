@@ -11,4 +11,11 @@ const hidratado = async (loc, ms = 15000) => {
   }
   return loc;
 };
-module.exports = { hidratado };
+// 25 dic · La primera página de un navegador nuevo: el servidor estima el ancho por el agente (un iPad acostado sale como teléfono) y, al montar, la app
+// mide, lo guarda en tl_ancho y redibuja una vez la versión de computadora (app/_ancho/Ancho.tsx). Tocar o desplazar en medio cae en la pieza que se va
+// (repartidor-pase-ui y tie1-encender, solo en iPad). Se espera a que haya medido y a dos cuadros más.
+const asentada = async (p, ms = 15000) => {
+  await p.waitForFunction(() => document.cookie.split('; ').includes(`tl_ancho=${window.innerWidth}`), undefined, { timeout: ms });
+  await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+};
+module.exports = { hidratado, asentada };
