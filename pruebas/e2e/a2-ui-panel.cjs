@@ -196,12 +196,15 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
 
     console.log('H · Cortada con la franja puesta, se dice');
     const tq = await contexto(false, TEL.DUE);
+    // La ruta se pone antes de abrir la página y corta cuando toca: en WebKit, una puesta con la página ya abierta no llega a la conexión (nocturna del 25 dic: 0 cortadas).
+    let corta = false, cortadas = 0;
+    await tq.route('**/api/panel/vivo**', (r) => { if (!corta) return r.continue(); cortadas++; return r.fulfill({ status: 500, body: '' }); });
     const sq = await pantalla(tq, `/panel/${N}/hoy`, 'se-corta'); ok(await espera(() => enFranja(sq, /espera/), 8000), 'con la franja puesta');
     // 24 dic · En iPhone SE (WebKit) salió roja sin decir por qué: si falla, dice qué enseña la franja, cuántas veces se volvió a conectar y qué le contestaron.
-    const antesH = sq.__vivo, dicho = []; let cortadas = 0;
+    const antesH = sq.__vivo, dicho = [];
     sq.on('response', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.status()); });
     sq.on('requestfailed', (r) => { if (r.url().includes('/api/panel/vivo')) dicho.push(r.failure()?.errorText ?? 'falló'); });
-    await tq.route('**/api/panel/vivo**', (r) => { cortadas++; return r.fulfill({ status: 500, body: '' }); });
+    corta = true;
     await mirar(sq, true); await sq.evaluate(() => window.dispatchEvent(new Event('online')));
     { const dice = await espera(() => enFranja(sq, /Sin conexión en vivo/), 8000);
       ok(dice, '«Sin conexión en vivo… cada 15 segundos y no suena»', dice ? undefined : { franja: await franja(sq).allInnerTexts(), pedidas: sq.__vivo - antesH, cortadas, dicho, url: sq.url() }); }

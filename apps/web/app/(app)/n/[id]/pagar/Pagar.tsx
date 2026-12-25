@@ -38,7 +38,7 @@ type N = "Icon" | "Button" | "Chip" | "DateStrip" | "TimeSlots";
 const { Icon, Button, Chip, DateStrip, TimeSlots } = UI as unknown as Record<N, ComponentType<any>>;
 import { impuestoConDescuento, usd as money, cajaDinero, leerDinero, LIM_NUM, malEscrito, numeroDe } from "@/lib/dinero-comun";
 import { cargosDe } from "@/lib/margenes-calculo";
-import { verAviso } from "@/lib/ver-aviso";
+import { verAviso, verCampo } from "@/lib/ver-aviso";
 const hora = (m: number) => { m = ((Math.round(m) % 1440) + 1440) % 1440; const h = Math.floor(m / 60), mm = m % 60; return `${h % 12 || 12}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 const hm2m = (v: string) => { const [h = 0, m = 0] = v.split(":").map(Number); return h * 60 + m; };
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
@@ -83,7 +83,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
   const slotsAll = dl ? est.slotsD : est.slots;
   const [cuando, setCuando] = useState<string>("asap");
   const [verHoras, setVerHoras] = useState(false);
-  const [error, setError] = useState<{ msg: string; menu: boolean } | null>(null);
+  const [error, setError] = useState<{ msg: string; menu: boolean; aqui?: true } | null>(null); // aqui: su porqué está junto al campo, y es ahí donde se lleva a la persona; los demás los trae verAviso
   const [enviando, setEnviando] = useState(false);
   const dp0: DropPref = dir?.drop ?? { drop: "mano", at: ["timbre"], note: "" };
   const [dropG, setDrop] = useState<DropPref["drop"]>(dp0.drop);
@@ -244,36 +244,36 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
     if (!lines.length || enviando || sinPedidos) return;
     // Hay un cupón escrito sin aplicar: se revisa AHORA y este toque no envía. Si vale, el total cambia a la vista y el siguiente toque envía con
     // el precio que la persona ya vio; si no vale, se dice junto al campo. Nunca se cobra un total que no estuvo en pantalla.
-    if (cupIn && !cup) { await aplicarCupon(true); document.querySelector("[data-cupon]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    if (cupIn && !cup) { await aplicarCupon(true); verCampo("[data-cupon]"); return; }
     if (hayEnc) {
       // Lo que falte de personalizar se corrige en su línea antes de enviar (el servidor lo vuelve a mirar).
       for (const [i, l] of lines.entries()) {
         const enc = m.items[l.id]?.encargo; if (!enc) continue;
         const v = leerCampos(enc.campos, l.c);
-        if (!v.ok) { setArreglar({ i, campo: v.campo, msg: v.msg }); setError({ msg: es ? v.msg.es : v.msg.en, menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+        if (!v.ok) { setArreglar({ i, campo: v.campo, msg: v.msg }); setError({ msg: es ? v.msg.es : v.msg.en, menu: false }); return; }
       }
-      if (faltaFecha) { setErrF(dl ? E2("Elige el día y la franja en que te lo llevan.", "Pick the day and time window for delivery.") : E2("Elige el día y la hora en que lo recoges.", "Pick the day and time you’ll pick it up.")); document.querySelectorAll("[data-para-cuando]").forEach((x) => x.scrollIntoView({ block: "center", behavior: "smooth" })); return; }
+      if (faltaFecha) { setErrF(dl ? E2("Elige el día y la franja en que te lo llevan.", "Pick the day and time window for delivery.") : E2("Elige el día y la hora en que lo recoges.", "Pick the day and time you’ll pick it up.")); verCampo("[data-para-cuando]"); return; }
     }
-    if (alergias?.atiende) { const v = alergiaValida(alergia); if (!v.ok) { setError({ msg: es ? v.msg.es : v.msg.en, menu: false }); document.querySelector("[data-alergia]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; } }
+    if (alergias?.atiende) { const v = alergiaValida(alergia); if (!v.ok) { setError({ msg: es ? v.msg.es : v.msg.en, menu: false, aqui: true }); verCampo("[data-alergia]"); return; } }
     if (sinDir) { router.push(`/cuenta/direcciones/nueva?volver=${aqui}`); return; }
-    if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
-    if (malPropina) { setError({ msg: `${E2("Propina", "Tip")}: ${malPropina}`, menu: false }); document.querySelector("[data-propina-otra]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    if (bloqueo) { setError({ msg: bloqueo, menu: !!ENT.blk && !ENT.blk.includes(" mi ") }); return; }
+    if (malPropina) { setError({ msg: `${E2("Propina", "Tip")}: ${malPropina}`, menu: false, aqui: true }); verCampo("[data-propina-otra]"); return; }
     if (buscaDrive) return;
     // 9al-8 · Alcohol: la tarjeta y la edad primero, con su motivo a la vista (el servidor lo vuelve a decidir con la base al enviar).
-    if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (pagoAlc) { setAlcErr({ motivo: "pago", dato: null, msg: null, items: [] }); return; }
     if (faltaEdad) { setError(null); setErrEdad(!confirmaE && (vigenteE === true || estadoFecha(fechaN) === "ok") ? E2("Marca la casilla para confirmar tu edad.", "Check the box to confirm your age.") : E2("Escribe tu fecha de nacimiento para confirmar tu edad.", "Enter your date of birth to confirm your age.")); return; }
     if (OD && !avisosDD) { setError(null); setErrDD(true); return; }
     if (conTarjeta && !tarjeta) { setHoja(true); return; }
     setEnviando(true); setError(null); setAlcErr(null); setErrEdad(null); setArreglar(null); setErrF(null);
     // Seguridad · S-65
-    const sinLlave = await llave.lista(); if (sinLlave) { setError({ msg: llave.dice(sinLlave), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+    const sinLlave = await llave.lista(); if (sinLlave) { setError({ msg: llave.dice(sinLlave), menu: false }); setEnviando(false); return; }
     const contenido = lines.map((l) => [l.id, l.ch, l.k, l.q, l.nt, l.c ?? null]), previo = intento.current.total === null ? leerIntento("comida", biz, contenido) : null;
     if (previo) { intento.current = { clave: previo.clave, total: previo.total }; sinRespuesta.current = previo.sin; }
     let anterior: string | undefined;
     if (contestado.current && !previo && intento.current.clave !== llave.clave.current) { anterior = intento.current.clave; intento.current.clave = llave.clave.current; }
     contestado.current = false;
     if (!intento.current.clave) intento.current.clave = llave.clave.current;
-    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; const sinOtra = await llave.otra(); if (sinOtra) { setError({ msg: llave.dice(sinOtra), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; } intento.current = { clave: llave.clave.current, total }; }
+    if (intento.current.total !== null && intento.current.total !== total) { anterior = intento.current.clave; const sinOtra = await llave.otra(); if (sinOtra) { setError({ msg: llave.dice(sinOtra), menu: false }); setEnviando(false); return; } intento.current = { clave: llave.clave.current, total }; }
     else intento.current.total = total;
     const clave = intento.current.clave;
     const anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5);
@@ -302,22 +302,22 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
       if (r.alcohol) {
         const a = r.alcohol as { motivo: string; items: string[]; dato?: unknown };
         setFechaN("");
-        if (a.motivo === "edad" && !r.edad) { quitarAlcohol(a.items); setError({ msg: es ? TEXTO_MENOR.es : TEXTO_MENOR.en, menu: false }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+        if (a.motivo === "edad" && !r.edad) { quitarAlcohol(a.items); setError({ msg: es ? TEXTO_MENOR.es : TEXTO_MENOR.en, menu: false }); setEnviando(false); return; }
         // Con pausa, el motivo va arriba con lo que se puede hacer; si no, junto a la edad, que se trae a la vista sola (EdadAlcohol).
-        if (a.motivo === "edad" && a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa) { setAlcErr({ motivo: "edad", dato: a.dato, msg: r.msg, items: a.items }); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return; }
+        if (a.motivo === "edad" && a.dato && typeof a.dato === "object" && (a.dato as { pausa?: string }).pausa) { setAlcErr({ motivo: "edad", dato: a.dato, msg: r.msg, items: a.items }); setEnviando(false); return; }
         if (a.motivo === "edad") { const t = textoAlcohol("edad", a.dato, r.msg); setErrEdad(es ? t.es : t.en); setAlcErr(null); setEnviando(false); return; }
-        setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); setError(null); window.scrollTo({ top: 0, behavior: "smooth" }); setEnviando(false); return;
+        setAlcErr({ motivo: a.motivo, dato: a.dato ?? null, msg: r.msg, items: a.items }); setError(null); setEnviando(false); return;
       }
       if (r.encargo) {
         const x = r.encargo;
-        if (x.fecha) { setHoraE(null); setVueltaF((v) => v + 1); setErrF(es ? r.msg.es : r.msg.en); setEnviando(false); setTimeout(() => document.querySelectorAll("[data-para-cuando]").forEach((e) => e.scrollIntoView({ block: "center", behavior: "smooth" })), 0); return; }
+        if (x.fecha) { setHoraE(null); setVueltaF((v) => v + 1); setErrF(es ? r.msg.es : r.msg.en); setEnviando(false); verCampo("[data-para-cuando]"); return; }
         const i = x.item ? lines.findIndex((l) => l.id === x.item) : -1;
         if (i >= 0) setArreglar({ i, ...(x.campo ? { campo: x.campo } : {}), msg: r.msg });
       }
       if (r.edad) { setFechaN(""); setErrEdad(es ? r.msg.es : r.msg.en); setEnviando(false); return; }
-      setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu }); window.scrollTo({ top: 0, behavior: "smooth" });
+      setError({ msg: es ? r.msg.es : r.msg.en, menu: !!r.menu });
     } catch {
-      setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false }); window.scrollTo({ top: 0, behavior: "smooth" });
+      setError({ msg: E2("No se pudo enviar. Revisa tu conexión y prueba de nuevo.", "Could not send. Check your connection and try again."), menu: false });
     }
     setEnviando(false);
   };
@@ -452,7 +452,7 @@ export function Pagar({ alergias = null, m, es, pago, tz, acepta = false }: { al
             {alcErr && <RechazoAlcohol es={es} motivo={alcErr.motivo} dato={alcErr.dato} msg={alcErr.msg} items={alcErr.items.length ? alcErr.items : alcIds} nombres={(alcErr.items.length ? alcErr.items : alcIds).map((id) => m.items[id]?.name ?? "").filter(Boolean)}
               onQuitar={() => quitarAlcohol(alcErr.items)} onPickup={dl && est.modes.includes("pickup") ? () => { cambiaModo("pickup"); setAlcErr(null); } : null} onTarjeta={pago ? () => { setPayK("card"); setAlcErr(null); } : null} />}
             {(error || sinPedidos) && (
-              <div data-screen-label="Checkout · no se pudo enviar" role="alert" className="rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
+              <div data-screen-label="Checkout · no se pudo enviar" role="alert" ref={error && !error.aqui ? verAviso : undefined} className="rounded-2xl border border-danger/25 bg-danger/[.08] px-[15px] py-3.5">
                 <div className="flex items-start gap-[11px]">
                   <span className="grid flex-none pt-px"><Icon name="warning" size={17} color="var(--tl-danger)" /></span>
                   <div className="min-w-0">
