@@ -11,7 +11,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
-import { cobrarYDecir, NO_SALGA, porDecir, retencionMuerta } from "./cobro-dicho";
+import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, retencionMuerta } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
@@ -521,6 +521,7 @@ export async function liquidarMercado(opId: string, quien: Acceso = { sistema: "
     svcResto = Math.max(0, svcResto - (an ? an.svc : svc));
     resto = Math.max(0, resto - (an ? an.amt : monto));
   }
+  if (falla && !nadie) await quedaPorDecir(opId).catch((e) => console.error(`[mercado] ${num}: lo del cobro queda por decir: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   if (!cobrado && (falla || !liberado)) return { cobrado, liberado };
   const hecho = await txAcceso(quien, async (c) => {
     const { o, P: T } = await tomarCobros(c, opId);
@@ -1106,7 +1107,7 @@ export async function decidirSustituto(userId: string, numero: string, prop: str
    El monto lo calcula la base (nunca el teléfono).
    Seguridad · S-48 (Mercados) · La pantalla manda lo que mostró: el total real y, si se retiene de más, cuánto. Se compara con el pedido bloqueado (mirarYAprobar),
    antes de retener y otra vez después; lo aprobado queda escrito (approved_total) en esa misma transacción y es el tope de lo que se cobra (liquidarMercado). */
-export async function aprobarPeso(userId: string, numero: string, visto?: unknown): Promise<ResM & { cobrado?: number; liberado?: number; bajo?: boolean }> {
+export async function aprobarPeso(userId: string, numero: string, visto?: unknown): Promise<ResM & { cobrado?: number; liberado?: number; bajo?: boolean; dice?: Bi }> {
   if (!NUM.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   let m = await mirarYAprobar(userId, numero, visto, 0);
   if (m.q === "falta") {
@@ -1120,7 +1121,9 @@ export async function aprobarPeso(userId: string, numero: string, visto?: unknow
   if (m.q === "falta") return { ...no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen."), cambio: true };
   const t = await liquidarMercado(m.id, { usuario: userId });
   if (t.cobrado) await avisar(numero, "biz_merc_ok", { monto: money(t.cobrado) });
-  return { ok: true, ...t, ...(m.bajo ? { bajo: true } : {}) };
+  // No se cobró nada: se le dice por qué (el banco todavía no confirma, o ya no se puede), según lo que quedó en la base.
+  const d = t.cobrado ? null : await cobroDe(m.id);
+  return { ok: true, ...t, ...(m.bajo ? { bajo: true } : {}), ...(d && (d.e === "despues" || d.e === "nunca") ? { dice: { es: d.cliente.es.trim(), en: d.cliente.en.trim() } } : {}) };
 }
 type Mirada = { q: "no"; r: ResM } | { q: "ya" } | { q: "cerrado" } | { q: "falta"; id: string; mas: number } | { q: "ok"; id: string; bajo: boolean };
 /* Una mirada entera bajo candado (merc-mas → cobros → pedido): estado, cambios sin contestar, el OK por más y los totales, contra lo que la persona vio. Si no falta
@@ -1524,7 +1527,9 @@ export async function repararMercado(negocio: string) {
     `select p.operation_id::text as op, o.status as st, o.cancel_reason as motivo from payments p join operations o on o.id = p.operation_id
       where p.business_id = $1 and p.status = 'held' and o.kind = 'market_order' and not o.mayoreo and
         not ((o.status = 'done' or (o.status = 'cancelled' and o.cancel_reason = '${NADIE}')) and exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held' and ${YA_NO_SE_COBRA}))
-        and o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
+        and (o.status in ('declined', 'expired', 'cancelled', 'done')
+          or o.status = 'confirmed' and o.details ? 'approved_at' and not (o.details ? 'settled_at') and not ${YA_NO_SE_COBRA} and p.updated_at < now() - interval '2 minutes') -- 25 dic · aprobó el peso y el banco no contestó
+      order by p.held_at nulls first, p.id limit 20`, [negocio])).rows;
   const C = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, CERRADOS_COBRADOS_SQL, [negocio, 20])).rows;
   const N = (await qAcceso<{ op: string; st: string; motivo: string | null }>({ negocio }, COMISION_NADIE_SQL, [negocio, null, 20])).rows; // A-1 · la comisión del viaje que falta devolverle
   // MER-0a · Lo de más que se soltó en la base y la pasarela todavía no contestó.

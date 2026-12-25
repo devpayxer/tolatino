@@ -25,8 +25,9 @@ export const OTRA_TARJETA_SQL = `(o.pay_mode = 'app' and o.status in ('pending',
   or o.kind = 'hold' and o.stage is distinct from 'on_the_way' and o.details->>'como' in ('envio', 'pagado') and not exists (select 1 from operation_encargos en where en.operation_id = o.id)))`;
 const leer = async (opId: string): Promise<Leido | null> => (await qAcceso<Leido>({ sistema: "cobros" },
   `select o.id::text, o.number as num, o.kind, o.status as st, o.status_detail as detail, o.mode, o.user_id::text as uid, o.business_id as biz, o.details->>'cobroPorDecir' as marca,
-          p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, p.amount_cents as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' or o.details->>'como' = 'pagado') as tienda
-     from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, z.id desc limit 1) p on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
+          p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, case when o.kind = 'market_order' and p.status = 'held' then least(h.monto, coalesce((o.details->>'approved_total')::int, h.monto)) else p.amount_cents end as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' or o.details->>'como' = 'pagado') as tienda
+     from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, z.id desc limit 1) p on true
+       left join lateral (select sum(coalesce(z.held_cents, z.amount_cents))::int as monto from payments z where z.operation_id = o.id and z.kind in ('full', 'extra') and z.status = 'held') h on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
 const estado = (o: Leido): EstadoCobro => { const p = pagoDicho(o.st, o.pago, o.codigo); return !p ? "sin" : depositoCobrado(p) ? "cobrado" : p === "held" ? "despues" : "nunca"; };
 const frase = (o: Leido): Dicho => {
   const e = estado(o), m = usd(o.monto ?? 0);
@@ -41,6 +42,11 @@ export const cobroDe = async (opId: string): Promise<Dicho> => { const o = await
 /* En la MISMA transacción que confirma (o que marca el envío): si el proceso se corta antes de decirlo, el barrido lo dice. */
 export async function porDecir(c: Pick<PoolClient, "query">, opId: string): Promise<void> {
   await c.query(`update operations o set details = coalesce(o.details, '{}'::jsonb) || jsonb_build_object('cobroPorDecir', 'nuevo') where o.id = $1::bigint and o.pay_status = 'held'`, [opId]);
+}
+/* Un cobro que no salió fuera de `cobrarYDecir` (el mercado al liquidar, también desde el repartidor, DoorDash o el barrido): si ya no se puede, se dice ahora; si el banco no contesta, cuando se sepa. */
+export async function quedaPorDecir(opId: string): Promise<void> {
+  await db().query(`update operations o set details = coalesce(o.details, '{}'::jsonb) || jsonb_build_object('cobroPorDecir', 'espera') where o.id = $1::bigint and o.status in ('confirmed', 'done') and not (coalesce(o.details, '{}'::jsonb) ? 'cobroPorDecir')`, [opId]);
+  await decirPendiente(opId);
 }
 const quitar = (id: string) => db().query(`update operations set details = details - 'cobroPorDecir' where id = $1::bigint and details ? 'cobroPorDecir'`, [id]);
 
@@ -116,7 +122,8 @@ export async function retencionMuerta(opId: string): Promise<{ muerta: boolean; 
     const codigo = CAPTURA_TERMINAL.has(p.codigo ?? "") ? p.codigo! : ((x) => (x && (x.estado === "canceled" || x.estado === "requires_payment_method") ? x.estado : null))(await pasarela.intento(p.pi).catch(() => null));
     if (!codigo) continue;
     monto += p.monto;
-    if (codigo !== p.codigo) await anotarMuerta(opId, p, codigo).catch((e) => console.error(`[retencion] cobro ${p.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+    // También la que ya estaba anotada (la anotó el cobro que falló): la alerta y los avisos salen una sola vez.
+    await anotarMuerta(opId, p, codigo).catch((e) => console.error(`[retencion] cobro ${p.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   }
   return { muerta: monto > 0, monto };
 }
