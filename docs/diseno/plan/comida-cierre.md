@@ -131,3 +131,26 @@ Copia limpia de `claude/carril-comida2` 8d50b219e, con la base recién sembrada.
 | COM-36 | Sí | El entregado dice «cobraste $20»; el que va en camino, «cobrar $26.56» |
 
 Queda un detalle para después de abrir: en Transacciones, el pedido liberado ya no lleva comisión pero sí «cargo de servicio $3.60», que tampoco se cobró.
+
+## 9. Repetida sobre lo servido: A3, `c7d9df4d3`
+
+_25 dic, 08:00 UTC. **Mismo commit, en copia:** una copia local limpia del commit que está servido, con la base recién sembrada y cobros simulados. Falta el vistazo del fundador en su teléfono. COM-27 a COM-36 no van en este paquete y no se cuentan aquí._
+
+**Resultado: SÍ. Nada de lo repetido frena.**
+
+| Punto | Qué se vio | Dónde |
+|---|---|---|
+| Tarjeta, a domicilio y para recoger | Se retiene al pedir y se cobra al aceptar. El de recoger llega hasta «Recogido» | Teléfono ES, computadora EN |
+| Efectivo, a domicilio | «Pagas $9.20 en efectivo al recibir»; ya entregado dice «Efectivo al recibir», sin mandar a pagar otra vez | Teléfono ES y EN |
+| Cancela el cliente antes de que acepten | Se sueltan los $8.29 | Computadora EN |
+| Cancela el negocio, en efectivo | «No se cobró nada» | Teléfono ES, `comida-40-efectivo-cancelado` |
+| **Devolver una parte y después cancelar (lo nuevo)** | $5.30 y luego $34.66: el aviso, la página y la etiqueta dicen $39.96 en total. Con dos partes antes ($1.50, $2 y $8.69), dicen $12.19 | Teléfono ES y EN, computadora ES y EN; `comida-37-parte-y-cancelado`, `comida-38-dos-partes-en` |
+| Lo mismo, si cancela el cliente porque va tarde | $3 y luego $12.96: dicen $15.96 en total | Teléfono ES y EN |
+| **Pedido que no se dio (lo nuevo)** | Rechazado, vencido o cancelado: ya no manda al local; a domicilio dice «Era para entregar en» | Teléfono y computadora, ES y EN; `comida-39-rechazado-en` |
+| Mesa | Pedir, confirmar, sentar y liberar; la cancela el negocio con motivo y la cancela el cliente | Pedir y confirmar, en los dos; el resto, en uno |
+
+El aviso aparte de cada devolución sigue diciendo solo lo de esa vez («Te devolvimos $34.66»), y el de la cancelación dice el total. Los dos son ciertos.
+
+Pruebas sobre ese commit, en verde: `pedido-salida` 69, `pedido-salida-ui` 31, `c11-mesa-base` 48, `c11-mesa-ui` 22, `devolver-lo-justo` 116 y `dlv9dd10` 40.
+
+Qué no se repitió: la app del repartidor, los encargos con fecha, conectar el banco y el Super Admin. El retraso y el pedido sin respuesta se simularon moviendo la hora en la base.

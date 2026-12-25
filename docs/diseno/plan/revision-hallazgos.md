@@ -1091,7 +1091,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 
 | Categoría | ¿Pasa? | Frena abrir | Se nota | Menor | Informe |
 |---|---|---|---|---|---|
-| Comida | Vistos arreglados los que frenaban; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
+| Comida | Vistos arreglados los que frenaban. **Repetida sobre lo servido, c7d9df4d3 (mismo commit, en copia): sí**; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
 | Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | Vistos arreglados los que frenaban; falta el vistazo del fundador | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | Todavía no: lo que frenaba está arreglado y visto en copia sobre 4a9ea0b19, sin servir | HGR-3, HGR-42, HGR-59 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6; recorrido en `hogar-cierre-revision.md` |
@@ -1389,7 +1389,7 @@ Reservas hechas en la app; estimados, llegadas y cierres, desde el panel en tel�
 
 Panel › la cita, después de «Llegué» y los 15 minutos de espera. Un toque cierra la cita, el depósito de $20 se queda con el negocio y al cliente le llega «No te encontraron». Después solo queda «Escribirle». Está justo debajo de «Terminé». Debería preguntar antes, como ya hacen «No llegó» y el otro «No había nadie» desde BEL-10. Visto una vez en pantalla (C-4842) y confirmado en el código: `app/panel/Citas.tsx:458` manda el paso directo en vez de abrir la pregunta. Por el código, en Hogar sale el mismo botón; no lo he visto en pantalla. El cliente puede pedir ayuda desde su cita.
 
-**Arreglado (25 dic):** ahora pregunta antes y dice qué pasa con el depósito, en Autos y en Hogar. Visto con `no-pude-entrar-ui` (103 comprobaciones; teléfono y computadora, ES y EN) en una copia de `claude/carril-hogar2`, que lleva ese arreglo. Ya está servido en 390e25d42 (2bdc20d22); la prueba no se repitió sobre ese commit exacto.
+**Arreglado (25 dic):** ahora pregunta antes y dice qué pasa con el depósito, en Autos y en Hogar. Visto con `no-pude-entrar-ui` (103 comprobaciones; teléfono y computadora, ES y EN) en una copia de `claude/carril-hogar2`, que lleva ese arreglo. Repetido el mismo día sobre el commit servido, c7d9df4d3, en copia: en verde.
 
 ## Repetido sobre lo servido, `598ddd5fa` (24 dic: los paquetes 5b y 6)
 
