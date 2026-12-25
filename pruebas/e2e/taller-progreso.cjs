@@ -68,7 +68,7 @@ const parte = (m) => console.log(`\n${m}`);
     const t1 = await tel.telNuevo((x, p) => v1(x, p));
     const beto = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Beto', 'Prueba', 'hzl', true) returning id::text as id`, [t1])).id;
     const actor = async (n) => (await v1(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner' and status = 'active' and user_id is not null limit 1`, [n])).id, dueno = await actor(NEG); // quien toca es una persona (users.id)
-    const miembro = (await v1(`select id::text as id from business_members where business_id = $1 order by business_members.id limit 1`, [NEG])).id;
+    const miembro = (await v1(`select id::text as id from business_members where business_id = $1 and status = 'active' order by business_members.id limit 1`, [NEG])).id;
     const item = (await v1(`select id from items where business_id = $1 and module = 'svc' and removed_at is null order by id limit 1`, [NEG])).id;
     const carro = await VH.agregar(ana, { year: 2019, make: 'honda', model: 'Accord', size: 's', mileage: 50000 });
     const otro = await VH.agregar(beto, { year: 2015, make: 'toyota', model: 'Camry', size: 's', mileage: 90000 });

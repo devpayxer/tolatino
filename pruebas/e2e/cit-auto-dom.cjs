@@ -20,7 +20,7 @@ const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + S
 const CLIENTE = sql(`insert into users (phone, first_name, last_name) values ('+1${telPropio()}', 'Prueba', 'Pasos') returning id`).split('\n')[0];
 const MOLDE = 'C-8' + String(Math.floor(Math.random() * 90000) + 10000);
 sql(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, client_key, cancelled_at, cancelled_by)
-     select '${MOLDE}', 'appointment', b.city_id, b.id, '${CLIENTE}', (select m.id from business_members m where m.business_id = b.id order by m.id limit 1), 'cancelled', now(), 60, 0,
+     select '${MOLDE}', 'appointment', b.city_id, b.id, '${CLIENTE}', (select m.id from business_members m where m.business_id = b.id and m.status = 'active' order by m.id limit 1), 'cancelled', now(), 60, 0,
             jsonb_build_object('rubro', 'auto', 'k', 'fijo', 'w', 'espera', 'sel', '{}'::jsonb, 'sms', false, 'svc', (select name from items where id = ${ITEM}), 'svcId', '${ITEM}', 'veh', jsonb_build_object('t', '2019 Honda Accord', 'size', 's', 'mi', null), 'adds', '[]'::jsonb, 'opts', '[]'::jsonb, 'luces', '[]'::jsonb, 'piezas', false),
             8900, 8900, 0, 'local', gen_random_uuid(), now(), 'system' from businesses b where b.id = '${BIZ}'`);
 const creadas = [];
