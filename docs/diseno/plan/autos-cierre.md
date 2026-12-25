@@ -8,6 +8,12 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 
 **Repaso sobre A2, 24 y 25 dic, en pantalla** (d3aff0849; los tres últimos restos, de AUT-16, 19 y 50, en af5b56dbe): los 54 puntos quedan vistos bien. También el depósito al guardar «Citas», en Auto y en Hogar. Seguridad · S-133, vista en pantalla el 25 dic sobre A2 (af5b56dbe + b8bfb02f2), en Auto y en Hogar: bien. **Autos pasa**, con cobros simulados; con Stripe de verdad se repite antes de abrir (LAUNCH).
 
+**Recorrido sobre el paquete 7, 25 dic, en una copia limpia de 4770ceb8e** (base recién sembrada, 872 migraciones; cobros simulados, comprobados en la base; sin servir todavía): 53 de los 54 puntos vistos bien en pantalla. AUT-18 no se pudo provocar a esa hora de la mañana: se vio editando las horas de una cita propia, y su prueba (urgencia-otra) pasa. Lo que se escribe antes de que la página despierte llega a la solicitud de una pieza y a una reserva. Pruebas: 58 de 59 pasan (autos-segunda, con su arreglo e2519ece2: escogía un taller sin servicios); la que queda es de Mercados (alta-respuestas) y no toca Autos.
+
+Lo que salió, sin que ninguno cobre mal (en LAUNCH): antes del estimado, la cita y el panel de un taller que cobra con tarjeta dicen que el resto se paga en el local (no es AUT-38, que era la pantalla del estimado y está bien); y un trabajo empezado puede quedar sin nadie que lo tome si sale del equipo la única persona marcada en ese servicio.
+
+**La fecha de «Presupuestos» en WebKit** (traslado, página dormida, 25 dic): tecleada y como la deja un selector, la página la reconoce al despertar. Se probó con WebKitGTK, que no es un iPhone. **Falta verla en un iPhone de verdad**, puesta con su selector.
+
 ## Frenan abrir (14 de 14)
 
 | Punto | Qué era | Estado | Commit | Prueba | Subida | Visto en pantalla |
