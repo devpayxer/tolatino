@@ -147,6 +147,19 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
       t = await det8(d, v8); ok(!t.includes(PN8[lang]) && VIEJO[lang].test(t), `${s}: y el panel también`); await cobra8(true);
       await p.context().close(); await d.context().close();
     }
+    // 26 dic · Por confirmar y con otra hora propuesta: la misma regla que cuando ya está confirmada.
+    for (const st of ['pending', 'change_proposed']) {
+      for (const x of [v8, sin8]) await db.query(`update operations set status = $2 where id = $1::bigint`, [x.id, st]);
+      if (st === 'change_proposed') for (const x of [v8, sin8]) await q1(`insert into change_proposals (operation_id, kind, proposed, created_by, side, respond_by)
+        select o.id, 'time', jsonb_build_object('ymd', to_char(now() + interval '3 days', 'YYYY-MM-DD'), 'm', 600, 'member', o.member_id), $2, 'business', now() + interval '1 day' from operations o where o.id = $1::bigint returning id`, [x.id, H8.u]);
+      for (const [lang, pc] of [['es', false], ['en', true]]) {
+        const s = `${st} · ${lang}`, p = await nav(beth, lang, pc), enPersona = (z) => !TK[lang].test(z) && VIS[lang].test(z) && EF[lang].test(z);
+        await abre(p, v8); let t = await texto(p); ok(TK[lang].test(t) && t.includes(CL8[lang]), `${s}: con regla, dice la parte en persona`) || console.log(t.slice(0, 1800));
+        await abre(p, sin8); t = await texto(p); ok(enPersona(t), `${s}: en un estado sin regla, en persona`) || console.log(t.slice(0, 1800));
+        await p.context().close();
+      }
+    }
+    await db.query(`update change_proposals set status = 'declined' where operation_id = any($1::bigint[]) and status = 'open'`, [[v8.id, sin8.id]]); await db.query(`update operations set status = 'confirmed' where id = any($1::bigint[])`, [[v8.id, sin8.id]]);
     // Lo que dice es lo que pasa: en el estado sin regla, aprobar no retiene nada; con regla y por debajo de su monto, se retiene lo que falta.
     for (const [x, espera, que] of [[sin8, 0, 'sin regla, aprobar $200 no retiene nada'], [v8, 15000, 'con regla y $200 aprobados, se retienen los $150 que faltan']]) {
       await manda(x, 1, [[20000, 'now']]); await P.sesion(beth);
