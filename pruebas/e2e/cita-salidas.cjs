@@ -178,7 +178,8 @@ async function publicar(br) {
 
     console.log('9 · El recordatorio de la hora nueva');
     // ESPERA-FIJA: los recordatorios corren a lo sumo una vez por minuto por proceso.
-    const h3 = cita(h, 'hogar', 180); // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad
+    // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad. 25 dic · Si a las 3 h la hora de trabajo cruza la medianoche (de 8 a 9 PM), a las 4: ningún horario del negocio cubre dos días y no se recuerda.
+    const h3 = cita(h, 'hogar', Number(sql(`select ${M0("now() + interval '180 minutes'")}`)) + 60 > 1440 ? 240 : 180);
     const barre = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((x) => x.status);
     let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = [m1, h3].every((n) => op(n, `details ? 'rec24'`) === 't'); if (!sale) await c.waitForTimeout(4500); }
     ok(sale && avisos(m1, 'cita_rec') === 1, 'el recordatorio sale otra vez, para la hora nueva');
