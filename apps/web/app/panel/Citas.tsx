@@ -119,8 +119,6 @@ const depDetenido = (x: CitaPanel) => (x.pago === "captured" || x.pago === "part
 /* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
 const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
 const deSuPlan = (E2: Ctx["E2"]) => E2("Es de su plan: la primera del mes se repone sin costo; si ya se repuso una, esta cuenta como hecha.", "It is part of their plan: the first one in the month is made up at no cost; if one was already made up, this one counts as done.");
-/* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
-const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
 /* BEL-10 y AUT-90 (24 dic) · «No llegó» y «No había nadie» se confirman antes de marcarse: le llega un aviso a la persona y el depósito queda detenido. El botón abre la pregunta en el mismo sitio. */
 const abreNoLlego = (c: Ctx, numero: string) => c.setUi({ nlNum: numero });
 /* El carro va al taller: ni a domicilio ni una urgencia (AUT-19). */
