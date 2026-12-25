@@ -2,8 +2,8 @@
 
 _Carril de revisión, 25 dic 2026. Recorrido hecho a mano, como una persona, en una copia local limpia de `claude/integracion` 0c3b54ade (A3), con la base recién sembrada y cobros simulados. **No es lo servido:** cuando A3 se sirva hay que decir «mismo commit, en copia» y falta el vistazo del fundador._
 
-**Segunda pasada (sección 7): la app del repartidor, los encargos con fecha y conectar el banco tampoco frenan. No entra nada nuevo en la lista.**
-**Resultado: nada de lo recorrido FRENA. Hay siete cosas que solo se notan (COM-27 a COM-33), y esa es la lista cerrada.**
+**Segunda pasada (sección 7): la app del repartidor, los encargos con fecha y conectar el banco tampoco frenan. Suma tres textos por corregir (COM-34 a COM-36).**
+**Resultado: nada de lo recorrido FRENA. Hay diez cosas que solo se notan (COM-27 a COM-33 en la sección 3; COM-34 a COM-36 en la 7), y esa es la lista cerrada.**
 **Una parte del recorrido pedido no se pudo hacer:** pedir desde la mesa con un QR no existe en A3. Es la pieza C-11b del plan, sin construir. Lo que sí existe, y se recorrió, es reservar mesa. Si C-11b entra o no en este cierre es decisión del coordinador y del fundador.
 
 «Frena» = cobra mal, es seguridad o impide terminar un pedido. Las capturas están en `revision-capturas/`.
@@ -103,10 +103,10 @@ Mismo commit (0c3b54ade), misma copia y misma regla: solo entra como nuevo lo qu
 | Lo que le llega al negocio | $12.19 − $0.50 de comisión − $2.99 del cargo de servicio = $8.70, el martes | Sí | `comida-33-cobros-conectados` |
 | Cambiar banco | Código al teléfono del dueño; uno equivocado no abre; con el bueno se abre y le llega el aviso | Sí | |
 
-**Anotado aparte (no entra en este cierre, solo se nota):**
-- En Pedidos en línea, «Así lo ve el cliente» dice «No tiene cómo pagar el delivery» con la tarjeta encendida, y el cliente sí puede pagarlo con ella. Tampoco nombra la tarjeta al recoger. `apps/web/app/panel/Pedidos.tsx:584-585`, `comida-34-asi-lo-ve-el-cliente`.
-- En Cobros, el botón «Encender la tarjeta en Pedidos» sigue ahí cuando ya está encendida. `apps/web/app/panel/Cobros.tsx:104`.
-- En la lista de pedidos del repartidor, uno ya entregado sigue diciendo «cobrar $26.56» aunque se anotaron $20.
+**Tres textos que no son ciertos (solo se notan; van con los de la sección 3 a Comida 2, y la lista queda cerrada en diez):**
+- **COM-34** · En Pedidos en línea, «Así lo ve el cliente» dice «No tiene cómo pagar el delivery» con la tarjeta encendida, y el cliente sí puede pagarlo con ella. Tampoco nombra la tarjeta al recoger. `apps/web/app/panel/Pedidos.tsx:584-585`, `comida-34-asi-lo-ve-el-cliente`.
+- **COM-35** · En Cobros, el botón «Encender la tarjeta en Pedidos» sigue ahí cuando ya está encendida. `apps/web/app/panel/Cobros.tsx:104`.
+- **COM-36** · En la lista de pedidos del repartidor, uno ya entregado sigue diciendo «cobrar $26.56» aunque se anotaron $20.
 
 **Qué respalda esta parte y qué no:**
 - Diez pruebas del repo sobre estas tres partes, corridas en la misma copia: diez en verde (`cambiar-banco`, `cobros-para-todos`, `qa5-repartidor`, `repartidor-pase-base`, `repartidor-pase-ui`, `domicilio-sin-punto`, `prd2-comida`, `prd2-motor`, `prd2b-entrega`, `prd2b-ui`).
