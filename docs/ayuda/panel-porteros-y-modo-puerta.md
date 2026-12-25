@@ -35,7 +35,8 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   permite o revoca ningún teléfono. Sí se puede quitar gente. Tampoco se ven los teléfonos de la puerta (nombres, aparatos ni motivos): el panel dice que
   el tuyo está fuera y a quién pedirle acceso.
 - Desde ese aparato, un **evento publicado** se sigue editando, menos lo que decide quién entra: la **entrada**, el **cupo**, las **cantidades de boletos
-  y mesas**, el **aforo por día**, la **duración y cuántas fechas** tiene (tampoco se vuelve a poner una saltada) y la **edad que pide ID**. Se ven, pero no se cambian; hazlo desde un aparato que sí abra la puerta.
+  y mesas**, el **aforo por día**, la **duración y cuántas fechas** tiene (tampoco se vuelve a poner una saltada) y la **edad que pide ID**. Se ven, pero no se cambian; hazlo desde un aparato que sí abra la puerta. Un aumento
+  que To'Latino te devolvió o no aprobó tampoco se reenvía desde ahí.
 - **Locales de noche:** desde un teléfono **dado de baja** no se ve la lista ni las mesas de esta noche, ni se marcan llegadas; lo que espera respuesta sí se
   contesta. Tampoco desde **otro aparato sin aprobar** de una persona del equipo que tiene uno de baja: toca **Pedir permiso** y, en cuanto lo apruebas, vuelve a
   verlo todo. Al aprobarlo, el panel te dice que esa persona tiene otro aparato de baja. No le pasa al dueño en su aparato nuevo, ni a quien nunca tuvo uno de
@@ -106,7 +107,7 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
   phone can be allowed or revoked. Removing people still works. The door phones (names, devices and reasons) are not shown either: the dashboard says
   yours is off and who to ask for access.
 - From that device a **live event** can still be edited, except what decides who gets in: the **entry**, the **spots**, the **ticket and table
-  quantities**, the **daily capacity**, the **duration and how many dates** it has (a skipped date cannot be added back either) and the **age that asks for ID**. You
+  quantities**, the **daily capacity**, the **duration and how many dates** it has (a skipped date cannot be added back either) and the **age that asks for ID**. An increase To'Latino sent back or did not approve cannot be resent from there either. You
   see them, but cannot change them; do it from a device that can open the door.
 - **Nightlife venues:** from a **revoked** phone you cannot see tonight's list or tables, or mark arrivals; you can still answer what is waiting for a reply.
   The same goes for **another device nobody approved** when a team member has one revoked: they tap **Ask for permission** and, once you approve it, they see

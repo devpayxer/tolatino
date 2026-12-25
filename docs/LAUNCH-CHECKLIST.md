@@ -20,6 +20,8 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-147 (antes de producción).
+- [ ] **→ 9r** · Aviso al dueño cuando se publica un evento desde un aparato que está fuera de la puerta (decisión de la coordinación, 25 dic).
+- [ ] **→ 9r** · **Antes de abrir** · Editar textos y fotos de un evento de varios días (o una serie) ya empezado: hoy no se guarda desde ningún aparato («Ese día ya pasó»). Sin tocar los días pasados. Lo asigna la coordinación.
 - [ ] **→ 9r** · Textos de los avisos `puerta_tel_pide` y `puerta_tel_permitido`: dicen «abrir la puerta» también a quien solo atiende Hoy en un local de noche. Van en una migración (ES/EN).
 - [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.

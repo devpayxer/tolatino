@@ -255,10 +255,12 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     if (e && e.format !== d.fmt && vivo) return no("El tipo de un evento publicado no se cambia.", "The kind of a live event cannot change.");
     // S-147 · Desde un aparato que está fuera de la puerta, lo que decide quién entra a un evento publicado se queda como está. La edad es la que pide ID, y la entrada
     // la que lleva el cupo: por eso van con ellos. Un cambio que ya esperaba revisión tampoco se retira desde ahí.
+    // Solo vale como punto de partida lo publicado o lo que de verdad espera a To'Latino: un aumento devuelto, no aprobado o que se publicaría solo no sale desde ahí.
+    const espera = e && e.pending_status === "review" && !org.verificado ? e.pending : null;
     if (e && vivo && o.puertaFija) {
-      const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), e.pending);
-      if (d.edad !== (e.pending?.edad ?? e.min_age) || d.entrada !== (e.pending?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
-          || d.dcap !== (e.pending?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)
+      const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), espera);
+      if (d.edad !== (espera?.edad ?? e.min_age) || d.entrada !== (espera?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
+          || d.dcap !== (espera?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(espera?.boletos ?? e.tickets_cfg, espera?.mesas ?? e.tables_cfg)
           || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
         "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo, las cantidades de boletos, la duración ni cuántas fechas tiene: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
         "From this device you cannot change the age (which asks for ID), the entry, the spots, the ticket quantities, the duration or how many dates it has: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
@@ -302,7 +304,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await escribir(c, e.id, d, F, false, x.b.geo);
     await lineupYFotos(c, e.id, d, a.userId);
     if (!cambia.length) {
-      if (e.pending) {
+      if (e.pending && (!o.puertaFija || espera)) { // desde fuera de la puerta, lo devuelto se queda guardado para quien sí puede mandarlo
         await c.query(`update events set pending = null, pending_status = null, pending_at = null, pending_note = null where id = $1::bigint`, [e.id]);
         await c.query(`update queue_items set status = 'decided', decision = 'retirado', reason = 'El negocio volvió a la versión publicada', decided_at = now() where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [e.id]);
       }

@@ -357,7 +357,9 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
   if (!e0 && X.org.bloqueado) return { blocks: [{ type: "head", t: E2("No puedes publicar eventos", "You cannot publish events"), onBack: () => c.closeDet() }, { type: "note", tone: "danger", icon: "ban", t: X.org.bloqueado }], ed: null };
   const F0 = fmtDe(c, e0 ? e0.d.fmt : fmt0 && Fs.some((f) => f.key === fmt0) ? fmt0 : Fs[0]!.key);
   const vivo = !!e0 && (e0.st === "live" || e0.st === "paused"), puedeEnviar = !e0 || e0.st === "draft" || e0.st === "changes";
-  const base: FormEvt = { ...(e0 ? e0.d : nuevoBorrador(F0, X.hoy)), enviar: puedeEnviar };
+  // S-147 · Desde un aparato fuera de la puerta, un aumento que no salió (devuelto, no aprobado, o de un negocio que ya publica solo) no se reenvía: se parte de lo publicado.
+  const noSale = vivo && !!X.puertaFuera && !!e0?.pending && (e0.pending !== "review" || X.org.verificado) && e0.cambios.some((k) => ["entrada", "boletos", "mesas", "edad", "rep", "span", "dcap"].includes(k) || (k === "dia" && modoDe(e0.vivo) !== "one"));
+  const base: FormEvt = { ...(e0 ? (noSale ? e0.vivo : e0.d) : nuevoBorrador(F0, X.hoy)), enviar: puedeEnviar };
   // GUA-1 · Boletos, extras, vestimenta, línea de tiempo y «antes de ir» no enseñan su inglés: vale mientras el español sea el mismo (lib/dos-idiomas enGuardado).
   const conSuEn = (v: string, antes: ({ es: string; en: string } | undefined)[]) => ({ es: v, en: enGuardado(v, antes) });
   const Fm = c.form<FormEvt>(`det:ev:${e0 ? e0.id : `new:${F0.key}`}`, base), d = Fm.d, F = fmtDe(c, d.fmt), tix = d.entrada === "tickets";
@@ -448,6 +450,7 @@ function editor(c: Ctx, e0: EvtPanel | null, fmt0: string | null): Sec {
     set({ entrada: v, boletos: v === "tickets" && !d.boletos.length ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: F.f.p0, cap: F.f.c0, off: false }] : d.boletos, comidaLocal: v === "tickets" ? false : d.comidaLocal });
   } })) });
   if (fija) out.push(porFija);
+  if (noSale) out.push({ type: "note", tone: "info", icon: "clock", t: E2("Hay un cambio que no salió y que toca quién entra. Se manda desde un aparato que sí abra la puerta; aquí ves lo que está publicado.", "There is a change that did not go out and that affects who gets in. Send it from a device that can open the door; here you see what is live.") });
   if (d.entrada === "free") out.push({ type: "note", tone: "info", icon: "users", t: E2("Sin lista: la gente llega y entra. No se aparta lugar.", "No list: people just show up. No spots are held.") });
   if (d.entrada === "rsvp") {
     if (fija) out.push(cuanto(E2("CUPO", "SPOTS"), d.cupo ? E2(`${d.cupo} personas`, `${d.cupo} people`) : E2("Sin límite", "No limit")));
