@@ -117,6 +117,42 @@ const igual = (a, b, m) => ok(JSON.stringify(a) === JSON.stringify(b), JSON.stri
     }
     await db.query(`update operations set status_detail = 'ready' where id = $1::bigint`, [con.id]);
     { const p = await nav(cli, 'es', false); await abre(p, con); const t = await texto(p); ok(!TJ.es.test(t) && /en el local/.test(t), 'terminado sin mandar estimado: se paga en el local'); await p.context().close(); }
+    // 25 dic (Hogar) · Lo mismo en Hogar, con lo que se paga en persona: la parte que no cabe en la regla del estado, un estado sin regla (nada se retiene), precio cerrado y sin tarjeta.
+    console.log('hogar · 8 · Antes del precio completo: cómo se paga, para el cliente y en el panel');
+    const H8 = N.hogar, cobra8 = (on) => db.query(`update stripe_accounts set charges_enabled = $2 where business_id = $1`, [H8.id, on]), usd8 = (c) => `$${(c / 100).toLocaleString('en-US')}`;
+    const regla = await q1(`select r.over_cents as over from deposit_rules r join businesses b on b.category_id = r.category_id where b.id = $1 and r.scope = estado_negocio(b.id) and r.status = 'on' and r.holds_count`, [H8.id]);
+    ok(!!regla, 'el estado del negocio de la prueba tiene su regla');
+    const m8 = usd8(regla.over), TK = { es: /Al responder el precio completo/i, en: /When you answer the full price/i }, VIS = { es: /al terminar la visita/, en: /when the visit is done/ }, EF = { es: /Efectivo o tarjeta/, en: /Cash or card/ };
+    const CL8 = { es: `Lo que falte se retiene en tu tarjeta y se cobra al terminar. Si el trabajo pasa de ${m8}, una parte la pagas en persona, por la regla de Pensilvania. Si no llegas a responder uno, lo pagas al terminar la visita.`, en: `What is left is held on your card and charged when they finish. If the job goes over ${m8}, you pay part of it in person, under the Pennsylvania rule. If you do not get to answer one, you pay when the visit is done.` };
+    const PN8 = { es: 'Al responderlo, lo que falte se retiene en su tarjeta y se cobra al terminar (', en: 'When they answer it, what is left is held on their card and charged when you finish (' }, VIEJO = { es: /Cobras el resto al terminar/, en: /Collect the rest when done/ };
+    const PR8 = { es: `Si el trabajo pasa de ${m8}, una parte te la paga en persona, por la regla de Pensilvania.`, en: `If the job goes over ${m8}, part of it is paid to you in person, under the Pennsylvania rule.` };
+    const det8 = async (p, x) => { await p.goto(B + `/panel/${H8.id}/hoy?det=cita:${x.num}`); await visto(p.getByText(x.num)).waitFor({ timeout: 20000 }); await hasta(async () => /Precio completo antes de empezar|Full price before starting/.test(await texto(p))); return texto(p); };
+    const v8 = await cita(H8, beth, 'hogar', { dep: 5000, paso: null }), sin8 = await cita(H8, beth, 'hogar', { dep: 5000, paso: null }), hora8 = await cita(H8, beth, 'hogar', { paso: null }), fijo8 = await cita(H8, beth, 'hogar', { paso: null });
+    const pon8 = (x, d) => db.query(`update operations set details = details || $2::jsonb where id = $1::bigint`, [x.id, JSON.stringify(d)]);
+    await pon8(sin8, { estados: { neg: 'ZZ' } }); await pon8(hora8, { k: 'hora', desde: true }); await pon8(fijo8, { k: 'fijo' });
+    for (const lang of ['es', 'en']) for (const pc of [false, true]) {
+      const s = `${lang}-${pc ? 'compu' : 'tel'}`, p = await nav(beth, lang, pc), d = await nav(H8.u, lang, pc); let t;
+      const enPersona = (z) => !TK[lang].test(z) && VIS[lang].test(z) && EF[lang].test(z);
+      await cobra8(true); await abre(p, v8); t = await texto(p);
+      ok(TK[lang].test(t) && t.includes(CL8[lang]) && !EF[lang].test(t), `${s}: la visita dice que se retiene al responder, y la parte en persona de la regla`) || console.log(t.slice(0, 1800));
+      await foto(p, p.getByText(TK[lang]), `hogar-antes-cliente-${s}`);
+      ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${s}: no se sale de la pantalla`);
+      t = await det8(d, v8); ok(t.includes(PN8[lang]) && t.includes(PR8[lang]) && !VIEJO[lang].test(t), `${s}: el panel dice lo mismo`) || console.log(t.slice(-1500));
+      await foto(d, d.getByText(PR8[lang]), `hogar-antes-panel-${s}`);
+      await abre(p, hora8); t = await texto(p); ok(TK[lang].test(t) && t.includes(CL8[lang]), `${s}: por hora, también`) || console.log(t.slice(0, 1800));
+      await abre(p, sin8); t = await texto(p); ok(enPersona(t), `${s}: en un estado sin regla no se retiene nada: en persona, al terminar`);
+      t = await det8(d, sin8); ok(!t.includes(PN8[lang]) && VIEJO[lang].test(t), `${s}: y el panel también`);
+      await abre(p, fijo8); t = await texto(p); ok(enPersona(t), `${s}: con precio cerrado, en persona`);
+      await cobra8(false); await abre(p, v8); t = await texto(p); ok(enPersona(t), `${s}: sin cobrar con tarjeta, en persona`);
+      t = await det8(d, v8); ok(!t.includes(PN8[lang]) && VIEJO[lang].test(t), `${s}: y el panel también`); await cobra8(true);
+      await p.context().close(); await d.context().close();
+    }
+    // Lo que dice es lo que pasa: en el estado sin regla, aprobar no retiene nada; con regla y por debajo de su monto, se retiene lo que falta.
+    for (const [x, espera, que] of [[sin8, 0, 'sin regla, aprobar $200 no retiene nada'], [v8, 15000, 'con regla y $200 aprobados, se retienen los $150 que faltan']]) {
+      await manda(x, 1, [[20000, 'now']]); await P.sesion(beth);
+      const r = await C.estimadoDecidir(x.num, x.L, PM[beth].a, true, { v: 1, retiene: espera, ...(espera ? {} : { vuelve: 0, suelta: 0, persona: 15000 }) }); ok(r.ok, `aprueba ${r.ok ? '' : JSON.stringify(r)}`);
+      igual((await pagos(x)).filter((z) => z.kind === 'estimate').map((z) => [z.status, z.h]), espera ? [['held', espera]] : [], que);
+    }
     ok(err.length === 0, `sin errores en la pantalla ${err.join(' | ').slice(0, 300)}`);
   } catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 6).join(' | ') : e}`); }
   finally {
