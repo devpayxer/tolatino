@@ -401,6 +401,7 @@
   "alrevesProSalidas": 8,
   "alrevesPruebasFirmes": 16,
   "alrevesPuertaApertura": 26,
+  "alrevesPuertaCuentaDetenida": 7,
   "alrevesPuertaFlujo": 46,
   "alrevesPuertaInsc": 10,
   "alrevesPuertaSoloLoTocado": 2,
