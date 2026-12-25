@@ -12651,6 +12651,8 @@ const guardianes = {
           if (!m) falla(G, F, 0, `«${id}»: ${nombrePaso} sin timeout-minutes (tope de ${TOPE[u]} min)`);
           else if (Number(m[1]) > TOPE[u]) falla(G, F, 0, `«${id}»: ${nombrePaso} con timeout-minutes: ${m[1]}, pasa de ${TOPE[u]}`);
         }
+        // 25 dic · 51765216890 y 51770035908: «imágenes» se cortó a los 15 min con la máquina lenta, sin ningún fallo. Estos dos llevan de 25 a 40.
+        if (nombre === "ci.yml" && (id === "imagenes" || id === "rapida")) { const m = Number(/^    timeout-minutes: (\d+)/m.exec(t)?.[1]); if (!(m >= 25 && m <= 40)) falla(G, F, 0, `«${id}» sin su tope de 25 a 40 min (timeout-minutes)`); }
         if (nombre === "ci.yml" && id === "tuberia") {
           if (!/^    timeout-minutes: 15\s*$/m.test(t)) falla(G, F, 0, "«la tubería» sin timeout-minutes: 15 (un trabajo colgado no puede dejarla sin resumen 6 h)");
           for (const p of pasos) {
