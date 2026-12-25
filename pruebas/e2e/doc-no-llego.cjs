@@ -64,7 +64,7 @@ const pasos = (n) => sql(`select string_agg(e.kind, ',' order by e.id) from oper
     console.log('0 · Una cita de verdad, para tener su petición');
     await ficha(); await clic(m.getByText(NOM, { exact: true })); await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/);
     await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
-    await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await clic(m.getByRole('button', { name: 'Continuar' }));
+    await require('../lib/otro-dia.cjs').otroDiaYHora(m); await clic(m.getByRole('button', { name: 'Continuar' }));
     await clic(m.getByRole('button', { name: /^(Enviar solicitud|Confirmar cita)$/ })); await m.waitForURL(/\/cita\/C-\d+/); const real = m.url().match(/C-\d+/)[0];
     sql(`update operations set details = details || '{"vc":"nl"}', status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = '${real}'`); ok(!!envio, 'la petición quedó guardada');
 

@@ -19,7 +19,7 @@ async function pedir(m, nota) {
   await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByText('Seguimiento', { exact: true }));
   await (await vis(m.getByLabel('Nota para el consultorio'))).fill(nota);
   await clic(m.getByRole('button', { name: 'Continuar' })); await verV(m.getByText('HORA', { exact: true }));
-  await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ }));
+  await require('../lib/otro-dia.cjs').otroDiaYHora(m);
   await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
   await m.waitForURL(/\/cita\/C-\d+/); return m.url().match(/C-\d+/)[0];
 }
