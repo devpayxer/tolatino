@@ -1,5 +1,7 @@
 # Comida · Cierre
 
+**Lo último: sección 10. Los diez puntos, arreglados en lo servido (`07dfc41a8`, mismo commit, en copia).**
+
 _Carril de revisión, 25 dic 2026. Recorrido hecho a mano, como una persona, en una copia local limpia de `claude/integracion` 0c3b54ade (A3), con la base recién sembrada y cobros simulados. **No es lo servido:** cuando A3 se sirva hay que decir «mismo commit, en copia» y falta el vistazo del fundador._
 
 **Segunda pasada (sección 7): la app del repartidor, los encargos con fecha y conectar el banco tampoco frenan. Suma tres textos por corregir (COM-34 a COM-36).**
@@ -154,3 +156,29 @@ El aviso aparte de cada devolución sigue diciendo solo lo de esa vez («Te devo
 Pruebas sobre ese commit, en verde: `pedido-salida` 69, `pedido-salida-ui` 31, `c11-mesa-base` 48, `c11-mesa-ui` 22, `devolver-lo-justo` 116 y `dlv9dd10` 40.
 
 Qué no se repitió: la app del repartidor, los encargos con fecha, conectar el banco y el Super Admin. El retraso y el pedido sin respuesta se simularon moviendo la hora en la base.
+
+## 10. Repetida sobre lo servido: la 6b, `07dfc41a8`
+
+_25 dic, 13:20 UTC. **Mismo commit, en copia:** copia local limpia del commit servido (829 migraciones), con la base recién sembrada y cobros simulados. Falta el vistazo del fundador en su teléfono._
+
+**Resultado: SÍ a los diez. Nada frena.** `comida-cierre-ui` 25 de 25 y `alta-delivery` 25 de 25, en verde.
+
+| Punto | ¿Arreglado? | Cómo se vio |
+|---|---|---|
+| COM-27 | Sí | A mano, teléfono ES y computadora EN: un pedido de $15.96 con $5.30 devueltos dice «comisión $0.94» en Cobros y también en Transacciones |
+| COM-28 | Sí | A mano: en cocina dice «pidió 15 minutos más»; al marcarlo listo, ya no |
+| COM-29 | Sí | En teléfono ES, en la captura de su prueba, el paso dice «Pon el precio a tus platos… ni se pueden pedir» (`comida-41-alta-platos`). A mano, el alta completa en computadora, con el final en ES y EN: nada habla de «servicios» ni de «reservar» |
+| COM-30 | Sí | A mano: el cliente cancela desde su página y al restaurante le llega «Marisol canceló su mesa… Quedó libre». Cancelar una ya confirmada, por su prueba; «No, gracias» no se repitió aquí (visto en la sección 8) |
+| COM-31 | Sí | El plato en la tarjeta, a mano; la nota, por su prueba, en los dos |
+| COM-32 | Sí | A mano en el Super Admin, teléfono ES y computadora EN: el pedido liberado dice «comisión $0.00» |
+| COM-33 | Sí | Por su prueba, teléfono ES y computadora EN |
+| COM-34 | Sí | Por su prueba, teléfono ES y computadora EN |
+| COM-35 | Sí | A mano: el botón sale con la tarjeta apagada y no sale encendida |
+| COM-36 | Sí | Por su prueba, teléfono ES y computadora EN |
+
+Lo nuevo que se vio por el camino. Nada de esto frena:
+
+- **COM-37 · El menú vacío del alta promete una lista.** Paso 3 de un restaurante: «Lo más común en los restaurantes. Marca lo que haces y pon tu precio», y debajo «0 en la lista · 0 marcados» (`comida-42-alta-menu-vacio`). Sin platos sugeridos debería decir que escriba los suyos.
+- **COM-38 · Se publica sin ningún plato y no se le dice que sin platos no hay pedidos.** «Para empezar a recibir clientes» solo pide la cuenta de cobro; «Agrega 3 o más platos» queda abajo, como mejora.
+- **COM-39 · El mes en español dentro del inglés:** «PRO FREE UNTIL 24 ENE» al terminar el alta (`Publica.tsx:255`).
+- En Transacciones, el «cargo de servicio» sigue siendo el del pedido entero: $1.12 en el devuelto en parte (Cobros dice $0.74) y $2.99 en el liberado, que no se cobró. Es el detalle que ya estaba en la sección 8.
