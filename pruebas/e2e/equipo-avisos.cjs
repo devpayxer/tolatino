@@ -23,6 +23,7 @@ const ok = (c, m, x) => { if (c) return console.log('  ✓', m); malas++; consol
     for (const [tpl, que] of [['biz_req', 'pedido o mesa'], ['biz_cita', 'cita'], ['biz_pq', 'solicitud'], ['biz_viaje', 'viaje'], ['biz_insc', 'inscripción'], ['biz_noche_mesa', 'mesa de noche'], ['biz_help', 'pide ayuda']]) {
       const r = await manda(tpl); ok(r === 'ana,beto,duena,todo', `${que}: la dueña y quien lleva Hoy`, r);
     }
+    { const v = (await q1(`select coalesce(string_agg(key, ',' order by key), '') as k from notif_templates where app = 'negocio' and biz_pref is not null and biz_parte is null`)).k; ok(v === '', 'todo aviso con su grupo dice qué parte del panel lo abre (1326)', v); }
     let r = await manda('biz_msg'); ok(r === 'chat,duena,todo', 'mensaje: la dueña y quien lleva Mensajes', r);
     for (const tpl of ['biz_dispute', 'pay_hold', 'biz_licencia_no', 'evt_bloqueado', 'biz_msg_equipo', 'evt_venta_congelada']) { r = await manda(tpl); ok(r === 'duena', `${tpl}: solo la dueña`, r); }
 
