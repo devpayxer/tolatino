@@ -41,6 +41,11 @@ const lee = (p, re) => espera(async () => re.test((await p.innerText('body')).re
       let x9 = (await p.innerText('body')).replace(/\s+/g, ' '); ok(!x9.includes(DP) && !/se descontó del total|came off the total/.test(x9), 'y nada dice que el depósito está pagado');
       await p.goto(`${B}/cita/${tp.num}`); ok(await lee(p, new RegExp(`${TB}[^$]*\\$20`)), 'perdida en parte: los $20 del banco'); x9 = (await p.innerText('body')).replace(/\s+/g, ' ');
       ok(new RegExp(`${DP}[^$]*\\$10(?!\\d)`).test(x9), 'y «Depósito pagado» solo por los $10 que quedan');
+      // La disputa perdida ANTES de terminar (la base la anota al cerrar): lo del banco se dice una sola vez, con el trabajo en marcha y terminado.
+      { const an = nace('lost', 2000, false), veces = async () => (await p.innerText('body')).split(TB).length - 1; sql(`set session_replication_role = replica; update operations set status = 'confirmed', status_detail = 'work', done_at = null where number = '${an.num}'`);
+        for (const como of ['en marcha', 'terminada']) { if (como === 'terminada') sql(`update operations set status = 'done', status_detail = 'done', done_at = now() where number = '${an.num}'`);
+          await p.goto(`${B}/cita/${an.num}`); const hay = await lee(p, new RegExp(`${TB}[^$]*\\$20`)), n = await veces(); ok(hay && n === 1, `${como}, con la disputa perdida antes: lo del banco una sola vez (${n})`); await foto(p, `cita-banco-${como.replace(' ', '-')}`, new RegExp(TB)); }
+        ok(sql(`select details->>'depBanco' from operations where number = '${an.num}'`) === '2000', 'y la base lo anotó al cerrar'); }
       await p.goto(`${B}/cita/${ab.num}/ayuda`); await foto(p, 'ayuda-abierta'); ok(await lee(p, new RegExp(T('Tu banco está revisando este cobro', 'Your bank is reviewing this charge'))), 'su Ayuda lo dice');
 
       console.log(`${lang} · El equipo`);
