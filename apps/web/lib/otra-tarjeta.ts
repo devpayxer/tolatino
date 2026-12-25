@@ -21,14 +21,14 @@ type Bi = { es: string; en: string };
 export type ResOtra = { ok: true; monto: number } | { ok: false; msg: Bi; tarjeta?: true; verificar?: Verificar; cambio?: true };
 const no = (es: string, en: string, x: { tarjeta?: true; cambio?: true } = {}): Extract<ResOtra, { ok: false }> => ({ ok: false, msg: { es, en }, ...x });
 const NUM = /^[A-Z]-\d{1,10}$/;
-type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; codigo: string | null; obo: string | null };
+type Fila = { id: string; pi: string; pk: string; monto: number; fee: number; svc: number; codigo: string | null; obo: string | null };
 type Op = { id: string; num: string; uid: string; biz: string; city: string; kind: string; mode: string; otra: boolean; detail: string | null };
 const leer = async (c: Pick<PoolClient, "query">, numero: string, donde: "user_id" | "business_id", quien: string): Promise<{ o: Op; P: Fila[] } | null> => {
   // Primero los cobros y después la operación, como todo lo que mueve dinero.
   const w = donde === "user_id" ? "o.user_id = $2::uuid" : "o.business_id = $2";
   const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and ${w} and o.kind in ('hold', 'market_order')`, [numero, quien])).rows[0]?.id;
   if (!id) return null;
-  const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, failure_code as codigo, stripe_on_behalf_of as obo
+  const P = (await c.query<Fila>(`select id::text, stripe_payment_intent as pi, kind as pk, coalesce(held_cents, amount_cents) as monto, fee_cents as fee, service_cents as svc, failure_code as codigo, stripe_on_behalf_of as obo
       from payments where operation_id = $1::bigint and kind in ('full', 'extra', 'deposit') and status = 'held' order by id for update`, [id])).rows;
   const o = (await c.query<Op>(`select o.id::text, o.number as num, o.user_id::text as uid, o.business_id as biz, o.city_id as city, o.kind, o.mode, o.status_detail as detail, ${OTRA_TARJETA_SQL} as otra from operations o where o.id = $1::bigint for update of o`, [id])).rows[0]!;
   return { o, P };
@@ -70,18 +70,18 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
     if (!cta?.cobra) { await c.query("rollback"); return no("El negocio no está cobrando con tarjeta ahora. Escríbele para acordar el pago.", "The business is not taking cards right now. Message them to agree on payment."); }
     for (const p of M) if (!(await vieja(p.pi))) { await c.query("rollback"); return EN_REVISION; }
     // Una sola retención por lo que falta. Se queda en el primer renglón; los demás (lo de más del mercado) quedan soltados.
-    const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), base = `otra-${x.o.id}-${p0.id}-`, idem = `${base}${pm.slice(-24)}`;
+    const fee = Math.min(M.reduce((s, p) => s + p.fee, 0), total), svc = Math.min(M.reduce((s, p) => s + p.svc, 0), fee), base = `otra-${x.o.id}-${p0.id}-${p0.pi.slice(-10)}-` /* una llave por retención muerta: elegir la misma tarjeta otra vez retiene de nuevo */, idem = `${base}${pm.slice(-24)}`;
     const cliente = await pasarela.cliente(userId, pm).catch(() => null);
-    const ret = await pasarela.retener({ centavos: total, comision: fee, destino: cta.cuenta, pm, cliente, pago: base, idem: `otra-${x.o.id}-${p0.id}-${pm.slice(-24)}`, usuario: { id: userId, negocio: x.o.biz, ciudad: x.o.city },
+    const ret = await pasarela.retener({ centavos: total, comision: fee, destino: cta.cuenta, pm, cliente, pago: base, idem, usuario: { id: userId, negocio: x.o.biz, ciudad: x.o.city },
       meta: { order: numero, business_id: x.o.biz, kind: "otra_tarjeta" }, ...(p0.obo ? { aNombreDe: p0.obo } : {}) });
     if (!ret.ok) { await c.query("rollback"); return { ok: false, msg: alNoRetener(ret, { es: "No se cobró nada.", en: "Nothing was charged." }), tarjeta: true }; }
     const suya = { pi: ret.pi, que: { es: `${numero}: otra tarjeta (se retuvo y no se guardó)`, en: `${numero}: another card (held and not saved)` }, monto: total, persona: userId, negocio: x.o.biz, ciudad: x.o.city, llave: p0.obo ? `${idem}-a-${p0.obo}` : idem };
     if (ret.estado === "accion") { await c.query("rollback"); return bancoPide(ret, suya); }
     await gd.tomar(suya);
     for (const p of M.slice(1)) await c.query(`update payments set status = 'released', released_at = now(), updated_at = now() where id = $1::bigint and status = 'held'`, [p.id]);
-    const u = await c.query(`update payments set stripe_payment_intent = $2, amount_cents = $3, held_cents = $3, fee_cents = $4, service_cents = least(service_cents, $4), card_brand = $5, card_last4 = $6, payment_method = $7, card_fingerprint = $8,
+    const u = await c.query(`update payments set stripe_payment_intent = $2, amount_cents = $3, held_cents = $3, fee_cents = $4, service_cents = $11, card_brand = $5, card_last4 = $6, payment_method = $7, card_fingerprint = $8,
         simulated = $9, held_at = now(), failure_code = null, hold_checked_at = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`,
-      [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi]);
+      [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi, svc]);
     if (!u.rowCount) throw new Error("otra tarjeta: el cobro cambió");
     await c.query(`update operations set pay_status = 'held', updated_at = now() where id = $1::bigint`, [x.o.id]);
     await evento(c, x.o.id, "otra_tarjeta", "user", userId, { es: `Pagó con otra tarjeta: ${usd(total)} retenidos (la de antes: ${p0.pi})`, en: `Paid with another card: ${usd(total)} held (the earlier one: ${p0.pi})` });
