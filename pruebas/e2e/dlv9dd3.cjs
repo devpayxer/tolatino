@@ -557,6 +557,15 @@ async function main() {
     const fH3 = await fila(H3.d.id);
     ok(H3.listo && fH3.status === 'quote_rejected' && nadie(H3.P.num) && SIM.entregasDd.get(H3.d.ext)?.estado === 'quote',
       `D' · pausado, con el «aceptar» posible pero DoorDash dice «quote» (nunca la aceptó): rechazada y al panel, sin aceptarla (${fH3.status})`);
+    // D'') 25 dic (dinero) · El banco soltó lo retenido entre pedirla y el rescate: el barrido no la cotiza ni la acepta. Pagado con otra tarjeta, sí. Si ya se pudo mandar el «aceptar», sigue su curso.
+    { const suelta = (op, si) => enTx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`update payments set status = $2, failure_code = $3 where operation_id = $1::bigint`, [op, si ? 'released' : 'captured', si ? 'canceled' : null]); });
+      const H4 = await negocio('v8d'); await regla(H4.id, adm); const PH4 = await pedido(H4, u), d4 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [PH4.op]);
+      await suelta(PH4.op, true); await atrasar(d4.id, 2); await DD.barridoDrive(); const a = await fila(d4.id), pidio = SIM.entregasDd.has(d4.ext);
+      ok(a.status === 'requesting' && !pidio && !nadie(PH4.num), `D'' · sin cobro: el barrido no la cotiza ni la acepta, y todavía no va al panel (${JSON.stringify(a)})`);
+      await suelta(PH4.op, false); await atrasar(d4.id, 2); await DD.barridoDrive(); const b = await fila(d4.id); ok(b.status === 'created' && SIM.entregasDd.has(d4.ext), `D'' · pagado con otra: el barrido la manda (${b.status})`);
+      const H5 = await cotizada('v8e', { aceptada: true }); await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+        [CIU, H5.d.id, H5.d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: await DP.cuentaDrive() })]);
+      await suelta(H5.P.op, true); await atrasar(H5.d.id, 2); await DD.barridoDrive(); const e = await fila(H5.d.id); ok(e.status === 'created', `D'' · ya aceptada allá: sigue su curso (${e.status})`); }
     // Las pausas no se borran (solo inserción): se REANUDAN, para no dejar negocios pausados en la ciudad a las pruebas que corren después en esta base.
     for (const b of [H1.id, H2.B.id, H3.B.id]) await q(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, false, 'Fin de la prueba', $2::uuid)`, [b, adm]);
     ok((await q1(`select count(*)::int as n from unnest($1::text[]) b where drive_pausado(b)`, [[H1.id, H2.B.id, H3.B.id]])).n === 0, "D' · al terminar, los tres negocios reanudados");

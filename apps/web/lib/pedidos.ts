@@ -316,6 +316,10 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
   const d = await (await import("./encargo-no-entregado")).comoQuedo(opId);
   return { dinero: d.e === "fallida" || d.e === "en_camino" ? d.e : "hecha", monto: d.monto };
 }
+/* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona. El estado sí: con él se frena la entrega. */
+export function sinLoDeCobros(x: DetallePed): DetallePed {
+  return { ...x, pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 } };
+}
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
   await vencer({ negocio, numero });
@@ -353,6 +357,8 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     return { recogida: k?.pide_rec && o.status === "confirmed" ? k.recogida : null, recogido: !!k?.recogido, pideRec: !!k?.pide_rec, pidePrueba: !!k?.pide_prueba, prueba: k?.prueba ?? [], foto: k?.foto ?? null,
       oferta: of ? { seg: of.seg, a: of.a, rechazos: of.rechazos } : null, mensajes: k?.mensajes ?? 0 };
   })() : null;
+  // La nota de uno cancelado porque no se pudo cobrar se escribió para quien pidió («tu tarjeta»): aquí la lee el negocio.
+  if (o.cxr === "sin_pago") for (const e of ev.rows) if (e.note) e.note = { es: e.note.es.replace("cobrar tu tarjeta", "cobrar la tarjeta"), en: e.note.en.replace("Your card", "The card") };
   const T: Record<string, (q: string | null) => Bi> = {
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),
     accepted: (q) => (q ? { es: `Aceptado por ${q}`, en: `Accepted by ${q}` } : { es: "Aceptado al instante", en: "Accepted instantly" }),

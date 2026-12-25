@@ -190,7 +190,8 @@ export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok
   const r = await pasarela.cobrar(p.pi, p.amount, p.fee);
   if (!r.ok) {
     const codigo = r.codigo ?? "error";
-    await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1 and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);
+    const anotado = await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1 and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);
+    if (!anotado.rowCount) return { ok: false, codigo: "cambio" }; // 25 dic · mientras se preguntaba, la persona puso otra tarjeta (o ya se soltó): ese «no» era de la de antes
     // 25 nov · Un intento que Stripe ya no deja cobrar (cancelado, vencido): no se cobró ni se va a poder; el barrido ya no lo reintenta (repararPagos) y
     // el equipo de dinero lo sabe, una vez por cobro (hold_stuck cobrar:<cobro>; se cierra sola cuando el cobro deja de estar retenido).
     // 25 nov (revisión de 483a3af) · Solo de lo aceptado (alertarNoSeCobra mira la operación): la captura tarde de una cancelación (viaje, evento privado)

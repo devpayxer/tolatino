@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import "server-only";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { soloLectura } from "./vista-equipo";
@@ -875,7 +876,7 @@ async function cerrarDudas(f: { negocio?: string; userId?: string; numero?: stri
       });
       if (fin && fin !== "nadie_dijo" && fin !== "resuelta") await avisarFinDuda(v.num, fin);
       if (fin !== null) n++;
-      if (fin === null || fin === "nadie_dijo") await devolverNadieDijo(v.num);
+      if (fin === null || fin === "nadie_dijo") await enSuTurno(v.num, () => devolverNadieDijo(v.num));
     } catch (e) { console.error("[noche] por aclarar", v.num, e instanceof Error ? e.message : e); } // la que falla se intenta en la siguiente pasada; no detiene a las demás
   }
   return n;
@@ -914,6 +915,14 @@ async function dineroDuda(o: Op, fue: boolean): Promise<{ cliente: Bi; local: Bi
   if (p?.st === "held" && !CAPTURA_TERMINAL.has(p.codigo ?? "")) return { cliente: await depositoAlCerrar(o), local: { es: ` Su depósito de ${$} sigue retenido: todavía no se cobró.`, en: ` Their ${$} deposit is still held: it has not been charged yet.` } };
   if (p?.st === "refunded" || p?.st === "partially_refunded") return { cliente: { es: " Tu depósito ya se te había devuelto.", en: " Your deposit had already been refunded." }, local: { es: " Su depósito ya se le había devuelto.", en: " Their deposit had already been refunded." } };
   return { cliente: { es: " Tu depósito no se cobró.", en: " Your deposit was not charged." }, local: { es: " Su depósito no se cobró.", en: " Their deposit was not charged." } };
+}
+/* 25 dic · Una pasada a la vez: la otra leería la devolución a medias y diría «va en camino» de una que ya llegó. Vence solo a los 2 minutos si el proceso muere. */
+async function enSuTurno(numero: string, fn: () => Promise<void>) {
+  const turno = randomUUID(), t = await db().query(`update operations set details = details || jsonb_build_object('duda_turno', jsonb_build_object('m', $2::text, 'hasta', now() + interval '2 minutes'))
+    where number = $1 and details->>'duda_dev' is null and (not (details ? 'duda_turno') or (details->'duda_turno'->>'hasta')::timestamptz < now())`, [numero, turno]);
+  if (!t.rowCount) return;
+  try { await fn(); }
+  finally { await db().query(`update operations set details = details - 'duda_turno' where number = $1 and details->'duda_turno'->>'m' = $2`, [numero, turno]).catch(() => undefined); }
 }
 /* Lo que nadie aclaró vuelve al cliente. Cada pasada mira otra vez si alguien pidió ayuda o abrió una disputa (salvo que la devolución ya esté anotada). Solo se da por hecho, y se avisa, cuando
    ya no queda nada retenido: lo que no se soltó se intenta en la siguiente pasada; lo que resultó cobrado se vuelve a leer y se devuelve con la misma llave. */

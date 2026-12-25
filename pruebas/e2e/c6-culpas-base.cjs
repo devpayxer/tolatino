@@ -44,7 +44,7 @@ const TOP = cargar('apps/web/lib/topes.ts', { './db': D, './cifrado': { huella: 
 const DP = cargar('apps/web/lib/drive-proveedor.ts', { './db': D, './topes': TOP, './entorno': { ENTORNO: 'pruebas' } });
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const liquidados = [], MERC = { entregadoPorDoorDash: async () => false, devueltoPorDoorDash: async () => false, repararMercado: async (b) => { liquidados.push(b); }, vistaMercado: async () => null };
-const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+const depsDD = { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(D, P), './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './dinero-alertas': alertas, './drive-firmas': { barridoFirmasDrive: async () => 0 }, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 const ST = cargar('apps/web/lib/drive-staff.ts', { './admin': { auditar }, './db': D, './drive-despacho': DD, './drive-dinero': DR, './mercado': MERC });

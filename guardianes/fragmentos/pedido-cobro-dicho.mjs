@@ -59,8 +59,22 @@ export function pedidoCobroDicho({ existsSync, falla, sinComent }) {
   si(L + "otra-tarjeta.ts", "lo que se manda a cobrar en persona va sin los cargos de la app", "as vale, o.total_cents - o.service_fee_cents - o.small_order_fee_cents as total,");
   for (const [f, m, ...xs] of [[RE, "el repartidor", '${totalPagaSql("o")} as total_cents,', 'o.pay_mode as pay, ${totalPagaSql("o")} as total,'], [L + "repartidor-ofertas.ts", "la oferta al repartidor", '${totalPagaSql("o")} as total, o.tip_cents as tip, o.pay_mode as pay'], [L + "repartidor-pase.ts", "el pase a otro repartidor", "case when o.pay_mode = 'entrega' then ${totalPagaSql(\"o\")} end as efectivo"], [L + "pedidos.ts", "el panel", '${totalPagaSql("o")} as total_cents,'], [P, "la pantalla del cliente", '${totalPagaSql("o")} as total_cents,']])
     si(f, `${m} lee lo que se paga, no el total con cargos que ya no van`, ...xs);
-  // (8) Un encargo sin aceptar con la tarjeta muerta se cancela al aceptarlo: a nadie se le promete arreglar el pago después.
+  // (8) Lo que halló la revisión del 25 dic.
+  si(CO, "el «no» de una tarjeta que ya se cambió no se anota ni se dice", "if (!anotado.rowCount) return { ok: false, codigo: \"cambio\" };");
+  { const s = t(L + "drive-despacho.ts"), i = s.indexOf('const no = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId }); if (no) return falla("sin_cobro", false, no);');
+    if (i < 0 || i > s.indexOf("const P = await pedidoDe(db(), entrega);") || !s.includes("await cotizarYAceptar(x.id, x.op, true)")) falla(G, L + "drive-despacho.ts", 0, "el rescate de DoorDash pregunta por el cobro antes de cotizar"); }
+  si(L + "pedido-tarde-comun.ts", "el que cierra el reloj con la tarjeta sin cobrar dice eso, no que el negocio no lo sacó", "tp.kind = 'full' and tp.status in ('held', 'released') and tp.failure_code in ${CAPTURA_TERMINAL_SQL}) then 'sin_pago' when o.stage");
+  si(L + "otra-tarjeta.ts", "con el banco callado, la otra tarjeta no se da por cobrada", 'const espera = o.kind === "order" && !cobrado;', "el banco todavía no confirma el cobro");
+  si(L + "renovar-retencion.ts", "la renovación que salió con la vieja ya muerta se pregunta, no se manda otra vez", 'if (f.enviada && f.muerta) return (await resolverRenovacion(f.id, { origen: "barrido" }, x)).quedo;');
+  si(L + "renovar-retencion.ts", "la renovación que sobró y no se llegó a soltar la suelta el barrido", "n += await soltarSobrantes(); return n + (await reintentarViejas());", "h.status = 'dropped' and h.stripe_pi is not null and not exists (select 1 from notif_once n where n.key = 'renov_suelta:' || h.id::text)");
+  // (9) Un encargo sin aceptar con la tarjeta muerta se cancela al aceptarlo: a nadie se le promete arreglar el pago después.
   si(L + "cobro-dicho.ts", "el encargo que ya no se puede cobrar se dice como es", "enc = antes && o.encargo;", 'enc ? "cobro_no" : antes ? "cobro_solto"', ": enc ? { es: `Si lo aceptas".replace("`", '"'));
+  // (9) Quien no lleva Cobros: lo del cobro no sale del servidor y la pantalla no lo nombra. Y el aviso de pagar en persona dice lo que falló, no lo que se va a pagar.
+  { const PD = L + "pedidos.ts", PG = "apps/web/app/panel/[id]/[[...r]]/page.tsx";
+    si(PD, "lo del cobro no sale del servidor para quien no lleva Cobros", 'pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }', "sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }");
+    si(PG, "el panel recorta lo del cobro según el permiso", '!puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x');
+    si(PP, "sin Cobros, el panel no dice el monto ni que la tarjeta falló", '!tieneCobros(c) && x.pago.estado === "failed" ? E2("sin confirmar"', 't: !tieneCobros(c) ? E2("El pago todavía no está confirmado.', 't: !tieneCobros(c) ? (plazo');
+    si(L + "otra-tarjeta.ts", "el aviso de pagar en persona dice lo que falló", "falto: p.monto", "monto: usd(r.falto), sigue:"); }
   // (4)
   si(P, "la pantalla del pedido dice el cobro por pagoDicho", "estado: pagoDicho(o.status, pg.st, pg.fallo)!");
   si(CO, "el panel dice el cobro por pagoDicho", "estado: pagoDicho(st, v.estado, codigo)!");
