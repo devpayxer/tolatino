@@ -18,7 +18,8 @@ const casos = [
   [C, 'case when x.oficio then t.tax else', 'case when x.oficio then 0 else', 'el total y el impuesto salen de cita_total_final'],
   [C, "and o.kind = 'appointment' and o.status = 'confirmed'`", "and o.kind = 'appointment'`", 'solo cierra una cita que sigue confirmada'],
   [C, 'done_at = now(), updated_at = now(),\n            (total_cents', 'done_at = now(), updated_at = now(), subtotal_cents = t.total,\n            (total_cents', 'subtotal_cents no se toca'],
-  [F, 'if (rubro === "auto" || rubro === "hogar") return no("Esta cita se cierra', 'if (rubro === "auto") return no("Esta cita se cierra', 'de Belleza se rechazan en Auto y Hogar'],
+  [F, 'if ((rubro === "auto" || rubro === "hogar") && !noTrajo) return no("Esta cita se cierra', 'if (rubro === "auto" && !noTrajo) return no("Esta cita se cierra', 'de Belleza se rechazan en Auto y Hogar'],
+  [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = rubro === "auto";', 'de Belleza se rechazan en Auto y Hogar'], // la excepción del taller es solo «No llegó»
   [C, "(o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid'))", 'true', 'marcarPagoLocal: se anota una vez'],
   [C, 'const n = NOTA[como], m = usd(u.rows[0].falta);', 'const n = NOTA[como], m = usd(u.rows[0].falta); await c.query(`update payments set status = \'captured\' where operation_id = $1::bigint`, [opId]);', 'no crea pagos ni comisión'],
   [F, 'set late_notice_at = now(), details = details ||', "set late_notice_at = now(), local_paid = 'cash', details = details ||", 'solo lo anota marcarPagoLocal'],
