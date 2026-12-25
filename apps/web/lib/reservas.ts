@@ -698,8 +698,8 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
     return { ok: true };
   });
   const x = await r.catch(sinParte("cliente")); // Decisión DE
-  // COM-30 · La canceló el cliente (él o El Compa): el restaurante recibe su aviso. La pantalla le dice al cliente «ya lo sabe», y así es verdad.
-  if (x.ok && que === "cancelar") await avisarRespuestaMesa(numero, "biz_rsv_cx").catch((e) => console.error(`[mesas] ${numero}: el aviso de que el cliente la canceló no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  // COM-30 · La canceló el cliente (él o El Compa), o dijo «No, gracias» a la otra hora y quedó cancelada: el restaurante recibe su aviso. La pantalla le dice al cliente «ya lo sabe», y así es verdad.
+  if (x.ok && (que === "cancelar" || que === "nogracias")) await avisarRespuestaMesa(numero, "biz_rsv_cx").catch((e) => console.error(`[mesas] ${numero}: el aviso de que el cliente la canceló no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   return x;
 }
 
