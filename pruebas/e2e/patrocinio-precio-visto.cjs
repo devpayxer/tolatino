@@ -53,6 +53,8 @@ const limpiar = () => { sql(`update sponsorships set status = case when status =
       ok(libro(X.b) === '0|0' && sql(`select count(*) from ${T.tabla} where business_id = '${X.b}'`) === '0', 'no se cobró ni se guardó nada');
       ok(await espera(() => pagar('20').isEnabled()), 'el botón ya dice «Pagar $20»');
       await pagar('20').click(); ok(await espera(() => libro(X.b) === '1|2000'), 'al volver a tocar se cobra $20, una vez');
+      // 25 dic · Hasta que la pantalla reciba la respuesta: quien se va antes encuentra «Lo último que mandaste aquí sí quedó hecho» y ese toque no cobra (S-65). En iPad la prueba se iba antes.
+      await pagar('20').waitFor({ state: 'hidden' });
       limpiar(); await revisar('20'); await poner(T.cfg, 1800); await pagar('20').click();
       ok(await espera(() => libro(X.b) === '2|3800'), 'bajó a $18: se cobra $18'); ok(await espera(async () => (await texto(p)).includes('El precio bajó: pagaste $18.')), 'y lo dice');
 
