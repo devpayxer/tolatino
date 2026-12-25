@@ -15,7 +15,7 @@ const casos = [
   [ME, 'ref: ["chat", threadId], negocio });', 'ref: ["chat", threadId] });', QUIEN],
   [ME, 'ref: ["chat", x.tid], negocio: x.biz }', 'ref: ["chat", x.tid] }', QUIEN],
   [CO, 'ref: ["compa", conv.number], negocio: x.negocio.id }', 'ref: ["compa", conv.number] }', QUIEN],
-  [ME, 'avisar(u.id, "biz_msg", v, { href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId], negocio });', 'avisar(u.id, "biz_msg", { ...v, negocio });', QUIEN],
+  [ME, 'avisar(u.id, "biz_msg", v, { deNegocio: negocio, href: `/panel/${negocio}/mensajes?det=msg:${threadId}`, ref: ["chat", threadId], negocio });', 'avisar(u.id, "biz_msg", { ...v, negocio });', QUIEN],
   [M, "Tienes un mensaje en To''Latino. Contéstalo", "{cliente} te escribió. Contéstalo", 'no lleva huecos'],
 ];
 let bien = 0;
