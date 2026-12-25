@@ -68,6 +68,9 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     await db.query(`update dealer_settings set kind_override = 'cash' where business_id = $1`, [B]);
     const grua = await svc('Grúa', 0, false), ofe = await svc('Oferta por tu carro', 0, false);
     igual([(await libro(grua)).item.que, (await libro(ofe)).item.que], ['cita', 'oferta'], 'en compra de carros, «Pedir oferta» es de la oferta; la grúa se pide como cita');
+    const uG = await cliente(), rG = await pide(uG, grua, await libro(grua)), casaB = (await q1(`select works_from_home as w from businesses where id = $1`, [B])).w; ok(rG.ok, 'pide la grúa'); // sin local, «DÓNDE» no dice el nombre del negocio: se acuerda
+    await db.query(`update businesses set works_from_home = true where id = $1`, [B]); ok((await V.visVista(uG, rG.numero)).sinLocal === true && (await V.responderVisita(B, rG.numero, 'confirmar', dueno)).ok, 'sin local a la calle, la grúa se confirma'); const vG = await V.visVista(uG, rG.numero); ok(vG.sinLocal && vG.direccion === null, 'y su pantalla pide acordar el lugar');
+    await db.query(`update businesses set works_from_home = false where id = $1`, [B]); const vL = await V.visVista(uG, rG.numero); ok(!vL.sinLocal && !!vL.direccion, 'con local, dice su dirección'); await db.query(`update businesses set works_from_home = $2 where id = $1`, [B, casaB]);
     await db.query(`update dealer_settings set kind_override = 'fin' where business_id = $1`, [B]);
     const u6 = await cliente(), tel6 = (await q1(`select phone from users where id = $1`, [u6])).phone, r6 = await pide(u6, gap, g); ok(r6.ok, 'pide la llamada');
     const aud = async () => Number((await q1(`select count(*)::int as n from audit_entries where action = 'vis.ver_telefono' and target_id = $1`, [r6.numero])).n);

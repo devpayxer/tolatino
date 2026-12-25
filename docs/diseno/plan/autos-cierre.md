@@ -17,7 +17,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-43 | Prometía retener depósito sin cuenta de cobro | Hecho | 02c726edb | cobros-para-todos y su guardián | servida | sí · C-4840, teléfono ES |
 | AUT-48 | El negocio debía llamar y no tenía teléfono | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | sí · D-8101 y D-8102, teléfono ES y computadora EN |
 | AUT-49 | Se guardaba un precio distinto del que vio | Hecho | 591eaad78 | visitas-lo-que-vio y su guardián | A1 | sí · D-8103, teléfono ES |
-| AUT-50 | Un GAP de $495 decía «Gratis» | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | **a medias** · D-8101 bien; un servicio sin precio aún decía «Gratis», teléfono ES y computadora EN. Arreglado en A1, visto por Auto |
+| AUT-50 | Un GAP de $495 decía «Gratis» | Hecho | 591eaad78 | visitas-lo-que-vio | A1 | **a medias** · D-8101 bien; un servicio sin precio aún decía «Gratis», teléfono ES y computadora EN. Arreglado en A1, visto por Auto. Resto en A2: sin local, la cita pide acordar el lugar en vez de poner el nombre del negocio (25 dic) |
 | AUT-60 | Avisos del panel que abrían «No encontramos esta página» | Hecho | 691fdea23 | avisos-abren | servida | sí · teléfono ES; reseña y equipo con avisos reales, el resto con el aviso puesto a mano |
 | AUT-61 | Apagar Citas dejaba la cita viva sin entrada | Hecho | 10721c541 | cierre-con-citas-ui, nada-suelto | citas + Belleza | sí · C-4832, teléfono ES |
 | AUT-62 | Taller sin punto en el mapa: todo «fuera de zona» | Hecho | 1e5a7772f | domicilio-sin-punto | citas + Belleza | sí · C-4834, teléfono ES y computadora EN |
@@ -39,7 +39,7 @@ Lista cerrada: los 14 puntos que frenan abrir (AUT-1, 2, 3, 33, 34, 42, 43, 48, 
 | AUT-13 | Apartado caído: «Ya apartaste» y ofertas cerradas | Hecho | 9df37e5e3 | autos-segunda (la reapertura) | A1 | sí · Z-2114, teléfono ES |
 | AUT-14 | Con una respuesta el titular no decía precio | Hecho | 066d8c91a | sin prueba propia | citas + Belleza | sí · Q-2112, computadora EN |
 | AUT-15 | «No puedo» del taller gastaba la cotización | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115, teléfono ES y computadora EN |
-| AUT-16 | La cotización de un carro servía para otro | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115 y C-4841, computadora EN. Resto: «Cambiar» deja elegir otro carro y se guarda el cotizado |
+| AUT-16 | La cotización de un carro servía para otro | Hecho | 9df37e5e3 | autos-segunda | A1 | sí · Q-2115 y C-4841, computadora EN. Resto arreglado en A2: la hoja de la ficha tampoco ofrece otro carro (25 dic) |
 | AUT-17 | Cotización vencida sin respuestas no avisaba | Hecho | 9df37e5e3 | sin prueba propia en Auto (hogar-hasta-3 lo cubre en Hogar) | A1 | sí · Q-2107, Z-2108 y Q-2109, teléfono ES |
 | AUT-18 | Urgencia de medianoche terminaba antes de lo prometido | Hecho | 4c0d1d997 | urgencia-otra | citas + Belleza | sí · E-2121 y C-4856, teléfono ES: promete 12:14 AM. Resto: la franja del panel acaba 11:59 PM |
 | AUT-19 | El taller no puede marcar que no trajo el carro | Hecho: «No llegó» en el taller, con pregunta, plazo para «Sí fui», «Me equivoqué» y el depósito detenido | 0c34d0815 | taller-no-llego, cita-silencio, guardián noLlegoSeContesta | A2 | sí · panel y cliente, teléfono y computadora ES (25 dic) |

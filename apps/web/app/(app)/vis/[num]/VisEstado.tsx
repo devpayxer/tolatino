@@ -44,15 +44,16 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
   };
   const B = x.negocio.nombre, Q = QUE[x.que], cp = x.copia, llamada = soloLlamada(x.que), prueba = x.que === "prueba", carro = prueba || x.que === "lote", cuando = cuandoVis(x.dia, x.min, es);
   const noFue = x.estado === "done" && x.detalle === "noshow";
-  const donde = llamada ? E2("Te llaman al teléfono de tu cuenta", "They call the phone on your account") : x.enCasa ? E2("En tu casa", "At your home") : x.direccion ?? (x.que === "visita" ? x.zona : B);
-  const okS = prueba ? nm(LICENCIA) : carro ? nm(SIN_MOVERLO) : x.que === "visita" ? E2("Llega 5 minutos antes. Ver es gratis.", "Arrive 5 minutes early. Viewing is free.") : llamada ? E2("Te llaman a esa hora.", "They call you at that time.") : E2("Llega 5 minutos antes.", "Arrive 5 minutes early.");
+  const acordar = x.sinLocal && !llamada && !x.enCasa && x.que !== "visita"; // sin local, su nombre no es un lugar
+  const donde = acordar ? E2("Acuérdalo con el negocio por Mensajes", "Agree on it with the business in Messages") : llamada ? E2("Te llaman al teléfono de tu cuenta", "They call the phone on your account") : x.enCasa ? E2("En tu casa", "At your home") : x.direccion ?? (x.que === "visita" ? x.zona : B);
+  const okS = prueba ? nm(LICENCIA) : carro ? nm(SIN_MOVERLO) : x.que === "visita" ? E2("Llega 5 minutos antes. Ver es gratis.", "Arrive 5 minutes early. Viewing is free.") : llamada ? E2("Te llaman a esa hora.", "They call you at that time.") : acordar ? E2("Escríbele para acordar el lugar.", "Write to them to agree on the place.") : E2("Llega 5 minutos antes.", "Arrive 5 minutes early.");
   const nada = E2("No se cobró nada.", "Nothing was charged.");
   const cx = x.detalle === "rentada" ? E2("Ya se rentó", "It was rented") : x.detalle === "vendida" ? E2("Ya se vendió", "It was sold") : x.detalle === "retirada" ? E2("Ya no está disponible", "No longer available")
     : x.cancelo === "negocio" ? E2(`${B} la canceló`, `${B} cancelled it`) : x.cancelo === "alt_no" ? E2("No te sirvió la otra hora", "The other time did not work") : x.cancelo === "alt_vencida" ? E2("No respondiste a la otra hora", "You did not answer the other time") : E2("La cancelaste tú", "You cancelled it");
   const G = "var(--tl-open-text)", grey = "rgba(11,14,18,.6)";
   const H: Record<string, [string, string, string, string, string, string]> = {
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, E2("Hoy no pagas nada.", "You pay nothing today.")],
-    confirmed: ["check", "bg-signal/[.18]", G, E2("CONFIRMADA", "CONFIRMED"), `${cuando}${llamada ? "" : ` · ${donde}`}`, okS],
+    confirmed: ["check", "bg-signal/[.18]", G, E2("CONFIRMADA", "CONFIRMED"), `${cuando}${llamada || acordar ? "" : ` · ${donde}`}`, okS],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("TE PROPONEN UN CAMBIO", "THEY PROPOSE A CHANGE"), x.alt ? cuandoVis(x.alt.dia, x.alt.min, es) : "", E2("No pueden a la hora que pediste. Si esta no te sirve, no pasa nada.", "They cannot do the time you asked for. If this one does not work, nothing happens.")],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUDO", "COULD NOT"), E2(`No hay ${nm(Q.t).toLowerCase()} a esa hora`, `No ${nm(Q.t).toLowerCase()} at that time`), nada],
     expired: ["clock", "bg-ink/[.06]", grey, E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), nada],
@@ -83,7 +84,7 @@ export function VisEstado({ x, es, franja = null, cambio = false }: { franja?: R
   const ics = () => {
     const p = (n: number) => String(n).padStart(2, "0"), ymd = x.dia.replace(/-/g, ""), f = (m: number) => `${ymd}T${p(Math.floor(m / 60))}${p(m % 60)}00`;
     const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Visitas//ES", "BEGIN:VEVENT", `UID:${x.numero}@tolatino`, `DTSTART:${f(x.min)}`, `DTEND:${f(x.min + 30)}`,
-      `SUMMARY:${nm(Q.t)} · ${B}`, `LOCATION:${(llamada ? "" : donde).replace(/[,;]/g, " ")}`, `DESCRIPTION:${nm(Q.t)} ${x.numero}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+      `SUMMARY:${nm(Q.t)} · ${B}`, `LOCATION:${(llamada || acordar ? "" : donde).replace(/[,;]/g, " ")}`, `DESCRIPTION:${nm(Q.t)} ${x.numero}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `${x.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const caja = "overflow-hidden rounded-[18px] border border-ink/[.07] bg-white", Kh = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";

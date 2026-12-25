@@ -986,7 +986,7 @@ export async function barrerVisitas(f: { negocio?: string; userId?: string; nume
 /* ── Vistas ── */
 export type VisVista = {
   numero: string; estado: string; detalle: string | null; rubro: RubroVis; que: QueVis; item: Bi; itemId: string; sub: Bi; dia: string; min: number; alt: { dia: string; min: number } | null; altHasta: Limite | null; // confirmada con otra hora propuesta: hasta cuándo se contesta
-  copia: CopiaVis & { papers: Bi | null; ssnReq: boolean | null }; zona: string; direccion: string | null; enCasa: boolean; licencia: boolean; trade: TradeIn | null; nota: string | null;
+  copia: CopiaVis & { papers: Bi | null; ssnReq: boolean | null }; zona: string; direccion: string | null; sinLocal: boolean /* el negocio trabaja sin local a la calle: el lugar se acuerda (AUT-50) */; enCasa: boolean; licencia: boolean; trade: TradeIn | null; nota: string | null;
   negocio: { id: string; nombre: string; foto: string | null; telefono: string | null }; cancelo: string | null; motivoNeg: string | null; rechazo: MotivoInm | null; enviada: string; vence: string | null; resena: boolean; enPausa: boolean; // S-40 · en espera: el equipo pausó el anuncio
   pasos: { k: string; t: Bi; hecho: boolean }[];
   cambio: { no: Bi | null } | null; // AUT-53 · «Cambiar la hora»: si no se puede, por qué; null: no toca (ya llegó la hora, en espera o cerrada)
@@ -999,8 +999,8 @@ function copiaDe(det: Record<string, any>): VisVista["copia"] {
     miles: det.miles ?? null, year: det.year ?? null, svcCents: det.svc_cents ?? null, papers: det.papers ?? null, ssnReq: det.ssn_req ?? null };
 }
 async function vista(o: Op, cliente: boolean): Promise<VisVista> {
-  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number; falta: boolean }>(
-    `select o.scheduled_at > now() as falta, ${FOTO_NEG("b")} as foto, b.phone,
+  const x = (await db().query<{ foto: string | null; phone: string | null; vence: string | null; cxr: string | null; mn: string | null; altHasta: Limite | null; nota: string | null; resena: boolean; ay: boolean; puedeAy: boolean; ayH: number; falta: boolean; sinLocal: boolean }>(
+    `select o.scheduled_at > now() as falta, (b.works_from_home or b.address is null) as "sinLocal", ${FOTO_NEG("b")} as foto, b.phone,
             o.respond_by::text as vence, o.cancel_reason as cxr, o.details->>'motivoNeg' as mn, o.customer_note as nota,
             (select ${LIMITE_SQL("p.respond_by", "$2")} from change_proposals p where p.operation_id = o.id and p.side = 'business' and p.status = 'open' and o.status = 'confirmed' order by p.id desc limit 1) as "altHasta",
             exists (select 1 from reviews r where r.operation_id = o.id) as resena,
@@ -1014,7 +1014,7 @@ async function vista(o: Op, cliente: boolean): Promise<VisVista> {
   return {
     numero: o.num, estado: o.status, detalle: o.detail, rubro: o.det.rubro as RubroVis, que: queDe(o), item: o.det.item as Bi, itemId: String(o.det.item_id), sub: (o.det.sub as Bi) ?? { es: "", en: "" }, dia: String(o.det.dia), min: Number(o.det.min),
     alt: ["change_proposed", "confirmed"].includes(o.status) && o.det.alt ? (o.det.alt as { dia: string; min: number }) : null, altHasta: x.altHasta, copia: copiaDe(o.det), zona: `${o.det.ciudad ?? ""}${o.det.zip ? ` · ${o.det.zip}` : ""}`,
-    direccion, enCasa: !!o.det.at_home, licencia: !!o.det.has_license, trade: (o.det.trade_in as TradeIn) ?? null, nota: x.nota,
+    direccion, sinLocal: x.sinLocal, enCasa: !!o.det.at_home, licencia: !!o.det.has_license, trade: (o.det.trade_in as TradeIn) ?? null, nota: x.nota,
     negocio: { id: o.biz, nombre: o.negocio, foto: x.foto, telefono: x.phone }, cancelo: x.cxr, motivoNeg: x.mn, rechazo: (o.det.rechazo as MotivoInm | undefined) ?? null, enviada: o.sent, vence: x.vence, resena: x.resena, enPausa: o.pausa,
     cambio, ayuda: { puede: cliente && x.puedeAy && !x.ay, hay: cliente && x.ay, h: x.ayH },
     pasos: [{ k: "enviada", t: { es: "Enviada", en: "Sent" }, hecho: true }, { k: "confirmada", t: { es: "Confirmada", en: "Confirmed" }, hecho: conf },
