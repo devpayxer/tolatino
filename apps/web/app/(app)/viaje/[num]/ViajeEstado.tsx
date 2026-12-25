@@ -19,6 +19,7 @@ import { cambioAccion, precioAccion, viajeAccion } from "./acciones";
 import { useLlave } from "../../llave/useLlave"; // Seguridad · S-65
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { dicePago, quedoPago, rotuloPago } from "@/lib/como-se-pago";
 import { cobradoVisto, notaAlSoltar, pideAlCancelar, pideSoltarSi, quedaVisto } from "@/lib/devolucion-cancelar";
 import { fotoFondo } from "@tolatino/ui";
 
@@ -78,17 +79,19 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
   const pideCx = nm(pideAlCancelar(x.pago, dinero)), sinCargo = E2("No se cobra nada.", "Nothing is charged.");
   const base = retenido ? x.pago.monto : queda, mitad = Math.min(Math.floor(x.tot / 2), base), tarde = x.salida.razon === "tarde", resto = Math.max(0, base - mitad);
   const camino = x.status === "confirmed" && x.detalle === "camino";
+  // Cómo quedó el cobro (lib/como-se-pago.ts): «Pagaste» solo con el cobro hecho; sin saberlo o sin poder cobrarlo, se dice.
+  const cobroL = !(x.tot > 0) ? "" : `${dicePago(quedoPago(x.pago), E2)}${st === "failed" ? E2(` Ponte de acuerdo con ${B} para el pago.`, ` Agree on payment with ${B}.`) : ""}`, conNegocio = liberado ? E2("No se cobró nada.", "Nothing was charged.") : E2(`El pago de ${dinero(x.tot)} es directo con ${B}.`, `The ${dinero(x.tot)} payment is directly with ${B}.`);
   const H: Record<string, [string, string, string, string, string, string]> = {
     pending: ["clock", "bg-action/10", "var(--tl-action)", E2("PENDIENTE", "PENDING"), `${E2("Esperando a ", "Waiting for ")}${B}`, `${retenido ? `${E2(`Se retuvieron ${dinero(x.pago.monto)}.`, `${dinero(x.pago.monto)} is held.`)}${nm(pideSoltarSi("confirman", x.pago, dinero))}` : cobrado ? "" : E2("Si no confirman, no se cobra nada.", "If they do not confirm, nothing is charged.")} ${linea}`.trim()],
     confirmed: camino ? ["truck", "bg-signal/[.18]", "var(--tl-open-text)", E2("EN CAMINO", "ON THE WAY"), E2("Ya salió", "It left"), x.to ? E2(`Va a ${nm(x.to)}.`, `Going to ${nm(x.to)}.`) : ""]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO", "CONFIRMED"), x.tarde != null ? E2(`${dL(x.ymd)} · sale a las ${horaL(x.tarde)}`, `${dL(x.ymd)} · leaves at ${horaL(x.tarde)}`) : cuando,
-        `${st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : retenido ? E2(`Tu banco todavía no confirma el cobro de ${dinero(x.tot)}. Te avisamos cuando se sepa.`, `Your bank has not confirmed the ${dinero(x.tot)} charge yet. We will tell you when we know.`) : x.tot > 0 && st === "failed" ? E2(`No se pudo cobrar tu tarjeta y no se te cobró nada. Ponte de acuerdo con ${B} para el pago.`, `Your card could not be charged and you were not charged anything. Agree on payment with ${B}.`) : ""}${x.tarde != null ? E2(" La salida va tarde.", " The departure is late.") : ""}`.trim()],
+        `${st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : cobroL}${x.tarde != null ? E2(" La salida va tarde.", " The departure is late.") : ""}`.trim()],
     change_proposed: ["warning", "bg-pro/20", "var(--tl-pro-ink)", E2("OTRA SALIDA PROPUESTA", "ANOTHER DEPARTURE PROPOSED"), x.alt ? `${dL(x.alt.ymd)} · ${horaL(x.alt.m)}` : "", retenido ? nm(pideSoltarSi("sirve", x.pago, dinero)).trim() : cobrado ? E2("Decide abajo.", "Decide below.") : E2("Si no te sirve, no se cobra nada.", "If it does not work, nothing is charged.")],
     declined: ["warning", "bg-danger/10", "var(--tl-danger)", E2("NO PUEDEN", "THEY CAN'T"), E2("No hay cupo", "No room"), devT || E2("No se cobró nada.", "Nothing was charged.")],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("SIN RESPUESTA", "NO REPLY"), E2("No contestaron a tiempo", "No reply in time"), devT || E2("No se cobró nada.", "Nothing was charged.")],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), x.cx === "no_llego" ? E2("No llegaron", "They did not come") : x.cx === "sin_servicio" ? E2(`${B} ya no da servicio`, `${B} no longer operates`) : x.cx === "equipo" ? E2("Lo canceló To’Latino", "To’Latino cancelled it") : x.motivoNeg ? (x.k === "asiento" ? E2(`${B} canceló la salida`, `${B} cancelled the departure`) : E2(`${B} canceló`, `${B} cancelled`)) : E2("Cancelaste el viaje", "You cancelled the trip"),
       x.motivoNeg ? `«${x.motivoNeg}». ${devT || (cobrado ? E2("La devolución todavía no sale: escríbenos en Soporte y lo resolvemos.", "The refund has not gone out yet: write to us in Support and we will sort it out.") : E2("No se cobró nada.", "Nothing was charged."))}` : x.cobroMitad ? (x.cobroMitad < Math.floor(x.tot / 2) ? E2(`Se cobró lo que quedaba: ${dinero(x.cobroMitad)}. ${devT}`, `What was left was charged: ${dinero(x.cobroMitad)}. ${devT}`) : E2(`Se cobró la mitad: ${dinero(x.cobroMitad)}. ${devT}`, `Half was charged: ${dinero(x.cobroMitad)}. ${devT}`)) : devT || E2("No se cobró nada.", "Nothing was charged.")],
-    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : retenido ? E2("Tu banco no confirmó el cobro.", "Your bank did not confirm the charge.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))],
+    done: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("LLEGASTE", "YOU ARRIVED"), cuando, (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : cobroL || conNegocio)],
   };
   const cajaK = x.k === "caja", cotK = x.k === "cotiza", P = x.precio;
   const venceL = P ? new Date(P.vence).toLocaleString(es ? "es-US" : "en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
@@ -102,8 +105,8 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
   if (cajaK) {
     if (x.status === "confirmed") H.confirmed = x.detalle === "camino" ? ["truck", "bg-signal/[.18]", "var(--tl-open-text)", E2("CAJA EN CAMINO", "BOX ON THE WAY"), E2("Salió del almacén", "Left the warehouse"), x.rastreo ? E2(`Rastreo: ${x.rastreo}.`, `Tracking: ${x.rastreo}.`) : ""]
       : x.detalle === "recogida" ? ["bag", "bg-signal/[.18]", "var(--tl-open-text)", E2("CAJA RECOGIDA", "BOX PICKED UP"), E2("Ya la tienen", "They have it"), E2("Te avisamos cuando salga del almacén, con el rastreo.", "We let you know when it leaves the warehouse, with tracking.")]
-      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO", "CONFIRMED"), `${E2("Recogida: ", "Pickup: ")}${cuando}`, st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : ""];
-    H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ENTREGADA", "DELIVERED"), E2("Tu caja llegó", "Your box arrived"), (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : E2(`Pagaste ${dinero(x.tot)}.`, `You paid ${dinero(x.tot)}.`))];
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("CONFIRMADO", "CONFIRMED"), `${E2("Recogida: ", "Pickup: ")}${cuando}`, st === "captured" ? E2(`Cobrado ${dinero(x.tot)} · precio cerrado.`, `${dinero(x.tot)} charged · fixed price.`) : cobroL];
+    H.done = ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("ENTREGADA", "DELIVERED"), E2("Tu caja llegó", "Your box arrived"), (!x.tot && x.k !== "cotiza" ? E2("Fue gratis: no pagaste nada.", "It was free: you paid nothing.") : cobroL || conNegocio)];
   }
   const h = H[x.status] ?? H.pending!;
   const ev = (k: string) => x.linea.find((z) => z.kind === k)?.at;
@@ -121,8 +124,8 @@ export function ViajeEstado({ x, es, pago, enLugar = false, franja = null, bajo 
       : cotK ? (x.drop ? [[E2("VA A", "GOES TO"), x.drop] as [string, string]] : []) : [[E2("PASAJEROS", "PASSENGERS"), pas] as [string, string]]),
     ...(x.k === "asiento" ? [[E2("MALETAS", "BAGS"), `${E2(`${x.bagsIncl} incluidas por persona`, `${x.bagsIncl} included per person`)}${x.bagsExtra ? E2(` + ${x.bagsExtra} extra`, ` + ${x.bagsExtra} extra`) : ""}`] as [string, string]] : []),
     ...(x.from ? [[E2("SALE DE", "LEAVES FROM"), nm(x.from)] as [string, string]] : []), ...(x.pickup ? [[E2("RECOGIDA", "PICKUP"), x.pickup] as [string, string]] : []), ...(x.to ? [[E2("VA A", "GOES TO"), nm(x.to)] as [string, string]] : [])];
-  const estDinero = st === "held" ? E2("RETENIDO", "HELD") : st === "captured" ? E2("COBRADO", "CHARGED") : st === "failed" ? E2("NO SE COBRÓ", "NOT CHARGED") : liberado ? E2("LIBERADO", "RELEASED") : st === "refunded" ? E2("DEVUELTO", "REFUNDED") : st === "partially_refunded" ? E2("LA MITAD", "HALF")
-    : ["pending", "change_proposed"].includes(x.status) ? E2("POR ACEPTAR", "TO ACCEPT") : ["cancelled", "expired", "declined"].includes(x.status) ? E2("SIN COBRO", "NOT CHARGED") : E2("EN EL NEGOCIO", "AT THE BUSINESS");
+  const estDinero = st === "partially_refunded" && x.cobroMitad ? E2("LA MITAD", "HALF") : rotuloPago(x.status, st, E2)?.toUpperCase()
+    ?? ( ["pending", "change_proposed"].includes(x.status) ? E2("POR ACEPTAR", "TO ACCEPT") : ["cancelled", "expired", "declined"].includes(x.status) ? E2("SIN COBRO", "NOT CHARGED") : E2("EN EL NEGOCIO", "AT THE BUSINESS"));
   const vivo = cancelaViaje(x);
   const regla = x.status !== "confirmed" ? `${E2("Aún no confirman: es gratis.", "Not confirmed yet: it is free.")} ${pideCx || sinCargo}`
     : x.salida.razon === "no_llego" ? `${E2("El negocio no llegó: es gratis.", "The business did not come: it is free.")} ${pideCx || sinCargo}`

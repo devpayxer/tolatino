@@ -4,6 +4,7 @@
    Terminó con «¿Entregaste el certificado?» · Cancelar el grupo con motivo = devolución a todos), Lista de espera (Ofrecer el cupo, insc_oferta_h horas),
    Activas. El detalle: para quién, nivel, grupo, matrícula y lo que se copió al enviar; los datos del niño SOLO aquí (cada vista queda en
    la auditoría); Confirmar (cobra la matrícula) · Otro grupo · No hay cupo; el plan por escrito con «Marcar pagada»; Cancelar con motivo. */
+import { rotuloPago } from "@/lib/como-se-pago";
 import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { empiezaL, fechaCorta, usdI, VOC, type Bi } from "@/lib/inscripciones-comun";
@@ -112,7 +113,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   const V = VOC[x.rubro], matL = nm(c, V.mat), fe = x.rubro === "fe";
   const stL = ({ pending: E2("ESPERA TU RESPUESTA", "AWAITING YOUR REPLY"), change_proposed: E2("PROPUSISTE OTRO GRUPO", "YOU PROPOSED ANOTHER GROUP"), confirmed: x.detalle === "cancel_req" ? E2("PIDE LA BAJA", "WANTS TO CANCEL") : x.detalle === "started" ? E2("EN CURSO", "IN PROGRESS") : E2("CONFIRMADA", "CONFIRMED"),
     declined: E2("NO HABÍA CUPO", "NO OPENING"), expired: E2("VENCIÓ", "EXPIRED"), cancelled: E2("CANCELADA", "CANCELLED"), done: E2("TERMINADA", "FINISHED") } as Record<string, string>)[x.estado] ?? x.estado.toUpperCase();
-  const pay = x.pago === "held" ? E2("retenida", "held") : x.pago === "captured" ? E2("cobrada", "charged") : x.pago === "released" ? E2("liberada", "released") : x.pago === "refunded" ? E2("devuelta", "refunded") : "—";
+  const pay = rotuloPago(x.estado, x.dicho, E2, true) ?? "—";
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${fe ? E2("TU LUGAR", "SPOT") : E2("INSCRIPCIÓN", "ENROLLMENT")} · ${stL}`, t: x.numero, s: `${x.cliente} · ${nm(c, x.svc)}`, onBack: c.closeDet },
     x.estado === "pending" && x.vence ? { type: "note", tone: "info", icon: "clock", t: (E2(`Responde antes de ${new Date(x.vence).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Si no, vence y se libera la matrícula." : "Si no, vence."}`, `Reply before ${new Date(x.vence).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })}. ${x.mat ? "Otherwise it expires and the fee is released." : "Otherwise it expires."}`)).replace(/\.\./g, ".") } : null,
