@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { OTRA_TARJETA_SQL, porDecir } from "./cobro-dicho";
+import { OTRA_TARJETA_SQL, YA_COBRADO_SQL, porDecir } from "./cobro-dicho";
 import { cuentaDeOperacion } from "./cuenta-cobro-dueno";
 import { db } from "./db";
 import { alNoRetener, CAPTURA_TERMINAL } from "./deposito-comun";
@@ -119,6 +119,8 @@ export async function cobrarEnTienda(negocio: string, numero: string, actorId: s
     if (!x || x.o.kind !== "market_order") return no("Ese pedido no existe.", "That order does not exist.");
     const M = muertas(x.P);
     if (!x.o.otra || !M.length || M.length !== x.P.length) return no("La tarjeta de este pedido sí se puede cobrar, o el pedido ya cambió. Actualiza la pantalla.", "This order’s card can be charged, or the order already changed. Refresh the screen.");
+    // Una parte ya se cobró en la app (lo primero salió y la diferencia no): en la tienda se cobraría otra vez. Queda otra tarjeta para la diferencia, o cancelar.
+    if ((await c.query(`select 1 from payments where operation_id = $1::bigint and ${YA_COBRADO_SQL} limit 1`, [x.o.id])).rowCount) return no("Una parte de este pedido ya se cobró en la app: en la tienda se cobraría dos veces. Espera la otra tarjeta o cancélalo.", "Part of this order was already charged in the app: charging at the store would charge it twice. Wait for the other card or cancel it.");
     if (x.o.mode !== "pickup") return no("Este pedido se entrega: pide otra tarjeta o cancélalo.", "This order is delivered: ask for another card or cancel it.");
     if (!["pesado", "listo"].includes(x.o.detail ?? "")) return no("Primero pesa el pedido y manda el total.", "First weigh the order and send the total.");
     for (const p of M) if ((await vieja(p, x.o)).e !== "liberada") return no("El banco todavía no contesta por el cobro de antes. Espera unos minutos y vuelve a intentarlo.", "The bank has not answered about the earlier charge yet. Wait a few minutes and try again.");

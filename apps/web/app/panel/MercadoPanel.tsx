@@ -138,7 +138,7 @@ export function mercadoDetalle(c: Ctx): Sec {
   ];
   out.push(avisoTarde(c, x.tarde));
   if (x.sinCobro) {
-    const enTienda = tieneCobros(c) && x.modo !== "delivery" && (D === "pesado" || D === "listo");
+    const enTienda = tieneCobros(c) && x.sinCobroTienda && x.modo !== "delivery" && (D === "pesado" || D === "listo");
     out.push({ type: "note", tone: "warn", icon: "card", t: `${E2(`El cobro no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta al cliente.`, `The payment is not confirmed: do not hand it over or send it yet. We already asked the client for another card.`)} ${enTienda ? E2("También puedes cobrarle en la tienda o cancelar el pedido.", "You can also charge them at the store or cancel the order.") : D === "camino" ? E2("Si no la pone, ciérralo con «No se pudo entregar».", "If they do not add one, close it with “Could not deliver”.") : x.st === "pending" ? E2("Si no la pone, toca «No puedo».", "If they do not add one, tap “I can’t”.") : E2("Si no la pone, cancela el pedido.", "If they do not add one, cancel the order.")}` });
     if (enTienda) out.push({ type: "acts", items: [{ l: E2("Cobrarle en la tienda", "Charge them at the store"), v: "secondary", icon: "dollar", off: c.pending, onClick: () => c.run(() => mercEnTienda(c.d.id, x.numero), (r: { monto?: number }) => E2(`Listo: paga ${money(r?.monto ?? 0)} en la tienda y ya lo sabe.`, `Done: they pay ${money(r?.monto ?? 0)} at the store and they know.`)) }] });
   }

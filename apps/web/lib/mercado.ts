@@ -11,7 +11,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { alertarNoSeCobra, anotarDevolucionPago, CAPTURA_TERMINAL, comisionDeRegla, devDeLaLlave, ejecutarDevolucionPago, registrarRetencion, retenerPedido, sinRespuesta, soltarSuelta, tarjetaDe, vendedorDeOperacion, pedidoDeOtroIntento, soltarVerificacion, soltarVerificacionVieja, type Retenida } from "./cobros";
-import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, retencionMuerta } from "./cobro-dicho";
+import { cobrarYDecir, cobroDe, NO_SALGA, porDecir, quedaPorDecir, retencionMuerta, YA_COBRADO_SQL } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener } from "./deposito-comun";
 import { YA_NO_SE_COBRA } from "./cobro-freno";
@@ -974,7 +974,7 @@ export type MercadoVista = {
   // los dos a la vez (lo decide quién pide la vista).
   reparto: RepartoMerc | null;
   // A-1 · Solo para el panel: cuánto vuelve si no se pudo entregar, si ya pasó su plazo en camino y por qué se canceló.
-  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
+  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
 };
 export type RepartoMerc = {
   rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string; de: string | null }[]; // de: quien lo escribió (nombre de pila), aunque ya lo lleve otro
@@ -1011,6 +1011,7 @@ export async function vistaMercado(numero: string, filtro: { userId?: string; ne
   const { esNoEntrega } = await import("./encargo-no-entregado-comun");
   return {
     noEntrega: camino ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, o.bid) : null, tarde: camino ? await (await import("./entrega-tarde")).vaTarde(o.bid, o.id) : false,
+    sinCobroTienda: panel && o.pay === "app" && o.mode === "pickup" && !(await qAcceso({ negocio: o.bid }, `select 1 from payments where operation_id = $1::bigint and ${YA_COBRADO_SQL} limit 1`, [o.id])).rowCount,
     sinCobro: panel && o.pay === "app" ? await (await import("./otra-tarjeta")).faltaTarjeta({ negocio: o.bid }, numero) > 0 : false,
     cancelado: panel && o.status === "cancelled" && o.cxr ? { m: o.cxr, t: (o.det.cxNeg as { t?: string | null } | undefined)?.t ?? null, noEntrega: esNoEntrega(o.cxr) } : null,
     rechazo: o.status === "declined" && cx ? motivoCxNegTexto(cx.m, cx.t ?? null) : null, extra: o.extra, masMin: panel && o.status === "confirmed" ? await (await import("./pedido-minutos")).masMinDe(o.bid, o.id) : null,
@@ -1285,7 +1286,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   if (paso === "listo" || paso === "camino" || paso === "entregado") {
     const v = (await db().query<{ id: string; como: "recoge" | "camino" | "envio" }>(`select id::text, case when mode = 'pickup' then 'recoge' when status_detail = 'camino' then 'camino' else 'envio' end as como from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
     const mu = v ? await retencionMuerta(v.id) : null;
-    if (v && mu?.muerta) { const m = NO_SALGA(v.como); return { ...no(m.es, m.en), sinCobro: true }; }
+    if (v && mu?.muerta) { const m = NO_SALGA(v.como === "recoge" && mu.parte ? "envio" : v.como); return { ...no(m.es, m.en), sinCobro: true }; }
   }
   let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {

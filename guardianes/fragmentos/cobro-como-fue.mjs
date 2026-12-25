@@ -32,7 +32,7 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   for (const [k, f] of [["retencionesVivas", "vigilarRetenciones"], ["cobrosPorDecir", "barrerCobrosPorDecir"]]) if (!b.includes(`["${k}", async () => (await import("./cobro-dicho")).${f}()]`)) falla(G, B, 0, "el barrido vigila las retenciones y dice lo que quedó por decir");
   if (!m.includes("if (falla && !nadie) await quedaPorDecir(opId)") || !m.includes("o.status = 'confirmed' and o.details ? 'approved_at' and not (o.details ? 'settled_at') and not ${YA_NO_SE_COBRA}")) falla(G, M, 0, "el cobro del mercado que no salió se dice y se reintenta");
   // (3)
-  const paso = m.indexOf('if (paso === "listo" || paso === "camino" || paso === "entregado") {'), sale = m.indexOf("if (v && mu?.muerta) { const m = NO_SALGA(v.como)", paso), tx = m.indexOf("const r = await tx(async (c)", paso);
+  const paso = m.indexOf('if (paso === "listo" || paso === "camino" || paso === "entregado") {'), sale = m.indexOf('if (v && mu?.muerta) { const m = NO_SALGA(v.como === "recoge" && mu.parte', paso), tx = m.indexOf("const r = await tx(async (c)", paso);
   if (paso < 0 || sale < paso || tx < sale) falla(G, M, 0, "con un «no» claro del banco el pedido no pasa a listo ni se entrega");
   const env = a.indexOf('if (a?.que === "enviado") {'), mu = a.indexOf("mu = await D.retencionMuerta(x.op); if (mu.muerta) return", env), va = a.indexOf("set stage = 'on_the_way'", env);
   if (env < 0 || mu < env || va < mu || !a.includes('if (d.e === "nunca" && (await noSalio(x.op, negocio)))')) falla(G, A, 0, "con un «no» claro del banco el apartado no se envía");
@@ -52,6 +52,8 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
   if (!o.includes("where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`") || !o.includes("status = 'held' order by payments.id for update`")) falla(G, O, 0, "otra tarjeta: el cobro es el mismo renglón y nadie más lo cambió");
   const pn = o.indexOf("const pn = await puedeCobrarNuevo({ negocio: x.o.biz }, c); if (!pn.ok)", vis); if (pn < 0 || pn > sol) falla(G, O, 0, "otra tarjeta: no se retiene para un negocio que ya no puede cobrar");
   if (!o.includes("if (!x.o.otra || !M.length || M.length !== x.P.length) return no(")) falla(G, O, 0, "cobrar en la tienda solo si ninguna retención sigue viva");
+  const te = o.indexOf("export async function cobrarEnTienda("), yc = o.indexOf("and ${YA_COBRADO_SQL} limit 1`, [x.o.id])).rowCount) return no(", te), pl = o.indexOf("set pay_mode = 'local'", te);
+  if (te < 0 || yc < te || pl < yc || !d.includes("payments.status in ('captured', 'partially_refunded', 'refunded')")) falla(G, O, 0, "si una parte ya se cobró en la app, no se cobra en la tienda");
   // (6)
   const V = `${L}avisos.ts`, av = u(sinComent(V)), SQL = "packages/db/migrations/1378_cobro_dicho.sql", PERM = "a quien no lleva Cobros no le llega el monto ni lo que dijo el banco";
   if (!av.includes('typeof x === "object" && x.sin ? x.sin : x') || !av.includes("a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros") || !av.includes("await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), {") || !av.includes("await avisar(tambien, tpl, sinCobros(v), mas)")) falla(G, V, 0, PERM);

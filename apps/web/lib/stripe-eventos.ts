@@ -214,7 +214,8 @@ export async function aplicar(ev: Ev) {
         // 25 dic · Si lo que se pidió sigue en pie, el dinero NO quedó «liberado» sin más: hay que decirlo y buscarle salida. Sigue retenido en el libro y el vigilante lo mira en su próxima
         // vuelta (cobro-dicho › vigilarRetenciones: la alerta, un aviso a cada parte y otra tarjeta). Quien soltó a propósito lo anota él.
         const vivo = await c.query(`update payments p set hold_checked_at = null, updated_at = now() from operations o where o.id = p.operation_id and p.stripe_payment_intent = $1 and p.status = 'held'
-            and p.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and o.kind <> 'rental' and not (o.kind = 'order' and coalesce(o.status_detail, '') = 'devuelto') and o.status in ('pending', 'change_proposed', 'confirmed')`, [String(o.id)]);
+            and p.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and o.kind <> 'rental' and not (o.kind = 'order' and coalesce(o.status_detail, '') = 'devuelto') and o.status in ('pending', 'change_proposed', 'confirmed')
+            and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`, [String(o.id)]);
         if (vivo.rowCount) return null;
         // Un pedido de comida ya entregado que quedó sin cobrar: queda dicho con su código (deposito-comun › pagoDicho) y se le avisa a cada quien (pedido-sin-cobro). El que volvió a la tienda no.
         const p = (await c.query<{ op: string }>(`update payments p set status = 'released', released_at = coalesce(p.released_at, now()), updated_at = now(),
