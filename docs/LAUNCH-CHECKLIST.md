@@ -2638,3 +2638,5 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · Cuando el taller calla ante un «Sí fui», su panel lee un texto escrito para el cliente («vale que sí fuiste… vuelve a ti»).
 - [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · En inglés, la cita y el panel enseñan en español lo que la app escribió por el cliente: «Sí fui a mi cita.».
 - [ ] **→ 9o** · Antes de producción · **Velocidad · `subcategorias_a_la_vista` (1207):** con 2.000 negocios con control tarda 1,0 s en el CI y de 2,0 a 3,4 s en una máquina cargada; el tope de la prueba es 1,5 s y no se sube. La 1207 decía centésimas con 1.000: mirar si cambió con la 1235, porque `permiso_vigente` busca la licencia negocio por negocio. Dueño: Niños/Deporte (S-106).
+- [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
+- [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).

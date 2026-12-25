@@ -6384,7 +6384,7 @@ const guardianes = {
     const r = sinComent(R);
     if (!/if \(!\(await mismoOrigen\(\)\)\)/.test(r) || !/const ctx = await accesoPuerta\(u\.id, String\(b\.sesion \?\? ""\)\);\s*if \(!ctx\) return NO\(/.test(r)) falla(G, R, 0, "el escaneo pregunta mismo origen y accesoPuerta antes de todo");
     const v = sinComent(V);
-    if (!/const ctx = await accesoPuerta\(u\.id, sesion\);\s*if \(!ctx\)/.test(v) || !/sigue = async \(\) => !!\(await accesoPuerta\(u\.id, sesion\)\)/.test(v) || !/accesoPanel\(negocio, "evt"\)/.test(v) || !/e\.business_id = \$2/.test(v)) falla(G, V, 0, "el SSE revisa el acceso al abrir y en cada cambio (puerta) o «evt» y la fecha de SU negocio (panel)");
+    if (!/const ap = await aparatoDeAhora\(\), ctx = await accesoPuerta\(u\.id, sesion, ap\);\s*if \(!ctx\)/.test(v) || !/sigue = async \(\) => !!\(await accesoPuerta\(u\.id, sesion, ap\)\)/.test(v) || !/accesoPanel\(negocio, "evt"\)/.test(v) || !/e\.business_id = \$2/.test(v)) falla(G, V, 0, "el SSE revisa el acceso al abrir y en cada cambio (puerta) o «evt» y la fecha de SU negocio (panel)");
     if (!/const ctx = await accesoPuerta\(u\.id, sesion\);\s*if \(!ctx\) return <PuertaCerrada/.test(sinComent(P))) falla(G, P, 0, "la pantalla de la puerta pregunta accesoPuerta en cada carga");
     const l = sinComent(L);
     if (!/where s\.id = \$1::bigint and s\.user_id = \$2 and puerta_acceso\(s\.id, \$2\)/.test(cuerpoFn(l, "accesoPuerta"))) falla(G, L, 0, "accesoPuerta decide con puerta_acceso() de la base");
@@ -10381,8 +10381,11 @@ const guardianes = {
       P = "apps/web/lib/perfil.ts", A = "apps/web/app/(app)/cuenta/acciones-perfil.ts";
     for (const f of [M, L, X, P, A]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const m = readFileSync(M, "utf8").replace(/--[^\n]*/g, "");
-    if (!/add constraint webauthn_challenges_purpose_check\s+check \(purpose in \('registro', 'entrar', 'confirmar', 'data_export', 'account_delete'\)\)/.test(m)) falla(G, M, 0, "webauthn_challenges: un propósito por cosa que se confirma (data_export, account_delete)");
-    if (!/check \(purpose not in \('data_export', 'account_delete'\) or user_id is not null\)/.test(m)) falla(G, M, 0, "un reto de confirmar nace atado a una cuenta");
+    // S-67 · Los propósitos los fija la última migración que los toca (hoy 1369, con door_device), no la primera.
+    const MP = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().filter((x) => /add constraint webauthn_challenges_purpose_check/.test(readFileSync(`packages/db/migrations/${x}`, "utf8"))).at(-1);
+    const mp = MP ? readFileSync(`packages/db/migrations/${MP}`, "utf8").replace(/--[^\n]*/g, "") : "";
+    if (!/add constraint webauthn_challenges_purpose_check\s+check \(purpose in \('registro', 'entrar', 'confirmar', 'data_export', 'account_delete', 'door_device'\)\)/.test(mp)) falla(G, `packages/db/migrations/${MP}`, 0, "webauthn_challenges: un propósito por cosa que se confirma (data_export, account_delete)");
+    if (!/check \(purpose not in \('data_export', 'account_delete', 'door_device'\) or user_id is not null\)/.test(mp)) falla(G, `packages/db/migrations/${MP}`, 0, "un reto de confirmar nace atado a una cuenta");
     if (!/'confirmo', 'confirmar_fallo'\)\)/.test(m)) falla(G, M, 0, "passkey_log anota «confirmo» y «confirmar_fallo»");
     const t = sinComent(L);
     if (!/const FIRMADAS = new WeakMap<PruebaLlave, Firmada>\(\);/.test(t) || /export\s+(const|let|var)\s+FIRMADAS|export\s*\{[^}]*\bFIRMADAS\b/.test(t)) falla(G, L, 0, "la prueba de la llave es opaca: un WeakMap privado de lib/llaves/llaves.ts (nadie la fabrica)");
@@ -10406,7 +10409,9 @@ const guardianes = {
       falla(G, L, 0, "usarConfirmacionEn: llave bloqueada y viva → este dispositivo, el de origen y la sesión de origen sin bloqueo → cuenta activa → teléfono verificado → contador → «confirmo», en ese orden");
     if (!/x\.sign_count !== f\.k\.sign_count/.test(uc)) falla(G, L, 0, "usarConfirmacionEn: el contador no se movió mientras tanto");
     if (!/if \(!\(await llavesAqui\(\)\)\) return false;/.test(cuerpoFn(t, "hayLlaveParaConfirmar"))) falla(G, L, 0, "hayLlaveParaConfirmar: solo donde se ofrecen llaves");
-    // Quién gasta la prueba y con qué propósito: el archivo con data_export (exportar.ts), el borrado con account_delete (perfil.ts); nadie más.
+    // Quién gasta la prueba y con qué propósito: el archivo con data_export (exportar.ts), el borrado con account_delete (perfil.ts) y, S-67, el teléfono de la puerta con
+    // door_device (puerta-aparatos.ts, desde las acciones de la puerta); nadie más. Lo demás de door_device lo mira el guardián puertaTelefonoRevocado.
+    const AP = "apps/web/lib/puerta-aparatos.ts", PA = "apps/web/app/(puerta)/puerta/acciones.ts";
     const pa = cuerpoFn(sinComent(X), "pedirArchivo"), bc = cuerpoFn(sinComent(P), "borrarCuenta");
     const iX = pa.search(/usarConfirmacionEn\(c, u, codigo, "data_export"\)/), iXi = pa.search(/insert into data_exports/);
     if (iX < 0 || iXi < 0 || iX > iXi || !/consumirCodigo\(c, u\.phone, "data_export", codigo\)/.test(pa) || !/return tx\(/.test(pa)) falla(G, X, 0, "pedirArchivo: el código (data_export) o la llave (data_export), dentro de la transacción y antes del pedido");
@@ -10416,8 +10421,8 @@ const guardianes = {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === L) continue;
       const s = sinComent(f);
       for (const x of s.matchAll(/usarConfirmacionEn\(c, u, codigo, "([a-z_]+)"\)/g)) if (!(f === X && x[1] === "data_export") && !(f === P && x[1] === "account_delete")) falla(G, f, 0, `usarConfirmacionEn con «${x[1]}» aquí: solo el archivo (data_export) y el borrado (account_delete)`);
-      if (/usarConfirmacionEn\(/.test(s) && f !== X && f !== P) falla(G, f, 0, "solo pedirArchivo y borrarCuenta gastan la prueba de la llave");
-      for (const x of s.matchAll(/\b(retoConfirmar|confirmarConLlave)\(u, ([^,)]+)/g)) if (!/^"(data_export|account_delete)"$/.test(x[2].trim()) || f !== A) falla(G, f, 0, `${x[1]}: el propósito lo fija una acción de Mi cuenta con un literal (${x[2].trim()}), nunca el cliente`);
+      if (/usarConfirmacionEn\(/.test(s) && f !== X && f !== P && !(f === AP && (s.match(/usarConfirmacionEn\(/g) ?? []).length === 1 && /usarConfirmacionEn\(c, u, prueba, "door_device", desde\)/.test(s))) falla(G, f, 0, "solo pedirArchivo, borrarCuenta y permitirConLlave (door_device) gastan la prueba de la llave");
+      for (const x of s.matchAll(/\b(retoConfirmar|confirmarConLlave)\(u, ([^,)]+)/g)) if (!(f === A && /^"(data_export|account_delete)"$/.test(x[2].trim())) && !(f === PA && x[2].trim() === '"door_device"')) falla(G, f, 0, `${x[1]}: el propósito lo fija una acción de Mi cuenta (o el de la puerta, la suya) con un literal (${x[2].trim()}), nunca el cliente`);
     }
     const a = sinComent(A);
     for (const [fn, re] of [["archivoRetoLlave", /retoConfirmar\(u, "data_export"\)/], ["archivoPedirLlave", /confirmarConLlave\(u, "data_export", respuesta\)[\s\S]*pedirArchivo\(u, prueba, n\)/],
@@ -21148,6 +21153,8 @@ const guardianes = {
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncEstado", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /estadoIncidencia\(/],
       [A + "acciones-puerta-adm.ts", "puertaIncNota", N, String.raw`db\(\), s\.id, await negocioDeIncidencia\(String\(id\)\)`, /notaIncidencia\(/],
+      // S-67 · Permitir un teléfono de la puerta: ni en un negocio suyo ni el suyo propio.
+      [L + "puerta-aparatos.ts", "decidirTelefonoAdmin", N, String.raw`c, s\.id, x\.negocio`, /reabrirTelefono\(/], [L + "puerta-aparatos.ts", "decidirTelefonoAdmin", P, String.raw`c, s\.id, x\.uid`, /reabrirTelefono\(/],
       [L + "drive-staff.ts", "puedeCulpa", N, String.raw`db\(\), s\.id, d\.biz`, /\n  return \{ ok: true \};\n\}/],
       [LDA, "puedeNegocio", N, String.raw`db\(\), s\.id, b\.id`, /return \{ ok: true, ciudad/], [LDA, "pedidoDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/], [LDA, "entregaDeSuNegocio", N, String.raw`db\(\), s\.id, negocio`, /\n  return null;\n\}/],
       // 9dd-9 · La nota de una diferencia de la conciliación de DoorDash (explicar, cerrar, reabrir): el dinero de un negocio suyo lo decide otra persona.
@@ -21373,7 +21380,7 @@ const guardianes = {
       [A + "acciones-urgencias-adm.ts"]: { urgenciaQuitarPausa: ["quitarPausa"] },
       [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
-      [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [] },
+      [A + "acciones-puerta-adm.ts"]: { puertaIncEstado: [], puertaIncNota: [], puertaTelefono: ["decidirTelefonoAdmin"] },
       [ADR]: { drivePausar: ["pausarDriveNegocio", "reanudarDriveNegocio"], driveCancelar: ["pedidoDeSuNegocio"], driveVolverAPedir: ["pedidoDeSuNegocio"], driveRecobros: ["pedidoDeSuNegocio"], driveLiberar: ["entregaDeSuNegocio"], driveConciliacionNota: ["notaDriveDif"],
         // 24 dic · las cuatro pasan por puedeCulpa (guardián culpaDecidida: en cada una, antes del dinero)
         driveCulpaPrevia: ["previaCulpaStaff"], driveResolver: ["cerrarDriveStaff"], driveDevolver: ["devolverCulpaDoorDashStaff"], driveCredito: ["creditoDoorDashStaff"] },

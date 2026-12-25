@@ -16,7 +16,7 @@ const ERR: Record<string, [string, string]> = {
   demasiados: [TOPE_DENTRO.es, TOPE_DENTRO.en], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
-const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
+const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en); const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
 
 /* ── Perfil ── */
 export async function perfilDe(userId: string) {
@@ -168,7 +168,25 @@ export async function sesionesDe(userId: string, actual: string | null) {
   return (await db().query<{ id: string; ua: string | null; ip: string | null; visto: string; esta: boolean; app: string; plat: string; ver: string | null; build: number | null; so: string | null }>(
     `select s.id::text, s.user_agent as ua, host(s.ip) as ip, to_char(coalesce(s.last_seen_at, s.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as visto, s.token_hash = $2 as esta,
             s.app, s.platform as plat, s.app_version as ver, s.app_build as build, s.os_version as so
-       from sessions s where s.user_id = $1 and s.signed_out_at is null and s.expires_at > now() order by (s.token_hash = $2) desc, coalesce(s.last_seen_at, s.created_at) desc limit 20`, [userId, actual ?? ""])).rows;
+       from sessions s where s.user_id = $1 and s.signed_out_at is null and s.expires_at > now() order by (s.token_hash = $2) desc, coalesce(s.last_seen_at, s.created_at) desc limit 200`, [userId, actual ?? ""])).rows;
+}
+/* S-94 · Los aparatos de los que la persona ya salió y que siguen siendo conocidos (la misma cuenta que lib/codigos.ts › esConocido): uno por aparato, sin los que tienen una sesión abierta. */
+export async function aparatosSalidos(userId: string) {
+  return (await db().query<{ id: string; ua: string | null; visto: string; app: string; plat: string; ver: string | null; build: number | null }>(
+    `select * from (select distinct on (s.device) s.id::text, s.user_agent as ua, to_char(s.signed_out_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as visto, s.app, s.platform as plat, s.app_version as ver, s.app_build as build
+       from sessions s where s.user_id = $1 and s.device is not null and s.salio_solo and s.signed_out_at is not null and not s.blocked and s.expires_at > now()
+        and not exists (select 1 from sessions r where r.user_id = s.user_id and r.device = s.device and (r.signed_out_at is null and r.expires_at > now() or r.signed_out_at >= s.created_at and not r.salio_solo))
+        and not exists (select 1 from blocked_devices b where b.device = s.device and b.lifted_at is null)
+      order by s.device, s.signed_out_at desc) x order by visto desc limit 200`, [userId])).rows;
+}
+/* «Olvidar»: ese aparato deja de ser conocido en esta cuenta; para entrar ahí hará falta el código como en uno nuevo. Nunca el aparato desde donde se pide. */
+export async function olvidarAparato(userId: string, id: string, actual: string | null): Promise<ResP> {
+  if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Ese dispositivo no existe.", "That device does not exist.");
+  const r = await db().query(
+    `with a as (select (select device from sessions where id = $1::uuid and user_id = $2) as otro, (select device from sessions where token_hash = $3 and user_id = $2) as este)
+     update sessions s set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false from a
+      where s.user_id = $2 and s.device = a.otro and s.device is distinct from a.este and (signed_out_at is null or salio_solo)`, [id, userId, actual ?? ""]);
+  return r.rowCount ? { ok: true } : no("Ese dispositivo ya estaba olvidado.", "That device was already forgotten.");
 }
 export async function cerrarSesionOtra(userId: string, id: string, actual: string | null): Promise<ResP> {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Esa sesión no existe.", "That session does not exist.");

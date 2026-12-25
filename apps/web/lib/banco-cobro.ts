@@ -34,6 +34,7 @@ export async function pedirCodigoBanco(tel: string): Promise<{ ok: true; codigoP
   try { return { ok: true, codigoPrueba: (await pedirCodigo(tel, "bank_change")).codigoPrueba }; }
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
+    if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return { ok: false, mensaje: e.detalle };
     return { ok: false, mensaje: k === "espera" ? { es: "Espera un momento para pedir otro código.", en: "Wait a moment to ask for another code." }
       : k === "demasiados" ? TOPE_DENTRO
       : { es: "No pudimos mandar el código ahora. Prueba más tarde.", en: "We could not send the code right now. Try later." } };

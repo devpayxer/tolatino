@@ -31,7 +31,7 @@ const casos = [
   // S-121 · El aviso se va con la marca.
   [FL, 'await qAcceso({ sistema: "barrido-citas" }, `select salud_avisos_nollego_fuera()`);', '', 'su aviso se queda'],
   ['packages/db/migrations/1358_aviso_no_llego_se_va.sql', '  delete from push_outbox where notification_id = any (v);\n', '', 'sale entero, con su push'],
-  [FL, '{ dinero: dineroEspera(hasta, queda) });', '{ dinero: dineroEspera(hasta, queda) }, { unaVez: `cita_noshow:${o.id}` });', 'un registro que no se borra'],
+  [FL, '"cita_nadie" : "cita_noshow", v); }; // un aviso por cada vez', '"cita_nadie" : "cita_noshow", v, { unaVez: `cita_noshow:${o.id}` }); }; // un aviso por cada vez', 'un registro que no se borra'],
   ['apps/web/lib/sms/index.ts', '/^(biz_)?sal_(cita_noshow|sifui)/.test(x.tpl ?? "") ? "sal_cita_pasada" : x.tpl ?? null', 'x.tpl ?? null', 'un registro que no se borra'],
 ];
 let bien = 0;

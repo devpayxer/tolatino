@@ -92,7 +92,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 1 · puertaAbre ──
     {
-      const P = cargar('apps/web/lib/puerta.ts', { './db': base, './config': { cfgSql: cfg }, './boletos-qr': {}, './evt-comun': {}, './puerta-comun': { hora12: (x) => x }, './avisos': AVISOS, './noche-reservas': {} });
+      const P = cargar('apps/web/lib/puerta.ts', { './db': base, './config': { cfgSql: cfg }, './boletos-qr': {}, './evt-comun': {}, './puerta-comun': { hora12: (x) => x }, './puerta-aparatos': {}, './avisos': AVISOS, './noche-reservas': {} });
       const F = await fecha('1 hour', '30 minutes');
       const u1 = await usuario('Portero1'), u2 = await usuario('Portero2');
       // Sin el disparador de la invitación (la prueba no pasa por invitar y aceptar: el portero ya está activo).

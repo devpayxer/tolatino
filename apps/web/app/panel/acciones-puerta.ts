@@ -6,6 +6,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { candadoEquipo } from "@/lib/equipo-permisos";
 import { abrirPuerta } from "@/lib/puerta";
 import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, devolverPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasCambio } from "@/lib/puerta-equipo";
+import { avisarPermitido, decidirPeticion, desdeFuera, reabrirTelefono } from "@/lib/puerta-aparatos";
 import { ponerReglasAforo, reglasAforo, revocarSesion } from "@/lib/puerta-flujo";
 import type { Res } from "./acciones";
 
@@ -37,6 +38,8 @@ export async function evtPorteroInvitar(negocio: string, nombre: string, tel: st
   const r = await tx(async (c) => {
     const falta = await yaNoPuede(c, a);
     if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await invitarPortero(a.negocio.id, a.yo.id, String(nombre ?? ""), t, evento == null ? null : String(evento), c);
     if (r.ok) await auditar(c, a, "puerta.invitar", { nombre: String(nombre ?? "").trim().slice(0, 40), telefono: `··${t.slice(-4)}`, alcance: evento ? `evento ${evento}` : "todos" });
     return r;
@@ -52,6 +55,8 @@ export async function evtPorteroReenviar(negocio: string, id: string): Promise<R
   const r = await tx(async (c) => {
     const falta = await yaNoPuede(c, a);
     if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await reenviarCodigo(a.negocio.id, a.yo.id, String(id ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.reenviar", { portero: String(id), telefono: `··${r.tel4}`, codigoNuevo: r.nuevo });
     return r;
@@ -80,6 +85,8 @@ export async function evtPorteroDevolver(negocio: string, id: string): Promise<R
   const r = await tx(async (c) => {
     const falta = await yaNoPuede(c, a);
     if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await devolverPortero(a.negocio.id, String(id ?? ""), c);
     if (r.ok) await auditar(c, a, "puerta.devolver", { portero: String(id) });
     return r;
@@ -94,6 +101,8 @@ export async function evtPorteroAsignar(negocio: string, id: string, evento: str
   const r = await tx(async (c) => {
     const falta = await yaNoPuede(c, a);
     if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
     const r = await asignarPortero(a.negocio.id, String(id ?? ""), evento == null ? null : String(evento), c);
     if (r.ok) await auditar(c, a, "puerta.asignar", { portero: String(id), alcance: evento ? `evento ${evento}` : "todos" });
     return r;
@@ -147,7 +156,7 @@ export async function evtPuertaAbrir(negocio: string, fecha: string, nombre: str
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(fecha ?? "")) || !(await db().query(`select 1 from event_dates d join events e on e.id = d.event_id where d.id = $1::bigint and e.business_id = $2`, [fecha, a.negocio.id])).rowCount) return no("Esa fecha no es de tu negocio.", "That date is not yours.");
-  const r = await abrirPuerta(a.yo.id, String(fecha), String(nombre ?? "") || "Panel", null, await dispositivo(false));
+  const r = await abrirPuerta(a.yo.id, String(fecha), String(nombre ?? "") || "Panel", null, await dispositivo(true));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, sesion: r.sesion };
 }
@@ -172,11 +181,50 @@ export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?:
   const r = await tx(async (c) => {
     const falta = await yaNoPuede(c, a);
     if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c); // S-67 · Quien tiene el teléfono perdido no deja fuera a los demás
+    if (fuera) return fuera;
     const r = await revocarSesion(negocio, a.yo.id, String(sesion ?? ""), por, c);
     if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion), motivo: por });
     return r;
   });
   if (!r.ok) return { ok: false, mensaje: r.msg };
+  // S-67 · A la persona se le dice, con el camino para cerrar su sesión en ese teléfono (la cuenta es suya: el negocio no se la cierra).
+  const x = (await db().query<{ uid: string }>(`select user_id::text as uid from door_sessions where id = $1::bigint and business_id = $2`, [String(sesion), a.negocio.id])).rows[0];
+  if (x) await (await import("@/lib/avisos")).avisar(x.uid, "puerta_tel_revocado", { negocio: a.negocio.name }, { href: "/cuenta/ajustes/privacidad", ref: ["door_session", String(sesion)] });
+  return { ok: true };
+}
+/* S-67 · Un aparato que espera: «Permitir» o «No es suyo». */
+export async function evtTelefonoDecidir(negocio: string, id: string, si: boolean): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
+    const r = await decidirPeticion(c, a.negocio.id, String(id ?? ""), si === true, { por: a.yo.id, como: "business" });
+    if (r.ok) await auditar(c, a, si === true ? "puerta.telefono_permitir" : "puerta.telefono_negar", { peticion: String(id) });
+    return r;
+  });
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (si === true) await avisarPermitido(r, String(id));
+  return { ok: true };
+}
+/* S-67 · «Permitir otra vez» un teléfono revocado (apareció, o fue un error). */
+export async function evtTelefonoReabrir(negocio: string, id: string): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await tx(async (c) => {
+    const falta = await yaNoPuede(c, a);
+    if (falta) return falta;
+    const fuera = await desdeFuera(a.negocio.id, a.yo.id, c);
+    if (fuera) return fuera;
+    const r = await reabrirTelefono(c, a.negocio.id, String(id ?? ""), { por: a.yo.id, como: "business" });
+    if (r.ok) await auditar(c, a, "puerta.telefono_reabrir", { telefono: String(id) });
+    return r;
+  });
+  if (!r.ok) return { ok: false, mensaje: r.msg };
+  await avisarPermitido(r, String(id));
   return { ok: true };
 }
 export async function evtIncidenciaCerrar(negocio: string, id: string, nota: string): Promise<Res> {

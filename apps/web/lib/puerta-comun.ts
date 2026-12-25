@@ -152,3 +152,7 @@ export function lineaUltimo(x: { res: Resultado; k: number; dir: string; puerta:
   const r = x.repetido ? E2("REPETIDO", "REPEATED") : es ? RESULTADO[x.res].t.es : RESULTADO[x.res].t.en;
   return `${r}${x.k > 1 ? ` · ${x.k}` : ""}${x.dir === "out" ? E2(" · salida", " · exit") : ""} · ${x.puerta}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.desviado ? E2(" · reloj desviado", " · clock off") : ""}`;
 }
+
+/* S-67 · Qué aparato es (aparato_clase de la base, por cómo se presentó al entrar en la cuenta). */
+export const APARATO: Record<string, Bi> = { iphone: { es: "un iPhone", en: "an iPhone" }, ipad: { es: "un iPad", en: "an iPad" }, android: { es: "un Android", en: "an Android" }, mac: { es: "una Mac", en: "a Mac" },
+  windows: { es: "una computadora con Windows", en: "a Windows computer" }, linux: { es: "una computadora", en: "a computer" }, cros: { es: "una Chromebook", en: "a Chromebook" }, otro: { es: "otro aparato", en: "another device" } };

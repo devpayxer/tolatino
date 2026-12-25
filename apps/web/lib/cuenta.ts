@@ -7,7 +7,7 @@ import { db, tx } from "./db";
 import { motivoBi, sinPunto } from "./motivos-plantilla";
 import { entornoActual, MODO_SMS, secretoAuth } from "./entorno";
 import { anularCodigos, CODIGO_MIN, codigoVivo, emitirCodigo, gastarCodigo, huellaCodigo, MAX_FALLOS_DIA, REENVIO_SEG, topeDePedir, type FinCodigo, type ResCodigo } from "./codigos";
-import { TOPE_ENTRAR, TOPE_HOY } from "./codigos-textos";
+import { TOPE_ENTRAR, TOPE_HOY, TOPE_VIVO } from "./codigos-textos";
 import { cookieSegura } from "@/lib/cookie-segura";
 import { fechaEn } from "@/lib/zona";
 
@@ -69,7 +69,7 @@ export async function pedirCodigo(entrada: string, proposito: FinCodigo = "login
   if (!tel) throw new ErrorCuenta("telefono_invalido");
   const ip = await ipCliente(), aparato = await dispositivo(true); // el código queda atado a este aparato (S-94)
   // Los topes de pedir, antes de nada (y otra vez al guardarlo, con el candado: lib/codigos.ts).
-  const alto = (t: Awaited<ReturnType<typeof topeDePedir>>) => { if (t) throw new ErrorCuenta(t.codigo, t.seg, t.hoy ? TOPE_HOY : t.codigo === "demasiados" ? TOPE_ENTRAR : undefined); };
+  const alto = (t: Awaited<ReturnType<typeof topeDePedir>>) => { if (t) throw new ErrorCuenta(t.codigo, t.seg, t.hoy ? TOPE_HOY : t.vivo ? TOPE_VIVO : t.codigo === "demasiados" ? TOPE_ENTRAR : undefined); };
   alto(await topeDePedir(db(), tel, proposito, { aparato, ip }));
 
   // 8i · Una cuenta de revisión de Apple o Google (activa, con su interruptor y su secreto): su código FIJO, sin SMS y sin mostrarlo nunca en
@@ -281,6 +281,13 @@ export async function yo(): Promise<Yo | null> {
     [huellaToken(t), ap.version, ap.build, ap.app, ap.platform],
   );
   return r.rows[0] ?? null;
+}
+
+/* S-129 · Sin sesión: ¿es porque la cuenta de esta cookie no puede entrar ahora (no porque salió o venció)? La puerta lo usa para borrar del teléfono la lista guardada. */
+export async function cuentaDetenida(): Promise<boolean> {
+  const t = (await cookies()).get(COOKIE)?.value;
+  if (!t || t.length > 100) return false;
+  return !!(await db().query(`select 1 from sessions s where s.token_hash = $1 and not cuenta_entra(s.user_id)`, [huellaToken(t)])).rowCount;
 }
 
 export async function guardarPerfil(p: { first: string; last: string; nick?: string }): Promise<void> {
