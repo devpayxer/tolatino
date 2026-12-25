@@ -622,15 +622,18 @@ async function visitasDe(c: Q, num: string, tz: string, desde: string, fin: stri
    equipo de dinero, anotada en la transacción que mueve el cobro; el aviso sale después del commit (avisarPerdonadas). El mes ya cobrado, o con su cobro ya
    mandado, no cuenta; uno anotado que nunca salió sí (se suelta: el plan ya no lo espera). */
 type Perdonada = { detalle: Bi; ciudad: string };
-async function perdonadas(c: PoolClient, subId: string, hasta: string, desde?: string): Promise<Perdonada[]> {
-  const s = (await c.query<{ cobro: string | null; day: number; num: string; biz: string; negocio: string; city: string; cents: number; tz: string; hoy: string }>(
-    `select s.next_charge_on::text as cobro, s.charge_day as day, o.number as num, s.business_id as biz, b.name as negocio, s.city_id as city, s.price_cents as cents, ci.timezone as tz, (now() at time zone ci.timezone)::date::text as hoy
+async function perdonadas(c: PoolClient, subId: string, hasta: string, desde?: string, alCancelar = false): Promise<Perdonada[]> {
+  const s = (await c.query<{ cobro: string | null; day: number; num: string; biz: string; negocio: string; city: string; cents: number; tz: string; hoy: string; cobrado: boolean }>(
+    `select s.next_charge_on::text as cobro, s.charge_day as day, o.number as num, s.business_id as biz, b.name as negocio, s.city_id as city, s.price_cents as cents, ci.timezone as tz, (now() at time zone ci.timezone)::date::text as hoy, s.charges_ok > 0 as cobrado
        from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join cities ci on ci.id = s.city_id where s.id = $1::bigint`, [subId])).rows[0];
   const L: Perdonada[] = [];
   if (!s || await conMeses(c, subId)) return L; // con registro por mes, el de una visita dada sigue abierto y se cobra: no se perdona ninguno
-  const AL = await import("./dinero-alertas");
-  for (let p = desde ?? s.cobro; p && p < hasta && p <= s.hoy; p = mesSiguiente(p, s.day)) {
-    if (!(await visitasDe(c, s.num, s.tz, p, mesSiguiente(p, s.day))).dada) continue;
+  const AL = await import("./dinero-alertas"), meses: [string, string][] = [];
+  for (let p = desde ?? s.cobro; p && p < hasta && p <= s.hoy; p = mesSiguiente(p, s.day)) meses.push([p, p]);
+  // Al cancelar: ningún cobro todavía y su primera visita ya se dio (el negocio la propuso antes y la persona aceptó). Cuenta para el mes de ese primer cobro.
+  if (alCancelar && s.cobro && s.cobro > s.hoy && !s.cobrado) meses.push([s.cobro, "2000-01-01"]);
+  for (const [p, a] of meses) {
+    if (!(await visitasDe(c, s.num, s.tz, a, mesSiguiente(p, s.day))).dada) continue;
     if ((await c.query(`select 1 from offsession_charges where kind = 'plan' and ref_id = $1 and purpose = $2 and (status = 'done' or (status = 'pending' and sent_at is not null)) limit 1`, [subId, `periodo-${p}`])).rowCount) continue;
     const detalle: Bi = { es: `El plan ${s.num} de ${s.negocio} dio su visita del mes que se cobraba el ${p} y ese mes (${money(s.cents)}) no se cobró: el plan estuvo parado, se saltó o se canceló antes de cobrarlo, y eso no se cobra solo. Decide si se arregla con el negocio.`,
       en: `Plan ${s.num} from ${s.negocio} gave its visit for the month due on ${p} and that month (${money(s.cents)}) was not charged: the plan was stopped, skipped or canceled before it was charged, and that is not charged automatically. Decide whether to settle it with the business.` };
@@ -1624,7 +1627,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
         if (!fijo.dinero) dicho = fijo.sigue && { es: `Plan cancelado. ${fijo.sigue.es}`, en: `Plan cancelled. ${fijo.sigue.en}` };
         if (fijo.equipo) { const detalle: Bi = { es: `El cliente canceló el plan ${numero} y ${money(fijo.equipo)} de lo que había pagado no se devolvió solo: una visita pasó sin que nadie la marcara, o el cobro tiene una disputa u otra devolución en camino. Decide si se devuelve.`, en: `The customer cancelled plan ${numero} and ${money(fijo.equipo)} of what they had paid was not refunded automatically: a visit passed and nobody marked it, or the charge has a dispute or another refund on its way. Decide whether to refund it.` };
           if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "refund_stuck", `plan-visita:${s.id}`, { monto: fijo.equipo, negocio: s.biz, ciudad: s.city, detalle })) trabadas.push(detalle); }
-        perd = await perdonadas(c, s.id, addD(hoy, 1));
+        perd = await perdonadas(c, s.id, addD(hoy, 1), undefined, true);
         await c.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null, retry_on = null, updated_at = now() where id = $1::bigint`, [s.id]);
         await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = $1`, [numero]);
         await c.query(`update operations set details = details || '{"repuestaVuelve": false}'::jsonb where kind = 'appointment' and details->>'plan' = $1 and details->>'repuestaVuelve' = 'true'`, [numero]);

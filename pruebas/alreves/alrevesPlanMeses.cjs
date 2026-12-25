@@ -8,6 +8,9 @@ const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const QC = 'apps/web/lib/plan-cola.ts', QA = 'apps/web/app/admin/acciones-colas.ts', QS = 'apps/web/lib/plan-convertir.ts', QV = 'apps/web/app/admin/PlanesConvertir.tsx', QT = 'apps/web/lib/colas.ts', S6 = 'packages/db/migrations/1276_plan_meses_cola.sql';
 const casos = [
+  [B, 'p.cobraDesde ? diasEntre(x.hoy, p.cobraDesde) : 0', '0', 'se adelanta a su primer cobro'],
+  [P, 'if (alCancelar && s.cobro && s.cobro > s.hoy && !s.cobrado)', 'if (false)', 'sin ningún cobro, y nadie se entera'],
+  [P, 'perdonadas(c, s.id, addD(hoy, 1), undefined, true)', 'perdonadas(c, s.id, addD(hoy, 1))', 'sin ningún cobro, y nadie se entera'],
   [COL, ', mas: mes?.que === "cobrado" ? mes.pago : null', '', 'la ayuda devuelve sin tomar el cobro del mes'],
   [COL, "where ${DE_ESTE_CASO('$2::bigint')} and", 'where p.operation_id = $2::bigint and', 'no ve lo que ya devolvió'],
   ['apps/web/lib/devolver-equipo.ts', 'where ${DE_ESTE_CASO("o.id")} and', 'where p.operation_id = o.id and', 'no ve lo que ya devolvió'],

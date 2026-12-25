@@ -97,6 +97,7 @@ Lista cerrada de Servicios del Hogar: los 58 hallazgos de la revisión (HGR-1 a 
 - HGR-59: un plan de meses fijos no se podía contratar casi medio año, porque la primera visita solo se buscaba 60 días adelante. Ahora se busca un año. Prueba en plan-fijos-cancelar, con la fecha puesta en enero, abril, junio y noviembre.
 - Al cambiar de día una visita de meses fijos se ofrecen hasta 60 días, pero los días cerrados y las citas de la persona solo se miraban 14 días. Ahora se miran hasta el último día que se ofrece. Prueba en plan-fijos-cancelar.
 - HGR-60: con dos casas, la cita de una cotización salía para la principal y no para la cotizada. Ahora va a la cotizada; si ya no está guardada, no se reserva y se dice. Prueba en cotizado-vale; guardián cotizadoVale con su «al revés».
+- De la revisión: la hoja del servicio también usa la casa cotizada y no cierra el paso por la principal; y la primera visita de meses fijos no se adelanta a su primer cobro. Pruebas en hogar-cierre-ui (desde la solicitud) y plan-fijos-cancelar; guardián planUnMesUnPago con su «al revés».
 
 ## Queda sin hacer
 

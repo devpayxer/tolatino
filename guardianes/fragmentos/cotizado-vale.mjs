@@ -56,4 +56,5 @@ export function cotizadoVale({ falla, sinComent, archivos }) {
     && env.includes("and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc") && env.includes("[userId, negocio, casaPre])") && env.includes('if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }'),
     V, "con una cotización, la visita va a la casa que se cotizó y es de esa persona; si ya no está guardada, no se manda a otra");
   si(s.includes("r.home_id::text as casa") && pg.includes("op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }))") && vi.includes("fijo = vehFijo || !!casaPre"), `${N}visita/page.tsx`, "la pantalla enseña la casa que se cotizó y no deja cambiarla");
+  si(of.includes("const casaCot = !auto && v.pre?.svc === s0.id, casaU = casaCot ? v.casas.find((x) => x.id === v.pre?.de?.casa) ?? null : v.casa;") && of.includes("bad = !casaCot && (") && of.includes("!conPre && !(auto && vehM ===") && s.includes("${COT} as cot, r.home_id::text as casa from"), `${N}Oficios.tsx`, "la hoja del servicio con una cotización no enseña ni juzga la casa principal");
 }

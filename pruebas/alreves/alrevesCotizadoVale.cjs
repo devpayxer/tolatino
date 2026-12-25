@@ -46,6 +46,7 @@ const casos = [
   [V, 'select home_id::text as h from service_requests where user_id = $1 and number = $2', 'select home_id::text as h from service_requests where $1::text is not null and number = $2', 'va a la casa que se cotizó'],
   [V, 'if (!casa && casaPre) {', 'if (false) {', 'va a la casa que se cotizó'],
   [`${N}visita/page.tsx`, 'if (pre?.casa && op.rubro === "hogar") op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }));', '', 'enseña la casa que se cotizó'],
+  [`${N}Oficios.tsx`, 'bad = !casaCot && (', 'bad = (', 'no enseña ni juzga la casa principal'],
   [`${N}visita/Visita.tsx`, 'fijo = vehFijo || !!casaPre', 'fijo = vehFijo', 'enseña la casa que se cotizó'],
   [P, 'reservar(z?.svc ?? x.item ?? "", x.negocio.id)', 'reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
   ['apps/web/lib/mi-casa.ts', 'import "server-only";\n', 'import "server-only";\nimport { valeCita } from "./oficios-texto";\nexport const otra = () => valeCita({ k: "fijo" }, 1, 0, null);\n', 'y nadie más'],

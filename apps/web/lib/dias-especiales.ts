@@ -9,8 +9,8 @@ type Q = { query: <T extends object = Record<string, unknown>>(q: string, v?: un
 export type Rango = [string, string];
 export type DiasEsp = { esp: { desde: string; hasta: string; closed: boolean; ranges: Rango[] }[]; temporadas: { desde: string; hasta: string }[]; cerradoHasta: string | null };
 
-/* Un año y los 60 días en que se mueve una visita de plan (HGR-59). */
-const MAX_DIAS = 460;
+/* Un año, los 60 días en que se mueve una visita de plan y las 10 semanas en que se repone (HGR-59). */
+const MAX_DIAS = 500;
 export async function diasEspeciales(c: Q, negocio: string, desde: string, dias: number): Promise<DiasEsp> {
   const e = await c.query<{ desde: string; hasta: string; closed: boolean; ranges: Rango[] | null; season: boolean }>(
     `select date_from::text as desde, date_to::text as hasta, closed, ranges, kind = 'season' as season from special_hours

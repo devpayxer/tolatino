@@ -511,9 +511,9 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   if (!NUM.test(numero)) return null;
   await vencerSolicitudes({ userId });
   await vencerEmergencias({ userId });
-  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; form: Record<string, unknown>; cat: string; cat_es: string; city: string; cita: string | null;
+  const s = (await db().query<{ id: string; mode: SolicitudVista["mode"]; rubro: SolicitudVista["rubro"]; st: string; enviada: string; vence: Date | null; valida: Date | null; tz: string; casaId: string | null; form: Record<string, unknown>; cat: string; cat_es: string; city: string; cita: string | null;
     resp: Respuesta[] | null; placa: string | null; vin: string | null; dest: string | null; vencida: boolean }>(
-    `select r.id::text, r.mode, r.rubro, r.status as st, ${RESPUESTA_VENCIDA} as vencida, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
+    `select r.home_id::text as "casaId", r.id::text, r.mode, r.rubro, r.status as st, ${RESPUESTA_VENCIDA} as vencida, to_char(r.created_at at time zone c.timezone, 'FMHH12:MI AM') as enviada,
             r.respond_by as vence, r.valid_until as valida, c.timezone as tz, r.form, r.category_id as cat, k.name->>'es' as cat_es, r.city_id as city,
             r.customer_answers as resp, r.customer_plate as placa, r.customer_vin as vin, r.tow_dest as dest,
             (select number from operations where id = r.operation_id) as cita
@@ -541,7 +541,7 @@ export async function solicitudVista(userId: string, numero: string): Promise<So
   // HGR-40 (24 dic) · Una visita o un diagnóstico a $0 que no está marcado «Gratis» puede llevar depósito: el mismo que ve y paga al reservar (depositoDe, con sus reglas y los topes de su casa).
   for (const d of D) if (d.st === "see" && d.diag && !d.diag.cents && !d.diag.gratis && !d.fue) {
     const { depositoDe } = await import("./total-servicio"), op = await (await import("./oficios-publico")).oficiosPublico(d.negocio.id, userId), v = op?.servicios.find((x) => x.id === d.diag!.id);
-    d.diag.dep = op && v ? depositoDe(op.pol, v, 0, (op.rubro === "hogar" ? (op.casas.find((x) => x.def) ?? op.casas[0])?.topes : null) ?? op.topes) : 0;
+    d.diag.dep = op && v ? depositoDe(op.pol, v, 0, (op.rubro === "hogar" ? (op.casas.find((x) => x.id === s.casaId) ?? op.casas.find((x) => x.def) ?? op.casas[0])?.topes : null) ?? op.topes) : 0;
   }
   const f = s.form as Record<string, never>;
   const fotos = (await db().query<{ url: string }>(`select url from media where owner_kind = 'request' and owner_id = $1 and status = 'visible' order by sort`, [s.id])).rows.map((x) => x.url);
@@ -682,10 +682,10 @@ const VISITA_COT = `case when r.mode = 'pq' and r.rubro = 'hogar' and t.item_id 
   t.shown_visit_cents, (select ip.price_cents from items ip where ip.id = t.item_id and ${CONTROL_OK("ip")} and ${CON_PRECIO_CATALOGO("ip")})) end`;
 /* Seguridad · S-107 · Y lo cotizado por el trabajo, si se reserva el servicio cotizado ($4): un precio, un rango, o «hay que verlo» (ver). null = nada vigente o sin precio. */
 const COT = `case when t.item_id = $4::bigint and t.reply->>'lo' ~ '^[0-9]{1,8}$' and t.reply->>'hi' ~ '^[0-9]{1,8}$' then jsonb_build_object('lo', (t.reply->>'lo')::int, 'hi', (t.reply->>'hi')::int, 'ver', t.status = 'see') end`;
-export type DeCot = { visita: number | null; cot: { lo: number; hi: number; ver: boolean } | null };
+export type DeCot = { visita: number | null; cot: { lo: number; hi: number; ver: boolean } | null; casa: string | null /* HGR-60 · la casa que se cotizó */ };
 export async function visitaDeCot(c: Q, userId: string | null, numero: unknown, negocio: string, svc: string): Promise<DeCot | null> {
   if (!userId || typeof numero !== "string" || !NUM.test(numero) || !/^\d{1,18}$/.test(String(svc))) return null;
-  return (await c.query<DeCot>(`select ${VISITA_COT} as visita, ${COT} as cot from service_requests r join request_targets t on t.request_id = r.id
+  return (await c.query<DeCot>(`select ${VISITA_COT} as visita, ${COT} as cot, r.home_id::text as casa from service_requests r join request_targets t on t.request_id = r.id
     where r.user_id = $1 and r.number = $2 and t.business_id = $3 and ${PRECIO_VALE} and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now()`, [userId, numero, negocio, svc])).rows[0] ?? null;
 }
 /* C-2b · Un traslado (tr) devuelve también su destino (lugar.dest) y tr = true: la cita toma origen y destino SOLO de la solicitud (cambio 9). */

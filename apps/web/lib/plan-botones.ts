@@ -28,12 +28,13 @@ const REVISA = no("Ese mes lo está revisando To'Latino. Mientras, no se cambia 
 const EN_CAMINO = no("El cobro de esa visita ya va en camino. Prueba en unos minutos.", "The charge for that visit is already on its way. Try again in a few minutes.");
 const YA = no("Esa visita ya cambió. Actualiza la pantalla.", "That visit already changed. Refresh the screen.");
 
-type P = { id: string; num: string; op: string; biz: string; uid: string; negocio: string; st: string; razon: string | null; pausaMes: boolean; next: string | null; dow: number; nth: number; fijos: boolean; hoy: string; tz: string; precio: number; fallos: number; ido: boolean; filas: boolean };
+type P = { id: string; num: string; op: string; biz: string; uid: string; negocio: string; st: string; razon: string | null; pausaMes: boolean; next: string | null; dow: number; nth: number; fijos: boolean; hoy: string; tz: string; precio: number; fallos: number; ido: boolean; filas: boolean; cobraDesde: string | null };
 type V = { id: string; num: string; st: string; detail: string; futura: boolean; dia: string; m: number; win: number; mes: string; det: Record<string, unknown>; cxh: number; razon: Salida["razon"]; tarde: boolean; estado: FilaMes["estado"] | null; pago: string | null; monto: number; camino: boolean };
 /* El plan, tomado; quien llama ya tiene las citas de su negocio. */
 async function plan(c: PoolClient, numero: string, tomar = true): Promise<P | null> {
   return (await c.query<P>(`select s.id::text, o.number as num, s.operation_id::text as op, s.business_id as biz, s.user_id::text as uid, b.name as negocio, s.status as st, s.pause_reason as razon, s.status = 'paused' and s.paused_until is not null as "pausaMes", s.next_visit_on::text as next, s.dow, s.nth,
-        s.visit_months is not null as fijos, (now() at time zone ci.timezone)::date::text as hoy, ci.timezone as tz, s.price_cents as precio, s.fail_count::int as fallos, negocio_se_fue(s.business_id) as ido, exists (select 1 from plan_months m where m.plan_id = s.id) as filas
+        s.visit_months is not null as fijos, (now() at time zone ci.timezone)::date::text as hoy, ci.timezone as tz, s.price_cents as precio, s.fail_count::int as fallos, negocio_se_fue(s.business_id) as ido, exists (select 1 from plan_months m where m.plan_id = s.id) as filas,
+        case when s.charges_ok = 0 then s.next_charge_on::text end as "cobraDesde" -- el día de su primer cobro, mientras no se haya hecho ninguno
       from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id join businesses b on b.id = s.business_id where o.number = $1 and o.kind = 'plan' ${tomar ? "for update of s" : ""}`, [numero])).rows[0] ?? null;
 }
 /* Las visitas del plan sin cerrar, de la más próxima en adelante (o una, por su id), con la fila de su mes y qué pasa si se cancela AHORA: la misma cuenta que la cita (citas-salidas › alCancelar).
@@ -253,8 +254,9 @@ async function agendaFija(c: PoolClient, p: P, v: V): Promise<{ ok: true; origin
   // Un día, una visita del plan: ni la de otra ya puesta, ni el día en que toca la siguiente.
   const otras = new Set((await c.query<{ d: string }>(`select (scheduled_at at time zone $3)::date::text as d from operations where kind = 'appointment' and details->>'plan' = $1 and id <> $2::bigint and status in ('pending', 'confirmed', 'change_proposed', 'done')`, [p.num, v.id, p.tz])).rows.map((z) => z.d));
   if (p.next && p.next !== original) otras.add(p.next);
-  const dias = [];
-  for (let k = Math.max(0, diasEntre(x.hoy, original) - DIAS_FIJA), ymd = masDias(x.hoy, k); ymd <= hasta; k++, ymd = masDias(x.hoy, k)) dias.push({ ymd, sl: otras.has(ymd) ? [] : franjas(huecos(x, [per], k, o.dur, o.buf, occ)).map((h) => ({ m: h.m, free: h.free && !(ymd === v.dia && h.m === v.m) })) });
+  // La primera visita no se adelanta a su primer cobro: ese día no se mueve (los meses fijos se cobran siempre el mismo día).
+  const dias = [], desde = Math.max(0, diasEntre(x.hoy, original) - DIAS_FIJA, p.cobraDesde ? diasEntre(x.hoy, p.cobraDesde) : 0);
+  for (let k = desde, ymd = masDias(x.hoy, k); ymd <= hasta; k++, ymd = masDias(x.hoy, k)) dias.push({ ymd, sl: otras.has(ymd) ? [] : franjas(huecos(x, [per], k, o.dur, o.buf, occ)).map((h) => ({ m: h.m, free: h.free && !(ymd === v.dia && h.m === v.m) })) });
   // El negocio no tiene horario puesto: la hora de siempre de la visita, el día que esté libre.
   if (!dias.some((d) => d.sl.length)) for (const d of dias) if (d.ymd > x.hoy && d.ymd !== v.dia && !(x.cerradoHasta && d.ymd <= x.cerradoHasta) && !x.especiales.some((z) => z.closed && z.desde <= d.ymd && d.ymd <= z.hasta) && !otras.has(d.ymd)) d.sl.push({ m: v.m, free: !occ.some((z) => z.m === per.id && z.ymd === d.ymd && v.m < z.e && z.s < v.m + o.dur + o.buf) });
   return { ok: true, original, hasta, dias };
