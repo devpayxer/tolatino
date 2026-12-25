@@ -26,7 +26,9 @@ export function depositoDelBanco({ falla, sinComent }) {
   pide(P + "(app)/cita/[num]/EstimadoCliente.tsx", "{bancoL && !cuentaTxt(es, q) && <div", "la hoja del estimado no explica por qué el total va sin descuento");
   if (/disable trigger (?:operations_dep_banco|all|user)|drop trigger (?:if exists )?operations_dep_banco/i.test(disp.slice(i))) falla(NOMBRE, ft, 0, "una migración apaga el disparador del cierre");
   pide(P + "(app)/cita/[num]/Estado.tsx", "descDep = !!c.dep && !(q?.banco && !q.deposito)", "la cita del cliente dice que se resta un depósito que ya le devolvió el banco");
+  pide(P + "(app)/cita/[num]/Estado.tsx", "? 0 : q?.deposito ?? c.dep;", "la cita del cliente dice que se resta un depósito que ya le devolvió el banco");
   pide(P + "panel/Citas.tsx", "!porQue && !x.cuenta?.banco && (x", "el panel dice que está pagado el depósito que devolvió el banco");
+  pide(L + "admin-tx.ts", "0)::int else 0 end)::int as \"sobra\"", "el Super Admin deja de decir lo que ya había vuelto de la sobra");
   pide(L + "admin-tx.ts", "greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select sum(cobro_al_banco(p5.id))", "el Super Admin enseña como sobrante por volver lo que ya devolvió el banco");
   pide(P + "panel/Estimado.tsx", "...(d.banco ? [{ k: E2(", "el negocio no ve en el estimado que el banco devolvió el depósito");
 }

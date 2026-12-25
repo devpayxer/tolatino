@@ -115,7 +115,9 @@ function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso
 /* A domicilio: Hogar siempre; Auto y Belleza, si se pidió así (x.dom o x.of.dom). */
 const enCasa = (x: CitaPanel) => x.rubro === "hogar" || x.dom || !!x.of?.dom;
 /* Lo que queda del depósito, si se cobró: es lo que se detiene al marcar que no llegó o que no había nadie. La visita de un plan no tiene: la paga el mes. */
-const depDetenido = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - x.devuelto) : 0);
+const depDetenido = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - x.devuelto - (x.cuenta?.banco ?? 0)) : 0);
+/* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
+const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
 const deSuPlan = (E2: Ctx["E2"]) => E2("Es de su plan: la primera del mes se repone sin costo; si ya se repuso una, esta cuenta como hecha.", "It is part of their plan: the first one in the month is made up at no cost; if one was already made up, this one counts as done.");
 /* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
 const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
