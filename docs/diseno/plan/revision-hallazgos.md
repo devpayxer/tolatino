@@ -1092,7 +1092,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 | Categoría | ¿Pasa? | Frena abrir | Se nota | Menor | Informe |
 |---|---|---|---|---|---|
 | Comida | Vistos arreglados los que frenaban; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida» |
-| Belleza | No | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
+| Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | No | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 (43 y 60, arregladas sin servir) | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | No | HGR-3, HGR-42 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6 |
 
@@ -1104,32 +1104,32 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 |---|---|---|---|---|---|
 | COM-19 | Un precio con coma se guarda por cien | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | COM-20 | Pedido sin contestar: al cliente no se le avisa | Comida 2 | a3c8d753e | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
-| BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
-| BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
-| BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí, en copia local; falta servirse |
-| BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí, en copia local de aed5612e6; falta servirse |
-| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
-| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí, con CIT-3, en copia local; con AUT-85, visto en 50e124936; falta servirse |
+| BEL-1 | El recordatorio dice «mañana» para una cita de hoy | Servicios | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| BEL-2 | La cita sale con otra persona | Servicios | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| BEL-3 | Al cambiar la hora se pierden la persona y la nota | Servicios | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| BEL-4 | A domicilio, la cita no pide la dirección | Servicios | 66ca56bdc | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| BEL-5 | Quitar a alguien del equipo deja vivas sus citas | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador. Noche, por código |
 | HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | — | — | No |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
-| AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
-| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
-| AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
-| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
+| AUT-3 | El botón principal rechaza todo el estimado | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| AUT-33 | «No se ha cobrado nada» con el depósito cobrado | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| AUT-34 | Tras «No había nadie», textos de una visita hecha | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| AUT-42 | Los $95 del diagnóstico no se cobran nunca | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | AUT-43 | Promete retener un depósito sin Cobros activados | Auto y Hogar | a036d0923 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-48 | El concesionario debe llamar y no tiene el teléfono | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-49 | Se guarda el precio nuevo y dice «es lo que viste» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-50 | Un GAP de $495 dice «Gratis» | Bienes raíces y Autos | 0e45a17a8 | Con Integración | Sí, en copia local de 0e45a17a8; falta servirse |
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
-| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí, en copia local; falta servirse |
-| AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí, en copia local de 9440bf3a6; falta servirse |
+| AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
+| AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
 | HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
-| AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | d2041b088 | Con Integración | Sí, en copia local de d2041b088; falta servirse |
+| AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | 972216460 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
 
@@ -1472,3 +1472,49 @@ Cobro de $22 en revisión y el banco devuelve $5: quedan $17 y la página dice $
 - MER-65: página del pedido en teléfono ES y computadora EN: con $5 del banco dice $17, con $15 dice $7.
 - Se mantiene: 60 carreras sin nada de más y los 42 cierres sin cobro revisado, iguales. `mercado-no-puede` 167, `salidas-tienda` 258, `purga-devolucion` 55, `fusion-dinero` 32, sin rojas.
 - Al borrar la cuenta, un cobro en revisión retiene el teléfono hasta que el equipo cierra su alerta, y no retiene el de otra persona.
+
+## Repetido sobre lo servido, `576ed3d8e` (24 dic en Hazleton, copia limpia con base nueva)
+
+Mismo commit que el sandbox, en copia: no se abrió el sandbox. Teléfono ES y computadora EN, salvo lo que se dice. Reservas, estimados y respuestas, hechos en la app; la hora de algunas citas se adelantó en la base. La espera de «No había nadie» fue real.
+
+**Belleza: los 6 que quedaban, arreglados**
+
+- **BEL-1:** «es hoy a las 8:15 PM» para una de hoy y «es mañana a las 11:00 AM» para una de mañana (teléfono ES).
+- **BEL-2:** si quitan a la persona elegida antes de enviar, no nace la cita: «Esa persona ya no recibe citas. Elige otra» (teléfono ES).
+- **BEL-3:** al cambiar la hora siguen la persona y la nota, mientras contestan y después de aceptar (C-4836, teléfono ES).
+- **BEL-4:** pide la dirección y no deja seguir sin ella; el negocio ve «1 mi» y la dirección completa solo al confirmar (C-4983). Fuera de su zona no se puede elegir (computadora EN).
+- **BEL-5:** al quitar a alguien se abren sus citas por decidir. Una se pasó a otra persona y otra se rechazó; cada cliente se enteró y la persona salió del equipo al quedar cero.
+- **BEL-6, con CIT-3 y AUT-85:** al cerrar Navidad salen las citas de ese día. La que no se había decidido no recibió recordatorio; la de «La atiendo igual», sí. «Cancelar y avisar» llega al cliente con el motivo (C-4967): era lo que faltaba probar.
+
+**Autos, arreglados:**
+
+- **AUT-3:** lo necesario llega marcado y el botón aprueba. Si el taller manda otra versión mientras la persona aprueba, no se retiene nada: enseña la nueva y pide mirarla ($212 a $265, C-4984, computadora EN).
+- **AUT-33:** «Your $20 deposit is already paid»; al no querer el arreglo se retienen los $40 que faltan (C-4986, computadora EN).
+- **AUT-34:** dice que no había nadie y que el depósito se queda, sin total por pagar ni reseña (C-4987, computadora EN).
+- **AUT-42:** los $95 se dicen antes, se retienen al elegir solo el diagnóstico y se cobran al entregar (C-4985, teléfono ES).
+- **AUT-61:** al apagar Citas salen las 2 vivas, y Hoy sigue, también para el empleado (teléfono ES).
+- **AUT-62:** sin punto en el mapa, «Todavía no atiende a domicilio» y «Llamar»; el dueño lee qué le falta.
+
+**AUT-88 y HGR-42, arreglados:** de los $95 sin depósito se devolvieron $14 (computadora) y los $81 que quedaban (teléfono); el cliente lo lee en su cita. En Hogar, $100 de $203.75 (C-4950, cita de una prueba, computadora ES).
+
+**Pruebas automáticas:** 19 archivos de citas, equipo, domicilio y devoluciones en verde, sin ninguna roja.
+
+### BEL-45 · En una cita a domicilio, el negocio lee «Cobras en el local $25» · se nota
+
+Dónde: la cita confirmada en el panel (C-4983, teléfono ES). El cliente sí lee que paga al terminar la visita. `app/panel/Citas.tsx:527`. Visto 1 vez.
+
+### BEL-46 · Un barbero que solo va a domicilio, con Citas apagado, dice «Sin cita: llegas y esperas turno» · se nota
+
+Dónde: Servicios de su página (`fade-factory`, teléfono ES). No hay local al que llegar. Visto 1 vez, con el negocio cambiado a «solo a domicilio» en la base.
+
+### AUT-91 · Transacciones sigue diciendo «comisión $7.60» con todo devuelto · se nota
+
+Dónde: Super Admin, una cita sin depósito devuelta entera (C-4985). El negocio sí lee bien su cuenta: ahí ya no hay comisión. Visto en computadora y teléfono, ES.
+
+### Belleza · qué mirar en el teléfono (para el fundador)
+
+1. Reserva en una barbería, elige a alguien y escribe una nota. Ya confirmada, toca «Cambiar hora»: tienen que seguir la persona y la nota.
+2. Reserva a domicilio: no deja seguir sin la dirección.
+3. En el panel, quita del equipo a alguien con citas: se abre la lista para decidir cada una.
+4. En Horario, marca cerrado un feriado con citas: sale cada cita, con «La atiendo igual» o «Cancelar y avisar».
+5. Apaga Citas con una cita viva: Hoy sigue y la cita se puede atender.

@@ -2556,6 +2556,9 @@ Informe: `docs/diseno/plan/revision-belleza.md` (claude/carril-ninos-deporte).
 - [ ] **→ 9b** · BEL-27 · Equipo promete a quien renta silla una agenda que no existe · se nota.
 - [ ] **→ 9b** · BEL-29 · Al pedir un cambio con la cita cerca, dice «tiene 2 h para contestar» y el plazo real es menor. `Booking.tsx:201`; `lib/citas.ts:388-390,429-431`. Visto 1 vez.
 - [ ] **→ 9b** · BEL-30 · La misma clienta puede pedir tres citas a la misma hora en tres negocios, sin aviso. Bastaría avisar. `lib/citas.ts:385`. Visto 1 vez.
+- [ ] **→ 9b** · BEL-45 · En una cita a domicilio, el negocio lee «Cobras en el local». `app/panel/Citas.tsx:527`. Visto 1 vez.
+- [ ] **→ 9b** · BEL-46 · Solo a domicilio y con Citas apagado, la página dice «Sin cita: llegas y esperas turno». Visto 1 vez.
+- [ ] **→ 9b** · AUT-91 · Transacciones sigue diciendo la comisión entera de una cita sin depósito ya devuelta. Solo el texto: la cuenta del negocio está bien.
 - [ ] **→ 9b** · BEL-41 · Cancelada sin depósito: tarjeta «DINERO» vacía. `Estado.tsx:206-240,397`. Visto 1 vez.
 - [ ] **→ 9b** · BEL-42 · «No llegó» antes de hora contesta «desde las 1 PM». `lib/ya-es-hora.ts:50`.
 
