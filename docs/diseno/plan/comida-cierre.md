@@ -180,5 +180,5 @@ Lo nuevo que se vio por el camino. Nada de esto frena:
 
 - **COM-37 · El menú vacío del alta promete una lista.** Paso 3 de un restaurante: «Lo más común en los restaurantes. Marca lo que haces y pon tu precio», y debajo «0 en la lista · 0 marcados» (`comida-42-alta-menu-vacio`). Sin platos sugeridos debería decir que escriba los suyos.
 - **COM-38 · Se publica sin ningún plato y no se le dice que sin platos no hay pedidos.** «Para empezar a recibir clientes» solo pide la cuenta de cobro; «Agrega 3 o más platos» queda abajo, como mejora.
-- **COM-39 · El mes en español dentro del inglés:** «PRO FREE UNTIL 24 ENE» al terminar el alta (`Publica.tsx:255`).
+- **COM-39 · Al terminar el alta, cambiar de idioma deja el mes en el anterior:** «PRO FREE UNTIL 24 ENE», o «HASTA EL JAN 24» al revés. Quien publica en inglés lee bien «JAN 24»; al recargar pasa a «24 JAN». La fecha llega ya escrita del servidor (`publica/acciones.ts:176` y `241`); buscado en el resto, solo pasa ahí.
 - En Transacciones, el «cargo de servicio» sigue siendo el del pedido entero: $1.12 en el devuelto en parte (Cobros dice $0.74) y $2.99 en el liberado, que no se cobró. Es el detalle que ya estaba en la sección 8.
