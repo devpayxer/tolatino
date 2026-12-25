@@ -183,13 +183,13 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
   ];
   const dinero = usd;
   // «Tu visita · dato de la visita» (Hogar) / «Tu cita · dato de la cita» (Auto): no se edita.
-  const Hs = d.hechos, svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
+  const Hs = d.hechos, sinGob = Hs.sinGob ? E2(" más la tarifa del gobierno", " plus the government fee") : Hs.gobIn != null ? E2(", incluye la tarifa del gobierno", ", includes the government fee") + (Hs.gobIn ? ` (${dinero(Hs.gobIn)})` : "") : "", svcV = d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : [];
   const conV = d.cita?.quien ? [{ k: E2("CON", "WITH"), v: d.cita.quien, fg: "var(--tl-ink)" }] : [];
   const tmC = rub === "salud" && conCita ? [...svcV,
     { k: E2("SEGURO", "INSURANCE"), v: Hs.seg ? (Hs.segOk ? E2("Aceptado", "Accepted") : E2("No lo aceptaron", "Not accepted")) : E2("Sin seguro", "Uninsured"), fg: Hs.seg && !Hs.segOk ? "var(--tl-danger)" : Hs.seg ? "var(--tl-open-text)" : "var(--tl-ink)" },
     ...(Hs.pago ? [{ k: E2("PAGASTE", "YOU PAID"), v: es ? Hs.pago.es : Hs.pago.en, fg: "var(--tl-ink)" }] : []), ...conV,
   ] : rub === "pro" && conCita ? [...svcV,
-    Hs.tot != null && Hs.hired ? { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: `${dinero(Hs.tot)} · ${E2("lo que dijo", "as stated")}`, fg: "var(--tl-open-text)" } : { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: E2("No contrataste", "You did not hire"), fg: "var(--tl-ink)" }, ...conV,
+    Hs.una ? { k: E2("PRECIO AL RESERVAR", "PRICE WHEN BOOKING"), v: (Hs.tot ? dinero(Hs.tot) : E2("Gratis", "Free")) + sinGob, fg: "var(--tl-ink)" } : Hs.tot != null && Hs.hired ? { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: `${dinero(Hs.tot)}${sinGob} · ${E2("lo que dijo", "as stated")}`, fg: "var(--tl-open-text)" } : { k: E2("TOTAL POR ESCRITO", "WRITTEN TOTAL"), v: E2("No contrataste", "You did not hire"), fg: "var(--tl-ink)" }, ...conV,
   ] : rub && conCita && d.hechos.ok != null ? [
     ...(d.cita?.svc ? [{ k: E2("SERVICIO", "SERVICE"), v: es ? d.cita.svc : d.cita.svcEn || d.cita.svc, fg: "var(--tl-ink)" }] : []),
     ...(rub === "auto" && d.cita?.veh ? [{ k: E2("VEHÍCULO", "VEHICLE"), v: d.cita.veh, fg: "var(--tl-ink)" }] : []),
@@ -386,7 +386,7 @@ export function Escribir({ d, es, nombre, estrellas }: { d: ParaEscribir; es: bo
           : rub === "trans" ? E2("La reseña no devuelve dinero. Si cobró más del precio cerrado, salió muy tarde o se dañó tu equipaje, pídelo en Ayuda con el viaje.", "A review does not refund money. If they charged more than the fixed price, left very late or your luggage was damaged, ask in Trip help.")
           : rub === "merc" ? E2("La reseña no devuelve dinero. Si el peso no cuadra, faltó algo o no estaba fresco, pídelo en Ayuda con el pedido.", "A review does not refund money. If the weight is off, something was missing or not fresh, ask in Order help.")
           : rub === "tienda" ? E2("La reseña no devuelve dinero. Si en la caja cobraron más o no guardaron tu apartado, pídelo en Ayuda con la compra.", "A review does not refund money. If the register charged more or they did not keep your hold, ask in Purchase help.")
-          : rub === "pro" ? E2(`La reseña no devuelve dinero ni cambia tu trámite. Si algo quedó mal, pídelo en Ayuda con el trámite: ${b.name} responde en ${d.ayudaH} h.`, `A review does not refund money or change your case. If something is wrong, ask in Case help: ${b.name} replies within ${d.ayudaH} h.`)
+          : rub === "pro" && !Hs.una ? E2(`La reseña no devuelve dinero ni cambia tu trámite. Si algo quedó mal, pídelo en Ayuda con el trámite: ${b.name} responde en ${d.ayudaH} h.`, `A review does not refund money or change your case. If something is wrong, ask in Case help: ${b.name} replies within ${d.ayudaH} h.`)
           : rub === "salud" ? E2(`La reseña no devuelve dinero ni corrige un cobro. Si algo quedó mal, pídelo en Ayuda con la cita: ${b.name} responde en ${d.ayudaH} h.`, `A review does not refund money or fix a charge. If something is wrong, ask in Appointment help: ${b.name} replies within ${d.ayudaH} h.`)
           : rub === "hogar" ? E2(`La reseña no devuelve dinero ni pide que vuelvan. Si algo quedó mal, pídelo en Ayuda con la visita: ${b.name} responde en ${d.ayudaH} h.`, `A review does not refund money or request a return visit. If something is wrong, ask in Visit help: ${b.name} replies within ${d.ayudaH} h.`)
         : E2(`La reseña no devuelve dinero ni pide que lo revisen. Si algo quedó mal, pídelo en Ayuda con la cita: ${b.name} responde en ${d.ayudaH} h.`, `A review does not refund money or request a recheck. If something is wrong, ask in Appointment help: ${b.name} replies within ${d.ayudaH} h.`))

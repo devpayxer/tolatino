@@ -36,6 +36,8 @@ const R = (n, col) => sql(`select ${col} from rentals r join operations o on o.i
   ok(await espera(m.getByText(/tienes que tener 21 años o más/)) && await espera(m.getByText(/Incluye 150 millas por día\. La milla de más cuesta \$0\.35/)), 'el formulario avisa: licencia y 21+, 150 millas/día, $0.35 la de más');
   await m.screenshot({ path: OUT + 'v2-rentar-form-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); const T = m.url().split('/renta/')[1];
+  // S-70 · De noche el primer día para recoger es mañana y antes de su día no se entrega: se pone para hoy (la fecha del dato, no el reloj).
+  sql(`update rentals r set pick_on = h.d, due_on = h.d + r.days from (select (now() at time zone 'America/New_York')::date as d) h where r.pick_on > h.d and r.operation_id = (select id from operations where number = '${T}')`);
   // ── 2. Panel: sin licencia revisada ni millas, no se entrega ──
   await h.goto(B + `/panel/${D}/hoy?det=renta:${T}`); await h.getByText('ANTES DE ENTREGARLA').first().waitFor();
   const btn = detalle(h).getByRole('button', { name: 'La recogió' });

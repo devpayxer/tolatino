@@ -1,10 +1,12 @@
 import "server-only";
+import { hayVelorios } from "./velorio";
 import { db } from "./db";
 import { herramientaFe } from "./fe";
+import { daTurnos } from "./turnos";
 import { SERVICIO_VIVO, FILTROS_A_LA_VISTA } from "./visible-publico";
 import {
-  DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, llevaDespensa, DIA_FE, masDias, papelesFe, respuestaFe, serviciosPorFecha,
-  type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HorarioFe, type KindFe, type PregFe, type RepFe, type RespFe, type ServicioFe,
+  DONATIVO, HELP, LANG_FE, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, horaFe, lineaFe, largoFe, cajaAlLeer, listaAl, listaTexto, llevaDespensa, DIA_FE, masDias, minIni, paisTexto, papelesFe, respuestaFe, serviciosPorFecha,
+  type AyudaDiaFe, type AyudaHorFe, type FechaFe, type HelpFe, type HorarioFe, type KindFe, type PaisRep, type PregFe, type RespFe, type ServicioFe,
 } from "./fe-comun";
 import { fechaCorta, type Bi } from "./inscripciones-comun";
 import { fechasFe } from "./inscripciones";
@@ -15,7 +17,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
    servidor decide el próximo servicio con la hora de la ciudad. Iglesias no cobra nada en la app: el donativo es sugerido y la funeraria
    da el total por escrito; «Pedir información» de la funeraria es contacto (llamar o WhatsApp), sin presión. Los sellos (funeraria de PA,
    representante del DOJ, 501(c)(3)) salen solo de una licencia «valid»; su falta nunca se muestra. */
-export type FormaPub = "gratis" | "don" | "tot" | "curso";
+export type FormaPub = "gratis" | "don" | "tot" | "curso" | "pcaja" | "pieza";
 export type GrupoFePub = { id: string; label: Bi; inicio: string; libres: number };
 export type SvcFePub = { id: string; sec: string | null; name: Bi; desc: Bi; forma: FormaPub; don: boolean; cents: number; dur: Bi | null; inc: Bi[]; no: Bi[]; foto: string | null; grupos: GrupoFePub[] };
 export type SelloPub = { kind: string; titulo: Bi; numero: string | null; etiqueta: string };
@@ -25,9 +27,12 @@ export type FePublica = {
   kind: KindFe; subs: string[]; otra: boolean; sobria: boolean; linea: Bi; pro: boolean;
   horarios: HorarioFe[]; proximo: ProximoFe | null;
   fechas: FechaFe[]; confirmado: string | null; viejo: boolean; transmision: string | null; ayudaHor: AyudaHorFe[]; ayudaDia: AyudaDiaFe | null; ahora: number; despensa: boolean; resp: RespFe; pideHasta: number;
-  bil: boolean; esp: boolean; help: HelpFe[]; agotado: boolean; h24: boolean; rep: RepFe; repatria: boolean; catequesis: boolean;
+  velorios: boolean; // Ig-7 · solo si hay: la ficha nunca recibe un nombre
+  bil: boolean; esp: boolean; help: HelpFe[]; agotado: boolean; h24: boolean; paises: PaisRep[]; repatria: boolean; lista: string | null; hoy: string; // Ig-2: «precio claro» solo con su lista de precios
+  catequesis: boolean;
   secciones: { id: string; name: Bi }[]; servicios: SvcFePub[]; sellos: SelloPub[];
   booking: boolean; // 4ie: «Pedir fecha» e «Inscribirme» se piden en la app (motor de inscripciones, $0).
+  turnos: boolean; // Ig-6: aparta turno para su ayuda (interruptor iglesias.turnos y cupos encendidos)
   td?: { k: string; v: string }[]; // las columnas de la tarjeta de Hoy (las pone la página con hoyFe)
 };
 
@@ -42,15 +47,16 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
   if (!b) return null;
   const h = (await herramientaFe(negocio))!;
   // Una consulta por cosa, sin N+1: secciones, servicios a la venta, grupos del catecismo y sellos verificados.
-  const [S, I, L] = await Promise.all([
+  const [S, I, L, turnos] = await Promise.all([
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
-    (b.off ?? {}).svc ? Promise.resolve({ rows: [] as (Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null })[] }) : db().query<Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null }>(
-      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.svc_attrs->>'fe' as fe, i.price_cents as cents, i.is_free as gratis,
+    (b.off ?? {}).svc ? Promise.resolve({ rows: [] as (Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null })[] }) : db().query<Omit<SvcFePub, "grupos" | "forma" | "don"> & { k: string | null; fe: string | null; tipo: string | null }>(
+      `select i.id::text, i.section_id::text as sec, i.name, ('{"es":"","en":""}'::jsonb || coalesce(i.descr, '{}')) as desc, i.svc_kind as k, i.svc_attrs->>'fe' as fe, case when i.svc_attrs->>'fe' = 'don' then fe_tipo_de(i.subcategory_id, i.template_id) end as tipo, i.price_cents as cents, i.is_free as gratis,
               i.svc_attrs->'dur' as dur, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, coalesce(i.svc_attrs->'no', '[]'::jsonb) as no, i.photos[1] as foto
          from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} order by i.sort, i.id`, [negocio]),
     db().query<{ kind: string; titulo: Bi; numero: string | null; etiqueta: string }>(
       `select l.kind, k.title as titulo, l.number as numero, k.number_label as etiqueta from licenses l join license_kinds k on k.key = l.kind
         where l.business_id = $1 and l.status = 'valid' and licencia_vale(l.id) and k.category_id = 'NEG-FE' order by k.sort, l.id`, [negocio]),
+    daTurnos(negocio),
   ]);
   const cursos = I.rows.filter((x) => x.k === "curso").map((x) => x.id);
   const G = cursos.length ? (await db().query<GrupoFePub & { item: string }>(
@@ -58,7 +64,7 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
        from class_groups g join businesses b on b.id = g.business_id join cities ci on ci.id = b.city_id
       where g.item_id = any($1::bigint[]) and g.purpose = 'insc' and g.status = 'open' and (g.ends_on is null or g.ends_on >= (now() at time zone ci.timezone)::date)
       order by g.starts_on, g.id`, [cursos])).rows : [];
-  const servicios: SvcFePub[] = I.rows.map(({ k, fe, ...x }) => ({ ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }));
+  const servicios: SvcFePub[] = I.rows.map(({ k, fe: fe0, tipo, ...x }) => { const fe = cajaAlLeer(h, { ...x, k, fe: fe0, tipo }) ? "pcaja" : fe0; return { ...x, forma: k === "curso" ? "curso" : fe === "don" || fe === "tot" || fe === "pcaja" || fe === "pieza" ? fe : "gratis", don: fe === "don", grupos: G.filter((g) => g.item === x.id).map(({ item: _i, ...g }) => g) }; });
   const usados = new Set(servicios.map((x) => x.sec));
   const fv = b.fv ?? [];
   return {
@@ -68,10 +74,11 @@ export async function fePublica(negocio: string): Promise<FePublica | null> {
     horarios: h.horarios, proximo: proximoServicio(serviciosPorFecha(h.horarios, h.fechas, h.hoy, h.ahora, h.cerradoHasta, undefined, h.sinCulto), h.kind),
     // Lo especial de los próximos 60 días; un horario sin confirmar en 90 días lleva «llama antes de ir».
     fechas: h.fechas.filter((x) => x.ymd <= masDias(h.hoy, 60)), confirmado: h.confirmado, viejo: !h.confirmado || h.confirmado < masDias(h.hoy, -90), transmision: h.transmision,
+    velorios: await hayVelorios(b.id),
     ayudaHor: h.ayudaViva, ayudaDia: h.ayudaDia, ahora: h.ahora, despensa: llevaDespensa(h), resp: h.resp, pideHasta: fechasFe(h.hoy).length + 1,
     bil: h.bil, esp: fv.includes("esp") || h.horarios.some((x) => x.lang === "es" || x.lang === "bil"), help: h.help, agotado: h.agotado, h24: h.h24,
-    rep: h.rep, repatria: h.repatriaVista, catequesis: h.catequesis,
-    secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true,
+    paises: h.paises, repatria: h.repatriaVista, lista: listaAl(h.preciosAl, servicios.filter((x) => x.forma === "tot" || x.forma === "pieza")), hoy: h.hoy, catequesis: h.catequesis,
+    secciones: S.rows.filter((x) => usados.has(x.id)), servicios, sellos: L.rows, booking: true, turnos,
   };
 }
 /* nextCul (L34): el próximo servicio por fecha. En una parroquia, la próxima misa; en un culto, el próximo culto; en un grupo, la próxima reunión; si no hay
@@ -126,8 +133,8 @@ export function faqFe(p: FePublica, es: boolean): { q: string; a: string }[] {
     consejo: [P(E2("¿Es un terapeuta?", "Is it a therapist?"), E2("No. Es consejería de la iglesia, no terapia médica. Si piensas hacerte daño, llama o escribe al 988.", "No. It is church counseling, not medical therapy. If you think of hurting yourself, call or text 988.")),
       CUANTO, R(E2("¿Es privado?", "Is it private?"), "privado"), MEM],
     fun: [P(E2("¿Atienden a cualquier hora?", "Do you answer at any hour?"), p.h24 ? E2("Sí, las 24 horas, todos los días.", "Yes, 24 hours, every day.") : null),
-      P(E2("¿Me dan el precio antes?", "Do I get the price first?"), E2("Sí, el total por escrito antes de firmar. Lo que va aparte también se dice.", "Yes, the written total before you sign. Anything extra is stated too.")),
-      P(E2("¿Cuánto tarda la repatriación?", "How long does repatriation take?"), p.repatria ? E2(`A República Dominicana, ${p.rep} días con los papeles del consulado.`, `To the Dominican Republic, ${p.rep} days with the consulate paperwork.`) : null),
+      P(E2("¿Me dan el precio antes?", "Do I get the price first?"), p.lista ? `${E2("Sí. Aquí está su", "Yes. Here is their")} ${minIni(listaTexto(p.lista, p.hoy, es))}. ${E2("El total va por escrito antes de firmar, con lo que va aparte.", "The total is in writing before you sign, with anything extra.")}` : E2("No está en su página. Pregunta el precio: por teléfono te lo tienen que decir y en persona te dan la lista.", "It is not on their page. Ask for the price: they have to tell you by phone and give you the list in person.")),
+      P(E2("¿Cuánto tarda la repatriación?", "How long does repatriation take?"), p.paises.length ? `${p.paises.map((x) => paisTexto(x, es)).join(" · ")}. ${E2("Los papeles pueden alargarlo.", "Paperwork can make it longer.")}` : null),
       P(E2("¿Hay plan de pagos?", "Is there a payment plan?"), null)],
     oracion: [P(E2("¿Cuesta?", "Does it cost?"), E2("No. Nunca se cobra por orar.", "No. Prayer is never charged.")),
       P(E2("¿A qué hora puedo llamar?", "When can I call?"), p.h24 ? E2("A cualquier hora.", "Any time.") : cul ? `${may(cul)}.` : null), R(E2("¿Visitan el hospital o la cárcel?", "Do you visit hospitals or jail?"), "visitas"), IDI],
@@ -148,8 +155,8 @@ export function faqFe(p: FePublica, es: boolean): { q: string; a: string }[] {
    de hoy que ya calculó la ficha («9 AM – 5 PM» o «Cerrado»). */
 export function hoyFe(p: FePublica, es: boolean, hoy: string) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), k = p.kind, idi = idiomaFe(p, es), nx = proximoTexto(p.proximo, es), b = (t: Bi) => (es ? t.es : t.en);
-  const cols: { k: string; v: string }[] = k === "fun" ? [{ k: E2("ATIENDE", "ANSWERS"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("PRECIO", "PRICE"), v: E2("Total por escrito", "Written total") },
-      p.repatria ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: E2(`RD en ${p.rep} días`, `DR in ${p.rep} days`) } : { k: E2("LO QUE VA APARTE", "ANYTHING EXTRA"), v: E2("Se dice antes de firmar", "Stated before you sign") }]
+  const cols: { k: string; v: string }[] = k === "fun" ? [{ k: E2("ATIENDE", "ANSWERS"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("PRECIO", "PRICE"), v: p.lista ? E2("Precio claro", "Clear price") : E2("Pregunta el precio", "Ask for the price") },
+      p.paises[0] ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: `${paisTexto(p.paises[0], es)}${p.paises.length > 1 ? ` ${E2("y más", "and more")}` : ""}` } : { k: E2("LO QUE VA APARTE", "ANYTHING EXTRA"), v: E2("Se dice antes de firmar", "Stated before you sign") }]
     : k === "ayuda" ? [{ k: E2("HOY", "TODAY"), v: ayudaHoyTexto(p, es, p.ahora).v }, { k: E2("PAPELES", "PAPERS"), v: papelesFe(p, es) }, { k: E2("COSTO", "COST"), v: E2("Gratis", "Free") }]
     : k === "consejo" || k === "oracion" ? [{ k: E2("HOY", "TODAY"), v: p.h24 ? E2("24 horas", "24 hours") : hoy }, { k: E2("COSTO", "COST"), v: costoFe(p, es).v }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]
     : k === "tienda" ? [{ k: E2("HOY", "TODAY"), v: hoy }, { k: E2("PRECIO", "PRICE"), v: E2("El de la caja", "The register price") }, { k: E2("IDIOMA", "LANGUAGE"), v: idi }]

@@ -24,7 +24,7 @@ export type Pide = "req" | "opt" | "no";
    «flota» (30: cuántos, de qué clases y cada cuánto). Sin la llave, la cotización de siempre. */
 export const ASK_PQ = ["flota", "traslado"] as const;
 export type Ask = { veh?: Pide; vin?: Pide; fotos?: Pide; ubic?: Pide; sintomas?: boolean; seguro?: boolean; pq?: (typeof ASK_PQ)[number] };
-export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad?: number };
+export type Perfil = { sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad?: number; camino?: Camino | null /* solo Profesionales */ };
 /* mod: 'svc' servicio (k = su forma de cobrar), 'menu' plato o 'shop' producto (k vacío; unit y sk = shop_kind como en items). */
 export type Plantilla = {
   id: string; sub: string; key: string; sort: number; name: Bi; desc: Bi; k: string; dur: number | null; a: AttrsPlantilla; preguntas: Bi[]; coordina: boolean; on: boolean;
@@ -35,6 +35,7 @@ export type Plantilla = {
 /* Una familia de una categoría (catalog_families, 0519): clave, nombre {es, en}, orden y si está encendida. */
 export type FamiliaCat = { key: string; name: Bi; sort: number; on: boolean };
 
+import type { Camino } from "./pro-camino";
 const SUB = /^NEG-[A-Z]+-\d{2,3}$/;
 const subs = (ids: readonly string[]) => [...new Set(ids.filter((x) => typeof x === "string" && SUB.test(x)))];
 type Q = Pick<PoolClient, "query">;
@@ -42,8 +43,8 @@ type Q = Pick<PoolClient, "query">;
 export async function perfilesDe(subIds: readonly string[], c: Q = db()): Promise<Map<string, Perfil>> {
   const ids = subs(subIds), out = new Map<string, Perfil>();
   if (!ids.length) return out;
-  const r = await c.query<{ sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad: number }>(
-    `select subcategory_id as sub, family as familia, cta, kinds, ask, biz_fields as biz, staff_label as equipo, min_age as edad
+  const r = await c.query<{ sub: string; familia: Familia; cta: Cta; kinds: string[]; ask: Ask; biz: string[]; equipo: Bi | null; edad: number; camino: Camino | null }>(
+    `select subcategory_id as sub, family as familia, cta, kinds, ask, biz_fields as biz, staff_label as equipo, min_age as edad, path as camino
        from subcategory_profiles where subcategory_id = any($1::text[])`, [ids]);
   for (const p of r.rows) out.set(p.sub, p);
   return out;
@@ -100,7 +101,7 @@ const W = ["espera", "deja", "ambos", "dom", "call"];
 
 /* r = lo que acepta la categoría de la subcategoría: sus familias ENCENDIDAS (familiasDe) y sus reglas (catalogo-kinds.ts reglasDe). Una clave de ask que
    la categoría no acepta solo pasa si dice «no se pide» (no / false) y entonces no se guarda: así el editor de siempre, que manda todas, sigue sirviendo. */
-export function validarPerfil(r: ReglasCat & { familias: readonly string[] }, p: { familia?: unknown; cta?: unknown; kinds?: unknown; ask?: unknown; biz?: unknown; equipo?: unknown }): Res<Omit<Perfil, "sub">> {
+export function validarPerfil(r: ReglasCat & { familias: readonly string[] }, p: { camino?: unknown; familia?: unknown; cta?: unknown; kinds?: unknown; ask?: unknown; biz?: unknown; equipo?: unknown }): Res<Omit<Perfil, "sub">> {
   const familia = String(p?.familia ?? "") as Familia, cta = String(p?.cta ?? "") as Cta;
   if (!r.familias.includes(familia)) return { ok: false, es: "Elige una familia de esta categoría.", en: "Pick a family from this category." };
   if (!CTAS.includes(cta)) return { ok: false, es: "Elige el botón principal.", en: "Pick the main button." };
@@ -126,7 +127,10 @@ export function validarPerfil(r: ReglasCat & { familias: readonly string[] }, p:
     // La ficha en inglés muestra el rótulo en inglés: con el español, el inglés también es obligatorio (2 a 40).
     if (equipo.en.length < 2) return { ok: false, es: "Escribe también el nombre del equipo en inglés (2 a 40 letras).", en: "Also type the team name in English (2 to 40 letters)." };
   }
-  return { ok: true, v: { familia, cta, kinds, ask, biz, equipo } };
+  // PR-2a D · El camino es de Profesionales; en otra categoría no existe.
+  const camino = p?.camino == null || p.camino === "" ? r.caminos[0] ?? null : String(p.camino) as Camino;
+  if (camino && !r.caminos.includes(camino)) return { ok: false, es: "Elige el camino de esta subcategoría.", en: "Pick this subcategory’s path." };
+  return { ok: true, v: { familia, cta, kinds, ask, biz, equipo, camino } };
 }
 
 /* Auto C1 · Dónde se hace un servicio sugerido, coherente con su perfil (ask.ubic), igual que wPorPerfil en lib/oficios.ts para el negocio:

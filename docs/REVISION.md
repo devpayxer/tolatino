@@ -7,6 +7,17 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Paquete 6b: lo de País, la nocturna de Productos y el cierre de Comida (sin servir todavía)
+- **Comida, cierre (COM-27 a COM-36).** El restaurante recibe un aviso cuando el cliente cancela su mesa o dice «No, gracias» a la otra hora. En «En cocina» se ven los platos, la nota y la alergia aceptada, sin abrir cada pedido. La comisión se resta una sola vez y lo que se soltó sin cobrar no lleva. En el alta, «Lo que sigue» habla de platos o de productos, no de servicios. **Qué mirar:** panel de un restaurante › En cocina, con un pedido que lleve nota.
+- **Tiendas, TIE-0 (S4, S8, D4 y lo agotado).** La tienda o el equipo pueden soltar un apartado ya confirmado, con motivo: al cliente le vuelve todo, sin cargo, y lo que pagó en la tienda se lo devuelve la tienda. Lo pagado que nadie recoge avisa el día y a los 3 días; pasado el plazo de la tienda (30 días de fábrica) entra en la cola del equipo, y nada se cancela solo. Lo agotado se dice en Guardados, en la barra y en «Tu apartado». Comparado con Shopify y Target (soltar), y Best Buy y Walmart (recoger). Tiendas sigue apagada.
+- **Doctores, Iglesias, Noche, Profesionales, Transporte y Bienes Raíces:** lo que hizo cada carril está en su relevo (`docs/diseno/plan/`). Doctores sigue apagada.
+- **Seguridad · S-140.** Hecho. Lo escribió un modelo y lo leyó otro. Guardián condicionEntreParentesis con su al revés.
+- **Integración · pruebas que fallaban por la hora o el día, no por la app.** `prd2b-ui` y `prd2b-entrega`, de 12 a 1 de la mañana; `plan-visita-repuesta`, recién pasada la medianoche; `cobros-para-todos`, los viernes: elegía el domingo, que la barbería cierra. Y `axe23d` no llegaba a crear el aviso sin leer que tenía que mirar.
+
+## 25 dic · Paquete A3: Comida, Servicios y un arreglo del panel en el teléfono (sin servir todavía)
+- **HGR-52 · la lista de Servicios del panel en el teléfono.** Cuando una fila lleva a la derecha dos cosas o más (etiqueta, precio, cantidad, interruptor) y no caben, bajan juntas a otro renglón; el nombre ya no sale a una letra por línea. **Qué mirar:** panel › Servicios en el teléfono, en un negocio recién dado de alta.
+- **Integración · pruebas.** `cita-salidas` fallaba solo de 8 a 9 de la noche: la cita que sembraba cruzaba la medianoche. Era la prueba, no la app. Y `patrocinio-precio-visto` fallaba en iPad: salía de la pantalla antes de recibir la respuesta del pago; la app avisó de que el anterior sí quedó hecho y no volvió a cobrar, que es lo que debe hacer.
+
 ## 25 dic · Autos A2: el cierre de la lista (en el sandbox: 390e25d42, 761 migraciones)
 **Qué mirar (capturas en la página privada «Autos: lo último de la lista»):** (1) el taller toca «No llegó»: pregunta antes y dice que el cliente puede contestar; (2) el cliente ve que lo marcaron, hasta cuándo puede contestar y que su depósito queda en revisión; (3) cambiar la hora de una visita sin cancelarla; (4) quien compra tu carro y no tiene local: «DÓNDE» pide acordar el lugar por Mensajes; (5) un servicio de grúa que no dice para qué es: «Sin urgencias» debajo de su nombre, y se abre para marcarlo.
 **Elegido mientras tanto (se puede cambiar):** varios servicios de grúa sin marcar no reciben urgencias hasta que el negocio diga para qué es cada uno; si es el único, sí. Los sugeridos del catálogo ya vienen marcados y el Super Admin los cambia (Catálogo).
@@ -23,6 +34,7 @@ Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 
 - **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
 - **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
 - **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+- **Integración · la completa roja del 24 dic (51661679259).** 20 rojas. De la app o la base eran cuatro: la consulta que cambia la tarjeta de un patrocinio; el orden de Buscar en un negocio con especialidad con permiso; el mes de un plan ya cancelado, que se calculaba sin hacer falta; y las cifras de la visita mínima de la Analítica, que ahora salen de una vista con dos números (`citas_visita_aparte`, 0737). Nada cambia en lo que se ve. Siete guardianes quedaron más estrictos (miran cada sitio, no uno) y las demás eran pruebas atrasadas. `alrevesRls` corre en dos partes, con los mismos 275 casos. Lo revisó otro modelo.
 
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).

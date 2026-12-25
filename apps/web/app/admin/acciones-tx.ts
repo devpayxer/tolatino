@@ -75,6 +75,24 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }
 
+/* Seguridad · S-70 · Deshacer la entrega de una renta marcada antes de su día: el motor (lib/rentas.ts › deshacerRecogida) decide si todavía se puede, devuelve todo, suelta el depósito y la
+   deja apartada. El mismo permiso y las mismas puertas que «Devolver» (tx:aprobar, tus ciudades, nunca lo tuyo ni lo de tu negocio), con motivo; la auditoría, en su transacción. */
+export async function deshacerRentaTx(numero: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
+  const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });
+  if (!mo.ok) return { ok: false, mensaje: E2(mo.msg.es, mo.msg.en) };
+  const o = /^T-\d{1,12}$/.test(String(numero ?? "")) ? (await db().query<{ id: string; city: string | null; quien: string | null; negocio: string | null }>(
+    `select o.id::text, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind = 'rental' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0] : null;
+  if (!o) return { ok: false, mensaje: E2("Esa renta no existe (o no es de tus ciudades).", "That rental does not exist (or it is not in your cities).") };
+  if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
+  if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  const r = await (await import("@/lib/rentas")).deshacerRecogida(numero, { por: "admin", actorId: s.id, motivo: mo.m }, (c) => auditar(c, { actor: s.id, action: "renta.deshacer_entrega", targetKind: "operation", targetId: o.id, city: o.city, after: { renta: numero, queda: "apartada · se devuelve todo" }, reason: mo.m }));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  return { ok: true, mensaje: r.aviso ? E2(r.aviso.es, r.aviso.en) : E2("Entrega deshecha: se devolvió todo y sigue apartada. Los dos ya lo saben.", "Handover undone: everything was refunded and it stays on hold. Both of them already know.") };
+}
+
 /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su alerta refund_failed (Planes › Ingresos › Alertas). El mismo permiso que «Devolver»
    (tx:aprobar, tus ciudades), con nota (queda en la auditoría y la lee la persona como motivo). Aquí no entra ningún monto: lo de la devolución fallida,
    y la base no deja pasar de lo cobrado menos lo devuelto o en camino; una sola por devolución fallida (lib/dinero-alertas.ts › devolverOtraVez). */

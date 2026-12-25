@@ -433,7 +433,7 @@ const casos = [
   ['costosConnect', 'el reporte diario sin Connect', RP, 'Connect del mes ${usd(b.guardianes.connect_cents)}', 'Connect ${b.guardianes.connect_cents}', true],
   ['conciliacionDiaria', 'la conciliación sin los cargos de los tramos', CO, "from leg_charges where pi is not null and status <> 'pending'", "from leg_charges where false and pi is not null and status <> 'pending'", true],
   ['conciliacionDiaria', 'la conciliación sin las reversiones de los pagos', CO, 'from driver_payout_reversals\n', 'from driver_payouts\n', true],
-  ['devolucionPreguntaALaPasarela', 'la devolución de un tramo sin su intención antes', RD, "  const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];",
+  ['devolucionPreguntaALaPasarela', 'la devolución de un tramo sin su intención antes', RD, "  const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];",
     "  const m = { gref: `leg_charge_refunds:${r.id}` };", true],
   ['devolucionPreguntaALaPasarela', 'la reversión de un pago sin su dato buscable', RD, 'm.gref ? { tl_intencion: m.gref } : undefined', 'undefined', true],
 ];

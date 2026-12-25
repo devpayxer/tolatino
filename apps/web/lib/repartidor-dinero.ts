@@ -545,7 +545,7 @@ export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pen
   // S-98 · Si el banco abrió una disputa (o ya devolvió el cobro) antes de mandarla, no se manda: queda fallida y el equipo de dinero lo sabe.
   if ((await db().query(`select 1 from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint and r.sent_at is null and (tramo_en_disputa(c.id)
       or (tramo_al_banco(c.id) > 0 and (select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')) > c.amount_cents - tramo_al_banco(c.id)))`, [r.id])).rowCount) return fallarDevolucionTramo(r, "charge_disputed", true);
-  const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return ((await leerDv(r.id))?.st ?? "failed");
   const { llaveDe } = await import("./cobros");
   // Un cargo de la plataforma (cargos y transferencias separados): sin transferencia ni comisión que revertir; al repartidor no se le quita nada.
@@ -1261,7 +1261,7 @@ export async function ejecutarReversionRepartidor(id: string): Promise<boolean> 
       en: `The reversal of the transfer of driver payout ${r.pago} has been open for more than a day. It is no longer sent with its key: the server asks Stripe for its reference (${r.tr}) and closes it with the answer; if Stripe does not have it, it is sent with a new key. «Resolve manually» if the money came back another way.` } }).catch(() => undefined);
     return (await resolverReversionRepartidor(r.id, { origen: "barrido" })).st === "done";
   }
-  const m = (await db().query<{ gref: string | null }>(`update driver_payout_reversals set gateway_ref = case when sent_at is null then 'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update driver_payout_reversals set gateway_ref = case when sent_at is null then 'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return false;
   const { llaveDe } = await import("./cobros");
   const x: { ok: boolean; id?: string; codigo?: string; http?: number } = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined)

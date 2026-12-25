@@ -7,6 +7,7 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenFiesta } from "@/lib/fiestas-comun";
 import { POLITICAS, POLITICA_L } from "@/lib/fiestas-politica";
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { fiestaDia, fiestaGuardar, type FiestaIn } from "./acciones-fiesta";
 import type { Ctx, Sec } from "./Panel";
 import { esperaCobro } from "./cobro-espera";
@@ -38,6 +39,7 @@ export function herramientaFiestaBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [
     { type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"), t: E2("Calendario y depósito", "Calendar and deposit"),
       s: E2("Las fechas que ya están tomadas y lo que se deja para apartar una. Tu página dice «Libre el sábado» u «Ocupada» con esto.", "The dates already taken and what it takes to hold one. Your page says “Free on Saturday” or “Booked” from this.") },
+    c.d.cerradas?.includes("fiesta_deposito") ? { type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.fiesta_deposito.es, FORMA_NOTA_PANEL.fiesta_deposito.en) } : null, // DI (0789)
     pasoSrv({ t: E2("Depósito para apartar la fecha", "Deposit to hold the date"), s: E2("Se retiene al pedir y se cobra cuando confirmas. Si no confirmas, se libera completo.", "Held when they ask and charged when you confirm. If you do not confirm, it is fully released."),
       n: h.dep, fmt: (n) => n ? usd(n) : E2("Sin depósito", "No deposit"), sig: (n, d) => d < 0 ? Math.max(0, n - 5000) : Math.min(300000, n + 5000), save: (n) => save({ dep: n }) }), ...esperaCobro(c, h.dep),
     pasoSrv({ t: E2("Invitados como máximo", "Maximum guests"), s: E2("Si piden más, la app dice «No caben». En 0 no aplica (DJ, fotos…).", "If they ask for more, the app says “Won’t fit”. At 0 it does not apply (DJ, photos…)."),

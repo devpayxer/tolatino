@@ -82,7 +82,8 @@ export function sancionLevantada({ existsSync, falla, sinComent, archivos, ultim
   const DEL_EQUIPO = [`${W}lib/admin-usuarios.ts`, `${W}lib/repartidor-admin.ts`, `${W}app/admin/U360.tsx`, `${W}lib/compa/interruptores.ts`, AU];
   for (const f of archivos.filter((x) => /^(apps\/web\/(app|lib)|services)\/.*\.(tsx?|mjs)$/.test(x) && existsSync(x) && !DEL_EQUIPO.includes(x))) {
     if (!readFileSync(f, "utf8").includes("lift_reason")) continue;
-    const t = u(sinComent(f)).replaceAll("lift_reason = $3, lift_reason_visible = true", "").replaceAll("case when s.lifted_at is not null and s.lift_reason_visible then s.lift_reason end as porque", "");
+    const t = u(sinComent(f)).replaceAll("lift_reason = $3, lift_reason_visible = true", "")
+      .replaceAll("update door_revoked_devices set lifted_at = clock_timestamp(), lifted_by = $3::uuid, lifted_kind = $4, lift_reason = $5 where", "") /* el teléfono revocado de la puerta: solo se escribe */.replaceAll("case when s.lifted_at is not null and s.lift_reason_visible then s.lift_reason end as porque", "");
     if (t.includes("lift_reason")) falla(G, f, 0, "el motivo de «Levantar» solo sale del equipo con su marca (lift_reason_visible)");
   }
   if (/lift_reason/.test(readFileSync("packages/db/mapa-de-datos.json", "utf8"))) falla(G, "packages/db/mapa-de-datos.json", 0, "el motivo de «Levantar» no va en la exportación de datos");

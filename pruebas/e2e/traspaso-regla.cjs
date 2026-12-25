@@ -297,12 +297,13 @@ const caso = async (cs) => (await q1(`select id::text from queue_items where sub
       ok((await inten(id2)).status === 'pending' && !!(await q1(`select 1 as x from gateway_checks where subject_kind = 'offsession_charges' and subject_id = $1::bigint`, [i3.id])) && !(await sim(i3.k)), `${que} ya terminado: se pregunta, no se manda otra vez`);
     }
     {
-      // La verificación de quien sigue pudiendo pagar no se suelta con el cambio de dueño.
+      // La verificación de quien puede pagar no se suelta; la de quien perdió el permiso al cambiar el dueño, sí.
       const A = await persona('Antes12'), E = await persona('Equipo12'), b = await negocio(A);
       await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, phone, panel_access) values ($1, $2, 'staff', 'active', 'Cobros', $3, '{pay}')`, [b, E.id, E.tel]);
-      const suya = await verif(b, E, 'requires_action'), N = await persona('Nuevo12'); await cambia(b, N);
-      await SU.soltarVerificacionesDelAnterior(b, N.id); await SU.barrerVerificacionesDelAnterior(b);
+      const suya = await verif(b, E, 'requires_action'), N = await persona('Nuevo12'); await SU.barrerVerificacionesDelAnterior(b);
       ok((await estadoPi(suya)).a === 'pendiente' && (await estadoPi(suya)).s === 'requires_action', 'la de alguien del equipo con el permiso de cobros sigue', await estadoPi(suya));
+      await cambia(b, N); await SU.soltarVerificacionesDelAnterior(b, N.id); // S-71 (1246): al cambiar el dueño, las partes de los demás quedan vacías hasta que él decida
+      ok((await estadoPi(suya)).a === 'vencida' && (await estadoPi(suya)).s === 'canceled', 'al cambiar el dueño pierde el permiso, y la suya también se suelta', await estadoPi(suya));
       const b2 = await negocio(A); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name, phone, panel_access) values ($1, $2, 'staff', 'active', 'Cobros', $3, '{pay}')`, [b2, E.id, E.tel]);
       const s3 = await verif(b2, E, 'requires_action'); await cambia(b2, E); await SU.soltarVerificacionesDelAnterior(b2, E.id); await SU.barrerVerificacionesDelAnterior(b2);
       ok((await estadoPi(s3)).a === 'pendiente', 'y la del dueño nuevo también', await estadoPi(s3));

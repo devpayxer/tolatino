@@ -63,7 +63,7 @@ const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       ok(await espera(async () => { const q = await texto(p); return q.includes(T('No se cobró nada', 'Nothing was charged')) && !/Efectivo o tarjeta|Cash or card/.test(q); }) && !/\$/.test(aviso('cita_noshow')), 'sin depósito: no se cobró nada');
       const s = cita(-20, 0, { rubro: 'salud', precio: { es: '$40 · SIN SEGURO', en: '$40 · UNINSURED' }, seguro: { es: 'Sin seguro', en: 'No insurance' } }); await F.citaPaso(BIZ, s.num, 'nollego', ACT);
       ok(cuantos('sal_cita_noshow') === 1 && !aviso('sal_cita_noshow').includes(NOM), 'en Doctores, el aviso no nombra el consultorio');
-      await p.goto(`${B}/cita/${s.num}`); ok(await espera(async () => { const q = await texto(p); return q.includes(T('Marcaron que no llegaste', 'You were marked as a no-show')) && !/Pagaste en la consulta|You paid at the visit/.test(q); }), 'y su cita no dice que pagó en la consulta');
+      await p.goto(`${B}/cita/${s.num}`); ok(await espera(async () => { const q = await texto(p); return q.includes(T('No llegaste a tu cita', 'You missed your visit') /* el texto de Doctores, que fija saludNoLlego */) && !/Pagaste en la consulta|You paid at the visit/.test(q); }), 'y su cita no dice que pagó en la consulta');
 
       console.log(`${lang} · 3 · El precio final y el «desde»`);
       const d1 = cita(-20, 1000, { desde: true }, 'live'), rd = await F.citaPaso(BIZ, d1.num, 'terminada', ACT, undefined, null, { final: 6500 }), t3 = aviso('cita_precio_final');

@@ -12,7 +12,7 @@ import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "./fotos-decisio
 import { APELABLE, MAX_APELACION, MIN_APELACION, type Apelable } from "./moderacion-comun";
 import { EVT_NO } from "./evt-comun";
 import { motivoBi } from "./motivos-plantilla";
-import { SANCIONES, type Sancion } from "./sanciones";
+import { SANCIONES, type ClaseBaneo, type Sancion } from "./sanciones";
 
 /* 5d · Avisos de moderación y apelaciones (fase5-comunidad.md §3 «Moderación con plazo», §4 5d; hueco #3).
    - avisarOculto() / avisarSancion(): TODA acción que oculta algo de la Comunidad o sanciona a una persona avisa con el motivo y
@@ -64,7 +64,7 @@ export const textoSiNoAplica = (e: unknown): string => { if (e instanceof Sancio
    cuenta en que terminó (cuenta_que_queda de las dos es la misma). Es el camino que sanciona a una persona en la Comunidad (las sanciones no tienen
    disparador; las de un repartidor van por lib/repartidor-admin.ts, con la misma regla): cada lugar que sanciona lo dice antes, y esto lo vuelve a exigir, antes que el aviso de la cuenta fusionada (que mandaría a sancionar la que quedó:
    la suya). `E2`: el texto en el idioma de quien sanciona (lo pone la acción del Super Admin). Guardián equipoNoActuaSobreSuPersona. */
-export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; motivo: string; staffId: string; ref?: [string, string] | null; E2?: (a: string, b: string) => string }) {
+export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; clase?: ClaseBaneo | null; motivo: string; staffId: string; ref?: [string, string] | null; E2?: (a: string, b: string) => string }) {
   const u = (await c.query<{ status: string; hacia: string | null; suya: boolean | null }>(
     `select status, merged_into::text as hacia, cuenta_que_queda(id) = cuenta_que_queda($2::uuid) as suya from users where id = $1::uuid for update`, [s.userId, s.staffId])).rows[0];
   const E2 = s.E2 ?? ((a: string) => a);
@@ -81,10 +81,12 @@ export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string |
     }
     throw new SancionNoAplica(`Esa cuenta se fusionó con ${nombre ? `la de ${nombre}` : "otra cuenta"}: sanciona la que quedó (Usuarios 360°). No se guardó nada.`);
   }
+  // KR · Un baneo dice por qué es: de eso depende si deja huella al borrarse la cuenta.
+  if (s.kind === "ban" && !s.clase) throw new SancionNoAplica(E2("Elige por qué es el baneo.", "Pick the reason for the ban."));
   const k = SANCIONES[s.kind], fin = k.dias ? `now() + interval '${k.dias} days'` : "null";
   const id = (await c.query<{ id: string }>(
-    `insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at, ref_kind, ref_id) values ('user', $1, $2, $3, $4, $5, ${fin}, $6, $7) returning id::text`,
-    [s.userId, s.ciudad, s.kind, s.motivo, s.staffId, s.ref?.[0] ?? null, s.ref?.[1] ?? null])).rows[0]!.id;
+    `insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at, ref_kind, ref_id, ban_class) values ('user', $1, $2, $3, $4, $5, ${fin}, $6, $7, $8) returning id::text`,
+    [s.userId, s.ciudad, s.kind, s.motivo, s.staffId, s.ref?.[0] ?? null, s.ref?.[1] ?? null, s.kind === "ban" ? s.clase : null])).rows[0]!.id;
   await ponerCuentaAlDia(c, s.userId); // manda la sanción más fuerte que siga viva, no la última
   if (s.kind === "susp14" || s.kind === "ban") await c.query(`update sessions set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false where user_id = $1 and (signed_out_at is null or salio_solo)`, [s.userId]);
   return id;
@@ -344,7 +346,7 @@ async function tomarCosa(c: Q, k: Apelable, id: string, userId: string): Promise
 export async function tomarLoApelado(c: Q, casoId: string): Promise<void> {
   if (!ID.test(String(casoId))) return;
   const a = (await c.query<{ k: Apelable; id: string; uid: string }>(
-    `select a.target_kind as k, a.target_id as id, a.user_id::text as uid from queue_items q join appeals a on a.id = entero_o_nulo(q.subject_id) where q.id = $1::bigint and q.queue = 'apel'`, [casoId])).rows[0];
+    `select a.target_kind as k, a.target_id as id, a.user_id::text as uid from queue_items q join appeals a on a.id = entero_o_nulo(q.subject_id) where q.id = $1::bigint and q.queue = 'apel' and q.subject_kind = 'appeal'`, [casoId])).rows[0];
   if (a) await tomarCosa(c, a.k, a.id, a.uid);
 }
 export const textoYaVolvio = (E2: (a: string, b: string) => string) => E2("Lo que apela ya se levantó o ya terminó: no se puede mantener. Ciérrala con «Levantar».", "What they appeal was already lifted or has ended: it can't be upheld. Close it with “Lift”.");

@@ -258,6 +258,8 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
   const r = await tx(async (c): Promise<ResD & { quitados?: { biz: string; numero: string }[] }> => {
     if (await esSuPersona(c, s.id, uid)) return { ok: false, mensaje: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") };
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`dlv-sancion:${uid}`]);
+    // S-113 · Una cuenta unida a otra ya no recibe sanciones: van a la que quedó (la base también lo exige, 0714). Si se está uniendo ahora, espera.
+    if ((await c.query<{ status: string }>(`select status from users where id = $1::uuid for key share`, [uid])).rows[0]?.status === "merged") return { ok: false, mensaje: E2("Esa cuenta se unió con otra: sanciona la que quedó.", "That account was merged into another: sanction the one that stayed.") };
     if (kind !== "aviso" && (await c.query(`select repartidor_sancionado($1::uuid) as k`, [uid])).rows[0]?.k === (kind === "baneo" ? "baneo" : "suspension")) return { ok: false, mensaje: "Ya tiene esa sanción vigente." };
     const inc = incidente && /^\d{1,18}$/.test(incidente) ? incidente : null;
     await c.query(`insert into driver_sanctions (user_id, city_id, kind, until, reason, incident_id, by_user) values ($1, $2, $3, case when $3 = 'suspension' then now() + make_interval(days => $4) end, $5, $6::bigint, $7)`,

@@ -50,9 +50,11 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
     if (/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+tax_class_rules\b|disable trigger/i.test(fuera)) no(f, "tax_class_rules es solo de inserción");
   }
   const o = ultimaFn("tasa_articulo_o_nula").replace(/\s+/g, " "), ta = ultimaFn("tasa_articulo").replace(/\s+/g, " ");
-  const ciu = o.indexOf("where r.city_id = c.id and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1"), est = o.indexOf("where r.state = c.state and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1");
+  const ciu = o.indexOf("where v.st = c.state and r.city_id = c.id and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1"), est = o.indexOf("where r.state = v.st and r.tax_class = e.clase and r.effective_from <= now() order by r.effective_from desc, r.id desc limit 1");
   if (ciu < 0 || est < 0 || ciu > est) no(M, "tasa_articulo_o_nula: primero la regla vigente de la ciudad y después la de su estado (la última que ya empezó)");
   if (!/when e\.clase is null and p\.module in \('menu', 'shop'\) then null when e\.clase is null then/.test(o) || !/coalesce\(i\.tax_class, p\.tax_class\) as clase/.test(o)) no(M, "tasa_articulo_o_nula: un plato o producto de plantilla sin clase (la suya o la de su plantilla) no tiene tasa");
+  // 0782 · Qué estado manda: en la ciudad del negocio, el del negocio; en la del destino de un envío, el de esa ciudad. Lo que no tiene clase, tampoco con el de otro estado.
+  if (!o.includes("(select case when p_city = b.city_id then coalesce(b.state, c.state) else c.state end as st) v") || !o.includes("when i.tax_pct = 0 then 0::numeric when v.st = c.state then round(c.tax_rate * 100, 3) end")) no(M, "tasa_articulo_o_nula: manda el estado del negocio en su ciudad y el de la ciudad en la del destino; nunca la tasa de otro estado");
   if (!/order by r\.effective_from desc, r\.id desc limit 1\)\) end/.test(o)) no(M, "tasa_articulo_o_nula: sin regla de la ciudad ni del estado el resultado es nulo, nunca un valor supuesto");
   if (!/t numeric := tasa_articulo_o_nula\(p_item, p_city\)/.test(ta) || !/if t is null then raise exception [^;]*using hint = 'sin_tasa'; end if; return t;/.test(ta)) no(M, "tasa_articulo: donde la otra da nula, error con hint sin_tasa");
   const m = readFileSync(M, "utf8").replace(/--[^\n]*/g, "");
@@ -108,8 +110,8 @@ export function impuestoPorClase({ readFileSync, readdirSync, existsSync, falla,
   antes("pedir.ts", pe, "if (fila.tax === null) {", "impuestoDeGrupo(L.filter(", "crearPedido rechaza un plato sin tasa, con su mensaje, antes de la cuenta");
   if (!me.includes("puede: x.puede && x.tax !== null &&")) no(W + "mercado.ts", "la lista del mercado: lo que no tiene tasa no se puede pedir");
   antes("mercado.ts", me, 'if (it.tax === null) { await c.query("rollback"); const t = sinTasa(it.name); return no(t.es, t.en); }', "impuestoDeLinea(unit * q, it.tax)", "crearPedidoMercado rechaza un producto sin tasa antes de la cuenta");
-  antes("mercado.ts", me, "if (V !== undefined && !(precioVistoVale(", "await retenerPedido(", "crearPedidoMercado compara lo que se vio (envío, total y lo que se retiene) antes de retener");
-  if (!/\(V as VistoMerc\)\.retener === retener\)/.test(me)) no(W + "mercado.ts", "lo que se retiene también se compara con lo que se vio");
+  antes("mercado.ts", me, "const vio = montoVisto({ total: V.total, deposito: V.retener }, { total: est,", "await retenerPedido(", "crearPedidoMercado compara lo que se vio (total y lo que se retiene) antes de retener");
+  if (!/\.\.\.\(conTarjeta \? \{ deposito: retener \} : \{\}\) \}, \{ deposito: [^\n]*\n\s*if \(!vio\.vale\) \{ await c\.query\("rollback"\); return /.test(me)) no(W + "mercado.ts", "lo que se retiene también se compara con lo que se vio");
   antes("mercado.ts", me, "if (s.tax === null) return no(", "await marcar();", "noHay: el sustituto se revisa antes de marcar la línea");
   if ((me.match(/set status = 'out'/g) ?? []).length !== 1 || !/const marcar = \(\) => c\.query\(`update operation_lines set status = 'out'/.test(me)) no(W + "mercado.ts", "la línea se marca «no hay» solo con marcar(), cuando el cambio sigue");
   if (!/if \(sin\) return \{ ok: false, msg: sinTasa\(sin\.n\) \};/.test(ap) || !/if \(sin\) return \{ ok: false, msg: sinTasa\(sin\) \};/.test(ap) || !/if \(x === null\) throw new SinTasa\(\);/.test(ap)) no(W + "apartados.ts", "un artículo sin tasa no se aparta ni se cotiza (con su mensaje)");

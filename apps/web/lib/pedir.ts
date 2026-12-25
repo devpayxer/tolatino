@@ -236,10 +236,11 @@ function formaDePago(b: Pick<Base, "pay_cash_pickup" | "pay_cash_delivery" | "pa
   return b.pay_cash_pickup ? null : { es: "Este negocio no cobra en efectivo al recoger. Paga con tarjeta.", en: "This business does not take cash at pickup. Pay by card." };
 }
 
-export async function topeFree(c: Q, negocio: string, mes: string) {
+/* FK (6) · En el mercado cuentan solo los que el negocio aceptó: uno vencido, rechazado o cancelado antes de aceptarse no gasta su mes. */
+export async function topeFree(c: Q, negocio: string, mes: string, kind: "order" | "market_order" = "order") {
   const r = await c.query<{ cap: number; usados: number }>(
     `select cfg_int('free_ops_cap') as cap,
-            (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2) as usados`, [negocio, mes]);
+            (select count(*)::int from operations where business_id = $1 and kind <> 'table' and free_quota_month = $2 and ($3 <> 'market_order' or kind <> 'market_order' or confirmed_at is not null)) as usados`, [negocio, mes, kind]);
   return r.rows[0]!;
 }
 
@@ -899,8 +900,8 @@ export async function pedidoDe(userId: string, numero: string, lang: Lang): Prom
 
 /* Techo Free del panel: cuántos pedidos o citas en línea van este mes (mes de la ciudad) y el techo vigente. */
 export async function topeFreeDe(negocio: string) {
-  const r = await db().query<{ mes: string }>(`select to_char(now() at time zone c.timezone, 'YYYY-MM') as mes from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio]);
-  return topeFree(db(), negocio, r.rows[0]?.mes ?? "");
+  const r = await db().query<{ mes: string; cat: string }>(`select to_char(now() at time zone c.timezone, 'YYYY-MM') as mes, b.category_id as cat from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio]);
+  return topeFree(db(), negocio, r.rows[0]?.mes ?? "", r.rows[0]?.cat === "NEG-MERC" ? "market_order" : "order");
 }
 
 /* Pedidos (y citas) en línea de un negocio este mes, todos los planes. Las mesas no cuentan: Reservaciones es de Pro. */

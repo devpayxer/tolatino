@@ -133,6 +133,8 @@ async function publicar(br) {
     const t1 = cita(BAR, '', -(tol - 5), { dep: 1000 }); r = await bar(t1, 'nollego'); ok(r?.ok === false && /Espera hasta las/.test(msg(r)) && est(t1) === 'confirmed||', `antes de la tolerancia no (${msg(r)})`);
     const t2 = cita(BAR, '', -(tol + 5), { dep: 1000, det: { late: 15 } }); r = await bar(t2, 'nollego'); ok(r?.ok === false && est(t2) === 'confirmed||', 'si avisó que va 15 min tarde, se suman');
     const t3 = cita(BAR, '', -(tol + 16), { dep: 1000, det: { late: 15 } }); bien(await bar(t3, 'nollego'), 'no llegó'); ok(op(t3, 'status_detail') === 'noshow' && pago(t3) === 'captured|0', 'pasada la tolerancia, sí');
+    { const v1 = cita(BAR, '', 30, {}); bien(await yo(v1, 'tarde', 10), 'voy tarde'); const van = () => [avisos(v1, 'biz_cita_tarde'), eventos(v1, 'late'), op(v1, `details->>'late'`)].join();
+      ok(van() === '1,1,10', 'avisa que va 10 min tarde: un aviso al negocio'); await Promise.all([yo(v1, 'tarde', 10), yo(v1, 'tarde', 5)]); ok(van() === '1,1,10', 'repetirlo (o decir menos) no avisa otra vez'); }
     const t4 = cita(h, 'hogar', 70, { win: true }), t5 = cita(h, 'hogar', 55, { win: true }); r = await neg(t4, 'llegue'); ok(r?.ok === false && /1 hora antes/.test(msg(r)) && est(t4) === 'confirmed||', `«Llegué» 70 min antes no (${msg(r)})`);
     bien(await neg(t5, 'llegue'), 'llegué'); ok(est(t5) === 'confirmed|in|', '55 min antes, sí');
 
@@ -178,7 +180,8 @@ async function publicar(br) {
 
     console.log('9 · El recordatorio de la hora nueva');
     // ESPERA-FIJA: los recordatorios corren a lo sumo una vez por minuto por proceso.
-    const h3 = cita(h, 'hogar', 180); // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad
+    // BEL-1 · de aquí a 3 h: «hoy» o «mañana» es el día de su ciudad. 25 dic · Si a las 3 h la hora de trabajo cruza la medianoche (de 8 a 9 PM), a las 4: ningún horario del negocio cubre dos días y no se recuerda.
+    const h3 = cita(h, 'hogar', Number(sql(`select ${M0("now() + interval '180 minutes'")}`)) + 60 > 1440 ? 240 : 180);
     const barre = () => fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': ENT.TOK } }).then((x) => x.status);
     let sale = false; for (let i = 0; i < 16 && !sale; i++) { await barre(); sale = [m1, h3].every((n) => op(n, `details ? 'rec24'`) === 't'); if (!sale) await c.waitForTimeout(4500); }
     ok(sale && avisos(m1, 'cita_rec') === 1, 'el recordatorio sale otra vez, para la hora nueva');

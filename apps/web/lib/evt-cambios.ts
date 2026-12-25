@@ -165,6 +165,11 @@ async function avisarCambio(cambio: string): Promise<number> {
   const L = await quienesVan(db(), [ch.fid]), ya = await yaAvisados(ch.kind === "moved" ? "evt_movido" : "evt_hora_cambio", "evt_cambio", cambio);
   const { avisar } = await import("./avisos"), b = await base();
   let n = 0;
+  // S-72 (1247) · Quien vendió boletos de esta fecha cuando el negocio era suyo: se mueve su pago, y lo que se devuelva sale de ahí.
+  const V = (await qAcceso<{ uid: string | null; n: string }>({ sistema: "avisos-evt-cx" }, `select distinct v.uid::text, b.name as n from operations o join businesses b on b.id = o.business_id cross join lateral evt_venta_dueno(o.id) v
+      where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = $1::bigint and not v.hoy`, [ch.fid])).rows;
+  if (V.length) { const yaV = await yaAvisados("evt_movido_antes", "evt_cambio", cambio);
+    for (const v of V) if (v.uid && !yaV.has(v.uid)) await avisar(v.uid, "evt_movido_antes", { negocio: v.n, evento: ch.t, cuando: cuandoBi(ch.ahora.dia, ch.ahora.h0), antes: cuandoBi(ch.antes.dia, ch.antes.h0) }, { href: "/soporte", ref: ["evt_cambio", cambio] }); }
   for (const u of L) {
     if (ya.has(u.id)) continue;
     const href = u.num ? `/eventos/orden/${u.num}` : `/eventos/${ch.slug}?fecha=${ch.fid}`;
@@ -286,6 +291,7 @@ export async function cancelarEvento(q: Quien, eventoId: string, alcance: "date"
   pasesPronto();
   const p = await procesarCancelacion(cx, { ordenes: lote, ms: 20_000 });
   await avisarCancelacion(cx).catch(() => 0);
+  await avisarAntesCx(cx).catch(() => undefined);
   await revisarCancelaciones(cx).catch(() => undefined);
   return { ok: true, cx, devueltas: p.ordenes, pendientes: p.quedan };
 }
@@ -388,6 +394,17 @@ export function dineroCancelacion(d: DineroCx): Bi {
 }
 /* Los avisos de una cancelación (SMS crítico), una vez por persona: quien pagó (lo que de verdad pasa con su dinero: dineroCancelacion), quien tiene un
    boleto o una cortesía («ya no entran») y quien va con RSVP. */
+/* S-72 (1247) · Lo que se devuelve de boletos que vendió un dueño anterior sale de su pago: se le dice a esa persona, una vez por cancelación, cuánto. */
+export async function avisarAntesCx(cxId: string): Promise<void> {
+  // Solo cuando ya se devolvió todo: el monto es lo que de verdad salió. Si quedó a medias, lo manda el barrido.
+  const cx = (await db().query<{ id: string; eid: string; fid: string | null; t: Bi; n: string }>(`select x.id::text, x.event_id::text as eid, x.event_date_id::text as fid, e.title as t, b.name as n from event_cancellations x join events e on e.id = x.event_id join businesses b on b.id = e.business_id where x.id = $1::bigint and x.status <> 'running'`, [cxId])).rows[0];
+  if (!cx) return;
+  const L = (await qAcceso<{ uid: string | null; m: number }>({ sistema: "avisos-evt-cx" },
+    `select evt_tramo_dueno(o.business_id, evt_tramo(o.business_id, o.sent_at))::text as uid, sum(r.amount_cents)::int as m from operations o join payments p on p.operation_id = o.id and p.kind = 'full' join refunds r on r.payment_id = p.id and r.idem_key = 'evtcx-' || $2 || '-' || o.id and r.status in ('pending', 'done')
+      where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = any($1::bigint[]) and not evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) group by 1`, [await fechasDe(db(), cx), cx.id])).rows;
+  const ya = await yaAvisados("evt_cancelado_antes", "evt_cx", cx.id), { avisar } = await import("./avisos");
+  for (const x of L) if (x.uid && !ya.has(x.uid)) await avisar(x.uid, "evt_cancelado_antes", { negocio: cx.n, evento: cx.t, monto: dinero(x.m) }, { href: "/soporte", ref: ["evt_cx", cx.id] });
+}
 export async function avisarCancelacion(cxId: string): Promise<number> {
   const cx = (await db().query<{ id: string; eid: string; fid: string | null; scope: string; reason: MotivoCx | "admin"; note: string | null; t: Bi; slug: string; ldate: string; h0: number; biz: string }>(
     `select x.id::text, x.event_id::text as eid, x.event_date_id::text as fid, x.scope, x.reason_key as reason, x.note, e.title as t, e.slug,
@@ -444,11 +461,16 @@ export async function barrerCancelaciones(): Promise<number> {
     const r = await procesarCancelacion(x.id, { ordenes: 200, ms: 20_000 });
     n += r.ordenes;
     await avisarCancelacion(x.id).catch(() => 0);
+    await avisarAntesCx(x.id).catch(() => undefined);
   }, { clave: (x) => x.id, tandas: 2 });
   const C = (await db().query<{ id: string }>(
     `select x.id::text from event_changes x where x.kind in ('moved', 'time_changed') and x.at > now() - interval '2 days' and x.at < now() - interval '1 minute'
         and not exists (select 1 from notifications n where n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text) order by x.at limit 20`)).rows;
   for (const x of C) await avisarCambio(x.id).catch(() => 0);
+  // S-72 · El aviso al dueño anterior que se cortó (de los negocios que cambiaron de dueño, los últimos dos días). Cada uno va una vez.
+  await U.porTandas(B, 20, async (vistos) => (await qAcceso<{ id: string }>({ sistema: "avisos-evt-cx" },
+    `select x.id::text from event_cancellations x where x.status <> 'running' and x.created_at > now() - interval '2 days' and not (x.id = any($1::bigint[])) and exists (select 1 from business_owner_changes o where o.business_id = x.business_id)
+        and not exists (select 1 from notifications n where n.tpl = 'evt_cancelado_antes' and n.ref_kind = 'evt_cx' and n.ref_id = x.id::text) order by x.id limit 20`, [vistos])).rows, (x) => `aviso al dueño anterior ${x.id}`, async (x) => { await avisarAntesCx(x.id); }, { clave: (x) => x.id, tandas: 1 });
   B.fin();
   return n;
 }
@@ -492,11 +514,11 @@ export async function avisarAsistentes(negocio: string, userId: string, eventoId
 export type CambiosPanel = {
   congelado: string | null; avisoMax: number; avisos: { t: string; n: number; at: string }[];
   cambios: { kind: string; antes: string | null; ahora: string | null; motivo: string | null; by: string; at: string; que?: { es: string; en: string } | null; nota?: string | null }[];
-  fechas: { id: string; dia: string; h0: number; h1: number; st: string; empezo: boolean; personas: number; monto: number; ordenes: number }[];
+  fechas: { id: string; dia: string; h0: number; h1: number; st: string; empezo: boolean; personas: number; monto: number; ordenes: number; antes: number }[]; // S-72 · monto: lo del dueño de hoy (el equipo, todo); antes: órdenes que vendió un dueño anterior
   cancelacion: { st: string; ordenes: number; devuelto: number; pendientes: number; motivo: string; at: string } | null;
   eleccion: { keep: number; refund: number; sin: number } | null; van: number; kind: string;
 };
-export async function cambiosPanel(negocio: string, eventoId: string): Promise<CambiosPanel | null> {
+export async function cambiosPanel(negocio: string, eventoId: string, todas = false): Promise<CambiosPanel | null> {
   if (!ID.test(eventoId)) return null;
   const e = (await db().query<{ frozen: string | null; kind: string }>(`select sales_frozen_reason as frozen, kind from events where id = $1::bigint and business_id = $2`, [eventoId, negocio])).rows[0];
   if (!e) return null;
@@ -504,22 +526,27 @@ export async function cambiosPanel(negocio: string, eventoId: string): Promise<C
     db().query<{ t: string; n: number; at: string }>(`select text as t, sent_n as n, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from event_notices where event_id = $1::bigint order by at desc limit 6`, [eventoId]),
     db().query<{ kind: string; b: { dia?: string; h0?: number } | null; a: { dia?: string; h0?: number; que?: { es: string; en: string } } | null; reason: string | null; by: string; at: string; note: string | null }>(
       `select kind, before as b, after as a, reason_key as reason, by_kind as by, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, note from event_changes where event_id = $1::bigint order by at desc, id desc limit 12`, [eventoId]),
-    qAcceso<{ id: string; dia: string; h0: number; h1: number; st: string; empezo: boolean; personas: number; monto: number; ordenes: number }>({ negocio }, 
+    qAcceso<{ id: string; dia: string; h0: number; h1: number; st: string; empezo: boolean; personas: number; monto: number; ordenes: number; antes: number }>({ negocio }, 
       `select d.id::text, d.local_date::text as dia, (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
               (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
               d.status as st, d.starts_at <= now() as empezo,
               (select count(distinct t.holder_user_id)::int from tickets t where t.event_date_id = d.id and t.status in ('valid', 'used')) + (select count(*)::int from rsvps r where r.event_date_id = d.id and r.status = 'going') as personas,
               coalesce((select sum(cobro_queda(p.id))
                           from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded')
-                         where o.kind = 'tickets' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id), 0)::int as monto,
+                         where o.kind = 'tickets' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id and ($2::boolean or evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)))), 0)::int as monto,
+              (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id and not evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at))
+                  and exists (select 1 from tickets t where t.operation_id = o.id and t.status in ('valid', 'used'))) as antes,
               (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id
                   and exists (select 1 from tickets t where t.operation_id = o.id and t.status in ('valid', 'used'))) as ordenes
-         from event_dates d join cities ci on ci.id = d.city_id where d.event_id = $1::bigint and d.status <> 'skipped' order by d.starts_at limit 120`, [eventoId]),
+         from event_dates d join cities ci on ci.id = d.city_id where d.event_id = $1::bigint and d.status <> 'skipped' order by d.starts_at limit 120`, [eventoId, todas]),
     qAcceso<{ st: string; ordenes: number; devuelto: number; reason: MotivoCx | "admin"; at: string; pendientes: number }>({ negocio }, 
-      `select x.status as st, x.orders_n as ordenes, x.refunded_cents as devuelto, x.reason_key as reason, to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
+      `select x.status as st, x.orders_n as ordenes,
+              -- S-72 · Lo devuelto de boletos de un dueño anterior no es del de hoy: solo lo ve el equipo.
+              case when $2::boolean then x.refunded_cents else greatest(0, x.refunded_cents - coalesce((select sum(r.amount_cents) from operations o join payments p on p.operation_id = o.id join refunds r on r.payment_id = p.id and r.idem_key = 'evtcx-' || x.id || '-' || o.id
+                where o.kind = 'tickets' and (o.details->>'event_id')::bigint = x.event_id and r.status in ('pending', 'done') and not evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at))), 0))::int end as devuelto, x.reason_key as reason, to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
               (select count(*)::int from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id
                 where r.status = 'pending' and r.initiated_by = 'event_cancelled' and (o.details->>'event_id')::bigint = x.event_id) as pendientes
-         from event_cancellations x where x.event_id = $1::bigint order by x.created_at desc limit 1`, [eventoId]),
+         from event_cancellations x where x.event_id = $1::bigint order by x.created_at desc limit 1`, [eventoId, todas]),
     valores("evt_aviso_max"),
   ]);
   const ul = C.rows.find((x) => x.kind === "moved" || x.kind === "time_changed");

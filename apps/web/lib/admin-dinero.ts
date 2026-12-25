@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { qAcceso } from "./acceso-db";
+import { EN_SILLA, PAGO_DE_SILLA } from "./dinero-silla";
 import { pasarela } from "./pagos/pasarela";
 import { esSuNegocio } from "./su-persona";
 
@@ -14,13 +15,14 @@ export async function datosDinero(s: Staff, negocio: string) {
   const [pausas, k, cta, sem, sub, fac, L] = await Promise.all([
     // Por qué están en pausa los envíos al banco: cada causa abierta con su fecha (la del equipo, además, quién y por qué).
     import("./pagos-banco").then((m) => m.pausasDe(negocio)),
-    qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>({ equipo: s.id }, 
+    qAcceso<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number; sillas: number }>({ equipo: s.id }, /* S-118 · lo de quien renta una silla está en su cuenta: no suma en lo del negocio; se dice aparte */
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
               coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
               coalesce(sum(refunded_cents), 0)::int as devuelto,
               coalesce(sum(fee_cents::bigint * (amount_cents - refunded_cents) / amount_cents) filter (where status in ('captured', 'partially_refunded')), 0)::int as comision,
-              count(*) filter (where status in ('captured', 'partially_refunded', 'refunded'))::int as n
-         from payments where business_id = $1 and created_at > now() - interval '90 days'`, [negocio]),
+              count(*) filter (where status in ('captured', 'partially_refunded', 'refunded'))::int as n,
+              (select coalesce(sum(z.amount_cents), 0)::int from payments z where z.business_id = $1 and z.created_at > now() - interval '90 days' and z.status in ('captured', 'partially_refunded', 'refunded') and ${PAGO_DE_SILLA("z.operation_id")}) as sillas
+         from payments p where business_id = $1 and created_at > now() - interval '90 days' and not ${PAGO_DE_SILLA("p.operation_id")}`, [negocio]),
     qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },
       `select a.status as estado, a.bank_last4 as banco, a.requirements as pide, a.payouts_paused as pausado, a.paused_reason as motivo,
               to_char(a.paused_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, a.simulated as sim, a.stripe_account_id as acct,
@@ -33,9 +35,9 @@ export async function datosDinero(s: Staff, negocio: string) {
        select to_char(date_trunc('week', p.captured_at at time zone c.tz), 'YYYY-MM-DD') as ini,
               to_char((date_trunc('week', p.captured_at at time zone c.tz) + interval '8 days') at time zone c.tz at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as martes,
               sum(p.amount_cents - p.refunded_cents - p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents)::int as neto, count(*)::int as n
-         from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days'
-          -- 24 dic (1144) · Solo lo que le llega al dueño de hoy: ni lo cobrado con la cuenta de uno anterior ni los boletos de sus fechas.
-          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) and evt_liq_de_hoy((select (o.details ->> 'event_date_id')::bigint from operations o where o.id = p.operation_id and p.transfer_group is not null))
+         from payments p, c where p.business_id = $1 and p.status in ('captured', 'partially_refunded', 'refunded') and p.captured_at > now() - interval '50 days' and not ${PAGO_DE_SILLA("p.operation_id")}
+          -- 24 dic (1144) · Solo lo que le llega al dueño de hoy: ni lo cobrado con la cuenta de uno anterior ni los boletos que vendió (1247).
+          and not cuenta_de_dueno_anterior($1, p.cuenta_cobro) and evt_tramo_de_hoy($1, (select evt_tramo($1, o.sent_at) from operations o where o.id = p.operation_id and p.transfer_group is not null))
         group by 1, 2 order by 1 desc limit 7`, [negocio]),
     db().query<{ estado: string; ciclo: string; precio: number | null; fin: string | null; intentos: number; desde: string; usada: boolean }>(
       `select status as estado, cycle as ciclo, price_cents as precio, failed_attempts as intentos, trial_started_at is not null as usada,
@@ -47,13 +49,13 @@ export async function datosDinero(s: Staff, negocio: string) {
               (select coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Equipo') from users u join staff_members m on m.user_id = u.id where u.id = e.actor_id limit 1) as actor
          from subscription_events e where e.business_id = $1 and e.kind in ('charged', 'failed', 'trial_extended', 'courtesy', 'courtesy_removed', 'ended')
         order by e.at desc, e.id desc limit 12`, [negocio]),
-    qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null }>({ equipo: s.id }, 
+    qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: string | null }>({ equipo: s.id }, 
       `select o.id::text as op, o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien,
               p.amount_cents as monto, p.fee_cents as comision, p.refunded_cents as devuelto, p.status as estado,
               to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
               case when p.card_brand is not null and p.card_last4 is not null then upper(p.card_brand) || ' ·· ' || p.card_last4 end as tarjeta,
-              (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa
-         from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id
+              (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa, case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, '—') end as silla
+         from payments p join operations o on o.id = p.operation_id join users u on u.id = p.user_id left join business_members m on m.id = o.member_id
         where p.business_id = $1 order by p.id desc limit 12`, [negocio]),
   ]);
   const ahora = Date.now(), c = cta.rows[0] ?? null;

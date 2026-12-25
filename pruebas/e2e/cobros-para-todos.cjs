@@ -74,7 +74,7 @@ const CASOS = {
     await cli.goto(`${B}/n/${id}`); await cli.waitForTimeout(800); C.ok(!/dep[oó]sito de \$10|\$10 de dep/i.test(await texto(cli)), 'su página no dice el depósito');
     const item = sql(`select id from items where business_id = '${id}' and module = 'svc' and sell order by id limit 1`);
     const horas = async () => { await cli.goto(`${B}/n/${id}/cita?s=${item}`); const b = cli.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'); await b.getByText('DÍA', { exact: true }).waitFor({ timeout: 15000 });
-      await b.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) / }).nth(1).click(); await cli.waitForTimeout(700); await clic(b.getByRole('radio', { name: /^\d{1,2}:\d{2} (AM|PM)$/, disabled: false }));
+      await b.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) /, disabled: false }).nth(1).click(); await cli.waitForTimeout(700); await clic(b.getByRole('radio', { name: /^\d{1,2}:\d{2} (AM|PM)$/, disabled: false }));
       const c = () => cli.locator('[data-screen-label="Booking · barra"]').getByRole('button', { name: 'Continuar' }).click(); await c(); await b.getByText('¿PARA QUIÉN ES?').waitFor(); await c(); await b.getByText('ANTES DE ENVIAR').waitFor(); return b; };
     let b = await horas(); C.ok(!(await vis(cli.getByText('HOY SE RETIENE'))) && !(await cli.locator('[data-screen-label="Booking · método de pago"]').count()), 'sin cuenta, la cita no pide tarjeta');
     // La cuenta se activa con esa pantalla abierta: no se cobra a escondidas, se le dice y aparece dónde poner la tarjeta.
@@ -112,7 +112,7 @@ const CASOS = {
     const t = await llenar(); C.ok(!/\$50\b/.test(t) && !(await cli.locator('[data-screen-label="Inscripción · método de pago"]').count()), 'sin cuenta, inscribirse no enseña los $50 ni pide tarjeta'); await C.foto(cli, '4-sin-cuenta');
     await conectar(C, p, id);
     const t2 = await llenar(); C.ok(/\$50\b/.test(t2), 'con la cuenta, la inscripción de $50 rige sola'); await tarjeta(cli, 'Inscripción · método de pago'); await C.foto(cli, '7-inscripcion');
-    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 });
+    await clic(cli.getByRole('button', { name: 'Enviar solicitud' })); await cli.waitForURL(/\/insc\/I-\d+/, { timeout: 15000 }).catch(async (e) => { throw new Error('no se envió; la página dice: ' + (await cli.locator('body').innerText()).slice(-900)); });
     await enElLibro(C, p, id, cli.url().match(/I-\d+/)[0], 5000, 400, 'Inscripción');
     C.ok(!C.err.length, 'sin errores en la pantalla' + (C.err.length ? ': ' + C.err[0] : ''));
   },

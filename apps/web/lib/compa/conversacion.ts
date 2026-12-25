@@ -853,10 +853,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   });
   // Aviso al negocio (dueño y quien lleva Mensajes), uno por hilo hasta que el negocio conteste.
   if (resp.pasar && !S.pasado) {
-    const { avisar } = await import("../avisos");
-    const L = (await db().query<{ id: string }>(
-      `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [t.negocio])).rows;
-    for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, { deNegocio: t.negocio, href: `/panel/${t.negocio}/mensajes?det=msg:${t.id}`, ref: ["chat", t.id] }).catch(() => undefined);
+    await (await import("../avisos")).avisarHilo(t.negocio, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, String(t.id)).catch(() => undefined);
   }
   return otra ? "otra" : resp.pasar ? "paso" : "ok";
 }
@@ -910,11 +907,8 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
   if (resp.pasar) {
     const ya = (await db().query(`select 1 from compa_handoffs where conversation_id = $1 and "to" = 'owner' and at > now() - interval '1 day' offset 1`, [conv.id])).rowCount;
     if (!ya) {
-      const { avisar } = await import("../avisos");
-      const L = (await db().query<{ id: string }>(
-        `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [x.negocio.id])).rows;
       const quien = x.canal === "whatsapp" ? { es: "un cliente en WhatsApp", en: "a customer on WhatsApp" } : { es: "un cliente en SMS", en: "a customer on SMS" };
-      for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { deNegocio: x.negocio.id, href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
+      await (await import("../avisos")).avisarNegocio(x.negocio.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
     }
   }
   return { texto: tapar(texto).texto, pasar: resp.pasar, conversacion: conv.id, numero: conv.number, motor: resp.motor };

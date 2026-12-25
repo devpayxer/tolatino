@@ -26,7 +26,7 @@ Audiencia: negocio. Tema: panel._
 
 ## Cómo se usa
 1. En «Publica tu negocio», elige tu categoría y lo que haces. En el paso 3 marca lo que ofreces de la lista y agrega lo tuyo. Toca **Seguir**.
-2. Al publicar, la pantalla final te dice **Pon el precio a tus N servicios**; tócala para ir a tu panel.
+2. Al publicar, la pantalla final te dice **Pon el precio a tus N servicios** (o platos, o productos); tócala para ir a tu panel.
 3. En tu panel abre cada uno con **PON EL PRECIO**, escribe tu precio y guarda. Desde ese momento sale en tu página.
 4. Para sumar otro de la lista, baja a **Sugeridos para tu negocio** y toca **AGREGAR**; después ponle tu precio.
 
@@ -80,7 +80,7 @@ Audiencia: negocio. Tema: panel._
 
 ### How to use it
 1. In «List your business», pick your category and what you do. In step 3 check what you offer and add your own. Tap **Continue**.
-2. After publishing, the final screen says **Set the price of your N services**; tap it to go to your dashboard.
+2. After publishing, the final screen says **Set the price of your N services** (or dishes, or products); tap it to go to your dashboard.
 3. In your dashboard open each one with **SET THE PRICE**, type your price and save. From then on it shows on your page.
 4. To add another one from the list, scroll to **Suggested for your business** and tap **ADD**; then set your price.
 

@@ -44,6 +44,12 @@ const noSeMueve = async (p, bt, re, que) => {
   await boton(p, bt).scrollIntoViewIfNeeded(); await p.evaluate(() => addEventListener('pointerdown', () => { window.__toque = scrollY; }, { capture: true, once: true }));
   await toca(p, bt); await seVe(p, re, `${que}, otra vez`); const [a, b] = await p.evaluate(() => [window.__toque, scrollY]); ok(Math.abs(a - b) <= 1, `${que}: con el error ya a la vista, la pantalla no se mueve (${a} → ${b})`);
 };
+/* Safari corta una animación si la pantalla cambia mientras baja o sube (iPhone SE, 25 dic: el error quedaba 327 px por encima). Aquí se corta a
+   propósito, medio segundo desde la primera: lo que hay que ver tiene que llegar igual. */
+const corta = (p) => p.evaluate(() => { window.__cortes = 0; let hasta = 0;
+  const frena = (o, m) => { const de = o[m]; o[m] = function (...a) { if (a[0]?.behavior === 'smooth') { hasta ||= performance.now() + 500; if (performance.now() < hasta) { window.__cortes++; return; } } return de.apply(this, a); }; };
+  frena(window, 'scrollTo'); frena(Element.prototype, 'scrollTo'); frena(Element.prototype, 'scrollIntoView'); });
+const cortada = async (p, que) => ok(await p.evaluate(() => window.__cortes) > 0, `${que}: la animación se cortó de verdad`);
 const sinRed = async (p, f) => { await p.context().setOffline(true); try { await f(); } finally { await p.context().setOffline(false); } };
 
 (async () => {
@@ -77,7 +83,7 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       await toca(p, manda); await seVe(p, /TE FALTA/, `recomendar ${k}, lo que falta`, `recomendar-${k}`);
       await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').click(); await p.keyboard.type('Un nombre'); await quieta(p); // corregir acorta la lista: no arrastra de vuelta
       const campo = await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').boundingBox();
-      ok(await p.locator('[role="alert"]').filter({ visible: true, hasText: 'Escribe el nombre del negocio' }).count() === 0 && campo.y >= 0 && campo.y + campo.height <= VENT[k].viewport.height, `recomendar ${k}: al corregir, la lista se acorta y no arrastra de vuelta (el campo sigue a la vista)`);
+      ok(await p.locator('[role="alert"]').filter({ visible: true, hasText: 'Escribe el nombre del negocio' }).count() === 0 && campo.y >= 0 && campo.y + campo.height <= p.viewportSize().height, `recomendar ${k}: al corregir, la lista se acorta y no arrastra de vuelta (el campo sigue a la vista)`);
       await p.getByPlaceholder('Ej.: Pica Pollo La Vieja Fefa').fill(lugar); await p.getByText('Comida y Bebidas', { exact: true }).click(); await p.getByPlaceholder('Calle o dirección').fill('210 N Wyoming St'); await p.getByText('Soy cliente', { exact: true }).click();
       await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
       await sinRed(p, async () => { await toca(p, manda); await seVe(p, /Sin conexión\. No se guardó nada/, `recomendar ${k}, sin conexión`); await noSeMueve(p, manda, /Sin conexión\. No se guardó nada/, `recomendar ${k}`); });
@@ -114,6 +120,8 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       await p.goto(B + `/n/${rest}/pagar`); await p.waitForLoadState('networkidle'); const e = /^Enviar pedido/; await boton(p, e).waitFor();
       await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); // el error sale arriba: quien revisó hasta el final está abajo
       await sinRed(p, async () => { await toca(p, e); await seVe(p, RED, `pagar ${k}`, `pagar-${k}`); await noSeMueve(p, e, RED, `pagar ${k}`); });
+      await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })); await corta(p);
+      await sinRed(p, async () => { await toca(p, e); await seVe(p, RED, `pagar ${k}, con la animación cortada`); }); if (k === "tel") await cortada(p, "pagar tel");
       sql(`update items set price_cents = price_cents + 100 where id = ${it}`); await p.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
       await toca(p, e); await p.waitForFunction(() => ![...document.querySelectorAll('[role="alert"]')].some((n) => n.getClientRects().length && /Revisa tu conexión/.test(n.innerText)), null, { timeout: 20000 }); await seVe(p, /^(?!.*Revisa tu conexión).{8,}/, `pagar ${k}, segundo error`);
     }
@@ -180,7 +188,7 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       const nota = p.getByText(/Para guardar falta:/).filter({ visible: true }), agregar = p.getByRole('button', { name: 'Agregar', exact: true }).filter({ visible: true }).last();
       await nota.first().waitFor({ timeout: 20000 });
       const [n, b] = [await nota.first().boundingBox(), await agregar.boundingBox()];
-      ok(await nota.count() === 1 && await agregar.isDisabled() && n.y >= 0 && n.y + n.height <= b.y + 1 && (k !== 'tel' || (b.y + b.height <= v.viewport.height && await p.locator('[data-falta]').getByText(/Para guardar falta:/).count() === 1)), `servicio nuevo ${k}: lo que falta se dice una sola vez y encima de «Agregar»`);
+      ok(await nota.count() === 1 && await agregar.isDisabled() && n.y >= 0 && n.y + n.height <= b.y + 1 && (k !== 'tel' || (b.y + b.height <= p.viewportSize().height && await p.locator('[data-falta]').getByText(/Para guardar falta:/).count() === 1)), `servicio nuevo ${k}: lo que falta se dice una sola vez y encima de «Agregar»`);
       await p.screenshot({ path: ENT.OUT + `error-vista-falta-${k}.png` }); await p.context().close();
     }
 
@@ -275,6 +283,10 @@ const sinRed = async (p, f) => { await p.context().setOffline(true); try { await
       const antes = sql(`select count(*) from operations where user_id = '${Dani.id}'`);
       await arriba(p); await toca(p, enviarP); await seVe(p, falta, `pagar sin la casilla ${k}`, `pagar-drive-${k}`);
       ok(await p.locator('[data-avisos-drive] [role="alert"]').filter({ visible: true, hasText: falta }).count() === 1 && sql(`select count(*) from operations where user_id = '${Dani.id}'`) === antes, `DoorDash ${k}: el porqué va junto a su casilla y no nace el pedido`);
+      // Una propina mal escrita, desde el final de la página: lleva a su casilla aunque la animación se corte.
+      await p.getByRole('button', { name: 'Otro', exact: true }).filter({ visible: true }).first().click(); const mal = p.locator('[data-propina-otra]').filter({ visible: true }).first(); await mal.locator('input').fill('1,2,3'); await p.keyboard.press('Tab');
+      await abajo(p); await corta(p); await toca(p, enviarP); await quieta(p); const cj = await mal.boundingBox(); ok(cj.y >= 0 && cj.y + cj.height <= p.viewportSize().height, `propina ${k}: lleva a la casilla que está mal (${Math.round(cj.y)})`); if (k === 'tel') await cortada(p, 'propina tel');
+      await p.screenshot({ path: ENT.OUT + `error-vista-propina-${k}.png` });
       // A efectivo y de vuelta a tarjeta: el recuadro vuelve limpio, sin un error que nadie provocó.
       const caja = p.locator('[data-avisos-drive]').filter({ visible: true }), pago = (x) => p.locator(`[data-pago="${x}"]`).filter({ visible: true }).first().click();
       await pago('cash'); await caja.waitFor({ state: 'detached', timeout: 20000 }); await pago('card'); await caja.first().waitFor({ timeout: 20000 }); await quieta(p);

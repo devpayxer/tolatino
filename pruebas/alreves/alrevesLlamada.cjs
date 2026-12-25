@@ -499,7 +499,7 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'el intento sin el interruptor', MIG, "  if not flag_en_ciudad('reparto.llamada_oculta', l.city_id) then raise exception 'llamada: apagada'; end if;\n", '', true],
   // 9w-12i3 · llamada_quien_es vive hoy en la 0292 (con el panel «Hoy»/«Entrega»): el caso la rompe en su ÚLTIMA definición (archivoUltimaFn).
   ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', QES, "      when 'driver' then p_user is not null and d.user_id is not distinct from p_user\n", '', true],
-  ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', QES, "and m.status = 'active' and m.panel_off_at is null\n", "and m.status = 'active'\n", true],
+  ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', QES, "and equipo_hoy_puede(s.business_id, p_user, array['ord', 'dlv'])", "and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = p_user and m.status = 'active')", true],
   ['llamadaSoloConTramoActivo', 'el intento sin mirar quién llama', MIG, "  if not llamada_quien_es(p_leg, p_de, p_user, p_hash) then raise exception 'llamada: no es parte de este viaje'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar quién llama', TOM, ...enTomar("\n                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte'", ''), true],
   ['llamadaSoloConTramoActivo', 'el tope sin lo reservado', MIG, "         + (select count(*) from masked_calls m where m.status in ('bridging', 'connected')) * llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60)\n", '', true],

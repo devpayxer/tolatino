@@ -18,6 +18,7 @@ const casos = [
   [V, 'async function candadoAnuncio(c: PoolClient, negocio: string, itemId: unknown) {\n  await candadoNegocio(c, negocio);', 'async function candadoAnuncio(c: PoolClient, negocio: string, itemId: unknown) {', 'el artículo antes que el negocio', 'e2e'],
   ['apps/web/lib/autos.ts', '  await cerrarAnuncio(c, negocio, itemId); // S-40', '  // S-40', 'vender un carro sin esperar a quien pide la prueba'],
   ['apps/web/app/admin/acciones-negocios.ts', 'await visitasDelAnuncio(c, b.id, itemId, ocultar, false);', '', 'ocultar un servicio no toca sus visitas'],
+  ['apps/web/lib/escrito-a-mano.ts', 'if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true);', '', 'lo escrito a mano se oculta y sus visitas siguen'],
   [V, 'await candadoAnuncio(c, negocio, f.item);', '', 'pedir sin esperar el candado'],
 ];
 const guardian = () => { const r = spawnSync('node', ['guardianes/run.mjs', '--solo', G], { cwd: R, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); return `${r.stdout || ''}${r.stderr || ''}`; };

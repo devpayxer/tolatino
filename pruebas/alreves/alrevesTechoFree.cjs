@@ -6,7 +6,7 @@ const casos = [
   [M, "new.status = 'declined' or (new.status in ('expired', 'cancelled')", "new.status in ('declined', 'expired') or (new.status in ('cancelled')", 'no cuentan para el techo Free'],
   [M, " or (new.status in ('expired', 'cancelled') and new.confirmed_at is null)", '', 'no cuentan para el techo Free'],
   [M, 'new.free_quota_month := null;', 'null;', 'no cuentan para el techo Free'],
-  [P, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
+  [P, "and kind <> 'table' and free_quota_month = $2 and ($3", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2 and ($3", 'sin free_quota_month'],
   [CI, "and kind <> 'table' and free_quota_month = $2) as usados`", "and kind <> 'table' and to_char(sent_at, 'YYYY-MM') = $2) as usados`", 'sin free_quota_month'],
   [PE, "`update operations set status = case when alergia_espera(id)", "`update operations set free_quota_month = '2026-12', status = case when alergia_espera(id)", 'vuelve a poner el mes'],
   ['apps/web/lib/citas-flujo.ts', "details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null", 'free_quota_month = null', 'vuelve a poner el mes'],

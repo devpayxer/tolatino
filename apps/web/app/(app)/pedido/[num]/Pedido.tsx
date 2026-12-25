@@ -150,7 +150,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
     refunded: E2(`DEVUELTO ${g.devuelto ?? g.monto}${tj}`, `REFUNDED ${g.devuelto ?? g.monto}${tj}`),
     partially_refunded: E2(`PAGADO ${g.monto} · DEVUELTOS ${g.devuelto}`, `PAID ${g.monto} · ${g.devuelto} REFUNDED`),
   } as Record<string, string>)[g.estado] ?? E2(`PAGO CON TARJETA${tj}`, `CARD PAYMENT${tj}`)
-    : cerrado ? E2("SIN COBRO", "NOT CHARGED") : dl ? E2(`PAGAS ${p.total} EN EFECTIVO AL RECIBIR`, `PAY ${p.total} IN CASH ON DELIVERY`) : E2(`PAGAS ${p.total} EN EL LOCAL AL RECOGER`, `PAY ${p.total} AT THE STORE AT PICKUP`);
+    : cerrado ? E2("SIN COBRO", "NOT CHARGED") : fin && !p.noEntregado ? (dl ? E2(`EFECTIVO AL RECIBIR · ${p.total}`, `CASH ON DELIVERY · ${p.total}`) : E2(`EN EL LOCAL · ${p.total}`, `AT THE STORE · ${p.total}`)) /* ya no manda pagar */ : dl ? E2(`PAGAS ${p.total} EN EFECTIVO AL RECIBIR`, `PAY ${p.total} IN CASH ON DELIVERY`) : E2(`PAGAS ${p.total} EN EL LOCAL AL RECOGER`, `PAY ${p.total} AT THE STORE AT PICKUP`);
   const volver = () => router.push(`/n/${p.negocio.id}`);
   const llamar = p.negocio.telefono ? () => { location.href = `tel:${p.negocio.telefono}`; } : null;
 
@@ -163,7 +163,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           <div className="mt-[7px] font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{V.title}</div>
           <div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{V.sub}</div>
           {guarda && !cerrado && !fin && <div data-guarda className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{es ? guarda.es : guarda.en}</div>}
-          {p.masMin > 0 && !cerrado && !fin && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
+          {p.masMin > 0 && !cerrado && !fin && p.stage !== "ready" && p.stage !== "on_the_way" /* COM-28 · ya listo, no es noticia */ && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
         </div>
       </div>
       <div className="mt-[18px] flex flex-wrap items-end justify-between gap-3 border-t border-ink/[.07] pt-4">
@@ -174,13 +174,13 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   );
   const donde = dl ? (
     <div className={`${caja} px-4 py-3.5`}>
-      <div className={K}>{E2("ENTREGA", "DELIVER TO")}</div>
+      <div className={K}>{cerrado ? E2("ERA PARA ENTREGAR EN", "WAS TO BE DELIVERED TO") : E2("ENTREGA", "DELIVER TO")}</div>
       <div className="mt-2 text-[13.5px] font-bold">{ENT?.to ? `${ENT.to.street}${ENT.to.apt ? `, ${ENT.to.apt}` : ""}` : "—"}</div>
       {ENT?.drop && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{ENT.drop.drop === "puerta" ? E2("Dejar en la puerta", "Leave at door") : E2("En la mano", "Hand it to me")}{ENT.drop.note ? ` · “${ENT.drop.note}”` : ""}</div>}
       {p.nota && <div className="mt-1 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">“{p.nota}”</div>}
       {E?.entrega && !cerrado && !fin && <div data-franja className="mt-2 text-pretty text-[12px] font-bold leading-[1.45]">{E2(`Llega ${E.para}. Se entrega en la mano.`, `Arrives ${E.para}. It is handed to you.`)}</div>}
       {/* 9n · El código para recibir (se lo dices al repartidor), lo que te escribió y la foto de la entrega. */}
-      {p.rep9n?.codigo && p.repartidor && <div data-codigo-cliente className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
+      {p.rep9n?.codigo && p.repartidor && !cerrado && <div data-codigo-cliente className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
         <div className={K}>{E2("TU CÓDIGO PARA RECIBIR", "YOUR CODE TO RECEIVE")}</div>
         <div className="mt-1.5 font-mono text-[24px] font-bold tracking-[0.3em]">{p.rep9n.codigo}</div>
         <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Dáselo al repartidor solo cuando tengas tu pedido en la mano.", "Give it to the driver only once your order is in your hands.")}</div>
@@ -190,7 +190,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
         {p.rep9n.mensajes.map((m, i) => <div key={i} className="text-[12.5px] font-semibold leading-[1.45]">{m.de ? `${m.de}: ` : ""}{m.t}</div>)}
       </div>}
       {p.rep9n?.foto && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="image" onClick={() => window.open(`/api/entrega/foto/${p.rep9n!.foto}`, "_blank", "noopener")}>{E2("Ver la foto de la entrega", "See the delivery photo")}</Button></div>}
-      {DD && !falloDD && <div data-drive-lleva className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
+      {DD && !falloDD && !cerrado && <div data-drive-lleva className="mt-3 rounded-[14px] bg-paper px-3.5 py-3">
         <div className={K}>{E2("LO LLEVA DOORDASH", "DOORDASH HAS IT")}</div>
         <div className="mt-1.5 text-[13.5px] font-bold">{DD.fase === "entregado" ? E2("Entregado", "Delivered") : DD.dasher ? E2(`${DD.dasher} lleva tu pedido`, `${DD.dasher} has your order`) : E2("DoorDash está buscando a alguien", "DoorDash is finding someone")}</div>
         {(DD.vehiculo || (DD.fase !== "entregado" && DD.llega)) && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{[DD.vehiculo, DD.fase !== "entregado" && DD.llega ? E2(`Llega a las ${DD.llega}`, `Arrives at ${DD.llega}`) : ""].filter(Boolean).join(" · ")}</div>}
@@ -200,8 +200,11 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
       {ENT?.seguimiento && !cerrado && !fin &&
  <div className="mt-3 flex"><Button variant="secondary" size="md" icon="truck" onClick={() => window.open(ENT.seguimiento!, "_blank", "noopener,noreferrer")}>{DD ? E2("Seguir en el mapa", "Follow on the map") : E2(`Seguir en ${ENT.ext ?? "la app"}`, `Track on ${ENT.ext ?? "the app"}`)}</Button></div>}
     </div>
+  ) : cerrado ? (
+    // Rechazado, vencido o cancelado: no hay nada que recoger, así que no se manda a nadie al local. Queda solo la nota que escribió el cliente.
+    p.nota ? <div className={`${caja} px-4 py-3.5`}><div className={K}>{E2("TU NOTA", "YOUR NOTE")}</div><div className="mt-2 text-pretty text-[12px] font-medium leading-[1.45] text-ink/60">“{p.nota}”</div></div> : null
   ) : (
-    <div className={`${caja} px-4 py-3.5`}>
+    <div data-recoges className={`${caja} px-4 py-3.5`}>
       <div className={K}>{E2("RECOGES EN", "PICK UP AT")}</div>
       <div className="mt-2 text-[13.5px] font-bold">{p.negocio.direccion ?? (p.negocio.alConfirmar ? E2("La dirección se ve al confirmar", "The address shows once confirmed") : p.negocio.nombre)}</div>
       {p.pickupNote && <div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{p.pickupNote}</div>}

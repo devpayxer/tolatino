@@ -107,7 +107,7 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 // sin push (ningún canal) y el SMS de mentira (lib/sms nunca lanza). Solo lo usa ese caso, y solo para su cliente y su negocio.
 const FALLA = new Set();
 const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso')) : x.query(q, a)) }; } };
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': DF }), './aviso-neutro': { neutroDe: async () => null }, './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de
@@ -198,7 +198,7 @@ const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos
 Object.assign(PL, cargar('apps/web/lib/planes.ts', { './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 // 29 nov · esCobroRenta: trasVerificacionRenta (la hoja, el webhook) la usa para saber de qué cobro es la verificación (sección 7).
-Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
+Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': D }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './silencio': cargar('apps/web/lib/silencio.ts'), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertas }));
 // 9t6 · barrerRentas renueva el depósito por lib/renovar-retencion.ts (y pregunta con lib/consulta-pasarela.ts): los módulos reales.
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas, './rentas': RE, './estimados': {} }));
@@ -427,11 +427,10 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Los días tarde sin depósito: la devolución anota la intención en su transacción; sin respuesta queda en camino y el barrido la cobra.
     const T = await renta(R, { st: 'out', dep: 0, due: -2 });
     P.para = T.pref; P.plan = ['red-pero-hizo'];
-    const r = await RE.rentaNegocio(R.b, T.num, { que: 'devolvio' }, R.u);
+    const r = await RE.rentaNegocio(R.b, T.num, { que: 'devolvio' }, R.u); await RE.rentaCliente(R.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
     let x = await rnt(T.rid), I = await intenciones('renta', T.rid);
-    const aviso = avisados.filter((y) => y[2] === 'renta_devuelta' && y[1] === R.u).pop();
-    ok(r.ok && x.st === 'back' && x.late === 0 && I.length === 1 && I[0].para === 'tarde' && I[0].st === 'pending' && await pagosDe(T.op) === 0, `devuelta 2 días tarde: el cobro de $50 queda en camino (${x.st}, ${I.map((y) => y.st)})`);
-    ok(aviso && /quedó en camino/.test(((q) => (q && typeof q === 'object' ? q.es : q) ?? '')(aviso[3].que)), `la persona lee que quedó en camino, no «se cobraron» («${((q) => (q && typeof q === 'object' ? q.es : q) ?? '')(aviso?.[3].que)}»)`);
+    ok(r.ok && x.st === 'back' && I.length === 1 && I[0].para === 'tarde' && I[0].st === 'pending' && await pagosDe(T.op) === 0, `devuelta 2 días tarde y aceptada: el cobro de $50 queda en camino (${x.st}, ${I.map((y) => y.st)})`);
+    ok(!avisados.some((y) => y[2] === 'renta_devuelta' && y[4]?.ref?.[1] === T.num) && (await RE.rentaVista(R.u, T.num)).lateSt === 'accepted', 'la persona lee que se va a cobrar, no «se cobraron»');
     await atrasar('renta', T.rid, 3);
     await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
     x = await rnt(T.rid); I = await intenciones('renta', T.rid);
@@ -1224,7 +1223,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await k.query('begin');
       await k.query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint`, [T.rid]);
       p = RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
-      const espera = await esperaCandado(`%select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update%`);
+      const espera = await esperaCandado(`%select card_failed as cf from rentals where id = $1::bigint and (status in ('held', 'out')%for update%`);
       await k.query('commit');
       const c = await p; p = null;
       const q = negDe(T.num);
@@ -1420,7 +1419,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await k.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [T.rid]);
       await k.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [T.rid, nueva]);
       p = RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
-      const espera = await esperaCandado(`%pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))%`);
+      const espera = await esperaCandado(`%select 1 from rentals where id = $1::bigint for update%`); // S-70 · «La recogió» toma la renta antes de anotar la intención: espera ahí
       await k.query('commit');
       const r = await p; p = null;
       const K = await intR(T.rid), pmI = (await q1(`select pm from offsession_charges where id = $1::bigint`, [K.id])).pm, conNueva = P.pms.filter(([kk, pm]) => kk.startsWith(K.k) && pm === nueva).length;
@@ -1501,9 +1500,9 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (3) Los días tarde con el banco que pide autenticar: el aviso con el enlace, una vez; nada «se arregla en el local» mientras espera.
       const T = await renta(S7, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      const r = await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u);
+      const r = await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const pi = P.ult3ds, I = await intDe(T.rid, 'tarde'), V = await verifDe(pi), av = avisosA('renta_verify_tarde', 'u', T.num), x = await rnt(T.rid);
-      ok(r.ok && x.st === 'back' && x.late === 0 && I.st === 'pending' && V?.kind === 'renta' && V.st === 'pendiente' && V.horas && V.base === `${I.k}-cobro` && P.veces(pi) === 0,
+      ok(r.ok && x.st === 'back' && (await RE.rentaVista(S7.u, T.num)).lateSt === 'accepted' && await pagosRenta(T.op) === 0 && I.st === 'pending' && V?.kind === 'renta' && V.st === 'pendiente' && V.horas && V.base === `${I.k}-cobro` && P.veces(pi) === 0,
         'los días tarde: el banco pide autenticar; la renta vuelve, el cobro espera al cliente (su verificación vive horas, no minutos) y nada se suelta');
       ok(av.length === 1 && av[0][4].href === `/pago/verificar?pi=${encodeURIComponent(pi)}` && av[0][3].horas === '12' && avisosA('renta_devuelta', 'u', T.num).length === 0 && await eventos(T.op, 'verify_requested') === 1,
         '… el cliente recibe UN aviso con el enlace a la hoja (y no otro «devuelta» a la vez); su evento en la línea de tiempo');
@@ -1514,7 +1513,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok((await RE.rentaVista(S7.u, T.num))?.banco?.que === 'tarde' && (await RE.rentaPanel(S7.b, T.num))?.banco?.que === 'tarde', 'la renta del cliente y la del negocio lo dicen');
       await confirma(pi);
       await RE.trasVerificacionRenta(pi); await RE.trasVerificacionRenta(pi);
-      const J = await intDe(T.rid, 'tarde'), y = await rnt(T.rid), cl = avisosA('renta_devuelta', 'u', T.num), ng = avisosA('biz_renta', 'b', T.num);
+      const J = await intDe(T.rid, 'tarde'), y = await rnt(T.rid), cl = avisosA('renta_devuelta', 'u', T.num), ng = avisosA('biz_renta', 'b', T.num).filter((z) => /^confirmó con su banco/.test(z[3].que.es));
       ok(J.st === 'done' && y.late === 5000 && await pagosRenta(T.op) === 1 && cl.length === 1 && /Confirmaste el cobro con tu banco/.test(cl[0][3].que.es) && ng.length === 1 && /confirmó con su banco el cobro de los días tarde/.test(ng[0][3].que.es),
         'confirmada: los días tarde quedan cobrados por el mismo cierre, una vez; el cliente y el negocio lo saben');
     }
@@ -1522,11 +1521,11 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (4) Los días tarde que no se confirman: no se cobró nada y se arregla en el local, una vez, y lo saben los dos.
       const T = await renta(S7, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u);
+      await RE.rentaNegocio(S7.b, T.num, { que: 'devolvio' }, S7.u); await RE.rentaCliente(S7.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const pi = P.ult3ds;
       await vence(pi);
       await RE.trasVerificacionRenta(pi); await RE.trasVerificacionRenta(pi);
-      const J = await intDe(T.rid, 'tarde'), cl = avisosA('renta_devuelta', 'u', T.num), ng = avisosA('biz_renta', 'b', T.num), t = await fallaTexto(T.op);
+      const J = await intDe(T.rid, 'tarde'), cl = avisosA('renta_devuelta', 'u', T.num), ng = avisosA('biz_renta', 'b', T.num).filter((z) => /se arregla en el local/.test(z[3].que.es)), t = await fallaTexto(T.op);
       ok(J.st === 'failed' && J.err === 'tarde_sin_verificar' && (await rnt(T.rid)).late === 0 && P.veces(pi) === 1 && await eventos(T.op, 'payment_failed') === 1 && /no confirmó el cobro con su banco/.test(t.es)
         && cl.length === 1 && /no confirmó el cobro/.test(cl[0][3].que.es) && ng.length === 1 && /se arregla en el local/.test(ng[0][3].que.es),
         'vencida: su intento se cancela una vez, no se cobró nada y se arregla en el local; el cliente y el negocio lo saben, una vez');
@@ -1637,7 +1636,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
           await k.query(`insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at)
             select p.id, 'renta', p.operation_id, p.business_id, p.city_id, 5000, 0, $2, p.held_at from payments p where p.id = $1::bigint`, [T.pago, `renta-renov-${T.pago}`]);
           p = RE.rentaCliente(S7.u, T.num, 'tarjeta', otra());
-          const espera = await esperaCandado(`%select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update%`);
+          const espera = await esperaCandado(`%select card_failed as cf from rentals where id = $1::bigint and (status in ('held', 'out')%for update%`);
           await k.query('commit');
           const c = await p; p = null;
           ok(espera && !c.ok && c.msg.es === CAMINO_OTRO_ES && await pmDe(T.rid) === S7.pm, `la renovación anotándose y el cambio de tarjeta a la vez: el cambio espera (esperó: ${espera}), ve la renovación en camino y no cambia nada`);
@@ -1739,7 +1738,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         const L = await plan(S9); P.para = L.pref; P.plan = ['3ds'];
         await PL.barrerPlanes({ numero: L.num }); pisP.push(P.ult3ds); planes.push(L);
         const T = await renta(S9, { st: 'out', dep: 0, due: -2 }); P.para = T.pref; P.plan = ['3ds'];
-        await RE.rentaNegocio(S9.b, T.num, { que: 'devolvio' }, S9.u); pisT.push(P.ult3ds); rentasT.push(T);
+        await RE.rentaNegocio(S9.b, T.num, { que: 'devolvio' }, S9.u); await RE.rentaCliente(S9.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 }); pisT.push(P.ult3ds); rentasT.push(T);
       }
       const pis = [...pisP, ...pisT];
       const L0 = await plan(S9); P.para = L0.pref; P.plan = ['red'];
@@ -1994,7 +1993,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       P.para = T.pref; P.plan = ['3ds'];
       const vn = CF.verificacionNueva;
       CF.verificacionNueva = async () => { throw new Error('el proceso se cortó antes del aviso'); };
-      try { await RE.rentaNegocio(S10.b, T.num, { que: 'devolvio' }, S10.u); } catch { /* se cortó */ } finally { CF.verificacionNueva = vn; }
+      try { await RE.rentaNegocio(S10.b, T.num, { que: 'devolvio' }, S10.u); await RE.rentaCliente(S10.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 }); } catch { /* se cortó */ } finally { CF.verificacionNueva = vn; }
       P.plan = [];
       const pi = P.ult3ds, op = T.op;
       ok((await verif(pi))?.st === 'pendiente' && avisados.filter((a) => a[2] === 'renta_verify_tarde' && a[4]?.ref?.[1] === T.num).length === 0, 'días tarde · se corta antes del aviso: la verificación vive, sin aviso');
@@ -2387,7 +2386,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (5) Los días tarde: cortado después del «no» del banco, el barrido aplica «sin cobrar, se arregla en el local», su renglón y el aviso, una vez.
       const T = await renta(S11, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['red'];
-      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u);
+      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       const a = await CF.enCamino('renta', T.rid);
       P.plan = ['no'];
       await CF.terminarCobro(a);
@@ -2404,7 +2403,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // (6) Los días tarde que el cliente no confirmó con su banco: el renglón y los avisos al cliente y al negocio, una vez; dos a la vez, uno.
       const T = await renta(S11, { st: 'out', dep: 0, due: -2 });
       P.para = T.pref; P.plan = ['3ds'];
-      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u);
+      await RE.rentaNegocio(S11.b, T.num, { que: 'devolvio' }, S11.u); await RE.rentaCliente(S11.u, T.num, 'tarde_ok', undefined, undefined, { total: 5000 });
       P.plan = [];
       const a = await CF.enCamino('renta', T.rid), pi = P.ult3ds;
       await CF.cerrarVerif(pi, false);
@@ -2473,7 +2472,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_espera_negocio', 'u', L.num).length === 1 && await eventos(L.op, 'plan_on_hold') === 1 && (await sub(L2.id)).st === 'paused' && avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && await al() === 1,
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
-      const AT = cargar('apps/web/lib/admin-tx.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './cobros': cobros, './ayuda-etapa': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-etapa.ts'), './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
+      const AT = cargar('apps/web/lib/admin-tx.ts', { './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './cobros': cobros, './ayuda-etapa': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-etapa.ts'), './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
       const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);

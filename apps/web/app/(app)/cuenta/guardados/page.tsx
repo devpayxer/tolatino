@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misGuardados } from "@/lib/mi-cuenta";
 import { misEventos } from "@/lib/rsvp";
+import { veloriosGuardados } from "@/lib/velorio";
 import { yoMarco } from "../yo";
 import { Guardados } from "./Guardados";
 import { titulo } from "@/lib/titulo";
@@ -15,7 +16,7 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<{ f?: string }> }) {
   const [u, lang, sp] = await Promise.all([yo(), idioma(), searchParams]);
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent("/cuenta/guardados")}`);
-  const [d, me, ev] = await Promise.all([misGuardados(u.id, lang), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es")]);
-  const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" ? sp.f : "biz";
-  return <Guardados d={d} ev={ev} f={f} es={lang === "es"} yo={me} />;
+  const [d, me, ev, vel] = await Promise.all([misGuardados(u.id, lang), yoMarco(u, lang === "es"), misEventos(u.id, lang === "es"), veloriosGuardados(u.id)]);
+  const f = sp.f === "items" || sp.f === "vac" || sp.f === "nov" || sp.f === "evt" || sp.f === "pub" || sp.f === "vel" ? sp.f : "biz";
+  return <Guardados d={d} ev={ev} vel={vel} f={f} es={lang === "es"} yo={me} />;
 }

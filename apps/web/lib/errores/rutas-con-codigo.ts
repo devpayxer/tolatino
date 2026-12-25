@@ -10,6 +10,8 @@ export const RUTAS_CON_CODIGO = [
   "admin/eventos/boleto",
   "compa/e",
   "beta/apk",
+  "sala",
+  "api/sala",
   "api/pases/apple",
   "api/pases/v1/devices",
   "api/pases/v1/passes",

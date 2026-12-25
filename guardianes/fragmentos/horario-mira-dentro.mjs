@@ -33,6 +33,7 @@ const APARTE = new Set([
   "apps/web/app/panel/acciones-equipo.ts › equipoCancelar", // una invitación que nadie aceptó: no tiene citas
   "apps/web/app/panel/acciones-equipo.ts › equipoResponder", // quien pidió unirse y no entró: no tiene citas
   "apps/web/lib/equipo-invitacion.ts › aceptarEquipo",      // quien entra al equipo: no tiene citas todavía
+  "apps/web/app/panel/acciones-equipo.ts › retirar",        // solo la escritura: cada uno que la llama va por la puerta (abajo)
   "apps/web/lib/equipo-salida.ts › *",                      // la segunda mitad de quitar a alguien: solo sin ninguna cita por delante (abajo)
   "apps/web/lib/negocio-cambios.ts › ponerDueno",           // cambia el dueño: nadie se frena, sus citas salen en Hoy porque se calculan siempre (regla 5)
   "apps/web/lib/negocio-cambios.ts › aplicarFusion",        // el duplicado con algo vivo no se fusiona
@@ -46,6 +47,9 @@ const APARTE = new Set([
 // La función del archivo que lleva la puerta puesta para todas las suyas: hacer(…, true) en el panel; hacer(…, false, V) en el Super Admin.
 const PUERTAS = ["await mirando(a, ", "await mirandoEn(c, "];
 const trozo = (s, desde) => { const i = s.indexOf(desde); if (i < 0) return ""; const j = s.indexOf("\nexport ", i + 10); return s.slice(i, j < 0 ? undefined : j); };
+
+// La última transacción que se abrió antes de escribir es la de la puerta: con dos en la misma función, la otra no tapa a la que no mira.
+const suelta = (t) => Math.max(...PUERTAS.map((p) => t.lastIndexOf(p))) < t.lastIndexOf("await tx(");
 
 export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   for (const f of [F, R, M, A]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del cierre con reservas dentro");
@@ -90,8 +94,12 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
   // (5)
   enOrden(plano(trozo(sinComent(R), "export async function decidir")), R, "decidir", "salidasDe(x, pagar).includes(d.que)", "insert into booking_decisions", "await cumplir(");
   const cu = re.slice(re.indexOf("async function cumplir("), re.indexOf("async function hacerla("));
-  enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "salidasDe(x, f.pagar).includes(f.que)", "await hacerla(");
+  enOrden(cu, R, "cumplir una decisión", "set tries = tries + 1, next_at = now() +", "done_at is null and what is not null and next_at <= now()", "z.clave === f.clave", "const paga = f.pagar && (await sigueCobrando(f));", "salidasDe(x, paga).includes(f.que)", "await hacerla({ ...f, pagar: paga }", "avisarPorDecidir(f.biz, [x]");
+  if (!/const sigueCobrando = [^`]*`select equipo_hoy_puede\(\$1, \$2::uuid, array\['pay'\]\) or exists \(/.test(re)) falla(G, R, 0, "cumplir una decisión no vuelve a mirar el permiso de Cobros");
   if (!si(plano(sinComent(A)), 'accesoPanel(id, "ord")') || /export async function \w+\([^)]*\)[^{]*\{(?! const a = await entrar\(id\); if \(!a\) return)/.test(plano(sinComent(A)).replace(/Promise<[^{]*?(?:\{[^}]*\}[^{]*?)*> \{/g, "{"))) falla(G, A, 0, "una acción de decidir no entra con «Hoy y pedidos»");
+  const EQ = "apps/web/app/panel/acciones-equipo.ts", eqs = existsSync(EQ) ? sinComent(EQ) : "", llaman = [...eqs.matchAll(/(async function )?\b(?:retirar|empezarSalida)\(/g)].filter((m) => !m[1]);
+  if (llaman.length < 3) falla(G, EQ, 0, "no encuentro quién saca a alguien del equipo (retirar)");
+  for (const m of llaman) { const antes = eqs.slice(0, m.index), fn = antes.slice(antes.lastIndexOf("async function ")); if (!PUERTAS.some((p) => fn.includes(p)) || suelta(fn)) falla(G, EQ, antes.split("\n").length, "sacar a alguien del equipo sin mirar lo que deja dentro: mirando(a, …) o mirandoEn(c, …)"); }
   const ES = "apps/web/lib/equipo-salida.ts", sal = existsSync(ES) ? plano(sinComent(ES)) : "";
   if (!/leaving is not null and m\.status = 'active' and not \$\{LE_QUEDA\}`, \[m\.id\]/.test(sal)) falla(G, ES, 0, "la baja del equipo se da con citas por delante");
   if (!sal.includes("set takes_bookings = false, panel_access = '{}', leaving =")) falla(G, ES, 0, "quien está saliendo del equipo sigue recibiendo citas o con su acceso");

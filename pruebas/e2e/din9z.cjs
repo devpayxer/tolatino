@@ -19,7 +19,7 @@
 //      en Stripe → 'captured' con lo capturado y biz_renta lo dice con esa cifra. El estimado ya cobrado: hold_fallo_suelta y biz_hold_fallo_suelta (0226),
 //      nunca «Pagas eso en el negocio» ni «cóbralo en el local».
 //   5. (26 nov, LAUNCH (2)) Las pantallas de quien suelta con la retención ya COBRADA en el simulador (el servidor de verdad, en el navegador): «No me sirve»
-//      de la noche (ES y EN), «No hay mesa» del panel (ES y EN) y «Cancelar» del apartado dicen lo del aviso («ya se habían cobrado $X»), nunca «se liberó».
+//      de la noche (ES y EN), «No hay mesa» del panel (ES y EN) dicen lo del aviso («ya se habían cobrado $X»), nunca «se liberó»; «Cancelar» del apartado, lo devuelto (S-82).
 //   6. (26 nov, revisión de efe56b9 a) Un aviso que quedó en la campana con su push «pendiente» y sin fila en la cola (encolar falló después de anotarlo):
 //      el barrido del servidor lo encola (push_outbox) y sale (push_status «pruebas» en el sandbox); otra pasada no lo repite.
 //   Al final, las alertas que abrió la prueba se marcan resueltas como lo haría el equipo (notaAlerta).
@@ -75,9 +75,9 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
   const DC = cargar('apps/web/lib/devolucion-cancelar.ts');
   const K = { CADA_MIN: 5 }, CFs = { SIN_RESPUESTA: new Set(['red', 'api_error', 'error', 'rate_limit', 'rate_limit_error', 'lock_timeout', 'idempotency_key_in_use', 'idempotency_error', 'processing']) };
   const RR = {}, RE = {}, ES = {};
-  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
+  Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': D }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './silencio': cargar('apps/web/lib/silencio.ts'), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs,
     './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM }));
-  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './ayuda-etapa': REALES.etapa(), './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+  Object.assign(ES, cargar('apps/web/lib/estimados.ts', { './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './ayuda-etapa': REALES.etapa(), './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './deposito-sobra': { devolverSobra: async () => ({ ok: true }), PERDIDO: '0' }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './tarifa': cargar('apps/web/lib/tarifa.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') }), './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': D, './cobros': cobros, './pagos/pasarela': PX, './pagos/verificacion': VER, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
     './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertasM, './devolucion-cancelar': DC }));
   Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': PX, './cobro-fuera': CFs, './consulta-pasarela': K, './dinero-alertas': alertasM,
     './rentas': RE, './estimados': ES }));
@@ -338,8 +338,8 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
       await entrarComo(pa, UA.tel); await pa.goto(B + `/apartado/${AN}`);
       await pa.getByRole('button', { name: 'Cancelar', exact: true }).first().click();
       await pa.getByRole('button', { name: 'Sí, cancelar' }).first().click();
-      const notaA = 'Te devolvimos $30 a tu tarjeta'; // S-82 · lo ya cobrado de un apartado cancelado se devuelve solo
-      await pa.getByText(notaA).first().waitFor({ timeout: 20000 });
+      const notaA = 'Te devolvimos $30 a tu tarjeta'; // S-82 · lo de la tienda vuelve solo
+      await pa.getByText(notaA).filter({ visible: true }).first().waitFor({ timeout: 20000 });
       ok(!/todavía no se soltó de tu tarjeta: la seguimos/.test(await texto(pa)) && pagoN(AN) === 'refunded|3000', `${AN} «Cancelar»: «${notaA}» (${pagoN(AN)})`);
       await pa.screenshot({ path: `${ENT.S}/cap/d9z-apartado-cobrada-m.png` });
       await pa.context().close();

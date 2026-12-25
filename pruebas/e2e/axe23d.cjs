@@ -6,7 +6,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { AxeBuilder } = require('@axe-core/playwright');
 const { execSync } = require('child_process'); const fs = require('fs'); const path = require('path');
-const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At`, { input: q }).toString().trim();
+const B = ENT.B, sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q }).toString().trim();
 const { exentos: EXENTOS } = JSON.parse(fs.readFileSync(path.join(__dirname, '../visual/axe-exentos.json'), 'utf8'));
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const P = '/panel/antojitos-la-guera', Q = '?equipo=1';
@@ -29,7 +29,8 @@ const PANTALLAS = [
   };
   const ir = async (p, u) => { const r = await p.goto(B + u, { waitUntil: 'load', timeout: 45000 }); if (!r || r.status() >= 400) throw new Error(`${u} respondió ${r && r.status()}`); await p.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); };
   // Un aviso sin leer de la vecina: el número de la campana (blanco sobre rosa, 3,5:1) solo se ve con avisos y se escapó la primera vez.
-  const aviso = sql(`with x as (insert into notifications (user_id, tpl, title, body, seen_at) select id, 'axe23d', 'axe23d', 'axe23d', null from users where phone = '+15705550122' returning id) select id from x`);
+  const aviso = sql(`with x as (insert into notifications (user_id, tpl, title, body, seen_at) select id, 'msg_user', 'axe23d', 'axe23d', null from users where phone = '+15705550122' returning id) select id from x`);
+  if (!/^\d+$/.test(aviso)) throw new Error('no se creó el aviso sin leer: ' + aviso);
   try {
     for (const [quien, tel, L] of PANTALLAS) {
       const { x, p } = await abrir(tel);
@@ -71,7 +72,11 @@ const PANTALLAS = [
     try {
     const v = await abrir(grande ? '5705550122' : null); if (grande) await v.p.setViewportSize({ width: 320, height: 720 }); await ir(v.p, '/mapa');
     ok((await v.p.locator('[data-letra="grande"]').count() > 0) === grande, `Mapa: ${grande ? 'con' : 'sin'} letra más grande`);
-    if (grande) for (const u of ['/emergencia', '/soporte/compa', '/mapa']) { await ir(v.p, u); ok(await v.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${u}: con letra más grande a 320 no se mueve de lado`); }
+    if (!grande) await v.p.setViewportSize({ width: 320, height: 720 });
+    for (const u of grande ? ['/emergencia', '/soporte/compa', '/mapa'] : ['/mapa']) { await ir(v.p, u); // Contra los 320 de la pantalla, no contra innerWidth: Chromium de teléfono agranda innerWidth hasta lo que se sale y no lo veía (WebKit sí, 25 dic). Si falla, dice qué se sale.
+      const m = await v.p.evaluate(() => { const an = 320, corta = (e) => { for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (getComputedStyle(x).overflowX !== 'visible') return true; return false; };
+        return { an, sw: document.documentElement.scrollWidth, cuerpo: document.body.scrollWidth, fuera: [...document.querySelectorAll('body *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > an + 1 && !corta(e); }).slice(0, 6).map((e) => `${e.tagName} ${e.getAttribute('aria-label') ?? e.getAttribute('data-screen-label') ?? String(e.className).slice(0, 50)} «${(e.textContent ?? '').slice(0, 30)}» ${Math.round(e.getBoundingClientRect().right)}`) }; });
+      ok(m.sw <= m.an + 1, `${u}: ${grande ? 'con' : 'sin'} letra más grande a 320 no se mueve de lado${m.sw <= m.an + 1 ? '' : ' ' + JSON.stringify(m)}`); }
     // Un punto a 16 px de un pin (fuera del dibujo y de su caja de 24) sin otro pin más cerca y sin nada encima.
     const pt = await v.p.evaluate(() => { const m = document.querySelector('[data-screen-label="Mapa · pines"]'), r = m.getBoundingClientRect(), L = [...m.querySelectorAll(':scope > [role=button]')].map((e) => { const c = e.getBoundingClientRect(); return { n: e.getAttribute('aria-label'), x: c.x + c.width / 2, y: c.y + c.height / 2 }; });
       for (const p of L) for (const [dx, dy] of [[16, 0], [-16, 0], [0, 16], [0, -16]]) { const x = p.x + dx, y = p.y + dy; if (x < r.left + 8 || x > r.right - 8 || y < r.top + 8 || y > Math.min(r.bottom, innerHeight) - 8) continue; if (L.some((q) => q !== p && Math.hypot(q.x - x, q.y - y) < 17)) continue; if (document.elementFromPoint(x, y) !== m) continue; return { x, y, n: p.n }; } return null; });

@@ -26,7 +26,7 @@ const casos = [
   [PG, 'if (cupIn && !cup) { await aplicarCupon(true);', 'if (false) { await aplicarCupon(true);'],
   // …o lo revisa DESPUÉS de otra salida (el orden importa: va lo primero de «enviar»)
   [PG, '    if (cupIn && !cup) { await aplicarCupon(true);', '    if (sinDir) return;\n    if (cupIn && !cup) { await aplicarCupon(true);'],
-  [PG, 'document.querySelector("[data-cupon]")?.scrollIntoView({ block: "center", behavior: "smooth" }); return; }', 'document.querySelector("[data-cupon]")?.scrollIntoView({ block: "center", behavior: "smooth" }); }'],
+  [PG, 'verCampo("[data-cupon]"); return; }', 'verCampo("[data-cupon]"); }'],
   // Los boletos vuelven a apartar con lo «aplicado» y no con lo escrito, o apartan aunque el código no valga
   [BO, 'extras, codigo: cod }', 'extras, codigo: aplicado?.codigo ?? null }'],
   [BO, 'if (!a) { setOcupado(false);', 'if (false) { setOcupado(false);'],

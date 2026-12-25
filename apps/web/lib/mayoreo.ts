@@ -1,5 +1,7 @@
 import { FOTO_ITEM } from "./foto-se-ve";
 import "server-only";
+import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
+import { topePersona } from "./tope-persona";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
@@ -24,9 +26,7 @@ import { notaLinea } from "./nota-linea";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_CASA } from "./lugar-pedido";
 import { textoParteFuera } from "./partes-vivas";
 import { base, dirEntrega, topeFree } from "./pedir";
-import { ABIERTO_MIN, PISO_RELOJ } from "./plazo-negocio";
 import { EFECTIVA_SQL, SIN_LISTO_SQL } from "./pedido-tarde-comun";
-import { topePersona } from "./tope-persona";
 
 /* P-3 (plan docs/diseno/plan/productos-p3.md, «Los cambios de la revisión») · Mayoreo: el mayorista (NEG-MERC-17) vende por caja.
    - Un pedido de mayoreo es un pedido del mercado (M-…) con operations.mayoreo y su fila en operation_encargos: el ciclo del dinero (cobrar al aceptar, el «no» de
@@ -135,7 +135,7 @@ const leerCajas = async (c: Q, negocio: string, tz: string, userId: string | nul
 
 export type CajaVista = { id: string; nombre: Bi; foto: string | null; cents: number; oferta: number | null; was: number | null /* el precio de siempre, solo cuando la oferta en vivo lo baja */; escalones: Escalon[]; porUnidad: number; empaque: string; trae: number; unidad: Bi; sueltas: boolean; min: number; tax: number | null;
   quedan: number | null; puede: boolean; grupos: GrupoMerc[] };
-export type CatalogoMayoreo = { negocio: { id: string; nombre: string; dir: string }; minimo: number; minimoEntrega: number; soloNegocios: boolean; tieneComprador: boolean; tope: number; productos: CajaVista[]; dias: DiaMayoreo[];
+export type CatalogoMayoreo = { negocio: { id: string; nombre: string; dir: string }; minimo: number; minimoEntrega: number; soloNegocios: boolean; tieneComprador: boolean; tope: number; lleno: boolean /* Gratis que llegó a su tope del mes: las cajas se ven y no se arma un pedido que se va a rechazar */; productos: CajaVista[]; dias: DiaMayoreo[];
   formas: { tarjeta: boolean; efectivo: boolean; tarjetaLocal: boolean }; recoger: boolean; entrega: { on: boolean; fee: number; gratis: number; motivo: Bi | null; dir: { id: string; label: string; street: string } | null }; cargos: ReglaCargos; responderH: number; cancelarH: number; sinRecoger: SinRecogerAntes | null };
 /* Lo que necesita la ficha del mayorista y su carrito. null = ese negocio no vende al por mayor ahora. */
 export async function catalogoMayoreo(negocio: string, userId: string | null): Promise<CatalogoMayoreo | null> {
@@ -144,12 +144,13 @@ export async function catalogoMayoreo(negocio: string, userId: string | null): P
   const b = await base(c, negocio);
   if (!tomaPedidos(b)) return null;
   const L = await leerCajas(c, negocio, r.tz, userId, null), T = await tarjetaDe(negocio), E = userId && b.delivery ? await entrega(c, userId, b, r, null) : null;
-  const comp = userId ? await compradorDe(userId) : null;
+  const comp = userId ? await compradorDe(userId) : null, t = b.plan === "pro" ? null : await topeFree(c, b.id, b.mes, "market_order"), lleno = !!t && t.usados >= t.cap; // la misma cuenta que al enviar
   return {
+    lleno,
     negocio: { id: b.id, nombre: b.name, dir: b.casa ? "" : b.address ?? "" }, minimo: r.minimo, minimoEntrega: Math.max(r.minimo, b.min_order_cents), soloNegocios: r.soloNegocios, tieneComprador: !!comp && (!r.soloNegocios || !!comp.giro), tope: r.tope,
     productos: L.map((x) => { const grupos = gruposMerc(x.g), p = precioCaja(x.lista, x.escalones, x.min, x.oferta).cents;
       return { id: x.id, nombre: x.name, foto: x.foto, cents: x.lista, oferta: x.oferta != null && x.oferta < x.lista ? x.oferta : null, was: x.oferta != null && x.oferta < x.lista ? x.lista : null, escalones: x.escalones, porUnidad: porUnidad(p, x.trae), empaque: x.empaque, trae: x.trae, unidad: x.unidad, sueltas: x.sueltas, min: x.min, tax: x.tax,
-        quedan: x.stk === "none" ? null : x.left, puede: x.puede && x.tax !== null && !sinOpciones(grupos) && (x.stk === "none" || x.left >= x.min), grupos }; }),
+        quedan: x.stk === "none" ? null : x.left, puede: x.puede && x.tax !== null && !sinOpciones(grupos) && (x.stk === "none" || x.left >= x.min) && !lleno, grupos }; }),
     dias: await dias(c, r, b), formas: { tarjeta: r.app && T.on, efectivo: r.efectivo, tarjetaLocal: r.tarjetaLocal }, recoger: b.pickup,
     entrega: { on: b.delivery && r.app && T.on, fee: b.fee_cents, gratis: b.free_over_cents, motivo: E && !E.ok ? E.msg : null, dir: E?.ok ? { id: E.dir.id, label: E.dir.label, street: E.dir.street } : null },
     cargos: await reglaCargos(c, r.ciudad), responderH: r.responderH, cancelarH: r.cancelarH, sinRecoger: userId ? await sinRecogerAntes(c, userId) : null,
@@ -237,7 +238,8 @@ export async function crearPedidoMayoreo(userId: string, p: MayoreoIn, entorno: 
     if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }
     if (modo === "pickup" ? !b.pickup : !b.delivery) alto(modo === "pickup" ? "Este mayorista no tiene recogida ahora." : "Este mayorista no hace entregas ahora. Recoge en el local.", modo === "pickup" ? "This wholesaler has no pickup now." : "This wholesaler is not delivering now. Pick up at the store.");
     if (conTarjeta ? !r.app : forma === "efectivo" ? !r.efectivo : !r.tarjetaLocal) alto("Este mayorista no recibe esa forma de pago. Elige otra.", "This wholesaler does not take that payment method. Choose another.");
-    if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
+    // El mismo tope que el pedido normal (cuentan los aceptados). Solo se mira al enviar: uno ya enviado se puede aceptar aunque el mes pase del tope.
+    if (b.plan !== "pro") { const t = await topeFree(c, b.id, b.mes, "market_order"); if (t.usados >= t.cap) alto("Este mayorista no toma más pedidos en línea este mes. Ve directo.", "This wholesaler takes no more online orders this month. Walk in."); }
     const comp = (await c.query<Comprador>(`select nombre, giro, telefono, calle, ciudad, estado, zip from compradores where user_id = $1::uuid`, [userId])).rows[0] ?? null;
     if (r.soloNegocios && !comp?.giro) alto("Este mayorista vende solo a negocios. Completa los datos del tuyo y sigue.", "This wholesaler sells to businesses only. Fill in yours and continue.", { comprador: true });
     const d = (await dias(c, r, b)).find((x) => x.fecha === fecha);

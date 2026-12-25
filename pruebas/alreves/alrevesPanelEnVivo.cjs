@@ -33,7 +33,7 @@ const casos = [
   [RU, 'cambiaron.add(x); pronto(); });', 'cambiaron.add(x); if (p) mandar("cambio", { partes: [p] }); pronto(); });', 'ningún otro envío'],
   [RU, 'void vuelta("revisar");', '', 'cada 30 s'],
   [L, "'panel.en_vivo'`)).rows[0]?.on === true", "'panel.en_vivo'`).catch(() => null))?.rows[0]?.on === true", 'no poder leer el interruptor'],
-  [RU, 'if (antes !== null && antes !== ve.join()) que = "listo";', '', 'le cambian el permiso'],
+  [RU, 'if (antes !== null && antes !== `${ve.join()}|${todas}`) que = "listo";', '', 'le cambian el permiso'],
   // (4) Solo partes y cuentas, de lo que puede ver.
   [RU, 've.filter((p) => cambiaron.has(p))', '[...cambiaron]', 'sale solo {partes, esperan}'],
   [RU, 'esperanRespuesta(negocio, ve,', 'esperanRespuesta(negocio, Object.keys(PERMISO_PARTE) as ParteViva[],', 'sale solo {partes, esperan}'],

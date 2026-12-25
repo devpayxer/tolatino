@@ -21,7 +21,7 @@ const casos = [
   [G, FR, '  if (p) await guardarObjeto(llavePrivada(p[1]!), await leerObjeto(f.rev_llave), "image/jpeg");\n  else await guardarObjeto(', '  await guardarObjeto('],
   // (c) El permiso: sin mirar el estado o la dirección de la fila, un dueño de la operación menos, cualquier miembro, el equipo sin caso o sin ciudad.
   [G, FP, "x.private and x.status = 'visible' and x.purged_at is null and x.url = '/api/medios/privada/' || $1::text", "x.status = 'visible'"],
-  [G, FP, "    union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and r.damage_photo = m.id\n", ''],
+  [G, FP, "    union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)\n", ''],
   [G, FP, "t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days'", 'true'],
   [G, FP, '$1::uuid and ${FOTO_LUGAR} and not (t.business_id = any(sus_negocios($2::uuid)))`, [id, e.id])', '$1::uuid`, [id])'],
   [G, 'apps/web/lib/urgencia-reclamo.ts', "t.fell_why = 'not_there' and t.fell_at > now() - interval '7 days' and ($1", "t.fell_why = 'not_there' and ($1"],

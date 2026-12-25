@@ -149,15 +149,17 @@ export async function purgarFotosSinMandao(): Promise<number> {
     `update media m set owner_id = (select min(s.operation_id)::text from shipments s where s.photo_media_id = m.id)
       where m.owner_kind = 'delivery' and m.owner_id = 'mandao' and exists (select 1 from shipments s where s.photo_media_id = m.id)`);
   if (!mediosListos()) return 0;
-  const U = await import("./barrido-uno"), B = new U.Fallos("fotosSinMandao");
+  const U = await import("./barrido-uno"), B = new U.Fallos("fotosSinMandao"), { conFotoLibre } = await import("./foto-libre");
   let n = 0;
   await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
     `select m.id::text, m.url, m.w, m.var_widths from media m
       where m.owner_kind = 'delivery' and m.owner_id = 'mandao' and m.private and m.purged_at is null and m.created_at < now() - interval '24 hours'
-        and not exists (select 1 from shipments s where s.photo_media_id = m.id) and not (m.id = any($1::uuid[]))
+        and not exists (select 1 from shipments s where s.photo_media_id = m.id) and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))
       order by m.created_at, m.id limit 200`, [vistos])).rows, (m) => m.id, async (m) => {
+    if (!(await conFotoLibre(m.id, async () => {
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await db().query(`update media set purged_at = now(), status = 'removed', removed_reason = 'sin_mandao' where id = $1::uuid and purged_at is null and owner_id = 'mandao'`, [m.id]);
+    }))) return;
     n++;
   });
   B.fin();

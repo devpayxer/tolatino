@@ -50,9 +50,18 @@ const app = (f) => cargarApp(`apps/web/lib/${f}.ts`);
     const s = f(CK, k); ok(s.silla.mia && s.tarjeta === 'VISA ·· 4242' && s.comision === 80 && s.disputa === 'needs_response', 'Kelvin sí ve lo de su cobro'); ok(f(CK, j).tarjeta === null, 'y no lo de otra silla');
     ok(f(C, a).silla === null && f(C, a).tarjeta === 'VISA ·· 4242', 'lo del negocio, como siempre'); ok((await CO.cobrosPanel(BIZ)).cobros.every((x) => !x.silla?.mia), 'sin decir quién mira, nada es suyo'); }
 
+  console.log('S-118 · El Super Admin y el archivo del negocio no suman lo de las sillas');
+  { const AD = app('admin-dinero'), EX = app('datos/exportar'), eq = { id: uno(`select user_id from staff_members limit 1`), cities: [], puede: () => true }, ve = async () => { const x = await AD.datosDinero(eq, BIZ); return { ...x.kpi, sem: x.pagos.reduce((t, p) => t + p.monto, 0), L: x.cobros }; };
+    const lee = async (n) => { const q = EX.datosDeNegocio(BIZ).find((x) => x.nombre === n); return (await app('acceso-db').qAcceso({ sistema: 'exportar' }, q.sql, q.args)).rows; }, gasto = async () => (await lee('clientes')).filter((x) => x.tipo === 'appointment').reduce((t, x) => t + x.total_cents, 0);
+    const d0 = await ve(), g0 = await gasto(), S = nace({ mid: mK, cuenta: 'silla', monto: 3300 }), N = nace({ mid: mA, cuenta: 'negocio', monto: 4400 }), d1 = await ve();
+    ok(d1.cobrado - d0.cobrado === 4400 && d1.sillas - d0.sillas === 3300 && d1.n - d0.n === 1 && d1.comision - d0.comision === 80, 'lo cobrado sube solo con lo del negocio; lo de la silla se dice aparte');
+    ok(d1.sem - d0.sem === 4320, `el pago semanal al banco, también (${d1.sem - d0.sem})`); ok(d1.L.find((x) => x.num === S.num).silla === 'Kelvin Mota' && d1.L.find((x) => x.num === N.num).silla === null, 'la lista dice en la cuenta de quién está');
+    const c = (await lee('cobros')).map((x) => x.operacion), o = await lee('operaciones'), de = (z) => o.find((x) => x.numero === z.num);
+    ok(c.includes(N.num) && !c.includes(S.num), 'el archivo del negocio lleva su cobro y no el de la silla'); ok(de(S)?.cobra_quien_renta_silla === 'Kelvin Mota' && de(N)?.cobra_quien_renta_silla === null, 'y la cita dice quién la cobra'); ok(await gasto() - g0 === 3000, 'lo que gastó cada cliente no suma lo de la silla'); }
+
   console.log('La disputa le llega a quien tiene el dinero');
   { const K = avisos(KEL, k); ok(dk.r.avisado === true && K.length === 1 && K[0].tpl === 'biz_cita_disputa' && avisos(DUE, k).length === 0, 'a Kelvin una vez, y al dueño no');
-    ok(new RegExp(`charge for booking #${k.num} \\(\\$10\\)`).test(K[0].body) && !/order/i.test(K[0].body), `en su idioma y de una cita: ${K[0].body}`); ok(K[0].href === `/panel/${BIZ}/hoy?det=cita:${k.num}`, 'y abre esa cita');
+    ok(new RegExp(`charge for booking #${k.num} \\(\\$10\\)`).test(K[0].body) && !/order/i.test(K[0].body), `en su idioma y de una cita: ${K[0].body}`); ok(/^\/cuenta\/silla\/[0-9a-f-]{36}$/.test(K[0].href), 'y abre su cuenta de cobro: quien renta no abre Hoy (S-118)');
     await DI.avisarDisputa({ id: dk.base, biz: BIZ, op: k.op }, 1000); ok(avisos(KEL, k).length === 1, 'el reintento no la repite');
     await DI.cerrarDisputa(dk.id, 'won'); const F = avisos(KEL, k); ok(F.length === 2 && F[1].tpl === 'biz_cita_disputa_fin' && /booking #/.test(F[1].body) && avisos(DUE, k).length === 0, 'el resultado, igual'); }
   { await disputa(j); const J = avisos(JOH, j); ok(J.length === 1 && J[0].href === `/cuenta/silla/${mJ}` && /cobro de la cita #/.test(J[0].body) && avisos(DUE, j).length === 0, 'quien no abre Hoy en el panel: su cuenta de cobro'); }

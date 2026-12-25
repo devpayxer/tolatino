@@ -36,6 +36,10 @@ const ALCOHOL = (E2: (a: string, b: string) => string): Record<string, { t: stri
 const TIENDAS = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
   "tiendas.pago_recoger": { t: E2("Pagar en línea lo que se recoge", "Pay online for pickup"), n: E2("Las tiendas pueden cobrar con tarjeta los apartados que se recogen; se cobra al entregar.", "Stores can charge pickup holds by card; charged at handover.") },
 });
+/* Ig-7 · El aviso de velorio, con su nombre y qué pasa al apagarlo. */
+const IGLESIAS = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
+  "iglesias_velorio": { t: E2("Avisos de velorio", "Funeral notices"), n: E2("Funerarias con licencia e iglesias verificadas. Apagado, ninguno se publica ni se ve; quitar, cerrar y borrar siguen.", "Licensed funeral homes and verified churches. Off, none is posted or shown; removing, closing and deleting keep working.") },
+});
 /* A-2 · El interruptor del panel en vivo, con su nombre y qué pasa al apagarlo (el `note` de la base es de una sola lengua). */
 const PANEL = (E2: (a: string, b: string) => string): Record<string, { t: string; n: string }> => ({
   "panel.en_vivo": { t: E2("Panel en vivo y con sonido", "Live dashboard with sound"), n: E2("Apagado, el panel del negocio vuelve a actualizarse solo al recargar y no suena.", "Off, the business dashboard only updates on reload again and stays silent.") },
@@ -115,7 +119,7 @@ export function SistemaFlags({ flags, ciudades, l, editar }: { flags: FlagAdm[];
     return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}><PanelBloques bloques={B} /><Toast t={toast} desk={desk} /></div>;
   }
   const RP = { ...REPARTO(E2), ...ALCOHOL(E2) }, reparto = flags.filter((f) => REPARTO(E2)[f.key]), alcohol = flags.filter((f) => f.key.startsWith("alcohol."));
-  const NOM = { ...RP, ...TIENDAS(E2), ...PANEL(E2) }, NT = NOTAS(E2);
+  const NOM = { ...RP, ...TIENDAS(E2), ...IGLESIAS(E2), ...PANEL(E2) }, NT = NOTAS(E2);
   const grupos = [reparto, alcohol, flags.filter((f) => !RP[f.key] && !f.key.startsWith("alcohol."))].filter((g) => g.length);
   const abrir = (f: FlagAdm) => { setSel(f); setOn(f.enabled); setScope(f.scope); setCities(f.cities); setPct(String(f.scope === "percent" ? f.percent : 10)); };
   return (

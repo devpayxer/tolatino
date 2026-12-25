@@ -79,7 +79,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // La primera visita del plan, corrida a ahora (la franja ya empezó y nadie marcó «Llegué»): lo que el negocio ve cuando toca «No había nadie».
     const det = async (num) => (await v1(`select id::text, status as st, status_detail as sd, details as d, scheduled_at as at, (scheduled_at at time zone 'America/New_York')::date::text as ymd, cancel_reason as razon from operations where number = $1`, [num]));
     let cual = 0;
-    const visita = async (x, cuando = `now() - interval '20 minutes'`, extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
+    const visita = async (x, cuando = `greatest(now() - interval '20 minutes', (now() at time zone (select timezone from cities where id = 'hzl'))::date::timestamp at time zone (select timezone from cities where id = 'hzl'))`, /* hoy, también pasada la medianoche */ extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, 'appointment', 'hzl', $2, $3, 'confirmed', ${cuando}, 120, $4::jsonb, 0, 0, 'app', gen_random_uuid(), true)`,
         [num, b, yo, JSON.stringify({ k: 'plan', ...(x ? { plan: x.num } : {}), rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' }, ...extra })]); return num; };
     // «Llegué» marcado a la hora de la cita, con la espera ya cumplida: antes de eso «No había nadie» no se acepta (0735).

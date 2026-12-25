@@ -8,6 +8,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 import { cancelarDriveConPedidoNegocio, cerrarCierreNegocio, turnoDelPedido } from "./drive-staff";
 import { devolver as devolverInventario } from "./pedidos";
 import { devolverInventarioMercado, dineroDelCancelado, DISPUTA_VIVA, porDevolverCancelado } from "./mercado";
+import { dichoDeLaOperacion } from "./devolucion-sola";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 import { CLIENTE_CANCELA_SQL, MOTIVO_TARDE_SQL, SE_CANCELA_SOLO_SQL, type MotivoTarde } from "./pedido-tarde-comun";
 import { hayAcceso, ponerAcceso, qAcceso, type Acceso } from "@/lib/acceso-db";
@@ -182,11 +183,13 @@ async function devolverComida(o: Op, q: Quien, motivo: string): Promise<DevCance
   if (o.encargo && y.st === "held") return (await import("./encargos")).devolverEncargo(o.id, idDe(q));
   return devolverAlCancelar({ id: o.id, pay: y.st, pid: y.pid, amount: y.amt, refunded: y.ref }, { actorId: idDe(q), motivo, idem: `pcx-${o.id}`, por: esTarde(q) ? "policy" : POR[q.k] });
 }
-async function avisar(o: Op, numero: string, q: Quien, m: Bi, L: DevCancelar[]) {
+async function avisar(o: Op, numero: string, q: Quien, m: Bi, L0: DevCancelar[]) {
+  const L = await (await import("./devuelto-total")).conLoYaDevuelto(o.id, L0).catch(() => L0); // el aviso dice el mismo total que su página
   const A = await import("./avisos");
   if (esTarde(q) || q.k === "equipo" || o.merc) {
     await (esTarde(q) ? avisarTarde(A, o, numero, q, m, L[0]!) : avisarA1(A, o, numero, q, m, L));
     if (o.encargo) await (await import("./encargos")).encargoDicho(o.id); // S-82 · ya se dijo aquí
+    if (o.merc) await dichoDeLaOperacion(o.id);
     return;
   }
   const d = L[0]!, din = dineroAlCancelar(d);

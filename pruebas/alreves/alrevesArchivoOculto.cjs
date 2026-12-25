@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'loOcultoNoQuedaAbierto', L = 'apps/web/lib';
 const M = 'packages/db/migrations/1127_archivo_en_uso.sql', A = `${L}/archivo-publico.ts`, H = `${L}/almacen-huerfanas.ts`, RU = 'apps/web/app/api/medios/fuera/[clave]/route.ts', NP = 'infra/pruebas/nginx-pruebas.conf', NQ = 'infra/produccion/nginx-produccion.conf';
 // La última definición de archivo_se_ve.
-const MV = 'packages/db/migrations/1130_papel_retenido.sql';
+const MV = 'packages/db/migrations/1341_archivo_se_ve_velorio.sql';
 const casos = [
   [G, MV, "when 'category', 'dm',", "when 'dm',", 'un tipo de dueño sin su regla'],
   [G, MV, "select i.status = 'live' and i.removed_at is null and", 'select', 'un artículo escondido cuenta como visible'],

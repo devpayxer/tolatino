@@ -64,7 +64,8 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
     x = await callada('hogar', { det: { desde: true, hasta: 12000 } }); await barre(x); ok(est(x) === 'expired|sinmarcar|' && salio(x) === '1|2000', 'y si callan los dos con el precio abierto, el depósito vuelve como siempre');
     x = cita('auto', -180);  await barre(x); bien(await yo(x, 'sehizo'), 'sí'); pasa(x, 24); await barre(x); pasa(x, 30); await barre(x); ok(op(x, 'status') === 'done', 'con su precio cerrado, el sí del cliente la deja hecha');
     x = cita('auto', -180); pon['una disputa abierta'](x); await barre(x); pasa(x, 24); await barre(x); pasa(x, 30); await barre(x); await barre(x);
-    sql(`insert into money_alert_notes (alert_id, action, note, staff_id) select id, 'resuelta', 'Prueba: hablamos con los dos', '${Dora.id}' from money_alerts where kind = 'visit_stuck' and subject_id = 'cita:' || ${deOp(x)}`); await barre(x); ok(est(x) === 'expired|sinmarcar|' && pago(x) === 'captured|0' && debe(x) === '0|0', 'cuando el equipo la da por resuelta, se cierra sin mover dinero');
+    sql(`insert into money_alert_notes (alert_id, action, note, staff_id) select id, 'resuelta', 'Prueba: hablamos con los dos', '${Dora.id}' from money_alerts where kind = 'visit_stuck' and subject_id = 'cita:' || ${deOp(x)}`); await barre(x); ok(est(x) === 'confirmed||' && pago(x) === 'captured|0' && debe(x) === '0|0', 'el equipo la da por resuelta con la disputa abierta: espera al banco (S-128)');
+    sql(`update disputes set status = 'won' where operation_id = ${deOp(x)}`); await barre(x); ok(est(x) === 'expired|sinmarcar|' && pago(x) === 'captured|0' && debe(x) === '0|0', 'y cuando el banco contesta, se cierra sin mover dinero');
     x = await callada('hogar'); pon['trabajo aprobado'](x); await barre(x); bien(await neg(N.hogar, x, 'sehizo'), 'sí'); await barre(x); ok(est(x) === 'confirmed|ready|' && alerta(x) === '1|resuelta_sola', 'y si el negocio la marca, la alerta se cierra sola');
 
     console.log('4 · Cortes y carreras');
@@ -100,6 +101,13 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
     x = cita('hogar', -3 * 1440, { paso: 'work' }); const w2 = cita('hogar', -100 * 60, { paso: 'work' }), w3 = cita('auto', -100 * 60, { paso: 'work' }); for (const n of [x, w2, w3]) { await barre(n); await barre(n); }
     ok(alerta(x) === '0|' && avisos(x, 'biz_cita_trabajo') === 1 && alerta(w2) === '1|' && avisos(w2, 'cita_equipo') === 1 && alerta(w3) === '0|' && [x, w2, w3].every((n) => est(n) === 'confirmed|work|' && pago(n) === 'captured|0'), 'la visita empezada: primero se le pregunta al negocio y después al equipo, sin devolver; el carro en el taller no molesta a nadie');
     x = cita('bell', -3 * 1440, { paso: 'live' }); await barre(x); ok(op(x, 'status') === 'done' && pago(x) === 'captured|0', '«En atención» se cierra como hoy');
+    // S-112 · En medio de un reclamo no se cierra sola; al resolverse, sí.
+    for (const que of ['una Ayuda abierta', 'una disputa abierta']) {
+      x = cita('bell', -3 * 1440, { paso: 'live', pago: 'held' }); pon[que](x); await barre(x); await barre(x); const antes = [est(x), pago(x)].join(' ');
+      if (que === 'una Ayuda abierta') { sql(`update help_requests set status = 'answered', decision = 'no', reply = 'Hicimos lo acordado.', reply_at = now() - interval '1 hour' where operation_id = ${deOp(x)}`); await barre(x); ok(est(x) === 'confirmed|live|', 'recién contestada, tampoco'); sql(`update help_requests set status = 'resolved', resolved_at = now() where operation_id = ${deOp(x)}`); }
+      else sql(`update disputes set status = 'won' where operation_id = ${deOp(x)} or payment_id in (select id from payments where operation_id = ${deOp(x)})`);
+      await barre(x); ok(antes === 'confirmed|live| held|0' && op(x, 'status') === 'done' && pago(x) === 'captured|0', `«En atención» con ${que}: ni se cierra ni se cobra (${antes}); al resolverse, se cierra como siempre (${est(x)} ${pago(x)})`);
+    }
 
     console.log('7 · De noche no se pregunta');
     x = cita('hogar', -180); sql(`update operations set city_id = '${NOCHE}' where number = '${x}'`); franja(x); await barre(x); ok(sm(x, 'p1') === '' && avisos(x, 'cita_sehizo') + avisos(x, 'biz_cita_sehizo') === 0, 'a las 3 de la mañana, nada'); bien(await yo(x, 'sehizo'), 'pero se puede contestar'); pasa(x, 60); await barre(x); ok(est(x) === 'confirmed||', 'y sin las dos preguntas no se cierra');

@@ -31,11 +31,11 @@ export function DireccionPanel({ negocio, es, desk, inicial = null }: { negocio:
     return () => { vivo = false; };
   }, [negocio, inicial]);
   if (!d || !v) return <div style={{ minHeight: 180 }} aria-busy="true" />;
-  const guardar = () => start(async () => {
+  const guardar = (local = false) => start(async () => {
     setMsg(null);
-    const r = await direccionGuardar(negocio, { calle: v.calle, zip: v.zip, pin: v.pin }).catch(() => ({ ok: false as const, mensaje: { es: "No se pudo guardar. Revisa tu conexión.", en: "Could not save. Check your connection." } }));
+    const r = await direccionGuardar(negocio, { calle: v.calle, zip: v.zip, pin: v.pin, ...(local ? { local } : {}) }).catch(() => ({ ok: false as const, mensaje: { es: "No se pudo guardar. Revisa tu conexión.", en: "Could not save. Check your connection." } }));
     if (!r.ok) { setMsg({ ok: false, t: es ? r.mensaje.es : r.mensaje.en }); return; }
-    setMsg({ ok: true, t: soloDom ? E2("Guardado. Desde ese punto medimos hasta dónde llegas.", "Saved. We measure how far you go from that point.") : E2("Guardado. Tu página y el mapa ya muestran este punto.", "Saved. Your page and the map now show this point.") });
+    setMsg({ ok: true, t: local ? E2("Listo. La dirección de tu local ya sale en tu página.", "Done. Your shop’s address now shows on your page.") : d.casa && !soloDom ? E2("Guardado. Tu dirección exacta sigue sin verse en tu página.", "Saved. Your exact address still doesn’t show on your page.") : soloDom ? E2("Guardado. Desde ese punto medimos hasta dónde llegas.", "Saved. We measure how far you go from that point.") : E2("Guardado. Tu página y el mapa ya muestran este punto.", "Saved. Your page and the map now show this point.") });
     const x = await conRed(() => direccionLeer(negocio)); if (x && !esFallo(x)) { setD(x); setV({ ...v, origen: x.lat != null && x.lng != null ? [x.lat, x.lng] : v.origen, pin: null }); }
     refrescar(router);
   });
@@ -60,11 +60,12 @@ export function DireccionPanel({ negocio, es, desk, inicial = null }: { negocio:
         </div>
       ) : null}
       {soloDom ? <div style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(75,55,245,.07)", color: "var(--tl-action-ink)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{E2("Vas a domicilio: la dirección de donde sales no se publica ni se guarda, solo su punto en el mapa, para medir hasta dónde llegas. En el mapa sale una zona aproximada.", "You go to the client: the address you leave from is not published or stored, only its point on the map, to measure how far you go. The map shows an approximate area.")}</div> : null}
-      {d.casa && !soloDom ? <div style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(75,55,245,.07)", color: "var(--tl-action-ink)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{E2("Trabajas desde casa: en tu página sale solo la calle; la dirección exacta la ve quien confirmas.", "You work from home: your page shows only the street; people you confirm see the exact address.")}</div> : null}
+      {d.espera ? <div data-pieza="local-espera" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(255,176,32,.14)", color: "var(--tl-pro-ink)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{E2("To'Latino anotó que ahora cocinas en un local. Escribe la dirección de ese local y toca «Es mi local: mostrarla». La verá todo el mundo en tu página; hasta que lo confirmes, tu calle no sale.", "To'Latino noted that you now cook in a commercial space. Enter that shop’s address and tap “It’s my shop: show it”. Everyone will see it on your page; until you confirm, your street stays hidden.")}</div> : null}
+      {d.casa && !soloDom && !d.espera ? <div style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(75,55,245,.07)", color: "var(--tl-action-ink)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{E2("Trabajas desde casa: en tu página sale solo la calle; la dirección exacta la ve quien confirmas.", "You work from home: your page shows only the street; people you confirm see the exact address.")}</div> : null}
       {d.fijadoPorEquipo ? <div data-fijado="1" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(255,176,32,.14)", color: "var(--tl-pro-ink)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{E2(`To'Latino corrigió el punto de tu negocio el ${d.fijadoPorEquipo}. Si lo cambias, queda el tuyo.`, `To'Latino corrected your business point on ${d.fijadoPorEquipo}. If you change it, yours stays.`)}</div> : null}
       <DireccionCampo es={es} desk={desk} v={v} onV={setV} centro={d.centro} etiqueta={soloDom ? E2("DE DÓNDE SALES", "WHERE YOU LEAVE FROM") : E2("DIRECCIÓN DEL NEGOCIO", "BUSINESS ADDRESS")} ph="412 N Wyoming St" />
       {msg ? <div role={msg.ok ? "status" : "alert"} style={{ padding: "12px 14px", borderRadius: 14, background: msg.ok ? "rgba(0,229,196,.12)" : "rgba(192,57,43,.08)", color: msg.ok ? "var(--tl-open-text)" : "var(--tl-danger)", font: "600 12.5px/1.5 Manrope,sans-serif" }}>{msg.t}</div> : null}
-      <div style={{ display: "flex" }}><Button variant="primary" size="md" icon="check" disabled={pend || v.calle.trim().length < 4 || !/^\d{5}$/.test(v.zip)} onClick={guardar}>{E2("Guardar dirección", "Save address")}</Button></div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>{d.espera ? <Button variant="primary" size="md" icon="store" disabled={pend || v.calle.trim().length < 4 || !/^\d{5}$/.test(v.zip)} onClick={() => guardar(true)}>{E2("Es mi local: mostrarla", "It’s my shop: show it")}</Button> : null}<Button variant={d.espera ? "secondary" : "primary"} size="md" icon="check" disabled={pend || v.calle.trim().length < 4 || !/^\d{5}$/.test(v.zip)} onClick={() => guardar()}>{d.espera ? E2("Guardar sin mostrarla", "Save without showing it") : E2("Guardar dirección", "Save address")}</Button></div>
     </div>
   );
 }
