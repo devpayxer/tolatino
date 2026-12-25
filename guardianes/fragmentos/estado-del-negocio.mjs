@@ -34,5 +34,5 @@ export function estadoDelNegocio({ readFileSync, readdirSync, existsSync, falla,
     if (Number(x.slice(0, 4)) >= 782 && /\bnew\.state\s*:?=/i.test(t) && /\bon\s+businesses\b/i.test(t)) falla(G, `${DM}/${x}`, 0, "un disparador que pone el estado del negocio: solo la dirección ubicada");
   }
   if (!readFileSync(M, "utf8").includes("where x.state is null and x.geo is not null and x.address ~ '[0-9]{5}(-[0-9]{4})?\\s*$'")) falla(G, M, 0, "lo que ya había toma el estado solo si su dirección está en el mapa");
-  if (!/^\s*(?:[^$]*\$\$)?\s*select coalesce\(b\.state, c\.state\) from businesses b join cities c on c\.id = b\.city_id where b\.id = p_business\s*(?:\$\$)?;?\s*$/.test(ultimaFn("estado_negocio"))) falla(G, M, 0, "estado_negocio: el del negocio o, si no hay, el de su ciudad");
+  if (!/^\s*(?:[^$]*\$\$)?\s*select coalesce\(b\.state, c\.state\) from businesses b join cities c on c\.id = b\.city_id where b\.id = p_business\s*(?:\$\$)?;?\s*$/.test(ultimaFn("estado_negocio").replace(/^\s*begin return \(([\s\S]*)\); end\s*$/, "$1"))) falla(G, M, 0, "estado_negocio: el del negocio o, si no hay, el de su ciudad");
 }
