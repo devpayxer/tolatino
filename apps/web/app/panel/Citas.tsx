@@ -71,6 +71,8 @@ function paso(c: Ctx, x: { numero: string; who: string; segH?: number }, p: Paso
   }[p];
   c.run(() => citaResponder(c.d.id, x.numero, p, null, cierre), t);
 }
+/* S-133 · El precio final no baja del depósito cobrado, sin lo que el banco ya devolvió. */
+const pisoFinal = (x: CitaPanel) => (x.pago === "captured" || x.pago === "partially_refunded" ? Math.max(0, x.dep - (x.cuenta?.banco ?? 0)) : 0);
 /* BEL-10 (24 dic) · «No llegó» y «No había nadie» se confirman antes de marcarse: le llega un aviso a la persona. El botón abre la pregunta en el mismo sitio. */
 const abreNoLlego = (c: Ctx, numero: string) => c.setUi({ nlNum: numero });
 function confirmaNoLlego(c: Ctx, x: CitaPanel, marcar: () => void): Bloque[] | null {
@@ -95,7 +97,7 @@ function trasNoLlego(c: Ctx, x: CitaPanel): Bloque[] {
 function corrigeFinal(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   const { E2, es } = c;
   if (!x.corrige) return [];
-  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, fin = centavosDe(F.d.v), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
+  const F = c.form(`fix:${x.numero}`, { on: false, v: String(x.total / 100) }), dep = pisoFinal(x), fin = centavosDe(F.d.v), mal = !(fin >= dep && fin <= 2_000_000) || fin === x.total;
   if (!F.d.on) return [{ type: "acts", items: [{ l: E2("Corregir el precio final", "Correct the final price"), v: "secondary", icon: "edit", off: c.pending, onClick: () => F.set({ on: true, v: String(x.total / 100) }) }] }];
   return [cajaDinero(E2, { k: E2("PRECIO FINAL CORRECTO", "CORRECT FINAL PRICE"), val: F.d.v, cero: true, help: E2(`Hoy dice ${money(x.total)}. Lo puedes corregir ${antesDe(x.corrige, true)}; le avisamos a ${n}.`, `It now says ${money(x.total)}. You can correct it ${antesDe(x.corrige, false)}; we let ${n} know.`), onChange: (v) => F.set({ v }) }),
     { type: "acts", items: [{ l: E2("Guardar y avisarle", "Save and let them know"), v: "primary", icon: "check", off: mal || c.pending, onClick: () => c.run(() => citaCorregirFinal(c.d.id, x.numero, fin, x.total), E2(`Corregido. ${n} ya ve ${money(fin)}.`, `Corrected. ${n} now sees ${money(fin)}.`), () => F.set({ on: false })) },
@@ -433,7 +435,7 @@ export function citaDetalle(c: Ctx): Sec {
   const Q = x.pregunta, abre = !!Q?.abierta && (x.st === "ok" || x.st === "road"), S1 = (l: string, p: Paso, v: string) => ({ l, v, icon: v === "primary" ? "check" : null, off: c.pending, onClick: () => paso(c, who, p) });
   if (Q?.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: Q.no ? E2(`Dijiste que no se hizo${Q.si ? ` y ${n} dice que sí` : ""}: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si sí se hizo, márcala.`, `You said it did not happen${Q.si ? ` and ${n} says it did` : ""}: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it did happen, mark it.`) : E2("Nadie ha dicho cómo terminó: la revisa el equipo de To'Latino. Mientras tanto, el dinero no se mueve. Si ya terminó, márcala.", "Nobody has said how it ended: the To'Latino team is reviewing it. Meanwhile, the money does not move. If it is finished, mark it.") });
   if (Q && abre) {
-    const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto) }, "negocio");
+    const s = siNadieContesta({ ...Q, pago: x.pago, queda: Math.max(0, x.dep - x.devuelto - (x.cuenta?.banco ?? 0)) }, "negocio");
     if (!Q.equipo) out.push({ type: "note", tone: "warn", icon: "clock", t: `${Q.si ? E2(`${n} dice que sí se hizo.`, `${n} says it happened.`) : E2("¿Se hizo la cita? Ya pasó y nadie la marcó.", "Did the booking happen? It has passed and nobody marked it.")} ${es ? s.es : s.en}` });
     // «No», con el paso de siempre. Si no le queda ninguno (el cliente dijo que sí; el taller, que todavía no tiene su «No llegó»; o a domicilio, donde «No había nadie» pide haber marcado «Llegué»), «No se hizo»: lo revisa el equipo.
     const alEquipo = Q.si || !!x.rubro, niega = Q.equipo && alEquipo ? null : alEquipo ? S1(E2("No se hizo", "It did not happen"), "nosehizo", "secondary") : { ...S1(E2("No llegó", "No-show"), "nollego", "secondary"), onClick: () => abreNoLlego(c, x.numero) };
@@ -454,7 +456,7 @@ export function citaDetalle(c: Ctx): Sec {
     return { blocks: out, ed: null };
   }
   // HGR-14 · Lo que se cobra en persona sale de la cuenta del servidor, la misma que lee el cliente; si algo volvió, se explica igual (porQue).
-  const porQue = cuentaTxt(es, x.cuenta), abierta = ["ok", "road", "in", "est", "work", "xtra", "ready"].includes(x.st), pagado = x.dep > 0 && !porQue && (x.cuenta?.deposito ?? 0) > 0;
+  const porQue = cuentaTxt(es, x.cuenta), abierta = ["ok", "road", "in", "est", "work", "xtra", "ready"].includes(x.st), pagado = x.dep > 0 && !porQue && !x.cuenta?.banco && (x.cuenta?.deposito ?? 0) > 0;
   // Auto y Hogar (4c): recibido · en camino / llegué · empezar · listo · entregado · no había nadie.
   if (x.rubro) {
     const b = (l: string, p: Paso, v = "primary", icon: string | null = "check") => ({ l, v, icon, off: c.pending, onClick: () => paso(c, who, p) });
@@ -525,11 +527,11 @@ export function citaDetalle(c: Ctx): Sec {
   if (x.st === "ok" && x.dia <= 0 && !abre) out.push(...(confirmaNoLlego(c, x, () => paso(c, who, "nollego")) ?? [{ type: "acts", items: [
     { l: x.dom ? E2("Llegué · en atención", "I arrived · in progress") : E2("Llegó · en atención", "Arrived · in progress"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, who, "llego") },
     { l: x.dom ? E2("No había nadie", "Nobody home") : E2("No llegó", "No-show"), v: "secondary", icon: null, off: c.pending, onClick: () => abreNoLlego(c, x.numero) }] } as Bloque]));
-  if (x.st === "ok" && x.dia <= 0 && x.dep && !(abre && Q?.si) && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
+  if (x.st === "ok" && x.dia <= 0 && x.dep && !x.cuenta?.banco && !(abre && Q?.si) && c.ui.nlNum !== x.numero) out.push({ type: "note", tone: "info", t: deOtra(x) ? E2(`Si no llega, el depósito de ${money(x.dep)} se queda con ${deOtra(x)}, que renta la silla.`, `If they don't show, the ${money(x.dep)} deposit stays with ${deOtra(x)}, who rents the chair.`) : E2(`Si no llega, el depósito de ${money(x.dep)} se queda contigo.`, `If they don't show, the ${money(x.dep)} deposit stays with you.`) });
   let puesto: { falta: number; dep: number } | null = null; // el precio final ya escrito: el aviso de abajo dice lo mismo que la pregunta
   if (x.st === "in") {
     // 22 dic (D4 y D5) · Reservó con «desde»: al cerrar pones el precio final. Lo que falta del depósito te lo paga a ti; aquí dices cómo.
-    const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = x.pago === "captured" || x.pago === "partially_refunded" ? x.dep : 0, pide = x.desde && !x.sal;
+    const FF = c.form(`fin:${x.numero}`, { v: String(x.total / 100) }), dep = pisoFinal(x), pide = x.desde && !x.sal;
     const fin = pide ? centavosDe(FF.d.v) : x.total, mal = pide && !(fin >= dep && fin <= 2_000_000), como = formPago(c, x.numero).d.como, falta = mal ? 0 : faltaCon(x.cuenta, fin);
     if (pide) out.push(cajaDinero(E2, { k: E2("PRECIO FINAL", "FINAL PRICE"), val: FF.d.v, cero: true, help: E2(`Reservó desde ${money(x.total)}. Este es el total que verá.`, `Booked from ${money(x.total)}. This is the total they will see.`), onChange: (v) => FF.set({ v: v }) }));
     if (pide && !mal && fin !== x.total) puesto = { falta, dep: x.cuenta?.deposito ?? dep };

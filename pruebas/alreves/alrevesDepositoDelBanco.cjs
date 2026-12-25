@@ -8,7 +8,7 @@ const casos = [
   [M, 'select sum(cobro_al_banco(p.id))', 'select sum(0 * p.id)', 'no mira las disputas perdidas'],
   [M, "coalesce((o.details->>'depBanco')::int, 0) else 0 end", "0 else 0 end", 'no se queda con lo anotado'],
   [M, "jsonb_build_object('depBanco', v)", "jsonb_build_object('depOtro', v)", 'al terminar no se anota'],
-  [M, "new.status_detail = 'done' and old.status", "new.details->>'rubro' = 'auto' and old.status", 'el disparador del cierre no está'],
+  [M, "new.status = 'done' and old.status", "new.status = 'done' and new.details->>'rubro' = 'auto' and old.status", 'el disparador del cierre no está'],
   [E, 'select cita_banco($1::bigint) as n', 'select 0 * $1::bigint as n', 'no pregunta a la base'],
   [E, 'n + p.amount - p.refunded, 0) - banco);', 'n + p.amount - p.refunded, 0));', 'cuentan como pagado lo que el banco'],
   [E, 'greatest(0, o.surplus_cents - ${PERDIDO})', 'greatest(0, o.surplus_cents)', 'promete devolver'],
@@ -18,6 +18,10 @@ const casos = [
   ['apps/web/lib/cita-cuenta.ts', 'if (q.banco) return `', 'if (q.despues) return `', 'por qué el depósito ya no se descuenta'],
   ['apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', '{bancoL && !cuentaTxt(es, q) && <div', '{!bancoL && <div', 'por qué el total va sin descuento'],
   ['apps/web/app/panel/Estimado.tsx', '...(d.banco ? [{ k: E2(', '...(d.dep ? [{ k: E2(', 'el negocio no ve en el estimado'],
+  [M, "p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)", "p.status in ('captured', 'partially_refunded', 'refunded')), 0)", 'no mira las disputas perdidas'],
+  [M, 'select tolatino_privilegios();', 'alter table operations disable trigger operations_dep_banco;', 'apaga el disparador'],
+  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '!!c.dep && !(q?.banco && !q.deposito)', '!!c.dep', 'se resta un depósito'],
+  ['apps/web/app/panel/Citas.tsx', '!porQue && !x.cuenta?.banco && (x', '!porQue && (x', 'está pagado el depósito'],
   [M, '-- Vuelta atrás:', '-- Para volver atrás:', null],
 ];
 let bien = 0;

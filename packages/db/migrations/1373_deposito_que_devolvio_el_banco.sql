@@ -2,7 +2,7 @@
 --   · cita_banco(cita): del depósito cobrado, lo que el banco devolvió por una disputa perdida o aceptada (cobro_al_banco, 0617). Abierta, hasta ahora; terminada, lo que quedó anotado al
 --     terminar (details.depBanco). Con la disputa abierta o ganada, 0. Lee payments y disputes como su dueño y devuelve solo ese número; quien la llama ya comprobó que la cita es suya.
 --   · cita_deposito: igual que en la 0582, menos eso. La usan cita_total_final (el piso de lo que no es Auto ni Hogar), cita_en_persona, cita_por_pagar y la app (lib/estimados.ts).
---   · operations_dep_banco: al terminar una cita, la base anota details.depBanco, la cierre la versión de la app que la cierre. Lo que el banco decida después no cambia lo que se pagó.
+--   · operations_dep_banco: al terminar una cita (también con «No llegó»), la base anota details.depBanco, la cierre la versión de la app que la cierre. Lo que el banco decida después no cambia lo que se pagó.
 --   · Una cita ya terminada no se toca: no lleva depBanco y su cuenta sigue igual.
 --
 -- compatible: la app anterior no lee nada nuevo; mientras corre, en una cita abierta con la disputa perdida su pantalla puede enseñar todavía el depósito, y al cerrar vale la cuenta de la base.
@@ -36,7 +36,7 @@ begin
 end $$;
 drop trigger if exists operations_dep_banco on operations;
 create trigger operations_dep_banco before update of status on operations for each row
-  when (new.kind = 'appointment' and new.status = 'done' and new.status_detail = 'done' and old.status is distinct from 'done')
+  when (new.kind = 'appointment' and new.status = 'done' and old.status is distinct from 'done')
   execute function operations_dep_banco();
 
 revoke execute on function cita_banco(bigint), cita_deposito(bigint), operations_dep_banco() from public;
