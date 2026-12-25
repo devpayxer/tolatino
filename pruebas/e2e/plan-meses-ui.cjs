@@ -81,8 +81,8 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   sql(`do $f$ begin perform set_config('session_replication_role', 'replica', true); update plan_months set state = 'open' where plan_id = ${SUB} and state = 'review'; perform set_config('session_replication_role', 'origin', true); end $f$`);
   sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
 
-  console.log('4 · El recibo (la visita es hoy)');
-  sql(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:30') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
+  console.log('4 · El recibo (la visita es hoy)'); // al último segundo del día: a las 23:30, corriendo cerca de medianoche, la visita ya había pasado
+  sql(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:59:59') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
   sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
   for (let i = 0; i < 20 && sql(`select count(*) from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`) === '0'; i++) { await m.goto(B + `/plan/${P}`); await m.waitForTimeout(500); }
   const recibo = sql(`select body from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`);
