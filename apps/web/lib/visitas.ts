@@ -159,7 +159,10 @@ export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; vistoSiNo?: numbe
 };
 export type AccesoIn = Pick<VisitaIn, "acceso" | "accesoNota" | "landlord">;
 /* Cómo se entra a la casa, tal como se guarda en la cita: si la persona va a estar, no se copia. */
-export const accesoDe = (f: AccesoIn, guardada?: string | null) => ({ acceso: f.acceso === "llave" ? "llave" as const : "casa" as const, accesoNota: f.acceso === "llave" ? String(f.accesoNota ?? guardada ?? "").trim().slice(0, 120) || null : null });
+export const accesoDe = (f: AccesoIn, guardada?: string | null) => ({ acceso: f.acceso === "llave" ? "llave" as const : "casa" as const, accesoNota: f.acceso === "llave" ? (String(f.accesoNota ?? "").trim() || String(guardada ?? "")).trim().slice(0, 120) || null : null });
+/* «No: dejo cómo entrar» sin decir cómo no vale: de ese aviso depende si el depósito vuelve. */
+export const FALTA_ENTRAR: Bi = { es: "Escribe cómo entrar, o elige «Sí, estaré en casa».", en: "Write how to get in, or choose “Yes, I will be home”." };
+export const faltaEntrar = (f: AccesoIn, guardada?: string | null): boolean => f.acceso === "llave" && !accesoDe(f, guardada).accesoNota;
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 const LUCES = ["ce", "bat", "temp", "abs", "oil", "tpms"]; // diseño LIGHTS
@@ -241,6 +244,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       const fv = attrs.fv ?? [];
       if (casa.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) { await c.query("rollback"); return no(`${x.name} solo trabaja con dueños de casa.`, `${x.name} only works with homeowners.`); }
       if (casa.tenure === "inq" && !f.landlord) { await c.query("rollback"); return no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."); }
+      if (faltaEntrar(f, casa.access)) { await c.query("rollback"); return no(FALTA_ENTRAR.es, FALTA_ENTRAR.en); }
     }
     // Sin vehículo guardado (perfil «opcional» o «no se pide»): el tamaño sale de lo que eligió en la pantalla (z), con el mismo cálculo.
     if (rubro === "auto" && !veh && s.a?.sz && (q.z == null || !s.a.sz[q.z])) { await c.query("rollback"); return no("Elige el tamaño de tu vehículo.", "Choose your vehicle size."); }

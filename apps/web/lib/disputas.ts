@@ -242,7 +242,7 @@ async function avisarCorreccion(d: { id: string; biz: string | null; op: string 
 }
 
 /* La evidencia que ya tenemos del pedido (diseño «EVIDENCIA QUE TENEMOS»). */
-export type Evidencia = { comprado?: string; /* P-2 · el día de la compra, si no es el del servicio (un encargo) */ lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null; /* HGR-46 · una cita: las mismas líneas en inglés */ lineasEn?: string[]; cita?: true };
+export type Evidencia = { comprado?: string; /* P-2 · el día de la compra, si no es el del servicio (un encargo) */ lineas: string[]; resumen: string; producto: string; cliente: string; fecha: string; envio: string | null; /* HGR-46 · una cita: las mismas líneas en inglés */ lineasEn?: string[]; cita?: true; sinChat?: boolean /* a domicilio o delicada: la conversación no se manda */ };
 /* Seguridad · S-02 (revisión de 0470, B1) · Quién lee los mensajes del chat de la evidencia: la persona del equipo que mira o responde la disputa
    (equipo); el sistema solo en el barrido (sin persona del equipo). */
 const quienDisp = (staffId: string | null | undefined): Acceso => (staffId ? { equipo: staffId } : { sistema: "disputas" });
@@ -369,7 +369,7 @@ async function evidenciaCita(o: OpCita, L: { q: number; n: string; en: string }[
     ];
   };
   const lineas = hace(false), lineasEn = hace(true);
-  return { cita: true, lineas, lineasEn, resumen: [...lineasEn, "", ...lineas].join("\n"), producto: `Appointment / Cita${o.neutro || !L.length ? ` #${o.num}` : `: ${L.map((x) => `${x.q} x ${x.en}${x.en === x.n ? "" : ` / ${x.n}`}`).join(", ")}`}`,
+  return { cita: true, sinChat: o.dom || o.neutro, lineas, lineasEn, resumen: [...lineasEn, "", ...lineas].join("\n"), producto: `Appointment / Cita${o.neutro || !L.length ? ` #${o.num}` : `: ${L.map((x) => `${x.q} x ${x.en}${x.en === x.n ? "" : ` / ${x.n}`}`).join(", ")}`}`,
     cliente: o.cliente, fecha: o.dia ?? o.enviado.slice(0, 10), comprado: o.enviado.slice(0, 10), envio: null };
 }
 
@@ -378,7 +378,7 @@ async function evidenciaCita(o: OpCita, L: { q: number; n: string; en: string }[
    dispute_evidence (sha256, bytes) y, si el almacén está, en el privado (privado/disputas/…; nunca por /medios). Idempotente por su sha256. */
 /* 22 dic (D4) · Las líneas del recibo de una cita: lo reservado (si el estimado no lo reemplazó), cada línea aprobada en lo final y sin su impuesto, y el descuento del
    diagnóstico o la visita. Subtotal = total − impuesto, siempre; si algo no se explica con las líneas (el precio final de un «desde»), va dicho como ajuste. */
-async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
+async function reciboCita(op: string, L: { q: number; n: string; t: number }[], staffId: string | null | undefined, neutro: boolean): Promise<{ lineas: string[]; sub: number; pie: string[] } | null> {
   const o = (await qAcceso<{ total: number; tax: number; base: number | null; credit: number; minimo: boolean; cierra: boolean; app: number; falta: number | null; ya: number | null; como: ComoPago | null; dep: number }>(quienDisp(staffId),
     `select o.total_cents as total, o.tax_cents as tax, e.base_cents as base, coalesce(e.credit_cents, 0) as credit, coalesce(e.visit_min, false) as minimo, o.status = 'done' and o.status_detail = 'done' as cierra, cita_por_pagar(o.id) as falta, cita_en_persona(o.id) - cita_por_pagar(o.id) as ya, o.local_paid as como,
             case when o.details->>'rubro' in ('auto', 'hogar') then cita_deposito(o.id) else 0 end as dep,
@@ -389,7 +389,7 @@ async function reciboCita(op: string, L: { q: number; n: string; t: number }[], 
   const E = o.cierra ? (await db().query<{ n: string; t: number; fin: number; extra: boolean }>(
     `select l.title->>'es' as n, l.is_extra as extra, coalesce(l.final_cents, l.line_total_cents) as fin, (coalesce(l.final_cents, l.line_total_cents) - case when l.line_total_cents > 0 then round(l.tax_cents::numeric * coalesce(l.final_cents, l.line_total_cents) / l.line_total_cents) else 0 end)::int as t
        from estimate_lines l where l.operation_id = $1::bigint and l.decision = 'ok' and (l.is_extra or l.estimate_id = (select x.id from estimates x where x.operation_id = $1::bigint and x.status <> 'superseded' order by x.version desc limit 1)) order by l.is_extra, l.sort, l.id`, [op])).rows : [];
-  const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
+  const reemplaza = o.cierra && o.base === 0, F: [string, number][] = [...(reemplaza ? [] : L.map((x): [string, number] => [`${x.q} x ${x.n}`, x.t])), ...E.map((x): [string, number] => [`1 x ${neutro ? `${SIN_SERVICIO.en} / ${SIN_SERVICIO.es}` : x.n} (${x.extra ? "approved extra / extra aprobado" : "approved / aprobado"})`, x.t])];
   const desc = descuentoVisita(o.credit, E.reduce((n, x) => n + x.fin, 0), E.some((x) => !x.extra), o.minimo); // la misma cuenta que el total
   if (desc) F.push(["Visit or diagnosis credited / Se descuenta la visita o el diagnóstico", -desc]);
   const sub = o.total - o.tax, dif = sub - F.reduce((n, [, t]) => n + t, 0);
@@ -413,7 +413,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const L = (await db().query<{ q: number; n: string; t: number }>(`select l.qty - coalesce(m.q_falta, 0) as q, coalesce(linea_nombre(l.item_id, l.name, l.operation_id) ->> 'es', l.name::text, '') as n, l.line_total_cents - coalesce(m.q_falta, 0) * coalesce(l.unit_price_cents, 0) as t from operation_lines l left join operation_line_mayoreo m on m.line_id = l.id where l.operation_id = $1::bigint and (m.line_id is null or l.status = 'ok' and l.qty > m.q_falta) order by l.id`, [o.op]).catch(() => ({ rows: [] as { q: number; n: string; t: number }[] }))).rows;
   // 22 dic (D4) · Una cita cobra lo reservado, lo aprobado del estimado y de «algo más», menos el descuento: el recibo lleva esas líneas y cuadra con su total final.
   // HGR-46 · Lo delicado tampoco se nombra en el recibo.
-  const cita = await reciboCita(o.op, e.cita && o.neutro ? L.map((x) => ({ ...x, n: `${SIN_SERVICIO.en} / ${SIN_SERVICIO.es}` })) : L, staffId);
+  const cita = await reciboCita(o.op, e.cita && o.neutro ? L.map((x) => ({ ...x, n: `${SIN_SERVICIO.en} / ${SIN_SERVICIO.es}` })) : L, staffId, o.neutro);
   const M = (await qAcceso<{ quien: string; t: string; at: string }>(quienDisp(staffId), 
     `select case when m.sender = 'user' then 'Cliente' when m.compa then 'Asistente del negocio' else 'Negocio' end as quien, coalesce(m.body, '') as t,
             to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI "UTC"') as at
@@ -423,7 +423,7 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
     `Customer / Cliente: ${e.cliente}`, `Date / Fecha: ${e.comprado ?? e.fecha}`, "",
     ...(cita ? cita.lineas : L.length ? L.map((x) => `${x.q} x ${x.n}  ${usd(x.t)}`) : [e.producto]), "",
     `Subtotal: ${usd(cita ? cita.sub : o.sub)}`, ...(o.tax ? [`Tax / Impuesto: ${usd(o.tax)}`] : []), ...(o.env ? [`Delivery / Envío: ${usd(o.env)}`] : []), ...(o.tip ? [`Tip / Propina: ${usd(o.tip)}`] : []),
-    `Total: ${usd(o.total)}`, ...(cita ? cita.pie : []), "", `${o.negocio}${o.dir ? ` · ${o.dir}` : ""}`, cita ? "Card payments processed by Stripe through To'Latino." : "Paid through To'Latino (card processed by Stripe).",
+    `Total: ${usd(o.total)}`, ...(cita ? cita.pie : []), "", `${o.negocio}${o.dir && !e.sinChat ? ` · ${o.dir}` : ""}`, cita ? "Card payments processed by Stripe through To'Latino." : "Paid through To'Latino (card processed by Stripe).",
   ]);
   const conversacion = pdfTexto(`Customer communication / Conversación · #${o.num}`, M.length ? M.map((m) => `[${m.at}] ${m.quien}: ${m.t.replace(TEL, "[teléfono]")}`)
     : [e.cita ? "No messages between the customer and the business for this appointment. / Sin mensajes entre el cliente y el negocio en esta cita." : "No messages between the customer and the business for this order. / Sin mensajes entre el cliente y el negocio en este pedido."]);
@@ -432,7 +432,8 @@ export async function archivosEvidencia(disputa: string, staffId?: string | null
   const foto: Archivo[] = [];
   const fm = (await db().query<{ url: string }>(`select m.url from delivery_proofs p join media m on m.id = p.media_id where p.operation_id = $1::bigint and p.kind = 'foto' and m.purged_at is null and not retencion_viva(m.id)`, [o.op]).catch(() => ({ rows: [] as { url: string }[] }))).rows[0];
   if (fm) { try { foto.push({ kind: "foto_entrega", cuerpo: await (await import("./medios")).leerObjeto(fm.url), nombre: `foto-entrega-${o.num}.jpg`, mime: "image/jpeg" }); } catch { /* sin almacén: va la constancia */ } }
-  return [{ kind: "recibo", cuerpo: recibo, nombre: `recibo-${o.num}.pdf` }, { kind: "conversacion", cuerpo: conversacion, nombre: `conversacion-${o.num}.pdf` }, { kind: "entrega", cuerpo: entrega, nombre: `entrega-${o.num}.pdf` }, ...foto];
+  // HGR-46 · En una cita a domicilio o delicada la conversación no va: ahí se escribe la dirección, cómo entrar o qué servicio era, y ningún filtro lo tapa con certeza.
+  return [{ kind: "recibo", cuerpo: recibo, nombre: `recibo-${o.num}.pdf` }, ...(e.sinChat ? [] : [{ kind: "conversacion" as const, cuerpo: conversacion, nombre: `conversacion-${o.num}.pdf` }]), { kind: "entrega", cuerpo: entrega, nombre: `entrega-${o.num}.pdf` }, ...foto];
 }
 /* Arma (o reusa) la evidencia de una disputa: una fila por archivo; el archivo al almacén privado si está configurado. */
 export async function armarEvidencia(disputa: string, staffId: string | null): Promise<{ id: string; kind: string; cuerpo: Buffer; nombre: string; fileId: string | null; mime?: string }[]> {

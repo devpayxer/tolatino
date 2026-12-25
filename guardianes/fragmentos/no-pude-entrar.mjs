@@ -9,6 +9,8 @@ const L = "apps/web/lib/", X = `${L}no-pude-entrar.ts`, T = `${L}no-pude-entrar-
 export function noPudeEntrar({ existsSync, falla, sinComent, ultimaFn, codigo }) {
   for (const f of [X, T, F, P, A, N, M, E, C, Z, B, K]) if (!existsSync(f)) return falla(NOMBRE, f, 0, "falta una pieza de «No pude entrar»");
   const mal = (f, m) => falla(NOMBRE, f, 0, m), u = (f) => sinComent(f).replace(/\s+/g, " "), x = u(X), t = u(T), f = u(F), a = u(A);
+  // (9) «Dejo cómo entrar» se manda diciendo cómo: de ese aviso depende que el depósito vuelva. Al reservar y en la visita sin cargo, en el servidor.
+  for (const [y, pide] of [[`${L}visitas.ts`, "if (faltaEntrar(f, casa.access)) {"], [`${L}visita-garantia.ts`, "if (g.casa && faltaEntrar(f)) return"]]) if (!u(y).includes(pide) || !u(`${L}visitas.ts`).includes('f.acceso === "llave" && !accesoDe(f, guardada).accesoNota')) mal(y, "se avisa que no se estará sin decir cómo entrar");
   const orden = (z, ...p) => { let i = -1; for (const y of p) { i = z.indexOf(y, i + 1); if (i < 0) return false; } return true; };
   if (!orden(f, 'llegadaPuede(o, "nadie")', "avisoAusente(o.det) ? await import", "await E.anotarAusencia(c, o.id, actorId, ausencia)", "if (aus && !aus.ok) return aus;", "status_detail = 'noshow'")) mal(F, "se pide por qué no se pudo entrar antes de marcarlo");
   if (!orden(x, "const falta = faltaParaEntrar(", "llamo: await llamoAlCliente(c, opId)", "if (falta) return { ok: false, msg: falta };", "if (!limpia.ok) return limpia;", "if (!m.rowCount) return no(", "jsonb_build_object('ausencia', $2::jsonb)")) mal(X, "hace falta todo antes de anotarlo");

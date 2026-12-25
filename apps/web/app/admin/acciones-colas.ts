@@ -1006,7 +1006,7 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // puerta que la Ayuda del negocio, que toma los cobros).
     const razon = await enAuditoria(c);
     if (q.k === "appointment") {
-      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem, mas: mes?.que === "cobrado" && mes.equipo > 0 ? mes.pago : null /* S-111 · el cobro del mes cuelga del plan */ },
+      const d = await cobros.anotarDevolucionOperacion(c, { opId: q.op, centavos: cents, kinds: COBROS_TX.appointment!, por: "admin", actorId: s.id, motivo: m, idem, mas: mes?.que === "cobrado" ? mes.pago : null /* S-111 · el cobro del mes cuelga del plan */ },
         (c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: q.op, city: q.city, after: { solicitud: q.num, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}`, desde: "Colas › Ayuda" }, reason: razon }));
       if (!d.ok) throw new NoCabeSop(E2(d.msg.es, d.msg.en)); // si una parte no cabe, no queda ninguna
       return { rf: [...(ya?.ids ?? []), ...d.ids.filter((x) => !ya?.ids.includes(x))], pend: d.ids };

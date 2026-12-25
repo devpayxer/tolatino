@@ -44,6 +44,8 @@ const casos = [
   [C, 'queda && donde === "vuelve"\n', 'queda && donde === "local"\n', "que su depósito vuelve"],
   [K, " and not ${DETENIDO_SQL}", "", "no es una venta"],
   [F, "vuelve = depVuelve(rubro, !!aus?.ok);", "vuelve = depVuelve(rubro, !!aus?.ok); const OTRA = `o.details #>> '{nl,vuelve}'`;", "se repite fuera"],
+  ["apps/web/lib/visitas.ts", "if (faltaEntrar(f, casa.access)) {", "if (false) {", "sin decir cómo entrar"],
+  ["apps/web/lib/visita-garantia.ts", "if (g.casa && faltaEntrar(f)) return", "if (false) return", "sin decir cómo entrar"],
 ];
 for (const [f, a, b, dice] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8'); total++;

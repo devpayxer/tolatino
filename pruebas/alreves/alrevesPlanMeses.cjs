@@ -8,7 +8,7 @@ const R = ENT.RAIZ, G = 'planUnMesUnPago', S = 'packages/db/migrations/1270_plan
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const QC = 'apps/web/lib/plan-cola.ts', QA = 'apps/web/app/admin/acciones-colas.ts', QS = 'apps/web/lib/plan-convertir.ts', QV = 'apps/web/app/admin/PlanesConvertir.tsx', QT = 'apps/web/lib/colas.ts', S6 = 'packages/db/migrations/1276_plan_meses_cola.sql';
 const casos = [
-  [COL, ', mas: mes?.que === "cobrado" && mes.equipo > 0 ? mes.pago : null', '', 'la ayuda devuelve sin tomar el cobro del mes'],
+  [COL, ', mas: mes?.que === "cobrado" ? mes.pago : null', '', 'la ayuda devuelve sin tomar el cobro del mes'],
   [COL, "where ${DE_ESTE_CASO('$2::bigint')} and", 'where p.operation_id = $2::bigint and', 'no ve lo que ya devolvió'],
   ['apps/web/lib/devolver-equipo.ts', 'where ${DE_ESTE_CASO("o.id")} and', 'where p.operation_id = o.id and', 'no ve lo que ya devolvió'],
   [B, "jsonb_build_object('otroDia', true", "jsonb_build_object('pasada', true", 'usa la marca de la que pasó a otra persona'],

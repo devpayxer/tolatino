@@ -6,7 +6,7 @@ import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Pe
 import { db } from "./db";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
-import { accesoDe, armarDias, DIAS_V, franjas, puedeVisita, type AccesoIn, type HorasVisita, type VisitaIn } from "./visitas";
+import { accesoDe, armarDias, DIAS_V, FALTA_ENTRAR, faltaEntrar, franjas, puedeVisita, type AccesoIn, type HorasVisita, type VisitaIn } from "./visitas";
 import { copiarLugar, lugarMio } from "./lugar-auto";
 import { mismoVehiculo } from "./vehiculos";
 import { CONTROL_OK } from "./visible-publico";
@@ -133,6 +133,7 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
     if (!A.ok) return await mal({ ok: false, msg: A.msg });
     const { x } = A, inq = g.casa?.tenure === "inq";
     if (inq && !f.landlord) return await mal(no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."));
+    if (g.casa && faltaEntrar(f)) return await mal(no(FALTA_ENTRAR.es, FALTA_ENTRAR.en));
     // El permiso del oficio en el estado de esa dirección se mira igual que al reservar (CA-7a).
     const dir = g.casa?.id ? { casa: g.casa.id } : g.dom && g.lugar ? { texto: g.lugar } : null;
     if (dir && g.svcId && !(await atiendeEnDestino(c, g.svcId, dir))) return await mal(no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en));
