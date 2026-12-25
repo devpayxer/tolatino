@@ -1334,7 +1334,7 @@ export async function devueltoDelLibro(c: Q, pid: string): Promise<{ st: string;
    quien la pidió o el barrido. Lo del caso se cierra con el caso ya tomado (bloquearCaso, antes del cobro: el orden de quien la anota con caso). */
 /* 9t7 · porConsulta: la cerró lo que dijo la consulta a la pasarela (pasada la llave): su auditoría de sistema en la misma transacción. */
 export async function cerrarDevolucionPago(id: string, stripeId: string | null, alCerrar?: AlCerrar, porConsulta = false): Promise<ResDevolucion> {
-  const h = await tx(async (c) => {
+  const guardar = async () => { const h = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "cobros" }); // Seguridad · S-02 (0471)
     // (Revisión de Fable de c6b39c6, b) El caso, el cobro y DESPUÉS la devolución: el orden de quien la anota con caso (Soporte `tk-` y la respuesta del
     // negocio en Ayuda con la cita `ayb-h`: el caso y después el cobro; `ayc-` y `sop-q` anotan sin tomar la solicitud) y el de quien la da por fallida
@@ -1357,7 +1357,9 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
     await c.query(`update operations o set pay_status = coalesce(case when o.kind = 'rental' then (select max(z.status) from payments z where z.operation_id = o.id and z.status in ('held', 'captured')) end, $2::text) where o.id = $1::bigint`, [l.op, l.st]);
     await evento(c, l.op, "refunded", { es: `Devolución de ${money(u.amt)}`, en: `Refund of ${money(u.amt)}` });
     return { ...p, amt: u.amt, caso, otra: u.otra, op: l.op, conserva: u.conserva };
-  });
+  }); return h; };
+  // S-141 · El dinero ya salió: si se cruza con quien amplía esa ayuda (la operación y después la solicitud) y la base tumba esta, se guarda otra vez.
+  const h = await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); });
   if (!h) {
     const st = (await db().query<{ st: string; mano: boolean }>(`select status as st, manual_at is not null as mano from refunds where id = $1::bigint`, [id])).rows[0];
     return st && (st.st === "done" || st.mano) ? { ok: true } : { ok: false, msg: STRIPE_NO };
