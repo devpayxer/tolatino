@@ -93,9 +93,10 @@ for par in $APPS; do
   # el registro de fallos, lo que dijo el sistema del proceso (murió, lo mató la memoria) y la memoria del emulador.
   if [ -z "$pid" ]; then
     echo "✗ $s: la app se cerró"; tail -40 "$OUT/$s-logcat.txt"
-    { echo "== crash"; adb logcat -d -b crash 2>&1 | tail -40; echo "== sistema"; adb logcat -d 2>&1 | grep -E "ActivityManager|lowmemorykiller|am_proc_died|am_kill|has died|Killing|FATAL" | tail -40
+    { echo "== qué dijo el sistema de esta app"; adb logcat -d -b main,system,events 2>&1 | grep -F "$id" | grep -iE "kill|died|depends on provider|am_|crash" | tail -15
+      echo "== crash"; adb logcat -d -b crash 2>&1 | tail -40; echo "== sistema"; adb logcat -d 2>&1 | grep -E "ActivityManager|lowmemorykiller|am_proc_died|am_kill|has died|Killing|FATAL" | tail -40
       echo "== memoria"; adb shell cat /proc/meminfo 2>&1 | head -5; } > "$OUT/$s-por-que.txt" 2>&1
-    sed "s/^/$s · por qué · /" "$OUT/$s-por-que.txt" | tail -60
+    sed "s/^/$s · por qué · /" "$OUT/$s-por-que.txt" | tail -80
     fallo=1; continue
   fi
   grep "Loading app at\|TLCascara\|Capacitor/Console.*\(rror\|Uncaught\)\|AndroidRuntime" "$OUT/$s-logcat.txt" | head -12 | sed "s/^/$s · logcat · /" || true
@@ -147,10 +148,29 @@ ruta_repartidor() {
   if grep -q "ACCESS_BACKGROUND_LOCATION" "$OUT/ruta-paquete.txt"; then echo "✗ ruta: la app pide ubicación «siempre»"; fallo=1; fi
   adb shell cmd location set-location-enabled true 2> /dev/null || adb shell settings put secure location_mode 3 || true
   geo 40.95500 -75.97818
+  # 25 dic (51122104907, 51655587491, 51689124944) · Se abre en modo avión y se pasa a la isla del Repartidor ANTES de volver la red. Abriéndola con red, si esta volvía
+  # antes de los 10 s la app cargaba el sandbox, su puerta de acceso (otro origen) se abría en el navegador y la app quedaba detrás: el puente no estaba y Android la congelaba.
+  sin_red "ruta" || { kill $SIMPID 2> /dev/null || true; return; }
+  adb logcat -c || true
   adb shell am start -W -n "$id/com.tolatino.cascara.MainActivity" > /dev/null; sleep 10
-  local pid; pid=$(adb shell pidof "$id" | tr -d '\r' || true)
+  local pid isla puente=""; pid=$(adb shell pidof "$id" | tr -d '\r' || true)
   [ -n "$pid" ] || { echo "✗ ruta: la app se cerró"; fallo=1; kill $SIMPID 2> /dev/null || true; return; }
   adb forward --remove-all; adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" > /dev/null
+  isla=$(node -e 'const A=require(process.argv[1]);console.log(A.apps.find(x=>x.plugins.includes("TLRuta")).islas[0])' "$DIR/../apps.json")
+  node "$DIR/cdp.mjs" 9222 ir "$isla.html" > /dev/null || true
+  for i in $(seq 1 20); do
+    puente=$(node "$DIR/cdp.mjs" 9222 eval "document.readyState === 'complete' && typeof Capacitor !== 'undefined' && typeof Capacitor.nativePromise === 'function'" || true)
+    [ "$puente" = "true" ] && break; sleep 2
+  done
+  echo "ruta · página: $(node "$DIR/cdp.mjs" 9222 eval "location.href" || true) · puente: ${puente:-sin respuesta}"
+  if [ "$puente" != "true" ]; then
+    echo "✗ ruta: la página no llegó a tener el puente"; fallo=1
+    adb logcat -d 2>&1 | grep -E "Capacitor|TLCascara|AndroidRuntime|ActivityTaskManager: START|ActivityManager: .*(tolatino|Killing)" | tail -40 | sed "s/^/ruta · por qué · /" || true
+    kill $SIMPID 2> /dev/null || true; return
+  fi
+  adb shell cmd connectivity airplane-mode disable || adb shell settings put global airplane_mode_on 0
+  for i in $(seq 1 30); do sleep 1; r=$(node "$DIR/cdp.mjs" 9222 eval "navigator.onLine" || true); [ "$r" = "true" ] && break; done
+  [ "$r" = "true" ] || { echo "✗ ruta: con red la página sigue creyendo que no hay"; fallo=1; }
   t=$(node -e 'console.log(require("crypto").randomBytes(32).toString("base64url"))')
   r=$(node "$DIR/cdp.mjs" 9222 eval "Capacitor.nativePromise('TLRuta','empezar',{token:'$t',entrega:'4242',negocio:'Sabor de prueba',cadaS:5,minM:5,idioma:'es',servidorPrueba:'http://10.0.2.2:4510'}).then((x)=>JSON.stringify(x)).catch((e)=>'error '+e.message)")
   echo "ruta · empezar: $r"; grep -q '\\"estado\\":\\"ok\\"' <<< "$r" || { echo "✗ ruta: TLRuta.empezar no dijo ok"; fallo=1; }
