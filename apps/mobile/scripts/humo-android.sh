@@ -93,7 +93,7 @@ for par in $APPS; do
   # el registro de fallos, lo que dijo el sistema del proceso (murió, lo mató la memoria) y la memoria del emulador.
   if [ -z "$pid" ]; then
     echo "✗ $s: la app se cerró"; tail -40 "$OUT/$s-logcat.txt"
-    { echo "== qué dijo el sistema de esta app"; adb logcat -d -b main,system,events 2>&1 | grep -F "$id" | grep -iE "kill|died|depends on provider|am_|crash" | tail -15
+    { echo "== qué dijo el sistema de esta app"; adb logcat -d -b main,system,events 2>&1 | grep -F "$id" | grep -iE "kill|died|depends on provider|am_|crash" | tail -15 || true
       echo "== crash"; adb logcat -d -b crash 2>&1 | tail -40; echo "== sistema"; adb logcat -d 2>&1 | grep -E "ActivityManager|lowmemorykiller|am_proc_died|am_kill|has died|Killing|FATAL" | tail -40
       echo "== memoria"; adb shell cat /proc/meminfo 2>&1 | head -5; } > "$OUT/$s-por-que.txt" 2>&1
     sed "s/^/$s · por qué · /" "$OUT/$s-por-que.txt" | tail -80
