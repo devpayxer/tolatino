@@ -51,3 +51,9 @@ export async function mercNoHay(id: string, numero: string, linea: string, susti
   const a = await entrar(id); if (!a) return SIN;
   return r2(await noHay(a.negocio.id, String(numero ?? ""), String(linea ?? ""), sustituto == null ? null : String(sustituto), a.yo.id));
 }
+/* La tarjeta ya no se deja cobrar y el pedido se recoge: se paga en la tienda (lib/otra-tarjeta.ts decide). */
+export async function mercEnTienda(id: string, numero: string): Promise<Res & { monto?: number }> {
+  const a = await entrar(id); if (!a) return SIN;
+  const r = await (await import("@/lib/otra-tarjeta")).cobrarEnTienda(a.negocio.id, String(numero ?? ""), a.yo.id);
+  return r.ok ? { ok: true, monto: r.monto } : { ok: false, mensaje: r.msg };
+}

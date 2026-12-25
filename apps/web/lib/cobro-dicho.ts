@@ -141,6 +141,8 @@ export async function vigilarRetenciones(): Promise<void> {
 /* Al enviar, el cobro contestó un «no» claro: el aviso a cada parte (la alerta ya la puso quien cobró). */
 export async function avisarSinCobro(opId: string): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion(o); }
 /* Lo que lee el negocio cuando quiere entregar o enviar algo que ya no se puede cobrar, y qué puede hacer. */
-export const NO_SALGA = (monto: number, recoge: boolean): Bi => ({
-  es: `La tarjeta ya no deja cobrar ${usd(monto)}: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta${recoge ? "; también puedes cobrarle en la tienda o cancelarlo" : "; si no la pone, cancélalo"}.`,
-  en: `The card can no longer be charged ${usd(monto)}: do not hand it over or ship it yet. We already asked for another card${recoge ? "; you can also charge them at the store or cancel it" : "; if they do not add one, cancel it"}.` });
+export const NO_SALGA = (monto: number, como: "apartado" | "recoge" | "envio" | "camino"): Bi => {
+  const fin = { apartado: ["; si no la pone, suelta el apartado", "; if they do not add one, release the hold"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo", "; you can also charge them at the store or cancel it"],
+    envio: ["; si no la pone, cancélalo", "; if they do not add one, cancel it"], camino: ["; si no la pone, ciérralo con «No se pudo entregar»", "; if they do not add one, close it with “Could not deliver”"] }[como];
+  return { es: `La tarjeta ya no deja cobrar ${usd(monto)}: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta${fin[0]}.`, en: `The card can no longer be charged ${usd(monto)}: do not hand it over or ship it yet. We already asked for another card${fin[1]}.` };
+};
