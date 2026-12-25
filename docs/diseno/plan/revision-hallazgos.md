@@ -1523,9 +1523,9 @@ Dónde: Super Admin, una cita sin depósito devuelta entera (C-4985). El negocio
 
 Cliente en teléfono ES y computadora EN; el panel, en teléfono ES. Las horas de prueba de manejo se pusieron a mano, porque la semilla no trae.
 
-- **AUT-48, arreglado:** antes de confirmar dice «su número sale cuando confirmas»; al confirmar salen el teléfono y «Llamar». Visto en el GAP (D-8101), la garantía (D-8102), la oferta por tu carro (D-8105) y la precalificación con ITIN (D-8106). [Captura](capturas-revision/aut-48-telefono.png)
-- **AUT-49, arreglado:** si el precio cambia con la hoja abierta, no se envía, lo dice y enseña el nuevo; al enviar otra vez se guarda ese. Visto al subir ($13,163 → $14,223, D-8103) y al bajar ($7,863 → $7,333, D-8104). Las rentas no se repitieron enteras aquí. [Captura](capturas-revision/aut-49-precio.png)
-- **AUT-50, arreglado:** «La llamada · Gratis» y «Precio · $495» en el GAP; $1,295 en la garantía; la grúa dice «Pregunta el precio». [Garantía](capturas-revision/aut-50-garantia.png) · [GAP en computadora](capturas-revision/aut-50-gap-computadora.png)
+- **AUT-48, arreglado:** antes de confirmar dice «su número sale cuando confirmas»; al confirmar salen el teléfono y «Llamar». Visto en el GAP (D-8101), la garantía (D-8102), la oferta por tu carro (D-8105) y la precalificación con ITIN (D-8106). [Captura](revision-capturas/aut-48-telefono.png)
+- **AUT-49, arreglado:** si el precio cambia con la hoja abierta, no se envía, lo dice y enseña el nuevo; al enviar otra vez se guarda ese. Visto al subir ($13,163 → $14,223, D-8103) y al bajar ($7,863 → $7,333, D-8104). Las rentas no se repitieron enteras aquí. [Captura](revision-capturas/aut-49-precio.png)
+- **AUT-50, arreglado:** «La llamada · Gratis» y «Precio · $495» en el GAP; $1,295 en la garantía; la grúa dice «Pregunta el precio». [Garantía](revision-capturas/aut-50-garantia.png) · [GAP en computadora](revision-capturas/aut-50-gap-computadora.png)
 
 Con estos tres, los 14 que frenaban Autos están vistos arreglados. Los otros 11 se vieron sobre lo servido antes (598ddd5fa y 576ed3d8e) y no se repitieron aquí.
 
