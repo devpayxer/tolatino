@@ -12542,6 +12542,8 @@ const guardianes = {
     if (!/pnpm audit --audit-level high/.test(j)) falla(G, Y, 0, "«seguridad» tiene que correr pnpm audit --audit-level high");
     if (!/semgrep==\d+\.\d+\.\d+/.test(j)) falla(G, Y, 0, "Semgrep con versión EXACTA (semgrep==x.y.z)");
     if (!/semgrep" scan --config semgrep\/ --error/.test(j)) falla(G, Y, 0, "«seguridad» tiene que correr semgrep scan --config semgrep/ --error (un hallazgo rompe el CI)");
+    if (!(Number(/semgrep" scan [^\n]*--timeout (\d+) /.exec(j)?.[1]) >= 60)) falla(G, Y, 0, "Semgrep con 60 s o más por archivo (--timeout 60): con los 5 de fábrica, uno grande queda sin leer");
+    if (/semgrep" scan [^\n]*--(?:exclude|timeout-threshold|max-target-bytes)/.test(j)) falla(G, Y, 0, "Semgrep no se salta ningún archivo (ni --exclude, ni --timeout-threshold, ni --max-target-bytes)");
     if (/^\s+if:/m.test(j) || /continue-on-error/.test(j)) falla(G, Y, 0, "«seguridad» no se puede apagar: ni «if» ni continue-on-error");
     const t = readFileSync(SG, "utf8");
     for (const id of ["tolatino-sql-con-texto-interpolado", "tolatino-html-crudo", "tolatino-proceso-con-texto-interpolado", "tolatino-secreto-en-el-codigo"]) if (!t.includes(`id: ${id}`)) falla(G, SG, 0, `falta la regla ${id}`);
@@ -12664,6 +12666,8 @@ const guardianes = {
           if (!m) falla(G, F, 0, `«${id}»: ${nombrePaso} sin timeout-minutes (tope de ${TOPE[u]} min)`);
           else if (Number(m[1]) > TOPE[u]) falla(G, F, 0, `«${id}»: ${nombrePaso} con timeout-minutes: ${m[1]}, pasa de ${TOPE[u]}`);
         }
+        // 25 dic · 51765216890 y 51770035908: «imágenes» se cortó a los 15 min con la máquina lenta, sin ningún fallo. Estos dos llevan de 25 a 40.
+        if (nombre === "ci.yml" && (id === "imagenes" || id === "rapida")) { const m = Number(/^    timeout-minutes: (\d+)/m.exec(t)?.[1]); if (!(m >= 25 && m <= 40)) falla(G, F, 0, `«${id}» sin su tope de 25 a 40 min (timeout-minutes)`); }
         if (nombre === "ci.yml" && id === "tuberia") {
           if (!/^    timeout-minutes: 15\s*$/m.test(t)) falla(G, F, 0, "«la tubería» sin timeout-minutes: 15 (un trabajo colgado no puede dejarla sin resumen 6 h)");
           for (const p of pasos) {

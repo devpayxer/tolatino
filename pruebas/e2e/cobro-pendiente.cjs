@@ -24,7 +24,7 @@ let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; c
 
   console.log('Lo que hace el servidor');
   const [nb, ni] = M[0][3], NP = en('produccion', 'apps/web/lib/noche-reservas.ts'), bk = await NP.bookingNoche(nb, ni, U), no = bk.noches.find((x) => x.abre && x.slots.length && x.cupo !== 0);
-  const antes = sql('select count(*) from sim_intents'), r = await NP.reservarNoche(U, nb, { svc: ni, noche: no.fecha, llega: no.slots.at(-1), pax: 2, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'produccion');
+  const antes = sql('select count(*) from sim_intents'), r = await NP.reservarNoche(U, nb, { svc: ni, noche: no.fecha, llega: no.slots.at(-1), pax: 2, visto: { total: 1e8, deposito: 1e8, cover: 1e8, hr: false }, pm: 'pm_sim_visa_4242', clave: randomUUID() }, 'produccion');
   ok(r.ok && sql(`select deposit_cents || '|' || (select count(*) from payments p where p.operation_id = o.id) from operations o where number = '${r.numero}'`) === '0|0' && sql('select count(*) from sim_intents') === antes, `aunque la petición mande una tarjeta, se reserva sin cobrar ni retener (${r.numero ?? r.msg?.es})`);
   sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${r.numero}'`);
   const pasa = async (ent, meta) => { const L = []; class ErrorStripe extends Error {} const S = { ErrorStripe, stripe: async (m, ruta) => { L.push(ruta); return { id: 'pi_1Z', status: 'requires_capture' }; }, stripeArchivo: async () => null };
