@@ -1354,17 +1354,11 @@ const NADIE_AUTO = { ...no("Ningún negocio Pro 24/7 llega ahora a donde estás.
 
 export type CandEm = { id: string; nombre: string; foto: string | null; telefono: string | null; item: string; salida: number; recargo: number; eta: number; millas: number | null };
 const NO_FALLO = (rid: "$4" | "$6") => `not exists (select 1 from request_targets ff where ff.request_id = ${rid}::bigint and ff.business_id = b.id and ff.fell_at is not null)`;
-/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (0798), y sin marca no es ninguna de las cinco
-   urgencias o el negocio la quitó. El que escribió el negocio vale por su especialidad solo si esa especialidad es de un único tipo (la de auxilio en carretera es de tres: «Paso de corriente» no
-   es una goma) y es el único suyo de grúa en ella. En lo demás no se adivina con el más barato: no sale hasta que lo marque, y el panel se lo dice. $4 = las especialidades del tipo pedido que son
-   solo de él (SOLO_DE). La misma regla, para la ficha y el panel: gruaSinMarcarVale. */
-const SOLO_DE = (ek: string): string[] => EMER_AUTO[ek]![2].filter((x) => Object.values(EMER_AUTO).filter((t) => t[2].includes(x)).length === 1);
-const GRUA_SIN_MARCAR = `i.template_id is null and item_subcategoria(i.id) = any($4::text[]) and not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc' and g.svc_kind = 'grua'
-  and g.removed_at is null and g.sell and g.status = 'live' and item_subcategoria(g.id) = item_subcategoria(i.id) and (g.template_id is null or coalesce(g.svc_attrs->>'sym', '') like '%"u:%') and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")})`;
-type GruaVista = { id: string; tpl: string | null; sub: string | null; a: unknown };
-export const marcasU = (a: unknown): string[] => { const z = (a as { sym?: unknown } | null)?.sym; return Array.isArray(z) ? z.map(String).filter((x) => x.startsWith("u:")) : []; };
-export const gruaSinMarcarVale = (s: GruaVista, vivas: GruaVista[]): boolean =>
-  !s.tpl && !!s.sub && Object.keys(EMER_AUTO).some((ek) => SOLO_DE(ek).includes(s.sub!)) && !vivas.some((g) => g.id !== s.id && g.sub === s.sub && (!g.tpl || marcasU(g.a).length > 0));
+/* AUT-75 · Un servicio de grúa sin marcar para qué auxilio es. El que viene de un sugerido no sale: el catálogo ya dice para qué es cada uno (0798), y sin marca no es ninguna de las
+   cinco urgencias o el negocio la quitó. El que escribió el negocio vale por su especialidad ($4 = las del tipo pedido) solo si es el único de grúa que tiene en ella; sin especialidad, solo si
+   es el único de todos. Con dos o más no se adivina con el más barato: no sale hasta que el negocio marque para qué es cada uno. */
+const GRUA_SIN_MARCAR = `i.template_id is null and coalesce(item_subcategoria(i.id) = any($4::text[]), true) and not exists (select 1 from items g where g.business_id = i.business_id and g.id <> i.id and g.module = 'svc'
+  and g.svc_kind = 'grua' and g.removed_at is null and g.sell and g.status = 'live' and (item_subcategoria(i.id) is null or item_subcategoria(g.id) = item_subcategoria(i.id)) and ${CONTROL_OK("g")} and ${CON_PRECIO_CATALOGO("g")})`;
 type PuntoEm = { lat: number; lng: number; ciudad: string | null };
 /* `de`: la solicitud que vuelve a salir. Su casa (no la que hoy sea la de siempre) y sin quien ya la tomó y no fue (request_targets.fell_at). `techo`: sale sola, y solo a quien hoy no pide más. */
 async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, de: { rid: string; casa: string | null; techo?: number | null } | null = null): Promise<CandEm[]> {
@@ -1386,7 +1380,7 @@ async function candEm(c: Q, userId: string, ek: string, punto?: PuntoEm | null, 
                         order by (coalesce(i.svc_attrs->'sym', '[]'::jsonb) ? $3) desc, i.price_cents limit 1) i on true
         where b.category_id = 'NEG-AUTO' and b.status = 'active' and t.h24 and coalesce(st.plan, 'free') = 'pro' and b.geo is not null and b.city_id = $5 and ${ATIENDE_HOY}
           and ST_DWithin(p.g, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344) and ${NO_FALLO("$6")} and ($7::int is null or i.price_cents <= $7::int) and ${SIN_SOLTAR_DE_MAS("b.id")}
-        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, SOLO_DE(ek), punto.ciudad, de?.rid ?? null, de?.techo ?? null])).rows;
+        order by millas, eta, b.id limit ${cfgSql("sol_em_max_neg")}`, [punto.lng, punto.lat, ek, EMER_AUTO[ek]![2], punto.ciudad, de?.rid ?? null, de?.techo ?? null])).rows;
   }
   const e = EMER[ek]!;
   return (await c.query<CandEm>(
