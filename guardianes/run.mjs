@@ -25747,7 +25747,7 @@ const guardianes = {
     const PG = "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", BO = "apps/web/app/(app)/eventos/[slug]/boletos/Boletos.tsx", TC = "pruebas/e2e/cup9n21.cjs", TE = "pruebas/e2e/evt6c.cjs";
     for (const f of [PG, BO, TC, TE]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     const pg = sinComent(PG), bo = sinComent(BO), tc = readFileSync(TC, "utf8"), te = readFileSync(TE, "utf8");
-    if (!/const enviar = async \(\) => \{\s*if \(!lines\.length \|\| enviando \|\| sinPedidos\) return;\s*if \(cupIn && !cup\) \{ await aplicarCupon\(true\);[^\n]*scrollIntoView\([^\n]*\); return; \}/.test(pg) || !/onClick=\{\(\) => void aplicarCupon\(\)\}/.test(pg))
+    if (!/const enviar = async \(\) => \{\s*if \(!lines\.length \|\| enviando \|\| sinPedidos\) return;\s*if \(cupIn && !cup\) \{ await aplicarCupon\(true\); verCampo\("\[data-cupon\]"\); return; \}/.test(pg) || !/onClick=\{\(\) => void aplicarCupon\(\)\}/.test(pg))
       falla(G, PG, 0, "en el pago, un cupón escrito sin «Aplicar» se revisa al tocar «Enviar pedido» y ese toque no envía (el total nuevo se ve antes de cobrar)");
     if (!/if \(!aplicado && codigo\.trim\(\)\) \{\s*if \(rechazado\.current\?\.c === codigo\) \{[^\n]*return; \}\s*const a = await aplicar\(true\);\s*if \(!a\) \{ setOcupado\(false\);[^\n]*return; \}\s*cod = a\.codigo;/.test(bo) || !/extras, codigo: cod \}/.test(bo))
       falla(G, BO, 0, "en los boletos, un código escrito sin «Aplicar» se revisa al tocar «Continuar»: si vale se aparta con él, si no, no se aparta");
@@ -35090,7 +35090,7 @@ const guardianes = {
     const G = "claveNuevaConOtroMonto", T = "apps/web/app/(app)/n/[id]/pagar/Pagar.tsx", P = "apps/web/lib/pedir.ts", C = "apps/web/lib/cobros.ts", MIG = "packages/db/migrations";
     for (const f of [T, P, C]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     const t = sinComent(T);
-    if (/const clave = useMemo\(/.test(t) || !/if \(intento\.current\.total !== null && intento\.current\.total !== total\) \{ anterior = intento\.current\.clave; const sinOtra = await llave\.otra\(\); if \(sinOtra\) \{[^}]*\}\);[^}]*\}\);[^}]*return; \} intento\.current = \{ clave: llave\.clave\.current, total \}; \}\s*else intento\.current\.total = total;\s*const clave = intento\.current\.clave;/.test(t)
+    if (/const clave = useMemo\(/.test(t) || !/if \(intento\.current\.total !== null && intento\.current\.total !== total\) \{ anterior = intento\.current\.clave; const sinOtra = await llave\.otra\(\); if \(sinOtra\) \{ setError\(\{[^}]*\}\);[^}]*return; \} intento\.current = \{ clave: llave\.clave\.current, total \}; \}\s*else intento\.current\.total = total;\s*const clave = intento\.current\.clave;/.test(t)
         || !/clave, modo, \.\.\.\(anterior \? \{ anterior \} : \{\}\)/.test(t))
       falla(G, T, 0, "(1) la clave va con el monto mandado: otro total = clave nueva y la anterior al servidor; el mismo (la hoja del banco) = la misma clave");
     const cp = cuerpoFn(sinComent(P), "crearPedido"), iL = cp.indexOf("pg_advisory_xact_lock(hashtext('pedido:' || $1))"), iY = cp.indexOf("if (ya.rows[0]) { await c.query(\"rollback\"); return { ok: true, numero: ya.rows[0].number }; }"),

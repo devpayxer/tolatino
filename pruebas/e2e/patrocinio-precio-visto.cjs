@@ -53,6 +53,8 @@ const limpiar = () => { sql(`update sponsorships set status = case when status =
       ok(libro(X.b) === '0|0' && sql(`select count(*) from ${T.tabla} where business_id = '${X.b}'`) === '0', 'no se cobró ni se guardó nada');
       ok(await espera(() => pagar('20').isEnabled()), 'el botón ya dice «Pagar $20»');
       await pagar('20').click(); ok(await espera(() => libro(X.b) === '1|2000'), 'al volver a tocar se cobra $20, una vez');
+      // Hasta que la persona lo ve: si se va antes de la respuesta (el iPad, 25 dic), el siguiente toque dice que ya se pagó y no cobra otra vez, a propósito (lib/llave-pantalla.ts).
+      ok(await espera(async () => /Listo\. /.test(await texto(p))), 'y lo dice al terminar');
       limpiar(); await revisar('20'); await poner(T.cfg, 1800); await pagar('20').click();
       ok(await espera(() => libro(X.b) === '2|3800'), 'bajó a $18: se cobra $18'); ok(await espera(async () => (await texto(p)).includes('El precio bajó: pagaste $18.')), 'y lo dice');
 
