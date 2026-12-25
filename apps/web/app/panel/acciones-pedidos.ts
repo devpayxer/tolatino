@@ -293,6 +293,6 @@ export async function pedidoDevolver(id: string, numero: string, centavos: numbe
   // La devolución va a Stripe; lo devuelto y esta auditoría entran juntos en la transacción que lo anota.
   const r = await devolverPago({ paymentId: p.id, centavos: cents, por: "business", actorId: a.yo.id, motivo: m, idem: `neg-${clave}`, visto: { devuelto: visto, kinds: ["full"] } },
     (c) => auditar(c, a, "pedido.devolver", { pedido: `#${numero}` }, { pedido: `#${numero}`, monto: usd(cents), motivo: m.slice(0, 120) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.otra ? { otra: true as const } : {}) };
   return { ok: true };
 }

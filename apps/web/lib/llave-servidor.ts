@@ -101,6 +101,9 @@ export const otroMonto = (hecho: number): Bi => {
   return { es: `Con este envío ya se devolvieron ${m}. No se devolvió nada más: actualiza la pantalla antes de hacer otra.`, en: `This request already refunded ${m}. Nothing else was refunded: refresh the screen before making another.` };
 };
 
+/* La misma llave con otro monto, y lo que se mandó con ella lo rechazó entero la pasarela: no se devolvió nada, y se dice así. */
+export const NO_SALIO: Bi = { es: "Lo que mandaste antes desde aquí no salió: no se devolvió nada. Toca otra vez para mandar el monto nuevo.", en: "What you sent from here before did not go through: nothing was refunded. Tap again to send the new amount." };
+
 /* La cierra con lo que se hizo, con el cliente de la transacción que lo hace: entran juntos o ninguno. monto: el total que la persona mandó. */
 export async function cerrarLlave(c: PoolClient, persona: string | null, clave: string, clase: ClaseLlave, sobre: string | null, x: { numero?: string | null; ref?: string; monto?: number } = {}): Promise<void> {
   if (!persona || !UUID.test(String(clave))) return;

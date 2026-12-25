@@ -1,5 +1,5 @@
 import "server-only";
-import { cerrarLlave, llaveCambiada, llaveDentro, otroMonto } from "./llave-servidor"; // Seguridad · S-65
+import { cerrarLlave, llaveCambiada, llaveDentro, otroMonto, NO_SALIO } from "./llave-servidor"; // Seguridad · S-65
 import { DEL_BANCO, EN_DISPUTA } from "./cobro-queda";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
@@ -25,7 +25,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
    · No toca el cobro de los pedidos que no usan independientes (payments / cobros.ts). Cómo se ata el pedido de comida con independiente es de 9w-4. */
 type Bi = { es: string; en: string };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
-type No = ReturnType<typeof no>;
+type No = ReturnType<typeof no> & { otra?: true }; // otra: no salió nada; la hoja pide otra llave (SOP-1)
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const ID = /^[0-9]{1,18}$/;
 // Las vueltas del barrido del despacho para soltar lo retenido de un tramo sin repartidor antes de dejarlo con su alerta (como cobros › SUELTA_INTENTOS).
@@ -448,6 +448,7 @@ export async function intencionDevolucionTramo(c: PoolClient, s: Staff | Devuelv
   const ya = (await c.query<{ id: string; pi: string; estado: string; ciudad: string; monto: number }>(
     `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad, r.amount_cents as monto from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [idem, cobro])).rows[0];
   // Seguridad · S-65 · la misma llave con otro monto no es la misma devolución
+  if (ya?.estado === "failed" && centavos !== "resto" && centavos !== Number(ya.monto)) return { ok: false, msg: NO_SALIO, otra: true }; // SOP-1 · la rechazó Stripe: no se devolvió nada
   if (ya) return centavos !== "resto" && centavos !== Number(ya.monto) ? { ok: false, msg: otroMonto(Number(ya.monto)) } : ya;
   const lla = llaveDentro(idem), de = lla?.clase === "devolucion_tramo" ? cobro : null; // al cancelar el envío, su número lo mira cancelarEnvioEquipo
   if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
@@ -516,7 +517,7 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
   if (e === "done") return { ok: true };
   if (e === "awaiting") return { ok: true, porAprobar: true };
   return e === "pending" ? no("La devolución va en camino. Si Stripe no contesta, la volvemos a intentar solos.", "The refund is on its way. If Stripe does not answer, we will try again on our own.")
-    : no("Stripe no aceptó la devolución. El equipo de dinero ya lo sabe.", "Stripe did not accept the refund. The money team already knows.");
+    : { ...no("Stripe no aceptó la devolución. El equipo de dinero ya lo sabe.", "Stripe did not accept the refund. The money team already knows."), otra: true };
 }
 
 /* La devolución de un tramo como intención (9t7, como refunds): que se manda (sent_at) y su dato buscable (gateway_ref) ANTES de la pasarela, en una

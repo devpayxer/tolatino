@@ -147,6 +147,34 @@ await pc.goto(B + `/admin/colas?cola=sop&caso=${wq.q}`); await pc.getByText('$35
       cae(o, 2500); bien(await cola(pc, oq.q, '300'), 'con otro monto'); ok(salio(o) === '2|30000' && ayuda(oq.h) === 'resolved:30000' && llaves(o) === llaveDos(o, `sop-q${oq.q}`), `reintentar con otro monto: salen solo los $7 que faltan, con otra llave (${salio(o)}, ${ayuda(oq.h)})`);
       const y = con(rubro, dos), yq = enCola(y); cae(y, 0); malo(await cola(pc, yq.q, '318'), /Se devolvieron \$293\.00/, 'y otra'); bien(await cola(pc, yq.q, ''), 'sin monto'); ok(salio(y) === '1|29300' && ayuda(yq.h) === 'resolved:29300', `cerrar sin monto: el caso cierra con lo que sí salió (${salio(y)}, ${ayuda(yq.h)})`);
 
+      // SOP-1 · Corregir el monto en la misma hoja, con la pantalla de verdad: no cabe → el correcto; y la pasarela rechaza → otro monto. Soporte y Transacciones.
+      for (const p of [pc, tel]) {
+        const c1 = con(rubro, dos), c1k = enSoporte(c1), hojaS = async () => { await p.goto(B + `/admin/soporte?caso=${c1k}`); await p.getByRole('button', { name: 'Resolver y devolver' }).filter({ visible: true }).first().click(); await p.getByText('MONTO A DEVOLVER').filter({ visible: true }).first().waitFor({ timeout: 20000 }); };
+        const pon = async (m, re) => { await p.locator('input').filter({ visible: true }).last().fill(m); await p.getByRole('button', { name: 'Resolver y devolver' }).filter({ visible: true }).last().click(); await p.getByText(re).filter({ visible: true }).first().waitFor({ timeout: 20000 }); };
+        await hojaS(); await p.locator('textarea').last().fill('Tienes razón, te lo devolvemos.'); await pon('400', /Puedes devolver hasta \$318/); ok(salio(c1) === '0|0', 'Soporte, $400 de $318: no sale nada y dice el tope');
+        await p.screenshot({ path: OUT + `sop1-tope-${rubro}-${p === pc ? 'computadora' : 'telefono'}.png` });
+        cae(c1, 0); await pon('318', /Se devolvieron \$293 de \$318/); ok(salio(c1) === '1|29300', 'corregido en la misma hoja: sale lo que la pasarela deja');
+        cae(c1, 2500); await hojaS(); await p.locator('textarea').last().fill('Tienes razón, te lo devolvemos.'); await p.locator('input').filter({ visible: true }).last().fill('25');
+        for (let i = 0; i < 2 && salio(c1) !== '2|31800'; i++) { await p.getByRole('button', { name: 'Resolver y devolver' }).filter({ visible: true }).last().click(); await p.waitForTimeout(2500); }
+        ok(salio(c1) === '2|31800' && caso(c1k) === 'resolved:31800', `y lo que faltaba, al volver a abrirla (${salio(c1)}, ${caso(c1k)})`);
+      }
+      const c2 = con(rubro, [['deposit', 5000], ['estimate', 5000]]), kt = () => sql(`insert into action_keys (user_id, kind, subject) select id, 'devolucion_tx', '${c2}' from users where phone like '%5705550199' returning id`).split('\n')[0];
+      const sinSaldo = (n, m) => sql(`update sim_intents set captured_cents = ${m} where id in (select stripe_payment_intent from payments where operation_id = ${deOp(n)})`);
+      const c2K = kt(), dev2 = (m, k) => accion(pc, DEV, [c2, m, 'Lo pidió la persona.', k, 0]); sinSaldo(c2, 0);
+      const r2 = await dev2('60', c2K); malo(r2, /^(?!.*ya se devolvieron).*/, 'Transacciones, dos cobros: la pasarela rechaza la primera parte'); ok(r2.otra === true && salio(c2) === '0|0', 'no salió nada y la hoja pide otra llave'); sinSaldo(c2, 5000);
+      const r2b = await dev2('80', c2K); malo(r2b, /no salió: no se devolvió nada/, 'otro monto con la llave de antes: no sale a medias, y dice la verdad'); ok(r2b.otra === true && salio(c2) === '0|0', 'nada se movió'); const c2N = kt(); bien(await dev2('80', c2N), 'con la llave nueva sale entero'); ok(salio(c2) === '2|8000', `las dos partes (${salio(c2)})`); malo(await dev2('90', c2N), /ya se devolvieron \$80/, 'y ahora sí: ya se devolvió'); ok(salio(c2) === '2|8000', 'y no sale más');
+      // La hoja de verdad: rechaza, se corrige el monto sin cerrarla y sale.
+      for (const p of [pc, tel]) {
+        const c4 = con(rubro, [['deposit', 5000], ['estimate', 5000]]); sinSaldo(c4, 0); await fila(p, c4);
+        if (!(await p.getByRole('button', { name: 'Devolver', exact: true }).filter({ visible: true }).count())) await p.getByText(c4).filter({ visible: true }).first().click();
+        await p.getByRole('button', { name: 'Devolver', exact: true }).filter({ visible: true }).first().click(); await p.getByText('Cobro duplicado', { exact: false }).filter({ visible: true }).first().click();
+        const manda = async (m, re) => { await p.locator('input').filter({ visible: true }).last().fill(m); await p.getByRole('button', { name: /^Devolver/ }).filter({ visible: true }).last().click(); await p.getByText(re).filter({ visible: true }).first().waitFor({ timeout: 20000 }); };
+        await manda('60', /Stripe no pudo hacer la devolución/); ok(salio(c4) === '0|0', 'la hoja: rechazada, no sale nada'); await p.screenshot({ path: OUT + `sop1-tx-${rubro}-${p === pc ? 'computadora' : 'telefono'}.png` });
+        sinSaldo(c4, 5000); await manda('80', /Devueltos \$80\.00/); ok(salio(c4) === '2|8000', `corregido en la misma hoja: sale entero (${salio(c4)})`);
+      }
+      const c3 = con(rubro, dos), c3k = enSoporte(c3), c3K = sql(`insert into action_keys (user_id, kind, subject) select id, 'devolucion_caso', '${c3k}' from users where phone like '%5705550199' returning id`).split('\n')[0];
+      for (const m of ['400', '350']) malo(await soporte(pc, c3k, m, c3K), /Puedes devolver hasta \$318/, `Soporte, $${m}: no, y con la misma llave se puede corregir`); bien(await soporte(pc, c3k, '318', c3K), 'el correcto, con la misma llave'); ok(salio(c3) === '2|31800' && caso(c3k) === 'resolved:31800', `sale una vez (${salio(c3)})`); malo(await soporte(pc, c3k, '300', c3K), /ya se devolvieron \$318/, 'y ahora sí ya se devolvió');
+
       // Seguridad · S-124 · Un caso que la app de antes dejó hecho en parte y abierto: desde Colas no sale más dinero y se cierra con lo que ya salió.
       const s1 = con(rubro, dos), s1q = enCola(s1), s1p = sql(`select id from payments where kind = 'deposit' and operation_id = ${deOp(s1)}`), vieja = (st, llave) => sql(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values (${s1p}, 1000, 'Antes', 'admin', '${st}', '${llave}') returning id`).split('\n')[0];
       vieja('failed', `sop-q${s1q.q}~fallida-0`); const s1r = vieja('pending', `sop-q${s1q.q}`); sql(`update refunds set status = 'done', done_at = now(), stripe_refund_id = 're_antes_${s1q.q}' where id = ${s1r}`); sql(`update payments set refunded_cents = 1000, status = 'partially_refunded' where id = ${s1p}`);
