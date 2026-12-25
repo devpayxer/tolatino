@@ -9250,7 +9250,7 @@ const guardianes = {
     }
     if (!existsSync(S)) return falla(G, S, 0, "falta la señal compartida");
     const s = sinComent(S), rf = cuerpoFn(s, "refrescar"), av = cuerpoFn(s, "alVolver");
-    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(!sinRed\(\)\) \{ router\.refresh\(\); return; \}/.test(rf)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) { router.refresh(); return; }»");
+    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(saliendo\) \{ alRegreso = router; return; \}\s*if \(!sinRed\(\)\) \{ router\.refresh\(\); return; \}/.test(rf)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) { router.refresh(); return; }», y antes espera si se está saliendo al teléfono: «if (saliendo) { alRegreso = router; return; }»");
     if (!/pendiente = router;/.test(rf) || !/addEventListener\("online", alVolver, \{ once: true \}\)/.test(rf) || !/if \(r && !sinRed\(\)\) r\.refresh\(\);/.test(av)) falla(G, S, 0, "el refresco que se saltó sin red queda pendiente y se hace, una vez, al volver la red (online)");
     if (existsSync(P)) {
       if (!/const run = useCallback\([^]*?if \(sinRed\(\)\) \{ toast\([^{}]*\); fin\(false\); return; \}\s*start\(async/.test(sinComent(P))) falla(G, P, 0, "run() del panel avisa «Sin conexión», responde fin(false) y corta (return) antes de llamar la acción cuando sinRed()");
@@ -36174,15 +36174,29 @@ const guardianes = {
   /* 7 dic (rojo de la programada de anchos, corrida 47733040182) · telSinRecargaAntes: quien abre el marcador (`location.href = \`tel:…`) no pide
      `router.refresh()` antes en la misma acción: en Safari (iPhone SE, iPad) la recarga se cortaba al salir al marcador, la página entera se volvía a
      cargar y el PIN de la llamada desaparecía (el repartidor, en el viaje y en «Llamar al cliente»). La recarga va después (al volver a la app). Mira
-     todo apps/web: el tramo desde la última «=> {» hasta el tel:. Al revés: alrevesTelRecarga. */
+     todo apps/web: el tramo desde la última «=> {» hasta el tel:. Al revés: alrevesTelRecarga.
+     25 dic · Tampoco DESPUÉS: el panel refresca al terminar cada acción (run) y «Llamar» perdía lo escrito en «No pude entrar». Quien llama tras una acción
+     del servidor (run, start o await) usa abrirTelefono (lib/nativo/senal.ts), que hace esperar a refrescar(router) hasta volver a la app. */
   telSinRecargaAntes() {
     const G = "telSinRecargaAntes";
-    const fs = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f));
+    const fs = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f)), S = "apps/web/lib/nativo/senal.ts";
+    const sn = existsSync(S) ? sinComent(S) : "", ab = cuerpoFn(sn, "abrirTelefono"), rg = cuerpoFn(sn, "regreso");
+    if (!/saliendo = true;[^]*addEventListener\("visibilitychange", regreso\);\s*reloj = setTimeout\(regreso, 2000\);\s*window\.location\.href = `tel:\$\{numero\}`;/.test(ab)) falla(G, S, 0, "abrirTelefono marca que se sale (y cómo se vuelve) antes de abrir el tel:");
+    if (!/if \(document\.visibilityState !== "visible"\) return;[^]*saliendo = false;[^]*alRegreso = null;\s*if \(r\) refrescar\(r\);/.test(rg)) falla(G, S, 0, "al volver del teléfono se hace el refresco que esperaba, una vez");
+    for (const f of fs) {
+      if (f === S) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*["'`](?:tel|sms):/g)) {
+        const antes = t.slice(Math.max(0, m.index - 1200), m.index), ini = Math.max(0, ...[...antes.matchAll(/\bonClick(?:: |=\{)|\bconst \w+ = |\b\w+: \w[^\n]{0,40}\? \(\) =>|\n/g)].map((z) => z.index)), tramo = antes.slice(ini);
+        const fn = antes.slice(antes.lastIndexOf("=> {"));
+        if (/\bawait\b|\brun\(|\bstart\(/.test(tramo) || /\bawait\b/.test(fn)) falla(G, f, t.slice(0, m.index).split("\n").length, "abre el teléfono tras una acción del servidor sin abrirTelefono (lib/nativo/senal.ts): el refresco que viene después recarga la página entera en Safari y se pierde lo escrito");
+      }
+    }
     if (!fs.includes("apps/web/app/repartidor/Repartidor.tsx")) return falla(G, "apps/web/app/repartidor/Repartidor.tsx", 0, "falta el archivo");
     for (const f of fs) {
       const t = readFileSync(f, "utf8");
       // (revisión de Sonnet, 7 dic) también antes de marcar(…), el que abre el marcador en el Repartidor.
-      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)/g)) {
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)|\babrirTelefono\((?!numero: string)/g)) {
         const antes = t.slice(0, m.index), tramo = antes.slice(antes.lastIndexOf("=> {"));
         if (/router\.refresh\(\)|refrescar\(router\)/.test(tramo)) falla(G, f, antes.split("\n").length, "refrescar(router) o router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
       }
