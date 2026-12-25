@@ -12,6 +12,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9t** · (despliegue, 24 dic) Al desplegar la 0774 en producción, se detiene la app anterior antes de aplicar y se arranca la nueva después (sin las dos a la vez).
 - [ ] **→ 9b** · (condición de abrir, 24 dic) Seguridad · S-112 en citas: va en la subida 7.
 - [ ] **→ 9b** · (condición para encender Fiestas, 24 dic) Con un depósito en disputa, el aviso de cancelar no promete devolución.
+- [ ] **→ 9b** · (condición para abrir Comida, 25 dic) Encender `panel.en_vivo` en producción desde Super Admin › Sistema › Interruptores: nace apagado (0568). Apagado, un pedido nuevo no aparece ni suena en el panel del restaurante hasta recargar. Comprobarlo con un pedido de verdad.
 - [ ] **→ 9b** · (mejora, 24 dic) El depósito en revisión ya está en la cuenta del negocio; si vuelve, sale de ahí, y un saldo negativo avisa al equipo de dinero: valorar retenerlo mientras se revisa.
 - [ ] **→ 9b** · (mejora, 24 dic) En Colas, ocultar o pausar un negocio no pide confirmar cuántas reservas vivas hay (sí las anota y avisa).
 - [ ] **→ 9b** · (mejora, 24 dic) En pedidos, el cuadro de cancelar con una disputa abierta dice «Le devolvemos todo» y luego no deja: que lo diga antes.
