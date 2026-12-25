@@ -2640,3 +2640,4 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9o** · Antes de producción · **Velocidad · `subcategorias_a_la_vista` (1207):** con 2.000 negocios con control tarda 1,0 s en el CI y de 2,0 a 3,4 s en una máquina cargada; el tope de la prueba es 1,5 s y no se sube. La 1207 decía centésimas con 1.000: mirar si cambió con la 1235, porque `permiso_vigente` busca la licencia negocio por negocio. Dueño: Niños/Deporte (S-106).
 - [ ] **→ 9b** · «Tus puertas»: ordenar por cercanía y no por creación (tope de 40) (25 dic).
 - [ ] **→ 9b** · Guardián de S-129: cubrir también las redefiniciones con prefijo `public.` (25 dic).
+- [ ] **→ 9b** · Autos: la visita para ver un carro en el lote dice «Cancelar la verlo en el lote» y «Tu verlo en el lote»; ponerle un nombre que concuerde (VisEstado) (25 dic).
