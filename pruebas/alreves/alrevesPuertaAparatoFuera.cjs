@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'puertaAparatoFuera', W = 'apps/web/', AP = W + 'lib/puerta-aparatos.ts', EV = W + 'lib/evt.ts', AE = W + 'app/panel/acciones-eventos.ts', AN = W + 'app/panel/acciones-noche.ts',
-  PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx', PP = W + 'app/panel/EventosPuerta.tsx', PA = W + 'app/admin/PuertaAdmin.tsx';
+  PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx', PP = W + 'app/panel/EventosPuerta.tsx', PA = W + 'app/admin/PuertaAdmin.tsx', ES = W + 'app/panel/EventosSeries.tsx';
 const ENTRA = 'se cambia quién entra a un evento publicado', EDITOR = 'el editor ofrece cambiar', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147\n';
 const sinBaja = (n) => { const t = fs.readFileSync(path.join(R, AN), 'utf8'), i = t.indexOf(`export async function ${n}(`), j = t.indexOf(BAJA, i); return [t.slice(i, j + BAJA.length), t.slice(i, j)]; };
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
@@ -15,6 +15,12 @@ const casos = [
   [EV, '(d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)', 'false', ENTRA],
   [EV, ' || d.dcap !== (e.pending?.dcap ?? e.day_cap)', '', ENTRA],
   [EV, ' || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)', '', ENTRA],
+  [EV, '\n          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)', '', ENTRA],
+  [EV, 'd.rep.n, d.dia,', '', ENTRA],
+  [AE, 'const fuera = saltar ? null : await', 'const fuera = !saltar ? null : await', 'se vuelve a abrir una fecha saltada'],
+  [ES, ' || (sk && !!c.evt?.puertaFuera)', '', EDITOR],
+  [EP, '...(fija ? [cuanto(E2("DURACIÓN"', '...(false ? [cuanto(E2("DURACIÓN"', EDITOR],
+  [W + 'lib/evt-comun.ts', 'dh: HorarioDia[] | null; dcap: number;', 'dh: HorarioDia[] | null; dcap: number; reserva: number;', 'sin decidir si suben cuánta gente entra: reserva'],
   [EV, '[x.id, x.cap, x.dy ?? null, !!x.off]', '[x.id]', ENTRA],
   [EP, 'fija ? cuanto(E2("CUÁNTOS", "HOW MANY"), String(t.cap)) : numC(', 'numC(', EDITOR],
   [EP, 'if (d.span > 1 && fija) out.push(cuanto(', 'if (false) out.push(cuanto(', EDITOR],

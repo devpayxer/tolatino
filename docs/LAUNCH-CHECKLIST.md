@@ -20,6 +20,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-147 (antes de producción).
+- [ ] **→ 9r** · Textos de los avisos `puerta_tel_pide` y `puerta_tel_permitido`: dicen «abrir la puerta» también a quien solo atiende Hoy en un local de noche. Van en una migración (ES/EN).
 - [ ] **→ 9b** · (25 dic) Cobros del panel (`app/panel/Cobros.tsx`): un cobro devuelto entero que cubrió To'Latino (`keep_transfer`) no enseña su comisión en la fila, y la semana sí la resta. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Transacciones, devoluciones pendientes (`lib/admin-tx.ts`, `porDevolverTx`): enseña la comisión entera después de una devolución parcial. Solo lectura.
 - [ ] **→ 9b** · (25 dic) Un cobro que Stripe da por hecho y que no llegó a tener fila en `payments` deja trabada la clave de ese intento: hay que poder repetirlo.

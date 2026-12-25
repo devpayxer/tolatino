@@ -171,6 +171,11 @@ const soloImporta = (d: BorradorEvt) => Object.fromEntries(IMPORTA.map((k) => [k
 /* S-147 · Cuánta gente cabe con boletos: cuáles hay, cuántos de cada uno, para qué día y si se venden; las mesas, con sus personas. Sin nombres ni precios. */
 const cuantos = (b: Boleto[], m: Mesa[]): string => JSON.stringify([(b ?? []).map((x) => [x.id, x.cap, x.dy ?? null, !!x.off]), (m ?? []).map((x) => [x.id, x.cap, x.seats])].map((l) => l.map(String).sort()));
 
+/* S-147 · Cuántas fechas abre: cada fecha trae el cupo completo. En una serie o en varios días cuenta también desde cuándo (correrla abre fechas nuevas detrás de las que ya pasaron);
+   un evento de un día se mueve entero. Lo saltado que ya pasó no cuenta: el editor no lo devuelve. */
+const cuantasFechas = (d: BorradorEvt, hoy: string): string => JSON.stringify(d.span > 1 ? ["dias", d.span, d.dia]
+  : d.rep.k === "none" ? ["una"] : ["serie", d.rep.k, [...d.rep.days].map(Number).sort(), d.rep.n, d.dia, d.rep.skip.filter((s) => s >= hoy).sort()]);
+
 /* Escribe en la fila lo que no importa (siempre) y, si `todo`, también lo que importa. */
 async function escribir(c: PoolClient, id: string, d: BorradorEvt, F: FormatoEvt, todo: boolean, geo: string | null) {
   const p: unknown[] = [id, d.fmt, JSON.stringify(d.ti), JSON.stringify(d.desc), d.gen, d.pideId, F.f.dress && (d.vest.es || d.vest.en) ? JSON.stringify(d.vest) : null,
@@ -251,10 +256,12 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     // S-147 · Desde un aparato que está fuera de la puerta, lo que decide quién entra a un evento publicado se queda como está. La edad es la que pide ID, y la entrada
     // la que lleva el cupo: por eso van con ellos. Un cambio que ya esperaba revisión tampoco se retira desde ahí.
     if (e && vivo && o.puertaFija) {
+      const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), e.pending);
       if (d.edad !== (e.pending?.edad ?? e.min_age) || d.entrada !== (e.pending?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
-          || d.dcap !== (e.pending?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)) return no(
-        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo ni las cantidades de boletos: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
-        "From this device you cannot change the age (which asks for ID), the entry, the spots or the ticket quantities: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
+          || d.dcap !== (e.pending?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(e.pending?.boletos ?? e.tickets_cfg, e.pending?.mesas ?? e.tables_cfg)
+          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
+        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo, las cantidades de boletos, la duración ni cuántas fechas tiene: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
+        "From this device you cannot change the age (which asks for ID), the entry, the spots, the ticket quantities, the duration or how many dates it has: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
       d.pideId = e.id_required; d.cupo = e.rsvp_capacity;
     }
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.
