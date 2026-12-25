@@ -41,6 +41,7 @@ export const PERMISO_ETIQ: Record<string, Bi2> = {
   permiso_arte_corporal: { es: "Permiso de tatuaje o maquillaje permanente", en: "Tattoo or permanent makeup permit" },
   licencia_instalador_sistemas_seguridad: { es: "Licencia de instalador de sistemas de seguridad", en: "Security system installer license" },
   licor: { es: "Licencia de licor", en: "Liquor license" },
+  inspeccion_estado: { es: "Inspector autorizado por el estado", en: "State-authorized inspector" },
   inspeccion_inflables: { es: "Inspección de inflables", en: "Inflatable inspection" },
   alimentos: { es: "Licencia de alimentos", en: "Food license" },
   licencia_transporte_pasajeros: { es: "Permiso de transporte de pasajeros", en: "Passenger transportation permit" },

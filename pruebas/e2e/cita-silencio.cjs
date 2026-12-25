@@ -35,7 +35,7 @@ const X = require('../lib/citas-negocio-base.cjs'), { sql, ok, bien, malo, op, e
     for (const [k, o, sigue] of [['bell', {}, 'confirmed|live|'], ['hogar', {}, 'confirmed|ready|'], ['auto', {}, 'confirmed|in|'], ['auto', { dom: true }, 'confirmed|ready|']]) {
       x = cita(k, -180, o); await barre(x); r = await Promise.all([neg(N[k], x, 'sehizo'), neg(N[k], x, 'sehizo')]); if (r.filter((y) => y.ok).length !== 1) throw new Error('ASSERT el negocio, dos veces: ' + JSON.stringify(r));
       pasa(x, 24); await barre(x); ok(est(x) === sigue && pago(x) === 'captured|0' && avisos(x, 'cita_sehizo2') === 0, `${k}: el negocio dice que sí y sigue el camino de siempre (${sigue}); nadie vuelve a preguntar`);
-      const dom = k === 'hogar' || o.dom; if (k === 'auto' && !dom) { malo(await neg(N.auto, cita(k, -180), 'nollego'), /cuando la entregas/, 'el taller todavía no tiene «No llegó»'); continue; }
+      const dom = k === 'hogar' || o.dom;
       const y = cita(k, dom ? -165 : -180, o); await barre(y); if (dom) { sql(`update operations set status_detail = 'in', updated_at = now() - interval '30 minutes' where number = '${y}'`); sql(`insert into operation_events (operation_id, kind, actor, at) values (${deOp(y)}, 'arrived', 'member', now() - interval '30 minutes')`); } bien(await neg(N[k], y, dom ? 'nadie' : 'nollego'), 'no se dio'); pasa(y, 24); await barre(y); pasa(y, 30); await barre(y); ok(est(y) === 'done|noshow|' && pago(y) === 'captured|0', `${k}: el negocio dice «${dom ? 'No había nadie' : 'No llegó'}»: su camino de siempre, y no se devuelve solo`);
     }
     for (const [k, o] of CASOS) {
