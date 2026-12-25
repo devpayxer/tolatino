@@ -2629,3 +2629,6 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Autos (recorrido del 24 dic) · Un taller a domicilio cuya dirección no encuentra el mapa no puede poner el punto a mano en Dirección y mapa: tiene que ponerlo el equipo.
 - [ ] **→ 9b** · Autos (recorrido del 24 dic) · Al cerrar por días con citas dentro, si el dueño no decide qué hacer con ellas, al cliente no se le avisa solo (resto de AUT-85).
 - [ ] **→ 9b** · Bienes Raíces: un negocio sin ninguna especialidad a la vista conserva la etiqueta «sin seguro social», porque sin especialidades su tipo vuelve a ser «renta» (`filtros_a_la_vista`, 1207) (25 dic).
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · El panel enseña «No llegó» todo el día de la cita, y solo después de «Sí, no llegó» dice desde qué hora se puede. El servidor ya lo impide antes.
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · Cuando el taller calla ante un «Sí fui», su panel lee un texto escrito para el cliente («vale que sí fuiste… vuelve a ti»).
+- [ ] **→ 9b** · Autos (repaso de A2, 24 dic) · En inglés, la cita y el panel enseñan en español lo que la app escribió por el cliente: «Sí fui a mi cita.».
