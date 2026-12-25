@@ -1002,7 +1002,7 @@ const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de S
    - hecha: alguna se cerró (también «No había nadie»; no la que ya se repuso, details.repuestaPor: de esa manda la nueva)  - en_curso: alguna empezó y sigue abierta  - disputa: el banco tiene una abierta de ese cobro (S-98; lo que ya devolvió no se cuenta en monto)  - devuelto: ya no queda nada de él
    - duda: una pasó su hora sin marcar, o espera un cambio  - sin_dar: ninguna se dio.   vivas: las que siguen abiertas.
    Se llama con el candado de las citas del negocio (cita:<negocio>), que va antes que el del plan. Guardián parteQueSeVa. */
-type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; ultimo: boolean; vivas: string[]; desde: string };
+type DelCobro = { pid: string; sub: string; plan: string; uid: string; monto: number; biz: string; city: string; que: "hecha" | "en_curso" | "disputa" | "devuelto" | "duda" | "sin_dar"; ultimo: boolean; vivas: string[]; desde: string; recibida: boolean };
 /* Sobre s (id, op, num, tz: el plan y la hora de su ciudad). Las citas de ese plan con el día de la primera de su cadena de reposiciones. */
 const VISITAS_DEL_PLAN = `(with recursive k as (
      select v.id, v.status, v.status_detail, v.scheduled_at, v.details ? 'repuestaPor' as repuesta, (v.scheduled_at at time zone s.tz)::date as dia, v.details->>'repone' as de, 0 as n from operations v where v.kind = 'appointment' and v.details->>'plan' = s.num
@@ -1018,17 +1018,17 @@ async function visitaDelCobro(c: PoolClient, pid: string): Promise<DelCobro | nu
   const r = (await c.query<Omit<DelCobro, "que" | "vivas"> & { hecha: boolean; en_curso: boolean; duda: boolean; disputa: boolean; vivas: string[] | null }>(
     `with s as (select s.id, s.operation_id as op, s.next_charge_on as cobro, s.business_id as biz, s.city_id as city, s.user_id as uid, o.number as num, ci.timezone as tz
                   from payments x join plan_subscriptions s on s.operation_id = x.operation_id join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id where x.id = $1::bigint and x.kind = 'plan')
-     select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, cobro_queda(p.id) as monto, p.desde::text as desde, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
+     select p.id::text as pid, s.id::text as sub, s.num as plan, s.uid::text as uid, cobro_queda(p.id) as monto, p.desde::text as desde, s.biz, s.city, coalesce(v.hecha, false) as hecha, coalesce(v.recibida, false) as recibida, coalesce(v.en_curso, false) as en_curso, coalesce(v.duda, false) as duda, v.vivas,
             cobro_en_disputa(p.id) as disputa, -- S-98 · lo que el banco ya devolvió no se cuenta (cobro_queda)
             not exists (select 1 from ${COBROS_DEL_PLAN} z where (z.seq, z.id) > (p.seq, p.id)) as ultimo
        from s join lateral ${COBROS_DEL_PLAN} p on p.id = $1::bigint
        left join lateral (select min(z.desde) as dia from ${COBROS_DEL_PLAN} z where z.desde > p.desde) sig on true
-       left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
+       left join lateral (select bool_or(v.status = 'done') as hecha, bool_or(v.status = 'done' and coalesce(v.status_detail, '') <> 'noshow') as recibida, bool_or(v.status = 'confirmed' and coalesce(v.status_detail, '') <> '') as en_curso, bool_or(v.scheduled_at <= now() or v.status = 'change_proposed') as duda,
                                  array_agg(v.id::text) filter (where v.status <> 'done') as vivas
                             from ${VISITAS_DEL_PLAN} v where v.status in ('pending', 'confirmed', 'change_proposed', 'done') and not v.repuesta and v.dia >= p.desde and v.dia < coalesce(sig.dia, s.cobro, 'infinity'::date)) v on true`, [pid])).rows[0];
   if (!r) return null;
   const que = r.monto <= 0 ? "devuelto" : r.hecha ? "hecha" : r.en_curso ? "en_curso" : r.disputa ? "disputa" : r.duda ? "duda" : "sin_dar";
-  return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, ultimo: r.ultimo, vivas: r.vivas ?? [], desde: r.desde };
+  return { pid: r.pid, sub: r.sub, plan: r.plan, uid: r.uid, monto: r.monto, biz: r.biz, city: r.city, que, ultimo: r.ultimo, vivas: r.vivas ?? [], desde: r.desde, recibida: r.recibida };
 }
 /* La llave de lo que vuelve por ese cobro: una sola, la pida quien la pida. */
 const llaveVisita = (x: { sub: string; pid: string }) => `plan-cx-${x.sub}-${x.pid}`;
@@ -1166,6 +1166,41 @@ async function devolverVisita(x: DevVisita, numero: string): Promise<Bi> {
     en: `The customer cancelled plan ${numero} of a business that no longer gives service and its last charge (${money(x.monto)}) was not refunded automatically: ${x.disputa ? "the bank has a dispute on that charge: wait for it to close" : x.revisar ? "its visit already passed and nobody marked it as done" : "the refund could not be recorded"}. Decide whether to refund it.` } });
   return { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
 }
+/* 25 dic (dinero) · Lo que se le dice a la persona de TODO lo que pagó en un plan que se cancela, lo cancele ella o el equipo: qué pasa con el último cobro (`uno`, ya dicho), qué visitas pagadas
+   ya recibió y lo que revisa el equipo. Sale de la base, después de escribirlo. «No se cobró nada» solo si de verdad nunca se cobró nada. No dice por qué se canceló. */
+async function dineroDelPlan(numero: string, uno: { pid: string; texto: Bi } | null): Promise<Bi> {
+  const x = await tx(async (c) => {
+    await ponerAcceso(c, { sistema: "planes" });
+    const P = (await c.query<{ pid: string; queda: number }>(`select p.id::text as pid, cobro_queda(p.id) as queda from payments p join operations o on o.id = p.operation_id where o.number = $1 and o.kind = 'plan' and p.kind = 'plan' and p.status in ('captured', 'partially_refunded', 'refunded') order by p.id`, [numero])).rows;
+    let desde: string | null = null, quedan = 0, recibidas = 0, resto = 0;
+    for (const p of P) {
+      if (p.pid !== uno?.pid && Number(p.queda) <= 0) continue;
+      const v = await visitaDelCobro(c, p.pid);
+      if (p.pid === uno?.pid) { desde = v?.desde ?? null; continue; }
+      quedan++;
+      if (v?.recibida) recibidas++; else resto += Number(p.queda);
+    }
+    // Solo lo que el equipo tiene abierto de otras visitas, y nunca más de lo que de verdad se pagó y no se recibió.
+    const abierto = Number((await c.query<{ n: number }>(`select coalesce(sum(a.amount_cents), 0)::int as n from operations v join cities ci on ci.id = v.city_id join money_alerts a on a.kind = 'plan_visit_lost' and a.subject_id = 'visita:' || v.id::text
+        where v.kind = 'appointment' and v.details->>'plan' = $1 and ($2::date is null or ${DIA_PLAN("v", "ci.timezone")} < $2::date)
+          and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not like 'resuelta%'`, [numero, desde])).rows[0]?.n ?? 0);
+    return { cobros: P.length, quedan, recibidas, otros: Math.min(abierto, resto) };
+  });
+  const T: Bi[] = [], n = x.recibidas, m = money(x.otros);
+  if (uno) {
+    T.push(uno.texto);
+    if (n) T.push(n === 1 ? { es: "También pagaste una visita que ya recibiste.", en: "You also paid for one visit you already received." } : { es: `También pagaste ${n} visitas que ya recibiste.`, en: `You also paid for ${n} visits you already received.` });
+    if (x.otros > 0) T.push({ es: `Los otros ${m} los estamos revisando y te avisamos.`, en: `We are reviewing the other ${m} and will let you know.` });
+  } else if (!x.quedan) T.push((await import("./devolucion-cancelar")).dineroAlCancelar(x.cobros ? { e: "hecha", monto: 0 } : { e: "nada", monto: 0 }));
+  else {
+    if (n || !x.otros) T.push(!n ? { es: "No se te cobra nada más.", en: "You will not be charged anything else." }
+      : x.quedan === 1 ? { es: "Ya recibiste la visita que pagaste y no se te cobra nada más.", en: "You already received the visit you paid for and you will not be charged anything else." }
+      : n === x.quedan ? { es: `Ya recibiste las ${n} visitas que pagaste y no se te cobra nada más.`, en: `You already received the ${n} visits you paid for and you will not be charged anything else.` }
+      : { es: `Ya recibiste ${n} de las ${x.quedan} visitas que pagaste y no se te cobra nada más.`, en: `You already received ${n} of the ${x.quedan} visits you paid for and you will not be charged anything else.` });
+    if (x.otros > 0) T.push({ es: `${m} los estamos revisando y te avisamos.`, en: `We are reviewing ${m} and will let you know.` });
+  }
+  return { es: T.map((t) => t.es).join(" "), en: T.map((t) => t.en).join(" ") };
+}
 /* S-46 (decisión IY) · El equipo frenó el negocio por seguridad: el plan se cancela con sus visitas que no han salido, y lo último pagado que no se dio vuelve entero, con la
    misma cuenta y la misma llave que si lo cancela el cliente. Una visita en camino o empezada sigue: la mira el equipo. Lo que siguió (aviso, dinero) lo termina
    terminarPlanSeguridad, aquí o en el barrido. Va antes que las citas sueltas (lib/frenar-negocio.ts). */
@@ -1205,6 +1240,9 @@ export async function cancelarPlanSeguridad(subId: string): Promise<boolean> {
     if (deOtroMes.length) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string; biz: string; city: string }>(`select o.id::text, o.number as num, x.price_cents as cents, b.name as neg, x.business_id as biz, x.city_id as city from operations o join plan_subscriptions x on x.id = $3::bigint join businesses b on b.id = x.business_id
         where o.kind = 'appointment' and o.number = any($1::text[]) and o.status = 'cancelled' and ($2::date is null or (o.details->>'reponeDe')::date < $2::date)`, [deOtroMes, v?.desde ?? null, subId])).rows)
       await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: w.biz, ciudad: w.city, detalle: visitaPerdida(s.numero, w.neg, w.num) });
+    // HOG-6 · Y la pagada que la persona había quitado antes, como si cancela el cliente.
+    if (!v) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string; biz: string; city: string }>(`select x.op::text as id, x.numero as num, s.price_cents as cents, b.name as neg, s.business_id as biz, s.city_id as city from plan_subscriptions s join businesses b on b.id = s.business_id cross join lateral plan_pagadas_sin_visita(s.id) x where s.id = $1::bigint`, [subId])).rows)
+      await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: w.biz, ciudad: w.city, detalle: visitaPerdida(s.numero, w.neg, w.num) });
     return s.op;
   });
   if (!op) return false;
@@ -1220,20 +1258,20 @@ export async function terminarPlanSeguridad(op: string): Promise<void> {
   // El cobro del mes que iba en camino se cierra: no puede entrar después.
   const a = await CF.enCamino("plan", x.sub);
   if (a) await terminarCobroPlan(a);
-  let dinero = DC.dineroAlCancelar({ e: "nada", monto: 0 }), cerrado = false;
+  let ultimo: { pid: string; texto: Bi } | null = null, cerrado = false; // lo que pasa con el último cobro; lo demás lo suma dineroDelPlan
   // S-117 · El cobro que llegó con el plan ya cancelado: vuelve solo (cobroTrasCancelar) o lo mira el equipo; nunca «No se cobró nada».
   const tarde = x.pid ? null : (await qAcceso<{ pid: string; monto: number }>({ sistema: "planes" }, `select p.id::text as pid, p.amount_cents as monto from payments p join operations o on o.id = p.operation_id where o.id = $1::bigint and p.kind = 'plan' and p.captured_at >= o.cancelled_at order by p.id desc limit 1`, [op])).rows[0];
   if (tarde) {
     const d = await cob.devDeLaLlave(tarde.pid, llaveVisita({ sub: x.sub, pid: tarde.pid }));
     // Sin devolución y con su visita ya hecha, ese cobro se queda y nadie lo está revisando: no se dice que sí.
     const hecha = !d && (await tx((c) => visitaDelCobro(c, tarde.pid)))?.que === "hecha";
-    dinero = d ? DC.dineroAlCancelar(d) : hecha ? { es: `Tu último cobro (${money(tarde.monto)}) es de la visita que ya recibiste.`, en: `Your last charge (${money(tarde.monto)}) is for the visit you already received.` } : { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(tarde.monto)} de tu último cobro.`, en: `The To'Latino team is reviewing whether you are due a ${money(tarde.monto)} refund for your last charge.` };
+    ultimo = { pid: tarde.pid, texto: d ? DC.dineroAlCancelar(d) : hecha ? { es: `Tu último cobro (${money(tarde.monto)}) es de la visita que ya recibiste.`, en: `Your last charge (${money(tarde.monto)}) is for the visit you already received.` } : { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(tarde.monto)} de tu último cobro.`, en: `The To'Latino team is reviewing whether you are due a ${money(tarde.monto)} refund for your last charge.` } };
   }
   if (x.pid && x.revisar) {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `plan-visita:${x.sub}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
       es: `El plan ${x.numero} se canceló al frenar el negocio por seguridad y su último cobro (${money(x.monto)}) no se devolvió solo: su visita ya pasó y nadie la marcó como hecha. Decide si se devuelve.`,
       en: `Plan ${x.numero} was cancelled when the business was stopped for safety and its last charge (${money(x.monto)}) was not refunded automatically: its visit already passed and nobody marked it as done. Decide whether to refund it.` } });
-    dinero = { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` };
+    ultimo = { pid: x.pid, texto: { es: `El equipo de To'Latino revisa si te toca la devolución de ${money(x.monto)} de tu última visita pagada.`, en: `The To'Latino team is reviewing whether you are due a ${money(x.monto)} refund for your last paid visit.` } };
   } else if (x.pid) {
     const idem = llaveVisita({ sub: x.sub, pid: x.pid });
     const d = (await qAcceso<{ id: string }>({ sistema: "planes" }, `select id::text from refunds where payment_id = $1::bigint and idem_key = $2 and status = 'pending'`, [x.pid, idem])).rows[0];
@@ -1249,8 +1287,9 @@ export async function terminarPlanSeguridad(op: string): Promise<void> {
           es: `La devolución de la última visita del plan ${x.numero} (${money(x.monto)}) no se pudo pedir otra vez: ${a.msg.es} Decide si se devuelve.`, en: `The refund for the last visit of plan ${x.numero} (${money(x.monto)}) could not be requested again: ${a.msg.en} Decide whether to refund it.` } });
       }
     }
-    dinero = DC.dineroAlCancelar((await cob.devDeLaLlave(x.pid, idem)) ?? { e: "en_camino", monto: x.monto });
+    ultimo = { pid: x.pid, texto: DC.dineroAlCancelar((await cob.devDeLaLlave(x.pid, idem)) ?? { e: "en_camino", monto: x.monto }) };
   }
+  const dinero = await dineroDelPlan(x.numero, ultimo);
   const q = await (await import("./avisos")).avisar(x.uid, x.salud ? "sal_seg_cx" : "seg_cx", x.salud ? {} : { negocio: x.negocio, cosa: { es: "Plan", en: "Plan" }, numero: x.numero, dinero }, { href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `seg:${op}` });
   if (q === false && x.vueltas < 60) throw new Error("el aviso no quedó");
   // Con la devolución en camino, o con otro intento por delante, no está terminado: el barrido lo vuelve a mirar.
@@ -1262,7 +1301,6 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   if (que !== "cancelar") await barrerPlanes({ numero }); // Seguridad · S-117 · quien cancela no pasa antes por el cobro del mes
   let aviso: { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi } | null = null, visita: DevVisita | null = null, dinero: Bi | null = null, dicho: Bi | null = null, perd: Perdonada[] = [], ciudad = "";
   const perdidas: Bi[] = [];
-  let otros = 0; // lo pagado de otros meses que no vuelve solo: queda con el equipo y la persona lo lee
   const r = await tx(async (c): Promise<Res> => {
     // El candado de las citas del negocio, antes que el plan: el mismo orden que quien cancela una visita y la repone (la cita y después el plan).
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.number = $1 and o.user_id = $2`, [numero, userId]);
@@ -1328,7 +1366,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       // Las que reponían a una pagada de un mes ANTERIOR al que vuelve: ese cobro no se devuelve solo; una alerta por visita para el equipo de dinero.
       if (sd && deOtroMes.length) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string }>(`select o.id::text, o.number as num, s.price_cents as cents, b.name as neg from operations o join plan_subscriptions s on s.id = $3::bigint join businesses b on b.id = s.business_id
           where o.kind = 'appointment' and o.number = any($1::text[]) and o.status = 'cancelled' and (o.details->>'reponeDe')::date < $2::date`, [deOtroMes, sd.desde, s.id])).rows)
-        if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) { perdidas.push(visitaPerdida(numero, w.neg, w.num)); otros += w.cents; }
+        if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) { perdidas.push(visitaPerdida(numero, w.neg, w.num)); }
       // HOG-6 · Una pagada que la persona había quitado antes (al saltar o pausar, hasta el 24 dic) se quedaba sin visita y sin devolución: decide el equipo de dinero (0839).
       if (!sd) for (const w of (await c.query<{ id: string; num: string; cents: number; neg: string }>(`select x.op::text as id, x.numero as num, s.price_cents as cents, b.name as neg from plan_subscriptions s join businesses b on b.id = s.business_id cross join lateral plan_pagadas_sin_visita(s.id) x where s.id = $1::bigint`, [s.id])).rows)
         if (await (await import("./dinero-alertas")).anotarNuevaEnTx(c, "plan_visit_lost", `visita:${w.id}`, { monto: w.cents, negocio: s.biz, ciudad: s.city, detalle: visitaPerdida(numero, w.neg, w.num) })) perdidas.push(visitaPerdida(numero, w.neg, w.num));
@@ -1374,8 +1412,10 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   });
   if (r.ok) await avisarPerdonadas(perd);
   if (r.ok) for (const detalle of perdidas) await (await import("./dinero-alertas")).avisarAlEquipo("plan_visit_lost", { ciudad, detalle });
-  if (r.ok && visita) dinero = await devolverVisita(visita as DevVisita, numero);
-  if (dinero && otros > 0) dinero = { es: `${dinero.es} Los otros ${money(otros)} los estamos revisando y te avisamos.`, en: `${dinero.en} We are reviewing the other ${money(otros)} and will let you know.` };
+  if (r.ok && que === "cancelar" && (visita || perdidas.length)) {
+    const ultimo = visita ? { pid: (visita as DevVisita).pid, texto: await devolverVisita(visita as DevVisita, numero) } : null;
+    dinero = await dineroDelPlan(numero, ultimo).catch((e) => { console.error(`[planes] plan ${numero}: lo que se dice del dinero no se pudo leer entero: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return ultimo?.texto ?? null; });
+  }
   if (r.ok && aviso) {
     const a = aviso as { tpl: string; v: Record<string, string | Bi>; biz: string; que: Bi; cl: string | null; plan: Bi }, av = await import("./avisos");
     if (dinero) { a.tpl = "plan_cancelado_dev"; a.v = { ...a.v, dinero }; }

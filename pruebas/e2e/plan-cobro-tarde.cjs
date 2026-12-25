@@ -121,6 +121,27 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     ok(r.ok && x.dev === 0 && x.refs[0]?.st === 'failed' && await alerta('refund_stuck', x.refs[0].id), 'la pasarela dice que no: alerta al equipo', { r, x });
     p = await plan(); r = await enMedio(p, () => PL.planCliente(yo, p.num, 'saltar')); x = await como(p);
     ok(r.ok && x.plan === 'active' && x.pagos === 1 && !x.refs.length && x.cita === 'confirmed', 'saltar no es cancelar: el cobro se cierra antes y su visita sigue en pie', { r, x });
+
+    console.log('5 · Lo que se le dice a quien ya pagó varios meses, lo cancele la persona o el equipo');
+    const seg = async (y) => { avisados.length = 0; await q(`update businesses set status = 'suspended', hidden_cause = 'seguridad' where id = $1`, [b]); await PL.cancelarPlanSeguridad(y.sub); await q(`update businesses set status = 'active', hidden_cause = null where id = $1`, [b]); return avisados.find((z) => z[1] === 'seg_cx')?.[2]?.dinero; };
+    const ella = async (y) => { avisados.length = 0; await ESTADO('suspended'); const z = await cancela(y); await ESTADO('active'); return z.ok && avisados.find((w) => w[1] === 'plan_cancelado_dev')?.[2]?.dinero; };
+    // Con el mes en curso cobrado y además el anterior, con su visita: hecha, o quitada y repuesta para más adelante.
+    const dosMeses = async (antes, ahora) => { const y = await plan(); await cobra(y); const o = await v1(`select id::text, details from operations where number = $1`, [y.cita]), num = (k) => `C-7${k}${randomBytes(3).readUIntBE(0, 3)}`, n1 = num(1), n2 = num(2);
+      const copia = (n, t, st, det) => q(`insert into operations (number, kind, city_id, business_id, user_id, member_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) select $1, kind, city_id, business_id, user_id, member_id, $3, now() + $4::interval, duration_min, details || $5::jsonb, 0, 0, 'app', gen_random_uuid(), true from operations where id = $2::bigint`, [n, o.id, st, t, JSON.stringify(det)]);
+      await q(`update payments set seq = 2 where operation_id = $1::bigint and kind = 'plan'`, [y.op]);
+      const cols = (await q(`select column_name as c from information_schema.columns where table_name = 'payments' and is_generated = 'NEVER' and column_name not in ('id', 'seq', 'stripe_payment_intent', 'captured_at', 'created_at')`)).rows.map((z) => z.c).join(', ');
+      await q(`insert into payments (seq, stripe_payment_intent, captured_at, created_at, ${cols}) select 1, stripe_payment_intent || '_a', now() - interval '33 days', now() - interval '33 days', ${cols} from payments where operation_id = $1::bigint and kind = 'plan'`, [y.op]);
+      if (antes === 'hecha') await copia(n1, '-31 days', 'done', {});
+      else { await copia(n1, '-31 days', 'cancelled', { repuestaPor: n2 }); await copia(n2, '4 days', 'confirmed', { repone: n1, reponeDe: (await v1(`select (now() at time zone 'America/New_York' - interval '31 days')::date::text as d`)).d }); }
+      if (ahora === 'hecha') await cita(y.cita, `status = 'done', status_detail = 'done'`);
+      return y; };
+    const nunca = (a) => a && !/No se cobró nada/.test(a.es) && !/Nothing was charged/.test(a.en) && !/seguridad|safety|suspend/i.test(a.es + a.en);
+    let a = await seg(await dosMeses('hecha', 'hecha')); ok(nunca(a) && /^Ya recibiste las 2 visitas que pagaste/.test(a.es) && /the 2 visits you paid for/.test(a.en) && !/\$/.test(a.es), 'dos meses pagados y las dos visitas hechas: que ya las recibió', a);
+    p = await dosMeses('repuesta', 'hecha'); a = await seg(p); ok(nunca(a) && /^Ya recibiste 1 de las 2 visitas que pagaste/.test(a.es) && /\$149(\.00)? los estamos revisando y te avisamos\.$/.test(a.es) && /We are reviewing \$149/.test(a.en), 'una hecha y la otra por venir: qué recibió y qué se está revisando', a);
+    p = await dosMeses('repuesta', 'viene'); a = await seg(p); x = await como(p); ok(nunca(a) && x.dev === 14900 && /Te devolvimos \$149/.test(a.es) && /Los otros \$149(\.00)? los estamos revisando y te avisamos\.$/.test(a.es) && /the other \$149/.test(a.en), 'las dos por venir: cuánto vuelve y que lo otro se revisa', { a, x });
+    const c1 = await ella(await dosMeses('repuesta', 'viene')); ok(c1 && c1.es === a.es && c1.en === a.en, 'si cancela la persona, lee lo mismo', { c1, a });
+    p = await dosMeses('hecha', 'viene'); a = await seg(p); const c2 = await ella(await dosMeses('hecha', 'viene')); ok(nunca(a) && /Te devolvimos \$149/.test(a.es) && /También pagaste una visita que ya recibiste\.$/.test(a.es) && !/revisando/.test(a.es) && c2 && c2.es === a.es, 'una hecha y la última por venir: vuelve la que no se dio y la otra ya la recibió, por las dos vías', { a, c2 });
+    a = await seg(await plan()); ok(a && /^No se cobró nada\.$/.test(a.es) && /^Nothing was charged\.$/.test(a.en), 'quien de verdad no pagó nada: «No se cobró nada»', a);
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {
     if (hecho) {
