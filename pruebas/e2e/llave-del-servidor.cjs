@@ -96,7 +96,10 @@ const persona = async (nom) => {
       ok(sin.every((x) => !x.ok && x.cambio) && await n(`rentals where user_id = $1`, [C.id]) === 0, 'sin el precio que se veía, o con uno viejo: no se aparta', sin);
       const r = await Promise.all([apartar(), apartar()]), h = await K.darLlave(C.id, 'renta', `${T}:${it}`);
       ok(r.every((x) => x.ok) && r[0].numero === r[1].numero && await n(`rentals where user_id = $1`, [C.id]) === 1 && h.hecho?.numero === r[0].numero, 'dos envíos a la vez: una renta; al reabrir se enseña', { r, h });
-      const num = r[0].numero, rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);
+      const num = r[0].numero;
+      // De noche, con el negocio ya cerrado, el primer día para recoger es mañana: aquí se recoge hoy a cualquier hora (días de la ciudad, no de la base).
+      await db.query(`update rentals r set pick_on = pick_on - x.n, due_on = due_on - x.n from (select r2.id, greatest(0, r2.pick_on - (now() at time zone c.timezone)::date) as n from rentals r2 join operations o on o.id = r2.operation_id join cities c on c.id = o.city_id where o.number = $1) x where r.id = x.id`, [num]);
+      const rec = await RE.rentaNegocio(T, num, { que: 'recogio' }, DU.id);
       const due = async () => (await q1(`select r.due_on::text as d from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [num])).d;
       const veces = () => n(`offsession_charges q join operations o on o.id = q.operation_id where o.number = $1 and q.detail->>'que' = 'dia'`, [num]);
       const abre = (como) => K.darLlave(C.id, 'renta_dia', num, como), k1 = (await abre()).clave;
