@@ -157,14 +157,11 @@ export async function ficha(id: string, lang: Lang, p?: Punto, o?: { equipo?: bo
   if (di && cols.length < 3) cols.push({ k: L("EN EL LOCAL", "DINE-IN"), v: L("Para comer aquí", "Eat in") });
   const hogar = b.cat === "NEG-HOGAR"; // el trabajo es en la casa de quien lo pide: no hay «local» donde pagar
   if (cols.length && cols.length < 3) cols.push({ k: L("PAGO", "PAYMENT"), v: hogar ? L("Al negocio, en persona", "To the business, in person") : L("En el local", "In store") });
-  const varias = [dl, pk, di].filter(Boolean).length > 1; // KP · con más de una forma, las cortas: «Recoger o comer aquí» (en el teléfono chico, dos líneas)
-  const modos = [dl ? "delivery" : null, pk ? L(varias ? "recoger" : "para recoger", "pickup") : null, di ? L(varias ? "comer aquí" : "para comer aquí", "dine-in") : null].filter(Boolean) as string[];
-  const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
+  const modosTxt = modosFrase(dl, pk, di, lang);
   const tituloHoy = b.cerrado_temp ? L("Cerrado temporalmente", "Temporarily closed") : b.cerrado_hoy ? L("Cerrado hoy", "Closed today") : b.open
     ? (prox.cierra ? L(`Abierto hasta las ${hora12(prox.cierra)}`, `Open until ${hora12(prox.cierra)}`) : L("Abierto las 24 horas", "Open 24 hours"))
     : prox.abre ? (prox.dias === 0 ? L(`Abre a las ${hora12(prox.abre)}`, `Opens at ${hora12(prox.abre)}`) : prox.dias === 1 ? L(`Abre mañana a las ${hora12(prox.abre)}`, `Opens tomorrow at ${hora12(prox.abre)}`) : L(`Abre el ${DIA_LARGO("es")[(b.dow + prox.dias) % 7]!.toLowerCase()} a las ${hora12(prox.abre)}`, `Opens ${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.charAt(0)}${DIA_LARGO("en")[(b.dow + prox.dias) % 7]!.slice(1).toLowerCase()} at ${hora12(prox.abre)}`))
     : L("Cerrado", "Closed");
-  const modosTxt = ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
   const hoyCard = {
     ...({ modos: modosTxt } as { modos?: string }), // A-2 · para volver a decir el pago cuando el negocio cobra con tarjeta (hoyConTarjeta)
     ...({ ofrece: { dl, pk, di } } as { ofrece?: { dl: boolean; pk: boolean; di: boolean } }), // C-1 · lo que dice ofrecer, para hoySinPedidos cuando no se puede pedir en la app
@@ -221,6 +218,22 @@ function leyDe(lic: Parameters<typeof tarjetaLey>[0], cant: string | null, lang:
   const val = lic.filter((l) => l.vale), rv = lic.filter((l) => l.status === "review" && !l.checked), rev = !val.length && rv.length > 0;
   const x = rev ? tarjetaPorVerificar(rv, cant, lang) : tarjetaLey(val, cant, lang);
   return x && { ...x, rev, texto: rev ? `${lang === "es" ? "Por verificar: To’Latino todavía no la ha revisado." : "To be verified: To’Latino has not reviewed it yet."} ${x.texto}`.trim() : x.texto };
+}
+
+/* «Delivery, recoger o comer aquí. »: cómo atiende, en una frase. KP · Con más de una forma, las cortas: «Recoger o comer aquí» (en el teléfono chico, dos líneas). */
+function modosFrase(dl: boolean, pk: boolean, di: boolean, lang: Lang): string {
+  const L = (a: string, b: string) => (lang === "es" ? a : b), varias = [dl, pk, di].filter(Boolean).length > 1;
+  const modos = [dl ? "delivery" : null, pk ? L(varias ? "recoger" : "para recoger", "pickup") : null, di ? L(varias ? "comer aquí" : "para comer aquí", "dine-in") : null].filter(Boolean) as string[];
+  const ms = modos.length > 1 ? `${modos.slice(0, -1).join(", ")}${L(" o ", " or ")}${modos[modos.length - 1]}` : modos[0] ?? "";
+  return ms ? `${ms.charAt(0).toUpperCase()}${ms.slice(1)}. ` : "";
+}
+/* COM-33 · Se pide en la app, pero no todo lo que el negocio dice ofrecer (p. ej. delivery sin forma de cobrarlo): la frase dice solo lo que el menú deja pedir, y sin el costo de un envío que no hay. */
+export function hoyLoQueSePide<H extends { sub: string; modos?: string; cols: { k: string; v: string }[]; ofrece?: { dl: boolean; pk: boolean; di: boolean } }>(hoy: H, puede: { dl: boolean; pk: boolean }, lang: Lang): H {
+  const o = hoy.ofrece;
+  if (!o || !((o.dl && !puede.dl) || (o.pk && !puede.pk))) return hoy;
+  const L = (a: string, b: string) => (lang === "es" ? a : b), n = { dl: o.dl && puede.dl, pk: o.pk && puede.pk, di: o.di }, modos = modosFrase(n.dl, n.pk, n.di, lang);
+  const quita = [...(n.dl ? [] : ["DELIVERY", L("ENVÍO", "FEE")]), ...(n.pk ? [] : [L("RECOGER", "PICKUP")])], cols = hoy.cols.filter((c) => !quita.includes(c.k));
+  return { ...hoy, modos, ofrece: n, sub: `${modos}${hoy.sub.slice((hoy.modos ?? "").length)}`, cols: cols.some((c) => c.k !== L("PAGO", "PAYMENT")) ? cols : [] };
 }
 
 /* A-2 · La tarjeta de HOY no dice «en el local» si el negocio cobra con tarjeta en la app. La página lo sabe con lo que ya cargó (menú, mercado o

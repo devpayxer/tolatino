@@ -246,7 +246,7 @@ export async function sigueCatalogo(negocio: string, c: Q = db()): Promise<Sigue
   if (!I.length) return punto;
   const sin = I.filter((i) => (i.mod === "svc" ? !tienePrecio(i.cat, i.k, i.cents, i.dur, i.a, i.gratis) : i.cents <= 0));
   const mod = (sin[0] ?? I[0])!.mod, base = `/panel/${negocio}/vendes`;
-  return [{ k: "precio", ok: sin.length === 0, n: sin.length, href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
+  return [{ k: "precio", ok: sin.length === 0, n: sin.length, ...(mod === "svc" ? {} : { mod: mod as "menu" | "shop" }), href: mod === "svc" ? `${base}/servicios` : mod === "menu" ? `${base}/menu` : `${base}/productos` }, ...punto];
 }
 
 /* ── Panel · «Sugeridos para tu negocio» de una categoría encendida que no usa oficios (Auto y Hogar tienen Oficios.tsx) ── */

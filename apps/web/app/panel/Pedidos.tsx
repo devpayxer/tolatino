@@ -45,7 +45,7 @@ type Sec = { blocks: (Bloque | null)[]; ed: Editor | null; tail?: (Bloque | null
 import { centavosDe, leerDinero, malEscrito, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { esNoEntrega } from "@/lib/encargo-no-entregado-comun";
 import { tardeBloques } from "./PedidoTarde";
-import { alergiaBloques, type AlergiaVista } from "./AlergiaPanel";
+import { alergiaBloques, alergiaLinea, type AlergiaVista } from "./AlergiaPanel";
 import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
@@ -86,7 +86,7 @@ export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
   const { E2, es } = c, tg = x.modo === "Delivery" && x.st === "ready" ? ([E2("LISTO PARA LLEVAR", "READY TO GO"), "signal"] as [string, string]) : TG(E2)[x.st];
   return {
     icon: x.encargo ? "calendar" : x.modo === "Delivery" ? "truck" : "bag", t: x.encargo ? `${E2("Encargo", "Special order")} #${x.numero}${x.encargo.entrega ? ` · ${E2("Entrega", "Delivery")}` : ""}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}${x.trae?.platos.es ? ` · ${es ? x.trae.platos.es : x.trae.platos.en}` : ""}`, r: money(x.amt), key: `ped:${x.numero}`,
-    ...(x.trae?.alergia ? { m: x.trae.alergia === "negocio" ? E2("PETICIÓN DE ALERGIA · ÁBRELO PARA CONTESTAR", "ALLERGY REQUEST · OPEN IT TO ANSWER") : E2("PROPUSISTE UN CAMBIO · ESPERA AL CLIENTE", "YOU SUGGESTED A CHANGE · WAITING ON THE CLIENT"), mFg: x.trae.alergia === "negocio" ? "var(--tl-danger)" : "var(--tl-pro-ink)" } : x.trae?.nota ? { m: E2("TRAE UNA NOTA · ÁBRELO PARA LEERLA", "HAS A NOTE · OPEN IT TO READ"), mFg: "var(--tl-pro-ink)" } : {}),
+    ...(x.trae?.alergia ? { m: x.trae.alergia === "negocio" ? E2("PETICIÓN DE ALERGIA · ÁBRELO PARA CONTESTAR", "ALLERGY REQUEST · OPEN IT TO ANSWER") : E2("PROPUSISTE UN CAMBIO · ESPERA AL CLIENTE", "YOU SUGGESTED A CHANGE · WAITING ON THE CLIENT"), mFg: x.trae.alergia === "negocio" ? "var(--tl-danger)" : "var(--tl-pro-ink)" } : x.trae?.peticion || x.trae?.notaTxt ? { m: [x.trae.peticion && alergiaLinea(c, x.trae.peticion), x.trae.notaTxt && `${E2("NOTA DEL CLIENTE", "CLIENT’S NOTE")}: ${es ? x.trae.notaTxt.es : x.trae.notaTxt.en}`].filter(Boolean).join(" · "), mFg: "var(--tl-danger)" } : x.trae?.nota && x.st === "pend" ? { m: E2("TRAE UNA NOTA · ÁBRELO PARA LEERLA", "HAS A NOTE · OPEN IT TO READ"), mFg: "var(--tl-pro-ink)" } : {}),
     tag: x.vaTarde ? E2("VA TARDE", "RUNNING LATE") : x.grande ? E2("PEDIDO GRANDE", "LARGE ORDER") : x.viaDrive ? "DOORDASH" : tg ? tg[0] : null, tone: x.vaTarde ? "danger" : x.grande ? "action" : x.viaDrive ? "signal" : tg ? tg[1] : "neutral", chev: !conActs || !!x.encargo || !!x.trae?.alergia, onClick: () => c.det(`ped:${x.numero}`),
     // P-2 · Aceptar un encargo cobra todo: se hace en su detalle, que lo dice.
     // C-6 · Con petición de alergia se contesta en el detalle, con la alergia delante.

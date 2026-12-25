@@ -22520,6 +22520,7 @@
   {"id":"NEG-PANEL-PEDIDOS.e2-fb789f0a7bb4","es":"Pedidos programados","en":"Scheduled orders","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-fc9aad58982d","es":"Nada pendiente","en":"Nothing pending","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-fd4e7c6eddcf","es":"Llegó con el cliente","en":"At the customer's door","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
+  {"id":"NEG-PANEL-PEDIDOS.e2-fdc441054cd3","es":"NOTA DEL CLIENTE","en":"CLIENT’S NOTE","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-fdf7a4e68524","es":"PETICIÓN DE ALERGIA · ÁBRELO PARA CONTESTAR","en":"ALLERGY REQUEST · OPEN IT TO ANSWER","max_len":70,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PEDIDOS.e2-fe4df9c43ae7","es":" · listo en ","en":" · ready in ","max_len":40,"locked":false,"n":1,"donde":["app/panel/Pedidos.tsx"]},
   {"id":"NEG-PANEL-PLAN.e2-0438269b27e2","es":"Activo.","en":"Active.","max_len":40,"locked":false,"n":1,"donde":["app/panel/Plan.tsx"]},

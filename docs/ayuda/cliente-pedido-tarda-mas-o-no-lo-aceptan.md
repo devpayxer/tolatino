@@ -3,7 +3,7 @@
 _Pantallas: tu pedido (`/pedido/{número}` en Comida y `/mercado/{M-…}` en Mercados). Versión: 24 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Cómo funciona
-- Si el negocio necesita más tiempo, te llega un aviso con la **hora nueva**. En tu pedido dice **El negocio pidió X minutos más**. Puede pedir hasta 60 minutos en total.
+- Si el negocio necesita más tiempo, te llega un aviso con la **hora nueva**. En tu pedido dice **El negocio pidió X minutos más**, hasta que esté listo. Puede pedir hasta 60 minutos en total.
 - Si el negocio no puede con tu pedido, te dice **el motivo**: se acabó algo, están muy ocupados, van a cerrar, no llegan a tu dirección u otro motivo.
 - Puedes pedir hasta **99** de un mismo plato. Un pedido grande lo revisa una persona antes de aceptarlo, aunque el negocio acepte al instante.
 
@@ -24,7 +24,7 @@ _Pantallas: tu pedido (`/pedido/{número}` en Comida y `/mercado/{M-…}` en Mer
 ## English
 
 ### How it works
-- If the business needs more time, you get a notice with the **new time**. Your order says **The business asked for X more minutes**. They can ask for up to 60 minutes in total.
+- If the business needs more time, you get a notice with the **new time**. Your order says **The business asked for X more minutes**, until it is ready. They can ask for up to 60 minutes in total.
 - If the business can’t take your order, it tells you **the reason**: something ran out, they are too busy, they are about to close, they don’t reach your address, or another reason.
 - You can order up to **99** of one dish. A person reviews a large order before accepting it, even if the business accepts instantly.
 
