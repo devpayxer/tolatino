@@ -28,7 +28,7 @@ const casos = [
   [SC, 'k === "cotiza" && pausa && !conCot;', 'k === "cotiza" && pausa && conCot;', 'cotizaciones en pausa'],
   [CP, " and ce.status = 'answered'", '', 'hasta que contestan el estimado'],
   [OT, 'est.estimado?.st === "answered"', 'est.estimado', 'solo un estimado contestado'],
-  [`${N}visita/Visita.tsx`, ', hasta: vale.hasta }', ' }', 'mandan el tope que se vio'],
+  [`${N}visita/Visita.tsx`, ', al), hasta: vale.hasta }', ', al) }', 'mandan el tope que se vio'],
   [`${N}Oficios.tsx`, '(cotEnPausa(s.k, op.cotOff, pre) && !a.walk) || ', '', 'cotizaciones en pausa'],
   ['apps/web/lib/admin-tx.ts', "as aprobado, ${CITA_DESDE(\"o\")} as desde, ${CITA_HASTA(\"o\")} as hasta, coalesce(", "as aprobado, false as desde, null::int as hasta, coalesce(", 'dice también si su precio está abierto'],
   ['docs/ayuda/pre-estimado.md', '- **Lo que te contestan es lo que vale tu cita.**', '- **Lo que te contestan vale en tu cita.**', null],
