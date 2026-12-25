@@ -30,12 +30,12 @@ export function cuentaTxt(es: boolean, q: CuentaCita | null): string {
 /* 25 dic (Autos y Hogar) · El negocio cobra con tarjeta y este servicio lleva estimado (en Hogar, el precio completo): al responderlo, lo que falta se retiene en la tarjeta y se cobra al terminar
    (lib/estimados.ts). Hasta entonces la cita lo dice así, en los dos lados, y no «en el local» ni «al terminar la visita». Si se termina sin que el cliente respondiera uno, no hay retención y se
    paga en persona. `paso`: terminado sin estimado ya es en persona. Hogar en un estado sin regla cargada («cero»): no se retiene nada nuevo y sigue siendo en persona. */
-type EstMin = { conEst: boolean; estimado: unknown; extras: unknown[]; dinero: { tarjeta: boolean }; tope?: Pick<TopeCita, "reglas"> | null };
+type EstMin = { conEst: boolean; estimado: unknown; extras: unknown[]; dinero: { tarjeta: boolean }; regla?: TopeCita["reglas"] | null };
 export const pagaAlResponder = (rubro: string | null | undefined, est: EstMin | null | undefined, paso: string | null | undefined): boolean =>
-  (rubro === "auto" || rubro === "hogar") && !!est && est.conEst && est.dinero.tarjeta && !est.estimado && !est.extras.length && est.tope?.reglas !== "cero" && !["work", "xtra", "ready", "done"].includes(paso ?? "");
+  (rubro === "auto" || rubro === "hogar") && !!est && est.conEst && est.dinero.tarjeta && !est.estimado && !est.extras.length && est.regla !== "cero" && !["work", "xtra", "ready", "done"].includes(paso ?? "");
 /* Hogar con regla del estado que limita también lo retenido (deposito-tope-comun › alAprobar): si el trabajo pasa de su monto, lo que no cabe se paga en persona. Vacía si ninguna toca. */
 export function partePersona(es: boolean, est: EstMin | null | undefined, paraNegocio = false): string {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), R = est?.tope?.reglas, r = Array.isArray(R) ? [...(R as TopeAntes[])].filter((x) => x.cuenta).sort((a, b) => a.over - b.over)[0] : undefined;
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), R = est?.regla, r = Array.isArray(R) ? [...(R as TopeAntes[])].filter((x) => x.cuenta).sort((a, b) => a.over - b.over)[0] : undefined;
   if (!r) return "";
   const n = r.estado ? estadoNombre(r.estado) : null, por = n ? E2(`por la regla de ${n.es}`, `under the ${n.en} rule`) : E2("por la regla del estado", "under the state rule");
   return paraNegocio ? E2(` Si el trabajo pasa de ${dinero(r.over)}, una parte te la paga en persona, ${por}.`, ` If the job goes over ${dinero(r.over)}, part of it is paid to you in person, ${por}.`)
