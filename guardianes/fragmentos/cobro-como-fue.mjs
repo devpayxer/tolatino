@@ -70,7 +70,9 @@ export function cobroComoFue({ readFileSync, existsSync, falla, sinComent, archi
     if (!es.includes(x)) falla(G, ES, 0, MU);
   if (!es.includes(".avisarSinCobro(opId, { pid: p.id, pi: p.pi, monto: p.t })")) falla(G, ES, 0, "si el banco dice que no al cobrar, se les dice a los dos");
   if (!sinComent(`${L}renovar-retencion.ts`).includes('and not ($2::boolean and coalesce(failure_code, \'\') in ${CAPTURA_TERMINAL_SQL}) and status = \'held\' for update`, [x.pago, x.kind === "estimado"])')) falla(G, `${L}renovar-retencion.ts`, 0, MU);
-  if (!sinComent(`${L}deposito-tope.ts`).includes("p.status = 'held' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}")) falla(G, `${L}deposito-tope.ts`, 0, MU);
+  // Las dos lecturas de deposito-tope (la cuenta y las que se toman antes de aprobar): cada una, no basta con una.
+  const RT = sinComent(`${L}deposito-tope.ts`).split("p.kind in ('estimate', 'extra') and p.status = 'held'").slice(1);
+  if (RT.length < 2 || !RT.every((x) => x.startsWith(" and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}"))) falla(G, `${L}deposito-tope.ts`, 0, MU);
   if (!sinComent(`${L}cita-cuenta-db.ts`).includes("p.kind <> 'deposit' and p.status = 'held' and coalesce(p.failure_code, '') <> all($3::text[])")) falla(G, `${L}cita-cuenta-db.ts`, 0, MU);
   { const im = sinComent(`${L}inscripciones.ts`); if (!im.includes("mat: o.mat ? conSin(") || !im.includes('"biz_insc_cx", { dinero: conSin(')) falla(G, `${L}inscripciones.ts`, 0, "a quien no lleva Cobros no le llega el monto"); }
   // (6)
