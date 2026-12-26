@@ -39,8 +39,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   // El segundo día con horas, nunca hoy: hoy solo valen las horas de dentro de 1 hora en adelante, y si cambia el minuto entre elegir y enviar la app dice, con razón, «Esa hora ya no está libre».
   const otroDia = async () => {
     await continuar(); await verV(m.getByText('HORA', { exact: true }));
-    const dias = m.getByRole('radio', { name: /^(DOM|LUN|MAR|MIÉ|JUE|VIE|SÁB) \d+$/ }).and(m.locator(':not([aria-disabled="true"])'));
-    await verV(dias.nth(1)); await dias.nth(1).click(); await verV(m.getByText('HORA', { exact: true }));
+    await require('../lib/otro-dia.cjs').otroDia(m);
   };
   // Cambia de paso y de día, y vuelve al paso 1.
   const pasear = async () => {

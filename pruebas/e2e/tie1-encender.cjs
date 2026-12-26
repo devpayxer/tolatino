@@ -4,7 +4,7 @@
 //   3. la ficha lleva el botón de su subcategoría: «Llamar» en la tintorería, «Ver la tienda» en la zapatería; apagada, ninguno; teléfono y computadora, ES y EN;
 //   4. los servicios de la tienda salen en su grupo, con su precio, sin apartar;
 //   5. patrocinada, la tarjeta de la lista lleva el mismo botón; 6. con la categoría apagada nada cambia.
-const ENT = require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs'), { asentada } = require('../lib/hidratado.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { cargarApp } = require('../lib/ts-servidor.cjs'); const crypto = require('crypto');
 const OUT = ENT.S + '/cap/', B = ENT.B, RUN = crypto.randomBytes(3).toString('hex'), Z = `tie1z-${RUN}`, S = `tie1s-${RUN}`;
@@ -64,7 +64,7 @@ const ABOGADO = ['NEG-TIENDA-18', 'NEG-TIENDA-19', 'NEG-TIENDA-44'];
     ok(ctaTienda('llamar', true) === 'llamar' && ctaTienda('llamar', false) === 'ver' && ['pedir', 'reservar', 'cotizar'].every((x) => ctaTienda(x, true) === 'ver') && ctaTienda(null, true) === null, 'sin teléfono no se ofrece llamar; reservar y cotizar no se prometen todavía');
     console.log('5 · La lista');
     for (const id of [Z, S]) sql(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id) values ('${id}', 'NEG-TIENDA', 'hzl', now() - interval '1 hour', now() + interval '7 days', 'week', 'activo', 1500, (select id from users order by created_at, id limit 1))`);
-    const l = await abre('d'); await l.goto(`${B}/c/tiendas`);
+    const l = await abre('d'); await l.goto(`${B}/c/tiendas`); await asentada(l);
     const tj = async (nom) => (await espera(l.locator('[data-patrocinada]').filter({ hasText: `${nom} Prueba ${RUN}` }))).innerText();
     ok(/Llamar/.test(await tj('Tintorería')), 'patrocinada, la tintorería dice «Llamar»'); { const t = await tj('Zapatería'); ok(/Ver/.test(t) && !/Llamar|Reservar|Cotizar/.test(t), 'y la zapatería, «Ver»'); }
     await l.locator('[data-patrocinados]').first().scrollIntoViewIfNeeded(); await l.waitForTimeout(400); await l.screenshot({ path: `${OUT}tie1-lista-d.png` });

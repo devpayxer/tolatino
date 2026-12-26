@@ -94,7 +94,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   ok(m1 && m1 === m2 && sql(`select count(*) from support_cases where client_key = '${clave}'`) === '1', `enviar dos veces con la misma clave = un caso (${m1})`);
   const TK2 = m1;
   // Una operación ajena no se puede elegir en «¿Cuál?».
-  const ajena = sql(`select number from operations where user_id <> '${MU}' order by id desc limit 1`); if (!ajena) throw new Error('sin operación ajena');
+  // Con un número de los que da la app: otras pruebas crean operaciones con números inventados, y a esas «Ligar» les contesta por la forma del número, no por de quién son.
+  const ajena = sql(`select number from operations where user_id <> '${MU}' and number ~ '^([A-Z]{1,3}-)?[0-9]{1,12}$' order by id desc limit 1`); if (!ajena) throw new Error('sin operación ajena');
   ok(/Elige una de la lista/.test(await accion(p, 'casoAbrir', [{ tema: 'pedido', operacion: ajena, texto: 'Este pedido no es mío pero quiero verlo', clave: sql('select gen_random_uuid()') }, null])), 'una operación de otra persona → «Elige una de la lista»');
   await c.close();
 
