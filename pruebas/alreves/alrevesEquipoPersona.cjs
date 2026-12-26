@@ -151,6 +151,8 @@ const casos = [
   [ACO, 'if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(', 'if (false) return no(', 'decidirDisputa: su propia persona se rechaza', 'como estaba (I1): «Aceptar» la disputa de un cobro suyo'],
   [ACO, 'if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(', 'if (await esSuPersona(db(), s.id, dp?.quien)) return no(', 'decidirDisputa: su propia persona se rechaza', 'decidirDisputa sin el dueño del pedido'],
   [ACO, 'select p.user_id::text as quien, o.user_id::text as cliente from disputes d', 'select d.business_id as quien, o.user_id::text as cliente from disputes d', 'decidirDisputa: las cuentas que mira esSuPersona', 'decidirDisputa: «quien» no es quien pagó'],
+  [ACO, 'if (await esSuPersona(c, s.id, ...k.cuentas)) return E2(PC.ES_SUYO.es', 'if (false) return E2(PC.ES_SUYO.es', 'decidirPlanMes: su propia persona se rechaza', 'pieza 6a: decidir el mes de su propio plan'],
+  ['apps/web/lib/plan-cola.ts', 'if (await esSuPersona(c, x.quien, m0.persona)) return', 'if (false) return', 'decidirMes: su propia persona se rechaza', 'pieza 6a: el motor también lo pregunta'],
   [ACO, 'if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(', 'if (false) return no(', 'decidirRenta: su propia persona se rechaza', 'como estaba (I2): «No descontar» su propia renta'],
   [RNT, 'if (await esSuPersona(db(), adminId, x.uid)) return no(', 'if (false) return no(', 'resolverDano: su propia persona se rechaza', 'resolverDano sin la segunda capa antes del update'],
   [RV, 'if (await esSuPersona(db(), s.id, ...quienes)) return', 'if (false) return', 'decidirRevision: su propia persona se rechaza', 'como estaba (M2): «Elegir cuál vale» el dinero suyo'],

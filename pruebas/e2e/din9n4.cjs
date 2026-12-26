@@ -85,6 +85,9 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       await clic(hoja(m).getByRole('button', { name: 'No fui yo' }));
       await m.getByText(/Tu banco no confirmó el pago/).first().waitFor({ timeout: 15000 });
       ok(sql(`select status from payment_actions where pi = '${P1[0]}'`) === 'fallo' && sql(`select count(*) from operations where user_id = ${U(T)} and kind = 'appointment'`) === citas0, '«No fui yo»: la verificación falla y no hay cita');
+      // HGR-27 · La hoja dice cómo quedó y solo ofrece volver.
+      ok(/La verificación terminó/.test(await hoja(m).first().innerText()) && !!(await vis(hoja(m).getByRole('button', { name: 'Volver' }))) && !(await vis(hoja(m).getByRole('button', { name: 'Confirmar con mi banco' }))) && !(await vis(hoja(m).getByRole('button', { name: 'No fui yo' }))), 'terminada: sin «Confirmar con mi banco» ni «No fui yo», solo «Volver»');
+      await shot(m, 'a-cita-hoja-terminada-390', false);
       await clic(hoja(m).getByRole('button', { name: 'Cerrar' }));
       // Otra vez: «Confirmar con mi banco» → la cita sale con la MISMA retención verificada.
       await reservar();
@@ -469,6 +472,8 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       // Dentro de 20 horas puede caer con el negocio cerrado (de noche, sí): marcada «La atiendo igual», como la deja la app, el recordatorio no depende de la hora en que corre la prueba.
       sql(`update operations set details = details || jsonb_build_object('igual', jsonb_build_object('ymd', to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD'), 'm', (extract(hour from scheduled_at at time zone 'America/New_York') * 60)::int)) where number = '${CP}'`);
       devolver.push(() => sql(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where number = '${CP}' and status = 'confirmed'`));
+      // CIT-3 · A la hora que toque según el reloj, el negocio la atiende igual: si cerrado a esa hora, no saldría el recordatorio.
+      sql(`update operations o set details = o.details || jsonb_build_object('igual', jsonb_build_object('ymd', (o.scheduled_at at time zone 'America/New_York')::date::text, 'm', (extract(hour from o.scheduled_at at time zone 'America/New_York') * 60)::int)) where number = '${CP}'`);
       ok(await hasta(() => sql(`select count(*) from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`), '1') === '1', 'la visita de $0 del plan: «Mañana es tu visita» (24 h antes)');
       ok(/entre \d{1,2}:\d{2} (AM|PM) y las \d{1,2}:\d{2} (AM|PM)/.test(sql(`select body from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`)), 'dice la franja de llegada: ' + sql(`select body from notifications where tpl = 'plan_visita' and ref_id = '${CP}'`));
       barrer(); ok(sql(`select count(*) from notifications where tpl in ('plan_visita', 'cita_rec') and ref_id = '${CP}'`) === '1', 'una sola vez');

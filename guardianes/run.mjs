@@ -9250,7 +9250,7 @@ const guardianes = {
     }
     if (!existsSync(S)) return falla(G, S, 0, "falta la señal compartida");
     const s = sinComent(S), rf = cuerpoFn(s, "refrescar"), av = cuerpoFn(s, "alVolver");
-    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(!sinRed\(\)\) \{ router\.refresh\(\); return; \}/.test(rf)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) { router.refresh(); return; }»");
+    if (!/export function refrescar\(router: \{ refresh: \(\) => void \}\): void \{\s*if \(saliendo\) \{ alRegreso = router; return; \}\s*if \(!sinRed\(\)\) \{ router\.refresh\(\); return; \}/.test(rf)) falla(G, S, 0, "refrescar(router) refresca solo si hay red: «if (!sinRed()) { router.refresh(); return; }», y antes espera si se está saliendo al teléfono: «if (saliendo) { alRegreso = router; return; }»");
     if (!/pendiente = router;/.test(rf) || !/addEventListener\("online", alVolver, \{ once: true \}\)/.test(rf) || !/if \(r && !sinRed\(\)\) r\.refresh\(\);/.test(av)) falla(G, S, 0, "el refresco que se saltó sin red queda pendiente y se hace, una vez, al volver la red (online)");
     if (existsSync(P)) {
       if (!/const run = useCallback\([^]*?if \(sinRed\(\)\) \{ toast\([^{}]*\); fin\(false\); return; \}\s*start\(async/.test(sinComent(P))) falla(G, P, 0, "run() del panel avisa «Sin conexión», responde fin(false) y corta (return) antes de llamar la acción cuando sinRed()");
@@ -11360,8 +11360,8 @@ const guardianes = {
     // (avisarFallo); ningún avisar directo en falloPlan (antes salía primero, con lo leído sin candado).
     const fp = cuerpoFn(pl, "falloPlan"), iP = fp.indexOf("await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [ref]);"), iT = fp.indexOf("if (!(await CF.tomarFallo(c, id))) return;");
     const iA = fp.indexOf('unaVez: `plan_fallo:${id}`'), iTx = fp.indexOf("await tx(async (c) => {"), iU = fp.indexOf("set fail_count = s.fail_count + 1"), iC = fp.indexOf("await CF.aplicarFallo(c, id, [");
-    const iFin = fp.indexOf("\n  });\n  await CF.avisarFallo(id);\n}");
-    if (!fp || iP < 0 || iT < iP || iU < iT || iC < iU || iA < iC || iFin < iA || /\bavisar\(/.test(fp) || !fp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);")
+    const iFin = fp.indexOf("\n  });\n  if (sinCobro) await avisarPerdonadas([sinCobro]);\n  await CF.avisarFallo(id);\n}"); // KG + JP · con el aviso al equipo del mes que se debe y ya no se cobra, también después
+    if (!fp || iP < 0 || iT < iP || iU < iT || iC < iU || iA < iC || iFin < iA || (fp.match(/unaVez: `plan_fallo:\$\{id\}`/g) ?? []).length !== 2 || /\bavisar\(/.test(fp) || !fp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);")
       || !fp.includes("if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }")
       || !/const esperaFallo = \(x: FalloLeido\) => x\.st === "active" && x\.para === `periodo-\$\{x\.next\}` && x\.spm === x\.pm;/.test(pl))
       falla(G, PL, 0, "falloPlan: el fallo del mes se cuenta UNA vez por intención (la intención tomada en la transacción del fallo, con el plan bloqueado antes) y se salta si el plan ya no esperaba ese mes con esa tarjeta; su aviso dice lo que se aplicó: anotado dentro (aplicarFallo, con la llave de la intención) y mandado después (avisarFallo), nunca antes de decidir");
@@ -20769,6 +20769,8 @@ const guardianes = {
       [DA, "devueltaPorFuera", String.raw`db\(\), s\.id, a\.quien, a\.cliente`, /update refunds set outside_by/],
       // Cuarta revisión de Fable (I1, I2, M2): disputas, daños de rentas y «Elegir cuál vale».
       [ACO, "decidirDisputa", String.raw`db\(\), s\.id, dp\?\.quien, dp\?\.cliente`, /responderDisputa\(|aceptarDisputa\(/], [ACO, "decidirRenta", String.raw`db\(\), s\.id, x\?\.uid, x\?\.cliente`, /resolverDano\(/],
+      // 24 dic (KG + JP, pieza 6a): el mes de un plan suyo; dos veces, en la acción y en el motor.
+      [ACO, "decidirPlanMes", String.raw`c, s\.id, \.\.\.k\.cuentas`, /PC\.decidirMes\(/], ["apps/web/lib/plan-cola.ts", "decidirMes", String.raw`c, x\.quien, m0\.persona`, /await abre\(|quitar\(|mesDelEquipo\(|await devuelve\(/],
       [RNT, "resolverDano", String.raw`db\(\), adminId, x\.uid`, /update rentals/], [RV, "decidirRevision", String.raw`db\(\), s\.id, \.\.\.quienes`, /K\.consultar\(|insert into gateway_reviews/],
       // Revisión final de Fable (I1): nadie del equipo se nombra promotor (el código da recompensas).
       ["apps/web/lib/crecimiento/promotores.ts", "nombrarPromotor", String.raw`c, s\.id, u\.id`, /insert into promo_codes|update users set is_promoter/],
@@ -21382,7 +21384,7 @@ const guardianes = {
       // 9al-13 (revisión de seguridad, M1/M2) · La constancia RAMP: ver el archivo, aprobar, rechazar y revocar preguntan antes si es lo suyo (rampEsSuya: su negocio o su persona).
       [A + "acciones-ramp.ts"]: { rampEnlace: ["rampEsSuya", "enlaceRamp"], rampRevisar: ["rampEsSuya"], rampRevocar: ["rampEsSuya"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
-        ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "inspeccionAvisada", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda", "decidirTextoVivienda", "decidirMano",
+        ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "inspeccionAvisada", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirPlanMes", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda", "decidirTextoVivienda", "decidirMano",
           "decidirMedios", "decidirVideo", "retenerPorMenores", "decidirRetencion", "decidirRec", "decidirRep", "decidirRepNeg", "decidirReincide", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
         decidirDmca: ["abrirDmca"], senalarDmca: ["abrirDmca"], decidirContra: ["abrirDmca"], decidirSop: [], reponerSop: [], verNinoCaso: [] },
       [A + "acciones-derechos.ts"]: { levantarDerechos: [] },
@@ -25627,7 +25629,7 @@ const guardianes = {
     if (!/D\.responderDisputa\(q\.subject_id, s\.id, m, audita\) : await D\.aceptarDisputa\(q\.subject_id, audita\)/.test(dd) || /auditar\(/.test(dd.split("if (!r.ok) return no(r.msg);")[1] ?? "auditar(")) falla(G, CL, 0, "decidirDisputa no le pasa su auditoría a responderDisputa/aceptarDisputa (entra con el cambio de la disputa, no al cerrar el caso)");
     // Las funciones de lib: la escriben dentro de la transacción que anota el cambio.
     // 21 nov (9t) · La devolución nace pendiente con la auditoría (anotarDevolucionPago, paso 1); devolverPago la anota en su transacción y después va a la pasarela.
-    if (!/insert into refunds [^\n]*'pending'[^\n]*\n[^\n]*\n(?:  if \(drive && drive\.parte \+ drive\.credito > 0\) await \(await import\("\.\/drive-dinero"\)\)\.anotarParteDevolucion\(c, \{[^\n]*\}\);\n)?  await alGuardar\?\.\(c, \{ pago: p\.id, centavos: n \}\);\n  if \(lla\) await cerrarLlave\(c, x\.actorId, lla\.clave, lla\.clase, de, \{ ref: `refunds:\$\{id\}`, monto: Math\.round\(x\.total \?\? x\.centavos\) \}\);[^\n]*\n  return \{ ok: true, id, monto: n, estado: "pending" \};/.test(fn(cb, "anotarDevolucionPago"))
+    if (!/insert into refunds [^\n]*'pending'[^\n]*\n[^\n]*\n(?:  if \(drive && drive\.parte \+ drive\.credito > 0\) await \(await import\("\.\/drive-dinero"\)\)\.anotarParteDevolucion\(c, \{[^\n]*\}\);\n)?  await alGuardar\?\.\(c, \{ pago: p\.id, centavos: n \}\);\n  await mesDelCobro\(c, p\.id, \{ sinVisita: x\.sinVisita \}\);[^\n]*\n  if \(lla\) await cerrarLlave\(c, x\.actorId, lla\.clave, lla\.clase, de, \{ ref: `refunds:\$\{id\}`, monto: Math\.round\(x\.total \?\? x\.centavos\) \}\);[^\n]*\n  return \{ ok: true, id, monto: n, estado: "pending" \};/.test(fn(cb, "anotarDevolucionPago"))
       || !/const a = await tx\(\(c\) => anotarDevolucionPago\(c, x, alGuardar\)\);/.test(fn(cb, "devolverPago"))) falla(G, CB, 0, "devolverPago no escribe la auditoría de quien llama en la transacción que anota la devolución");
     const dop = fn(cb, "devolverOperacion");
     if (!/^\nexport async function devolverOperacion\([^\n]*\balGuardar\?: AlGuardar</.test(dop) || !/devolverPago\(\{[^\n]*\},\s*alGuardar \? \(c, h\) => alGuardar\(c, \{ \.\.\.h, parte \}\) : undefined\)/.test(dop)) falla(G, CB, 0, "devolverOperacion no le pasa a cada devolverPago la auditoría de quien llama");
@@ -36172,15 +36174,29 @@ const guardianes = {
   /* 7 dic (rojo de la programada de anchos, corrida 47733040182) · telSinRecargaAntes: quien abre el marcador (`location.href = \`tel:…`) no pide
      `router.refresh()` antes en la misma acción: en Safari (iPhone SE, iPad) la recarga se cortaba al salir al marcador, la página entera se volvía a
      cargar y el PIN de la llamada desaparecía (el repartidor, en el viaje y en «Llamar al cliente»). La recarga va después (al volver a la app). Mira
-     todo apps/web: el tramo desde la última «=> {» hasta el tel:. Al revés: alrevesTelRecarga. */
+     todo apps/web: el tramo desde la última «=> {» hasta el tel:. Al revés: alrevesTelRecarga.
+     25 dic · Tampoco DESPUÉS: el panel refresca al terminar cada acción (run) y «Llamar» perdía lo escrito en «No pude entrar». Quien llama tras una acción
+     del servidor (run, start o await) usa abrirTelefono (lib/nativo/senal.ts), que hace esperar a refrescar(router) hasta volver a la app. */
   telSinRecargaAntes() {
     const G = "telSinRecargaAntes";
-    const fs = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f));
+    const fs = codigo.filter((f) => /^apps\/web\/.*\.tsx?$/.test(f)), S = "apps/web/lib/nativo/senal.ts";
+    const sn = existsSync(S) ? sinComent(S) : "", ab = cuerpoFn(sn, "abrirTelefono"), rg = cuerpoFn(sn, "regreso");
+    if (!/saliendo = true;[^]*addEventListener\("visibilitychange", regreso\);\s*reloj = setTimeout\(regreso, 2000\);\s*window\.location\.href = `tel:\$\{numero\}`;/.test(ab)) falla(G, S, 0, "abrirTelefono marca que se sale (y cómo se vuelve) antes de abrir el tel:");
+    if (!/if \(document\.visibilityState !== "visible"\) return;[^]*saliendo = false;[^]*alRegreso = null;\s*if \(r\) refrescar\(r\);/.test(rg)) falla(G, S, 0, "al volver del teléfono se hace el refresco que esperaba, una vez");
+    for (const f of fs) {
+      if (f === S) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*["'`](?:tel|sms):/g)) {
+        const antes = t.slice(Math.max(0, m.index - 1200), m.index), ini = Math.max(0, ...[...antes.matchAll(/\bonClick(?:: |=\{)|\bconst \w+ = |\b\w+: \w[^\n]{0,40}\? \(\) =>|\n/g)].map((z) => z.index)), tramo = antes.slice(ini);
+        const fn = antes.slice(antes.lastIndexOf("=> {"));
+        if (/\bawait\b|\brun\(|\bstart\(/.test(tramo) || /\bawait\b/.test(fn)) falla(G, f, t.slice(0, m.index).split("\n").length, "abre el teléfono tras una acción del servidor sin abrirTelefono (lib/nativo/senal.ts): el refresco que viene después recarga la página entera en Safari y se pierde lo escrito");
+      }
+    }
     if (!fs.includes("apps/web/app/repartidor/Repartidor.tsx")) return falla(G, "apps/web/app/repartidor/Repartidor.tsx", 0, "falta el archivo");
     for (const f of fs) {
       const t = readFileSync(f, "utf8");
       // (revisión de Sonnet, 7 dic) también antes de marcar(…), el que abre el marcador en el Repartidor.
-      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)/g)) {
+      for (const m of t.matchAll(/location\.(?:href\s*=\s*|assign\(|replace\()\s*`tel:|\bmarcar\((?!numero: string)|\babrirTelefono\((?!numero: string)/g)) {
         const antes = t.slice(0, m.index), tramo = antes.slice(antes.lastIndexOf("=> {"));
         if (/router\.refresh\(\)|refrescar\(router\)/.test(tramo)) falla(G, f, antes.split("\n").length, "refrescar(router) o router.refresh() antes de abrir el marcador (tel:): en Safari corta la recarga y la página se vuelve a cargar (el PIN desaparece); recarga después");
       }

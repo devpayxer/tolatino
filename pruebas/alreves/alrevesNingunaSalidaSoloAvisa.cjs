@@ -80,6 +80,7 @@ const casos = [
   [L + 'mercado.ts', '    if (!(await voyADecirlo(llaveSalida(x.number)))) return;', '', 'que venció no escribe su deuda'],
   [D, '${FUERA_SQL} then p.amount_cents', 'false then p.amount_cents', 'el equipo ya resolvió saldría otra vez'],
   [D, "d.told_at is null and d.created_at < now() - interval '2 minutes'`", 'd.told_at is null`', 'a la vez que quien está dando su aviso'],
+  [D, 'await decir(x.idem, R); }', 'await decir(x.idem, R, true); }', 'un segundo aviso de lo que ya avisa su propio motor'],
   [D, "case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st", 'p.status as st', 'contaría como suelta'],
   [D, 'idem: `${d.idem}-p${p.id}`', 'idem: d.idem', 'su propia llave'],
   [D, 'limit 1`, [p.id, d.op])).rowCount) throw new Disputada();', 'limit 1`, [p.id, d.op])).rowCount) return;', 'con el candado del cobro'],

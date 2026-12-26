@@ -94,8 +94,8 @@ const nombreDe = (s) => sql(`select name->>'es' from subcategories where id = '$
 
       const h = item(H, `Presupuesto ${l}`, 'pres', 4000, {}, null);
       await abre(p, H, `of:${h}`); await escribe(p, 'SUELE SALIR DESDE', '900');
-      ok(await hayTexto(p, /el rango completo/) && await boton(p, 'Guardar').isDisabled(), 'un rango a medias no deja guardar y lo dice');
-      await escribe(p, 'HASTA', '500'); ok(await hayTexto(p, /el rango completo/) && await boton(p, 'Guardar').isDisabled(), 'al revés, tampoco');
+      ok(await hayTexto(p, /el rango, desde y hasta/) && await boton(p, 'Guardar').isDisabled(), 'un rango a medias no deja guardar y lo dice');
+      await escribe(p, 'HASTA', '500'); ok(await hayTexto(p, /el rango, desde y hasta/) && await boton(p, 'Guardar').isDisabled(), 'al revés, tampoco');
       await escribe(p, 'HASTA', '1200'); await guarda(p); ok(col(h, `svc_attrs->>'rng'`) === '[90000, 120000]', 'completo, se guarda');
       await abre(p, H, `of:${h}`); ok(await (await campo(p, 'SUELE SALIR DESDE')).inputValue() === '900' && await (await campo(p, 'HASTA')).inputValue() === '1200', 'y se lee al recargar');
       }
