@@ -70,10 +70,10 @@ export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, 
 }
 /* 8e · La app se abrió otra vez con una entrega en curso: el teléfono vuelve a compartir con un token nuevo, si la ruta sigue abierta para ti. */
 /* `pide`: la persona tocó «Compartir». `previo`: la huella del token que tenía ESTA página. Quién puede tomarlo lo decide el servidor (lib/ruta.ts reanudar). */
-export async function repRutaReanudar(numero: string, pide?: boolean, previo?: string | null): Promise<RutaToken | RutaEnOtra | null> {
+export async function repRutaReanudar(numero: string, pide?: boolean, previo?: string | null, puede?: boolean): Promise<RutaToken | RutaEnOtra | null> {
   const u = await quien();
   if (!u) return null;
-  return reanudar(u.id, String(numero ?? ""), { pide: pide === true, previo: typeof previo === "string" && /^[a-f0-9]{64}$/.test(previo) ? previo : null });
+  return reanudar(u.id, String(numero ?? ""), { pide: pide === true, previo: typeof previo === "string" && /^[a-f0-9]{64}$/.test(previo) ? previo : null, puede: puede !== false });
 }
 export async function repProblema(numero: string, motivo: string, nota: string): Promise<R> {
   const u = await quien();

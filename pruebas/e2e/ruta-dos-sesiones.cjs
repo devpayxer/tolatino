@@ -111,14 +111,24 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
   console.log('3 · La persona toca «Compartir» en la otra');
   await banda(w, OTRO).waitFor({ timeout: 25000 }); await clic(w.locator('[data-banda="ubicacion"]').getByText('Compartir', { exact: true }));
   ok(await espera(() => hash() !== h2), 'tocarlo sí la toma'); const h3 = hash(); await banda(w, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 });
+  await w.reload(); ok(await espera(() => hash() !== h3, 10000), 'y al recargar esa pestaña vuelve sola, al momento'); const h3b = hash(); await banda(w, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 });
   ok((await manda(t2, 4)).st === 410, 'el del teléfono deja de servir'); await a.evaluate(() => { window.__ruta = { activo: false }; }); // lo que hace el nativo con un 410
-  await banda(a, OTRO).waitFor({ timeout: 30000 }); ok(hash() === h3 && deA.filter((x) => x.sola).slice(-1)[0]?.dio === false, 'el teléfono lo dice y no se la quita de vuelta solo');
+  await banda(a, OTRO).waitFor({ timeout: 30000 }); ok(hash() === h3b && deA.filter((x) => x.sola).slice(-1)[0]?.dio === false, 'el teléfono lo dice y no se la quita de vuelta solo');
 
   console.log('4 · La otra se calla: no se queda sin nadie');
   await w.context().close(); await dormir(1500); const antes = (await tokens()).length;
-  sql(`set session_replication_role = replica; update delivery_positions set received_at = now() - interval '5 minutes' where operation_id = (select id from operations where number = '${num}'); update delivery_tracks set token_at = now() - interval '5 minutes' where token_hash = '${h3}'`);
-  ok(await espera(async () => (await tokens()).length > antes && hash() !== h3, 30000), 'tras un rato sin posiciones, el teléfono la toma solo, sin recargar ni tocar nada');
+  sql(`set session_replication_role = replica; update delivery_positions set received_at = now() - interval '5 minutes' where operation_id = (select id from operations where number = '${num}'); update delivery_tracks set token_at = now() - interval '5 minutes' where token_hash = '${h3b}'`);
+  ok(await espera(async () => (await tokens()).length > antes && hash() !== h3b, 30000), 'tras un rato sin posiciones, el teléfono la toma solo, sin recargar ni tocar nada');
   await banda(a, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 }); ok((await manda((await tokens()).slice(-1)[0], 5)).aceptadas === 1, 'y el cliente vuelve a tener su posición');
+
+  console.log('5 · Una página que no puede compartir no se lleva la entrega');
+  const s = await pagina('sin permiso', 390); await entrar(s, JUAN); const deS = pedidas(s), h5 = hash();
+  await s.goto(B + '/repartidor?p=' + num); await banda(s, OTRO).waitFor({ timeout: 20000 }); ok(hash() === h5, 'sin permiso de ubicación, dice que se comparte desde el teléfono');
+  await clic(s.locator('[data-banda="ubicacion"]').getByText('Compartir', { exact: true })); await dormir(2500); ok(hash() === h5 && (await manda((await tokens()).slice(-1)[0], 6)).st === 200, 'ni tocando «Compartir» se la quita al que sí puede');
+  await a.context().close(); await dormir(1000);
+  sql(`set session_replication_role = replica; update delivery_positions set received_at = now() - interval '5 minutes' where operation_id = (select id from operations where number = '${num}'); update delivery_tracks set token_at = now() - interval '5 minutes' where token_hash = '${h5}'`);
+  const n5 = deS.length; ok(await espera(() => deS.length > n5, 40000), 'con el teléfono callado vuelve a preguntar');
+  await banda(s, /no estás compartiendo tu ubicación/).waitFor({ timeout: 20000 }); ok(hash() === h5 && deS.every((x) => !x.dio), 'sigue sin llevársela y no dice que comparte');
 
   // ── Restaurar ──
   sql(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now() where number = '${num}' and status = 'confirmed'`);

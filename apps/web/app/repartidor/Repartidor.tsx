@@ -34,7 +34,7 @@ import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarParado, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
-import { compartirRuta, dejarDeCompartir, estadoRuta, rutaPrevia, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
+import { compartirRuta, dejarDeCompartir, estadoRuta, guardarPrevia, puedeCompartir, rutaPrevia, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
@@ -151,11 +151,12 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   const { hoja: hojaPermiso, conPermiso } = usePermiso(es), [ruta, setRuta] = useState<EstadoRuta | null>(null), [sinUbic, setSinUbic] = useState<"negado" | "sin_gps" | "no" | null>(null);
   // 26 dic · `enOtra`: otra sesión suya comparte esta entrega; se dice en la banda, con «Compartir» para traerla aquí.
   const [enOtra, setEnOtra] = useState(false), sinUbicR = useRef(sinUbic); useEffect(() => { sinUbicR.current = sinUbic; }, [sinUbic]);
+  const empezando = useRef(false); // con la hoja del permiso abierta no se pide otro token
   const iniciar = useCallback((tk: TokenRuta) => {
-    setEnOtra(false);
-    void conPermiso("ubicacion",
-      () => { void compartirRuta(tk, es).then((r) => { setSinUbic(r === "ok" ? null : r); void estadoRuta().then(setRuta); }); },
-      () => setSinUbic("no"));
+    setEnOtra(false); empezando.current = true;
+    void guardarPrevia(tk).then(() => conPermiso("ubicacion",
+      () => { void compartirRuta(tk, es).then((r) => { setSinUbic(r === "ok" ? null : r); void estadoRuta().then(setRuta); }).finally(() => { empezando.current = false; }); },
+      () => { empezando.current = false; setSinUbic("no"); }));
   }, [conPermiso, es]);
   const abierta = rutas[0]?.numero ?? null;
   useEffect(() => {
@@ -163,13 +164,16 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
     void mantenerEncendida(true);
     let vivo = true, pidiendo = false, vuelta = 0;
     // Sola: el servidor no se la quita a otra sesión que esté compartiendo (dice `enOtra`); cuando esa lleve un rato callada, sí la da.
+    // Quien no puede compartir (sin permiso, sin GPS, o dijo «Ahora no») pregunta para decir la verdad en la banda, sin llevarse el token.
     const pedir = async () => {
-      if (pidiendo) return;
+      if (pidiendo || empezando.current) return;
       pidiendo = true;
-      const tk = await repRutaReanudar(abierta, false, rutaPrevia()).catch(() => null);
+      const puede = sinUbicR.current === "no" ? "no" : await puedeCompartir().catch(() => "sin_gps" as const);
+      const tk = vivo && !empezando.current ? await repRutaReanudar(abierta, false, rutaPrevia(abierta), puede === true).catch(() => undefined) : undefined;
       pidiendo = false;
-      if (!vivo || !tk) return;
-      if ("enOtra" in tk) setEnOtra(true); else iniciar(tk);
+      if (tk && "token" in tk) { if (vivo) iniciar(tk); else await guardarPrevia(tk); return; }
+      if (!vivo || tk === undefined) return;
+      setEnOtra(!!tk); if (!tk && puede !== true) setSinUbic(puede);
     };
     void estadoRuta().then(async (e) => {
       if (!vivo) return;
@@ -177,9 +181,9 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       // La app se volvió a abrir con la entrega en curso y el teléfono no comparte: token nuevo (solo si la ruta sigue abierta para ti).
       if (!e.activo || e.entrega !== abierta) await pedir();
     });
-    // Si este teléfono deja de compartir (otra sesión la tomó) o espera a que la otra calle, lo vuelve a preguntar cada 15 s: nunca se queda la entrega sin nadie. Sin permiso o sin GPS, no insiste.
+    // Si este teléfono deja de compartir (otra sesión la tomó) o espera a que la otra calle, lo vuelve a preguntar cada 15 s: nunca se queda la entrega sin nadie.
     const i = setInterval(() => { void estadoRuta().then((e) => { if (!vivo) return; setRuta(e); if (e.activo) { setEnOtra(false); return; }
-      if (++vuelta % 3 === 0 && !sinUbicR.current && !sinRed()) void pedir(); }); }, 5000);
+      if (++vuelta % 3 === 0 && !sinRed()) void pedir(); }); }, 5000);
     return () => { vivo = false; clearInterval(i); };
   }, [abierta]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { void mantenerEncendida(false); }, []);
@@ -836,17 +840,21 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, avisoPanel(err)); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la
   // ruta abierta. Verde con la hora de la última posición que llegó al servidor; sin señal, cuántas esperan; si el teléfono no comparte, por qué.
-  const compartirAqui = () => { if (abierta) void repRutaReanudar(abierta, true).then((tk) => { if (tk && !("enOtra" in tk)) iniciar(tk); }).catch(() => undefined); }; // lo toca la persona: sí la toma
+  // Lo toca la persona: sí la toma, si esta página puede compartir (primero el permiso, después el token).
+  const compartirAqui = () => { if (abierta) void conPermiso("ubicacion", () => { void puedeCompartir().then(async (puede) => {
+    if (puede !== true) { setSinUbic(puede); return; }
+    const tk = await repRutaReanudar(abierta, true); if (tk && "token" in tk) iniciar(tk); }).catch(() => undefined); }, () => setSinUbic("no")); };
   const band: Bloque | null = !abierta ? null
+    : enOtra && !ruta?.activo ? { type: "note", tone: "warn", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación se comparte desde otro teléfono o pestaña. Toca «Compartir» para hacerlo desde aquí.`, `Delivery #${abierta}: your location is being shared from another phone or tab. Tap “Share” to do it from here.`),
+        cta: E2("Compartir", "Share"), onCta: compartirAqui }
     : sinUbic ? { type: "note", tone: "danger", icon: "pin", t: sinUbic === "sin_gps" ? E2(`Entrega #${abierta}: este navegador no da tu ubicación. Usa la app To’Latino Repartidor para que el negocio y el cliente vean por dónde vas.`, `Delivery #${abierta}: this browser can’t give your location. Use the To’Latino Repartidor app so the business and the customer can see where you are.`)
         : E2(`Entrega #${abierta}: no estás compartiendo tu ubicación. El negocio y el cliente no ven por dónde vas.`, `Delivery #${abierta}: you are not sharing your location. The business and the customer can’t see where you are.`),
         cta: E2("Compartir", "Share"), onCta: compartirAqui }
-    : enOtra && !ruta?.activo ? { type: "note", tone: "warn", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación se comparte desde otro teléfono o pestaña. Toca «Compartir» para hacerlo desde aquí.`, `Delivery #${abierta}: your location is being shared from another phone or tab. Tap “Share” to do it from here.`),
-        cta: E2("Compartir", "Share"), onCta: compartirAqui }
-    : ruta?.activo && ruta.sinSenal ? { type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal · se envía al volver${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "posición espera" : "posiciones esperan"}` : ""}`, `No signal · it sends when it’s back${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "position waiting" : "positions waiting"}` : ""}`) }
-    : { type: "note", tone: "ok", icon: "pin", t: (() => { const u = ruta?.ultima ? new Date(ruta.ultima).toISOString() : rutas[0]?.ultima ?? null;
-        return E2(`Compartiendo tu ubicación · Entrega #${abierta}${u ? ` · última ${horaCorta(u, true)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
-          `Sharing your location · Delivery #${abierta}${u ? ` · last sent ${horaCorta(u, false)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
+    : !ruta?.activo ? { type: "note", tone: "ink", icon: "pin", t: E2(`Entrega #${abierta}: tu ubicación todavía no se comparte.`, `Delivery #${abierta}: your location isn’t being shared yet.`) }
+    : ruta.sinSenal ? { type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal · se envía al volver${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "posición espera" : "posiciones esperan"}` : ""}`, `No signal · it sends when it’s back${ruta.pendientes ? ` · ${ruta.pendientes} ${ruta.pendientes === 1 ? "position waiting" : "positions waiting"}` : ""}`) }
+    : { type: "note", tone: "ok", icon: "pin", t: (() => { const n = ruta.entrega ?? abierta, u = ruta.ultima ? new Date(ruta.ultima).toISOString() : rutas.find((x) => x.numero === n)?.ultima ?? null;
+        return E2(`Compartiendo tu ubicación · Entrega #${n}${u ? ` · última ${horaCorta(u, true)}` : " · esperando la primera posición"}. Al marcar «Entregado» deja de compartirse.`,
+          `Sharing your location · Delivery #${n}${u ? ` · last sent ${horaCorta(u, false)}` : " · waiting for the first position"}. It stops when you mark “Delivered”.`); })() };
   return (
     <div className="min-h-dvh bg-paper pb-[110px]">
       {band ? <div data-banda="ubicacion" className="sticky top-0 z-30 bg-paper/95 px-4 pb-2 pt-[calc(8px+env(safe-area-inset-top))] backdrop-blur-[14px]"><div className="mx-auto max-w-[560px]"><PanelBloques bloques={[band]} /></div></div> : null}
