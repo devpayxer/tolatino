@@ -33,9 +33,10 @@ export function equipoNoVeTurno({ readFileSync, existsSync, falla }) {
   const X = "apps/web/lib/datos/exportar.ts", x = lee(X), a = x.indexOf("const OCULTO_AL_EQUIPO"), fin = ".map(sinAvisosDeTurno);", z = x.indexOf(fin, a);
   if (a < 0 || z < 0) falla(G, X, 0, "paraElEquipo ya no quita los turnos ni sus avisos");
   else {
-    const f = correr(`type Consulta = any;\n${x.slice(a, z + fin.length)}`, "paraElEquipo", { OPERACION_DELICADA: (t) => `delicada(${t})`, CASO_DELICADO: (o, b) => `caso_delicado(${o}, ${b})`, NEGOCIO_DELICADO: (b) => `negocio_delicado(${b})`, SOPORTE_DELICADO: (k) => `soporte_delicado(${k})`, SIN_DE_QUE: (k) => `sin_de_que(${k})`, DESTINO: (t, c) => `destino_delicado(${t}.${c})` });
+    const f = correr(`type Consulta = any;\n${x.slice(a, z + fin.length)}`, "paraElEquipo", { TABLA_FILA: "health_queue", TABLA_ESPERA: "health_waits", OPERACION_DELICADA: (t) => `delicada(${t})`, CASO_DELICADO: (o, b) => `caso_delicado(${o}, ${b})`, NEGOCIO_DELICADO: (b) => `negocio_delicado(${b})`, SOPORTE_DELICADO: (k) => `soporte_delicado(${k})`, SIN_DE_QUE: (k) => `sin_de_que(${k})`, DESTINO: (t, c) => `destino_delicado(${t}.${c})` });
     const q = (tabla) => ({ nombre: tabla, tabla, args: [1], fuera: new Set(), sql: `select * from "${tabla}" where "user_id" = $1::uuid order by "${tabla}"."id"` });
-    const r = f([q("aid_turns"), { ...q("aid_turn_again"), siHay: true, nombre: "cuenta-fusionada-1/ayuda" }, q("notifications"), q("user_addresses")]);
+    const r = f([q("aid_turns"), { ...q("aid_turn_again"), siHay: true, nombre: "cuenta-fusionada-1/ayuda" }, q("notifications"), q("user_addresses"), q("health_queue"), q("health_waits")]);
+    if (r.some((y) => /health_(queue|waits)/.test(y.sql))) falla(G, X, 0, "el archivo del equipo trae la fila o la lista de espera de un consultorio");
     if (r.some((y) => /aid_turn/.test(y.sql + y.nombre) || y.nombre.includes("ayuda"))) falla(G, X, 0, "el archivo del equipo trae los turnos (ni la parte vacía: ya diría que la persona pidió ayuda)");
     if (!r.find((y) => y.tabla === "notifications")?.sql.includes(`where tpl not in ('turno_hora', 'turno_cambio') and "user_id"`)) falla(G, X, 0, "el archivo del equipo trae los avisos de turno");
     if (r.length !== 2 || r.find((y) => y.tabla === "user_addresses")?.sql !== q("user_addresses").sql) falla(G, X, 0, "paraElEquipo cambió lo que no es de turnos");

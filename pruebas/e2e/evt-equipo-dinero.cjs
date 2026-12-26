@@ -491,6 +491,7 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
       const r = await sube(s, [x(2, t - 5 * MIN), x(2, t - 4 * MIN), x(1, t - 3 * MIN), { ...cont(t - 2 * MIN) }]), n = (await q1(`select arrived_n as n from rsvps where id = $1::bigint`, [rv])).n;
       ok(por(r) === 'ok:valid:accepted ok:valid:accepted ok:already_used:rejected cerrada::' && n === 3, `los RSVP, igual: nunca más de los que son, y lo que no cuenta lo dice (${por(r)}; llegaron ${n})`); }
     { const e = await libre(), s = await abrir(e); await q(`update door_sessions set ended_at = now(), ended_by = 'revoked' where id = $1::bigint`, [s]); const r = await sube(s, [cont(Date.now() - 5 * MIN)]); ok(!r.ok && r.revocada && (await dentro(e.f)).n === 0, 'un teléfono revocado sigue sin subir nada');
+      await sinReglas(`update door_revoked_devices set lifted_at = now(), lifted_kind = 'business' where business_id = $1 and lifted_at is null`, [NEG]); // S-67 · revocado, no abre otra hasta que se le permita
       const otro = await persona('Ajeno'), e2 = await libre(), s2 = await abrir(e2), r2 = await SY.aplicarCola(otro, s2, null, Date.now(), [cont(Date.now())]); ok(!r2.ok && r2.ajena, 'ni otra persona, la puerta que no es suya'); }
   });
   await seccion('13', async () => {

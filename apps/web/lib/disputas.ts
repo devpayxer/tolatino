@@ -261,6 +261,8 @@ async function avisarCorreccion(d: { id: string; biz: string | null; op: string 
   const resultado = { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" };
   if ((await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-consulta-${d.id}`).catch(() => false)) !== null) return;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(d.op); // S-72 · la que vendió un dueño anterior, a esa persona
+  if (antes) { if (antes.uid) await (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-consulta-${d.id}` }).catch(() => false); return; }
   await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
 }
 

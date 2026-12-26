@@ -14,7 +14,7 @@ type Bi = { es: string; en: string };
 export type Atascado = { num: string; k: string; bname: string; detalle: Bi; monto: number; at: string; salio: boolean };
 export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
   return (await db().query<Atascado>(
-    `select o.number as num, o.kind as k, case when ${OPERACION_DELICADA("o")} then $2 else b.name end as bname, a.detail as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, (a.kind = 'entrega_stuck' and a.subject_id not like 'abierto:%') as salio
+    `select o.number as num, o.kind as k, case when ${OPERACION_DELICADA("o")} then $2 else b.name end as bname, case when ${OPERACION_DELICADA("o")} then '{"es":"Sigue abierto y ya pasó su hora","en":"Still open and past its time"}'::jsonb else a.detail end as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, (a.kind = 'entrega_stuck' and a.subject_id not like 'abierto:%') as salio
        from money_alerts a join operations o on o.id = entero_o_nulo(split_part(a.subject_id, ':', 2)) join businesses b on b.id = o.business_id
       where (a.kind = 'entrega_stuck' and (o.stage = 'on_the_way' or a.subject_id like 'abierto:%') or a.kind = 'listo_stuck' and coalesce(o.stage, '') <> 'on_the_way') and o.status = 'confirmed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')

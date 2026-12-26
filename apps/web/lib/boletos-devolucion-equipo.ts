@@ -10,7 +10,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { esSuPersona } from "./su-persona";
+import { esSuPersona, vendioEsosBoletos } from "./su-persona";
 import { usd } from "./dinero-comun";
 import { decirEquipo, DEL_BANCO, EN_CAMINO, EN_EL_BANCO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, RESTO_COBRO, type NotaEquipo } from "./boletos-ventana";
 import { avisoDeDeuda, vuelveSolo } from "./boletos-deuda";
@@ -180,6 +180,8 @@ async function anotarDentro(c: PoolClient, x: { opId: string; eleccion: Eleccion
   const v = await planEquipo(c, x.opId, x.eleccion, x.centavos);
   if (!v.ok) return v;
   const { plan, monto } = v;
+  // S-72 · La compra repetida puede ser otra orden: tampoco la que vendió quien decide.
+  if (plan.opId !== x.opId && await vendioEsosBoletos(c, x.actor, plan.opId)) return { ok: false, msg: { es: "Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", en: "You sold these tickets while the business was yours: another team member decides it." } };
   let rf: string, holders: string[] = [];
   if (plan.anula > 0) {
     const t = await (await import("./boletos-despues")).anotarDevolucionTotal(c, { op: plan.opId, por: "admin", actor: x.actor, byKind: "staff", idem: x.idem, motivo: x.motivo, usados: false });

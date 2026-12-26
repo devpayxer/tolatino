@@ -608,7 +608,7 @@ export async function cambiosPanel(negocio: string, eventoId: string, cobra: boo
               (select count(distinct t.holder_user_id)::int from tickets t where t.event_date_id = d.id and t.status in ('valid', 'used')) + (select count(*)::int from rsvps r where r.event_date_id = d.id and r.status = 'going') as personas,
               (select count(*)::int from operations o where o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' and (o.details->>'event_date_id')::bigint = d.id and not evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at))
                   and exists (select 1 from tickets t where t.operation_id = o.id and t.status in ('valid', 'used'))) as antes
-         from event_dates d join cities ci on ci.id = d.city_id where d.event_id = $1::bigint and d.status <> 'skipped' order by d.starts_at limit 120`, [eventoId, todas]),
+         from event_dates d join cities ci on ci.id = d.city_id where d.event_id = $1::bigint and d.status <> 'skipped' order by d.starts_at limit 120`, [eventoId]),
     qAcceso<{ st: string; ordenes: number; devuelto: number; reason: MotivoCx | "admin"; at: string; pendientes: number }>({ negocio }, 
       `select x.status as st, x.orders_n as ordenes,
               -- S-72 · Lo devuelto de boletos de un dueño anterior no es del de hoy: solo lo ve el equipo.

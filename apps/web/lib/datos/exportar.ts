@@ -18,6 +18,8 @@ import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident,
 import type { PruebaLlave } from "../llaves/llaves";
 import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 import { cargosQuitadosSql } from "../reparto-comun";
+import { TABLA_ESPERA } from "../salud-espera";
+import { TABLA_FILA } from "../salud-fila";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -84,7 +86,8 @@ const QUEDA = /^(id|user_id|number|kind|status|city_id|lang|sender|channel|stars
 export const vaciaAlEquipo = (tabla: string | undefined, col: string): boolean => !!tabla && Object.hasOwn(OCULTO_AL_EQUIPO, tabla) && !QUEDA.test(col);
 /* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
    avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
-const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
+/* S-99 · Tampoco su lugar en la fila o en la lista de espera de un consultorio: el equipo solo sabe cuántos hay (rls.json). */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again", TABLA_FILA, TABLA_ESPERA]);
 const sinAvisosDeTurno = (q: Consulta): Consulta => {
   if (q.tabla !== "notifications") return q;
   const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);

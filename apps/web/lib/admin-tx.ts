@@ -279,7 +279,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
   const rot = await rotuloReservado(), abre = puedeAbrirCaso(s, "operation");
   return { filas: L.rows.map((x): FilaPintada & Vista => {
     const { opId, tapada, bruto, aprobado, quitados, ...y } = x, fila: FilaPintada = { ...y, total: (aprobado ?? x.total) - (quitados ?? 0), cierre: cierreCita(x), recibo: recibos.get(x.num) ?? null, dev: devs.get(x.num) ?? null, cant: x.cant ? cantidadMedidaDe(x.cant) : null, suya: mias.has(x.uid), suyoNeg: negSuyos.has(x.biz) };
-    return tapada ? filaReservada(fila, porNegocioTx(f, x), rot, abre ? opId : null, aprobado ?? bruto) : fila;
+    return tapada ? filaReservada(fila, porNegocioTx(f, x), rot, abre ? opId : null, (aprobado ?? bruto) - (quitados ?? 0)) : fila;
   }), total: n.rows[0]!.n, kpi: k.rows[0]! };
 }
 export type ListaTx = Awaited<ReturnType<typeof listaTx>>;
