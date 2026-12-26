@@ -28,6 +28,7 @@ const casos = [
   ['nadaSeCobraSinBoleto', BO, "      await gd.fallo();\n", "      await c.query(\"rollback\");\n"],
   ['nadaSeCobraSinBoleto', CO, "o.kind not in ('market_order', 'hold', 'tickets')\n      order by p.held_at nulls first, p.id limit 20", "o.kind not in ('market_order', 'hold')\n      order by p.held_at nulls first, p.id limit 20"],
   ['nadaSeCobraSinBoleto', BAD, "export async function kpiBoletosAdmin(s: Staff) {", "export async function cobrarYa(pi: string) { await (await import(\"./pagos/pasarela\")).pasarela.capturarPlataforma(pi, 100); }\nexport async function kpiBoletosAdmin(s: Staff) {"],
+  ['nadaSeCobraSinBoleto', CO, "export async function cobrarOperacion(", "export async function cobrarSuelto(pi: string, n: number) { return pasarela.capturarPlataforma(pi, n); }\nexport async function cobrarOperacion("],
   // precioConCargos
   ['precioConCargos', BO, "const sub = lineas.reduce((s, l) => s + l.unit * l.q, 0), total = sub - desc;", "const sub = lineas.reduce((s, l) => s + l.unit * l.q, 0), total = sub - desc + 100 * nTk;"],
   ['precioConCargos', BO, "retenerPlataforma({ centavos: h.total,", "retenerPlataforma({ centavos: h.total + 0,"],

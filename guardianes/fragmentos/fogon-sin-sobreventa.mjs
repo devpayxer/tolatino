@@ -3,6 +3,7 @@
 //   - El pedido nace de lo que apartó, en una transacción, con el cobro en la plataforma y su 5 %. El banco se pregunta fuera de la transacción y con llave propia.
 //   - Recoger pide el código. Lo que vuelve se ofrece primero a quien espera. El enlace a mano se guarda como huella y lo toma una cuenta.
 //   - Al negocio se le paga desde el día siguiente de entregar, un pedido una vez, con la misma llave mientras la pasarela la recuerda y preguntando después.
+//   - El dinero se mueve en un solo sitio de cada archivo: una autorización y ninguna captura en fogon.ts, una transferencia y una reversa en fogon-liquidacion.ts, una devolución al cancelar en fogon-panel.ts.
 // Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesFogonSinSobreventa.cjs.
 const G = "fogonSinSobreventa";
 export const NOMBRE = G;
@@ -32,6 +33,16 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   if (/pasarela\./.test(t.slice(t.indexOf("async function guardar()"), t.indexOf("await gd.guardar()")))) falla(G, F, 0, "se le pregunta al banco con la transacción abierta");
   const p = sinComent(P);
   orden(P, p, ["export async function cancelarVenta", "set estado = 'cancelada'", "await cancelarPedidos(B, id)"], "cancelar no marca la venta antes de devolver");
+  // Cuántas veces y dónde: otra llamada (o el método pasado con otro nombre) es dinero que se mueve sin su llave, su registro o su permiso. Los tipos y los import no cuentan.
+  const veces = (f, metodo, n, dentro, m) => {
+    const x = sinComent(f).replace(/typeof [\w.]+/g, "").replace(/^import .*$/gm, ""), re = new RegExp(`\\b${metodo}\\b`, "g"), i = dentro ? x.indexOf(`async function ${dentro}(`) : 0, cuerpo = i < 0 ? "" : dentro ? x.slice(i, x.indexOf("\n}", i)) : x;
+    if ((x.match(re) ?? []).length !== n || (cuerpo.match(re) ?? []).length !== n) falla(G, f, 0, m);
+  };
+  veces(F, "retenerPlataforma", 1, "pagarFogon", "fogon.ts autoriza un cobro fuera de pagar el carrito");
+  veces(F, "capturarPlataforma", 0, null, "fogon.ts captura por su cuenta: solo captura cobros.ts › cobrarOperacion, con el pedido guardado");
+  veces(Q, "transferir", 1, "pagarLiquidacion", "hay otra transferencia al negocio, fuera de pagarLiquidacion (sin su llave ni su registro)");
+  veces(Q, "revertirTransferencia", 1, "revertir", "hay otra reversa, fuera de revertir (sin su llave ni su registro)");
+  veces(P, "cancelarAceptadoNegocio", 1, "cancelarPedidos", "el panel devuelve pedidos fuera de cancelar la venta");
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));
