@@ -44,6 +44,8 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   const escribe = async (b, tel, texto, o) => { const id = await entra(b, tel, texto, o), r = await K.procesar(id); return { id, r, out: salio(id) }; };
   const F = JSON.parse(dueno(`select body from notif_templates where key = 'canal_aviso_fijo'`)), DOS = `${F.es} ${F.en}`;
 
+  // El tope de números por minuto es de toda la plataforma: si otra prueba (avi9l) acaba de llenarlo, se espera a que pase su minuto.
+  for (let i = 0; i < 70 && Number(dueno(`select count(distinct from_hash) from compa_inbound where received_at > now() - interval '1 minute'`)) > 20; i++) await new Promise((r) => setTimeout(r, 1000));
   console.log('1 · El primer escrito a cada negocio');
   let x;
   for (const [b, q] of [[med, 'consultorio'], [abo, 'abogado'], [imp, 'impuestos']]) for (const canal of ['sms', 'whatsapp']) {

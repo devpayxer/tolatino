@@ -21,7 +21,7 @@ const casos = [
   [W + 'app/panel/Especialidad.tsx', 'if (sale && !o.vale)', 'if (false)', 'sin decirlo antes'],
   [M, "cfg_int('especialidad_plazo_dias')", '30', 'no sale de Configuración'],
   [M, 'else coalesce(now() >= especialidad_vence(i.falta_especialidad_at), false) end', 'else false end', 'ya no vence'],
-  [M, 'and especialidad_a_tiempo(p_item);', 'and true;', 'la oferta de un servicio sale'],
+  ['packages/db/migrations/1388_novedad_con_todas_sus_reglas.sql', '     and especialidad_a_tiempo(p_item)\n', '', 'la oferta de un servicio sale'], // la 1388 la vuelve a escribir entera
   [M, ' and not especialidad_por_escoger(old.business_id, old.template_id, old.subcategory_id, new.subcategory_id, old.created_at)', ' and false', 'cambia de especialidad aunque'],
   [VP, '=>\n  `(not ${i}.falta_especialidad or especialidad_a_tiempo(${i}.id)) and (((', '=>\n  `(((', 'no pregunta por la especialidad pendiente'],
   [AS, 'if (visible && (await faltaEscoger(c, a.negocio.id, itemId))) return', 'if (false) return', 'no dice que falta su especialidad'],
