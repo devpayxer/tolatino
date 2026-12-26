@@ -85,7 +85,7 @@ export function avisosPorSuPuerta({ existsSync, codigo, falla, sinComent, ultima
   if (!eb.includes("not a.sin_hora and coalesce(a.hora, a.at) > coalesce(s.hora, s.at)")) falla(G, MB, 0, "sms_en_baja: vale la hora del mensaje; con empate o sin hora, gana STOP");
   // 25 dic · El barrido guarda el día entero de cada tope diario (S-78) y de los avisos de derechos de autor: la 0826 y la 1229 se pisaban (1368).
   const tp = una(ultimaFn("topes_purgar")), dia25 = /when scope in \(([^)]*)\) then interval '25 hours'/.exec(tp)?.[1] ?? "";
-  for (const k of ["errores_descartados", "baja_tel", "baja_mandao", "codigo_baja", "codigo_baja_total", "dmca_ip_dia", "dmca_dia"]) if (!dia25.includes(`'${k}'`)) falla(G, "packages/db/migrations/1368_topes_purgar_una_sola.sql", 0, `topes_purgar borra antes de un día la cuenta diaria ${k}`);
+  for (const k of ["errores_descartados", "baja_tel", "baja_mandao", "codigo_baja", "codigo_baja_total", "dmca_ip_dia", "dmca_dia"]) if (!dia25.includes(`'${k}'`)) falla(G, "packages/db/migrations/1368_una_sola_version.sql", 0, `topes_purgar borra antes de un día la cuenta diaria ${k}`);
   // Mandao: se dice antes de pagar y se vuelve a mirar al pagar.
   const mc = lee(`${L}mandao-cliente.ts`), pm = mc.slice(mc.indexOf("export async function pedirMandao("), mc.indexOf("async function conLinks("));
   if (!mc.includes("return { ok: true, cot: { ...c.cot, sinSms: s.aviso } };")) falla(G, `${L}mandao-cliente.ts`, 0, "la cotización dice si a la otra persona no le llegan los mensajes");

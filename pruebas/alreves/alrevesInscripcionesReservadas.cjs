@@ -32,7 +32,7 @@ const casos = [
   [X, 'compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",', '', 'el equipo lee el resumen de El Compa'],
   [L + 'compa/admin-compa.ts', 'case when not compa_conversacion_reservada_equipo(conversation_id) then text end as t', 'text as t', 'la ficha de El Compa enseña el texto'],
   [L + 'compa/admin-compa.ts', 'q: reservada ? null : x.q, ', '', 'lo que no supo enseña la pregunta'],
-  [L + 'admin-negocio-oper.ts', 'case when ${OPERACION_DELICADA("o")} then null else', 'case when false then null else', 'Negocio 360 dice el monto'],
+  [L + 'admin-negocio-oper.ts', 'case when ${OPERACION_DELICADA("o")} then null when o.details', 'case when false then null when o.details', 'Negocio 360 dice el monto'],
   [A, "case when not ${OPERACION_DELICADA(\"o\")} then o.details->'group'->>'es' end", "o.details->'group'->>'es'", 'Transacciones dice el grupo'],
   [X, 'case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end', 'case when ${VE_LA_NOTA("o")} then o.customer_note end', 'el archivo del negocio con la nota'],
   [X, '"promised_reply", "reply", "chips"', '"promised_reply"', 'el equipo lee la respuesta de una ayuda y los botones de El Compa'],
