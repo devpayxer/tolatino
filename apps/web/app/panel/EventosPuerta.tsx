@@ -11,7 +11,7 @@ import { useEffect, useRef } from "react";
 import { bi, diaCorto, hora } from "@/lib/evt-comun";
 import type { EvtPanel } from "@/lib/evt";
 import type { PorteroPanel, ReglasCambio } from "@/lib/puerta-equipo";
-import { APARATO, lineaUltimo, MOTIVOS_MANUAL, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta } from "@/lib/puerta-comun";
+import { APARATO, lineaUltimo, MOTIVOS_MANUAL, puertaClave, puertaNombre, QUE_HACER, RESULTADO, textoIncidencia, type FilaPuerta } from "@/lib/puerta-comun";
 import { accionCierre, accionHistorial, cabeceraPuerta, cierreBloques, entregasBloques, historialBloques, mesasBloques, pestanaDe, reglasAforoFilas, vivoAlerta, vivoCifras, vivoGraficos, vivoIncidencias, vivoMesas } from "./PuertaPestanas";
 import { puertaBuscar } from "../(puerta)/puerta/acciones";
 import { Escanear, mandar } from "../(puerta)/puerta/Escanear";
@@ -44,19 +44,24 @@ export function porterosSinPro(c: Ctx, L: PorteroPanel[]): Bloque[] {
     acts: [{ l: E2("Quitar", "Remove"), v: "secondary", icon: "trash", onClick: () => c.setUi({ pQuitar: { id: p.id, m: "" } }) }] })) }, ...quitarForm(c)];
 }
 
+/* S-147 · A quién pedirle acceso, sin nombres: al aparato que está fuera no se le dice quién es quién. */
+export const pideAcceso = (c: Ctx, equipo = false): string => equipo ? c.E2("Pide permiso: lo da el dueño o quien lleve Eventos en el equipo.", "Ask for permission: the owner, or whoever runs Events on the team, gives it.") : c.E2("Pídele acceso al dueño o a quien lleve Eventos en el equipo: lo dan desde un aparato que sí abra la puerta. ¿Eres el dueño? Entra desde otro aparato en el que ya entrabas.", "Ask the owner, or whoever runs Events on the team, for access: they give it from a device that can open the door. Are you the owner? Sign in from another device you already used.");
+/* S-147 · Quien lo aprueba sabe que esa persona tiene otro aparato de baja, y cuál. */
+const conOtro = (E2: Ctx["E2"], es: boolean, otro: string | null): string | null => (otro ? E2(`tiene otro aparato dado de baja: ${bi(APARATO[otro] ?? APARATO.otro!, es)}`, `has another device removed: ${bi(APARATO[otro] ?? APARATO.otro!, es)}`) : null);
 /* S-67 · TELÉFONOS DE LA PUERTA: los que esperan permiso y los revocados. Sale arriba en Eventos y en «Porteros y reglas»; con o sin Pro, porque es un permiso, no una función del plan. */
 export function telefonosBloques(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.evt?.telefonos ?? [], ap = (k: string) => bi(APARATO[k] ?? APARATO.otro!, es);
   const out: Bloque[] = [], fuera = c.evt?.puertaFuera ?? null;
   if (fuera) out.push({ type: "note", tone: "danger", icon: "lock", t: `${bi(fuera, es)} ${E2("Desde aquí tampoco se ve la puerta ni quién va, ni se invita a nadie.", "From here you cannot see the door or who is going, or invite anyone.")}`, cta: E2("Ver qué puedo hacer", "See my options"), onCta: () => c.nav("/puerta") });
+  if (fuera) out.push({ type: "note", tone: "info", icon: "users", t: pideAcceso(c) });
   if (!L.length) return out;
   const espera = L.filter((x) => x.que === "espera");
   if (espera.length) out.push({ type: "note", tone: "warn", icon: "phone", t: E2("Antes de permitir un teléfono, llama a esa persona o míralo tú: quien tenga el teléfono perdido también puede pedirlo.", "Before you allow a phone, call that person or see it yourself: whoever has the lost phone can also ask.") });
   out.push({ type: "rows", k: E2("TELÉFONOS DE LA PUERTA", "DOOR PHONES"), items: L.map((x): Fila => ({ key: `${x.que}${x.id}`, icon: "phone", t: `${x.nombre}${x.dueno ? E2(" · dueño", " · owner") : x.miembro ? E2(" · equipo", " · team") : ""}`, compact: true, chev: false,
-    s: [ap(x.aparato), x.que === "espera" ? E2("pide abrir la puerta", "asks to open the door") : E2("no abre la puerta ni ve la lista", "cannot open the door or see the list"), diaCorto(x.cuando.slice(0, 10), es), x.motivo].filter(Boolean).join(" · "),
+    s: [ap(x.aparato), x.que === "espera" ? E2("pide permiso", "asks for permission") : E2("no abre la puerta ni ve la lista", "cannot open the door or see the list"), diaCorto(x.cuando.slice(0, 10), es), conOtro(E2, es, x.otroDeBaja), x.motivo].filter(Boolean).join(" · "),
     tag: x.que === "espera" ? E2("ESPERA PERMISO", "WAITING") : E2("REVOCADO", "REVOKED"), tone: x.que === "espera" ? "pro" : "danger",
-    acts: fuera ? undefined : x.que === "espera" ? [
-      { l: E2("Permitir", "Allow"), v: "primary", onClick: () => c.run(() => evtTelefonoDecidir(c.d.id, x.id, true), E2("Permitido. Ya puede abrir la puerta.", "Allowed. They can open the door now.")) },
+    acts: x.que === "espera" ? [
+      { l: E2("Permitir", "Allow"), v: "primary", onClick: () => c.run(() => evtTelefonoDecidir(c.d.id, x.id, true), E2("Permitido: ese aparato ya vale en tu puerta.", "Allowed: that device now works at your door.")) },
       { l: E2("No es suyo", "Not theirs"), v: "secondary", onClick: () => c.run(() => evtTelefonoDecidir(c.d.id, x.id, false), E2("Listo: ese teléfono no abre.", "Done: that phone cannot open.")) }]
       : [{ l: E2("Permitir otra vez", "Allow again"), v: "secondary", onClick: () => { if (window.confirm(E2("¿Permitir otra vez este teléfono? Hazlo solo si ya lo tiene su dueño en la mano.", "Allow this phone again? Only if its owner has it in their hands."))) c.run(() => evtTelefonoReabrir(c.d.id, x.id), E2("Permitido otra vez.", "Allowed again.")); } }] })) });
   return out;
@@ -121,13 +126,13 @@ export function puertaReglasBloques(c: Ctx, e: EvtPanel): Bloque[] {
   ] });
   out.push({ type: "chips", k: E2("HORA DE CERRAR LA PUERTA", "DOOR CLOSING TIME"), help: E2("DESPUÉS NO ENTRA NADIE NUEVO", "NO NEW ENTRIES AFTER"), items: CIERRE.map(([m, a, b]) => ({ l: `${es ? a : b}${m != null && R.cierre === m && fc ? ` · ${hora(fc.h0 + m)}` : ""}`, v: R.cierre === m ? "selected" : "filter", onClick: () => guardar({ cierre: m }) })) });
   const capN = (ui.pCap as { n: string; v: string } | undefined) ?? { n: "", v: "" }, caps = Object.entries(R.caps);
-  out.push({ type: "rows", k: E2("AFORO POR PUERTA", "CAPACITY BY DOOR"), items: caps.length ? caps.map(([n, x]): Fila => ({ key: n, icon: "key", t: n, r: String(x), compact: true, chev: false,
+  out.push({ type: "rows", k: E2("AFORO POR PUERTA", "CAPACITY BY DOOR"), items: caps.length ? caps.map(([n, x]): Fila => ({ key: n, icon: "key", t: puertaNombre(n, es), r: String(x), compact: true, chev: false,
     acts: [{ l: E2("Quitar", "Remove"), v: "secondary", onClick: () => guardar({ cap: { puerta: n, n: null } }) }] }))
     : [{ key: "n", icon: "key", t: E2("Sin aforo por puerta", "No capacity by door"), s: E2("Cada puerta deja entrar sin tope propio.", "Each door lets people in with no cap of its own."), compact: true, chev: false }] });
   if (caps.length < 6) {
     out.push({ type: "field", k: E2("NOMBRE DE LA PUERTA", "DOOR NAME"), val: capN.n, ph: E2("Principal", "Main"), max: 30, onChange: (x: string) => c.setUi({ pCap: { ...capN, n: x.slice(0, 30) } }) });
     out.push(cajaCantidad(E2, { k: E2("AFORO DE ESA PUERTA", "THAT DOOR’S CAPACITY"), val: capN.v, decimales: 0, onChange: (x: string) => c.setUi({ pCap: { ...capN, v: x } }) }));
-    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !(enteroDe(capN.v) >= 1), onClick: () => { guardar({ cap: { puerta: capN.n.trim(), n: enteroDe(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
+    out.push({ type: "acts", items: [{ l: E2("Poner aforo", "Set capacity"), v: "secondary", icon: "plus", off: c.pending || !capN.n.trim() || !(enteroDe(capN.v) >= 1), onClick: () => { guardar({ cap: { puerta: puertaClave(capN.n), n: enteroDe(capN.v) } }); c.setUi({ pCap: { n: "", v: "" } }); } }] });
   }
   out.push(...entregasBloques(c, e, P));
   return out;
@@ -154,7 +159,7 @@ export function puertaDetalle(c: Ctx): Sec {
   // 6h · Cada puerta es un teléfono: lo que subió sin conexión, los repetidos, el reloj y «Revocar este teléfono» (lo que no subió ya no entra).
   out.push(...vivoGraficos(c, P));
   out.push(P.equipo.length ? { type: "rows", k: E2("POR PORTERO · CADA PUERTA ES UN TELÉFONO", "BY DOOR STAFF · EACH DOOR IS A PHONE"), items: P.equipo.map((x): Fila => ({ key: x.sesion, icon: "key", t: `${x.nombre}${x.miembro ? E2(" · equipo", " · team") : ""}`,
-    s: [x.sinCuenta ? E2("Su cuenta de To’Latino no puede entrar ahora: pon a otra persona", "Their To’Latino account can’t sign in right now: put someone else") : null, `${E2("Puerta", "Door")} ${x.puerta} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? ` · ${E2("último", "last")} ${x.ultimo}` : ""}`, x.rechazos ? E2(`${x.rechazos} rechazos`, `${x.rechazos} rejections`) : null, x.sinConexion ? E2(`${x.sinConexion} sin conexión (subió ${x.subio})`, `${x.sinConexion} offline (uploaded ${x.subio})`) : null,
+    s: [x.sinCuenta ? E2("Su cuenta de To’Latino no puede entrar ahora: pon a otra persona", "Their To’Latino account can’t sign in right now: put someone else") : null, `${E2("Puerta", "Door")} ${puertaNombre(x.puerta, es)} · ${E2("desde", "since")} ${x.desde}${x.ultimo ? ` · ${E2("último", "last")} ${x.ultimo}` : ""}`, x.rechazos ? E2(`${x.rechazos} rechazos`, `${x.rechazos} rejections`) : null, x.sinConexion ? E2(`${x.sinConexion} sin conexión (subió ${x.subio})`, `${x.sinConexion} offline (uploaded ${x.subio})`) : null,
       x.repetidos ? E2(`${x.repetidos} repetidos`, `${x.repetidos} repeated`) : null, x.desfase != null && Math.abs(x.desfase) > 120000 ? (x.desfase < 0 ? E2(`reloj adelantado ${Math.round(-x.desfase / 60000)} min`, `clock ${Math.round(-x.desfase / 60000)} min ahead`) : E2(`reloj atrasado ${Math.round(x.desfase / 60000)} min`, `clock ${Math.round(x.desfase / 60000)} min behind`)) : null].filter(Boolean).join(" · "),
     r: String(x.entradas), tag: x.sinCuenta ? E2("SIN ACCESO", "NO ACCESS") : x.activa ? E2("ABIERTA", "OPEN") : x.cerradaPor === "revoked" ? E2("REVOCADO", "REVOKED") : E2("CERRADA", "CLOSED"), tone: x.sinCuenta ? "danger" : x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false,
     acts: x.sesion === P.miSesion ? undefined : [
@@ -175,7 +180,7 @@ export function puertaDetalle(c: Ctx): Sec {
       const id = uuid(), z = await mandar(x.kind === "rsvp" ? { sesion: P.miSesion, tipo: "rsvp", rsvp: x.id, id, at: Date.now(), n } : { sesion: P.miSesion, tipo: "boleto", boleto: x.id, motivo, id, at: Date.now(), n, previo: false });
       if (!z.ok) { c.setUi({ pRes: { t: es ? z.msg.es : z.msg.en, tone: "danger" }, pMan: undefined }); return; }
       const res = "v" in z ? z.v.res : (z as unknown as { res: keyof typeof RESULTADO }).res, R0 = RESULTADO[res], h = QUE_HACER[res];
-      c.setUi({ pMan: undefined, pRes: { t: R0.tono === "ok" ? E2(`VÁLIDO · ${x.nombre} entró${n > 1 ? ` (${n})` : ""}.`, `VALID · ${x.nombre} is in${n > 1 ? ` (${n})` : ""}.`) : `${bi(R0.t, es)} · ${x.nombre}${"v" in z && z.v.ya ? E2(` · entró por ${z.v.ya.puerta} a las ${z.v.ya.hora}`, ` · in through ${z.v.ya.puerta} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h, es)}` : ""}`, tone: R0.tono === "ok" ? "ok" : "danger" } });
+      c.setUi({ pMan: undefined, pRes: { t: R0.tono === "ok" ? E2(`VÁLIDO · ${x.nombre} entró${n > 1 ? ` (${n})` : ""}.`, `VALID · ${x.nombre} is in${n > 1 ? ` (${n})` : ""}.`) : `${bi(R0.t, es)} · ${x.nombre}${"v" in z && z.v.ya ? E2(` · entró por ${puertaNombre(z.v.ya.puerta, es)} a las ${z.v.ya.hora}`, ` · in through ${puertaNombre(z.v.ya.puerta, es)} at ${z.v.ya.hora}`) : ""}${h ? ` · ${bi(h, es)}` : ""}`, tone: R0.tono === "ok" ? "ok" : "danger" } });
       void buscar(q); c.nav(`/panel/${c.d.id}/eventos?det=door:${e.id}@${P.fecha}`);
     };
     esc.push({ type: "search", val: q, ph: E2("Buscar por nombre o código", "Search by name or code"), onChange: (s: string) => void buscar(s), onClear: () => c.setUi({ pQ: "", pL: null }) });

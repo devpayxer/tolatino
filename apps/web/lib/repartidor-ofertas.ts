@@ -6,7 +6,7 @@ import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
-import { detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO, yaSalioSql, totalPagaSql } from "./reparto-comun";
+import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, detPanel, encargoEnSuDiaSql, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO, yaSalioSql, totalPagaSql } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -44,6 +44,7 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (sale) return { ok: false, msg: sale };
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
+    if (await cobroPorAclarar(c, o.id)) return { ok: false, msg: COBRO_ABIERTO }; // un cobro en efectivo por aclarar: primero se decide
     // repartidor2-6 · Lo que ya salió no se ofrece a todos: se asigna a una persona y ella confirma que lo tiene.
     if (o.salio) return no("Ese pedido ya salió: asígnalo a una persona y confirma cuando lo tenga.", "That order already left: assign it to one person, who confirms once they have it.");
     // 9dd-3 · Un solo reparto: el pedido que ya va por el respaldo (con el pedido bloqueado, como lo bloquea quien lo manda) no se ofrece al equipo.
@@ -123,7 +124,7 @@ async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio
    misma pregunta que despacho_aceptar (repartidor_ocupado: tramos y pedidos) con el mismo candado por persona (despacho:<persona>, primero que nada: dos
    toques a la vez, uno a un tramo y otro a un pedido, no se cuelan). Y los candados en el orden de todos (asignarRepartidor, ofrecer): primero el pedido,
    después la oferta; antes era al revés y un «Asignar» del panel a la vez se podía trabar con este toque. Guardián unViajeALaVez. */
-export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { cambio?: AvisoPase[]; aviso?: { negocio: string; vars: Record<string, string> } }> {
+export async function aceptarOferta(userId: string, ofertaId: string): Promise<ResO & { cambio?: AvisoPase[]; aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio } }> {
   if (!ID.test(ofertaId) || !UUIDT.test(String(userId))) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [userId]);
@@ -150,6 +151,8 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
     const sale = o?.enc && o.status === "confirmed" ? await (await import("./encargo-salida")).noSaleAun(c, op, o.futuro) : null; // P-2b
     if (sale) return { ok: false, msg: sale };
     if (!o || o.status !== "confirmed" || o.stage === "delivered" || (o.salio && !o.driver) || !o.listo) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ese pedido ya no está activo.", "That order is no longer active."); }
+    // Un repartidor dijo que ya cobró este pedido: la oferta se cierra y nadie lo toma hasta que el negocio lo decida (la base lo repite).
+    if (await cobroPorAclarar(c, op)) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return { ok: false, msg: COBRO_ESPERA }; }
     if (o.driver) { await c.query(`update delivery_offers set status = 'cancelled' where id = $1::bigint`, [f.id]); return no("Ya la tomó otro repartidor.", "Another driver already took it."); }
     const quien = (await c.query<{ cliente: string; negocio: string }>(`select o.user_id::text as cliente, b.name as negocio from operations o join businesses b on b.id = o.business_id where o.id = $1::bigint`, [f.op])).rows[0]!;
     const cambio = await avisoDeCambio(c, f.op, { ...quien, numero: o.numero, nombre: d.nombre });

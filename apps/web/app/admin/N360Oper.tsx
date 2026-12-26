@@ -73,9 +73,9 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
       { k: E2("CANCELÓ", "CANCELLED"), v: String(o.cx.cancelados), s: E2(`de ${o.cx.aceptados} aceptados`, `of ${o.cx.aceptados} accepted`) },
     ] },
     o.cx.filas.length
-      ? { type: "rows", k: E2("ÚLTIMAS, CON SU MOTIVO", "LATEST, WITH THEIR REASON"), items: o.cx.filas.map((x) => ({ key: `cx${x.num}`, icon: "close", t: `${kind[x.k]?.[0] ?? x.k} ${x.num} · ${en ? x.m.en : x.m.es}`,
-          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en, o.tz)].filter(Boolean).join(" · "), chev: true,
-          onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
+      ? { type: "rows", k: E2("ÚLTIMAS, CON SU MOTIVO", "LATEST, WITH THEIR REASON"), items: o.cx.filas.map((x, i) => ({ key: `cx${x.num || i}`, icon: "close", t: `${kind[x.k]?.[0] ?? x.k}${x.num ? ` ${x.num}` : ""} · ${en ? x.m.en : x.m.es}`,
+          s: [x.etapa ? ETAPA[x.etapa] ?? x.etapa : "", x.drive ? "DoorDash" : "", x.rep ? E2("con repartidor propio", "with own driver") : "", x.quien, dia(x.at, en, o.tz)].filter(Boolean).join(" · "),
+          ...(x.reservado ? {} : { chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) }) })) }
       : { type: "note", tone: "info", icon: "check", t: o.cx.citas ? E2("No ha cancelado nada de lo que aceptó.", "It has not cancelled anything it accepted.") : E2("No ha cancelado pedidos aceptados.", "It has not cancelled accepted orders.") },
   ] : [];
   if (o.plazoCita != null) B.push({ type: "note", tone: "info", icon: "clock", t: o.plazoCita >= 24
@@ -88,8 +88,8 @@ export function N360Oper({ o, id, grupo, desk }: { o: Oper360; id: string; grupo
     { type: "group", k: E2("OPERACIONES · 90 DÍAS", "PURCHASES · 90 DAYS"), link: o.cuenta.all ? E2("Ver en Transacciones", "See in Transactions") : undefined, onLink: () => router.push(`/admin/transacciones?q=${encodeURIComponent(id)}`) },
     ...(o.cuenta.all ? [{ type: "chips", items: CHIPS(E2).filter(([k]) => k === "all" || o.cuenta[k]).map(([k, l]) => ({ l: `${l} · ${o.cuenta[k] ?? 0}`, v: grupo === k ? "selected" : "filter", onClick: () => ir(k) })) } as Bloque] : []),
     o.filas.length
-      ? { type: "rows", items: o.filas.map((x) => ({ key: x.num, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k} ${x.num}${x.total ? ` · ${x.desde ? precioCitaL(x.total, x, !en) : money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.mat != null && x.total ? (x.mat ? E2(` · por la app, matrícula de ${money(x.mat)}`, ` · through the app, ${money(x.mat)} registration fee`) : E2(" · se paga en el lugar", " · paid at the place")) : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
-          tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) })) }
+      ? { type: "rows", items: o.filas.map((x, i) => ({ key: x.num || `r${i}`, icon: kind[x.k]?.[1] ?? "bag", t: `${kind[x.k]?.[0] ?? x.k}${x.num ? ` ${x.num}` : ""}${x.total ? ` · ${x.desde ? precioCitaL(x.total, x, !en) : money(x.total)}` : ""}`, s: `${x.quien} · ${dia(x.at, en, o.tz)}${x.noLlego ? E2(" · el negocio no llegó", " · the business did not come") : ""}${x.mat != null && x.total ? (x.mat ? E2(` · por la app, matrícula de ${money(x.mat)}`, ` · through the app, ${money(x.mat)} registration fee`) : E2(" · se paga en el lugar", " · paid at the place")) : ""}${x.como ? ` · ${pagoLocalAdmin(!en, x.como)}` : ""}`,
+          tag: st[x.st]?.[0], tone: st[x.st]?.[1] ?? "neutral", ...(x.reservado ? {} : { chev: true, onClick: () => router.push(`/admin/transacciones?q=${encodeURIComponent(x.num)}`) }) })) }
       : { type: "note", tone: "info", icon: "bag", t: E2("Sin operaciones en 90 días.", "No purchases in 90 days.") },
   ];
   if (o.siguiente) lista.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", icon: "chevronDown", onClick: () => ir(grupo, o.siguiente!) }] });

@@ -1,6 +1,6 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import type { Consulta } from "./datos/exportar";
+import { vaciaAlEquipo, type Consulta } from "./datos/exportar";
 import type { Accion } from "./admin";
 import LISTA from "./ver-como.json";
 
@@ -40,7 +40,7 @@ export async function vistaPrevia(consultas: Consulta[], c: PoolClient, s: { pue
     if (!e || e.tabla !== (q.tabla ?? "sanctions") || !e.ve.length || !e.ve.every((x) => COL.test(x) && !q.fuera.has(x))) { out.push({ k: q.nombre, n, filas: [], tapada: "privado" }); continue; }
     if (!(e.pide ?? "usr:ver").split("|").some((x) => { const [seccion, accion] = x.split(":") as [string, Accion]; return s.puede(seccion, accion); })) { out.push({ k: q.nombre, n, filas: [], tapada: "rol" }); continue; }
     const con = e.con ? CON[e.con] : null;
-    const cols = [...(con ? [`${con} as con`] : []), ...e.ve.map((x) => `t."${x}"`)].join(", ");
+    const cols = [...(con ? [`${con} as con`] : []), ...e.ve.map((x) => (vaciaAlEquipo(q.tabla, x) ? `case when not coalesce(t."__delicada__", true) then t."${x}" end as "${x}"` : `t."${x}"`))].join(", ");
     // nosemgrep: tolatino-sql-con-texto-interpolado — cols sale solo de ver-como.json (nombres revisados con COL) y de CON (fijo)
     const F = (await c.query<Record<string, unknown>>(`select ${cols} from (${q.sql}) t limit ${Math.trunc(filas)}`, q.args)).rows;
     out.push({ k: q.nombre, n, tapada: null, filas: F.map(limpia) });

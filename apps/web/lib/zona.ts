@@ -40,6 +40,12 @@ export function fechaEn(t: string | number | Date, es: boolean, tz: string | nul
   return formato(es ? "es-US" : "en-US", { ...o, timeZone: dia ? "UTC" : zonaBuena(tz) }).format(d);
 }
 
+/* Día y mes cortos en los dos idiomas: la pantalla que cambia de idioma sin volver al servidor elige el suyo. */
+export const diaMes2 = (t: string | number | Date, tz: string | null | undefined): { es: string; en: string } => {
+  const f = (es: boolean) => fechaEn(t, es, tz, { day: "numeric", month: "short" }).replace(".", "");
+  return { es: f(true), en: f(false) };
+};
+
 /* Minutos de una zona respecto a UTC en un instante (Hazleton en invierno: -300). */
 export function desfaseMin(t: string | number | Date, tz: string | null | undefined): number {
   const d = new Date(t), p: Record<string, number> = {};

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { CAPTURA_TERMINAL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
@@ -278,7 +279,7 @@ async function recordar(x: FilaG, k: string): Promise<void> {
   // Mayoreo: al cerrarse vuelve todo, así que quien vende se entera antes (por si ya se lo llevaron y no lo marcó). Sin ese aviso no se anota el recordatorio, y sin recordatorio no se cierra.
   if (x.may && !k.startsWith("mas")) {
     const h = cuando(x.hasta, x.hoy), d: Bi = x.app ? { es: " y se le devuelve todo", en: " and fully refunded" } : { es: "", en: "" };
-    if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: d }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
+    if ((await (await import("./avisos")).avisarNegocio(x.biz, "biz_sin_recoger", { num: verNumero(x.num), hora: h, dinero: soloCobros(d) }, { href: panelDe(x.biz, x.num), ref: ["order", x.num], unaVez: `biz_sin_recoger:${x.id}:${k}` })) === false) return;
   }
   if ((await (await import("./avisos")).avisar(x.uid, "ord_sin_recoger", { num: verNumero(x.num), negocio: x.negocio, que: guarda(x) }, { href: paginaDe(x.num), ref: ["order", x.num], unaVez: llave })) !== false) await marca(llave);
 }

@@ -82,10 +82,17 @@ export async function pedirCodigo(entrada: string, proposito: FinCodigo = "login
       return { reenviarEn: REENVIO_SEG };
     }
   }
+  // S-78 · A un teléfono que pidió STOP le llega el código que él pide, con su tope al día (lib/sms/baja.ts); pasado, la respuesta es la misma del
+  // tope por hora. Si no se puede leer, no se manda: que pruebe otra vez.
+  const para = proposito === "claim_call" ? "reclamo" : proposito === "phone_change" ? "nuevo" : "cuenta";
+  const cabe = para === "reclamo" ? "cabe" : await (await import("./sms/baja")).cabeCodigo(tel, ip);
+  if (cabe !== "cabe") throw cabe === "tope" ? new ErrorCuenta("demasiados", undefined, TOPE_ENTRAR) : new ErrorCuenta("sin_proveedor");
   const codigo = String(randomInt(0, 1_000_000)).padStart(6, "0");
   alto(await emitirCodigo({ tel, fin: proposito, huella: huellaCodigo(tel, codigo), aparato, ip, canal: MODO_SMS === "pruebas" ? "pruebas" : "sms" }));
   // 9l · El SMS del código sale por el único camino de los SMS (plantilla cuenta_codigo; reintentos mientras no venza). En el sandbox, el simulador.
-  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), proposito === "biz_transfer" ? negocio : undefined);
+  // S-78 · El de un número nuevo para la cuenta y el del teléfono de un negocio que se reclama no son «el suyo»: a uno de baja no le llegan, y se dice.
+  const sms = await (await import("./sms/codigo")).smsCodigo(tel, codigo, CODIGO_MIN, await langPantalla(), para, proposito === "biz_transfer" ? negocio : undefined);
+  if (sms?.estado === "baja") throw new ErrorCuenta("de_baja");
   if (MODO_SMS === "pruebas") return { reenviarEn: REENVIO_SEG, codigoPrueba: codigo };
   if (!sms || sms.estado === "sin_proveedor" || sms.estado === "fallo") throw new ErrorCuenta("sin_proveedor");
   return { reenviarEn: REENVIO_SEG };

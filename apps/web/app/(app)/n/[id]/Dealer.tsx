@@ -15,7 +15,7 @@ import { ParaTi } from "./ParaTi";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { QUE, noCircula } from "@/lib/visitas-inm-comun";
 
-type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
+type Acc = { llamar: () => void; escribir: (srv?: string) => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const bi = (t: Bi, es: boolean) => (es ? t.es : t.en || t.es);
 const VENDEN = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"];
 /* ¿CUÁNTO PAGO EN TOTAL?: el porcentaje es el de la ciudad (tax_rules, viene del servidor), nunca escrito a mano. */
@@ -32,7 +32,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   useEffect(() => { try { const id = new URLSearchParams(window.location.search).get("item"); if (id && /^\d{1,18}$/.test(id) && pro) setHoja(id); } catch { /* sin dirección: nada */ } }, [pro]);
   if (!ap) return null;
   const nm = (b: Bi | null | undefined) => (b ? bi(b, es) : "");
-  const k = ap.kind, linea = nm(ap.linea), vende = VENDEN.includes(k) && !(k === "broker" && !ap.pro);
+  const k = ap.kind, linea = nm(ap.linea), vende = VENDEN.includes(k) && !ap.pausa && !(k === "broker" && !ap.pro);
   // metaOf (L101–104): EN LA PUERTA $X · N MILLAS · TÍTULO; un salvage lleva su línea en la fila (notasCarro la pone primero).
   const metaC = (x: CarroPub) => [x.status === "pending" ? E2("APARTADO EN PERSONA", "HELD IN PERSON") : "", `${puertaK(x.puerta, es)} ${usd(x.puerta.otd)}`,
     x.miles != null ? E2(`${x.miles.toLocaleString("en-US")} MILLAS`, `${x.miles.toLocaleString("en-US")} MILES`) : x.hours != null ? E2(`${x.hours.toLocaleString("en-US")} HORAS DE MOTOR`, `${x.hours.toLocaleString("en-US")} ENGINE HOURS`) : "",
@@ -40,7 +40,7 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   const itemC = (x: CarroPub): Item => ({ id: x.id, name: nm(x.name), desc: nm(x.desc), foto: x.fotos[0] ?? null, price: usd(x.puerta.price), meta: metaC(x),
     aviso: x.title === "salvage" ? notasCarro(x, es)[0] : undefined, btn: k === "mayor" ? (pro ? E2("Ver en la subasta", "See at auction") : "") : bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es) });
   // 4ie · Se pide en la app: la prueba de manejo de cada carro y los servicios (oferta, precalificación o cita). La subasta, llamando.
-  const pide = k !== "mayor", pedirHref = (id: string) => `/n/${ap.negocio.id}/ver?item=${id}`;
+  const pide = k !== "mayor" && !(k === "cash" && ap.pausa), pedirHref = (id: string) => `/n/${ap.negocio.id}/ver?item=${id}`;
   const btnS = (s: SvcAutoPub) => (k === "cash" && esOferta(s.name) ? E2("Pedir oferta", "Get an offer") : k === "fin" ? E2("Pedir precalificación", "Get pre-qualified") : E2("Pedir cita", "Book"));
   // D12 · «Gratis» solo si el negocio lo marcó (CZ); sin precio y sin marcar, se pregunta.
   const precioS = (s: SvcAutoPub) => (s.cents ? usd(s.cents) : s.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"));
@@ -64,15 +64,15 @@ export function useDealer(ap: AutosPublica | null, es: boolean, pro: boolean, ac
   if (ap.casa && vende) notes.push(["home", E2("Te llevan el carro a tu casa para la prueba.", "They bring the car to your home for the test drive.")]);
   if (k === "fin") notes.push(["shield", bi(NO_OBLIGATORIA, es)]);
   for (const s of ap.sellos) if (s.kind !== "pa_dealer") notes.push(["verified", `${nm(s.titulo)}${s.numero ? ` · ${s.etiqueta} ${s.numero}` : ""}`]);
-  notes.push(["calendar", E2("Pedir la prueba o la cita es gratis y no te compromete.", "Requesting a test drive or booking is free and commits you to nothing.")]);
-  if (!pro) notes.unshift(["phone", E2("Pide la prueba de manejo o la cita aquí, o llama al lugar.", "Request the test drive or booking here, or call the place.")]);
+  if (!ap.pausa) notes.push(["calendar", E2("Pedir la prueba o la cita es gratis y no te compromete.", "Requesting a test drive or booking is free and commits you to nothing.")]);
+  if (!pro && !ap.pausa) notes.unshift(["phone", E2("Pide la prueba de manejo o la cita aquí, o llama al lugar.", "Request the test drive or booking here, or call the place.")]);
   // D10 · Un solo «desde»: el total en la puerta más bajo, el mismo de la tarjeta de Hoy.
   // fromLabel, barra y CTA (L129–141, L154).
   const vMin = ap.carros.length ? Math.min(...ap.carros.map((x) => x.puerta.otd)) : null, cMin = ap.carros.find((x) => x.puerta.otd === vMin), sMin = ap.servicios.filter((x) => x.cents > 0).map((x) => x.cents).sort((a, b) => a - b)[0];
-  const desde = pro ? (vende && vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : k === "fin" ? E2("Precalificación gratis", "Free pre-qualification") : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : ap.servicios.length && ap.servicios.every((x) => x.gratis) ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"))
+  const desde = pro ? (vende && vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : k === "fin" ? E2("Precalificación gratis", "Free pre-qualification") : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : ap.pausa ? E2("Llama", "Call") : ap.servicios.length && ap.servicios.every((x) => x.gratis) ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"))
     : k === "cash" ? E2("Oferta gratis · llama", "Free offer · call") : k === "placas" ? E2("Llama o pasa", "Call or stop by") : vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : E2("Llama", "Call");
-  const llamarC: Cta = ap.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
-  const cta: Cta = !pro ? llamarC : vende ? { l: E2("Prueba de manejo", "Test drive"), icon: "car", go: acc.irTab } : k === "mayor" ? { l: E2("Ver la subasta", "See the auction"), icon: "car", go: acc.irTab }
+  const llamarC: Cta = ap.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: () => acc.escribir() };
+  const cta: Cta = !pro ? llamarC : ap.pausa && (k === "cash" || !ap.servicios.length) ? llamarC : vende ? { l: E2("Prueba de manejo", "Test drive"), icon: "car", go: acc.irTab } : k === "mayor" ? { l: E2("Ver la subasta", "See the auction"), icon: "car", go: acc.irTab }
     : k === "cash" ? { l: E2("Pedir oferta", "Get an offer"), icon: "calendar", go: acc.irTab } : k === "fin" ? { l: E2("Pedir precalificación", "Get pre-qualified"), icon: "calendar", go: acc.irTab } : { l: E2("Pedir cita", "Book"), icon: "calendar", go: acc.irTab };
   const sub = vende ? [cMin ? puertaK(cMin.puerta, es) : "", k === "bhph" ? E2("SIN CRÉDITO", "NO CREDIT") : ap.itin ? E2("CON ITIN", "WITH ITIN") : "", ap.lot ? E2(`${ap.lot} EN EL LOTE`, `${ap.lot} ON THE LOT`) : ""].filter(Boolean).join(" · ") : "";
   return { ap, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: ap.td ?? [],
@@ -99,7 +99,7 @@ export function DlHoja({ v }: { v: DlV }) {
   const x = ap.carros.find((c) => c.id === v.hoja), s = x ? null : ap.servicios.find((c) => c.id === v.hoja);
   if (!x && !s) return null;
   const cta: Cta = v.pide ? { l: x ? bi(QUE[noCircula(x) ? "lote" : "prueba"].pedir, es) : v.itemS(s!).btn, icon: x ? "car" : "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref((x ?? s)!.id)); } }
-    : { l: v.llamarC.l, icon: v.llamarC.icon, go: () => { v.cerrar(); v.llamarC.go(); } };
+    : { l: v.llamarC.l, icon: v.llamarC.icon, go: () => { v.cerrar(); if (ap.negocio.telefono) v.acc.llamar(); else v.acc.escribir((x ?? s)!.id); } };
   if (s) {
     const it = v.itemS(s);
     return (

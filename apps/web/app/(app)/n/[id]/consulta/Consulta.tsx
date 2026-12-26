@@ -149,12 +149,12 @@ export function Consulta({ van = {}, sa, svcId, con0, seg0, why0 = null, notaDia
             {[{ id: "any", t: E2("Cualquiera", "Anyone"), s: E2("EL PRIMERO LIBRE", "FIRST AVAILABLE") }, ...sa.gente.filter((p) => !s.who.length || s.who.includes(p.id)).map((p) => ({ id: p.id, t: p.nombre, s: p.langs.includes("es") ? E2("HABLA ESPAÑOL", "SPEAKS SPANISH") : sa.h.interp ? E2("CON INTÉRPRETE SIN COSTO", "WITH A FREE INTERPRETER") : E2("NO HABLA ESPAÑOL", "DOES NOT SPEAK SPANISH") }))]
               .map((o) => radio(con === o.id, o.t, o.s, "", () => { setCon(o.id); setH(null); }, o.id))}
           </div></div>)}
-      <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div></div>
+      <div><div className={K}>{E2("DÍA", "DAY")}</div><div className="mt-[11px] grid min-w-0">{dias.length ? <DateStrip days={dias} selected={`d${i}`} onSelect={(id: string) => { setI(Number(id.slice(1))); setH(null); }} /> : <div className="h-[66px]" />}</div>{H?.tope && <p className="m-0 mt-2 text-[12.5px] leading-[1.45] text-ink/70">{es ? H.tope.es : H.tope.en}</p>}</div>
       {cargando && !H ? <div className="h-24 animate-pulse rounded-[15px] bg-paper" /> : hayLibres ? (
         <div aria-busy={cargando}><div className={K}>{E2("HORA", "TIME")}</div><div className="mt-[9px] grid"><TimeSlots slots={slots.map(({ t, taken }) => ({ t, taken }))} selected={hSel != null ? horaL(hSel) : ""} onSelect={(t: string) => { const x = slots.find((z) => z.t === t && !z.taken); if (x) setH(x.m); }} /></div></div>
       ) : (
         <div className="flex flex-col gap-2.5 rounded-[15px] bg-paper px-[15px] py-3.5">
-          <div className="text-[13.5px] font-bold leading-[1.4]">{H ? E2("Ese día no hay citas. Elige otro.", "No visits that day. Pick another.") : E2(`No hay horas para pedir en línea. Llama ${alSitio(sa.tipo)}.`, `No times to book online. Call ${sitio}.`)}</div>
+          <div className="text-[13.5px] font-bold leading-[1.4]">{H?.nota ? (es ? H.nota.es : H.nota.en) : H ? E2("Ese día no hay citas. Elige otro.", "No visits that day. Pick another.") : E2(`No hay horas para pedir en línea. Llama ${alSitio(sa.tipo)}.`, `No times to book online. Call ${sitio}.`)}</div>
           {H?.sig && <button type="button" onClick={() => { setI(H.sig!.i); setH(null); }} className="inline-flex min-h-11 items-center text-left text-[12.5px] font-bold text-action">{E2(`Ver el siguiente día libre · desde las ${horaL(H.sig.m)}`, `See the next open day · from ${horaL(H.sig.m)}`)}</button>}
         </div>
       )}

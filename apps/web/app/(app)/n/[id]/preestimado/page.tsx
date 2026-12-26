@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { oficiosPublico } from "@/lib/oficios-publico";
 import { puedePre } from "@/lib/oficios-texto";
+import { admitePq } from "@/lib/solicitudes-comun";
 import { askServicio } from "@/lib/catalogo-sub";
 import { misDirecciones } from "@/lib/direcciones";
 import { dirsCarro } from "@/lib/lugar-auto";
@@ -25,6 +26,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Auto C1 · Servicio a domicilio (lo dice el servicio): la pantalla ofrece las direcciones guardadas, sin su punto (el servidor lo lee al enviar) y
   // sabiendo si quedan en la zona de ESTE negocio (enZona, la misma regla del envío): la que queda fuera se marca y no se elige.
   if (op.sinPunto && s.a?.w === "dom") redirect(`/n/${id}?tab=svc&of=${s.id}`); // va donde está el carro y el negocio todavía no puso su punto
+  const pide = await askServicio(id, s.id);
+  // 25 dic · Un traslado se cotiza con sus dos lugares y su fecha: «Cotizar» abre el mismo formulario que «Pedir a hasta 3», con este negocio elegido. Con esa función apagada, el de siempre.
+  if (op.rubro === "auto" && pide?.ask.pq === "traslado" && !op.solOff.pq && admitePq(op.rubro, s.k, { cta: s.cta })) redirect(`/n/${id}/presupuestos?s=${s.id}`);
   const dom = op.rubro === "auto" && s.a?.w === "dom", dirs = dom && u ? await dirsCarro(db(), u.id, id, await misDirecciones(u.id)) : [];
-  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={await askServicio(id, s.id)} dom={dom} dirs={dirs} />;
+  return <PreEstimado op={op} svcId={s.id} es={lang === "es"} yo={!!u} pide={pide} dom={dom} dirs={dirs} />;
 }

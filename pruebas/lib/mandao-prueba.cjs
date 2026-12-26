@@ -67,7 +67,9 @@ async function montarMandao(X) {
   const CANDADO = candadoCon(X.B, () => RD, CANDADOS);
   const G = cargar('apps/web/lib/mandao-gente.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './ruta-servidor': {}, './llamada-puente': PU,
     './direcciones': { puntoFinal: async (_d, calle, _zip, pin) => { const p = pin ?? LUGARES[calle]; return p ? { lat: p.lat, lng: p.lng, error: null } : { lat: null, lng: null, error: 'no' }; } } });
-  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, // 9w-12j1 · El SMS del link de un Mandao (origen mandao:<operación>) también queda en sms_outbox con el estado que contestó el proveedor de mentira: el
+  // S-78 · La baja, la de verdad; su tope al día (números distintos por persona) no cuenta aquí: lo prueba avisos-por-su-puerta.
+  const BAJA = cargar('apps/web/lib/sms/baja.ts', { '../db': X.B, '../cifrado': X.CIF, '../topes': { cuentaTope: async () => 1, sumarTope: async () => 1 } });
+  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './sms/baja': BAJA, './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, // 9w-12j1 · El SMS del link de un Mandao (origen mandao:<operación>) también queda en sms_outbox con el estado que contestó el proveedor de mentira: el
     // seguimiento dice lo que de verdad pasó con él (linkSms).
     './sms': { enviarSms: async (x) => {
       SMS.push(x);

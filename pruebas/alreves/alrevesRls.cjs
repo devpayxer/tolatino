@@ -75,7 +75,7 @@ const casos = [
   [M71, '  using ((select acceso_ve_todo()) or coalesce(user_id', '  using (acceso_ve_todo() or coalesce(user_id'],
   [J, '"payments": { "clase": "pago", "politica": "pago"', '"payments": { "clase": "pago", "politica": "persona"'],
   [M71, 'acceso_usuario() is not distinct from p.user_id or', 'acceso_usuario() is not null or'],
-  [M71, "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
+  [require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_al_banco'), "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   ['packages/db/migrations/0617_devolver_con_disputa.sql', 'function refunds_tope() returns trigger language plpgsql security definer set search_path = public, pg_temp as', 'function refunds_tope() returns trigger language plpgsql as'], // la 0617 la define entera
   // La cuenta de la liquidación vive en evt_tramo_calc (hoy la 1372): el caso va sobre la última definición, la que vale
@@ -325,9 +325,11 @@ const ZZ = 'async function zzAlReves() { await tx(async (c) => { await registrar
 const finos = [
   ['el callback de noAplica de planes sin declarar cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const seq', '  const seq',
     /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
+  ['S-117 · la función que recibe la transacción y anota la devolución sin declarar en ella cae', 'apps/web/lib/planes.ts', '  if (!(await hayAcceso(c))) await ponerAcceso(c, { sistema: "planes" });\n  const x = p ?', '  const x = p ?',
+    /planes\.ts:\d+ — anotarDevolucionPago\(c, …\) en una transacción que no declaró antes quién pide/],
   ['la transacción de la tarjeta de una renta sin declarar cae', 'apps/web/lib/rentas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });\n      const r = (await c.query<{ cf: boolean }>(', '      const r = (await c.query<{ cf: boolean }>(',
     /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
-  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', '}> => {\n    await ponerAcceso(c, { equipo: s.id });', '}> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
+  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', 'empieza de cero\n    await ponerAcceso(c, { equipo: s.id });', 'empieza de cero\n    await ponerAcceso(c, { usuario: fila.uid });',
     /acciones-colas\.ts:\d+ — anotarDevolucionPago\(c, …\): quién pide \(\{ usuario: fila\.uid \}\) sale de la sesión/],
   // Seguridad · S-36 · la declaración va antes de la consulta y en su misma rama; dos ramas valen si las dos declaran.
   ['S-36 · la declaración después de la consulta cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, INS_V + PON_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],

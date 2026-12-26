@@ -11,7 +11,8 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { avisarCierreDisputa, avisarDisputa, candadoDeDisputa, cerrarDisputaEn, efectosCierreEn, registrarDisputaEn } from "@/lib/disputas";
-import { hayAcceso, ponerAcceso, txAcceso } from "@/lib/acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
+import { YA_NO_SE_COBRA } from "@/lib/cobro-freno";
 
 /* Los eventos de Stripe (webhook: app/api/stripe/webhook/route.ts, que solo verifica la firma y llama aquí). Cada evento se guarda una vez y se aplica al
    libro propio: la cuenta del negocio, cobros cancelados o capturados fuera de la app, devoluciones (también la que Stripe da por fallida después:
@@ -190,6 +191,20 @@ export async function barrerEventos(o: { solo?: string[] } = {}): Promise<number
   return n;
 }
 
+/* 25 dic (Seguridad · S-150) · Lo ya hecho que sigue sin cobrarse (operations como `o`, payments como `p`). HECHO_POR_COBRAR: lo que su propio barrido todavía cobra (repararPagos, repararEstimados,
+   repararMercado, repararApartados, con lo que cada uno toma): se le deja, y él lo suelta si no quedaba nada que cobrar. HECHO_SIN_BARRIDO: la comida y los encargos (un pedido al por mayor no se
+   cierra sin cobrarse: la base no lo deja, 0557). */
+const ENCARGO_SQL = `exists (select 1 from operation_encargos en where en.operation_id = o.id)`;
+// Lo pagado en línea que ya se recogió NO va aquí: suelto, lo pasa a la caja su reparación (apartados › repararApartados, P-1); retenido se quedaría sin que nadie se lo diga a la persona.
+const HECHO_POR_COBRAR_SQL = `(o.status = 'done' and not ${YA_NO_SE_COBRA} and (p.kind in ('full', 'deposit') and o.kind not in ('order', 'market_order', 'hold', 'tickets')
+  or p.kind in ('estimate', 'extra') and o.kind = 'appointment' and p.capture_target_cents is not null
+  or p.kind in ('full', 'extra') and o.kind = 'market_order' and not o.mayoreo
+  or p.kind = 'full' and o.kind = 'hold' and o.pay_mode = 'app' and o.stage = 'delivered' and not ${ENCARGO_SQL}))`;
+const HECHO_SIN_BARRIDO_SQL = `(o.status = 'done' and p.kind = 'full' and (o.kind = 'order' and coalesce(o.status_detail, '') <> 'devuelto' or o.kind = 'hold' and o.pay_mode = 'app' and ${ENCARGO_SQL}))`;
+/* Una renta con su cierre ya fijado y sin descontar. */
+const RENTA_POR_COBRAR_SQL = `select 1 from payments p join rentals r on r.operation_id = p.operation_id where p.stripe_payment_intent = $1 and p.kind = 'security' and p.status = 'held' and r.status = 'back' and r.settle_cents > 0 and not ${YA_NO_SE_COBRA}
+  and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`;
+
 /* Los SIN_ORDEN (cada uno mira su estado en el libro). 3 dic (n3) · Los que dicen el estado de un objeto (ESTADO_POR_OBJETO) NO se aplican aquí: van solo
    por reclamarYAplicar (aplicarEstado en la transacción con el objeto tomado y sin aplicar si ya hay uno más nuevo). Antes aplicar los corría sin candado
    ni «superado»: quien lo llamara con uno de esos (una prueba, un script, un arreglo a mano) podía pisar el estado más nuevo con uno viejo. Ahora lanza. */
@@ -210,21 +225,28 @@ export async function aplicar(ev: Ev) {
       throw new Error(`aplicar no corre ${ev.type}: va por reclamarYAplicar`);
     case "payment_intent.canceled":
       {
+      // S-150 · Lo ya hecho que ningún barrido cobra: primero la alerta y después se suelta (si la alerta no queda, el evento falla y se repite).
+      const H = (await qAcceso<{ id: string; op: string; monto: number }>({ sistema: "stripe" }, `select p.id::text, o.id::text as op, coalesce(p.held_cents, p.amount_cents) as monto from payments p join operations o on o.id = p.operation_id
+          where p.stripe_payment_intent = $1 and p.status = 'held' and ${HECHO_SIN_BARRIDO_SQL} and not ${YA_NO_SE_COBRA}`, [String(o.id)])).rows[0];
+      if (H) await (await import("@/lib/cobros")).alertarNoSeCobra(H.op, H.id, H.monto, "canceled");
+      if (H && !(await db().query(`select 1 from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`cobrar:${H.id}`])).rowCount) throw new Error(`cobro ${H.id}: la alerta de lo que no se cobró no quedó`);
       const op = await txAcceso({ sistema: "stripe" }, async (c) => {
         // 25 dic · Si lo que se pidió sigue en pie, el dinero NO quedó «liberado» sin más: hay que decirlo y buscarle salida. Sigue retenido en el libro y el vigilante lo mira en su próxima
         // vuelta (cobro-dicho › vigilarRetenciones: la alerta, un aviso a cada parte y otra tarjeta). Quien soltó a propósito lo anota él.
         const vivo = await c.query(`update payments p set hold_checked_at = null, updated_at = now() from operations o where o.id = p.operation_id and p.stripe_payment_intent = $1 and p.status = 'held'
-            and p.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and o.kind <> 'rental' and not (o.kind = 'order' and coalesce(o.status_detail, '') = 'devuelto') and o.status in ('pending', 'change_proposed', 'confirmed')
+            and p.kind in ('full', 'deposit', 'extra', 'balance', 'visit', 'estimate') and o.kind <> 'rental' and not (o.kind = 'order' and coalesce(o.status_detail, '') = 'devuelto') and (o.status in ('pending', 'change_proposed', 'confirmed') or ${HECHO_POR_COBRAR_SQL})
             and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`, [String(o.id)]);
         if (vivo.rowCount) return null;
+        if ((await c.query(RENTA_POR_COBRAR_SQL, [String(o.id)])).rowCount) return null; // la termina barrerRentas: con lo aprobado sin descontar, su caso le llega al equipo
         // Un pedido de comida ya entregado que quedó sin cobrar: queda dicho con su código (deposito-comun › pagoDicho) y se le avisa a cada quien (pedido-sin-cobro). El que volvió a la tienda no.
         const p = (await c.query<{ op: string }>(`update payments p set status = 'released', released_at = coalesce(p.released_at, now()), updated_at = now(),
-              failure_code = case when exists (select 1 from operations o where o.id = p.operation_id and o.kind = 'order' and o.status = 'done' and coalesce(o.status_detail, '') <> 'devuelto') then 'canceled' else p.failure_code end
+              failure_code = case when exists (select 1 from operations o where o.id = p.operation_id and ${HECHO_SIN_BARRIDO_SQL}) then 'canceled' else p.failure_code end
             where p.stripe_payment_intent = $1 and p.status = 'held' returning p.operation_id::text as op`, [String(o.id)])).rows[0];
-        if (p) await c.query(`update operations set pay_status = 'released' where id = $1::bigint`, [p.op]);
+        if (p) await c.query(`update operations o set pay_status = 'released', details = case when ${HECHO_SIN_BARRIDO_SQL} and (o.kind <> 'order' or ${ENCARGO_SQL}) then coalesce(o.details, '{}'::jsonb) || '{"cobroPorDecir":"espera"}'::jsonb else o.details end from payments p where o.id = $1::bigint and p.stripe_payment_intent = $2`, [p.op, String(o.id)]);
         return p?.op ?? null;
       });
       if (op) await (await import("@/lib/pedido-sin-cobro")).decirSinCobro(op); // lo que no quede lo manda el barrido
+      if (op) await (await import("@/lib/cobro-dicho")).decirPendiente(op).catch((e) => console.error(`[stripe] operación ${op}: el aviso no salió (el barrido lo repite): ${String((e as Error)?.message ?? e).slice(0, 200)}`));
       }
       return;
     case "payment_intent.succeeded":

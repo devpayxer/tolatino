@@ -21,6 +21,13 @@ const casos = [
   ['apps/web/lib/viajes.ts', 'dicho: pagoDicho(o.status, o.pay, o.codigo ?? null)', 'dicho: o.pay', 'el servidor manda el pago dicho'],
   [A + '(app)/pago/OtraTarjeta.tsx', '{diceOtraTarjeta(monto, cobrado, E2)}', '{diceOtraTarjeta(monto, 0, E2)}', 'dice lo que ya se cobró'],
   [A + '(app)/mercado/[num]/page.tsx', 'cobrado={v.t.cobrado}', 'cobrado={0}', 'dice lo que ya se cobró'],
+  ['apps/web/app/(app)/apartado/[num]/page.tsx', 'otraTarjeta={falta > 0}', 'otraTarjeta', 'solo si la página enseña dónde elegirla'],
+  ['apps/web/app/panel/MercadoPanel.tsx', ': x.sinCobro ? x.noMas ?', ': false ? x.noMas ?', 'no se compara con lo retenido'],
+  [ME, 'sinCobro ? diceEligeOtra(E2) : E2("Revísalo.', 'E2("Revísalo.', 'con la tarjeta caída no se promete el cobro'],
+  [AE, '|| quedo.e === "no_cobrado" ? sinCobrarL : E2("TOTAL · SE COBRA AL ENVIARLO"', '? sinCobrarL : E2("TOTAL · SE COBRA AL ENVIARLO"', 'con la tarjeta caída no se promete el cobro'],
+  [A + 'panel/Apartados.tsx', 'if (x.etapa !== "on_the_way" && x.sinCobro) {', 'if (false) {', 'no dice «se cobra al enviarlo»'],
+  [A + 'panel/MercadoPanel.tsx', 'puedeCerrar(c) ? E2("Si no la pone, cancela', 'true ? E2("Si no la pone, cancela', 'solo a quien puede cancelar'],
+  ['apps/web/lib/mercado.ts', "p.status = 'held' and p.failure_code in ${CAPTURA_TERMINAL_SQL})", "false)", 'no se recuerda que apruebe'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -1,4 +1,5 @@
 import { VE_TELEFONO } from "./ve-telefono";
+import { driveSinCobros } from "./sin-cobros";
 import { DETALLES_PARA_NEGOCIO, VE_AL_CLIENTE, VE_LA_NOTA } from "./lugar-pedido";
 import "server-only";
 import { esNoEntrega, NO_ENTREGA_SQL } from "./encargo-no-entregado-comun";
@@ -8,6 +9,7 @@ import { cobrarOperacion, pagoDe, repararPagos, vendidoHoy, type PagoVista } fro
 import { alergiaEspera, alergiasEnCocina, CONTESTA, errorAlergia, responderPeticion } from "./alergia-pedido";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { qAcceso } from "./acceso-db";
+import { COBRO_ABIERTO } from "./reparto-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { soloLectura } from "./vista-equipo";
 import { vistaSoltada } from "./devolucion-cancelar";
@@ -318,8 +320,11 @@ async function dineroNoEntrega(opId: string): Promise<{ dinero: "hecha" | "en_ca
 }
 /* 25 dic · Lo que del cobro no le toca a quien no lleva Cobros no sale del servidor: ni la tarjeta, ni lo retenido o devuelto, ni la comisión, ni cuánto se cobraría en persona o volvería si no se entrega, ni qué pasó con la devolución, ni los renglones del historial que lo cuentan. El estado sí: con él se frena la entrega. */
 const COBRO_EN_HISTORIAL = (kind: string, n: Bi | null) => /^(payment|refund|dispute|card)_?|^alc_dinero$/.test(kind) || /\$\s?\d|stripe|tarjeta|banco/i.test(n?.es ?? "");
+/* Con el pedido en pie, «sin confirmar» es lo único del pago que le toca a quien lo prepara: no lo entregues todavía. Retenido, devuelto o soltado no se le dice. */
+const porConfirmar = (x: DetallePed) => ["ok", "ready", "out", "done"].includes(x.st) && ["held", "failed"].includes(x.pago?.estado ?? "");
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, marca: null, ultimos4: null }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null };
+  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
+    drive: x.drive && driveSinCobros(x.drive), driveAntes: x.driveAntes && { ...x.driveAntes, nota: { es: "", en: "" } } };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
   if (!/^\d{1,12}$/.test(numero)) return null;
@@ -439,7 +444,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // P-2 · Un encargo no se marca antes de tiempo: «Listo» desde que empieza su preparación y «Entregado» desde su día, con el reloj del negocio.
     if (o.enc && paso === "listo" && !o.enc.listo) return { ok: false, msg: { es: "Es un encargo para otro día: su preparación todavía no empieza.", en: "This special order is for another day: its preparation has not started." } };
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: { es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." } };
-    if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El cobro de la tarjeta sigue pendiente: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The card charge is still pending: do not hand it over yet. Try again in a moment or contact us." } };
+    if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El pago no está confirmado: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The payment is not confirmed: do not hand it over yet. Try again in a moment or contact us." } };
     // P-2b · Un encargo con entrega sale y se entrega en su día, «Listo» y cobrado: lo mismo que contesta la base al repartidor (encargo-salida).
     if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m }; }
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la
@@ -488,12 +493,14 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (msg) return { ok: false as const, msg };
     const al = errorAlergia(e);
     if (al) return { ok: false as const, msg: al };
+    // 0829 · Un repartidor dice que ya cobró este pedido: primero se decide (lo impide la base; aquí se dice).
+    if ((e as { hint?: string })?.hint === "cobro_abierto") return { ok: false as const, msg: COBRO_ABIERTO };
     throw e;
   }).then(async (r) => {
     // P-2 · Aceptar un encargo: cobra, avisa con su fecha y, si la tarjeta dice que no, el encargo no queda aceptado.
     if (r.ok && "op" in r && r.enc && paso === "aceptar") {
       const e = await (await import("./encargos-ciclo")).terminarAceptar(r.op as string);
-      if (e === "rechazada") return { ok: false as const, msg: { es: "La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", en: "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card." } };
+      if (e === "rechazada") return { ok: false as const, msg: { es: "La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", en: "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card." }, neutro: { es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." } /* sin Cobros */ };
       return e === "cancelado" ? { ok: false as const, msg: { es: "El cliente ya lo canceló.", en: "The client already cancelled it." } } : { ok: true as const, cobro: e };
     }
     // La tarjeta: se cobra al aceptar; se libera si se rechaza (después de guardar el paso, fuera de la transacción).

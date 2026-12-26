@@ -1,5 +1,5 @@
 import "server-only";
-import { faltaParaRecibir } from "./recibe-citas";
+import { faltaParaRecibir, serviciosSinQuien } from "./recibe-citas";
 import { DOMICILIO_LISTO } from "./lugar-auto";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
@@ -7,10 +7,12 @@ import { estadoDeKind } from "./estados";
 import { esInspeccion } from "./licencias-comun";
 import { motivoParaNegocio } from "./motivo-seguridad";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
+import { especialidadPanel, SIN_PEDIR } from "./especialidad-servicio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { tiendaPuedeCitas } from "./citas-tienda";
 import { db } from "./db";
+import { NEGOCIO_DELICADO } from "./delicado-equipo";
 import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
@@ -29,7 +31,7 @@ import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
-export type Acceso = { yo: Yo; negocio: { id: string; name: string; city_id: string; category_id: string; status: string }; kind: "owner" | "staff" | "renter"; partes: string[]; soloVer?: true };
+export type Acceso = { yo: Yo; negocio: { id: string; name: string; city_id: string; category_id: string; status: string; /* S-99 */ reservado?: boolean }; kind: "owner" | "staff" | "renter"; partes: string[]; soloVer?: true };
 
 export async function accesoPanel(negocioId: string, parte?: string): Promise<Acceso | null> {
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
@@ -83,10 +85,12 @@ export async function accesoPanelSoloLectura(negocioId: string): Promise<(Acceso
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
   const s = await (await import("./admin")).staff();
   if (!s?.puede("neg", "ver")) return null;
-  const negocio = (await db().query<Acceso["negocio"]>(
-    `select b.id, b.name, b.city_id, b.category_id, b.status from businesses b
+  const fila = (await db().query<Acceso["negocio"] & { del: boolean }>(
+    `select ${NEGOCIO_DELICADO("b.id")} as del, b.id, b.name, b.city_id, b.category_id, b.status from businesses b
       where b.id = $1 and b.status <> 'merged' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocioId, s.ciudadesRol])).rows[0];
-  if (!negocio) return null;
+  if (!fila) return null;
+  // Seguridad · S-99 · En un negocio reservado, sus mensajes no salen en esta vista (negocio.reservado): el equipo los lee con un caso.
+  const { del, ...n } = fila, negocio = { ...n, reservado: del };
   return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };
 }
 
@@ -237,7 +241,8 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     id: m.id, kind: m.kind, st: m.status === "active" ? "ok" : m.status === "invited" ? "inv" : m.status === "requested" ? "req" : "gone",
     name: m.display_name, role: m.role, photo: m.photo_url, langs: m.languages, sp: m.specialties ?? [], bio: m.bio, wk: m.weekly_schedule, same: m.same_as_business_hours,
     show: m.show_on_page, since: m.since_year, phone: telefonoBonito(m.phone), invitedAt: m.invited_at, expires: m.invite_expires_at, sends: m.invite_sends,
-    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale != null && citasTap ? 0 : m.sale, saleTapada: m.sale != null && citasTap, partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
+    msg: m.join_message, hidden: m.hidden ? motivoParaNegocio("persona", m.hidden_reason ?? "", m.hidden_cause, lang) : null, me: m.user_id === acc.yo.id, sale: m.sale != null && citasTap ? 0 : m.sale, saleTapada: m.sale != null && (citasTap || (!m.sale && !pay)), // S-148 · «falta una devolución», solo con Cobros
+     partes: m.kind === "owner" ? ["all"] : suyas?.get(m.id)?.partes ?? [], dicho: !eq || !!suyas?.get(m.id)?.dicho, fuera: !!suyas?.get(m.id)?.fuera, antes: suyas?.get(m.id)?.antes ?? [],
   }));
   const okEquipo = equipo.filter((p) => p.st === "ok" && p.kind !== "owner");
   // PERM · «Se duerme» (Cobros y plan) solo necesita cuántos del equipo hay, no quiénes: sin «Tu página», el número y nada más.
@@ -257,6 +262,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             count(*) filter (where reply is null and stars <= 3)::int as crit from reviews where business_id = $1 and status = 'visible'`, [id])).rows[0]!;
   // PR-2a F · Profesionales: «Agrega 3 o más servicios» lleva a los que ya tiene guardados sin salir, si los hay.
   const porSacar = pag && b.cat === "NEG-PRO" && items < 3 ? (await sigueCatalogo(id)).reduce((n, x) => n + (x.ok ? 0 : x.n ?? 0), 0) : 0;
+  // COM-41 · «Lo que falta» de Hoy en Comida: el permiso sin mandar (a quien lleva la página: ahí se manda) y los platos sin precio (a quien lleva el menú). Los mismos datos que la última pantalla del alta.
+  const faltaVender = { permiso: pag && b.cat === "NEG-FOOD" ? permisos.permisos.find((p) => p.para.length && !["verificada", "revision"].includes(p.estado))?.t ?? null : null,
+    precio: cat && b.cat === "NEG-FOOD" ? (await sigueCatalogo(id)).reduce((n, x) => n + (x.k === "precio" && !x.ok ? x.n ?? 0 : 0), 0) : 0 };
   const f0 = fuerza({
     items, itemsW, porSacar, galeria: fotos.rows.length, about: !!b.about?.es, logo: !!b.logo, sello: b.verified, correo: b.email_ok, faqs: faqs.rows[0]?.n ?? 0,
     resenasSinResponder: rs.crit, equipo: okEquipo.length, aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro,
@@ -314,6 +322,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     reservado: clienteReservado(b.cat, b.subs),
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    faltaVender,
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, domFalta: b.dom_falta, itemsW, items, // domFalta (BEL-4): Belleza a domicilio sin su radio o su punto: no recibe reservas a domicilio en línea
@@ -340,7 +349,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !aparte(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !aparte(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
     sinRecibir: await faltaParaRecibir(db(), b.id), // nadie recibe citas: la página no deja reservar y el panel dice qué falta
+    sinQuien: acc.partes.includes("all") || acc.partes.includes("cat") ? await serviciosSinQuien(db(), b.id, b.cat) : [], // los que nadie hace: no salen (o dicen «Llama») y el panel lo dice
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
+    especialidad: cat ? await especialidadPanel(id) : SIN_PEDIR, // S-91 · sus servicios que todavía no dicen de qué especialidad son
     sinPermiso: permisos.sinPermiso, enRevision: permisos.revision, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
     licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.filter((k) => k.holder !== "negocio").map((k) => ({ key: k.key, l: k.title[lang] })) } : null,

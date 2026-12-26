@@ -7,7 +7,7 @@ import { readdirSync } from "node:fs";
 export const NOMBRE = "ningunaSalidaSoloAvisa";
 const L = "apps/web/lib/", P = `${L}encendido-pendiente.ts`, D = `${L}devolucion-sola.ts`, F = `${L}citas-flujo.ts`, A = "apps/web/app/admin/acciones-catalogo.ts";
 // Cuántas quedaban el 24 dic. Bajar: aquí y en la lista. Subir: no.
-const TOPE = { "noche-reservas": 4, "fiestas-reservas": 5, inscripciones: 3, viajes: 3 };
+const TOPE = { "noche-reservas": 3, "fiestas-reservas": 5, inscripciones: 3, viajes: 2 };
 export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
   const mal = (f, m) => falla(NOMBRE, f, 0, m), pide = (f, t, x, m) => { if (!t.includes(x)) mal(f, m); };
   const lista = new Map([...sinComent(P).matchAll(/\{ archivo: "([\w-]+)", dueno: "[^"]+", categorias: \[("NEG-[A-Z]+"(?:, "NEG-[A-Z]+")*)\], salidas: (\d+) \}/g)].map((m) => [m[1], Number(m[3])]));
@@ -91,11 +91,24 @@ export function ningunaSalidaSoloAvisa({ falla, sinComent }) {
     if (R.length !== 2 || R.some((t) => !/está revisando el cobro/.test(t) || !/is reviewing the/.test(t) || /devolv|refund|No se cobr|Nothing/i.test(t)) || !c.includes("if (x.disputadas || x.delBanco || x.enRevision) {")) mal(`${L}devolucion-cancelar.ts`, "lo que está en revisión se dice así, en los dos idiomas: sin prometer el dinero ni decir que no se cobró nada"); }
   if (!en(fn(d, "voyADecirlo"), "set created_at = now() where idem_key = $1 and told_at is null", "return true;", "return !(await db().query(`select 1 from refund_dues where idem_key = $1 and told_at > '-infinity'`") || !en(fn(d, "decir"), "if (!L.length) {", "set told_at = '-infinity' where idem_key = $1 and told_at is null", "return; }", "await avisarSuDinero(idem, L)", "await dicho(idem)")) mal(D, "una tanda de vencidos repetiría lo que ya dijo el barrido, o callaría el aviso de uno sin dinero");
   pide(D, d, "d.told_at is null and d.created_at < now() - interval '2 minutes'`, [idem]", "el barrido diría lo mismo a la vez que quien está dando su aviso");
+  // Seguridad · S-126 · El viaje y la noche: quien cancela sin costo, y «No me sirve». La deuda en la transacción (tras cancelar) y, después del commit, saldar, su aviso y dicho, en ese orden.
+  for (const [k, g, sinCosto, van] of [
+    ["viajes", "viajeCliente", "if (!cobra) await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", ["despues = async", "cobra ? await cerrar(await leerP()) :", "await saldar(llaveSalida(numero))", 'avisarCliente(numero, "viaje_cx"', "if (!cobra) await dicho(llaveSalida(numero));"]],
+    ["noche-reservas", "nocheCliente", "if (vuelve) await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", ["despues = async", "vuelve ? (await saldar(llaveSalida(numero)))", 'avisarCliente(numero, "noche_cx"', 'avisarNeg(numero, "biz_noche_cx"', "if (vuelve) await dicho(llaveSalida(numero));"]]]) {
+    const t = sinComent(`${L}${k}.ts`), i = t.indexOf(`export async function ${g}(`), cu = i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)), corte = cu.indexOf('if (que === "nogracias") {'), z1 = cu.slice(0, Math.max(0, corte)), z2 = corte < 0 ? "" : cu.slice(corte, cu.indexOf("return ", corte));
+    const orden = (z, P) => { let n = -1; return P.every((x) => (n = z.indexOf(x, n + 1)) >= 0); };
+    if (!orden(z1, ["update operations set status = 'cancelled', cancelled_by = 'user'", sinCosto, ...van])) mal(`${L}${k}.ts`, `${g}: cancelar sin costo escribe su deuda en la transacción, y después salda, avisa y lo anota`);
+    if (!orden(z2, ["cancel_reason = 'alt_no'", "await seDebe(c, { opId: o.id, idem: llaveSalida(numero)", "despues = async", "await saldar(llaveSalida(numero))", "await avisarSuDinero(llaveSalida(numero), L)", "await dicho(llaveSalida(numero))"])) mal(`${L}${k}.ts`, `${g}: «No me sirve» escribe su deuda en la transacción, y después salda, avisa y lo anota`);
+  }
+  if (!/const vuelve = !pierde && !lista;/.test(sinComent(`${L}noche-reservas.ts`))) mal(`${L}noche-reservas.ts`, "nocheCliente: todo lo que no se pierde vuelve");
+  pide(`${L}viajes-salidas.ts`, sinComent(`${L}viajes-salidas.ts`), "and not exists (select 1 from refund_dues d where d.operation_id = o.id)", "el reparador del viaje pediría otra devolución de lo que ya lleva su deuda");
+  for (const k of ["viajes", "noche-reservas"]) pide(`${L}${k}.ts`, sinComent(`${L}${k}.ts`), "soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);", "la pantalla diría que se liberó lo que en verdad se devolvió");
+  pide(D, d, "if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return [p.dev > p.ref ?", "un cobro que ya cubre otra devolución se diría como «No se cobró nada»");
   pide(D, d, "idem: `${d.idem}-p${p.id}`", "cada cobro lleva su propia llave");
   pide(D, d, "qAcceso<Pago>({ sistema: \"cobros\" }", "los cobros se leen declarando quién (sin eso salen cero filas y parecería que no se debe nada)");
   pide(D, d, "x.status in ('needs_response', 'under_review') limit 1`, [p.id, d.op])).rowCount) throw new Disputada();", "la disputa se mira otra vez con el candado del cobro");
   pide(D, d, "if (falta <= 0 || p.disp || p.espera || p.mia || p.duda) continue;", "con una disputa, otra en camino o la suya ya pedida no se pide otra");
-  pide(D, d, "p.amt - p.dev - p.fuera - p.perd", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
+  pide(D, d, "Math.max(0, p.amt - p.dev - p.fuera - p.perd)", "lo que falta descuenta lo ya devuelto, lo que va en camino, lo resuelto por fuera y lo que devolvió el banco");
   pide(D, d, 'const st = !deben.length && !viva ? "done"', "se cierra solo cuando no falta nada ni hay nada en camino");
   pide(D, d, "p.st === \"held\" || p.espera || p.duda), disp", "lo retenido o en camino deja la deuda abierta");
   pide(D, d, 'if (!DE_SU_MOTOR.test(x.idem)) await decir(x.idem, R); }', "el barrido manda un segundo aviso de lo que ya avisa su propio motor");
