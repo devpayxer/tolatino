@@ -55,7 +55,9 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     console.log('3. STOP entre el precio y el pago'); dice('stop'); const pagar = () => m.getByRole('button', { name: /^Mandar link · hasta/ }).first().click();
     await pagar(); ok(await ve(m, AV) && cuantos() === '0', 'el servidor lo vuelve a mirar: lo dice y no se crea ni se cobra nada'); ok((await m.getByText(AV).count()) === 1, 'se dice una vez');
     await pagar(); for (let i = 0; i < 40 && cuantos() === '0'; i++) await esp(250); ok(cuantos() === '1', 'ya lo vio: si decide seguir, el Mandao nace');
-    ok(sql(`select count(*) from sms_outbox where to_hash = '${h}' and attempts > 0`) === '0' && Number(sql(`select count(*) from sms_outbox where to_hash = '${h}' and error_code = 'baja'`)) > 0, 'a Rosa no le salió ningún SMS, y queda anotado por qué');
+    // 26 dic · El SMS se corta en segundo plano, después de nacer el Mandao: se espera a que quede anotado, y solo entonces se mira que no saliera ninguno. Cada cosa, su comprobación.
+    const baja = () => Number(sql(`select count(*) from sms_outbox where to_hash = '${h}' and error_code = 'baja'`)); for (let i = 0; i < 40 && !baja(); i++) await esp(250);
+    ok(baja() > 0, 'queda anotado por qué a Rosa no le salió el SMS'); ok(sql(`select count(*) from sms_outbox where to_hash = '${h}' and attempts > 0`) === '0', 'a Rosa no le salió ningún SMS');
     ok(!err.length, 'sin errores en la página ' + err.join(' | ')); console.log('\nTODO OK');
   } catch (e) { console.error('✗', e.message); process.exitCode = 1; } finally {
     if (br) await br.close().catch(() => {}); if (osrm) osrm.kill(); fs.rmSync(path.join(OUT, '.sesion.json'), { force: true });
