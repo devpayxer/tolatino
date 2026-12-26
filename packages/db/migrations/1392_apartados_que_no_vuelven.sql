@@ -2,6 +2,8 @@
 --   · la comida que ya se hizo y nadie recogió o no llegó no vuelve a la venta (el dinero sigue su regla de siempre);
 --   · el día de un apartado es el del inventario, que cambia a las 6 AM: la 1 AM del domingo es del turno del sábado;
 --   · los productos se toman con «for no key update»: no se traban con las líneas de otro pedido que se está guardando.
+begin;
+-- compatible: misma firma y los mismos errores; la app anterior la llama igual y solo cambia el día al que se anota lo apartado de madrugada
 create or replace function apartar_para_otro_dia(p_op bigint, p_item bigint, p_cant integer) returns void language plpgsql as $$
 declare i items; e operation_encargos; dia date;
 begin
@@ -17,6 +19,7 @@ begin
   insert into operation_apartados (operation_id, item_id, business_id, city_id, fecha, modo, cant) values (p_op, p_item, e.business_id, e.city_id, dia, i.stock_mode, p_cant);
   if i.stock_mode = 'qty' then update items set stock_left = stock_left - p_cant, updated_at = now() where id = p_item; end if;
 end $$;
+-- compatible: es de un disparador y no devuelve nada a la app; la anterior cancela igual y solo deja de volver lo que ya se cocinó
 create or replace function operations_apartado_vuelve() returns trigger language plpgsql as $$
 begin
   if coalesce(new.cancel_reason, '') in ('no_recogido', 'enc_nadie', 'enc_no_llevado') then return null; end if; -- ya se cocinó
@@ -26,3 +29,4 @@ begin
    where i.id = v.item_id and i.stock_mode = v.modo and (v.modo = 'qty' or i.stock_day = v.fecha);
   return null;
 end $$;
+commit;

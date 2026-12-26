@@ -52,7 +52,7 @@ const PRODUCTOS = [
 ] as const;
 const suma = (f: (p: (typeof PRODUCTOS)[number]) => number) => PRODUCTOS.reduce((n, p) => n + f(p), 0);
 const HAY = suma((p) => p.hay), SAB = suma((p) => p.sab), DOM = suma((p) => p.dom), VAN = SAB + DOM, HECHAS = suma((p) => p.hechas);
-const VENTAS = suma((p) => (p.sab + p.dom) * p.cents); // $432 + $416 + $360 = $1,208, sin impuesto ni envíos
+const VENTAS = suma((p) => (p.sab + p.dom) * p.cents); // sin impuesto ni envíos
 const ENVIO = 400, RECOGEN = 9, ENTREGAS = 5, PEDIDOS = RECOGEN + ENTREGAS + 7; // sábado: 9 recogen y 5 van con el repartidor; domingo: 7
 
 /* Una fila con su acción a la derecha: la tarjeta y los textos de «rows» del panel. */
