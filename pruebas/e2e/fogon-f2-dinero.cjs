@@ -6,7 +6,7 @@ X.correr(async () => {
   const F = L('fogon'), PED = L('pedidos'), LQ = L('fogon-liquidacion'), una = (p, q = 1) => [{ p, q }], pas = PAS.pasarela;
   const G = []; for (let i = 0; i < 14; i++) G.push(await X.persona(`D${i}`)); let gi = 0;
   const { id: B, du: DU } = await X.negocio();
-  const V = await X.venta(B, { Pan: { hay: 60, cents: 2000 } });
+  const V = await X.venta(B, { Pan: { hay: 60, cents: 2000 } }, { lleva: true });
   // Un pedido entregado cuyo día fue hace n días. n = 0: hoy.
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
   const dia = async (id, n) => { await quieta(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date - $2::int, prep_from = now() - interval '3 hours', cancel_until = now() - interval '4 hours' where operation_id = $1::bigint`, [id, n]); await quieta(`update operations set scheduled_at = now() - interval '10 minutes', done_at = done_at - make_interval(days => $2::int) where id = $1::bigint`, [id, n]); };
