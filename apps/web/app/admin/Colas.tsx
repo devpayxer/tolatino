@@ -243,8 +243,8 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   }, [desk, casos, caso?.id, conf]); // eslint-disable-line react-hooks/exhaustive-deps
   const ancho = desk && !(lado && caso);
   const tarjetas = casos.map((x) => (
-    <A.QueueCard key={x.id} icon={COLAS[x.queue].icon} state={x.esp.state} {...(x.plan ? filaPlan(x.plan, x.plan.negocio, E2) : { title: x.title, sub: x.sub })} meta={qn(x.queue)}
-      priority={x.priority === "alta" ? E2("ALTA", "HIGH") : undefined} who={x.who} sla={en ? x.esp.label.replace("VENCIDO", "OVERDUE") : x.esp.label} assignee={x.assignee ? { name: x.assignee } : undefined}
+    <A.QueueCard key={x.id} icon={COLAS[x.queue].icon} state={x.esp.state} {...(x.plan ? filaPlan(x.plan, x.plan.negocio, E2) : { title: en ? x.en.title : x.title, sub: en ? x.en.sub : x.sub })} meta={qn(x.queue)}
+      priority={x.priority === "alta" ? E2("ALTA", "HIGH") : undefined} who={x.who && en && x.who.en ? { ...x.who, name: x.who.en } : x.who} sla={en ? x.esp.label.replace("VENCIDO", "OVERDUE") : x.esp.label} assignee={x.assignee ? { name: x.assignee } : undefined}
       wide={ancho} columns={ancho ? "40px minmax(0,1.6fr) minmax(0,1fr) auto" : "40px minmax(0,1fr) auto"} active={sel ? sel.includes(x.id) : caso?.id === x.id}
       onClick={() => (sel ? (x.queue === "ticket" ? setToast(E2("Un caso de Soporte se trabaja en Soporte.", "A Support case is handled in Support.")) : setSel(sel.includes(x.id) ? sel.filter((y) => y !== x.id) : [...sel, x.id])) : x.queue === "ticket" && x.tk ? router.push(`/admin/soporte?caso=${x.tk}`) : ir({ caso: x.id }))} />));
 

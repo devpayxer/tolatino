@@ -24,7 +24,8 @@ import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
-import { ALC_CASO } from "./admin-alcohol-comun";
+import { ALC_CASO, CASO_ALC } from "./admin-alcohol-comun";
+import * as C from "./colas-en";
 import { MOTIVOS_NEG } from "./reportar-negocio-comun";
 import { VISTO_AYUDA_SQL, VISTO_RENTA_SQL } from "./visto-colas";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
@@ -52,7 +53,7 @@ export async function slasColas(): Promise<Record<Cola, number>> {
 }
 
 export type CasoLista = {
-  id: string; queue: Cola; title: string; sub: string; who: { name: string; image?: string; initials?: string } | null;
+  id: string; queue: Cola; title: string; sub: string; en: { title: string; sub: string }; who: { name: string; en?: string; image?: string; initials?: string } | null;
   assignee: string | null; mine: boolean; esp: ReturnType<typeof espera>; priority: string; tk?: string; plan?: { numero: string; mes: string; motivo: string; cents: number; negocio: string };
 };
 
@@ -83,21 +84,22 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const pag = Math.min(Math.max(1, Math.floor(f.pag ?? 1) || 1), Math.max(1, Math.ceil(nHay / CASOS_POR_PAGINA)));
   type FilaLista = {
     id: string; queue: Cola; opened_at: string; priority: string; assigned_to: string | null; assignee: string | null;
-    bname: string | null; cover: string | null; rname: string | null; rcat: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
+    bname: string | null; cover: string | null; rname: string | null; rcat: string | null; rcat_en: string | null; ltitle_en: string | null; evt_en: string | null; dinc_en: string | null; mnote: string | null; mreason: string | null; nrep: number; ltitle: string | null;
     subject_kind: string; revnum: string | null; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
-    lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: string | null;
+    lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: { es: string; en?: string } | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: string | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: { es: string; en?: string } | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
     `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
             ${nombreOTel("su")} as sname,
             b.name as bname,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover,
-            rc.business_name as rname, c.name->>'es' as rcat,
+            rc.business_name as rname, c.name->>'es' as rcat, coalesce(c.name->>'en', c.name->>'es') as rcat_en,
             (select pr.note from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open' order by pr.created_at limit 1) as mnote,
             (select pr.reason from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open' order by pr.created_at limit 1) as mreason,
             (select count(*)::int from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open') as nrep,
+            (select coalesce(nullif(coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'en', ''), coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es') || coalesce(' · ' || m.display_name, '') from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as ltitle_en,
             (select (coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es') || coalesce(' · ' || m.display_name, '') from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as ltitle,
             (select cr.reason from content_reports cr where q.queue = 'rep' and cr.target_kind = 'review' and cr.target_id = q.subject_id and cr.status = 'open' order by cr.by_business desc, cr.created_at limit 1) as rpreason,
             (select count(*)::int from content_reports cr where q.queue = 'rep' and cr.target_kind = 'review' and cr.target_id = q.subject_id and cr.status = 'open') as rpn,
@@ -117,7 +119,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select count(*)::int from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id and a.at > now() - interval '30 days') as vjn,
             (select a.after->>'frase' from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id order by a.at desc limit 1) as vjf,
             (select count(*)::int from fair_housing_texts f where q.queue = 'vivienda' and q.subject_kind = 'business' and f.business_id = q.subject_id and f.result in ('sure', 'doubt') and f.checked_at is not null) as vjp,
-            (select i.name->>'es' from items i where q.queue in ('vivienda', 'mano') and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
+            (select i.name from items i where q.queue in ('vivienda', 'mano') and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
             case when q.subject_kind = 'com_post' then (select left(p.body, 90) from com_posts p where p.id = entero_o_nulo(q.subject_id))
                  when q.subject_kind = 'com_comment' then (select left(c.body, 90) from com_comments c where c.id = entero_o_nulo(q.subject_id)) end as ctext,
             (select count(*)::int from content_reports cr where q.subject_kind in ('com_post', 'com_comment', 'user') and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open') as cn,
@@ -129,10 +131,12 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select a.number || '|' || a.target_kind from appeals a where q.subject_kind = 'appeal' and a.id = entero_o_nulo(q.subject_id)) as apel,
             (select m.owner_kind from media m where q.queue = 'medios' and m.id = uuid_o_nulo(q.subject_id)) as mkind,
             (select v.seconds from business_videos v where q.subject_kind = 'business_video' and v.id = entero_o_nulo(q.subject_id)) as vseg,
+            (select coalesce(nullif(e.title->>'en', ''), e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt_en,
             (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt,
             (select sc.number || '|' || sc.topic
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_UNIDO} as sla_h,
+            (select coalesce(nullif(i.note->>'en', ''), i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc_en,
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc,
             (select o.number || '|' || coalesce((select nullif(trim(coalesce(ua.first_name, '') || ' ' || coalesce(ua.last_name, '')), '') from audit_entries e join users ua on ua.id = uuid_o_nulo(e.actor_id)
                                                   where e.action = 'drive.soltar_soporte_firma' and e.target_kind = 'drive_delivery' and e.target_id = q.subject_id and e.actor_kind = 'staff' order by e.at desc, e.id desc limit 1), '')
@@ -140,7 +144,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             case when q.queue = 'alc' then alcohol_caso_resumen(q.id) end as alck,
             (select cr.reason from content_reports cr where q.queue = 'repNeg' and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open' order by cr.priority desc, cr.created_at limit 1) as nrm,
             (select count(*)::int from content_reports cr where q.queue = 'repNeg' and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open') as nrn,
-            (select i.name->>'es' from items i where q.queue = 'repNeg' and q.subject_kind = 'property' and i.id = entero_o_nulo(q.subject_id)) as nrp,
+            (select i.name from items i where q.queue = 'repNeg' and q.subject_kind = 'property' and i.id = entero_o_nulo(q.subject_id)) as nrp,
             (q.queue = 'repNeg' and q.business_id is not null and es_su_negocio($5::uuid, array[q.business_id])) as nrs,
             (select n.number || case when n.email_confirmed_at is null and n.source = 'formulario' then '|1' else '|' end from dmca_notices n where q.queue = 'dmca' and n.id = case q.subject_kind when 'dmca_notice' then entero_o_nulo(q.subject_id) when 'dmca_counter' then (select k.notice_id from dmca_counters k where k.id = entero_o_nulo(q.subject_id)) end) as dmn,
             (select 'dueno|' || coalesce(to_char(d.delete_at at time zone zona_persona(d.id), 'YYYY-MM-DD'), '') from negocio_traspasos t join users d on d.id = t.from_user where q.queue = 'cambio' and q.subject_kind = 'sensitive_change' and t.change_id = q.subject_id) as trp
@@ -161,74 +165,76 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
        left join users su on sc.target_kind = 'user' and su.id = uuid_o_nulo(sc.target_id)
       order by pg.orden`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos, esAdmin(s)]);
+  /* 25 dic · Cada renglón trae su inglés (en): lo pide el tipo, así que una cola nueva sin él no compila. */
   const casos = r.rows.map((x): CasoLista => {
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
+    const diaDp = (l: string) => new Date(x.dpdue!).toLocaleDateString(l, { timeZone: "America/New_York", day: "numeric", month: "short" });
     const tk = (x.tk ?? "|").split("|");
     const di = (x.dinc ?? "||").split("|"), DK: Record<string, string> = { accidente: "Accidente", codigo: "Código del cliente", reclamo: "Reclamo", otro: "Incidencia", ubicacion: "Ubicación que no cuadra" };
     const fs = (x.fsig ?? "|").split("|"), pm = x.plmes?.split("|"), pl = pm ? { numero: pm[0]!, mes: pm[1]!, motivo: pm[2]!, cents: Number(pm[3]) } : null; // KG + JP · el mes del plan
-    const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega" }
+    const t = x.queue === "entrega" ? { title: `${DK[di[0] ?? ""] ?? "Incidencia"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: di.slice(2).join("|") || "Incidencia de entrega", en: { title: `${C.INCIDENCIA_EN[di[0] ?? ""] ?? "Incident"}${di[1] ? ` · #${di[1]}` : ""}${b ? ` · ${b}` : ""}`, sub: x.dinc_en || "Delivery incident" } }
       // 9al-7 · Alcohol: lo que marcó el sistema (0444 › alcohol_casos), el más nuevo y cuántos motivos lleva el caso.
       // Ig-7 · Aviso de velorio: nunca el nombre de la persona en la lista.
-      : x.queue === "velorio" ? { title: `Aviso de velorio · ${b}`, sub: x.priority === "alta" ? "Alguien pidió quitarlo · míralo primero" : "Publicado o cambiado · por revisar" }
-      : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}` }
+      : x.queue === "velorio" ? { title: `Aviso de velorio · ${b}`, sub: x.priority === "alta" ? "Alguien pidió quitarlo · míralo primero" : "Publicado o cambiado · por revisar", en: { title: `Funeral notice · ${b}`, sub: x.priority === "alta" ? "Someone asked to remove it · look at it first" : "Posted or changed · to review" } }
+      : x.queue === "alc" ? { title: `Alcohol · ${x.uname ?? "Vecino"}`, sub: `${ALC_CASO[(x.alck ?? "|").split("|")[0] ?? ""] ?? "Lo marcó el sistema"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} motivos` : ""}`, en: { title: `Alcohol · ${x.uname ?? "Neighbor"}`, sub: `${CASO_ALC[(x.alck ?? "|").split("|")[0] ?? ""]?.en ?? "The system flagged it"}${Number((x.alck ?? "|").split("|")[1]) > 1 ? ` · ${(x.alck ?? "|").split("|")[1]} reasons` : ""}` } }
       // 23 dic · Un negocio o una propiedad reportada: el motivo más grave y cuántos reportes.
       // Nunca el nombre ni el correo de quien avisó: solo el número (guardián derechosDeAutor).
-      : x.queue === "dmca" ? { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Respuesta al aviso" : "Aviso de derechos de autor"} · ${x.dmn.split("|")[0]}` : "Varios avisos de derechos de autor", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Correo sin confirmar" : x.subject_kind === "dmca_counter" ? "Contranotificación" : x.dmn ? "Por revisar" : "Reincidencia: decide un Admin" }
-      : x.queue === "repNeg" ? { title: `${x.subject_kind === "property" ? `Propiedad reportada · «${x.nrp ?? "Propiedad"}»` : "Negocio reportado"} · ${b}`, sub: x.nrs ? "Es de un negocio tuyo: lo decide otra persona del equipo" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.es ?? "Otra cosa"}${x.nrn > 1 ? ` · ${x.nrn} reportes` : ""}` }
-      : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona` }
-      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte" }
-      : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo" }
-      : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera" }
-      : x.queue === "lic" && x.subject_kind === "business" ? { title: `Inspección sin etiqueta · ${b}`, sub: "Ofrece la inspección del estado y no la ha declarado · no sale" }
-      : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}` }
-      : x.queue === "mano" ? { title: `Escrito a mano · ${b}`, sub: `«${x.vji ?? "Artículo"}» · ${x.priority === "alta" ? "oculto hasta que se decida" : "publicado, para mirarlo"}` }
-      : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji ?? "Propiedad"}»` }
-      : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · ${x.vjp ? `${x.vjp} publicado${x.vjp === 1 ? "" : "s"} por revisar` : "nada se publicó"}` }
+      : x.queue === "dmca" ? { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Respuesta al aviso" : "Aviso de derechos de autor"} · ${x.dmn.split("|")[0]}` : "Varios avisos de derechos de autor", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Correo sin confirmar" : x.subject_kind === "dmca_counter" ? "Contranotificación" : x.dmn ? "Por revisar" : "Reincidencia: decide un Admin", en: { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Reply to the notice" : "Copyright notice"} · ${x.dmn.split("|")[0]}` : "Several copyright notices", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Email not confirmed" : x.subject_kind === "dmca_counter" ? "Counter-notice" : x.dmn ? "To review" : "Repeat case: an Admin decides" } }
+      : x.queue === "repNeg" ? { title: `${x.subject_kind === "property" ? `Propiedad reportada · «${x.nrp?.es ?? "Propiedad"}»` : "Negocio reportado"} · ${b}`, sub: x.nrs ? "Es de un negocio tuyo: lo decide otra persona del equipo" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.es ?? "Otra cosa"}${x.nrn > 1 ? ` · ${x.nrn} reportes` : ""}`, en: { title: `${x.subject_kind === "property" ? `Reported property · “${(x.nrp?.en || x.nrp?.es) ?? "Property"}”` : "Reported business"} · ${b}`, sub: x.nrs ? "It is about a business of yours: another team member decides it" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.en ?? "Something else"}${x.nrn > 1 ? ` · ${x.nrn} reports` : ""}` } }
+      : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona`, en: { title: `To sign · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} signed` : "There is one signature"} to release the DoorDash delivery · the second one, from another person, is missing` } }
+      : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte", en: { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.en ?? "Support"}${b ? ` · ${b}` : ""}`, sub: "Support case" } }
+      : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo", en: { title: `Badge · ${b}`, sub: "The three checks, before giving it" } }
+      : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera", en: { title: b, sub: "Posted from the app · light review" } }
+      : x.queue === "lic" && x.subject_kind === "business" ? { title: `Inspección sin etiqueta · ${b}`, sub: "Ofrece la inspección del estado y no la ha declarado · no sale", en: { title: `Inspection without a label · ${b}`, sub: "Offers the state inspection and has not declared it · not shown" } }
+      : x.queue === "lic" ? { title: `Licencia · ${b}`, sub: `${x.ltitle ?? "Licencia"} · ${licEstado(x.lst, x.lnext)}`, en: { title: `License · ${b}`, sub: `${x.ltitle_en ?? "License"} · ${licEstado(x.lst, x.lnext, undefined, true)}` } }
+      : x.queue === "mano" ? { title: `Escrito a mano · ${b}`, sub: `«${x.vji?.es ?? "Artículo"}» · ${x.priority === "alta" ? "oculto hasta que se decida" : "publicado, para mirarlo"}`, en: { title: `Typed by hand · ${b}`, sub: `“${(x.vji?.en || x.vji?.es) ?? "Item"}” · ${x.priority === "alta" ? "hidden until decided" : "published, to look at"}` } }
+      : x.queue === "vivienda" && x.subject_kind === "listing" ? { title: `Vivienda para mayores · ${b}`, sub: `Declaración de 62 o más por revisar · «${x.vji?.es ?? "Propiedad"}»`, en: { title: `Senior housing · ${b}`, sub: `62 or older statement to review · “${(x.vji?.en || x.vji?.es) ?? "Property"}”` } }
+      : x.queue === "vivienda" ? { title: `Vivienda justa · ${b}`, sub: `${x.vjn} texto${x.vjn === 1 ? "" : "s"} frenado${x.vjn === 1 ? "" : "s"} en 30 días${x.vjf ? ` · «${x.vjf}»` : ""} · ${x.vjp ? `${x.vjp} publicado${x.vjp === 1 ? "" : "s"} por revisar` : "nada se publicó"}`, en: { title: `Fair housing · ${b}`, sub: `${x.vjn} text${x.vjn === 1 ? "" : "s"} stopped in 30 days${x.vjf ? ` · “${x.vjf}”` : ""} · ${x.vjp ? `${x.vjp} published to review` : "nothing was published"}` } }
       // El traspaso que pidió el dueño: se lee así, no como un pedido del equipo; si su cuenta se borra, el día (y sube al principio: orden de arriba).
-      : x.queue === "cambio" && x.trp ? { title: `Traspaso · ${b}`, sub: `Lo pidió el dueño · quien lo recibe ya aceptó${x.trp.split("|")[1] ? ` · el dueño se borra el ${new Date(`${x.trp.split("|")[1]}T12:00:00Z`).toLocaleDateString("es-US", { timeZone: "UTC", day: "numeric", month: "short" })}` : ""}` }
-      : x.queue === "cambio" && x.subject_kind === "sensitive_change" ? { title: `${CAMBIO_L[x.sctype ?? ""] ?? "Cambio sensible"} · ${x.sname ?? b}`, sub: "Cambio sensible · lo aprueba otra persona" }
-      : x.queue === "cambio" ? { title: `Reclamo · ${b}`, sub: "Cambio sensible · lo aprueba una persona" }
-      : x.queue === "cuidado" ? { title: `Cuidado de niños · ${b}`, sub: "No cuidaron bien a su niño · directo a To'Latino" }
-      : x.queue === "salir" ? { title: `No le dejan cancelar · ${b}`, sub: "Membresía con la baja pedida en la app" }
-      : x.queue === "grupo" ? { title: `Grupos que no abrieron · ${b}`, sub: "3 o más grupos cancelados en 90 días" }
-      : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa` }
-      : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una" }
-      : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una" }
-      : x.queue === "sop" && x.subject_kind === "business" ? { title: `Avisar por teléfono · ${b}`, sub: "Su cita de hoy se canceló y no lo han abierto" }
-      : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta" }
-      : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una` }
-      : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches` }
-      : x.queue === "plan" ? { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, false)} · $${(pl.cents / 100).toFixed(2)}` : `Mes de un plan · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").es}` } /* dinero fijo: super admin */
-      : x.queue === "renta" ? { title: `Renta por decidir · ${b}`, sub: "Días tarde, daño o devolución · no se cobra hasta decidirlo" }
-      : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${new Date(x.dpdue).toLocaleDateString("es-US", { timeZone: "America/New_York", day: "numeric", month: "short" })}` : ""}` } /* dinero fijo: super admin */
-      : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad` }
-      : x.queue === "chat" ? { title: `Mensajes reportados · ${b}`, sub: `${x.chreason ? MOTIVO_CHAT[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""}${x.chbiz ? " · lo reportó el negocio" : ""}` }
+      : x.queue === "cambio" && x.trp ? { title: `Traspaso · ${b}`, sub: `Lo pidió el dueño · quien lo recibe ya aceptó${x.trp.split("|")[1] ? ` · el dueño se borra el ${new Date(`${x.trp.split("|")[1]}T12:00:00Z`).toLocaleDateString("es-US", { timeZone: "UTC", day: "numeric", month: "short" })}` : ""}`, en: { title: `Transfer · ${b}`, sub: `The owner asked for it · the person receiving it already accepted${x.trp.split("|")[1] ? ` · the owner’s account is deleted on ${new Date(`${x.trp.split("|")[1]}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", day: "numeric", month: "short" })}` : ""}` } }
+      : x.queue === "cambio" && x.subject_kind === "sensitive_change" ? { title: `${CAMBIO_L[x.sctype ?? ""] ?? "Cambio sensible"} · ${x.sname ?? b}`, sub: "Cambio sensible · lo aprueba otra persona", en: { title: `${C.CAMBIO_EN[x.sctype ?? ""] ?? "Sensitive change"} · ${x.sname ?? b}`, sub: "Sensitive change · another person approves it" } }
+      : x.queue === "cambio" ? { title: `Reclamo · ${b}`, sub: "Cambio sensible · lo aprueba una persona", en: { title: `Claim · ${b}`, sub: "Sensitive change · a person approves it" } }
+      : x.queue === "cuidado" ? { title: `Cuidado de niños · ${b}`, sub: "No cuidaron bien a su niño · directo a To'Latino", en: { title: `Childcare · ${b}`, sub: "Their child was not well cared for · straight to To'Latino" } }
+      : x.queue === "salir" ? { title: `No le dejan cancelar · ${b}`, sub: "Membresía con la baja pedida en la app", en: { title: `They won’t let them cancel · ${b}`, sub: "Membership with cancellation requested in the app" } }
+      : x.queue === "grupo" ? { title: `Grupos que no abrieron · ${b}`, sub: "3 o más grupos cancelados en 90 días", en: { title: `Groups that did not open · ${b}`, sub: "3 or more groups canceled in 90 days" } }
+      : x.queue === "estafa" ? { title: `Posible estafa · ${b}`, sub: `${ESTAFA_L[x.sopr ?? ""] ?? "Le pidieron dinero"} · el anuncio está en pausa`, en: { title: `Possible scam · ${b}`, sub: `${C.ESTAFA_EN[x.sopr ?? ""] ?? "They were asked for money"} · the listing is paused` } }
+      : x.queue === "fcancela" ? { title: `Fiestas canceladas · ${b}`, sub: "Canceló o no llegó a fiestas confirmadas · mira cada una", en: { title: `Canceled parties · ${b}`, sub: "Canceled or missed confirmed parties · look at each one" } }
+      : x.queue === "plantones" ? { title: `Plantones · ${b}`, sub: "3 o más «No vino» en 30 días · mira cada una", en: { title: `No-shows · ${b}`, sub: "3 or more “No-show” in 30 days · look at each one" } }
+      : x.queue === "sop" && x.subject_kind === "business" ? { title: `Avisar por teléfono · ${b}`, sub: "Su cita de hoy se canceló y no lo han abierto", en: { title: `Notify by phone · ${b}`, sub: "Their appointment today was canceled and they have not opened the notice" } }
+      : x.queue === "sop" ? { title: `${AYUDA_DE[x.sopk ?? "order"] ?? "Ayuda con un pedido"} · ${b}`, sub: x.sopr === "inseguro" ? "Se sintió inseguro · va directo a To'Latino" : "El cliente espera una respuesta", en: { title: `${C.AYUDA_EN[x.sopk ?? "order"] ?? "Help with an order"} · ${b}`, sub: x.sopr === "inseguro" ? "They felt unsafe · goes straight to To'Latino" : "The customer is waiting for an answer" } }
+      : x.queue === "mesa" ? { title: `Mesas no respetadas · ${b}`, sub: `${UMBRAL_NOCHE} o más en 30 noches · mira cada una`, en: { title: `Tables not honored · ${b}`, sub: `${UMBRAL_NOCHE} or more in 30 nights · look at each one` } }
+      : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches`, en: { title: `No ID · ${b}`, sub: `${UMBRAL_NOCHE} or more tables with a deposit in 30 nights` } }
+      : x.queue === "plan" ? { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, false)} · $${(pl.cents / 100).toFixed(2)}` : `Mes de un plan · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").es}`, en: { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, true)} · $${(pl.cents / 100).toFixed(2)}` : `A plan’s month · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").en}` } } /* dinero fijo: super admin */
+      : x.queue === "renta" ? { title: `Renta por decidir · ${b}`, sub: "Días tarde, daño o devolución · no se cobra hasta decidirlo", en: { title: `Rental to decide · ${b}`, sub: "Late days, damage or return · nothing is charged until it is decided" } }
+      : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${diaDp("es-US")}` : ""}`, en: { title: `Dispute · order #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Business"} · ${MOTIVO[x.dpreason ?? "general"]?.en ?? "Another bank reason"}${x.dpdue ? ` · answer before ${diaDp("en-US")}` : ""}` } } /* dinero fijo: super admin */
+      : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad`, en: { title: "Messages between neighbors", sub: `${x.chreason ? C.DM_EN[x.chreason] ?? "Other reason" : "Report"}${x.chn > 1 ? ` · ${x.chn} reports` : ""} · Community` } }
+      : x.queue === "chat" ? { title: `Mensajes reportados · ${b}`, sub: `${x.chreason ? MOTIVO_CHAT[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""}${x.chbiz ? " · lo reportó el negocio" : ""}`, en: { title: `Reported messages · ${b}`, sub: `${x.chreason ? C.CHAT_EN[x.chreason] ?? "Other reason" : "Report"}${x.chn > 1 ? ` · ${x.chn} reports` : ""}${x.chbiz ? " · the business reported it" : ""}` } }
       // 5d · Comunidad: publicación o comentario reportado o marcado por una regla; una persona (repUsr); una apelación; una foto.
-      : x.queue === "rep" && (x.subject_kind === "com_post" || x.subject_kind === "com_comment") ? { title: `${x.subject_kind === "com_post" ? "Publicación" : "Comentario"} de la Comunidad · «${(x.ctext ?? "").slice(0, 60)}»`, sub: subCom(x.cn, x.creason, x.cflag) }
-      : x.queue === "repUsr" ? { title: `Vecino reportado · ${x.uname ?? "Vecino"}`, sub: subCom(x.cn, x.creason, x.cflag) }
-      : x.subject_kind === "baneo_revision" ? { title: `Revisión de número ${x.revnum}`, sub: "Pide usar el número de una cuenta borrada y baneada · lo decide un Admin" }
-      : x.queue === "apel" ? { title: `Apelación ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.es ?? "contenido"}`, sub: "Segunda revisión · la decide otra persona" }
+      : x.queue === "rep" && (x.subject_kind === "com_post" || x.subject_kind === "com_comment") ? { title: `${x.subject_kind === "com_post" ? "Publicación" : "Comentario"} de la Comunidad · «${(x.ctext ?? "").slice(0, 60)}»`, sub: subCom(x.cn, x.creason, x.cflag), en: { title: `Community ${x.subject_kind === "com_post" ? "post" : "comment"} · “${(x.ctext ?? "").slice(0, 60)}”`, sub: C.subComEn(x.cn, x.creason, x.cflag) } }
+      : x.queue === "repUsr" ? { title: `Vecino reportado · ${x.uname ?? "Vecino"}`, sub: subCom(x.cn, x.creason, x.cflag), en: { title: `Reported neighbor · ${x.uname ?? "Neighbor"}`, sub: C.subComEn(x.cn, x.creason, x.cflag) } }
+      : x.subject_kind === "baneo_revision" ? { title: `Revisión de número ${x.revnum}`, sub: "Pide usar el número de una cuenta borrada y baneada · lo decide un Admin", en: { title: `Number review ${x.revnum}`, sub: "Asks to use the number of a deleted and banned account · an Admin decides" } }
+      : x.queue === "apel" ? { title: `Apelación ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.es ?? "contenido"}`, sub: "Segunda revisión · la decide otra persona", en: { title: `Appeal ${(x.apel ?? "").split("|")[0]} · ${APELABLE[(x.apel ?? "|sanction").split("|")[1] as Apelable]?.en ?? "content"}`, sub: "Second review · another person decides it" } }
       // 6a · Eventos a revisar: un evento nuevo o un cambio que importa (la versión anterior sigue en vivo).
-      : x.queue === "evtcx" ? { title: `Organizador que cancela · ${b}`, sub: "Canceló eventos con boletos vendidos · a cada comprador se le devolvió todo" }
-      : x.queue === "evtpago" && x.subject_kind === "business" ? { title: `Pagos congelados · ${b}`, sub: "Se frenó por seguridad: el negocio, un evento suyo o alguien de su equipo · los suelta el equipo con un motivo" }
-      : x.queue === "evtpago" ? { title: `Pago de evento retenido · ${b}`, sub: "Primer evento grande de un organizador nuevo · revisa antes de pagar" }
-      : x.queue === "evt" ? { title: `Evento · ${(x.evt ?? "|").split("|").slice(1).join("|")}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · cambio que importa · sigue en vivo la versión anterior" : " · nuevo · nada se publica antes"}` }
-      : x.subject_kind === "retencion_legal" ? { title: "Protección de menores", sub: "Foto, video o papel · lo decide un Admin" }
-      : x.queue === "medios" && x.mkind === "com_post" ? { title: "Foto de la Comunidad", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }
+      : x.queue === "evtcx" ? { title: `Organizador que cancela · ${b}`, sub: "Canceló eventos con boletos vendidos · a cada comprador se le devolvió todo", en: { title: `Organizer who cancels · ${b}`, sub: "Canceled events with tickets sold · every buyer was refunded in full" } }
+      : x.queue === "evtpago" && x.subject_kind === "business" ? { title: `Pagos congelados · ${b}`, sub: "Se frenó por seguridad: el negocio, un evento suyo o alguien de su equipo · los suelta el equipo con un motivo", en: { title: `Frozen payouts · ${b}`, sub: "Stopped for safety: the business, one of its events or someone on its team · the team releases them with a reason" } }
+      : x.queue === "evtpago" ? { title: `Pago de evento retenido · ${b}`, sub: "Primer evento grande de un organizador nuevo · revisa antes de pagar", en: { title: `Event payout on hold · ${b}`, sub: "First large event from a new organizer · review before paying" } }
+      : x.queue === "evt" ? { title: `Evento · ${(x.evt ?? "|").split("|").slice(1).join("|")}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · cambio que importa · sigue en vivo la versión anterior" : " · nuevo · nada se publica antes"}`, en: { title: `Event · ${x.evt_en ?? ""}`, sub: `${b}${(x.evt ?? "").startsWith("cambio") ? " · important change · the previous version stays live" : " · new · nothing is published before"}` } }
+      : x.subject_kind === "retencion_legal" ? { title: "Protección de menores", sub: "Foto, video o papel · lo decide un Admin", en: { title: "Child protection", sub: "Photo, video or document · an Admin decides" } }
+      : x.queue === "medios" && x.mkind === "com_post" ? { title: "Foto de la Comunidad", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión", en: { title: "Community photo", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Awaiting review" } }
       // 9t · La foto de un mensaje (cliente ↔ negocio) que el modelo marcó o no pudo revisar: la otra parte no la ve hasta decidir.
-      : x.queue === "medios" && x.mkind === "chat" ? { title: `Foto de Mensajes${b ? ` · ${b}` : ""}`, sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }
+      : x.queue === "medios" && x.mkind === "chat" ? { title: `Foto de Mensajes${b ? ` · ${b}` : ""}`, sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión", en: { title: `Messages photo${b ? ` · ${b}` : ""}`, sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Awaiting review" } }
       // 9t · La foto de un mensaje entre vecinos (Comunidad › Mensajes) que el modelo marcó o no pudo revisar.
-      : x.queue === "medios" && x.mkind === "dm" ? { title: "Foto de Mensajes entre vecinos", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión" }
-      : x.queue === "rep" ? { title: `Reseña reportada · ${b}`, sub: `${x.rpbiz ? "El negocio pidió revisarla" : MOTIVO_RESENA[x.rpreason ?? "otro"] ?? "Otro motivo"}${x.rpn > 1 ? ` · ${x.rpn} reportes` : ""}` }
-      : x.queue === "medios" && x.subject_kind === "business_video" ? { title: `Video de presentación · ${b}`, sub: `Subió su video de presentación${x.vseg ? ` (${Math.round(x.vseg)} s)` : ""}.` }
-      : x.queue === "medios" ? { title: `Foto marcada · ${b}`, sub: `${MOTIVO_FOTO[x.mreason ?? "otro"] ?? "Otro motivo"}${x.mnote ? ` · «${x.mnote}»` : ""}${x.nrep > 1 ? ` · ${x.nrep} reportes` : ""}` }
-      : { title: x.rname ?? "", sub: `Recomendado por un vecino${x.rcat ? ` · ${x.rcat}` : ""}` };
+      : x.queue === "medios" && x.mkind === "dm" ? { title: "Foto de Mensajes entre vecinos", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Espera revisión", en: { title: "Photo in messages between neighbors", sub: x.cflag ? x.cflag.split("|").slice(1).join("|") : "Awaiting review" } }
+      : x.queue === "rep" ? { title: `Reseña reportada · ${b}`, sub: `${x.rpbiz ? "El negocio pidió revisarla" : MOTIVO_RESENA[x.rpreason ?? "otro"] ?? "Otro motivo"}${x.rpn > 1 ? ` · ${x.rpn} reportes` : ""}`, en: { title: `Reported review · ${b}`, sub: `${x.rpbiz ? "The business asked for a review" : C.RESENA_EN[x.rpreason ?? "otro"] ?? "Other reason"}${x.rpn > 1 ? ` · ${x.rpn} reports` : ""}` } }
+      : x.queue === "medios" && x.subject_kind === "business_video" ? { title: `Video de presentación · ${b}`, sub: `Subió su video de presentación${x.vseg ? ` (${Math.round(x.vseg)} s)` : ""}.`, en: { title: `Intro video · ${b}`, sub: `Uploaded their intro video${x.vseg ? ` (${Math.round(x.vseg)} s)` : ""}.` } }
+      : x.queue === "medios" ? { title: `Foto marcada · ${b}`, sub: `${MOTIVO_FOTO[x.mreason ?? "otro"] ?? "Otro motivo"}${x.mnote ? ` · «${x.mnote}»` : ""}${x.nrep > 1 ? ` · ${x.nrep} reportes` : ""}`, en: { title: `Flagged photo · ${b}`, sub: `${C.FOTO_EN[x.mreason ?? "otro"] ?? "Other reason"}${x.mnote ? ` · “${x.mnote}”` : ""}${x.nrep > 1 ? ` · ${x.nrep} reports` : ""}` } }
+      : { title: x.rname ?? "", sub: `Recomendado por un vecino${x.rcat ? ` · ${x.rcat}` : ""}`, en: { title: x.rname ?? "", sub: `Recommended by a neighbor${x.rcat_en ? ` · ${x.rcat_en}` : ""}` } };
     return {
       id: x.id, queue: x.queue, ...t, priority: x.priority,
-      who: x.subject_kind === "retencion_legal" || x.subject_kind === "baneo_revision" ? { name: "Equipo", initials: "E" } : x.subject_kind === "dm_thread" || x.subject_kind === "com_post" || x.subject_kind === "com_comment" || x.subject_kind === "appeal" || (x.queue === "medios" && (x.mkind === "com_post" || x.mkind === "dm")) ? { name: "Comunidad", initials: "C" }
-        : x.queue === "medios" && x.mkind === "chat" && !b ? { name: "Mensajes", initials: "M" }
-        : x.subject_kind === "user" ? { name: x.uname ?? "Vecino", initials: (x.uname ?? "V").slice(0, 1) }
+      who: x.subject_kind === "retencion_legal" || x.subject_kind === "baneo_revision" ? { name: "Equipo", en: "Team", initials: "E" } : x.subject_kind === "dm_thread" || x.subject_kind === "com_post" || x.subject_kind === "com_comment" || x.subject_kind === "appeal" || (x.queue === "medios" && (x.mkind === "com_post" || x.mkind === "dm")) ? { name: "Comunidad", en: "Community", initials: "C" }
+        : x.queue === "medios" && x.mkind === "chat" && !b ? { name: "Mensajes", en: "Messages", initials: "M" }
+        : x.subject_kind === "user" ? { name: x.uname ?? "Vecino", en: x.uname ?? "Neighbor", initials: (x.uname ?? "V").slice(0, 1) }
         // QA6 · Un caso de Soporte sin negocio mostraba una pastilla vacía: sale quien lo abrió (la persona).
         : x.queue === "ticket" && !b && x.tuname ? { name: x.tuname, initials: x.tuname.slice(0, 1) } : x.queue === "rec" ? { name: x.rname ?? "", initials: (x.rname ?? "?").slice(0, 1) } : x.subject_kind === "sensitive_change" ? { name: x.sname ?? "", initials: (x.sname ?? "?").slice(0, 1) } : { name: b, image: x.cover ?? undefined, initials: b.slice(0, 1) },
       assignee: x.assignee, mine: x.assigned_to === s.id, esp: e, ...(x.queue === "ticket" && x.tk ? { tk: x.tk.split("|")[0] } : {}), ...(pl ? { plan: { ...pl, negocio: b } } : {}),
@@ -263,9 +269,10 @@ function subCom(n: number, reason: string | null, flag: string | null) {
   return [rep, flag ? `Regla: ${REGLA_L[r!] ?? r} · ${d.join("|").slice(0, 80)}` : ""].filter(Boolean).join(" · ") || "Reporte";
 }
 /* 4ig · Licencias: por verificar (nueva o cambiada) o, si ya estaba verificada, su revisión por vencer (14 días) o vencida (el barrido las abre). */
-export function licEstado(st: string | null, next: string | null, hoy = hoyEn()) {
-  if (st !== "valid" || !next) return "por verificar";
-  const d = new Date(`${next}T12:00:00Z`).toLocaleDateString("es-US", { day: "numeric", month: "short", timeZone: "UTC" });
+export function licEstado(st: string | null, next: string | null, hoy = hoyEn(), en = false) {
+  if (st !== "valid" || !next) return en ? "to verify" : "por verificar";
+  const d = new Date(`${next}T12:00:00Z`).toLocaleDateString(en ? "en-US" : "es-US", { day: "numeric", month: "short", timeZone: "UTC" });
+  if (en) return next < hoy ? `review overdue since ${d}` : `review due soon · ${d}`;
   return next < hoy ? `revisión vencida desde el ${d}` : `revisión por vencer · ${d}`;
 }
 /* 4if · Lo que dice la persona en una «Posible estafa» (para la lista; el detalle usa motivoAyuda). */
