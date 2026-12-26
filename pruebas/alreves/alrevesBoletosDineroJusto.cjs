@@ -12,7 +12,7 @@ const casos = [
   [LIQ, 'exists (select 1 from viva v where v.id = r.id or v.lines_of = r.id)', 'exists (select 1 from viva v where v.id = r.id)', 'también con su devolución de otra vez'],
   [LIQ, 'least(case when sobra then amt else sin_saldo end, amt - dev0 - lost2)', '0', 'anulados sin saldo'],
   [LIQ, 'case when lost > 0 then lost + nuestro else 0 end', 'lost', 'con una disputa perdida'],
-  [LIQ, "t.status in ('valid', 'used') and d.status = 'cancelled')", "t.status in ('valid', 'used') and (d.status = 'cancelled' or e.status = 'cancelled'))", 'la FECHA cancelada, no el evento'],
+  [LIQ, "t.status in ('valid', 'used') and d.status = 'cancelled' and (p_tramo", "t.status in ('valid', 'used') and (d.status = 'cancelled' or e.status = 'cancelled') and (p_tramo", 'la FECHA cancelada, no el evento'],
   [LIQ, "d.id = fid and d.status = 'cancelled') as cx", "d.id = fid and d.status <> 'live') as cx", 'la FECHA cancelada, no el evento'],
   [L + 'boletos-devolucion-equipo.ts', 'p.st === "confirmed" && !p.disp && !p.duda && p.resto > 0', 'p.st === "confirmed" && p.resto > 0', 'no puede estar en disputa'],
   [L + 'boletos-devolucion-equipo.ts', '  if (mios.length > 1 && mios.some((p) => p.disp)) return { planes: [], aviso: NADA_DISPUTA };\n', '', 'no puede estar en disputa'],
@@ -31,7 +31,7 @@ const casos = [
   [L + 'boletos-devolucion-equipo.ts', 'conservar: plan.k === "cortesia"', 'conservar: plan.k !== "normal"', "solo la cortesía la paga"],
   [L + 'boletos-devolucion-equipo.ts', ' || centavos > plan.monto', '', 'no pasa de lo que queda cobrado'],
   [L + 'boletos-devolucion-equipo.ts', 'if (!rep || rep.iguales) {', 'if (mios.length) {', 'es el repetido'],
-  [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que }', 'num: o.num, que: "" }', 'la misma frase'],
+  [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que }, { href: `/panel', 'num: o.num, que: "" }, { href: `/panel', 'la misma frase'],
   [A + 'admin/acciones-colas.ts', '    if (q.k === "tickets") {', '    if (q.k === "tickets" && elec) {', 'Colas: una orden de boletos'], // el fallo real (el dinero del organizador, sin mirar)
   [L + 'soporte-equipo.ts', '        if (deBoletos && !elec) return', '        if (deBoletos && cents < 0) return', 'Soporte: una orden de boletos'],
   [L + 'boletos-ventana.ts', 'coalesce(min(z.starts_at), d.starts_at)', 'coalesce(max(z.starts_at), d.starts_at)', 'el primero de SUS días'],
@@ -54,7 +54,7 @@ const casos = [
   [MG + '1366_boletos_resto_tras_el_banco.sql', "and d.payment_id = new.payment_id and d.status = 'won'", "and d.payment_id = new.payment_id", 'el sistema solo hace otra vez'],
   [L + 'barrido.ts', '(await import("./boletos-deuda")).barrerDeudas()', '0', 'lo termina el barrido'],
   [L + 'evt-cambios.ts', 'await barrerElecciones(B)', '0', 'lo termina el barrido'],
-  [L + 'disputas.ts', '  if (deQuien) return (', '  if (false) return (', 'no se le dice que se queda'],
+  [L + 'disputas.ts', '  if (deQuien) return decir(', '  if (false) return decir(', 'no se le dice que se queda'],
   [L + 'boletos-despues.ts', 'if (k.total > 0) topar(k, await restoDe(c, o.pid));', '', 'después de una cortesía'], // el fallo real: recibía un «no»
   [L + 'evt-cambios.ts', '({ negocio }, POR_DEVOLVER, [eventoId, todas])', '({ negocio }, `select id::text, 0 as monto from event_dates where event_id = $1::bigint`, [eventoId])', 'el panel dice lo que se va a devolver'],
   [L + 'evt-cambios.ts', 'filter (where z.vuelve > 0)::int as ordenes', '::int as ordenes', 'el panel dice lo que se va a devolver'], // el fallo real (EVT-31)
