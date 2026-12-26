@@ -43,5 +43,5 @@ export async function serviciosSinQuien(c: Q, negocio: string, cat: string): Pro
   return (await c.query<SinQuien & { who: string[] }>(
     `select i.id::text, i.name, coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who
        from items i where i.business_id = $1 and ${SERVICIO_VIVO("i")} and coalesce(i.svc_kind, '') <> 'walk' order by i.sort, i.id`, [negocio])).rows
-    .filter((s) => !toman(s.who).length).map(({ id, name }) => ({ id, name }));
+    .filter((s) => !toman(s.id, s.who).length).map(({ id, name }) => ({ id, name }));
 }

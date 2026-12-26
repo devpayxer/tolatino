@@ -539,8 +539,8 @@ function notaSinQuien(c: Ctx, sub: string): Bloque | null {
   if (!L.length || (pro && sub === "citas")) return null; // en Citas de Profesionales ya lo dice su propia nota
   const n = `${L.slice(0, 3).map((s) => `«${E2(s.name.es, s.name.en || s.name.es)}»`).join(", ")}${L.length > 3 ? E2(` y ${L.length - 3} más`, ` and ${L.length - 3} more`) : ""}`;
   return { type: "note", tone: "warn", icon: "users", t: E2(
-    `Nadie que reciba citas hace ${n}: ${pro ? "tu página dice «Llama»" : uno ? "no sale en tu página" : "no salen en tu página"}. Marca a otra persona.`,
-    `No one who takes bookings does ${n}: ${pro ? "your page says “Call”" : uno ? "it does not show on your page" : "they do not show on your page"}. Pick someone else.`),
+    `Nadie que reciba citas hace ${n}: ${pro ? "tu página dice «Llama»" : uno ? "no sale en tu página" : "no salen en tu página"}. ${pro ? "Marca a otra persona, o revisa que la licencia de quien lo hace esté al día." : "Marca a otra persona."}`,
+    `No one who takes bookings does ${n}: ${pro ? "your page says “Call”" : uno ? "it does not show on your page" : "they do not show on your page"}. ${pro ? "Pick someone else, or check that the license of whoever does it is current." : "Pick someone else."}`),
     cta: E2("Marcar", "Pick"), onCta: () => c.det(`svc:${L[0]!.id}`) };
 }
 function secciones(c: Ctx): Sec {
