@@ -87,9 +87,14 @@ const STUBS = { 'apps/web/lib/db.ts': D, 'apps/web/lib/idioma.ts': { idioma: asy
   let hn = await N.horasNegocio(A, c2.numero, 5); ok(hn && 'dias' in hn && hn.dias[3].off && !hn.dias[2].off, 'al proponer otra hora, solo días en que su licencia vale', hn);
   await fecha(l1, dia(-1));
   ok((await quien(c2.numero)).st === 'confirmed', 'la confirmada sigue confirmada aunque venza después');
-  hn = await N.horasNegocio(A, c2.numero, 2); ok(hn && 'no' in hn && /licencia/.test(hn.no.es), 'vencida: no propone horas y dice qué hacer', hn);
   const op2 = await q1(`select id::text, business_id as biz, member_id::text as mid, duration_min as dur, buffer_min as buf, status, details as det from operations where number = $1`, [c2.numero]);
   const lib = await F.sigueLibre(db, op2, dia(6), 600); ok(lib && /licencia/.test(lib.es), 'ni el cliente puede aceptar una hora con quien ya no puede', lib);
+  // Vencida la suya, la hora nueva es de quien sí puede (CIT-3); sin nadie más, se dice por qué.
+  hn = await N.horasNegocio(A, c2.numero, 6); ok(hn && 'dias' in hn && hn.sl.some((z) => z.free && z.m === 600), 'vencida la suya: propone las horas de la otra persona que sí puede', hn);
+  r = await N.proponerHora(A, c2.numero, { i: 6, m: 600 }, dueno); ok(r.ok && (await quien(c2.numero)).m === a1, 'la propone, y hasta que el cliente acepte la cita no cambia', r);
+  r = await F.citaCliente(cliente, c2.numero, 'aceptar'); ok(r.ok && (await quien(c2.numero)).m === a2, 'el cliente acepta y la atiende quien sí puede ese día', r);
+  await q(`update operations set member_id = $2::uuid where number = $1`, [c2.numero, a1]); await fecha(l2, dia(-1));
+  hn = await N.horasNegocio(A, c2.numero, 2); ok(hn && 'no' in hn && /no tiene su licencia al día/.test(hn.no.es), 'sin nadie más con la suya al día: no propone horas y dice qué hacer', hn); await fecha(l2, dia(60));
 
   console.log('5 · Profesionales');
   const B = await negocio('pro', 'NEG-PRO', ['NEG-PRO-01']);

@@ -170,7 +170,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       ok((await K2.enviar({ inboundId: null, n: num, tel: b, hash: F.huella(b), ciudad: 'hzl', kind: 'respuesta', texto: 'Hola' })) === 'baja', 'una respuesta de El Compa a ese teléfono queda «baja»'); }
 
     // El código: el propio, con tope al día; el de un número nuevo, no.
-    const CU = app('apps/web/lib/cuenta.ts'), PF = app('apps/web/lib/perfil.ts'), pasan = (tel) => cli.query(`update otp_codes set created_at = created_at - interval '3 hours' where phone = $1`, [tel]);
+    const CU = app('apps/web/lib/cuenta.ts'), PF = app('apps/web/lib/perfil.ts'), pasan = (tel) => cli.query(`update otp_codes set created_at = created_at - interval '3 hours', expires_at = expires_at - interval '3 hours' where phone = $1`, [tel]);
     const codigo = async (f, tel) => { try { await f(); return 'ok'; } catch (e) { return e.codigo ?? String(e.message); } finally { await pasan(tel); } };
     const de1 = t4(); await K.procesar(await llega(de1, 'STOP', hace(2))); const vs = []; for (let i = 0; i < 6; i++) vs.push(await codigo(() => CU.pedirCodigo(de1), de1));
     ok(vs.slice(0, 5).every((x) => x === 'ok') && vs[5] === 'demasiados', `a un teléfono de baja, cinco códigos al día a quien los pide (${vs.join(' ')})`);
@@ -180,7 +180,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
       ok((await q1(`select cfg_int('codigos_stop_dia')`)) === 12 && (await veces(a, '198.51.100.8', 4)) === 'ok ok ok ok' && (await veces(a, '198.51.100.9', 3)) === 'ok ok demasiados', 'entre todos, doce al día por número (Configuración)');
       // La misma respuesta que el tope por hora, letra por letra.
       const RE = cargarApp('apps/web/app/api/cuenta/_respuesta.ts', { 'apps/web/lib/cuenta.ts': CU, 'next/server': { NextResponse: { json: (j, o) => ({ j, st: o.status }) } } }, O), dice = async (tel) => { try { await CU.pedirCodigo(tel); return null; } catch (e) { return JSON.stringify(RE.respuestaError(e)); } };
-      const h0 = t4(); for (let i = 0; i < 5; i++) { await CU.pedirCodigo(h0); await cli.query(`update otp_codes set created_at = created_at - interval '1 minute' where phone = $1`, [h0]); }
+      const h0 = t4(); for (let i = 0; i < 5; i++) { await CU.pedirCodigo(h0); await cli.query(`update otp_codes set created_at = created_at - interval '11 minutes', expires_at = expires_at - interval '11 minutes' where phone = $1`, [h0]); }
       const porHora = await dice(h0), porDia = await dice(a); ipx = '198.51.100.9'; const porDia2 = await dice(a); ipx = null;
       ok(!!porHora && /"st":429/.test(porHora) && /espera una hora/.test(porHora) && porHora === porDia2 && (porDia === null || porDia === porHora), `el tope al día contesta igual que el de la hora (${porDia2})`);
 }

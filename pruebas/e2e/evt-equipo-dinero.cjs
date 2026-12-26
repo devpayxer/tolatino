@@ -127,7 +127,9 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     return { h, qi: (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h, NEG])).id }; };
   const previo = async (op) => (EQ ? EQ.previoEquipo(staff, op) : { opciones: [] });
   const opcion = async (op, k) => { const x = (await previo(op)).opciones.find((y) => y.k === k); return x && { modo: k, huella: x.huella, dice: x.dice, monto: x.monto }; };
-  const decidir = (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, null, el);
+  // Lo que se vio al abrir el caso (S-141): sin eso, no se decide nada.
+  const visto = async (k) => (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h where h.id = $1::bigint`, [k.h]))?.v;
+  const decidir = async (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, null, await visto(k), el);
   const devs = async (pago) => (await q(`select id::text, amount_cents as amt, status as st, keep_transfer as nuestra, initiated_by as por from refunds where payment_id = $1::bigint order by refunds.id`, [pago])).rows;
 
   await seccion('4', async () => {
@@ -152,8 +154,8 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     { // Un solo cobro: normal
       const c = await comprar(u, e, pm, 2), k = await caso(c, u), l0 = await libro(e.f), p = await previo(c.op), n = await opcion(c.op, 'normal');
       ok(p.opciones.map((x) => x.k).join() === 'normal,cortesia' && /organizador/.test(n?.dice.es ?? '') && /anulan/.test(n?.dice.es ?? '') && /organizer pays/.test(n?.dice.en ?? ''), `con un solo cobro no hay «repetido», y dice quién paga y qué pasa con el boleto («${n?.dice.es}»)`);
-      const sin = await AC.decidirSop(k.qi, 'Te devolvemos.', '30.00', crypto.randomUUID());
-      ok(!sin.ok && !(await devs(c.pago)).length, `sin decir qué devolución es, no sale dinero (${sin.mensaje})`);
+      const sin = await AC.decidirSop(k.qi, 'Te devolvemos.', '30.00', crypto.randomUUID(), null, null, await visto(k));
+      ok(!sin.ok && /Elige qué devolución es/.test(sin.mensaje) && !(await devs(c.pago)).length, `sin decir qué devolución es, no sale dinero (${sin.mensaje})`);
       const falsa = await decidir(k, { modo: 'repetido', huella: `repetido:${c.pago}:3000:0` });
       ok(!falsa.ok && !(await devs(c.pago)).length, `pedir «repetido» con un solo cobro: el servidor no lo hace (${falsa.mensaje})`);
       const AV0 = AVISOS.length;
