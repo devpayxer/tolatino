@@ -34,7 +34,7 @@ import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { fijarDueno, guardarTurno, conEspera, leerCola, ponerPaso, quitarParado, quitarPaso, reemplazarPaso, toca, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed, refrescar } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
-import { compartirRuta, dejarDeCompartir, estadoRuta, guardarPrevia, puedeCompartir, rutaPrevia, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
+import { compartirRuta, dejarDeCompartir, esTelefono, estadoRuta, guardarPrevia, puedeCompartir, rutaPrevia, type EstadoRuta, type TokenRuta } from "@/lib/nativo/ruta";
 import { mantenerEncendida } from "@/lib/nativo/pantalla";
 import { vibrar } from "@/lib/nativo/haptica";
 import { horaCorta } from "@/lib/mapa-ruta";
@@ -148,7 +148,7 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
   // del permiso sale antes de que el sistema pregunte. Mientras hay entrega activa, la pantalla se queda encendida.
-  const { hoja: hojaPermiso, conPermiso } = usePermiso(es), [ruta, setRuta] = useState<EstadoRuta | null>(null), [sinUbic, setSinUbic] = useState<"negado" | "sin_gps" | "no" | null>(null);
+  const { hoja: hojaPermiso, conPermiso } = usePermiso(es), [ruta, setRuta] = useState<EstadoRuta | null>(null), [sinUbic, setSinUbic] = useState<"negado" | "sin_gps" | "no" | "pc" | null>(null);
   // 26 dic · `enOtra`: otra sesión suya comparte esta entrega; se dice en la banda, con «Compartir» para traerla aquí.
   const [enOtra, setEnOtra] = useState(false), sinUbicR = useRef(sinUbic); useEffect(() => { sinUbicR.current = sinUbic; }, [sinUbic]);
   const empezando = useRef(false); // con la hoja del permiso abierta no se pide otro token
@@ -169,11 +169,11 @@ export function Repartidor({ yo, es, t, c = null, vuelta = false, gan = null, co
       if (pidiendo || empezando.current) return;
       pidiendo = true;
       const puede = sinUbicR.current === "no" ? "no" : await puedeCompartir().catch(() => "sin_gps" as const);
-      const tk = vivo && !empezando.current ? await repRutaReanudar(abierta, false, rutaPrevia(abierta), puede === true).catch(() => undefined) : undefined;
+      const tk = vivo && !empezando.current ? await repRutaReanudar(abierta, false, rutaPrevia(abierta), puede === true, esTelefono()).catch(() => undefined) : undefined;
       pidiendo = false;
       if (tk && "token" in tk) { if (vivo) iniciar(tk); else await guardarPrevia(tk); return; }
       if (!vivo || tk === undefined) return;
-      setEnOtra(!!tk); if (!tk && puede !== true) setSinUbic(puede);
+      setEnOtra(!!tk); if (!tk && puede !== true) setSinUbic(puede); else if (!tk && !esTelefono()) setSinUbic("pc"); // una computadora no la toma sola: solo con «Compartir»
     };
     void estadoRuta().then(async (e) => {
       if (!vivo) return;

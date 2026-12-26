@@ -71,8 +71,9 @@ export async function empezar(c: PoolClient, opId: string, userId: string, paso:
 /* La app se abrió otra vez con la entrega en curso: token nuevo solo si la ruta sigue abierta para ESTE repartidor (nunca abre una).
    26 dic · Dar un token anula el anterior, así que una página que lo pide SOLA no se lo quita a la que está compartiendo: lo decide aquí la última posición RECIBIDA (o, si aún no
    hay, cuándo se dio el token). Pasa si es la misma que compartía (`previo`, la huella de su token: recargó o se cerró la app), si la otra lleva RATO_S sin mandar, o si la persona
-   tocó «Compartir» (`pide`). Si esa página no puede compartir (`puede` false: sin permiso o sin GPS), solo se le dice si otra lo hace: nunca se lleva el token. */
-export async function reanudar(userId: string, numero: string, o: { pide?: boolean; previo?: string | null; puede?: boolean } = {}): Promise<RutaToken | RutaEnOtra | null> {
+   tocó «Compartir» (`pide`). Si esa página no puede compartir (`puede` false: sin permiso o sin GPS), solo se le dice si otra lo hace: nunca se lleva el token. Una computadora
+   (o lo que no se sabe qué es) tampoco lo toma sola: su punto es una casa quieta, no el repartidor; solo con el botón, o si ya lo tenía ella. */
+export async function reanudar(userId: string, numero: string, o: { pide?: boolean; previo?: string | null; puede?: boolean; telefono?: boolean } = {}): Promise<RutaToken | RutaEnOtra | null> {
   if (!NUM_REPARTO.test(numero)) return null;
   return tx(async (c) => {
     const t = (await c.query<{ id: string; op: string; city: string; hash: string | null }>(
@@ -87,6 +88,7 @@ export async function reanudar(userId: string, numero: string, o: { pide?: boole
       if (otra?.viva) return { enOtra: true };
     }
     if (o.puede === false) return null;
+    if (o.pide !== true && o.telefono !== true && t.hash !== o.previo) return null;
     const token = randomBytes(32).toString("base64url");
     await c.query(`update delivery_tracks set token_hash = $2, token_at = now() where id = $1::bigint`, [t.id, huella(token)]);
     const n = (await c.query<{ negocio: string }>(`select b.name as negocio from businesses b join operations o on o.business_id = b.id where o.id = $1::bigint`, [t.op])).rows[0];

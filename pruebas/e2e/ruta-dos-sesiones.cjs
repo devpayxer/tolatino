@@ -62,7 +62,7 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
   sql(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) values ('${BIZ}', ${U(JUAN)}, 'Juan Repartidor', '+1${JUAN}', 'moto', 'active', true, now(), now())`);
   const br = await chromium.launch(), errs = [];
   const pagina = async (k, w, o = {}) => {
-    const cx = await br.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: w > 500 ? 1 : 2, userAgent: o.ua, locale: 'es-US', ...(o.geo ? { geolocation: o.geo, permissions: ['geolocation'] } : {}) });
+    const cx = await br.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: w > 500 ? 1 : 2, userAgent: o.ua, locale: 'es-US', hasTouch: !!o.dedo, isMobile: !!o.dedo, ...(o.geo ? { geolocation: o.geo, permissions: ['geolocation'] } : {}) });
     if (o.puente) await cx.addInitScript(PUENTE);
     const p = await cx.newPage(); p.on('pageerror', (e) => errs.push(`${k}: ${e.message}`));
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load|404|pexels|ERR_|net::|status of 4/.test(m.text())) errs.push(`${k} console: ${m.text()}`); });
@@ -122,13 +122,21 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
   await banda(a, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 }); ok((await manda((await tokens()).slice(-1)[0], 5)).aceptadas === 1, 'y el cliente vuelve a tener su posición');
 
   console.log('5 · Una página que no puede compartir no se lleva la entrega');
-  const s = await pagina('sin permiso', 390); await entrar(s, JUAN); const deS = pedidas(s), h5 = hash();
+  const s = await pagina('sin permiso', 390, { dedo: true }); await entrar(s, JUAN); const deS = pedidas(s), h5 = hash();
   await s.goto(B + '/repartidor?p=' + num); await banda(s, OTRO).waitFor({ timeout: 20000 }); ok(hash() === h5, 'sin permiso de ubicación, dice que se comparte desde el teléfono');
   await clic(s.locator('[data-banda="ubicacion"]').getByText('Compartir', { exact: true })); await dormir(2500); ok(hash() === h5 && (await manda((await tokens()).slice(-1)[0], 6)).st === 200, 'ni tocando «Compartir» se la quita al que sí puede');
   await a.context().close(); await dormir(1000);
   sql(`set session_replication_role = replica; update delivery_positions set received_at = now() - interval '5 minutes' where operation_id = (select id from operations where number = '${num}'); update delivery_tracks set token_at = now() - interval '5 minutes' where token_hash = '${h5}'`);
   const n5 = deS.length; ok(await espera(() => deS.length > n5, 40000), 'con el teléfono callado vuelve a preguntar');
   await banda(s, /no estás compartiendo tu ubicación/).waitFor({ timeout: 20000 }); ok(hash() === h5 && deS.every((x) => !x.dio), 'sigue sin llevársela y no dice que comparte');
+
+  console.log('6 · Una computadora no la toma sola; un teléfono sí');
+  await s.context().close(); const k = await pagina('computadora', 1360, { geo: punto(0) }); await entrar(k, JUAN); const deK = pedidas(k);
+  await k.goto(B + '/repartidor?p=' + num); ok(await espera(() => deK.length > 1, 40000), 'la computadora, con ubicación, pregunta más de una vez');
+  ok(hash() === h5 && deK.every((x) => !x.dio), 'y no la toma sola aunque nadie comparta'); await banda(k, /no estás compartiendo tu ubicación/).waitFor({ timeout: 15000 });
+  const f = await pagina('teléfono nuevo', 390, { geo: punto(1), dedo: true }); await entrar(f, JUAN); await f.goto(B + '/repartidor?p=' + num);
+  ok(await espera(() => hash() !== h5, 20000), 'un teléfono nuevo, sin la app, la toma solo'); await banda(f, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 });
+  await banda(k, OTRO).waitFor({ timeout: 25000 }); const h6 = hash(); await clic(k.locator('[data-banda="ubicacion"]').getByText('Compartir', { exact: true })); ok(await espera(() => hash() !== h6), 'tocando «Compartir», la computadora sí');
 
   // ── Restaurar ──
   sql(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now() where number = '${num}' and status = 'confirmed'`);

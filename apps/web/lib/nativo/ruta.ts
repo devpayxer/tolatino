@@ -102,6 +102,12 @@ export async function puedeCompartir(): Promise<true | "negado" | "sin_gps"> {
   return new Promise((ok) => navigator.geolocation.getCurrentPosition(() => ok(true), (e) => ok(e.code === 1 ? "negado" : "sin_gps"), { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 }));
 }
 
+/* ¿Es un teléfono (o una tableta)? La app, o un navegador que se maneja con el dedo. Si no se sabe, cuenta como computadora. */
+export function esTelefono(): boolean {
+  if (plugin<TLRuta>("TLRuta")) return true;
+  try { return navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches; } catch { return false; }
+}
+
 /* Empezar a compartir con el token que dio el servidor (después de la hoja previa del permiso). */
 export async function compartirRuta(t: TokenRuta, es: boolean): Promise<"ok" | "negado" | "sin_gps"> {
   const n = plugin<TLRuta>("TLRuta");

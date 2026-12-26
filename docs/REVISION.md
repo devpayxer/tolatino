@@ -16,7 +16,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
 ## 26 dic · Paquete 11: planes del Hogar y la ubicación del repartidor (sin servir todavía)
-- **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento.
+- **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento. Una computadora nunca la toma sola: solo con el botón.
 - **Elegido mientras tanto (se puede cambiar): 3 minutos** de espera, para que un túnel no cambie de teléfono.
 - **Qué mirar:** con una entrega en curso, abre el Repartidor en el teléfono y en la computadora con la misma cuenta; la segunda dice «se comparte desde otro teléfono o pestaña».
 
