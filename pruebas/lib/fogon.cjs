@@ -17,7 +17,7 @@ module.exports = function fogon(extra = {}) {
   X.negocio = async (o = {}) => { const id = `fgn-${crypto.randomBytes(4).toString('hex')}`;
     await db.query(`insert into businesses (id, city_id, category_id, name, status, modules_on) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}')`, [id, o.nombre ?? `Fogón ${id}`]);
     await db.query(`insert into business_stats_cache (business_id, plan) values ($1, $2) on conflict (business_id) do update set plan = excluded.plan`, [id, o.plan ?? 'pro']);
-    await db.query(`insert into delivery_settings (business_id, pickup, pay_card, auto_accept) values ($1, true, true, false) on conflict (business_id) do update set pay_card = true`, [id]);
+    await db.query(`insert into delivery_settings (business_id, pickup, pay_card, auto_accept) values ($1, true, true, false) on conflict (business_id) do update set pay_card = true`, [id]); await db.query(`update delivery_settings set ask_tip = true where business_id = $1`, [id]);
     await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true, true)`, [id, `acct_sim_${id}`]);
     const du = await X.persona('Duena'); await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [id, du]);
     X.panel = { yo: { id: du }, negocio: { id, city_id: 'hzl' }, partes: ['ord', 'cat', 'din', 'staff'], esDueno: true };

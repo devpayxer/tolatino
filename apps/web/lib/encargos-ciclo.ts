@@ -33,7 +33,7 @@ const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/
 const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
   biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
 /* F-1 · Un pedido para otro día dice lo mismo con sus palabras (1391): «pedido», nunca «encargo». */
-const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
@@ -159,9 +159,9 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
     await encargoDicho(opId);
     return e;
   }
-  const antes = (await db().query(`select 1 from notif_once where key = $1`, [`${d.clase === "fogon" ? "enc_fogon" : "enc_ok"}:${opId}:${d.uid}`])).rowCount;
+  const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
   if (d.clase === "fogon") await alNegocio(d, "biz_enc_fogon", { cliente: d.cliente });
-  await alCliente(d, d.clase === "fogon" ? "enc_fogon" : "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
+  await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
     : e === "pendiente" ? { es: "El cobro de tu tarjeta está pendiente; te avisamos cuando pase.", en: "Your card charge is pending; we will let you know when it goes through." }
     : d.local === "tarjeta" ? { es: `Pagas ${usd(d.total)} con tarjeta en el local al recoger.`, en: `You pay ${usd(d.total)} by card at the store at pickup.` }
     : { es: "Pagas en efectivo al recoger.", en: "You pay cash at pickup." }) });
