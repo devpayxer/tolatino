@@ -1136,10 +1136,11 @@ export async function falloPlan(id: string): Promise<void> {
       return;
     }
     // POR-2 · La tarjeta ya no está: no es un «no» del banco. A cada parte una vez por mes del plan (no por intento); al negocio, sin datos de la tarjeta.
+    // 25 dic · El intento que lo deja en pausa sí avisa otra vez, con su propia llave (la intención): ese día el plan se para y se quitan sus visitas.
     if (sinTarjeta) {
-      const p = (await c.query<{ biz: string; cl: string | null }>(`select s.business_id as biz, nullif(u.first_name, '') as cl from plan_subscriptions s join users u on u.id = s.user_id where s.id = $1::bigint`, [y.ref])).rows[0]!, unaVez = `plan_sin_tarjeta:${y.ref}:${y.next}`;
-      await CF.aplicarFallo(c, id, [{ a: "u", quien: y.uid, tpl: "plan_sin_tarjeta", v: { plan, sigue: SIGUE_SIN_TARJETA }, href: `/plan/${y.num}`, ref: ["plan", y.num], unaVez },
-        { a: "b", quien: p.biz, tpl: "biz_plan_sin_tarjeta", v: { cliente: p.cl ?? { es: "un cliente", en: "a customer" }, plan }, href: `/panel/${p.biz}/hoy`, ref: ["plan", y.num], unaVez }]);
+      const p = (await c.query<{ biz: string; cl: string | null }>(`select s.business_id as biz, nullif(u.first_name, '') as cl from plan_subscriptions s join users u on u.id = s.user_id where s.id = $1::bigint`, [y.ref])).rows[0]!, unaVez = u.pausa ? `plan_sin_tarjeta:${y.ref}:pausa:${id}` : `plan_sin_tarjeta:${y.ref}:${y.next}`;
+      await CF.aplicarFallo(c, id, [{ a: "u", quien: y.uid, tpl: "plan_sin_tarjeta", v: { plan, sigue: u.pausa ? SIGUE_PAUSA : SIGUE_SIN_TARJETA }, href: `/plan/${y.num}`, ref: ["plan", y.num], unaVez },
+        { a: "b", quien: p.biz, tpl: u.pausa ? "biz_plan_sin_tarjeta_pausa" : "biz_plan_sin_tarjeta", v: { cliente: p.cl ?? { es: "un cliente", en: "a customer" }, plan }, href: `/panel/${p.biz}/hoy`, ref: ["plan", y.num], unaVez }]);
       return;
     }
     // HGR-32 · Al tercer «no» el plan queda en pausa y sin visitas: el negocio se entera también cuando no lleva registro por mes.

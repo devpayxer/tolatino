@@ -134,7 +134,7 @@ async function carreras() {
     console.log('2 · El plan del Hogar');
     const PL = X.L('planes'), hog = await negocio('NEG-HOGAR', '{svc}', DU), svc = await servicio(hog), fecha = (await PL.opcionesPlan(hog, svc)).dias[0].fechas[0];
     const contrata = async (pm, o = {}) => { const s = o.svc ?? await servicio(hog); return intento(() => PL.empezarPlan(yo, { negocio: hog, svc: s, fecha, pm, clave: id(), visto: { total: 14900 }, ...o }, E)); };
-    const plan = (num) => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.price_cents as cents, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
+    const plan = (num) => v1(`select s.id::text, s.operation_id::text as op, s.status as st, s.pause_reason as razon, s.charges_ok::int as ok, s.fail_count::int as fallos, s.price_cents as cents, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [num]);
     const nuevo = async (pm, o) => { const r = await contrata(pm, o); if (!r.ok) throw new Error(r.msg?.es ?? r.lanzo); return r.numero; }, leeP = async (num) => (await plan(num)).pm;
     {
       await caso('plan', 'plan', { poner: (pm) => nuevo(pm), lee: leeP });
@@ -201,8 +201,8 @@ async function carreras() {
     }
 
     const hoy = (await v1(`select (now() at time zone 'America/New_York')::date::text as d`)).d;
-    // KG, pieza 4 · un plan nuevo se cobra el día de su visita: la suya pasa a hoy.
-    const toca = async (num) => { const p = await plan(num); await q(`update operations set scheduled_at = ($2::date + time '23:59') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [num, hoy]); await q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
+    // KG, pieza 4 · un plan nuevo se cobra el día de su visita: la suya pasa a hoy, a última hora: si ya pasó cuenta como dada y su mes se cobra.
+    const toca = async (num) => { const p = await plan(num); await q(`update operations set scheduled_at = ($2::date + time '23:55') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [num, hoy]); await q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
     const cobros = async (num) => (await v1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [num])).n;
     console.log('7 · Una tarjeta que ya no está guardada');
     {
@@ -215,6 +215,19 @@ async function carreras() {
       // «Una vez» lo cumple avisos.ts con su llave: la misma en cada intento del mes.
       ok(M.every((a) => a.llave) && new Set(M.map((a) => a.llave)).size === 1 && new Set(N.map((a) => a.llave)).size === 1, 'una sola vez a cada parte: la misma llave en cada intento del mes', { M, N });
       ok(!/4242|visa/i.test(JSON.stringify(N)), 'el negocio no recibe datos de la tarjeta', N);
+      // 25 dic · El tercer intento lo deja en pausa: ese día las dos partes se enteran, aunque ya se les avisó este mes. El barrido repetido no lo dice otra vez.
+      if (!REF.ref) {
+        ok(p.fallos === 2 && p.st === 'active', 'dos intentos: el plan sigue activo', p); avisados.length = 0;
+        const otra = async () => { await q(`update plan_subscriptions set retry_on = $2::date, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
+        p = await otra(); const U = avisados.filter((a) => a.a === 'u'), B = avisados.filter((a) => a.a === 'b');
+        ok(p.fallos === 3 && p.st === 'paused' && (await cobros(num)) === 0, 'al tercero queda en pausa, sin cobrar nada', p);
+        ok(U.length === 1 && U[0].tpl === 'plan_sin_tarjeta' && /quedó en pausa.*cambies la tarjeta/.test(U[0].v.sigue.es) && /is paused.*change the card/.test(U[0].v.sigue.en), 'a la persona: que quedó en pausa y qué hacer para que siga, ES/EN', U);
+        ok(B.length === 1 && B[0].tpl === 'biz_plan_sin_tarjeta_pausa' && !/4242|visa/i.test(JSON.stringify(B)), 'al negocio: que quedó en pausa, sin datos de la tarjeta', B);
+        ok(!!U[0].llave && !M.some((a) => a.llave === U[0].llave) && !N.some((a) => a.llave === B[0].llave), 'con su propia llave: la del aviso de este mes no lo tapa', { U, B });
+        await otra(); await PL.barrerPlanes({ numero: num }); ok(avisados.length === 2, 'el barrido otra vez no lo repite', avisados);
+        const T = await q(`select key, title, body from notif_templates where key = any($1)`, [['plan_sin_tarjeta', 'biz_plan_sin_tarjeta_pausa']]);
+        ok(T.rows.length === 2 && T.rows.every((t) => t.title.es && t.title.en && t.body.es && t.body.en) && /ya no está guardada.*\{sigue\}/.test(T.rows.find((t) => t.key === 'plan_sin_tarjeta').body.es), 'los dos avisos existen en ES y EN, y el de la persona dice por qué', T.rows);
+      }
       if (!REF.ref) { const v = await PL.planVista(yo, num); ok(v?.sinTarjeta === true && !/4242/.test(v.tarjeta ?? ''), 'la pantalla del plan no nombra la tarjeta que ya no está', { s: v?.sinTarjeta, t: v?.tarjeta }); }
     }
 
