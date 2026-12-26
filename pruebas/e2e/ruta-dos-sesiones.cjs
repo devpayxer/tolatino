@@ -48,6 +48,19 @@ const PUENTE = `if (window === window.top) {
 const llamadas = async (p, plug, met) => (await p.evaluate(() => window.__puente || [])).filter((x) => x.p === plug && x.m === met);
 const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await dormir(1150); const r = await req.post(B + '/api/ruta/posicion', { headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, data: cuerpo }); let j = {}; try { j = await r.json(); } catch {} if (r.status() !== 429 || i >= 4) return { st: r.status(), ...j }; } };
 
+// Lo que toca de la semilla (Configuración, la bandera, el horario, la entrega y la pausa del negocio): se guarda antes y se devuelve al salir, pase lo que pase.
+const CLAVES = `('ubic_cada_s', 'ubic_min_m', 'ubic_cliente_desde', 'ubic_retener_dias', 'ubic_vel_max_mps', 'ubic_vieja_s')`;
+const DE = [['feature_flags', "key = 'app.ubicacion_vivo'", 'enabled'], ['business_hours', `business_id = '${BIZ}' and module = ''`, 'ranges, open'], ['menu_settings', `business_id = '${BIZ}'`, 'pause_until'], ['businesses', `id = '${BIZ}'`, 'modules_off'],
+  ['delivery_settings', `business_id = '${BIZ}'`, 'delivery, pickup, pay_cash_delivery, pay_card, ask_tip, zone_mi, fee_cents, free_over_cents, min_order_cents, travel_min, last_delivery_min, who, external_app, auto_accept, proof, pickup_code']];
+const LLAVE = { feature_flags: 't.key = x.key', business_hours: 't.business_id = x.business_id and t.module = x.module and t.dow = x.dow', menu_settings: 't.business_id = x.business_id', businesses: 't.id = x.id', delivery_settings: 't.business_id = x.business_id' };
+const filas = (t, w) => sql(`select coalesce(jsonb_agg(to_jsonb(t)), '[]') from ${t} t where ${w}`);
+const antes = DE.map(([t, w]) => filas(t, w)), config = filas('platform_config', `key in ${CLAVES}`), lit = (x) => `'${x.replace(/'/g, "''")}'::jsonb`;
+process.on('exit', () => {
+  const q = [`delete from platform_config where key in ${CLAVES}`, `insert into platform_config select * from jsonb_populate_recordset(null::platform_config, ${lit(config)})`,
+    ...DE.map(([t, , c], i) => `update ${t} t set ${c.split(', ').map((k) => `${k} = x.${k}`).join(', ')} from jsonb_populate_recordset(null::${t}, ${lit(antes[i])}) x where ${LLAVE[t]}`)];
+  try { execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -q -1 -v ON_ERROR_STOP=1`, { input: q.join(';\n') + ';\n', stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) { console.error('no se devolvió la semilla:', String(e.stderr || e.message).slice(0, 400)); process.exitCode = 1; }
+});
+
 (async () => {
   sql(`update feature_flags set enabled = true where key = 'app.ubicacion_vivo'`);
   sql(`insert into platform_config (key, value) values ('ubic_cada_s', '5'::jsonb), ('ubic_min_m', '5'::jsonb) on conflict (key) do update set value = excluded.value`);
@@ -140,8 +153,6 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
 
   // ── Restaurar ──
   sql(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now() where number = '${num}' and status = 'confirmed'`);
-  sql(`delete from platform_config where key in ('ubic_cada_s', 'ubic_min_m')`);
-  sql(`update delivery_settings set delivery=false, pay_cash_delivery=false where business_id='${BIZ}'`); sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`);
   ok(errs.length === 0, 'sin errores en las páginas: ' + errs.join(' | '));
   await br.close(); console.log(`\nOK ruta-dos-sesiones · ${n} comprobaciones`);
-})().catch(async (e) => { console.error(e); sql(`delete from platform_config where key in ('ubic_cada_s', 'ubic_min_m')`); process.exit(1); });
+})().catch(async (e) => { console.error(e); process.exit(1); });
