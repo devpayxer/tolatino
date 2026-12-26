@@ -1,17 +1,19 @@
 "use client";
 /* El panel del Fogón, los casos con pedidos dentro (cancelar la venta, avisar a todos, pedido a mano y entregar con código) · pantallas COMPUESTAS con datos de ejemplo
    (solo /diseno-fogon; nada llama al servidor). Mismos bloques que PanelFogon.tsx. El motivo de cancelar y el código copian a Apartados.tsx (Tiendas). */
+import * as UI from "@tolatino/ui";
 import { fotoFondo, type PanelBloqueT as Bloque } from "@tolatino/ui";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { usd } from "@/lib/dinero-comun";
 import type { Ctx, Pantalla } from "./tipos";
-import { Bq, chips, Dos, ENVIO, FOTO, grupo, PRODUCTOS, recogeBloques } from "./PanelFogon";
+import { Bq, chips, Dos, ENTREGAS, ENVIO, FOTO, grupo, PRODUCTOS, RECOGEN, recogeBloques } from "./PanelFogon";
 
+const { Icon, PanelBloques, TimeSlots } = UI as unknown as Record<"Icon" | "PanelBloques" | "TimeSlots", ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const nada = () => undefined;
 const OTRO_MAX = 120, MOTIVOS: [string, string, string][] = [["agotado", "Se acabó un producto", "An item ran out"], ["cierre", "Cierre imprevisto", "Unexpected closure"], ["saturado", "La cocina no da abasto", "The kitchen is overwhelmed"], ["otro", "Otro motivo", "Other reason"]];
 
 /* Lo pagado por los 21 pedidos: $1,208 en tamales, 6% de impuesto, 8% de servicio y 5 entregas. */
-const PEDIDOS = 21;
+const PEDIDOS = 21, DEL_SAB = RECOGEN + ENTREGAS; // sábado 14, domingo 7
 const VENTAS = PRODUCTOS.reduce((n, p) => n + (p.sab + p.dom) * p.cents, 0);
 const DEVUELVE = Math.round(VENTAS * 1.14) + ENVIO * 5;
 
@@ -37,13 +39,14 @@ function Avisar(c: Ctx) {
   return <Dos c={c}
     arriba={[{ type: "head", onBack: nada, eye: E2("TAMALES DE FIN DE AÑO", "NEW YEAR’S TAMALES"), t: E2("Avisar a quienes pidieron", "Message everyone who ordered") }]}
     izq={[
-      chips(E2("A QUIÉNES", "TO WHOM"), [[E2(`Todos · ${PEDIDOS}`, `Everyone · ${PEDIDOS}`), true], [E2("Sáb 10:00 AM · 2", "Sat 10:00 AM · 2"), false], [E2("Sáb 10:30 AM · 2", "Sat 10:30 AM · 2"), false], [E2("Sáb 11:00 AM · 2", "Sat 11:00 AM · 2"), false], [E2("Sáb 12:00 PM · 3", "Sat 12:00 PM · 3"), false]]),
+      chips(E2("DE QUÉ DÍA", "WHICH DAY"), [[E2(`Los dos días · ${PEDIDOS}`, `Both days · ${PEDIDOS}`), false], [E2(`Sáb 2 · ${DEL_SAB}`, `Sat 2 · ${DEL_SAB}`), true], [E2(`Dom 3 · ${PEDIDOS - DEL_SAB}`, `Sun 3 · ${PEDIDOS - DEL_SAB}`), false]]),
+      chips(E2("A QUIÉNES", "TO WHOM"), [[E2(`Todo el sábado · ${DEL_SAB}`, `All Saturday · ${DEL_SAB}`), true], ["10:00 AM · 2", false], ["10:30 AM · 2", false], ["11:00 AM · 2", false], ["12:00 PM · 3", false], [E2(`A domicilio · ${ENTREGAS}`, `Delivery · ${ENTREGAS}`), false]]),
       { type: "field", k: E2("TU AVISO", "YOUR MESSAGE"), area: true, rows: 4, val: texto, count: `${texto.length}/${max}`, max, onChange: nada },
     ]}
     der={[
       grupo(E2("ASÍ LO VEN", "HOW THEY SEE IT")),
       { type: "rows", items: [{ key: "n", icon: "bell", t: "Cocina Doña Lila", s: texto, chev: false }] },
-      { type: "acts", items: [{ l: E2(`Enviar a ${PEDIDOS} personas`, `Send to ${PEDIDOS} people`), v: "primary", icon: "check", onClick: nada }] },
+      { type: "acts", items: [{ l: E2(`Enviar a ${DEL_SAB} personas`, `Send to ${DEL_SAB} people`), v: "primary", icon: "check", onClick: nada }] },
     ]} />;
 }
 
@@ -60,7 +63,8 @@ function Mano(c: Ctx) {
       grupo(E2("QUÉ LLEVA · DOCENAS", "ITEMS · DOZENS")),
       { type: "rows", items: [fila(pollo, 7, 1), fila(cerdo, 4, 1), fila(rajas, 0, 0)] },
       chips(E2("RECOGE", "PICKUP"), [[E2("Sáb 2", "Sat 2"), true], [E2("Dom 3", "Sun 3"), false]]),
-      chips(E2("HORA", "TIME"), [["10:00 AM", false], ["10:30 AM", false], ["11:00 AM", true], ["11:30 AM", false], ["12:00 PM", false]]),
+      grupo(E2("HORA", "TIME")),
+      { type: "pieza", el: <TimeSlots slots={["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM"].map((t) => (t === "12:00 PM" ? { t: `12:00 · ${E2("Lleno", "Full")}`, taken: true } : { t, taken: false }))} selected="11:00 AM" onSelect={nada} /> },
       { type: "field", k: E2("NOMBRE PARA RECONOCERLO", "NAME TO RECOGNIZE IT"), val: E2("Doña Carmen", "Doña Carmen"), onChange: nada },
       chips(E2("EL ENLACE DURA", "THE LINK LASTS"), [[E2("2 horas", "2 hours"), true], [E2("12 horas", "12 hours"), false], [E2("24 horas", "24 hours"), false]]),
     ]}
@@ -72,19 +76,26 @@ function Mano(c: Ctx) {
     ]} />;
 }
 
-/* Entregar con código: el cuadro de Tiendas (Apartados.tsx) encima de la lista; en computadora, a la derecha. */
+/* Entregar con código: el cuadro de Tiendas (Apartados.tsx) en la hoja del panel (Cierre.tsx › Hoja): sube de abajo en el teléfono y es el diálogo de siempre en computadora. La lista queda donde estaba. */
 function Codigo(c: Ctx) {
   const { E2, desk } = c;
-  const { arriba, lista } = recogeBloques(c, 1);
+  const { arriba, lista } = recogeBloques(c, desk ? 2 : 1);
   const cuadro: Bloque[] = [
-    grupo(E2("ENTREGAR · CARLOS M. · #1043", "HAND OVER · CARLOS M. · #1043")),
+    { type: "head", eye: E2("ENTREGAR · #1043", "HAND OVER · #1043"), t: "Carlos M.", s: E2("2 docenas de cerdo · 10:00 AM", "2 dozen pork · 10:00 AM") },
     { type: "field", k: E2("CÓDIGO DE RECOGIDA (4 CIFRAS)", "PICKUP CODE (4 DIGITS)"), val: "3915", ph: "0000", im: "numeric", max: 4, onChange: nada, help: E2("Pídeselo: lo ve en su pedido. Intentos que quedan: 5.", "Ask for it: they see it in their order. Tries left: 5.") },
-    { type: "acts", items: [{ l: E2("Lo recogió", "Picked up"), v: "primary", icon: "check", onClick: nada }] },
+    { type: "acts", items: [{ l: E2("Entregar", "Hand over"), v: "primary", icon: "check", onClick: nada }] },
     { type: "note", tone: "info", icon: "info", t: E2("¿No tiene el código? Mira su identificación con foto y confirma que es quien pidió. Queda anotado y se le avisa.", "No code? Check their photo ID and make sure they are the person who ordered. It is recorded and they are told.") },
     { type: "acts", items: [{ l: E2("Revisé su identificación", "I checked their ID"), v: "secondary", icon: "check", onClick: nada }] },
   ];
-  if (!desk) return <Bq B={[...arriba, ...cuadro, ...lista]} />;
-  return <Dos c={c} arriba={arriba} izq={lista} der={cuadro} />;
+  return <>
+    <Bq B={[...arriba, ...lista]} />
+    <div style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(11,14,18,.45)", display: "flex", alignItems: desk ? "flex-start" : "flex-end", justifyContent: "center", paddingTop: desk ? 70 : 0, boxSizing: "border-box" }}>
+      <div role="dialog" aria-label={E2("Entregar", "Hand over")} style={{ width: "100%", maxWidth: desk ? 560 : "100%", maxHeight: "88%", overflowY: "auto", background: "var(--tl-white)", borderRadius: desk ? 22 : "26px 26px 0 0", padding: "16px 20px 24px", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: 14 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" aria-label={E2("Cerrar", "Close")} style={{ width: 44, height: 44, border: 0, borderRadius: 12, background: "rgba(11,14,18,.05)", display: "grid", placeItems: "center" }}><Icon name="close" size={15} strokeWidth={2} /></button></div>
+        <PanelBloques bloques={cuadro} h1={20} />
+      </div>
+    </div>
+  </>;
 }
 
 const mk = (id: string, grupoNav: "ped" | "ven", es: string, en: string, que: string, V: (c: Ctx) => ReactNode): Pantalla => ({ id, donde: "panel", grupo: grupoNav, es, en, que, v: (c) => <V {...c} /> });
