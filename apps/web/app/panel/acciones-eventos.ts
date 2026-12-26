@@ -21,6 +21,8 @@ async function entrar(id: unknown): Promise<Acceso | null> {
 }
 /* S-147 · Toda acción que toque a un cliente o dinero empieza por aquí: desde un aparato que está fuera de la puerta no se hace, y se dice. */
 async function cerradaAqui(a: Acceso): Promise<(Res & { ok: false }) | null> { const f = await noDesdeFuera(a.negocio.id, a.yo.id); return f && { ok: false, mensaje: f.msg }; }
+/* Un evento publicado, desde fuera de la puerta: «todo» (solo textos y fotos) o «quien» (el dueño sin llave en su teléfono nuevo: todo menos lo que decide quién entra). */
+async function puertaFija(a: Acceso): Promise<"todo" | "quien" | null> { return (await noDesdeFuera(a.negocio.id, a.yo.id)) ? "todo" : (await desdeFuera(a.negocio.id, a.yo.id)) ? "quien" : null; }
 async function esPro(negocio: string) {
   return (await db().query<{ pro: boolean }>(`select coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.pro ?? false;
 }
@@ -34,7 +36,7 @@ export async function evtGuardar(negocio: string, id: string | null, d: unknown,
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
-  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado, puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id)) },
+  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, id === null ? null : String(id), d, { enviar: !!enviar, origen: "panel", confirmado, puertaFija: await puertaFija(a) },
     (c, g) => auditar(c, a, id ? "evento.editar" : "evento.crear", { evento: g.id, envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg, confirma: r.confirma };
   return { ok: true, id: r.id, envio: r.envio };
@@ -44,7 +46,7 @@ export async function evtEnviar(negocio: string, id: string): Promise<Res & { en
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
-  const r = await enviarEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), !!(await desdeFuera(a.negocio.id, a.yo.id)), (c, g) => auditar(c, a, "evento.enviar", { evento: String(id), envio: g.envio }));
+  const r = await enviarEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), await puertaFija(a), (c, g) => auditar(c, a, "evento.enviar", { evento: String(id), envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, envio: r.envio };
 }
@@ -224,6 +226,9 @@ export async function evtSaltar(negocio: string, eventoId: string, fechaId: stri
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
+  // Volver a poner una fecha la abre con todo su cupo: desde un aparato fuera de la puerta, no (tampoco el dueño sin llave).
+  const fuera = saltar ? null : await desdeFuera(a.negocio.id, a.yo.id);
+  if (fuera) return { ok: false, mensaje: fuera.msg };
   const r = await (await import("@/lib/evt-series")).saltarFecha(a.negocio.id, a.yo.id, String(eventoId), String(fechaId), !!saltar, (c) => auditar(c, a, saltar ? "eventos.fecha.saltar" : "eventos.fecha.volver", { evento: String(eventoId), fecha: String(fechaId) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };

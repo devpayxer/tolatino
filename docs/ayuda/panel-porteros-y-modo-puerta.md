@@ -37,7 +37,9 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 - Desde ese aparato **no se hace nada que toque a tus clientes o tu dinero en Eventos**: ni cambiar la fecha, la hora, el lugar, la entrada, los precios, el
   cupo, las cantidades, la duración o la edad de un evento publicado; ni pausar o reanudar la venta, saltar una fecha, cambiar el artista de una fecha, cancelar,
   devolver, avisar, crear códigos, reenviar boletos, patrocinar o encender y apagar Eventos. Hazlo desde otro aparato tuyo que sí abra la puerta. Los textos, las
-  fotos y quién se presenta sí se cambian, y puedes crear un evento nuevo. Un cambio que To'Latino te devolvió o no aprobó tampoco se reenvía desde ahí.
+  fotos y quién se presenta sí se cambian, y puedes crear un evento nuevo. **Si eres el dueño**, en tu teléfono nuevo no te quedas
+  fuera: si guardaste antes una llave de acceso, el panel te pide **Confirmar aquí**; si no, sigues con tus eventos (lo que decide quién entra se cambia al abrir
+  la puerta desde un aparato permitido). Y nadie puede dar de baja el teléfono que tiene en la mano si no tiene otro: ciérrale la puerta. Un cambio que To'Latino te devolvió o no aprobó tampoco se reenvía desde ahí.
 - **Locales de noche:** desde un teléfono **dado de baja** no se ve la lista ni las mesas de esta noche, ni se marcan llegadas, ni se cambia el cover, la
   edad, la fila o el programa, ni se confirma o cancela una mesa. Una petición de ayuda de un cliente sí se contesta. Tampoco desde **otro aparato sin aprobar** de una persona del equipo que tiene uno de baja: toca **Pedir permiso** y, en cuanto lo apruebas, vuelve a
   verlo todo. Al aprobarlo, el panel te dice que esa persona tiene otro aparato de baja. No le pasa al dueño en su aparato nuevo, ni a quien nunca tuvo uno de
@@ -110,7 +112,9 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
 - From that device **nothing that affects your customers or your money can be done in Events**: no changing the date, time, place, entry, prices, spots,
   quantities, duration or age of a live event; no pausing or resuming sales, skipping a date, changing one date's performer, canceling, refunding, notifying,
   creating codes, resending tickets, sponsoring, or turning Events on or off. Do it from another device of yours that can open the door. Texts, photos and who
-  performs can still be changed, and you can create a new event. A change To'Latino sent back or did not approve cannot be resent from there either.
+  performs can still be changed, and you can create a new event. **If you are the owner**, you are not locked out on your new
+  phone: if you had saved a passkey before, the dashboard asks you to **Confirm here**; if not, you keep managing your events (what decides who gets in is
+  changed from an allowed device). And nobody can revoke the phone in their hand if they have no other: close its door instead. A change To'Latino sent back or did not approve cannot be resent from there either.
 - **Nightlife venues:** from a **revoked** phone you cannot see tonight's list or tables, mark arrivals, change the cover, the age, the line or the lineup, or
   confirm or cancel a table. A customer's help request can still be answered.
   The same goes for **another device nobody approved** when a team member has one revoked: they tap **Ask for permission** and, once you approve it, they see

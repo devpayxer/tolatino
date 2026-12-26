@@ -51,15 +51,32 @@ export async function dadoDeBaja(negocio: string, userId: string, c: Q = db()): 
   return { ...no("Tienes otro teléfono dado de baja en la puerta de este negocio y este todavía no está aprobado: desde aquí no se ve quién va esta noche ni se marcan llegadas, y no se cambia nada de la noche ni de una mesa.", "You have another phone removed from this business’s door and this one is not approved yet: from here you cannot see who is coming tonight or mark arrivals, or change anything about the night or a table."), pide: true };
 }
 
-/* S-147 · Lo que toca a un cliente o dinero en Eventos y en Noche no se hace desde un aparato que está fuera de la puerta: se hace desde otro de esa persona. Eventos usa la regla
-   de Eventos (también el que espera permiso, sea de quien sea) y Noche la suya (dadoDeBaja). La lista de acciones la exige el guardián puertaAparatoFuera. */
-export async function noDesdeFuera(negocio: string, userId: string, noche = false): Promise<{ ok: false; msg: Bi } | null> {
-  if (!(noche ? await dadoDeBaja(negocio, userId) : await desdeFuera(negocio, userId))) return null;
-  return (await estadoAparato(negocio, userId, await aparatoDeAhora())) === "revocado"
-    ? no("Este aparato está dado de baja en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta.",
-      "This device was removed at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door.")
-    : no("Este aparato todavía no está aprobado en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta, o pide permiso para este en To’Latino Puerta.",
-      "This device is not approved yet at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door, or ask for permission for this one in To’Latino Puerta.");
+/* S-147 · Lo que toca a un cliente o dinero en Eventos y en Noche no se hace desde un aparato que está fuera de la puerta: se hace desde otro de esa persona. El dado de baja, nunca,
+   sea de quien sea. El que espera permiso: en Noche, la regla de dadoDeBaja; en Eventos, quien es del equipo. El dueño no se queda fuera de su negocio: si tiene una llave de acceso que
+   vale aquí, la usa ahí mismo (`llave`); si no la tiene, sigue. La lista de acciones la exige el guardián puertaAparatoFuera. */
+export async function noDesdeFuera(negocio: string, userId: string, noche = false): Promise<{ ok: false; msg: Bi; llave: boolean } | null> {
+  const ap = await aparatoDeAhora(), e = await estadoAparato(negocio, userId, ap);
+  if (e === "ok") return null;
+  if (e === "revocado") return { ...no("Este aparato está dado de baja en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta.",
+    "This device was removed at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door."), llave: false };
+  if (noche && !(await dadoDeBaja(negocio, userId))) return null;
+  if ((await db().query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) {
+    if (noche || !(await llaveVale(userId, negocio, true))) return null;
+    return { ...no("Este aparato es nuevo en la puerta de tu negocio. Para hacer esto, confirma que eres tú con tu llave de acceso: entra aquí mismo a To’Latino Puerta y permítelo. También puedes hacerlo desde otro aparato tuyo que sí abra la puerta.",
+      "This device is new at your business’s door. To do this, confirm it is you with your passkey: open To’Latino Puerta right here and allow it. You can also do it from another device of yours that can open the door."), llave: true };
+  }
+  return { ...no("Este aparato todavía no está aprobado en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta, o pide permiso para este en To’Latino Puerta.",
+    "This device is not approved yet at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door, or ask for permission for this one in To’Latino Puerta."), llave: false };
+}
+/* S-147 · Nadie da de baja el aparato que tiene en la mano si se quedaría sin ninguno: del dado de baja no se vuelve sin otro aparato. Se mira después de dar de baja, en la misma transacción
+   (si no vale, quien llama deshace todo). Al dueño le sirve cualquier otro aparato suyo con la sesión abierta que no esté de baja; a los demás, uno que abra la puerta. */
+export async function seQuedaSinNinguno(negocio: string, userId: string, c: Q): Promise<{ ok: false; msg: Bi } | null> {
+  if ((await estadoAparato(negocio, userId, await aparatoDeAhora(), c)) !== "revocado") return null;
+  const otro = (await c.query(`select 1 from sessions s, lateral (select puerta_aparato($1, $2::uuid, s.token_hash, s.device) as e) x
+    where s.user_id = $2::uuid and s.device is not null and s.signed_out_at is null and not s.blocked and s.expires_at > now()
+      and (x.e = 'ok' or x.e = 'espera' and exists (select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid)) limit 1`, [negocio, userId])).rowCount;
+  return otro ? null : no("Es el teléfono que tienes en la mano y no tienes otro: si lo das de baja, te quedas fuera. Para dejar de usar la puerta aquí, ciérrala. Si lo vas a cambiar o lo perdiste, entra primero en tu otro aparato y dalo de baja desde ahí.",
+    "This is the phone in your hand and you have no other: if you revoke it, you are locked out. To stop using the door here, close it. If you are replacing it or lost it, sign in on your other device first and revoke it from there.");
 }
 
 /* ── Lo que ve la persona en To'Latino Puerta: los negocios donde este aparato no abre ── */
@@ -106,9 +123,12 @@ export async function pedirPermiso(u: Yo, negocio: string, ap: Aparato): Promise
 
 /* ── El dueño que perdió su único teléfono: con su llave de acceso, si la guardó ANTES de abrir la puerta revocada. El SMS no basta: quien tiene el teléfono recibe el SMS. ── */
 export async function puedeConLlave(u: Yo, negocio: string, ap: Aparato): Promise<boolean> {
-  if ((await estadoAparato(negocio, u.id, ap)) !== "espera") return false;
-  if (!(await (await import("./llaves/llaves")).hayLlaveParaConfirmar(u.id))) return false;
-  return !!(await db().query(`select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid and exists (select 1 from passkeys k where k.user_id = $2::uuid and k.revoked_at is null and k.created_at < ${DESDE})`, [negocio, u.id])).rowCount;
+  return (await estadoAparato(negocio, u.id, ap)) === "espera" && llaveVale(u.id, negocio);
+}
+/* `viaja`: solo la que se guarda en su cuenta (iCloud, Google) y por eso está también en el teléfono nuevo; la que vive en el teléfono perdido no sirve para exigirla aquí. */
+async function llaveVale(userId: string, negocio: string, viaja = false): Promise<boolean> {
+  if (!(viaja ? await (await import("./llaves/config")).llavesEncendidas() : await (await import("./llaves/llaves")).hayLlaveParaConfirmar(userId))) return false;
+  return !!(await db().query(`select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid and exists (select 1 from passkeys k where k.user_id = $2::uuid and k.revoked_at is null and ($3::boolean is false or k.backed_up) and k.created_at < ${DESDE})`, [negocio, userId, viaja])).rowCount;
 }
 const DESDE = `(select min(r.since) - interval '24 hours' from door_revoked_devices r where r.business_id = $1 and r.user_id = $2::uuid and r.lifted_at is null)`;
 class YaDecidido extends Error { constructor() { super("ya decidido"); } }
