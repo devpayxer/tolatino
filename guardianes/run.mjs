@@ -25816,6 +25816,9 @@ const guardianes = {
     const m = /if \(!a\.ok\) \{([\s\S]{0,500}?)return a\.msg\.es;/.exec(t);
     if (!/await c\.query\("savepoint anota"\);\s*const a = await cobros\.anotarDevolucionPago\(/.test(t)) falla(G, F, 0, "resolverYDevolver: la devolución se anota después de un savepoint (para deshacer solo eso si no cabe)");
     if (!m || !/rollback to savepoint anota/.test(m[1]) || !/update support_refunds set status = 'failed', fail_reason = left\(\$2, 200\)/.test(m[1])) falla(G, F, 0, "resolverYDevolver: si la devolución no cabe, se deshace hasta el savepoint y el intento queda 'failed' con su motivo (no se tira la transacción entera)");
+    // La otra vía (con lo que el equipo eligió): el mismo savepoint y el mismo intento anotado.
+    const e = /if \(!b\.ok\) \{([\s\S]{0,500}?)return E2\(b\.msg\.es, b\.msg\.en\);/.exec(t);
+    if (!/await c\.query\("savepoint anota"\);\s*const b = await equipoB\.anotarEquipo\(/.test(t) || !e || !/rollback to savepoint anota/.test(e[1]) || !/update support_refunds set status = 'failed', fail_reason = left\(\$2, 200\)/.test(e[1])) falla(G, F, 0, "resolverYDevolver, con elección: si la devolución no cabe, se deshace hasta el savepoint y el intento queda 'failed' con su motivo");
   },
 
   /* 9t2 (21 nov) · llaveSoloUnDia (LAUNCH «Dinero por clase, 21 nov» (2)): Stripe recuerda una llave de idempotencia 24 h; preguntar otra vez con
