@@ -40,6 +40,8 @@ import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_MENSUAL } from "./visible-publico
 import { abrirMes, alDia, cerrarMesCobrado, conMeses, diaDeCobro, enRevision, estaPagada, filasDelPlan, mesARevision, mesDelCobro, mesPagadoARevision, mesDeVisita, mesLibre, recalcular, visitaDelMes } from "./plan-meses";
 import { ARTICULO_PARADO, NEGOCIO_PARADO, PLAN_SIN_SERVICIO, frenarPlan, parteFuera, puedeCobrarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { anotarEstados } from "./deposito-comun";
+import { PUNTO_CASA, ZONA, type Zona } from "./zona-llega";
+import { CASA_SIN_PUNTO, planSinPunto } from "./zona-texto";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
 const d2s = (d: Date) => d.toISOString().slice(0, 10);
@@ -138,13 +140,16 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     if (!x) return no("Ese plan ya no está.", "That plan is no longer available."); // H-1b (P3) · dejó de ser de una vez al mes entre elegir y contratar
     const v = montoVisto(f.visto, { total: x.cents });
     if (!v.vale) return { ok: false, msg: v.msg, vigente: v.vigente };
-    const casa = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
+    const casa = (await c.query<{ id: string; dir: string; tenure: string; zona: Zona }>(
       `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
-              coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
+              ${ZONA("b", PUNTO_CASA("a"))} as zona
          from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, f.negocio])).rows[0];
     if (!casa) return no("Agrega tu casa.", "Add your home.");
-    if (!casa.enZona) return no(`Tu casa queda fuera de la zona de ${x.bname}.`, `Your home is outside ${x.bname}'s area.`);
+    // El plan nace confirmado y se cobra cada mes: solo empieza si se sabe que llega.
+    if (casa.zona === "sin_punto_destino") return no(CASA_SIN_PUNTO.es, CASA_SIN_PUNTO.en);
+    if (casa.zona === "sin_punto_negocio") { const m = planSinPunto(x.bname); return no(m.es, m.en); }
+    if (casa.zona !== "dentro") return no(`Tu casa queda fuera de la zona de ${x.bname}.`, `Your home is outside ${x.bname}'s area.`);
     const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar el plan
     if (!fj.ok) return no(fj.mensaje.es, fj.mensaje.en, { tarjeta: true });
     const day = s2d(f.fecha).getUTCDate(), nth = Math.min(4, Math.ceil(day / 7)), chargeDay = Math.min(28, day);

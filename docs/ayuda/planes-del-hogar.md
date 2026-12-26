@@ -42,6 +42,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| No sabemos si el negocio llega a tu casa | El plan no empieza y no se cobra nada. Si tu casa no quedó ubicada: «No pudimos ubicar tu casa. Revisa la dirección.» Si el negocio todavía no puso su ubicación, te lo dice y el plan se puede empezar cuando la ponga. |
 | Un plan del negocio cambia y ya no es de cada mes | Deja de ofrecerse a clientes nuevos. El que ya contrataste sigue con su día, su visita y su cobro de siempre. |
 | El plan dice «por temporada» | No se contrata en la app: toca **Llamar** y lo arreglas con el negocio. |
 | Tu banco rechaza el cobro | No se cobró nada. Te avisamos con lo que sigue: el día en que lo intentamos otra vez (a los 2 días y a los 4). Al tercer rechazo el aviso dice que el plan quedó en pausa, sin visitas ni cobros, hasta que cambies la tarjeta en tu plan (tu plan dice «En pausa · Tu banco rechazó el cobro»); al cambiarla el plan sigue y se cobra el mes que está corriendo, o el que sí tuvo su visita; lo que estuvo parado no se cobra. Desde el 29 nov el aviso dice el día o la pausa (antes decía «en 2 días» también al tercero). |
@@ -149,6 +150,7 @@ conditioning in April), charged every month to your card.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| We cannot tell whether the business reaches your home | The plan does not start and nothing is charged. If your home was not located: «We could not locate your home. Check the address.» If the business has not set its location yet, it says so and the plan can start once they do. |
 | A business's plan changes and is no longer monthly | It stops being offered to new customers. The one you already have keeps its day, its visit and its usual charge. |
 | The plan says "per season" | You do not sign up in the app: tap **Call** and arrange it with the business. |
 | Your bank declines the charge | Nothing was charged. We notify you with what comes next: the day we try again (after 2 days and after 4). On the third decline the notice says the plan is paused, with no visits or charges, until you change the card in your plan (your plan says «Paused · Your bank declined the charge»); when you change it, the plan continues and you are charged for the current month, or the one that did have its visit; the time it was stopped is not charged. Since Nov 29 the notice says the day or the pause (before, it said «in 2 days» on the third one too). |
