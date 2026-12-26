@@ -33,7 +33,11 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
   [B, o.dias ?? 1, o.cierre ?? 0, o.dia ?? null, o.media ?? null]);
 
 (async () => {
+  // En una base recién sembrada (la del CI) el interruptor de la ciudad nace apagado: se enciende y al final queda como estaba.
+  const FL = 'comida.proxima_apertura', antes = await q1(`select enabled, scope, cities from feature_flags where key = $1`, [FL]);
+  const flag = (x) => db.query(`update feature_flags set enabled = $2, scope = $3, cities = $4 where key = $1`, [FL, x.enabled, x.scope, x.cities]);
   try {
+    await flag({ enabled: true, scope: 'all', cities: [] });
     await db.query(`insert into businesses (id, city_id, category_id, name, status, modules_on) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}')`, [B, `Fin de semana ${RUN}`]);
     await db.query(`insert into business_stats_cache (business_id, plan) values ($1, 'pro') on conflict (business_id) do update set plan = 'pro'`, [B]);
     await db.query(`insert into delivery_settings (business_id, pickup, pay_card, auto_accept) values ($1, true, true, true) on conflict (business_id) do update set pay_card = true, auto_accept = true`, [B]);
@@ -52,6 +56,7 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     const VIE = '2027-01-08 15:00:00-05'; // viernes, cerrado
     ok(!(await F(VIE)).length && (await F(VIE)).ok === false, '1 · apagado de fábrica: no se ofrece');
     await ajuste({ dias: 1 });
+    await flag({ enabled: false, scope: 'all', cities: [] }); ok((await F(VIE)).ok === false, '1 · con el interruptor de la ciudad apagado tampoco'); await flag({ enabled: true, scope: 'all', cities: [] });
     let f = await F(VIE);
     ok(f.length === 1 && f[0].fecha === '2027-01-09' && f[0].horas[0].h === '11:30' && f[0].horas.at(-1).h === '17:30', `el viernes ofrece solo el sábado, desde que da tiempo a contestar y preparar (${f[0]?.fecha} ${f[0]?.horas[0]?.h})`);
     await ajuste({ dias: 1, cierre: 1440 });
@@ -166,7 +171,7 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     await db.query(`update businesses set status = 'suspended' where id = $1`, [B]);
     ok(!(await pedir(U2, ls([TACO]), dia(3))).ok && !(await PEDIR.fechasOtroDia(B, ls([TACO]))).ok, '15 · con el negocio suspendido no entra ninguno');
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
-  finally { await db.query(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => undefined); await db.end().catch(() => undefined); }
+  finally { await flag(antes).catch(() => { fallas++; console.log('  ✗ el interruptor no quedó como estaba'); }); await db.query(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} fogon-f1: ${checks - fallas}/${checks}`);
   process.exit(fallas ? 1 : 0);
 })();
