@@ -38,7 +38,7 @@ const casos = [
   [L + 'admin-buscar.ts', 'u.phone = $3', "u.phone like '%' || $3 || '%'", 'por un pedazo de su teléfono'],
   [L + 'admin-planes.ts', 'import "server-only";', 'import "server-only";\nexport const zz = `select u.id, u.phone, u.nick from users u order by u.id`;', 'selecciona el teléfono crudo'],
   ['apps/web/app/admin/acciones-colas.ts', '${nombreOTel("u")} as n from users u where u.id = $1', "coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as n from users u where u.id = $1", 'va por nombreOTel'],
-  [L + 'soporte-equipo.ts', '`select c.number as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at', '`select c.number as num, c.topic as tema, c.status, c.priority, (select m.body from support_messages m where m.case_id = c.id limit 1) as titulo, ${ISO("c.created_at")} as at', 'nunca lo que escribió la persona'],
+  [L + 'soporte-equipo.ts', 'end as num, c.topic as tema, c.status, c.priority, ${ISO("c.created_at")} as at', 'end as num, c.topic as tema, c.status, c.priority, (select m.body from support_messages m where m.case_id = c.id limit 1) as titulo, ${ISO("c.created_at")} as at', 'nunca lo que escribió la persona'],
   [L + 'soporte-equipo.ts', '(not $2::boolean or m.id =', '(true or m.id =', 'un caso resuelto enseña el resumen'],
   [L + 'rastro-lectura.ts', "interval '10 minutes' and action = 'soporte.releer'", "interval '10 days' and action = 'soporte.releer'", 'vale 10 minutos para quien lo dio'],
   ['apps/web/app/api/ayuda/foto/[id]/route.ts', ' && (!m.tkcerrado || (await motivoVigente(s.id, m.tk)))', '', 'la foto de un caso resuelto'],
@@ -52,7 +52,7 @@ const casos = [
   [L + 'reportar.ts', 'c.business_id is not null as negocio', '(select left(m.body, 90) from support_messages m where m.case_id = c.id limit 1) as texto, c.business_id is not null as negocio', 'los reportes de las apps'],
   [L + 'reportar.ts', ' and not caso_reservado(c.id, $2::uuid)', '', 'los reportes de las apps'],
   [L + 'soporte-equipo.ts', 'const alergia = !tapado && c.opnum', 'const alergia = c.opnum', 'el registro de la app o la alergia'],
-  ['apps/web/app/admin/sistema/Auditoria.tsx', '.map((x0) => sinLoEscrito(x0.actor_kind, x0))', '', 'pasan por sinLoEscrito'],
+  ['apps/web/app/admin/sistema/Auditoria.tsx', 'sinLoEscrito(x0.actor_kind, x0)', 'x0', 'pasan por sinLoEscrito'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
@@ -35,7 +36,7 @@ const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : tpl)
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
-async function alNegocio(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
+async function alNegocio(d: D, tpl: string, x: import("./aviso-dinero").VarsNegocio = {}) {
   return (await import("./avisos")).avisarNegocio(d.biz, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
 }
 
@@ -101,7 +102,7 @@ export async function cancelarEncargoCliente(userId: string, numero: string, mot
   const d = r.ya ? null : await porId(r.opId); // un segundo toque no avisa: lo hace quien lo cerró o, si se cortó, el barrido (lib/devolucion-sola.ts)
   if (d) {
     await alCliente(d, "enc_cx", { dinero: dineroAlCancelar(r.devolucion) });
-    await alNegocio(d, "biz_enc_cx", { dinero: dineroAlNegocio(r.devolucion) });
+    await alNegocio(d, "biz_enc_cx", { dinero: soloCobros(dineroAlNegocio(r.devolucion)) });
     await encargoDicho(r.opId);
   }
   return { ok: true, devolucion: r.devolucion };

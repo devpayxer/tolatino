@@ -44,7 +44,7 @@ export async function pruebasNadie(c: Pick<PoolClient, "query">, op: string, fot
 }
 
 /* El repartidor avisa «Nadie abre». Informa al negocio, no cierra ni mueve dinero. Un segundo toque no repite nada. */
-export type ResNadie = { ok: true; ya?: true; pruebas: PruebasNadie; aviso?: { negocio: string; vars: Record<string, string | Bi> } } | { ok: false; msg: Bi; pruebas?: PruebasNadie };
+export type ResNadie = { ok: true; ya?: true; pruebas: PruebasNadie; aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio } } | { ok: false; msg: Bi; pruebas?: PruebasNadie };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 type Suyo = { id: string; negocio: string; rep: string; stage: string | null; alcohol: boolean };
 async function suyo(c: Pick<PoolClient, "query">, userId: string, numero: string, candado: boolean): Promise<Suyo | undefined> {

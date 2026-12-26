@@ -50,7 +50,7 @@ export async function proPublico(negocio: string): Promise<ProPublico | null> {
   ]);
   if (!H || H.rubro !== "pro" || !I.rows.length) return null;
   // PR-2a · Se ofrece pedir solo lo que alguien puede tomar, con la regla del motor (quienToma); lo demás dice «Llama».
-  const servicios = I.rows.map((s) => ({ ...s, toma: s.k === "walk" || !toman ? [] : toman(s.who) })), hay = new Set(servicios.flatMap((s) => s.toma));
+  const servicios = I.rows.map((s) => ({ ...s, toma: s.k === "walk" || !toman ? [] : toman(s.id, s.who) })), hay = new Set(servicios.flatMap((s) => s.toma));
   const usados = new Set(I.rows.map((s) => s.sec)), recibe = await alguienRecibe(db(), negocio);
   const cant = Array.isArray(b.attrs?.cant) ? { es: String((b.attrs.cant as string[])[0] ?? ""), en: String((b.attrs.cant as string[])[1] ?? (b.attrs.cant as string[])[0] ?? "") } : null;
   return {

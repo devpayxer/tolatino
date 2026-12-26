@@ -17,6 +17,7 @@ import { conRed } from "@/lib/con-red";
 import { citasOficioGuardar, especialidadGuardar, especialidadDeclarar, especialidadTocar, herramientaGuardar, oficioGuardar, type CitasOficioIn, type OficioForm } from "./acciones-oficios";
 import { editorOpciones } from "./opciones-editor";
 import { LIM_OPCION, OPC, OPC_OFICIO, ejemploOpcion, llevaOpciones, opcionSinPrecio, porUnidadL, precioLista, precioOpcionL, type GrupoForm, type GrupoOpc } from "@/lib/opciones-svc";
+import { faltaEspecialidad, sinSalir } from "./Especialidad";
 import { citasModulo, servicioMover, servicioQuitar, servicioVisible } from "./acciones-servicios";
 import { filasRenta } from "./RentaArticulo";
 import { faltaPermiso, pidePermiso } from "./Licencias";
@@ -83,7 +84,7 @@ const notaPunto = (c: Ctx, auto: boolean): Bloque => ({ type: "note", tone: "war
   : c.E2("Te falta tu punto en el mapa. Con él sabemos quién está dentro de tu zona y te llegan las emergencias.", "Your point on the map is missing. We use it to know who is in your area and to send you emergencies."), ...(c.d.soloVer ? {} : { cta: c.E2("Dirección y mapa", "Address and map"), onCta: () => c.go("pag", "dir") }) });
 /* ── Servicios: la lista (asvBlocks) ── */
 export function oficiosBloques(c: Ctx): Sec {
-  const { E2, es, ui } = c, X = O(c), ord = !!ui.ofOrd, vis = X.servicios.filter((s) => !s.oculto && !s.sinPrecio && !s.fuera && s.adm == null && !c.d.sinPermiso.includes(s.id)), nMano = X.servicios.filter((s) => esMano(s.adm)).length, nA = X.servicios.filter((s) => s.adm != null).length - nMano;
+  const { E2, es, ui } = c, X = O(c), ord = !!ui.ofOrd, vis = X.servicios.filter((s) => !s.oculto && !s.sinPrecio && !s.fuera && s.adm == null && !c.d.sinPermiso.includes(s.id) && !sinSalir(c, s.id)), nMano = X.servicios.filter((s) => esMano(s.adm)).length, nA = X.servicios.filter((s) => s.adm != null).length - nMano;
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: E2("Servicios", "Services"), s: E2("Lo que pones aquí es lo que el cliente ve en Servicios y reserva en el Booking.", "What you set here is what clients see in Services and book."), onBack: () => c.go("mod"),
     act: { l: E2("Agregar", "Add"), icon: "plus", onClick: () => c.det("of:new") } }];
   if (X.off.svc != null) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tus Servicios: no salen en tu página. Motivo: ${X.off.svc}`, `To’Latino paused your Services: they do not show on your page. Reason: ${X.off.svc}`) });
@@ -119,7 +120,7 @@ export function oficiosBloques(c: Ctx): Sec {
     tag: s.adm != null ? E2(...etiquetaOculto(s.adm)) : s.sinPrecio ? E2("PON EL PRECIO", "SET THE PRICE") : s.oculto ? E2("OCULTO", "HIDDEN") : s.fuera ? E2("NO SALE TODAVÍA", "NOT SHOWN YET") : s.a.pm ? E2("EL PRECIO DEPENDE DE LA MEDIDA", "PRICE DEPENDS ON THE SIZE") : null, tone: s.adm != null ? "danger" : s.sinPrecio ? "action" : "neutral", dim: s.oculto || s.adm != null, tgOn: !s.oculto,
     // E-1 (cambio 2) · Sin precio no se muestra: el interruptor lleva a ponerle precio (el servidor tampoco lo dejaría mostrar).
     onTg: () => s.sinPrecio && s.oculto ? c.det(`of:${s.id}`) : c.guardaHorario(() => servicioVisible(c.d.id, s.id, s.oculto), s.oculto ? E2(`«${s.name.es}» ya sale en tu página.`, `“${s.name.es}” now shows on your page.`) : E2(`«${s.name.es}» oculto: no sale ni se reserva.`, `“${s.name.es}” hidden: not shown or booked.`)),
-    onClick: () => c.det(`of:${s.id}`), acts: ord ? [{ l: E2("Subir", "Up"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }, { l: E2("Bajar", "Down"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [], ...(!ord && s.adm == null ? faltaPermiso(c, s.id) ?? {} : {}) }); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
+    onClick: () => c.det(`of:${s.id}`), acts: ord ? [{ l: E2("Subir", "Up"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, -1)) }, { l: E2("Bajar", "Down"), onClick: () => c.run(() => servicioMover(c.d.id, s.id, 1)) }] : [], ...(!ord && s.adm == null ? faltaEspecialidad(c, s.id) ?? faltaPermiso(c, s.id) ?? {} : {}) }); // CA-7a · sin su permiso no sale: lo dice y lleva a Tus licencias
   if (!X.servicios.length) out.push({ type: "empty", icon: "wrench", t: E2("Todavía no tienes servicios", "No services yet"), s: E2("Agrega lo que haces, cómo lo cobras y cuánto tarda.", "Add what you do, how you charge and how long it takes."), cta: E2("Agregar servicio", "Add service"), onCta: () => c.det("of:new") });
   for (const sec of X.secciones) {
     const L = X.servicios.filter((s) => s.sec === sec.id);

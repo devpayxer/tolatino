@@ -48,7 +48,7 @@ export function PuertaAdmin({ lista, d, telefonos, aprueba }: { telefonos: Telef
       cta: que === "negar" ? E2("No permitir", "Do not allow") : E2("Permitir", "Allow"), nota: "interna", hacer: (m) => puertaTelefono(que, x.id, m) } });
     if (telefonos.length) B.push({ type: "rows", k: E2(`TELÉFONOS DE LA PUERTA · ${telefonos.length}`, `DOOR PHONES · ${telefonos.length}`), items: telefonos.map((x): Fila => ({ key: `${x.que}${x.id}`, icon: "phone",
       t: `${x.nombre}${x.dueno ? E2(" · dueño", " · owner") : x.miembro ? E2(" · equipo del negocio", " · business team") : E2(" · portero", " · door staff")}`,
-      s: [x.negocioNombre, x.ciudad, E2((APARATO[x.aparato] ?? APARATO.otro!).es, (APARATO[x.aparato] ?? APARATO.otro!).en), diaCorto(x.cuando.slice(0, 10), true), x.motivo].filter(Boolean).join(" · "),
+      s: [x.negocioNombre, x.ciudad, E2((APARATO[x.aparato] ?? APARATO.otro!).es, (APARATO[x.aparato] ?? APARATO.otro!).en), diaCorto(x.cuando.slice(0, 10), true), x.otroDeBaja && E2(`tiene otro aparato dado de baja: ${(APARATO[x.otroDeBaja] ?? APARATO.otro!).es}`, `has another device removed: ${(APARATO[x.otroDeBaja] ?? APARATO.otro!).en}`), x.motivo].filter(Boolean).join(" · "),
       tag: x.que === "espera" ? E2("ESPERA PERMISO", "WAITING") : E2("REVOCADO", "REVOKED"), tone: x.que === "espera" ? "pro" : "danger", compact: true, chev: false,
       acts: !aprueba ? undefined : x.que === "espera" ? [{ l: E2("Permitir", "Allow"), v: "primary", onClick: () => abrir(x, "permitir") }, { l: E2("No permitir", "Do not allow"), v: "secondary", onClick: () => abrir(x, "negar") }]
         : [{ l: E2("Permitir otra vez", "Allow again"), v: "secondary", onClick: () => abrir(x, "reabrir") }] })) });

@@ -42,7 +42,8 @@ async function una(br, k) {
     for (const re of x.no) ok(!filas.some((f) => re.test(f)), `sugiere ${re}: ${filas.join(' · ')}`);
     for (const s of x.si ?? []) ok(filas.includes(s), `ya no sugiere «${s}»: ${filas.join(' · ')}`);
     ok(!x.vacia || !filas.length, `no debía sugerir nada: ${filas.join(' · ')}`);
-    const dice = /Lo que pide licencia, permiso o revisión legal no sale en esta lista/.test(await d.innerText());
+    // COM-37 · Con la lista vacía no se habla de «esta lista»: se dice que no hay sugerencias y que lo retenido se agrega después.
+    const dice = (x.vacia ? /todavía no tenemos sugerencias\. Lo que pide licencia, permiso o revisión legal se agrega después/ : /Lo que pide licencia, permiso o revisión legal no sale en esta lista/).test(await d.innerText());
     if (x.aviso !== null) ok(dice === (x.aviso !== false), dice ? 'dice que falta algo y no falta nada' : 'no dice por qué falta algo en la lista');
     if (x.aviso === undefined) { // sin marcar nada no se queda detenido
       await p.locator('button, span, div').filter({ hasText: /^Seguir( · .*)?$/ }).last().click(); await p.locator(E1).first().waitFor({ timeout: 20000 });

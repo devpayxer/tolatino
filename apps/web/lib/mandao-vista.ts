@@ -53,7 +53,7 @@ export function vistaCot(c: CotizacionMandao): Cot {
   if (!c.sinPrecio) L.push({ k: "total", es: "Total", en: "Total", cents: visto });
   else if (c.topeConPropinaCents != null) L.push({ k: "total", es: "Total · como máximo", en: "Total · at most", cents: c.topeConPropinaCents });
   return { ok: true, maxMillas: c.maxMillas, millas: uno?.millas ?? null, sinPrecio: c.sinPrecio, lineas: L, viajeCents: c.sinPrecio ? null : c.totalCents, totalVistoCents: visto, cotizaciones: c.tramos.map((t) => t.cotizacion), vence: c.vence,
-    tope: c.sinPrecio && c.topeCents != null && c.topeConPropinaCents != null ? { cents: c.topeCents, conPropinaCents: c.topeConPropinaCents } : null };
+    tope: c.sinPrecio && c.topeCents != null && c.topeConPropinaCents != null ? { cents: c.topeCents, conPropinaCents: c.topeConPropinaCents } : null, sinSms: c.sinSms ?? null };
 }
 
 /* 9w-12c · Tras calificar: cada propina por su nombre (la de al pedir y la de después), para que «la propina que agregaste no pasó» nunca quede encima de

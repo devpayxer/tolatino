@@ -5,7 +5,7 @@ import { devolverAlCancelar } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, usdTxt } from "./devolucion-cancelar";
 import { montoDe } from "./monto";
-import type { Bi } from "./transporte-comun";
+import { PRECIO_CON_COBROS, type Bi } from "./transporte-comun";
 import { cambioAbierto } from "./viajes-cambio-leer";
 import { candadoViaje } from "./viajes-salidas";
 import { AVISOS_VIAJE, DIAS_VIAJE, HORAS_PRIV, NUM_V, diaBi, ev, horaL, leerViaje, permisoDelGuardado, soltarAsientos, tomarAsientos } from "./viajes";
@@ -17,10 +17,12 @@ import { enteroONulo } from "./llave-sql";
 type Res = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as Bi });
 const CAMBIO = no("Este viaje ya cambió. Actualiza la pantalla.", "This trip already changed. Refresh the screen.");
+const SIN_COBROS = no(PRECIO_CON_COBROS.es, PRECIO_CON_COBROS.en);
 const txtCambio = (x: { ymd: string | null; m: number | null; cents: number | null }): Bi => (x.cents != null ? { es: `bajar el precio a ${usdTxt(x.cents)}`, en: `lowering the price to ${usdTxt(x.cents)}` } : { es: `el ${diaBi(x.ymd!).es} a las ${horaL(x.m!)}`, en: `${diaBi(x.ymd!).en} at ${horaL(x.m!)}` });
 
-export async function proponerCambio(negocio: string, numero: string, x: { run?: string; day?: string; m?: number; cents?: number; motivo?: string }, actorId: string): Promise<Res> {
+export async function proponerCambio(negocio: string, numero: string, x: { run?: string; day?: string; m?: number; cents?: number; motivo?: string }, actorId: string, pagar: boolean): Promise<Res> {
   if (!NUM_V.test(numero)) return no("Ese viaje no existe.", "That trip does not exist.");
+  if (x.cents != null && pagar !== true) return SIN_COBROS; // Seguridad · S-122
   const motivo = String(x.motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
   if (motivo.length < 4) return no("Escribe el motivo: tu cliente lo ve.", "Write the reason: your customer sees it.");
   let cambio: Bi | null = null;

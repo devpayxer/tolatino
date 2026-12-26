@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { depositoCobrado, pagoDicho } from "./deposito-comun";
@@ -53,7 +54,7 @@ export async function decirDeposito(numero: string): Promise<void> {
   if (e === "cobrado") { await AVISOS.cliente(numero, nuevo ? "cita_ok_dep" : "cita_dep_cobrado", { dep: monto }, { unaVez: dep }); await anotar(o.id, dep, null); return; }
   // Con la cita ya cerrada, la persona lo ve en su cita (nada se le cobró ni tiene que hacer); al negocio sí se le dice, porque contaba con ese dinero.
   if (!cerrada) await AVISOS.cliente(numero, "cita_dep_no", { dep: monto }, { unaVez: dep });
-  await AVISOS.negocio(numero, "biz_cita_dep_no", { dep: monto, sigue: cerrada ? { es: "La cita ya está cerrada y ese dinero no te va a llegar.", en: "The booking is already closed and that money won’t reach you." }
+  await AVISOS.negocio(numero, "biz_cita_dep_no", { dep: soloCobros(monto, { es: "la cita", en: "booking" }), sigue: cerrada ? { es: "La cita ya está cerrada y ese dinero no te va a llegar.", en: "The booking is already closed and that money won’t reach you.", sin: { es: "La cita ya está cerrada.", en: "The booking is already closed." } }
     : { es: "La cita sigue confirmada: cobra el total cuando lo atiendas.", en: "The booking is still confirmed: collect the full amount at the appointment." } }, { unaVez: dep });
   await anotarNunca(o.id, dep, !cerrada);
 }

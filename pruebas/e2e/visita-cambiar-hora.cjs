@@ -21,6 +21,7 @@ const TZ = `'America/New_York'`;
     return { id, dueno };
   };
   const I = await negocio('NEG-INMUEBLE', 'Casas del Cambio'), DL = await negocio('NEG-DEALER', 'Autos del Cambio'), TODOS = [I.id, DL.id];
+  await db().query(`insert into licenses (business_id, city_id, kind, title, status, source, number, expires_on, checked_at, verified_at) values ($1, 'hzl', 'pa_dealer', '{"es":"D","en":"D"}', 'valid', 'panel', 'VD-1', current_date + 300, now(), now())`, [DL.id]); // sin su licencia de dealer sus carros no salen (1303)
   const casa = async (nom = 'Casa VCH') => {
     const it = (await q1(`insert into items (business_id, name, price_cents, sell, status, module, svc_kind) values ($1, $2::jsonb, 90000, true, 'live', 'svc', 'renta') returning id::text`, [I.id, JSON.stringify({ es: nom, en: nom })])).id;
     await db().query(`insert into property_listings (item_id, business_id, city_id, kind, rent_cents, addr_line, zip, status) values ($1::bigint, $2, 'hzl', 'apto', 90000, '742 Calle Prueba', '18201', 'available')`, [it, I.id]);

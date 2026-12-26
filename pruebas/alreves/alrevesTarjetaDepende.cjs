@@ -24,6 +24,9 @@ const casos = [
   [L + 'tarjeta-viva.ts', 'for share`', '`', 'fijarTarjeta toma la fila'],
   [T, 'planCliente(uid, d.ref, "tarjeta", a, true)', 'planCliente(uid, d.ref, "tarjeta", a)', 'no lo reanuda ni cobra hoy'],
   [L + 'suscripcion.ts', 'update subscriptions set card_pm = $2, updated_at = now() where business_id = $1`', "update subscriptions set card_pm = $2, status = 'active', updated_at = now() where business_id = $1`", 'no decide seguir'],
+  [L + 'planes.ts', 'unaVez = u.pausa ? `plan_sin_tarjeta:${y.ref}:pausa:${id}` : ', 'unaVez = ', 'avisa ese día a las dos partes'],
+  [L + 'planes.ts', 'sigue: u.pausa ? SIGUE_PAUSA : SIGUE_SIN_TARJETA', 'sigue: SIGUE_SIN_TARJETA', 'avisa ese día a las dos partes'],
+  [L + 'planes.ts', 'tpl: u.pausa ? "biz_plan_sin_tarjeta_pausa" : "biz_plan_sin_tarjeta"', 'tpl: "biz_plan_sin_tarjeta"', 'avisa ese día a las dos partes'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

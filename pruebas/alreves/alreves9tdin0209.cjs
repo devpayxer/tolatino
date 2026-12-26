@@ -11,6 +11,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const MG = 'packages/db/migrations/0209_devolver_otra_vez_y_envio_reciente.sql', DA = 'apps/web/lib/dinero-alertas.ts', CB = 'apps/web/lib/cobros.ts';
 const PA = 'apps/web/lib/patrocinio.ts', RV = 'apps/web/lib/revision-pasarela.ts', AT = 'apps/web/app/admin/acciones-tx.ts', PT = 'apps/web/app/admin/Planes.tsx';
+const MO = require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_otra_vez'); // 24 dic · 0822 la redefine
 const M = 'manoTrasEnvioReciente', O = 'devolverOtraVezUnaVez';
 const casos = [
   // (b) La base
@@ -40,15 +41,15 @@ const casos = [
   [M, DA, '    throw e;\n  });\n  return r === "ok"', '    return "error";\n  });\n  return r === "ok"', 'notaAlerta dice que espere'],
   // (a) La base
   [O, MG, 'create unique index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'create index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'una sola devolución de otra vez por fallida'],
-  [O, MG, "    if f.status <> 'failed' or f.manual_at is not null then raise exception", "    if f.manual_at is not null then raise exception", 'solo de una fallida sin resolver a mano'],
-  [O, MG, "    if f.payment_id <> new.payment_id or f.amount_cents <> new.amount_cents then raise exception", "    if f.payment_id <> new.payment_id then raise exception", 'del mismo cobro y por el mismo monto'],
-  [O, MG, "    if new.initiated_by <> 'admin' or new.actor_id is null then raise exception", "    if new.actor_id is null then raise exception", 'la pide una persona del equipo'],
-  [O, MG, "    if not exists (select 1 from ticket_refund_lines l where l.refund_id = new.lines_of) then raise exception 'otra_vez: solo devoluciones de boletos'; end if;\n", '', 'solo devoluciones de boletos'],
-  [O, MG, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", "d.status in ('needs_response')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", 'sin disputa con el banco'],
-  [O, MG, "    new.lines_of := null;\n", '', 'lines_of solo lo pone la base'],
-  [O, MG, "  if old.status = 'failed' and new.status <> 'failed' and exists (select 1 from refunds x where x.retry_of = old.id) then\n", "  if false then\n", 'la fallida que ya tiene la suya sigue fallida'],
-  [O, MG, '    select * into f from refunds where id = new.retry_of for update;', '    select * into f from refunds where id = new.retry_of;', 'lee la fallida con candado'],
-  [O, MG, "  if new.manual_at is not null and old.manual_at is null and exists (select 1 from refunds x where x.retry_of = old.id and x.status in ('pending', 'done')) then\n", "  if false then\n", 'una que ya se devolvió otra vez no se resuelve a mano'],
+  [O, MO, "    if f.status <> 'failed' or f.manual_at is not null then raise exception", "    if f.manual_at is not null then raise exception", 'solo de una fallida sin resolver a mano'],
+  [O, MO, "    if f.payment_id <> new.payment_id or f.amount_cents <> new.amount_cents then raise exception", "    if f.payment_id <> new.payment_id then raise exception", 'del mismo cobro y por el mismo monto'],
+  [O, MO, "      if new.initiated_by <> 'admin' or new.actor_id is null then raise exception", "      if new.actor_id is null then raise exception", 'la pide una persona del equipo'],
+  [O, MO, "    if not exists (select 1 from ticket_refund_lines l where l.refund_id = new.lines_of) then raise exception 'otra_vez: solo devoluciones de boletos'; end if;\n", '', 'solo devoluciones de boletos'],
+  [O, MO, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", "d.status in ('needs_response')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", 'sin disputa con el banco'],
+  [O, MO, "    new.lines_of := null;\n", '', 'lines_of solo lo pone la base'],
+  [O, MO, "  if old.status = 'failed' and new.status <> 'failed' and exists (select 1 from refunds x where x.retry_of = old.id) then\n", "  if false then\n", 'la fallida que ya tiene la suya sigue fallida'],
+  [O, MO, '    select * into f from refunds where id = new.retry_of for update;', '    select * into f from refunds where id = new.retry_of;', 'lee la fallida con candado'],
+  [O, MO, "  if new.manual_at is not null and old.manual_at is null and exists (select 1 from refunds x where x.retry_of = old.id and x.status in ('pending', 'done')) then\n", "  if false then\n", 'una que ya se devolvió otra vez no se resuelve a mano'],
   [O, DA, "if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(", "if (/dinero_a_mano: solo lo que sigue pendiente/.test(", 'notaAlerta dice que ya se devolvió otra vez'],
   // (a) La app
   [O, DA, 'idem: `bol-otra-${a.sujeto}`, otraVezDe: a.sujeto', 'idem: `bol-otra-${a.sujeto}-${Date.now()}`, otraVezDe: a.sujeto', 'la llave sale de la devolución fallida'],

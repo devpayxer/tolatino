@@ -1,7 +1,9 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { txAcceso } from "./acceso-db";
 import { DISPUTA_ABIERTA, DOM_SQL, EQ_NUEVO, EQUIPO_RESOLVIO, FIN_SQL, LA_TIENE_EL_EQUIPO, LIMITE_SQL, PREGUNTA_MIN, REVISA_EQUIPO, SIN_OTRO_DUENO, SM_NUEVO, type Avisos } from "./citas-salidas";
 import { cfgSql } from "./config";
+import { PLAN_PARADO_SQL } from "./plan-parada";
 import { tx } from "./db";
 import { usd } from "./dinero-comun";
 import type { Limite } from "./plazo-txt";
@@ -17,7 +19,7 @@ const DE_DIA = `extract(hour from now() at time zone c.timezone) between 9 and 2
 /* Sin marcar, sin que la tenga el equipo y sin un «No me atendieron», ni siquiera resuelto: de esa ya se contestó y no se vuelve a preguntar (lib/citas-no-atendida.ts). */
 const CALLADA = `o.kind = 'appointment' and o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and o.details #>> '{sm,eq}' is null and ${SIN_OTRO_DUENO}
         and not exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'noatendio')`;
-type Fila = { id: string; number: string; epoca: string; si: boolean; v: number; decide: boolean; hasta: Limite; pago: string | null; queda: number };
+type Fila = { id: string; number: string; epoca: string; si: boolean; v: number; decide: boolean; hasta: Limite; pago: string | null; queda: number; plan: number | null };
 const marcar = (id: string, k: "p1" | "p2", epoca: string) => txAcceso({ sistema: "barrido-citas" }, (c) => c.query(
   `update operations set details = jsonb_set(details, array['sm', $2::text], to_jsonb(now())) where id = $1::bigint and details ? 'sm' and extract(epoch from scheduled_at)::bigint = $3::bigint`, [id, k, epoca]));
 
@@ -27,13 +29,13 @@ export async function preguntar(a: Avisos, numero: string | null): Promise<void>
   const LEER = `o.id::text, o.number, extract(epoch from o.scheduled_at)::bigint::text as epoca, o.details #>> '{sm,si}' is not null as si, (o.details #>> '{sm,v}')::int as v, ${REVISA_EQUIPO} as decide,
           ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta,
           (select p.status from payments p where p.operation_id = o.id and p.kind = 'deposit' order by p.id desc limit 1) as pago,
-          coalesce((select p.amount_cents - coalesce(p.refunded_cents, 0) from payments p where p.operation_id = o.id and p.kind = 'deposit' order by p.id desc limit 1), 0)::int as queda`;
+          coalesce((select p.amount_cents - coalesce(p.refunded_cents, 0) from payments p where p.operation_id = o.id and p.kind = 'deposit' order by p.id desc limit 1), 0)::int as queda, ${PLAN_PARADO_SQL("o")} as plan`;
   const cada = async (L: Fila[], k: "p1" | "p2", cli: string, biz: string) => {
     for (const x of L) await (async () => {
-      const t = { si: x.si, decide: x.decide, hasta: x.hasta, vuelve: x.v === 1, pago: x.pago, queda: x.queda }, llave = (tpl: string) => ({ unaVez: `${tpl}:${x.id}:${x.epoca}` });
+      const t = { si: x.si, decide: x.decide, hasta: x.hasta, vuelve: x.v === 1, pago: x.pago, queda: x.queda, plan: x.plan }, llave = (tpl: string) => ({ unaVez: `${tpl}:${x.id}:${x.epoca}` });
       // Quien ya dijo que sí no se pregunta otra vez; el negocio lo supo en ese momento, y el segundo aviso se lo recuerda.
       if (!x.si) await a.cliente(x.number, cli, { dev: colaAviso(t, "cliente") }, llave(cli));
-      if (!x.si || k === "p2") await a.negocio(x.number, biz, { dinero: colaAviso(t, "negocio") }, llave(biz));
+      if (!x.si || k === "p2") await a.negocio(x.number, biz, { dinero: soloCobros(colaAviso(t, "negocio"), colaAviso({ ...t, pago: null, queda: 0 }, "negocio")) }, llave(biz));
       await marcar(x.id, k, x.epoca); // después de mandarlos: si se corta aquí, la vuelta siguiente manda solo el que falte
     })().catch((e) => console.error(`[¿se hizo?] ${x.number}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
   };

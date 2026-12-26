@@ -3,6 +3,7 @@ import { SIN_ABOGADO } from "@/lib/catalogo-sub";
 import { db } from "@/lib/db";
 import { ENTORNO } from "@/lib/entorno";
 import { idioma } from "@/lib/idioma";
+import { diaMes2 } from "@/lib/zona";
 import { ubicacion } from "@/lib/ubicacion";
 import { controlAlta } from "@/lib/onb/sugerencias";
 import type { Borrador, CatalogoPublica, PlantillaCat } from "./logica";
@@ -21,10 +22,10 @@ export default async function Page() {
   // KF (24 dic) · Dentro de las apps de las tiendas, el alta no ofrece Pro: lo decide el servidor.
   const [lang, u, vende] = await Promise.all([idioma(), yo(), compraDigitalAqui()]);
   const loc = await ubicacion(u);
-  const r = u ? (await db().query<{ step: string; answers: Partial<Borrador>; business_id: string | null; name: string | null; items: number; fotos: number; hasta: string | null; minutos: number | null }>(
+  const r = u ? (await db().query<{ step: string; answers: Partial<Borrador>; business_id: string | null; name: string | null; items: number; fotos: number; hasta: string | null; tz: string | null; minutos: number | null }>(
     `select o.step, o.answers, o.business_id, b.name,
             ${SERVICIOS_CONTADOS("b")} as items, coalesce(s.photo_count, 0) as fotos,
-            to_char((b.category_attrs->'onb'->'trial'->>'until')::timestamptz at time zone zona_negocio(b.id), 'FMDD Mon') as hasta,
+            b.category_attrs->'onb'->'trial'->>'until' as hasta, zona_negocio(b.id) as tz,
             extract(epoch from (o.completed_at - o.started_at))::int / 60 as minutos
        from onboarding_drafts o left join businesses b on b.id = o.business_id left join business_stats_cache s on s.business_id = b.id
       where o.user_id = $1`, [u.id])).rows[0] : null;
@@ -34,19 +35,19 @@ export default async function Page() {
     `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas v where ${SIN_ABOGADO("v.id")} order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
   // 9n · Lo que el Catálogo decide para Publica: las categorías apagadas en esta ciudad, la plantilla de horario y los ejemplos de cada
   // categoría, y los límites del plan (Configuración).
-  const [cats, lim, control] = await Promise.all([
+  const [cats, lim, control, casa] = await Promise.all([
     db().query<{ id: string; onb: PlantillaCat; off: boolean }>(`select id, onb, (status <> 'on' or $1 = any(off_cities)) as off from categories`, [loc.ciudad]),
     valores("free_items", "free_fotos", "free_ops_cap"), controlAlta(),
+    db().query<{ pide: boolean }>(`select exists (select 1 from cocina_de_casa_control()) as pide`),
   ]);
-  const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap }, control };
+  const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap }, control, casaPide: !!casa.rows[0]?.pide };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
   const sigue = r?.business_id ? (await sigueDe(r.business_id)).filter((x) => vende || x.k !== "pro") : []; // «Lo que sigue»: la misma lista que al publicar
-  const mes = (s: string | null) => (s && lang === "es" ? s.replace(/Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec/, (m) => ({ Jan: "ene", Feb: "feb", Mar: "mar", Apr: "abr", May: "may", Jun: "jun", Jul: "jul", Aug: "ago", Sep: "sep", Oct: "oct", Nov: "nov", Dec: "dic" })[m]!) : s ?? "");
   return (
     <Publica v={{
       lang, subs, catsOff: cats.rows.filter((x) => x.off).map((x) => x.id), catalogo, ciudad: loc.c.name, tz: loc.c.tz, ciudadId: loc.ciudad, usuario: nombre, prueba: ENTORNO !== "produccion", vende,
       inicial: r && !r.business_id ? { paso: r.step, d: r.answers } : null,
-      publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: mes(r.hasta), items: r.items, fotos: r.fotos, sigue } : null,
+      publicado: r?.business_id ? { id: r.business_id, nombre: r.name ?? "", minutos: r.minutos ?? 0, hasta: r.hasta ? diaMes2(r.hasta, r.tz) : { es: "", en: "" }, items: r.items, fotos: r.fotos, sigue } : null,
     }} />
   );
 }
