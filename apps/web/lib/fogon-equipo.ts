@@ -15,6 +15,9 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 type Bi = { es: string; en: string };
 const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } });
 export type { VentaPanel };
+/* Negocios 360°: si su ciudad lo tiene encendido y sus ventas. */
+export const fogon360 = async (negocio: string): Promise<{ ciudad: boolean; ventas: VentaPanel[] }> => ({
+  ciudad: (await db().query<{ si: boolean }>(`select flag_en_ciudad('comida.fogon', city_id) as si from businesses where id = $1`, [negocio])).rows[0]?.si === true, ventas: await ventasFogonAdmin(negocio) });
 export const ventasFogonAdmin = async (negocio: string): Promise<VentaPanel[]> => (await ventasDeNegocio(negocio)).filter((v) => v.estado !== "borrador");
 
 export async function cancelarVentaEquipo(s: Staff, x: { venta: string; motivo: unknown; texto?: unknown }): Promise<{ ok: true; pedidos: number; faltan: number } | NoFogon> {
