@@ -1,8 +1,8 @@
-# Comida · Pedidos para otro día y ventas con fecha (plan del 26 dic 2026, sin aprobar)
+# Comida · Pedidos para otro día y ventas con fecha (plan del 26 dic 2026; aprobado, KZ)
 
 _Pedido del fundador, 26 dic: quien abre uno o dos días a la semana, o los fines de semana, tiene que poder recoger pedidos entre semana para su próxima apertura; y quien crea
-un producto para una fecha, recoger pedidos hasta el día que decida y luego repartirlos. Nada de esto se construye hasta su OK. Reabre Comida (KW) solo para esta pieza, con su
-lista cerrada, su recorrido y su OK (método de KT)._
+un producto para una fecha, recoger pedidos hasta el día que decida y luego repartirlos. **Aprobado el 26 dic con sus reglas y con lo que faltaba del
+plan de Comida (KZ).** Reabre Comida (KW) con la lista cerrada del final, un recorrido y un OK por parte (método de KT). Va justo después de Hogar y antes de Belleza._
 
 ## Lo que hay hoy (leído en el código, `main` 7b4031770)
 | Caso | Hoy | Dónde |
@@ -90,3 +90,17 @@ Orden: después de cerrar Hogar. Migraciones: las da la coordinadora al empezar.
 
 ## Qué no entra
 Suscripción semanal que se renueva sola (C-10), mínimo de ventas para que salga, ruta con varias paradas ordenada en el mapa, DoorDash, y otras categorías: el motor queda listo para Tiendas y Fiestas.
+
+## La lista cerrada: todo lo que falta de Comida
+Comprobado contra el código de `claude/integracion` el 26 dic (búsqueda, no recorrido): del plan `comida-completa.md` (EA) esto no está construido. Cada parte empieza por su plan de una página,
+con lo que ya exista confirmado antes de construir. Los % son del plan de EA; los marcados con ~ se calcularon ahora.
+
+| Parte | Mandatos | Qué deja hecho | % tokens |
+|---|---|---|---|
+| **1. Pedir con tiempo** | F-1 a F-5 (este plan) | próxima apertura y ventas con fecha | ~50 |
+| **2. Cocina casera, pastel y camión** | C-7c, C-10, C-9 | pastel a la medida con precio del negocio; comida por semana con su corte; semana, parada y mapa del camión | 45 |
+| **3. Catering y mesa** | C-8a, C-8b, C-11b | catering con propuesta, depósito y resto; chef y barra sin alcohol; ver, pedir y pagar con el QR de la mesa | 43 |
+| **4. Pedir y cocinar mejor, y cierre** | resto de C-7a, C-7b, C-4b, piezas 9 y 10 de C-6, C-12 | propina al recoger, repetir en un toque, para otra persona, envío por distancia; Apple Pay, Google Pay y Cash App; ticket impreso, estaciones y tope por franja; combos y libras enganchados al pago; informes y recorrido final | ~50 |
+
+**Total: cerca del 190 % de los tokens de una semana.** Fuera de la lista: C-13 (alcohol), que espera al abogado, y DoorDash, que espera su acceso. C-9 y C-8a comparten contratar el camión para un evento: esa
+parte va en la 3. C-10 usa el motor de planes de Hogar (H-5) y por eso va después de cerrarlo.
