@@ -684,7 +684,7 @@ async function planFrenado(x: { id: string; numero: string }, visita: string | n
                   returning v.number as num, (v.scheduled_at at time zone ci.timezone)::date::text as dia, (select m.payment_id::text from plan_months m where m.plan_id = s.id and m.month = plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) and m.payment_id is not null) as pago, (v.number = any($3::text[]) or (not (v.details ? 'repone') and ${PAGADA})) as pagada`, [x.id, x.numero, pagadas]);
     await soltarRepuestas(c, x.numero, s.razon !== "servicio");
     if (visita) await visitaSiDeja(c, x.numero, visita, entorno);
-    if (s.razon === "servicio") await pararSinMarcar(c, x.id); // que pasara su hora no basta para cobrar ese mes (plan-parada)
+    if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar(c, x.id); // que pasara su hora no basta para cobrar ese mes (plan-parada)
     // KG + JP · Con registro por mes: la que se quitó sin pagar se le dice a los dos; la pagada de un servicio que ya no está vuelve entera, anotada aquí mismo.
     if (await mesesAlDia(c, x, entorno)) {
       await avisaQuitadas(c, x.id, s.razon === "servicio" ? [] : q.rows.filter((v) => !v.pagada));
@@ -742,12 +742,13 @@ async function seguirPlanDelNegocio(x: { id: string; numero: string }, hoy: stri
   let perd: Perdonada[] = [];
   const hecho = await tx(async (c) => {
     await candadoCitas(c, x.id);
-    const w = (await c.query<{ razon: string; dow: number; nth: number; meses: number[] | null; desde: string; uid: string; op: string; plan: string; plan_en: string; negocio: string }>(
-      `select s.pause_reason as razon, s.dow, s.nth, s.visit_months as meses, extract(epoch from s.updated_at)::bigint::text as desde, s.user_id::text as uid, s.operation_id::text as op,
+    const w = (await c.query<{ dow: number; nth: number; meses: number[] | null; desde: string; uid: string; op: string; plan: string; plan_en: string; negocio: string }>(
+      `select s.dow, s.nth, s.visit_months as meses, extract(epoch from s.updated_at)::bigint::text as desde, s.user_id::text as uid, s.operation_id::text as op,
               o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, b.name as negocio
          from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id where s.id = $1::bigint and s.status = 'paused' and s.pause_reason in ('negocio', 'servicio') for update of s`, [x.id])).rows[0];
     if (!w) return false;
-    if (w.razon === "servicio") { await pararSinMarcar(c, x.id); await mesesAlDia(c, x, ENTORNO); } // otra vez al volver, antes de que toque ningún cobro: también la del plan que se paró sin pasar por planFrenado
+    await pararSinMarcar(c, x.id);
+    await mesesAlDia(c, x, ENTORNO); // otra vez al volver, antes de que toque ningún cobro: también la del plan que se paró sin pasar por planFrenado
     const next = siguienteVisita(hoy, w.dow, w.nth, w.meses);
     const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaMes(next) },
       href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:n${w.desde}` }] };

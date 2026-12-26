@@ -93,10 +93,11 @@ const casos = [
   [P, 'if (v.curso || (await', 'if ((await', 'quita la que ya va en camino'],
   [P, '...(p.mes ? { mes: p.mes } : {}), ', '', 'nace sin su mes'],
   [P, '    await visitaDelMes(c, s!.id, n);', '', 'nace sin su mes'],
-  // 26 dic: parado por seguridad con la hora ya pasada y sin marcar.
-  [P, '    if (s.razon === "servicio") await pararSinMarcar(c, x.id);', '', 'cobra, al volver'],
-  [P, 'if (w.razon === "servicio") { await pararSinMarcar(c, x.id); await mesesAlDia(c, x, ENTORNO); }', '', 'cobra, al volver'],
-  [T, "and coalesce(v.status_detail, '') = '' and v.scheduled_at <= now()", 'and v.scheduled_at <= now()', 'cobra, al volver'],
+  // 26 dic: parado (su servicio o su negocio no está) con la hora ya pasada y sin marcar.
+  [P, '    if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar(c, x.id);', '', 'cobra, al volver'],
+  [P, 'if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar', 'if (s.razon === "servicio") await pararSinMarcar', 'cobra, al volver'],
+  [P, '    await pararSinMarcar(c, x.id);\n    await mesesAlDia(c, x, ENTORNO);', '', 'cobra, al volver'],
+  [T, "and coalesce(v.status_detail, '') in ('', 'road') and v.scheduled_at <= now()", 'and v.scheduled_at <= now()', 'cobra, al volver'],
   [T, "m.plan_id = s.id and m.state = 'open' and m.month = plan_mes_de_visita(", 'm.plan_id = s.id and m.month = plan_mes_de_visita(', 'cobra, al volver'],
   [T, "q.ref_id = s.id::text and q.status in ('pending', 'done')", "q.ref_id = s.id::text and q.status = 'done'", 'cobra, al volver'],
   [T, 'const suya = v.parada ? null : v.id;', 'const suya = v.id;', 'cobra, al volver'],
@@ -105,6 +106,7 @@ const casos = [
   ['apps/web/lib/plan-parada.ts', "${a}.details->>'parada' = extract(epoch from ${a}.scheduled_at)::bigint::text and ${a}.status", "${a}.details ? 'parada' and ${a}.status", 'cobra, al volver'],
   ['apps/web/lib/citas-salidas.ts', '    if (callan && o.parada) o.plan = null;\n', '', 'cobra, al volver'],
   ['apps/web/lib/silencio-texto.ts', 'if (x.plan != null) {', 'if (x.plan === -1) {', 'sin decir que contestar que sí'],
+  ['apps/web/lib/citas-panel.ts', 'preguntaVista({ ...r, sm_plan: r.sm_plan == null ? null : 0 })', 'preguntaVista(r)', 'sin decir que contestar que sí'],
   ['apps/web/lib/cita-silencio.ts', ', plan: x.plan }', ' }', 'sin decir que contestar que sí'],
   // Pieza 5 (1274): los botones.
   [B, '  const r = await pasarPago(c, p.id, v.mes);\n  if (r.ok) {', '  const r = { ok: true as const, a: v.mes };\n  if (r.ok) {', 'se quita sin que su pago pase'],

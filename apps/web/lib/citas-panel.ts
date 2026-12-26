@@ -196,7 +196,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
   const rate = oficio ? await tarifaDe(db(), negocio, !soloLectura()) : 0;
   const telF = (await db().query<{ tel: string | null; fue: boolean }>(`select case when ${soloLectura() ? "false" : VE_TELEFONO("o")} then u.phone end as tel, o.status in ('done', 'cancelled') and o.confirmed_at is not null as fue from operations o join users u on u.id = o.user_id where o.id = $1::bigint`, [r.id])).rows[0], tel = telF?.tel ?? null;
   return {
-    pregunta: preguntaVista(r), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
+    pregunta: preguntaVista({ ...r, sm_plan: r.sm_plan == null ? null : 0 }), falto: r.falto, corrige: soloLectura() ? null : r.corrige,
     esperaEst: r.ee, ausencia: soloLectura() ? null : ausenciaDe(r.det), ausente: avisoAusente(r.det), parar: r.sm_eq && !!(r.det as { sm?: { pide?: string } })?.sm?.pide,
     telYa: !tel && !!telF?.fue && !soloLectura(),
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, con: r.con, porAsignar: r.porAsignar, dep: r.dep, silla: r.silla, chg: r.chg, late: r.late, hace: r.hace, falta: r.falta, rubro: (r as { rubro?: "auto" | "hogar" | null }).rubro ?? null, salud: d.rubro === "salud", tapada: r.tapada, dom: d.dom === true,
