@@ -2688,6 +2688,7 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · Venta de Autos · AUT-59: la oferta por tu carro pregunta año, marca, modelo, millas y estado (24 dic).
 - [ ] **→ 9b** · Autos: prueba propia para AUT-6, 7, 8, 14, 51, 63, 64, 74 y 76, que hoy solo se miraron en el código y en pantalla (24 dic).
 - [ ] **→ 9k** · Pruebas INESTABLES del 24 dic (fallaron una vez y pasaron al repetirlas): `compa7d` (tiempo de espera, aquí) y `din9sf-cargos` (corrida 51661679259). Sin causa todavía.
+- [x] **→ 9k** · `mandao-sin-sms`, INESTABLE (corrida 51995275827, 26 dic). Causa vista: la prueba leía la cola antes de que se anotara que el número pidió no recibir mensajes. La app lo mira antes de contar un intento. Arreglada en la prueba (`1d26bb8a1`).
 - [ ] **→ 9k** · «Cáscaras», Android, INESTABLE (51122104907 y 51655587491): `ruta` llega antes de que la página tenga el puente. `apps/mobile/scripts/humo-android.sh` espera 10 s fijos; que espere a `Capacitor.nativePromise`, con tope, y escriba el error en vez de «undefined». Sube solo (herramienta del CI).
 - [ ] **→ 9k** · «Cáscaras», Android, INESTABLE, otra causa (51655587491 con Puerta y la de `main` del 24 dic con la del cliente): la app se cierra al abrir justo tras «Failed to find ColorBuffer» del emulador gráfico. Al repetir, abre bien.
 - [ ] **→ 9k** · En envíos, patrocinio y solicitudes, si el mismo envío llega dos veces a la vez, el segundo recibe un error en vez de la respuesta del primero. No hay doble cobro (24 dic).
