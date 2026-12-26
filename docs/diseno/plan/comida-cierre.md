@@ -233,7 +233,7 @@ Lo nuevo que se vio por el camino. Nada de esto frena:
 | COM-27 a COM-36 | Arreglados | COM-28, 29, 30 y 31, a mano; COM-29 deja un resto (COM-40). Los demás, con `comida-cierre-ui` |
 | SOP-1 | **Visto, arreglado** | ES y EN: con $2,000 dice «Puedes devolver hasta $30»; al corregir a $20 salen $20 |
 
-**Pruebas.** 39 de Comida, cobros y repartidor, en verde. Otras dos salieron rojas primero por mi copia y no por la app: `qa5-repartidor` (mi navegador abierto movía la base; con él cerrado, verde) y `alta-delivery` (supone la lista de Comida apagada; con ella apagada, verde). Conviene que esa última valga con la lista encendida, que es como está el sandbox. `s86-tarde` es de rentas, no de Comida: aquí falla 1 de 146 (no encuentra en «Hoy» la renta que acaba de crear) y en el CI de este mismo commit pasa; no averigüé por qué.
+**Pruebas.** 39 de Comida, cobros y repartidor, en verde. Otras dos salieron rojas primero por mi copia y no por la app: `qa5-repartidor` (mi navegador abierto movía la base; con él cerrado, verde) y `alta-delivery` (supone la lista de Comida apagada; con ella apagada, verde). Conviene que esa última valga con la lista encendida, que es como está el sandbox. `s86-tarde` es de rentas, no de Comida: aquí falla casi siempre 1 de 146 y en el CI de este mismo commit pasa. Es la prueba, no la app: vuelve atrás y toca otra renta sin esperar a que cierre la primera; ese toque no entra, y el segundo «atrás» sale de la página (`s86-tarde.cjs:285`). Le falta esperar a que la hoja cierre.
 
 **Menores nuevos. Ninguno frena:**
 
