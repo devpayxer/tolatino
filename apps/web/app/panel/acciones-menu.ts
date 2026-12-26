@@ -237,7 +237,7 @@ export async function platoAgotar(negocio: string, itemId: string, agotar: boole
     if (der) return no(der.es, der.en);
     const n = (await c.query(
       `update items set sold_out = $3, sold_out_until = $4, sold_out_at = case when $3 then now() end,
-              stock_left = case when not $3 and stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end,
+              stock_left = case when not $3 and stock_mode = 'day' and (stock_day is null or stock_day < ${hoyLocal}) then greatest(0, stock_par - apartado_del_dia(id, ${hoyLocal})) when not $3 and stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then greatest(0, stock_par - apartado_del_dia(id, ${hoyLocal})) else 1 end else stock_left end,
               stock_day = case when not $3 and stock_mode <> 'none' then ${hoyLocal} else stock_day end, updated_at = now()
         where id = $2::bigint and business_id = $1 and removed_at is null returning name->>'es' as n`, [a.negocio.id, itemId, agotar, u])).rows[0];
     if (!n) return no("Ese plato ya no está en tu menú.", "That item is no longer on your menu.");
@@ -349,7 +349,7 @@ export async function platosLote(negocio: string, ids: string[], op: string, val
     };
     if (op === "ago") await c.query(`update items set sold_out = true, sold_out_until = 'hoy', sold_out_at = now(), updated_at = now() where ${w}`, [b, L]);
     else if (op === "on" && (await ninguna("on"))) return no(pon().es, pon().en);
-    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then stock_par else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, entran()]);
+    else if (op === "on") await c.query(`update items set sold_out = false, sold_out_at = null, stock_left = case when stock_mode = 'day' and (stock_day is null or stock_day < ${hoyLocal}) then greatest(0, stock_par - apartado_del_dia(id, ${hoyLocal})) when stock_mode <> 'none' and stock_left = 0 then case when stock_mode = 'day' then greatest(0, stock_par - apartado_del_dia(id, ${hoyLocal})) else 1 end else stock_left end, stock_day = ${hoyLocal}, updated_at = now() where ${w}`, [b, entran()]);
     else if (op === "move") {
       if (!ID.test(String(val)) || !(await c.query(`select 1 from item_sections where id = $1::bigint and business_id = $2 and removed_at is null`, [val, b])).rowCount) return no("Esa categoría ya no existe.", "That category no longer exists.");
       await c.query(`update items set section_id = $3::bigint, updated_at = now() where ${w}`, [b, L, val]);

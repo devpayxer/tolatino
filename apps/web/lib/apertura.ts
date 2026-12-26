@@ -64,7 +64,7 @@ async function horas(c: Q, a: AjustesApertura, x: PideApertura, avs: { d: number
        from z, unnest($1::date[], $2::int[], $3::int[]) x(d, m, a), lateral (select x.d + make_interval(mins => x.m) as loc) l,
             lateral (select l.loc at time zone $5 as para, (l.loc at time zone $5) - make_interval(mins => $6::int + $7::int) as prep, (x.d + make_interval(mins => x.a)) at time zone $5 as abre,
                             (x.d + make_interval(mins => x.a - $8::int)) at time zone $5 as cierra) t
-      where t.para at time zone $5 = l.loc and clock_timestamp() < t.cierra and z.contesta <= t.prep
+      where t.para at time zone $5 = l.loc and clock_timestamp() < t.cierra and z.contesta <= least(t.prep, cita_tope_envio(now()))
         and ($9::int = 0 or ((l.loc + make_interval(mins => $9::int)) at time zone $5) at time zone $5 = l.loc + make_interval(mins => $9::int))
       order by x.d, x.m`, [D, M, A, x.negocio, a.tz, x.prep, viaje, a.cierreMin, x.entrega ? FRANJA_MIN : 0])).rows;
 }
@@ -123,9 +123,10 @@ export async function fechasApertura(c: Q, x: PideApertura, solo: string | null 
   let L = await horas(c, a, x, r.P.flatMap((p) => (p.av && Array.isArray(p.av.d) ? [p.av] : [])), vuelve, a.dias === 1 ? null : solo);
   const delDia = r.P.filter((p) => p.stk === "day");
   if (delDia.length && L.length) {
-    const N = (await c.query<{ id: string; d: string; n: number }>(`select i::text as id, d::text as d, apartado_del_dia(i, d) as n from unnest($1::bigint[]) i, unnest($2::date[]) d`, [delDia.map((p) => p.id), [...new Set(L.map((h) => h.d))]])).rows;
+    const inv = (h: Hora) => (h.m < 360 ? masDias(h.d, -1) : h.d); // el día del inventario cambia a las 6 AM
+    const N = (await c.query<{ id: string; d: string; n: number }>(`select i::text as id, d::text as d, apartado_del_dia(i, d) as n from unnest($1::bigint[]) i, unnest($2::date[]) d`, [delDia.map((p) => p.id), [...new Set(L.map(inv))]])).rows;
     const nada = new Set(N.filter((n) => { const p = delDia.find((y) => y.id === n.id)!; return p.par - n.n < r.cuantos.get(n.id)!; }).map((n) => n.d));
-    L = L.filter((h) => !nada.has(h.d));
+    L = L.filter((h) => !nada.has(inv(h)));
   }
   let dias = await conTopes(c, a, x.negocio, L);
   // «Próxima apertura»: solo el primer día con sitio (si todos están llenos, el primero, dicho lleno).

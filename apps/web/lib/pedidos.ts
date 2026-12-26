@@ -577,7 +577,7 @@ export async function aprobarCambioCliente(userId: string, numero: string): Prom
 
 /* Para «Volver a pedir» y «Cancelar y editar»: las líneas como carrito (plato, opciones por grupo e índice).
    P-2 · Lo que es por encargo no se copia: hay que personalizarlo y elegir la fecha otra vez (personalizarOtraVez dice cuáles son). */
-const POR_ENCARGO = `exists (select 1 from item_encargo ie where ie.item_id = l.item_id and (ie.enabled or exists (select 1 from operation_encargos e where e.operation_id = l.operation_id)))`;
+const POR_ENCARGO = `exists (select 1 from item_encargo ie where ie.item_id = l.item_id and (ie.enabled or exists (select 1 from operation_encargos e where e.operation_id = l.operation_id and e.clase = 'encargo')))`;
 export async function personalizarOtraVez(userId: string, numero: string): Promise<{ negocio: string; items: string[] } | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
   const r = (await qAcceso<{ negocio: string; items: string[] | null }>({ usuario: userId },

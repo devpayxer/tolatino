@@ -6,8 +6,6 @@ import { fotoFondo, PestanasFicha } from "@tolatino/ui";
 import fPollo from "./fotos/pollo.webp";
 import fCerdo from "./fotos/cerdo.webp";
 import fRajas from "./fotos/rajas.webp";
-import fChamp from "./fotos/champurrado.webp";
-import fElote from "./fotos/elote.webp";
 import type { ComponentType, ReactNode } from "react";
 import { usd } from "@/lib/dinero-comun";
 import type { Ctx, Pantalla } from "./tipos";
@@ -23,8 +21,8 @@ export const FOTO = {
   tamales: "/paginas/food-platos-tamales.a82b80f7.webp", casera: "/paginas/food-formato-comida-casera.f7d23303.webp", antojos: "/paginas/food-pais-dominicana.2f81ffe8.webp",
   desayuno: "/paginas/food-platos-desayunos.2ca0fb7d.webp", arroz: "/paginas/food-platos-pupusas.413c02c2.webp", pollo: "/paginas/food-platos-pollo-asado.25f34c61.webp",
   empanadas: "/paginas/food-platos-empanadas.cf6bb96d.webp", tostones: "/paginas/food-pais-todas.88fe12fe.webp", flan: "/paginas/food-dulces-postres.c4ac0138.webp",
-  // De uso libre (Pexels: 10949543, 29465177, 31843933, 6208116, 31450843); solo para esta maqueta.
-  tPollo: fPollo.src, tCerdo: fCerdo.src, tRajas: fRajas.src, champurrado: fChamp.src, elote: fElote.src,
+  // De uso libre (Pexels: 10949543, 29465177, 31843933); solo para esta maqueta.
+  tPollo: fPollo.src, tCerdo: fCerdo.src, tRajas: fRajas.src,
 };
 export const Foto = ({ src, w, className }: { src: string; w: number; className: string }) => <div aria-hidden className={`bg-photo-bg ${className}`} style={{ background: `center/cover ${fotoFondo(src, w)}` }} />;
 
@@ -211,11 +209,11 @@ function F1Pagar({ c }: { c: Ctx }) {
       <div className={caja}>
         <Modos c={c} />
         <div className={`mt-3.5 ${K}`}>{E2("RECOGER", "PICKUP")}</div>
-        <div className="mt-[11px]"><Donde t={E2("Recoges en el local", "Pick up at the restaurant")} s={E2("Di tu número de pedido.", "Give your order number.")} boton={E2("Cómo llegar", "Directions")} /></div>
+        <div className="mt-[11px]"><Donde t={E2("Zona de Hazleton", "Hazleton area")} s={E2("La dirección se ve cuando el negocio acepte.", "The address shows once the business accepts.")} /></div>
       </div>
       <div className={caja}>
         <div className={K}>{E2("¿PARA CUÁNDO?", "FOR WHEN?")}</div>
-        <Cuando c={c} horas={["11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM", "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM"]} llenas={["1:00 PM"]} sel="12:30 PM" />
+        <Cuando c={c} horas={["11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM", "2:00 PM", "2:30 PM", "3:00 PM", "3:30 PM"]} llenas={["11:30 AM"]} sel="12:30 PM" />
         <div className="mt-3 border-t border-ink/[.07] pt-3 text-[12px] font-medium leading-[1.5] text-ink/70">{E2("Cancelas gratis hasta el viernes 1 a las 11:00 AM.", "Free cancellation until Friday the 1st at 11:00 AM.")}</div>
       </div>
       <div className={caja}>
@@ -253,7 +251,7 @@ function F1Enviado({ c }: { c: Ctx }) {
     </>);
   const der = (
     <>
-      <div className={caja}><div className={K}>{E2("RECOGES EN", "PICK UP AT")}</div><div className="mt-2 text-[13.5px] font-bold">{E2("Dirección de ejemplo, Hazleton", "Sample address, Hazleton")}</div></div>
+      <div className={caja}><div className={K}>{E2("RECOGES EN", "PICK UP AT")}</div><div className="mt-2 text-[13.5px] font-bold">{E2("Zona de Hazleton", "Hazleton area")}</div><div className="mt-1 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("La dirección se ve cuando el negocio acepte.", "The address shows once the business accepts.")}</div></div>
       <Resumen c={c} lineas={lineasF1(c)} cargos={cargosF1(c)} total={usd(3990)} />
       <div className="flex"><Button variant="secondary" icon="chat" block onClick={nada}>{E2("Escribir al negocio", "Message the business")}</Button></div>
       <div className="flex flex-wrap items-center gap-x-3"><button type="button" className="min-h-11 text-[13px] font-bold text-danger">{E2("Cancelar pedido", "Cancel order")}</button><span className="text-[12px] font-medium text-ink/60">{E2("Gratis hasta el viernes 1, 11:00 AM.", "Free until Friday the 1st, 11:00 AM.")}</span></div>

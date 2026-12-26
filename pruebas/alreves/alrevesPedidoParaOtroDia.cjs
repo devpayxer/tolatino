@@ -4,6 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pedidoParaOtroDia', W = 'maquetas9wSoloPruebas';
 const A = 'apps/web/lib/apertura.ts', P = 'apps/web/lib/pedir.ts', J = 'apps/web/app/panel/acciones-apertura.ts', M = 'packages/db/migrations/1390_pedir_para_la_proxima_apertura.sql', D = 'apps/web/app/diseno-fogon';
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'), MA = archivoUltimaFn('apartar_para_otro_dia'), MV = archivoUltimaFn('operations_apartado_vuelve');
 const casos = [
   [G, M, 'new.cobro_pct, new.clase) is distinct from', 'new.cobro_pct) is distinct from'],
   [G, M, 'perform encargo_candado(new.business_id, new.fecha);', ''],
@@ -13,15 +14,16 @@ const casos = [
   [G, M, 'aperturas_del_dia(new.business_id, new.fecha, o.scheduled_at) >= media', 'false'],
   [G, M, "and s.dias > 0", ''],
   [G, M, "and e.clase = 'encargo'", ''],
-  [G, M, 'business_id = e.business_id for update', 'business_id = e.business_id'],
-  [G, M, 'i.stock_par - apartado_del_dia(p_item, e.fecha)', 'i.stock_par'],
-  [G, M, 'where operation_id = new.id and vuelto_at is null returning', 'where operation_id = new.id returning'],
+  [G, MA, 'business_id = e.business_id for no key update', 'business_id = e.business_id'],
+  [G, MA, 'i.stock_par - apartado_del_dia(p_item, dia)', 'i.stock_par'],
+  [G, MV, 'where operation_id = new.id and vuelto_at is null returning', 'where operation_id = new.id returning'],
+  [G, MV, "('no_recogido', 'enc_nadie', 'enc_no_llevado')", "('no_recogido')"],
   [G, M, "new.status in ('cancelled', 'declined', 'expired') and old.status", "new.status in ('cancelled', 'declined') and old.status"],
   [G, A, 'await c.query(`select encargo_candado($1, $2::date)`, [x.negocio, x.fecha]);', ''],
   [G, A, 'if (h?.llena) return no(', 'if (false) return no('],
   [G, A, 'least($2::timestamptz, cita_tope_envio(now()))', '$2::timestamptz'],
   [G, A, 'clock_timestamp() < t.cierra', 'true'],
-  [G, A, 'z.contesta <= t.prep', 'true'],
+  [G, A, 'z.contesta <= least(t.prep, cita_tope_envio(now()))', 'z.contesta <= t.prep'],
   [G, A, 'if (p.alcohol) return no(', 'if (false) return no('],
   [G, P, 'if (modo === "delivery" && !conTarjeta) {', 'if (false) {'],
   [G, P, 'const F1 = formaDePago(b, modo, conTarjeta', 'const F1 = sinForma(b, modo, conTarjeta'],

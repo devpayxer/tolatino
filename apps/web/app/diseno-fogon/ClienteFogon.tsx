@@ -14,8 +14,8 @@ function FogonPieza({ c }: { c: Ctx }) {
       <div className="p-4">
         <Tag tone="action">{E2("FOGÓN PRENDIDO", "FOGÓN IS ON")}</Tag>
         <div className="mt-2.5 font-display text-[22px] font-extrabold leading-[1.1] tracking-[-0.035em]">{E2("Tamales de fin de año", "New Year’s tamales")}</div>
-        <div className="mt-1.5 text-[13px] font-medium leading-[1.5] text-ink/70">{E2("Pide hasta el viernes, recoge el sábado.", "Order by Friday, pick up Saturday.")}</div>
-        <div className="mt-3.5 flex items-center justify-between gap-3"><span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2("QUEDAN 27", "27 LEFT")}</span><Button size="md" onClick={nada}>{E2("Ver y pedir", "See and order")}</Button></div>
+        <div className="mt-1.5 text-[13px] font-medium leading-[1.5] text-ink/70">{E2("Pide hasta el viernes, recoge sábado o domingo.", "Order by Friday, pick up Saturday or Sunday.")}</div>
+        <div className="mt-3.5 flex items-center justify-between gap-3"><span className="font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{E2("QUEDAN 11 DOCENAS", "11 DOZEN LEFT")}</span><Button size="md" onClick={nada}>{E2("Ver y pedir", "See and order")}</Button></div>
       </div>
     </div>);
 }
@@ -29,13 +29,11 @@ function FogonFicha({ c }: { c: Ctx }) {
   return <Ficha c={c} abierto aviso={<FogonPieza c={c} />} riel={riel} menu={<Menu c={c} puesto={false} />} />;
 }
 
-type Prod = { id: string; n: string; p: string; foto?: string; quedan?: number; sec: "t" | "a" };
+type Prod = { id: string; n: string; p: string; foto?: string; quedan?: number; sec: "c" | "s" };
 const productos = (c: Ctx): Prod[] => [
-  { id: "pollo", n: c.E2("Tamales de pollo, docena", "Chicken tamales, dozen"), p: usd(2400), foto: FOTO.tPollo, quedan: 7, sec: "t" },
-  { id: "cerdo", n: c.E2("Tamales de cerdo, docena", "Pork tamales, dozen"), p: usd(2600), foto: FOTO.tCerdo, quedan: 9, sec: "t" },
-  { id: "rajas", n: c.E2("Tamales de rajas, docena", "Poblano tamales, dozen"), p: usd(2400), foto: FOTO.tRajas, sec: "t" },
-  { id: "champ", n: c.E2("Champurrado, medio galón", "Champurrado, half gallon"), p: usd(1400), foto: FOTO.champurrado, quedan: 6, sec: "a" },
-  { id: "pan", n: c.E2("Pan de elote, entero", "Corn bread, whole"), p: usd(1800), foto: FOTO.elote, quedan: 5, sec: "a" },
+  { id: "pollo", n: c.E2("Tamales de pollo, docena", "Chicken tamales, dozen"), p: usd(2400), foto: FOTO.tPollo, quedan: 7, sec: "c" },
+  { id: "cerdo", n: c.E2("Tamales de cerdo, docena", "Pork tamales, dozen"), p: usd(2600), foto: FOTO.tCerdo, quedan: 4, sec: "c" },
+  { id: "rajas", n: c.E2("Tamales de rajas, docena", "Poblano tamales, dozen"), p: usd(2400), foto: FOTO.tRajas, sec: "s" },
 ];
 function Producto({ c, x, alto }: { c: Ctx; x: Prod; alto: number }) {
   const agotado = x.quedan == null;
@@ -58,7 +56,7 @@ function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
   const datos: [string, string][] = [
     ["clock", E2("Recoges sáb 2 o dom 3, de 10:00 AM a 2:00 PM", "Pick up Sat 2 or Sun 3, 10:00 AM to 2:00 PM")],
     ["check", E2("Pedidos hasta el viernes 1, 6:00 PM", "Orders close Friday the 1st, 6:00 PM")],
-    ["pin", E2("Zona de Hazleton Heights; la dirección exacta al confirmarse", "Hazleton Heights area; exact address once confirmed")]];
+    ["pin", E2("Zona de Hazleton; la dirección exacta al confirmarse", "Hazleton area; exact address once confirmed")]];
   const cabeza = (
     <div className="min-w-0">
       <div className={K}>COCINA DOÑA LILA</div>
@@ -67,7 +65,7 @@ function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
         {datos.map(([ic, t]) => <div key={ic} className="flex items-start gap-2.5 text-[13px] font-semibold leading-[1.45] text-ink/80 lg:text-[14px]"><span className="grid flex-none pt-0.5"><Icon name={ic} size={15} /></span><span className="text-pretty">{t}</span></div>)}
       </div>
     </div>);
-  const secs: [Prod["sec"], string][] = [["t", E2("Tamales", "Tamales")], ["a", E2("Para acompañar", "Sides and drinks")]];
+  const secs: [Prod["sec"], string][] = [["c", E2("Con carne", "With meat")], ["s", E2("Sin carne", "Meatless")]];
   const chips = (
     <div className="sticky top-0 z-[15] border-b border-ink/[.07] bg-paper py-[11px]">
       <div className="hs flex gap-2 overflow-x-auto px-4 lg:px-0">{secs.map(([k, l], i) => <Chip key={k} variant={i === 0 ? "selected" : "filter"} onClick={nada}>{l}</Chip>)}</div>
@@ -77,7 +75,7 @@ function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
     <div className="px-4 lg:px-0">
       {!desk ? secs.map(([k, l]) => (
         <div key={k} className="pt-5"><div className={H2}>{l}</div><div className="mt-3 grid grid-cols-2 gap-2.5">{todos.filter((x) => x.sec === k).map((x) => <Producto key={x.id} c={c} x={x} alto={116} />)}</div></div>))
-        : <div className={`grid gap-3 pt-5 ${riel ? "grid-cols-3" : "grid-cols-4"}`}>{todos.map((x) => <Producto key={x.id} c={c} x={x} alto={170} />)}</div>}
+        : <div className={"grid grid-cols-3 gap-3 pt-5"}>{todos.map((x) => <Producto key={x.id} c={c} x={x} alto={170} />)}</div>}
     </div>);
   if (!desk) return (
     <div className="min-h-dvh bg-paper pb-10">
@@ -102,7 +100,7 @@ const Reloj = ({ c, className = "" }: { c: Ctx; className?: string }) => (
     <span className="font-mono text-[15px] font-extrabold">4:32</span>
   </div>);
 
-const lineas = (c: Ctx): [number, string, string][] => [[2, c.E2("Tamales de pollo, docena", "Chicken tamales, dozen"), usd(4800)], [1, c.E2("Champurrado, medio galón", "Champurrado, half gallon"), usd(1400)]];
+const lineas = (c: Ctx): [number, string, string][] => [[2, c.E2("Tamales de pollo, docena", "Chicken tamales, dozen"), usd(4800)], [1, c.E2("Tamales de cerdo, docena", "Pork tamales, dozen"), usd(2600)]];
 function Cesta({ c }: { c: Ctx }) {
   const [a, b] = lineas(c);
   return (
@@ -110,9 +108,9 @@ function Cesta({ c }: { c: Ctx }) {
       <Reloj c={c} className="rounded-[14px]" />
       <div className="rounded-[17px] border border-line bg-white px-3.5">
         <div className="grid"><CartLine first name={a![1]} price={a![2]} qty={a![0]} image={FOTO.tPollo} onDec={nada} onInc={nada} /></div>
-        <div className="grid"><CartLine name={b![1]} price={b![2]} qty={b![0]} image={FOTO.champurrado} onDec={nada} onInc={nada} /></div>
+        <div className="grid"><CartLine name={b![1]} price={b![2]} qty={b![0]} image={FOTO.tCerdo} onDec={nada} onInc={nada} /></div>
       </div>
-      <div className="flex items-baseline justify-between px-1 py-1"><span className="text-[13.5px] font-bold">Subtotal</span><span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{usd(6200)}</span></div>
+      <div className="flex items-baseline justify-between px-1 py-1"><span className="text-[13.5px] font-bold">Subtotal</span><span className="font-display text-[20px] font-extrabold leading-none tracking-[-0.02em]">{usd(7400)}</span></div>
       <div className="flex"><Button variant="action" block onClick={nada}>{c.E2("Elegir hora y pagar", "Pick a time and pay")}</Button></div>
     </>);
 }
@@ -132,8 +130,8 @@ function FogonCarrito({ c }: { c: Ctx }) {
     </>);
 }
 
-const cargos = (c: Ctx): [string, string][] => [["Subtotal", usd(6200)], [c.E2("Impuesto 6%", "Tax 6%"), usd(372)], [c.E2("Cargo de servicio", "Service fee"), usd(496)]];
-const TOTAL = 7068;
+const cargos = (c: Ctx): [string, string][] => [["Subtotal", usd(7400)], [c.E2("Impuesto 6%", "Tax 6%"), usd(444)], [c.E2("Cargo de servicio", "Service fee"), usd(592)]];
+const TOTAL = 8436;
 /* Paso 1 y 2: en el teléfono el encabezado de pasos y el reloj quedan pegados arriba. */
 function Paso({ c, paso, izq, der, boton }: { c: Ctx; paso: 1 | 2; izq: ReactNode; der: ReactNode; boton: ReactNode }) {
   const titulo = paso === 1 ? c.E2("Hora", "Time") : c.E2("Pago", "Payment");
@@ -149,8 +147,8 @@ function FogonHora({ c }: { c: Ctx }) {
   const { E2 } = c;
   const izq = (
     <>
-      <div className={caja}><Modos c={c} /><div className={`mt-3.5 ${K}`}>{E2("RECOGER", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2("Zona de Hazleton Heights", "Hazleton Heights area")} s={E2("La dirección exacta al confirmarse.", "Exact address once confirmed.")} /></div></div>
-      <div className={caja}><div className={K}>{E2("¿PARA CUÁNDO?", "FOR WHEN?")}</div><Cuando c={c} horas={["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM"]} llenas={["10:00 AM", "12:00 PM"]} sel="11:30 AM" /></div>
+      <div className={caja}><Modos c={c} /><div className={`mt-3.5 ${K}`}>{E2("RECOGER", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2("Zona de Hazleton", "Hazleton area")} s={E2("La dirección exacta al confirmarse.", "Exact address once confirmed.")} /></div></div>
+      <div className={caja}><div className={K}>{E2("¿PARA CUÁNDO?", "FOR WHEN?")}</div><Cuando c={c} horas={["10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "1:00 PM", "1:30 PM"]} llenas={["12:00 PM"]} sel="11:30 AM" /></div>
     </>);
   return <Paso c={c} paso={1} izq={izq} der={c.desk ? <Resumen c={c} lineas={lineas(c)} cargos={cargos(c)} total={usd(TOTAL)} /> : null} boton={<Button variant="action" block onClick={nada}>{E2("Continuar al pago", "Continue to payment")}</Button>} />;
 }
@@ -158,7 +156,7 @@ function FogonPago({ c }: { c: Ctx }) {
   const { E2 } = c;
   const izq = (
     <>
-      <div className={caja}><div className={K}>{E2("RECOGES", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2("Sáb 2 de enero, 11:30 AM", "Sat, Jan 2, 11:30 AM")} s={E2("Zona de Hazleton Heights", "Hazleton Heights area")} boton={E2("Cambiar", "Change")} /></div></div>
+      <div className={caja}><div className={K}>{E2("RECOGES", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2("Sáb 2 de enero, 11:30 AM", "Sat, Jan 2, 11:30 AM")} s={E2("Zona de Hazleton", "Hazleton area")} boton={E2("Cambiar", "Change")} /></div></div>
       <div className={caja}><div className={K}>{E2("PAGO", "PAYMENT")}</div><div className="mt-[11px]"><Tarjeta c={c} /></div></div>
     </>);
   const der = (

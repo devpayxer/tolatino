@@ -68,6 +68,9 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     f = await F('2027-03-12 12:00:00-05'); // el domingo 14 de marzo no existen las 2 AM
     ok(f.length === 2 && f[1].fecha === '2027-03-14' && !f[1].horas.some((h) => h.h.startsWith('02:')) && f[1].horas.some((h) => h.h === '01:00') && f[1].cierra === '2027-03-13 18:00', `4 · la madrugada es del turno del sábado y su cierre se cuenta desde esa apertura; la hora que no existe no sale (${f[1]?.cierra})`);
 
+    await horario(() => [['09:00', '18:00']]); await db.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, label) values ($1, 'holiday', '2027-01-08', '2027-01-15', true, '{"es":"Vacaciones","en":"Vacation"}')`, [B]); await ajuste({ dias: 14 });
+    ok(!(await F(VIE)).length, '10 · si abre después de lo que aguanta la retención, no se ofrece ninguna hora'); await db.query(`delete from special_hours where business_id = $1`, [B]);
+
     // De aquí en adelante, con el reloj de verdad: abre todos los días de 9 a 6 y cerrado hoy.
     await horario(() => [['09:00', '18:00']]); await db.query(`update businesses set closed_on = (now() at time zone '${TZ}')::date where id = $1`, [B]); await ajuste({ dias: 14 });
     const RC = await MARG.reglaCargos(db, 'hzl');
@@ -121,12 +124,25 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     const Q = L('menu').QUEDAN_SQL('i', `'${TZ}'`), dc = (await estado(dos.find((z) => z.ok).numero)).fecha;
     const eseDia = (await q1(`select ${Q.replace(/\bnow\(\)/g, `(('${dc} 09:00')::timestamp at time zone '${TZ}')`)} as n from items i where id = $1::bigint`, [CALDO])).n;
     ok(eseDia === 1, `ese día empieza con lo apartado ya restado (${eseDia} de 4)`);
+    const MENU = cargarApp('apps/web/app/panel/acciones-menu.ts', S), cal = () => q1(`select stock_left as n, sold_out from items where id = $1::bigint`, [CALDO]);
+    await db.query(`update operation_apartados set fecha = (now() at time zone '${TZ}' - interval '6 hours')::date where item_id = $1::bigint and vuelto_at is null and fecha = $2::date`, [CALDO, dc]);
+    panel = { yo: { id: DU }, negocio: { id: B, city_id: 'hzl' }, partes: ['menu', 'cat', 'ord'], miembro: { kind: 'owner' } };
+    await db.query(`update items set stock_left = 0, sold_out = true, stock_day = current_date - 3 where id = $1::bigint`, [CALDO]); const di = await MENU.platoAgotar(B, CALDO, false, 'hoy');
+    ok(di.ok && (await cal()).n === 1, `«Disponible» empieza el día con lo apartado ya restado (${(await cal()).n} de 4; ${di.msg?.es ?? 'ok'})`);
+    await db.query(`update items set stock_left = 5 where id = $1::bigint`, [FLAN]); const nr = await pedir(await persona('Siete'), ls([FLAN, 2]), dia(8)), nr0 = await queda(FLAN);
+    await db.query(`update operations set status = 'cancelled', cancel_reason = 'no_recogido', cancelled_at = now(), cancelled_by = 'system' where number = $1`, [nr.numero]);
+    ok(nr.ok && nr0 === 3 && (await queda(FLAN)) === 3, 'lo que ya se cocinó y nadie recogió no vuelve a la venta'); await db.query(`update payments set status = 'released' where operation_id = (select id from operations where number = $1)`, [nr.numero]);
+    { const k = await db.connect(); try { await k.query('begin'); const o7 = (await estado(dos.find((z) => z.ok).numero)).id; await k.query('set local session_replication_role = replica');
+      await k.query(`update operations set scheduled_at = ('${dc} 01:00')::timestamp at time zone '${TZ}' where id = $1::bigint`, [o7]); await k.query('set local session_replication_role = origin'); await k.query(`select apartar_para_otro_dia($1::bigint, $2::bigint, 1)`, [o7, FLAN]);
+      ok((await k.query(`select fecha = $2::date - 1 as si from operation_apartados where operation_id = $1::bigint and item_id = $3::bigint`, [o7, dc, FLAN])).rows[0].si, 'la 1 AM aparta del turno de la noche anterior'); } finally { await k.query('rollback'); k.release(); } }
     const perdidos = (await q1(`select count(*)::int as n from operations o join payments p on p.operation_id = o.id where o.business_id = $1 and p.status = 'held' and o.status not in ('pending', 'declined')`, [B])).n;
     ok(perdidos === 0, 'nadie se quedó con dinero retenido');
 
     console.log('8, 14, 18 · Su día y los ajustes'); U = await persona('Cinco'); U2 = await persona('Seis');
     await db.query(`update operations set status = 'declined' where business_id = $1 and status = 'pending'`, [B]);
-    const s = await pedir(U, ls([TACO]), dia(2)); ok(s.ok, `entra uno para dentro de dos días (${s.msg?.es ?? s.numero})`); await PED.cambiarPaso(B, s.numero, 'aceptar', DU); const xs = await estado(s.numero);
+    await db.query(`update businesses set works_from_home = true, address = '10 Calle de Ejemplo' where id = $1`, [B]);
+    const s = await pedir(U, ls([TACO]), dia(2)), casa = async (n) => (await PEDIR.pedidoDe(U, n, 'es')).negocio, c0 = await casa(s.numero); ok(s.ok, `entra uno para dentro de dos días (${s.msg?.es ?? s.numero})`); await PED.cambiarPaso(B, s.numero, 'aceptar', DU); const xs = await estado(s.numero), c1 = await casa(s.numero);
+    ok(c0.direccion === null && c0.alConfirmar === true && c1.direccion === '10 Calle de Ejemplo', '20 · quien cocina en casa: su dirección no sale hasta que acepta');
     ok(!(await PED.cambiarPaso(B, s.numero, 'listo', DU)).ok && !(await HOYV.vivosDeHoy(B)).some((z) => z.numero === s.numero), 'antes de su día: ni «Listo» ni entre los de hoy');
     panel = { yo: { id: DU }, negocio: { id: B, city_id: 'hzl' }, partes: ['cat'] };
     ok(!(await ACC.aperturaGuardar(B, { dias: 0, cierreMin: 0, capDia: null, capMedia: null })).ok, '18 · sin la parte de pedidos no se guarda');

@@ -51,6 +51,12 @@ Se reutiliza ese motor con una **clase** propia; no se escribe un segundo.
 17. Un carrito con encargo y platos normales sigue siendo un encargo.
 18. Solo quien puede cambiar los ajustes de pedidos ve y guarda este; la agenda, solo «Hoy y pedidos».
 19. Alcohol y platos sin tasa: no pasan. Un plato con horario propio solo se ofrece en sus horas de ese día.
+20. Quien cocina en casa: antes de aceptar, solo la zona; la dirección no viaja en la respuesta del servidor.
+
+**Revisión del código (una ronda, otro modelo, 26 dic):** 7 hallazgos y ningún cobro doble. Arreglados (1392): la comida hecha que nadie recogió no vuelve a la venta; no se ofrece una hora que el negocio
+no alcanza a contestar antes de que se acabe la retención; «Disponible» en el panel resta lo apartado; la madrugada cuenta en el inventario del turno anterior; candados que no se traban; «Volver a pedir».
+**Al conectar pantallas:** la página del pedido, cuenta, correo, ayuda, agenda y Super Admin leen la clase y dicen «pedido»; la hora suma los minutos de más; «No me llegó» sale también en estos; avisar al
+negocio qué pedidos quedan si cambia su horario.
 
 **Revisión del plan (una ronda, otro modelo, 26 dic):** 10 hallazgos, todos dentro: inventario que no volvía en tres salidas, plazo de encargo que escondía el día siguiente, control de inventario
 que se saltaba al reutilizar el encargo, inventario del día sin dónde guardarse, efectivo, tope por clase, tiempos de «tarde», repartidor, dos listas que lo escondían y `answer_from`, que sale de la misma
