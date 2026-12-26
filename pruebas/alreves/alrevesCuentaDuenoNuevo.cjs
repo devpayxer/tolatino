@@ -38,6 +38,7 @@ const casos = [
   [G, "apps/web/lib/evt-cambios.ts", "case when $2::boolean then x.refunded_cents", "case when true then x.refunded_cents"],
   [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(r.op);", "const antes = null;"],
   [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(d.op)", "const antes = null"],
+  [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(d.op);", "const antes = null;"], // la corrección de una consulta del banco
   [G, LQ, 'if (d) await avisarDeSuDinero(biz, tramo, "evt_pago_retenido"', 'if (d) await avisarDeSuDinero(biz, "0", "evt_pago_retenido"'],
   [G, BD, "o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status", "o.pay_mode = 'app' and t.status"],
   [G, "apps/web/lib/dinero-alertas.ts", "vendioEsosBoletos(db(), s.id, ...(a.ops ?? []))", "Promise.resolve(false)"],

@@ -64,7 +64,7 @@ export function cuentaDelDuenoNuevo({ falla, sinComent, ultimaFn, readFileSync }
   R("evt-cambios.ts", /avisar\(v\.uid, "evt_movido_antes"/, "se mueve la fecha y quien vendió antes no sabe que su pago espera");
   R("evt-cambios.ts", re(String.raw`coalesce\(sum\(z\.vuelve\) filter \(where \$2::boolean or z\.hoy\), 0\)::int as monto.*${HOY} as hoy, case when`), "el dueño nuevo ve cuánto se devuelve de lo que vendió el anterior");
   R("evt-cambios.ts", /case when \$2::boolean then x\.refunded_cents else greatest\(0, x\.refunded_cents - /, "lo cancelado le enseña al dueño nuevo lo devuelto del anterior");
-  R("disputas.ts", /const antes = await deAntes\(r\.op\);.*const antes = await deAntes\(d\.op\)/, "la disputa de un boleto del dueño anterior se le avisa al nuevo");
+  R("disputas.ts", /const antes = await deAntes\(r\.op\);.*const antes = await deAntes\(d\.op\), biz.*const antes = await deAntes\(d\.op\);/, "la disputa de un boleto del dueño anterior se le avisa al nuevo");
   R("evt-liquidacion.ts", /if \(d\) await avisarDeSuDinero\(biz, tramo, "evt_pago_retenido"/, "retener lo del dueño anterior se le avisa al nuevo");
   R("boletos-despues.ts", re(String.raw`o\.pay_mode = 'app' and ${HOY} and t\.status <> 'replaced'`), "el dueño nuevo abre los boletos (y precios) de una orden del anterior");
   R("ayuda-cita.ts", /if \(daDinero && \(await qAcceso\(\{ negocio \}, `select 1 from evt_venta_dueno\(\$1::bigint\) v where not v\.hoy`, \[h\.op\]\)\)\.rowCount\) return no\(/, "contestando la Ayuda, el dueño nuevo devuelve lo que cobró el anterior");
