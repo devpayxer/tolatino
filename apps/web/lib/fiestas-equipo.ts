@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
 import { auditar, type Staff } from "./admin";
@@ -67,7 +68,7 @@ export async function equipoFiesta(s: Staff, numero: string, que: QueEquipo, mot
   const d = r.pierde ? null : await devolverTodo({ id: r.id, pay: r.pay, pid: r.pid, amount: r.amount, refunded: r.refunded }, { actorId: s.id, motivo: que === "falla" ? "El negocio falló: la canceló el equipo" : "La canceló el equipo de To'Latino", idem: que === "falla" ? `fbx-${numero}` : `fcx-${numero}`, por: que === "falla" ? "business" : "policy" });
   const usd = `$${(r.queda / 100).toLocaleString("en-US")}`;
   await avisarCliente(numero, "fiesta_eq_cx", { dinero: d ? dineroAlCancelar(d) : { es: `El depósito de ${usd} se queda con el negocio, por su política.`, en: `The business keeps the ${usd} deposit, under its policy.` } });
-  await avisarNeg(numero, "biz_fiesta_eq_cx", { dinero: d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
+  await avisarNeg(numero, "biz_fiesta_eq_cx", { dinero: soloCobros(d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` }) });
   await recalcularFiltrosFiesta(db(), r.biz);
   return { ok: true, dev: d, pierde: r.pierde };
 }

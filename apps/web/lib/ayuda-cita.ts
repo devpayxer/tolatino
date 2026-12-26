@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ES_UNA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
@@ -517,15 +518,21 @@ async function avisarPersona(negocio: string, numero: string, t: { salio: number
   const h = (await db().query<{ num: string; cliente: string | null }>(`select h.number as num, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where o.number = $1`, [numero])).rows[0];
   if (!h) return;
   const { avisarNegocio } = await import("./avisos");
-  await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente || { es: "El cliente", en: "The customer" }, num: h.num, tarjeta: t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : "",
+  await avisarNegocio(negocio, "biz_ayuda_persona", { cliente: h.cliente || { es: "El cliente", en: "The customer" }, num: h.num, tarjeta: soloCobros(t.salio > 0 ? { es: ` A su tarjeta volvieron ${money(t.salio)}.`, en: ` ${money(t.salio)} went back to their card.` } : ""),
     persona: { es: `${t.vuelve ? ` Ya te había pagado en persona: devuélvele ${money(t.vuelve)}.` : ""}${t.persona ? ` En persona te paga ${money(t.persona)} menos; si ya te pagó, devuélveselos.` : ""}`,
-      en: `${t.vuelve ? ` They had already paid you in person: give back ${money(t.vuelve)}.` : ""}${t.persona ? ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` : ""}` } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
+      en: `${t.vuelve ? ` They had already paid you in person: give back ${money(t.vuelve)}.` : ""}${t.persona ? ` They pay you ${money(t.persona)} less in person; if they already paid, give it back.` : ""}`, sin: { es: `${t.persona ? ` En persona te paga ${money(t.persona)} menos.` : ""}${t.vuelve || t.persona ? " Si ya te había pagado, avísale a quien lleva Cobros." : ""}`, en: `${t.persona ? ` They pay you ${money(t.persona)} less in person.` : ""}${t.vuelve || t.persona ? " If they had already paid, tell whoever handles Payments." : ""}` } } }, { href: detPanel(negocio, numero), ref: ["help", h.num] });
 }
 
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
-export type AyudaCitaPanel = AyudaCita & { mes: MesVisita | null; /* S-111 · la visita de un plan que sí se dio: lo cobrado por su mes */ plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+export type AyudaCitaPanel = AyudaCita & { dada: boolean; mes: MesVisita | null; /* S-111 · la visita de un plan que sí se dio (dada): lo cobrado por su mes */ plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; pideCobros: { ok: boolean; alt: boolean } /* S-148 · lo que solo contesta quien lleva Cobros */; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+/* S-148 · Contestar que sí, o proponer un monto, mueve dinero cuando hay un cobro de la app (o la cita está en marcha y se rebaja): lo hace quien lleva Cobros. La misma pregunta para lo que
+   enseña la pantalla y para lo que se ejecuta; no distingue si está retenido, devuelto o en disputa. */
+const pideCobros = (h: { reason: string; etapa: Etapa; wants: string }, dec: string, cobro: boolean): boolean => dec === "alt" ? h.etapa === "media" || cobro
+  : dec === "ok" && (h.reason === "sifui" || h.reason === "noatendio" && h.etapa === "sin" ? cobro : h.wants === "devolver" && (h.etapa === "media" || cobro));
+// La visita de un plan que sí se dio cuenta siempre como cobrada: si no, la respuesta diría si su mes se cobró, está en disputa o no se cobró.
+const hayCobro = (p: { status: string } | null, mes: unknown): boolean => !!mes || (!!p && p.status !== "failed");
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
@@ -541,7 +548,7 @@ export async function ayudaCitaPanel(negocio: string, numero: string): Promise<A
   const mes = r.dada ? await mirarPagoDeVisita(r.op) : null;
   const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio }, pagoQueVuelve(mes));
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
-  return { ...fila(r), mes: mesParaVer(mes), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
+  return { ...fila(r), dada: r.dada, mes: mesParaVer(mes), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, pideCobros: { ok: pideCobros(r, "ok", hayCobro(p, mes)), alt: pideCobros(r, "alt", hayCobro(p, mes)) }, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).
@@ -566,6 +573,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
   const mes = h.dada ? await mirarPagoDeVisita(h.op) : null;
   const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }, pagoQueVuelve(mes)), maxi = devolvible(p);
+  if (!pagar && pideCobros(h, dec, hayCobro(p, mes))) return no("Solo el dueño puede devolver dinero, o quien lleva «Cobros». Avísale para que responda.", "Only the owner can refund money, or whoever handles “Payouts”. Let them know so they can reply.");
   // S-98 · Con la disputa abierta, o con el dinero ya devuelto por el banco, no se acepta ni se propone devolver: nada saldría de aquí, o saldría dos veces.
   if (h.etapa === "fuera" && bancoDice(p) && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: bancoDice(p) === "disputa" ? EN_DISPUTA : DEL_BANCO };
   if (p?.duda && h.etapa === "fuera" && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: msgDuda(p.duda) }; // S-95
@@ -726,8 +734,8 @@ export async function ayudasCitasNegocio(negocio: string) {
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
 export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_done" | "biz_help_cita" | "biz_help_rev" | "biz_help_devuelto") {
   const { avisar, avisarNegocio } = await import("./avisos");
-  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; cat: string; ph: number }>(
-    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, b.category_id as cat, ${AYUDA_HORAS("h.")} as ph from help_requests h join operations o on o.id = h.operation_id
+  const h = (await db().query<{ uid: string; hnum: string; negocio: string; biz: string; cliente: string | null; cat: string; ph: number; delicado: boolean }>(
+    `select h.user_id::text as uid, h.number as hnum, b.name as negocio, b.id as biz, u.first_name as cliente, b.category_id as cat, ${AYUDA_HORAS("h.")} as ph, negocio_delicado(b.id) as delicado from help_requests h join operations o on o.id = h.operation_id
        join businesses b on b.id = h.business_id join users u on u.id = h.user_id where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero])).rows[0];
   if (!h) return;
   // 9n-5 · {horas}/{hours}: el plazo que tiene de verdad para responder (respond_by), para las plantillas que lo digan con el valor.
@@ -745,6 +753,8 @@ export async function avisarAyudaCita(numero: string, tpl: "help_reply" | "help_
     return;
   }
   if (tpl === "biz_help_cita" || tpl === "biz_help_rev") await avisarNegocio(h.biz, tpl, { cliente: h.cliente ?? { es: "Un cliente", en: "A customer" }, num: tpl === "biz_help_cita" ? numero : h.hnum, ...pz }, { href: detPanel(h.biz, numero), ref: ["help", h.hnum] });
+  // S-78 · A la persona, un negocio delicado (negocio_delicado, 0805) tampoco se le nombra.
+  else if (h.delicado !== false) await avisar(h.uid, tpl === "help_reply" ? "sal_help_reply" : "sal_help_done", { num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
   else await avisar(h.uid, tpl, { negocio: h.negocio, num: h.hnum }, { href: hrefAyuda(numero), ref: ["help", h.hnum] });
 }
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ANTES_DE_SQL, REVISADO_ANTES_SQL, SUJETO_RESUELTO_SQL, SUJETOS_MERCADO } from "./cobro-revisado";
 import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
@@ -97,7 +98,10 @@ function contar(P: Pago[], F: Map<string, number>): DevCancelar[] {
     const f = F.get(p.id) ?? 0;
     if (f > 0) return [{ e: rechazada(p) ? "fallida" : p.duda === "mano" ? "fallida" : p.disp ? "disputada" : "en_camino", monto: f }];
     if (p.perd > 0 && COBRADO.has(p.st)) return [{ e: "banco", monto: Math.min(p.perd, p.amt) }]; // S-98 · ya se lo devolvió su banco
-    return p.st === "refunded" ? [{ e: "hecha", monto: p.ref }] : [];
+    if (p.st === "refunded") return [{ e: "hecha", monto: p.ref }];
+    // Cobrado y ya cubierto por otra devolución (del equipo, o la que decidió el banco): nunca «No se cobró nada».
+    if (COBRADO.has(p.st) && p.amt - p.dev - p.fuera - p.perd <= 0) return [p.dev > p.ref ? { e: "en_camino", monto: p.dev - p.ref } : { e: "hecha", monto: 0 }];
+    return [];
   });
 }
 
@@ -197,7 +201,7 @@ export async function decir(idem: string, L: DevCancelar[], yo = false): Promise
   // Sin dinero del que hablar no se dice nada: '-infinity' la saca del barrido sin darla por dicha, y el aviso de quien la cerró sale igual (voyADecirlo, avisarNormal, terminarPendientes).
   if (!L.length) { await db().query(`update refund_dues set told_at = '-infinity' where idem_key = $1 and told_at is null`, [idem]); return; }
   const R = refDe(d.kind, d.num), uno = await avisarSuDinero(idem, L);
-  const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: dineroNegocio(L) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
+  const otro = !d.biz || await (await import("./avisos")).avisarNegocio(d.biz, "biz_dev_sola", { num: R.num, dinero: soloCobros(dineroNegocio(L)) }, { href: `/panel/${d.biz}/hoy`, ref: R.ref, unaVez: `biz_dev_sola:${idem}` });
   if (!uno || !otro) return;
   await dicho(idem);
 }

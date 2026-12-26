@@ -21,6 +21,7 @@ import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
 import { espPublica } from "@/lib/catalogo-auto-comun";
+import { loConfirma } from "@/lib/zona-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "OptionGroup" | "AddOnRow" | "DepositNote" | "ReservationCard";
@@ -69,8 +70,10 @@ export function compatVeh(op: OficiosPublico, v: Vehiculo | null, es: boolean) {
 export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
   if (!c) return null;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), d = c.millas, z = op.tool.zone ?? 20;
-  if (!c.enZona) return { ok: false, warn: false, t: E2(`Tu casa queda a ${d ?? "—"} mi: llegan hasta ${z} mi`, `Your home is ${d ?? "—"} mi away: they go up to ${z} mi`) };
+  if (c.zona === "fuera") return { ok: false, warn: false, t: E2(`Tu casa queda a ${d ?? "—"} mi: llegan hasta ${z} mi`, `Your home is ${d ?? "—"} mi away: they go up to ${z} mi`) };
   if (c.tenure === "inq" && op.compat.tenure && !op.compat.tenure.includes("inq")) return { ok: false, warn: false, t: E2("Solo trabajan con dueños de casa", "They only work with homeowners") };
+  // Falta la ubicación del negocio o la de la casa: no se promete que llega; lo confirma él, y por eso la visita sale como solicitud aunque confirme al instante (lib/visitas.ts).
+  if (c.zona !== "dentro") { const t = loConfirma(op.negocio.nombre, c.zona); return { ok: true, warn: true, confirma: true, t: `${es ? t.es : t.en}${c.tenure === "inq" ? E2(". Necesitas el permiso de tu landlord", ". You need your landlord’s permission") : ""}` }; }
   if (c.tenure === "inq") return { ok: true, warn: true, t: E2(`Llega a tu casa${d != null ? ` (${d} mi)` : ""}. Necesitas el permiso de tu landlord`, `They reach you${d != null ? ` (${d} mi)` : ""}. You need your landlord’s permission`) };
   return { ok: true, warn: false, t: E2(`Llega a tu casa${d != null ? ` · ${d} mi` : ""}`, `They reach your home${d != null ? ` · ${d} mi` : ""}`) };
 }
@@ -78,7 +81,7 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
 /* La misma cuenta que retiene el servidor (depositoDe); con la casa elegida, también el tope de su estado. */
 export const depositoVer = (op: OficiosPublico, s: OficioPub, precio: number, casa?: Casa | null) => depositoDe(op.pol, s, precio, casa?.topes ?? op.topes);
 /* La casa elegida tiene un código postal de ningún estado y este servicio pide depósito: el mismo aviso que da el servidor, donde se elige la casa. */
-export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.enZona && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
+export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.zona !== "fuera" && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
 
 type Hoja = { svc: string; opts: Record<string, number>; adds: number[]; sz: number | null; wm: string | null };
 /* La acción de un servicio según el botón de SU subcategoría (cta). null = la reserva de siempre: la grúa, «sin cita», el negocio que no toma citas, la emergencia y los planes mandan por encima,
@@ -183,7 +186,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
     { k: E2("EMERGENCIAS", "EMERGENCIES"), v: op.tool.h24 ? "24/7" : E2("No", "No") },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: dep ? dinero(dep) : E2("No pide", "None") },
   ];
-  const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
+  const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto && !(cp && "confirma" in cp) ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
     : E2("Es una solicitud: el negocio la confirma. Antes de enviar ves hasta cuándo contesta.", "This is a request: the business confirms it. Before sending you see when they reply by.");
   return {
     op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, tope).map(item), total: op.servicios.length, desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),

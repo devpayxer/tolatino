@@ -53,7 +53,7 @@ export function compaCrisisYEsIA({ readFileSync, existsSync, falla, sinComent })
   if (!/if \(!x\.crisis && conv\.seguidas >= /.test(c) || !/if \(x\.crisis\) a = crisisAuto\(/.test(c)) falla(G, C, 0, "por WhatsApp/SMS de un negocio la crisis no se salta el límite del hilo");
   if (!/const crisis = esCrisisCompa\(ult\.body\);\s*if \(!crisis && \(!d\.ok \|\| \(await alTope\(\)\)\)\) return/.test(c) || !/ultimo, historial, ctx, crisis \}\)/.test(c)) falla(G, C, 0, "el borrador del negocio no contesta la crisis");
   if (!/const d = await disponible\([^\n]*\n\s*if \(!crisis && \(!d\.ok \|\| \(await alTope\(\)\)\)\)/.test(cuerpoFn(c, "probarAuto"))) falla(G, C, 0, "«Pruébalo como cliente» no contesta la crisis");
-  if (!/const crisis = await [^\n]*compaCrisis\(/.test(sinComent(MS)) || !/if \(crisis\) await c\.query\(`update chat_threads set compa_pending_until/.test(sinComent(MS))) falla(G, MS, 0, "Mensajes no llama a El Compa ya ante una crisis");
+  if (!/const crisis = await [^\n]*compaCrisis\(/.test(sinComent(MS)) || !/if \(crisis && lee\) await c\.query\(`update chat_threads set compa_pending_until/.test(sinComent(MS))) falla(G, MS, 0, "Mensajes no llama a El Compa ya ante una crisis");
   // (3) La penúltima y los canales.
   if (!/l = det\?\.tipo === "emergencia" \? /.test(cuerpoFn(c, "ultimaDelHilo")) || (c.match(/a = ultimaDelHilo\(/g) ?? []).length !== 2) falla(G, C, 0, "la penúltima automática del hilo pasa primero por la emergencia");
   const tc = cuerpoFn(k, "turnoCanal"), i = tc.indexOf("const crisis = esCrisisCompa(texto)"), stop = tc.indexOf("if (await enBaja()) return"), lim = tc.indexOf("if (hoy > lim && !crisis)");

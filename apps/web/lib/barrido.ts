@@ -22,7 +22,8 @@ export async function negociosConRetenido(): Promise<string[]> {
                                where o.kind = 'hold' and o.status = 'done' and o.pay_mode = 'app' and o.details->>'como' = 'pagado' and p.released_at > now() - interval '2 days' group by o.business_id) x
       group by b order by min(t) nulls first, b limit 2000`)).rows.map((x) => x.b);
   // A-1 · Y el que solo tiene un pedido del mercado cancelado y cobrado sin su devolución (la misma consulta que repararMercado), aparte de la tajada de arriba.
-  return [...new Set([...L, ...(await (await import("./mercado")).negociosPorDevolver())])];
+  // 25 dic · Y el que solo tiene una cuota de un apartado que no se dejó cobrar y se quedó sin su alerta (la misma consulta que repararPlanes).
+  return [...new Set([...L, ...(await (await import("./mercado")).negociosPorDevolver()), ...(await (await import("./layaway")).negociosConCuotaSinAlerta())])];
 }
 
 export type ResultadoBarrido = { corrio: boolean; ms: number; tareas: { name: string; ok: boolean; ms: number; error?: string }[] };
@@ -104,10 +105,12 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Visitas y pruebas de manejo (4ie): sin respuesta a las 4 h hábiles (nunca después de la hora − 1 h), «Pasó» a las 24 h si nadie marca
         // (abre la reseña), recordatorio 2 h antes, avisos de «ya no está disponible», horas de prueba 14 días adelante y la purga a los 30 días.
         ["visitas", () => vis.barrerVisitas({})],
+        ["visitasLicencia", () => vis.avisarSinLicencia()], // S-58 · la prueba de manejo confirmada de un dealer cuya licencia dejó de valer
         // Licencias (4ig; todas las categorías desde 9n-7): la verificada cuya revisión vence en 14 días o ya venció vuelve a la cola «Licencias».
         ["licencias", () => lic.barrerLicencias()],
         // Licencia de licor (9al-1): avisos a 30/7/1 días, la vencida a la cola con prioridad alta y el derivado alcohol_ok (la venta se apaga sola por fecha).
         ["licenciasFecha", () => lic.barrerLicenciasFecha()], // CA-7a · la licencia con fecha avisa a 30, 7 y 1 día y al vencer
+        ["especialidades", async () => (await import("./especialidad-servicio")).barrerEspecialidades()], // S-91 · el plazo y el aviso de los servicios sin especialidad
         ["licenciasAlcohol", () => lic.barrerLicenciasAlcohol()],
         // 9al-6 · La vuelta sin ID de un pedido con alcohol que se cerró como devuelto y cuyo dinero no terminó (mercado sin cobrar, comida sin su devolución).
         ["alcoholVueltas", async () => (await import("./alcohol-entrega")).barrerVueltasAlcohol()],
@@ -339,6 +342,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // C-6 · Las fotos de una carta ya leída o que nadie mandó a leer salen del almacén, la lectura colgada caduca y el borrador sin aplicar se borra a los 30 días.
         ["cartaPurga", async () => (await import("./carta-foto")).barrerCartas()],
         ["ofertas", async () => (await import("./repartidor-ofertas")).vencerOfertas()], ["fotosEntrega", async () => (await import("./repartidor-barrido")).purgarFotosEntrega()],
+        // 0829 · Un cobro en efectivo que subió tarde y nadie ha decidido: se le recuerda al negocio (2 h), pasa a la cola del equipo (24 h) y a la alerta (72 h). Nunca se decide solo.
+        ["cobroTardio", async () => (await import("./cobro-tardio")).barrerCobrosTarde()],
         ["colasTomado", async () => (await import("./repartidor-barrido")).soltarTomados()],
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
         // tramo buscando recibe su siguiente ronda.
@@ -392,7 +397,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 3 dic (0267) · Los eventos de Stripe que siguen sin aplicar (una entrega que falló, un proceso que murió en medio): se aplican con su reclamo; el que
         // pasa de su tope de intentos alerta al equipo de dinero (webhook_stuck). lib/stripe-eventos.ts; guardián webhookSeReprocesa.
         ["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }],
-        ["evtCancelaciones", () => cxs.barrerCancelaciones()], ["evtLiquidar", () => liq.liquidar()], ["evtLiquidacionesReparar", () => liq.repararLiquidaciones()], ["evtAjustes", () => liq.revertirDeudas()],
+        ["evtCancelaciones", () => cxs.barrerCancelaciones()], ["evtDeudas", async () => (await import("./boletos-deuda")).barrerDeudas()], ["evtLiquidar", () => liq.liquidar()], ["evtLiquidacionesReparar", () => liq.repararLiquidaciones()], ["evtAjustes", () => liq.revertirDeudas()],
         // 9t9 · Cada negocio y cada reparación por su cuenta (lib/barrido-uno.ts): antes el error se tragaba sin rastro (.catch(() => undefined)) y la tarea
         // salía bien; ahora los demás siguen igual y la tarea sale fallida diciendo cuáles.
         ["dinero", async () => {

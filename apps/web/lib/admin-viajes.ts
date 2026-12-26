@@ -1,10 +1,13 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { auditar, type Staff } from "./admin";
 import { ponerAcceso } from "./acceso-db";
 import { cfgSql } from "./config";
+import { OPERACION_DELICADA } from "./delicado-equipo";
 import { db, tx } from "./db";
 import { contar, dineroAlCancelar, dineroAlNegocio, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
 import { DISPUTA_VIVA } from "./mercado";
+import { OPERACION_CERRADA, operacionCerrada } from "./sistema/vidrio";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 import { AVISOS_VIAJE } from "./viajes";
 import { cancelarEntero, candadoViaje, cerrarViaje, devolverEntero } from "./viajes-salidas";
@@ -26,6 +29,7 @@ export async function viajeEquipo(s: Staff, x: { numero: string; que: "cancelar"
   if (!o) return no("Ese viaje no existe o no es de tus ciudades.", "That trip does not exist or is not in your cities.");
   if (await esSuPersona(db(), s.id, o.uid)) return no("Ese viaje es de tu cuenta, o de una que se juntó con la tuya: lo decide otra persona del equipo.", "That trip belongs to your account, or one merged with yours: another team member decides it.");
   if (await esSuNegocio(db(), s.id, o.bid)) return no("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
+  if (await operacionCerrada(s.id, x.numero)) return { ok: false, msg: OPERACION_CERRADA }; // S-99 · un traslado reservado se abre antes con motivo
   const r = await tx(async (c): Promise<ResViajeEq> => {
     await candadoViaje(c, x.numero);
     await ponerAcceso(c, { equipo: s.id });
@@ -47,15 +51,16 @@ export async function viajeEquipo(s: Staff, x: { numero: string; que: "cancelar"
   if (x.que === "cerrar") { await AVISOS_VIAJE.cliente(x.numero, "viaje_equipo_fin", { motivo: mot }); return r; }
   const d = await devolverEntero(o.id, x.numero, "equipo", s.id);
   await AVISOS_VIAJE.cliente(x.numero, "viaje_equipo_cx", { motivo: mot, dinero: dineroAlCancelar(d) });
-  await AVISOS_VIAJE.negocio(x.numero, "biz_viaje_equipo_cx", { motivo: mot, dinero: dineroAlNegocio(d) });
+  await AVISOS_VIAJE.negocio(x.numero, "biz_viaje_equipo_cx", { motivo: mot, dinero: soloCobros(dineroAlNegocio(d)) });
   return { ok: true, devolucion: contar(sinDevoluciones(), d) };
 }
 
 /* Los que ya pasaron y siguen abiertos, en las ciudades de quien mira. La caja recogida sale también: no se cierra sola. */
-export type ViajePasado = { num: string; bname: string; dia: string; k: string; paso: string | null; ayuda: boolean };
+/* S-99 · Uno reservado va sin su número: se busca por el negocio y se abre con motivo. */
+export type ViajePasado = { num: string; ref: string; bname: string; dia: string; k: string; paso: string | null; ayuda: boolean };
 export async function viajesPasados(s: Staff): Promise<ViajePasado[]> {
   return (await db().query<ViajePasado>(
-    `select o.number as num, b.name as bname, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as dia, o.details->>'k' as k, o.status_detail as paso,
+    `select case when ${OPERACION_DELICADA("o")} then '' else o.number end as num, md5('viaje:' || o.id) as ref, b.name as bname, to_char(o.scheduled_at at time zone c.timezone, 'YYYY-MM-DD') as dia, o.details->>'k' as k, o.status_detail as paso,
             exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved') as ayuda
        from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
       where o.kind = 'trip' and o.status = 'confirmed' and o.scheduled_at < now() - make_interval(hours => ${cfgSql("viaje_marca_h")}) and o.scheduled_at + make_interval(mins => coalesce(o.duration_min, 60)) < now()

@@ -38,14 +38,14 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/case when o\.details->>'rubro' = 'salud' or b\.category_id = 'NEG-SALUD' then null else \$\{FALTO_CON\([^\n]*? end as "espFalto"/.test(tx) || (tx.match(/\$\{FALTO_CON\(/g) ?? []).length !== 1) falla(G, TX, 0, "Transacciones no dice quién no llegó a una cita de Doctores");
   if (!cuerpoFn(cp, "citasLista").includes(`const NOSHOW = soloLectura() ? "(o.status_detail = 'noshow' and coalesce(o.details->>'rubro', '') <> 'salud')"`)) falla(G, CP, 0, "el filtro de la lista le dice al equipo quién no llegó a una cita de Doctores");
   const OP = "apps/web/lib/admin-negocio-oper.ts";
-  if (!existsSync(OP) || !/case when o\.details->>'rubro' = 'salud' or \(o\.kind = 'appointment' and \(select b\.category_id from businesses b where b\.id = o\.business_id\) = 'NEG-SALUD'\) then 0 else [^\n]*? end as total,/.test(sinComent(OP))) falla(G, OP, 0, "Negocios 360° no lleva el importe de una cita de Doctores");
+  if (!existsSync(OP) || !/when o\.details->>'rubro' = 'salud' or \(o\.kind = 'appointment' and \(select b\.category_id from businesses b where b\.id = o\.business_id\) = 'NEG-SALUD'\) then 0 else [^\n]*? end as total,/.test(sinComent(OP))) falla(G, OP, 0, "Negocios 360° no lleva el importe de una cita de Doctores");
   // (4)
   const ac = sinComent(AC);
   if (/noseguro: "[^"]*seguro/i.test(ac) || !/`cita\.\$\{paso === "noseguro" \? "por_decidir" : paso\}`/.test(ac)) falla(G, AC, 0, "la auditoría no dice que la cita espera por el seguro");
   if (!/=== "NEG-SALUD" \? \{\} : \{ total_cents: q\.total \}/.test(ac)) falla(G, AC, 0, "la auditoría no guarda el importe de una cita de Doctores");
   if (!/\{\} : \{ respuesta: String\(texto\)/.test(ac)) falla(G, AC, 0, "lo que contesta un consultorio no va a la auditoría");
   const AQ = "apps/web/app/admin/acciones-colas.ts", aq = existsSync(AQ) ? cuerpoFn(sinComent(AQ), "decidirSop") : "";
-  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 7 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
+  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 8 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
   // (5) la última versión escrita de cada plantilla, y ninguna migración nueva que lo vuelva a nombrar
   const B = `${MIG}/1076_avisos_de_salud_sin_seguro.sql`;
   if (!existsSync(B)) falla(G, B, 0, "falta la migración que deja neutros los avisos de Doctores");

@@ -72,6 +72,8 @@ Audiencia: equipo. Tema: equipo._
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
 | Una cita con varios cobros (depósito, estimado, algo más) | El monto se reparte entre ellos; el caso se cierra cuando salió la última parte. Si Stripe rechaza una, lo demás sale, el caso sigue abierto y te dice cuánto salió (y cuánto va en camino, si es el caso): actualiza y devuelve lo que falta. Al cerrar, la persona lee todo lo que volvió, también lo del primer intento. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
+| Una devolución en una orden de **boletos** | La hoja mira en el servidor si hay de verdad dos cobros de la misma compra y ofrece solo lo que toca, con quién lo paga y qué pasa con el boleto **antes de confirmar**. **Cobro repetido** (solo si hay dos): vuelve el repetido, el organizador conserva lo suyo y el boleto sigue valiendo. **Devolución normal** (un solo cobro): la paga el organizador y los boletos se anulan. **Cortesía**: eliges el monto, la paga To'Latino y el boleto sigue valiendo. La persona, el organizador y la auditoría leen la misma frase. |
+| Alguien cambió la orden mientras tenías la hoja abierta, o dos personas confirman a la vez | Sale **una sola devolución**. A la otra persona se le pide volver a abrir el caso: no se mueve nada más. |
 | El monto con signo menos, cero, más de dos decimales o con letras («-5», «0», «5.001», «5 dólares») | «Escribe el monto en dólares: mayor que cero y con dos decimales como máximo (por ejemplo 5 o 5.25).»: no se mueve nada ni queda nada anotado. Lo mismo en Transacciones › Devolver, donde además el motivo es obligatorio (lo ve el cliente) y va hasta 300 letras: «Escribe el motivo.» o «El motivo va hasta 300 letras.». |
 | Resolver y devolver: Stripe no contesta | La devolución queda en camino y el caso sigue abierto. Cuando termina (sola, en unos minutos), el caso se cierra solo: la persona ve tu respuesta y «Te devolvimos», una vez. No la repitas. |
 | Resolver y devolver: Stripe dice que no al terminarla | La devolución y su fila del caso quedan fallidas solas; el caso sigue abierto y el equipo de dinero recibe la alerta. |
@@ -121,6 +123,11 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 después de la que no se dio, sin costo, y la persona recibe la fecha y puede cambiar la hora. Una sola por visita. Si el plan está en pausa o
 cancelado, o el negocio no recibe nada nuevo, te lo dice y no pone nada: resuélvelo con un mensaje; si toca devolver el mes, hazlo desde
 Transacciones con el número del plan. Queda en la auditoría.
+
+## Casos reservados
+En un caso reservado la lista dice «Reservado» en vez del negocio, y la ficha enseña la persona, el tema, el estado y el plazo. **Abrir con motivo** la abre completa
+10 minutos, solo para ti, y queda en la auditoría. Tomar y soltar no lo piden; responder, anotar, resolver, devolver, pasar, unir, ligar y reabrir, sí. El texto que escribiste no se pierde al renovar.
+En Negocios 360° › Soporte, un caso reservado sale sin número: se trabaja desde Soporte.
 
 ## English
 
@@ -190,6 +197,8 @@ Transacciones con el número del plan. Queda en la auditoría.
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
 | The amount has a minus sign, is zero, has more than two decimals or has letters («-5», «0», «5.001», «5 dollars») | «Write the amount in dollars: more than zero and at most two decimals (for example 5 or 5.25).»: nothing moves and nothing is recorded. The same in Transactions › Refund, where the reason is also required (the customer sees it) and goes up to 300 characters: «Write the reason.» or «The reason can be up to 300 characters.». |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |
+| A refund on a **ticket** order | The sheet checks on the server whether there really are two charges for the same purchase and offers only what applies, with who pays and what happens to the ticket **before you confirm**. **Duplicate charge** (only if there are two): the duplicate goes back, the organizer keeps their money and the ticket stays valid. **Regular refund** (a single charge): the organizer pays it and the tickets are voided. **Courtesy**: you choose the amount, To'Latino pays it and the ticket stays valid. The person, the organizer and the audit read the same sentence. |
+| Someone changed the order while you had the sheet open, or two people confirm at once | **Only one refund** goes out. The other person is asked to open the case again: nothing else moves. |
 | Resolve and refund: Stripe says no when finishing it | The refund and its case row are marked failed by themselves; the case stays open and the money team gets the alert. |
 | Resolve and refund on an order whose DoorDash trip was cancelled after charging something | It is **one single refund** paid entirely by To'Latino; the case closes or stays open as with any refund. The business's share is reversed separately, after the customer has their money. If Stripe refuses to reverse it, the money team gets an alert (Money › Alerts, "transfer reversal") and decides: the customer is not touched. If Stripe marks as failed a refund whose share had already been reversed from the business, there is another alert: if the refund is made again, that already-charged share should count toward the new one; check that the new one already counted it (if it was recorded before the share was reversed, it did not, and it must be returned to the business). If it is not made again, it is returned to the business. When it is settled outside the system, the failed refund is marked as resolved by hand so that share is not credited again. |
 | The case has no paid operation | Link the operation first; if nothing was paid in the app, nothing is refunded here. |
@@ -237,3 +246,8 @@ To'Latino merged into yours, or the order is yours) shows no buttons: another te
 one that did not happen, at no cost, and the person gets the date and can change the time. Only one per visit. If the plan is paused or cancelled, or
 the business is not taking anything new, it tells you and sets nothing: resolve it with a message; if the month should be refunded, do it from
 Transactions with the plan number. It stays in the audit log.
+
+### Private cases
+On a private case the list says “Private” instead of the business, and the page shows the person, topic, status and deadline. **Open with a reason** opens it in full
+for 10 minutes, only for you, and it stays in the audit log. Taking and releasing don’t ask for it; replying, notes, resolving, refunding, escalating, merging, linking and reopening do. What you wrote is not lost when you renew.
+In Businesses 360° › Support, a private case shows without its number: work it from Support.

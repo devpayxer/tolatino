@@ -30,7 +30,17 @@ del Super Admin. Trámites y profesionales (NEG-PRO). Versión: 23 dic 2026. Aud
 Un número nuevo vuelve la licencia a revisión. El enlace al registro sale del catálogo de To'Latino, nunca de lo que
 escribe el negocio. Un negocio siempre conserva al menos una licencia en el panel.
 
+## Las citas y la licencia de quien atiende
+En Doctores y en Profesionales, si alguien del equipo tiene su licencia verificada, las citas se toman solo con quien la tiene al día **el día de la cita**:
+- Hay horas hasta el día en que vence, ese incluido. Los días de después salen apagados y debajo dice «Se reserva hasta el *(fecha)*: ese día vence la licencia de quien atiende».
+- Si vence la única licencia del equipo, no se toman citas nuevas en línea hasta que el equipo de To'Latino verifique la renovación.
+- Un servicio que pide un permiso (un trámite de abogado, por ejemplo) solo se reserva con quien lo tiene.
+- Una solicitud sin confirmar para un día en que ya no vale no se puede confirmar: renueva la licencia o usa «No puedo».
+- Una cita ya confirmada sigue en pie. Se puede pasar a otra persona del equipo que tenga su licencia al día.
+
 ## Preguntas frecuentes
+**Mi licencia vence pronto y ya no salen horas para esas fechas. ¿Qué hago?** Renuévala y escribe la fecha nueva en Tus licencias. Cuando el equipo la comprueba, las horas vuelven solas.
+
 **¿To'Latino garantiza al profesional?** No. Confirmamos que la licencia existe en el registro oficial; el resultado de
 tu caso no lo garantiza nadie.
 
@@ -86,7 +96,17 @@ Los 14 días de aviso antes de la revisión se cambian en Sistema › Configurac
 A new number sends the license back to review. The link to the registry comes from To'Latino's catalog, never from what the business writes. A business always
 keeps at least one license in the panel.
 
+### Bookings and the license of whoever provides the service
+In Doctors and Professionals, if someone on the team has a verified license, bookings are taken only with whoever has it current **on the day of the booking**:
+- There are times until the day it expires, that day included. Later days are grayed out, and below it says «Bookings are open through *(date)*: that day the license of whoever provides this service expires».
+- If the team's only license expires, no new online bookings are taken until the To'Latino team verifies the renewal.
+- A service that requires a permit (a lawyer's service, for example) can only be booked with whoever has it.
+- An unconfirmed request for a day when it is no longer current cannot be confirmed: renew the license or use «Can't».
+- A booking that is already confirmed stands. It can be handed over to another person on the team whose license is current.
+
 ### FAQ
+**My license expires soon and there are no more times for those dates. What do I do?** Renew it and enter the new date in Your licenses. Once the team checks it, the times come back on their own.
+
 **Does To'Latino guarantee the professional?** No. We confirm that the license exists in the official registry; nobody guarantees the result of your case.
 
 **Why does it say «CANNOT»?** Because the law limits it (e.g. a notary in the US is not a lawyer). We say it clearly.

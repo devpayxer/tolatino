@@ -95,7 +95,9 @@ export async function pagarConOtra(userId: string, numero: string, pm: unknown, 
         simulated = $9, held_at = now(), failure_code = null, hold_checked_at = null, updated_at = now() where id = $1::bigint and status = 'held' and stripe_payment_intent = $10`,
       [p0.id, ret.pi, total, fee, ret.marca, ret.ultimos4, pm, ret.huella && /^[A-Za-z0-9_]{6,64}$/.test(ret.huella) ? ret.huella : null, ret.pi.startsWith("pi_sim_"), p0.pi, svc]);
     if (!u.rowCount) throw new Error("otra tarjeta: el cobro cambió");
-    await c.query(`update operations set pay_status = 'held', updated_at = now() where id = $1::bigint`, [x.o.id]);
+    // El mercado que ya mandó el peso: el plazo para dar su OK (y el recordatorio) cuenta desde esta tarjeta, no desde la que se cayó.
+    await c.query(`update operations o set pay_status = 'held', updated_at = now(), details = case when o.kind = 'market_order' and o.status_detail = 'pesado' and o.details ? 'weighed_at' and not (o.details ? 'ok_mas_no') and not (o.details ? 'approved_at')
+      then (o.details - 'rec10') || jsonb_build_object('weighed_at', now()) else o.details end where o.id = $1::bigint`, [x.o.id]);
     await evento(c, x.o.id, "otra_tarjeta", "user", userId, { es: `Pagó con otra tarjeta: ${usd(total)} retenidos (la de antes: ${p0.pi})`, en: `Paid with another card: ${usd(total)} held (the earlier one: ${p0.pi})` });
     if (p0.pk === "deposit") await porDecir(c, x.o.id);
     await gd.guardar();

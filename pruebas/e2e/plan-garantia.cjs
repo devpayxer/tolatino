@@ -88,7 +88,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
 
     const AY = L('ayuda-cita'), CO = L('cobros'), K = await persona('Karla'), aud = [];
     const duena = async (b) => (await q(`select user_id::text as id from business_members where business_id = $1 and kind = 'owner'`, [b])).rows[0].id; // E-6 · los pasos los marca alguien del negocio
-    const colas = { colasVisibles: () => ['sop'] }, ADM = { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } };
+    const colas = { exigirCola: async () => null, colasVisibles: () => ['sop'] }, ADM = { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } };
     const COLAS = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': colas, 'apps/web/lib/admin.ts': ADM }, REF);
     // S-141 · La pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
     const vio = async (caso) => (await v1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [caso]))?.v ?? null;

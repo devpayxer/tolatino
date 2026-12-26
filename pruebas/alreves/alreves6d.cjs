@@ -42,7 +42,7 @@ const casos = [
   ['devolucionUnaVez', D, "devuelve: Math.max(0, b.precio - b.cargo)", "devuelve: Math.max(0, b.precio)"],
   ['devolucionUnaVez', PA, "`insert into sim_refunds (id, payment_intent, amount_cents, metadata) values ($1, $2, $3, $4::jsonb) on conflict (id) do nothing returning id`", "`insert into sim_refunds (id, payment_intent, amount_cents, metadata) values ($1, $2, $3, $4::jsonb) returning id`"],
   ['devolucionUnaVez', BA, '["bolDevoluciones", () => desp.barrerDevolucionesBoletos()]', '["bolDevoluciones", async () => 0]'],
-  ['devolucionUnaVez', D, "(${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql(\"bol_cancelar_h\")}) > now() as abierto, p.id::text as pid", "(${EN_PIE}) and d.starts_at - interval '24 hours' > now() as abierto, p.id::text as pid"],
+  ['devolucionUnaVez', D, "${INICIO_BOLETO} - make_interval(hours => ${cfgSql(\"bol_cancelar_h\")}) <= now() order by t.id", "${INICIO_BOLETO} - interval '24 hours' <= now() order by t.id"],
   // devolverCoincide (ampliado)
   // 9k · La lista de hoy (con evento privado, planes y rentas): antes el texto ya no se encontraba y el caso no corría.
   ['devolverCoincide', TX, 'const DEVUELVE = new Set(["order", "hold", "appointment", "party", "trip", "night", "enrollment", "private_event", "plan", "rental", "table"]);', 'const DEVUELVE = new Set(["order", "hold", "appointment", "party", "trip", "night", "enrollment", "private_event", "plan", "rental", "table", "tickets"]);'],

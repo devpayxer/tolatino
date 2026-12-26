@@ -87,7 +87,7 @@ export function PasoD1Auto({ d, up, es, auto }: { d: Borrador; up: Up; es: boole
       {S.map((s) => { const T = L.filter((t) => t.sub === s.id); return (
         <div key={s.id}>
           <div style={{ ...K, marginBottom: 2 }}>{(es ? s.es : s.en).toUpperCase()} · {T.length}</div>
-          {!T.length ? <div style={{ padding: "8px 0", ...ayuda }}>{E2("Todavía no hay servicios sugeridos para esta especialidad: agrega los tuyos abajo.", "No suggested services for this specialty yet: add yours below.")}</div> : null}
+          {!T.length ? <div style={{ padding: "8px 0", ...ayuda }}>{E2("Todavía no hay sugerencias para esta especialidad: agrega lo tuyo abajo.", "No suggestions for this specialty yet: add your own below.")}</div> : null}
           {T.map((t) => { const m = on.has(t.id); return (
             <div key={t.id} role="checkbox" aria-checked={m} onClick={() => tog(t.id)} {...tec(() => tog(t.id))} style={{ ...fila, cursor: "pointer" }}>
               <span style={{ display: "grid", flex: "none" }}><SelectBox on={m} /></span>

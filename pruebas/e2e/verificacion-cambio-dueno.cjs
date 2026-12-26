@@ -50,7 +50,8 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       const bk = m.locator('[data-screen-label="APP-NEG-BOOKING · móvil"]'), barra = m.locator('[data-screen-label="Booking · barra"]'); await bk.getByText('DÍA', { exact: true }).waitFor().catch(async (e) => { console.log(m.url(), (await m.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 600)); throw e; });
       const quieto = () => m.waitForFunction(() => !document.querySelector('[aria-busy="true"]')); await quieto();
       for (let d = 1; d < 8; d++) {
-        await bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM|HOY) / }).nth(d).click(); await m.waitForTimeout(400); await quieto();
+        const dia = bk.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM|HOY) / }).nth(d); if (await dia.getAttribute('aria-disabled') === 'true') continue; // un día cerrado (el domingo) no se toca
+        await dia.click(); await m.waitForTimeout(400); await quieto();
         const libres = bk.locator('[role="radio"][aria-checked="false"]:not([disabled]):not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}:\d{2} (AM|PM)$/ });
         if (await libres.count()) { await libres.last().click(); break; }
       }

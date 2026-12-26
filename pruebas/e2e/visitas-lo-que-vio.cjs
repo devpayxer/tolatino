@@ -24,6 +24,7 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     const cliente = async () => { const u = await H.persona('Cliente'); await db.query(`update users set phone_verified_at = now() where id = $1`, [u]); return u; };
     const B = (await H.negocio('NEG-DEALER', dueno, null, 'pro')).id, B2 = (await H.negocio('NEG-DEALER', otro, null, 'pro')).id;
     for (let d = 0; d < 7; d++) await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["08:00","20:00"]]'::jsonb)`, [B, d]);
+    for (const x of [B, B2]) await db.query(`insert into licenses (business_id, city_id, kind, title, status, source, expires_on, checked_at, verified_at) values ($1, 'hzl', 'pa_dealer', '{"es":"Dealer","en":"Dealer"}', 'valid', 'panel', current_date + 365, clock_timestamp(), now())`, [x]); // S-58 · sin su licencia al día, sus carros no salen
     await P.sesion(dueno);
     const c1 = (await A.autosGuardar(B, 'new', carro(v1))).id, c2 = (await A.autosGuardar(B, 'new', carro(v2, { year: 2016, title: 'salvage', street: false }))).id;
     ok((await A.autosHerramienta(B, { casa: true })).ok, 'el dealer ofrece la prueba en casa');

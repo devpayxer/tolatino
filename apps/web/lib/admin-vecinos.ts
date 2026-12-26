@@ -1,6 +1,7 @@
 import "server-only";
 import { cuantasConversaciones } from "./admin-dm";
 import { db } from "./db";
+import { NEGOCIO_DELICADO, rotuloReservado } from "./delicado-equipo";
 
 /* Super Admin · Usuarios 360° › Comunidad (MEM 696–699; fase5-comunidad.md §4 5c): rango, publicaciones, comentarios, votos
    recibidos, seguidores y siguiendo, a quién bloqueó y silenció, cuántas conversaciones tiene (nunca su contenido: solo con un
@@ -9,7 +10,7 @@ import { db } from "./db";
 export type FilaRed = { id: string; nombre: string; ciudad: string | null; at: string; mismo: boolean; rango: number };
 export type FilaPub = { id: string; kind: string; body: string; status: string; why: string | null; up: number; dn: number; cms: number; ciudad: string; at: string; rep: number };
 export type FilaCm = { id: string; post: string; body: string; status: string; why: string | null; up: number; dn: number; at: string; rep: number };
-export type FilaCupon = { id: string; titulo: string; negocio: string; costo: number; status: "issued" | "used" | "expired"; codigo: string; at: string };
+export type FilaCupon = { reservado: boolean; id: string; titulo: string; negocio: string; costo: number; status: "issued" | "used" | "expired"; codigo: string; at: string };
 const N = `coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')`;
 const MISMO = (u: string) => `exists (select 1 from sessions s1 join sessions s2 on s2.device = s1.device where s1.user_id = ${u} and s2.user_id = $1 and s1.device is not null)`;
 
@@ -53,9 +54,9 @@ export async function comunidad360(staff: string, userId: string) {
               (select count(*)::int from content_reports x where x.target_kind = 'com_comment' and x.target_id = c.id::text) as rep
          from com_comments c where c.author_user_id = $1 order by c.created_at desc, c.id desc limit 50`, [userId]),
     db().query<FilaCupon>(
-      `select r.id::text, c.title->>'es' as titulo, b.name as negocio, r.cost_coins as costo, r.status, 'TL-CQ-' || repeat('•', greatest(0, char_length(r.code) - 8)) || right(r.code, 2) as codigo,
+      `select r.id::text, ${NEGOCIO_DELICADO("r.business_id")} as reservado, case when ${NEGOCIO_DELICADO("r.business_id")} then '' else c.title->>'es' end as titulo, case when ${NEGOCIO_DELICADO("r.business_id")} then $2 else b.name end as negocio, r.cost_coins as costo, r.status, 'TL-CQ-' || repeat('•', greatest(0, char_length(r.code) - 8)) || right(r.code, 2) as codigo,
               to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-         from coupon_redemptions r join coupons c on c.id = r.coupon_id join businesses b on b.id = r.business_id where r.user_id = $1 order by r.created_at desc, r.id desc limit 50`, [userId]),
+         from coupon_redemptions r join coupons c on c.id = r.coupon_id join businesses b on b.id = r.business_id where r.user_id = $1 order by r.created_at desc, r.id desc limit 50`, [userId, await rotuloReservado()]),
     db().query<{ codigo: string | null; invitados: number; activos: number; lista: { nombre: string; estado: string; at: string }[]; vino: string | null }>(
       `select (select code from referral_codes where user_id = $1) as codigo,
               (select count(*)::int from referrals where promoter_user_id = $1) as invitados,

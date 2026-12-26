@@ -58,7 +58,7 @@ export async function contenidoPase(p: Pick<FilaPase, "tid" | "serial" | "versio
     `select ci.timezone as tz, to_char(min(z.starts_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as ini, to_char(max(z.ends_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as fin,
             bool_or(pase_generico(t.event_id)) as generico
        from tickets t join cities ci on ci.id = t.city_id
-       join event_dates z on z.id = any(bol_fechas_validas(t.id)) or z.id = t.event_date_id
+       join event_dates z on z.id = any(bol_fechas_validas(t.id)) or (z.id = t.event_date_id and cardinality(bol_fechas_validas(t.id)) = 0)
       where t.id = $1::bigint group by ci.timezone`, [p.tid])).rows[0];
   if (!x) return null;
   const { es, en } = B, ev = B.evento.es;

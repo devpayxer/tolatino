@@ -29,5 +29,5 @@ export function cambiarHoraSuPagina({ readdirSync, existsSync, falla, sinComent 
   const fl = u(sinComent(F));
   for (const [de, a] of [["cita_chg_ok", "sal_cita_chg_ok"], ["cita_chg_no", "sal_cita_chg_no"], ["biz_cita_chg", "biz_sal_chg"]]) if (!fl.includes(`${de}: "${a}"`)) falla(G, F, 0, `Doctores: el aviso ${de} no sale en su versión neutra (${a})`);
   if (/contexto\(c, negocio, undefined/.test(fl)) falla(G, F, 0, "aceptar el cambio deja fuera a Doctores: el contexto va con CON_CITA");
-  if (!/con = p\.con \?\? o\.mid, per = G\.find\(\(z\) => z\.id === con && \(!lic\?\.size \|\| lic\.has\(z\.id\)\)\)/.test(fl) || !/p\.id === o\.mid && p\.recibe && \(!lic\?\.size \|\| lic\.has\(p\.id\)\)/.test(v)) falla(G, V, 0, "Doctores: mueve la hora con alguien que hoy no podría tomar la cita");
+  if (!fl.includes("con = p.con ?? o.mid, per = G.find((z) => z.id === con)") || !fl.includes("if (per.lic != null && i >= per.lic) return no(") || !v.includes("(await gente(c, x, salud ? enteroONulo(o.det.svcId) : null)).find((p) => p.id === o.mid && p.recibe && (p.lic == null || p.lic > 0))")) falla(G, V, 0, "Doctores: mueve la hora con alguien que hoy no podría tomar la cita");
 }

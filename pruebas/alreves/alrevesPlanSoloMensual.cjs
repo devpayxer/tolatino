@@ -12,7 +12,7 @@ const casos = [
   [L + 'catalogo-sub.ts', "(status = 'on' and ${PLANTILLA_MENSUAL(\"service_templates\")})", "status = 'on'", 'el panel sugiere un plan'],
   [L + 'onb/alta-catalogo.ts', "t.status = 'on' and ${PLANTILLA_MENSUAL(\"t\")} and", "t.status = 'on' and", 'el alta sugiere un plan'],
   ['apps/web/app/panel/acciones-servicios.ts', "i.svc_kind = 'plan' and not coalesce(${PLAN_OFRECIDO(\"i\")}, false)", 'false', '«Mostrar» enciende'],
-  ['packages/db/migrations/1324_perfil_fuerza_junta.sql', " or i.svc_attrs->>'fr' = 'temp')", " or true)", 'perfil_fuerza cuenta planes'],
+  ['packages/db/migrations/1368_una_sola_version.sql', " or i.svc_attrs->>'fr' = 'temp')", " or true)", 'perfil_fuerza cuenta planes'],
   [O, ' && v.v.a.fr !== antes?.fr) return no(', ' && false) return no(', 'se guarda un plan nuevo'],
   [S, "t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update", "t.status in ('rng', 'see') and r.status = 'answered' and ${MISMO_SERVICIO} for update", 'usarPre deja reservar'],
   [S, "t.business_id = $3 and ${PRECIO_VALE} and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update", "t.business_id = $3 and t.status in ('rng', 'see') and r.status = 'answered' and r.valid_until > now() and ${MISMO_SERVICIO} for update", 'usarPre no mira la fecha'],

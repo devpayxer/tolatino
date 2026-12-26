@@ -1,4 +1,5 @@
 import "server-only";
+import { OPERACION_DELICADA } from "./delicado-equipo";
 import { createHash } from "node:crypto";
 import { auditar, type Staff } from "./admin";
 import { Fallos } from "./barrido-uno";
@@ -471,7 +472,7 @@ export async function diaConciliacion(s: Staff, dia: string, ciudad: string, des
   // Por páginas (cursor «|monto|id» de la última vista: de la más grande a la más chica, sin cortar en un número fijo).
   const cur = despues && /^\|\d{1,12}\|\d{1,18}$/.test(despues) ? despues.slice(1).split("|") : null;
   const difs = r.run ? (await db().query<Omit<FilaDifDrive, "notas" | "suyo" | "grande" | "pedidoCierre"> & { negocioId: string | null; id: string }>(
-    `select d.id::text, d.diff_key as key, d.clase, d.external_delivery_id as externo, o.number as numero, b.name as negocio, d.business_id as "negocioId",
+    `select d.id::text, d.diff_key as key, d.clase, case when ${OPERACION_DELICADA("o")} then 'Entrega ' || dd.id else d.external_delivery_id end as externo, case when not ${OPERACION_DELICADA("o")} then o.number end as numero, b.name as negocio, d.business_id as "negocioId",
             d.ledger_cents::int as libro, d.report_cents::int as reporte, d.diff_cents::int as dif, d.carried as arrastrada, drive_dif_estado(d.day, d.city_id, d.diff_key) as estado
        from drive_reconciliation_diffs d left join drive_deliveries dd on dd.id = d.delivery_id left join operations o on o.id = dd.operation_id left join businesses b on b.id = d.business_id
       where d.run_id = $1::bigint and ($2::bigint is null or (abs(d.diff_cents), -d.id) < ($2::bigint, -$3::bigint))

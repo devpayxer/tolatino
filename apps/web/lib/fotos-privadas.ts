@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import sharp from "sharp";
+import { CASO_DELICADO } from "./delicado-equipo";
 import { db } from "./db";
 import { ANCHOS, cifrasGuardadas, clavesVariantes, leerSiHay, variantesDe } from "./fotos-variantes";
 import { borrarObjeto, existeObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
@@ -196,7 +197,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,
             (q.subject_kind = 'help_request' and exists (select 1 from help_requests h join businesses b on b.id = h.business_id
-                                                          where h.id = entero_o_nulo(q.subject_id) and b.category_id = 'NEG-SALUD')) as salud
+                                                          where h.id = entero_o_nulo(q.subject_id) and (b.category_id = 'NEG-SALUD' or ${CASO_DELICADO("h.operation_id", "h.business_id")}))) as salud
        from queue_items q
       where q.status = 'open' and (
             (q.queue = any($2::text[]) and q.subject_kind = 'help_request' and q.subject_id in (select h.id::text from help_requests h where h.operation_id in (select op from lado where op is not null)))
@@ -204,7 +205,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
       order by q.id`, [id, COLAS_AYUDA])).rows;
   for (const c of C) {
     if (!e.colas.includes(c.cola) || (e.ciudades.length && !(c.ciudad && e.ciudades.includes(c.ciudad)))) continue;
-    // 9j · Una ayuda de Salud: además, el motivo escrito y vigente de esta persona («vidrio roto»), como la foto de la ayuda.
+    // 9j · Una ayuda reservada (S-99; antes, solo de Salud): además, el motivo escrito y vigente de esta persona («vidrio roto»), como la foto de la ayuda.
     if (c.salud && !(await e.vidrio(c.ref))) continue;
     return { ok: true, por: "equipo", ...base, caso: c, staff: e.id };
   }

@@ -63,6 +63,13 @@ export function descifrarAparte(b: Buffer | null | undefined, de: string): Buffe
     return Buffer.concat([d.update(b.subarray(29)), d.final()]);
   } catch { return null; } // llave cambiada o dato dañado: nunca se entrega
 }
+
+/* Seguridad · S-99 · La llave con la que la pantalla pide abrir una operación: sellada (AES-GCM, distinta cada vez), para que no una dos pantallas. */
+export const llaveOperacion = (id: string) => cifrar(`s99:op:${id}`).toString("base64url");
+export function operacionDeLlave(k: string): string | null {
+  if (!/^[A-Za-z0-9_-]{40,200}$/.test(k)) return null;
+  return descifrar(Buffer.from(k, "base64url"))?.match(/^s99:op:(\d{1,18})$/)?.[1] ?? null;
+}
 /* Lo mismo con archivos del disco, por partes (un video): el formato es igual byte por byte; el tag se escribe al final, en su sitio. Devuelve el sha256 de lo que
    se cifró. */
 export async function cifrarAparteArchivo(claro: string, salida: string, de: string): Promise<string> {

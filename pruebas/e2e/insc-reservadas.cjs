@@ -145,10 +145,10 @@ const barrer = async () => { await app('apps/web/lib/ninos-privado.ts').purgarNi
   console.log('7 · El Super Admin y los archivos');
   const S = copia('centro-legal-comunitario'), A = app('apps/web/lib/admin-tx.ts'), Y = app('apps/web/lib/datos/exportar.ts'), DB = app('apps/web/lib/db.ts');
   const cita = uno(`insert into operations (number, kind, city_id, business_id, user_id, status, customer_note, details, pay_mode, client_key, is_test) values ('C-' || nextval('operations_appt_seq'), 'appointment', 'hzl', '${S}', '${U}', 'done', 'zznota del caso', ${J({ rubro: 'pro', svc: { es: 'zzsvc', en: 'zzsvc' } })}, 'none', gen_random_uuid(), true) returning number`);
-  const FX = (q) => ({ tab: 'all', st: [], q, pag: 1, sub: null }), eq = { id: D, cities: [] };
+  const FX = (q) => ({ tab: 'all', st: [], q, pag: 1, sub: null }), eq = { id: D, cities: [], colas: [], puede: () => true };
   for (const [num, que, del] of [[v1, 'Iglesias', true], [cita, 'Profesionales', true], [v4, 'un curso', false]]) {
     const f = (await A.listaTx(eq, FX(num))).filas[0], hay = /zzsvc|zzgrupo/.test(JSON.stringify(f)), csv = JSON.stringify(await A.filasExportTx(eq, FX(num)));
-    ok(hay === !del && csv.includes(num) && !/zz(svc|grupo|nota|vieja)/.test(csv), `Transacciones, ${que}: ${del ? 'no dice' : 'dice'} qué pidió; el CSV, nunca`);
+    ok(hay === !del && csv.includes(num) === !del && !/zz(svc|grupo|nota|vieja)/.test(csv), `Transacciones, ${que}: ${del ? 'no dice' : 'dice'} qué pidió; el CSV, nunca`);
   }
   const lee = async (Q) => { const cx = await DB.db().connect(); try { return JSON.stringify(await Y.vistaPrevia(Q.filter((q) => /^operaciones$|^pedidos_citas/.test(q.nombre)), cx, 500)); } finally { cx.release(); } };
   const nS = await lee(Y.datosDeNegocio(S)), nE = await lee(Y.datosDeNegocio(E)); ok(nS.includes(cita) && !nS.includes('zznota del caso'), 'archivo de un negocio delicado: sin la nota'); ok(nE.includes('zzvieja') && !nE.includes('zznota de otro'), 'el de un curso: con la nota de quien se inscribió, sin la de otra persona');

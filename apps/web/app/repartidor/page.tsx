@@ -5,7 +5,7 @@ import { idioma } from "@/lib/idioma";
 import { misSalidas } from "@/lib/chofer";
 import { NUM_REPARTO } from "@/lib/reparto-comun";
 import { pedidosParaLlamar } from "@/lib/llamada";
-import { misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/repartidor";
+import { misCanceladosSinPago, misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/repartidor";
 import { fijoSinAlta, miSaldo, soloFijo } from "@/lib/repartidor-dinero";
 import { miPerfilRep, misGananciasLibro, misMovimientos, viajesPagina, vistaCobrarAhora } from "@/lib/repartidor-ganancias";
 import { miCalificacion } from "@/lib/repartidor-tramo";
@@ -36,8 +36,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // 8e · Las entregas con la ruta abierta (la banda «Compartiendo tu ubicación» y el teléfono que vuelve a compartir si la app se cerró).
   // 9n · Las ofertas abiertas (con los segundos que quedan, del servidor) y si tiene una sanción vigente.
   // 9w-7 · Y el turno (de dónde recibe y si está conectado), las ofertas de viajes (Envío y Mandao; lo acordado con cada negocio ya viene en la oferta) y el viaje en curso (o el de ?v=, suyo).
-  const [equipos, entregas, salidas, rutas, ofertas, sancion, turno, ofertasViaje, viaje, pases] = await Promise.all([misEquipos(u.id), misEntregas(u.id), misSalidas(u.id), misRutas(u.id), misOfertas(u.id), sancionVigente(u.id),
-    miTurno(u.id), misOfertasTramo(u.id), miViaje(u.id, typeof sp.v === "string" ? sp.v : null), misPases(u.id)]);
+  const [equipos, entregas, salidas, rutas, ofertas, sancion, turno, ofertasViaje, viaje, pases, sinPago] = await Promise.all([misEquipos(u.id), misEntregas(u.id), misSalidas(u.id), misRutas(u.id), misOfertas(u.id), sancionVigente(u.id),
+    miTurno(u.id), misOfertasTramo(u.id), miViaje(u.id, typeof sp.v === "string" ? sp.v : null), misPases(u.id), misCanceladosSinPago(u.id)]);
   // Seguridad · S-07 · Un fijo sin alta de independiente (lo decide el servidor: soloFijo) no abre Documentos, Cobros, Cobrar ahora ni Movimientos, tampoco
   // escribiendo la dirección: ve su Cuenta o sus Ganancias (lo mismo que su menú). Sin perfil (fijoSinAlta), sus papeles y su cuenta de pagos ni se piden.
   const [fijoSolo, sinAlta] = equipos.length > 0 ? await Promise.all([soloFijo(u.id), fijoSinAlta(u.id)]) : [false, false];
@@ -64,6 +64,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   // 9al-13 · Su constancia RAMP por negocio (misRamp: estado, vencimiento, motivo; nunca el archivo). Solo los negocios donde ya hay una o donde la entrega de
   // alcohol está encendida en la ciudad (apagada de fábrica).
   const ramp = t === "perfil" && !dentro ? await miRampVista(u.id, equipos) : [];
-  return <Repartidor yo={u.id} es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} simInv={simInv} pagos={pagos} calif={calif} ramp={ramp} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} pases={pases} />;
+  return <Repartidor yo={u.id} es={lang === "es"} t={t} c={dentro ? c : null} vuelta={sp.vuelta === "1"} gan={gan} cobroAhora={cobroAhora} movs={movs} viajesL={viajesL} terminos={terminos} perfil={perfil} papeles={papeles} altaOn={conAlta} aviso={aviso} simInv={simInv} pagos={pagos} calif={calif} ramp={ramp} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} llamarPedidos={llamarPedidos} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} pases={pases} sinPago={sinPago} />;
 
 }

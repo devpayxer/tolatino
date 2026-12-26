@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { PARADA_SQL } from "./plan-parada";
 import { siguienteVisita } from "./planes";
 
 /* 24 dic (KG + JP, pieza 1; dinero) · Un registro por mes de cada plan mensual del Hogar (plan_months, 1270). El cobro lo lleva lib/planes.ts y pieza 4: desde el 24 dic los planes nuevos nacen con sus filas (los vendidos antes, no); pieza 2:
@@ -77,8 +78,8 @@ export async function abrirMes(c: PoolClient, planId: string, hasta: string | nu
   let nuevo = mes ? sigue(mes) : `${p.proxima!.slice(0, 7)}-01`;
   while (nuevo) {
     mes = nuevo;
-    const V = (await c.query<{ id: string; clase: string; contada: string | null }>(
-      `select v.id::text, x.clase, case when v.details ? 'cuenta' then x.dia::text end as contada from operations v
+    const V = (await c.query<{ id: string | null; clase: string; contada: string | null }>(
+      `select case when ${PARADA_SQL("v")} then null else v.id::text end as id, x.clase, case when v.details ? 'cuenta' then x.dia::text end as contada from operations v
          cross join lateral (select (v.scheduled_at at time zone $3)::date as dia, plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone $3)::date, $4::date) as clase) x
         where v.kind = 'appointment' and v.details->>'plan' = $1 and x.clase <> 'fuera' and plan_mes_de_visita(v.details, v.scheduled_at, $3) = $2::date order by v.id`, [p.numero, mes, p.tz, p.hoy])).rows;
     const v = V[0], duda = (await conCobro(c, planId, mes)) === "done" ? "cobro_sin_aplicar" : V.length > 1 ? "dos_visitas" : v?.clase === "perdida" ? "nadie_sin_reponer" : v?.clase === "sin_marcar" ? "visita_sin_marcar" : null;
@@ -119,19 +120,19 @@ export async function mesPagadoARevision(c: PoolClient, planId: string, mes: str
   await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('plan', 'plan_month', $1, $2, $3, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [f.id, f.negocio, f.ciudad]);
   return true;
 }
-type VisitaMes = { id: string; mes: string; clase: string; dia: string; contada: string | null; st: string; razon: string | null; repuesta: boolean; vuelve: boolean };
+type VisitaMes = { id: string; mes: string; clase: string; dia: string; contada: string | null; st: string; razon: string | null; repuesta: boolean; vuelve: boolean; parada: boolean; dijo: boolean };
 /* Las que quitó el sistema al parar el plan: ese mes no se saltó. Las demás que se quitan (la persona, o el negocio sin poder reponer) cierran su mes. */
 const DEL_SISTEMA = ["plan_pausa", "plan_sin_cuenta"];
 async function visitasPorMes(c: PoolClient, p: Plan): Promise<VisitaMes[]> {
   return (await c.query<VisitaMes>(
-    `select v.id::text, plan_mes_de_visita(v.details, v.scheduled_at, $2)::text as mes, x.clase, x.dia::text as dia, case when v.details ? 'cuenta' then x.dia::text end as contada, v.status as st, v.cancel_reason as razon, v.details ? 'repuestaPor' as repuesta, coalesce(v.details->>'repuestaVuelve', '') = 'true' as vuelve
+    `select v.id::text, plan_mes_de_visita(v.details, v.scheduled_at, $2)::text as mes, x.clase, x.dia::text as dia, case when v.details ? 'cuenta' then x.dia::text end as contada, v.status as st, v.cancel_reason as razon, v.details ? 'repuestaPor' as repuesta, coalesce(v.details->>'repuestaVuelve', '') = 'true' as vuelve, ${PARADA_SQL("v")} as parada, v.details #>> '{sm,si}' is not null as dijo
        from operations v cross join lateral (select (v.scheduled_at at time zone $2)::date as dia, plan_visita_clase(v.status, v.status_detail, v.details, (v.scheduled_at at time zone $2)::date, $3::date) as clase) x
       where v.kind = 'appointment' and v.details->>'plan' = $1 order by v.id`, [p.numero, p.tz, p.hoy])).rows;
 }
 /* Pone los meses del plan al día: cada fila abierta con su visita, el mes que avanza, la visita que falta y el próximo cobro. La llama el barrido y cada cambio del plan, en su transacción
    (toma las citas del negocio y el plan). false: este plan no lleva registro por mes. Llamarla otra vez no cambia nada.
    · Cada fila 'open' sigue a la visita de su mes. Sin ninguna en pie, dada o contada: si se quitó (la persona, o el negocio y no se repuso) o el mes ya quedó atrás, 'skipped'; si pasó y nadie
-     dijo si se dio, 'review'. La que quitó el sistema al parar el plan deja el mes abierto y sin día de cobro: al volver, sigue la próxima visita y lo de atrás no se cobra.
+     dijo si se dio, 'review'. La parada sin marcar (plan-parada) deja el mes abierto y sin día de cobro hasta que se sepa, y si vence, 'skipped'. La que quitó el sistema al parar el plan deja el mes abierto y sin día de cobro: al volver, sigue la próxima visita y lo de atrás no se cobra.
    · El plan activo: su próxima visita nunca queda en el pasado ni en un mes cerrado; se abren los meses que tocan y la visita que falta nace con su fila.
    · poner(fecha): crea la visita de ese día; false si la base todavía no la deja nacer. */
 export async function alDia(c: PoolClient, planId: string, poner: (fecha: string) => Promise<boolean>): Promise<boolean> {
@@ -147,10 +148,11 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
     const M = V.filter((v) => v.mes === f.mes), en = M.filter((v) => v.clase !== "fuera"), v = en[0];
     if (en.length > 1) await cerrarFila(c, f.id, "review", "dos_visitas");
     else if (v?.clase === "perdida") await cerrarFila(c, f.id, "skipped", "sin_visita");
-    else if (v) { if (v.id !== f.visita || v.contada !== f.contada) await c.query(`update plan_months set visit_op = $2::bigint, counted_on = $3::date where id = $1::bigint`, [f.id, v.id, v.contada]); }
+    else if (v) { const suya = v.parada ? null : v.id; if (suya !== f.visita || v.contada !== f.contada) await c.query(`update plan_months set visit_op = $2::bigint, counted_on = $3::date where id = $1::bigint`, [f.id, suya, v.contada]); }
     else {
       const ult = M.filter((x) => !x.repuesta).pop();
-      if (ult?.st === "expired") await cerrarFila(c, f.id, "review", "visita_sin_marcar");
+      if (ult?.st === "expired" && ult.parada && !ult.dijo) await cerrarFila(c, f.id, "skipped", "sin_visita");
+      else if (ult?.st === "expired") await cerrarFila(c, f.id, "review", "visita_sin_marcar");
       else if ((ult && !DEL_SISTEMA.includes(ult.razon ?? "")) || p.st === "cancelled" || (next && f.mes < mesDe(next))) await cerrarFila(c, f.id, "skipped", "sin_visita");
     }
   }
@@ -177,6 +179,17 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
   await c.query(`update plan_subscriptions set month_check_at = null where id = $1::bigint and month_check_at is not null`, [planId]);
   await recalcular(c, planId);
   return true;
+}
+/* El plan se para (o vuelve de estar parado) porque su servicio o su negocio no está: sus visitas con la hora ya pasada que nadie marcó, de un mes abierto y sin ningún cobro en camino ni hecho, quedan «paradas» (plan-parada).
+   En la transacción de quien llama, con las citas del negocio y el plan tomados; después van los meses al día. Llamarla otra vez no cambia nada. */
+export async function pararSinMarcar(c: PoolClient, planId: string): Promise<void> {
+  await c.query(`update operations v set details = v.details || jsonb_build_object('parada', extract(epoch from v.scheduled_at)::bigint::text), updated_at = now()
+      from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
+     where s.id = $1::bigint and v.kind = 'appointment' and v.details->>'plan' = o.number and v.status in ('pending', 'confirmed', 'change_proposed') and coalesce(v.status_detail, '') in ('', 'road') and v.scheduled_at <= now()
+       and v.details->>'parada' is distinct from extract(epoch from v.scheduled_at)::bigint::text
+       and exists (select 1 from plan_months m where m.plan_id = s.id and m.state = 'open' and m.month = plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone))
+       and not exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status in ('pending', 'done')
+                          and left(q.purpose, 16) = 'periodo-' || to_char(plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone), 'YYYY-MM') || '-')`, [planId]);
 }
 /* La visita nueva de un mes (la que repone a otra): su fila abierta la sigue desde ya, y el cobro va con ella. */
 export async function visitaDelMes(c: PoolClient, planId: string, cita: string): Promise<void> {

@@ -4,7 +4,7 @@ import { db } from "./db";
 import { valores } from "./config";
 import { verificarFirma } from "./boletos-qr";
 import { aparatoDeAhora, estadoEnSesion } from "./puerta-aparatos";
-import { hora12, nombreCorto, type Bi, type Choque, type Resultado } from "./puerta-comun";
+import { hora12, nombreCorto, puertaNombre, type Bi, type Choque, type Resultado } from "./puerta-comun";
 
 /* 6h · La cola de escaneos sin conexión (fase6-eventos.md §3 «Sin conexión y varios porteros», pasos 1–5).
    - El teléfono manda su cola EN ORDEN, de a puerta_sync_lote, con la hora del teléfono de ahora (`ahora`): el servidor mide el desfase de
@@ -63,12 +63,12 @@ async function uno(sesion: string, userId: string, x: EscaneoCola, desfase: numb
         const ef = (await db().query<{ result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select result, resolution, admits_n from ticket_scans_ef where id = $1::uuid`, [r.id])).rows[0] ?? r;
         return { id: x.id, estado: r.nuevo ? "ok" : "repetido", res: ef.result, resolucion: ef.resolution, k: ef.admits_n };
       }
-      // RSVP y conteo: como en línea (puerta_rsvp / puerta_contar con la marca sin conexión y la hora del teléfono). Necesitan la puerta abierta.
-      const q = x.tipo === "rsvp"
-        ? await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select id::text, result, resolution, admits_n from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), true)`, [x.id, sesion, userId, x.rsvp ?? null, x.n, at])
-        : await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select id::text, result, resolution, admits_n from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), true)`, [x.id, sesion, userId, x.n, x.dir, at]);
-      const r = q.rows[0]!;
-      return { id: x.id, estado: "ok", res: r.result, resolucion: r.resolution, k: r.admits_n };
+      // RSVP y conteo (0823): las reglas de la cola, como un boleto. La puerta que cerró el panel todavía sube, vale la hora a la que pasó y quien entró sin señal se queda adentro.
+      const r = (await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number; nuevo: boolean }>(
+        `select (s).id::text, (s).result, (s).resolution, (s).admits_n, (s).sync_id is not distinct from $11::bigint as nuevo
+           from (select puerta_conteo_cola($1::uuid, $2::bigint, $3, $4, $5::bigint, $6, $7, to_timestamp($8::double precision / 1000), $9, $10, $11::bigint) as s offset 0) z`,
+        [x.id, sesion, userId, x.tipo, x.tipo === "rsvp" ? x.rsvp ?? null : null, x.n, x.dir, at, desfase, x.entro, syncId])).rows[0]!;
+      return { id: x.id, estado: r.nuevo ? "ok" : "repetido", res: r.result, resolucion: r.resolution, k: r.admits_n };
     } catch (e) {
       const m = errDe(e), code = (e as { code?: string }).code;
       if ((code === "40P01" || code === "40001") && intento < 3) continue;
@@ -128,7 +128,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
       where i.auto and i.event_date_id = s.event_date_id and i.at >= $2::timestamptz and i.by_user = s.user_id`, [sesion, t0])).rows[0];
   if (inc && inc.n > 0) {
     // Lo detecta To'Latino al subir la cola de ese teléfono (no lo reportó el portero).
-    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? { es: "tu evento", en: "your event" }, tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
+    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: { es: puertaNombre(inc.puerta, true), en: puertaNombre(inc.puerta, false) }, evento: inc.t ?? { es: "tu evento", en: "your event" }, tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
       { href: `/panel/${inc.neg}/eventos?det=door:${inc.eid}@${inc.fid}`, ref: ["event_date", inc.fid] }).catch(() => undefined);
   }
   // Lo que entró sin señal también cuenta para el aviso del % del aforo (una vez por fecha: la base).
