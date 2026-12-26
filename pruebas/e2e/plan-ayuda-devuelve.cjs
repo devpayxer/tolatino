@@ -115,7 +115,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(r.ok && r.mensaje.es.includes('$50') && s.st === 'answered' && s.o === 5000 && s.dev === 5000 && D.length === 1 && D[0].n === 5000 && D[0].st === 'done' && y.st === 'partially_refunded' && y.dev === 5000, 'vuelven $50 del cobro de ese mes, una vez', { r, s, D, y });
       ok(/^2027-01 paid/.test(await p.filas()), 'el mes sigue pagado', await p.filas());
       const U = avisados.filter((z) => z.u === yo && z.tpl === 'pay_refund'), B = avisados.filter((z) => z.b === p.b && z.tpl === 'biz_ayuda_devuelto');
-      ok(U.length === 1 && U[0].v.monto === '$50' && B.length === 1 && B[0].v.monto === '$50' && suCita(B[0], p), 'su aviso a los dos, con lo que volvió', avisados.map((z) => [z.tpl, z.v?.monto]));
+      ok(U.length === 1 && U[0].v.monto === '$50' && B.length === 1 && B[0].v.monto.es === '$50' && B[0].v.monto.sin?.es === 'fondos' && suCita(B[0], p), 'su aviso a los dos, con lo que volvió; a quien no ve Cobros, sin la cifra', avisados.map((z) => [z.tpl, z.v?.monto]));
       const r2 = await dice(p, 'ok', '50'); ok(!r2.ok && (await devs(p)).length === 1, 'otro toque: nada más', r2);
       const V = await AY.ayudaDeCita(yo, p.v.num); ok(V.a.offer === 5000 && V.devolvible === PRECIO - 5000 && V.pideRevision === false, 'la persona ve $50, y tras un «sí» que devolvió no hay revisión', { o: V.a.offer, d: V.devolvible });
       ok(!(await AY.citaAyudaCliente(yo, p.v.num, 'revisar', id())).ok, 'ni por la acción'); }

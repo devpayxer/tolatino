@@ -109,5 +109,7 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_licencia_gracia', 'biz', null, false, 'nunca', true, false, 'negocio', false, null, '{"es":"Tu licencia venció y revisamos tu renovación","en":"Your license expired and we are reviewing your renewal"}',
    '{"es":"«{licencia}» de {negocio} venció el {fecha}. Tus carros siguen en tu página, sin el sello, hasta el {hasta}. Si para entonces no está verificada, quedan en pausa.","en":"“{licencia}” for {negocio} expired on {fecha}. Your cars stay on your page, without the seal, until {hasta}. If it is not verified by then, they are paused."}')
 on conflict (key) do nothing;
+-- Los dos de una solicitud los abre quien lleva Hoy (S-149); el de la licencia en gracia es solo del dueño.
+update notif_templates set biz_parte = 'ord' where key in ('biz_vis_lic', 'biz_vis_lic_fin') and biz_parte is null;
 select tolatino_privilegios();
 commit;
