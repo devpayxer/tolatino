@@ -132,7 +132,7 @@ const hablaDelCobro = (s: string) => DEL_COBRO.test(s.replace(/«Cobros[^»]*»|
 export function mensajeSinCobros(x: Bi): Bi {
   // «venció y se liberó el depósito.»: lo que pasó (venció) se dice; lo del depósito se corta.
   const m = { es: x.es.replace(/ y se (?:liber|solt)ó (?:el depósito|la matrícula)(?=\.)/, ""), en: x.en.replace(/ and the (?:deposit|fee) was released(?=\.)/, "") };
-  if (!hablaDelCobro(m.es)) return m;
+  if (!hablaDelCobro(m.es)) return m.es === x.es ? x : m; // el mismo objeto si no cambió: quien llama lo compara
   if (!hablaDelCobro(primera(m.es))) return { es: primera(m.es), en: primera(m.en) };
   const es = m.es.match(/\busa («[^»]+»)/i)?.[1], en = m.en.match(/\buse (“[^”]+”)/i)?.[1];
   return es && en ? { es: `El pago no está confirmado, así que no se puede aceptar. Usa ${es}: el cliente puede pedirlo otra vez.`, en: `The payment is not confirmed, so it cannot be accepted. Use ${en}: the client can request it again.` } : SIN_CONFIRMAR;

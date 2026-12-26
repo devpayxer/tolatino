@@ -95,7 +95,7 @@ const conectar = async (p, id) => { await p.goto(`${B}/panel/${id}/cobros`); awa
     await vende(futura, 2000); await vende(mixta, 2000); await vende(grande, 150000); await vende(enDisputa, 700);
     ok((await cta(futura.f, 0)) === a1 && (await cta(futura.f, tB)) === a2, 'en una misma fecha, lo que vendió el anterior va a su cuenta y lo que vende el nuevo, a la suya');
     ok((await libro(futura.f, 0)) === 3100 && (await libro(futura.f, tB)) === 2000 && (await libro(futura.f, null)) === 5100, 'cada boleto cuenta una vez: las dos partes suman la fecha entera');
-    const N$ = (v) => Math.round(Number(String(v.monto ?? '').replace(/[^0-9.]/g, '')) * 100);
+    const N$ = (v) => Math.round(Number(String(v.monto?.es ?? v.monto ?? '').replace(/[^0-9.]/g, '')) * 100);
     const mando = [], AV = { avisar: async (u, t, v) => { mando.push([u, t, v]); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { mando.push(['negocio', t, v]); return true; } };
     const LQ = cargarApp('apps/web/lib/evt-liquidacion.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': AV, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' } });
     const nuevoOrg = async (t) => (await q1(`select evt_tramo_retener_nuevo($1::bigint, $2, $3::bigint) as x`, [grande.e, id, t])).x;
