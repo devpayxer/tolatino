@@ -24,8 +24,16 @@ const casos = [
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && !aDom(o.det) && !o.det?.emer;', 'de Belleza se rechazan en Auto y Hogar'], // Hogar
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && rubro === "auto" && !o.det?.emer;', 'de Belleza se rechazan en Auto y Hogar'], // a domicilio
   [F, 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det) && !o.det?.emer;', 'const noTrajo = paso === "nollego" && rubro === "auto" && !aDom(o.det);', 'de Belleza se rechazan en Auto y Hogar'], // una urgencia
+  ['apps/web/lib/estimados.ts', '  await pasarAEnPersona(opId);\n', '', 'se queda retenido'], // el fallo real
+  ['apps/web/lib/estimados.ts', '`update payments set updated_at = now() where id = $1::bigint and status = \'held\'`, [p.id]); continue; }', '`select 1`); }', 'se queda retenido'], // la daría por suelta sin estarlo
+  ['apps/web/lib/estimados.ts', '(x) => pasarAEnPersona(x.op)', 'async () => undefined', 'se queda retenido'],
+  ['apps/web/lib/estimados.ts', "p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' and ${YA_NO_SE_COBRA} order by p.id", "p.capture_target_cents > 0 and o.kind = 'appointment' and o.status = 'done' order by p.id", 'se queda retenido'],
+  [C, 'if (como !== "unpaid" && monto === falta) {', 'if (false) {', 'la alerta del equipo se queda abierta'],
+  [C, 'if (como !== "unpaid" && monto === falta) {', 'if (como !== "unpaid") {', 'la alerta del equipo se queda abierta'], // se cerraría con una parte sin pagar
+  [C, '(T.viva || monto < falta)', '(monto < falta)', 'todavía puede faltar lo de la tarjeta'], // el fallo real: la tarjeta se cae después
+  [C, '(T.viva || monto < falta)', '(T.viva)', 'todavía puede faltar lo de la tarjeta'], // una parte cuenta como todo
   [C, "(o.local_paid is null or (o.local_paid = 'unpaid' and $2 <> 'unpaid'))", 'true', 'marcarPagoLocal: se anota una vez'],
-  [C, 'const n = NOTA[como], m = usd(u.rows[0].falta);', 'const n = NOTA[como], m = usd(u.rows[0].falta); await c.query(`update payments set status = \'captured\' where operation_id = $1::bigint`, [opId]);', 'no crea pagos ni comisión'],
+  [C, 'const n = NOTA[como], m = usd(monto);', 'const n = NOTA[como], m = usd(monto); await c.query(`update payments set status = \'captured\' where operation_id = $1::bigint`, [opId]);', 'no crea pagos ni comisión'],
   [F, 'set late_notice_at = now(), details = details ||', "set late_notice_at = now(), local_paid = 'cash', details = details ||", 'solo lo anota marcarPagoLocal'],
   ['packages/db/migrations/0582_cita_total_final.sql', '+ l.fin, cita_deposito(o.id))::integer', '+ l.fin, 0)::integer', 'nunca es menos que el depósito cobrado'],
   ['packages/db/migrations/0582_cita_total_final.sql', 'revoke execute on function cita_deposito(bigint) from public;', '', 'solo la app la puede llamar'],

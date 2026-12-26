@@ -11,7 +11,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuotaCasa, prestamoDe, type Prestamo, type RefCuota } from "./cuota-casa";
 import { referenciasCuota } from "./cuota-referencia";
 import { reglasVivienda } from "./vivienda-estado";
-import { CONTROL_OK, MAYORES_OK, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
+import { ANUNCIO_OK_NEGOCIO, CONTROL_OK, MAYORES_OK, SUBS_A_LA_VISTA, FILTROS_A_LA_VISTA } from "./visible-publico";
 
 /* La ficha de Bienes Raíces (Fase 4 · 4id · fase4-iglesias-inmuebles-autos.md §1c, §3, §4id; neg-inm-kind.js faq L38–53, metaOf L84–88,
    btnOf L90, tabL L91, post L94–142). Ver una propiedad es gratis; «Para mudarte» lo calculó el servidor al guardar (lib/inmuebles.ts) y la
@@ -60,7 +60,7 @@ export async function inmPublica(negocio: string): Promise<InmPublica | null> {
               pl.est_down_pct::float as "downPct", pl.available_on::text as disponible, pl.furnished, pl.pets, pl.s8, pl.ssn_required as "ssnReq", pl.utilities, pl.parking, pl.laundry,
               pl.papers, pl.lease, pl.zip, not pl.addr_public as "soloZona", pl.status
          from property_listings pl join items i on i.id = pl.item_id
-        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${MAYORES_OK("pl")} and ${CONTROL_OK("i")}
+        where pl.business_id = $1 and pl.status in ('available', 'pending') and i.removed_at is null and i.status = 'live' and i.sell and ${MAYORES_OK("pl")} and ${CONTROL_OK("i")} and ${ANUNCIO_OK_NEGOCIO("$1", "inm")}
         order by (pl.status = 'available') desc, i.sort, i.id limit ${TOPE_PROPS_FICHA}`, [negocio]),
     db().query<{ id: string; name: Bi }>(`select id::text, name from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort, item_sections.id`, [negocio]),
     (b.off ?? {}).svc ? Promise.resolve({ rows: [] as SvcInmPub[] }) : db().query<SvcInmPub>(

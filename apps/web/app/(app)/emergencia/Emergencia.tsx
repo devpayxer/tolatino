@@ -17,6 +17,7 @@ import type { PrecioCambio as Precio } from "@/lib/urgencia-ronda";
 import { BarraLlamar, LlamaDirecto } from "./LlamaDirecto";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { CASA_SIN_PUNTO } from "@/lib/zona-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip";
@@ -41,8 +42,9 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
   // Las respuestas son de ese tipo de urgencia: al cambiar de tipo no se arrastran.
   const [resps, setResps] = useState<Record<string, string[]>>({});
   const o = opciones.find((x) => x.ek === ek) ?? null, nadie = !!casa && !!o && !o.n;
+  const sinNadie = casa?.zona === "sin_punto_destino" ? (es ? CASA_SIN_PUNTO.es : CASA_SIN_PUNTO.en) : E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.");
   const miss = [!ek ? E2("Elige qué pasa", "Pick what is going on") : null, !casa ? E2("Agrega tu casa", "Add your home") : null,
-    nadie ? E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.") : null].filter(Boolean) as string[];
+    nadie ? sinNadie : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const subir = async (file: File | undefined) => {
     if (!file || fotos.length >= 3) return;
@@ -63,7 +65,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
     E2("Hoy no se cobra nada. La salida se paga al terminar; lo demás te lo cotizan antes en la app.", "Nothing is charged now. The call-out is paid when done; anything else is quoted in the app first.")];
   // El rango exacto, con sus centavos: es lo más que puede acabar pagando sin decir que sí otra vez.
   const rango = cambio ? rangoSalida(cambio) : o?.n ? rangoSalida(o) : "";
-  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={() => { setCambio(null); refrescar(router); }} /> : nadie && o?.llamar.length && !tope.length ? <BarraLlamar es={es} t={E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.")} /> : (
+  const barra = cambio ? <PrecioCambio p={cambio} es={es} ocupado={ocupado} onSi={() => void enviar(cambio)} onNo={() => { setCambio(null); refrescar(router); }} /> : nadie && o?.llamar.length && !tope.length ? <BarraLlamar es={es} t={sinNadie} /> : (
       <div className="flex flex-col gap-2">
         {miss.length > 0 && <div className="text-[12px] font-semibold leading-[1.45] text-ink/60"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("TE FALTA · ", "STILL NEEDED · ")}</span>{miss.join(" · ")}</div>}
         <div className="flex items-center justify-between gap-2"><span className="font-mono text-[9.5px] font-bold tracking-[0.12em] text-open-text">{E2("HOY NO SE COBRA NADA", "NOTHING IS CHARGED NOW")}</span></div>
@@ -97,7 +99,7 @@ export function Emergencia({ opciones, casa: casa0, es, yo, desde, ek0, linea911
             <div data-pieza="alcance" role="status" className="rounded-[14px] bg-paper px-3.5 py-3 text-[13px] font-bold leading-[1.4]">
               {o.n ? <><span className="block">{E2(o.n === 1 ? "Puede ir 1 negocio Pro 24/7" : `Pueden ir ${o.n} negocios Pro 24/7`, `${o.n} Pro 24/7 ${o.n === 1 ? "business" : "businesses"} can come`)}</span>
                 <span className="mt-0.5 block text-[12px] font-medium text-ink/60">{`${E2("Salida con recargo: ", "Call-out with surcharge: ")}${rango}`}</span></>
-                : <span data-pieza="sin-alcance" className="text-danger">{E2("Ningún negocio Pro 24/7 llega ahora a tu casa para esto.", "No Pro 24/7 business can reach your home for this right now.")}</span>}
+                : <span data-pieza="sin-alcance" className="text-danger">{sinNadie}</span>}
             </div>)}
           {/* Sin ningún Pro que llegue no hay a quién contarle: la lista de «Llama directo» queda enseguida. */}
           {!nadie && <>

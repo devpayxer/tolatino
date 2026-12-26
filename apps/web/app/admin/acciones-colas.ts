@@ -8,7 +8,8 @@ import { revalidatePath } from "next/cache";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
-import { casoSoloAdmin, colasVisibles } from "@/lib/admin-colas";
+import { casoSoloAdmin, colasVisibles, exigirCola } from "@/lib/admin-colas";
+import { CASO_DELICADO, type ClaseCaso } from "@/lib/delicado-equipo";
 import type { Cola } from "@/lib/colas";
 import type { CosaD } from "@/lib/derechos-comun";
 import { db, tx } from "@/lib/db";
@@ -35,7 +36,7 @@ import { DADA_DE_PLAN_SQL, tomarPagoDeVisita } from "@/lib/ayuda-plan";
 import { hayDelMes, porQueNo } from "@/lib/ayuda-plan-txt";
 import { nombreOTel } from "@/lib/nombre-equipo";
 
-export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; otra?: true /* no salió nada: la hoja pide otra llave (SOP-1) */; segunda?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
+export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string; /* S-99 · el caso reservado que hay que abrir para seguir */ abrir?: { clase: ClaseCaso; id: string }; otra?: true /* no salió nada: la hoja pide otra llave (SOP-1) */; segunda?: { n: number; centavos: number; fallidas: number; clave: string } /* se puede, con una segunda confirmación (previo-negocio.ts) */ };
 /* Belleza, pieza A · Lo que un cambio desde una cola dejó sin resolver: el negocio recibe el aviso, después de guardar. */
 type Dentro = { id: string; L: Fuera[] };
 const avisarDentro = async (d: Dentro | null): Promise<void> => { if (d) await avisarPorDecidir(d.id, d.L, `biz_por_decidir:${d.id}:${new Date().toISOString().slice(0, 16)}`); };
@@ -372,6 +373,7 @@ export async function decidirMedios(id: string, accion: "mantener" | "quitar", m
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = accion === "mantener" ? "Falso positivo" : motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -452,6 +454,7 @@ export async function retenerPorMenores(id: string, motivo: string): Promise<Res
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const L = await import("@/lib/retencion-decidir");
@@ -919,10 +922,11 @@ async function avisarDecisionAlNegocio(caso: string, ayuda: string, { decision }
   await avisarNegocio(h.biz, "biz_ayuda_decidida", { num: h.hnum, sobre: { es: `${es} ${n}`, en: `${en} ${n}` }, decision },
     { href: enPanel(h.biz, h.k, h.num), ref: ["help", h.hnum], unaVez: `sop_decidido:${caso}` });
 }
-export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null, destino?: "cliente" | "local" | null, visto: string | null = null): Promise<ResAdm> {
+export async function decidirSop(id: string, mensaje: string, monto?: string | null, clave?: string | null, borrador?: string | null, destino?: "cliente" | "local" | null, visto: string | null = null, eleccion?: { modo: string; huella: string } | null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese caso no existe.", "That case does not exist."));
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
@@ -932,21 +936,25 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // rechazan (antes «-5» devolvía $5). Guardián dineroEntradaEstricta.
   const cents = !String(monto ?? "").trim() || esCeroTexto(monto) ? 0 : centavosDeTexto(monto);
   if (cents === null) return no(E2(MONTO_MAL.es, MONTO_MAL.en));
-  if (cents > 0) {
+  // 23 dic · Boletos: qué devolución es (repetido, normal o cortesía) y lo que enseñó la hoja; el servidor lo vuelve a mirar (lib/boletos-devolucion-equipo).
+  const equipoB = await import("@/lib/boletos-devolucion-equipo"), elec = equipoB.eleccionOk(eleccion);
+  if (cents > 0 || elec) {
     if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no(E2("Prueba de nuevo.", "Try again."));
   }
   // S-73 · De un consultorio, lo que se contestó vive en el caso (con motivo), no en la auditoría que se lee desde el negocio.
-  const enAuditoria = async (c: Pick<import("pg").PoolClient, "query">) => ((await c.query(`select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) join businesses b on b.id = h.business_id where q.id = $1::bigint and b.category_id = 'NEG-SALUD'`, [id])).rowCount
-    ? E2("Ayuda de un consultorio: la respuesta está en el caso.", "Clinic help request: the reply is in the case.") : m);
+  const enAuditoria = async (c: Pick<import("pg").PoolClient, "query">) => ((await c.query(`select 1 from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id) join businesses b on b.id = h.business_id where q.id = $1::bigint and (b.category_id = 'NEG-SALUD' or ${CASO_DELICADO("h.operation_id", "h.business_id")})`, [id])).rowCount
+    ? E2("Ayuda reservada: la respuesta está en el caso.", "Private help request: the reply is in the case.") : m);
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros"), fiestaDia = await import("@/lib/fiestas-dia");
   const noche: { op?: string; a?: "cliente" | "local"; monto: number } = { monto: 0 }; // No-1 · el depósito retenido de una mesa en revisión: se suelta o se cobra después de guardar
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
+  let bol: import("@/lib/boletos-devolucion-equipo").DevAnotada | null = null;
   let ampliada: string | null = null; // S-141 · la versión que se decide: si la persona la amplía antes de cerrar el caso, lo nuevo no se cierra
   const V = await import("@/lib/visto-colas");
   const a = await V.sinTrabarse(() => tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {
+    bol = null; // si la transacción se repite, empieza de cero
     await ponerAcceso(c, { equipo: s.id });
     // El candado de la cita antes que el caso: el mismo orden que quien cancela la cita y cierra su reclamo.
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || h.business_id)) from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
@@ -971,8 +979,10 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (t.cambio) return E2(V.AYUDA_CAMBIO.es, V.AYUDA_CAMBIO.en);
     ampliada = t.ampliada;
     // 24 dic · En una cita, una parte por cobro (`sop-q<caso>-p<cobro>`); en lo demás, la llave del caso. Una fallida soltó la suya y no cuenta.
-    const L = (await c.query<{ id: string; st: string; amt: number; mano: boolean; falla: boolean; antes: boolean }>(`select r.id::text, r.status as st, r.amount_cents as amt, r.manual_at is not null as mano, r.status = 'failed' as falla, r.idem_key = $1::text as antes from refunds r join payments p on p.id = r.payment_id
-      where ${DE_ESTE_CASO('$2::bigint')} and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) order by r.id`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
+    // De unos boletos, el cobro que vuelve puede ser de otra orden suya (el repetido): lo dice la llave.
+    const DE = `r.id::text, r.status as st, r.amount_cents as amt, r.manual_at is not null as mano, r.status = 'failed' as falla, r.idem_key = $1::text as antes from refunds r`;
+    const L = (await c.query<{ id: string; st: string; amt: number; mano: boolean; falla: boolean; antes: boolean }>(`select z.* from (select ${DE} join payments p on p.id = r.payment_id
+      where ${DE_ESTE_CASO('$2::bigint')} and split_part(r.idem_key, '~fallida-', 1) in ($1::text, $1::text || '-p' || p.id::text) union select ${DE} where r.idem_key = $1::text) z order by z.id::bigint`, [idem, q.op])).rows, vivas = L.filter((x) => !x.falla);
     const ya = vivas.length ? { ids: vivas.map((x) => x.id), pend: vivas.filter((x) => x.st === "pending" && !x.mano).map((x) => x.id), amt: vivas.reduce((n, x) => n + x.amt, 0) } : null;
     // Si Stripe rechazó una parte, el mismo caso puede terminar lo que faltó (lo hecho cuenta: no se repite); si no, solo con lo que ya salió.
     // Seguridad · S-124 · Lo que salió con la llave del caso sin su cobro (la app de antes) no se completa desde aquí: lo mira el equipo de dinero (0774).
@@ -980,8 +990,22 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (ya && !sigue) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
       if (cents > 0 && cents !== ya.amt) return E2(`En este caso ya hay una devolución de ${usd(ya.amt)} ${!ya.pend.length ? "hecha" : "en camino"}. Resuélvelo con ese monto (o sin monto); si hace falta más, usa Transacciones.`, `This case already has a refund of ${usd(ya.amt)} ${!ya.pend.length ? "done" : "on the way"}. Resolve it with that amount (or without an amount); if more is needed, use Transactions.`);
+      if (elec) {
+        const hecha = (await c.query<{ modo: string; es: string; en: string }>(`select v.note->>'modo' as modo, v.note->>'es' as es, v.note->>'en' as en from refunds r join payments p on p.id = r.payment_id join operation_events v on v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = r.id::text where r.id = any($1::bigint[]) limit 1`, [ya.ids])).rows[0];
+        if (hecha && hecha.modo !== elec.modo) return E2(`En este caso ya se decidió otra devolución. ${hecha.es} Resuélvelo con un mensaje, sin elegir otra.`, `Another refund was already decided in this case. ${hecha.en} Resolve it with a message, without choosing another one.`);
+      }
       return { rf: ya.ids, pend: ya.pend };
     }
+    if (q.k === "tickets" && !(cents > 0) && !elec) return { rf: [], pend: [] };
+    if (q.k === "tickets") {
+      if (!elec) return E2("Elige qué devolución es: quién la paga y qué pasa con el boleto.", "Choose which refund this is: who pays it and what happens to the ticket.");
+      const b = await equipoB.anotarEquipo(c, { opId: q.op, eleccion: elec, centavos: cents, actor: s.id, motivo: m, idem }, (y) => cobros.anotarDevolucionPago(c, { ...y, por: "admin" }));
+      if (!b.ok) return E2(b.msg.es, b.msg.en);
+      await auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: b.d.aviso.op, city: q.city, after: { solicitud: q.num, monto: usd(b.d.monto), cobro: `pago ${b.d.pago}`, que: b.d.que.es, desde: "Colas › Ayuda" }, reason: await enAuditoria(c) });
+      bol = b.d;
+      return { rf: [b.d.rf], pend: [b.d.rf] };
+    }
+    if (elec && !(cents > 0)) return E2(MONTO_MAL.es, MONTO_MAL.en);
     // 23 dic (Fiestas · FI-1a) · El caso del día de la fiesta decide también la fiesta: devolver todo la cancela; sin monto, «el cliente no estaba» se cierra con su política. Guardián fiestasDia.
     const f = await fiestaDia.decidirCaso(c, q.op, cents, s.id);
     if ("mal" in f) return E2(f.mal.es, f.mal.en);
@@ -1060,9 +1084,10 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   // Se mandan TODAS las partes (una que Stripe rechaza no detiene a las demás); si algo no salió, el caso sigue abierto y se dice cuánto sí.
   let camino: { es: string; en: string } | null = null, rechazo: { es: string; en: string } | null = null;
   for (const rf of a.pend ?? []) {
-    const d = await cobros.ejecutarDevolucionPago(rf);
+    const d = (await equipoB.esDeBoletos(rf)) ? await equipoB.mandarBoletos(rf) : await cobros.ejecutarDevolucionPago(rf);
     if (!d.ok) { if (d.enCamino) camino = d.msg; else rechazo = d.msg; }
   }
+  if (bol) await equipoB.avisarAnulados(bol);
   if (rechazo) {
     // Solo lo hecho se dice devuelto; lo que Stripe no contestó va aparte, en camino.
     const { salio, va } = (await db().query<{ salio: number; va: number }>(`select coalesce(sum(amount_cents) filter (where status = 'done' or manual_at is not null), 0)::int as salio, coalesce(sum(amount_cents) filter (where status = 'pending' and manual_at is null), 0)::int as va
@@ -1134,6 +1159,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
       const n = (await import("@/lib/db")).db; const o = (await n().query<{ num: string; k: string }>(`select o.number as num, o.kind as k from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [r.caso])).rows[0];
       // Solo la ayuda de un pedido de comida usa avisarAyuda (enlace a /pedido/…); las demás (citas, mercado, apartados, fiestas, viajes,
       // noche, inscripciones y visitas) usan avisarAyudaCita, que enlaza a su propia pantalla (guardián avisoAyudaPorTipo).
+      // 23 dic · De la devolución de unos boletos la persona ya recibió su aviso al salir el dinero (cobros › deEquipo): uno, no dos.
+      if (o?.k === "tickets" && a.rf?.[0] && await cobros.deEquipo(a.rf[0])) return { ok: true as const, mensaje: r.mensaje };
       if (o?.k === "order") await (await import("@/lib/ayuda")).avisarAyuda(o.num, "help_done");
       else if (o) await (await import("@/lib/ayuda-cita")).avisarAyudaCita(o.num, "help_done");
       if ("decision" in r && r.decision) await avisarDecisionAlNegocio(id, r.caso, { decision: r.decision }).catch(() => undefined);
@@ -1150,6 +1177,7 @@ export async function reponerSop(id: string, mensaje: string, visto: string | nu
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(mensaje);
   if (!m) return no(E2("Escribe la respuesta para el cliente.", "Write the reply for the customer."));
   // 11 dic (QA6) · motivoOk ya recorta a 500: el tope se mira en lo que llegó (antes esta línea nunca caía y lo de más se perdía en silencio). Guardián dineroEntradaEstricta.
@@ -1276,6 +1304,7 @@ export async function chatOcultarMensaje(id: string, mensaje: string, motivo: st
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1316,6 +1345,7 @@ export async function decidirChat(id: string, accion: "mantener" | "resuelto", m
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const m = motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1353,6 +1383,7 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
   const m = motivoOk(texto);
   if (m.length < 10) return no(accion === "responder" ? E2("Escribe el resumen para el banco (mínimo 10 letras).", "Write the summary for the bank (at least 10 letters).") : E2("Escribe el motivo.", "Write the reason."));
@@ -1477,6 +1508,7 @@ export async function decidirRenta(id: string, d: { asunto: import("@/lib/rentas
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   if (!s.puede("tx", "aprobar")) return no(E2("Tu rol no decide sobre dinero.", "Your role doesn't decide on money."));
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
@@ -1533,6 +1565,7 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(texto);
   if (m.length < 8) return no(E2("Escribe lo que encontraste (lo ve la persona).", "Write what you found (the person sees it)."));
   if (accion !== "sancion" && accion !== "sin_accion") return no(E2("Elige qué decides.", "Pick what you decide."));
@@ -1573,6 +1606,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
   if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
+  const rv = await exigirCola(s, id); if (rv) return { ok: false, mensaje: E2(rv.es, rv.en), abrir: rv.abrir }; // Seguridad · S-99 · reservado: con el caso abierto
   const m = motivoOk(texto);
   if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
   const E = await import("@/lib/ayuda-estafa");

@@ -16,6 +16,10 @@ const casos = [
   [V, P, 'while (enPie.has(next.slice(0, 7)))', 'while (false)', 'en vez de valer desde el siguiente'],
   [V, P, 'if (!sd) for (', 'if (false) for (', 'con un cobro sin visita'],
   [V, P, 'p.st === "paused" && !p.pausaMes ? null : p.next', 'p.st === "paused" ? null : p.next', 'enseña la visita que se acaba de quitar'],
+  [V, P, 'if (p.fijo) { quedan++; continue; }', '', 'se cuentan visitas por cobros'], [V, P, 'if (T.length && x.cobros && ultimo) T.push(ultimo.texto);', '', 'se calla el cobro que llegó tarde'],
+  [V, P, 'const dinero = await dineroDelPlan(x.numero, ultimo);', 'const dinero = ultimo?.texto ?? DC.dineroAlCancelar({ e: "nada", monto: 0 });', 'no sale de la misma cuenta'], // el fallo real
+  [V, P, 'x.cobros ? { e: "hecha", monto: 0 } : { e: "nada", monto: 0 }', '{ e: "nada", monto: 0 }', 'se le dice que no se cobró nada'], [V, P, 'Math.min(abierto, resto)', 'abierto', 'más de lo que se pagó'],
+  [V, P, '[subId, !v]', '[subId, false]', 'un cobro sin visita no le llega'],
   [V, L + 'citas-salidas.ts', 'if (o.plan) rep = await', 'if (false) rep = await', 'no la repone'],
   [V, W + 'cita/[num]/Estado.tsx', 'hoja === "cx" && pagada ?', 'false ?', 'no dice que la visita del plan ya se pagó'],
   [V, L + 'citas-negocio.ts', 'reponerVisita(c, o.id, "negocio")', 'planVista("", "")', 'no la repone'],

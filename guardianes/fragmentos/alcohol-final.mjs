@@ -30,6 +30,7 @@
 //      una identificación; en las tablas de alcohol solo hay las columnas de fecha (date) y de documento (llave de archivo) que se nombran aquí (el
 //      vencimiento de la licencia, la renovación, el transportista; el documento de la licencia y la constancia RAMP, nunca una ID). sinFechaDeNacimiento
 //      y sinImagenDeID no cambian (su huella).
+import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
 
 export const NOMBRE = "alcoholFinal";
@@ -220,7 +221,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
   const archivos = [...new Set(execSync("git ls-files -z --cached --others --exclude-standard", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0"))].filter((f) => f && fs.existsSync(f));
   const codigo = archivos.filter((f) => /^(apps|packages|services|guardianes|infra|scripts|\.github)\//.test(f) && /\.(tsx?|jsx?|mjs|cjs|css|sh|ya?ml|json)$/.test(f));
   alcoholFinal({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent, codigo, archivos });

@@ -322,7 +322,7 @@ const parte = (k) => !SOLO.length || SOLO.includes(k);
       // El mercado corta un poco y vuelve a pedir el OK (sigue pasando).
       await pesar('Pierna de cerdo', 8.0);
       await panel(); await clic(D.getByRole('button', { name: /^Pedir OK por \$/ }));
-      ok(await espera(() => sql(`select (not (details ? 'ok_mas_no'))::text from operations where id = ${O}`), 'true') === 'true', 'el peso nuevo: otra vez el OK por más (el «no» era del peso anterior)');
+      ok(await espera(() => sql(`select (details ? 'ok_mas' and not (details ? 'ok_mas_no'))::text from operations where id = ${O}`), 'true') === 'true', 'el peso nuevo: otra vez el OK por más (el «no» era del peso anterior)');
       mas = Number(sql(`select (details->>'ok_mas')::int from operations where id = ${O}`));
       // MER-0b · El recordatorio a los 5 min (una vez): el peso se mandó hace 6 minutos. A los 10 vence (pruebas/e2e/mer0-envio-servidor.cjs).
       sql(`update operations set details = jsonb_set(details, '{weighed_at}', to_jsonb(now() - interval '6 minutes')) where id = ${O}`);

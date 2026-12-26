@@ -6,6 +6,8 @@ import { db } from "./db";
 import { historiaSalud } from "./salud-faltas";
 import { puedeEmpezarNuevo } from "./partes-vivas";
 import { herramientaSP } from "./salud-pro";
+/* S-99 · Su tabla, para que el archivo que pide el equipo no la traiga (datos/exportar.ts). */
+export const TABLA_ESPERA = "health_waits";
 
 /* DO-3 · Doctores: la lista de espera de un día lleno (como «Notify me» de Zocdoc y el «Fast Pass» de MyChart).
    · Solo se entra a un día que de verdad está lleno para ese servicio. Una espera por persona, consultorio y día.

@@ -29,7 +29,7 @@ const casos = [
   [G, 'el aviso de la disputa con otra llave', DI, 'unaVez: `disputa-${r.id}`', 'unaVez: `dsp-${r.id}`', true],
   [G, 'el aviso al negocio de hoy con otra llave', DI, 'biz}/cobros`, unaVez: `disputa-${r.id}`', 'biz}/cobros`, unaVez: `dsp-${r.id}`', true],
   [G, 'el aviso al negocio de hoy sin llave', DI, 'biz}/cobros`, unaVez: `disputa-${r.id}`', 'biz}/cobros`', true],
-  [G, 'el aviso de la cita con otra llave', DI, 'CITA_ABRE, { monto: money(monto) }, `disputa-${r.id}`', 'CITA_ABRE, { monto: money(monto) }, `dsp-${r.id}`', true],
+  [G, 'el aviso de la cita con otra llave', DI, 'CITA_ABRE, { monto: soloCobros(money(monto), EN_COBROS) }, `disputa-${r.id}`', 'CITA_ABRE, { monto: soloCobros(money(monto), EN_COBROS) }, `dsp-${r.id}`', true],
   [G, 'avisar cambia el formato de su marca', AV, 'const llave = o.unaVez ? `${o.unaVez}:${userId}`.slice(0, 200) : null;', 'const llave = o.unaVez ? `${userId}:${o.unaVez}`.slice(0, 200) : null;', true],
   [G, 'la prueba cuenta los avisos de toda la base', E, "ok(deEllos('drv_pago_enviado').length === 11,", "ok(avisados.filter((a) => a.t === 'drv_pago_enviado').length === 11,", true],
   [G, 'control: un comentario más en barrerPagos', RD, '  const U = await import("./barrido-uno"), B = new U.Fallos("pagosRepartidor");', '  // nota\n  const U = await import("./barrido-uno"), B = new U.Fallos("pagosRepartidor");', false],

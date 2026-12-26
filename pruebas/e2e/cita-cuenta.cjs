@@ -6,7 +6,7 @@ const { chromium } = require('playwright'); const fs = require('fs');
 const X = require('../lib/citas-negocio-base.cjs'); const { tarjeta } = require('../lib/negocio-nuevo.cjs'); const { cargar } = require('../lib/ts-servidor.cjs');
 const { sql, ok, bien, accion, idDe, deOp, B, ENT } = X;
 const OUT = (process.env.CAP_DIR || ENT.rec('capturas')) + '/'; fs.mkdirSync(OUT, { recursive: true });
-const CU = cargar('apps/web/lib/cita-cuenta.ts');
+const CU = cargar('apps/web/lib/cita-cuenta.ts', { '@/lib/estados': cargar('apps/web/lib/estados.ts') });
 const limpio = (t) => t.replace(/\s+/g, ' ').trim(), usd = (c) => '$' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0 });
 const persona = (num) => sql(`select coalesce(cita_en_persona(id)::text, 'abierta') from operations where number = '${num}'`);
 const devolver = (num, c) => sql(`update payments set refunded_cents = ${c}, status = '${c >= 5000 ? 'refunded' : 'partially_refunded'}' where kind = 'deposit' and operation_id = ${deOp(num)}`);

@@ -15,7 +15,7 @@ import { enGuardado } from "@/lib/dos-idiomas";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AREAS_EVP, DURACIONES, HORAS_EVP, OCASIONES, PRESUPUESTOS, diaEvp, dinero, horaL, lbl, nm, vistaPrevia, type AjustesEvp, type ExtraEvp, type MenuEvp } from "@/lib/evento-privado-comun";
 import type { EvpPanelV, FilaEvp } from "@/lib/evento-privado";
-import { notaCobros } from "./cobros-permiso";
+import { notaCobros, segunCobros, tieneCobros } from "./cobros-permiso";
 import { evpCancelarNeg, evpGuardar, evpNoPuedo, evpProponer } from "./acciones-evento-privado";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
@@ -160,8 +160,8 @@ export function evpDetalle(c: Ctx): Sec {
     tag: ({ sent: E2("ENVIADA", "SENT"), accepted: E2("ACEPTADA", "ACCEPTED"), superseded: E2("REEMPLAZADA", "REPLACED"), expired: E2("VENCIÓ", "EXPIRED"), closed: E2("CERRADA", "CLOSED") } as Record<string, string>)[q.st], tone: q.st === "accepted" ? "signal" : q.st === "sent" ? "action" : "neutral" })) });
   // Lo acordado y el dinero
   if (x.acuerdo && ["confirmed", "done", "cancelled"].includes(x.st)) out.push({ type: "kv", items: [
-    { k: E2("ACORDADO", "AGREED"), v: `${dinero(x.acuerdo.tot)} · v${x.acuerdo.v}` }, { k: E2("DEPÓSITO", "DEPOSIT"), v: `${dinero(x.pago.monto)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}` },
-    { k: E2("TE LLEGA", "YOU GET"), v: dinero(Math.max(0, x.pago.monto - x.pago.devuelto - Math.round((x.pago.comision * (x.pago.monto - x.pago.devuelto)) / Math.max(1, x.pago.monto)))) }, { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, x.acuerdo.tot - x.acuerdo.dep)) },
+    { k: E2("ACORDADO", "AGREED"), v: `${dinero(x.acuerdo.tot)} · v${x.acuerdo.v}` }, { k: E2("DEPÓSITO", "DEPOSIT"), v: segunCobros(c, `${dinero(x.pago.monto)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}`, dinero(x.acuerdo.dep)) },
+    ...(tieneCobros(c) ? [{ k: E2("TE LLEGA", "YOU GET"), v: dinero(Math.max(0, x.pago.monto - x.pago.devuelto - Math.round((x.pago.comision * (x.pago.monto - x.pago.devuelto)) / Math.max(1, x.pago.monto)))) }] : []), { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, x.acuerdo.tot - x.acuerdo.dep)) },
     { k: E2("CANCELA GRATIS", "FREE CANCEL"), v: E2(`hasta ${x.cancelH} h antes`, `up to ${x.cancelH} h before`) } ] });
   if (x.motivoNo) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`No pudiste: «${x.motivoNo}».`, `You declined: “${x.motivoNo}”.`) });
   // 25 nov (regla 13 del guardián devueltoSoloSiSalio) · Lo que pasó con el depósito, leído de la base (el cobro y devolucionesDe), nunca «se le devolvió el
@@ -176,7 +176,8 @@ export function evpDetalle(c: Ctx): Sec {
   if (x.motivoNeg) out.push({ type: "note", tone: "ink", icon: "close", t: `${E2(`Cancelaste: «${x.motivoNeg}».`, `You cancelled: “${x.motivoNeg}”.`)}${depCx ? ` ${depCx}` : ""}` });
   // «Tarde» o «a tiempo» sale de cancel_reason (cxr), nunca de perdio; «se queda contigo» solo si perdio, y con lo que quedaba de lo cobrado.
   const quedaCx = quedaVisto(x.pago), tardeCx = x.cxr === "tarde";
-  if (x.st === "cancelled" && !x.motivoNeg && x.pago.monto) out.push({ type: "note", tone: x.perdio && quedaCx > 0 ? "ok" : "ink", icon: "dollar", t: !tardeCx ? `${E2("Canceló a tiempo.", "Cancelled in time.")} ${depCx}`
+  if (x.st === "cancelled" && !x.motivoNeg && x.acuerdo && !tieneCobros(c)) out.push({ type: "note", tone: "ink", icon: "close", t: tardeCx ? E2(`Canceló a menos de ${x.cancelH} h.`, `Cancelled less than ${x.cancelH} h before.`) : E2("Canceló a tiempo.", "Cancelled in time.") });
+  else if (x.st === "cancelled" && !x.motivoNeg && x.pago.monto) out.push({ type: "note", tone: x.perdio && quedaCx > 0 ? "ok" : "ink", icon: "dollar", t: !tardeCx ? `${E2("Canceló a tiempo.", "Cancelled in time.")} ${depCx}`
     : x.perdio && quedaCx > 0 ? (quedaCx === x.pago.monto ? E2(`Canceló a menos de ${x.cancelH} h: el depósito de ${dinero(quedaCx)} se queda contigo.`, `Cancelled less than ${x.cancelH} h before: you keep the ${dinero(quedaCx)} deposit.`)
       : E2(`Canceló a menos de ${x.cancelH} h: lo que quedaba del depósito (${dinero(quedaCx)}) se queda contigo.`, `Cancelled less than ${x.cancelH} h before: you keep what was left of the deposit (${dinero(quedaCx)}).`))
     : `${E2(`Canceló a menos de ${x.cancelH} h.`, `Cancelled less than ${x.cancelH} h before.`)} ${depCx}` });
@@ -195,7 +196,7 @@ export function evpDetalle(c: Ctx): Sec {
         { l: E2("No puedo hacer el cambio", "I can’t make the change"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [`evpNo:${x.numero}`]: mot == null ? "" : null }) }] });
     if (mot != null) {
       out.push({ type: "field", k: E2("MOTIVO · EL CLIENTE LO VE", "REASON · THE CLIENT SEES IT"), val: mot, max: 200, ph: E2("Ej.: ese día ya tenemos otro evento", "E.g.: we already have another event that day"), onChange: (v) => c.setUi({ [`evpNo:${x.numero}`]: v.slice(0, 200) }) });
-      out.push({ type: "acts", items: [{ l: E2("Mandar", "Send"), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => evpNoPuedo(c.d.id, x.numero, mot), E2("Listo: el cliente ya lo sabe. No se cobró nada.", "Done: the client knows. Nothing was charged."), () => c.setUi({ [`evpNo:${x.numero}`]: null })) },
+      out.push({ type: "acts", items: [{ l: E2("Mandar", "Send"), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => evpNoPuedo(c.d.id, x.numero, mot), segunCobros(c, E2("Listo: el cliente ya lo sabe. No se cobró nada.", "Done: the client knows. Nothing was charged."), E2("Listo: el cliente ya lo sabe.", "Done: the client knows.")), () => c.setUi({ [`evpNo:${x.numero}`]: null })) },
         { l: E2("Volver", "Back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [`evpNo:${x.numero}`]: null }) }] });
     }
   }
@@ -220,10 +221,10 @@ export function evpDetalle(c: Ctx): Sec {
     const L = B.lines.map((l) => ({ q: l.q, unit: cents(l.usd) || 0 })), pv = vistaPrevia(L, x.taxBp, B.tipo === "change" ? 0 : x.aj.depositPct);
     const depV = B.tipo === "change" ? (x.acuerdo?.dep ?? 0) : pv.dep;
     out.push({ type: "kv", items: [{ k: E2("SUBTOTAL", "SUBTOTAL"), v: dinero(pv.sub) }, { k: `${E2("IMPUESTO", "TAX")} ${(x.taxBp / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })} %`, v: dinero(pv.tax) }, { k: "TOTAL", v: dinero(pv.tot) },
-      { k: B.tipo === "change" ? E2("DEPÓSITO YA PAGADO", "DEPOSIT ALREADY PAID") : `${E2("DEPÓSITO AL ACEPTAR", "DEPOSIT ON ACCEPT")} · ${x.aj.depositPct} %`, v: dinero(depV) }, { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, pv.tot - depV)) }] });
+      { k: B.tipo === "change" ? segunCobros(c, E2("DEPÓSITO YA PAGADO", "DEPOSIT ALREADY PAID"), E2("DEPÓSITO ACORDADO", "AGREED DEPOSIT")) : `${E2("DEPÓSITO AL ACEPTAR", "DEPOSIT ON ACCEPT")} · ${x.aj.depositPct} %`, v: dinero(depV) }, { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, pv.tot - depV)) }] });
     const falta = B.lines.some((l) => l.l.trim().length < 2) ? E2("el nombre de cada línea", "each line's name") : B.lines.some((l) => !(centavosDe(l.usd) >= 0)) ? E2("el precio de cada línea", "each line's price") : B.incluye.trim().length < 4 ? E2("qué incluye", "what it includes")
-      : B.tipo !== "quote" && (!/^\d{4}-\d{2}-\d{2}$/.test(B.fecha) || B.m == null) ? E2("la fecha y la hora", "the date and time") : B.tipo === "change" && pv.tot < depV ? E2("un total que no sea menor que el depósito pagado", "a total not lower than the paid deposit") : "";
-    out.push({ type: "note", tone: falta ? "warn" : "info", t: falta ? `${E2("Falta: ", "Missing: ")}${falta}.` : B.tipo === "change" ? E2(`Al mandarlo, el cliente decide en ${x.cfg.propuestaH} h. No se le cobra nada más: el depósito ya pagado se descuenta.`, `When sent, the client decides within ${x.cfg.propuestaH} h. Nothing more is charged: the paid deposit is taken off.`)
+      : B.tipo !== "quote" && (!/^\d{4}-\d{2}-\d{2}$/.test(B.fecha) || B.m == null) ? E2("la fecha y la hora", "the date and time") : B.tipo === "change" && pv.tot < depV ? segunCobros(c, E2("un total que no sea menor que el depósito pagado", "a total not lower than the paid deposit"), E2("un total que no sea menor que el depósito", "a total not lower than the deposit")) : "";
+    out.push({ type: "note", tone: falta ? "warn" : "info", t: falta ? `${E2("Falta: ", "Missing: ")}${falta}.` : B.tipo === "change" && !tieneCobros(c) ? E2(`Al mandarlo, el cliente decide en ${x.cfg.propuestaH} h. El depósito acordado se descuenta del total.`, `When sent, the client decides within ${x.cfg.propuestaH} h. The agreed deposit is taken off the total.`) : B.tipo === "change" ? E2(`Al mandarlo, el cliente decide en ${x.cfg.propuestaH} h. No se le cobra nada más: el depósito ya pagado se descuenta.`, `When sent, the client decides within ${x.cfg.propuestaH} h. Nothing more is charged: the paid deposit is taken off.`)
       : E2(`To’Latino calcula el impuesto, el total y el depósito al mandarla. Vale ${x.cfg.propuestaH} h; cancelar gratis hasta ${x.cfg.cancelarH} h antes. Nada se cobra hasta que acepte.`, `To’Latino calculates the tax, total and deposit when sent. Valid ${x.cfg.propuestaH} h; free cancellation up to ${x.cfg.cancelarH} h before. Nothing is charged until they accept.`) });
     out.push({ type: "acts", items: [
       { l: B.tipo === "change" ? E2("Mandar el cambio", "Send the change") : E2("Mandar al cliente", "Send to the client"), v: "primary", icon: "check", off: !!falta || c.pending,
@@ -233,14 +234,14 @@ export function evpDetalle(c: Ctx): Sec {
   }
   // Confirmado: cancelar el evento (devolución completa)
   if (x.st === "confirmed" && !x.pasada) {
-    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }));
+    const k = `evpCx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, (x as { pideCobros?: boolean }).pideCobros ?? hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }));
     if (falta) out.push(falta);
     else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar el evento", "Cancel the event"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
-      out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`Si cancelas, le mandamos al cliente la devolución completa de su depósito (${dinero(x.pago.monto - x.pago.devuelto)}) y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.`, `If you cancel, we send the client the full refund of their deposit (${dinero(x.pago.monto - x.pago.devuelto)}) and tell you whether it went through. It stays on your record. Write the reason: the client sees it.`) });
+      out.push({ type: "note", tone: "danger", icon: "warning", t: !tieneCobros(c) ? E2("Queda en tu historial. Escribe el motivo: el cliente lo ve.", "It stays on your record. Write the reason: the client sees it.") : E2(`Si cancelas, le mandamos al cliente la devolución completa de su depósito (${dinero(x.pago.monto - x.pago.devuelto)}) y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.`, `If you cancel, we send the client the full refund of their deposit (${dinero(x.pago.monto - x.pago.devuelto)}) and tell you whether it went through. It stays on your record. Write the reason: the client sees it.`) });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó la cocina", "E.g.: our kitchen broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });
       out.push({ type: "acts", items: [
-        { l: E2("Sí, cancelar y devolver", "Yes, cancel and refund"), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => evpCancelarNeg(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [k]: null })) },
+        { l: segunCobros(c, E2("Sí, cancelar y devolver", "Yes, cancel and refund"), E2("Sí, cancelar", "Yes, cancel")), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => evpCancelarNeg(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${segunCobros(c, E2(t.es, t.en), "")}`.trim(); }, () => c.setUi({ [k]: null })) },
         { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [k]: null }) }] });
     }
   }

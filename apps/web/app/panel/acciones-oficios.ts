@@ -28,6 +28,7 @@ import { depositoCita } from "@/lib/monto";
 import { PLANTILLA_MENSUAL } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
+import { ESCOGER, faltaEscoger } from "@/lib/especialidad-servicio";
 
 type ConDentro = Res & { id?: string; dentro?: ListaFuera };
 /* `mira`: el cambio puede dejar citas sin resolver (ocultar un servicio): pasa por la puerta (mirando.ts). */
@@ -62,7 +63,7 @@ export type OficioForm = { name: string; en: string; desc: string; descEn: strin
   /* H-2 (pieza 4) · Las opciones, con el precio como se escribió («+1.50», «-20», «0»). Sin el campo, al editar se conservan las que tenía. confirma: un cambio de diez veces, ya visto. */
   opts?: { t: string; tEn: string; o: { n: string; nEn: string; p: string; m: number }[] }[]; confirma?: CambioPrecio[] | null };
 export async function oficioGuardar(negocio: string, itemId: string, p: OficioForm, confirmado?: CambioPrecio[] | null): Promise<ConDentro> {
-  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined, escoger: string | undefined;
   const r = await hacer(negocio, async (c, a, cat) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 140), descEn = txt(p?.descEn, 140);
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -192,10 +193,12 @@ export async function oficioGuardar(negocio: string, itemId: string, p: OficioFo
       if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
     }
     aviso = (await revisarEscritos(c, a.negocio.id, [itemId === "new" ? nuevoId : itemId])).aviso; // 1146 · lo escrito a mano, contra el catálogo
+    const idG = itemId === "new" ? nuevoId : itemId;
+    if (p?.visible !== false && (await faltaEscoger(c, a.negocio.id, idG))) { escoger = idG; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", p?.opts !== undefined && antes?.opts.length ? { opciones: opcL(antes.opts) } : null, { servicio: name, cobra: x.k, precio: usd(x.cents), ...(gratis ? { gratis: true } : {}), dura: x.a.days ? `${x.a.days[0]}–${x.a.days[1]} días` : x.dur ? `${x.dur} min` : "—", ...(p?.opts !== undefined && (opts.length || antes?.opts.length) ? { opciones: opcL(opts) || "—" } : {}), ...(sub ? { especialidad: sub } : {}) });
     return null;
   }, true);
-  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}), ...(r.ok && escoger ? { escoger } : {}) };
 }
 
 /* ── Tu herramienta (dash2-cat.js blocksB): cada toque se guarda (como el diseño). ── */
