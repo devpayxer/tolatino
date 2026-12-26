@@ -13,11 +13,11 @@ import type { Ctx, Pantalla } from "./tipos";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button, QtyStepper, Tag } = UI as unknown as Record<"Button" | "QtyStepper" | "Tag", ComponentType<any>>;
 const nada = () => undefined;
-type Lista = (Bloque | null | false)[];
-const Bq = ({ B }: { B: Lista }) => <PanelBloques bloques={B} h1={24} />;
+export type Lista = (Bloque | null | false)[];
+export const Bq = ({ B }: { B: Lista }) => <PanelBloques bloques={B} h1={24} />;
 
 /* El título arriba y, en computadora, dos columnas; en el teléfono, una debajo de la otra. */
-function Dos({ c, arriba, izq, der, ancho = "minmax(0,1.15fr) minmax(0,1fr)" }: { c: Ctx; arriba: Lista; izq: Lista; der: Lista; ancho?: string }): ReactNode {
+export function Dos({ c, arriba, izq, der, ancho = "minmax(0,1.15fr) minmax(0,1fr)" }: { c: Ctx; arriba: Lista; izq: Lista; der: Lista; ancho?: string }): ReactNode {
   if (!c.desk) return <Bq B={[...arriba, ...izq, ...der]} />;
   const col = { display: "flex", flexDirection: "column", gap: 12, minWidth: 0 } as const;
   return (<>
@@ -29,12 +29,12 @@ function Dos({ c, arriba, izq, der, ancho = "minmax(0,1.15fr) minmax(0,1fr)" }: 
   </>);
 }
 
-const chips = (k: string, items: [string, boolean][]): Bloque => ({ type: "chips", k, items: items.map(([l, on]) => ({ l, v: on ? "selected" : "filter", onClick: nada })) });
+export const chips = (k: string, items: [string, boolean][]): Bloque => ({ type: "chips", k, items: items.map(([l, on]) => ({ l, v: on ? "selected" : "filter", onClick: nada })) });
 const paso = (t: string, v: string, s?: string): Bloque => ({ type: "step", t, v, s, onM: nada, onP: nada });
 const boton = (l: string, icon?: string): Bloque => ({ type: "acts", pt: "4px", items: [{ l, v: "primary", icon, onClick: nada }] });
-const grupo = (k: string): Bloque => ({ type: "group", k, first: true });
+export const grupo = (k: string): Bloque => ({ type: "group", k, first: true });
 
-const FOTO = {
+export const FOTO = {
   portada: CLI.tamales,
   pollo: CLI.tPollo,
   cerdo: CLI.tCerdo,
@@ -45,7 +45,7 @@ const FOTO = {
 
 /* Lo que se vende en el Fogón, por docena: cuántas hay, cuántas van vendidas para el sábado y el domingo, y cuántas del sábado están hechas. De aquí salen todas las cifras:
    vendidas 49 de 60 (31 el sábado, 18 el domingo), quedan 11 (7, 4 y agotado: lo mismo que ve el cliente). */
-const PRODUCTOS = [
+export const PRODUCTOS = [
   { k: "pollo", es: "Tamales de pollo", en: "Chicken tamales", cents: 2400, hay: 25, sab: 12, dom: 6, hechas: 8 },
   { k: "cerdo", es: "Tamales de cerdo", en: "Pork tamales", cents: 2600, hay: 20, sab: 10, dom: 6, hechas: 4 },
   { k: "rajas", es: "Tamales de rajas", en: "Poblano tamales", cents: 2400, hay: 15, sab: 9, dom: 6, hechas: 0 },
@@ -53,10 +53,10 @@ const PRODUCTOS = [
 const suma = (f: (p: (typeof PRODUCTOS)[number]) => number) => PRODUCTOS.reduce((n, p) => n + f(p), 0);
 const HAY = suma((p) => p.hay), SAB = suma((p) => p.sab), DOM = suma((p) => p.dom), VAN = SAB + DOM, HECHAS = suma((p) => p.hechas);
 const VENTAS = suma((p) => (p.sab + p.dom) * p.cents); // sin impuesto ni envíos
-const ENVIO = 400, RECOGEN = 9, ENTREGAS = 5, PEDIDOS = RECOGEN + ENTREGAS + 7; // sábado: 9 recogen y 5 van con el repartidor; domingo: 7
+export const ENVIO = 400, RECOGEN = 9, ENTREGAS = 5, PEDIDOS = RECOGEN + ENTREGAS + 7; // sábado: 9 recogen y 5 van con el repartidor; domingo: 7
 
 /* Una fila con su acción a la derecha: la tarjeta y los textos de «rows» del panel. */
-const Linea = ({ t, s, m, pct, dim, der }: { t: string; s?: string; m?: string; pct?: number; dim?: boolean; der: ReactNode }) => (
+export const Linea = ({ t, s, m, pct, dim, der }: { t: string; s?: string; m?: string; pct?: number; dim?: boolean; der: ReactNode }) => (
   <div role="listitem" style={{ minWidth: 0, padding: "10px 12px", borderRadius: 14, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", display: "flex", alignItems: "center", gap: 12 }}>
     <span style={{ flex: 1, minWidth: 0 }}>
       <span style={{ display: "block", font: "700 14px/1.3 Manrope,sans-serif", color: dim ? "rgba(11,14,18,.6)" : "var(--tl-ink)" }}>{t}</span>
@@ -66,7 +66,7 @@ const Linea = ({ t, s, m, pct, dim, der }: { t: string; s?: string; m?: string; 
     </span>
     <span style={{ flex: "none" }}>{der}</span>
   </div>);
-const lineas = (cols: number, L: ReactNode[]): Bloque => ({ type: "pieza", el: <div role="list" style={{ display: "grid", gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gap: 8 }}>{L}</div> });
+export const lineas = (cols: number, L: ReactNode[]): Bloque => ({ type: "pieza", el: <div role="list" style={{ display: "grid", gridTemplateColumns: `repeat(${cols},minmax(0,1fr))`, gap: 8 }}>{L}</div> });
 
 /* ── Recibir pedidos cuando estás cerrado ── */
 function Ajuste(c: Ctx) {
@@ -215,8 +215,9 @@ const RECOGE: [string, [string, number, [number, number, number], boolean?][]][]
   ["11:00 AM", [["Ana G.", 1048, [1, 1, 0]], ["Ramón T.", 1052, [0, 1, 1]]]],
   ["12:00 PM", [["Lucía F.", 1055, [1, 2, 0]], ["Héctor S.", 1058, [0, 0, 1]], ["Nayeli C.", 1060, [1, 1, 0]]]],
 ];
-function Recoge(c: Ctx) {
-  const { E2, desk } = c;
+/* Quién recoge en bloques: la cabeza y la lista por separado (panel-fogon-codigo pone el cuadro del código antes de la lista). */
+export function recogeBloques(c: Ctx, cols: number): { arriba: Lista; lista: Lista } {
+  const { E2 } = c;
   const nombre = [E2("pollo", "chicken"), E2("cerdo", "pork"), E2("rajas", "peppers")];
   const docenas = RECOGE.flatMap(([, L]) => L).reduce((n, [, , q]) => n + q[0] + q[1] + q[2], 0);
   const fila = ([quien, num, q, listo]: (typeof RECOGE)[number][1][number]) => {
@@ -225,10 +226,12 @@ function Recoge(c: Ctx) {
     return <Linea key={num} t={`${quien} · #${num}`} s={E2(`Docenas: ${lleva}`, `Dozens: ${lleva}`)} m={E2(`PAGADO ${usd(total)}`, `PAID ${usd(total)}`)} dim={listo}
       der={listo ? <Tag tone="signal">{E2("ENTREGADO", "HANDED OVER")}</Tag> : <Button variant="secondary" size="sm" icon="check" onClick={nada}>{E2("Entregado", "Handed over")}</Button>} />;
   };
-  return <Bq B={[
-    { type: "head", onBack: nada, eye: E2("QUIÉN RECOGE", "PICKUPS"), t: E2("Sábado 2 de enero", "Saturday, January 2"), s: E2(`${RECOGEN} pedidos, ${docenas} docenas. Otros ${ENTREGAS}, con ${SAB - docenas} docenas, van con tu repartidor.`, `${RECOGEN} orders, ${docenas} dozen. Another ${ENTREGAS}, with ${SAB - docenas} dozen, go out with your driver.`) },
-    ...RECOGE.flatMap(([hora, L]): Bloque[] => [grupo(hora), lineas(desk ? 2 : 1, L.map(fila))]),
-  ]} />;
+  return { arriba: [
+    { type: "head", onBack: nada, eye: E2("QUIÉN RECOGE", "PICKUPS"), t: E2("Sábado 2 de enero", "Saturday, January 2"), s: E2(`${RECOGEN} pedidos, ${docenas} docenas. Otros ${ENTREGAS}, con ${SAB - docenas} docenas, van con tu repartidor.`, `${RECOGEN} orders, ${docenas} dozen. Another ${ENTREGAS}, with ${SAB - docenas} dozen, go out with your driver.`) }], lista: RECOGE.flatMap(([hora, L]): Bloque[] => [grupo(hora), lineas(cols, L.map(fila))]) };
+}
+function Recoge(c: Ctx) {
+  const { arriba, lista } = recogeBloques(c, c.desk ? 2 : 1);
+  return <Bq B={[...arriba, ...lista]} />;
 }
 
 const mk = (id: string, grupoNav: "ped" | "ven", es: string, en: string, que: string, V: (c: Ctx) => ReactNode): Pantalla => ({ id, donde: "panel", grupo: grupoNav, es, en, que, v: (c) => <V {...c} /> });

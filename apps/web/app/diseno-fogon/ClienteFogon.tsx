@@ -29,34 +29,36 @@ function FogonFicha({ c }: { c: Ctx }) {
   return <Ficha c={c} abierto aviso={<FogonPieza c={c} />} riel={riel} menu={<Menu c={c} puesto={false} />} />;
 }
 
-type Prod = { id: string; n: string; p: string; foto?: string; quedan?: number; sec: "c" | "s" };
-const productos = (c: Ctx): Prod[] => [
+export type Prod = { id: string; n: string; p: string; foto?: string; quedan?: number; sec: "c" | "s" };
+export const productos = (c: Ctx): Prod[] => [
   { id: "pollo", n: c.E2("Tamales de pollo, docena", "Chicken tamales, dozen"), p: usd(2400), foto: FOTO.tPollo, quedan: 7, sec: "c" },
   { id: "cerdo", n: c.E2("Tamales de cerdo, docena", "Pork tamales, dozen"), p: usd(2600), foto: FOTO.tCerdo, quedan: 4, sec: "c" },
   { id: "rajas", n: c.E2("Tamales de rajas, docena", "Poblano tamales, dozen"), p: usd(2400), foto: FOTO.tRajas, sec: "s" },
 ];
-function Producto({ c, x, alto }: { c: Ctx; x: Prod; alto: number }) {
-  const agotado = x.quedan == null;
+function Producto({ c, x, alto, previo }: { c: Ctx; x: Prod; alto: number; previo?: string }) {
+  const agotado = !previo && x.quedan == null;
   return (
     <div className="flex min-w-0 flex-col rounded-[18px] border border-ink/[.07] bg-white p-2">
       <div className="relative grid">
-        <div className={`grid min-w-0 ${agotado ? "[&>div>div:first-child]:opacity-50" : ""}`}><MenuTile lang={c.es ? "ES" : "EN"} off={agotado} name={x.n} price={x.p} image={x.foto} width="100%" height={alto} onPlus={nada} onMinus={nada} /></div>
+        <div className={`grid min-w-0 ${agotado ? "[&>div>div:first-child]:opacity-50" : ""}`}><MenuTile lang={c.es ? "ES" : "EN"} off={agotado || !!previo} name={x.n} price={x.p} image={x.foto} width="100%" height={alto} onPlus={nada} onMinus={nada} /></div>
         {agotado ? <span className="absolute left-2 top-2"><Tag tone="ink">{c.E2("AGOTADO", "SOLD OUT")}</Tag></span> : null}
       </div>
       <div className="mt-auto grid pt-2.5">
         {agotado ? <Button variant="secondary" size="md" block onClick={nada}>{c.E2("Avísame", "Notify me")}</Button>
-          : <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{c.E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`)}</span>}
+          : <span className="pb-1 font-mono text-[11px] font-bold tracking-[0.08em] text-ink/70">{previo ?? c.E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`)}</span>}
       </div>
     </div>);
 }
 
 /* La venta: portada, datos, secciones pegadas y productos (2 por fila en teléfono, 4 en computadora). Con `riel`, el carrito va a la derecha. */
-function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
+/* `previo`: la venta todavía no abre (fogon-programado): aviso y botón propios, y los productos sin botón de agregar. */
+export function Venta({ c, riel, previo }: { c: Ctx; riel?: ReactNode; previo?: { aviso: ReactNode; boton: ReactNode; hay: (x: Prod) => string } }) {
   const { E2, desk } = c;
   const datos: [string, string][] = [
     ["clock", E2("Recoges sáb 2 o dom 3, de 10:00 AM a 2:00 PM", "Pick up Sat 2 or Sun 3, 10:00 AM to 2:00 PM")],
     ["check", E2("Pedidos hasta el viernes 1, 6:00 PM", "Orders close Friday the 1st, 6:00 PM")],
     ["pin", E2("Zona de Hazleton; la dirección exacta al confirmarse", "Hazleton area; exact address once confirmed")]];
+  if (previo) datos.splice(1, 1);
   const cabeza = (
     <div className="min-w-0">
       <div className={K}>COCINA DOÑA LILA</div>
@@ -64,6 +66,8 @@ function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
       <div className="mt-3.5 flex flex-col gap-2.5">
         {datos.map(([ic, t]) => <div key={ic} className="flex items-start gap-2.5 text-[13px] font-semibold leading-[1.45] text-ink/80 lg:text-[14px]"><span className="grid flex-none pt-0.5"><Icon name={ic} size={15} /></span><span className="text-pretty">{t}</span></div>)}
       </div>
+      {previo ? <div className="mt-4">{previo.aviso}</div> : null}
+      {previo && desk ? <div className="mt-4 flex">{previo.boton}</div> : null}
     </div>);
   const secs: [Prod["sec"], string][] = [["c", E2("Con carne", "With meat")], ["s", E2("Sin carne", "Meatless")]];
   const chips = (
@@ -74,14 +78,15 @@ function Venta({ c, riel }: { c: Ctx; riel?: ReactNode }) {
   const rejilla = (
     <div className="px-4 lg:px-0">
       {!desk ? secs.map(([k, l]) => (
-        <div key={k} className="pt-5"><div className={H2}>{l}</div><div className="mt-3 grid grid-cols-2 gap-2.5">{todos.filter((x) => x.sec === k).map((x) => <Producto key={x.id} c={c} x={x} alto={116} />)}</div></div>))
-        : <div className={"grid grid-cols-3 gap-3 pt-5"}>{todos.map((x) => <Producto key={x.id} c={c} x={x} alto={170} />)}</div>}
+        <div key={k} className="pt-5"><div className={H2}>{l}</div><div className="mt-3 grid grid-cols-2 gap-2.5">{todos.filter((x) => x.sec === k).map((x) => <Producto key={x.id} c={c} x={x} alto={116} previo={previo?.hay(x)} />)}</div></div>))
+        : <div className={"grid grid-cols-3 gap-3 pt-5"}>{todos.map((x) => <Producto key={x.id} c={c} x={x} alto={170} previo={previo?.hay(x)} />)}</div>}
     </div>);
   if (!desk) return (
-    <div className="min-h-dvh bg-paper pb-10">
+    <div className={`min-h-dvh bg-paper ${previo ? "pb-[120px]" : "pb-10"}`}>
       <Foto src={FOTO.tamales} w={480} className="h-[190px]" />
       <div className="px-4 py-4">{cabeza}</div>
       {chips}{rejilla}
+      {previo ? <div className="fixed inset-x-0 bottom-0 z-30 grid border-t border-ink/[.08] bg-white px-4 pb-5 pt-3">{previo.boton}</div> : null}
     </div>);
   return (
     <div className="min-h-dvh bg-paper">

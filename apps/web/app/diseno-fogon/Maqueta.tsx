@@ -7,12 +7,14 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { PANEL_FOGON } from "./PanelFogon";
 import { CLIENTE_FOGON } from "./ClienteFogon";
+import { PANEL_FOGON2 } from "./PanelFogon2";
+import { CLIENTE_FOGON3 } from "./ClienteFogon3";
 import type { Ctx, Pantalla } from "./tipos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 const MONO = "'JetBrains Mono',ui-monospace,monospace";
-const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON];
+const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2];
 const nada = () => undefined;
 
 function Panel({ c, grupo, children }: { c: Ctx; grupo: string; children: ReactNode }) {
