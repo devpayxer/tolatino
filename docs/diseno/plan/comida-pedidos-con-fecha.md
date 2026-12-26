@@ -23,6 +23,40 @@ En el plan aprobado (EA), «otro día» era de C-7a y el menú de la semana con 
 - **Uber Eats y DoorDash**: el cliente programa para otro día dentro del horario de la tienda y la tienda puede apagarlo. **Se toma** programar para la próxima apertura. Los días exactos no se confirmaron.
 - **Facebook Marketplace** (las capturas del fundador): un volante con precio de $1 o gratis, y todo lo demás por mensaje. Es lo que se reemplaza.
 
+## Hotplate es el modelo (LA)
+El fundador, 26 dic: «Una copia de hotplate es lo que necesitamos». Se copia **cómo funciona**, función por función; las pantallas, los textos y la marca son los nuestros (sistema de diseño, ES/EN).
+Fuentes: su página, su ayuda y su lista de cambios hasta junio de 2026, leídas por buscador (la red de la sesión no abre sus páginas): lo marcado «sin confirmar» se comprueba antes de construir.
+
+| Hotplate | Nosotros |
+|---|---|
+| Venta con menú, cantidades, lugares y horas de recogida; se programa cuándo **abren** y cuándo cierran los pedidos | F-2. **Se suma la apertura programada:** antes de esa hora la venta se ve y dice cuándo abre |
+| El cliente se suscribe a un vendedor y recibe el enlace por mensaje al abrir | **Se suma:** «Avísame cuando abra» y aviso a los seguidores en la app y la campana. Por mensaje de texto, cuando esté Telnyx y solo a quien lo aceptó |
+| Topes por producto, por sección, por persona y por hora de recogida | **Se suman** sección, persona y hora (el plan solo traía producto) |
+| Lo que está en el carrito se aparta unos minutos y vuelve si no se paga | **Se suma,** con el reloj a la vista |
+| Lista de espera de lo agotado; si suben la cantidad, avisa | **Se suma** |
+| Cambiar cantidad y horas con la venta abierta | F-3; quitar una hora con pedidos dentro propone otra |
+| **Pedido hecho a mano con enlace de pago** | **Se suma:** lo que llega por WhatsApp o llamada entra a la misma venta y el cliente paga por el enlace |
+| Lista de preparación sumada; tiquetes de cada cliente, que se imprimen | F-3. **Se suma** el tiquete impreso (se adelanta de C-4b, que lo hereda) |
+| Mensajes uno a uno y avisos a todos | Mensajes ya existe; el aviso a todos, F-3 |
+| Códigos de descuento | Los cupones de hoy, enganchados a la venta |
+| Reseña pedida sola después de recoger, con respuesta | La reseña de hoy, enganchada a la venta |
+| Página propia con enlace | F-4 |
+| Efectivo como forma de pago | Efectivo al recoger, si el negocio lo enciende (apagado de fábrica) |
+| Cobros con fecha visible y pagos automáticos | Cobros de hoy |
+| Entrega con otra empresa | DoorDash, cuando haya acceso. Mientras, su repartidor |
+| Venta en persona con toque en el teléfono, tarjetas de regalo, puntos, programa de recomendados, Zelle y Venmo | **Fuera de esta parte.** Cobrar tocando el teléfono pide la app de iPhone; lo pagado por Zelle no se puede devolver ni comprobar desde aquí |
+
+Sin confirmar en lo leído: preguntas propias al pagar, mínimo de pedido, venta privada con clave, cómo cuenta los paquetes de varios productos y qué pasa con quien no recoge.
+Con esto la parte 1 pasa de 20 a 24 horas a **26 a 32, cerca del 65 % de los tokens de una semana** (estimación).
+
+### Se suma a la lista de comprobaciones
+12. Lo apartado en un carrito vuelve al vencer, y quien pagó a tiempo no lo pierde.
+13. La apertura es a la misma hora para todos, con muchas personas a la vez: nunca se vende de más.
+14. La lista de espera avisa en orden y no promete lo que ya no hay.
+15. El tope por persona cuenta todos sus pedidos en esa venta.
+16. El enlace de pago de un pedido a mano sirve una vez, vence, y aparta la cantidad solo mientras vive.
+17. El aviso por mensaje de texto, solo a quien lo aceptó, con su forma de salir.
+
 ## Qué se construye
 
 ### 1. Pedidos para la próxima apertura
@@ -72,7 +106,7 @@ Interruptor por ciudad; ver, pausar y cancelar una venta; topes en Configuració
 | F-4 | Cliente: página, enlace, pagar y seguir | Sonnet | 3 a 4 |
 | F-5 | Super Admin, ayuda, recorrido y capturas | Sonnet | 3 |
 
-**Total: 20 a 24 horas y cerca del 50 % de los tokens de una semana** (estimación, con la proporción del plan de Comida). Dinero y datos los lee otro modelo antes y después, en una ronda.
+**Total: 26 a 32 horas y cerca del 65 % de los tokens de una semana** (estimación, con lo sumado de Hotplate). Dinero y datos los lee otro modelo antes y después, en una ronda.
 Orden: después de cerrar Hogar. Migraciones: las da la coordinadora al empezar.
 
 ## Lista de comprobaciones
@@ -97,10 +131,10 @@ con lo que ya exista confirmado antes de construir. Los % son del plan de EA; lo
 
 | Parte | Mandatos | Qué deja hecho | % tokens |
 |---|---|---|---|
-| **1. Pedir con tiempo** | F-1 a F-5 (este plan) | próxima apertura y ventas con fecha | ~50 |
+| **1. Pedir con tiempo** | F-1 a F-5 (este plan) | próxima apertura y ventas con fecha, como Hotplate | ~65 |
 | **2. Cocina casera, pastel y camión** | C-7c, C-10, C-9 | pastel a la medida con precio del negocio; comida por semana con su corte; semana, parada y mapa del camión | 45 |
 | **3. Catering y mesa** | C-8a, C-8b, C-11b | catering con propuesta, depósito y resto; chef y barra sin alcohol; ver, pedir y pagar con el QR de la mesa | 43 |
 | **4. Pedir y cocinar mejor, y cierre** | resto de C-7a, C-7b, C-4b, piezas 9 y 10 de C-6, C-12 | propina al recoger, repetir en un toque, para otra persona, envío por distancia; Apple Pay, Google Pay y Cash App; ticket impreso, estaciones y tope por franja; combos y libras enganchados al pago; informes y recorrido final | ~50 |
 
-**Total: cerca del 190 % de los tokens de una semana.** Fuera de la lista: C-13 (alcohol), que espera al abogado, y DoorDash, que espera su acceso. C-9 y C-8a comparten contratar el camión para un evento: esa
+**Total: cerca del 205 % de los tokens de una semana.** Fuera de la lista: C-13 (alcohol), que espera al abogado, y DoorDash, que espera su acceso. C-9 y C-8a comparten contratar el camión para un evento: esa
 parte va en la 3. C-10 usa el motor de planes de Hogar (H-5) y por eso va después de cerrarlo.
