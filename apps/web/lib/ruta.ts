@@ -208,8 +208,6 @@ export async function rutaAdmin(s: Staff, numero: string, motivo: string): Promi
   if (!NUM_REPARTO.test(String(numero ?? ""))) return { ok: false, msg: "Ese pedido no existe." };
   const m = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 300);
   if (m.length < 10) return { ok: false, msg: "Escribe el motivo (al menos 10 letras): ver la ruta de una persona queda en la auditoría." };
-  const V = await import("./sistema/vidrio"); // S-99 · lo reservado, solo con la operación abierta
-  if (await V.operacionCerrada(s.id, numero)) return { ok: false, msg: (await (await import("./idioma")).idioma()) === "en" ? V.OPERACION_CERRADA.en : V.OPERACION_CERRADA.es };
   return tx(async (c) => {
     const o = (await c.query<{ id: string; city: string; tz: string; negocio: string; dlat: number | null; dlng: number | null }>(
       `select o.id::text, o.city_id as city, zona_ciudad(o.city_id) as tz, b.name as negocio, st_y(a.geo::geometry) as dlat, st_x(a.geo::geometry) as dlng

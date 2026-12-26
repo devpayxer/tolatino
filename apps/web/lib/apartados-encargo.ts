@@ -28,7 +28,7 @@ import { CONTROL_OK } from "./visible-publico";
    Las reglas (fechas, cupo, plazos, cancelar, devolver) son del motor (lib/encargos.ts); cobrar y avisar, de lib/encargos-ciclo.ts. apartados.ts manda aquí
    todo lo que es un encargo. Lo personalizado no va en avisos, eventos ni auditoría. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-const no = (es: string, en: string, neutro?: Bi): { ok: false; msg: Bi; neutro?: Bi } => ({ ok: false, msg: { es, en }, ...(neutro ? { neutro } : {}) });
+const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const MAX_QTY_ENCARGO = 20, MAX_ESPERANDO = 3;
 /* Los encargos vivos de un apartado, para las consultas de apartados.ts que son solo de lo de siempre. o: el alias de operations. */
@@ -163,7 +163,7 @@ export async function encargoDe(op: string, quien: { usuario: string } | { negoc
   const ok = x.st === "confirmed", cob = x.pay === "captured" || x.pay === "partially_refunded";
   return { fecha: x.f, para: momentoTexto(x.p), responde: x.st === "pending" && x.r ? momentoTexto(x.r) : null, empieza: momentoTexto(x.i), futuro: ok && x.stage === "accepted",
     cancela: { puede: (await puedeCancelar(db(), op, x.uid))?.puede ?? false, hasta: momentoTexto(x.c) }, cobro: x.pay === "held" ? (ok ? "pendiente" : "retenido") : cob ? "cobrado" : null,
-    sinCobro: x.st === "cancelled" && x.cxr === "tarjeta", puedeListo: ok && x.listo && cob && x.stage !== "ready", puedeEntregar: ok && x.dia && cob, personal: await leerPersonalizado(op, quien) };
+    sinCobro: x.st === "cancelled" && x.cxr === "tarjeta", puedeListo: ok && x.listo && x.stage !== "ready", puedeEntregar: ok && x.dia && cob, personal: await leerPersonalizado(op, quien) };
 }
 
 /* ── Quien encargó ── Cancelar lo decide el motor (gratis hasta que empieza la preparación). No hay «quitar» ni «otra talla»: un encargo no se cambia. */
@@ -188,15 +188,6 @@ function pendiente(o: Fila) {
   if (o.status === "pending" && o.vivo) return null;
   return o.status === "cancelled" ? no("El cliente ya lo canceló.", "The client already cancelled it.") : o.status === "pending" || o.status === "expired" ? no("No se contestó a tiempo: el encargo se liberó.", "It was not answered in time: the special order was released.") : YA_CAMBIO;
 }
-/* S-148 · «Listo» avisa al cliente de que pase: con el cobro pendiente, o devuelto entero, ni se marca listo ni se entrega. neutro: lo mismo para quien no lleva Cobros. */
-const SIN_CONFIRMAR: Bi = { es: "El pago no está confirmado: no lo prepares ni lo entregues.", en: "The payment is not confirmed: do not prepare it or hand it over." };
-const PENDIENTE: [string, string, Bi] = ["El cobro de la tarjeta sigue pendiente. Espera un momento y vuelve a intentarlo.", "The card charge is still pending. Wait a moment and try again.", SIN_CONFIRMAR];
-const DEVUELTO: [string, string, Bi] = ["Este encargo ya no está pagado: se devolvió el dinero.", "This special order is no longer paid: the money was refunded.", SIN_CONFIRMAR];
-const sinPago = (st: string | undefined) => (st === "held" ? no(...PENDIENTE) : st === "captured" || st === "partially_refunded" ? null : no(...DEVUELTO));
-async function comoVaElPago(c: import("pg").PoolClient, op: string, negocio: string): Promise<string | undefined> {
-  await ponerAcceso(c, { negocio }); // los cobros llevan RLS
-  return (await c.query<{ st: string }>(`select status as st from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [op])).rows[0]?.st;
-}
 /* El candado primero; el estado y los plazos se miran con la hora de ese momento (clock_timestamp): quien esperó detrás de «cancelar» ve lo cancelado. */
 async function conCandado(c: import("pg").PoolClient, op: string, negocio: string): Promise<Fila | null> {
   if (!(await c.query(`select 1 from operations o where o.id = $1::bigint and o.business_id = $2 and o.kind = 'hold' and ${ES_ENCARGO} for update of o`, [op, negocio])).rowCount) return null;
@@ -217,11 +208,11 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   }
   if (a?.que !== "tengo" && a?.que !== "no" && a?.que !== "listo") return no("Un encargo no se cambia: acéptalo como lo pidió o di que no puedes.", "A special order cannot be changed: accept it as requested or say you cannot.");
   const p = PASOS[a.que];
-  const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi; neutro?: Bi }> => {
+  const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi }> => {
     if (a.que === "no") await tomarCobros(c, x.op);
     const o = await conCandado(c, x.op, negocio);
     if (!o) return no("Ese encargo no existe.", "That special order does not exist.");
-    const mal = p.puede(o) ?? (a.que === "listo" ? sinPago(await comoVaElPago(c, x.op, negocio)) : null);
+    const mal = p.puede(o);
     if (mal) return mal;
     await c.query(`update operations set status = case $2::text when 'accepted' then 'confirmed' when 'declined' then 'declined' else status end, stage = case $2::text when 'accepted' then 'accepted' when 'ready' then 'ready' else stage end,
         answered_at = case when $2::text = 'ready' then answered_at else now() end, confirmed_at = case when $2::text = 'accepted' then now() else confirmed_at end, updated_at = now() where id = $1::bigint`, [x.op, p.ev]);
@@ -234,7 +225,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   if (a.que === "listo") { await avisarPasoEncargo(x.numero, "ord_ready"); return { ok: true }; }
   if (a.que === "no") { await avisarPasoEncargo(x.numero, "ord_no"); return { ok: true }; } // suelta la tarjeta y dice lo que de verdad pasó
   const e = await terminarAceptar(x.op);
-  if (e === "rechazada") return no("La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card.", { es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." });
+  if (e === "rechazada") return no("La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card.");
   if (e === "cancelado") return no("El cliente ya lo canceló.", "The client already cancelled it.");
   return { ok: true, cobro: e === "cobrado" ? "cobrado" : "pendiente" };
 }
@@ -253,8 +244,8 @@ async function entregarEncargo(x: XApt, negocio: string, a: { codigo?: string | 
     if (!o || o.status !== "confirmed") return YA_CAMBIO;
     if (!o.dia) return no("Es un encargo para otro día: se entrega en su fecha.", "This special order is for another day: hand it over on its date.");
     const pg = (await c.query<{ st: string }>(`${pagoDe} for update`, [x.op])).rows[0];
-    if (pg?.st === "held") return no(...PENDIENTE);
-    if (pg?.st !== "captured" && pg?.st !== "partially_refunded") return no(...DEVUELTO);
+    if (pg?.st === "held") return no("El cobro de la tarjeta sigue pendiente. Espera un momento y vuelve a intentarlo.", "The card charge is still pending. Wait a moment and try again.");
+    if (pg?.st !== "captured" && pg?.st !== "partially_refunded") return no("Este encargo ya no está pagado: se devolvió el dinero.", "This special order is no longer paid: the money was refunded.");
     if (porId) {
       if (!o.hora) return no("Con identificación se entrega desde la hora en que quedó de pasar. Antes, pide su código.", "With ID you can hand it over from the time they chose. Before that, ask for the code.");
     } else {

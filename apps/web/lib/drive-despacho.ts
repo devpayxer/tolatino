@@ -8,7 +8,7 @@ import {
   aceptarDrive, altaTiendaDrive, cancelarDrive, cotizarDrive, cotizacionVigente, cuentaDrive, ESPERA_MS, INTENTOS, leerEntregaDrive, modoDrive, type DireccionDrive, type EntregaDrive, type EstadoDrive,
   type FalloDrive, type PedidoDrive,
 } from "./drive-proveedor";
-import { COBRO_ABIERTO, cobroPorAclarar, detPanel, KIND_REPARTO } from "./reparto-comun";
+import { detPanel, KIND_REPARTO } from "./reparto-comun";
 import { CLASE_NOMBRE } from "./drive-clases";
 import { usd } from "./dinero-comun";
 
@@ -223,8 +223,6 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
     await c.query(`select id from operations where id = $1::bigint for update`, [opId]);
     const viva = (await c.query<{ id: string; status: string }>(`select id::text, status from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rows[0];
     if (viva) return { ya: true as const, id: viva.id, status: viva.status };
-    // 0829 · Un cobro en efectivo por aclarar: primero se decide (la base lo repite).
-    if (await cobroPorAclarar(c, opId)) return { no: "cobro" as const, msg: COBRO_ABIERTO };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from drive_deliveries where operation_id = $1::bigint`, [opId])).rows[0]!.n;
     if (n >= MAX_INTENTOS) return { no: "intentos" as const };
     // Revisión 5 (F) · Una entrega que canceló el NEGOCIO no se vuelve a mandar SOLA (el barrido, el respaldo del equipo, otro intento tras DoorDash): solo
@@ -240,7 +238,7 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
       [opId, razon, actorId])).rows[0]!.id;
     return { ya: false as const, id, status: "requesting" };
   });
-  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo" || p.no === "cobro" || PROHIBIDO.has(p.no!), "msg" in p ? p.msg : undefined);
+  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo" || PROHIBIDO.has(p.no!), "msg" in p ? p.msg : undefined);
   if (p.ya) return { ok: true, entrega: p.id, estado: p.status, ya: true };
   return cotizarYAceptar(p.id, opId);
 }

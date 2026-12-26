@@ -3,15 +3,15 @@
 //   (1) la función: falta un punto = no; radio vacío = 20 millas; «sin límite» solo si se pide; la casa sin punto vale por el centro de su código postal;
 //   (2) lib/zona-llega.ts contesta las cuatro respuestas y no mide nada por su cuenta;
 //   (3) nadie más mide el radio de un negocio ni acepta «sin punto». Lo de antes está en LISTA con su cuenta exacta: solo puede encoger (más = cae; menos = hay que bajar el número aquí).
-//   (4) sin saber si llega, nada nace confirmado: si falta el punto de la casa o el del negocio, la visita queda como solicitud y el plan no empieza; y la pantalla lo dice igual.
-// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesZonaUnaRegla.cjs. Lo que pasa de verdad: pruebas/e2e/zona-una-regla.cjs y zona-promesas.cjs.
+// Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesZonaUnaRegla.cjs. Lo que pasa de verdad: pruebas/e2e/zona-una-regla.cjs.
 const G = "zonaUnaSolaRegla";
 export const NOMBRE = G;
 const Z = "apps/web/lib/zona-llega.ts", M = "packages/db/migrations/0730_zona_una_regla.sql", L = "apps/web/lib/";
-const AUTO = "Auto: las listas de a quién se le pide miden por su cuenta, y ya son estrictas (falta un punto = no)", OTRA = "pendiente: la conecta la sesión de esa categoría (en Transporte, radio vacío = sin límite, pedido con sinLimite)", BUSCA = "solo busca y ordena en el directorio: salir en una lista no promete que llega";
+const TRAMO = "pendiente: la conecta el siguiente tramo de esta entrega", OTRA = "pendiente: la conecta la sesión de esa categoría (en Transporte, radio vacío = sin límite, pedido con sinLimite)", BUSCA = "solo busca y ordena en el directorio: salir en una lista no promete que llega";
 // archivo → [cuántas veces mide, cuántas veces acepta «sin punto», por qué sigue]
 const LISTA = new Map([
-  [L + "solicitudes.ts", [3, 0, AUTO]],
+  [L + "solicitudes.ts", [3, 0, `${TRAMO} (Auto ya es estricto)`]], [L + "visitas.ts", [1, 3, TRAMO]], [L + "planes.ts", [1, 3, TRAMO]], [L + "oficios-publico.ts", [1, 3, TRAMO]],
+  [L + "lugar-auto.ts", [1, 0, `${TRAMO} (Auto ya es estricto)`]],
   [L + "fiestas-reservas.ts", [3, 9, OTRA]], [L + "viajes.ts", [2, 6, OTRA]],
   [L + "punto.ts", [1, 1, BUSCA]], [L + "ciudad.ts", [0, 1, BUSCA]], [L + "mapa.ts", [0, 1, BUSCA]], [L + "hoy.ts", [0, 2, BUSCA]],
 ]);
@@ -66,17 +66,5 @@ export function zonaUnaSolaRegla({ existsSync, falla, sinComent, archivos, readF
   for (const f of deApp) mirar(f, sinComent(f));
   for (const f of migr.filter((x) => Number(x.match(/\/(\d{4})_/)[1]) >= 730 && x !== fn)) mirar(f, sql(f));
   for (const [f, [, , por]] of LISTA) { if (!vistos.has(f)) falla(G, f, 0, "ya no mide ni acepta «sin punto»: quítalo de LISTA (solo puede encoger)"); if (!por) falla(G, f, 0, "está en LISTA sin su porqué"); }
-  // (4)
-  const V = L + "visitas.ts", P = L + "planes.ts", OF = L + "oficios-publico.ts", FI = "apps/web/app/(app)/n/[id]/Oficios.tsx", VI = "apps/web/app/(app)/n/[id]/visita/Visita.tsx", PL = "apps/web/app/(app)/n/[id]/plan/Plan.tsx";
-  for (const f of [V, P, OF, FI, VI, PL]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la zona de la casa");
-  const v = sinComent(V), p = sinComent(P), fi = sinComent(FI), vi = sinComent(VI), REGLA = '${ZONA("b", PUNTO_CASA("a"))}';
-  for (const [f, s] of [[V, v], [P, p], [OF, sinComent(OF)]]) if (!s.includes(REGLA)) falla(G, f, 0, "la casa se mide con ZONA y PUNTO_CASA (lib/zona-llega.ts)");
-  if (!v.includes('if (casa.zona === "fuera") { await c.query("rollback"); return no(')) falla(G, V, 0, "una visita a una casa fuera de la zona no se envía");
-  if (!v.includes('const auto = pol.auto && (!casa || casa.zona === "dentro"),') || (v.match(/\bpol\.auto\b/g) ?? []).length !== 1) falla(G, V, 0, "la visita solo se confirma al instante si se sabe que el negocio llega a esa casa");
-  const iP = p.indexOf('if (casa.zona !== "dentro") return no('), iI = p.indexOf("insert into operations", iP);
-  if (iP < 0 || iI < 0 || p.lastIndexOf("insert into operations", iP) > p.indexOf(REGLA)) falla(G, P, 0, "un plan solo empieza si se sabe que el negocio llega a esa casa, y se mira antes de guardarlo");
-  if (!/if \(c\.zona === "fuera"\) return \{ ok: false,/.test(fi) || !/if \(c\.zona !== "dentro"\) \{ [^\n]*confirma: true,/.test(fi)) falla(G, FI, 0, "la ficha no dice «llega» sin saberlo: fuera no deja seguir y, si falta un punto, lo confirma el negocio");
-  if (!vi.includes('const alInstante = op.pol.auto && !(cp && "confirma" in cp);') || (vi.match(/op\.pol\.auto\b/g) ?? []).length !== 1) falla(G, VI, 0, "la pantalla dice «Confirmar cita» solo cuando el servidor la va a confirmar (alInstante)");
-  if (!sinComent(PL).includes('z === "sin_punto_negocio" || z === "sin_punto_destino" ? { ok: false,')) falla(G, PL, 0, "la pantalla del plan no deja empezar sin saber si llega");
   if (suma < 1 && LISTA.size) falla(G, L, 0, "no encontró ninguna consulta que mida: el extractor está roto");
 }

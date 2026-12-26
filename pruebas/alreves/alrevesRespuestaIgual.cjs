@@ -17,10 +17,6 @@ const casos = [
   [P, 'CORREO_DIA = 10;', 'CORREO_DIA = 1000;', 'el tope del día es por persona'],
   [P, 'return "usado" as const; throw e;', 'throw e;', 'a la vez: la segunda recibe el mismo mensaje'],
   [P, '  if (tel === u.phone) return no("Es el mismo', '  if (tel.endsWith("0")) return no("No.", "No.");\n  if (tel === u.phone) return no("Es el mismo', 'solo revisa la forma del número'],
-  // S-78 · Lo único que mira además: si el número pidió STOP, con su tope por persona, y sin saber de cuentas
-  [P, 'if (b !== "no") return', 'if (b !== "no" || tel.endsWith("0")) return', 'solo revisa la forma del número'],
-  [P, '.mirarBaja("baja_tel", u.id, tel, NUMEROS_DIA)', '.mirarBaja("baja_tel", tel, tel, NUMEROS_DIA)', 'con el tope por persona'],
-  [L + 'sms/baja.ts', '[huella(tel)])).rows[0]?.v ?? null; }', '[huella(tel)])).rows[0]?.v ?? (await db().query(`select 1 from users where phone = $1`, [tel])).rowCount! > 0; }', 'no mira cuentas'],
   // Invitar: lo que se contesta y cuándo sale el aviso
   [EQ, '  return smsLlegaAhora(tel, a.negocio.city_id);', '  return !!tel;', 'enviarInvitacion devuelve smsLlegaAhora'],
   [EQ, 'return { ok: true, sms: await enviarInvitacion(a, tel, code, role) };', 'return { ok: true, sms: true };', 'equipoInvitar: el dato sms'],

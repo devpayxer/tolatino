@@ -71,9 +71,8 @@ export const CLIENTE_CANCELA_SQL = `(${SIN_LISTO_SQL} and coalesce((select case 
    vuelve a abrir en las próximas seis horas. */
 const CERRO_SQL = `(not ${ES_ENCARGO} and now() >= ${EFECTIVA_SQL} + ${PLAZO_CANCELA_SQL}
   and (select negocio_abierto(o.business_id, (${EFECTIVA_SQL} at time zone tc.timezone)::timestamp) and not exists (select 1 from generate_series(0, 360, 20) tg(m) where negocio_abierto(o.business_id, ((now() + make_interval(mins => tg.m)) at time zone tc.timezone)::timestamp)) from cities tc where tc.id = o.city_id))`;
-export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL}) and not op_cobro_por_aclarar(o.id)
+export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL})
   and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`;
-/* 0829 · Ni lo que espera que alguien decida un cobro en efectivo: la base tampoco lo deja. */
 /* Por qué se cierra: lo que faltó. Con el viaje de DoorDash ya cancelado por esto mismo (un reintento), sigue siendo por DoorDash. */
 export const MOTIVO_TARDE_SQL = `(case when ${ESPERA_DOORDASH_SQL} or exists (select 1 from drive_closures tk where tk.operation_id = o.id and tk.order_cancelled and tk.closing = 'tolatino_cancel') then 'dd_tarde'
   when o.kind = 'order' and o.pay_mode = 'app' and exists (select 1 from payments tp where tp.operation_id = o.id and tp.kind = 'full' and tp.status in ('held', 'released') and tp.failure_code in ${CAPTURA_TERMINAL_SQL}) then 'sin_pago'
@@ -99,7 +98,7 @@ export const HASTA_SQL = `(select td.hold_until from operation_delays td where t
 /* Una ayuda por este pedido que todavía decide: sin contestar, con el equipo, o contestada hace menos de un día (puede no estar de acuerdo y pasarla al equipo). */
 export const AYUDA_VIVA_SQL = `exists (select 1 from help_requests th where th.operation_id = o.id and (th.status in ('open', 'escalated') or th.status = 'answered' and coalesce(th.reply_at, th.updated_at) > now() - interval '24 hours'))`;
 /* Queda «No recogido»: al cumplirse lo que se le dijo, y nunca antes de 45 minutos después del primer recordatorio. Sin recordatorio, no se cierra. */
-export const SE_CIERRA_SQL = `(case when not op_cobro_por_aclarar(o.id) and ${HASTA_SQL} is not null and ${RECORDADO_SQL} is not null then greatest(${HASTA_SQL}, ${RECORDADO_SQL} + interval '45 minutes') end)`;
+export const SE_CIERRA_SQL = `(case when ${HASTA_SQL} is not null and ${RECORDADO_SQL} is not null then greatest(${HASTA_SQL}, ${RECORDADO_SQL} + interval '45 minutes') end)`;
 /* Los recordatorios de después del primero. Un pedido del día: a la hora y poco antes de cerrar. Un encargo: al día siguiente, cuando abren. */
 const RECORDADO_YA = (k: string) => `exists (select 1 from notif_once tn where tn.key = 'ord_sin_recoger:' || o.id || ':${k}')`;
 const ANTES_DE_CERRAR = `(${HASTA_SQL} - make_interval(mins => ${cfgSql("sinrecoger_cierre_min")}))`;

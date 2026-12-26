@@ -35,8 +35,5 @@ begin
         values (r.id, r.city_id, m, r.lic, r.titulo::jsonb, 'valid', 'semilla', 10, now(), (now() + interval '3 months')::date, (now() + interval '1 year')::date);
     end if;
   end loop;
-  -- Las que ya estaban sin su fecha: toda licencia verificada la lleva.
-  update licenses l set expires_on = (now() + interval '1 year')::date, checked_at = clock_timestamp(), updated_at = now() from businesses b
-   where b.id = l.business_id and b.is_demo and b.category_id = 'NEG-PRO' and l.source = 'semilla' and l.status = 'valid' and l.expires_on is null;
 end $$;
 commit;

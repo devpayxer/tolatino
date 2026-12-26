@@ -11,7 +11,6 @@ import type { OpcionesPlan } from "@/lib/planes";
 import { SE_COBRA, fechaCobro } from "@/lib/plan-cobro-texto";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { HojaCasa, casaMeta, compatCasa, useOficio } from "../Oficios";
-import { CASA_SIN_PUNTO, planSinPunto } from "@/lib/zona-texto";
 import { empezarElPlan } from "./acciones";
 import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -41,8 +40,7 @@ export function Plan({ op, svcId, o, es, yo, pago }: { op: OficiosPublico; svcId
   const dia = o.dias.find((d) => d.dow === dow) ?? null, fecha = dia?.fechas[fi] ?? null;
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const win = dia ? `${hL(dia.m)}–${hL(dia.m + 120)}` : "";
-  // Un plan no se pide para que lo confirmen: sin saber si llega no empieza (lib/planes.ts).
-  const z = v.casa?.zona, sinU = z === "sin_punto_destino" ? CASA_SIN_PUNTO : planSinPunto(op.negocio.nombre), cp = z === "sin_punto_negocio" || z === "sin_punto_destino" ? { ok: false, warn: false, t: es ? sinU.es : sinU.en } : compatCasa(op, v.casa, es);
+  const cp = compatCasa(op, v.casa, es);
   const miss = [!v.casa ? E2("Agrega tu casa", "Add your home") : null, cp && !cp.ok ? cp.t : null, !fecha ? (o.dias.length ? E2("Elige el día", "Pick the day") : E2("Un día para la primera visita", "A day for the first visit")) : null, !tarjeta ? E2("Elige la tarjeta del plan", "Choose the plan card") : null].filter(Boolean) as string[];
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(location.pathname + location.search)}`);
   const enviar = async () => {

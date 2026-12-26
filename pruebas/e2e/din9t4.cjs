@@ -189,14 +189,13 @@ const P = completarPasarela({
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
 }, D);
-const MESES = {}; // el mes del plan sigue a su cobro (plan-meses › mesSegunPago): se llena al cargar planes
-const cobros = cargar('apps/web/lib/cobros.ts', { './plan-meses': MESES, './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
 const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': RE, './patrocinio': PA,
   './patrocinio-evento': {}, './consulta-pasarela': K });
-Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-cobro-texto': cargar('apps/web/lib/plan-cobro-texto.ts', { './zona': cargar('apps/web/lib/zona.ts', {}) }), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './plan-meses': Object.assign(MESES, cargar('apps/web/lib/plan-meses.ts', { './planes': PL, './plan-parada': cargar('apps/web/lib/plan-parada.ts', {}) })), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-cobro-texto': cargar('apps/web/lib/plan-cobro-texto.ts', { './zona': cargar('apps/web/lib/zona.ts', {}) }), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL }), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
 // 29 nov · esCobroRenta: trasVerificacionRenta (la hoja, el webhook) la usa para saber de qué cobro es la verificación (sección 7).
 Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './visto-colas': cargar('apps/web/lib/visto-colas.ts'), './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': D }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './silencio': cargar('apps/web/lib/silencio.ts'), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P, esCobroRenta: (b) => b.endsWith('-cobro') }, './pagos/verificacion': { pideVerificar: () => null },
@@ -305,7 +304,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     ok(I.length === 2 && I[1].st === 'done' && I[1].k.endsWith('-i1') && I[0].k !== I[1].k && P.cobrosCon(L.pref) === 1 && s.fails === 0 && s.cobros === 1, `el reintento va con otra llave (${I.map((x) => x.k.split('-').pop())}) y cobra una vez`);
   }
   {
-    // En camino y la persona cancela: el cobro que salió queda en el libro y se devuelve solo, entero y una vez (Seguridad · S-117, 25 dic); el plan sigue cancelado.
+    // En camino y la persona cancela: el cobro que salió queda en el libro (sin aplicarse) y el equipo de dinero decide; el plan sigue cancelado.
     const L = await plan(X);
     P.para = L.pref; P.plan = ['red-pero-hizo'];
     await PL.barrerPlanes({ numero: L.num });
@@ -314,9 +313,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
     const s = await sub(L.id), I = await intenciones('plan', L.id);
     ok(s.st === 'cancelled' && s.cobros === 0 && I[0].st === 'done' && P.cobrosCon(L.pref) === 1 && await pagosDe(L.op, 'plan') === 1, `cancelado en camino: el plan sigue cancelado, el cobro que salió está en el libro (${s.st}, ${I[0].st})`);
-    const dv = (await db.query(`select p.amount_cents as a, p.refunded_cents as r, g.id::text as g, g.status as st, g.amount_cents as m from payments p left join refunds g on g.payment_id = p.id where p.operation_id = $1::bigint and p.kind = 'plan'`, [L.op])).rows;
-    // La pasarela de esta prueba no sabe devolver: la devolución se anota sola, entera y una vez, y como no pudo salir lo sabe el equipo. La que sí sale: plan-cobro-tarde.
-    ok(dv.length === 1 && dv[0].a > 0 && dv[0].m === dv[0].a && dv[0].st === 'failed' && dv[0].r === 0 && await alertasDe('refund_stuck', dv[0].g) === 1 && await alertasDe('offsession_unapplied', L.idem0) === 0, `la devolución se pide sola, entera y una vez; si no puede salir, UNA alerta refund_stuck (${JSON.stringify(dv)})`);
+    ok(await alertasDe('offsession_unapplied', L.idem0) === 1, 'y el equipo de dinero recibe UNA alerta offsession_unapplied');
     // Anotada y nunca mandada, y el plan se pausó: se suelta sin preguntar a Stripe.
     const L2 = await plan(X);
     await db.query(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)
@@ -2476,7 +2473,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         'mirar otra vez no repite nada; el segundo plan del mismo negocio también espera, con sus avisos, sin otra alerta al equipo');
       const v = await PL.planVista(SC.u, L.num), F = await PL.planesNegocio(SC.b), fila = F.find((x) => x.numero === L.num);
       const AT = cargar('apps/web/lib/admin-tx.ts', { './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './cobros': cobros, './ayuda-etapa': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-etapa.ts'), './nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './total-sql': cargar('apps/web/lib/total-sql.ts'), './db': D, './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
-      const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [], colas: [], puede: () => true }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
+      const tx1 = (await AT.listaTx({ id: '00000000-0000-4000-8000-000000000001', cities: [] }, { tab: 'plan', q: L.num, st: [], pag: 1 })).filas.find((x) => x.num === L.num);
       ok(v?.st === 'paused' && v.espera && v.proximas.length === 0 && fila?.espera && fila.st === 'paused' && tx1?.banco === 'plan:sin_cuenta',
         `el plan del cliente (espera, sin próximas visitas), la fila del panel y el Super Admin (${tx1?.banco}) lo dicen`);
       const r1 = await PL.planCliente(SC.u, L.num, 'reanudar'), r2 = await PL.planCliente(SC.u, L.num, 'tarjeta', `pm_sim_visa_4242_${crypto.randomBytes(4).toString('hex')}`);

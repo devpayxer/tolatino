@@ -8,7 +8,7 @@ const casos = [
   [RC, '`greatest(0, ${totalPagaSql(a)} - ${a}.tip_cents)`', '`greatest(0, ${totalPagaSql(a)})`', 'la gemela en SQL'],
   [RP, "cash_collected_cents = case when pay_mode = 'entrega' then $2::int end", "cash_collected_cents = case when pay_mode = 'entrega' then total_cents end", 'guarda lo que el cliente dio'],
   [RC, ' || n < 0', '', 'negativo'],
-  [RP, 'sum(${negocioDeSql("k.dado")})::int as efectivo, sum', 'sum(o.cash_collected_cents)::int as efectivo, sum', 'suma lo cobrado entero'],
+  [RP, 'sum(${efectivoNegocioSql()})::int as efectivo, sum', 'sum(o.cash_collected_cents)::int as efectivo, sum', 'suma lo cobrado entero'],
   [L + 'repartidor-ganancias.ts', 'sum(${propinaRealSql()})', 'sum(o.tip_cents)', 'no usa la cuenta del efectivo'],
   ['apps/web/app/repartidor/Repartidor.tsx', 'repartirEfectivo(dado, x.efectivo!, x.propina)', '{ negocio: x.efectivo! - x.propina, propina: x.propina, falta: 0 }', 'la pantalla de cobro separa'],
   [L + 'pedidos.ts', 'e.kind === "delivered" && !pago && e.note ? e.note', 'e.kind === "nunca" && e.note ? e.note', 'el historial del pedido'],

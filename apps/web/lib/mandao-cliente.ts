@@ -84,7 +84,6 @@ export type CotizacionMandao = {
   // recargos), y eso más la propina. Se enseña («como máximo») y queda en mandao_orders.cap_cents: lo que se retiene nunca pasa de ahí. null = hay precio.
   topeCents: number | null;
   topeConPropinaCents: number | null;
-  sinSms?: Bi | null;       // S-78 · la otra persona pidió STOP: el link y el código no le llegarán (se dice antes de pagar)
 };
 export type Lejos = { millas: number; max: number };
 
@@ -197,14 +196,8 @@ export async function cotizarMandao(userId: string, b: BorradorMandao): Promise<
   if (!propinaOk(propina)) return no("La propina va de $0 a $200.", "The tip goes from $0 to $200.");
   const r = await resolver(userId, b);
   if (!r.ok) return r;
-  const c = await cotizarResuelto(userId, r.r, propina);
-  if (!c.ok) return c;
-  // S-78 · Lo que se sabe antes de pagar: si a la otra persona no le llegan nuestros mensajes. Si no se puede leer, el precio sale igual (al pagar se vuelve a mirar).
-  const s = await sinMensajes(userId, r.r);
-  if ("no" in s) return s.tope ? { ok: false, msg: s.no } : c;
-  return { ok: true, cot: { ...c.cot, sinSms: s.aviso } };
+  return cotizarResuelto(userId, r.r, propina);
 }
-const sinMensajes = async (userId: string, r: Resuelto) => (await import("./mandao-avisos")).avisoDeBaja(userId, [r.otra, ...(r.origen ? [r.origen] : [])]);
 
 export type PedidoMandao = BorradorMandao & {
   que: string; categoria: "comida" | "llaves" | "documentos" | "ropa" | "regalo" | "otro"; tamano: "envelope" | "bag" | "box" | "large"; marcas?: string[]; valorCents?: number;
@@ -217,7 +210,6 @@ export type PedidoMandao = BorradorMandao & {
   cotizaciones: string[];                  // las que la pantalla enseñó (cotizarMandao), en orden de tramo
   totalVistoCents: number;                 // el total que la persona vio (tramos + propina)
   topeVistoCents?: number | null;          // 9w-12h2 (M4) · con «la pone la otra persona»: el tope que vio («como máximo»), sin propina
-  sinSmsVisto?: string | null;             // S-78 · el aviso (en español) de que a la otra persona no le llegan los mensajes, si la pantalla lo enseñó
   repetir: boolean;                        // «Repetir cada semana» (solo programado)
   clave: string;                           // uuid del toque: la misma clave = el mismo Mandao (doble toque). Tras un rechazo del banco, otra clave.
 };
@@ -267,14 +259,10 @@ export async function pedirMandao(userId: string, p: PedidoMandao): Promise<Pedi
   }
   // «De una persona a otra» manda DOS SMS: el tope por persona tiene que tener lugar para los dos (si no, nacería con el segundo link sin salir).
   if (r.origen) { const m = await (await import("./mandao-avisos")).cupoParaDos(userId); if (m) return { ok: false, msg: m }; }
-  const b = await sinMensajes(userId, r);
-  if ("no" in b) return { ok: false, msg: b.no };
   const recotizar = async (): Promise<No & { recotizar?: CotizacionMandao; lejos?: Lejos }> => {
     const c = await cotizarResuelto(userId, r, propina);
-    return c.ok ? { ok: false, msg: PRECIO_CAMBIO, recotizar: { ...c.cot, sinSms: b.aviso } } : c;
+    return c.ok ? { ok: false, msg: PRECIO_CAMBIO, recotizar: c.cot } : c;
   };
-  // S-78 · Se vuelve a mirar al pagar: si la otra persona pidió STOP y quien paga no lo vio, no se crea ni se cobra nada; lo ve y decide.
-  if (b.aviso && p.sinSmsVisto !== b.aviso.es) { const q = await recotizar(); return q.recotizar ? { ...q, msg: b.aviso } : q; }
   // El precio que la persona vio: las cotizaciones del servidor para ESTOS puntos, suyas, vivas, sin atar y de la tarifa vigente; y el total, el suyo.
   let total = propina, tope: number | null = null;
   if (r.laPone) {
@@ -347,8 +335,8 @@ const DE_QUIEN_ENTREGA = (m: Bi): Bi => ({ es: `Link de quien entrega: ${m.es}`,
 
 const LINK_NO_SALIO: Bi = { es: "No pudimos mandar el mensaje. Intenta otra vez.", en: "We couldn't send the message. Try again." };
 /* 9w-12j1 · El link existe pero su SMS no le llegó (el proveedor lo rechazó o se acabaron los intentos): se dice en palabras, con «Reenviar link». */
-const LINK_SMS_FALLO: Bi = { es: "Su link está listo, pero el mensaje no le llegó. Toca «Reenviar link» para mandárselo otra vez. Si alguna vez nos respondió STOP, primero tiene que responder START a ese mensaje.",
-  en: "Their link is ready, but the message didn't reach them. Tap «Resend link» to send it again. If they ever replied STOP to us, they need to reply START to that text first." };
+const LINK_SMS_FALLO: Bi = { es: "Su link está listo, pero el mensaje no le llegó. Toca «Reenviar link» para mandárselo otra vez.",
+  en: "Their link is ready, but the message didn't reach them. Tap «Resend link» to send it again." };
 
 /* «Detalle para el repartidor»: sin controles ni espacios de más; vacío = null; más de 200 = false. */
 function limpioNota(x: unknown): string | null | false {
@@ -820,7 +808,6 @@ export async function mandarLink(userId: string, numero: string, papel: "counter
   // 9w-12j1 · Lo que de verdad pasó con el SMS: si no salió o falló, el link existe pero NO le llegó, y se dice así (antes bastaba con que la fila naciera).
   if (!sms) return no("No pudimos mandar el mensaje. Intenta otra vez.", "We couldn't send the message. Try again.");
   if (sms === "fallo" || sms === "vencido") return { ok: false, msg: LINK_SMS_FALLO };
-  if (sms === "baja") return { ok: false, msg: LINK_SMS_FALLO };   // S-78
   return { ok: true };
 }
 /* Revisión de 9w-12l1 · «Reenviar link»: a la parte cuyo link no salió o cuyo SMS falló (seguimientoMandao › reenviar: la otra persona primero; si no,
@@ -874,7 +861,7 @@ export async function avisarNadieALaOtra(legId: string): Promise<number> {
     if (!P.length) return 0;
     const AV = await import("./mandao-avisos");
     let n = 0;
-    for (const x of P) if (await AV.mandarNadieSms(x.uid, x.op, x.de ?? "", x.ciudad, x.papel).then((e) => !!e && e !== "baja")) n++;
+    for (const x of P) if (await AV.mandarNadieSms(x.uid, x.op, x.de ?? "", x.ciudad, x.papel)) n++;
     return n;
   } catch (e) {
     console.error(`[mandao] nadie lo tomó, aviso a la otra persona del tramo ${legId}:`, (e as Error)?.message);

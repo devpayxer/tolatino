@@ -26,7 +26,6 @@ la parte «Cobros»). Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: 
 | Devuelves dos veces la misma orden | Se devuelve una sola vez. |
 | Alguien del equipo sin «Cobros» toca Devolver | «Solo quien maneja Cobros puede devolver dinero». |
 | La orden la vendió el dueño anterior | No la devuelves tú: ese dinero es suyo. Quien compró puede cancelar o pedir ayuda desde su orden, y lo decide To'Latino. Sus boletos valen igual en tu puerta. |
-| El equipo de To'Latino resuelve un «me cobraron dos veces» | Si hubo dos cobros de la misma compra, vuelve el repetido y tú conservas lo tuyo. Si hubo uno solo, es una devolución normal: sale de tu dinero y los boletos se anulan. Si To'Latino da una cortesía, la paga To'Latino y el boleto vale. En DEVOLUCIONES lees cuál fue. |
 | El comprador cancela | Te llega «Volvieron boletos a la venta»; ese boleto no se te paga (el cargo de servicio se lo queda To'Latino). |
 
 **Los plazos de esta página** (el día de pago: se transfiere el lunes después de cada fecha y sale a tu banco con el pago del martes) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
@@ -65,7 +64,6 @@ El tope de cortesías por fecha es `evt_cortesias_max` (Configuración).
 | You refund the same order twice | It is refunded only once. |
 | Someone on the team without "Payouts" taps Refund | "Only whoever manages Payouts can refund money." |
 | The previous owner sold the order | You don't refund it: that money is theirs. The buyer can cancel or ask for help from their order, and To'Latino decides. Their tickets are just as valid at your door. |
-| The To'Latino team resolves an "I was charged twice" | If there were two charges for the same purchase, the duplicate goes back and you keep your money. If there was only one, it is a regular refund: it comes out of your money and the tickets are voided. If To'Latino gives a courtesy, To'Latino pays it and the ticket stays valid. REFUNDS says which one it was. |
 | The buyer cancels | You get "Tickets went back on sale"; that ticket is not paid to you (the service fee stays with To'Latino). |
 
 **The time limits on this page** (payout day: transferred on the Monday after each date, to your bank with Tuesday's payout) are today's: To'Latino sets them in its Configuration and the

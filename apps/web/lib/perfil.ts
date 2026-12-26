@@ -14,8 +14,6 @@ const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
   telefono_invalido: ["Escribe los 10 números.", "Enter all 10 digits."], espera: ["Espera un momento para pedir otro código.", "Wait a moment to ask for another code."],
   demasiados: [TOPE_DENTRO.es, TOPE_DENTRO.en], sin_proveedor: ["No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later."],
-  de_baja: ["Ese número pidió no recibir mensajes de To'Latino. Desde ese teléfono, responde START al último mensaje nuestro y pide el código otra vez.", "That number asked not to get messages from To'Latino. From that phone, reply START to our last text and ask for the code again."],
-  baja_tope: ["Hoy ya probaste muchos números. Intenta mañana.", "You tried a lot of numbers today. Try tomorrow."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
 const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en); const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
@@ -82,16 +80,12 @@ export async function fotoPerfil(userId: string, mediaId: string | null): Promis
 }
 
 /* ── Cambiar el teléfono: un código al número nuevo ── */
-const NUMEROS_DIA = 10; // números distintos que una persona puede probar al día
 /* Seguridad · S-45 · Pedir el código responde igual tenga o no cuenta ese número: el mismo camino, el mismo código y los mismos topes. Si ya tiene cuenta lo
    dice cambiarTelefono, solo a quien escribió el código que llegó a ese número. Guardián respuestaIgualConOSinCuenta. */
 export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
   if (tel === u.phone) return no("Es el mismo número que ya tienes.", "That is the number you already have.", "ph");
-  // S-78 · A un número que pidió STOP no se le manda: se dice, con sesión y pocos números al día.
-  const b = await (await import("./sms/baja")).mirarBaja("baja_tel", u.id, tel, NUMEROS_DIA);
-  if (b !== "no") return { ...deError(new ErrorCuenta(b === "baja" ? "de_baja" : b === "tope" ? "baja_tope" : "sin_proveedor")), campo: "ph" } as ResP;
   try { const r = await pedirCodigo(tel, "phone_change"); return { ok: true, codigoPrueba: r.codigoPrueba }; } catch (e) { return deError(e); }
 }
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
@@ -116,10 +110,7 @@ export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): P
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-    const A = await import("./avisos"), datos = { ultimos: tel.slice(-4), enlace: `${base}/soporte` };
-    const sms = await A.avisarTelefono(u.phone, "cuenta_tel_cambio", datos, { ref: ["user", u.id], en: u.lang === "en" });
-    // S-78 · El número viejo pidió STOP: no le llega el SMS, así que la alerta queda en la campana de la cuenta.
-    if (sms === "baja") await A.avisar(u.id, "cuenta_tel_cambio", datos, { ref: ["user", u.id], href: "/soporte", sinSms: true });
+    await (await import("./avisos")).avisarTelefono(u.phone, "cuenta_tel_cambio", { ultimos: tel.slice(-4), enlace: `${base}/soporte` }, { ref: ["user", u.id], en: u.lang === "en" });
     return { ok: true };
   }
   if (r === "usado") return no("Ese número ya tiene una cuenta en To'Latino. Si es tuyo, entra con él.", "That number already has a To'Latino account. If it is yours, sign in with it.", "ph");

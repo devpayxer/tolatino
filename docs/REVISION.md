@@ -15,20 +15,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 26 dic · Paquete 10: eventos, dinero que falla tarde, planes parados y avisos del equipo (sin servir todavía)
-- **Plan del Hogar parado y visita sin marcar** (regla de la sesión organizadora, sale de JP: «si el negocio no va, no se cobra»). Si el servicio o el negocio dejó de estar y la visita de ese mes pasó sin que nadie la marcara, al volver el plan no cobra ese mes solo. Se cobra una vez si el negocio la marca, o si el cliente dice que sí y el negocio calla; si nadie contesta, se cierra sin cobro y sin otra visita. La pregunta dice antes qué se cobra. Sin migración. Guardián `planUnMesUnPago` (11) con su «al revés».
-- **Un plan que queda en pausa por falta de tarjeta** avisa ese mismo día a la persona y al negocio (1387).
-- **Lo pagado en persona cuando la tarjeta no deja cobrar al entregar** se anota por partes, cada una con su monto, y el recibo no da por pagado lo que falta.
-- **Equipo.** Si al salir alguien un servicio se queda sin nadie marcado, el panel lo dice en Hoy, Servicios y Citas, con «Marcar» para elegir a otra persona (Belleza, Tiendas y Profesionales). En «¿Quién la atiende?» las filas se apagan mientras la pantalla se pone al día, para que ningún toque se pierda.
-- **El aviso del equipo dice lo mismo que el panel.** Once avisos tienen su plantilla para quien no lleva Cobros («El pago no está confirmado. Avísale a quien lleva los cobros.» y qué hacer, o solo qué hacer en los cuatro de envíos y mercado), o no le llegan si no tiene nada que hacer (1386).
-- **Seguridad · S-58, S-61, S-63, S-69, S-78, S-80, S-91, S-117, S-122, S-123, S-126, S-147, S-148, S-149, S-150 y S-151.** Hechas, con sus pruebas. El dinero de la entrega entera lo leyó otro modelo, ya unida (`f0ab552a4`).
-- **Las reglas de publicar una novedad** (permiso, especialidad, carro y propiedad) quedan juntas en la 1388: al unir ramas, una borraba la condición de otra.
-- **Al devolver boletos desde Colas,** a quien se los pasaron le llega un solo aviso.
-- **A quien no tiene «Cobros»,** una solicitud vencida se le dice solo como vencida, sin hablar del depósito.
-- La prueba `aviso-fijo-canales` fallaba detrás de `avi9l` por el tope de números por minuto: no era la app.
-- **El guardián `cobroComoFue`** exige ahora las dos lecturas de lo retenido en el tope del depósito; antes se conformaba con una.
-
-## 25 dic · Paquete 9: Hogar (servido el 26 dic, 03:04 UTC)
+## 25 dic · Paquete 9: Hogar (sin servir todavía)
 Elegido por ser lo más prudente y reversible; se puede cambiar:
 - **Lo recibido en persona antes de terminar cuenta para el tope del estado;** lo confirma el abogado.
 - **Quien cancela el plan tras su primera visita solo pagó un mes.** Los meses fijos cambian al instante.

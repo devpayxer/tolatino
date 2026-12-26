@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
@@ -981,7 +980,7 @@ export async function avisoNeg(negocio: string, tpl: string, v: { hasta?: string
   const hasta: string | Bi = v.hasta ? { es: fh("es-US"), en: fh("en-US") } : "";
   const A = await import("./avisos"), todo = { negocio: x.negocio, donde: { es: x.donde, en: x.donde_en }, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" }, href = `/panel/${negocio}/cobros/patrocinio`;
   if (solo) return !!(await A.avisar(solo.uid, tpl, todo, { href, ref: ["business", negocio], unaVez: solo.unaVez }));
-  await A.avisarNegocio(negocio, tpl, { ...todo, monto: soloCobros(todo.monto), tarjeta: soloCobros(todo.tarjeta) }, { href });
+  await A.avisarNegocio(negocio, tpl, todo, { href });
   return true;
 }
 

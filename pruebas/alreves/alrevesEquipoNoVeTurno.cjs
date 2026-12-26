@@ -5,9 +5,7 @@ const R = ENT.RAIZ, G = 'equipoNoVeTurno', M = 'packages/db/migrations/', M1 = M
 const casos = [
   [M1, "create policy acceso on aid_turns to tolatino_app\n  using (coalesce(", "create policy acceso on aid_turns to tolatino_app\n  using ((select acceso_ve_todo()) or coalesce(", 'el equipo lee la tabla'],
   [M2, "s.user_id = p_miembro and s.status = 'active'", 'false', 'el equipo abre la lista del lugar'],
-  [X, 'new Set(["aid_turns", "aid_turn_again", ', 'new Set(["aid_turns", ', 'el archivo del equipo dice cuándo puede volver'],
-  [X, ', TABLA_FILA, TABLA_ESPERA])', ', TABLA_ESPERA])', 'el archivo del equipo trae la fila de un consultorio'],
-  [X, ', TABLA_FILA, TABLA_ESPERA])', ', TABLA_FILA])', 'el archivo del equipo trae la lista de espera de un consultorio'],
+  [X, 'new Set(["aid_turns", "aid_turn_again"])', 'new Set(["aid_turns"])', 'el archivo del equipo dice cuándo puede volver'],
   [X, '.filter((q) => !(q.tabla && SOLO_DE_LA_PERSONA.has(q.tabla)))', '', 'el archivo del equipo trae los turnos'],
   [X, "tpl not in ('turno_hora', 'turno_cambio') and `", '`', 'el archivo del equipo trae los avisos'],
   [X, '" and false order by "', '" order by "', 'una consulta de otra forma los deja salir'],

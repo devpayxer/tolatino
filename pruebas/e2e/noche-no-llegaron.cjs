@@ -30,7 +30,7 @@ const vence = (n) => sql(`update operations set details = details || jsonb_build
   sql(`update users set notif_prefs = coalesce(notif_prefs, '{}') || '{"quiet":false,"cit":false}', lang = 'es' where phone = '+1${CLI}'`); // sin horas de silencio: la prueba corre a cualquier hora
   const b = await chromium.launch(), err = [];
   const pag = async (w, h, idioma = 'es') => { const c = await b.newContext({ viewport: { width: w, height: h }, timezoneId: 'America/New_York', locale: 'es-US' }); await c.addCookies([{ name: 'tl_lang', value: idioma, url: B }]); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); return p; };
-  const foto = async (p, x) => { await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}noche-no-llegaron-${x}.png`, fullPage: true }); };
+  const foto = async (p, x) => { await p.waitForLoadState('networkidle'); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}noche-no-llegaron-${x}.png`, fullPage: true }); };
   const ver = async (p, n) => { await p.goto(`${B}/noche/${n}`); await p.waitForLoadState('networkidle'); return p.locator('body').innerText(); };
   try {
     const cli = await pag(390, 844), cliD = await pag(1360, 900, 'en'), neg = await pag(390, 844), negD = await pag(1360, 900);
@@ -47,9 +47,8 @@ const vence = (n) => sql(`update operations set details = details || jsonb_build
     t = await ver(cli, a); ok(/El local dice que no llegaste/.test(t) && /Si no contestas a más tardar el \S+ \d+ a las \d+:\d\d [AP]M, tu depósito de \$50 se queda con el local/.test(t) && !/pedimos la devolución para ti/.test(t), 'su pantalla lo dice, con la hora límite, y ya no promete la devolución');
     ok(await cli.getByRole('button', { name: 'Sí estuve' }).isVisible(), 'y tiene «Sí estuve»'); await foto(cli, 'cliente-m');
     t = await ver(cliD, a); ok(/The venue says you did not arrive/.test(t) && /the venue keeps your \$50 deposit/.test(t) && await cliD.getByRole('button', { name: 'I was there' }).isVisible(), 'en inglés, en computadora'); await foto(cliD, 'cliente-d');
-    const panel = async (p) => { await p.goto(`${B}/panel/${L}/hoy?det=noche:${a}`); await p.getByText(/Dijiste que no llegaron\./).filter({ visible: true }).first().waitFor(); }; // el panel deja abierto su canal en vivo: la red nunca queda quieta
-    await panel(neg); ok(/Dijiste que no llegaron\. Se lo avisamos al cliente/.test(await neg.locator('body').innerText()), 'el local ve que se le avisó y qué pasa después'); await foto(neg, 'panel-m');
-    await panel(negD); await foto(negD, 'panel-d');
+    await neg.goto(`${B}/panel/${L}/hoy?det=noche:${a}`); await neg.waitForLoadState('networkidle'); ok(/Dijiste que no llegaron\. Se lo avisamos al cliente/.test(await neg.locator('body').innerText()), 'el local ve que se le avisó y qué pasa después'); await foto(neg, 'panel-m');
+    await negD.goto(`${B}/panel/${L}/hoy?det=noche:${a}`); await foto(negD, 'panel-d');
     barrer(); ok(uno(a, 'status_detail') === 'por_aclarar' && avisos(a).split('\n').length === 1 && cobro(a) === 'captured|0', 'antes del plazo nada se decide ni se repite');
     vence(a); barrer(); ok(uno(a, 'status_detail') === 'nollegaron' && cobro(a) === 'captured|0', 'calla con el aviso recibido: el depósito se queda con el local');
     t = await ver(cli, a); ok(/NO LLEGASTE/i.test(t) && /\$50 se quedó con el local/.test(t) && /Ayuda con la noche/.test(t), 'su pantalla lo dice y puede pedir ayuda');

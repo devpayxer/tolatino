@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import { CAPTURA_TERMINAL, pagoDicho } from "./deposito-comun";
 import { cerrarLlave, llaveCambiada, llaveDentro, llaveHecha, otroMonto, NO_SALIO } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
@@ -144,12 +143,7 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
   // update daría 0 filas sin avisar. Se nota en el log de errores (el cobro ya quedó anotado; solo la predeterminada no cambia).
   const quien = (await c.query<{ ok: boolean }>(`select coalesce(acceso_ve_todo() or acceso_usuario() = $1::uuid, false) as ok`, [x.userId])).rows[0];
   if (!quien?.ok) { console.error(`[cobro] operación ${x.opId}: la tarjeta de la persona no se marcó como predeterminada (la transacción declara a otra identidad)`); return; }
-  await dejarPredeterminada(c, x.userId, x.pm);
-}
-/* LA regla de la predeterminada (una sola copia): la tarjeta guardada que pagó queda como predeterminada y las demás dejan de serlo. La usan registrarRetencion y los
-   boletos (lib/boletos.ts, que anotan su cobro aparte). La transacción ya declara a la persona (o al sistema). Guardián boletosDineroJusto. */
-export async function dejarPredeterminada(c: Q, userId: string, pm: string) {
-  await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active')`, [userId, pm]);
+  await c.query(`update payment_methods set is_default = (stripe_pm_id = $2) where user_id = $1 and status = 'active' and exists (select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2)`, [x.userId, x.pm]);
 }
 
 /* COM-24 · Una tarjeta guardada que el banco rechazó y nunca ha pagado nada no queda elegida para la próxima: sigue en la lista, y pasa a serlo la última que sí pagó (si hay). */
@@ -773,7 +767,7 @@ export async function terminarRentaDeMas(intencion: string): Promise<FinDeMas> {
     : { es: `la renta de ${money(x.amt)} se cobró sin que se la llevara · la devolución al cliente no salió: la revisa To'Latino. No la entregues con ese cobro`, en: `the ${money(x.amt)} rent was charged but they did not take it · the refund to the customer did not go through: To'Latino is reviewing it. Do not hand it over with that charge` })
     : x.que === "dia" ? { es: `el día de más de ${money(x.amt)} se cobró cuando ya la había devuelto · se le devuelve solo: ese día no se te paga`, en: `the extra day of ${money(x.amt)} was charged after they returned it · it is refunded to them automatically: you are not paid for that day` }
     : { es: `la renta de ${money(x.amt)} se cobró sin que se la llevara · se le devuelve sola: no se te paga y no la entregues con ese cobro`, en: `the ${money(x.amt)} rent was charged but they did not take it · it is refunded to them automatically: you are not paid, so do not hand it over with that charge` };
-  const quedo = await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: soloCobros(que, x.que === "dia" ? { es: "ya la había devuelto · no hay nada que hacer", en: "had already returned it · nothing to do" } : { es: "no se la llevó · no la entregues con ese cobro", en: "did not take it · do not hand it over with that charge" }), articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero], unaVez: llave }).catch(() => false);
+  const quedo = await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que, articulo: x.n }, { href: `/panel/${x.biz}/hoy?det=renta:${x.numero}`, ref: ["renta", x.numero], unaVez: llave }).catch(() => false);
   if (quedo) await db().query(`insert into notif_once (key) values ($1::text) on conflict do nothing`, [llave]);
   return x.vuelve ? "vuelve" : "no";
 }
@@ -1275,7 +1269,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   if (r.vieja) return { ok: false, msg: VIEJA, enCamino: true };
   if (r.sinsaber) return aRevision(r);
   // S-98 · Si el banco abrió (o cerró) una disputa entre anotarla y mandarla, no se manda. Queda fallida, como si Stripe hubiera dicho que no: libera el saldo y, si nadie mira, alerta al equipo.
-  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto_al_mandar(refunds.id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
+  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto(refunds.payment_id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
   if (d) {
     if (!(await fallarDevolucionPago(r, "charge_disputed", o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null, false, true))) return { ok: false, msg: enCamino(r.amt), enCamino: true }; // otro la mandó mientras tanto
     return { ok: false, msg: d.abierta ? EN_DISPUTA : DEL_BANCO, ...(d.abierta ? { disputa: true as const } : {}) };
@@ -1407,12 +1401,8 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   }
   const tarjeta = h.brand && h.l4 ? `${({ visa: "Visa", mastercard: "Mastercard", mc: "Mastercard", amex: "Amex", discover: "Discover", disc: "Discover" } as Record<string, string>)[h.brand] ?? h.brand} ·· ${h.l4}` : { es: "tarjeta", en: "card" };
   const R = refDe(h.kind, h.num);
-  // 23 dic · La que hizo el equipo por unos boletos lleva un solo aviso, con quién la paga y qué pasó con el boleto (lib/boletos-devolucion-equipo).
-  const equipo = h.kind === "tickets" && await deEquipo(id);
-  if (h.kind === "tickets" && /^evt(dsp|sob)-\d{1,18}(-parte)?$/.test(h.idem)) await (await import("./boletos-deuda")).avisarDeuda(id).catch(() => undefined); // 24 dic · disputa ganada o segundo cobro de una fecha cancelada: dice por qué le vuelve
-  else if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
-  else if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
-  if (h.caso && !equipo) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
+  if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
+  if (h.caso) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   if (h.kind === "plan") await (await import("./ayuda-plan")).avisarDevueltoAlNegocio(h.idem, h.amt).catch(() => undefined); // S-111
   // 0209 · La devolución de otra vez de unos boletos quedó hecha: la alerta de la fallida de antes se cierra sola, ya (el barrido también la cierra).
   // 9dd-6 (cuarta revisión, 0432) · La devolución que pagó To'Latino quedó hecha: ahora (y no antes) se le revierte al negocio su parte, con su llave
@@ -1426,11 +1416,6 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   return { ok: true };
 }
 
-/* 23 dic · ¿La hizo el equipo diciendo quién la paga (operation_events 'team_refund')? Entonces su aviso es el de lib/boletos-devolucion-equipo. */
-/* 24 dic (Seguridad · S-02) · Se pregunta después del commit, fuera de la transacción: declara quién pregunta (el cobro tiene RLS y, sin declararlo, la app diría siempre que no). */
-export async function deEquipo(id: string): Promise<boolean> {
-  return !!(await qAcceso({ sistema: "cobros" }, `select 1 from refunds r join payments p on p.id = r.payment_id join operation_events v on v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = r.id::text where r.id = $1::bigint limit 1`, [id])).rowCount;
-}
 /* 9t2 · Lo que una devolución hecha cierra en su caso, por su llave, en la transacción que la marca 'done' (una sola vez, la cierre quien la cierre):
    - Soporte (`tk-<clave>`, resolverYDevolver): la fila de support_refunds pasa a hecha, el caso suma lo devuelto y queda resuelto con «Te devolvimos»
      (y la respuesta del equipo: la pone quien la pidió con alCerrar o, si la cerró el barrido, la que quedó guardada al ir en camino), y su auditoría.
@@ -1443,14 +1428,14 @@ export async function deEquipo(id: string): Promise<boolean> {
 /* 22 dic (S4) · La segunda vuelta de una solicitud ampliada lleva sus propias llaves («ayb-v», «ayc-v»: con las de la primera, lo que se decide después contaría como ya devuelto), y la
    rebaja acordada a media cita y «No me atendieron», la suya («ayr-»). Cierran y fallan como las de siempre. */
 const AYUDA_2 = /^(?:ayb-v|ayc-v|ayr-)(\d{1,18})(?:-p\d{1,18}){1,2}$/; // dos: la que termina lo que se debe añade la suya (lib/devolucion-sola.ts)
-export async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
+async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem) ?? AYUDA_2.exec(idem);
   if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
   const sq = /^sop-q(\d{1,18})(?:-p\d{1,18})?$/.exec(idem);
   if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
   if (/^tk-[0-9a-f-]{36}(?:-p\d{1,18})?$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
 }
-export async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
+async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem) ?? AYUDA_2.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
   // Soporte: lo cierra lib/soporte-equipo (la respuesta guardada, tapada, y el caso) en esta misma transacción.

@@ -39,8 +39,6 @@ APP-NEG-HOGAR-BOOKING). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 | Sin sesión | Puedes ver servicios y horas; para guardar tu vehículo o casa y enviar, entras. |
 | El taller no trabaja con tu vehículo | La hoja lo dice y no deja seguir. |
 | Tu casa queda fuera de su zona | «Tu casa queda a X mi: llegan hasta Y mi»; no deja seguir. |
-| Tu casa no quedó ubicada en el mapa | «No pudimos ubicar tu casa. Revisa la dirección; si está bien, *el negocio* te confirma si llega». Tu visita sale como solicitud aunque ese negocio confirme al instante, y el depósito se retiene sin cobrarse hasta que acepte. Si la calle no se encuentra vale el centro de tu código postal: esto solo sale cuando tampoco lo reconocemos. |
-| El negocio (Hogar) todavía no puso su ubicación | «*El negocio* te confirma si llega a tu casa». Tu visita sale como solicitud aunque ese negocio confirme al instante, y el depósito se retiene sin cobrarse hasta que acepte. |
 | Eres inquilino y el negocio solo trabaja con dueños | No deja seguir. |
 | Eliges «No: dejo cómo entrar» y no escribes cómo | No se envía: escribe cómo entrar, o elige «Sí, estaré en casa». |
 | Alguien tomó la hora mientras enviabas | «Esa hora ya no está libre»: vuelves a elegir. |
@@ -110,8 +108,6 @@ La cantidad también sale en las Transacciones del Super Admin.
 | No session | You can see services and times; to save your vehicle or home and to send, you sign in. |
 | The shop does not work on your vehicle | The sheet says so and does not let you continue. |
 | Your home is outside their area | «Your home is X mi away: they reach up to Y mi»; it does not let you continue. |
-| Your home was not located on the map | «We could not locate your home. Check the address; if it is right, *the business* will confirm if they reach you». Your visit goes out as a request even if that business confirms instantly, and the deposit is held, not charged, until they accept. If the street is not found, the center of your ZIP code counts: this only shows when we do not recognize the ZIP code either. |
-| The business (Home) has not set its location yet | «*The business* will confirm if they reach your home». Your visit goes out as a request even if that business confirms instantly, and the deposit is held, not charged, until they accept. |
 | You are a renter and the business only works with owners | It does not let you continue. |
 | You choose «No: I leave access instructions» and do not write how | It is not sent: write how to get in, or choose «Yes, I will be home». |
 | Someone took the time while you were sending | «That time is no longer free»: you choose again. |

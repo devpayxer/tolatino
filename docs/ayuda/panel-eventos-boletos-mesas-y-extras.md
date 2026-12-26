@@ -18,8 +18,6 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | Caso | Qué pasa |
 |---|---|
 | Tu plan es Free | Tu evento se ve, pero **no se venden boletos**: la venta es parte de Pro (prueba de 30 días). |
-| Alguien de tu equipo lleva «Eventos» sin «Cobros» | Ve lo vendido, los precios, lo que queda y quién compró. **DINERO**, la comisión, las devoluciones y lo que te llega no le salen. |
-| Una orden de COMPRADORES lleva una etiqueta | **USADA**: ya usaron todos sus boletos. **DEVUELTA**: se devolvieron todos. **DEVUELTA EN PARTE**: volvió algún boleto o una parte del dinero. **ANULADA**: sus boletos se anularon. Sin etiqueta: le quedan boletos por usar y no se devolvió nada. Quien lleva Eventos sin Cobros solo lee **SIN BOLETOS POR USAR**. |
 | No tienes Cobros encendido | «Para vender boletos, enciende Cobros.» Hasta entonces la ficha dice **Venta no disponible**. |
 | Bajas la cantidad de un boleto | No baja de lo ya vendido o apartado en ese momento. |
 | Un importe pasa de su límite, o no llega | No se guarda y te dice cuál: boleto hasta $500; consumo mínimo de una mesa de $20 a $3,000; su depósito desde $5 y nunca más que ese consumo; extra de $1 a $1,000. |
@@ -51,8 +49,6 @@ _Pantallas: **Panel › Eventos › tu evento** (`/panel/{negocio}/eventos?det=e
 | Case | What happens |
 |---|---|
 | Your plan is Free | Your event shows, but **tickets are not sold**: selling is part of Pro (30-day trial). |
-| An order in BUYERS has a label | **USED**: all of its tickets were used. **REFUNDED**: all of them were refunded. **PARTLY REFUNDED**: a ticket or part of the money went back. **VOID**: its tickets were voided. No label: it still has tickets to use and nothing was refunded. Someone with Events but not Payouts only reads **NO TICKETS LEFT TO USE**. |
-| Someone on your team has “Events” without “Payouts” | They see what sold, prices, what is left and who bought. **MONEY**, the commission, refunds and what you get don’t show for them. |
 | You do not have Payouts turned on | "To sell tickets, turn on Payouts." Until then the event page says **Not on sale**. |
 | You lower a ticket's quantity | It does not go below what is already sold or held at that moment. |
 | An amount is over its limit, or under it | It is not saved and tells you which one: ticket up to $500; table minimum spend from $20 to $3,000; its deposit from $5 and never more than that spend; extra from $1 to $1,000. |

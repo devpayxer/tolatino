@@ -21,7 +21,7 @@ import { historiaSalud } from "./salud-faltas";
 
 /* El Booking de Doctores (Fase 4 · 4j · neg-salud-flow.js APP-NEG-SALUD-BOOKING: 1 Tu seguro + para quién + motivo → 2 Día y
    hora → 3 Revisa y envía). Usa el motor de citas (agenda de cada persona, candado por negocio). Lo propio:
-   - Atienden solo profesionales con licencia VERIFICADA y que valga el día de la cita (S-58); si el consultorio todavía no tiene ni tuvo ninguna verificada, la cita es
+   - Atienden solo profesionales con licencia VERIFICADA; si el consultorio todavía no tiene ninguna verificada, la cita es
      con el consultorio («Cualquiera») y lo decide recepción (decisión reversible, REVISION 4j).
    - El seguro es obligatorio (o «No tengo seguro»); se copia a la cita con si lo aceptan. Si no lo aceptan, la persona dice que paga sin seguro
      (pagoSin) o no hay cita; donde no atienden sin seguro, tampoco la hay (DO-1). Con un seguro que revisar nunca se confirma sola.
@@ -40,49 +40,45 @@ async function servicio(c: Q, negocio: string, id: string) {
             coalesce((select array_agg(s.member_id::text) from staff_services s where s.item_id = i.id), '{}') as who, (select b.subcategory_ids from businesses b where b.id = i.business_id) as subs
        from items i where i.id = $1::bigint and i.business_id = $2 and i.module = 'svc' and i.removed_at is null and i.sell and i.status = 'live' and not i.is_extra and ${CONTROL_OK("i")} and ${CON_PRECIO_CATALOGO("i")}`, [id, negocio])).rows[0] ?? null;
 }
-/* El motor común de Doctores y Profesionales (4l reusa este): agenda de quien puede atender ese servicio por su licencia, día por día (`lic`, lib/citas.ts gente():
-   null = el negocio no trabaja con licenciados), y que lo hace.
-   PR-2a y S-58 · Quién puede tomar un servicio: UNA sola regla, la del motor que reserva y la de la ficha que ofrece el botón (guardián proSePuede). Quien recibe citas; si hay marcados en el
-   servicio, ellos: se mira antes que la licencia, para que al vencerse la suya no lo tome otra persona que no lo hace. En Doctores, marcado solo a quien nunca tuvo licencia, lo toma quien la
-   tiene; en Profesionales nadie más que los marcados. Y de esas, solo a quien hoy le vale. sinLic = hay a quién pedírsela y hoy no le vale a nadie. */
-export function quienToma(G: Persona[], who: string[], cat: "NEG-SALUD" | "NEG-PRO"): { G: Persona[]; sinLic: boolean } {
-  const R = G.filter((p) => p.recibe), W = R.filter((p) => who.includes(p.id));
-  const T = who.length && (cat === "NEG-PRO" || W.some((p) => p.lic == null || p.lic >= 0)) ? W : R;
-  return { G: T.filter((p) => p.lic == null || p.lic > 0), sinLic: T.some((p) => p.lic != null) && !T.some((p) => p.lic! > 0) };
+export async function licenciados(c: Q, negocio: string) {
+  return new Set((await c.query<{ id: string }>(`select distinct l.member_id::text as id from licenses l where l.business_id = $1 and l.member_id is not null and l.status = 'valid'`, [negocio])).rows.map((r) => r.id));
 }
-/* Para la ficha y el panel: con una sola lectura, quién toma hoy cada servicio (la licencia, por servicio: cada trámite puede pedir su permiso). null = el negocio no tiene citas que
-   ofrecer (apagadas, pausadas o con el tope del mes lleno). */
-export async function tomanSP(negocio: string, cat: "NEG-SALUD" | "NEG-PRO"): Promise<((svc: string, who: string[]) => string[]) | null> {
+/* PR-2a · Quién puede tomar un servicio: UNA sola regla, la del motor que reserva y la de la ficha que ofrece el botón (guardián proSePuede). Quien recibe citas; si el negocio tiene
+   personas con licencia verificada, solo ellas; y de esas, las marcadas en el servicio. En Profesionales, si ninguna de las marcadas puede, nadie: no se le da a otra persona. */
+export function quienToma(G: Persona[], lic: Set<string>, who: string[], cat: "NEG-SALUD" | "NEG-PRO"): Persona[] {
+  const T = G.filter((p) => p.recibe && (!lic.size || lic.has(p.id)));
+  if (!who.length) return T;
+  const W = T.filter((p) => who.includes(p.id));
+  return W.length || cat === "NEG-PRO" ? W : T;
+}
+/* Para la ficha: con una sola lectura del equipo, quién toma cada servicio. null = el negocio no tiene citas que ofrecer (apagadas, pausadas o con el tope del mes lleno). */
+export async function tomanSP(negocio: string, cat: "NEG-SALUD" | "NEG-PRO"): Promise<((who: string[]) => string[]) | null> {
   const c = db(), x = await contexto(c, negocio, [cat]);
   if (!x || !x.mods.includes("citas") || x.off.citas || x.off.svc) return null;
   if (x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, x.mes))) return null; // el mismo tope del mes que aplica al pedir
-  const G = await gente(c, x), D = new Map<string, Map<string, number>>();
-  for (const r of (await c.query<{ svc: string; id: string; n: number }>(`select i.id::text as svc, d.member_id::text as id, d.dias as n from items i cross join lateral dias_que_atiende($1, i.id, 1) d
-      where i.business_id = $1 and i.module = 'svc' and i.removed_at is null and not i.is_extra`, [negocio])).rows) D.set(r.svc, (D.get(r.svc) ?? new Map<string, number>()).set(r.id, r.n));
-  return (svc, who) => { const d = D.get(svc); return quienToma(G.map((p) => ({ ...p, lic: d ? d.get(p.id) ?? -1 : null })), who, cat).G.map((p) => p.id); };
+  const G = await gente(c, x), lic = await licenciados(c, negocio);
+  return (who) => quienToma(G, lic, who, cat).map((p) => p.id);
 }
+/* El motor común de Doctores y Profesionales (4l reusa este): agenda de quien tiene licencia verificada (si el negocio tiene
+   alguna; si no, el negocio) y que hace ese servicio. */
 export async function prepararSP(c: Q, negocio: string, svc: string, con: string, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD") { return preparar(c, negocio, svc, con, cat); }
 async function preparar(c: Q, negocio: string, svc: string, con: string, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD") {
   const x = await contexto(c, negocio, [cat]);
   if (!x || !ID.test(svc)) return null;
   const s = await servicio(c, negocio, svc);
   if (!s || s.k === "walk") return null;
-  const { G, sinLic } = quienToma(await gente(c, x, s.id), s.who, cat);
+  const lic = await licenciados(c, negocio);
+  const G = quienToma(await gente(c, x), lic, s.who, cat);
   const cand = con !== "any" && UUID.test(con) ? G.filter((p) => p.id === con) : G;
-  return { x, s, G, cand, sinLic, occ: await ocupadas(c, x, null, con === "any") };
+  return { x, s, G, cand, lic, occ: await ocupadas(c, x, null, con === "any") };
 }
-/* S-58 · Por qué ese día no se puede pedir, cuando es por la licencia de quien atiende. */
-export const SIN_LICENCIA: Bi = { es: "Quien atiende este servicio no tiene su licencia al día para esa fecha. Elige un día antes o llama.", en: "The license of whoever provides this service is not current for that date. Pick an earlier day or call." };
-const SIN_NADIE: Bi = { es: "Por ahora nadie con su licencia al día atiende este servicio en línea. Llama para preguntar.", en: "Right now nobody with a current license provides this service online. Call to ask." };
-export const porLicencia = (P: { cand: Persona[]; sinLic: boolean }, i: number): Bi | null =>
-  P.sinLic ? SIN_NADIE : P.cand.length && P.cand.every((p) => p.lic != null && i >= p.lic) ? SIN_LICENCIA : null;
 /* Hoy, desde dentro de 1 hora (por video, 30 min). */
 const filtroHoy = (x: Ctx, i: number, tele: boolean) => (h: Hueco) => i > 0 || h.m >= x.now + (tele ? 30 : 60);
 
-export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean; lleno: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number; nota?: Bi; tope?: Bi }; // tope: hasta qué día se reserva, cuando después vence la licencia de quien atiende
+export type HorasSalud = { dias: { i: number; ymd: string; dow: number; num: string; off: boolean; lleno: boolean }[]; sl: Hueco[]; sig: { i: number; m: number } | null; dur: number };
 export async function horasSalud(negocio: string, svc: string, con: string, i0: number, cat: "NEG-SALUD" | "NEG-PRO" = "NEG-SALUD", remoto = false, elige: readonly unknown[] = []): Promise<HorasSalud | null> {
   const c = db(), P = await preparar(c, negocio, svc, con, cat);
-  if (!P || (!P.cand.length && !P.sinLic)) return null;
+  if (!P || !P.cand.length) return null;
   // PR-2b H2 · En Profesionales la opción elegida cambia cuánto dura: las horas que se enseñan son las de ese tiempo, el mismo que mira el envío.
   const O = cat === "NEG-PRO" ? conOpciones({ ...P.s, gov: 0 }, elige) : null;
   if (cat === "NEG-PRO" && !O) return null;
@@ -93,12 +89,7 @@ export async function horasSalud(negocio: string, svc: string, con: string, i0: 
   const sl = L(i).map((h) => ({ ...h, who: undefined }));
   let sig: HorasSalud["sig"] = null;
   if (!sl.some((h) => h.free)) for (let k = i + 1; k < DIAS_S && !sig; k++) { const h = L(k).find((z) => z.free); if (h) sig = { i: k, m: h.m }; }
-  const nota = sl.length ? null : porLicencia(P, i);
-  // Los días de después salen apagados y no se tocan: se dice por qué debajo.
-  const n = P.sinLic || !P.cand.length || P.cand.some((p) => p.lic == null) ? DIAS_S : Math.max(...P.cand.map((p) => p.lic!));
-  const u = n > 0 && n < DIAS_S ? new Date(`${fecha(P.x.hoy, n - 1)}T12:00:00Z`) : null, dl = (l: string) => new Intl.DateTimeFormat(l, { day: "numeric", month: "long", timeZone: "UTC" }).format(u!);
-  const tope = u ? { es: `Se reserva hasta el ${dl("es-US")}: ese día vence la licencia de quien atiende.`, en: `Bookings are open through ${dl("en-US")}: that day the license of whoever provides this service expires.` } : null;
-  return { dias, sl, sig, dur, ...(nota ? { nota } : {}), ...(tope ? { tope } : {}) };
+  return { dias, sl, sig, dur };
 }
 /* DO-3 · La lista de espera (lib/salud-espera.ts): cuántas citas de ese servicio caben todavía ese día, sin encimarse. null = ese día no se atiende (o ya no se pide en línea). */
 export async function libresSalud(negocio: string, svc: string, con: string, ymd: string): Promise<{ libres: number } | null> {
@@ -169,8 +160,6 @@ export async function enviarCitaSalud(userId: string, negocio: string, f: CitaSa
     const P0 = precioSalud(it, cl, seg, true), P1 = precioSalud(it, cl, seg, false);
     const frase = (es: boolean) => { const N = precioSinSeguro(it, es); return `${N.l}${N.s ? ` · ${N.s}` : ""}`; }; // la que queda si sigue sin seguro
     const dur = Math.max(15, s.dur);
-    const lic = porLicencia(P, i);
-    if (lic) { await c.query("rollback"); return no(lic.es, lic.en, { hora: true }); }
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, s.k === "tele")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     const tope = await topeSolicitudes(c, userId, x);

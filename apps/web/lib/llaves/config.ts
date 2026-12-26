@@ -44,9 +44,6 @@ async function encendidas(): Promise<boolean> {
   return (await db().query<{ on: boolean }>(`select enabled as on from feature_flags where key = 'cuenta.llaves'`).catch(() => ({ rows: [] as { on: boolean }[] }))).rows[0]?.on === true;
 }
 
-/* ¿Existen en este servidor? Para EXIGIR una llave (S-147) no se mira la dirección que dice la petición: quien la manda la elige. */
-export const llavesEncendidas = async (): Promise<boolean> => !!rp() && (await encendidas());
-
 /* ¿Se ofrecen aquí? El entorno las configura, el interruptor está encendido y la página se abrió en uno de los orígenes web de la lista.
    (En la app, la cáscara abre el mismo origen web.) Lo usan las pantallas para decidir si muestran algo, y las rutas para no entrar. */
 export async function llavesAqui(): Promise<Rp | null> {

@@ -10,8 +10,6 @@ import { historiaSalud } from "./salud-faltas";
 import { FILA_PERSONAS, type FilaPublica, type FilaConsultorio, type FilaSala, type MiLugar, type MarcaFila } from "./salud-fila-comun";
 import { CONTROL_OK, SERVICIO_VIVO } from "./visible-publico";
 import { soloLectura } from "./vista-equipo";
-/* S-99 · Su tabla, para que el archivo que pide el equipo no la traiga (datos/exportar.ts). */
-export const TABLA_FILA = "health_queue";
 
 /* DO-4 · Doctores: «Voy para allá» en una clínica sin cita (como «Save My Spot» de Solv y la fila de Yelp Waitlist).
    · Apartar un lugar NO es una cita: da un número de hoy. Solo con la clínica abierta y la fila encendida (Pro, Tu herramienta). Un lugar a la vez por persona.

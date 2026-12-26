@@ -38,11 +38,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Alguien del equipo tocó «Cerrar por hoy» | A los demás se les dice quién fue. |
 | Abre un enlace a algo de otra parte (una persona del equipo, un repartidor) | No se abre: la pantalla sigue en su sección. |
 | Despacha un pedido sin la parte Entrega | Ve el nombre de cada repartidor, si está en línea y cuántos lleva; su teléfono, su código de invitación y el efectivo del día, no. |
-| Lleva Eventos sin Cobros y plan | Ve los boletos vendidos, los precios, el aforo y quién compró. No ve la comisión, las devoluciones, los pagos de cada fecha ni lo que llega a la cuenta; tampoco cancela el evento ni devuelve boletos. |
-| Lleva Entrega sin Cobros y plan | Ve y mueve los envíos. No ve lo que costaron los repartidores independientes. |
 | Abre Lo que vendes › Tu herramienta sin Tu página | Las licencias no salen: son de Tu página. |
 | Cancela algo que ya se cobró en la app (una inscripción, un grupo, una salida, una fiesta, una mesa, un evento privado, una cita o un envío) | Eso devuelve dinero: además de Hoy y pedidos (o Entrega, en un envío), pide **Cobros y plan**. Sin esa parte no sale el botón: la pantalla dice por qué y a quién pedírselo. Si no se cobró nada en la app, basta su parte de siempre. |
-| Baja el precio de un viaje ya confirmado | Devuelve la diferencia al cliente: pide también **Cobros y plan**. Sin esa parte no sale el botón y la pantalla dice por qué. Pedir otra hora u otra salida no lo necesita. |
 | Más › Lo que te avisamos y los casos de Soporte del negocio | Solo el dueño los ve. |
 | Lleva Equipo, sin ser dueño | Invita, quita y dice qué puede hacer cada persona, pero solo con las partes que él tiene. No cambia lo suyo, ni lo del dueño, ni lo de quien tiene una parte que a él le falta. |
 | Le quitas Equipo a quien había mandado una invitación | Si esa persona acepta después, entra al equipo sin partes y sale «Falta decir qué puede hacer». |
@@ -98,11 +95,8 @@ _Pantallas: Panel del negocio (`/panel/{negocio}` y cada sección), en teléfono
 | Someone on the team tapped «Close for today» | Everyone else is told who it was. |
 | Opens a link to something from another part (a team member, a driver) | It does not open: the screen stays on their section. |
 | Dispatches an order without the Delivery part | Sees each driver’s name, whether they are online and how many they carry; not their phone, invite code or the day’s cash. |
-| Has Events without Payouts and plan | Sees tickets sold, prices, capacity and who bought. Not the commission, refunds, each date’s payout or what reaches the account; they also can’t cancel the event or refund tickets. |
-| Has Delivery without Payouts and plan | Sees and moves shipments. Not what independent drivers cost. |
 | Opens What you sell › Your tool without Your page | Licenses do not show: they belong to Your page. |
 | Cancels something already charged in the app (an enrollment, a group, a departure, a party, a table, a private event, a booking or a delivery) | That refunds money: besides Today and orders (or Delivery, for a delivery) it needs **Payouts and plan**. Without that part there is no button: the screen says why and who to ask. If nothing was charged in the app, their usual part is enough. |
-| Lowers the price of a confirmed trip | It refunds the difference to the customer: it also needs **Payouts and plan**. Without that part there is no button and the screen says why. Asking for another time or departure does not need it. |
 | More › What we notify you about, and the business’s Support cases | Only the owner sees them. |
 | Has Team without being the owner | Invites, removes and sets what each person can do, but only with parts they have. They cannot change their own, the owner’s, or those of someone who has a part they lack. |
 | You take Team away from someone who had sent an invite | If that person accepts later, they join with no parts and show «Say what they can do». |

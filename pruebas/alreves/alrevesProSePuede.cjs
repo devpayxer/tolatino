@@ -5,15 +5,15 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'proSePuede', L = 'apps/web/lib/', S = L + 'citas-salud.ts', U = L + 'pro-publico.ts', N = 'apps/web/app/(app)/n/[id]/', K = 'apps/web/app/(app)/cita/[num]/CasoPro.tsx';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [S, 'G: T.filter((p) => p.lic == null || p.lic > 0)', 'G: T', 'toma un servicio quien recibe citas'],
-  [S, 'who.length && (cat === "NEG-PRO" || W.some(', 'who.length && (W.some(', 'toma un servicio quien recibe citas'],
-  [S, 'quienToma(await gente(c, x, s.id), s.who, cat);', '{ G: await gente(c, x, s.id), sinLic: false };', 'usan la misma regla de quién atiende'],
+  [S, 'p.recibe && (!lic.size || lic.has(p.id))', 'p.recibe', 'toma un servicio quien recibe citas'],
+  [S, 'return W.length || cat === "NEG-PRO" ? W : T;', 'return W.length ? W : T;', 'toma un servicio quien recibe citas'],
+  [S, 'quienToma(await gente(c, x), lic, s.who, cat);', '(await gente(c, x)).filter((p) => p.recibe);', 'usan la misma regla de quién atiende'],
   [S, '|| x.off.citas || x.off.svc) return null;', ') return null;', 'con las citas apagadas o pausadas'],
   [S, 'if (x.plan !== "pro" && !citasSinTope(cat) && (await mesLleno(negocio, x.mes))) return null;', '', 'con el tope del mes lleno'],
   [U, 'booking: hay.size > 0', 'booking: true', 'ofrece pedir solo lo que alguien puede tomar'],
   [N + 'tramite/page.tsx', '!s.toma.length', 's.k === "walk"', 'vuelve a la ficha'],
   [N + 'Pro.tsx', '!walk && !s.toma.length;', 'false;', 'dice que se llame'],
-  [L + 'servicios.ts', '!toman(s.id, hacen(s.id)).length', 'false', 'el panel avisa lo que nadie puede tomar'],
+  [L + 'servicios.ts', '!toman(hacen(s.id)).length', 'false', 'el panel avisa lo que nadie puede tomar'],
   [L + 'pro-comun.ts', 'dice: p.licRev ? {', 'dice: false ? {', 'se dice en revisión'],
   [N + 'tramite/Tramite.tsx', '= licenciaDice(pp, prof?.lic)', '= { titulo: pp.lic?.titulo ?? null, dice: { es: "", en: "" } }', 'con una sola función (licenciaDice)'],
   [K, 'marca.v === verV ? marca.l : []', 'marca.l', 'son de la versión que se está mirando'],

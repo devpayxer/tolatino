@@ -116,7 +116,7 @@ const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + S
   ok(!!f4 && f4.error.includes(`plan ${I1}`) && / de \d+ fallaron/.test(f4.error), `la tarea «cobrosFuera» sale fallida nombrándola: «${f4?.error ?? 'no falló'}»`);
   ok((r4.fallas ?? []).every((x) => ['cobrosFuera', 'planes'].includes(x.tarea)), `las demás tareas corrieron sin error (planes también la recorre: es de un plan)${(r4.fallas ?? []).some((x) => !['cobrosFuera', 'planes'].includes(x.tarea)) ? ' · falló: ' + fallas(r4) : ''}`);
   // Deja de envenenar sin borrar nada (el detalle de una intención no cambia: la base no lo deja): el plan se cancela; la intención, ya mandada, se cierra
-  // con SU llave: el cobro queda en el libro y vuelve solo, entero y una vez (Seguridad · S-117, 25 dic), sin alerta al equipo.
+  // con SU llave como «sin aplicar» (el cobro queda en el libro y el equipo de dinero decide: offsession_unapplied).
   cancelar(P4);
 
   // ── Al final: nada envenena; otro barrido sale entero en verde (barr y rsvp9a, que vienen después, lo exigen) ──
@@ -124,8 +124,7 @@ const telPropio = () => { for (let i = 0; i < 300; i++) { const t = '570555' + S
   ok(r5.ok && !(r5.fallas ?? []).length, `sin envenenados, el barrido sale entero en verde${(r5.fallas ?? []).length ? ' · falló: ' + fallas(r5) : ''}`);
   ok(sql(`select status from sponsorships where id = ${S1}`) === 'terminado', 'el patrocinio que ya no renueva terminó');
   ok(sql(`select status from offsession_charges where id = ${I1}`) === 'done' && sql(`select charges_ok from plan_subscriptions where id = ${P4.id}`) === '0'
-    && sql(`select count(*) from money_alerts where kind = 'offsession_unapplied' and subject_id = 'plan-${P4.id}-${P4.next}-i0'`) === '0'
-    && sql(`select string_agg(p.amount_cents || '|' || p.refunded_cents || '|' || (select count(*) from refunds g where g.payment_id = p.id), ',') from payments p where p.operation_id = ${P4.op} and p.kind = 'plan' and p.stripe_payment_intent is not null`) === '9900|9900|1', 'la intención de la rota se cerró con su llave: el plan cancelado no se cobra y lo cobrado vuelve solo, entero y una vez, sin alerta');
+    && sql(`select count(*) from money_alerts where kind = 'offsession_unapplied' and subject_id = 'plan-${P4.id}-${P4.next}-i0'`) === '1', 'la intención de la rota se cerró con su llave como «sin aplicar» (el plan cancelado no se cobra; alerta al equipo, una vez)');
   const [corrieron, conError] = sql(`select count(*) || '|' || count(*) filter (where last_error is not null) from system_jobs where name like 'barrido.%' and last_run_at > now() - interval '2 minutes'`).split('|');
   ok(conError === '0', `las ${corrieron} tareas del último barrido, sin error en system_jobs`);
   console.log(`OK din9t9 (${n} comprobaciones)`);

@@ -37,7 +37,7 @@ Hoy (arriba, en rojo) y el detalle de la emergencia. Versión: 23 dic 2026. Audi
 | Nadie acepta en 15 minutos | «Nadie disponible». No se cobró nada. Puedes **mandarla otra vez** o llamar: ves los Pro que no contestaron y otros que atienden 24/7. |
 | Ningún Pro 24/7 llega hasta tu casa para eso | No deja mandarla, dice «Ningún negocio Pro 24/7 llega ahora a tu casa para esto.» y, si hay, enseña a quién **llamar directo**. |
 | Llegas al tope del día | Dice cuántas llevas y enseña a quién **llamar directo**. La línea del 911 sigue arriba. |
-| Tu casa no quedó ubicada en el mapa | No deja mandarla y dice «No pudimos ubicar tu casa. Revisa la dirección.». No podemos saber quién llega, así que tampoco sale la lista de **Llama directo**. Corrige la dirección en Tu casa. |
+| Tu casa no quedó ubicada en el mapa | No podemos saber quién llega, así que no sale la lista de **Llama directo**. Corrige la dirección en Tu casa. |
 | Ya no la necesitas | «Ya no la necesito» la cancela. |
 | El negocio que la tomó cancela | La misma urgencia sale en el momento a los demás que no cobren más de lo que ya viste, sin él: no tienes que tocar nada ni volver a escribirla. Si solo quedan más caros, te lo decimos y al **mandarla otra vez** ves el precio. Te avisamos y tienes otra vez los minutos completos. |
 | Llega la hora que prometió y no aparece | 15 minutos después te preguntamos si ya llegó. Si no, puedes buscar a otro sin costo: se cancela con él y sale a los demás. También si dice que llegó y no hay nadie, mientras no te haya mandado un estimado. |
@@ -96,7 +96,7 @@ cualquiera con 24 h, teléfono y ubicación que haga ese trabajo y llegue, menos
 | Nobody accepts in 15 minutes | «Nobody available». Nothing was charged. You can **send it again** or call: you see the Pros that did not answer and others on call 24/7. |
 | No Pro 24/7 reaches your home for that | It doesn't let you send it, says «No Pro 24/7 business can reach your home for this right now.» and, if there are any, shows who to **call directly**. |
 | You reach the daily limit | It says how many you have sent and shows who to **call directly**. The 911 line stays at the top. |
-| Your home was not located on the map | It cannot be sent and says «We could not locate your home. Check the address.». We cannot know who reaches you, so the **Call directly** list does not show either. Fix the address in Your home. |
+| Your home was not located on the map | We cannot know who reaches you, so the **Call directly** list does not show. Fix the address in Your home. |
 | You no longer need it | «No longer needed» cancels it. |
 | The business that took it cancels | The same emergency goes right away to the others that do not charge more than you already saw, without them: you tap nothing and write nothing again. If only pricier ones are left, we tell you, and when you **send it again** you see the price. We tell you, and the full minutes start over. |
 | The promised time comes and nobody shows up | 15 minutes later we ask you if they arrived. If not, you can find someone else at no cost: it is cancelled with them and goes to the others. Also if they say they arrived and nobody is there, as long as they have not sent you an estimate. |

@@ -15,7 +15,7 @@ const casos = [
   [G, MV, "t.last_at is not null and t.closed_at is null and ${sinBloqueo(`t.${otro}_user_id`, \"$1\")}", "t.last_at is not null"], // lista de mensajes
   [G, MV, "  const o = await otraPersona(viewer, otroId);\n  if (!o) return null;\n  const t = await hiloDe(viewer, o.id);", "  const o = { id: otroId } as never as NonNullable<Awaited<ReturnType<typeof otraPersona>>>;\n  const t = await hiloDe(viewer, o.id);"], // abrir conversación
   [G, AV, "and ${SIN_BLOQUEO_AVISO}\n      order by n.id desc limit 31", "\n      order by n.id desc limit 31"], // bandeja
-  [G, V, 'avisarCom(target, "com_follow", userId, {', 'avisar(target, "com_follow", {'], // aviso sin actor
+  [G, V, "{ href: `/comunidad/v/${userId}`, ref: [\"user\", userId], actor: userId });", "{ href: `/comunidad/v/${userId}`, ref: [\"user\", userId] });"], // aviso sin actor
   [G, M, "    if com_bloqueados(new.follower_user_id, new.target_id::uuid) then raise exception 'hay un bloqueo entre las dos personas'; end if;", ""], // base: seguir
   [G, M, "  if com_bloqueados(new.sender_user_id, otro) then raise exception 'hay un bloqueo entre las dos personas'; end if;", ""], // base: escribir
   [G, M, "    update dm_threads set closed_at = now() where a_user_id = x and b_user_id = y and closed_at is null;", ""], // base: cerrar conversación
