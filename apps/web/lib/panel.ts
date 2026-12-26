@@ -1,5 +1,5 @@
 import "server-only";
-import { faltaParaRecibir } from "./recibe-citas";
+import { faltaParaRecibir, serviciosSinQuien } from "./recibe-citas";
 import { DOMICILIO_LISTO } from "./lugar-auto";
 import { moduloPrecio, sugerirPrecio } from "./precio-nivel";
 import { vendeAlcohol } from "./admin-alcohol-comun";
@@ -340,6 +340,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     lic: !pag || !(licCat.rows.length || permisos.permisos.length || lic.some((x) => !aparte(x.kind)) || licAlc) ? null : { filas: lic.filter((x) => !aparte(x.kind)), catalogo: licCatalogo.map((k) => ({ key: k.key, l: k.title[lang] })), cant: Array.isArray(b.attrs?.cant) ? (b.attrs.cant as string[])[es ? 0 : 1] ?? null : null,
       st: permisos.st, permisos: permisos.permisos, personas: b.cat === "NEG-SALUD" || b.cat === "NEG-PRO" && licEq.length ? licEq : null, alcohol: licAlc },
     sinRecibir: await faltaParaRecibir(db(), b.id), // nadie recibe citas: la página no deja reservar y el panel dice qué falta
+    sinQuien: acc.partes.includes("all") || acc.partes.includes("cat") ? await serviciosSinQuien(db(), b.id, b.cat) : [], // los que nadie hace: no salen (o dicen «Llama») y el panel lo dice
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
     sinPermiso: permisos.sinPermiso, enRevision: permisos.revision, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
