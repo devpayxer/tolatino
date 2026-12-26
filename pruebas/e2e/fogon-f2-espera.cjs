@@ -1,4 +1,4 @@
-// F-2 (LG) · Lista de espera, cambiar la hora y pedido a mano con enlace (1403, 1404), contra la base y el simulador de pagos. Los números son los del plan. Corre dos veces seguidas.
+// F-2 (LG) · Lista de espera, cambiar la hora y pedido a mano con enlace (1403, 1404), contra la base y el simulador de pagos. Los números son los del plan. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2-espera.cjs
 const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
@@ -47,9 +47,19 @@ X.correr(async () => {
   T = await Promise.all([X.pagar(F, q, r.apartado), X.pagar(F, q, r.apartado)]); const nn = [...new Set(T.filter((x) => x.ok).map((x) => x.numero))];
   ok(nn.length === 1 && (await q1(`select count(*)::int as n from operations o where o.client_key = $1::uuid`, [r.apartado])).n === 1 && (await q1(`select count(*)::int as n from sim_intents where status = 'succeeded' and metadata->>'hold' = $1`, [r.apartado])).n === 1, 'dos teléfonos a la vez: un pedido y un cobro');
   ok((await EN.verEnlace(t)).estado === 'pagado' && (await EN.tomarEnlace(q, t)).pagado && !(await EN.tomarEnlace(U, t)).ok, 'pagado no se usa otra vez');
+  // El reloj largo del enlace es para lo del enlace: con otra hora sigue; con otro carrito, el de la venta.
+  const rl = await EN.crearPedidoAMano(B, DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja), horas: 24 }); await EN.tomarEnlace(E1, rl.enlace); const seg = async (a) => (await q1(`select extract(epoch from expires_at - now())::int as s from fogon_apartados where id = $1::uuid`, [a])).s;
+  let k = await F.apartarFogon(E1, { venta: V.v, hora: V.h[1], lineas: una(V.p.Caja) }); ok(k.ok && await seg(k.apartado) > 3600 && (await EN.tomarEnlace(E1, rl.enlace)).apartado === k.apartado && (await EN.enlacesDeVenta(B, V.v))[0].estado === 'por_pagar', 'cambiarle la hora conserva su reloj y su enlace');
+  k = await F.apartarFogon(E1, { venta: V.v, hora: V.h[1], lineas: una(V.p.Caja, 2) }); ok(k.ok && await seg(k.apartado) <= 600, `con otra cantidad, el reloj de la venta (${k.ok ? await seg(k.apartado) : k.msg.es} s)`);
+  ok((await EN.quitarEnlace(B, DU, rl.apartado)).ok && (await X.cuentas(V.v)).p.Caja === '0/2', 'y el negocio todavía lo puede quitar');
   const z = await EN.crearPedidoAMano(B, DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja, 2), horas: 1 }); await vence(z.apartado); await barrer(); ok((await X.cuentas(V.v)).p.Caja === '0/2' && !(await EN.tomarEnlace(U, z.enlace)).ok, 'vencido suelta la cantidad y no se puede tomar');
   const y = await EN.crearPedidoAMano(B, DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja), horas: 1 }); const O = await X.negocio(); ok(!(await EN.quitarEnlace(O.id, O.du, y.apartado)).ok && (await EN.quitarEnlace(B, DU, y.apartado)).ok && (await X.cuentas(V.v)).p.Caja === '0/2', 'quitarlo devuelve la cantidad; otro negocio no puede');
-  ok((await EN.enlacesDeVenta(B, V.v)).length === 3 && !(await EN.enlacesDeVenta(O.id, V.v)).length, 'el negocio ve los suyos; otro, no'); ok(!(await EN.crearPedidoAMano(B, DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja, 9), horas: 1 })).ok, 'a mano tampoco se vende de más');
+  ok((await EN.enlacesDeVenta(B, V.v)).length === 4 && !(await EN.enlacesDeVenta(O.id, V.v)).length, 'el negocio ve los suyos; otro, no'); ok(!(await EN.crearPedidoAMano(B, DU, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja, 9), horas: 1 })).ok, 'a mano tampoco se vende de más');
+
+  await db.query(`update fogones set privada = true where id = $1::bigint`, [V.v]); const pe = (await q1(`select enlace from fogones where id = $1::bigint`, [V.v])).enlace;
+  ok(!(await F.apartarFogon(E2, { venta: V.v, hora: V.h[0], lineas: una(V.p.Caja) })).ok && !(await W.anotarseEnEspera(E2, { venta: V.v, linea: { p: V.p.Caja, q: 9 } })).ok, 'una venta privada no se abre por su número');
+  k = await F.apartarFogon(E2, { venta: V.v, enlace: pe, hora: V.h[0], lineas: [{ p: V.p.Caja, q: 1, nota: 'Sin nueces' }] }); ok(k.ok && (await F.carritoFogon(E2, k.apartado)).a.lineas[0].nota === 'Sin nueces', 'con su enlace, sí');
+  const pn = await X.pagar(F, E2, k.apartado), li = await q1(`select l.instructions as i, a.notas, a.lineas::text as t from operation_lines l join operations o on o.id = l.operation_id join fogon_apartados a on a.operation_id = o.id where o.number = $1`, [pn.numero]); ok(li.i === 'Sin nueces' && li.notas === null && !li.t.includes('nueces'), 'lo que escribió queda solo en su pedido');
 
   console.log('22 · Cambiar la hora');
   V = await X.venta(B, { Pan: { hay: 9 } }, { capHora: 1 });
@@ -60,6 +70,7 @@ X.correr(async () => {
   r = await W.cambiarHoraFogon({ usuario: U }, n1, V.h[2]); let o2 = await X.op(n1); const hs = async () => (await db.query(`select vendido as v from fogon_horas where fogon_id = $1::bigint order by inicio`, [V.v])).rows.map((x) => x.v).slice(0, 4).join();
   ok(r.ok && +new Date(o2.scheduled_at) - +new Date(o1.scheduled_at) === 3600e3 && o2.cobrado === o1.cobrado && o2.total_cents === o1.total_cents && await hs() === '0,1,1,0', `una hora después, sin tocar lo cobrado (${r.ok ? r.hora.es : r.msg.es}; ${await hs()})`);
   const en = await q1(`select e.prep_from <= o.scheduled_at as bien, e.cancel_until <= e.prep_from as plazo from operation_encargos e join operations o on o.id = e.operation_id where o.number = $1`, [n1]); ok(en.bien && en.plazo, 'sus plazos van con ella');
+  const PT = L('pedido-tarde-comun'), pr = await q1(`select ${PT.PROMETIDA_SQL} = o.scheduled_at as a, ${PT.VIGENTE_SQL} = o.scheduled_at as b from operations o where o.number = $1`, [n1]); ok(pr.a && pr.b, 'la hora prometida es la nueva: no se le cancela por tarde a la hora vieja');
   r = await W.cambiarHoraFogon({ negocio: B, por: DU }, n2, V.h[3]); ok(r.ok && await avisos(A, 'ape_hora') === 1 && await hs() === '0,0,1,1', 'el negocio también, y se le avisa a la persona'); ok(!(await W.cambiarHoraFogon({ negocio: O.id, por: O.du }, n2, V.h[0])).ok, 'otro negocio, no');
   T = await Promise.all([W.cambiarHoraFogon({ usuario: U }, n1, V.h[0]), W.cambiarHoraFogon({ usuario: A }, n2, V.h[0])]); ok(T.filter((x) => x.ok).length === 1, 'dos a la misma hora con un lugar: uno');
   const otro = (await q1(`insert into fogon_dias (fogon_id, fecha, desde_min, hasta_min, cada_min, city_id) select $1::bigint, fecha + 1, desde_min, hasta_min, cada_min, 'hzl' from fogon_dias where id = $2::bigint returning id::text`, [V.v, V.d]).catch((e) => ({ e: e.hint ?? String(e) })));

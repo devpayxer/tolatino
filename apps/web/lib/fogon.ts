@@ -1,5 +1,8 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { cuentaLinea } from "./linea-menu";
+import { FOTO_ITEM } from "./foto-se-ve";
+import { CONTROL_OK } from "./visible-publico";
 import { ponerAcceso } from "./acceso-db";
 import { comision, registrarRetencion, soltarSuelta, SUELTA_ESPERA_MIN, tarjetaDe, tarjetaRechazada } from "./cobros";
 import { db, tx } from "./db";
@@ -55,19 +58,19 @@ export type VentaFila = { id: string; biz: string; city: string; tz: string; enl
 export async function ventaDe(c: Q, x: { id: string } | { enlace: string }): Promise<VentaFila | null> {
   if ("id" in x ? !ID.test(x.id) : !ENLACE.test(x.enlace)) return null;
   return (await c.query<VentaFila>(
-    `select f.id::text, f.business_id as biz, f.city_id as city, ci.timezone as tz, f.enlace, f.titulo, f.nota, f.foto, f.abre_at as abre, f.cierra_at as cierra, f.privada, f.antes_hora as "antesHora", f.antes_menu as "antesMenu", f.antes_quedan as "antesQuedan",
+    `select f.id::text, f.business_id as biz, f.city_id as city, ci.timezone as tz, f.enlace, f.titulo, f.nota, (select m.url from media m where m.id = f.foto_media and m.status = 'visible' and m.purged_at is null and not m.private) as foto, f.abre_at as abre, f.cierra_at as cierra, f.privada, f.antes_hora as "antesHora", f.antes_menu as "antesMenu", f.antes_quedan as "antesQuedan",
             case when f.estado = 'programada' and clock_timestamp() >= f.cierra_at then 'cerrada' when f.estado = 'programada' and clock_timestamp() >= f.abre_at then 'abierta' else f.estado end as estado,
             f.reloj_min::int as "relojMin", f.tope_persona::int as "topePersona", f.recoge, f.lleva
-       from fogones f join cities ci on ci.id = f.city_id where ${"id" in x ? "f.id = $1::bigint" : "f.enlace = $1"}`, ["id" in x ? x.id : x.enlace])).rows[0] ?? null;
+       from fogones f join cities ci on ci.id = f.city_id where ($1::bigint is null or f.id = $1::bigint) and ($2::text is null or f.enlace = $2) and ($1::bigint is not null or $2::text is not null)`, "id" in x ? [x.id, null] : [null, x.enlace])).rows[0] ?? null;
 }
 export type OpcionF = { id: string; name: Bi; req: boolean; max: number; o: { es: string; en: string; cents: number }[] };
 export type ProductoF = { id: string; nombre: Bi; descr: Bi; foto: string | null; precio: number; tax: number; opciones: OpcionF[]; piezas: number | null; sabores: string[]; suelto: boolean; grupo: string | null; grupoUsa: number; quedan: number; off: boolean };
-/* Lo que se vende y cuánto queda ahora: lo menor entre lo suyo y lo de su grupo. */
+/* Lo que se vende y cuánto queda ahora: lo menor entre lo suyo y lo de su grupo. Un plato que el negocio quitó de su menú, o que el equipo no deja vender, deja de venderse aquí también. */
 export async function productosDe(c: Q, venta: string): Promise<ProductoF[]> {
   return (await c.query<ProductoF>(
-    `select p.id::text, p.nombre, p.descr, p.foto, p.precio_cents as precio, p.tax_pct::float as tax, p.opciones, p.piezas::int, p.sabores::text[] as sabores, p.suelto, p.grupo_id::text as grupo, p.grupo_usa::int as "grupoUsa", p.off,
+    `select p.id::text, p.nombre, p.descr, ${FOTO_ITEM("i")} as foto, p.precio_cents as precio, p.tax_pct::float as tax, p.opciones, p.piezas::int, p.sabores::text[] as sabores, p.suelto, p.grupo_id::text as grupo, p.grupo_usa::int as "grupoUsa", p.off or p.item_id is not null and i.id is null as off,
             greatest(0, least(p.hay - p.apartado - p.vendido, coalesce((g.hay - g.apartado - g.vendido) / p.grupo_usa, p.hay)))::int as quedan
-       from fogon_productos p left join fogon_grupos g on g.id = p.grupo_id where p.fogon_id = $1::bigint order by p.sort, p.id`, [venta])).rows;
+       from fogon_productos p left join fogon_grupos g on g.id = p.grupo_id left join items i on i.id = p.item_id and i.removed_at is null and ${CONTROL_OK("i")} where p.fogon_id = $1::bigint order by p.sort, p.id`, [venta])).rows;
 }
 export type HoraF = { id: string; fecha: string; hora: string; iso: string; puede: boolean; llena: boolean };
 export async function horasDe(c: Q, venta: string): Promise<HoraF[]> {
@@ -79,10 +82,10 @@ export async function horasDe(c: Q, venta: string): Promise<HoraF[]> {
 
 /* ── Apartar ── */
 export type LineaIn = { p: string; q: number; ch?: Record<string, number[]>; s?: { p: string; q: number }[]; nota?: string };
-export type LineaF = { p: string; q: number; s: { p: string; q: number; n: Bi }[]; n: Bi; unit: number; tax: number; ops: { g: Bi; o: Bi; cents: number }[]; nota: string };
-/* Lo que pidió, leído contra lo que se vende: el precio y la tasa salen de la base. */
-export function leerLineas(P: ProductoF[], entra: unknown): { ok: true; L: LineaF[]; sub: number; unidades: number } | NoFogon {
-  const L: LineaF[] = [], por = new Map(P.map((p) => [p.id, p])), CAMBIO = no("La venta cambió. Revisa tu pedido.", "The sale changed. Check your order.", { menu: true });
+export type LineaF = { p: string; q: number; s: { p: string; q: number; n: Bi }[]; n: Bi; unit: number; tax: number; ops: { g: Bi; o: Bi; cents: number }[]; nota?: string };
+/* Lo que pidió, leído contra lo que se vende: el precio y la tasa salen de la base. Lo que escribió para cada línea va aparte (notas): se borra en cuanto deja de hacer falta. */
+export function leerLineas(P: ProductoF[], entra: unknown): { ok: true; L: LineaF[]; notas: string | null; sub: number; unidades: number } | NoFogon {
+  const L: LineaF[] = [], N: string[] = [], por = new Map(P.map((p) => [p.id, p])), CAMBIO = no("La venta cambió. Revisa tu pedido.", "The sale changed. Check your order.", { menu: true });
   if (!Array.isArray(entra) || !entra.length || entra.length > 30) return no("Elige algo de la venta.", "Choose something from the sale.", { menu: true });
   for (const l of entra as LineaIn[]) {
     const p = por.get(String(l?.p ?? "")), q = Number(l?.q);
@@ -106,9 +109,10 @@ export function leerLineas(P: ProductoF[], entra: unknown): { ok: true; L: Linea
     } else if (Array.isArray(l.s) && l.s.length) return CAMBIO;
     const nt = notaLinea(l.nota);
     if (!nt.ok) return no(nt.msg.es, nt.msg.en);
-    L.push({ p: p.id, q, s, n: { es: p.nombre.es, en: p.nombre.en || p.nombre.es }, unit: p.precio + ops.reduce((a, o) => a + o.cents, 0), tax: p.tax, ops, nota: nt.nota ?? "" });
+    const grps = Object.fromEntries(p.opciones.map((g) => [g.id, { req: g.req, max: g.max, o: g.o.map((o, i) => ({ k: String(i), cents: o.cents, off: false })) }])), unit = cuentaLinea({ cents: p.precio, grp: p.opciones.map((g) => g.id) }, grps, { ch: Object.fromEntries(p.opciones.map((g) => [g.id, [...new Set((Array.isArray(ch[g.id]) ? ch[g.id]! : []).map(Number))]])), q }).unit;
+    L.push({ p: p.id, q, s, n: { es: p.nombre.es, en: p.nombre.en || p.nombre.es }, unit, tax: p.tax, ops }); N.push(nt.nota ?? "");
   }
-  return { ok: true, L, sub: L.reduce((a, x) => a + x.unit * x.q, 0), unidades: L.reduce((a, x) => a + x.q, 0) };
+  return { ok: true, L, notas: N.some(Boolean) ? JSON.stringify(N) : null, sub: L.reduce((a, x) => a + x.unit * x.q, 0), unidades: L.reduce((a, x) => a + x.q, 0) };
 }
 /* Lo que la base niega, dicho a la persona. null = otro error (se lanza). */
 export function errorFogon(e: unknown, P: ProductoF[] = []): NoFogon | null {
@@ -136,13 +140,16 @@ async function conTurno<R>(f: () => Promise<R>): Promise<R> {
   if (dentro >= TURNOS) await new Promise<void>((r) => espera.push(r)); else dentro++;
   try { return await f(); } finally { const s = espera.shift(); if (s) s(); else dentro--; }
 }
+/* Una venta privada solo se abre con su enlace; quien ya tiene un carrito en ella (por su enlace de pago o su turno) puede cambiarlo. */
+const conCarrito = async (userId: string, venta: string) => !!(await db().query(`select 1 from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'held'`, [venta, userId])).rowCount;
 /* Todo o nada, con el reloj que ya corría si cambia su carrito. El precio se congela aquí. */
 export const apartarFogon = (userId: string, x: Parameters<typeof apartarYa>[1]): ReturnType<typeof apartarYa> => conTurno(() => apartarYa(userId, x));
-async function apartarYa(userId: string, x: { venta: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[] }): Promise<{ ok: true; apartado: string; segundos: number } | NoFogon> {
+async function apartarYa(userId: string, x: { venta: string; enlace?: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[] }): Promise<{ ok: true; apartado: string; segundos: number } | NoFogon> {
   if (!ID.test(String(x?.venta)) || !ID.test(String(x?.hora))) return no("Elige el día y la hora.", "Pick the day and time.", { hora: true });
   let P: ProductoF[] = [];
   const v = await ventaDe(db(), { id: x.venta });
   if (!v || v.estado === "borrador") return no("Esa venta no existe.", "That sale does not exist.");
+  if (v.privada && x.enlace !== v.enlace && !(await conCarrito(userId, x.venta))) return no("Esa venta no existe.", "That sale does not exist.");
   const pv = await puedeVender(db(), v.biz), modo = x.modo === "delivery" ? "delivery" : "pickup";
   if (!pv.ok) return pv;
   if (modo === "delivery") { const m = await sinEntregaEncargo(db(), pv.b, "otroDia"); if (m) return { ok: false, msg: m }; }
@@ -157,6 +164,7 @@ async function apartarYa(userId: string, x: { venta: string; hora: string; modo?
       const l = leerLineas(P, x.lineas);
       if (!l.ok) return l;
       const a = (await c.query<{ id: string }>(`select fogon_apartar($1::uuid, $2::bigint, $3::bigint, $4, $5::jsonb, $6, $7)::text as id`, [userId, x.venta, x.hora, modo, JSON.stringify(l.L), l.sub, l.unidades])).rows[0]!.id;
+      if (l.notas) await c.query(`update fogon_apartados set notas = $2::jsonb where id = $1::uuid`, [a, l.notas]);
       const s = (await c.query<{ s: number }>(`select greatest(0, extract(epoch from expires_at - clock_timestamp()))::int as s from fogon_apartados where id = $1::uuid`, [a])).rows[0]!.s;
       return { ok: true, apartado: a, segundos: s };
     });
@@ -168,7 +176,7 @@ export async function soltarFogon(userId: string, apartado: string): Promise<boo
 }
 /* El barrido (cada minuto, y al apartar en esa venta): lo vencido vuelve una vez. Una autorización que quedó sin pedido se suelta con su alerta, como en los boletos. */
 export async function vencerFogon(o: { venta?: string } = {}): Promise<number> {
-  const L = (await db().query<{ id: string }>(`select id::text from fogon_apartados where status = 'held' and expires_at <= clock_timestamp() and coalesce(pagando_hasta, '-infinity') <= clock_timestamp() ${o.venta ? "and fogon_id = $1::bigint" : ""} order by expires_at, id limit 300`, o.venta ? [o.venta] : [])).rows;
+  const L = (await db().query<{ id: string }>(`select a.id::text from fogon_apartados a where a.status = 'held' and a.expires_at <= clock_timestamp() and coalesce(a.pagando_hasta, '-infinity') <= clock_timestamp() and ($1::bigint is null or a.fogon_id = $1::bigint) order by a.expires_at, a.id limit 300`, [o.venta ?? null])).rows;
   let n = 0;
   const B = new (await import("./barrido-uno")).Fallos("fogonApartados");
   await B.cada(L, (h) => `apartado ${h.id}`, async (h) => { if ((await tx((c) => c.query<{ ok: boolean }>(`select fogon_soltar($1::uuid, 'expired') as ok`, [h.id]))).rows[0]?.ok) n++; });
@@ -189,9 +197,9 @@ const SIN_PEDIDO: Bi = { es: "Autorización de una venta con fecha que no llegó
 /* ── La cuenta ── Cada cargo en su línea; suman exactamente el total. La misma para la pantalla y para cobrar. */
 export type CuentaF = { sub: number; tax: number; envio: number; propina: number; cargos: Cargos; total: number; regla: string | null };
 export type EntregaIn = { direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref };
-type Apartado = { id: string; venta: string; biz: string; uid: string | null; st: string; vivo: boolean; num: string | null; lineas: LineaF[]; sub: number; modo: "pickup" | "delivery"; horaId: string; fecha: string; hora: string; iso: string; prep: string; cancela: string; listo: string; intento: number };
+type Apartado = { id: string; venta: string; biz: string; uid: string | null; st: string; vivo: boolean; num: string | null; lineas: LineaF[]; notas: string[] | null; sub: number; modo: "pickup" | "delivery"; horaId: string; fecha: string; hora: string; iso: string; prep: string; cancela: string; listo: string; intento: number };
 const leerApartado = async (c: Q, id: string, viaje: number): Promise<Apartado | undefined> => (await c.query<Apartado>(
-  `select a.id::text, a.fogon_id::text as venta, f.business_id as biz, a.user_id::text as uid, a.status as st, a.expires_at > clock_timestamp() or coalesce(a.pagando_hasta > clock_timestamp(), false) as vivo, o.number as num, a.lineas, a.subtotal_cents as sub, a.modo, h.id::text as "horaId",
+  `select a.id::text, a.fogon_id::text as venta, f.business_id as biz, a.user_id::text as uid, a.status as st, a.expires_at > clock_timestamp() or coalesce(a.pagando_hasta > clock_timestamp(), false) as vivo, o.number as num, a.lineas, a.notas, a.subtotal_cents as sub, a.modo, h.id::text as "horaId",
           d.fecha::text as fecha, to_char(h.inicio at time zone ci.timezone, 'HH24:MI') as hora, h.inicio as iso, h.inicio - make_interval(mins => x.v) as listo, h.inicio - make_interval(mins => x.v + d.prep_min) as prep,
           least(fogon_limite(h.id), h.inicio - make_interval(mins => x.v + d.prep_min)) as cancela, a.pay_attempts::int as intento
      from fogon_apartados a join fogones f on f.id = a.fogon_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id join cities ci on ci.id = a.city_id left join operations o on o.id = a.operation_id
@@ -227,7 +235,7 @@ export async function carritoFogon(userId: string, apartado: string, x: EntregaI
   if (!biz || !b) return NO;
   const a = (await leerApartado(db(), apartado, b.travel_min))!, r = await cuentaDe(db(), b, a, userId, x);
   if (!r.ok) return r;
-  return { ok: true, estado: a.st === "converted" ? "pagado" : a.st === "held" && a.vivo ? "vivo" : "vencido", numero: a.num, segundos: biz.s, a: { venta: a.venta, lineas: a.lineas, modo: a.modo, fecha: a.fecha, hora: a.hora }, cuenta: r.K, dir: r.dir };
+  return { ok: true, estado: a.st === "converted" ? "pagado" : a.st === "held" && a.vivo ? "vivo" : "vencido", numero: a.num, segundos: biz.s, a: { venta: a.venta, lineas: a.lineas.map((l, i) => ({ ...l, nota: a.notas?.[i] ?? "" })), modo: a.modo, fecha: a.fecha, hora: a.hora }, cuenta: r.K, dir: r.dir };
 }
 
 /* ── Pagar ── */
@@ -259,18 +267,15 @@ export async function pagarFogon(userId: string, p: PagoIn, entorno: string): Pr
   // Nunca se cobra un monto que la persona no vio.
   if (!reglaVistaVale(p.regla, K.regla) || !precioVistoVale(p.visto, precio)) return no(`El precio cambió: ahora son ${usd(K.total)}. Revisa el total antes de pagar.`, `The price changed: it is now ${usd(K.total)}. Check the total before you pay.`, { cargos: true, precio });
   const com = Math.min(await comision(db(), "fog", K.sub), K.sub), servicio = K.cargos.servicio + K.cargos.pequeno, cliente = await pasarela.cliente(userId, pm).catch(() => null);
-  // Desde aquí el reloj no lo suelta mientras el banco contesta, y no entra otro pago con otra tarjeta. La llave lleva el monto: con otra propina es otro intento.
-  const llave = `fog-${a.id}-${pm.slice(-24)}-${a.intento}-${K.total}`;
-  const turno = (await db().query<{ r: "si" | "otro" | "vencido" | "pagado" }>(`select fogon_pagando($1::uuid, $2::uuid, $3) as r`, [a.id, userId, llave])).rows[0]!.r;
+  // Desde aquí el reloj no lo suelta mientras el banco contesta, y no entra otro pago con otra tarjeta u otro monto (paso). Lo que un intento anterior dejó a medias lo averigua y lo suelta la pasarela (intento-tarjeta.ts).
+  const llave = `fog-${a.id}-${pm.slice(-24)}-${a.intento}`, paso = `${llave}-${K.total}`;
+  const turno = (await db().query<{ r: "si" | "otro" | "vencido" | "pagado" }>(`select fogon_pagando($1::uuid, $2::uuid, $3) as r`, [a.id, userId, paso])).rows[0]!.r;
   const YA = async (): Promise<{ ok: true; numero: string; cobro: "cobrado" }> => ({ ok: true, numero: (await leerApartado(db(), a.id, z.viaje))!.num!, cobro: "cobrado" });
   if (turno === "pagado") return YA();
   if (turno !== "si") return turno === "otro" ? no("Tu pago de esta venta se está procesando. Espera un momento.", "Your payment for this sale is processing. Wait a moment.") : VENCIDO;
-  const suelta = (gastada: boolean) => db().query(`update fogon_apartados set pagando_hasta = null, pi_released_at = case when $3 then now() else pi_released_at end, pay_attempts = pay_attempts + $3::boolean::int where id = $1::uuid and status = 'held' and pagando_llave = $2`, [a.id, llave, gastada]).catch(() => undefined);
-  // Una autorización de otro intento que quedó a medias (el banco pidió confirmar y cambió de tarjeta) se suelta antes de pedir otra.
-  const vieja = (await db().query<{ pi: string }>(`select payment_intent as pi from fogon_apartados where id = $1::uuid and payment_intent is not null and pi_released_at is null and pi_llave is distinct from $2`, [a.id, llave])).rows[0];
-  if (vieja) await soltarSuelta(vieja.pi, { que: SIN_PEDIDO, monto: K.total, persona: userId, negocio: b.id, ciudad: b.city, luego: "deja" });
+  const suelta = (gastada: boolean) => db().query(`update fogon_apartados set pagando_hasta = null, pi_released_at = case when $3 then now() else pi_released_at end, pay_attempts = pay_attempts + $3::boolean::int where id = $1::uuid and status = 'held' and pagando_llave = $2`, [a.id, paso, gastada]).catch(() => undefined);
   let ret: Awaited<ReturnType<typeof pasarela.retenerPlataforma>>;
-  try { ret = await pasarela.retenerPlataforma({ centavos: K.total, pm, cliente, idem: llave, grupo: `fog-${a.venta}`, meta: { hold: a.id, sale: a.venta, business_id: b.id }, usuario: { id: userId, negocio: b.id, ciudad: b.city } }); } catch (e) { await suelta(false); throw e; }
+  try { ret = await pasarela.retenerPlataforma({ centavos: K.total, pm, cliente, idem: `fog-${a.id}-${pm.slice(-24)}-${a.intento}`, grupo: `fog-${a.venta}`, meta: { hold: a.id, sale: a.venta, business_id: b.id }, usuario: { id: userId, negocio: b.id, ciudad: b.city } }); } catch (e) { await suelta(false); throw e; }
   if (!ret.ok) {
     if ("definitivo" in ret && ret.definitivo) await tarjetaRechazada(userId, pm);
     await suelta(false);
@@ -281,7 +286,7 @@ export async function pagarFogon(userId: string, p: PagoIn, entorno: string): Pr
   await db().query(`update fogon_apartados set payment_intent = $2, pi_llave = $3, pi_released_at = null where id = $1::uuid and status = 'held'`, [a.id, pi, llave]);
   if (ret.estado === "accion") {
     const vf = (await import("./pagos/verificacion")).pideVerificar(ret);
-    if (vf) await db().query(`update fogon_apartados set pagando_llave = '' where id = $1::uuid and status = 'held' and pagando_llave = $2`, [a.id, llave]);
+    if (vf) await db().query(`update fogon_apartados set pagando_llave = '' where id = $1::uuid and status = 'held' and pagando_llave = $2`, [a.id, paso]);
     if (vf) return no("Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet.", { tarjeta: true, ...vf });
     await suelta(false);
     return no("Tu banco pide una verificación extra. Prueba con otra tarjeta. No se cobró nada.", "Your bank asks for an extra verification. Try another card. Nothing was charged.", { tarjeta: true });
@@ -317,12 +322,12 @@ export async function pagarFogon(userId: string, p: PagoIn, entorno: string): Pr
     await c.query(`select fogon_vender($1::uuid, $2::bigint)`, [a.id, opId]);
     await registrarRetencion(c, { opId, userId, negocio: b.id, city: b.city, total: K.total, comision: Math.min(com + servicio, K.total), servicio, r: R, pm: PM, grupo: `fog-${a.venta}` });
     const ids: string[] = [];
-    for (const l of a.lineas) {
+    for (const [n, l] of a.lineas.entries()) {
       const ops = [...l.ops.map((o) => ({ ...o })), ...l.s.map((s) => ({ g: { es: "Surtido", en: "Assortment" }, o: { es: `${s.q} ${s.n.es}`, en: `${s.q} ${s.n.en || s.n.es}` }, cents: 0 }))];
       ids.push((await c.query<{ id: string }>(
         `insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, tax_pct_exact, options, instructions)
          select $1::bigint, p.item_id, $3::jsonb, $4, $5, $6, round($7::numeric, 2), $7::numeric, $8::jsonb, nullif($9, '') from fogon_productos p where p.id = $2::bigint returning id::text`,
-        [opId, l.p, JSON.stringify(l.n), l.q, l.unit, l.unit * l.q, l.tax, JSON.stringify(ops), l.nota])).rows[0]!.id);
+        [opId, l.p, JSON.stringify(l.n), l.q, l.unit, l.unit * l.q, l.tax, JSON.stringify(ops), a.notas?.[n] ?? ""])).rows[0]!.id);
     }
     await guardarEncargo(c, { opId, userId, lineas: ids, plan: { para: a.iso, listo: a.listo, prepFrom: a.prep, cancelUntil: a.cancela, respondBy: a.prep, negocio: b.id, modo: a.modo, fecha: a.fecha, hora: a.hora, lead: 0, efectivo: false, campos: a.lineas.map(() => []), clase: "fogon" } });
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'sent', 'user', $2)`, [opId, userId]);

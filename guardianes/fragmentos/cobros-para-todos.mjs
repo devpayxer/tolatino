@@ -11,7 +11,7 @@ export const NOMBRE = "cobrosParaTodos";
 const W = "apps/web/", LISTA = W + "lib/cobros-modulos.ts", PAG = W + "app/panel/[id]/[[...r]]/page.tsx", PAN = W + "app/panel/Panel.tsx", ESP = W + "app/panel/cobro-espera.ts", CP = W + "lib/cobro-panel.ts";
 const P = "plataforma";
 const MOTORES = {
-  "cobros.ts": [["pedidos", "NEG-FOOD"]], "mercado.ts": [["pedidos", "NEG-MERC"]], "apartados.ts": [["shop", "NEG-TIENDA"]], "layaway.ts": [["shop", "NEG-TIENDA"]],
+  "cobros.ts": [["pedidos", "NEG-FOOD"]], "fogon.ts": [["pedidos", "NEG-FOOD"]], "mercado.ts": [["pedidos", "NEG-MERC"]], "apartados.ts": [["shop", "NEG-TIENDA"]], "layaway.ts": [["shop", "NEG-TIENDA"]],
   "citas.ts": [["citas", "NEG-BELL"]], "visitas.ts": [["citas", "NEG-AUTO"], ["citas", "NEG-HOGAR"]], "estimados.ts": [["citas", "NEG-AUTO"], ["citas", "NEG-HOGAR"]],
   "cobro-fuera.ts": [["svc", "NEG-HOGAR"]], // los planes (planes.ts) cobran por aquí
   "rentas.ts": [["renta", "NEG-FIESTA"], ["renta", "NEG-TRANS"]], "fiestas-reservas.ts": [["citas", "NEG-FIESTA"]], "noche-reservas.ts": [["rsv", "NEG-NOCHE"]],

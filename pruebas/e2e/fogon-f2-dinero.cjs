@@ -1,4 +1,4 @@
-// F-2 (LG) · Pagarle al negocio lo de sus ventas con fecha (1402 + lib/fogon-liquidacion.ts), contra la base y el simulador de pagos. Corre dos veces seguidas.
+// F-2 (LG) · Pagarle al negocio lo de sus ventas con fecha (1402 + lib/fogon-liquidacion.ts), contra la base y el simulador de pagos. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2-dinero.cjs
 const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
@@ -61,7 +61,7 @@ X.correr(async () => {
   l = (await liqs())[3]; await vieja(l.id); await barrer(); l = (await liqs())[3]; ok(l.status === 'paid' && !llaves.includes('OTRA') && l.ops.join() === d.id, 'había salido: se cierra sin volver a mandar');
   const e = await pedido(1); pas.transferir = async () => ({ ok: false, codigo: 'red' }); await barrer(); l = (await liqs())[4]; await vieja(l.id);
   process.env.TOLATINO_SIM_CONSULTA = 'caida'; pas.transferir = async (x) => { llaves.push('OTRA'); return T(x); }; await barrer(); ok(!llaves.includes('OTRA') && (await q1(`select count(*)::int as n from money_alerts where kind = 'transfer_stuck' and subject_id = $1`, [`fogon_liquidaciones:${l.id}`])).n === 1, 'si no contesta, no se manda y lo mira el equipo');
-  delete process.env.TOLATINO_SIM_CONSULTA; await db.query(`update fogon_liquidaciones set next_at = now() where id = $1::bigint`, [l.id]); await barrer(); l = (await liqs())[4]; ok(l.status === 'paid' && l.ops.join() === e.id, 'si nunca llegó, sale');
+  delete process.env.TOLATINO_SIM_CONSULTA; await quieta(`update gateway_checks set at = at - interval '20 minutes' where subject_kind = 'fogon_liquidaciones' and subject_id = $1::bigint`, [l.id]); await db.query(`update fogon_liquidaciones set next_at = now() where id = $1::bigint`, [l.id]); await barrer(); l = (await liqs())[4]; ok(l.status === 'paid' && l.ops.join() === e.id, 'si nunca llegó, sale');
   ok((await q1(`select (select n.action from money_alert_notes n where n.alert_id = a.id order by n.id desc limit 1) as x from money_alerts a where a.kind = 'transfer_stuck' and a.subject_id = $1`, [`fogon_liquidaciones:${l.id}`])).x === 'resuelta_sola', 'y su alerta se cierra sola');
   pas.transferir = T;
 
@@ -72,6 +72,12 @@ X.correr(async () => {
   await devolver(c.id, Math.round(c.cobrado / 2)); await barrer(); v = (await db.query(`select * from fogon_reversas where operation_id = $1::bigint`, [c.id])).rows; ok(v.length === 1 && Math.abs(v[0].amount_cents - 950) <= 1, `devuelta la mitad: se revierte la mitad (${v[0]?.amount_cents})`);
   await quieta(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, simulated) select 'dp_sim_f' || p.id, p.id, p.operation_id, p.business_id, 'hzl', p.amount_cents, 'general', 'lost', true from payments p where p.operation_id = $1::bigint`, [e.id]); await barrer();
   v = (await db.query(`select * from fogon_reversas where operation_id = $1::bigint`, [e.id])).rows; ok(v.length === 1 && v[0].status === 'done' && v[0].amount_cents === 1900, `perdido en el banco: también se le revierte (${v[0]?.amount_cents})`);
+  // La reversión salió y nadie contestó: pasada su llave se pregunta, no se repite.
+  const R0 = pas.revertirTransferencia.bind(pas); let rv = 0; pas.revertirTransferencia = async (...x) => { rv++; await R0(...x); throw new Error('se cortó'); };
+  await devolver(c.id, c.cobrado - Math.round(c.cobrado / 2)); await barrer(); const r2 = () => q1(`select * from fogon_reversas where operation_id = $1::bigint order by id desc limit 1`, [c.id]); let z = await r2(); const antes = (await mandadas()).r;
+  await quieta(`update fogon_reversas set sent_at = now() - interval '30 hours', last_sent_at = now() - interval '30 hours' where id = $1::bigint`, [z.id]); await barrer(); z = await r2(); pas.revertirTransferencia = R0;
+  ok(z.status === 'done' && z.gateway_ref === `fogon_reversas:${z.id}` && rv === 1 && (await mandadas()).r === antes, 'una reversión sin respuesta se pregunta y se cierra sin repetirla');
+  await devolver(pr.id, pr.cobrado - 700); const en = await q1(`select * from fogon_dinero($1::bigint)`, [pr.id]); ok(en.neto === 700 && en.comision + en.impuesto + en.cargos === 0, `«nadie lo recibió»: el envío y la propina quedan enteros al negocio (${en.neto})`);
   const RV = pas.revertirTransferencia.bind(pas); pas.revertirTransferencia = async () => ({ ok: false, codigo: 'balance_insufficient', http: 400 });
   await devolver(d.id, d.cobrado); await barrer(); pas.revertirTransferencia = RV; v = (await db.query(`select * from fogon_reversas where operation_id = $1::bigint`, [d.id])).rows; ok(v[0].status === 'resta' && v[0].restado_cents === 0, 'sin saldo: queda para restar');
   const f1 = await pedido(1); await barrer(); l = (await liqs())[5]; ok(l.resta_cents === 1900 && l.net_cents === 0 && l.status === 'paid' && !l.transfer_id && l.ops.join() === f1.id, `y sale de su siguiente pago (${l.resta_cents}/${l.net_cents})`);

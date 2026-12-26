@@ -33,7 +33,7 @@ export const MISMA_HORA_MANANA = 1440;
 const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`; // como config › cfgSql, que es solo del servidor
 const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · un pedido para otro día, en su día, es un pedido normal
 const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => case when ${ES_ENCARGO} then ${cfgSql(enc)} else ${cfgSql(normal)} end)`;
-const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · la de un pedido para otro día la guardó la base (promised_at)
+const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id and te.clase in ('encargo', 'fogon'))`; // F-1 · la de un pedido para otro día la guardó la base (promised_at); F-2 · la de una venta con fecha es su hora, que puede cambiar el mismo día
 /* A qué hora se prometió la PRIMERA vez: el encargo, la suya (con entrega, el final de su franja); lo demás, la que guardó la base al nacer el pedido (promised_at, 0704: estar listo o, con
    entrega, llegar). Los minutos que el negocio pide de más no la mueven. Mayoreo y los de antes no la guardan: cuando debía estar listo (ready_at). */
 export const PROMETIDA_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`;

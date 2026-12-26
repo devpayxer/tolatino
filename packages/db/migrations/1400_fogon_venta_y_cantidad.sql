@@ -19,7 +19,7 @@ create table if not exists fogones (
   enlace        text not null unique default encode(gen_random_bytes(9), 'hex'), -- la dirección de su página; una privada solo se abre con él
   titulo        jsonb not null check (length(titulo->>'es') between 2 and 80),
   nota          jsonb not null default '{}'::jsonb,
-  foto          text,
+  foto_media    uuid references media(id), -- su portada: se ve mientras esa foto se vea
   estado        text not null default 'borrador' check (estado in ('borrador', 'programada', 'cerrada', 'cancelada')),
   abre_at       timestamptz,
   cierra_at     timestamptz,
@@ -97,7 +97,6 @@ create table if not exists fogon_productos (
   grupo_usa    smallint not null default 1 check (grupo_usa between 1 and 100),
   nombre       jsonb not null check (length(nombre->>'es') between 1 and 80),
   descr        jsonb not null default '{}'::jsonb,
-  foto         text,
   precio_cents integer not null check (precio_cents between 0 and 1000000),
   opciones     jsonb not null default '[]'::jsonb check (jsonb_typeof(opciones) = 'array'),
   tax_pct      numeric not null check (tax_pct between 0 and 20), -- su tasa el día que se puso; sin tasa no se vende
@@ -134,6 +133,8 @@ create table if not exists fogon_apartados (
   user_id        uuid references users(id), -- null solo en un pedido a mano, hasta que alguien abre su enlace con su cuenta
   modo           text not null default 'pickup' check (modo in ('pickup', 'delivery')),
   lineas         jsonb not null check (jsonb_typeof(lineas) = 'array' and jsonb_array_length(lineas) between 1 and 30),
+  notas          jsonb, -- lo que escribió para cada línea; se borra al pagar (queda en su pedido), al vencer y al soltar
+  raiz           uuid references fogon_apartados(id), -- el primer carrito de esta serie: el del enlace o el de su turno, si lo cambió
   unidades       integer not null check (unidades between 1 and 1000),
   subtotal_cents integer not null check (subtotal_cents >= 0),
   status         text not null default 'held' check (status in ('held', 'converted', 'expired', 'released')),
@@ -155,6 +156,7 @@ create unique index if not exists fogon_apartados_uno_vivo on fogon_apartados (f
 create index if not exists fogon_apartados_vencen_idx on fogon_apartados (expires_at) where status = 'held';
 create index if not exists fogon_apartados_persona_idx on fogon_apartados (user_id, fogon_id) where user_id is not null;
 create index if not exists fogon_apartados_hora_idx on fogon_apartados (hora_id);
+create index if not exists fogon_apartados_raiz_idx on fogon_apartados (raiz) where raiz is not null;
 -- Lo que descuenta cada apartado, fijo desde que se aparta: cambiar el grupo o la caja después no descuadra la vuelta.
 create table if not exists fogon_apartado_cantidades (
   apartado_id uuid not null references fogon_apartados(id),
@@ -225,11 +227,12 @@ begin
   if new.hora_id <> old.hora_id and not (old.status = 'converted' and old.vuelto_at is null and (select dia_id from fogon_horas where id = new.hora_id) = (select dia_id from fogon_horas where id = old.hora_id)) then
     raise exception 'fogon_apartados: esa hora no se cambia';
   end if;
-  if (new.fogon_id, new.lineas, new.unidades, new.subtotal_cents, new.modo) is distinct from (old.fogon_id, old.lineas, old.unidades, old.subtotal_cents, old.modo) then
+  if (new.fogon_id, new.lineas, new.unidades, new.subtotal_cents, new.modo, new.raiz) is distinct from (old.fogon_id, old.lineas, old.unidades, old.subtotal_cents, old.modo, old.raiz) then
     raise exception 'fogon_apartados: lo apartado y su precio no cambian';
   end if;
   if old.user_id is not null and new.user_id is distinct from old.user_id then raise exception 'fogon_apartados: no cambia de persona'; end if;
   if old.status <> 'held' and new.status is distinct from old.status then raise exception 'fogon_apartados: de % no se vuelve', old.status; end if;
+  if new.status <> 'held' then new.notas := null; end if;
   if old.vuelto_at is not null and new.vuelto_at is distinct from old.vuelto_at then raise exception 'fogon_apartados: la cantidad vuelve una vez'; end if;
   new.updated_at := now();
   return new;
@@ -243,12 +246,12 @@ declare d fogon_dias; z text; n int;
 begin
   select * into d from fogon_dias where id = p_dia;
   select timezone into z from cities where id = d.city_id;
-  insert into fogon_horas (dia_id, fogon_id, city_id, inicio, tope)
+  with puestas as (insert into fogon_horas (dia_id, fogon_id, city_id, inicio, tope)
     select d.id, d.fogon_id, d.city_id, w at time zone z, d.cap_hora
       from generate_series(d.fecha::timestamp + make_interval(mins => d.desde_min), d.fecha::timestamp + make_interval(mins => d.hasta_min - 1), make_interval(mins => d.cada_min)) w
      where (w at time zone z) at time zone z = w
-  on conflict (dia_id, inicio) do nothing;
-  get diagnostics n = row_count;
+  on conflict (dia_id, inicio) do nothing returning 1)
+  select count(*)::int into n from puestas;
   return n;
 end $$;
 -- Hasta cuándo se pide para una hora: el cierre de la venta o su anticipación, lo que llegue antes.
@@ -306,9 +309,12 @@ begin
       if ya + p_unidades > f.tope_persona then raise exception 'fogon: tope por persona' using hint = 'fogon_tope', detail = f.tope_persona || ':' || ya; end if;
     end if;
   end if;
-  vence := coalesce(p_vence, case when viejo.id is not null and viejo.expires_at > ahora then viejo.expires_at end, ahora + make_interval(mins => f.reloj_min));
-  insert into fogon_apartados (fogon_id, city_id, hora_id, user_id, modo, lineas, unidades, subtotal_cents, expires_at, status)
-    select p_fogon, f.city_id, p_hora, case when viejo.id is null then p_user end, p_modo, p_lineas, p_unidades, p_sub, vence, 'held' returning id into ap;
+  -- El reloj largo de un enlace o de su turno vale para lo mismo (cambió de hora), y nunca pasa de lo que se puede pedir para esa hora; con otro carrito, el de la venta.
+  vence := coalesce(p_vence, case when viejo.id is not null and viejo.expires_at > ahora then
+    case when viejo.lineas = p_lineas and viejo.modo = p_modo then least(viejo.expires_at, greatest(ahora + make_interval(mins => f.reloj_min), fogon_limite(p_hora))) else least(viejo.expires_at, ahora + make_interval(mins => f.reloj_min)) end end,
+    ahora + make_interval(mins => f.reloj_min));
+  insert into fogon_apartados (fogon_id, city_id, hora_id, user_id, modo, lineas, unidades, subtotal_cents, expires_at, status, raiz)
+    select p_fogon, f.city_id, p_hora, case when viejo.id is null then p_user end, p_modo, p_lineas, p_unidades, p_sub, vence, 'held', coalesce(viejo.raiz, viejo.id) returning id into ap;
   insert into fogon_apartado_cantidades (apartado_id, producto_id, city_id, cant, grupo_id, cant_grupo, por_dia)
     select ap, x.p, f.city_id, sum(x.n)::int, pr.grupo_id, case when pr.grupo_id is null then 0 else sum(x.n)::int * pr.grupo_usa end, exists (select 1 from fogon_producto_dias pd where pd.producto_id = x.p and pd.dia_id = h.dia_id)
       from (select (l->>'p')::bigint as p, (l->>'q')::int as n from jsonb_array_elements(p_lineas) l
@@ -358,6 +364,9 @@ begin
   return 'si';
 end $$;
 -- Lo apartado pasa a vendido, en la transacción que guarda su pedido.
+-- El carrito vivo (o pagado) de una serie: si la persona cambió el del enlace o el de su turno, el de ahora.
+create or replace function fogon_actual(p_ap uuid) returns uuid language sql stable as $$
+  select a.id from fogon_apartados a where a.id = p_ap or a.raiz = p_ap order by a.status in ('held', 'converted') desc, a.created_at desc, a.id limit 1 $$;
 create or replace function fogon_vender(p_ap uuid, p_op bigint) returns void language plpgsql as $$
 declare a fogon_apartados;
 begin
@@ -454,9 +463,6 @@ begin
   end if;
   return new;
 end $$;
--- El cobro se queda en la plataforma hasta que se entrega, con el grupo de su venta (como el de un evento).
-alter table payments drop constraint if exists payments_transfer_group_check;
-alter table payments add constraint payments_transfer_group_check check (transfer_group ~ '^(evt|fog)-\d{1,18}$') not valid; -- más ancha que la de antes: las filas viejas ya la cumplen
 -- ── La comisión de estas ventas (LB): 5 %, solo aquí; se cambia en Super Admin › Planes como las demás ──
 alter table fee_rules drop constraint if exists fee_rules_kind_check;
 alter table fee_rules add constraint fee_rules_kind_check check (kind = any (array['ped', 'cita', 'bol', 'apt', 'rsv', 'plan', 'renta', 'merc', 'fiesta', 'viaje', 'noche', 'insc', 'evp', 'mayor', 'fog']));
@@ -466,5 +472,8 @@ insert into feature_flags (key, enabled, scopable, note) values
   ('comida.fogon', false, true, 'F-2 · Fogón: ventas con fecha de un negocio de Comida, con cantidad y horas; se cobra al pedir y el negocio lo recibe después de entregar. Por ciudad. Apagarlo solo deja de ofrecerlo; lo vendido sigue su curso.')
 on conflict (key) do nothing;
 
+-- El cobro se queda en la plataforma hasta que se entrega, con el grupo de su venta (como el de un evento).
+alter table payments drop constraint if exists payments_transfer_group_check;
+alter table payments add constraint payments_transfer_group_check check (transfer_group ~ '^(evt|fog)-\d{1,18}$') not valid; -- más ancha que la de antes: las filas viejas ya la cumplen
 select tolatino_privilegios();
 commit;

@@ -4,7 +4,7 @@ import { qAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { Fallos } from "./barrido-uno";
 import { db, tx } from "./db";
-import { fotosDeCatalogoOk } from "./fotos-catalogo";
+import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
 import { sinEntregaEncargo } from "./pedir";
 import { cancelarAceptadoNegocio } from "./pedido-cancelar";
@@ -68,8 +68,8 @@ export async function guardarBorrador(negocio: string, por: string, id: string |
     const f = id ? await tomar(c, negocio, id) : null;
     if (id && !f) return NO_ESTA;
     if (f && f.estado !== "borrador") return no("Esta venta ya está publicada: cambia solo lo que muestra su pantalla.", "This sale is already published: change only what its screen shows.");
-    const I = new Map((await c.query<{ id: string; name: Bi; descr: Bi | null; foto: string | null; cents: number; tax: number | null; alcohol: boolean; combo: boolean; grp: string[] }>(
-      `select i.id::text, i.name, i.descr, i.photos[1] as foto, i.price_cents as cents, tasa_articulo_o_nula(i.id, b.city_id)::float as tax, ${esAlcoholSql("i")} as alcohol,
+    const I = new Map((await c.query<{ id: string; name: Bi; descr: Bi | null; cents: number; tax: number | null; alcohol: boolean; combo: boolean; grp: string[] }>(
+      `select i.id::text, i.name, i.descr, i.price_cents as cents, tasa_articulo_o_nula(i.id, b.city_id)::float as tax, ${esAlcoholSql("i")} as alcohol,
               exists (select 1 from combo_slots s where s.item_id = i.id and s.removed_at is null) as combo, array(select g::text from unnest(i.group_ids) g) as grp from items i join businesses b on b.id = i.business_id
         where i.business_id = $1 and i.id = any($2::bigint[]) and i.module = 'menu' and i.removed_at is null`, [negocio, [...items]])).rows.map((r) => [r.id, r]));
     for (const p of x.productos) {
@@ -79,14 +79,22 @@ export async function guardarBorrador(negocio: string, por: string, id: string |
       if (i.combo) return no(`«${i.name.es}» es un combo: agrega sus platos por separado.`, `“${i.name.en || i.name.es}” is a combo: add its items separately.`);
       if (i.tax == null) return no(`Falta el impuesto de «${i.name.es}». Ponlo en tu menú y vuelve.`, `“${i.name.en || i.name.es}” is missing its tax. Set it on your menu and come back.`);
     }
-    const foto = T(x.foto, 500) || null, vieja = f ? (await c.query<{ foto: string | null }>(`select foto from fogones where id = $1::bigint`, [f.id])).rows[0]!.foto : null;
-    if (foto && foto !== vieja && ![...I.values()].some((i) => i.foto === foto) && !(await fotosDeCatalogoOk(c, { negocio, userId: por, itemId: null, fotos: [foto] }))) return no("Esa foto no se puede usar. Súbela otra vez.", "That photo can't be used. Upload it again.");
+    const foto = T(x.foto, 500) || null, suya = async (url: string) => (await c.query<{ id: string }>(`select id::text from media where url = $1 and not private and status = 'visible' and purged_at is null`, [url])).rows[0]?.id ?? null;
+    const yaEsta = !!foto && !!f && !!(await c.query(`select 1 from fogones v join media m on m.id = v.foto_media where v.id = $1::bigint and m.url = $2`, [f.id, foto])).rowCount;
+    if (foto && !yaEsta) {
+      const der = await fotosPorAviso(c, { negocio, userId: por, itemId: null, fotos: [foto] });
+      if (der) return no(der.es, der.en);
+    }
+    const media = foto && (yaEsta || (await fotosDeCatalogoOk(c, { negocio, userId: por, itemId: null, fotos: [foto] }))) ? await suya(foto) : null;
+    if (foto && !media) return no("Esa foto no se puede usar. Súbela otra vez.", "That photo can't be used. Upload it again.");
     const G = (await c.query<{ id: string; name: Bi; required: boolean; max: number; options: { es: string; en: string; cents: number; on: boolean; sub?: unknown }[] }>(`select id::text, name, required, max_pick::int as max, options from option_groups where business_id = $1 and removed_at is null and id = any($2::bigint[])`, [negocio, [...new Set([...I.values()].flatMap((i) => i.grp))]])).rows;
-    const V = [JSON.stringify(titulo), JSON.stringify(nota), foto, `${x.abre.d} ${x.abre.h}`, `${x.cierra.d} ${x.cierra.h}`, n.tz, !!x.privada, x.antesHora !== false, x.antesMenu !== false, x.antesQuedan !== false, [3, 5, 10, 20, 30, 60].includes(x.relojMin ?? 5) ? x.relojMin ?? 5 : 5, x.topePersona ?? null, x.recoge !== false, !!x.lleva];
+    const V = [JSON.stringify(titulo), JSON.stringify(nota), media, `${x.abre.d} ${x.abre.h}`, `${x.cierra.d} ${x.cierra.h}`, n.tz, !!x.privada, x.antesHora !== false, x.antesMenu !== false, x.antesQuedan !== false, [3, 5, 10, 20, 30, 60].includes(x.relojMin ?? 5) ? x.relojMin ?? 5 : 5, x.topePersona ?? null, x.recoge !== false, !!x.lleva];
     try {
       const vid = f ? f.id : (await c.query<{ id: string }>(`insert into fogones (business_id, city_id, titulo, created_by) values ($1, $2, $3::jsonb, $4::uuid) returning id::text`, [negocio, n.city, V[0], por])).rows[0]!.id;
-      await c.query(`update fogones set titulo = $2::jsonb, nota = $3::jsonb, foto = $4, abre_at = $5::timestamp at time zone $7, cierra_at = $6::timestamp at time zone $7, privada = $8, antes_hora = $9, antes_menu = $10, antes_quedan = $11, reloj_min = $12, tope_persona = $13, recoge = $14, lleva = $15 where id = $1::bigint`, [vid, ...V]);
-      for (const t of ["fogon_producto_dias where producto_id in (select id from fogon_productos where fogon_id = $1::bigint)", "fogon_productos where fogon_id = $1::bigint", "fogon_grupos where fogon_id = $1::bigint", "fogon_horas where fogon_id = $1::bigint", "fogon_dias where fogon_id = $1::bigint"]) await c.query(`delete from ${t}`, [vid]);
+      await c.query(`update fogones set titulo = $2::jsonb, nota = $3::jsonb, foto_media = $4::uuid, abre_at = $5::timestamp at time zone $7, cierra_at = $6::timestamp at time zone $7, privada = $8, antes_hora = $9, antes_menu = $10, antes_quedan = $11, reloj_min = $12, tope_persona = $13, recoge = $14, lleva = $15 where id = $1::bigint`, [vid, ...V]);
+      await c.query(`delete from fogon_producto_dias where producto_id in (select p.id from fogon_productos p where p.fogon_id = $1::bigint)`, [vid]);
+      await c.query(`delete from fogon_productos where fogon_id = $1::bigint`, [vid]); await c.query(`delete from fogon_grupos where fogon_id = $1::bigint`, [vid]);
+      await c.query(`delete from fogon_horas where fogon_id = $1::bigint`, [vid]); await c.query(`delete from fogon_dias where fogon_id = $1::bigint`, [vid]);
       const D = new Map<string, string>(), GG = new Map<string, string>(), P = new Map<string, string>();
       for (const d of [...x.dias].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
         const a = minDe(d.desde), z = minDe(d.hasta) <= a ? minDe(d.hasta) + 1440 : minDe(d.hasta);
@@ -97,16 +105,16 @@ export async function guardarBorrador(negocio: string, por: string, id: string |
       // Primero lo suelto y después las cajas: una caja nombra a sus sabores.
       for (const [k, p] of [...x.productos.entries()].sort((a, b) => Number(a[1].piezas != null) - Number(b[1].piezas != null))) {
         const i = I.get(p.item)!, ops: OpcionF[] = i.grp.flatMap((g) => { const o = G.find((y) => y.id === g), L = o?.options.filter((z) => z.on) ?? []; return o && L.length ? [{ id: o.id, name: o.name, req: o.required, max: o.max, o: L.map((z) => ({ es: z.es, en: z.en, cents: z.cents })) }] : []; });
-        if (p.piezas != null && p.sabores!.some((s) => !P.has(s))) return no("Una caja no puede llevar otra caja.", "A box can't include another box.");
+        if (p.piezas != null && p.sabores!.some((s) => !P.has(s))) return deshacer(no("Una caja no puede llevar otra caja.", "A box can't include another box."));
         const pid = (await c.query<{ id: string }>(
-          `insert into fogon_productos (fogon_id, city_id, item_id, grupo_id, grupo_usa, nombre, descr, foto, precio_cents, opciones, tax_pct, piezas, sabores, suelto, hay, sort) values ($1::bigint, $2, $3::bigint, $4::bigint, $5, $6::jsonb, $7::jsonb, $8, $9, $10::jsonb, $11, $12, $13::bigint[], $14, $15, $16) returning id::text`,
-          [vid, n.city, i.id, p.grupo ? GG.get(p.grupo) : null, p.usa ?? 1, JSON.stringify(bi(i.name, 80)), JSON.stringify(bi(i.descr ?? undefined, 500)), i.foto, p.precio ?? i.cents, JSON.stringify(ops), i.tax, p.piezas ?? null, (p.sabores ?? []).map((s) => P.get(s)), p.piezas != null || p.suelto !== false, p.hay, k])).rows[0]!.id;
+          `insert into fogon_productos (fogon_id, city_id, item_id, grupo_id, grupo_usa, nombre, descr, precio_cents, opciones, tax_pct, piezas, sabores, suelto, hay, sort) values ($1::bigint, $2, $3::bigint, $4::bigint, $5, $6::jsonb, $7::jsonb, $8, $9::jsonb, $10, $11, $12::bigint[], $13, $14, $15) returning id::text`,
+          [vid, n.city, i.id, p.grupo ? GG.get(p.grupo) : null, p.usa ?? 1, JSON.stringify(bi(i.name, 80)), JSON.stringify(bi(i.descr ?? undefined, 500)), p.precio ?? i.cents, JSON.stringify(ops), i.tax, p.piezas ?? null, (p.sabores ?? []).map((s) => P.get(s)), p.piezas != null || p.suelto !== false, p.hay, k])).rows[0]!.id;
         P.set(p.item, pid);
-        for (const y of p.porDia ?? []) { if (!D.has(y.fecha) || !ent(y.hay, 0, 100000)) return no("Revisa las cantidades por día.", "Check the quantities per day."); await c.query(`insert into fogon_producto_dias (producto_id, dia_id, city_id, hay) values ($1::bigint, $2::bigint, $3, $4)`, [pid, D.get(y.fecha), n.city, y.hay]); }
+        for (const y of p.porDia ?? []) { if (!D.has(y.fecha) || !ent(y.hay, 0, 100000)) return deshacer(no("Revisa las cantidades por día.", "Check the quantities per day.")); await c.query(`insert into fogon_producto_dias (producto_id, dia_id, city_id, hay) values ($1::bigint, $2::bigint, $3, $4)`, [pid, D.get(y.fecha), n.city, y.hay]); }
       }
       await rastro(c, { por, accion: f ? "fogon.guardar" : "fogon.crear", venta: vid, ciudad: n.city, despues: { titulo, abre: V[3], cierra: V[4], dias: x.dias.length, productos: x.productos.length } });
       return { ok: true, id: vid };
-    } catch (e) { return deshacer(dicho(e)); }
+    } catch (e) { if (e instanceof Deshacer) throw e; return deshacer(dicho(e)); }
   }).catch(salir);
 }
 /* Un «no» a mitad de una transacción la deshace entera: se lanza y se atrapa fuera. */
@@ -167,11 +175,12 @@ export async function cambiarVenta(negocio: string, por: string, id: string, x: 
       await c.query(`update fogones set titulo = coalesce($2::jsonb, titulo), nota = coalesce($3::jsonb, nota), cierra_at = coalesce($4::timestamp at time zone $5, cierra_at), tope_persona = case when $6 then $7::smallint else tope_persona end where id = $1::bigint`,
         [id, t && JSON.stringify(t), x.nota ? JSON.stringify(bi(x.nota, 500)) : null, x.cierra ? `${x.cierra.d} ${x.cierra.h}` : null, f.tz, x.topePersona !== undefined, x.topePersona ?? null]);
       // El mismo orden de siempre (grupo, producto, hora) y por número; la base no deja bajar de lo que ya está pedido.
-      const orden = <E extends { id: string }>(L: E[] | undefined) => (L ?? []).filter((y) => ID.test(String(y?.id))).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+      const orden = <E extends { id: string }>(L: E[] | undefined) => (Array.isArray(L) ? L.slice(0, 500) : []).filter((y) => ID.test(String(y?.id))).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
       for (const g of orden(x.grupos)) { if (!ent(g.hay, 0, 100000)) return deshacer(no("Revisa las cantidades compartidas.", "Check the shared quantities.")); await c.query(`update fogon_grupos set hay = $3 where id = $1::bigint and fogon_id = $2::bigint`, [g.id, id, g.hay]); }
       for (const p of orden(x.productos)) { if (p.hay !== undefined && !ent(p.hay, 0, 100000)) return deshacer(no("Revisa las cantidades.", "Check the quantities.")); await c.query(`update fogon_productos set hay = coalesce($3, hay), off = coalesce($4, off), updated_at = now() where id = $1::bigint and fogon_id = $2::bigint`, [p.id, id, p.hay ?? null, p.off ?? null]); }
       for (const h of orden(x.horas)) { if (h.tope != null && !ent(h.tope, 1, 500)) return deshacer(no("Los pedidos por hora van de 1 a 500, o sin tope.", "Orders per hour go from 1 to 500, or no limit.")); await c.query(`update fogon_horas set tope = case when $3 then $4::smallint else tope end, off = coalesce($5, off) where id = $1::bigint and fogon_id = $2::bigint`, [h.id, id, h.tope !== undefined, h.tope ?? null, h.off ?? null]); }
-      await rastro(c, { por, accion: "fogon.cambiar", venta: id, ciudad: f.city, despues: x });
+      await rastro(c, { por, accion: "fogon.cambiar", venta: id, ciudad: f.city, despues: { titulo: t ?? undefined, nota: x.nota ? bi(x.nota, 500) : undefined, cierra: x.cierra ? `${x.cierra.d} ${x.cierra.h}` : undefined, topePersona: x.topePersona,
+        grupos: orden(x.grupos).map((g) => ({ id: g.id, hay: g.hay })), productos: orden(x.productos).map((p) => ({ id: p.id, hay: p.hay, off: p.off == null ? undefined : !!p.off })), horas: orden(x.horas).map((h) => ({ id: h.id, tope: h.tope, off: h.off == null ? undefined : !!h.off })) } });
       return { ok: true };
     } catch (e) { return e instanceof Deshacer ? deshacer(e.r) : deshacer(dicho(e)); }
   }).catch(salir);

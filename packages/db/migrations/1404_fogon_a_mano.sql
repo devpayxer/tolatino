@@ -3,6 +3,7 @@
 -- compatible: tabla nueva. Repetible. Nada se borra.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 create table if not exists fogon_enlaces (
   id           bigint generated always as identity primary key,
   apartado_id  uuid not null unique references fogon_apartados(id),
@@ -19,7 +20,7 @@ create index if not exists fogon_enlaces_venta_idx on fogon_enlaces (fogon_id, i
 create index if not exists fogon_enlaces_para_idx on fogon_enlaces (created_at) where para is not null;
 alter table fogon_enlaces enable row level security; alter table fogon_enlaces force row level security;
 drop policy if exists acceso on fogon_enlaces;
-create policy acceso on fogon_enlaces to tolatino_app using (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false)) with check (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false));
+create policy acceso on fogon_enlaces to tolatino_app using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));
 create or replace function fogon_enlaces_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'DELETE' then raise exception 'fogon_enlaces: nada se borra'; end if;
@@ -34,14 +35,17 @@ create trigger fogon_enlaces_antes before update or delete on fogon_enlaces for 
 create or replace function fogon_tomar(p_huella text, p_user uuid, out r text, out ap uuid) language plpgsql security definer set search_path = public, pg_temp as $$
 declare a fogon_apartados;
 begin
+  perform acceso_exigir_persona(p_user, 'fogon_tomar');
   select apartado_id into ap from fogon_enlaces where huella = p_huella;
   if ap is null then r := 'no'; return; end if;
   perform pg_advisory_xact_lock(hashtextextended('fogon:' || (select fogon_id from fogon_apartados where id = ap) || ':' || p_user, 0));
+  ap := fogon_actual(ap); -- si ya lo tomó y le cambió la hora, el de ahora
   select * into a from fogon_apartados where id = ap for update;
   if a.user_id = p_user then r := case when a.status = 'converted' then 'pagado' when a.status = 'held' and a.expires_at > clock_timestamp() then 'mio' else 'vencido' end; return; end if;
   if a.user_id is not null then r := 'otro'; ap := null; return; end if;
   if a.status <> 'held' or a.expires_at <= clock_timestamp() or not exists (select 1 from fogones f where f.id = a.fogon_id and f.estado in ('programada', 'cerrada')) then r := 'vencido'; ap := null; return; end if;
   if exists (select 1 from fogon_apartados x where x.fogon_id = a.fogon_id and x.user_id = p_user and x.status = 'held') then r := 'carrito'; ap := null; return; end if;
+  -- El tope por persona no se mira aquí: el negocio decide lo que arma a mano.
   update fogon_apartados set user_id = p_user where id = a.id;
   update fogon_enlaces set tomado_at = now() where huella = p_huella;
   r := 'mio';

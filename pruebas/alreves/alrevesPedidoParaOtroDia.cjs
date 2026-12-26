@@ -4,15 +4,15 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pedidoParaOtroDia', W = 'maquetas9wSoloPruebas';
 const A = 'apps/web/lib/apertura.ts', P = 'apps/web/lib/pedir.ts', J = 'apps/web/app/panel/acciones-apertura.ts', M = 'packages/db/migrations/1390_pedir_para_la_proxima_apertura.sql', D = 'apps/web/app/diseno-fogon';
-const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'), MA = archivoUltimaFn('apartar_para_otro_dia'), MV = archivoUltimaFn('operations_apartado_vuelve');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'), MA = archivoUltimaFn('apartar_para_otro_dia'), MV = archivoUltimaFn('operations_apartado_vuelve'), ME = archivoUltimaFn('operation_encargos_antes');
 const casos = [
-  [G, M, 'new.cobro_pct, new.clase) is distinct from', 'new.cobro_pct) is distinct from'],
-  [G, M, 'perform encargo_candado(new.business_id, new.fecha);', ''],
-  [G, M, "o.status <> 'pending'", 'false'],
-  [G, M, 'o.respond_by > least(new.prep_from, cita_tope_envio(now()))', 'o.respond_by > new.prep_from'],
-  [G, M, 'aperturas_del_dia(new.business_id, new.fecha) >= tope', 'false'],
-  [G, M, 'aperturas_del_dia(new.business_id, new.fecha, o.scheduled_at) >= media', 'false'],
-  [G, M, "and s.dias > 0", ''],
+  [G, ME, 'new.cobro_pct, new.clase) is distinct from', 'new.cobro_pct) is distinct from'],
+  [G, ME, 'perform encargo_candado(new.business_id, new.fecha);', ''],
+  [G, ME, "o.status <> 'pending'", 'false'],
+  [G, ME, 'o.respond_by > least(new.prep_from, cita_tope_envio(now()))', 'o.respond_by > new.prep_from'],
+  [G, ME, 'aperturas_del_dia(new.business_id, new.fecha) >= tope', 'false'],
+  [G, ME, 'aperturas_del_dia(new.business_id, new.fecha, o.scheduled_at) >= media', 'false'],
+  [G, ME, "and s.dias > 0", ''],
   [G, M, "and e.clase = 'encargo'", ''],
   [G, MA, 'business_id = e.business_id for no key update', 'business_id = e.business_id'],
   [G, MA, 'i.stock_par - apartado_del_dia(p_item, dia)', 'i.stock_par'],

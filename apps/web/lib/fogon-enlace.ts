@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { qAcceso, txAcceso } from "./acceso-db";
-import { db, tx } from "./db";
+import { db } from "./db";
 import { errorFogon, leerLineas, productosDe, puedeVender, vencerFogon, ventaDe, type LineaF, type LineaIn, type NoFogon, type ProductoF } from "./fogon";
 import { sinEntregaEncargo } from "./pedir";
 
@@ -30,7 +30,7 @@ export async function crearPedidoAMano(negocio: string, por: string, x: { venta:
     return await txAcceso({ negocio }, async (c): Promise<{ ok: true; enlace: string; apartado: string; vence: string } | NoFogon> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended('fogon-enlaces:' || $1, 0))`, [x.venta]);
       await c.query(`select 1 from fogones where id = $1::bigint for share`, [x.venta]);
-      if ((await c.query<{ n: number }>(`select count(*)::int as n from fogon_enlaces l join fogon_apartados a on a.id = l.apartado_id where l.fogon_id = $1::bigint and a.status = 'held'`, [x.venta])).rows[0]!.n >= MAX_VIVOS) return no(`Hasta ${MAX_VIVOS} enlaces por pagar a la vez en una venta.`, `Up to ${MAX_VIVOS} unpaid links at a time in a sale.`);
+      if ((await c.query<{ n: number }>(`select count(*)::int as n from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) where l.fogon_id = $1::bigint and a.status = 'held'`, [x.venta])).rows[0]!.n >= MAX_VIVOS) return no(`Hasta ${MAX_VIVOS} enlaces por pagar a la vez en una venta.`, `Up to ${MAX_VIVOS} unpaid links at a time in a sale.`);
       P = await productosDe(c, x.venta);
       const l = leerLineas(P, x.lineas);
       if (!l.ok) return l;
@@ -38,6 +38,7 @@ export async function crearPedidoAMano(negocio: string, por: string, x: { venta:
       const a = (await c.query<{ id: string; vence: string }>(`select n.id::text, to_char(h.v at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence from (select least(clock_timestamp() + make_interval(hours => $5::int), fogon_limite($2::bigint)) as v) h, lateral (select fogon_apartar(null, $1::bigint, $2::bigint, $3, $4::jsonb, $6, $7, h.v) as id) n`,
         [x.venta, x.hora, modo, JSON.stringify(l.L), x.horas, l.sub, l.unidades])).rows[0]!;
       await c.query(`insert into fogon_enlaces (apartado_id, fogon_id, business_id, city_id, huella, para, created_by) select $1::uuid, f.id, f.business_id, f.city_id, $3, $4, $5::uuid from fogones f where f.id = $2::bigint`, [a.id, x.venta, huella(t), para, por]);
+      if (l.notas) await c.query(`update fogon_apartados set notas = $2::jsonb where id = $1::uuid`, [a.id, l.notas]);
       await rastro(c, por, "fogon.enlace.crear", x.venta, pv.b.city, { apartado: a.id, unidades: l.unidades, vence: a.vence });
       return { ok: true, enlace: t, apartado: a.id, vence: a.vence };
     });
@@ -47,18 +48,18 @@ export async function crearPedidoAMano(negocio: string, por: string, x: { venta:
 export async function enlacesDeVenta(negocio: string, venta: string): Promise<{ apartado: string; para: string | null; estado: "por_pagar" | "pagado" | "vencido"; numero: string | null; vence: string; unidades: number }[]> {
   if (!ID.test(String(venta))) return [];
   return (await qAcceso<{ apartado: string; para: string | null; estado: "por_pagar" | "pagado" | "vencido"; numero: string | null; vence: string; unidades: number }>({ negocio },
-    `select a.id::text as apartado, l.para, case a.status when 'held' then 'por_pagar' when 'converted' then 'pagado' else 'vencido' end as estado, o.number as numero, to_char(a.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, a.unidades::int as unidades
-       from fogon_enlaces l join fogon_apartados a on a.id = l.apartado_id left join operations o on o.id = a.operation_id where l.business_id = $1 and l.fogon_id = $2::bigint order by l.id desc limit 100`, [negocio, venta])).rows;
+    `select l.apartado_id::text as apartado, l.para, case a.status when 'held' then 'por_pagar' when 'converted' then 'pagado' else 'vencido' end as estado, o.number as numero, to_char(a.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, a.unidades::int as unidades
+       from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) left join operations o on o.id = a.operation_id where l.business_id = $1 and l.fogon_id = $2::bigint order by l.id desc limit 100`, [negocio, venta])).rows;
 }
 /* El negocio lo quita: la cantidad vuelve. Si ya se está pagando, no. */
 export async function quitarEnlace(negocio: string, por: string, apartado: string): Promise<{ ok: true } | NoFogon> {
   if (!UUID.test(String(apartado))) return no("Ese enlace no existe.", "That link does not exist.");
   return txAcceso({ negocio }, async (c): Promise<{ ok: true } | NoFogon> => {
-    const a = (await c.query<{ st: string; venta: string; city: string; pagando: boolean }>(`select a.status as st, a.fogon_id::text as venta, a.city_id as city, coalesce(a.pagando_hasta > clock_timestamp(), false) as pagando from fogon_apartados a where a.id = $1::uuid and exists (select 1 from fogon_enlaces l where l.apartado_id = a.id and l.business_id = $2) for update of a`, [apartado, negocio])).rows[0];
+    const a = (await c.query<{ id: string; st: string; venta: string; city: string; pagando: boolean }>(`select a.id::text, a.status as st, a.fogon_id::text as venta, a.city_id as city, coalesce(a.pagando_hasta > clock_timestamp(), false) as pagando from fogon_apartados a where a.id = fogon_actual($1::uuid) and exists (select 1 from fogon_enlaces l where l.apartado_id = $1::uuid and l.business_id = $2) for update of a`, [apartado, negocio])).rows[0];
     if (!a) return no("Ese enlace no existe.", "That link does not exist.");
     if (a.st === "converted") return no("Ese enlace ya se pagó: cancélalo desde su pedido.", "That link was already paid: cancel it from its order.");
     if (a.pagando) return no("Lo están pagando en este momento. Espera un minuto.", "It is being paid right now. Wait a minute.");
-    if (a.st === "held") { await c.query(`select fogon_soltar($1::uuid, 'released')`, [apartado]); await rastro(c, por, "fogon.enlace.quitar", a.venta, a.city, { apartado }); }
+    if (a.st === "held") { await c.query(`select fogon_soltar($1::uuid, 'released')`, [a.id]); await rastro(c, por, "fogon.enlace.quitar", a.venta, a.city, { apartado }); }
     return { ok: true };
   });
 }
@@ -68,7 +69,7 @@ export async function verEnlace(t: string): Promise<{ negocio: string; negocioId
   const x = (await qAcceso<{ negocio: string; negocioId: string; titulo: { es: string; en: string }; l: LineaF[]; fecha: string; hora: string; modo: "pickup" | "delivery"; segundos: number; estado: "vivo" | "pagado" | "vencido" }>({ sistema: "fogon" },
     `select b.name as negocio, b.id as "negocioId", f.titulo, a.lineas as l, d.fecha::text as fecha, to_char(h.inicio at time zone zona_ciudad(a.city_id), 'HH24:MI') as hora, a.modo, greatest(0, extract(epoch from a.expires_at - clock_timestamp()))::int as segundos,
             case when a.status = 'converted' then 'pagado' when a.status = 'held' and a.expires_at > clock_timestamp() and f.estado in ('programada', 'cerrada') then 'vivo' else 'vencido' end as estado
-       from fogon_enlaces l join fogon_apartados a on a.id = l.apartado_id join fogones f on f.id = a.fogon_id join businesses b on b.id = f.business_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id where l.huella = $1`, [huella(t)])).rows[0];
+       from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) join fogones f on f.id = a.fogon_id join businesses b on b.id = f.business_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id where l.huella = $1`, [huella(t)])).rows[0];
   if (!x) return null;
   const { l, ...r } = x;
   return { ...r, lineas: l.map((y) => ({ n: y.n, q: y.q, unit: y.unit })) };
@@ -77,7 +78,7 @@ export async function verEnlace(t: string): Promise<{ negocio: string; negocioId
 export async function tomarEnlace(userId: string, t: string): Promise<{ ok: true; apartado: string; pagado: boolean } | NoFogon> {
   const NO = no("Ese enlace no existe.", "That link does not exist.");
   if (typeof t !== "string" || !TOKEN.test(t)) return NO;
-  const x = (await tx((c) => c.query<{ r: string; ap: string | null }>(`select r, ap::text from fogon_tomar($1, $2::uuid)`, [huella(t), userId]))).rows[0]!;
+  const x = (await txAcceso({ usuario: userId }, (c) => c.query<{ r: string; ap: string | null }>(`select r, ap::text from fogon_tomar($1, $2::uuid)`, [huella(t), userId]))).rows[0]!;
   if ((x.r === "mio" || x.r === "pagado") && x.ap) return { ok: true, apartado: x.ap, pagado: x.r === "pagado" };
   if (x.r === "otro") return no("Este enlace ya lo está usando otra cuenta.", "Another account is already using this link.");
   if (x.r === "carrito") return no("Ya tienes un carrito abierto en esta venta. Págalo o vacíalo, y vuelve a abrir el enlace.", "You already have an open cart in this sale. Pay for it or empty it, then open the link again.");

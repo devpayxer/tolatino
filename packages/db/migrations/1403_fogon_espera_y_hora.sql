@@ -4,6 +4,7 @@
 -- compatible: tabla y funciones nuevas. Repetible. Nada se borra.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 create table if not exists fogon_espera (
   id           bigint generated always as identity primary key,
   fogon_id     bigint not null references fogones(id),
@@ -12,6 +13,7 @@ create table if not exists fogon_espera (
   user_id      uuid not null references users(id),
   modo         text not null check (modo in ('pickup', 'delivery')),
   lineas       jsonb not null check (jsonb_typeof(lineas) = 'array' and jsonb_array_length(lineas) = 1), -- lo que quiere, ya leído contra la venta: el precio no cambia después de publicar
+  notas        jsonb, -- lo que escribió para la línea; pasa a su apartado cuando le toca y aquí se borra
   cant         integer not null check (cant between 1 and 1000),
   status       text not null default 'waiting' check (status in ('waiting', 'offered', 'converted', 'expired', 'left')),
   apartado_id  uuid references fogon_apartados(id),
@@ -21,10 +23,14 @@ create table if not exists fogon_espera (
 );
 create unique index if not exists fogon_espera_una_viva on fogon_espera (producto_id, user_id) where status in ('waiting', 'offered');
 create index if not exists fogon_espera_fila_idx on fogon_espera (fogon_id, created_at, id) where status = 'waiting';
+create index if not exists fogon_espera_persona_idx on fogon_espera (user_id, id);
 create unique index if not exists fogon_espera_apartado_idx on fogon_espera (apartado_id) where apartado_id is not null;
 create or replace function fogon_espera_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'DELETE' then raise exception 'fogon_espera: nada se borra'; end if;
+  -- Al fusionar dos cuentas, su lugar pasa con la persona y nada más cambia.
+  if fusion_en_curso(old.user_id, new.user_id) and old.status = 'waiting' and (to_jsonb(new) - 'user_id') = (to_jsonb(old) - 'user_id') then return new; end if;
+  if new.status <> 'waiting' then new.notas := null; end if;
   if (new.fogon_id, new.producto_id, new.user_id, new.lineas, new.cant, new.created_at) is distinct from (old.fogon_id, old.producto_id, old.user_id, old.lineas, old.cant, old.created_at) then raise exception 'fogon_espera: el lugar en la fila no cambia'; end if;
   if old.status in ('converted', 'expired', 'left') and new.status <> old.status then raise exception 'fogon_espera: ya terminó'; end if;
   return new;
@@ -63,6 +69,7 @@ begin
       end;
     end loop;
     continue when ap is null;
+    update fogon_apartados set notas = w.notas where id = ap and w.notas is not null;
     update fogon_espera set status = 'offered', apartado_id = ap, offered_at = clock_timestamp() where id = w.id;
     espera_id := w.id; usuario := w.user_id; apartado := ap; return next;
   end loop;
@@ -100,11 +107,11 @@ begin
 end $$;
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
-select v.key, t.grp, t.pref, false, 'nunca', t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
-  from (values ('fog_espera', 'espera_lugar', '{"es":"Ya hay de lo que esperabas","en":"What you were waiting for is back"}', '{"es":"{que} de {negocio}. Te lo guardamos {min} min: escoge la hora y paga.","en":"{que} from {negocio}. We hold it for {min} min: pick your time and pay."}'),
-               ('fog_espera_vence', 'espera_vence', '{"es":"Tu turno venció","en":"Your turn expired"}', '{"es":"{que} de {negocio}: no se pagó a tiempo y pasó a la siguiente persona. Puedes anotarte otra vez.","en":"{que} from {negocio}: it was not paid in time and went to the next person. You can join again."}'),
-               ('ape_hora', 'ape_ok', '{"es":"Cambió la hora de tu pedido","en":"Your order time changed"}', '{"es":"{negocio} pasó tu pedido #{num} a las {hora}, el mismo día. Lo que pagaste no cambia.","en":"{negocio} moved your order #{num} to {hora}, same day. What you paid does not change."}'),
-               ('biz_ape_hora', 'biz_ape_fogon', '{"es":"Un pedido cambió de hora","en":"An order changed its time"}', '{"es":"El #{num} pasa a las {hora}, el mismo día.","en":"#{num} moves to {hora}, same day."}')) v (key, de, title, body)
+select v.key, v.grp, t.pref, false, 'nunca', t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
+  from (values ('fog_espera', 'tx', 'espera_lugar', '{"es":"Ya hay de lo que esperabas","en":"What you were waiting for is back"}', '{"es":"{que} de {negocio}. Te lo guardamos {min} min: escoge la hora y paga.","en":"{que} from {negocio}. We hold it for {min} min: pick your time and pay."}'),
+               ('fog_espera_vence', 'tx', 'espera_vence', '{"es":"Tu turno venció","en":"Your turn expired"}', '{"es":"{que} de {negocio}: no se pagó a tiempo y pasó a la siguiente persona. Puedes anotarte otra vez.","en":"{que} from {negocio}: it was not paid in time and went to the next person. You can join again."}'),
+               ('ape_hora', 'tx', 'ape_ok', '{"es":"Cambió la hora de tu pedido","en":"Your order time changed"}', '{"es":"{negocio} pasó tu pedido #{num} a las {hora}, el mismo día. Lo que pagaste no cambia.","en":"{negocio} moved your order #{num} to {hora}, same day. What you paid does not change."}'),
+               ('biz_ape_hora', 'biz', 'biz_ape_fogon', '{"es":"Un pedido cambió de hora","en":"An order changed its time"}', '{"es":"El #{num} pasa a las {hora}, el mismo día.","en":"#{num} moves to {hora}, same day."}')) v (key, grp, de, title, body)
   join notif_templates t on t.key = v.de
 on conflict (key) do nothing;
 select tolatino_privilegios();

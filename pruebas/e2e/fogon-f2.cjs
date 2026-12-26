@@ -1,8 +1,8 @@
-// F-2 (LG; plan docs/diseno/plan/fogon-f2.md) · El motor del Fogón, del lado del servidor. Los números son los de su lista de comprobaciones. Corre dos veces seguidas.
+// F-2 (LG; plan docs/diseno/plan/fogon-f2.md) · El motor del Fogón, del lado del servidor. Los números son los de su lista de comprobaciones. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2.cjs
 const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
-const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
 X.correr(async () => {
   const F = L('fogon'), CICLO = L('encargos-ciclo'), ENC = L('encargos');
   const { id: B } = await X.negocio();
@@ -17,13 +17,13 @@ X.correr(async () => {
   console.log('2 y 13 · La hora la decide la base');
   V = await X.venta(B, { Pan: { hay: 60 } }, { abre: 3 });
   let r = await F.apartarFogon(U, { venta: V.v, hora: V.h[0], lineas: una(V.p.Pan) }); ok(!r.ok && /todavía no abre/.test(r.msg.es), 'antes de la hora, nadie');
-  await espera(3200);
+  await pausa(3200);
   // 200 a la vez, directo en la base (el motor deja un carrito por persona).
   const doc = JSON.stringify([{ p: V.p.Pan, q: 1, s: [] }]);
   T = await Promise.all(Array.from({ length: 200 }, (_, i) => db.query(`select fogon_apartar(null, $1::bigint, $2::bigint, 'pickup', $3::jsonb, 1000, 1)`, [V.v, V.h[i % V.h.length], doc]).then(() => 1, (e) => (e.hint === 'fogon_agotado' ? 0 : -1))));
   ok(T.filter((x) => x === 1).length === 60 && !T.includes(-1), `200 a la vez al abrir sobre 60: 60 (${T.filter((x) => x === 1).length})`);
   V = await X.venta(B, { Pan: { hay: 9 } }, { cierra: 2 });
-  ok((await F.apartarFogon(U, { venta: V.v, hora: V.h[0], lineas: una(V.p.Pan) })).ok, 'antes de cerrar entra'); await espera(2200);
+  ok((await F.apartarFogon(U, { venta: V.v, hora: V.h[0], lineas: una(V.p.Pan) })).ok, 'antes de cerrar entra'); await pausa(2200);
   r = await F.apartarFogon(U2, { venta: V.v, hora: V.h[0], lineas: una(V.p.Pan) }); ok(!r.ok && /ya cerró/.test(r.msg.es), 'después de cerrar, no');
 
   console.log('6 · La hora que no existe y la medianoche');
@@ -37,7 +37,7 @@ X.correr(async () => {
   r = await F.apartarFogon(U, { venta: V.v, hora: V.h[0], lineas: [{ p: V.p.Caja, q: 1, s: [{ p: V.p.Vainilla, q: 5 }] }] }); ok(!r.ok && /Elige las 6 piezas/.test(r.msg.es), 'una caja se llena entera');
   r = await F.apartarFogon(U, { venta: V.v, hora: V.h[0], lineas: [{ p: V.p.Caja, q: 2, s: [{ p: V.p.Vainilla, q: 4 }, { p: V.p.Coco, q: 2 }] }] });
   let c = await X.cuentas(V.v); ok(r.ok && c.p.Caja === '2/0' && c.p.Vainilla === '8/0' && c.p.Coco === '4/0', 'la caja descuenta cada sabor');
-  const seg = r.segundos, ap1 = r.apartado; await espera(1100);
+  const seg = r.segundos, ap1 = r.apartado; await pausa(1100);
   r = await F.apartarFogon(U, { venta: V.v, hora: V.h[1], lineas: una(V.p.Vainilla, 3) }); c = await X.cuentas(V.v);
   ok(r.ok && r.segundos < seg && c.p.Vainilla === '3/0' && c.p.Caja === '0/0' && c.h.a === 1, 'cambiar el carrito suelta el anterior y no alarga el reloj');
   ok(!(await F.apartarFogon(U2, { venta: V.v, hora: V.h[1], lineas: una(V.p.Coco) })).ok, 'la hora con tope de 1 está llena');

@@ -4,19 +4,21 @@ import { SIN_RESPUESTA } from "./cobro-fuera";
 import { db } from "./db";
 import { usd as money } from "./dinero-comun";
 import { diaTexto } from "./encargos-comun";
+import { HORAS_LLAVE_STRIPE as HORAS_LLAVE } from "./cobros";
+import { consultar, MARGEN_NO_LLEGO_H, tocaConsultar, veredicto } from "./consulta-pasarela";
 import { pasarela } from "./pagos/pasarela";
 
 /* F-2 (KZ, LG) · Pagarle al negocio lo de sus ventas con fecha: el día siguiente de cada día de entrega. Qué entra, cuánto y por qué espera lo decide la base (1402 › fogon_por_pagar y
    fogon_liquidar); aquí solo se manda, con la misma llave mientras la pasarela la recuerda. Pasadas HORAS_LLAVE se le pregunta antes de volver a mandar: nunca dos transferencias de lo mismo.
    Si la pasarela contesta que no, la llave avanza (recuerda su «no») y se reintenta una hora después. Guardián fogonSinSobreventa. */
 type Bi = { es: string; en: string };
-const HORAS_LLAVE = 23, MARGEN_H = 1, ALERTA_INTENTOS = 5;
+const ALERTA_INTENTOS = 5;
 const ACCESO = { sistema: "liquidacion" } as const;
 const pedidosBi = (n: number): Bi => (n === 1 ? { es: "1 pedido", en: "1 order" } : { es: `${n} pedidos`, en: `${n} orders` });
 
 type Liq = { id: string; biz: string; city: string; tramo: string; net: number; dest: string; kn: number; n: number; pedidos: number; vieja: boolean; enviada: boolean };
 const LIQ = `l.id::text, l.business_id as biz, l.city_id as city, l.tramo::text as tramo, l.net_cents as net, l.destino as dest, l.key_n as kn, l.attempts as n, l.pedidos, l.sent_at is not null as enviada,
-  l.sent_at is not null and l.key_from <= now() - make_interval(hours => ${HORAS_LLAVE}) as vieja`;
+  l.sent_at is not null and l.key_from <= now() - make_interval(hours => 23) as vieja`; // 23: HORAS_LLAVE_STRIPE
 
 /* 1) Junta lo que ya se le puede pagar a cada negocio y lo manda. */
 async function liquidar(B: import("./barrido-uno").Fallos): Promise<void> {
@@ -30,8 +32,8 @@ export async function pagarLiquidacion(id: string): Promise<boolean> {
   if (s.net === 0) return cerrar(s, null);
   if (s.vieja && !(await preguntar(s))) return false;
   // Se anota que se manda ANTES de llamar, en una sentencia. Con los pagos del negocio detenidos no sale; dos barridos a la vez usan la misma llave.
-  const m = (await qAcceso<{ kn: number }>(ACCESO, `update fogon_liquidaciones l set sent_at = coalesce(l.sent_at, now()), next_at = now() + interval '5 minutes'
-    where l.id = $1::bigint and l.status = 'paying' and l.key_n = $2::int and not fogon_frenado(l.business_id) and (l.sent_at is null or l.key_from > now() - make_interval(hours => ${HORAS_LLAVE})) returning l.key_n as kn`, [id, s.kn])).rows[0];
+  const m = (await qAcceso<{ kn: number }>(ACCESO, `update fogon_liquidaciones l set gateway_ref = coalesce(l.gateway_ref, 'fogon_liquidaciones:' || l.id), sent_at = coalesce(l.sent_at, now()), next_at = now() + interval '5 minutes'
+    where l.id = $1::bigint and l.status = 'paying' and l.key_n = $2::int and not fogon_frenado(l.business_id) and (l.sent_at is null or l.key_from > now() - make_interval(hours => $3::int)) returning l.key_n as kn`, [id, s.kn, HORAS_LLAVE])).rows[0];
   if (!m) return false;
   const r = await pasarela.transferir({ centavos: s.net, destino: s.dest, grupo: `fog-liq-${id}`, idem: `fog-liq-${id}${m.kn ? `-r${m.kn}` : ""}`, meta: { business_id: s.biz, settlement: id, tl_intencion: `fogon_liquidaciones:${id}` } }).catch(() => ({ ok: false as const, codigo: "error", id: undefined }));
   if (r.ok && r.id) return cerrar(s, r.id);
@@ -43,13 +45,12 @@ export async function pagarLiquidacion(id: string): Promise<boolean> {
 }
 /* Pasó el tiempo de su llave. true = se puede volver a mandar (la pasarela dice que nunca llegó). */
 async function preguntar(s: Liq): Promise<boolean> {
-  const q = await pasarela.buscarTransferencia(`fogon_liquidaciones:${s.id}`, `fog-liq-${s.id}`, s.id, s.dest);
+  if (await tocaConsultar("fogon_liquidaciones", s.id)) await consultar({ tabla: "fogon_liquidaciones", id: s.id, monto: s.net, ciudad: s.city, negocio: s.biz, grupo: `fog-liq-${s.id}`, via: s.dest }, { origen: "barrido" });
   await qAcceso(ACCESO, `update fogon_liquidaciones set next_at = now() + interval '15 minutes' where id = $1::bigint and status = 'paying'`, [s.id]);
-  if (q.ok && "hallado" in q) {
-    if (q.hallado && q.hallado.centavos === s.net) { await cerrar(s, q.hallado.id); return false; }
-    if (!q.hallado) return !!(await qAcceso(ACCESO, `update fogon_liquidaciones set key_from = now(), last_error = 'nunca_llego' where id = $1::bigint and status = 'paying' and key_from <= now() - make_interval(hours => ${HORAS_LLAVE + MARGEN_H}) returning 1`, [s.id])).rowCount;
-  }
-  await alertar(s, q.ok ? "varias" : "sin_respuesta");
+  const v = await veredicto("fogon_liquidaciones", s.id);
+  if (v?.resultado === "hecho" && v.stripe && v.centavos === s.net) { await cerrar(s, v.stripe); return false; }
+  if (v?.noLlego) return !!(await qAcceso(ACCESO, `update fogon_liquidaciones set key_from = now(), last_error = 'nunca_llego' where id = $1::bigint and status = 'paying' and key_from <= now() - make_interval(hours => $2::int) returning 1`, [s.id, HORAS_LLAVE + MARGEN_NO_LLEGO_H])).rowCount;
+  if (v?.resultado !== "no_hallado") await alertar(s, v?.resultado ?? "sin_respuesta");
   return false;
 }
 async function alertar(s: Liq, codigo: string): Promise<void> {
@@ -79,8 +80,8 @@ async function avisarPago(s: Liq): Promise<void> {
 /* 3) Lo que se devolvió o se perdió después de pagado: se le revierte de su transferencia; si la pasarela dice que no (ya no hay saldo), sale de su siguiente pago. */
 export async function revertir(id: string): Promise<void> {
   const r = (await qAcceso<{ biz: string; city: string; amt: number; tr: string; vieja: boolean; num: string; cobrado: number }>(ACCESO,
-    `select r.business_id as biz, r.city_id as city, r.amount_cents as amt, l.transfer_id as tr, r.sent_at <= now() - make_interval(hours => ${HORAS_LLAVE}) as vieja, o.number as num, l.net_cents as cobrado
-       from fogon_reversas r join fogon_liquidaciones l on l.id = r.liquidacion_id join operations o on o.id = r.operation_id where r.id = $1::bigint and r.status = 'pending'`, [id])).rows[0];
+    `select r.business_id as biz, r.city_id as city, r.amount_cents as amt, l.transfer_id as tr, coalesce(r.key_from, r.sent_at) <= now() - make_interval(hours => $2::int) as vieja, o.number as num, l.net_cents as cobrado
+       from fogon_reversas r join fogon_liquidaciones l on l.id = r.liquidacion_id join operations o on o.id = r.operation_id where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null`, [id, HORAS_LLAVE])).rows[0];
   if (!r) return;
   const hecha = (trr: string) => qAcceso(ACCESO, `update fogon_reversas set status = 'done', reversal_id = $2, done_at = now(), last_error = null where id = $1::bigint and status = 'pending'`, [id, trr]);
   const aRestar = async (codigo: string) => {
@@ -91,12 +92,14 @@ export async function revertir(id: string): Promise<void> {
   };
   if (!r.tr) return aRestar("sin_transferencia"); // su liquidación quedó en $0 por lo que debía
   if (r.vieja) {
-    const q = await pasarela.buscarDevolucion(`fogon_reversas:${id}`, "reversal", r.tr);
-    if (!q.ok || !("hallado" in q)) return;
-    if (q.hallado) return void (await hecha(q.hallado.id));
+    if (await tocaConsultar("fogon_reversas", id)) await consultar({ tabla: "fogon_reversas", id, monto: r.amt, ciudad: r.city, negocio: r.biz, medio: "reversal", objeto: r.tr }, { origen: "barrido" });
+    const v = await veredicto("fogon_reversas", id);
+    if (v?.resultado === "hecho" && v.stripe && v.centavos === r.amt) return void (await hecha(v.stripe));
+    if (!v?.noLlego || !(await qAcceso(ACCESO, `update fogon_reversas set key_from = now() where id = $1::bigint and status = 'pending' and coalesce(key_from, sent_at) <= now() - make_interval(hours => $2::int)`, [id, HORAS_LLAVE + MARGEN_NO_LLEGO_H])).rowCount) return;
   }
-  await qAcceso(ACCESO, `update fogon_reversas set sent_at = case when sent_at is null or $2::boolean then now() else sent_at end where id = $1::bigint and status = 'pending'`, [id, r.vieja]);
-  const x = await pasarela.revertirTransferencia(r.tr, r.amt, `fog-rev-${id}`, { tl_intencion: `fogon_reversas:${id}` }).catch(() => ({ ok: false as const, codigo: "error", id: undefined, http: 0 }));
+  const m = (await qAcceso<{ gref: string }>(ACCESO, `update fogon_reversas set gateway_ref = case when sent_at is null then 'fogon_reversas:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
+  if (!m) return;
+  const x = await pasarela.revertirTransferencia(r.tr, r.amt, `fog-rev-${id}`, { tl_intencion: m.gref }).catch(() => ({ ok: false as const, codigo: "error", id: undefined, http: 0 }));
   if (x.ok && x.id) return void (await hecha(x.id));
   const codigo = String(x.codigo ?? "error").slice(0, 120);
   if (SIN_RESPUESTA.has(codigo) || !x.http || x.http >= 500) return void (await qAcceso(ACCESO, `update fogon_reversas set attempts = attempts + 1, last_error = $2 where id = $1::bigint and status = 'pending'`, [id, codigo]));
@@ -117,13 +120,13 @@ async function sinMarcar(B: import("./barrido-uno").Fallos): Promise<void> {
       await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`fog_sin_marcar:${x.id}`]);
     if (x.cola) await (await import("./dinero-alertas")).alertar("encargo_stuck", `encargo:${x.id}`, { monto: x.total, negocio: x.biz, ciudad: x.city, detalle: {
       es: `El pedido #${x.num} de ${x.negocio} era para el ${diaTexto(x.fecha).es} y sigue sin cerrar. Habla con el negocio: que lo marque entregado o diga qué pasó. Su dinero espera`,
-      en: `${x.negocio}'s order #${x.num} was for ${diaTexto(x.fecha).en} and is still open. Contact the business: it should be marked handed over, or say what happened. Its money is waiting` } });
+      en: `${x.negocio}'s order #${x.num} was for ${diaTexto(x.fecha).en}. It is still open. Contact the business: it should mark it handed over; if not, say what happened. Its money is waiting` } });
   });
 }
 export async function barrerLiquidacionesFogon(): Promise<void> {
   const B = new (await import("./barrido-uno")).Fallos("fogonLiquidar");
   await B.uno("reversas", () => txAcceso(ACCESO, (c) => c.query(`select fogon_anotar_reversas()`)));
-  await B.uno("revertir", async () => B.cada((await qAcceso<{ id: string }>(ACCESO, `select id::text from fogon_reversas where status = 'pending' and (sent_at is null or sent_at < now() - interval '1 minute') order by created_at limit 50`)).rows, (x) => `reversa ${x.id}`, (x) => revertir(x.id)));
+  await B.uno("revertir", async () => B.cada((await qAcceso<{ id: string }>(ACCESO, `select id::text from fogon_reversas where status = 'pending' and manual_at is null and (last_sent_at is null or last_sent_at < now() - interval '1 minute') order by created_at limit 50`)).rows, (x) => `reversa ${x.id}`, (x) => revertir(x.id)));
   await B.uno("juntar", () => liquidar(B));
   await B.uno("pagar", async () => B.cada((await qAcceso<{ id: string }>(ACCESO, `select id::text from fogon_liquidaciones where status = 'paying' and next_at <= now() order by next_at limit 50`)).rows, (x) => `liquidacion ${x.id}`, async (x) => { await pagarLiquidacion(x.id); }));
   await B.uno("sinMarcar", () => sinMarcar(B));

@@ -1022,7 +1022,7 @@ export const pasarela = {
      (retenida), no «en curso». */
   /* 9 dic (modo por cuenta) · `via`: la tarjeta o la cuenta con la que salió la intención (su modo dice a qué lado se pregunta); sin él, ladosConsulta. */
   async buscarCobro(ref: string, o: { retencion?: boolean; via?: string | null } = {}): Promise<Consulta> {
-    if (!REF_OK.test(ref) && !REF_INTENTO.test(ref)) return { ok: false };
+    if (!REF_OK.test(ref) && !REF_INTENTO.test(ref) && !REF_FOG.test(ref)) return { ok: false };
     const est = o.retencion ? estadoRetencion : estadoCobro;
     return porLados(o.via, async (modo) => {
     if (modo === "simulador") {
@@ -1045,7 +1045,7 @@ export const pasarela = {
   },
   /* 9 dic (modo por cuenta) · `via`: la cuenta de destino de la transferencia (la del organizador o la del repartidor); sin ella, ladosConsulta. */
   async buscarTransferencia(ref: string, grupo: string, liquidacion: string, via?: string | null): Promise<Consulta> {
-    if (!REF_OK.test(ref) || !/^[a-z0-9-]{1,80}$/.test(grupo) || !/^\d{1,18}$/.test(liquidacion)) return { ok: false };
+    if (!(REF_OK.test(ref) || REF_FOG.test(ref)) || !/^[a-z0-9-]{1,80}$/.test(grupo) || !/^\d{1,18}$/.test(liquidacion)) return { ok: false };
     return porLados(via, async (modo) => {
     if (modo === "simulador") {
       if (process.env.TOLATINO_SIM_CONSULTA === "caida") return { ok: false };
@@ -1119,7 +1119,7 @@ export const pasarela = {
     // los acepta (antes contestaba «sin respuesta» siempre para una devolución de boletos); con Stripe, solo los suyos.
     // 9 dic (modo por cuenta) · El modo es el del cobro (pi_sim_ / pi_) o el de la transferencia (tr_sim_ / tr_) de la que se devolvió.
     const modo = modoDe(objeto);
-    if (!REF_DEV.test(ref) || modo === "apagado" || !(/^(pi|tr)_[A-Za-z0-9_]{3,200}$/.test(objeto) || (modo === "simulador" && /^(pi|tr)_sim_[A-Za-z0-9_-]{3,200}$/.test(objeto))) || (medio === "refund") !== objeto.startsWith("pi_")) return { ok: false };
+    if (!(REF_DEV.test(ref) || REF_FOG.test(ref)) || modo === "apagado" || !(/^(pi|tr)_[A-Za-z0-9_]{3,200}$/.test(objeto) || (modo === "simulador" && /^(pi|tr)_sim_[A-Za-z0-9_-]{3,200}$/.test(objeto))) || (medio === "refund") !== objeto.startsWith("pi_")) return { ok: false };
     if (modo === "simulador") {
       if (process.env.TOLATINO_SIM_CONSULTA === "caida") return { ok: false };
       try {
@@ -1272,9 +1272,10 @@ export type Consulta = { ok: false } | { ok: true; hallado: Hallado | null } | {
 // 9w-12 · Y el dinero del repartidor: la retención de un tramo y la transferencia de un pago (REF_OK); la devolución de un tramo y la reversión de un pago
 // fallido (REF_DEV). El payout de un pago, buscarPayout.
 const REF_INTENTO = /^card_attempts:\d{1,18}$/; // 24 dic (ADM-50) · un intento con la persona en la app (lib/pagos/intento-tarjeta.ts)
-const REF_OK = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|leg_charges|driver_payouts|fogon_liquidaciones):\d{1,18}$/;
+const REF_OK = /^(subscription_charges|offsession_charges|event_settlements|hold_renewals|leg_charges|driver_payouts):\d{1,18}$/;
 // 9w-12n1 · Y la reversión de una transferencia que sobró de un pago a un repartidor con varias en Stripe (driver_payout_extra_reversals).
-const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals|driver_payout_extra_reversals|fogon_reversas):\d{1,18}$/;
+const REF_DEV = /^(gateway_refunds|refunds|event_settlement_reversals|sponsorship_refunds|leg_charge_refunds|driver_payout_reversals|driver_payout_extra_reversals):\d{1,18}$/;
+const REF_FOG = /^(fogon_liquidaciones|fogon_reversas):\d{1,18}$/; // F-2 · lo que se le revierte a un negocio de sus ventas con fecha
 function estadoCobro(st: string): Hallado["estado"] {
   if (st === "succeeded") return "hecho";
   if (st === "canceled" || st === "failed" || st === "requires_payment_method") return "fallido";

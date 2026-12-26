@@ -1,11 +1,12 @@
 -- 1402 · 26 dic (F-2, KZ, LG) · Pagarle al negocio lo de sus ventas con fecha: el cobro se queda en la plataforma y se transfiere al día siguiente de cada día de entrega. Motor: apps/web/lib/fogon-liquidacion.ts.
 --   · Solo lo entregado (o cerrado porque nadie lo recogió o recibió). Cada pedido entra en UNA liquidación (llave primaria) y sus cuentas quedan escritas; lo retenido entra en una posterior.
---   · neto = cobrado - devuelto - perdido en disputa - comisión - impuesto - cargos del cliente. Lo que se devuelve baja cada parte en su proporción: las partes suman siempre lo que quedó.
+--   · neto = cobrado - devuelto - perdido en disputa - comisión - impuesto - cargos del cliente. Lo que se devuelve sale de los productos y baja en esa proporción la comisión, el impuesto y los cargos; el envío y la propina son del negocio. Las partes suman siempre lo que quedó.
 --   · Lo devuelto o perdido DESPUÉS de transferir se le revierte de su transferencia; lo que no se pudo revertir se resta de la siguiente.
 --   · Cada quien cobra lo que vendió: por tramo de dueño, como en los eventos (1247).
 -- compatible: tablas y funciones nuevas. Repetible. Nada se borra.
 begin;
 set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 create table if not exists fogon_liquidaciones (
   id              bigint generated always as identity primary key,
   business_id     text not null references businesses(id),
@@ -29,6 +30,7 @@ create table if not exists fogon_liquidaciones (
   next_at         timestamptz not null default now(),
   last_error      text,
   sent_at         timestamptz,
+  gateway_ref     text, -- por dónde se la busca en Stripe (tl_intencion), anotado antes de mandarla
   transfer_id     text,
   paid_at         timestamptz,
   created_at      timestamptz not null default now(),
@@ -60,6 +62,10 @@ create table if not exists fogon_reversas (
   last_error     text,
   reversal_id    text,
   sent_at        timestamptz,
+  last_sent_at   timestamptz,
+  gateway_ref    text, -- por dónde se la busca en Stripe (tl_intencion), anotado antes de mandarla
+  key_from       timestamptz, -- desde cuándo vale su llave, si Stripe dijo que nunca llegó
+  manual_at      timestamptz, -- la resolvió una persona del equipo en Stripe
   done_at        timestamptz,
   created_at     timestamptz not null default now(),
   constraint fogon_reversas_restado check (restado_cents <= amount_cents and (status = 'resta' or restado_cents = 0))
@@ -75,20 +81,21 @@ do $$ declare t text; begin
   foreach t in array array['fogon_liquidaciones', 'fogon_liquidacion_pedidos', 'fogon_reversas'] loop
     execute format('alter table %I enable row level security', t); execute format('alter table %I force row level security', t);
     execute format('drop policy if exists lee on %I', t); execute format('drop policy if exists escribe on %I', t);
-    execute format('create policy lee on %I for select to tolatino_app using (acceso_ve_todo() or coalesce(business_id = acceso_negocio(), false))', t);
-    execute format('create policy escribe on %I to tolatino_app using (acceso_ve_todo()) with check (acceso_ve_todo())', t);
+    execute format('create policy lee on %I for select to tolatino_app using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false))', t);
+    execute format('create policy escribe on %I to tolatino_app using ((select acceso_ve_todo())) with check ((select acceso_ve_todo()))', t);
   end loop;
 end $$;
 
 -- ── El dinero de un pedido, hoy ──
 create or replace function fogon_dinero(p_op bigint, out cobrado int, out devuelto int, out perdido int, out comision int, out impuesto int, out cargos int, out neto int) language sql stable security definer set search_path = public, pg_temp as $$
-  with p as (select p.id, p.amount_cents as amt, greatest(0, p.fee_cents - coalesce(p.service_cents, 0)) as com, coalesce(p.service_cents, 0) as serv, o.tax_cents as tax
+  with p as (select p.id, p.amount_cents as amt, greatest(0, p.fee_cents - coalesce(p.service_cents, 0)) as com, coalesce(p.service_cents, 0) as serv, o.tax_cents as tax, greatest(0, p.amount_cents - coalesce(o.delivery_cents, 0) - coalesce(o.tip_cents, 0)) as prod
                from payments p join operations o on o.id = p.operation_id where p.operation_id = p_op and p.kind = 'full' and p.transfer_group like 'fog-%' and p.status in ('captured', 'partially_refunded', 'refunded')),
   d as (select p.*, least(p.amt, coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and not r.keep_transfer /* esa la puso To'Latino */ and (r.status in ('pending', 'done') or r.status = 'failed' and r.outside_at is not null)), 0))::int as dev,
                coalesce((select sum(x.amount_cents) from disputes x where x.payment_id = p.id and x.status in ('lost', 'accepted')), 0)::int as lost from p),
   q as (select d.*, least(lost, amt - dev) as per, amt - dev - least(lost, amt - dev) as rest from d),
-  -- Cada parte baja en su proporción; el negocio se queda con lo que resta, al centavo.
-  w as (select q.*, round(com::numeric * rest / amt)::int as c1, round(tax::numeric * rest / amt)::int as t1, round(serv::numeric * rest / amt)::int as s1 from q)
+  -- Lo que se devuelve sale primero de los productos: el envío y la propina son enteros del negocio («nadie lo recibió» deja justo eso). Comisión, impuesto y cargos bajan con los productos; el negocio se queda con lo que resta, al centavo.
+  v as (select q.*, coalesce(greatest(0, prod - dev - per)::numeric / nullif(prod, 0), 0) as f from q),
+  w as (select v.*, round(com * f)::int as c1, round(tax * f)::int as t1, round(serv * f)::int as s1 from v)
   select amt, dev, per, least(c1, rest), least(t1, rest - least(c1, rest)), least(s1, rest - least(c1, rest) - least(t1, rest - least(c1, rest))), greatest(0, rest - c1 - t1 - s1) from w $$;
 -- Terminó y lo que quedó cobrado es del negocio: entregado, cerrado porque nadie lo recogió o recibió, o cancelado quedándose una parte (refund_dues ya hecha).
 create or replace function fogon_terminado(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
@@ -190,29 +197,34 @@ begin
   end loop;
 end $$;
 -- Lo devuelto o perdido después de pagado que todavía no se le descontó, pedido por pedido.
-create or replace function fogon_anotar_reversas() returns integer language plpgsql as $$
+create or replace function fogon_anotar_reversas() returns integer language plpgsql security definer set search_path = public, pg_temp as $$
 declare n int;
 begin
+  perform acceso_exigir_sistema('fogon_anotar_reversas');
   perform pg_advisory_xact_lock(hashtextextended('fogon-reversas', 0));
-  insert into fogon_reversas (liquidacion_id, operation_id, business_id, city_id, tramo, amount_cents)
+  with x as (insert into fogon_reversas (liquidacion_id, operation_id, business_id, city_id, tramo, amount_cents)
     select l.id, x.operation_id, x.business_id, x.city_id, l.tramo, x.neto_cents - m.neto - coalesce(v.ya, 0)
       from fogon_liquidacion_pedidos x join fogon_liquidaciones l on l.id = x.liquidacion_id and l.status = 'paid' cross join lateral fogon_dinero(x.operation_id) m
       left join lateral (select sum(y.amount_cents)::int as ya from fogon_reversas y where y.operation_id = x.operation_id) v on true
      where x.created_at > now() - interval '400 days' and x.neto_cents - m.neto - coalesce(v.ya, 0) > 0
        -- Una devolución en camino todavía puede no salir: se espera a que se haga.
        and not exists (select 1 from refunds r join payments p on p.id = r.payment_id where p.operation_id = x.operation_id and r.status = 'pending')
-       and exists (select 1 from payments p where p.operation_id = x.operation_id and (p.status <> 'captured' or exists (select 1 from disputes d where d.payment_id = p.id)));
-  get diagnostics n = row_count;
+       and exists (select 1 from payments p where p.operation_id = x.operation_id and (p.status <> 'captured' or exists (select 1 from disputes d where d.payment_id = p.id)))
+  returning 1) select count(*)::int into n from x;
   return n;
 end $$;
-revoke execute on function fogon_terminado(bigint), fogon_dinero(bigint), fogon_cuenta(text, bigint), fogon_por_pagar(text) from public;
-grant execute on function fogon_terminado(bigint), fogon_dinero(bigint), fogon_cuenta(text, bigint), fogon_por_pagar(text), fogon_frenado(text) to tolatino_app;
+revoke execute on function fogon_terminado(bigint), fogon_dinero(bigint), fogon_cuenta(text, bigint), fogon_por_pagar(text), fogon_frenado(text), fogon_anotar_reversas(), fogon_liquidacion_pedidos_antes() from public;
+grant execute on function fogon_terminado(bigint), fogon_dinero(bigint), fogon_cuenta(text, bigint), fogon_por_pagar(text), fogon_frenado(text), fogon_anotar_reversas() to tolatino_app;
+
+-- Preguntarle a la pasarela (0203) también por estas dos.
+alter table gateway_checks drop constraint if exists gateway_checks_subject_kind_check;
+alter table gateway_checks add constraint gateway_checks_subject_kind_check check (subject_kind in ('subscription_charges', 'offsession_charges', 'event_settlements', 'hold_renewals', 'gateway_refunds', 'refunds', 'event_settlement_reversals', 'sponsorship_refunds', 'leg_charge_refunds', 'driver_payout_reversals', 'driver_payouts', 'leg_charges', 'driver_payout_extra_reversals', 'fogon_liquidaciones', 'fogon_reversas'));
 
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
-select v.key, t.grp, t.pref, t.sms, t.sms_mode, t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
-  from (values ('fog_pago', 'evt_pago', '{"es":"Te pagamos lo de tus ventas con fecha","en":"We paid you for your dated sales"}', '{"es":"{pedidos}: {monto} van a tu banco. Lo ves en Panel › Cobros.","en":"{pedidos}: {monto} is on its way to your bank. See it in Dashboard › Payouts."}'),
-               ('fog_pago_antes', 'evt_pago_antes', '{"es":"Te pagamos lo que vendiste","en":"We paid you for what you sold"}', '{"es":"{pedidos}: {monto} van a tu banco. Son los pedidos que se vendieron cuando {negocio} era tuyo.","en":"{pedidos}: {monto} is on its way to your bank. These orders were sold while {negocio} was yours."}'),
-               ('biz_ape_sin_marcar', 'biz_ape_prep', '{"es":"Un pedido quedó sin cerrar","en":"An order was left open"}', '{"es":"El pedido #{num} era para el {dia}. Márcalo entregado o di qué pasó: hasta entonces su dinero no sale.","en":"Order #{num} was for {dia}. Mark it handed over or say what happened: its money is not paid out until then."}')) v (key, de, title, body)
+select v.key, v.grp, t.pref, t.sms, t.sms_mode, t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
+  from (values ('fog_pago', 'biz', 'evt_pago', '{"es":"Te pagamos lo de tus ventas con fecha","en":"We paid you for your dated sales"}', '{"es":"{pedidos}: {monto} van a tu banco. Lo ves en Panel › Cobros.","en":"{pedidos}: {monto} is on its way to your bank. See it in Dashboard › Payouts."}'),
+               ('fog_pago_antes', 'biz', 'evt_pago_antes', '{"es":"Te pagamos lo que vendiste","en":"We paid you for what you sold"}', '{"es":"{pedidos}: {monto} van a tu banco. Son los pedidos que se vendieron cuando {negocio} era tuyo.","en":"{pedidos}: {monto} is on its way to your bank. These orders were sold while {negocio} was yours."}'),
+               ('biz_ape_sin_marcar', 'biz', 'biz_ape_prep', '{"es":"Un pedido quedó sin cerrar","en":"An order was left open"}', '{"es":"El pedido #{num} era para el {dia}. Márcalo entregado o di qué pasó: hasta entonces su dinero no sale.","en":"Order #{num} was for {dia}. Mark it handed over or say what happened: its money is not paid out until then."}')) v (key, grp, de, title, body)
   join notif_templates t on t.key = v.de
 on conflict (key) do nothing;
 select tolatino_privilegios();
