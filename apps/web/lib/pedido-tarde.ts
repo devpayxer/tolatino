@@ -27,7 +27,7 @@ export type ResTarde = { ok: true; hora?: Bi } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const NUMERO = /^(?:M-)?\d{1,12}$/;
 const CAMBIO = no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
-const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
+const ES_ENCARGO = `exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase = 'encargo')`;
 const pared = (x: string) => `to_char(${x} at time zone c.timezone, 'YYYY-MM-DD HH24:MI')`;
 const oNada = (x: string | null, hoy: string): Bi | null => (x ? cuando(x, hoy) : null);
 /* Lo que pasaría a esa hora: listo para recoger, saldría o (un encargo con entrega) llegaría. */

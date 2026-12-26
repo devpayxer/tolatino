@@ -254,7 +254,7 @@ export async function negocio360(s: Staff, id: string) {
     fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
     casos: casos.rows.filter((x) => x.n === null), casosReservados: casos.rows.flatMap((x) => (x.n === null ? [] : [{ queue: x.queue, n: x.n }])), sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map((k) => ({ k, ...permisoNombre(k) })) ?? null }))
-      .map((x) => (hFe && CFe.cajaAlLeer(hFe, { k: x.k, fe: x.a?.fe as string | undefined, cents: x.cents, tipo: x.tipo, name: { es: x.name, en: x.en ?? "" } }) ? { ...x, a: { ...x.a, fe: "pcaja" } } : x)), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
+      .map((x) => (hFe && CFe.cajaAlLeer(hFe, { k: x.k, fe: x.a?.fe as string | undefined, cents: x.cents, tipo: x.tipo, name: { es: x.name, en: x.en ?? "" } }) ? { ...x, a: { ...x.a, fe: "pcaja" } } : x)), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, otroDia: b.cat_id === "NEG-FOOD" ? await otroDiaDe(id) : null, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
     sinEspecialidad: await (await import("./especialidad-servicio")).especialidadAdmin(id), // S-91
@@ -367,3 +367,11 @@ export async function negocio360(s: Staff, id: string) {
   };
 }
 export type Negocio360 = NonNullable<Awaited<ReturnType<typeof negocio360>>>;
+
+/* F-1 · «Recibir pedidos cuando estás cerrado» de un negocio de Comida, para Negocios 360° (se pausa con motivo: moduloPausar «otrodia»). */
+async function otroDiaDe(id: string) {
+  return (await db().query<{ ciudad: boolean; dias: number; cierreMin: number; capDia: number | null; capMedia: number | null; vivos: number }>(
+    `select flag_en_ciudad('comida.proxima_apertura', b.city_id) as ciudad, coalesce(s.dias, 0)::int as dias, coalesce(s.cierre_min, 0)::int as "cierreMin", s.cap_dia::int as "capDia", s.cap_media::int as "capMedia",
+            (select count(*)::int from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = b.id and e.clase = 'apertura' and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now())) as vivos
+       from businesses b left join apertura_settings s on s.business_id = b.id where b.id = $1`, [id])).rows[0] ?? null;
+}

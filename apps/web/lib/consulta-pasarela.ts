@@ -29,7 +29,8 @@ export const CADA_MIN = 15;
    en el grupo drvpago-<pago> y su payout en la cuenta del repartidor) y la retención de un tramo que quedó sin respuesta (leg_charges, una retención). Sin
    «Elegir cuál vale»: lo que no se cierra solo lo mira una persona en Stripe (delRepartidor). */
 export type Tabla = "subscription_charges" | "offsession_charges" | "event_settlements" | "hold_renewals" | "gateway_refunds" | "refunds" | "event_settlement_reversals" | "sponsorship_refunds"
-  | "leg_charge_refunds" | "driver_payout_reversals" | "driver_payouts" | "leg_charges" | "driver_payout_extra_reversals";
+  | "leg_charge_refunds" | "driver_payout_reversals" | "driver_payouts" | "leg_charges" | "driver_payout_extra_reversals"
+  | "fogon_liquidaciones" | "fogon_reversas"; // F-2 (1402) · lo que se le paga a un negocio por sus ventas con fecha, y lo que se le revierte (lib/fogon-liquidacion.ts)
 /* 9w-12n1 · Y la reversión de cada transferencia que sobró de un pago con varias en Stripe (driver_payout_extra_reversals, revision-pasarela ›
    revertirVarios): entre las reversiones de ESA transferencia, como driver_payout_reversals. */
 export const delRepartidor = (t: Tabla) => t === "leg_charge_refunds" || t === "driver_payout_reversals" || t === "driver_payouts" || t === "leg_charges" || t === "driver_payout_extra_reversals";
@@ -64,9 +65,9 @@ export async function tocaConsultar(t: Tabla, id: string): Promise<boolean> {
 /* La consulta: la pasarela primero (sin transacción abierta), después lo que dijo, anotado (con la auditoría de quien la pidió, en la misma transacción). */
 export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promise<Resultado> {
   const ref = refDe(x.tabla, x.id);
-  const r: Consulta = await (x.tabla === "event_settlements" ? pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id, x.via)
+  const r: Consulta = await (x.tabla === "event_settlements" || x.tabla === "fogon_liquidaciones" ? pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id, x.via)
     : x.tabla === "driver_payouts" ? (x.medio === "payout" ? pasarela.buscarPayout(ref, x.objeto ?? "") : pasarela.buscarTransferencia(ref, x.grupo ?? "", x.id, x.objeto ?? x.via))
-    : esDevolucion(x.tabla) || x.tabla === "leg_charge_refunds" || x.tabla === "driver_payout_reversals" || x.tabla === "driver_payout_extra_reversals"
+    : esDevolucion(x.tabla) || x.tabla === "leg_charge_refunds" || x.tabla === "driver_payout_reversals" || x.tabla === "driver_payout_extra_reversals" || x.tabla === "fogon_reversas"
       ? pasarela.buscarDevolucion(ref, x.medio === "reversal" || x.tabla === "event_settlement_reversals" || x.tabla === "driver_payout_reversals" || x.tabla === "driver_payout_extra_reversals" ? "reversal" : "refund", x.objeto ?? "")
     : pasarela.buscarCobro(ref, { retencion: x.tabla === "hold_renewals" || x.tabla === "leg_charges", via: x.via })).catch((): Consulta => ({ ok: false }));
   let resultado: Resultado, h: Hallado | null = null, n = 0;
@@ -98,6 +99,10 @@ export async function consultar(x: Sujeto, o: Origen, detalle?: Detalle): Promis
   if (resultado === "varios" && x.tabla === "driver_payouts" && x.medio === "transfer") await alertaRevisar(x, ref, {
     es: `Stripe tiene ${n} transferencias para un solo pago a un repartidor (${ref}, ${money(x.monto)}): no se cierra solo. En Repartidores › Pagos y costos, «Revertir lo que sobra»: el servidor vuelve a preguntar a Stripe, el pago sigue con la primera del monto del pago y las demás se revierten.`,
     en: `Stripe has ${n} transfers for a single driver payout (${ref}, ${money(x.monto)}): it does not close by itself. In Drivers › Payouts and costs, «Reverse the extra»: the server asks Stripe again, the payout goes on with the first one for the payout amount and the rest are reversed.` });
+  // F-2 · Lo de una venta con fecha: sin «Elegir cuál vale»; una persona lo mira en Stripe.
+  else if ((resultado === "varios" || resultado === "monto_distinto") && (x.tabla === "fogon_liquidaciones" || x.tabla === "fogon_reversas")) await alertaRevisar(x, ref, {
+    es: `Stripe no dice lo que se esperaba de ${x.tabla === "fogon_reversas" ? "una reversión" : "un pago"} a un negocio por sus ventas con fecha (${ref}, ${money(x.monto)}; hallados: ${n}): no se cierra solo ni se manda otra vez. Míralo en Stripe.`,
+    en: `Stripe does not show what was expected for ${x.tabla === "fogon_reversas" ? "a reversal" : "a payout"} to a business for its dated sales (${ref}, ${money(x.monto)}; found: ${n}): it does not close by itself and is not sent again. Check it in Stripe.` });
   else if ((resultado === "varios" || resultado === "monto_distinto") && delRepartidor(x.tabla)) await alertaRevisar(x, ref, resultado === "varios"
     // 9w-12r1 · La devolución de un tramo y la reversión de un pago: «Elegir cuál vale» en la alerta (revision-pasarela › decidirRepartidor).
     ? x.tabla === "leg_charge_refunds" || x.tabla === "driver_payout_reversals"
@@ -133,12 +138,12 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
   const tabla = t === "subscription_charges" ? "subscription_charges" : t === "offsession_charges" ? "offsession_charges" : t === "event_settlements" ? "event_settlements" : t === "hold_renewals" ? "hold_renewals" : t === "gateway_refunds" ? "gateway_refunds"
     : t === "refunds" ? "refunds" : t === "event_settlement_reversals" ? "event_settlement_reversals" : t === "sponsorship_refunds" ? "sponsorship_refunds"
     : t === "leg_charge_refunds" ? "leg_charge_refunds" : t === "driver_payout_reversals" ? "driver_payout_reversals" : t === "driver_payouts" ? "driver_payouts" : t === "leg_charges" ? "leg_charges"
-    : t === "driver_payout_extra_reversals" ? "driver_payout_extra_reversals" : null;
+    : t === "driver_payout_extra_reversals" ? "driver_payout_extra_reversals" : t === "fogon_liquidaciones" ? "fogon_liquidaciones" : t === "fogon_reversas" ? "fogon_reversas" : null;
   if (!tabla) throw new Error("veredicto: tabla desconocida");
   // 9t7 · Una devolución o reversión cuya llave volvió a valer (nunca llegó): desde que volvió a valer (la de antes ya se dio por no llegada).
   const desde = tabla === "event_settlements" ? "greatest(z.sent_at, coalesce(z.key_from, z.paying_at))"
     : tabla === "refunds" || tabla === "event_settlement_reversals" || tabla === "sponsorship_refunds" || tabla === "leg_charge_refunds" || tabla === "driver_payout_reversals" || tabla === "driver_payouts"
-      || tabla === "driver_payout_extra_reversals" ? "greatest(z.sent_at, coalesce(z.key_from, z.sent_at))" : "z.sent_at";
+      || tabla === "driver_payout_extra_reversals" || tabla === "fogon_liquidaciones" || tabla === "fogon_reversas" ? "greatest(z.sent_at, coalesce(z.key_from, z.sent_at))" : "z.sent_at";
   // 9w-12 · La retención de un tramo no guarda sent_at ni gateway_ref: su dato (tl_intencion) va desde que nace (0269) y su llave (tramo-<cobro>) no se manda
   // pasadas HORAS_LLAVE desde que nació (repartidor-dinero › retenerTramo): su «no llegó» se mide desde created_at.
   const noLlego = tabla === "leg_charges" ? "(g.result = 'no_hallado' and g.at >= z.created_at + make_interval(hours => $3::int))"

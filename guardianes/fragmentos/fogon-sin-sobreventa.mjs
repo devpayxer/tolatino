@@ -1,0 +1,48 @@
+// 26 dic (F-2, LG; plan docs/diseno/plan/fogon-f2.md) · Guardián fogonSinSobreventa: una venta con fecha nunca vende de más, nunca cobra dos veces y paga después de entregar (dinero y permisos: CE, nace con su «al revés»).
+//   - La base guarda la regla de cantidad (apartado + vendido <= hay) y los candados van siempre en el mismo orden: grupo, producto, producto por día y hora. Lo vencido y lo cancelado vuelven una vez.
+//   - El pedido nace de lo que apartó, en una transacción, con el cobro en la plataforma y su 5 %. El banco se pregunta fuera de la transacción y con llave propia.
+//   - Recoger pide el código. Lo que vuelve se ofrece primero a quien espera. El enlace a mano se guarda como huella y lo toma una cuenta.
+//   - Al negocio se le paga desde el día siguiente de entregar, un pedido una vez, con la misma llave mientras la pasarela la recuerda y preguntando después.
+// Lo carga cargarFragmentos (guardianes/run.mjs). Al revés: pruebas/alreves/alrevesFogonSinSobreventa.cjs.
+const G = "fogonSinSobreventa";
+export const NOMBRE = G;
+export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
+  const D = "packages/db/migrations/", M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, ME = `${D}1404_fogon_a_mano.sql`, L = "apps/web/lib/";
+  const F = `${L}fogon.ts`, P = `${L}fogon-panel.ts`, Q = `${L}fogon-liquidacion.ts`, W = `${L}fogon-espera.ts`, N = `${L}fogon-enlace.ts`, B = `${L}barrido.ts`;
+  for (const f of [M, ML, ME, F, P, Q, W, N, B]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del motor del Fogón");
+  const pide = (f, t, que) => { for (const [x, m] of que) if (!t.includes(x)) falla(G, f, 0, m); };
+  const orden = (f, t, xs, m) => { let i = -1; for (const x of xs) { const j = t.indexOf(x, i + 1); if (j < 0) return falla(G, f, 0, m); i = j; } };
+  const fn = (n) => ({ f: M, t: ultimaFn(n) });
+  const m = sinComent(M);
+  if (m.split("check (apartado + vendido <= hay)").length !== 4 || !m.includes("check (tope is null or apartado + vendido <= tope)")) falla(G, M, 0, "la base deja vender más de lo que hay (apartado + vendido, en grupo, producto, día y hora)");
+  const ap = fn("fogon_apartar"), mo = fn("fogon_mover"), so = fn("fogon_soltar"), pa = fn("fogon_pagando"), ve = fn("fogon_vender"), vu = fn("operations_fogon_vuelve"), re = fn("operations_fogon_recoge"), of = fn("fogon_ofrecer"), en = fn("operation_encargos_antes");
+  orden(ap.f, ap.t, ["from fogon_grupos where id = any(v_g) order by id for no key update", "from fogon_productos where id = any(v_p) order by id for no key update", "order by producto_id, dia_id for no key update", "from fogon_horas where id in (p_hora, viejo.hora_id) order by id for no key update", "perform fogon_mover(ap, 1, 0)"], "se aparta sin tomar todas las filas en el orden de siempre");
+  pide(ap.f, ap.t, [["ahora := clock_timestamp()", "la hora de abrir y cerrar no la dice el reloj de la base"], ["ahora < f.abre_at", "se aparta antes de abrir"], ["ahora >= f.cierra_at", "se aparta después de cerrar"], ["> f.tope_persona", "el tope por persona no cuenta lo ya pedido"], ["when viejo.lineas = p_lineas and viejo.modo = p_modo then least(viejo.expires_at,", "cambiar el carrito alarga el reloj"], ["else least(viejo.expires_at, ahora + make_interval(mins => f.reloj_min))", "un carrito distinto hereda el reloj largo del enlace"]]);
+  orden(mo.f, mo.t, ["update fogon_grupos", "update fogon_productos", "update fogon_producto_dias", "update fogon_horas"], "las cuentas se mueven en otro orden");
+  pide(so.f, so.t, [["status = 'held'", "un carrito se puede soltar dos veces"], ["coalesce(pagando_hasta, '-infinity') <= clock_timestamp()", "el reloj suelta un carrito que se está pagando"]]);
+  pide(pa.f, pa.t, [["<> p_llave then return 'otro'", "dos tarjetas pagan el mismo carrito a la vez"]]);
+  pide(ve.f, ve.t, [["o.user_id = a.user_id", "un pedido puede vender el carrito de otra persona"], ["perform fogon_mover(p_ap, -1, 1)", "lo apartado no pasa a vendido"], ["insert into delivery_codes", "el pedido nace sin su código"]]);
+  pide(vu.f, vu.t, [["vuelto_at is null for update", "lo cancelado puede volver dos veces"], ["('no_recogido', 'enc_nadie', 'enc_no_llevado')", "la comida que ya se hizo vuelve a la venta"]]);
+  pide(re.f, re.t, [["fogon_codigo", "se entrega sin el código de quien recoge"]]);
+  pide(en.f, en.t, [["a.operation_id = o.id and h.inicio = o.scheduled_at", "un pedido de una venta puede nacer sin lo que apartó"]]);
+  orden(of.f, of.t, ["from fogon_grupos where fogon_id = p_fogon order by id for no key update", "from fogon_productos where fogon_id = p_fogon order by id for no key update", "from fogon_horas where fogon_id = p_fogon order by id for no key update", "order by e.created_at, e.id"], "la lista de espera se ofrece fuera de orden o sin tomar las filas");
+  const t = sinComent(F);
+  orden(F, t, ["select fogon_pagando(", "pasarela.retenerPlataforma(", "conTurno(() => guardar())", "async function guardar()", "'fogon-pago:'", "gd.tomar(", "select fogon_vender(", "registrarRetencion(c,", "guardarEncargo(c,", "await gd.guardar()"], "el pedido no nace entero en una transacción, después de la autorización y con su guardia");
+  pide(F, t, [['comision(db(), "fog", K.sub)', "la comisión no es la de las ventas con fecha"], ["precioVistoVale(p.visto, precio)", "se cobra un monto que la persona no vio"], ["grupo: `fog-${a.venta}`", "el cobro no queda en la plataforma"], ['await import("./fogon-espera")).ofrecerFogon(x.venta)', "lo que vuelve no se ofrece primero a quien espera"]]);
+  if (/pasarela\./.test(t.slice(t.indexOf("async function guardar()"), t.indexOf("await gd.guardar()")))) falla(G, F, 0, "se le pregunta al banco con la transacción abierta");
+  const p = sinComent(P);
+  orden(P, p, ["export async function cancelarVenta", "set estado = 'cancelada'", "await cancelarPedidos(B, id)"], "cancelar no marca la venta antes de devolver");
+  const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
+  if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
+  pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));
+  pide(lp.f, lp.t, [["fogon_terminado(new.operation_id) is not true then raise", "la base deja pagar un pedido sin entregar"], ["if dia >= (now()", "la base deja pagar el mismo día"]]);
+  pide(rv.f, rv.t, [["x.neto_cents - m.neto - coalesce(v.ya, 0) > 0", "lo devuelto después de pagar se revierte dos veces o no se revierte"]]);
+  pide(lq.f, lq.t, [["pg_advisory_xact_lock(hashtextextended('fogon-liq:'", "dos barridos pueden juntar lo mismo a la vez"]]);
+  const q = sinComent(Q);
+  orden(Q, q, ["export async function pagarLiquidacion", "if (s.vieja && !(await preguntar(s))) return false", "sent_at = coalesce(l.sent_at, now())", "not fogon_frenado(l.business_id)", "pasarela.transferir("], "una transferencia sale sin anotarse antes, con los pagos detenidos o con la llave ya olvidada");
+  pide(Q, q, [["idem: `fog-liq-${id}${m.kn ? `-r${m.kn}` : \"\"}`", "la transferencia no lleva su llave"], ["`fog-rev-${id}`", "la reversa no lleva su llave"], ["where id = $1::bigint and status = 'paying'`, [s.id, tr]", "una liquidación se puede cerrar dos veces"]]);
+  const n = sinComent(N), to = fn("fogon_tomar");
+  pide(N, n, [["randomBytes(24)", "el enlace se puede adivinar"], ["huella(t), para, por]", "el enlace se guarda en claro"], ["MAX_VIVOS", "un negocio puede apartar enlaces sin límite"]]);
+  pide(to.f, to.t, [["where id = ap for update", "dos cuentas pueden tomar el mismo enlace"], ["if a.user_id is not null then r := 'otro'", "un enlace tomado lo puede usar otra cuenta"]]);
+  pide(B, sinComent(B), ["fogonApartados", "fogonCancelar", "fogonEspera", "fogonEnlaces", "fogonLiquidar"].map((x) => [`["${x}"`, `el barrido no corre ${x}`]));
+}

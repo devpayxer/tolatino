@@ -18,7 +18,7 @@ import { tarjetaParaCobrar } from "./tarjeta-viva";
      vuelve a intentar la próxima vez que alguien mira ese negocio (y el guardián del dinero lo reporta). */
 type Q = PoolClient | ReturnType<typeof db>;
 
-export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv" | "plan" | "renta" | "merc" | "fiesta" | "viaje" | "noche" | "insc" | "evp", subtotal: number, n = 1): Promise<number> {
+export async function comision(c: Q, kind: "ped" | "cita" | "bol" | "apt" | "rsv" | "plan" | "renta" | "merc" | "fiesta" | "viaje" | "noche" | "insc" | "evp" | "fog", subtotal: number, n = 1): Promise<number> {
   const r = (await c.query<{ rate_bp: number; fixed_cents: number }>(
     `select rate_bp, fixed_cents from fee_rules where kind = $1 and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1`, [kind])).rows[0];
   if (!r) return 0;
@@ -126,7 +126,7 @@ export async function bajarLoRetenido(c: Q, opId: string, total: number, comisio
   await c.query(`update payments set amount_cents = $2, fee_cents = least($3::int, $2::int), service_cents = least($4::int, $3::int, $2::int), updated_at = now()
     where operation_id = $1::bigint and kind = 'full' and status = 'held'`, [opId, total, comision, servicio]);
 }
-export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number; /* MER-0a · el número de esta retención entre las de su tipo */ seq?: number }) {
+export async function registrarRetencion(c: Q, x: { opId: string; userId: string; negocio: string; city: string | null; total: number; comision: number; r: Extract<Retencion, { ok: true }>; pm?: string; kind?: "full" | "deposit" | "extra"; servicio?: number; /* MER-0a · el número de esta retención entre las de su tipo */ seq?: number; /* F-2 · el cobro se queda en la plataforma con el grupo de su venta */ grupo?: string }) {
   // Seguridad · S-02 (0471) · El cobro y la tarjeta son de quien paga (RLS): ANTES de anotarlo, si la transacción aún no declara a nadie, declara a esa
   // persona (nunca cambia otra). Después del insert no servía: sin declaración, la base no deja escribir el cobro.
   if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: x.userId });
@@ -137,6 +137,7 @@ export async function registrarRetencion(c: Q, x: { opId: string; userId: string
      x.r.huella && /^[A-Za-z0-9_]{6,64}$/.test(x.r.huella) ? x.r.huella : null, Math.max(0, Math.min(x.servicio ?? 0, x.comision)),
      // 9al-3 · A nombre de quién salió (lo que contestó la pasarela: solo con alcohol); la base comprueba al confirmar que es el del pedido (0441).
      x.r.aNombreDe ?? null, x.seq ?? 1]);
+  if (x.grupo) await c.query(`update payments set transfer_group = $2 where stripe_payment_intent = $1 and operation_id = $3::bigint and status = 'held'`, [x.r.pi, x.grupo, x.opId]);
   await c.query(`update operations set pay_status = 'held' where id = $1::bigint`, [x.opId]);
   // La última tarjeta guardada que pagó queda como predeterminada (la que se rechazó deja de serlo).
   if (!x.pm) return;
@@ -191,10 +192,11 @@ export const refDe = (kind: string, num: string) => kind === "appointment"
    25 nov (regla 13) · Devuelve lo que contestó la pasarela (null: no había nada retenido), para quien tiene que decir algo si la captura no tuvo
    respuesta (la cancelación tarde del viaje y del evento privado: alertarCapturaTarde). Quien no lo mira sigue igual: el barrido la vuelve a intentar. */
 export async function cobrarOperacion(opId: string): Promise<{ ok: true } | { ok: false; codigo: string } | null> {
-  const p = (await qAcceso<{ id: string; pi: string; amount: number; fee: number }>({ sistema: "cobros" }, 
-    `select id::text, stripe_payment_intent as pi, amount_cents as amount, fee_cents as fee from payments where operation_id = $1::bigint and kind in ('full', 'deposit') and status = 'held'`, [opId])).rows[0];
+  const p = (await qAcceso<{ id: string; pi: string; amount: number; fee: number; plataforma: boolean }>({ sistema: "cobros" }, 
+    `select id::text, stripe_payment_intent as pi, amount_cents as amount, fee_cents as fee, transfer_group is not null as plataforma from payments where operation_id = $1::bigint and kind in ('full', 'deposit') and status = 'held'`, [opId])).rows[0];
   if (!p) return null;
-  const r = await pasarela.cobrar(p.pi, p.amount, p.fee);
+  // F-2 · Un cobro que se queda en la plataforma (transfer_group) se captura siempre por su camino: sin destino ni comisión en la captura.
+  const r = p.plataforma ? await pasarela.capturarPlataforma(p.pi, p.amount) : await pasarela.cobrar(p.pi, p.amount, p.fee);
   if (!r.ok) {
     const codigo = r.codigo ?? "error";
     const anotado = await qAcceso({ sistema: "cobros" }, `update payments set failure_code = $2, updated_at = now() where id = $1 and status = 'held' and stripe_payment_intent = $3`, [p.id, codigo, p.pi]);

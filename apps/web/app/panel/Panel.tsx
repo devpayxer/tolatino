@@ -36,6 +36,7 @@ import { miCitaDetalle, misCitasBloques, type MiasData } from "./MisCitas";
 import { faltaCuenta, subCobros } from "./cobro-espera";
 import { especialidadDetalle, faltaEspecialidades } from "./Especialidad";
 import { menuBloques, menuDetalle, vendesBloques } from "./Menu";
+import { agendaOtroDia, ajusteOtroDia, notaHorarioOtroDia } from "./Apertura";
 import { agendaBloques, confBloques, filaEncargos, productoEncargo, type EncPanel } from "./Encargos";
 import { hoyAyudas, clientesBloques, hoyPedidos, pedidoDetalle, pedidosModBloques, type PedPanel } from "./Pedidos";
 import { clientesMesas, reservasModBloques, rsvDetalle, type RsvPanel } from "./Reservas";
@@ -559,6 +560,7 @@ function secciones(c: Ctx): Sec {
 }
 function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sub === "puestos" && c.pst) return puestosBloques(c);
+  if (c.ruta.sec === "hoy" && c.ruta.sub === "otrodia" && c.enc?.ape) return { blocks: agendaOtroDia(c), ed: null }; // F-1
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "citas") return misCitasBloques(c); // E-6
@@ -625,6 +627,7 @@ function detalle(c: Ctx): Sec | null {
   if (id.startsWith("per:")) return permisosDetalle(c, id.slice(4)); // Equipo E-2 · «Qué puede hacer»
   if (id === "carta" || /^(item|combo|mcat|mgrp):/.test(id)) return menuDetalle(c, id);
   if (id.startsWith("ped:")) return pedidoDetalle(c);
+  if (id === "apr") return c.enc?.ape ? ajusteOtroDia(c) : null; // F-1
   if (id.startsWith("enc:")) return productoEncargo(c, id.slice(4)); // P-2
   if (id.startsWith("rsv:")) return rsvDetalle(c);
   if (id.startsWith("cita:")) return conUrgencia(c, citaDetalle(c));
@@ -917,6 +920,7 @@ function horario(c: Ctx): { blocks: (Bloque | null)[]; ed: Editor } {
     ["todos", ["Todos los días", "Every day"], () => I.map(() => mk(true, 9, 21))],
     ["cita", ["Por cita", "By appointment"], () => I.map((i) => mk(i < 6, 9, 18))],
   ];
+  out.push(notaHorarioOtroDia(c)); // F-1 · lo ya pedido para otro día no se cancela al cambiar el horario
   out.push({ type: "chips", k: E2("EMPIEZA CON UNA PLANTILLA", "START FROM A TEMPLATE"), items: TPL.map(([, l, f]) => ({ l: E2(...l), v: "filter", onClick: () => F.set({ hours: f() }) })) });
   // Cómo se ve hoy, con el borrador (la misma regla que la ficha).
   const filas = aBase(F.d.hours), t = Number(d.hoy.hm.slice(0, 2)) * 60 + Number(d.hoy.hm.slice(3)), mm = (s: string) => Number(s.slice(0, 2)) * 60 + Number(s.slice(3));

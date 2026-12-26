@@ -31,9 +31,9 @@ export const OTRA_HORA_VECES = 2;
 export const MISMA_HORA_MANANA = 1440;
 
 const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`; // como config › cfgSql, que es solo del servidor
-const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id)`;
+const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · un pedido para otro día, en su día, es un pedido normal
 const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => case when ${ES_ENCARGO} then ${cfgSql(enc)} else ${cfgSql(normal)} end)`;
-const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id)`;
+const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id and te.clase in ('encargo', 'fogon'))`; // F-1 · la de un pedido para otro día la guardó la base (promised_at); F-2 · la de una venta con fecha es su hora, que puede cambiar el mismo día
 /* A qué hora se prometió la PRIMERA vez: el encargo, la suya (con entrega, el final de su franja); lo demás, la que guardó la base al nacer el pedido (promised_at, 0704: estar listo o, con
    entrega, llegar). Los minutos que el negocio pide de más no la mueven. Mayoreo y los de antes no la guardan: cuando debía estar listo (ready_at). */
 export const PROMETIDA_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`;
@@ -123,11 +123,11 @@ export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays
 export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} minutes' from operation_delays td where td.operation_id = o.id and td.accepted_at is not null and o.kind = 'order')`;
 /* Lo que el repartidor tiene que saber de un encargo: a qué hora empieza su franja y, si no es hoy, qué día («HH:MM» o «AAAA-MM-DD HH:MM»; null: no es un encargo). Un encargo que
    pasó a mañana dice su día en la oferta, en el pedido y en el aviso: sin él, quien lo lleva saldría hoy (COM-11). */
-export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end
+export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end || case when exists (select 1 from operation_encargos ta where ta.operation_id = o.id and ta.clase = 'apertura') then '*' else '' end
   from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
   where exists (select 1 from operation_encargos te where te.operation_id = o.id))`;
-export type FranjaRep = { hora: string; dia: Bi | null };
-export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const [a = "", b] = x.split(" "); return b ? { hora: b, dia: diaTexto(a) } : { hora: a, dia: null }; };
+export type FranjaRep = { hora: string; dia: Bi | null; pedido?: true /* F-1 · un pedido para otro día (el «*» de FRANJA_REP_SQL): se le dice pedido */ };
+export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const pedido = x.endsWith("*") ? { pedido: true as const } : {}, [a = "", b] = x.replace("*", "").split(" "); return b ? { hora: b, dia: diaTexto(a), ...pedido } : { hora: a, dia: null, ...pedido }; };
 /* «vie, 25 de dic · 4:00 PM–5:00 PM», o solo la franja si es hoy. */
 export const franjaRepTexto = (f: FranjaRep): Bi => { const t = franjaTexto(f.hora); return { es: f.dia ? `${f.dia.es} · ${t}` : t, en: f.dia ? `${f.dia.en} · ${t}` : t }; };
 /* La calle del aviso, con el día y la franja detrás cuando el encargo no es para hoy. */
