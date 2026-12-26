@@ -260,7 +260,7 @@ export async function platoCuenta(negocio: string, itemId: string, delta: number
     }
     const d = Math.sign(Number(delta) || 0);
     const r = (await c.query<{ left: number }>(
-      `update items i set stock_left = greatest(0, (case when i.stock_mode = 'day' and (i.stock_day is null or i.stock_day < ${hoyLocal}) then i.stock_par else i.stock_left end) + $3),
+      `update items i set stock_left = greatest(0, (case when i.stock_mode = 'day' and (i.stock_day is null or i.stock_day < ${hoyLocal}) then greatest(0, i.stock_par - apartado_del_dia(i.id, ${hoyLocal})) else i.stock_left end) + $3),
               stock_day = ${hoyLocal}, updated_at = now()
         where i.id = $2::bigint and i.business_id = $1 and i.removed_at is null and i.stock_mode <> 'none' returning i.stock_left as left`, [b, itemId, d])).rows[0];
     if (!r) return no("Ese plato no se cuenta.", "That item is not counted.");

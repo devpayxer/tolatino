@@ -150,7 +150,7 @@ export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: stri
 /* ── Reservar y guardar ──
    En la transacción que crea el pedido: reservarEncargo ANTES de retener la tarjeta (toma el candado del día y lo decide todo) y guardarEncargo después de
    insertar la operación y sus líneas. El candado dura hasta el commit: entre los dos nadie se lleva el lugar. */
-export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][] };
+export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][]; clase?: "encargo" | "apertura" /* F-1 (1390) */ };
 export async function reservarEncargo(c: PoolClient, x: { negocio: string; userId: string; lineas: LineaEncargo[]; fecha: unknown; hora: unknown; modo?: ModoEncargo; entrega?: EntregaPlan | null }): Promise<{ ok: true; plan: PlanEncargo } | No> {
   const modo = x.modo ?? "pickup", ent = modo === "delivery" ? x.entrega ?? null : null;
   if (modo !== "pickup" && !ent) return no("Este encargo es solo para recoger. Elige recoger en el negocio.", "This special order is pickup only. Choose pickup at the business.", { modo: true });
@@ -183,9 +183,9 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
 export async function guardarEncargo(c: PoolClient, x: { opId: string; userId: string; plan: PlanEncargo; lineas: string[] }): Promise<void> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: x.userId });
   if (x.lineas.length !== x.plan.campos.length) throw new Error("encargo: las líneas no son las que se reservaron");
-  const o = await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo)
-    select o.id, o.business_id, o.city_id, $3::date, $4::timestamptz, $5::timestamptz, $7 from operations o where o.id = $1::bigint and o.user_id = $2::uuid and o.business_id = $6`,
-    [x.opId, x.userId, x.plan.fecha, x.plan.prepFrom, x.plan.cancelUntil, x.plan.negocio, x.plan.modo]);
+  const o = await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo, clase)
+    select o.id, o.business_id, o.city_id, $3::date, $4::timestamptz, $5::timestamptz, $7, $8 from operations o where o.id = $1::bigint and o.user_id = $2::uuid and o.business_id = $6`,
+    [x.opId, x.userId, x.plan.fecha, x.plan.prepFrom, x.plan.cancelUntil, x.plan.negocio, x.plan.modo, x.plan.clase ?? "encargo"]);
   if (!o.rowCount) throw new Error("encargo: la operación no es de quien encarga");
   for (const [i, linea] of x.lineas.entries()) for (const k of x.plan.campos[i]!) {
     if (k.foto) {

@@ -15,7 +15,8 @@ Se reutiliza ese motor con una **clase** propia; no se escribe un segundo.
 | Motor | `lib/apertura.ts`: días y horas posibles, reservar con candado y plazos. Horas con `horasDeRecogida` y `horasDeEntrega`; la base confirma la hora de pared | patrón: `lib/encargos.ts:99-181` |
 | Enviar | `PedidoIn.apertura = { fecha, hora }`. Si el carrito lleva un producto por encargo, manda el encargo, como hoy | `lib/pedir.ts:513-539`, `:546`, `:697-728`, `:749` |
 | Estado | «Cerrado hoy» lleva el próximo día en que se puede pedir, si el negocio lo encendió; si no, dice cuándo abre | `lib/pedir.ts:185-231` |
-| Inventario | Ver reglas 7 y 8 | `lib/menu.ts:38`, `lib/pedidos.ts:32` |
+| Inventario | Tabla `operation_apartados`. La base aparta con el producto tomado y devuelve con un disparador al cerrarse el pedido, lo cierre quien lo cierre | `lib/menu.ts:38` (`QUEDAN_SQL`); `lib/pedidos.ts:32` y `cajasVuelven` no cambian |
+| Su día | Tarde, minutos de más, «cerrar por hoy» y «sin contestar» del equipo lo tratan como un pedido normal: esos sitios miran la clase | `pedido-tarde-comun.ts:34`, `pedido-minutos.ts:18`, `cerrar-hoy.ts:27`, `admin-pedidos-cierre.ts:35` |
 | Después de enviar | Avisos, agenda, cuenta, correo, ayuda y Super Admin dicen «pedido para el sábado», nunca «encargo» | `lib/encargos-ciclo.ts`, `encargos-panel.ts`, `mi-cuenta.ts`, `correo/recibos.ts`, `admin-tx.ts` |
 
 ## Reglas
@@ -23,11 +24,11 @@ Se reutiliza ese motor con una **clase** propia; no se escribe un segundo.
 2. **Qué días:** «próxima» es el primer día abierto que todavía recibe pedidos, y solo se ofrece cuando ya no se puede pedir para hoy. Con 7 o 14 días también se elige otro día estando abierto. Hoy sigue por el camino de siempre.
 3. **Cierre:** al abrir, 2, 4 o 12 horas antes, o 1, 2 o 3 días antes de la apertura de ese día.
 4. **Cobro:** se retiene al enviar y se cobra al aceptar. Nunca se acepta solo (`aceptar-solo.ts` no cambia).
-5. **Plazo para contestar:** 24 horas y al menos 10 minutos con el local abierto; nunca después de que empiece la preparación ni de 144 horas desde el envío (lo que aguanta la retención). Una hora sin 10 minutos abiertos para contestar no se ofrece. Vencido, se suelta la tarjeta.
+5. **Plazo para contestar:** 24 horas y al menos 10 minutos con el local abierto (`plazo_negocio`, no `PLAZO_HORAS`, que pide 4 horas abierto); nunca después de que empiece la preparación ni de 144 horas desde el envío (lo que aguanta la retención). Una hora sin 10 minutos abiertos para contestar no se ofrece. Vencido, se suelta la tarjeta.
 6. **Cancelar:** el cliente, gratis hasta el cierre de ese día o hasta que empiece la preparación, lo que llegue antes. El negocio, siempre, y vuelve todo.
 7. **Inventario fijo** (quedan 8): se aparta al enviar y vuelve al cancelar, rechazar o vencer, una sola vez.
 8. **Inventario del día** (20 cada día): no toca el de hoy; se cuenta contra el de su fecha, y ese día empieza con lo apartado ya restado.
-9. **Pago:** las formas que el negocio ya tiene. A domicilio, solo con tarjeta y su propio repartidor.
+9. **Pago:** las formas que el negocio ya tiene (`formaDePago`, no el ajuste de encargos). El tope por persona ya cuenta los aceptados hasta su hora, también en efectivo. A domicilio, solo con tarjeta y su propio repartidor, que lo recibe al estar listo, como un encargo. Una pausa es de hoy y no lo cierra; los pedidos en línea apagados, sí.
 10. **Fuera:** alcohol. En el plan gratis cuenta en los 10 del mes en que se pide.
 
 ## Lista de comprobaciones (cada una es una prueba)
@@ -50,6 +51,10 @@ Se reutiliza ese motor con una **clase** propia; no se escribe un segundo.
 17. Un carrito con encargo y platos normales sigue siendo un encargo.
 18. Solo quien puede cambiar los ajustes de pedidos ve y guarda este; la agenda, solo «Hoy y pedidos».
 19. Alcohol y platos sin tasa: no pasan. Un plato con horario propio solo se ofrece en sus horas de ese día.
+
+**Revisión del plan (una ronda, otro modelo, 26 dic):** 10 hallazgos, todos dentro: inventario que no volvía en tres salidas, plazo de encargo que escondía el día siguiente, control de inventario
+que se saltaba al reutilizar el encargo, inventario del día sin dónde guardarse, efectivo, tope por clase, tiempos de «tarde», repartidor, dos listas que lo escondían y `answer_from`, que sale de la misma
+cuenta que `respond_by`.
 
 **Guardián** `pedidoParaOtroDia`, con su «al revés»: la clase no cambia, el tope lo cuenta la base, la fecha la decide el servidor y nada de esta clase se acepta solo.
 **Costo:** 4 a 5 horas y cerca del 10 % de los tokens de una semana (estimación).
