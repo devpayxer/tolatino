@@ -8,7 +8,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
-import { diaCorto, dinero, hora } from "@/lib/evt-comun";
+import { diaCorto, dinero, estadoOrden, hora } from "@/lib/evt-comun";
 import { useToast } from "../../comun";
 import { bolDeshacer, bolElegirCambio } from "../../acciones-despues";
 import type { CambioOrden } from "@/lib/evt-cambios";
@@ -172,9 +172,12 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
         "If the event is cancelled, you get everything back.")}
     </div>
   );
+  // El recibo: devuelta entera o en parte, igual que en el panel (los transferidos cuentan como vivos: alguien los tiene).
+  const cuantos = (...st: string[]) => o.boletos.filter((b) => st.includes(b.estado)).length;
+  const quedo = estadoOrden({ vivos: cuantos("valid", "replaced"), usados: cuantos("used"), devueltos: cuantos("refunded"), anulados: cuantos("void") }, o.devuelto, o.total);
   const reciboB = (
     <div data-screen-label="Orden · recibo">
-      <ReceiptCard business={ev.org} address={ev.venue} status={cancelada ? E2("NO COBRADO", "NOT CHARGED") : o.devuelto ? E2("DEVUELTO", "REFUNDED") : E2("PAGADO", "PAID")} statusTone={cancelada ? "danger" : "signal"}
+      <ReceiptCard business={ev.org} address={ev.venue} status={cancelada ? E2("NO COBRADO", "NOT CHARGED") : o.devuelto ? (quedo === "devuelta" ? E2("DEVUELTO", "REFUNDED") : E2("DEVUELTO EN PARTE", "PARTLY REFUNDED")) : E2("PAGADO", "PAID")} statusTone={cancelada ? "danger" : "signal"}
         meta={[{ k: E2("ORDEN", "ORDER"), v: o.numero }, { k: E2("FECHA", "DATE"), v: cuando }, ...(o.tarjeta ? [{ k: E2("TARJETA", "CARD"), v: o.tarjeta }] : [])]}
         lines={o.lineas.map((l) => ({ q: l.q, name: l.n, price: dinero(l.unit * l.q) }))}
         rows={[...(o.descuento ? [{ l: E2("Código de descuento", "Discount code"), v: `−${dinero(o.descuento)}` }] : []), { l: E2("Cargos de servicio", "Service fees"), v: E2("Incluidos", "Included") },

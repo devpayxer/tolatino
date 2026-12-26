@@ -168,10 +168,10 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const o1 = await OF.ofrecer(B, b, DU, null), o2 = await REP.asignarRepartidor(B, b, R1.id, DU), o3 = await PED.cambiarPaso(B, b, 'encamino', DU), o4 = await PED.cambiarPaso(B, b, 'entregado', DU); await fuerza(b, R1);
     const o5 = await REP.pasoRepartidor(R1.u, b, 'recogi'); await db.query('select 1');
     const o6 = await lanza((c) => c.query(`update operations set stage = 'on_the_way' where number = $1`, [b]), 'encargo_cobro');
-    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /pendiente/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
+    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /El pago no está confirmado/.test(o.msg.es) && !/tarjeta/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
     const k1 = await db.connect(); await k1.query('begin'); await k1.query('set local session_replication_role = replica'); await k1.query(`update operations set stage = 'on_the_way' where number = $1`, [b]); await k1.query('commit'); k1.release();
     const cod = (await q1(`select cliente from delivery_codes where operation_id = $1::bigint`, [y.id])).cliente, o7 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod });
-    ok(!o7.ok && /pendiente/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
+    ok(!o7.ok && /El pago no está confirmado: este encargo todavía no puede salir ni entregarse/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
     decir = null; const o8 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod }); y = await estado(b);
     ok(o8.ok && y.status === 'done' && y.pago === 'captured', 'el repartidor lo intenta cobrar otra vez y, cobrado, sí', [o8, y]);
     const sl = await pedir(U, dia(4), { sinPropina: true }); await PED.cambiarPaso(B, sl.numero, 'aceptar', DU); await alDia(sl.numero, 40);

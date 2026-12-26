@@ -250,6 +250,13 @@ export async function misEntregas(userId: string, numero?: string): Promise<Entr
   });
 }
 
+/* KU (25 dic) · Lo que llevaba un repartidor fijo y se canceló hace poco porque no se pudo cobrar: Inicio y Pedidos dicen que ya no hay que entregarlo y que su pago lo ve con el negocio, que es
+   quien le paga. Al independiente no se le dice eso (kind). Solo el número y el negocio: nada del cobro ni de quien pidió. */
+export async function misCanceladosSinPago(userId: string): Promise<{ n: string; neg: string }[]> {
+  return (await db().query<{ n: string; neg: string }>(`select o.number as n, b.name as neg from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id
+      where d.user_id = $1::uuid and d.kind = 'fixed' and d.status = 'active' and o.kind in ${KIND_REPARTO} and ${ESTADO_SQL} and o.status = 'cancelled' and o.cancel_reason = 'sin_pago' and o.cancelled_at > now() - interval '3 hours' order by o.cancelled_at desc, o.id desc limit 5`, [userId])).rows;
+}
+
 /* Un paso del repartidor: «Voy por el pedido» (opcional) → «Recogí, voy en camino» → «Llegué» → «Entregado» (con el efectivo cobrado si toca).
    8e · El paso que inicia la entrega («Voy por el pedido», o «Recogí» si no se tocó antes) abre la ruta en vivo y devuelve el token del teléfono
    (lib/ruta.ts): ningún otro camino la abre. El negocio la ve desde ahí; el cliente, desde «Recogí». «Entregado» (o cancelar, o quitar el

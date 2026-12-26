@@ -439,7 +439,10 @@ async function entrega(P0, estado, o = {}) {
     const td = tasaBz();
     ok(td[1] === 3 && td[2] === 3, `base: 3 de ${td[0]} = 3 % (${td.join('|')})`);
     ok(await verAviso(m, PZ), 'en el umbral (3 %): el panel avisa («desde 3 %» incluye el 3)');
-    await a.goto(B + '/admin/negocios?vista=cx'); await hay(a, new RegExp(`Cocina Aviso ${RUN}`)); t = await cuerpo(a);
+    // La lista va por páginas: el negocio de esta corrida puede salir en cualquiera; se busca por su nombre pasando a la siguiente.
+    await a.goto(B + '/admin/negocios?vista=cx'); await a.getByText(/^Cancelaciones/i).first().waitFor();
+    for (let i = 0; i < 12 && !(await hay(a, new RegExp(`Cocina Aviso ${RUN}`), 8)); i++) { const sig = a.getByRole('button', { name: '→', exact: true }); if (!(await sig.count())) break; const antes = a.url(); await sig.click(); await a.waitForURL((u) => u.href !== antes); }
+    t = await cuerpo(a);
     ok(new RegExp(`Cocina Aviso ${RUN}`).test(t), 'Super Admin › Cancelaciones lista el negocio con su tasa en el umbral');
   } finally {
     try {

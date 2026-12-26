@@ -7,6 +7,7 @@ import { SinAcceso } from "../../SinAcceso";
 import { menuPanel } from "@/lib/menu";
 import { comboPanel } from "@/lib/combos";
 import { verCarta } from "@/lib/carta-foto";
+import * as SC from "@/lib/sin-cobros";
 import { ajustesPedidos, pedidoNegocio, pedidosHoy, pedidosLista, sinLoDeCobros, type FiltroPed } from "@/lib/pedidos";
 import type { PedPanel } from "../../Pedidos";
 import { mesaDetalle, mesasPanel, mesasPendientes, rsvAjustes, type FiltroMesa } from "@/lib/reservas";
@@ -161,6 +162,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Lo que vendes · Menú (Comida): el menú del negocio, calculado en el servidor.
   // La clase (menú o productos) sale de la única lista de editores (lib/modulos-editor.ts): la misma que usan el alta, los sugeridos y el Super Admin.
   const editor = editorDe(d.cat), menu = ruta.sec === "mod" && editor ? await menuPanel(d.id, editor) : undefined;
+  // S-148 · Lo del cobro solo viaja a quien lleva Cobros (lib/sin-cobros.ts).
+  const cobraPanel = acc.partes.includes("all") || acc.partes.includes("pay"), sinCob = <X, R>(x: X, f: (y: NonNullable<X>) => R): X | R => (x && !cobraPanel ? f(x) : x);
   const detPlato = /^(?:item|combo):([1-9]\d{0,17})$/.exec(ruta.det ?? "")?.[1];
   // C-6 · Si la lectura de la carta no se puede mirar, el menú se abre igual.
   if (menu?.mod === "menu" && dueno && !acc.soloVer) { const v = await verCarta(acc.negocio).catch(() => null); menu.carta = !!v && (v.on || v.lectura?.estado === "leyendo" || v.lectura?.estado === "lista"); }
@@ -183,7 +186,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     det: ruta.det?.startsWith("ped:") ? await pedidoNegocio(d.id, ruta.det.slice(4), !!acc.soloVer).then((x) => (x && !puedeParte(acc.partes, "pay") ? sinLoDeCobros(x) : x)) : undefined,
     aj: ruta.sec === "mod" || ruta.sec === "dlv" ? await ajustesPedidos(d.id) : undefined,
     drv: ruta.sec === "dlv" ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined, // 9dd-6 · DoorDash de respaldo (null con «reparto.drive» apagado)
-    ayuda: ruta.det?.startsWith("ped:") && ord ? await ayudaPanel(d.id, ruta.det.slice(4)) : undefined,
+    ayuda: ruta.det?.startsWith("ped:") && ord ? sinCob(await ayudaPanel(d.id, ruta.det.slice(4)), SC.ayudaSinCobros) : undefined,
     ayudas: ruta.sec === "hoy" && ord ? await ayudasNegocio(d.id) : undefined,
     alergia: ruta.det?.startsWith("ped:") && ord && !acc.soloVer ? await (await import("@/lib/alergia-pedido")).peticionDePedido(ruta.det.slice(4), { negocio: d.id, persona: acc.yo.id }) : undefined,
     pausa: ruta.sec === "hoy" ? (await db().query<{ p: string }>(`select pause_until as p from menu_settings where business_id = $1 and pause_until > now()`, [d.id])).rows[0]?.p ?? null : undefined, puedePausa: puedeParte(acc.partes, "cat") && !acc.soloVer,
@@ -206,7 +209,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     pendPed: ruta.sec === "cli" && tRsv ? await pedidosPendientes(d.id) : undefined, pendRsv: ruta.sec === "cli" ? await mesasPendientes(d.id) : undefined,
     esperan: ord && (tRsv || ruta.sec === "hoy" || (ruta.sec === "mod" && ruta.sub === "reservaciones")) ? await (await import("@/lib/mesa-espera")).esperanMesa(d.id) : undefined,
     fila: (ord && ruta.sec === "hoy") || (ruta.sec === "mod" && ruta.sub === "reservaciones") ? await (await import("@/lib/fila-hoy")).filaPanel(d.id, ord && !acc.soloVer) : undefined,
-    det: ruta.det?.startsWith("rsv:") ? await mesaDetalle(d.id, ruta.det.slice(4)) : undefined,
+    det: ruta.det?.startsWith("rsv:") ? sinCob(await mesaDetalle(d.id, ruta.det.slice(4)), SC.mesaSinCobros) : undefined,
     aj: ruta.sec === "mod" ? (await rsvAjustes(d.id)) ?? undefined : undefined,
   } : undefined;
   // Reseñas (Tu página › Reseñas, su detalle y «Reseñas sin responder» en Hoy). Ver y responder piden acceso a Tu página.
@@ -261,7 +264,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Tu plan (Cobros y plan): el estado del plan, los recibos y las tarjetas guardadas del dueño.
   // C-002 · Patrocinio (Cobros y plan › Patrocinio): lo vivo, lo reservado, los recibos, los puestos de hoy y la vista previa; y su fila en Tu página.
   const pat = ruta.sec === "pay" && ruta.sub === "patrocinio" ? (await (await import("@/lib/patrocinio")).patPanel(d.id, acc.yo.id, lang)) ?? undefined : undefined;
-  const cobraPanel = acc.partes.includes("all") || acc.partes.includes("pay");
   const patRes = cobraPanel && ((ruta.sec === "pag" && !ruta.sub) || ruta.sec === "pay") ? await (await import("@/lib/patrocinio")).patResumen(d.id) : null;
   const plan = ruta.sec === "pay" && ruta.sub === "plan" ? await (async () => {
     const S = await import("@/lib/suscripcion"), { pasarela } = await import("@/lib/pagos/pasarela"), { misTarjetas } = await import("@/lib/cobros");
@@ -319,11 +321,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const mped = mercOk || mercDlv || mayHerr ? await (async () => {
     const M = await import("@/lib/mercado"), W = await import("@/lib/mayoreo");
     const reglas = mayHerr ? await W.reglasMayoreo(db(), d.id) : null;
-    const detMay = ruta.det?.startsWith("merc:") && mercOk ? await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : null;
+    const detMay = ruta.det?.startsWith("merc:") && mercOk ? sinCob(await W.vistaMayoreo(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }), SC.mayoreoSinCobros) : null;
     const tz = d.hoy.tz;
     // S-89 · Uno aceptado que pasó su hora, el armado que nadie recoge y cómo quedó el que se cerró por eso.
     const T = detMay && ["aceptado", "armando", "listo", "cancelado"].includes(detMay.estado) ? await import("@/lib/pedido-tarde") : null, vivoMay = detMay?.estado !== "cancelado";
-    const tardeMay = T && detMay ? { otraHora: vivoMay ? await T.tardeDelPanel(d.id, detMay.numero) : null, sinRecoger: detMay.estado === "listo" ? await T.sinRecogerDelPanel(d.id, detMay.numero) : null, cierreTarde: vivoMay ? null : (await T.cierreTarde({ negocio: d.id }, detMay.numero))?.negocio ?? null } : null;
+    const tardeMay = T && detMay ? { otraHora: vivoMay ? await T.tardeDelPanel(d.id, detMay.numero) : null, sinRecoger: detMay.estado === "listo" ? await T.sinRecogerDelPanel(d.id, detMay.numero) : null, cierreTarde: vivoMay ? null : await T.cierreTarde({ negocio: d.id }, detMay.numero).then((z) => (z && !cobraPanel ? { ...z.negocio, dinero: { es: "", en: "" } } : z?.negocio ?? null)) } : null;
     const may = { tz, tarde: tardeMay, hoy: ruta.sec === "hoy" && mercOk ? await W.mayoreoPanel(d.id, !!acc.soloVer) : undefined, det: detMay, ...(reglas?.esMayorista ? { aj: reglas, prods: await W.productosMayoreo(d.id) } : {}) };
     if (ruta.sec === "hoy" && mercOk) await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     return {
@@ -331,11 +333,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       pst: ruta.sec === "hoy" && mercOk && !acc.soloVer ? await (await import("@/lib/puestos")).puestosPorContestar(d.id) : undefined,
       vivos: ruta.sec === "hoy" && mercOk && d.st.closedToday ? await (await import("@/lib/cerrar-hoy")).vivosDeHoy(d.id) : undefined, // C-4a
       hoy: ruta.sec === "hoy" && mercOk ? await M.mercadoHoy(d.id) : undefined,
-      det: ruta.det?.startsWith("merc:") && mercOk ? await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }) : undefined,
+      det: ruta.det?.startsWith("merc:") && mercOk ? sinCob(await M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }), SC.mercadoSinCobros) : undefined,
       prods: ruta.det?.startsWith("merc:") && mercOk ? (await M.opcionesMercado(d.id, null))?.prods.filter((p) => p.puede).map((p) => ({ id: p.id, name: p.name, cents: p.cents, k: p.k })) : undefined,
       ...(mercDlv || mercMod ? await (async () => { const aj = await ajustesPedidos(d.id); return { aj, sinEnvio: await (await import("@/lib/merc-publico")).sinEnvioDe(d.id), cupo: mercMod && !d.pro ? await (await import("@/lib/pedir")).topeFreeDe(d.id) : null }; })() : {}),
       drv: mercDlv ? await (await import("@/lib/drive-panel")).driveAjustes(d.id) : undefined,
-      ...(mercDrive ? await (async () => { const DP = await import("@/lib/drive-panel"), drive = await DP.driveDePedido(d.id, mercDrive); return { drive, driveNo: drive ? null : await DP.drivePorQueNo(d.id, mercDrive) }; })() : {}),
+      ...(mercDrive ? await (async () => { const DP = await import("@/lib/drive-panel"), drive = sinCob(await DP.driveDePedido(d.id, mercDrive), SC.driveSinCobros); return { drive, driveNo: drive ? null : await DP.drivePorQueNo(d.id, mercDrive) }; })() : {}),
     };
   })() : undefined;
   // P-3 · Puestos: la lista, y el detalle de uno (?puesto=). Cada parte recibe solo lo suyo y lo recorta lib/puestos.ts (ve): sin «Hoy y pedidos» no se lee ningún
@@ -353,7 +355,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const fies = fiesOk ? await (async () => {
     const F = await import("@/lib/fiestas-reservas");
     if (ruta.sec === "hoy") await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
-    return { hoy: ruta.sec === "hoy" ? await F.fiestasHoy(d.id) : undefined, det: ruta.det?.startsWith("fiesta:") ? await F.fiestaPanel(d.id, ruta.det.slice(7)) : undefined };
+    return { hoy: ruta.sec === "hoy" ? await F.fiestasHoy(d.id) : undefined, det: ruta.det?.startsWith("fiesta:") ? sinCob(await F.fiestaPanel(d.id, ruta.det.slice(7)), SC.reservaSinCobros) : undefined };
   })() : undefined;
   // Transporte (4y-1): los viajes que esperan respuesta, las salidas con pasajeros, el vehículo completo y el detalle.
   const viaOk = d.cat === "NEG-TRANS" && ord;
@@ -361,7 +363,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const via = viaOk ? await (async () => {
     const V = await import("@/lib/viajes");
     if (ruta.sec === "hoy") await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
-    return { hoy: ruta.sec === "hoy" || ruta.det?.startsWith("salida:") ? await V.viajesHoy(d.id) : undefined, det: ruta.det?.startsWith("viaje:") ? await V.viajePanel(d.id, ruta.det.slice(6)) : undefined };
+    return { hoy: ruta.sec === "hoy" || ruta.det?.startsWith("salida:") ? await V.viajesHoy(d.id) : undefined, det: ruta.det?.startsWith("viaje:") ? sinCob(await V.viajePanel(d.id, ruta.det.slice(6)), SC.reservaSinCobros) : undefined };
   })() : undefined;
   // Citas (Belleza): las vivas para Hoy, Clientes › Citas y el detalle. Responder pide «Hoy y pedidos».
   if (ruta.det?.startsWith("cita:") && !(verCitas && ord)) ruta.det = null;
@@ -374,6 +376,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Mercados y Tiendas (4s): la ayuda con el pedido / la compra usa el mismo motor y bloque que la ayuda con la cita.
   const compra = d.cat === "NEG-MERC" || d.cat === "NEG-TIENDA";
   // 6i · Restaurantes: la ayuda con un evento privado (EP-…) usa el mismo motor y bloque que la ayuda con la cita.
+  const citaVe = verCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined, suSilla = !!citaVe?.silla?.mia; // S-105 · quien renta su silla ve su dinero
   const citas = (verCitas || compra || food || d.cat === "NEG-SALUD" || d.mods.includes("renta")) && ord ? { // S-86 · un negocio que solo renta también tiene sus rentas en Hoy
     vivas: verCitas && ruta.sec === "hoy" ? await citasVivas(d.id, acc.yo.id) : undefined,
     // 4e: pre-estimados y presupuestos que esperan su rango (Hoy) y su detalle.
@@ -385,20 +388,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     fila: d.cat === "NEG-SALUD" && ruta.sec === "hoy" ? await (await import("@/lib/salud-fila")).filaConsultorio(d.id) : undefined, // DO-4 · la fila de hoy sin cita
     espera: d.cat === "NEG-SALUD" && conCitas && ruta.sec === "hoy" ? await (await import("@/lib/salud-espera")).esperasDelConsultorio(d.id) : undefined, // DO-3 · cuántas personas esperan cada día lleno
     urg: oficio && (ruta.sec === "hoy" || ruta.det?.startsWith("cita:")) ? await pausaDe(d.id, ruta.det?.startsWith("cita:") ? ruta.det.slice(5) : undefined) : undefined,
-    planes: oficio && ruta.sec === "hoy" ? await planesNegocio(d.id) : undefined,
+    planes: oficio && ruta.sec === "hoy" ? sinCob(await planesNegocio(d.id), SC.planesSinCobros) : undefined,
     // 4f-2: las rentas de herramienta (apartadas, fuera, devueltas con algo pendiente) y el detalle de una.
-    rentas: (oficio || d.cat === "NEG-TRANS") && ruta.sec === "hoy" ? await rentasNegocio(d.id) : undefined,
+    rentas: (oficio || d.cat === "NEG-TRANS") && ruta.sec === "hoy" ? sinCob(await rentasNegocio(d.id), SC.rentasSinCobros) : undefined,
     // 4f-3: apartados de la Tienda (por confirmar, guardados, recogidos hoy) y el detalle de uno.
-    apartados: aptOk && ruta.sec === "hoy" ? await apartadosNegocio(d.id) : undefined,
-    aptDet: aptOk && ruta.det?.startsWith("apt:") ? await apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer) : undefined,
+    apartados: aptOk && ruta.sec === "hoy" ? sinCob(await apartadosNegocio(d.id), SC.apartadosSinCobros) : undefined,
+    aptDet: aptOk && ruta.det?.startsWith("apt:") ? sinCob(await apartadoPanel(d.id, ruta.det.slice(4), !!acc.soloVer), SC.apartadoSinCobros) : undefined,
     aptGuarda: aptOk && ruta.det?.startsWith("apt:") ? await (await import("@/lib/sin-recoger")).guardaDe({ negocio: d.id }, ruta.det.slice(4)) : undefined, // S8 · hasta cuándo lo guarda
-    rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? await rentaPanel(d.id, ruta.det.slice(6)) : undefined,
+    rentaDet: (oficio || d.cat === "NEG-TRANS") && ruta.det?.startsWith("renta:") ? sinCob(await rentaPanel(d.id, ruta.det.slice(6)), SC.rentaSinCobros) : undefined,
     emDet: oficio && /^sol:E-/.test(ruta.det ?? "") ? (await emergenciasPanel(d.id, ruta.det!.slice(4)))[0] ?? null : undefined,
     lista: verCitas && ruta.sec === "cli" ? await citasLista(d.id, fC, q, typeof sp.antes === "string" ? sp.antes : null, acc.yo.id) : undefined, f: fC, q,
-    det: verCitas && ruta.det?.startsWith("cita:") ? await citaPanel(d.id, ruta.det.slice(5), acc.yo.id) : undefined,
+    det: sinCob(citaVe, SC.citaSinCobros),
     seg: verCitas && d.cat === "NEG-HOGAR" && ruta.det?.startsWith("cita:") && !acc.soloVer ? await (await import("@/lib/seguridad-cita")).seguridadDe(acc.yo.id, ruta.det.slice(5)) : undefined, // H-3 · solo quien va o el dueño
     salidas: verCitas && ruta.det?.startsWith("cita:") ? await salidasNegocio(d.id, ruta.det.slice(5), !!(await accesoPanel(id, "pay")), acc.yo.id) : undefined,
-    ayuda: verCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)).then(async (a) => a && { ...a, porGarantia: await notaGarantia(ruta.det!.slice(5), d.id) }) /* HGR-4 */ : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined,
+    ayuda: sinCob(await (async () => (verCitas && ruta.det?.startsWith("cita:") ? await ayudaCitaPanel(d.id, ruta.det.slice(5)).then(async (a) => a && { ...a, porGarantia: await notaGarantia(ruta.det!.slice(5), d.id) }) /* HGR-4 */ : compra && /^(merc|apt):/.test(ruta.det ?? "") ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(merc|apt):/, "")) : /^(fiesta|viaje|noche|insc|vis|evp):/.test(ruta.det ?? "") && ruta.det !== "evp:aj" ? await ayudaCitaPanel(d.id, ruta.det!.replace(/^(fiesta|viaje|noche|insc|vis|evp):/, "")) : undefined))(), suSilla ? (a) => a : SC.ayudaSinCobros),
     revisa: /^(insc|vis):/.test(ruta.det ?? "") ? await enRevisionDelEquipo(d.id, ruta.det!.replace(/^(insc|vis):/, "")) : undefined,
     ayudas: (verCitas || compra || food) && ruta.sec === "hoy" ? await ayudasCitasNegocio(d.id) : undefined,
   } : undefined;
@@ -411,7 +414,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const noc = nocOk && (ruta.sec === "hoy" || ruta.det?.startsWith("noche:")) ? await (async () => {
     const N = await import("@/lib/noche-reservas");
     if (ruta.sec === "hoy") await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
-    const hoyN = ruta.sec === "hoy" ? await N.nocheHoy(d.id) : undefined, detN = ruta.det?.startsWith("noche:") ? await N.nochePanel(d.id, ruta.det.slice(6)) : undefined;
+    const hoyN = ruta.sec === "hoy" ? sinCob(await N.nocheHoy(d.id), SC.listaNocheSinCobros) : undefined, detN = ruta.det?.startsWith("noche:") ? sinCob(await N.nochePanel(d.id, ruta.det.slice(6)), SC.nocheSinCobros) : undefined;
     return { baja: baja ? { ...baja.msg, pide: baja.pide } : null, hoy: baja && hoyN ? { ...hoyN, dudas: [], mesas: [], lista: [] } : hoyN, det: baja && detN && detN.st !== "pending" && detN.st !== "change_proposed" ? null : detN };
   })() : baja ? { baja: { ...baja.msg, pide: baja.pide } } : undefined;
   // Inscripciones (4ee): esperan, bajas pedidas, grupos, lista de espera y el detalle (datos del niño solo aquí, auditados). Pide «Hoy y pedidos».
@@ -422,7 +425,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     if (ruta.sec === "hoy") await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
     // 9n-5: el plazo de Iglesias que dice la cabecera sale de Configuración (fe_responder_h), el mismo que decide la base.
     const { fe_responder_h: feResponderH } = await (await import("@/lib/config")).valores("fe_responder_h");
-    return { feResponderH, panel: ruta.sec === "hoy" || ruta.sub === "inscripciones" ? await I.inscPanel(d.id) : undefined, det: ruta.det?.startsWith("insc:") ? await I.inscDetalle(d.id, ruta.det.slice(5), acc.yo.id) : undefined };
+    return { feResponderH, panel: ruta.sec === "hoy" || ruta.sub === "inscripciones" ? sinCob(await I.inscPanel(d.id), SC.listaInscSinCobros) : undefined, det: ruta.det?.startsWith("insc:") ? sinCob(await I.inscDetalle(d.id, ruta.det.slice(5), acc.yo.id), SC.inscSinCobros) : undefined };
   })() : undefined;
   // Visitas y pruebas de manejo (4ie): esperan, hoy, próximas, por propiedad o carro y el detalle (la dirección del cliente de una prueba en
   // casa solo confirmada y auditada). Pide «Hoy y pedidos».
@@ -459,12 +462,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const lista = lista0.filas;
     // 6c · Lo vendido del evento abierto, sus códigos y lo vendido de cada evento (barra de la lista). Solo de este negocio.
     const B6 = await import("@/lib/boletos"), C6 = await import("@/lib/codigos-evt");
-    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
+    const [ventas, codigos, vendidos] = await Promise.all([/^\d+$/.test(eid) ? B6.ventasPanel(d.id, eid, fver).then((x) => sinCob(x, SC.ventasSinCobros)) : Promise.resolve(null), /^\d+$/.test(eid) ? C6.codigosDelEvento(d.id, eid) : Promise.resolve([]), B6.vendidosPorEvento(d.id)]);
     // 6d · Después de comprar: cortesías, devoluciones, transferencias, ayuda con órdenes y la lista de espera (sin teléfonos).
     const D6 = await import("@/lib/boletos-despues"), W6 = await import("@/lib/espera");
-    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
+    const [despues, espera] = /^\d+$/.test(eid) && ventas ? await Promise.all([D6.despuesPanel(d.id, eid).then((x) => sinCob(x, SC.despuesSinCobros)), W6.esperaPanel(d.id, eid, fver)]) : [null, null];
     // 6e · Los cambios del evento abierto y su dinero por fecha (solo de este negocio).
-    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid), (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid)]) : [null, null];
+    const [cambios, liq] = /^\d+$/.test(eid) ? await Promise.all([(await import("@/lib/evt-cambios")).cambiosPanel(d.id, eid).then((x) => sinCob(x, SC.cambiosSinCobros)), cobraPanel ? (await import("@/lib/evt-liquidacion")).liquidacionesPanel(d.id, eid) : null]) : [null, null];
     // 6f · VENDIDOS (o SE APUNTARON) POR DÍA de la fecha que se ve: una consulta.
     const det6 = /^\d+$/.test(eid) ? await E.eventoPanel(d.id, eid) : null;
     const fv6 = det6 ? (det6.fechas.find((x) => x.id === fver) ?? det6.fechas.find((x) => x.st === "scheduled" && !x.pasada) ?? null)?.id ?? null : null;
@@ -481,7 +484,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const pat = ruta.det?.startsWith("evt:pat:") && /^\d+$/.test(eid) && cobra ? await PE.patEvtPanel(d.id, eid, acc.yo.id, lang) : null;
     const patVivo = det6 && cobra ? await PE.patEvtVivo(d.id, eid) : false;
     return { pat, patVivo, cobra, puerta, puertaFuera: fuera ? fuera.msg : null, telefonos: fuera ? [] : await (await import("@/lib/puerta-aparatos")).telefonosDe(d.id), porteros: d.pro ? [] : await (await import("@/lib/puerta-equipo")).porterosDe(d.id).then((L) => (fuera ? [] : L)), cambios, liq, lista, masPasados: lista0.mas, formatos, generos, org, det: det6, fver: fv6, chart, cfg: { revisionH: cfg.evt_revision_h, fotosMax: cfg.evt_fotos_max, diasAdelante: cfg.evt_dias_adelante, fechasMax: cfg.evt_fechas_max, diasMax: cfg.evt_dias_seguidos_max, pagoDia: cfg.evt_pago_dia, bancoDia: cfg.pagos_banco_dia },
-      fee: fee.rows[0] ?? null, hoy: d.hoy.fecha, dir: b.rows[0]?.dir ?? null, mod: mod.rows[0] ?? { aplica: false, on: false, pausa: null }, quien: fuera ? [] : quien, ventas: fuera && ventas ? { ...ventas, compradores: [], mesas: [] } : ventas, codigos, vendidos, despues: fuera ? null : despues, espera: fuera ? null : espera };
+      fee: sinCob(fee.rows[0] ?? null, () => null), hoy: d.hoy.fecha, dir: b.rows[0]?.dir ?? null, mod: mod.rows[0] ?? { aplica: false, on: false, pausa: null }, quien: fuera ? [] : quien, ventas: fuera && ventas ? { ...ventas, compradores: [], mesas: [] } : ventas, codigos, vendidos, despues: fuera ? null : despues, espera: fuera ? null : espera };
   })() : undefined;
   // 6i · Evento privado (restaurantes): las solicitudes en Hoy y su detalle piden «Hoy y pedidos»; los ajustes (Reservaciones › Evento privado),
   // «Lo que vendes». Solo de este negocio (evpPanel filtra por negocio).
@@ -493,10 +496,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if ((ruta.det?.startsWith("env:") || ruta.det === "envsr") && !envOn) ruta.det = null;
   const env: EnvPanel | null = !envOn ? null : await (async () => {
     const e: EnvPanel = {};
-    if (ruta.sec === "env" && ruta.sub === "cobros") e.cobros = await cobrosIndependientes(d.id);
+    if (ruta.sec === "env" && ruta.sub === "cobros" && cobraPanel) e.cobros = await cobrosIndependientes(d.id);
     else if (ruta.sec === "env") { const l = await enviosPanel(d.id); e.filas = l.filas; e.siguiente = l.siguiente; }
     if (ruta.det?.startsWith("env:")) {
-      const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n), x = v ? await extrasDelEnvio(d.id, n) : null;
+      const n = ruta.det.slice(4), v = await envioDelNegocio(d.id, n).then((e) => sinCob(e, SC.envioSinCobros)), x = v ? await extrasDelEnvio(d.id, n) : null;
       if (v && x) {
         // W2 · La búsqueda en vivo, a quién puede llamar (el repartidor del tramo vivo) y el equipo al que se puede asignar. Todo lo decide el servidor.
         const vivo = v.tramos.find((t) => t.repartidor) ?? null;
@@ -520,7 +523,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const ajOn = catOk && ((ruta.sec === "mod" && ruta.sub === "reservaciones") || ruta.det === "evp:aj");
     return {
       hoy: ruta.sec === "hoy" && ord ? await E.evpHoy(d.id) : undefined,
-      det: ord && ruta.det?.startsWith("evp:EP-") ? await E.evpPanel(d.id, ruta.det.slice(4)) : undefined,
+      det: ord && ruta.det?.startsWith("evp:EP-") ? sinCob(await E.evpPanel(d.id, ruta.det.slice(4)), SC.evpSinCobros) : undefined,
       aj: ajOn ? { ...(await E.ajustesEvp(d.id)), min: (await valores("evp_anticipacion_dias")).evp_anticipacion_dias, tarjeta: !!(await tarjetaDe(d.id)).cuenta } : undefined,
     };
   })() : undefined;

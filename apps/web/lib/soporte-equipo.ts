@@ -1,4 +1,5 @@
 import "server-only";
+import { cargosQuitadosSql } from "./reparto-comun";
 import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { randomUUID } from "node:crypto";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
@@ -144,7 +145,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
             coalesce(c.assigned_staff_id = $3, false) as mio, ${ISO("c.first_reply_at")} as "primeraRespuesta", jsonb_build_object('por', c.resolved_by, 'at', ${ISO("c.resolved_at")}) as resuelto, c.csat,
             u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as unom, u.phone as utel, ci.name as uciudad,
             coalesce(u.lang, 'es') as ulang, ${ISO("u.created_at")} as udesde, (select count(*)::int from support_cases x where x.user_id = u.id) as ucasos, u.status as uest,
-            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end) as optot, ${CITA_DESDE("o")} as opdesde, ${CITA_HASTA("o")} as ophasta, ob.name as opbiz, o.business_id as opbid,
+            o.number as opnum, o.kind as opk, case when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sinmarcar' else o.status end as opst, coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end) - ${cargosQuitadosSql("o")} as optot, ${CITA_DESDE("o")} as opdesde, ${CITA_HASTA("o")} as ophasta, ob.name as opbiz, o.business_id as opbid,
             h.number as hnum, h.status as hst, ho.number as hop, b.id as bid, b.name as bname, c.device, c.app_version as version, c.summary,
             (select x.number from support_cases x where x.id = c.merged_into_id) as "unidoA", (select x.number from support_cases x where x.id = c.linked_case_id) as enlazado,
             ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios

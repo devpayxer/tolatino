@@ -30,6 +30,7 @@ import type { PorteroPanel } from "@/lib/puerta-equipo";
 import type { TelefonoPuerta } from "@/lib/puerta-aparatos";
 import { chipsFechas, crearPorDia, duracionBloques, fechaVista, horarioBloques, modoDe, seriesBloques, valePara } from "./EventosSeries";
 import { evtAvisarLista, evtBoletosOrden, evtCodigoCambiar, evtCodigoCrear, evtCortesia, evtDevolver, evtEnviar, evtGuardar, evtModulo, evtPasadosMas, evtQuitarCortesia, evtReenviar, evtRepetir, evtTraducir } from "./acciones-eventos";
+import { tieneCobros } from "./cobros-permiso";
 import type { Ctx, Editor, Form, Sec } from "./Panel";
 import { uuid } from "@/lib/uuid";
 import { especialesValidos, MAX_ESPECIALES } from "@/lib/eventos-especiales";
@@ -213,19 +214,21 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   const fee = X.fee, feeL = fee ? `${(fee.bp / 100).toLocaleString(es ? "es-US" : "en-US")} % + ${dinero(fee.fixed)}` : "";
   if (V.venta === "abierta") out.push({ type: "note", tone: "ok", icon: "ticket", t: E2("VENDIENDO · El precio que pones es el que paga el cliente: cargos incluidos. En la puerta no se venden boletos.", "SELLING · The price you set is what the customer pays: fees included. No tickets are sold at the door.") });
   else if (!V.pro) out.push({ type: "note", tone: "warn", icon: "lock", t: siVendePro(c, E2("La venta de boletos es parte de Pro. Con Free tu evento se ve, pero no se venden boletos.", "Ticket sales are part of Pro. On Free your event shows, but tickets are not sold."), E2("Tu evento se ve, pero no se venden boletos.", "Your event shows, but tickets are not sold.")), ...ctaPro(c, E2("Ver Pro", "See Pro")) });
+  else if (!V.cobros && !tieneCobros(c)) out.push({ type: "note", tone: "warn", icon: "card", t: E2("Los boletos todavía no se venden: falta encender Cobros. Pídeselo al dueño o a quien tiene el permiso «Cobros».", "Tickets are not on sale yet: Payouts must be turned on. Ask the owner or someone with the “Payouts” permission.") });
   else if (!V.cobros) out.push({ type: "note", tone: "warn", icon: "card", t: E2(`Para vender boletos, enciende Cobros: tu cuenta de cobro recibe lo vendido ${diaSemanaTxt(X.cfg.pagoDia, true)} después del evento.`, `To sell tickets, turn on Payouts: your payout account receives sales the ${diaSemanaTxt(X.cfg.pagoDia, false)} after the event.`), cta: E2("Ir a Cobros", "Go to Payouts"), onCta: () => c.go("pay") });
   else if (V.aviso) out.push({ type: "note", tone: "ink", icon: "ticket", t: V.aviso });
-  const k = V.kpi;
+  const k = V.kpi, conC = tieneCobros(c); // S-151 · lo cobrado, la comisión, lo devuelto y lo que llega: solo con Cobros
   out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
     { k: E2("VENDIDO", "SOLD"), v: String(k.vendidos), s: k.capacidad ? E2(`de ${k.capacidad}`, `of ${k.capacidad}`) : undefined },
     { k: E2("MESAS", "TABLES"), v: String(k.mesas), s: k.mesasCap ? E2(`de ${k.mesasCap}`, `of ${k.mesasCap}`) : undefined },
-    { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), s: dinero(k.bruto) }] });
-  if (k.antes) out.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta, pero su dinero es de esa persona y no está en estas cuentas.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door, but the money is theirs and isn’t in these totals.`) });
+    { k: E2("ÓRDENES", "ORDERS"), v: String(k.ordenes), ...(conC ? { s: dinero(k.bruto) } : {}) }] });
+  if (k.antes && !conC) out.push({ type: "note", tone: "info", icon: "ticket", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door.`) });
+  if (k.antes && conC) out.push({ type: "note", tone: "info", icon: "wallet", t: E2(`${k.antes === 1 ? "1 orden es" : `${k.antes} órdenes son`} del dueño anterior: esos boletos valen igual en tu puerta, pero su dinero es de esa persona y no está en estas cuentas.`, `${k.antes === 1 ? "1 order belongs" : `${k.antes} orders belong`} to the previous owner: those tickets are just as valid at your door, but the money is theirs and isn’t in these totals.`) });
   if (V.tipos.length) out.push({ type: "rows", k: E2("BOLETOS", "TICKETS"), items: V.tipos.map((x, i) => ({ key: `t${i}`, icon: "ticket", t: x.n, s: `${dinero(x.p)} · ${E2(`${x.vendidos} ${x.vendidos === 1 ? "vendido" : "vendidos"}`, `${x.vendidos} sold`)}`,
     tag: x.quedan === 0 ? E2("AGOTADO", "SOLD OUT") : E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: x.quedan === 0 ? "danger" : x.quedan <= 10 ? "pro" : "neutral", compact: true, chev: false })) });
   if (V.mesas.length || k.mesasCap) out.push(V.mesas.length ? { type: "rows", k: E2("MESAS · QUIÉN LAS TIENE", "TABLES · WHO HAS THEM"), items: V.mesas.map((m, i) => ({ key: `m${i}`, icon: "drink", t: m.n, s: `${m.quien} · ${m.num}`, compact: true, chev: false })) }
     : { type: "note", tone: "ink", icon: "drink", t: E2("Todavía no se vende ninguna mesa.", "No table sold yet.") });
-  out.push({ type: "kv", cols: 2, items: [
+  if (conC) out.push({ type: "kv", cols: 2, items: [
     { k: E2("BRUTO", "GROSS"), v: dinero(k.bruto) }, { k: E2("DEPÓSITOS DE MESA", "TABLE DEPOSITS"), v: dinero(k.depositos) }, { k: E2("EXTRAS", "EXTRAS"), v: dinero(k.extras) },
     { k: E2("DESCUENTOS (CÓDIGOS)", "DISCOUNTS (CODES)"), v: k.descuentos ? `−${dinero(k.descuentos)}` : dinero(0) },
     { k: E2(`COMISIÓN TO'LATINO ${feeL} POR BOLETO`, `TO'LATINO FEE ${feeL} PER TICKET`), v: `−${dinero(k.comision)}` },
@@ -235,7 +238,7 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   const leeUsos = (t: unknown) => leerEntero(t, { min: 1, max: 10000 }), leeDesc = (t: unknown) => (Fc.d.kind === "pct" ? leerEntero(t, { min: 1, max: 100 }) : leerDinero(t, LIM_NUM.boletoVenta));
   const Fc = c.form<{ code: string; kind: "pct" | "amount"; value: string; usos: string }>(`det:evcod:${e.id}`, { code: "", kind: "pct", value: "10", usos: "20" });
   out.push({ type: "group", k: E2("CÓDIGOS DE DESCUENTO", "DISCOUNT CODES") });
-  out.push({ type: "note", tone: "info", icon: "info", t: E2("El descuento sale de lo tuyo: baja el precio del boleto, no la comisión de To'Latino.", "The discount comes out of your share: it lowers the ticket price, not To'Latino's fee.") });
+  out.push({ type: "note", tone: "info", icon: "info", t: conC ? E2("El descuento sale de lo tuyo: baja el precio del boleto, no la comisión de To'Latino.", "The discount comes out of your share: it lowers the ticket price, not To'Latino's fee.") : E2("El descuento baja el precio del boleto para quien use el código.", "The discount lowers the ticket price for whoever uses the code.") });
   if (X.codigos.length) out.push({ type: "rows", items: X.codigos.map((x) => ({ key: x.id, icon: "hash", t: x.code, s: `${x.kind === "pct" ? `−${x.value} %` : `−${dinero(x.value)}`} · ${E2(`${x.usados} de ${x.usos} usos`, `${x.usados} of ${x.usos} uses`)}${x.apartados ? E2(` · ${x.apartados} en un pago`, ` · ${x.apartados} in checkout`) : ""}`,
     chev: false, tgOn: x.on, onTg: () => c.run(() => evtCodigoCambiar(c.d.id, x.id, !x.on), x.on ? E2("Código apagado.", "Code off.") : E2("Código encendido.", "Code on.")) })) });
   out.push({ type: "field", k: E2("CÓDIGO", "CODE"), val: Fc.d.code, onChange: (v) => Fc.set({ code: v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 16) }), ph: E2("Ej. AMIGOS10", "e.g. FRIENDS10") });
@@ -246,10 +249,12 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   out.push({ type: "acts", items: [{ l: E2("Crear código", "Create code"), icon: "plus", v: "primary", onClick: () => c.run(() => noSiMal([Fc.d.value, leeDesc], [Fc.d.usos, leeUsos]) ?? evtCodigoCrear(c.d.id, e.id, { code: Fc.d.code, kind: Fc.d.kind, value: numeroDe(Fc.d.value, leeDesc, 0), usos: numeroDe(Fc.d.usos, leeUsos, 0) }), E2("Código creado.", "Code created."), () => Fc.set({ code: "" })) }] } as Bloque);
   // Compradores (nombre + inicial; nunca teléfono ni correo).
   // 6d · «Devolver» (total o por boleto, 100 %; pide la parte de Cobros): se cargan los boletos de la orden y se confirma lo que vuelve.
-  const puedeDev = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
+  const puedeDev = conC;
   const abrirDev = async (num: string) => { const L = await evtBoletosOrden(c.d.id, num).catch(() => null); if (!L) { c.toast(E2("No se pudo cargar. Revisa tu conexión.", "Could not load. Check your connection.")); return; } const vivos = L.filter((x) => x.estado === "valid");
     c.setUi({ evDev: { num, L, sel: vivos.map((x) => x.code), k: uuid() } }); };
   const fil = (c.ui.evBuy as string) ?? "all", q = String(c.ui.evBuyQ ?? "").toLowerCase();
+  // Cómo quedó la orden (estadoOrden, del servidor); sin Cobros no se dice si se devolvió: solo que no queda nada por usar.
+  const QUEDO = { devuelta: E2("DEVUELTA", "REFUNDED"), parte: E2("DEVUELTA EN PARTE", "PARTLY REFUNDED"), usada: E2("USADA", "USED"), anulada: E2("ANULADA", "VOID") };
   const L = V.compradores.filter((b) => (fil === "mesa" ? b.mesa : fil === "extras" ? b.extras : true) && (!q || b.quien.toLowerCase().includes(q) || b.num.toLowerCase().includes(q)));
   out.push({ type: "group", k: E2(`COMPRADORES · ${V.compradores.length}`, `BUYERS · ${V.compradores.length}`) });
   out.push({ type: "chips", items: ([["all", E2("Todos", "All")], ["mesa", E2("Con mesa", "With table")], ["extras", E2("Con extras", "With extras")]] as const).map(([kk, l]) => ({ l, v: fil === kk ? "selected" : "filter", onClick: () => c.setUi({ evBuy: kk }) })) });
@@ -257,9 +262,9 @@ function ventaBloques(c: Ctx, e: EvtPanel): (Bloque | null)[] {
   out.push(L.length ? { type: "evbuy", items: L.map((b) => ({ key: b.num, ini: b.quien.split(/\s+/).map((w) => w[0] ?? "").join("").slice(0, 2).toUpperCase(), n: b.quien, m: b.num, open: c.ui.evBuyOpen === b.num,
     onClick: () => c.setUi({ evBuyOpen: c.ui.evBuyOpen === b.num ? null : b.num }),
     lines: [{ icon: "ticket", l: `${b.boletos} ${b.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")}${b.mesa ? E2(" · con mesa", " · with table") : ""}${b.extras ? E2(" · con extras", " · with extras") : ""}` },
-      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos vivos"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no live tickets"}`), tone: "pro" as const }] : []),
+      ...(b.devuelto ? [{ icon: "dollar", l: E2(`Devuelto ${dinero(b.devuelto)}${b.vivos ? "" : " · sin boletos por usar"}`, `Refunded ${dinero(b.devuelto)}${b.vivos ? "" : " · no tickets left to use"}`), tone: "pro" as const }] : []),
       ...(b.antes ? [{ icon: "wallet", l: E2("La vendió el dueño anterior", "Sold by the previous owner") }] : [])],
-    tag: b.vivos ? undefined : E2("DEVUELTA", "REFUNDED"), tone: b.vivos ? undefined : "neutral", dim: !b.vivos,
+    tag: conC ? (b.estado ? QUEDO[b.estado] : undefined) : b.vivos ? undefined : E2("SIN BOLETOS POR USAR", "NO TICKETS LEFT TO USE"), tone: b.estado || !b.vivos ? "neutral" : undefined, dim: !b.vivos,
     det: [{ l: E2("Orden", "Order"), v: b.num }, { l: E2("Compró", "Bought"), v: new Date(b.at).toLocaleString(es ? "es-US" : "en-US", { timeZone: c.d.hoy.tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) }],
     acts: [{ l: E2("Reenviar boletos", "Resend tickets"), icon: "share", onClick: () => c.run(() => evtReenviar(c.d.id, b.num), E2("Le llegó un aviso con sus boletos.", "They got a notice with their tickets.")) },
       ...(b.vivos && puedeDev && !b.antes ? [{ l: E2("Devolver", "Refund"), icon: "dollar", onClick: () => void abrirDev(b.num) }] : [])] })) }
@@ -322,16 +327,16 @@ function despuesBloques(c: Ctx, e: EvtPanel): Bloque[] {
   out.push({ type: "acts", items: [{ l: E2("Dar cortesía", "Give comp"), icon: "plus", v: "primary", off: c.pending || Fc.d.n.trim().length < 2,
     onClick: () => c.run(() => evtCortesia(c.d.id, e.id, { nombre: Fc.d.n, tel: Fc.d.tel, q: Fc.d.q, tipo: Fc.d.tipo || null }), (r: { numero?: string; ya?: true }) => r.ya ? E2(`Esa cortesía ya estaba dada (${r.numero}). Si es otra, cambia el nombre.`, `That comp was already given (${r.numero}). If it is another one, change the name.`) : Fc.d.tel ? E2("Cortesía lista. Le avisamos a su teléfono para que la reciba en To'Latino.", "Comp ready. We notify their phone so they receive it on To'Latino.") : E2("Cortesía lista. En la puerta la buscan por nombre.", "Comp ready. At the door they find it by name."), () => Fc.set({ n: "", tel: "", q: 1 })) }] } as Bloque);
   // DEVOLUCIONES (cancelaciones del comprador y las tuyas) y TRANSFERENCIAS.
-  out.push({ type: "group", k: E2(`DEVOLUCIONES · ${D.devoluciones.length}`, `REFUNDS · ${D.devoluciones.length}`) });
+  if (tieneCobros(c)) { out.push({ type: "group", k: E2(`DEVOLUCIONES · ${D.devoluciones.length}`, `REFUNDS · ${D.devoluciones.length}`) });
   out.push(D.devoluciones.length ? { type: "rows", items: D.devoluciones.map((x, i) => ({ key: `d${i}`, icon: "dollar", t: `${x.quien} · ${x.num}`, s: x.que ? `${bi(x.que, es)} · ${cuando2(x.at)}` : `${x.por === "buyer" ? E2("Canceló", "Cancelled") : x.por === "admin" ? E2("La hizo To'Latino:", "Made by To'Latino:") : E2("Devolviste", "You refunded")} ${x.boletos} ${x.boletos === 1 ? E2("boleto", "ticket") : E2("boletos", "tickets")} · ${cuando2(x.at)}`,
       r: dinero(x.monto), tag: x.estado === "done" ? E2("DEVUELTO", "REFUNDED") : x.estado === "pending" ? E2("EN CAMINO", "ON THE WAY") : E2("FALLÓ", "FAILED"), tone: x.estado === "done" ? "signal" : x.estado === "pending" ? "pro" : "danger", compact: true, chev: false })) }
-    : { type: "note", tone: "ink", icon: "dollar", t: E2("Nadie ha cancelado. Si alguien cancela (hasta el plazo de Configuración), se le devuelve lo pagado menos el cargo de servicio y el lugar vuelve a la venta.", "Nobody has cancelled. If someone cancels (within the Settings window), they get back what they paid minus the service fee and the spot goes back on sale.") });
+    : { type: "note", tone: "ink", icon: "dollar", t: E2("Nadie ha cancelado. Si alguien cancela (hasta el plazo de Configuración), se le devuelve lo pagado menos el cargo de servicio y el lugar vuelve a la venta.", "Nobody has cancelled. If someone cancels (within the Settings window), they get back what they paid minus the service fee and the spot goes back on sale.") }); }
   out.push({ type: "kv", cols: 2, items: [{ k: E2("TRANSFERIDOS", "TRANSFERRED"), v: String(D.transferidos) }, { k: E2("EN CAMINO A OTRA PERSONA", "ON THE WAY TO SOMEONE"), v: String(D.pendientes) }] });
   // AYUDA CON ÓRDENES (B-): la revisa To'Latino; aquí solo se ve.
   if (D.ayudas.length) {
     const MOT: Record<string, [string, string]> = { doble: ["Cobro doble", "Charged twice"], monto: ["El cobro no es el que vio", "Charge not what they saw"], sinbol: ["Pagó y no tiene boletos", "Paid, no tickets"], otro: ["Otra cosa del pago", "Other payment issue"] };
     out.push({ type: "group", k: E2(`AYUDA CON ÓRDENES · ${D.ayudas.length}`, `ORDER HELP · ${D.ayudas.length}`) });
-    out.push({ type: "rows", items: D.ayudas.map((x) => ({ key: x.num, icon: "help", t: `${x.quien} · ${x.orden}`, s: `${E2(...(MOT[x.motivo] ?? ["", ""]))} · ${cuando2(x.at)}`, tag: x.estado === "resolved" ? E2("RESUELTA", "RESOLVED") : E2("LA REVISA TO'LATINO", "TO'LATINO REVIEWING"), tone: x.estado === "resolved" ? "signal" : "pro", compact: true, chev: false })) });
+    out.push({ type: "rows", items: D.ayudas.map((x) => ({ key: x.num, icon: "help", t: `${x.quien} · ${x.orden}`, s: [E2(...(MOT[x.motivo] ?? ["", ""])), cuando2(x.at)].filter(Boolean).join(" · "), tag: x.estado === "resolved" ? E2("RESUELTA", "RESOLVED") : E2("LA REVISA TO'LATINO", "TO'LATINO REVIEWING"), tone: x.estado === "resolved" ? "signal" : "pro", compact: true, chev: false })) });
   }
   return out;
 }

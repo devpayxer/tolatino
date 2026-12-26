@@ -12,6 +12,7 @@ import type { FilaLiq, LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana, diaSemanaTxt } from "@/lib/plazo-txt";
 import { evtAvisar, evtCancelar, evtMover, evtPausar } from "./acciones-eventos";
 import { calendario, notaFuera } from "./EventosPanel";
+import { tieneCobros } from "./cobros-permiso";
 import type { Ctx } from "./Panel";
 
 // 25 nov · Cada texto va como E2("…", "…") dentro de la lista (la recibe de la pantalla): así el extractor del CMS lo ve y se edita en Super Admin › Cadenas.
@@ -61,7 +62,9 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   // 6f · En una serie, «esta fecha» es la FECHA QUE ESTÁS VIENDO (cambiar u cancelar solo esa); en varios días, se cancela entero.
   const vivas = K.fechas.filter((f) => f.st === "scheduled" && !f.empezo), proxima = vivas.find((f) => f.id === X.fver) ?? vivas[0];
   // Lo que pasó.
-  if (K.cancelacion) {
+  const conC = tieneCobros(c); // S-151
+  if (K.cancelacion && !conC) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Cancelado · ${K.cancelacion.motivo}. Avisamos a los que iban.`, `Cancelled · ${MOTIVOS(par).find((m) => m[1][0] === K.cancelacion!.motivo)?.[1][1] ?? K.cancelacion.motivo}. We notified everyone going.`) });
+  else if (K.cancelacion) {
     const x = K.cancelacion;
     out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Cancelado · ${x.motivo}. ${tix ? `Devolvemos todo a cada comprador en 3–5 días hábiles: ${x.ordenes} ${x.ordenes === 1 ? "orden devuelta" : "órdenes devueltas"} (${dinero(x.devuelto)})${x.st === "running" || x.pendientes ? "; lo que falta sigue solo, sin que hagas nada" : ""}.` : "Avisamos a los que iban."}`,
       `Cancelled · ${MOTIVOS(par).find((m) => m[1][0] === x.motivo)?.[1][1] ?? x.motivo}. ${tix ? `Every buyer gets a full refund in 3–5 business days: ${x.ordenes} ${x.ordenes === 1 ? "order refunded" : "orders refunded"} (${dinero(x.devuelto)})${x.st === "running" || x.pendientes ? "; the rest continues on its own, nothing to do" : ""}.` : "We notified everyone going."}`) });
@@ -72,8 +75,8 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   for (const x of K.cambios.filter((y) => (y.kind === "capacity_adjusted" || y.kind === "sales_extended") && y.que).slice(0, 3))
     out.push({ type: "note", tone: "info", icon: "shield", t: E2(`To’Latino ajustó tu evento: ${x.que!.es}. Motivo: ${x.nota ?? ""}`, `To’Latino adjusted your event: ${x.que!.en}. Reason: ${x.nota ?? ""}`) });
   const mov = K.cambios.find((x) => x.kind === "moved" || x.kind === "time_changed");
-  if (mov && live && proxima && mov.antes) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Cambiaste la fecha (antes: ${mov.antes}). Avisamos a los que van; quien no pueda ir pide devolución completa.${K.eleccion ? ` ${K.eleccion.keep} se quedan · ${K.eleccion.refund} pidieron devolución · ${K.eleccion.sin} sin responder (se quedan).` : ""}`,
-    `You changed the date (was: ${mov.antes}). We told everyone going; anyone who cannot go gets a full refund.${K.eleccion ? ` ${K.eleccion.keep} keep it · ${K.eleccion.refund} asked for a refund · ${K.eleccion.sin} no answer (they keep it).` : ""}`) });
+  if (mov && live && proxima && mov.antes) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Cambiaste la fecha (antes: ${mov.antes}). Avisamos a los que van; quien no pueda ir pide devolución completa.${K.eleccion ? ` ${K.eleccion.keep} se quedan · ${K.eleccion.refund} ${conC ? "pidieron devolución" : "ya no van"} · ${K.eleccion.sin} sin responder (se quedan).` : ""}`,
+    `You changed the date (was: ${mov.antes}). We told everyone going; anyone who cannot go gets a full refund.${K.eleccion ? ` ${K.eleccion.keep} keep it · ${K.eleccion.refund} ${conC ? "asked for a refund" : "are no longer going"} · ${K.eleccion.sin} no answer (they keep it).` : ""}`) });
   out.push(...dineroBloques(c));
   // Sin fechas por delante (ya pasó o se canceló) no hay nada que pausar, mover, cancelar ni avisar.
   if (!live || X.org.bloqueado || !proxima) return out;
@@ -109,6 +112,11 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
     return out;
   }
   // Cancelar (QUÉ CANCELAS si hay varias fechas · ¿POR QUÉ? · lo que se devuelve · confirmar).
+  if (ui.evCx === e.id && vivas.length && !conC) { // evtCancelar pide Cobros: sin él se dice, en vez de un botón que falla
+    out.push({ type: "note", tone: "info", icon: "shield", t: tix ? E2("Un evento lo cancela el dueño o quien tiene el permiso «Cobros». Pídeselo; mientras tanto puedes pausar la venta.", "An event is cancelled by the owner or someone with the “Payouts” permission. Ask them; meanwhile you can pause sales.") : E2("Un evento lo cancela el dueño o quien tiene el permiso «Cobros». Pídeselo.", "An event is cancelled by the owner or someone with the “Payouts” permission. Ask them.") },
+      { type: "acts", items: [{ l: E2("Volver", "Back"), v: "secondary", onClick: () => c.setUi({ evCx: null }) }] });
+    return out;
+  }
   if (ui.evCx === e.id && vivas.length) {
     const ser = vivas.length > 1 && K.kind !== "span", sc = (ui.evCxS as string) ?? (ser ? "date" : "event"), why = ui.evCxW as string | undefined;
     const sel = sc === "date" ? [proxima!] : vivas, nB = sel.reduce((s, f) => s + f.ordenes, 0), gB = sel.reduce((s, f) => s + f.monto, 0), nP = sel.reduce((s, f) => s + f.personas, 0), nA = sel.reduce((s, f) => s + f.antes, 0);

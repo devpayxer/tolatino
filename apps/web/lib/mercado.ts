@@ -70,9 +70,12 @@ import { CONTROL_OK } from "./visible-publico";
    - Todo idempotente; candado por negocio; cada paso queda en operation_events. */
 type Bi = { es: string; en: string };
 type Q = PoolClient | ReturnType<typeof db>;
-const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+const no = (es: string, en: string, neutro?: Bi) => ({ ok: false as const, msg: { es, en }, ...(neutro ? { neutro } : {}) });
+/* S-148 · Lo mismo para quien no lleva Cobros: qué hacer, sin decir cuánto hay retenido. */
+const SIN_SU_OK: Bi = { es: "El total pasa lo que el cliente aprobó: corta menos o pide su OK, y manda el peso otra vez.", en: "The total is over what the client approved: cut less or ask their OK, and send the weight again." };
+const NADA_QUEDO: Bi = { es: "No quedó nada de lo que pidió: el pedido se cerró y el cliente lo sabe.", en: "Nothing they ordered was left: the order was closed and the client knows." };
 /* 9al-5 · alcohol: por qué no se puede vender el alcohol del pedido y cuáles artículos son (la pantalla los quita o pide la edad: edad = true). */
-export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi } | { ok: false; msg: Bi; sinCobro?: true /* el banco ya no deja cobrar: no sale */; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
+export type ResM = { ok: true; numero?: string; soltada?: SoltadaVista; mensaje?: Bi; neutro?: Bi /* S-148 · lo mismo sin lo del dinero, para quien no lleva Cobros */ } | { ok: false; msg: Bi; neutro?: Bi; sinCobro?: true /* el banco ya no deja cobrar: no sale */; entrar?: true; tarjeta?: true; cargos?: true; /* S-48 · lo que se le enseñó cambió: el monto de ahora */ cambio?: true; vigente?: Montos; verificar?: import("./pagos/pasarela").Verificar;
   edad?: true; opciones?: { linea: number; item: string }; /* P-1 · qué línea del cuerpo (posición) hay que volver a elegir */ alcohol?: { motivo: MotivoAlcohol; items: string[]; dato?: unknown } };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const NUM = /^M-\d{1,10}$/;
@@ -997,7 +1000,7 @@ export type MercadoVista = {
   // los dos a la vez (lo decide quién pide la vista).
   reparto: RepartoMerc | null;
   // A-1 · Solo para el panel: cuánto vuelve si no se pudo entregar, si ya pasó su plazo en camino y por qué se canceló.
-  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; tiendaNo?: "cargos" | "cobrado" | null /* y si no, por qué */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
+  noEntrega?: import("./encargo-no-entregado").VistaNoEntrega | null; tarde?: boolean; cancelado?: { m: string; t: string | null; noEntrega: boolean } | null; sinCobroTienda?: boolean /* se le puede cobrar en la tienda: nada se cobró ya en la app */; tiendaNo?: "cargos" | "cobrado" | null /* y si no, por qué */; pideOk?: boolean /* sin Cobros: el total pasa lo aprobado, sin decir cuánto (sin-cobros) */; sinCobro?: boolean /* la tarjeta ya no deja cobrar (el monto no viaja: lo lee también quien no lleva Cobros) */;
 };
 export type RepartoMerc = {
   rep: { id: string; nombre: string } | null; empezo: boolean; llego: boolean; prueba: string[]; foto: string | null; mensajes: { t: Bi; at: string; de: string | null }[]; // de: quien lo escribió (nombre de pila), aunque ya lo lleve otro
@@ -1330,7 +1333,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
     const p = (await db().query<{ id: string }>(`select id::text from operations where number = $1 and business_id = $2 and kind = 'market_order' and status = 'confirmed' and pay_mode = 'app'`, [numero, negocio])).rows[0];
     if (p) await retencionMuerta(p.id);
   }
-  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, suelta: Marcada[] = [];
+  let despues: (() => Promise<void>) | null = null, soltada: SoltadaVista | undefined, dice: Bi | undefined, neutro: Bi | undefined, suelta: Marcada[] = [];
   const r = await tx(async (c): Promise<ResM> => {
     await ponerAcceso(c, { negocio });
     await c.query(`select pg_advisory_xact_lock(hashtext('pedido:' || $1))`, [negocio]);
@@ -1371,7 +1374,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
         const cierra = await cerrarSinNada(c, o.id, numero, "member", actorId);
         despues = async () => {
           const D = await cierra(), n = dineroNegocio(D);
-          soltada = vistaSoltada(D[0]); dice = { es: `No quedó nada de lo que pidió: el pedido se cerró y el cliente lo sabe.${n.es}`, en: `Nothing they ordered was left: the order was closed and the client knows.${n.en}` };
+          soltada = vistaSoltada(D[0]); dice = { es: `${NADA_QUEDO.es}${n.es}`, en: `${NADA_QUEDO.en}${n.en}` }; neutro = NADA_QUEDO;
         };
         return { ok: true };
       }
@@ -1388,9 +1391,9 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       if (!o.det.approved_at) suelta = await marcarSoltadas(c, o.id);
       const t = await totales(c, o.id);
       const pide = o.pay === "app" && t.mas > 0;
-      if (pide && t.caida) return no(`El total real (${money(t.real)}) pasa lo que el cliente aceptó (${money(t.ret)}) y su tarjeta ya no se deja cobrar. Corta menos; para pedir su OK por más, primero tiene que poner otra tarjeta.`, `The real total (${money(t.real)}) is over what the client agreed to (${money(t.ret)}) and their card can no longer be charged. Cut less; to ask their OK for more, they first have to add another card.`);
+      if (pide && t.caida) return no(`El total real (${money(t.real)}) pasa lo que el cliente aceptó (${money(t.ret)}) y su tarjeta ya no se deja cobrar. Corta menos; para pedir su OK por más, primero tiene que poner otra tarjeta.`, `The real total (${money(t.real)}) is over what the client agreed to (${money(t.ret)}) and their card can no longer be charged. Cut less; to ask their OK for more, they first have to add another card.`, { es: "El total real pasa lo que el cliente aprobó. Corta menos y manda el peso otra vez.", en: "The real total is over what the client approved. Cut less and send the weight again." });
       if (pide && paso === "mas") { const pn = await puedeCobrarNuevo({ negocio, persona: o.uid }, c); if (!pn.ok) return { ok: false, msg: { es: `${textoParte(pn.parte, "negocio").es} Corta menos: se cobra hasta lo ya retenido.`, en: `${textoParte(pn.parte, "negocio").en} Cut less: only what is already held can be charged.` } }; }
-      if (pide && paso !== "mas") return no(`El total real (${money(t.real)}) pasa lo retenido (${money(t.ret)}). Corta menos o pide su OK por ${money(t.mas)} más: sin su OK no se cobra más.`, `The real total (${money(t.real)}) is over the hold (${money(t.ret)}). Cut less or ask their OK for ${money(t.mas)} more: without their OK no more is charged.`);
+      if (pide && paso !== "mas") return no(`El total real (${money(t.real)}) pasa lo retenido (${money(t.ret)}). Corta menos o pide su OK por ${money(t.mas)} más: sin su OK no se cobra más.`, `The real total (${money(t.real)}) is over the hold (${money(t.ret)}). Cut less or ask their OK for ${money(t.mas)} more: without their OK no more is charged.`, SIN_SU_OK);
       // Cada vez que se manda el peso: el OK por más es el de ESTE peso (lo calcula la base) y el recordatorio de los 10 min vuelve a contar.
       await c.query(`update operations set status_detail = 'pesado', details = (details - 'ok_mas' - 'ok_mas_no' - 'ok_mas_vencio' - 'rec10' - 'corrige') || jsonb_build_object('weighed_at', now()) || case when $2::int > 0 then jsonb_build_object('ok_mas', $2::int) else '{}'::jsonb end, updated_at = now() where id = $1::bigint`, [o.id, pide ? t.mas : 0]);
       await ev(c, o.id, "weighed", "member", actorId, pide ? { es: `Pesado · total real ${money(t.real)} · pide su OK por ${money(t.mas)} más`, en: `Weighed · real total ${money(t.real)} · asks their OK for ${money(t.mas)} more` } : { es: `Pesado · total real ${money(t.real)}`, en: `Weighed · real total ${money(t.real)}` });
@@ -1403,7 +1406,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
       if (o.det.ok_mas_no) return o.det.ok_mas_vencio ? no("Se venció el tiempo para contestar: corta menos y manda el peso otra vez.", "The time to answer ran out: cut less and send the weight again.") : no("Dijo que no a pagar más: corta menos y manda el peso otra vez.", "They said no to paying more: cut less and send the weight again.");
       // MER-0a · Retenido y sin aprobar (el proceso se cortó): tampoco sale.
       if (o.pay === "app") {
-        const t = await totales(c, o.id), falta = (n: number) => no(`Falta el OK del cliente por ${money(n)} más (o corta menos y manda el peso otra vez).`, `The customer's OK for ${money(n)} more is missing (or cut less and send the weight again).`);
+        const t = await totales(c, o.id), falta = (n: number) => no(`Falta el OK del cliente por ${money(n)} más (o corta menos y manda el peso otra vez).`, `The customer's OK for ${money(n)} more is missing (or cut less and send the weight again).`, SIN_SU_OK);
         if (t.mas > 0) return falta(t.mas);
         if (t.viva > 0 && !o.det.approved_at) return falta(t.viva);
       }
@@ -1465,7 +1468,7 @@ export async function pasoMercado(negocio: string, numero: string, paso: PasoMer
   });
   await soltarMarcadas(suelta);
   if (r.ok && despues) await (despues as () => Promise<void>)();
-  return r.ok && (soltada || dice) ? { ok: true, ...(soltada ? { soltada } : {}), ...(dice ? { mensaje: dice } : {}) } : r;
+  return r.ok && (soltada || dice) ? { ok: true, ...(soltada ? { soltada } : {}), ...(dice ? { mensaje: dice } : {}), ...(neutro ? { neutro } : {}) } : r;
 }
 
 /* Pesar una línea: peso real + foto de la balanza (subida por quien pesa). La base calcula lo que se cobra. */

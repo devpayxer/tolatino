@@ -3,6 +3,7 @@ import { ES_UNA_SQL, llevaGob } from "./pro-camino";
 import { respuestasPro } from "./citas-pro";
 import { pagoDicho } from "./deposito-comun";
 import { FALTO_SQL, type Falto, REVISA_EQUIPO, LIMITE_SQL, PREGUNTA_SQL, preguntaVista, type FilaPregunta } from "./citas-salidas";
+import { pasoDelCobro } from "./sin-cobros";
 import { cuentaCita } from "./cita-cuenta-db";
 import type { Pregunta } from "./silencio-texto";
 import { ESPERA_EST_SQL } from "./estimado-silencio";
@@ -119,7 +120,7 @@ export type CitaPanel = FilaCita & {
   garantiaSinCargo: boolean; // HGR-54 · la visita que vuelve sin cargo por una garantía: nació a $0 y no hay nada que cobrar
   tel: string | null; telYa: boolean; nota: string | null; para: string; nombre: string | null; edad: string | null; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[];
   total: number; desde: boolean; hasta: number | null; pago: string | null; devuelto: number; fotos: string[]; responde: Limite | null; alt: { ymd: string; m: number; hasta: Limite | null } | null; cambio: { ymd: string; m: number; hasta: Limite | null; con: string | null; nota: string | null; cambiaNota: boolean } | null; // BEL-3 · con: pide a otra persona; nota: cómo quedaría su nota (vacía = la quita)
-  tl: { t: Bi; at: Bi }[]; auto: boolean; // la fecha de cada paso y la del pago van en los dos órdenes: 23/12 · 12/23
+  tl: { t: Bi; at: Bi; cobro?: true /* habla del cobro */; sin?: Bi /* y así se lee sin Cobros (sin-cobros) */ }[]; auto: boolean; // la fecha de cada paso y la del pago van en los dos órdenes: 23/12 · 12/23
   eta: { ymd: string; m: number; txt: string } | null; // 21 dic (Auto D-3) · «Listo aprox.» que puso el taller (operations.ready_at, hora local del negocio)
   cant: CantMedida; // Cierre de Auto (CT) · cuántas unidades (por goma, sensor o eje); sin unidad o de antes, 1
   enPersona: (EnPersona & { cuandoEn: string | null }) | null; // 22 dic (D5) · ya cerrada: lo que se le paga al negocio en persona y cómo dijo que le pagaron (null = no aplica)
@@ -204,7 +205,7 @@ export async function citaPanel(negocio: string, numero: string, actorId: string
     pago: pagoDicho(["ok", "in", "road", "work", "ready", "est", "xtra", "done", "nos"].includes(r.st) ? "confirmed" : r.st, r.pago, r.pfallo), devuelto: r.devuelto, fotos: [...(r.fotos ?? []), ...(["no", "exp", "cx"].includes(r.st) ? [] : d.preFotos ?? [])], responde: r.responde, auto: r.auto,
     alt: r.alt ? { ymd: r.alt.ymd, m: r.alt.m, hasta: r.alt_hasta } : null, cambio: r.chgp ? { ymd: r.chgp.ymd, m: r.chgp.m, hasta: r.chg_hasta, con: r.chg_con, nota: pideNota, cambiaNota: r.chgp.nota === true && !r.tapada } : null,
     eta: r.eta_ymd && r.eta_m != null ? { ymd: r.eta_ymd, m: r.eta_m, txt: r.eta_txt ?? "" } : null,
-    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en } })),
+    tl: tl.map((e) => ({ t: (r.tapada ? null : ((soloLectura() || (!r.viva && e.kind === "accepted")) && r.salud ? null : e.note)) ?? (soloLectura() && e.kind === "cancelled" ? { es: "Cancelada", en: "Cancelled" } : K[e.kind]) ?? { es: e.kind, en: e.kind }, at: { es: e.at, en: e.at_en }, ...(pasoDelCobro(e.kind, e.note) ? { cobro: true as const, ...(!pasoDelCobro(e.kind, null) && K[e.kind] ? { sin: K[e.kind] } : {}) } : {}) })),
     cuenta: r.tapada ? null : await cuentaCita({ negocio }, numero),
     enPersona: r.lp_falta != null && d.rubro !== "salud" && d.rubro !== "pro" ? { falta: r.lp_falta, como: r.lp, cuando: r.lp_at, cuandoEn: r.lp_at_en } : null,
     est, rate, taxBp: x4d.tax, pre: d.pre ?? null, plan: d.plan ?? null, cant: cantidadMedidaDe(r.det),

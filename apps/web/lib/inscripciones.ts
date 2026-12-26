@@ -1122,7 +1122,7 @@ export async function inscPanel(negocio: string): Promise<InscPanel> {
 }
 /* El detalle en el panel: los datos del niño SOLO aquí, para el negocio de esa inscripción, y cada vista queda en la auditoría. */
 export type InscDetalle = InscVista & { tapada: boolean; dicho: string | null /* el pago como se dice (pagoDicho) */; cliente: string; nota: string | null; ninoPanel: { nombre: string; edad: number | null; grado: string | null; escuela: string | null; nota: string | null } | null;
-  historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null; noRecibe: Bi | null };
+  historial: { at: string; kind: string; note: Bi | null }[]; otros: { id: string; label: Bi; inicio: string; libres: number }[]; fechas: string[]; notaPrivada: boolean; tutor: string | null; noRecibe: Bi | null; pideCobros?: boolean /* S-148 · sin Cobros: cancelarla devuelve dinero (sin-cobros.ts) */ };
 export async function inscDetalle(negocio: string, numero: string, actorId: string): Promise<InscDetalle | null> {
   if (!NUM_I.test(numero)) return null;
   await vencerInsc({ negocio, numero });

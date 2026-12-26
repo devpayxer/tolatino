@@ -94,7 +94,7 @@ const casos = [
   // El panel cuenta la retención soltada como devolución hecha («Le devolvimos todo»).
   ['soltada cuenta como hecha', 'apps/web/lib/devolucion-cancelar.ts', 'hechas: c.hechas + (d.e === "hecha" ? 1 : 0)', 'hechas: c.hechas + (d.e === "hecha" || d.e === "liberada" ? 1 : 0)'],
   // El panel del evento privado vuelve a «el cliente recibe su depósito completo».
-  ['panel del evento privado promete', 'apps/web/app/panel/EventoPrivado.tsx', '(r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${E2(t.es, t.en)}`; }', 'E2("Cancelado: el cliente recibe su depósito completo.", "Cancelled: the client gets the full deposit back.")'],
+  ['panel del evento privado promete', 'apps/web/app/panel/EventoPrivado.tsx', '(r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${segunCobros(c, E2(t.es, t.en), "")}`.trim(); }', 'E2("Cancelado: el cliente recibe su depósito completo.", "Cancelled: the client gets the full deposit back.")'],
   // La acción del evento privado deja de pasar lo que pasó.
   ['acción del evento privado sin devolucion', 'apps/web/app/panel/acciones-evento-privado.ts', 'return rDev(await cancelarEvpNegocio(', 'return r2(await cancelarEvpNegocio('],
   // La pantalla del evento privado calla la fallida.

@@ -1,4 +1,5 @@
 "use server";
+import { respuestaSegunCobros } from "@/lib/sin-cobros";
 import { mismoOrigen } from "@/lib/cuenta";
 import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
@@ -21,7 +22,7 @@ export async function estimadoMandar(id: string, numero: string, lineas: unknown
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!a) return SIN_ACCESO;
   const r = await mandarEstimado(a.negocio.id, String(numero ?? ""), a.yo.id, lineas, (c) => auditar(c, a, "cita.estimado", { cita: numero, lineas: Array.isArray(lineas) ? lineas.length : 0 }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg });
   return { ok: true };
 }
 
@@ -30,7 +31,7 @@ export async function extraPedir(id: string, numero: string, linea: unknown): Pr
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!a) return SIN_ACCESO;
   const r = await pedirExtra(a.negocio.id, String(numero ?? ""), a.yo.id, linea, (c) => auditar(c, a, "cita.algo_mas", { cita: numero, que: String((linea as { t?: string } | null)?.t ?? "").slice(0, 90) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg });
   return { ok: true };
 }
 
@@ -39,7 +40,7 @@ export async function finalAjustar(id: string, numero: string, finales: unknown)
   const a = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!a) return SIN_ACCESO;
   const r = await ajustarFinal(a.negocio.id, String(numero ?? ""), a.yo.id, finales, (c) => auditar(c, a, "cita.lo_final", { cita: numero }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg });
   return { ok: true };
 }
 
@@ -50,7 +51,7 @@ export async function mostradorAnotar(id: string, numero: string, como: ComoPago
   if (!a) return SIN_ACCESO;
   if (como !== null && !esComoPago(como)) return { ok: false, mensaje: { es: "Elige cómo te pagó.", en: "Choose how they paid." } };
   const r = await anotarMostrador(a.negocio.id, String(numero ?? ""), a.yo.id, como, Number(vio), (c) => auditar(c, a, como === null ? "cita.pago_mostrador_quitar" : "cita.pago_mostrador", { cita: numero, monto_cents: Number(vio), ...(como ? { pago: comoPagoL(true)[como] } : {}) }));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
+  if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg });
   return { ok: true };
 }
 

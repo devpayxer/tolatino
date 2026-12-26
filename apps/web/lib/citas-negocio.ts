@@ -399,6 +399,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
         `select coalesce(sum(amount_cents - coalesce(refunded_cents, 0)) filter (where status in ('captured', 'partially_refunded')), 0)::int as vuelve, coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
                 coalesce(bool_or(cobro_en_disputa(id)), false) as banco from payments where operation_id = $1::bigint and kind in ('full', 'deposit')`, [o.id])).rows[0]!, soy = await esDuenoHoy(c, negocio, yo);
       m.retenido += await retenidoTrabajo(c, o.id);
+      if (!pagar) Object.assign(m, { vuelve: 0, retenido: 0, banco: false }); // S-148 · sin Cobros, tampoco cuánto vuelve
       return { pasar: { puede: false, no: ASIGNA.msg, personas: [] }, hora: { puede: false, no: ASIGNA.msg }, propuesta: null, cancelar: { puede: soy, no: soy ? null : SOLO_DUENO, ...m }, camino: null, llegue: null, nadie: null };
     }
     const quieta = sinEmpezar(o), dom = aDom(o.det), llega = dom && (quieta || o.detail === "road") && o.fin < o.lleg_tope, enCamino = o.detail === "road" ? bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.") : dom ? bi("Ya marcaste «Llegué».", "You already marked “I arrived”.") : bi("Ya recibiste el carro.", "You already received the car.");
@@ -409,7 +410,7 @@ export async function salidasNegocio(negocio: string, numero: string, pagar: boo
     return {
       pasar: { puede: !q.no, no: q.no, personas: q.L.map(({ id, nombre, corto, foto }) => ({ id, nombre, corto, foto })) }, hora: { puede: !h, no: h },
       propuesta: p ? { de: p.side === "business" ? "negocio" : "cliente", ymd: p.ymd, m: p.m, hasta: p.hasta } : null,
-      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: o.pay === "held" ? o.amount ?? o.dep : 0, banco },
+      cancelar: { puede: !dinero || pagar, no: dinero && !pagar ? SIN_COBROS.msg : null, vuelve: !pagar ? 0 : dinero && o.pay !== "held" ? (o.amount ?? o.dep) - (o.refunded ?? 0) : 0, retenido: pagar && o.pay === "held" ? o.amount ?? o.dep : 0, banco: pagar && banco },
       camino: llega && quieta ? { puede: !llegadaPuede(o, "camino"), min: o.cam_min } : null,
       llegue: llega ? { puede: !llegadaPuede(o, "llegue"), min: LLEGUE_ANTES_MIN } : null,
       nadie: dom ? { puede: !quieta && !nadie, no: nadie, ausente: avisoAusente(o.det) ? { llamo: await llamoAlCliente(c, o.id) } : null } : null,

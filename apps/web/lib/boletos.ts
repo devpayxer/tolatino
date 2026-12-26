@@ -10,7 +10,7 @@ import { db, tx } from "./db";
 import { ponerAcceso, qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { ENTORNO } from "./entorno";
 import { textoParteFuera } from "./partes-vivas";
-import { bi, diaCorto, dinero, hora, sumarDias, valeL, type Bi } from "./evt-comun";
+import { bi, diaCorto, dinero, estadoOrden, hora, sumarDias, valeL, type Bi, type EstadoOrden } from "./evt-comun";
 import { pasarela } from "./pagos/pasarela";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { INICIO_BOLETO } from "./boletos-ventana";
@@ -688,12 +688,14 @@ async function vistaBoleto(b: FilaB, es: boolean, conQR: boolean): Promise<Bolet
     envio: b.envio, cortesia: b.comp, vale: b.sp ? valeL(b.vd.length >= b.sp.n ? null : b.vd[0], b.sp.ini, b.sp.n, es) : "",
     entro: b.entro ? (() => { const [h = 0, m = 0] = b.entro.split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; })() : null, sigue: !!b.sigue };
 }
+/* Un pase usado que todavía entra otro día (6g). */
+const SIGUE = `t.status = 'used' and exists (select 1 from event_dates z where z.id = any(bol_fechas_validas(t.id)) and z.ends_at > now()
+                        and not exists (select 1 from ticket_entries x where x.ticket_id = t.id and x.event_date_id = z.id and x.entered_n >= t.admits))`;
 const SEL_B = `select t.id::text, t.code, t.event_date_id::text as fid, t.qr_ver as ver, t.admits, t.status as st, tt.name as tn, et.zone as mz, coalesce(t.holder_name, t.comp_name) as nombre, t.price_cents as precio,
                       t.kind = 'comp' as comp, t.valid_days::int[] as vd,
                       (select case when e2.kind = 'span' then json_build_object('ini', e2.start_date::text, 'n', e2.span_days) end from events e2 where e2.id = t.event_id) as sp,
                       (select to_char(min(x.first_at) at time zone (select timezone from cities where id = t.city_id), 'HH24:MI') from ticket_entries x where x.ticket_id = t.id) as entro,
-                      t.status = 'used' and exists (select 1 from event_dates z where z.id = any(bol_fechas_validas(t.id)) and z.ends_at > now()
-                        and not exists (select 1 from ticket_entries x where x.ticket_id = t.id and x.event_date_id = z.id and x.entered_n >= t.admits)) as sigue,
+                      ${SIGUE} as sigue,
                       (select json_build_object('a', '••' || x.to_last2, 'hasta', to_char(x.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')) from ticket_transfers x
                         where x.ticket_id = t.id and x.status = 'pending' and x.kind = 'transfer') as envio
                  from tickets t left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id`;
@@ -763,16 +765,17 @@ async function eventoDeFecha(fid: string, es: boolean): Promise<OrdenVista["even
 
 /* Mi cuenta › Boletos: próximos y pasados (por fecha), con el estado de cada boleto. Sin QR en la lista (se abre cada uno). */
 export type MisBoletos = { proximos: GrupoMis[]; pasados: GrupoMis[] };
-export type GrupoMis = { numero: string; slug: string; fecha: string; title: string; dia: string; h0: number; venue: string; img: string | null; dark: boolean; n: number; mesa: boolean; vivos: number; devueltos: number; codigos: string[];
+export type GrupoMis = { numero: string; slug: string; fecha: string; title: string; dia: string; h0: number; venue: string; img: string | null; dark: boolean; n: number; mesa: boolean; vivos: number; porUsar: number; devueltos: number; codigos: string[];
   /* 6d · Recibido de otra persona (transferencia o cortesía): se abre el boleto, no la orden (la orden es de quien pagó). Transferidos = los que diste. */
   recibido: boolean; transferidos: number; enviando: number };
 export async function misBoletos(userId: string, es: boolean): Promise<MisBoletos> {
-  const r = (await db().query<{ num: string; slug: string; fid: string; title: Bi; ldate: string; h0: number; venue: string; img: string | null; dark: boolean; n: number; mesa: boolean; vivos: number; dev: number; codigos: string[]; pasado: boolean; recibido: boolean; transferidos: number; enviando: number }>(
+  const r = (await db().query<{ num: string; slug: string; fid: string; title: Bi; ldate: string; h0: number; venue: string; img: string | null; dark: boolean; n: number; mesa: boolean; vivos: number; por_usar: number; dev: number; codigos: string[]; pasado: boolean; recibido: boolean; transferidos: number; enviando: number }>(
     `select o.number as num, e.slug, d.id::text as fid, e.title, d.local_date::text as ldate,
             (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
             case when e.venue_mode = 'other' then e.venue_name else b.name end as venue, f.dark,
             ${FOTO_EVENTO("e")} as img,
             count(t.id)::int as n, bool_or(t.table_id is not null) as mesa, count(t.id) filter (where t.status in ('valid', 'used'))::int as vivos,
+            count(t.id) filter (where d.ends_at > now() and (t.status = 'valid' or (${SIGUE})))::int as por_usar,
             count(t.id) filter (where t.status = 'refunded')::int as dev, array_agg(t.code order by (t.status = 'valid') desc, t.id) as codigos, d.ends_at <= now() as pasado,
             o.user_id <> $1 as recibido, count(t.id) filter (where t.status = 'replaced')::int as transferidos,
             count(t.id) filter (where exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending' and x.kind = 'transfer'))::int as enviando
@@ -781,7 +784,7 @@ export async function misBoletos(userId: string, es: boolean): Promise<MisBoleto
       where t.holder_user_id = $1 and o.status <> 'cancelled'
       group by o.id, e.id, d.id, b.name, ci.timezone, f.dark order by d.starts_at desc limit 100`, [userId])).rows;
   // Un grupo cuyos boletos están todos transferidos (o enviándose) no tiene QR vivo «tuyo», pero sigue en Próximos mientras se envía.
-  const g = (x: (typeof r)[number]): GrupoMis => ({ numero: x.num, slug: x.slug, fecha: x.fid, title: bi(x.title, es), dia: x.ldate, h0: x.h0, venue: x.venue, img: x.img, dark: x.dark, n: x.n, mesa: x.mesa, vivos: x.vivos, devueltos: x.dev, codigos: x.codigos,
+  const g = (x: (typeof r)[number]): GrupoMis => ({ numero: x.num, slug: x.slug, fecha: x.fid, title: bi(x.title, es), dia: x.ldate, h0: x.h0, venue: x.venue, img: x.img, dark: x.dark, n: x.n, mesa: x.mesa, vivos: x.vivos, porUsar: x.por_usar, devueltos: x.dev, codigos: x.codigos,
     recibido: x.recibido, transferidos: x.transferidos, enviando: x.enviando });
   // Próximos: lo que todavía entra; lo que ya pasó, o sin boletos vivos (devueltos o anulados), va a Pasados.
   return { proximos: r.filter((x) => !x.pasado && (x.vivos > 0 || x.enviando > 0)).reverse().map(g), pasados: r.filter((x) => x.pasado || (x.vivos === 0 && x.enviando === 0)).map(g) };
@@ -820,7 +823,7 @@ export type VentasPanel = {
   tipos: { id: string; n: string; p: number; vendidos: number; quedan: number; cap: number }[];
   mesas: { n: string; quien: string; num: string }[];
   /* S-72 · antes: la compró a un dueño anterior: entra igual, pero su dinero no es del de hoy (ni lo ve ni lo devuelve). */
-  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }[];
+  compradores: { quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; estado: EstadoOrden; antes: boolean }[];
   fecha: string | null;
 };
 export async function ventasPanel(negocio: string, eventoId: string, fechaVer: string | null = null): Promise<VentasPanel | null> {
@@ -859,15 +862,17 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
               (select coalesce(sum(t.price_cents), 0)::int from tickets t join operations z on z.id = t.operation_id where t.event_id = $1::bigint and t.table_id is not null and t.status in ('valid', 'used') and evt_tramo_de_hoy(z.business_id, evt_tramo(z.business_id, z.sent_at)) and ($3::bigint is null or t.event_date_id = $3::bigint)) as depositos
          from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded') cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
         where o.kind = 'tickets' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint)`, [eventoId, negocio, f]),
-    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; devuelto: number; antes: boolean }>({ negocio }, 
+    qAcceso<{ quien: string; num: string; boletos: number; mesa: boolean; extras: boolean; at: string; vivos: number; usados: number; devueltos: number; anulados: number; cobrado: number; devuelto: number; antes: boolean }>({ negocio }, 
       `select /* pantalla */ coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as quien, o.number as num,
               (select count(*)::int from tickets t where t.operation_id = o.id and t.ticket_type_id is not null and t.status <> 'replaced') as boletos,
-              (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') as vivos,
+              tk.vivos, tk.usados, tk.devueltos, tk.anulados, case when h.hoy then coalesce((select p.amount_cents from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded')), 0) else 0 end::int as cobrado,
               not h.hoy as antes, case when h.hoy then coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and r.status in ('pending', 'done')), 0) else 0 end::int as devuelto,
               exists (select 1 from tickets t where t.operation_id = o.id and t.table_id is not null) as mesa,
               exists (select 1 from operation_lines l where l.operation_id = o.id and l.options->0->>'k' = 'a') as extras,
               to_char(o.sent_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from operations o join users u on u.id = o.user_id cross join lateral (select evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) as hoy) h
+         cross join lateral (select count(*) filter (where t.status = 'valid')::int as vivos, count(*) filter (where t.status = 'used')::int as usados, count(*) filter (where t.status = 'refunded')::int as devueltos,
+                                    count(*) filter (where t.status = 'void')::int as anulados from tickets t where t.operation_id = o.id) tk
         where o.kind = 'tickets' and o.pay_mode = 'app' and o.business_id = $2 and o.status = 'confirmed' and (o.details->>'event_id')::bigint = $1::bigint
           and ($3::bigint is null or (o.details->>'event_date_id')::bigint = $3::bigint) order by o.id desc limit 100`, [eventoId, negocio, f]),
   ]);
@@ -877,7 +882,7 @@ export async function ventasPanel(negocio: string, eventoId: string, fechaVer: s
     kpi: { vendidos: k.vendidos, capacidad: k.capacidad, mesas: k.mesas, mesasCap: k.mesascap, ordenes: k.ordenes, bruto: k.bruto, comision: k.comision, descuentos: k.descuentos, extras: k.extras, depositos: k.depositos, neto: Math.max(0, k.bruto - k.comision), antes: k.antes },
     tipos: T.rows.map((t) => ({ id: t.id, n: t.n.es, p: t.p, vendidos: t.vendidos, quedan: t.quedan, cap: t.cap })),
     mesas: M.rows.map((m) => ({ n: m.n.es, quien: m.quien, num: m.num })),
-    compradores: C.rows,
+    compradores: C.rows.map(({ usados, devueltos, anulados, cobrado, ...c }) => ({ ...c, estado: estadoOrden({ vivos: c.vivos, usados, devueltos, anulados }, c.devuelto, cobrado) })),
   };
 }
 /* «Reenviar boletos» desde el panel: un aviso en la app a quien compró (sin SMS ni datos del comprador para el negocio). */
