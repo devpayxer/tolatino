@@ -82,8 +82,23 @@ function empezarWeb(t: TokenRuta): "ok" | "sin_gps" {
   return "ok";
 }
 
+/* 26 dic · La huella del token con el que ESTA página empezó a compartir (nunca el token: con la huella no se puede mandar una posición). Con ella, al recargar o reabrir la app, el
+   servidor sabe que es la misma y le da otro al momento; otra pestaña u otro teléfono no la tiene. En la app, de la app; en la web, de esa pestaña. */
+const LLAVE_PREVIA = "tl_ruta_previa";
+const cajon = (): Storage | null => { try { return plugin<TLRuta>("TLRuta") ? window.localStorage : window.sessionStorage; } catch { return null; } };
+async function guardarPrevia(token: string): Promise<void> {
+  try { const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)));
+    cajon()?.setItem(LLAVE_PREVIA, [...b].map((x) => x.toString(16).padStart(2, "0")).join("")); } catch { /* sin almacén: espera el rato, o toca «Compartir» */ }
+}
+export function rutaPrevia(): string | null { try { return cajon()?.getItem(LLAVE_PREVIA) ?? null; } catch { return null; } }
+
 /* Empezar a compartir con el token que dio el servidor (después de la hoja previa del permiso). */
 export async function compartirRuta(t: TokenRuta, es: boolean): Promise<"ok" | "negado" | "sin_gps"> {
+  const r = await compartir(t, es);
+  if (r === "ok") await guardarPrevia(t.token);
+  return r;
+}
+async function compartir(t: TokenRuta, es: boolean): Promise<"ok" | "negado" | "sin_gps"> {
   const n = plugin<TLRuta>("TLRuta");
   if (!n) return empezarWeb(t);
   try { return (await n.empezar({ token: t.token, entrega: t.numero, negocio: t.negocio, cadaS: t.cadaS, minM: t.minM, idioma: es ? "es" : "en" })).estado ?? "ok"; }
