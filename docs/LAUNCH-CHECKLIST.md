@@ -19,6 +19,11 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (24 dic) Mensajes por WhatsApp y SMS: plan no empezado.
 - [ ] **→ 9r** · Seguridad · S-125 (antes de producción).
 - [ ] **→ 9r** · Seguridad · S-141 (antes de producción).
+- [ ] **→ 9b** · (pulido, 25 dic) La primera visita en un iPad acostado pinta un instante la versión de teléfono antes de pasar a la de computadora (`lib/ancho.ts` estima por el agente).
+- [ ] **→ 9b** · (25 dic) Lo escrito en un formulario del panel se pierde si la página se recarga por otra causa: decidir si se guarda en el navegador, porque puede llevar códigos de entrada y fotos.
+- [ ] **→ 9b** · (25 dic) `pedirAyudaCita`: al repetir la transacción por un cruce, `alEquipo` no se recalcula desde cero. Sin caso real conocido.
+- [ ] **→ 9b** · (25 dic) Colas › Ayuda · `decidirSop`, al cerrar el caso: si se agotan los reintentos por un cruce en la base, el equipo ve un error genérico. No se duplica dinero y el caso queda abierto; falta un mensaje que diga que lo del dinero ya quedó y que se vuelva a resolver.
+- [ ] **→ 9b** · **BLOQUEA ABRIR** · (25 dic) Cambio de categoría de un salón que renta sillas: reproducir y cerrar con Belleza.
 - [ ] **→ 9r** · (antes de producción) KR: el texto de privacidad que dice que se guarda la huella del teléfono, y el plazo que confirme el abogado; hoy no vence sola.
 - [ ] **→ 9r** · (antes de producción) KR: la llave de las huellas se deriva de `DATOS_SECRET`; decidir qué pasa con ellas antes de la primera rotación.
 - [ ] **→ 9r** · (pendiente del fundador) KR: una cuenta baneada que nunca pide el borrado conserva su teléfono sin fecha.
@@ -2563,6 +2568,8 @@ Lo diferido de la tanda del 11-12 dic. «Ref.» son los identificadores tal como
 - [ ] **→ 9b** · **BLOQUEA ABRIR** · Plazo del negocio en Comida programada y Mercado con el local cerrado (`pedir.ts`, `mercado.ts`): vencen a los 10 minutos de reloj. Lo lleva Productos con `plazo_negocio`; al arreglarlo, sus dos líneas salen de `POR_RELOJ`.
 - [ ] **→ 9b** · «Booking es una solicitud» en español (23 dic): sigue en las fichas de Belleza, Doctores y Profesionales (`Servicios.tsx`, `Salud.tsx`, `Pro.tsx`); en Hogar, Auto y la vista previa del panel ya dice «Es una solicitud».
 - [ ] **→ 9b** · Seguridad · S-87 (24 dic): reponer la visita de un plan con la razón «lic_vencida» y con «silencio» está previsto en `apps/web/lib/cita-razones.ts` y se conecta al juntar Hogar 2 (`reponerVisita(c, opId, razón)`; hoy se repone por su forma de antes). Al conectarlas, se les quita `prevista` y nacen con su prueba.
+- [ ] **→ 9b** · Visita a domicilio empezada que nadie termina (26 dic): hoy se avisa al negocio a las 48 h y pasa al equipo a las 96 h. Queda preguntar también al cliente, el botón «Sigo en esto» del negocio y devolver sola a las 48 h si nadie contesta y no hay nada aprobado.
+- [ ] **→ 9b** · Cuando el cliente cancela porque nadie llegó (26 dic): que el negocio pueda contestar «Sí fui». No mueve dinero.
 - [ ] **→ 9k** · Herramienta del CI (24 dic; va sola, después de la puerta de la fase 9): `scripts/ci/subir.mjs --dirigida` no hace caso de `--ensayo` y lanza de verdad. Tiene que decir qué lanzaría y no lanzar nada, como `--repaso --ensayo`.
 - [ ] **→ 9k** · Herramienta de pruebas (24 dic; va sola): las suites «al revés» cuentan `ESTADO.md` (fuera de git; lo reescribe el arranque de cada sesión) como un cambio del árbol. Una roja falsa canceló la dirigida 51515982160 con las 80 siembras cazadas.
 - [ ] **→ 9k** · Pruebas que dependen de la hora (24 dic): visita-cambiar falló a las 23:56 de Pensilvania y pasó después de medianoche (mirar primero si es la app al cruzar el día); compa7e compara dos fotos de Hoy y «AHORA» puede pasar a «HACE…» entre una y otra.

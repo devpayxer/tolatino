@@ -184,6 +184,7 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)(plazo-negocio|citas-tope|tope-persona)$/.test(m)) return cargar(`apps/web/lib/${m.split('/').pop()}.ts`, { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? {}, './config': stubs['./config'] ?? { cfgSql: (k) => `cfg_int('${k}')` } });
     // 23 dic (Hogar H-2) · El registro de solicitudes por rubro (lib/solicitudes-comun.ts, sin importaciones) y la regla de la zona (lib/zona-llega.ts: fragmentos de SQL): los reales.
     if (/(^|\/)solicitudes-comun$/.test(m)) return cargar('apps/web/lib/solicitudes-comun.ts');
+    if (/(^|\/)zona-texto$/.test(m)) return cargar('apps/web/lib/zona-texto.ts', {}); // 26 dic · lo que se dice de la zona: solo textos, los reales
     if (/(^|\/)zona-llega$/.test(m)) return cargar('apps/web/lib/zona-llega.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? {} });
     // 23 dic (Hogar H-2) · Las opciones de un servicio (lib/opciones-svc.ts): reglas y textos, sin base; las reales, con los textos de oficios reales.
     if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });

@@ -11,7 +11,7 @@ import { REPONEN_SQL } from "./cita-razones";
 import { comision } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { montoVisto, type Montos } from "./monto-visto";
-import { fijarTarjeta, tarjetaParaCobrar } from "./tarjeta-viva";
+import { fijarTarjeta, noEstaGuardada, tarjetaParaCobrar } from "./tarjeta-viva";
 
 /* Planes recurrentes del Hogar (Fase 4 · bloque 4f-1). Diseño: neg-hogar-plan.js (planForm / planStatus).
    - Día fijo: el N-ésimo día de la semana de cada mes (p. ej. el 2.º martes), en una franja de 2 h desde que abre el negocio.
@@ -39,6 +39,8 @@ import { CON_PRECIO_CATALOGO, CONTROL_OK, PLAN_MENSUAL } from "./visible-publico
 import { abrirMes, alDia, cerrarMesCobrado, conMeses, diaDeCobro, enRevision, estaPagada, filasDelPlan, mesARevision, mesDelCobro, mesPagadoARevision, mesDeVisita, mesLibre, recalcular, visitaDelMes } from "./plan-meses";
 import { ARTICULO_PARADO, NEGOCIO_PARADO, PLAN_SIN_SERVICIO, frenarPlan, parteFuera, puedeCobrarNuevo, sinParte, textoParte } from "./partes-vivas";
 import { anotarEstados } from "./deposito-comun";
+import { PUNTO_CASA, ZONA, type Zona } from "./zona-llega";
+import { CASA_SIN_PUNTO, planSinPunto } from "./zona-texto";
 
 /* ── Fechas (en días locales del negocio; las horas van aparte en minutos) ── */
 const d2s = (d: Date) => d.toISOString().slice(0, 10);
@@ -137,13 +139,16 @@ export async function empezarPlan(userId: string, f: PlanIn, entorno: string): P
     if (!x) return no("Ese plan ya no está.", "That plan is no longer available."); // H-1b (P3) · dejó de ser de una vez al mes entre elegir y contratar
     const v = montoVisto(f.visto, { total: x.cents });
     if (!v.vale) return { ok: false, msg: v.msg, vigente: v.vigente };
-    const casa = (await c.query<{ id: string; dir: string; tenure: string; enZona: boolean }>(
+    const casa = (await c.query<{ id: string; dir: string; tenure: string; zona: Zona }>(
       `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure,
-              coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
+              ${ZONA("b", PUNTO_CASA("a"))} as zona
          from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, f.negocio])).rows[0];
     if (!casa) return no("Agrega tu casa.", "Add your home.");
-    if (!casa.enZona) return no(`Tu casa queda fuera de la zona de ${x.bname}.`, `Your home is outside ${x.bname}'s area.`);
+    // El plan nace confirmado y se cobra cada mes: solo empieza si se sabe que llega.
+    if (casa.zona === "sin_punto_destino") return no(CASA_SIN_PUNTO.es, CASA_SIN_PUNTO.en);
+    if (casa.zona === "sin_punto_negocio") { const m = planSinPunto(x.bname); return no(m.es, m.en); }
+    if (casa.zona !== "dentro") return no(`Tu casa queda fuera de la zona de ${x.bname}.`, `Your home is outside ${x.bname}'s area.`);
     const fj = await fijarTarjeta(c, userId, f.pm); // POR-2 · tomada hasta guardar el plan
     if (!fj.ok) return no(fj.mensaje.es, fj.mensaje.en, { tarjeta: true });
     const day = s2d(f.fecha).getUTCDate(), nth = Math.min(4, Math.ceil(day / 7)), chargeDay = Math.min(28, day);
@@ -1075,7 +1080,7 @@ export async function falloPlan(id: string): Promise<void> {
     if (!(await CF.tomarFallo(c, id))) return;
     const y = (await c.query<FalloLeido>(LEER_FALLO, [id])).rows[0];
     if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }
-    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = y.err === "tarjeta_quitada", plan: Bi = { es: y.plan, en: y.plan_en };
+    const sinVerificar = y.err === "plan_sin_verificar", sinTarjeta = noEstaGuardada(y.err ?? undefined), plan: Bi = { es: y.plan, en: y.plan_en };
     const u = (await c.query<{ fails: number; pausa: boolean; retry: string | null }>(
       `update plan_subscriptions s set fail_count = s.fail_count + 1, retry_on = case when s.fail_count + 1 >= 3 then null else (now() at time zone ci.timezone)::date + 2 end,
               status = case when s.fail_count + 1 >= 3 and s.status <> 'cancelled' then 'paused' else s.status end, paused_until = case when s.status = 'paused' and s.fail_count + 1 < 3 then s.paused_until end, updated_at = now()
@@ -1780,7 +1785,7 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
             s.note as nota, s.access as acceso, s.next_visit_on::text as next, s.next_charge_on::text as "proxCobro", s.fail_count as fallos, s.retry_on::text as reintento,
             (select upper(coalesce(t.marca, '')) || ' ·· ' || t.l4 from tarjeta_resumen(s.payment_method) t where t.activa limit 1) as tarjeta,
-            s.status <> 'cancelled' and exists (select 1 from tarjeta_resumen(s.payment_method) t where not t.activa) as "sinTarjeta",
+            s.status <> 'cancelled' and (exists (select 1 from tarjeta_resumen(s.payment_method) t where not t.activa) or tarjeta_ajena(s.payment_method, s.user_id)) as "sinTarjeta",
             to_char(s.created_at at time zone ci.timezone, 'FMHH12:MI AM') as empezo, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'done' and not (v.details ? 'repuestaPor')) as visitas, s.cancelled_at::text as cancelado, ci.timezone as tz,
             (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'monto', pa.amount_cents) from payment_actions pa
               where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,

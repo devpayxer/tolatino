@@ -22,6 +22,7 @@ import { candadoEm, ponerRonda, SALIDA_EM, SIN_SOLTAR_DE_MAS, subioEm, techoEm, 
 import { CONTROL_OK, CON_PRECIO_CATALOGO, SUBS_A_LA_VISTA, TIENE_SUB_A_LA_VISTA } from "./visible-publico";
 import { atiendeEnDestino, ESTADO_DIR, ESTADO_TEXTO, SIN_PERMISO_AHI } from "./estado-cliente";
 import { anotarEstados } from "./deposito-comun";
+import { CASA_SIN_PUNTO as SIN_PUNTO_CASA } from "./zona-texto";
 
 /* Solicitudes de servicio (Fase 4 · bloque 4e). Un solo motor para tres cosas del diseño:
    - pre: pre-estimado con fotos (neg-auto-pre.js / neg-hogar-pre.js): un negocio responde con un RANGO (rng), «hay que
@@ -59,7 +60,7 @@ async function plazoPq() { const h = await valor("sol_pq_h"); return { horas: ho
 /* C-2a · El plazo de una pieza para su aviso (biz_pz), de Configuración (sol_pz_h). */
 async function plazoPz() { const h = await valor("sol_pz_h"); return { horas: horasTxt(h, true), hours: horasTxt(h, false) }; }
 
-const CASA_SIN_PUNTO = no("No pudimos ubicar tu casa. Revisa la dirección.", "We could not locate your home. Check the address.");
+const CASA_SIN_PUNTO = no(SIN_PUNTO_CASA.es, SIN_PUNTO_CASA.en);
 /* ── El vehículo o la casa de la persona, y que el negocio trabaje con ellos (lo mismo que el Booking) ── */
 type CopiaPV = { placa: string | null; vin: string | null };
 async function suyo(c: Q, userId: string, negocio: string, rubro: RubroSol, pideVeh: Pide = "req", z: number | null = null): Promise<Res<{ veh: { id: string; t: string; mi: number | null } | null; casa: { id: string; dir: string; tenure: string } | null; pv: CopiaPV }>> {
@@ -88,8 +89,7 @@ async function suyo(c: Q, userId: string, negocio: string, rubro: RubroSol, pide
        from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
       where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio])).rows[0];
   if (!h) return no("Agrega tu casa.", "Add your home.");
-  if (h.zona === "sin_punto_destino") return CASA_SIN_PUNTO;
-  if (h.zona !== "dentro") return no(`Tu casa queda fuera de la zona de ${at.name}.`, `Your home is outside ${at.name}'s area.`);
+  if (h.zona === "fuera") return no(`Tu casa queda fuera de la zona de ${at.name}.`, `Your home is outside ${at.name}'s area.`);
   const fv = at.fv ?? [];
   if (h.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) return no(`${at.name} solo trabaja con dueños de casa.`, `${at.name} only works with homeowners.`);
   return { ok: true, veh: null, casa: { id: h.id, dir: h.dir, tenure: h.tenure }, pv: sinPV };
@@ -1531,12 +1531,12 @@ export async function pedirEm(userId: string, f: EmIn): Promise<Res<{ numero: st
       }
       return { ok: true, numero };
     }
-    const casa = (await c.query<{ id: string; dir: string; tenure: string; city: string | null }>(
-      `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, a.city_id as city from user_homes h join user_addresses a on a.id = h.address_id
+    const casa = (await c.query<{ id: string; dir: string; tenure: string; city: string | null; sinPunto: boolean }>(
+      `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, a.city_id as city, ${PUNTO_CASA("a")} is null as "sinPunto" from user_homes h join user_addresses a on a.id = h.address_id
         where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId])).rows[0];
     if (!casa) return no("Agrega tu casa.", "Add your home.");
     L = await candEm(c, userId, f.ek);
-    if (!L.length) return NADIE_HOGAR;
+    if (!L.length) return casa.sinPunto ? CASA_SIN_PUNTO : NADIE_HOGAR; // sin ubicar la casa no se sabe quién llega: se dice eso, no que nadie va
     const sube = visto && subioEm(L, visto.hi);
     if (sube) return subio(sube);
     const city = casa.city ?? (await c.query<{ c: string }>(`select city_id as c from businesses where id = $1`, [L[0]!.id])).rows[0]!.c;

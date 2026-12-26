@@ -146,10 +146,11 @@ const CASOS = {
     return [{ donde: `id = ${await lleva('Panes F9B')}` }, { donde: `id = ${await lleva('Flores F9B')}`, que: 'el segundo puesto en el mismo mercado' }];
   },
   'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents, status) values ($1, $2, $3, 1200, 'captured') returning id`, [x.op, x.D, x.biz])).id}` }],
-  'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
-      values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
-  'plan_subscriptions.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method)
-      values ($1, $2, $3, 'hzl', $4, 3000, 2, 1, 600, 5, current_date + 7, 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
+  // Una renta cerrada y un plan que paró el banco: con cobros por delante, la fusión no sigue (lo prueba fusion-dinero).
+  'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method, status)
+      values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b', 'back') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
+  'plan_subscriptions.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method, status)
+      values ($1, $2, $3, 'hzl', $4, 3000, 2, 1, 600, 5, current_date + 7, 'pm_prueba_f9b', 'paused') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
   'service_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, vehicle_id)
       values ($1, 'pre', $2, 'hzl', 'NEG-AUTO', 'auto', '{}'::jsonb, now() + interval '1 day', $3) returning id`, [`P-9${crypto.randomInt(1e8, 1e9)}`, x.D, x.carro])).id}` }],
   'health_waits.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into health_waits (user_id, business_id, item_id, day) values ($1, $2, $3, current_date + 3) returning id`, [x.D, x.biz, x.item])).id}` }],

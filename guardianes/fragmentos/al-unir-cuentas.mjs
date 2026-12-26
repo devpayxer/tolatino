@@ -26,7 +26,7 @@ const PISO = {
   beta: [VA, "apps", ["from beta_testers b where b.user_id = u.id and b.removed_at is null"]],
   promotor: [VA, "mkt", ["k.promoter_user_id = u.id and k.retired_at is null", "r.status = 'traido'"]],
 };
-const TABLAS = ["driver_sanctions", "driver_profiles", "driver_documents", "driver_stripe_accounts", "delivery_drivers", "door_staff", "staff_members", "business_members", "beta_testers", "city_beta_invites", "promo_codes", "business_referrals", "businesses"];
+const TABLAS = ["driver_sanctions", "driver_profiles", "driver_documents", "driver_stripe_accounts", "delivery_drivers", "door_staff", "staff_members", "business_members", "beta_testers", "city_beta_invites", "promo_codes", "business_referrals", "businesses", "plan_subscriptions", "rentals"];
 
 export function alUnirCuentas({ existsSync, falla, readdirSync, readFileSync, sinComent, ultimaFn }) {
   for (const f of [U, F, P, C, A, H]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de la unión de dos cuentas");
@@ -69,7 +69,8 @@ export function alUnirCuentas({ existsSync, falla, readdirSync, readFileSync, si
   if (!/falta = await AU\.porQueNo\(c, s, sc\.target_id, p\.into\);\s*if \(!falta\.length\) return E2\(f\.msg, f\.en \?\? f\.msg\);\s*const d = AU\.enUnaLinea\(falta\)/.test(cd)) falla(G, C, 0, "la respuesta al equipo da el detalle solo de lo que su rol ve");
   const dice = ["No se pueden unir ahora; escríbenos", "They can’t be merged right now; write to us"], h = readFileSync(H, "utf8");
   if (!u.includes(`A_LA_PERSONA: Bi = { es: "${dice[0]}.", en: "${dice[1]}." }`)) falla(G, U, 0, "a la persona no se le dice el motivo: A_LA_PERSONA");
-  if (!dice.every((x) => h.includes(x))) falla(G, H, 0, "la hoja le dice al equipo qué contestar a la persona, sin el motivo");
+  if (!dice.every((x) => h.split(x).length === 3)) // en los dos avisos: con «Dile» arriba y sin él
+    falla(G, H, 0, "la hoja le dice al equipo qué contestar a la persona, sin el motivo");
   // (4)
   if (!/for key share\) = 'merged'/.test(ultimaFn("cuenta_unida_no_recibe"))) falla(G, M, 0, "cuenta_unida_no_recibe espera a la unión que esté en curso (for key share) y mira si la cuenta ya se unió");
   const sql = readdirSync(M).filter((x) => x.endsWith(".sql")).map((x) => readFileSync(`${M}/${x}`, "utf8")).filter((x) => x.includes("cuenta_unida_no_recibe(")).join("\n");
