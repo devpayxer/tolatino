@@ -42,7 +42,7 @@ create table if not exists fogones (
   updated_at    timestamptz not null default now(),
   constraint fogones_forma check (recoge or lleva),
   constraint fogones_fechas check (estado = 'borrador' or (abre_at is not null and cierra_at is not null and abre_at < cierra_at and publicada_at is not null)),
-  constraint fogones_cancelada check ((estado = 'cancelada') = (cancelada_at is not null))
+  constraint fogones_cancelada check ((estado = 'cancelada') = (cancelada_at is not null) and (estado <> 'cancelada' or motivo is not null))
 );
 create index if not exists fogones_negocio_idx on fogones (business_id, cierra_at desc);
 create index if not exists fogones_ciudad_idx on fogones (city_id, cierra_at) where estado = 'programada';

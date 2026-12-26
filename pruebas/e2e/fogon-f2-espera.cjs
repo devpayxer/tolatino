@@ -34,7 +34,7 @@ X.correr(async () => {
   // Tiene otro carrito abierto en la venta: no se le cambia; sigue en su lugar.
   const fl = await F.apartarFogon(E2, { venta: V.v, hora: V.h[1], lineas: una(V.p.Flan) }); await W.anotarseEnEspera(E2, { venta: V.v, linea: { p: V.p.Pan, q: 1 } }); await F.soltarFogon(D, d1.apartado); await barrer();
   ok((await W.misEsperas(E2, V.v))[0].estado === 'waiting' && (await q1(`select status from fogon_apartados where id = $1::uuid`, [fl.apartado])).status === 'held', 'a quien ya tiene un carrito no se le toca');
-  await db.query(`update fogones set estado = 'cancelada', cancelada_at = now() where id = $1::bigint`, [V.v]); await barrer(); ok(!(await W.misEsperas(E2, V.v)).length, 'cancelada la venta, se acaba la fila');
+  await PAN.cancelarVenta(B, DU, V.v, { motivo: 'agotado' }); await barrer(); ok(!(await W.misEsperas(E2, V.v)).length, 'cancelada la venta, se acaba la fila');
 
   console.log('16 · Pedido a mano con enlace');
   V = await X.venta(B, { Caja: { hay: 4, cents: 3000 } });

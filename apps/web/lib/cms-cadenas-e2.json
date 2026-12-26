@@ -7158,6 +7158,8 @@
   {"id":"ADM-PLANES.e2-ef65f27fcdf5","es":"Stripe ya lo hizo.","en":"Stripe already did it.","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-f0c69aa399ab","es":"Impuesto local de la ciudad.","en":"City local tax.","max_len":50,"locked":false,"n":2,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-f267c65ca79a","es":"Por qué se reabre","en":"Why reopen it","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-f268a5e1a5a2","es":"Ventas con fecha","en":"Dated sales","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-f3a47ef096a7","es":"Comisión inicial de las ventas con fecha (Super Admin › Planes)","en":"Starting fee for dated sales (Super Admin › Plans)","max_len":100,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-f500500559c6","es":"hay más de uno en Stripe","en":"there’s more than one in Stripe","max_len":50,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-f70ac4ee9936","es":"TASA EN % (0 A 20, HASTA 3 DECIMALES)","en":"RATE IN % (0 TO 20, UP TO 3 DECIMALS)","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-f9541f571fa1","es":"QUÉ CAMBIA Y DESDE CUÁNDO","en":"WHAT CHANGES AND FROM WHEN","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},

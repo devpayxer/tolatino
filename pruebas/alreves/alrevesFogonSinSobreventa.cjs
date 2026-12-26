@@ -1,0 +1,48 @@
+// Prueba al revés del guardián fogonSinSobreventa (26 dic, F-2: el motor del Fogón).
+// Se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'fogonSinSobreventa';
+const D = 'packages/db/migrations/', M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, F = 'apps/web/lib/fogon.ts', P = 'apps/web/lib/fogon-panel.ts', Q = 'apps/web/lib/fogon-liquidacion.ts', N = 'apps/web/lib/fogon-enlace.ts', B = 'apps/web/lib/barrido.ts';
+const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
+const casos = [
+  [M, 'check (apartado + vendido <= hay)', 'check (apartado >= 0)'],
+  [U('fogon_apartar'), 'from fogon_productos where id = any(v_p) order by id for no key update', 'from fogon_productos where id = any(v_p)'],
+  [U('fogon_apartar'), 'ahora := clock_timestamp()', 'ahora := now()'],
+  [U('fogon_apartar'), 'ahora >= f.cierra_at', 'false'],
+  [U('fogon_apartar'), 'ya + p_unidades > f.tope_persona', 'false'],
+  [U('fogon_apartar'), 'when viejo.id is not null and viejo.expires_at > ahora then viejo.expires_at end', 'when false then viejo.expires_at end'],
+  [U('fogon_soltar'), "and coalesce(pagando_hasta, '-infinity') <= clock_timestamp()", ''],
+  [U('fogon_pagando'), "<> p_llave then return 'otro'", "<> p_llave then return 'si'"],
+  [U('fogon_vender'), 'o.user_id = a.user_id', 'true'],
+  [U('operations_fogon_vuelve'), 'and vuelto_at is null for update', 'for update'],
+  [U('fogon_ofrecer'), 'order by e.created_at, e.id limit', 'order by e.cant limit'],
+  [F, 'await conTurno(() => guardar())', 'await conTurno(() => otra())'],
+  [F, 'comision(db(), "fog", K.sub)', 'comision(db(), "ped", K.sub)'],
+  [F, 'precioVistoVale(p.visto, precio)', 'true'],
+  [F, 'await c.query(`select fogon_vender(', 'await pasarela.intento(pi); await c.query(`select fogon_vender('],
+  [P, "set estado = 'cancelada'", "set estado = 'cerrada'"],
+  [ML, 'operation_id   bigint primary key references operations(id)', 'operation_id   bigint not null references operations(id)'],
+  [U('fogon_por_pagar'), "then 'reclamo'", 'then null'],
+  [U('fogon_liquidacion_pedidos_antes'), 'fogon_terminado(new.operation_id) is not true then raise', 'false then raise'],
+  [U('fogon_anotar_reversas'), 'x.neto_cents - m.neto - coalesce(v.ya, 0) > 0', 'x.neto_cents - m.neto > 0'],
+  [Q, 'if (s.vieja && !(await preguntar(s))) return false;', ''],
+  [Q, 'and not fogon_frenado(l.business_id)', ''],
+  [Q, '`fog-rev-${id}`', '`fog-rev-${Date.now()}`'],
+  [N, 'huella(t), para, por]', 't, para, por]'],
+  [U('fogon_tomar'), "if a.user_id is not null then r := 'otro'", "if false then r := 'otro'"],
+  [B, '["fogonLiquidar"', '["otraCosa"'],
+];
+let bien = 0, total = 0;
+const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; } };
+for (const [f, a, b] of casos) {
+  total++;
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  if (r[0]) bien++; console.log(`  ${r[0] ? '✓' : '✗'} al revés (${f.split('/').pop()}: ${a.slice(0, 50)})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);
