@@ -10056,6 +10056,19 @@ const guardianes = {
     else falla(G, RT, 0, "falta el POST de posiciones");
     const W = existsSync("apps/web/lib/nativo/ruta.ts") ? sinComent("apps/web/lib/nativo/ruta.ts") : "";
     if (!/r\.status === 401 \|\| r\.status === 410 \|\| j\.activa === false\) \{ pararWeb\(\)/.test(W)) falla(G, "apps/web/lib/nativo/ruta.ts", 0, "la web deja de compartir cuando el servidor dice que la entrega terminó");
+    // 26 dic · Un token nuevo anula el anterior: una página que lo pide sola no se lo quita a otra sesión que está compartiendo (la otra pestaña dejaba al teléfono sin compartir, callado).
+    // Lo decide reanudar() antes de escribir; solo «Compartir» pasa `true`; la página lo dice y sigue preguntando, para que la entrega no se quede sin nadie. Prueba: ruta-dos-sesiones.
+    const re = cuerpoFn(l, "reanudar"), iOtra = re.indexOf("if (otra?.viva) return { enOtra: true };"), iPone = re.search(/update delivery_tracks set token_hash/);
+    if (!re.includes("if (o.pide !== true && t.hash && t.hash !== o.previo) {") || iOtra < 0 || iPone < 0 || iOtra > iPone || !/for update of t/.test(re)) falla(G, L, 0, "reanudar mira si otra sesión comparte ANTES de dar otro token");
+    if (!/select t\.token_at > now\(\) - make_interval\(secs => \$2::int\) or exists \(select 1 from delivery_positions p where p\.operation_id = t\.operation_id and p\.received_at > now\(\) - make_interval\(secs => \$2::int\)\) as viva/.test(re)) falla(G, L, 0, "«otra comparte» sale del token recién dado o de la última posición RECIBIDA");
+    const rato = Number(/const RATO_S = (\d+);/.exec(l)?.[1] ?? 0); if (rato < 90 || rato > 600) falla(G, L, 0, "el rato de espera de la otra sesión: entre 90 s (una lectura cada 60 s como mucho) y 10 min (nunca sin nadie)");
+    if ((l.match(/set token_hash = \$2/g) ?? []).length !== 2) falla(G, L, 0, "solo empezar() y reanudar() cambian el token de una ruta");
+    const AC = "apps/web/app/repartidor/acciones.ts", UI = "apps/web/app/repartidor/Repartidor.tsx", ac = sinComent(AC), ui = sinComent(UI);
+    if (!/return reanudar\(u\.id, String\(numero \?\? ""\), \{ pide: pide === true, previo: /.test(cuerpoFn(ac, "repRutaReanudar"))) falla(G, AC, 0, "la acción pasa si la persona lo tocó y la huella de su página");
+    if ((ui.match(/repRutaReanudar\(/g) ?? []).length !== 2 || !ui.includes("repRutaReanudar(abierta, false, rutaPrevia())") || !/const compartirAqui = \(\) => \{ if \(abierta\) void repRutaReanudar\(abierta, true\)/.test(ui) || (ui.match(/compartirAqui\b/g) ?? []).length !== 3 || (ui.match(/onCta: compartirAqui/g) ?? []).length !== 2)
+      falla(G, UI, 0, "solo el botón «Compartir» toma la entrega a la fuerza; sola, la página pregunta con su huella");
+    if (!/: enOtra && !ruta\?\.activo \? \{ type: "note"/.test(ui) || !/\+\+vuelta % 3 === 0 && !sinUbicR\.current && !sinRed\(\)\) void pedir\(\)/.test(ui)) falla(G, UI, 0, "la página dice que se comparte desde otra sesión y vuelve a preguntar sola");
+    if (!/setItem\(LLAVE_PREVIA, \[\.\.\.b\]/.test(W) || /setItem\([^)]*token/.test(W)) falla(G, "apps/web/lib/nativo/ruta.ts", 0, "la página guarda la huella del token, nunca el token");
     const J = "apps/mobile/plugins/tl-ruta/android/com/tolatino/plugins/TLRutaServicio.java", S = "apps/mobile/plugins/tl-ruta/ios/TLRutaPlugin.swift";
     if (!existsSync(J) || !/if \(st == 401 \|\| st == 410 \|\| !activa\) \{[^}]*terminar\(\)/.test(readFileSync(J, "utf8"))) falla(G, J, 0, "Android deja de compartir con 401/410 o «activa: false»");
     if (!existsSync(S) || !/if h\.statusCode == 401 \|\| h\.statusCode == 410 \|\| !activa \{ self\.limpiar\(\)/.test(readFileSync(S, "utf8"))) falla(G, S, 0, "iOS deja de compartir con 401/410 o «activa: false»");
