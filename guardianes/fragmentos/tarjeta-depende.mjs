@@ -4,8 +4,7 @@
 //       Stripe va después y, si no contesta, lo retoma el barrido. Nadie más marca ni desliga una tarjeta;
 //   (3) quien guarda una tarjeta para después la toma antes (tarjeta-viva › fijarTarjeta) y el «no» lo detiene;
 //   (4) un «cada semana» lee su tarjeta y, si no tiene, la del Mandao del que nació (la que llega por join), en todas las consultas;
-//   (5) «Usar esta en su lugar» solo cambia la tarjeta: ni reanuda ni cobra;
-//   (6) un plan que queda en pausa porque su tarjeta ya no está se lo dice ese día a la persona y al negocio.
+//   (5) «Usar esta en su lugar» solo cambia la tarjeta: ni reanuda ni cobra.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesTarjetaDepende.cjs. Lo que pasa de verdad: pruebas/e2e/tarjeta-depende.cjs.
 const G = "tarjetaDepende";
 export const NOMBRE = G;
@@ -84,7 +83,4 @@ export function tarjetaDepende({ existsSync, falla, sinComent, readdirSync, read
   const pl = cuerpo(sinComent(`${L}planes.ts`), "planCliente"), pr = cuerpo(sinComent(`${L}suscripcion.ts`), "cambiarTarjetaPro");
   if (!/planCliente\(uid, d\.ref, "tarjeta", a, true\)/.test(t) || !orden(pl, "if (soloTarjeta) { await c.query(`update plan_subscriptions set payment_method = $2, updated_at = now()", "then 'active' else status end")) falla(G, `${L}planes.ts`, 0, "usar otra en su lugar solo cambia la tarjeta del plan: no lo reanuda ni cobra hoy");
   if (!pr.includes("update subscriptions set card_pm = $2, updated_at = now() where business_id = $1`")) falla(G, `${L}suscripcion.ts`, 0, "usar otra en su lugar solo cambia la tarjeta de Pro: no decide seguir ni deshace el paso a Free");
-  // (6) 25 dic · El aviso de «tu tarjeta ya no está guardada» sale una vez por mes; el intento que deja el plan en pausa tiene su propia llave y dice que quedó en pausa, a las dos partes.
-  const fp = cuerpo(sinComent(`${L}planes.ts`), "falloPlan"), st = fp.slice(fp.indexOf("if (sinTarjeta) {"));
-  if (!st.includes("unaVez = u.pausa ? `plan_sin_tarjeta:${y.ref}:pausa:${id}` : ") || !st.includes("sigue: u.pausa ? SIGUE_PAUSA : SIGUE_SIN_TARJETA") || !st.includes('tpl: u.pausa ? "biz_plan_sin_tarjeta_pausa" : "biz_plan_sin_tarjeta"')) falla(G, `${L}planes.ts`, 0, "el intento que deja el plan en pausa por falta de tarjeta avisa ese día a las dos partes, con su propia llave");
 }

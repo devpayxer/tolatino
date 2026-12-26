@@ -37,7 +37,7 @@ const sqlAsync = (q) => new Promise((ok2) => exec(`docker exec ${ENT.DB} psql -U
   // La lib real (sin «server-only»), con la db.ts real de la base de pruebas.
   const D = cargar('apps/web/lib/db.ts');
   const PF = cargar('apps/web/lib/puerta-flujo.ts', { './db': D, './csv': cargar('apps/web/lib/csv.ts'), './puerta-comun': cargar('apps/web/lib/puerta-comun.ts') });
-  const PQ = cargar('apps/web/lib/puerta-equipo.ts', { './puerta-comun': cargar('apps/web/lib/puerta-comun.ts'), './db': D, './cifrado': {}, './config': {}, './evt-comun': {}, './puerta': {} });
+  const PQ = cargar('apps/web/lib/puerta-equipo.ts', { './db': D, './cifrado': {}, './config': {}, './evt-comun': {}, './puerta': {} });
   const ADMID = uid(ADM), TERID = uid(TERRAZA), PARID = sql(`select user_id from business_members where business_id = '${PAR}' and kind = 'owner' and status = 'active' limit 1`);
   for (const [tel, a, b] of [[P1, 'Fer', 'Portera'], [P2, 'Gus', 'Portero'], [P3, 'Hilda', 'Ajena']]) sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id) values ('+1${tel}', now(), '${a}', '${b}', 'hzl') on conflict (phone) do nothing`);
   const U1 = uid(P1), U2 = uid(P2), U3 = uid(P3);

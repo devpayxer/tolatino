@@ -8,7 +8,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { BoletoVista, OrdenVista } from "@/lib/boletos";
-import { diaCorto, dinero, estadoOrden, hora } from "@/lib/evt-comun";
+import { diaCorto, dinero, hora } from "@/lib/evt-comun";
 import { useToast } from "../../comun";
 import { bolDeshacer, bolElegirCambio } from "../../acciones-despues";
 import type { CambioOrden } from "@/lib/evt-cambios";
@@ -63,15 +63,12 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const llegar = ev.lat != null && ev.lng != null ? { lat: ev.lat, lng: ev.lng } : ev.addr ? { dir: ev.addr } : null;
   const calendario = () => {
     const z = (s: string) => s.replace(/[-:]/g, "").replace(/\.\d+/, "");
-    const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Eventos//ES", 
-      // 24 dic · Uno por día de SUS boletos: el del jueves queda el jueves.
-      ...ev.dias.flatMap((x, i) => ["BEGIN:VEVENT", `UID:orden-${o.numero}${i ? `-${i}` : ""}@tolatino`, `DTSTART:${z(x.start)}`, `DTEND:${z(x.end)}`,
-      `SUMMARY:${ev.title.replace(/[,;\n]/g, " ")}`, `LOCATION:${[ev.venue, ev.addr].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}`, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+    const txt = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//To'Latino//Eventos//ES", "BEGIN:VEVENT", `UID:orden-${o.numero}@tolatino`, `DTSTART:${z(ev.start)}`, `DTEND:${z(ev.end)}`,
+      `SUMMARY:${ev.title.replace(/[,;\n]/g, " ")}`, `LOCATION:${[ev.venue, ev.addr].filter(Boolean).join(" ").replace(/[,;\n]/g, " ")}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `boletos-${o.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const vivos = o.boletos.filter((b) => b.estado === "valid" && !b.envio).length;
-  // 23 dic (S-61) · Los plazos son de cada boleto (su primer día), no de la orden.
-  const V = o.boletos[0]?.v, libres = o.boletos.filter((b) => b.estado === "valid" && !b.envio), pasables = libres.filter((b) => b.v.transferir), enviando = o.boletos.filter((b) => b.envio);
+  const V = o.ventanas, libres = o.boletos.filter((b) => b.estado === "valid" && !b.envio), enviando = o.boletos.filter((b) => b.envio);
   // 9v · Una devolución que no salió (fallida) no se cuenta como devuelta ni «en camino»: se dice aparte.
   const vivas = o.devoluciones.filter((d) => d.estado !== "failed"), devuelto = vivas.reduce((s, d) => s + d.monto, 0), enCamino = vivas.some((d) => d.estado === "pending");
   const fallidas = o.devoluciones.filter((d) => d.estado === "failed").reduce((s, d) => s + d.monto, 0);
@@ -80,7 +77,6 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   const elegir = async (x: "keep" | "refund") => { setElige(true); const r = await bolElegirCambio(o.numero, x).catch(() => null); setElige(false);
     // 9v · Lo que hizo la pasarela (r.devolucion), no lo decidido.
     toast(r?.ok ? (x === "keep" ? E2("Listo: tus boletos valen para la nueva fecha.", "Done: your tickets are valid for the new date.")
-      : r.espera ? E2("Listo, ya quedó pedida. Otra devolución de esta compra va en camino y tu banco todavía no la confirma: en cuanto lo haga, te devolvemos lo que falta. No tienes que volver.", "Done, your request is in. Another refund on this purchase is on its way and your bank has not confirmed it yet: as soon as it does, we refund what is left. You do not have to come back.")
       : r.devolucion === "hecha" ? E2(`Listo: te devolvimos ${dinero(r.monto)} completo; tu banco lo muestra en 3–5 días hábiles.`, `Done: we refunded ${dinero(r.monto)} in full; your bank shows it in 3–5 business days.`)
       : r.devolucion === "fallida" ? E2(`Tus boletos ya no entran, pero la devolución de ${dinero(r.monto)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `Your tickets no longer get in, but the ${dinero(r.monto)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`)
       : E2(`Listo: tus boletos ya no entran. La devolución de ${dinero(r.monto)} va en camino a tu tarjeta: la seguimos mandando sola.`, `Done: your tickets no longer get in. The ${dinero(r.monto)} refund is on its way to your card: we keep sending it automatically.`)) : r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
@@ -98,10 +94,10 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
       <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : cx ? E2("Evento cancelado", "Event cancelled") : sinBoletos ? E2("Orden pagada", "Order paid") : noVas ? E2("Transferiste tus boletos", "You transferred your tickets") : E2("¡Listo, vas!", "You are going!")}</h1>
       <div className="mt-2 text-[13.5px] font-semibold text-ink/70">{`${ev.title} · ${cuando} · ${ev.venue}`}</div>
       {(devuelto > 0 || fallidas > 0) && <div role="status" data-screen-label="Orden · devolución" className="mt-3 rounded-[14px] bg-signal/[.14] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-open-text">
-        {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), eq = vivas.filter((d) => d.que), ot = devuelto - cx - bz - ec - em - eq.reduce((s, d) => s + d.monto, 0);
+        {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), ot = devuelto - cx - bz - ec - em;
           return [cx ? E2(`Cancelaste boletos: te devolvemos ${dinero(cx)}.`, `You cancelled tickets: we refund ${dinero(cx)}.`) : "", bz ? E2(`${ev.org} te devolvió ${dinero(bz)}.`, `${ev.org} refunded you ${dinero(bz)}.`) : "",
             ec ? E2(`El evento se canceló: te devolvemos ${dinero(ec)}, cargos incluidos.`, `The event was cancelled: we refund ${dinero(ec)}, fees included.`) : "", em ? E2(`Pediste la devolución total por el cambio de fecha: ${dinero(em)}.`, `You asked for a full refund for the date change: ${dinero(em)}.`) : "",
-            ...eq.map((d) => d.que!), ot ? E2(`To'Latino te devolvió ${dinero(ot)}.`, `To'Latino refunded you ${dinero(ot)}.`) : ""].filter(Boolean).join(" "); })()}
+            ot ? E2(`To'Latino te devolvió ${dinero(ot)}.`, `To'Latino refunded you ${dinero(ot)}.`) : ""].filter(Boolean).join(" "); })()}
         {devuelto > 0 && ` ${enCamino ? E2("Va en camino a tu tarjeta (3–5 días hábiles).", "It is on its way to your card (3–5 business days).") : E2("Ya salió a tu tarjeta (3–5 días hábiles en verse).", "It went out to your card (3–5 business days to show).")}`}
         {fallidas > 0 && ` ${E2(`La devolución de ${dinero(fallidas)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `The ${dinero(fallidas)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`)}`}</div>}
       {cambio?.cancelada && <div role="alert" data-screen-label="Orden · cancelado por el organizador" className="mt-3 rounded-[14px] border border-danger/30 bg-danger/[.06] px-3.5 py-3">
@@ -115,7 +111,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
         {cambio.movido.puede ? <div className="mt-2.5 flex flex-wrap gap-2">
           <Button variant="primary" size="md" disabled={elige} onClick={() => void elegir("keep")}>{E2("Me quedo con la nueva fecha", "Keep the new date")}</Button>
           <Button variant="secondary" size="md" disabled={elige} onClick={() => void elegir("refund")}>{E2("Devolución total", "Full refund")}</Button>
-        </div> : <div className="mt-2 font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink/60">{cambio.movido.eleccion === "keep" ? E2("ELEGISTE QUEDARTE CON LA NUEVA FECHA", "YOU KEPT THE NEW DATE") : cambio.movido.eleccion === "refund" ? cambio.movido.espera ? E2("PEDISTE LA DEVOLUCIÓN TOTAL · SALE SOLA CUANDO TU BANCO CONFIRME LA ANTERIOR", "YOU ASKED FOR A FULL REFUND · IT GOES OUT ON ITS OWN ONCE YOUR BANK CONFIRMS THE EARLIER ONE") : E2("PEDISTE LA DEVOLUCIÓN TOTAL", "YOU ASKED FOR A FULL REFUND") : E2("YA EMPEZÓ: TUS BOLETOS VALEN PARA LA NUEVA FECHA", "IT STARTED: YOUR TICKETS ARE FOR THE NEW DATE")}</div>}
+        </div> : <div className="mt-2 font-mono text-[10.5px] font-bold tracking-[0.12em] text-ink/60">{cambio.movido.eleccion === "keep" ? E2("ELEGISTE QUEDARTE CON LA NUEVA FECHA", "YOU KEPT THE NEW DATE") : cambio.movido.eleccion === "refund" ? E2("PEDISTE LA DEVOLUCIÓN TOTAL", "YOU ASKED FOR A FULL REFUND") : E2("YA EMPEZÓ: TUS BOLETOS VALEN PARA LA NUEVA FECHA", "IT STARTED: YOUR TICKETS ARE FOR THE NEW DATE")}</div>}
       </div>}
       {cambio && cambio.avisos.length > 0 && <div data-screen-label="Orden · avisos del organizador" className={`mt-3 px-3.5 py-3 ${caja}`}>
         <div className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("AVISOS DEL ORGANIZADOR", "NOTICES FROM THE ORGANIZER")}</div>
@@ -135,7 +131,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
         <span className="font-mono text-[10px] font-bold tracking-[0.1em] text-ink/60">{`${vivos}/${o.boletos.filter((b) => !b.envio).length}`}</span>
       </div>
       <div className={d ? "mt-3 grid grid-cols-2 gap-4" : "hs mt-3 flex gap-3 overflow-x-auto px-4 pb-1"}>
-        {o.boletos.filter((b) => !b.envio).map((b) => <TarjetaBoleto key={b.code} b={b} es={es} cuando={b.suDia ? `${diaCorto(b.suDia.dia, es).toUpperCase()} · ${hora(b.suDia.h0)}` : cuando} ancho={d ? undefined : 250} onClick={() => router.push(`/cuenta/boletos/${b.code}`)} />)}
+        {o.boletos.filter((b) => !b.envio).map((b) => <TarjetaBoleto key={b.code} b={b} es={es} cuando={cuando} ancho={d ? undefined : 250} onClick={() => router.push(`/cuenta/boletos/${b.code}`)} />)}
       </div>
       <div className={`mt-2.5 text-[11.5px] font-medium leading-[1.5] text-ink/60 ${d ? "" : "px-4"}`}>{E2("Tu QR es la entrada; no hace falta imprimir. Si no hay señal, el código funciona igual. Toca un boleto para verlo grande.", "Your QR is your entry; no need to print. Without signal, the code still works. Tap a ticket to see it big.")}</div>
       {enviando.length > 0 && (
@@ -155,7 +151,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   ));
   const acciones = (
     <div className="flex flex-wrap gap-2">
-      {!cancelada && !ev.pasado && pasables.length > 0 && <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir boletos", "Transfer tickets")}</Button>}
+      {!cancelada && !ev.pasado && V.transferir && libres.length > 0 && <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir boletos", "Transfer tickets")}</Button>}
       {!cancelada && <Button variant="secondary" icon="help" onClick={() => setHoja("ayuda")}>{E2("Ayuda con esta orden", "Help with this order")}</Button>}
       {!cx && <Button variant="secondary" onClick={calendario}>{E2("Calendario", "Calendar")}</Button>}
       {llegar && !cx && <Button variant="secondary" onClick={() => abrirComoLlegar(llegar)}>{E2("Cómo llegar", "Directions")}</Button>}
@@ -164,23 +160,16 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   );
   // 6d · Hasta cuándo (Configuración): transferir y cancelar con devolución. 9v · Con el evento ya cancelado no va: lo que pasa con su dinero lo dice el aviso
   // de arriba (cambio.cancelada.dinero); «Si el evento se cancela, te devolvemos todo» lo prometería aunque no saliera o el cobro esté en disputa.
-  const plazosV = o.boletos.filter((b, i, L) => L.findIndex((x) => x.v.cancelarHasta === b.v.cancelarHasta) === i);
-  const plazos = cancelada || ev.pasado || cambio?.cancelada ? null : !V ? null : (
+  const plazos = cancelada || ev.pasado || cambio?.cancelada ? null : (
     <div data-screen-label="Orden · política" className="text-[11.5px] font-medium leading-[1.55] text-ink/60">
       <span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("POLÍTICA DE ESTE EVENTO", "THIS EVENT’S POLICY")}</span>
-      {plazosV.length > 1 && <span className="block">{E2("Cada boleto tiene su plazo, contado desde su primer día.", "Each ticket has its own deadline, counted from its first day.")}</span>}
-      {plazosV.map((b) => <span key={b.v.cancelarHasta} className="block">{`${plazosV.length > 1 ? `${b.tipo}: ` : ""}${E2(`Transfieres hasta ${fechaHora(b.v.transferirHasta, ev.tz, true)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(b.v.cancelarHasta, ev.tz, true)} (${V.horasCancelar} h antes).`,
-        `You can transfer until ${fechaHora(b.v.transferirHasta, ev.tz, false)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(b.v.cancelarHasta, ev.tz, false)} (${V.horasCancelar} h before).`)}`}</span>)}
-      {E2("Si el evento se cancela, te devolvemos todo.",
-        "If the event is cancelled, you get everything back.")}
+      {E2(`Transfieres hasta ${fechaHora(V.transferirHasta, ev.tz, true)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(V.cancelarHasta, ev.tz, true)} (${V.horasCancelar} h antes). Si el evento se cancela, te devolvemos todo.`,
+        `You can transfer until ${fechaHora(V.transferirHasta, ev.tz, false)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(V.cancelarHasta, ev.tz, false)} (${V.horasCancelar} h before). If the event is cancelled, you get everything back.`)}
     </div>
   );
-  // El recibo: devuelta entera o en parte, igual que en el panel (los transferidos cuentan como vivos: alguien los tiene).
-  const cuantos = (...st: string[]) => o.boletos.filter((b) => st.includes(b.estado)).length;
-  const quedo = estadoOrden({ vivos: cuantos("valid", "replaced"), usados: cuantos("used"), devueltos: cuantos("refunded"), anulados: cuantos("void") }, o.devuelto, o.total);
   const reciboB = (
     <div data-screen-label="Orden · recibo">
-      <ReceiptCard business={ev.org} address={ev.venue} status={cancelada ? E2("NO COBRADO", "NOT CHARGED") : o.devuelto ? (quedo === "devuelta" ? E2("DEVUELTO", "REFUNDED") : E2("DEVUELTO EN PARTE", "PARTLY REFUNDED")) : E2("PAGADO", "PAID")} statusTone={cancelada ? "danger" : "signal"}
+      <ReceiptCard business={ev.org} address={ev.venue} status={cancelada ? E2("NO COBRADO", "NOT CHARGED") : o.devuelto ? E2("DEVUELTO", "REFUNDED") : E2("PAGADO", "PAID")} statusTone={cancelada ? "danger" : "signal"}
         meta={[{ k: E2("ORDEN", "ORDER"), v: o.numero }, { k: E2("FECHA", "DATE"), v: cuando }, ...(o.tarjeta ? [{ k: E2("TARJETA", "CARD"), v: o.tarjeta }] : [])]}
         lines={o.lineas.map((l) => ({ q: l.q, name: l.n, price: dinero(l.unit * l.q) }))}
         rows={[...(o.descuento ? [{ l: E2("Código de descuento", "Discount code"), v: `−${dinero(o.descuento)}` }] : []), { l: E2("Cargos de servicio", "Service fees"), v: E2("Incluidos", "Included") },
@@ -205,11 +194,11 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
           <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && !noVas && <OrderTracker steps={pasos} />}{acciones}{!sinBoletos && plazos}{reciboB}</aside>
         </div>
       </div>
-      {hoja === "tr" && <HojaTransferir es={es} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "tr" && <HojaTransferir es={es} boletos={libres.map((b) => ({ code: b.code, tipo: b.tipo }))} horas={V.horasTransferir} hasta={V.transferirHasta} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "cx" && <HojaCancelar es={es} numero={o.numero} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "nombre" && <HojaNombre es={es} horas={V?.horasTransferir ?? 0} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar) && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
-        onNombre={pasables.length ? () => setHoja("nombre") : null} toast={toast} />}
+      {hoja === "nombre" && <HojaNombre es={es} horas={V.horasTransferir} boletos={libres.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V.horasTransferir} puedeCancelar={V.cancelar && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
+        onNombre={V.transferir && libres.length ? () => setHoja("nombre") : null} toast={toast} />}
       {el}
     </div>
   );

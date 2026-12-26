@@ -7,7 +7,7 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { diaCorto, hora } from "@/lib/evt-comun";
-import { hora12, puertaClave, puertaNombre, PUERTAS_SUGERIDAS } from "@/lib/puerta-comun";
+import { hora12, PUERTAS_SUGERIDAS } from "@/lib/puerta-comun";
 import type { PuertaAsignada, SesionAbierta } from "@/lib/puerta";
 import type { MiAparato } from "@/lib/puerta-aparatos";
 import { firmarConLlave, llaveDisponible } from "@/lib/nativo/llave";
@@ -51,18 +51,18 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, aparatos =
   if (sel) {
     // Elegir el nombre de la puerta y abrir.
     B.push({ type: "head", eye: `${sel.negocio.toUpperCase()} · ${diaCorto(sel.dia, es).toUpperCase()}`, t: bi(sel.titulo), s: E2(`Empieza a las ${hora(sel.h0)} · puertas ${hora12(sel.puertas)}`, `Starts at ${hora(sel.h0)} · doors ${hora12(sel.puertas)}`), onBack: () => setSel(null) });
-    B.push({ type: "chips", k: E2("¿EN QUÉ PUERTA ESTÁS?", "WHICH DOOR ARE YOU AT?"), items: PUERTAS_SUGERIDAS.map((p) => ({ l: bi(p.l), v: puertaClave(pn) === p.id ? "selected" : "filter", onClick: () => setPn(bi(p.l)) })) });
+    B.push({ type: "chips", k: E2("¿EN QUÉ PUERTA ESTÁS?", "WHICH DOOR ARE YOU AT?"), items: PUERTAS_SUGERIDAS.map((p) => ({ l: bi(p), v: pn === bi(p) ? "selected" : "filter", onClick: () => setPn(bi(p)) })) });
     B.push({ type: "field", k: E2("O ESCRIBE EL NOMBRE · HASTA 30", "OR TYPE THE NAME · UP TO 30"), val: pn, max: 30, onChange: (v: string) => setPn(v.slice(0, 30)) });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Solo escaneas: en la puerta no se venden boletos. Ves el nombre y la inicial de cada persona, nunca su teléfono ni lo que pagó.", "You only scan: no tickets are sold at the door. You see each person’s first name and initial, never their phone or what they paid.") });
     B.push({ type: "acts", items: [{ l: pend ? E2("Abriendo…", "Opening…") : E2("Abrir la puerta", "Open the door"), v: "primary", icon: "key", off: pend || !pn.trim(),
-      onClick: () => run(() => puertaAbrir(sel.fecha, puertaClave(pn), sel.staff), (r) => router.push(`/puerta/s/${String(r.sesion)}`)) }] });
+      onClick: () => run(() => puertaAbrir(sel.fecha, pn, sel.staff), (r) => router.push(`/puerta/s/${String(r.sesion)}`)) }] });
   } else {
     for (const a of aparatos) {
       B.push(a.estado === "revocado"
         ? { type: "note", tone: "danger", icon: "lock", t: E2(`${a.nombre} revocó este teléfono: aquí no se abre su puerta ni se ve su lista. Si lo tienes tú, pídele al negocio que lo permita otra vez. Si lo encontraste, no es tu cuenta: cierra la sesión en «Mi cuenta y ajustes».`, `${a.nombre} revoked this phone: their door cannot be opened and their list cannot be seen here. If you have it, ask the business to allow it again. If you found it and this is not your account, sign out in “My account and settings”.`) }
         : { type: "note", tone: "warn", icon: "clock", t: a.pedido === "waiting" ? E2(`Le pedimos permiso a ${a.nombre} para este teléfono. Te avisamos cuando responda.`, `We asked ${a.nombre} to allow this phone. We will let you know when they answer.`)
           : a.pedido === "refused" ? E2(`${a.nombre} no permitió este teléfono. Habla con ellos.`, `${a.nombre} did not allow this phone. Talk to them.`)
-          : E2(`${a.nombre} revocó un teléfono tuyo. Para usar este en su puerta, necesitas permiso una vez.`, `${a.nombre} revoked one of your phones. To use this one at their door, you need permission once.`) });
+          : E2(`${a.nombre} revocó un teléfono tuyo. Para abrir su puerta en este, necesitas permiso una vez.`, `${a.nombre} revoked one of your phones. To open their door on this one, you need permission once.`) });
       if (a.estado !== "espera") continue;
       const items = [...(a.llave && cap ? [{ l: E2(`Permitir con ${metodoLlave(true).con}`, `Allow with ${metodoLlave(false).con}`), v: "primary" as const, icon: "key", off: pend, onClick: () => conLlave(a.negocio) }] : []),
         ...(a.pedido ? [] : [{ l: pend ? E2("Pidiendo…", "Asking…") : E2("Pedir permiso", "Ask for permission"), v: a.llave && cap ? "secondary" as const : "primary" as const, icon: "phone", off: pend, onClick: () => run(() => puertaPedirPermiso(a.negocio), () => refrescar(router)) }]),
@@ -70,12 +70,12 @@ export function Inicio({ es, nombre, tel, puertas, abiertas, equipos, aparatos =
       if (items.length) B.push({ type: "acts", items });
       if (a.dueno) B.push({ type: "note", tone: "info", icon: "shield", t: E2("Eres el dueño: también puedes permitirlo tú desde otro aparato en el que ya entrabas, como tu computadora: Panel, Eventos, Teléfonos de la puerta. Si no tienes ninguno, Soporte comprueba quién eres y lo permite.", "You are the owner: you can also allow it yourself from another device you already used, such as your computer: Panel, Events, Door phones. If you have none, Support checks who you are and allows it.") });
     }
-    if (abiertas.length) B.push({ type: "rows", k: E2("SIGUES EN LA PUERTA", "STILL AT THE DOOR"), items: abiertas.map((s): Fila => ({ key: s.sesion, icon: "key", t: bi(s.titulo), s: `${s.negocio} · ${E2("Puerta", "Door")} ${puertaNombre(s.puerta, es)}`, tag: E2("ABIERTA", "OPEN"), tone: "signal", chev: true, onClick: () => router.push(`/puerta/s/${s.sesion}`) })) });
+    if (abiertas.length) B.push({ type: "rows", k: E2("SIGUES EN LA PUERTA", "STILL AT THE DOOR"), items: abiertas.map((s): Fila => ({ key: s.sesion, icon: "key", t: bi(s.titulo), s: `${s.negocio} · ${E2("Puerta", "Door")} ${s.puerta}`, tag: E2("ABIERTA", "OPEN"), tone: "signal", chev: true, onClick: () => router.push(`/puerta/s/${s.sesion}`) })) });
     const hoy = puertas.filter((p) => p.hoy || p.abrible), luego = puertas.filter((p) => !p.hoy && !p.abrible);
     const fuera = (p: PuertaAsignada) => aparatos.some((a) => a.nombre === p.negocio); // S-67 · no abre por el teléfono, no por la hora
     const fila = (p: PuertaAsignada): Fila => ({ key: p.fecha, icon: "ticket", t: bi(p.titulo), s: `${p.negocio} · ${diaCorto(p.dia, es)} · ${hora(p.h0)} · ${E2("puertas", "doors")} ${hora12(p.puertas)}${p.miembro ? E2(" · como equipo del negocio", " · as business team") : ""}`,
       tag: p.abrible ? E2("ABRIR", "OPEN") : fuera(p) ? E2("AQUÍ NO ABRE", "NOT ON THIS PHONE") : p.hoy ? E2("HOY · MÁS TARDE", "TODAY · LATER") : E2("PRÓXIMO", "UPCOMING"), tone: p.abrible ? "action" : "neutral", chev: p.abrible, dim: !p.abrible,
-      onClick: p.abrible ? () => { setSel(p); setPn(PUERTAS_SUGERIDAS[0] ? bi(PUERTAS_SUGERIDAS[0].l) : ""); setErr(""); } : undefined });
+      onClick: p.abrible ? () => { setSel(p); setPn(PUERTAS_SUGERIDAS[0] ? bi(PUERTAS_SUGERIDAS[0]) : ""); setErr(""); } : undefined });
     if (hoy.length) B.push({ type: "rows", k: E2("HOY", "TODAY"), items: hoy.map(fila) });
     if (hoy.some((p) => !fuera(p)) && !hoy.some((p) => p.abrible)) B.push({ type: "note", tone: "info", icon: "clock", t: E2(`El modo puerta se activa el día del evento, ${ventanaH} ${ventanaH === 1 ? "hora" : "horas"} antes de abrir las puertas.`, `Door mode turns on the day of the event, ${ventanaH} ${ventanaH === 1 ? "hour" : "hours"} before doors open.`) });
     if (luego.length) B.push({ type: "rows", k: E2("PRÓXIMOS · 7 DÍAS", "UPCOMING · 7 DAYS"), items: luego.map(fila) });

@@ -298,16 +298,16 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     const b = await chromium.launch();
     try {
       const ctx = async (en, movil) => { const c = await b.newContext(movil ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 } : { viewport: { width: 1360, height: 900 } }); if (en) await c.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); return c; };
-      // a) «No me sirve» de la noche, ES y EN. Seguridad · S-126: lo ya cobrado vuelve solo, y la pantalla lo dice.
-      for (const [en, boton, nota] of [[false, 'No me sirve', 'Listo. Te devolvimos $40 a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.'],
-        [true, 'Doesn’t work', 'Done. We refunded $40 to your card; your bank shows it in 3–5 business days.']]) {
+      // a) «No me sirve» de la noche, ES y EN.
+      for (const [en, boton, nota] of [[false, 'No me sirve', "Listo. La retención no se pudo soltar: ya se habían cobrado $40 en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo."],
+        [true, 'Doesn’t work', "Done. The hold could not be released: $40 had already been charged to your card. The To'Latino team already has the alert to review it with you."]]) {
         const M = mesa(en ? 'No me sirve EN' : 'No me sirve', 'change_proposed');
         const pg = await (await ctx(en, true)).newPage();
         await entrarComo(pg, M.tel); await pg.goto(B + `/noche/${M.num}`);
         await pg.getByRole('button', { name: boton }).first().click();
         await pg.getByText(nota).first().waitFor({ timeout: 20000 });
         const t = await texto(pg);
-        ok(!/se liberó tu depósito|your deposit was released|todavía no se soltó|has not come off/i.test(t) && pagoN(M.num) === 'refunded|4000', `${M.num} «${boton}» (${en ? 'EN' : 'ES'}): «${nota}»; el libro la dice devuelta (${pagoN(M.num)})`);
+        ok(!/se liberó tu depósito|your deposit was released|todavía no se soltó|has not come off/i.test(t) && pagoN(M.num) === 'captured|4000', `${M.num} «${boton}» (${en ? 'EN' : 'ES'}): «${nota}»; el libro la dice cobrada (${pagoN(M.num)})`);
         await pg.screenshot({ path: `${ENT.S}/cap/d9z-noche-nomesirve-cobrada-${en ? 'en' : 'es'}-m.png` });
         await pg.context().close();
       }

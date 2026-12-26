@@ -8,14 +8,10 @@ import { facturaMayoreo, type FacturaMayoreo } from "./mayoreo";
 import { cajasTexto, porUnaTexto, vieneTexto } from "./mayoreo-texto";
 import { opcionesTexto } from "./merc-texto";
 import { accesoPanel, telefonoBonito } from "./panel";
-import { facturaSinCobros, llevaCobros } from "./sin-cobros";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function facturaDe(numero: string, negocio: string | null): Promise<FacturaMayoreo | null> {
-  if (negocio) {
-    const a = await accesoPanel(negocio, "ord"), f = a && (await facturaMayoreo(numero, { negocio }));
-    return a && f && !llevaCobros(a) ? (f.cancelado ? null /* la de un cancelado existe solo si se cobró */ : facturaSinCobros(f)) : f;
-  }
+  if (negocio) return (await accesoPanel(negocio, "ord")) ? facturaMayoreo(numero, { negocio }) : null;
   const u = await yo();
   return u ? facturaMayoreo(numero, { userId: u.id }) : null;
 }

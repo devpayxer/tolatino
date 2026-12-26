@@ -6,7 +6,7 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import { candadoEquipo } from "@/lib/equipo-permisos";
 import { abrirPuerta } from "@/lib/puerta";
 import { asignarPortero, avisarInvitacion, cerrarIncidencia, cerrarSesionPanel, desasignarPortero, devolverPortero, invitarPortero, quitarPortero, reenviarCodigo, reglasPuerta, type ReglasCambio } from "@/lib/puerta-equipo";
-import { avisarPermitido, decidirPeticion, desdeFuera, reabrirTelefono, seQuedaSinNinguno } from "@/lib/puerta-aparatos";
+import { avisarPermitido, decidirPeticion, desdeFuera, reabrirTelefono } from "@/lib/puerta-aparatos";
 import { ponerReglasAforo, reglasAforo, revocarSesion } from "@/lib/puerta-flujo";
 import type { Res } from "./acciones";
 
@@ -178,7 +178,6 @@ export async function evtPuertaCerrarSesion(negocio: string, sesion: string): Pr
   return { ok: true };
 }
 /* 6h · «Revocar este teléfono» (Monitor: cada puerta es un teléfono). 9a: puerta_revocar deja quién y por qué (revoked_by, revoke_reason); además, la auditoría. */
-class SinNinguno extends Error { constructor(readonly r: { ok: false; msg: { es: string; en: string } }) { super("sin ninguno"); } } // deshace la baja
 export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?: string): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
@@ -189,11 +188,9 @@ export async function evtPuertaRevocar(negocio: string, sesion: string, motivo?:
     const fuera = await desdeFuera(a.negocio.id, a.yo.id, c); // S-67 · Quien tiene el teléfono perdido no deja fuera a los demás
     if (fuera) return fuera;
     const r = await revocarSesion(negocio, a.yo.id, String(sesion ?? ""), por, c);
-    const solo = r.ok ? await seQuedaSinNinguno(a.negocio.id, a.yo.id, c) : null; // S-147
-    if (solo) throw new SinNinguno(solo);
     if (r.ok) await auditar(c, a, "puerta.revocar_telefono", { sesion: String(sesion), motivo: por });
     return r;
-  }).catch((e) => { if (e instanceof SinNinguno) return e.r; throw e; });
+  });
   if (!r.ok) return { ok: false, mensaje: r.msg };
   // S-67 · A la persona se le dice, con el camino para cerrar su sesión en ese teléfono (la cuenta es suya: el negocio no se la cierra).
   const x = (await db().query<{ uid: string }>(`select user_id::text as uid from door_sessions where id = $1::bigint and business_id = $2`, [String(sesion), a.negocio.id])).rows[0];

@@ -34,11 +34,10 @@ const casos = [
   [G, "apps/web/lib/evt-cambios.ts", "  await avisarAntesCx(cx).catch(() => undefined);\n", ""],
   [G, "apps/web/lib/evt-cambios.ts", " join refunds r on r.payment_id = p.id and r.idem_key = 'evtcx-' || $2 || '-' || o.id and", " join refunds r on r.payment_id = p.id and"],
   [G, "apps/web/lib/evt-cambios.ts", 'avisar(v.uid, "evt_movido_antes"', 'avisar(v.uid, "evt_movido"'],
-  [G, "apps/web/lib/evt-cambios.ts", " filter (where $2::boolean or z.hoy), 0)::int as monto", ", 0)::int as monto"],
+  [G, "apps/web/lib/evt-cambios.ts", " and ($2::boolean or evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)))), 0)::int as monto", "), 0)::int as monto"],
   [G, "apps/web/lib/evt-cambios.ts", "case when $2::boolean then x.refunded_cents", "case when true then x.refunded_cents"],
   [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(r.op);", "const antes = null;"],
   [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(d.op)", "const antes = null"],
-  [G, "apps/web/lib/disputas.ts", "const antes = await deAntes(d.op);", "const antes = null;"], // la corrección de una consulta del banco
   [G, LQ, 'if (d) await avisarDeSuDinero(biz, tramo, "evt_pago_retenido"', 'if (d) await avisarDeSuDinero(biz, "0", "evt_pago_retenido"'],
   [G, BD, "o.pay_mode = 'app' and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and t.status", "o.pay_mode = 'app' and t.status"],
   [G, "apps/web/lib/dinero-alertas.ts", "vendioEsosBoletos(db(), s.id, ...(a.ops ?? []))", "Promise.resolve(false)"],

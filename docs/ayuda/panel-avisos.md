@@ -37,8 +37,6 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 
 | Apagas «Pedidos y entregas» en Lo que te avisamos | Ya no te llega el aviso (ni push ni texto); el pedido sigue en tu panel como siempre. |
 | Alguien de tu equipo intenta cambiar Lo que te avisamos | Cambia solo lo suyo y solo de lo que lleva; a los demás les sigue llegando. Queda en el historial. |
-| Un aviso habla de dinero y te llega a ti y a tu equipo | Tú y quien lleva Cobros leen los montos. Quien lleva Hoy y pedidos sin Cobros lee qué pasó y qué le toca hacer; el total y lo que se cobra en el local sí lo ve. |
-| Un pago tiene un problema (el depósito de una cita, la garantía de una mesa) | Tú y quien lleva Cobros leen qué pasó. Al resto del equipo le llega «El pago no está confirmado. Avísale a quien lleva los cobros.» y qué hacer; si no le toca hacer nada, no le llega. En un envío sin repartidor o un pedido que sigue abierto, lee solo qué hacer. |
 | Alguien está fuera de su turno | El aviso queda en su campana, sin sonar. Si quiere que suene, enciende «También fuera de mi turno» en Más. Sin horario puesto, suena siempre. |
 | Quitas a alguien, o le quitas una parte | Los avisos del negocio dejan de verse en su cuenta y los que iban a salir no salen. |
 | Alguien renta un espacio en tu negocio | Recibe solo lo de sus propias citas. |
@@ -87,8 +85,6 @@ notificación del teléfono. Panel › Más › «Lo que te avisamos». Teléfon
 
 | You turn off «Orders and deliveries» | The notice no longer reaches you (no push, no text); the order stays in your dashboard as always. |
 | Someone on your team tries to change it | They change only their own, and only for what they handle; everyone else still gets theirs. It stays in the history. |
-| A notice is about money and goes to you and your team | You and whoever handles Payments read the amounts. Someone with Today and orders but not Payments reads what happened and what to do; they do see the total and what is collected in person. |
-| There is a problem with a payment (a booking deposit, a table guarantee) | You and whoever handles Payments read what happened. The rest of the team gets “The payment is not confirmed. Tell whoever handles payments.” and what to do; if there is nothing for them to do, they get nothing. For a delivery with no driver or an order still open, they only read what to do. |
 | Someone is outside their shift | The notice stays in their bell, without a sound. To hear it, they turn on «Also outside my shift» in More. With no schedule set, it always sounds. |
 | You remove someone, or take away a part | The business notices stop showing in their account, and the ones about to go out do not. |
 | Someone rents a space in your business | They get only what is about their own bookings. |

@@ -245,7 +245,7 @@ const accion = async (p, nombre, args) => {
       // 9v · El aviso del evento cancelado dice lo que pasa con el dinero de CADA quien pagó (antes: «Te devolvemos todo» a todos).
       const cx0 = sql(`select id from event_cancellations where event_id = ${E1.id}`);
       { const aD = avisoDe(opD, 'evt_cancelado', cx0), aS = avisoDe(opS, 'evt_cancelado', cx0);
-        ok(aD.includes('Tu cobro está en disputa con tu banco: esperamos lo que decida, sin plazo. Si no te devuelve todo, lo que falte te lo devolvemos nosotros y te avisamos.') && !/Te devolvemos|Te devolvimos/.test(aD), `la orden en disputa: el aviso no promete devolución, dice que lo decide la disputa: «${aD.slice(0, 200)}»`);
+        ok(aD.includes('Tu cobro está en disputa con tu banco: lo que vuelve lo decide esa disputa') && !/Te devolvemos|Te devolvimos/.test(aD), `la orden en disputa: el aviso no promete devolución, dice que lo decide la disputa: «${aD.slice(0, 200)}»`);
         ok(aS.includes('la devolución va en camino a tu tarjeta') && !/Te devolvimos|3–5 días/.test(aS), `la que Stripe no aceptó: «va en camino», nunca «te devolvimos … 3–5 días»: «${aS.slice(0, 200)}»`); }
       await p3.goto(B + `/eventos/orden/${OD}`);
       ok(await (async () => { for (let i = 0; i < 40; i++) { const t = (await p3.innerText('body')).replace(/\s+/g, ' '); if (t.includes('Tu cobro está en disputa con tu banco')) return !/Se te devuelve todo|Te devolvemos/.test(t); await new Promise((z) => setTimeout(z, 250)); } return false; })(), 'la orden en disputa: «Tu cobro está en disputa con tu banco…» (no «Se te devuelve todo»)');

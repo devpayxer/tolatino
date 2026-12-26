@@ -24,7 +24,7 @@ export const DINERO: readonly Falta[] = [
   { k: "patrocinio", ve: "tx", t: { es: "Un patrocinio que se renueva con su tarjeta: el negocio apaga la renovación, u otra persona del negocio pone la suya.", en: "A sponsorship that renews with their card: the business turns off the renewal, or someone else at the business adds their own." } },
   { k: "mesa", ve: "tx", t: { es: "La garantía de una mesa sin cerrar: espera a que pase la reservación o a que se cancele; si está por cobrar, en disputa o por devolver, decídela en Transacciones.", en: "An open table guarantee: wait until the reservation passes or is cancelled; if it is to be charged, disputed or owed back, decide it in Transactions." } },
   { k: "devolucion", ve: "tx", t: { es: "Una devolución sin terminar: espera a que llegue o resuélvela en Transacciones.", en: "An unfinished refund: wait until it arrives or resolve it in Transactions." } },
-  { k: "reclamo", ve: "tx", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega, un cobro en efectivo que subió tarde o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery, a cash payment sent in late or a bank dispute. Close it first." } },
+  { k: "reclamo", ve: "tx", t: { es: "Un reclamo abierto: una ayuda con un pedido, un daño de una renta, una entrega o una disputa del banco. Ciérralo antes.", en: "An open claim: help with an order, a rental damage, a delivery or a bank dispute. Close it first." } },
 ];
 /* Solo cuenta lo que alguien puede resolver: una devolución que Stripe rechazó cuenta mientras su alerta siga abierta, también la que solo quedó en una alerta por decidir (devolucion_solo_en_alerta, 1174: la misma lista que espera la purga), y una ayuda ya contestada espera a la persona, no al equipo (y pasa
    con ella). La que se manda de vuelta porque un cobro salió de más (gateway_refunds) se busca por quien pagó ese cobro. Lo que un negocio tiene por cobrar es del negocio:
@@ -77,7 +77,6 @@ const ATRAS = `select u.id::text, array_remove(array[
       then 'devolucion' end,
     case when exists (select 1 from help_requests h where h.user_id = u.id and h.status in ('open', 'escalated')) or exists (select 1 from rentals x where x.user_id = u.id and x.damage_status in ('asked', 'disputed'))
        or exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')
-       or exists (select 1 from delivery_late_steps s where s.driver_user = u.id and s.status = 'open')
        or exists (select 1 from operations o join delivery_incidents i on i.operation_id = o.id and i.status = 'open' where o.user_id = u.id)
        or exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.user_id = u.id and d.status in ('needs_response', 'under_review'))
        or exists (select 1 from leg_charges l join disputes d on d.leg_charge_id = l.id where l.payer_user = u.id and d.status in ('needs_response', 'under_review'))

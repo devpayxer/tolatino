@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, type Acceso, txAcceso } from "./acceso-db";
 import { devolverTodo } from "./fiestas-devolver";
@@ -207,7 +206,7 @@ async function cancelarNoLlego(userId: string, numero: string): Promise<ResD> {
   });
   if (r.ok && o) {
     const d = await devolver(o, userId, "no_llego"), A = await avisos();
-    await A.avisarCliente(numero, "fiesta_nollego", { dinero: dineroAlCancelar(d) }); await A.avisarNeg(numero, "biz_fiesta_nollego", { dinero: soloCobros(dineroAlNegocio(d)) });
+    await A.avisarCliente(numero, "fiesta_nollego", { dinero: dineroAlCancelar(d) }); await A.avisarNeg(numero, "biz_fiesta_nollego", { dinero: dineroAlNegocio(d) });
     await recalcularFiltrosFiesta(db(), (o as Dia).biz);
   }
   return r;
@@ -246,7 +245,7 @@ export async function decidirCaso(c: PoolClient, opId: string, cents: number, st
 export async function trasDecidirCaso(d: { cancelada: Dia; devuelve: boolean; queda: number }, staffId: string): Promise<void> {
   const x = d.cancelada, r = d.devuelve ? await devolver(x, staffId, "equipo") : null, A = await avisos(), usd = `$${(d.queda / 100).toLocaleString("en-US")}`;
   await A.avisarCliente(x.num, "fiesta_caso_fin", { dinero: r ? dineroAlCancelar(r) : { es: `El depósito de ${usd} se queda con el negocio.`, en: `The business keeps the ${usd} deposit.` } });
-  await A.avisarNeg(x.num, "biz_fiesta_caso_fin", { dinero: soloCobros(r ? dineroAlNegocio(r) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` }) });
+  await A.avisarNeg(x.num, "biz_fiesta_caso_fin", { dinero: r ? dineroAlNegocio(r) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
   await recalcularFiltrosFiesta(db(), x.biz);
 }
 
@@ -285,7 +284,7 @@ export async function barrerDia(numero: string | null = null): Promise<void> {
     const f = o as Dia | null; if (!f) return;
     const A = await avisos(), queda = Math.max(0, (f.amount ?? 0) - (f.refunded ?? 0)), d = pierde ? null : await devolver(f, null, "no_estaba"), usd = `$${(queda / 100).toLocaleString("en-US")}`;
     await A.avisarCliente(x.num, "fiesta_noestaba_fin", { dinero: d ? dineroAlCancelar(d) : { es: `El depósito de ${usd} se queda con el negocio.`, en: `The business keeps the ${usd} deposit.` } });
-    await A.avisarNeg(x.num, "biz_fiesta_noestaba_fin", { dinero: soloCobros(d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` }) });
+    await A.avisarNeg(x.num, "biz_fiesta_noestaba_fin", { dinero: d ? dineroAlNegocio(d) : { es: ` El depósito de ${usd} se queda contigo.`, en: ` You keep the ${usd} deposit.` } });
   });
   // 3 · A la hora de acabar se le pregunta al cliente, una vez.
   const Q = (await db().query<{ num: string }>(

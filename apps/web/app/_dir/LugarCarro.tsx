@@ -34,14 +34,12 @@ export function textoLugar(v: EntradaLugar | null, dirs: DirGuardada[]): string 
   return `${v.street.trim()}, ${v.zip}${ref}`;
 }
 
-export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo: titulo0, ayuda: ayuda0, onEntrar, zona, persona = false, destino = false }: {
+export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, titulo: titulo0, ayuda: ayuda0, onEntrar, zona, persona = false }: {
   es: boolean; dirs: DirGuardada[]; valor: EntradaLugar | null; onValor: (v: EntradaLugar | null) => void; centro?: [number, number] | null; error?: string; titulo?: { es: string; en: string };
   /* Reemplaza la línea de ayuda de abajo del título (la emergencia no manda a un mecánico: manda ayuda). */
   ayuda?: { es: string; en: string };
   /* BEL-4 · La cita es donde está la persona (Belleza a domicilio), no un carro: los mismos pasos con sus palabras. */
   persona?: boolean;
-  /* 25 dic · «Entregar» de un traslado: la dirección es a donde va el carro, no donde está. */
-  destino?: boolean;
   /* Sin cuenta se puede mirar; al elegir el lugar se manda a entrar (lo decide quien la usa). */
   onEntrar?: () => void;
   /* La zona de UN negocio: su nombre, la comprobación del servidor (solo lectura) y a quién avisar del estado. */
@@ -136,11 +134,11 @@ export function LugarCarro({ es, dirs, valor, onValor, centro = null, error, tit
             <button type="button" onClick={() => elegir(OTRA)} className="inline-flex min-h-11 items-center text-[12px] font-bold text-action">{E2("Escribir otra dirección", "Type another address")}</button>
           </div>
         )}
-        {fila(OTRA, E2("Otra dirección", "Another address"), persona ? E2("Escribe la dirección a donde van", "Type the address they go to") : destino ? E2("Escribe la dirección a donde va el carro", "Type the address where the car is going") : E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
+        {fila(OTRA, E2("Otra dirección", "Another address"), persona ? E2("Escribe la dirección a donde van", "Type the address they go to") : E2("Escribe la dirección donde está el carro", "Type the address where the car is"), "pin")}
       </div>
       {sel === OTRA && (
-        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco={persona ? "A dónde van · otra dirección" : destino ? "A dónde va tu carro · otra dirección" : "Dónde está tu carro · otra dirección"}
-          etiqueta={persona ? E2("CALLE Y NÚMERO", "STREET AND NUMBER") : destino ? E2("CALLE Y NÚMERO A DONDE VA EL CARRO", "STREET AND NUMBER WHERE THE CAR IS GOING") : E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
+        <DireccionCampo es={es} v={nueva} onV={(x) => { setNueva(x); emitir(OTRA, x, ref); }} centro={centro} marco={persona ? "A dónde van · otra dirección" : "Dónde está tu carro · otra dirección"}
+          etiqueta={persona ? E2("CALLE Y NÚMERO", "STREET AND NUMBER") : E2("CALLE Y NÚMERO DONDE ESTÁ EL CARRO", "STREET AND NUMBER WHERE THE CAR IS")} err={zona && estado?.e === "no" && estado.k === kNueva ? estado.msg : undefined} />
       )}
       {zona && sel === OTRA && kNueva && estado?.k === kNueva && estado.e === "no" && estado.red && (
         <button type="button" data-zona-reintentar onClick={() => setOtraVez((x) => x + 1)} className="min-h-11 self-start px-1 text-[13px] font-bold text-action">{E2("Reintentar", "Try again")}</button>

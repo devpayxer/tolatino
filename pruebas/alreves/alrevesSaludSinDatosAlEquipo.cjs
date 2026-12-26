@@ -9,7 +9,7 @@ const casos = [
   [CP, 'eta_ymd: null, falto: null });', 'eta_ymd: null });', 'solo su rubro'],
   [CP, " and coalesce(o.details->>'rubro', '') <> 'salud')\"", ")\"", 'el filtro de la lista'],
   ['apps/web/lib/admin-tx.ts', "case when o.details->>'rubro' = 'salud' or b.category_id = 'NEG-SALUD' then null else ${FALTO_CON(", "case when false then null else ${FALTO_CON(", 'quién no llegó'],
-  ['apps/web/lib/admin-negocio-oper.ts', "when o.details->>'rubro' = 'salud' or (o.kind", "when (o.kind", 'Negocios 360'],
+  ['apps/web/lib/admin-negocio-oper.ts', "case when o.details->>'rubro' = 'salud' or (o.kind", "case when (o.kind", 'Negocios 360'],
   [CP, 'svc: { es: "Cita", en: "Visit" }, st: PASO_TAPADO[x.st]', 'st: x.st', 'no tapa el servicio'],
   [CP, '.rows.map(paraEquipo);', '.rows;', 'citasVivas pasa'],
   [CP, '=> paraEquipo(x)), mas', '=> x), mas', 'citasLista pasa'],

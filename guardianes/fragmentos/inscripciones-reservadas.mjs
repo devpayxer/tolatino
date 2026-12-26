@@ -10,8 +10,8 @@ const una = (t) => t.replace(/\s+/g, " ");
 
 export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinComent, codigo }) {
   const L = "apps/web/lib/", I = `${L}inscripciones.ts`, N = `${L}ninos.ts`, NC = `${L}ninos-comun.ts`, P = `${L}inscripciones-publico.ts`, NP = `${L}ninos-privado.ts`, OD = `${L}operacion-delicada.ts`, A = `${L}admin-tx.ts`,
-    X = `${L}datos/exportar.ts`, AU = "apps/web/app/admin/acciones-usuarios.ts", N3 = `${L}admin-negocio-oper.ts`, AC = `${L}compa/admin-compa.ts`, M1 = "packages/db/migrations/0815_inscripciones_reservadas.sql", M3 = "packages/db/migrations/0820_indice_inscripciones_por_cifrar.sql", M2 = "packages/db/migrations/0816_avisos_inscripciones_reservadas.sql";
-  for (const f of [I, N, NC, P, NP, OD, A, X, AU, N3, AC, M1, M2, M3]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo reservado de una inscripción");
+    X = `${L}datos/exportar.ts`, AU = "apps/web/app/admin/acciones-usuarios.ts", M1 = "packages/db/migrations/0815_inscripciones_reservadas.sql", M3 = "packages/db/migrations/0820_indice_inscripciones_por_cifrar.sql", M2 = "packages/db/migrations/0816_avisos_inscripciones_reservadas.sql";
+  for (const f of [I, N, NC, P, NP, OD, A, X, AU, M1, M2, M3]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de lo reservado de una inscripción");
   const pide = (t, f, trozo, msg) => { if (!t.includes(trozo)) falla(G, f, 0, msg); };
   const i = una(sinComent(I)), tramo = (de, a) => { const x = i.indexOf(de), y = x < 0 ? -1 : i.indexOf(a, x + de.length); return x < 0 ? "" : i.slice(x, y < 0 ? undefined : y); };
 
@@ -64,12 +64,10 @@ export function inscripcionesReservadas({ readFileSync, existsSync, falla, sinCo
   const x = una(sinComent(X));
   pide(x, X, `case when not ${D} and ${'${VE_LA_NOTA("o")}'} then o.customer_note end as nota_del_cliente`, "el archivo del negocio no lleva la nota de una operación delicada");
   pide(x, X, 'if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }', "el archivo que arma el equipo deja vacío qué se pidió en lo delicado");
-  pide(x, X, 'new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "items", "first_version", "facts", "answers", "insurer", "plan", "member_last4", "text", "summary", "promised_reply", "reply", "chips"])', "lo que el equipo no lee: qué se pidió, lo que se habló, los hechos de la reseña y el seguro");
-  for (const t of ['operations: OPERACION_DELICADA("operations"),', 'help_requests: "operacion_reservada_equipo(help_requests.operation_id)",', 'compa_messages: "compa_conversacion_reservada_equipo(compa_messages.conversation_id)",', 'compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",', 'chat_threads: "hilo_reservado(chat_threads.id)",', 'chat_messages: "hilo_reservado(chat_messages.thread_id)",', 'reviews: "conversacion_reservada(reviews.business_id)",', 'user_insurances: "true",'])
-    pide(x, X, t, "OCULTO_AL_EQUIPO: la operación, su ayuda, la conversación, la reseña y el seguro van marcados");
+  pide(x, X, 'new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"])', "lo que el equipo no lee: qué se pidió, lo que se habló, los hechos de la reseña y el seguro");
+  for (const t of ['operations: OPERACION_DELICADA("operations"),', 'chat_threads: "conversacion_reservada(chat_threads.business_id)",', 'chat_messages: "hilo_reservado(chat_messages.thread_id)",', 'reviews: "conversacion_reservada(reviews.business_id)",', 'user_insurances: "true",'])
+    pide(x, X, t, "OCULTO_AL_EQUIPO: la operación, la conversación, la reseña y el seguro van marcados");
   pide(x, X, 'Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \\*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q))', "paraElEquipo marca toda tabla de OCULTO_AL_EQUIPO");
-  const ac = una(sinComent(AC)); pide(ac, AC, "case when not compa_conversacion_reservada_equipo(conversation_id) then text end as t", "la ficha de El Compa no enseña el texto de una conversación reservada"); pide(ac, AC, "NS.rows.map(({ reservada, ...x }) => ({ ...x, q: reservada ? null : x.q,", "«Lo que El Compa no supo» no enseña una pregunta reservada");
-  const n3 = una(sinComent(N3)); pide(n3, N3, `case when ${D} then null when o.details->>'rubro' = 'salud' or (o.kind = 'appointment' and`, "Negocio 360 no dice el monto de una operación delicada"); pide(n3, N3, `o.kind = 'enrollment' and not ${D} then coalesce(o.deposit_cents, 0) end as mat`, "Negocio 360 no dice la matrícula de una inscripción delicada");
   const m1 = una(readFileSync(M1, "utf8"));
   pide(m1, M1, "coalesce((select b.category_id = 'NEG-PRO' or negocio_delicado(b.id) from businesses b where b.id = p_negocio), true)", "conversacion_reservada: Profesionales entero y la única lista; sin negocio, reservada");
   pide(m1, M1, "coalesce((select conversacion_reservada(h.business_id) from chat_threads h where h.id = p_hilo), true)", "hilo_reservado: un hilo que no se ve cuenta como reservado");

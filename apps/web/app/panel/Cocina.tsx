@@ -8,7 +8,6 @@ import { TOQUES_MIN, type MasMin } from "@/lib/pedido-minutos-comun";
 import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, SOLO_ENTREGA_CX, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { nombreVisible } from "@/lib/textos-cuenta";
 import { pedidoMinutos } from "./acciones-pedidos";
-import { tieneCobros } from "./cobros-permiso";
 import { puedeCerrar } from "./NoEntrega";
 import type { Ctx } from "./Panel";
 import { verBloque } from "./ver-bloque";
@@ -28,7 +27,7 @@ export function rechazoBloques(c: Ctx, o: { numero: string; entrega: boolean; ta
   return [{ type: "group", ancla: key, k: E2("NO ACEPTAR EL PEDIDO", "DECLINE THE ORDER") },
     { type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => o.entrega || !SOLO_ENTREGA_CX.includes(m)).map((m) => ({ l: MOTIVO_CX_NEG_L[m][es ? "es" : "en"], v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { m, t } }) })) },
     ...(h.m === "otro" ? [{ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: t, max: OTRO_MAX, count: `${t.length}/${OTRO_MAX}`, ph: E2("Ej.: se dañó el refrigerador", "E.g. the fridge broke down"), onChange: (v: string) => c.setUi({ [key]: { m: h.m, t: v.slice(0, OTRO_MAX) } }) } as Bloque] : []),
-    { type: "note", tone: "info", t: !tieneCobros(c) ? E2("El cliente recibe el aviso con el motivo. No se puede deshacer.", "The client gets the notice with the reason. This cannot be undone.") : o.tarjeta ? E2("El cliente recibe el aviso con el motivo y se suelta lo retenido en su tarjeta: no se le cobra, y su banco puede tardar unos días en mostrarlo.", "The client gets the notice with the reason and the hold on their card is released: they are not charged, and their bank may take a few days to show it.") : E2("El cliente recibe el aviso con el motivo. No hay dinero que devolver.", "The client gets the notice with the reason. There is no money to refund.") },
+    { type: "note", tone: "info", t: o.tarjeta ? E2("El cliente recibe el aviso con el motivo y se suelta lo retenido en su tarjeta: no se le cobra, y su banco puede tardar unos días en mostrarlo.", "The client gets the notice with the reason and the hold on their card is released: they are not charged, and their bank may take a few days to show it.") : E2("El cliente recibe el aviso con el motivo. No hay dinero que devolver.", "The client gets the notice with the reason. There is no money to refund.") },
     { type: "acts", items: [{ l: E2("Rechazar pedido", "Decline order"), v: "primary", icon: "close", off: c.pending || !h.m || !tOk, onClick: () => { if (h.m) o.rechazar({ m: h.m, t }); } },
       { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [key]: null }) }] }];
 }

@@ -9,7 +9,6 @@ import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { AFTER_HORAS, diaNoche, FILAS, hNoche, LISTA_HORAS, MUSICA, nocheCorta, resumenNoche, tituloNoche, usdN, type HerrNoche, type NocheIn, type NocheSemana, type ProgramaIn } from "@/lib/noche-comun";
 import { nocheFila, nocheGuardar, nocheProgramaQuitar, nocheProgramar, nocheRepetirSemana } from "./acciones-noche";
-import { notaBaja } from "./NocheReservas";
 import type { Ctx, Sec } from "./Panel";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
@@ -72,8 +71,6 @@ export function herramientaNocheBloques(c: Ctx): Sec {
     { type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"), t: tituloNoche(es),
       s: E2("Lo que preguntan antes de salir: cuánto es el cover y cómo está la fila. Lo que pongas aquí sale esta noche en tu página.", "What people ask before going out: the cover and the line. What you set shows tonight on your page.") },
   ];
-  // S-147 · El teléfono dado de baja ve lo que dice su página, no lo cambia.
-  if (c.noc?.baja) return { blocks: [...out, notaBaja(c, c.noc.baja), { type: "kv", items: [{ k: tituloNoche(es).toUpperCase(), v: resumenNoche(h, es) }] }], ed: null };
   if (c.d.cerradas?.includes("mesa_deposito")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.mesa_deposito.es, FORMA_NOTA_PANEL.mesa_deposito.en) });
   if (h.porFecha) {
     out.push({ type: "note", tone: "info", icon: "info", t: E2("Trabajas por fecha (DJ, promotor o salón): no tienes cover ni fila. Lo que vendes va en Servicios con «Por fecha».", "You work by date (DJ, promoter or hall): no cover or line. What you sell goes in Services as “By date”."), cta: E2("Servicios", "Services"), onCta: () => c.go("mod", "servicios") });

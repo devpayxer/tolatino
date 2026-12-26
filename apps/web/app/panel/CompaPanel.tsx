@@ -93,7 +93,6 @@ function autoBloques(c: Ctx): Bloque[] {
         : E2("Horario, dirección, servicios y cómo reservar, con los datos de tu página. Siempre dice que es IA y lo que no sabe te lo pasa.", "Hours, address, services and how to book, from your page. It always says it’s AI and passes on what it doesn’t know.")));
     return out;
   }
-  if (a.unos) out.push({ type: "note", tone: "info", icon: "shield", t: E2("El Compa contesta solo los chats que vienen de una cita, un pedido o una reservación de tus servicios que no son delicados. Los demás los contestas tú o tu equipo: en cada chat te decimos si él no entra.", "El Compa only replies in chats that come from a booking, order or reservation for your non-sensitive services. You or your team reply to the rest: each chat tells you when it stays out.") });
   const sop = `/soporte?negocio=${encodeURIComponent(d.id)}`;
   if (a.apagadoPor) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino apagó las respuestas automáticas de tu negocio (${a.apagadoPor.motivo}). Si crees que es un error, escríbele a Soporte.`, `To’Latino turned off auto-replies for your business (${a.apagadoPor.motivo}). If you think it’s a mistake, write to Support.`),
     cta: E2("Ayuda y Soporte", "Help and Support"), onCta: () => window.location.assign(sop) });

@@ -1,5 +1,4 @@
 "use server";
-import { respuestaSegunCobros } from "@/lib/sin-cobros";
 import { avisarAyuda } from "@/lib/ayuda";
 import { avisarPedido } from "@/lib/avisos";
 import { mismoOrigen } from "@/lib/cuenta";
@@ -49,7 +48,7 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeti
   const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso], ...(mo ? { motivo: mo.m } : {}) }), { peticion: conPeticion === true, motivo: mo && { m: mo.m, t: mo.t } })
     .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
-  if (!r.ok) return respuestaSegunCobros(a, { ok: false, mensaje: r.msg }, "neutro" in r ? (r.neutro as { es: string; en: string }) : undefined);
+  if (!r.ok) return { ok: false, mensaje: r.msg };
   const AV = { aceptar: "ord_ok", rechazar: "ord_no", listo: "ord_ready", encamino: "ord_way" } as const;
   if (paso in AV) await avisarPedido(String(numero), AV[paso as keyof typeof AV]);
   // 9v (sexta tanda) · retenida: la pasarela no soltó todavía la retención de «Rechazar» (cobros › soltarRetencion): el panel no dice «se liberó».

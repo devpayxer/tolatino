@@ -11,7 +11,7 @@ import { empiezaL, fechaCorta, usdI, VOC, type Bi } from "@/lib/inscripciones-co
 import { contratoTexto, cuotaEntradaTexto } from "@/lib/deporte-comun";
 import { FRANJAS, diaVis } from "@/lib/visitas-inm-comun";
 import type { FilaInsc, InscDetalle, InscPanel } from "@/lib/inscripciones";
-import { notaCobros, segunCobros, tieneCobros } from "./cobros-permiso";
+import { notaCobros } from "./cobros-permiso";
 import { inscCancelarGrupo, inscCancelarNeg, inscConfirmarBaja, inscCuota, inscMarcar, inscMarcarGrupo, inscOfrecer, inscResponder, inscSigueNeg } from "./acciones-insc";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -124,7 +124,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
       { k: fe ? E2("SERVICIO", "SERVICE") : E2("INSCRIPCIÓN", "ENROLLMENT"), v: nm(c, x.svc) }, ...(x.grupo ? [{ k: x.fecha ? E2("FECHA QUE PIDE", "REQUESTED DATE") : E2("GRUPO", "GROUP"), v: x.fecha ? nm(c, x.grupo) : [nm(c, x.grupo), empiezaL(nm(c, x.grupo), x.inicio, es)].filter(Boolean).join(" · ") }] : []),
       { k: E2("PARA", "FOR"), v: paraL(c, x.para) }, ...(x.nivel ? [{ k: E2("NIVEL", "LEVEL"), v: { cero: E2("Desde cero", "From zero"), algo: E2("Sabe algo", "Knows some"), medio: E2("Intermedio", "Intermediate") }[x.nivel] }] : []),
       ...(x.equipo ? [{ k: E2("EQUIPO", "TEAM"), v: x.equipo }] : []),
-      { k: E2("PRECIO", "PRICE"), v: fe ? (x.precio ? E2(`Donativo sugerido ${usdI(x.precio)} · si no puede, no se cobra`, `Suggested donation ${usdI(x.precio)} · no charge if they cannot`) : E2("Gratis", "Free")) : x.precio ? usdI(x.precio) : E2("Gratis", "Free") }, ...(x.mat ? [{ k: matL.toUpperCase(), v: segunCobros(c, `${usdI(x.mat)} · ${pay}`, usdI(x.mat)) }] : x.matLocal ? [{ k: matL.toUpperCase(), v: `${usdI(x.matLocal)} · ${E2("en tu lugar", "at your place")}` }] : []),
+      { k: E2("PRECIO", "PRICE"), v: fe ? (x.precio ? E2(`Donativo sugerido ${usdI(x.precio)} · si no puede, no se cobra`, `Suggested donation ${usdI(x.precio)} · no charge if they cannot`) : E2("Gratis", "Free")) : x.precio ? usdI(x.precio) : E2("Gratis", "Free") }, ...(x.mat ? [{ k: matL.toUpperCase(), v: `${usdI(x.mat)} · ${pay}` }] : x.matLocal ? [{ k: matL.toUpperCase(), v: `${usdI(x.matLocal)} · ${E2("en tu lugar", "at your place")}` }] : []),
       ...(x.inscripcion != null ? [{ k: E2("CONTRATO", "CONTRACT"), v: contratoTexto({ contrato: x.contrato, salir: x.salir }, es) }, { k: E2("CUOTA DE INSCRIPCIÓN", "SIGNUP FEE"), v: cuotaEntradaTexto(x.inscripcion, es) }] : []),
       ...(x.g1 ? [{ k: E2("PRIMERA CLASE", "FIRST CLASS"), v: E2("Gratis (primera vez aquí)", "Free (first time here)") }] : []),
     ] },
@@ -138,9 +138,9 @@ export function inscDetalleBloques(c: Ctx): Sec {
   if (x.estado === "pending" && !x.tapada) {
     const otro = ui.iOtro === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !!x.noRecibe, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat && tieneCobros(c) ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || !!x.noRecibe, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "confirmar"), x.mat ? E2(`Confirmada: se cobró la ${matL.toLowerCase()}.`, "Confirmed: the fee was charged.") : E2("Confirmada.", "Confirmed.")) },
       { l: x.fecha ? E2("Otra fecha", "Another date") : E2("Otro grupo", "Another group"), v: "secondary", icon: "calendar", off: c.pending || (x.fecha ? !x.fechas.length : !x.otros.length), onClick: () => c.setUi({ iOtro: otro ? null : x.numero, iFecha: null }) },
-      { l: x.fecha ? E2("No hay fecha", "No date") : E2("No hay cupo", "No opening"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "nohay"), tieneCobros(c) ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: la persona sabe y se liberó todo.", "Done: they know and everything was released.")) : E2("Listo: la persona ya lo sabe.", "Done: they know.")) }] });
+      { l: x.fecha ? E2("No hay fecha", "No date") : E2("No hay cupo", "No opening"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => inscResponder(c.d.id, x.numero, "nohay"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: la persona sabe y se liberó todo.", "Done: they know and everything was released."))) }] });
     // 4ie · Iglesias «Pedir fecha»: la otra fecha y la franja (la persona tiene hasta 48 h para aceptar).
     if (otro && x.fecha) {
       const f0 = (ui.iFecha as string | null) ?? null;
@@ -156,7 +156,7 @@ export function inscDetalleBloques(c: Ctx): Sec {
   if (x.estado === "confirmed" && x.detalle === "cancel_req" && !x.tapada) out.push({ type: "acts", items: [{ l: E2("Confirmar la cancelación", "Confirm the cancellation"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscConfirmarBaja(c.d.id, x.numero), E2("Cancelada: le llegó su constancia.", "Cancelled: they got their record.")) }] });
   if (x.estado === "confirmed" && x.detalle !== "cancel_req" && !x.tapada) {
     const k = `icx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, empezo = !x.inicio || x.inicio <= x.hoy, memb = x.k === "mes" || x.k === "semana";
-    const falta = notaCobros(c, x.pideCobros ?? hayQueDevolver({ status: x.estado, pay: x.pago, amount: x.monto, refunded: x.devuelto }));
+    const falta = notaCobros(c, hayQueDevolver({ status: x.estado, pay: x.pago, amount: x.monto, refunded: x.devuelto }));
     if (mot == null && memb && ui.itf === x.numero) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`Termina la inscripción de ${x.cliente} desde hoy, le avisamos y su cupo queda libre. Úsalo cuando ya no viene. No se puede deshacer.`, `${x.cliente}’s enrollment ends today, we let them know and their spot opens up. Use it when they no longer come. It cannot be undone.`) },
       { type: "acts", items: [{ l: E2("Sí, terminar", "Yes, end it"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => inscMarcar(c.d.id, x.numero, "termino", false), E2("Listo: terminada.", "Done: finished."), () => c.setUi({ itf: null })) },
         { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ itf: null }) }] });

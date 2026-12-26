@@ -236,17 +236,11 @@ const diaCorto = (iso) => { const [, m, d] = iso.split('-').map(Number); return 
     // ── 9 · RSVP por fecha (cupo de 2 en cada fecha) ──
     const [R1, R2] = fechas(SP.id).map((x) => fid(SP.id, x));
     await p1.goto(B + `/eventos/${SP.SLUG}?fecha=${R1}`); await clic(btn(p1, /^Voy/));
+    await p2.goto(B + `/eventos/${SP.SLUG}?fecha=${R1}`); await clic(p2.getByRole('button', { name: '2', exact: true }).first()); await clic(btn(p2, /^Voy/));
     ok(await espera(() => sql(`select rsvp_n from event_dates where id = ${R1}`) === '1'), 'C1 va a la primera fecha');
-    // 23 dic (EVT-27) · El número que ya no cabe sale apagado y dice «QUEDA 1 LUGAR»; aunque la pantalla lo mandara, la base no lo deja.
-    await p2.goto(B + `/eventos/${SP.SLUG}?fecha=${R1}`);
-    ok(await contiene(p2, 'QUEDA 1 LUGAR') && await p2.getByRole('button', { name: '2', exact: true }).first().isDisabled(), 'con un lugar: «QUEDA 1 LUGAR» y el 2 apagado');
-    ok(/evt_cupo_lleno/.test(await sqlA(`insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until, door_code) values (${R1}, ${SP.id}, 'hzl', '${U2}', 2, now(), '')`)), 'la base no deja pasar 2 con un lugar');
     ok(sql(`select rsvp_n from event_dates where id = ${R1}`) === '1' && sql(`select count(*) from rsvps where event_date_id = ${R1} and user_id = '${U2}' and status = 'going'`) === '0', 'C2 con 2 personas no cabe en la primera fecha (cupo 2, queda 1)');
     await p2.goto(B + `/eventos/${SP.SLUG}?fecha=${R2}`); await clic(p2.getByRole('button', { name: '2', exact: true }).first()); await clic(btn(p2, /^Voy/));
     ok(await espera(() => sql(`select rsvp_n from event_dates where id = ${R2}`) === '2'), '… pero en la segunda fecha sí: cada fecha tiene su cupo (RSVP por fecha)');
-    // El servidor también lo decide: el mismo «Voy» de 2, repetido hacia la primera fecha (donde queda 1).
-    const capVoy = accion(new RegExp(`"${R2}",2`)), resVoy = capVoy ? await repetir(p2.context(), capVoy, capVoy.body.replace(`"${R2}"`, `"${R1}"`)) : '';
-    ok(!!capVoy && /"ok":false/.test(resVoy) && sql(`select rsvp_n from event_dates where id = ${R1}`) === '1' && sql(`select count(*) from rsvps where event_date_id = ${R1} and user_id = '${U2}' and status = 'going'`) === '0', `la acción del servidor dice que no con 2 donde queda 1 (${resVoy.slice(-160)})`);
     const carrera = await Promise.all([U1, U2, U3].map((u) => sqlA(`insert into rsvps (event_date_id, event_id, city_id, user_id, party, hold_until, door_code) values (${R1}, ${SP.id}, 'hzl', '${u}', 1, now(), '')`)));
     ok(sql(`select rsvp_n from event_dates where id = ${R1}`) === '2' && carrera.filter((x) => !x.startsWith('ERR')).length <= 1, '3 a la vez por el último lugar de la primera fecha → la base deja entrar a uno (rsvp_n 2 de 2)');
 

@@ -239,9 +239,7 @@ const reset = () => {
   ok(Q3.split('|')[1] === 'estafa', 'a «Posible estafa»');
   ok(sql(`select modules_off->'svc'->>'reason' like 'Pausa por revisión%' from businesses where id = '${FE}'`) === 't', '«Pedir fecha» de la parroquia en pausa');
   ok(sql(`select count(*) from notifications where ref_id = '${HN3}' and user_id = ${U2} and (body::text ilike '%Santa%' or body::text ilike '%parroquia%' or body::text ilike '%bautizo%')`) === '0', 'los avisos a la persona son neutros (sin el lugar ni el servicio)');
-  await ad.goto(B + `/admin/colas?cola=estafa&caso=${Q3.split('|')[0]}`); // Seguridad · S-99 · Lo de una iglesia llega cerrado: se abre con motivo.
-  await clic(ad.getByRole('button', { name: 'Ver con motivo' })); await clic(ad.getByText('La persona pidió ayuda y hay que revisar su caso.')); await clic(ad.getByRole('button', { name: 'Abrir', exact: true }));
-  await ad.getByText('EN PAUSA').first().waitFor();
+  await ad.goto(B + `/admin/colas?cola=estafa&caso=${Q3.split('|')[0]}`); await ad.getByText('EN PAUSA').first().waitFor();
   ok(await ve(ad.getByText(/Le pidieron dinero por la ayuda/).first()), 'el caso de Iglesias con su motivo');
   await clic(ad.getByRole('button', { name: 'Sancionar' }));
   await clic(ad.getByText(/La ayuda de la iglesia es gratis\. Revisamos lo que nos mandaste/));

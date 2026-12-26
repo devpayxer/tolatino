@@ -34,7 +34,6 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
 | Con tarjeta y todavía sin cobrar | Dice «Con tarjeta: el cobro sigue pendiente». No le cobres tú: lo ve el negocio. |
 | El pago no está confirmado y estás en el local | Dice que no te lo lleves todavía y «Recogí» espera. El negocio ya lo sabe: pregúntale si esperas. Si el cliente paga con otra tarjeta, puedes salir; si se paga en efectivo, aquí ves cuánto cobrar. |
-| Vas por un pedido y se cancela porque no se pudo confirmar el pago | Deja de salir en tu app, y en ella y en el aviso lees «Se canceló el pedido… Ya no hay que entregarlo. Tu pago lo ves con el negocio». A ti te paga el negocio con el que trabajas: pregúntale a él por ese viaje. |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El negocio cambia de repartidor antes de recogerlo | Pasa directo a la otra persona. Lo saben el cliente, quien lo llevaba y quien lo lleva. |
 | Ya lo recogiste y no puedes seguir | El negocio se lo pasa a otra persona. Mira «Pasar un pedido que ya salió». |
@@ -116,16 +115,6 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 
 **¿Por qué no puedo tocar «Recogí» todavía?** El mercado todavía no lo marca listo: espera a que te lo den.
 
-## Cobraste sin señal y el pedido cambió
-Nada de lo que marques sin señal se pierde. Si cuando sube el pedido ya no es tuyo, ya lo cerraron o se canceló, ves **Lo guardamos: lo aclara el negocio**. Cuando alguien decide, sale en Inicio qué pasó.
-
-| Caso | Qué ves y qué haces |
-|---|---|
-| Te quitan o cancelan un pedido | La pantalla lo dice y deja de pedirte pasos. Si ya lo habías cobrado, toca **Ya lo había cobrado** y escribe cuánto. |
-| Dicen que no cobraste | Ves el motivo. Si ya se había decidido otro monto de ese pedido, el nuevo no cuenta y sigue el de antes: ves cuánto es. Toca **No estoy de acuerdo** (una vez): lo revisa el equipo de To'Latino. |
-| Un cobro que no se pudo enviar | Sale en rojo y no se envía solo. Apúntalo, habla con el negocio y, si quieres, **Quitar del teléfono**. |
-| Sale «No cobres» | Otra persona ya marcó el cobro de ese pedido. No le cobres otra vez al cliente. Si ya te pagó, toca **Ya me pagaron a mí** y escribe cuánto: te dice lo que se debía cobrar y no deja pasar de ahí. |
-
 ## English
 
 ### What it does
@@ -158,7 +147,6 @@ Nada de lo que marques sin señal se pierde. Si cuando sube el pedido ya no es t
 | Paid by card | Nothing is collected: it says "Paid by card." |
 | By card and not charged yet | It says "By card: the charge is still pending." Do not collect it: the business handles it. |
 | The payment is not confirmed and you are at the store | It says not to take it yet and “Picked up” waits. The business already knows: ask them whether to wait. If the client pays with another card, you can go; if it is paid in cash, you see how much to collect here. |
-| You are on your way to an order and it is cancelled because the payment could not be confirmed | It leaves your app, and there and in the notice you read “Order… was canceled. You don't need to deliver it. Your pay is between you and the business.” The business you work with pays you: ask them about that trip. |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The business changes drivers before pickup | It goes straight to the other person. The customer, the previous driver and the new one are told. |
 | You already picked it up and cannot continue | The business hands it to someone else. See “Passing an order that already left”. |
@@ -240,13 +228,3 @@ You also carry **market deliveries** (M-… orders) if you deliver for a market:
 - **Proof is required**: the delivery photo or the code the customer tells you. When you tap "Delivered", the market charges the real total.
 
 **Why can't I tap "Picked up" yet?** The market has not marked it ready yet: wait until they hand it to you.
-
-### You collected with no signal and the order changed
-Nothing you mark offline is lost. If by the time it is sent the order is no longer yours, was closed or cancelled, you see **We saved it: the business will sort it out**. When someone decides, Home shows what happened.
-
-| Case | What you see and do |
-|---|---|
-| An order is taken from you or cancelled | The screen says so and stops asking for steps. If you had already collected, tap **I had already collected it** and type how much. |
-| They say you did not collect | You see the reason. If another amount for that order had already been decided, the new one does not count and the earlier one stands: you see how much it is. Tap **I disagree** (once): the To'Latino team reviews it. |
-| A payment that could not be sent | It shows in red and does not send on its own. Write it down, talk to the business and, if you want, **Remove from this phone**. |
-| It says "Do not collect" | Someone else already marked that order as paid. Do not charge the customer again. If they already paid you, tap **They already paid me** and type how much: it shows what was due and does not go past it. |

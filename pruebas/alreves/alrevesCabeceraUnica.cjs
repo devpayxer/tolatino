@@ -21,7 +21,7 @@ const casos = [
   [A + 'N360.tsx', '<ConfirmarMotivo objeto={n.name} ', '<ConfirmarMotivo ', 'N360: la hoja ya no nombra el negocio (sin objeto)'],
   [A + 'U360.tsx', '<ConfirmarMotivo objeto={nombre} ', '<ConfirmarMotivo ', 'U360: la hoja ya no nombra a la persona (sin objeto)'],
   [A + 'DriveAdmin.tsx', 'objeto={x ? CLASE_DIF[x.clase][en ? "en" : "es"] : dia ? diaLargo(dia.dia, en) : undefined} ', '', 'DoorDash: la hoja de la diferencia ya no nombra la diferencia'],
-  [A + 'Colas.tsx', '    if (conf) return <><ConfirmarMotivo objeto={titulo} ', '    if (conf) return <><ConfirmarMotivo ', 'Colas: la hoja del caso (liberación a dos firmas) ya no nombra el caso'],
+  [A + 'Colas.tsx', 'objeto={titulo} ', '', 'Colas: la hoja del caso (liberación a dos firmas) ya no nombra el caso'],
   [A + 'Colas.tsx', ' eyebrow={objeto ? `${hojaEt(E2).eyebrow} · ${objeto}` : hojaEt(E2).eyebrow} />', ' />', 'ConfirmarMotivo recibe el objeto y no lo pone en el rótulo'],
 ];
 let bien = 0, total = 0;

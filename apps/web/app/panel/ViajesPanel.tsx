@@ -6,10 +6,10 @@
    4y-2: la caja (destinatario descifrado solo aquí; Recogida hecha → Salió del almacén con rastreo → Entregada) y la mudanza (sus
    fotos, recogida y destino; «Mandar el precio cerrado» con monto y qué incluye, vale 48 h; confirmada: Salió · Llegó). */
 import { rotuloPago } from "@/lib/como-se-pago";
-import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
-import { notaCobros, segunCobros, tieneCobros } from "./cobros-permiso";
+import { notaCobros } from "./cobros-permiso";
 import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajeNegocioCancela, viajePasoPriv, viajePedirCambio, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -18,7 +18,6 @@ import { diasTxt } from "@/lib/plazo-txt";
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type ViajesP = { hoy?: { esperan: FilaViaje[]; salidas: SalidaPanel[]; privados: FilaViaje[]; choferes: { id: string; nombre: string }[] }; det?: ViajePanelV | null };
-import { DEVOLVER_CON_COBROS, PRECIO_CON_COBROS } from "@/lib/transporte-comun";
 import { leerDolares, malEscrito, numeroDe, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
@@ -105,7 +104,7 @@ export function viajeDetalle(c: Ctx): Sec {
       ...(x.pickup || x.espera ? [{ k: E2("RECOGIDA", "PICKUP"), v: x.pickup ?? (x.millas != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.millas} mi` : E2("La dirección se ve al confirmar", "The address shows once you confirm")) }] : []),
       x.k === "cotiza" && !x.precio ? { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: E2("Lo mandas tú, con las fotos", "You send it, from the photos") }
         : x.k === "cotiza" && x.precio && x.st === "pending" ? { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: `${money(x.precio.cents)} · ${E2(`versión ${x.precio.v}`, `version ${x.precio.v}`)} · ${E2("espera al cliente", "awaiting client")}` }
-        : { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: x.k !== "cotiza" && !x.tot ? E2("Gratis", "Free") : segunCobros(c, `${money(x.tot)} · ${payL}`, money(x.tot)) },
+        : { k: E2("PRECIO CERRADO", "FIXED PRICE"), v: x.k !== "cotiza" && !x.tot ? E2("Gratis", "Free") : `${money(x.tot)} · ${payL}` },
     ] },
     x.k === "cotiza" && x.fotos.length ? { type: "photos", k: E2("SUS FOTOS", "THEIR PHOTOS"), cols: 3, items: x.fotos.map((u) => ({ bg: `url("${u}")`, key: u, onClick: () => window.open(u, "_blank", "noopener") })) } : null,
     x.k === "caja" && x.dest ? { type: "note", tone: "info", icon: "lock", t: E2(`El destinatario es privado: solo lo ven tú y el cliente, para entregar la caja. Se borra a los ${diasTxt(x.destDias, true)} de entregada.`, `The recipient is private: only you and the client see it, to deliver the box. It is deleted ${diasTxt(x.destDias, false)} after delivery.`) } : null,
@@ -119,14 +118,14 @@ export function viajeDetalle(c: Ctx): Sec {
     out.push({ type: "field", k: E2("QUÉ INCLUYE", "WHAT IT INCLUDES"), val: inc, max: 200, ph: E2("Camión, 3 personas, mantas y peajes", "Truck, 3 people, blankets and tolls"), onChange: (v) => c.setUi({ [kI]: v.slice(0, 200) }) });
     out.push({ type: "acts", items: [
       { l: x.precio ? E2("Mandar precio nuevo", "Send new price") : E2("Mandar el precio cerrado", "Send the fixed price"), v: "primary", icon: "dollar", off: c.pending || !(cents >= 2000) || inc.trim().length < 4, onClick: () => c.run(() => viajePrecio(c.d.id, x.numero, cents, inc), E2("Precio mandado: el cliente tiene 48 h para aceptarlo.", "Price sent: the client has 48 h to accept it."), () => c.setUi({ [kM]: "" })) },
-      { l: E2("No lo hacemos", "We don’t do it"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "nopuedo"), segunCobros(c, E2("Listo: el cliente sabe. No se cobró nada.", "Done: the client knows. Nothing was charged."), E2("Listo: el cliente ya lo sabe.", "Done: the client knows."))) }] });
+      { l: E2("No lo hacemos", "We don’t do it"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "nopuedo"), E2("Listo: el cliente sabe. No se cobró nada.", "Done: the client knows. Nothing was charged.")) }] });
   }
   if (x.st === "pending" && x.k !== "cotiza") {
     const otra = ui.vOtra === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "confirmar"), segunCobros(c, E2("Confirmado: se cobró el viaje.", "Confirmed: the trip was charged."), E2("Confirmado.", "Confirmed."))) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "confirmar"), E2("Confirmado: se cobró el viaje.", "Confirmed: the trip was charged.")) },
       { l: x.k === "asiento" ? E2("Otra salida", "Another departure") : E2("Otra hora", "Another time"), v: "secondary", icon: "clock", off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ vOtra: otra ? null : x.numero }) },
-      { l: E2("No hay cupo", "No room"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "nopuedo"), tieneCobros(c) ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su dinero.", "Done: the client knows and the money was released.")) : E2("Listo: el cliente ya lo sabe.", "Done: the client knows.")) }] });
+      { l: E2("No hay cupo", "No room"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "nopuedo"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su dinero.", "Done: the client knows and the money was released."))) }] });
     if (otra && x.k !== "asiento") out.push({ type: "chips", k: E2(`¿A QUÉ HORA SÍ PUEDES EL ${dia(x.ymd, es).toUpperCase()}?`, `WHAT TIME CAN YOU DO ${dia(x.ymd, es).toUpperCase()}?`), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
       items: HORAS.filter((m) => m !== x.m && Math.abs(m - x.m) <= 240).map((m) => ({ l: horaL(m), v: "filter", onClick: () => c.run(() => viajeResponder(c.d.id, x.numero, "otra", undefined, x.ymd, m), E2(`Propusiste las ${horaL(m)}.`, `You proposed ${horaL(m)}.`), () => c.setUi({ vOtra: null })) })) });
     if (otra && x.k === "asiento") out.push({ type: "chips", k: E2("¿EN QUÉ SALIDA SÍ CABEN?", "WHICH DEPARTURE HAS ROOM?"), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
@@ -135,7 +134,7 @@ export function viajeDetalle(c: Ctx): Sec {
   if (x.st === "change_proposed" && x.alt) out.push({ type: "note", tone: "info", icon: "clock", t: x.tot && x.pay === "held" ? E2(`Propusiste ${dia(x.alt.ymd, es)} a las ${horaL(x.alt.m)}. Si no le sirve o no contesta, pedimos que se suelte la retención de su tarjeta.`, `You proposed ${dia(x.alt.ymd, es)} at ${horaL(x.alt.m)}. If it does not work or they do not reply, we ask for the hold to come off their card.`) : E2(`Propusiste ${dia(x.alt.ymd, es)} a las ${horaL(x.alt.m)}. Si no le sirve o no contesta, no hay viaje.`, `You proposed ${dia(x.alt.ymd, es)} at ${horaL(x.alt.m)}. If it does not work or they do not reply, there is no trip.`) });
   if (x.st === "confirmed" && x.k === "asiento" && x.run) out.push({ type: "acts", items: [
     { l: E2("Abordó", "Boarded"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => viajeAbordo(c.d.id, x.numero, true), E2("Marcado: abordó.", "Marked: boarded.")) },
-    { l: E2("No llegó", "No-show"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeAbordo(c.d.id, x.numero, false), segunCobros(c, E2("Marcado: no llegó. El cobro no cambia.", "Marked: no-show. The charge does not change."), E2("Marcado: no llegó.", "Marked: no-show."))) }] });
+    { l: E2("No llegó", "No-show"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => viajeAbordo(c.d.id, x.numero, false), E2("Marcado: no llegó. El cobro no cambia.", "Marked: no-show. The charge does not change.")) }] });
   if (x.st === "confirmed" && x.k === "caja") {
     const kR = `vtr:${x.numero}`, code = (ui[kR] as string | undefined) ?? "";
     if (!x.detalle) out.push({ type: "acts", items: [{ l: E2("Recogida hecha", "Picked up"), v: "primary", icon: "bag", off: c.pending, onClick: () => c.run(() => viajeEnvio(c.d.id, x.numero, "recogida"), E2("Listo: el cliente sabe que la recogiste.", "Done: the client knows you picked it up.")) }] });
@@ -157,19 +156,17 @@ export function viajeDetalle(c: Ctx): Sec {
 /* 23 dic (TR-1, reglas 1 y 9) · Lo confirmado: pedir otra hora o bajar el precio (decide el cliente) y cancelar con motivo (vuelve todo). */
 function cambiarOCancelar(c: Ctx, x: ViajePanelV): (Bloque | null)[] {
   const { E2, es, ui } = c, kQ = `vq:${x.numero}`, kM = `vqm:${x.numero}`, kD = `vqd:${x.numero}`, kP = `vqp:${x.numero}`, que = (ui[kQ] as string | undefined) ?? null, mot = (ui[kM] as string | undefined) ?? "", out: (Bloque | null)[] = [];
-  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "", [`vqe:${x.numero}`]: "" }), cambia = x.puede.cambiar && !x.cambio, precio = cambia && x.tot > 100, cobros = tieneCobros(c);
-  const pide = x.puede.cancelar && !cobros && !!(x as { pideCobros?: boolean }).pideCobros, cancela = x.puede.cancelar && !pide; // S-148 · con dinero que devolver lo cancela quien lleva Cobros: lo decide el servidor
-  if ((precio && !cobros) || pide) out.push({ type: "note", tone: "info", icon: "shield", t: pide ? E2(DEVOLVER_CON_COBROS.es, DEVOLVER_CON_COBROS.en) : E2(PRECIO_CON_COBROS.es, PRECIO_CON_COBROS.en) }); // Seguridad · S-122
-  if (!cambia && !cancela) return out;
-  if (!que || (que === "cx" && !cancela) || (que === "precio" && !cobros)) return [...out, { type: "acts", items: [
+  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "", [`vqe:${x.numero}`]: "" }), cambia = x.puede.cambiar && !x.cambio;
+  if (!cambia && !x.puede.cancelar) return out;
+  if (!que) return [{ type: "acts", items: [
     ...(cambia ? [{ l: x.k === "asiento" ? E2("Cambiar la salida", "Change the departure") : E2("Cambiar la hora", "Change the time"), v: "secondary" as const, icon: "clock" as const, off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ [kQ]: "hora" }) }] : []),
-    ...(precio && cobros ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
-    ...(cancela ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
+    ...(cambia && x.tot > 100 ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
+    ...(x.puede.cancelar ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
   const pedido = E2("Listo: se lo preguntamos a tu cliente.", "Done: we asked your customer."), sinMot = mot.trim().length < 4, volver = { l: E2("No, volver", "No, go back"), v: "ghost" as const, off: c.pending, onClick: cerrar };
-  out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: x.tot && tieneCobros(c) ? E2("Pedimos que vuelva a tu cliente todo lo que pagó. Ve el motivo.", "We request that everything your customer paid goes back. They see the reason.") : E2("Tu cliente ve el motivo.", "Your customer sees the reason.") }
+  out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: x.tot ? E2("Pedimos que vuelva a tu cliente todo lo que pagó. Ve el motivo.", "We request that everything your customer paid goes back. They see the reason.") : E2("Tu cliente ve el motivo.", "Your customer sees the reason.") }
     : { type: "note", tone: "info", icon: "users", t: E2("Tu cliente decide. Si no acepta, queda como está.", "Your customer decides. If they do not accept, it stays as it is.") });
   out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: que === "cx" ? E2("Ej.: la van se dañó", "E.g. the van broke down") : E2("Ej.: hay nieve en la ruta", "E.g. snow on the route"), onChange: (v) => c.setUi({ [kM]: v.slice(0, 200) }) });
-  if (que === "cx") out.push({ type: "acts", items: [{ l: segunCobros(c, E2("Sí, cancelar y devolver", "Yes, cancel and refund"), E2("Sí, cancelar", "Yes, cancel")), v: "primary", icon: "close", off: c.pending || sinMot, onClick: () => c.run(() => viajeNegocioCancela(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${x.tot && tieneCobros(c) ? E2(t.es, t.en) : ""}`.trim(); }, cerrar) }, volver] });
+  if (que === "cx") out.push({ type: "acts", items: [{ l: E2("Sí, cancelar y devolver", "Yes, cancel and refund"), v: "primary", icon: "close", off: c.pending || sinMot, onClick: () => c.run(() => viajeNegocioCancela(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${x.tot ? E2(t.es, t.en) : ""}`.trim(); }, cerrar) }, volver] });
   else if (que === "precio") {
     const v = (ui[kP] as string | undefined) ?? "", cents = numeroDe(v, leerDolares, 0);
     out.push(cajaDinero(E2, { k: E2(`PRECIO NUEVO · HOY ${money(x.tot)}`, `NEW PRICE · NOW ${money(x.tot)}`), val: v, cero: false, enteros: true, onChange: (t) => c.setUi({ [kP]: t }) }));

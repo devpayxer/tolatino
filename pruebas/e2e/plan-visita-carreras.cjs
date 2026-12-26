@@ -39,7 +39,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     const dir = (await v1(`insert into user_addresses (user_id, street, zip, city_id) values ($1, '100 W Broad St', '18201', 'hzl') returning id`, [yo])).id;
     await q(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', true)`, [yo, dir]);
     const PL = L('planes'), F = L('citas-flujo'), N = L('citas-negocio'), AY = L('ayuda-cita');
-    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { exigirCola: async () => null, colasVisibles: () => ['sop'] },
+    const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { colasVisibles: () => ['sop'] },
       'apps/web/lib/admin.ts': { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async () => {} } }, REF);
     // «Llegué» marcado a la hora de la cita, con la espera ya cumplida: antes de eso «No había nadie» no se acepta (0735).
     const llega = async (num) => { const o = await v1(`update operations set status_detail = 'in' where number = $1 and status = 'confirmed' and coalesce(status_detail, '') = '' returning id::text`, [num]); if (o) await q(`insert into operation_events (operation_id, kind, actor, at) select id, 'arrived', 'member', scheduled_at from operations where id = $1::bigint`, [o.id]); };

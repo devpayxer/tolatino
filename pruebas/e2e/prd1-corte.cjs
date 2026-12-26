@@ -33,7 +33,6 @@ const P = {
   async cobrar(pi, n, fee) { this.cobros.push([pi, n, fee]); const f = this.plan.get(pi); return f ? f(n) : { ok: true, cobrado: n }; },
   async liberar(pi) { this.liberadas.push(pi); return { ok: true }; },
   retenidas: [],
-  async intento() { return { estado: 'requires_capture' }; }, // la retención sigue viva
   async retener(x) { this.retenidas.push(x); return { ok: true, pi: `pi_fake_prd1_${RUN}_${this.retenidas.length}`, estado: 'retenido', marca: 'visa', ultimos4: '4242', huella: null }; },
   cliente: async () => null, buscarCobro: async () => ({ ok: false }),
 };

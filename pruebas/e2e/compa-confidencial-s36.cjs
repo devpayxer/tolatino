@@ -78,9 +78,7 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       for (const k of [...CONF, ...LIBRE]) ok((await v1(`select negocio_delicado($1) as x`, [N[k].id])).x === CONF.includes(k), `${k}: ${CONF.includes(k) ? 'confidencial' : 'no'}`);
       ok((await v1(`select negocio_delicado($1) as x`, [`no-existe-${RUN}`])).x === true, 'un negocio que no se encuentra cuenta como confidencial');
       ok((await cuantos(`subcategories where category_id in ('NEG-SALUD', 'NEG-FE') and delicada is distinct from true`)) === 0, 'todas las de Doctores e Iglesias, sí');
-      ok((await cuantos(`subcategories where created_by is null and (delicada is null or compa_lee is null)`)) === 0, 'todas las del catálogo tienen su valor');
-      // La que crea el equipo nace sin valor hasta que alguien lo decide (0805) y, mientras, cuenta como confidencial.
-      ok((await cuantos(`subcategories where delicada is null and not subcategoria_delicada(id)`)) === 0, 'una sin valor cuenta como confidencial');
+      ok((await cuantos(`subcategories where delicada is null or compa_lee is null`)) === 0, 'todas las del catálogo tienen su valor');
       for (const k of [...CONF, ...LIBRE]) ok((await v1(`select negocio_compa_lee($1) as x`, [N[k].id])).x === !CONF.includes(k), `${k}: El Compa ${CONF.includes(k) ? 'no puede' : 'puede'} leer`);
       ok((await v1(`select negocio_compa_lee($1) as x`, [`no-existe-${RUN}`])).x === false, 'un negocio que no se encuentra: El Compa no puede');
       const no = (await v1(`select array_agg(id order by id) as l from subcategories where category_id = 'NEG-PRO' and delicada is false`)).l;
@@ -106,9 +104,7 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
 
     console.log('2 · El Compa en Mensajes');
     for (const k of [...CONF, ...LIBRE]) {
-      const b = N[k].id, conf = CONF.includes(k), caso = CASO[k], solo = caso === null,
-        // 1261 · lo confidencial es una secundaria: en lo de todo el negocio manda la principal (profesionales); en un chat sin servicio conocido, «chat».
-        ajuste = k === 'promixto' ? 'profesionales' : caso, chat = k === 'promixto' ? 'chat' : caso, dice = (m, c = ajuste) => m.es === I.TXT_FRENO[c].es && m.en === I.TXT_FRENO[c].en, t0 = await tope();
+      const b = N[k].id, conf = CONF.includes(k), caso = CASO[k], solo = caso === null, dice = (m) => m.es === I.TXT_FRENO[caso].es && m.en === I.TXT_FRENO[caso].en, t0 = await tope();
       ok((await I.frenoMensajes(b)) === caso && (await I.frenoMensajes(b, true)) === (conf ? caso : null), `${k}: el freno dice «${caso}»${conf ? ', también para el borrador' : ''}`);
       ok((await R.compaCuando(b, null, cliente)) === (solo ? 'ahora' : null), `${k}: ${!solo ? 'no contesta' : 'contesta como siempre'}`);
       await q(`update compa_business_settings set "when" = 'no_reply_10m' where business_id = $1`, [b]);
@@ -127,8 +123,8 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       if (!solo) ok(/^como_antes/.test(tu.que) && c1 === c0 && cm === 0 && (await fija()) === 1 && !espera, `${k}: el hilo en cola cae en lo de antes, sin que El Compa guarde ni conteste nada`, { tu, c0, c1, cm });
       else ok(cm === 1 && c1 === c0 + 1, `${k}: el hilo en cola lo contesta El Compa`, { tu, cm });
       const d0 = await cuantos(DEL_NEG, [b]), bo = await K.borradorNegocio({ userId: dueno }, { negocio: b, hilo: h, lang: 'es' }), d1 = await cuantos(DEL_NEG, [b]);
-      ok(conf ? !bo.ok && dice(bo.msg, chat) && d1 === d0 : bo.ok, `${k}: «Sugerir respuesta» ${conf ? 'dice que no y no guarda nada' : 'escribe un borrador'}`, bo);
-      ok((await R.sugerirDisponible(b)) === !conf && (await R.sugerirDisponible(b, h)) === !conf, `${k}: el botón ${conf ? 'no ' : ''}sale`);
+      ok(conf ? !bo.ok && dice(bo.msg) && d1 === d0 : bo.ok, `${k}: «Sugerir respuesta» ${conf ? 'dice que no y no guarda nada' : 'escribe un borrador'}`, bo);
+      ok((await R.sugerirDisponible(b)) === !conf, `${k}: el botón ${conf ? 'no ' : ''}sale`);
       for (const canal of ['whatsapp', 'sms']) {
         const a = await K.respuestaAutoCanal({ negocio: { id: b, nombre: N[k].name, ciudad: 'hzl' }, canal, contacto: { hash: require("crypto").createHash("sha256").update(`${RUN}-${k}-${canal}`).digest("hex"), enc: 'eA==' }, texto: TXT, lang: 'es', numero: '+15705550100' });
         const g = await cuantos('compa_conversations where business_id = $1 and channel = $2', [b, canal]);
@@ -139,8 +135,8 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       const gu = await R.guardarAuto(dueno, b, { enabled: true });
       ok(gu.ok === solo && (solo || dice(gu.msg)), `${k}: encenderlo ${!solo ? 'no se puede, y dice por qué' : 'se puede'}`, gu);
       const aj = await R.ajustesAuto(b, ['all']), es = await R.estadoAutoMensajes(b), ad = (await R.autoNegocios(b))[0];
-      ok(aj.on === solo && aj.caso === ajuste && es.on === solo && es.caso === ajuste, `${k}: el panel ${!solo ? 'lo ve apagado y sabe por qué' : 'lo ve encendido'}`, { on: aj.on, caso: aj.caso, es });
-      ok(ad.enabled === solo && ad.caso === ajuste, `${k}: el Super Admin lo ve ${!solo ? 'apagado' : 'encendido'}`, ad);
+      ok(aj.on === solo && aj.caso === caso && es.on === solo && es.caso === caso, `${k}: el panel ${!solo ? 'lo ve apagado y sabe por qué' : 'lo ve encendido'}`, { on: aj.on, caso: aj.caso, es });
+      ok(ad.enabled === solo && ad.caso === caso, `${k}: el Super Admin lo ve ${!solo ? 'apagado' : 'encendido'}`, ad);
     }
 
     ok(/confidencial/.test(I.TXT_FRENO.reservado.es) && /confidential/.test(I.TXT_FRENO.reservado.en), 'el texto de «reservado» dice que es confidencial');
@@ -177,7 +173,7 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       const mu = await aviso(cliente, b.id, t0);
       mira('el negocio contesta', k, mu, `Mensaje de ${b.name} | ${b.name}: Traiga su expediente Titular`);
       if (k.startsWith('pro')) ok(!!mu?.title.includes(b.name), `${k}: dice el nombre de la oficina`);
-      ok(mu?.href === `/cuenta/mensajes/${b.id}?de=msj`, `${k}: abre su conversación`);
+      ok(mu?.href === `/cuenta/mensajes/${b.id}`, `${k}: abre su conversación`);
       const foto = async (de) => {
         const m = (await v1(`select gen_random_uuid()::text as x`)).x;
         await sembrar(() => q(`insert into chat_messages (thread_id, sender, sender_user_id, body, media_id) values ($1::bigint, $2, $3::uuid, '', $4::uuid)`, [b.hilo, de, de === 'user' ? cliente : dueno, m]));

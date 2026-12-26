@@ -143,8 +143,7 @@ const usa = (a) => { P.jar.tl_s = a.tk; P.jar.tl_dev = a.dev; };
     // Sin Pro, Eventos enseña los porteros para quitarlos: al teléfono que está fuera no le llega ni el nombre ni el código, tampoco en lo que la página trae sin enseñar.
     await P.db.query(`update business_stats_cache set plan = 'free' where business_id = $1`, [N]); usa(anaCasa); const inv = await PT.evtPorteroInvitar(N, 'Portero Escondido', '+15705550163', null); ok(inv.ok && inv.codigo, 'un portero invitado, con su código', inv);
     for (const [a, ua, debe, q] of [[anaCasa, MAC, true, 'la computadora de siempre lo trae'], [anaIph, IPH, false, 'el teléfono revocado no lo trae']]) {
-      const pl = await abrir({ ...a }, tam[0][1], ua); await pl.goto(`${B}/panel/${N}/eventos`); await pl.getByText(debe ? 'TELÉFONOS DE LA PUERTA' : 'Pídele acceso al dueño', { exact: false }).first().waitFor({ timeout: 20000 });
-      ok((await pl.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).count() > 0) === debe, `los teléfonos de la puerta (S-147): ${debe ? 'la computadora de siempre los ve' : 'el teléfono revocado no'}`);
+      const pl = await abrir({ ...a }, tam[0][1], ua); await pl.goto(`${B}/panel/${N}/eventos`); await pl.getByText('TELÉFONOS DE LA PUERTA', { exact: false }).first().waitFor({ timeout: 20000 });
       const h = await (await pl.request.get(`${B}/panel/${N}/eventos`)).text() + await pl.content(); ok(['Portero Escondido', inv.codigo, '··0163'].every((x) => h.includes(x) === debe), `sin Pro, la lista de porteros: ${q}`, ['Portero Escondido', inv.codigo, '··0163'].map((x) => h.includes(x)));
     }
     await P.db.query(`update business_stats_cache set plan = 'pro' where business_id = $1`, [N]);

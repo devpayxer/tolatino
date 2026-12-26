@@ -11,7 +11,7 @@ const casos = [
   // M1 · El SMS del link: solo EE. UU., con tope y sin texto libre.
   ['mandaoSmsConTope', AV, '  if (!tel || !destinoEEUU(tel)) return false;\n', '  if (!tel) return false;\n', 'el SMS sale a un número de fuera de EE. UU.'],
   ['mandaoSmsConTope', AV, '  const quien = nombreParaSms(de);', '  const quien = String(de ?? "").replace(/[^\\p{L} .\'-]/gu, "").trim().slice(0, 30) || "Alguien";', 'el nombre del SMS vuelve a ser texto libre'],
-  ['mandaoSmsConTope', AV, '.split(/\\s+/)[0] ?? "")', '.split(/\\n/)[0] ?? "")', 'el nombre del SMS lleva espacios (frases)'],
+  ['mandaoSmsConTope', AV, '.split(/\\s+/)[0]', '.split(/\\n/)[0]', 'el nombre del SMS lleva espacios (frases)'],
   ['mandaoSmsConTope', MC, '    const m = await (await import("./mandao-avisos")).cupoDelLink(userId, tel);\n    if (m) return { ok: false, msg: m };\n', '    const m = null;\n', 'pedir no mira el tope de links'],
   ['mandaoSmsConTope', MC, '  const tope = await AV.cupoDelMandao(userId, s.op, papel);\n  if (tope) return { ok: false, msg: tope };\n', '  const tope = null;\n', '«Reenviar link» no mira el tope'],
   ['mandaoSmsConTope', GE, '  if (!tel || !destinoEEUU(tel)) return no(', '  if (!tel) return no(', 'tu gente acepta un teléfono de fuera de EE. UU.'],

@@ -14,7 +14,7 @@ const casos = [
   [S, "not exists (select 1 from refund_dues d where d.operation_id = z.id)", "true", 'no se anota dos veces'],
   [S, "case when z.dicho then now() end", "null", 'no se repite'],
   [S, 'await anotarDeAntes(numero);', '', 'no recoge las canceladas de antes'],
-  ['apps/web/lib/barrido.ts', 'import("./devolucion-sola")).barrerDeudas()', 'import("./devolucion-sola")).dicho("")', 'nadie termina'],
+  ['apps/web/lib/barrido.ts', '.barrerDeudas()', '.dicho("")', 'nadie termina'],
   [CO, '(llave cx-${c.num}-p${c.id}). No devuelvas nada a mano mientras tanto', '(llave cx-${c.num}-p${c.id}). Devuélveselo.', 'devolver a mano'],
 ];
 for (const [f, a, b, dice] of casos) {

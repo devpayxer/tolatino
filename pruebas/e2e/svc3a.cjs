@@ -52,8 +52,6 @@ const restaurar = () => { try {
   ok(sql(`select count(*) || '|' || max(price_cents) from staff_services where item_id = ${SV('Corte con tijera')}`) === '1|3000', 'solo la silla 1, $30');
   await p.screenshot({ path: OUT + 'a2-editor-d.png', fullPage: true });
   // Cómo trabaja: a empleados y de vuelta
-  // 26 dic · Con un depósito vivo por delante el panel no deja cambiar entre silla y empleados (bien): las citas con depósito que otra prueba (silla3d) dejó en este negocio se dan por hechas.
-  sql(`update operations o set status = 'done', done_at = now() where o.business_id = '${BIZ}' and o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed') and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded'))`);
   await p.goto(B + `/panel/${BIZ}/vendes/servicios?det=svm`); await p.getByText('Cómo trabaja tu negocio').first().waitFor(); await clic(p.locator(DET).getByText('Empleados', { exact: true }));
   await p.getByRole('button', { name: 'Guardar' }).last().click(); await p.waitForTimeout(1200); ok(sql(`select svc_model from businesses where id = '${BIZ}'`) === 'emp', 'modelo: empleados');
   await p.goto(B + `/panel/${BIZ}/vendes/citas`); await p.getByText('Aprobar citas al instante').first().waitFor(); ok(true, 'con empleados: aprobar al instante y depósito del negocio');

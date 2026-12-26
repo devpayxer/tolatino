@@ -73,7 +73,7 @@ export function velorioEscondido({ readFileSync, readdirSync, existsSync, falla,
   if (i < 0 || j < i || !/A\.avisar\(x\.u, x\.cancelado \? "velorio_cancelado" : "velorio_cambio", \{\}, \{/.test(v)) falla(G, V, 0, "justo antes de avisar se mira que se vea, y el aviso no lleva nada de la persona");
   if (!/\('velorio_cambio', 'tx', null, false, 'nunca', true, true, null, 'cliente'/.test(readFileSync(Q, "utf8")) || !/\('velorio_cancelado', 'tx', null, false, 'nunca', true, true, null, 'cliente'/.test(readFileSync(Q, "utf8"))) falla(G, Q, 0, "los avisos son privados en la pantalla bloqueada y sin SMS");
   // (8)
-  if (!/x\.queue === "velorio" \? \{ title: `Aviso de velorio · \$\{b\}`, sub: x\.priority === "alta" \? "[^"$]*" : "[^"$]*", en: \{ title: `Funeral notice · \$\{b\}`, sub: x\.priority === "alta" \? "[^"$]*" : "[^"$]*" \} \}/.test(sinComent(AC))) falla(G, AC, 0, "la lista de Colas no dice de quién es el aviso");
+  if (!/x\.queue === "velorio" \? \{ title: `Aviso de velorio · \$\{b\}`, sub: x\.priority === "alta" \? "[^"$]*" : "[^"$]*" \}/.test(sinComent(AC))) falla(G, AC, 0, "la lista de Colas no dice de quién es el aviso");
 }
 
 async function conducta(falla) {

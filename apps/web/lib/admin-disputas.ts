@@ -1,7 +1,6 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
-import { ABIERTO, CASO_DELICADO, OPERACION_DELICADA } from "./delicado-equipo";
 import { MOTIVO } from "./disputas";
 
 /* 9k · Super Admin › Transacciones › Disputas (L357, L393): la cola de 120 h con su evidencia. Cada disputa con su plazo del banco, si ya se mandaron los
@@ -27,7 +26,7 @@ export async function datosDisputas(s: Staff, f: FiltroDisp, antes: string | nul
               count(*) filter (where d.status in ('lost', 'accepted') and d.closed_at > now() - interval '90 days')::int as perdidas
          from disputes d where ${CIUD}`, [s.cities]),
     db().query<FilaDisp>(
-      `select d.id::text, case when not ${CASO_DELICADO("d.operation_id", "d.business_id")} then o.number end as num, d.business_id as negocio, b.name as nombre, d.amount_cents as monto, d.reason as motivo, d.status as estado, d.simulated as sim, (d.leg_charge_id is not null) as tramo,
+      `select d.id::text, o.number as num, d.business_id as negocio, b.name as nombre, d.amount_cents as monto, d.reason as motivo, d.status as estado, d.simulated as sim, (d.leg_charge_id is not null) as tramo,
               to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as due,
               case when d.evidence_due_by is null then null else floor(extract(epoch from d.evidence_due_by - now()) / 3600)::int end as horas,
               (select count(*)::int from dispute_evidence e where e.dispute_id = d.id) as archivos, (select count(*)::int from dispute_evidence e where e.dispute_id = d.id and e.sent_at is not null) as enviados,
@@ -65,7 +64,7 @@ export async function expedienteDisputa(s: Staff, disputa: string): Promise<Expe
             q.customer_price_cents as precio, q.miles::float as millas, q.minutes as minutos, q.peak as pico, q.rain as lluvia, ${ISOX("q.created_at")} as cotizada
        from disputes d join leg_charges c on c.id = d.leg_charge_id join delivery_legs l on l.id = c.leg_id join operations o on o.id = l.operation_id
        join shipments sh on sh.operation_id = l.operation_id left join delivery_quotes q on q.id = coalesce(c.quote_id, l.quote_id)
-      where d.id = $1::bigint and (cardinality($2::text[]) = 0 or d.city_id = any($2::text[])) and (not ${OPERACION_DELICADA("o")} or ${ABIERTO("dispute", "$3", "d.id::text")})`, [disputa, s.cities, s.id])).rows[0];
+      where d.id = $1::bigint and (cardinality($2::text[]) = 0 or d.city_id = any($2::text[]))`, [disputa, s.cities])).rows[0];
   if (!d) return null;
   // Una consulta para los pasos y otra para las fotos (un tramo: pocas filas; con su tope).
   const [pa, pr] = await Promise.all([

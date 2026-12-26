@@ -23,7 +23,7 @@ const casos = [
   [G, `${P}/PreEstimado.tsx`, 'if (!zona || zona.k !== claveLugar(lugar) || zona.e === "comprobando") return', 'if (zona?.e === "comprobando") return'], // el pre-estimado acepta una respuesta de otro lugar
   [G, LC, 'if (n !== seq.current) return;', ''], // una respuesta vieja pisa a la nueva
   [G, LC, '}, [conZona, sel, kNueva, es, otraVez]);', '}, [conZona, sel, kNueva, es]);'], // «Reintentar» no repite nada
-  [G, LA, 'export async function zonaLugar(', '// zonaLugar: solo dice si queda dentro; st_dwithin( vive en la base\nexport async function zonaLugar(', false], // control: un comentario
+  [G, LA, 'export async function zonaLugar(', '// zonaLugar: solo dice si queda dentro; st_dwithin( vive en zonaNegocio\nexport async function zonaLugar(', false], // control: un comentario
 ];
 let bien = 0;
 for (const [g, f, a, b, debeCaer = true] of casos) {

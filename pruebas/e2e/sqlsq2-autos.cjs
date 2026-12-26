@@ -30,8 +30,6 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinCat = await H.persona('SinCat');
     const N = await H.negocio('NEG-DEALER', dueno, null, 'pro'), B = N.id, N2 = await H.negocio('NEG-DEALER', otro, null, 'pro'), B2 = N2.id;
     await P.equipoCon(B, sinCat, ['evt'], 'Sin catálogo');
-    // S-58 · Un dealer sin su licencia al día no enseña sus carros ni los cuenta en su tarjeta.
-    for (const n of [B, B2]) await db.query(`insert into licenses (business_id, city_id, kind, title, status, source, expires_on, checked_at, verified_at) select id, city_id, 'pa_dealer', '{"es":"Dealer","en":"Dealer"}', 'valid', 'panel', current_date + 365, now(), now() from businesses where id = $1`, [n]);
     const ds = async () => q1(`select doc_fee_cents, warranty_default from dealer_settings where business_id = $1`, [B]);
     const car = async (id) => q1(`select v.status, v.vin, v.price_cents, v.tax_cents, v.tags_cents, v.doc_fee_cents, v.otd_cents, v.est_payment_cents, i.price_cents as ip, i.name->>'es' as nombre, i.descr->>'es' as d, i.updated_at > now() - interval '1 minute' as fresco
       from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint`, [id]);

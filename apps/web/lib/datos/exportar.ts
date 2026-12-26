@@ -12,14 +12,12 @@ import { celda } from "../csv";
 import { VE_LA_NOTA } from "../lugar-pedido";
 import { AVISO_CERRADO } from "../solicitud-cerrada";
 import { zipPorPartes } from "../pases/zip";
-import { CASO_DELICADO, NEGOCIO_DELICADO, OPERACION_DELICADA, SOPORTE_DELICADO } from "../delicado-equipo";
+import { OPERACION_DELICADA } from "../operacion-delicada";
 import { EN_SILLA, PAGO_DE_SILLA } from "../dinero-silla";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
 import { cargosQuitadosSql } from "../reparto-comun";
-import { TABLA_ESPERA } from "../salud-espera";
-import { TABLA_FILA } from "../salud-fila";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -54,40 +52,20 @@ export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Se
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
-/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada (también en su ayuda), lo que habló con ese negocio y lo que su reseña guarda de
+/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
    la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
    lo trae todo: es suyo. Guardián inscripcionesReservadas. */
-const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "items", "first_version", "facts", "answers", "insurer", "plan", "member_last4", "text", "summary", "promised_reply", "reply", "chips"]);
-const SIN_DE_QUE = (k: string) => `(${k}.operation_id is null and ${k}.help_request_id is null and ${k}.business_id is null)`; // lo escrito sin decir de qué es
-const DESTINO = (t: string, clase: string) => `(${t}.${clase} = 'business' and negocio_delicado(${t}.target_id))`;
+const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
 const OCULTO_AL_EQUIPO: Record<string, string> = {
   operations: OPERACION_DELICADA("operations"),
-  help_requests: "operacion_reservada_equipo(help_requests.operation_id)",
-  chat_threads: "hilo_reservado(chat_threads.id)", // 1261 · por su negocio, y el chat que quedó reservado
+  chat_threads: "conversacion_reservada(chat_threads.business_id)",
   chat_messages: "hilo_reservado(chat_messages.thread_id)",
-  compa_messages: "compa_conversacion_reservada_equipo(compa_messages.conversation_id)", // 1261 · las copias que guarda El Compa, igual
-  compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
-  // S-99 · Lo demás que dice con quién fue, qué era o cuánto costó: por la misma regla (lib/delicado-equipo.ts). El texto de un aviso no lo lee el equipo (S-73).
-  notifications: "true",
-  payments: CASO_DELICADO("payments.operation_id", "payments.business_id"),
-  support_cases: `(${SOPORTE_DELICADO("support_cases")} or ${SIN_DE_QUE("support_cases")})`,
-  support_messages: `coalesce((select ${SOPORTE_DELICADO("ks")} or ${SIN_DE_QUE("ks")} from support_cases ks where ks.id = support_messages.case_id), true)`,
-  service_requests: "((service_requests.subcategory_id is not null and subcategoria_delicada(service_requests.subcategory_id)) or exists (select 1 from request_targets rt where rt.request_id = service_requests.id and negocio_delicado(rt.business_id)))",
-  favorites: DESTINO("favorites", "kind"),
-  follows: DESTINO("follows", "target_kind"),
-  appointment_alerts: NEGOCIO_DELICADO("appointment_alerts.business_id"),
-  waitlist_entries: CASO_DELICADO("waitlist_entries.operation_id", "waitlist_entries.business_id"),
-  plan_subscriptions: CASO_DELICADO("plan_subscriptions.operation_id", "plan_subscriptions.business_id"),
 };
-/* S-99 · En una fila marcada solo queda esto: qué clase de cosa es, su número, su estado y sus fechas. Todo lo demás (negocio, monto, motivo, dirección) va vacío. */
-const QUEDA = /^(id|user_id|number|kind|status|city_id|lang|sender|channel|stars|sort|.*_at|at)$/;
-export const vaciaAlEquipo = (tabla: string | undefined, col: string): boolean => !!tabla && Object.hasOwn(OCULTO_AL_EQUIPO, tabla) && !QUEDA.test(col);
 /* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
    avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
-/* S-99 · Tampoco su lugar en la fila o en la lista de espera de un consultorio: el equipo solo sabe cuántos hay (rls.json). */
-const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again", TABLA_FILA, TABLA_ESPERA]);
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again"]);
 const sinAvisosDeTurno = (q: Consulta): Consulta => {
   if (q.tabla !== "notifications") return q;
   const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
@@ -111,7 +89,6 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
     if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }
-    if (f.__delicada__ === true && vaciaAlEquipo(tabla, k)) { o[k] = null; continue; } // S-99
     if (f.__cerrado__ === true && k === "body") { o[k] = null; continue; } // S-103 · el aviso de una solicitud que ya no es de su negocio: sin lo de la persona
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
@@ -231,7 +208,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 and not ${PAGO_DE_SILLA("p.operation_id")}
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
                      from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),

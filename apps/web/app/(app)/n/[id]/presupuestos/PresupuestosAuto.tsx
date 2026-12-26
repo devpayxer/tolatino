@@ -126,7 +126,7 @@ export function PresupuestosAuto({ op, svcId, cands: cands0, es, yo, plazoH, max
         <LugarCarro es={es} dirs={dirs} valor={origen} onValor={setOrigen} onEntrar={yo ? undefined : entrar} titulo={{ es: "Recoger", en: "Pick up" }}
           ayuda={{ es: "Dónde está el carro hoy. Solo lo ve quien elijas, y la dirección exacta solo cuando confirmes.", en: "Where the car is today. Only the carrier you pick sees it, and the exact address only once you confirm." }}
           zona={{ negocio: op.negocio.nombre, comprobar: (x) => zonaCarro(op.negocio.id, x), onZona: setZonaO }} />
-        <LugarCarro es={es} destino dirs={dirs} valor={destino} onValor={setDestino} onEntrar={yo ? undefined : entrar} titulo={{ es: "Entregar", en: "Deliver" }}
+        <LugarCarro es={es} dirs={dirs} valor={destino} onValor={setDestino} onEntrar={yo ? undefined : entrar} titulo={{ es: "Entregar", en: "Deliver" }}
           ayuda={{ es: "A dónde se lleva. Puede ser de otro estado: sirve su código postal.", en: "Where it goes. It can be in another state: its ZIP code works." }} />
         <div className={`flex flex-col gap-4 p-4 ${caja}`}>
           <div className="font-display text-[17px] font-extrabold tracking-[-0.03em]">{E2("Fecha y estado del carro", "Date and condition of the car")}</div>

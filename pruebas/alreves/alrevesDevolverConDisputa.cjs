@@ -20,8 +20,6 @@ const casos = [
   [C, 'if (!f && r.disputa) { await deber();', 'if (!f && r.disputa) {', 'cancelar con una disputa deja la deuda'],
   [B, '  if (q.disputa) throw no(EN_DISPUTA.es, EN_DISPUTA.en);\n', '', 'boletos: con el cobro tomado'],
   [B, 'r.sent_at is null and (cobro_en_disputa(r.payment_id) or', 'r.sent_at is null and (false or', 'boletos: la que nunca se mandó'],
-  [C, '- cobro_devuelto_al_mandar(refunds.id) <', '- cobro_devuelto(refunds.payment_id) <', 'no se cuenta dos veces'],
-  [B, '- cobro_devuelto_al_mandar(r.id) <', '- cobro_devuelto(r.payment_id) <', 'no se cuenta dos veces'],
   [L + 'alcohol-entrega.ts', '"disputa" in d && d.disputa', 'false', 'alcohol: con una disputa'],
   [L + 'drive-dinero.ts', '"disputa" in d1 && d1.disputa', 'false', 'DoorDash avisa al equipo'],
   [L + 'drive-dinero.ts', 'const toca = b.banco > 0 ? Math.min(r.refund, b.cabe) : r.refund;', 'const toca = r.refund;', 'solo lo que no devolvió el banco'],

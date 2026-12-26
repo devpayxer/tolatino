@@ -5,7 +5,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Mi cuenta › Boletos**: **Próximos** y **Pasados**, una fila por orden con la fecha, cuántos boletos y **CON QR** (o **USADO** ·
-  **DEVUELTO** · **DEVUELTO EN PARTE** · **ANULADO**). Si se devolvió solo una parte, la fila dice cuántos boletos. Tocar abre la orden con todos los QR.
+  **DEVUELTO** · **ANULADO**). Tocar abre la orden con todos los QR.
 - **El boleto**: el QR grande, el código humano (**TL-XXX-0000**), a nombre de quién y su estado. **Toca el código para verlo grande. Sube
   el brillo.** Si el portero no puede leerlo, dile el código.
 - **Tu QR es la entrada; no hace falta imprimir.** El QR va **firmado por To'Latino**: la puerta lo verifica sin conexión y nadie puede
@@ -26,7 +26,6 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 | Mandaste un boleto y nadie lo ha recibido | Sale como **ENVIADO**; sin QR hasta que lo reciban o lo deshagas. |
 | No hay señal en la puerta | El portero verifica la firma del QR sin conexión. Y tú lo ves sin señal: el boleto que abriste una vez con señal queda **guardado en este teléfono** (cifrado) y se abre igual. |
 | Sales de tu cuenta | Los boletos guardados en el teléfono se borran. Otra cuenta en el mismo teléfono no ve los tuyos. |
-| Un evento de varios días | Tu orden, tu boleto, el botón Calendario y el pase de Wallet dicen el día de **tu** boleto; un pase, todos sus días. |
 
 ## Preguntas frecuentes
 - **¿Puedo mandarle un boleto a otra persona?** Sí: **Transferir** desde la orden o el boleto (hasta 2 h antes). El QR anterior queda anulado y
@@ -44,7 +43,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 
 ### What it does
 - **My account › Tickets**: **Upcoming** and **Past**, one row per order with the date, how many tickets and **WITH QR** (or **USED** ·
-  **REFUNDED** · **PARTLY REFUNDED** · **VOID**). If only some were refunded, the row says how many. Tapping opens the order with all the QRs.
+  **REFUNDED** · **VOID**). Tapping opens the order with all the QRs.
 - **The ticket**: the big QR, the human code (**TL-XXX-0000**), whose name it is under and its status. **Tap the code to see it big. Turn up the
   brightness.** If the door staff cannot read it, tell them the code.
 - **Your QR is your entry; you do not need to print it.** The QR is **signed by To'Latino**: the door checks it offline and nobody can make
@@ -65,7 +64,6 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 | You sent a ticket and nobody has received it yet | It shows as **SENT**; no QR until they receive it or you undo it. |
 | There is no signal at the door | The door staff checks the QR's signature offline. And you see it without signal: the ticket you opened once with signal stays **saved on this phone** (encrypted) and opens the same. |
 | You sign out of your account | The tickets saved on the phone are erased. Another account on the same phone does not see yours. |
-| An event of several days | Your order, your ticket, the Calendar button and your Wallet pass show the day of **your** ticket; a pass shows all its days. |
 
 ### FAQ
 - **Can I send a ticket to another person?** Yes: **Transfer** from the order or the ticket (up to 2 hours before). The previous QR is voided and

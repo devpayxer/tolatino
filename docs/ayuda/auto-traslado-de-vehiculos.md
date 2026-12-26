@@ -1,6 +1,6 @@
 # Traslado de vehículos · Vehicle transport
 
-_Pantallas: la ficha de un negocio de traslado de vehículos › **Servicios** › **Cotizar** o **Pedir a hasta 3** (`/n/{negocio}/presupuestos`, título **Traslado a hasta 3**), el estado `/pre/{Q-…}`, el Booking de la recogida y tu cita (`/cita/{n}`). Versión: 21 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: la ficha de un negocio de traslado de vehículos › **Servicios** › tarjeta **¿Quieres comparar?** › **Pedir a hasta 3** (`/n/{negocio}/presupuestos`, título **Traslado a hasta 3**), el estado `/pre/{Q-…}`, el Booking de la recogida y tu cita (`/cita/{n}`). Versión: 21 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Pides que un transportista lleve tu vehículo de un lugar a otro y comparas las respuestas de hasta 3 negocios. **No hay rastreo en vivo ni pago en la app**: el
@@ -16,7 +16,7 @@ precio y el pago se arreglan con el transportista.
 - **La respuesta.** Un **rango** de precio, un **precio exacto** (cuando el rango es igual arriba y abajo) o **Hay que verlo**. Vale hasta la fecha que dice.
 
 ## Cómo se usa
-1. En la ficha del transportista, abre el servicio de traslado y toca **Cotizar** o, en la tarjeta **¿Quieres comparar?**, **Pedir a hasta 3**. Los dos abren el mismo formulario.
+1. En la ficha del transportista, abre el servicio de traslado y, en la tarjeta **¿Quieres comparar?**, toca **Pedir a hasta 3**.
 2. Elige **Recoger** y **Entregar** (guardado o **Otra dirección**), la **FECHA DESEADA**, **¿ENCIENDE?** y **¿RUEDA?**; agrega tu vehículo y, si quieres, una nota.
 3. Marca hasta 3 transportistas (los que cubren tu lugar de recogida, ordenados por cercanía) y toca **Pedir N cotizaciones** (con uno solo, **Pedir 1 cotización**).
 4. Te llega un aviso por cada respuesta. Compara el precio, las millas del recorrido y el plazo.
@@ -60,7 +60,7 @@ app**: price and payment are settled with the transporter.
 - **The answer.** A price **range**, an **exact price** (when the range is the same top and bottom) or **Needs a look**. It is valid until the date it says.
 
 ### How to use it
-1. On the transporter's page, open the transport service and tap **Get a quote** or, on the card **Want to compare?**, **Ask up to 3**. Both open the same form.
+1. On the transporter's page, open the transport service and, on the card **Want to compare?**, tap **Ask up to 3**.
 2. Pick **Pick up** and **Deliver** (saved or **Another address**), the **WANTED DATE**, whether it starts and whether it rolls; add your vehicle and, if you want, a note.
 3. Pick up to 3 transporters (those that cover your pickup place, sorted by distance) and tap **Ask for N quotes** (with just one, **Ask for 1 quote**).
 4. You get a notice for each answer. Compare the price, the trip miles and the deadline.

@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
@@ -351,7 +350,7 @@ export async function avisoEvt(evento: string, tpl: string, v: { hasta?: string;
   const hasta: string | Bi = v.hasta ? { es: fh("es-US"), en: fh("en-US") } : "";
   const A = await import("./avisos"), todo = { evento: x.titulo, ciudad: x.ciudad, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" }, href = `/panel/${x.negocio}/eventos?det=evt:pat:${evento}`;
   if (solo) return !!(await A.avisar(solo.uid, tpl, todo, { href, ref: ["business", x.negocio], unaVez: solo.unaVez })); // a quien lo paga, no a los dueños
-  await A.avisarNegocio(x.negocio, tpl, { ...todo, monto: soloCobros(todo.monto), tarjeta: soloCobros(todo.tarjeta) }, { href });
+  await A.avisarNegocio(x.negocio, tpl, todo, { href });
   return true;
 }
 

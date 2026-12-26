@@ -58,7 +58,7 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     ok((await D.db().query(`select current_user as u`)).rows[0].u === 'tolatino_app', 'corre con el rol de la app');
     console.log('Los ajustes del panel');
     const campos = [{ tipo: 'texto', es: 'Qué grabamos', en: 'What to engrave', req: true, tope: 60 }, { tipo: 'foto', es: 'Foto', en: 'Photo', req: false }], regla = { on: true, lead: 2, pack: 1, min: 1, campos };
-    panel = { yo: { id: DU }, negocio: { id: B, city_id: 'hzl' }, partes: ['cat', 'ord', 'pay'] }; // con Cobros: lee qué pasó con el cobro (sin Cobros, recorte-de-cobros.cjs)
+    panel = { yo: { id: DU }, negocio: { id: B, city_id: 'hzl' }, partes: ['cat', 'ord'] };
     const g = [await ACC.encargoGuardarItem(B, PLACA, regla), await ACC.encargoGuardarItem(B, RAMO, { ...regla, lead: 3, min: 2, campos: [] }), await ACC.encargoGuardarAjustes(B, { cupoDia: 50, diasMax: 30, efectivo: true })];
     ok(g.every((x) => x.ok), 'una tienda guarda la regla de sus productos y sus ajustes', g);
     ok(!(await ACC.encargoGuardarItem(B, PLAN, regla)).ok, 'lo que va en plan de pagos, no');
@@ -149,7 +149,6 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     ok(cs.some((c) => c.ok && c.devolucion?.e === 'hecha') && x.status === 'cancelled' && x.por === 'user' && x.devs === 1 && x.ref === x.total && (await avisos(n1.numero, 'enc_cx')).length === 1 && (await avisos(n1.numero, 'biz_enc_cx')).length === 1, 'quien encargó, a tiempo y ya cobrado: todo de vuelta, una vez', { cs, x });
     ok(!(await cancelar(U2, a.numero)).ok && (await estado(a.numero)).status === 'confirmed', 'el de otra persona, no');
     const n2 = await encargar(U, [placa()], DIA2); await tienda(n2.numero, { que: 'tengo' });
-    panel.partes.pop(); // sin «Cobros» un momento
     const sinCobros = await tienda(n2.numero, { que: 'cancelarEncargo', motivo: 'agotado' });
     ok(!sinCobros.ok && /Cobros/.test(sinCobros.mensaje.es) && (await estado(n2.numero)).status === 'confirmed' && (await estado(n2.numero)).devs === 0, 'un empleado sin «Cobros» no lo cancela: devuelve dinero', sinCobros);
     panel.partes.push('pay');

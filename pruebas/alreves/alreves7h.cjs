@@ -1,7 +1,6 @@
 // Prueba al revés de los guardianes de 7h (WhatsApp y SMS con enlace): se inyecta el defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
-const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // S-78 · 0826 redefine compa_outbound_antes
 const R = ENT.RAIZ;
 const RT = 'apps/web/app/api/compa/entrada/[proveedor]/route.ts', P = 'apps/web/lib/compa/canales-proveedor.ts', K = 'apps/web/lib/compa/canales.ts', E = 'apps/web/lib/compa/enlace.ts',
   PG = 'apps/web/app/(app)/compa/e/[token]/page.tsx', AC = 'apps/web/app/(app)/compa/e/[token]/acciones.ts', EC = 'apps/web/app/(app)/compa/e/[token]/EnlaceCompa.tsx',
@@ -44,7 +43,7 @@ const casos = [
   ['canalConFirma', PG, '  if (!u?.first_name) redirect(`/entrar?volver=', '  if (!u?.first_name && false) redirect(`/entrar?volver='],
   ['canalConFirma', PG, 'import { yo } from "@/lib/cuenta";', 'import { yo } from "@/lib/cuenta";\nimport { cookies } from "next/headers"; void cookies();'],
   ['canalConFirma', AC, '  if (!(await mismoOrigen())) return { ok: false, estado: "no", msg: SIN };\n', ''],
-  ['canalConFirma', archivoUltimaFn('compa_outbound_antes'), "if texto_con_secretos(coalesce(new.body, '')) then raise exception 'compa_sin_secretos: la salida", "if false then raise exception 'compa_sin_secretos: la salida"],  // 9l: la última definición de compa_outbound_antes es la de 0142 (también lo enviado → entregado)
+  ['canalConFirma', 'packages/db/migrations/0142_canales.sql', "if texto_con_secretos(coalesce(new.body, '')) then raise exception 'compa_sin_secretos: la salida", "if false then raise exception 'compa_sin_secretos: la salida"],  // 9l: la última definición de compa_outbound_antes es la de 0142 (también lo enviado → entregado)
   ['canalConFirma', 'apps/web/lib/avisos.ts', 'async function enBajaSms(', 'const META = "https://graph.facebook.com"; void META;\nasync function enBajaSms('],
   // libroSoloInsercion (7h)
   ['libroSoloInsercion', M, "  if tg_op = 'DELETE' then raise exception 'compa_inbound es solo de inserción'; end if;", "  if tg_op = 'DELETE' then return old; end if;"],

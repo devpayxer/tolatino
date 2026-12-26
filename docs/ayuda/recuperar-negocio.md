@@ -22,7 +22,6 @@ Audiencia: vecino. Tema: negocios._
 | Aprobado | Quien reclamó queda como dueño y ve «Ya es tuyo» con «Abrir tu panel». El dueño anterior sale del equipo (motivo: reclamo). Reseñas y seguidores se quedan |
 | Rechazado | Ve «No pudimos aprobarlo» con el motivo y «Probar con un documento» |
 | Código equivocado o vencido | «Ese código no es» / «El código venció. Pide otro» |
-| El teléfono del negocio pidió STOP | No mandamos el código y te lo decimos: responde START desde ese teléfono y pídelo otra vez, o usa un documento |
 | Muchos intentos | 3 códigos por hora y 5 al día por teléfono; 5 reclamos al mes por persona. Después: «Escríbenos desde Ayuda» |
 | Ya pidió ese negocio | «Ya pediste recuperarlo. Lo estamos revisando» (un reclamo abierto por persona y negocio) |
 
@@ -72,7 +71,6 @@ con el proveedor de SMS.
 | Approved | The person who claimed becomes the owner and sees "It is yours" with "Open your dashboard." The previous owner leaves the team (reason: claim). Reviews and followers stay |
 | Rejected | They see "We could not approve it" with the reason and "Try with a document" |
 | Wrong or expired code | "That code is not right" / "The code expired. Ask for another" |
-| The business's phone asked for STOP | We don't send the code and we tell you: reply START from that phone and ask again, or use a document |
 | Many attempts | 3 codes per hour and 5 per day per phone; 5 claims per month per person. After that: "Write to us from Help" |
 | Already asked for that business | "You already asked to recover it. We are reviewing it" (one open claim per person and business) |
 

@@ -78,7 +78,7 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
     const r = await evtApartar({ fecha: p.fecha, boletos: Object.entries(q).filter(([, n]) => n > 0).map(([id, n]) => ({ id, q: n })), mesa, extras, codigo: cod }).catch(() => null);
     if (r?.ok) { router.push(`/eventos/pagar/${r.apartado}`); return; }
     if (r && !r.ok && r.entrar) return entrar();
-    setOcupado(false); setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection.")); window.scrollTo({ top: 0, behavior: "smooth" }); // 24 dic (EVT-34) · el aviso va arriba
+    setOcupado(false); setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión.", "Could not. Check your connection."));
     if (r && !r.ok && r.agotado) refrescar(router);
   };
   const volver = () => router.push(`/eventos/${p.evento.slug}?fecha=${p.fecha}`);
@@ -172,7 +172,7 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
     <div data-pantalla="APP-EVT-BOLETOS" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-BOLETOS · móvil" className="pb-[150px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Boletos", "Tickets")} step={1} total={2} backLabel={E2("Volver", "Back")} onBack={volver} /></div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{errorBox}{cabeza}{tipos}{mesas}{extrasB}{codigoB}{linea}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{cabeza}{tipos}{mesas}{extrasB}{codigoB}{linea}{errorBox}</div>
         <div data-screen-label="Boletos · barra" className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <div className="flex items-center gap-3.5">
             <div className="flex-none pl-1"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL · CARGOS INCLUIDOS", "TOTAL · FEES INCLUDED")}</div><div className="mt-1 font-display text-[19px] font-extrabold leading-none tracking-[-0.02em]">{dinero(Math.max(0, vista))}</div></div>
@@ -187,13 +187,14 @@ export function Boletos({ p, es, yo, ini }: { p: PantallaBoletos; es: boolean; y
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-3">{tipos}{mesas}{extrasB}{codigoB}</div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {errorBox}{cabeza}{linea}
+            {cabeza}{linea}
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               <div className="flex items-center gap-3.5">
                 <div className="flex-none pl-0.5"><div className="font-mono text-[9px] font-semibold tracking-[0.12em] text-ink/60">{E2("TOTAL · CARGOS INCLUIDOS", "TOTAL · FEES INCLUDED")}</div><div className="mt-1 font-display text-[21px] font-extrabold leading-none tracking-[-0.02em]">{dinero(Math.max(0, vista))}</div></div>
                 <div className="flex min-w-0 flex-1"><Button variant="primary" block disabled={!elegido || ocupado || admits > libres} onClick={() => void seguir()}>{cta}</Button></div>
               </div>
               {falta ? <div className="text-center text-[12px] font-bold text-pro-ink">{falta}</div> : guarda}
+              {errorBox}
             </div>
           </aside>
         </div>

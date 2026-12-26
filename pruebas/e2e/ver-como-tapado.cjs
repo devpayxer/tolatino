@@ -171,8 +171,6 @@ const MARCA = `zq${letras(8)}`; // va en todo lo que la persona escribió: si sa
 
     console.log('8 · Una ayuda');
     {
-      // La base pide que quien abre sea del equipo y pueda actuar en el caso (1262).
-      await q(`insert into staff_members (user_id, role, cities, status, added_by) values ($1::uuid, 'admin', '{}', 'active', $1::uuid) on conflict do nothing`, [SES.staff.id]);
       const s = SES.staff = { ...SES.staff, colas: ['sop'] }, CO = L('lib/admin-colas.ts'), VI = L('lib/sistema/vidrio.ts');
       const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, subtotal_cents, total_cents, pay_mode, client_key) values ($1, 'order', 'hzl', $2, $3, 'done', 1000, 1000, 'none', gen_random_uuid()) returning id::text`, [String(900000 + Math.floor(Math.random() * 99999)), NEG, ana])).id;
       const h = (await sistema(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status, escalated_at, escalated_by) values ('H-' || nextval('help_request_number_seq'), $1, $2, 'hzl', $3, 'frio', 'avisar', $4, 'escalated', now(), 'user') returning id::text`, [op, NEG, ana, `nota ${MARCA}`])).id;
@@ -255,10 +253,10 @@ const MARCA = `zq${letras(8)}`; // va en todo lo que la persona escribió: si sa
       const h = (await sistema(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, amount_cents, body, status, escalated_at, escalated_by) values ('H-' || nextval('help_request_number_seq'), $1, $2, 'hzl', $3, 'cobro', 'devolver', 7700, $4, 'escalated', now(), 'user') returning id::text`, [cita.id, DOC, ana, `nota ${MARCA}`])).id;
       await q(`delete from queue_items where queue = 'sop' and subject_id = $1`, [h]);
       const Q = (await v1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h, DOC])).id;
-      const a1 = await CO.caso(s, Q); ok(a1?.reservado?.clase === 'help_request' && !a1.ayuda && !a1.negocio && !/7700|"cobro"/.test(JSON.stringify(a1)) && !JSON.stringify(a1).includes(MARCA), 'abierta y de Salud: ni qué pasó, ni lo escrito, ni el servicio, ni el importe', a1);
+      const a1 = (await CO.caso(s, Q))?.ayuda; ok(a1?.salud && a1.tapada && a1.reason === null && a1.body === null && a1.total === null && a1.amount === null && a1.decision === null && a1.svc === null && !a1.fotos.length && !JSON.stringify(a1).includes(MARCA), 'abierta y de Salud: ni qué pasó, ni lo escrito, ni el servicio, ni el importe', a1);
       ok((await VI.abrirVidrio(s, { ayuda: h }, 'Revisar la factura del paciente')).ok, 'se abre con el motivo');
       const a2 = (await CO.caso(s, Q)).ayuda; ok(!a2.tapada && a2.reason === 'cobro' && a2.body === `nota ${MARCA}` && a2.svc === null && a2.amount === 7700, 'con motivo: qué pasó y lo escrito', a2);
-      { const o = await CO.caso({ ...s, id: beto }, Q); ok(!!o?.reservado && !o.ayuda, 'solo para quien lo dio'); }
+      ok((await CO.caso({ ...s, id: beto }, Q)).ayuda.tapada, 'solo para quien lo dio');
 
       const con = await pedido(NEG, `sin cebolla ${MARCA}`), sin2 = await pedido(NEG, null), doc = await pedido(DOC, `me duele ${MARCA}`, 'appointment', { rubro: 'salud' });
       const hay = await N.hayNotaParaNegocio(NEG, `ped:${con.num}`); ok(hay && !hay.delicada && !JSON.stringify(hay).includes(MARCA), 'dice que la hay, sin el texto', hay);

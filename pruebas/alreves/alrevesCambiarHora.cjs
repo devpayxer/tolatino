@@ -15,9 +15,8 @@ const casos = [
   [F, 'cita_chg_no: "sal_cita_chg_no"', '', 'cita_chg_no no sale en su versión neutra'],
   [F, 'biz_cita_chg: "biz_sal_chg"', '', 'biz_cita_chg no sale en su versión neutra'],
   [F, 'const x = await contexto(c, negocio, CON_CITA, { loAceptado: true }); if', 'const x = await contexto(c, negocio, undefined, { loAceptado: true }); if', 'deja fuera a Doctores'], // el fallo real
-  [F, 'if (per.lic != null && i >= per.lic) return no(', 'if (false) return no(', 'hoy no podría tomar la cita'],
-  [V, ' && (p.lic == null || p.lic > 0)', '', 'hoy no podría tomar la cita'],
-  [V, 'salud ? enteroONulo(o.det.svcId) : null', 'null', 'hoy no podría tomar la cita'],
+  [F, ' && (!lic?.size || lic.has(z.id))', '', 'hoy no podría tomar la cita'],
+  [V, ' && (!lic?.size || lic.has(p.id))', '', 'hoy no podría tomar la cita'],
   [V, 'if (!(await moverHora(c,', 'await c.query(`update operations set total_cents = 0 where id = $1::bigint`, [o.id]);\n      if (!(await moverHora(c,', 'toca el dinero'],
 ];
 let bien = 0;

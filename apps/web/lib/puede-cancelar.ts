@@ -31,7 +31,7 @@ export const cancelaViaje = (x: Pick<ViajeVista, "salida">) => x.salida.puede;
 export const cancelaVisita = (x: Pick<VisVista, "estado">) => VIVO.includes(x.estado);
 export const cancelaPrivado = (x: Pick<EvpVista, "status" | "pasada">) => x.status === "pending" || (x.status === "confirmed" && !x.pasada);
 /* Los boletos: a tiempo, y con alguno que todavía sea suyo. */
-export const cancelaBoletos = (o: Pick<OrdenVista, "estado" | "boletos">) => o.estado !== "cancelled" && o.boletos.some((b) => b.v.cancelar && b.estado === "valid" && !b.envio);
+export const cancelaBoletos = (o: Pick<OrdenVista, "estado" | "ventanas" | "boletos">) => o.estado !== "cancelled" && o.ventanas.cancelar && o.boletos.some((b) => b.estado === "valid" && !b.envio);
 /* El apartado: un encargo, según su plazo; un plan de pagos, mientras se paga; un envío, hasta que sale. */
 export const cancelaApartado = (x: Pick<ApartadoCliente, "st" | "encargo" | "plan" | "ship" | "etapa">) =>
   x.encargo && (x.st === "pending" || x.st === "confirmed") ? x.encargo.cancela.puede

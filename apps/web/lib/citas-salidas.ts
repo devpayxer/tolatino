@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { cerrarCita, cobrarAntesDeCerrar, depositoPendiente } from "./cita-cierre";
 import { POR_ASIGNAR } from "./cita-por-asignar";
@@ -19,7 +18,6 @@ import { CABE_MOVER, LIMITE_SQL } from "./plazo-negocio";
 export { LIMITE_SQL }; // vive con el plazo (lib/plazo-negocio.ts)
 import { PROMETIDA_SQL } from "./urgencia-ronda";
 import type { Pregunta } from "./silencio-texto";
-import { PLAN_PARADO_SQL } from "./plan-parada";
 import { PEDIR_AYUDA_SQL } from "./ayuda-etapa";
 import { FALTO_CON, SIFUI_HASTA } from "./ayuda-etapa";
 export { pedirAyuda, type Falto, type PedirAyuda } from "./ayuda-etapa"; // la Ayuda con la cita abierta: citaVista la lee junto con lo demás de este archivo
@@ -240,7 +238,7 @@ export async function deberDevolucion(c: Q, x: { opId: string; razon: Razon; per
 /* ── El barrido ── */
 export type Avisos = {
   cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, o?: { unaVez?: string }) => Promise<void>;
-  negocio: (numero: string, tpl: string, extra?: import("./aviso-dinero").VarsNegocio, o?: { unaVez?: string }) => Promise<void>;
+  negocio: (numero: string, tpl: string, extra?: Record<string, string | number | Bi>, o?: { unaVez?: string }) => Promise<void>;
 };
 const HORA = 3600_000;
 let ultimaHora = 0; // la pasada por hora de lo que nadie marcó
@@ -322,15 +320,15 @@ export const SIN_OTRO_DUENO = `not (coalesce(o.details->>'plan', '') <> '' and n
 export const PREGUNTA_SQL = `(o.status = 'confirmed' and coalesce(o.status_detail, '') in ('', 'road') and ${SIN_OTRO_DUENO} and ${FIN_SQL} <= now() - interval '${PREGUNTA_MIN} minutes' and not ${RECLAMO_ABIERTO} and not ${RECLAMO_CONTESTADO}) as sm_ab,
        ${LIMITE_SQL(`coalesce((o.details #>> '{sm,hasta}')::timestamptz, ${SM_HASTA})`, "c.timezone")} as sm_hasta, coalesce((o.details #>> '{sm,v}')::int, ${cfgSql("visita_sinmarcar_vuelve")}) as sm_v, o.details #>> '{sm,si}' is not null as sm_si, o.details #>> '{sm,no}' is not null as sm_no,
        (o.status = 'confirmed' and ${LA_TIENE_EL_EQUIPO}) as sm_eq, (o.status = 'expired' and o.status_detail = 'sinmarcar' and (o.details #>> '{sm,eq}' is not null or ${RECLAMO_CONTESTADO})) as sm_hab, ${FIN_SQL} > now() - make_interval(mins => ${cfgSql("cita_nollego_min")}) as sm_na,
-       (o.status = 'expired' and exists (select 1 from refund_dues rd where rd.operation_id = o.id)) as sm_dev, ${PLAN_PARADO_SQL("o")} as sm_plan`;
-export type FilaPregunta = { sm_ab: boolean; sm_hasta: Limite; sm_v: number; sm_si: boolean; sm_no: boolean; sm_hab: boolean; sm_eq: boolean; sm_dec: boolean; sm_na: boolean; sm_dev: boolean; sm_plan: number | null };
-export const preguntaVista = (r: FilaPregunta): Pregunta | null => (r.sm_ab || r.sm_eq ? { abierta: r.sm_ab, si: r.sm_si, no: r.sm_no, equipo: r.sm_eq, decide: r.sm_dec, nadie: r.sm_na, hasta: r.sm_hasta, vuelve: r.sm_v === 1, plan: r.sm_plan } : null);
+       (o.status = 'expired' and exists (select 1 from refund_dues rd where rd.operation_id = o.id)) as sm_dev`;
+export type FilaPregunta = { sm_ab: boolean; sm_hasta: Limite; sm_v: number; sm_si: boolean; sm_no: boolean; sm_hab: boolean; sm_eq: boolean; sm_dec: boolean; sm_na: boolean; sm_dev: boolean };
+export const preguntaVista = (r: FilaPregunta): Pregunta | null => (r.sm_ab || r.sm_eq ? { abierta: r.sm_ab, si: r.sm_si, no: r.sm_no, equipo: r.sm_eq, decide: r.sm_dec, nadie: r.sm_na, hasta: r.sm_hasta, vuelve: r.sm_v === 1 } : null);
 /* El cliente dice que sí se hizo. Quien llama ya tiene el candado y revisó la cita. null: ya lo había dicho. Devuelve lo que se le dice al negocio. */
-export async function clienteDiceQueSi(c: Q, opId: string): Promise<Pick<Pregunta, "si" | "decide" | "hasta" | "vuelve" | "plan"> | null> {
-  const r = (await c.query<{ hasta: Limite; v: number; decide: boolean; plan: number | null }>(
+export async function clienteDiceQueSi(c: Q, opId: string): Promise<Pick<Pregunta, "si" | "decide" | "hasta" | "vuelve"> | null> {
+  const r = (await c.query<{ hasta: Limite; v: number; decide: boolean }>(
     `update operations o set details = jsonb_set(o.details, '{sm}', ${SM_NUEVO} || coalesce(o.details->'sm', '{}'::jsonb) || jsonb_build_object('si', now())), updated_at = now() from cities c
-      where c.id = o.city_id and o.id = $1::bigint and o.details #>> '{sm,si}' is null returning ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta, (o.details #>> '{sm,v}')::int as v, ${REVISA_EQUIPO} as decide, ${PLAN_PARADO_SQL("o")} as plan`, [opId])).rows[0];
-  return r ? { si: true, decide: r.decide, hasta: r.hasta, vuelve: r.v === 1, plan: r.plan } : null;
+      where c.id = o.city_id and o.id = $1::bigint and o.details #>> '{sm,si}' is null returning ${LIMITE_SQL("(o.details #>> '{sm,hasta}')::timestamptz", "c.timezone")} as hasta, (o.details #>> '{sm,v}')::int as v, ${REVISA_EQUIPO} as decide`, [opId])).rows[0];
+  return r ? { si: true, decide: r.decide, hasta: r.hasta, vuelve: r.v === 1 } : null;
 }
 /* El negocio dice que no se hizo y no le queda otro paso que marcar (el taller, a domicilio pasada su hora, o el cliente ya dijo que sí): la tiene el equipo desde ese momento, y no se devuelve ni
    se cierra sola. Quien llama ya tiene el candado y revisó la cita. false: ya lo había dicho. */
@@ -371,8 +369,8 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   const que = await tx(async (c): Promise<"cerrada" | "hecha" | "equipo" | "vencida" | null> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
     await ponerAcceso(c, { sistema: "barrido-citas" });
-    const o = (await c.query<{ live: boolean; si: boolean; v: number; visto: boolean; dijo: boolean; decide: boolean; hay: boolean; held: boolean; plan: string | null; parada: boolean }>(
-      `select o.status_detail is not distinct from 'live' as live, o.details->>'plan' as plan, ${PLAN_PARADO_SQL("o")} is not null as parada, o.details #>> '{sm,si}' is not null as si, coalesce((o.details #>> '{sm,v}')::int, 0) as v, o.details #>> '{sm,eq}' is not null as visto, ${RECLAMO_CONTESTADO} as dijo, ${DECIDE_EQUIPO} as decide,
+    const o = (await c.query<{ live: boolean; si: boolean; v: number; visto: boolean; dijo: boolean; decide: boolean; hay: boolean; held: boolean; plan: string | null }>(
+      `select o.status_detail is not distinct from 'live' as live, o.details->>'plan' as plan, o.details #>> '{sm,si}' is not null as si, coalesce((o.details #>> '{sm,v}')::int, 0) as v, o.details #>> '{sm,eq}' is not null as visto, ${RECLAMO_CONTESTADO} as dijo, ${DECIDE_EQUIPO} as decide,
               exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status in ('held', 'captured', 'partially_refunded')) as hay, exists (select 1 from payments p where p.operation_id = o.id and p.kind = 'deposit' and p.status = 'held') as held
          from operations o join cities c on c.id = o.city_id where o.id = $1::bigint and ${SIN_MARCAR} for update of o`, [x.id])).rows[0];
     if (!o) return null;
@@ -406,8 +404,6 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
     // Lo que se les dijo al preguntar: el depósito vuelve. El que sigue retenido se suelta siempre: esa cita ya no se va a cobrar (lo retenido de un estimado lo suelta estimados › repararEstimados).
     if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(c, { opId: x.id, idem: llaveSalida(x.number), motivo: { es: "Nadie dijo si la cita se hizo", en: "Nobody said if the booking happened" }, por: "policy", actorId: null, kinds: ["deposit"] });
     // La visita de un plan mensual no lleva depósito: se cierra sin haberse dado, así que se repone (una sola; si en la Ayuda ya se repuso, no hace nada: planes › reponerVisita).
-    // Salvo la de un plan que estuvo parado y que nadie contestó: se le dijo que ese mes no se cobra, y otra visita lo cobraría en su día (lib/plan-parada.ts).
-    if (callan && o.parada) o.plan = null;
     if (o.plan) rep = await (await import("./planes")).reponerVisita(c, x.id, "silencio");
     return "vencida";
   });
@@ -420,7 +416,7 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
   if (que !== "vencida") return; // al equipo la pasa cita-silencio › pasarAlEquipo, en esta misma vuelta
   const L = await saldar(llaveSalida(x.number)), t = L.length ? dineroCliente(L) : null;
   await a.cliente(x.number, hablada ? "cita_hablada" : "cita_sinmarcar", { dev: rebaja ? { es: " La rebaja que acordaron en la Ayuda la revisa el equipo de To'Latino.", en: " The To'Latino team is reviewing the reduction you agreed in Help." } : t ? { es: ` ${sinRepetir(t.es)}`, en: ` ${sinRepetir(t.en)}` } : "" });
-  await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: soloCobros(L.length ? dineroNegocio(L) : "") });
+  await a.negocio(x.number, hablada ? "biz_cita_hablada" : "biz_cita_sinmarcar", { dinero: L.length ? dineroNegocio(L) : "" });
   if (rep) await (await import("./planes")).avisarReposicion(x.number, rep, "otro");
   await dicho(llaveSalida(x.number));
 }

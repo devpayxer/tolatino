@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { VIAJE_MARCADO } from "./ayuda-etapa";
@@ -133,7 +132,7 @@ export async function cerrarViaje(c: PoolClient, x: { id: string; actor: "user" 
 /* ── El barrido ── */
 export type AvisosViaje = {
   cliente: (numero: string, tpl: string, extra?: Record<string, string | Bi>, unaVez?: string) => Promise<unknown>;
-  negocio: (numero: string, tpl: string, extra?: import("./aviso-dinero").VarsNegocio, unaVez?: string) => Promise<unknown>;
+  negocio: (numero: string, tpl: string, extra?: Record<string, string | Bi>, unaVez?: string) => Promise<unknown>;
 };
 const HORAS = (k: string) => `make_interval(hours => ${k})`;
 const SIN_AYUDA = `not exists (select 1 from help_requests h where h.operation_id = o.id and h.status <> 'resolved')`;
@@ -168,7 +167,7 @@ export async function barrerSalidasViaje(a: AvisosViaje): Promise<void> {
     const d = await devolverEntero(x.id, x.number, x.razon, null), t = dineroAlCancelar(d);
     if (x.razon === "a_tiempo" || x.razon === "gracia") {
       await a.cliente(x.number, "viaje_cx", { dinero: dineroAlCancelarCliente(d) }, `viaje_reparado:${x.number}`); await a.negocio(x.number, "biz_viaje_cx", {}, `viaje_reparado:${x.number}`);
-    } else if (x.razon === "no_llego") await a.negocio(x.number, "biz_viaje_nollego", { dinero: soloCobros(dineroAlNegocio(d)) }, `viaje_reparado:${x.number}`);
+    } else if (x.razon === "no_llego") await a.negocio(x.number, "biz_viaje_nollego", { dinero: dineroAlNegocio(d) }, `viaje_reparado:${x.number}`);
     else await a.cliente(x.number, x.razon === "sin_servicio" ? "viaje_sin_servicio" : x.razon === "salida" ? "viaje_cancelada" : x.razon === "equipo" ? "viaje_equipo_cx" : "viaje_neg_cx", { motivo: x.motivo ?? "", dinero: t }, `viaje_reparado:${x.number}`);
   });
   await porTandas(B, 50, restoTarde, (x) => x.id, async (x) => {
@@ -195,12 +194,10 @@ async function sinMarcar(a: AvisosViaje, x: { id: string; number: string }): Pro
 }
 /* Se canceló devolviendo todo, se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca dos). */
 const LLAVE_SQL = `case o.cancel_reason when 'no_llego' then 'vnx-' when 'negocio' then 'vbx-' when 'salida' then 'vsx-' when 'sin_servicio' then 'vfx-' when 'equipo' then 'vax-' when 'a_tiempo' then 'vcx-' when 'gracia' then 'vcx-' end || o.number`; // las mismas de VUELVE
-// La que tiene su deuda escrita (S-126) la termina lib/devolucion-sola.ts: aquí no se pide otra.
 const porDevolver = async (vistos: string[]) => (await qAcceso<{ id: string; number: string; razon: RazonVuelve; motivo: string | null }>({ sistema: "cobros" },
   `select o.id::text, o.number, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
     where o.kind = 'trip' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo', 'a_tiempo', 'gracia') and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes'
       and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0) and not (o.id = any ($1::bigint[]))
-      and not exists (select 1 from refund_dues d where d.operation_id = o.id)
       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = ${LLAVE_SQL}))
     order by o.cancelled_at, o.id limit 50`, [vistos])).rows;
 /* Canceló tarde con otra devolución de ese cobro en camino: la del resto no se pudo ni anotar (su alerta refund_stuck). Terminada la otra, se pide, con la misma llave y

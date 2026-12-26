@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import { db, tx } from "./db";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { contar, dineroAlCancelar, dineroAlCancelarVarios, sinDevoluciones, type DevCancelar } from "./devolucion-cancelar";
@@ -81,7 +80,7 @@ async function avisar(op: string, d: DevCancelar): Promise<void> {
   if (o.m === "no_recogido") { await A.avisar(o.uid, "ord_no_recogido", { num: o.num, negocio: o.negocio, dinero: cli }, { href, ref, unaVez: `ord_no_recogido:${op}` }).catch(() => undefined); }
   const t = MOTIVO_TARDE_L[o.m as MotivoTarde | "no_recogido"], mot: Bi = { es: t.es.charAt(0).toLowerCase() + t.es.slice(1), en: t.en.charAt(0).toLowerCase() + t.en.slice(1) };
   if (o.m !== "no_recogido") await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: o.num, motivo: mot, dinero: cli }, { href, ref, unaVez: `ord_cx_tarde:${op}` }).catch(() => undefined);
-  if (o.m === "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_no_recogido", { num: o.num, dinero: soloCobros({ es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` }, cajas) }, { href: panel, ref, unaVez: `biz_no_recogido:${op}` }).catch(() => undefined);
-  if (o.m !== "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_cx_tarde", { num: o.num, motivo: mot, dinero: soloCobros({ es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` }, cajas), quien: o.por === "user" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
+  if (o.m === "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_no_recogido", { num: o.num, dinero: { es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` } }, { href: panel, ref, unaVez: `biz_no_recogido:${op}` }).catch(() => undefined);
+  if (o.m !== "no_recogido" && o.por !== "business") await A.avisarNegocio(o.biz, "biz_cx_tarde", { num: o.num, motivo: mot, dinero: { es: `${neg.es}${cajas.es}`, en: `${neg.en}${cajas.en}` }, quien: o.por === "user" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: panel, ref, unaVez: `biz_cx_tarde:${op}` }).catch(() => undefined);
 }

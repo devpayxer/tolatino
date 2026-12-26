@@ -35,7 +35,7 @@ export function licenciaSeVuelveAComprobar({ existsSync, falla, sinComent, ultim
   if (iN < 0 || iN > pe.indexOf("update license_kinds set no_vence") || /tipoNoVence\([^)]*\btrue\b/.test(js(`${W}/app/admin/CatalogoPermisos.tsx`))) falla(G, `${W}/app/admin/acciones-permisos.ts`, 0, "un tipo se puede volver a marcar «no vence»");
   // (4)
   const li = js(LI);
-  if (/licencia_vale\(id\) then 'expired'/.test(js(`${W}/lib/ninos.ts`)) || !/l\.recomprobar as comprobar/.test(js(`${W}/lib/ninos.ts`)) || !js(`${W}/lib/ninos.ts`).includes('(L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review"')) falla(G, `${W}/lib/ninos.ts`, 0, "la guardería dice que venció una que solo toca volver a comprobar");
+  if (/licencia_vale\(id\) then 'expired'/.test(js(`${W}/lib/ninos.ts`)) || !js(`${W}/lib/ninos.ts`).includes('(L.status === "valid" && !L.comprobar) || L.status === "expired" ? "expired" : "review"')) falla(G, `${W}/lib/ninos.ts`, 0, "la guardería dice que venció una que solo toca volver a comprobar");
   if (!li.includes('x.status === "sin_fecha" || tocaComprobar({ ...x, recomprobar }) ? { ...x, status: "review" }')) falla(G, LI, 0, "la página pública dice que venció una que solo toca volver a comprobar");
   if (!li.includes('`biz_licencia_${a.otra ? "comprobar_" : ""}${a.marca}`')) falla(G, LI, 0, "los avisos de volver a comprobar dicen que la licencia vence");
   // (5)

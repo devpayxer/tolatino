@@ -19,7 +19,6 @@
 // (5) lib/alcohol-licencia.ts pregunta a la base (alcohol_licencia_vigente) y ninguna lib de alcohol lee el derivado alcohol_ok; el barrido de la
 //     licencia (lib/licencias.ts › barrerLicenciasAlcohol) tiene su entrada en lib/barrido.ts, deja «vencida» y «aviso», reintenta por dueña (activa y
 //     con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once, y no traga el error de un aviso (Fallos y su fin()).
-import { createRequire } from "node:module";
 export const NOMBRE = "alcoholSoloConLicencia";
 
 export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
@@ -128,7 +127,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
+  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
   alcoholSoloConLicencia({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la licencia) — sin fallos`);

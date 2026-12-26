@@ -6,7 +6,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 1. **Tu seguro** (obligatorio): eliges uno de tu cuenta o «No tengo seguro». Te decimos si lo aceptan. Si no, eliges **pagar
    el precio sin seguro**, otro seguro u otro consultorio; si ese consultorio no atiende sin seguro, no se puede pedir ahí. **¿Para quién es?** (para mí, mi hijo o hija, otra persona) y, si quieres, **¿para qué
    es la cita?** y una **nota**.
-2. **Día y hora**, con quién (solo profesionales con su licencia al día para esa fecha, o «el primero libre»). Hoy, desde dentro de 1 hora
+2. **Día y hora**, con quién (solo profesionales con licencia verificada, o «el primero libre»). Hoy, desde dentro de 1 hora
    (por video, 30 minutos).
 3. **Revisa y envía**: hoy no pagas nada. En la consulta pagas tu copago (pregúntalo: lo sabe tu seguro, no la app) o el precio sin
    seguro que puso el consultorio. Si el profesional no habla español, puedes **pedir intérprete**: el consultorio te dice si tiene.
@@ -87,7 +87,7 @@ _Pantallas: la página de un consultorio › un servicio › «Elegir hora» (Bo
 1. **Your insurance** (required): you pick one from your account or «No insurance». We tell you whether they accept it. If not, you choose to
    **pay the price without insurance**, another insurance or another clinic; if that clinic does not see uninsured patients, you cannot book there. **Who is it for?** (me, my son or daughter, someone else) and, if you want,
    **What is the appointment for?** and a **note**.
-2. **Day and time**, and with whom (only providers whose license is current for that date, or «the first one free»). Today, from 1 hour from now (by video,
+2. **Day and time**, and with whom (only providers with a verified license, or «the first one free»). Today, from 1 hour from now (by video,
    30 minutes).
 3. **Review and send**: today you pay nothing. At the visit you pay your copay (ask about it: your insurer knows it, the app does not) or the
    price without insurance set by the clinic. If the provider does not speak Spanish, you can **ask for an interpreter**: the clinic tells you

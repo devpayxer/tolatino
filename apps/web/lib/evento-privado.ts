@@ -1,4 +1,3 @@
-import { soloCobros } from "./aviso-dinero";
 import { notaLinea } from "./nota-linea";
 import { cerrarLlave, llaveCambiada, llaveHecha } from "./llave-servidor"; // Seguridad · S-65
 import { LOGO_NEG } from "./foto-se-ve";
@@ -255,14 +254,14 @@ async function ev(c: Q, op: string, kind: string, actor: "user" | "member" | "sy
 
 /* ── Avisos ── */
 /* 25 nov (revisión de efe56b9 y de ae940a7) · unaVez: el aviso que se reintenta no se repite a quien ya lo tiene (quien pagó o cada dueño: avisos › avisar). */
-async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | (Bi & { sin?: Bi })> = {}, unaVez?: string) {
+async function avisarEvp(numero: string, quien: "cliente" | "negocio", tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
   const o = await leerEvpComo({ sistema: "avisos-evp" }, "o.number = $1", [numero]);
   if (!o) return false;
   const A = await import("./avisos"), cfg = await valores("evp_responder_h", "evp_propuesta_h");
   const vars = { negocio: o.negocio, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, dia: { es: diaEvp(o.ymd, true), en: diaEvp(o.ymd, false) }, hora: horaL(o.m), personas: String(o.p), total: dinero(o.tot), dep: dinero(o.dep), resto: dinero(Math.max(0, o.tot - o.dep)),
     horas: String(quien === "negocio" ? cfg.evp_responder_h : cfg.evp_propuesta_h), dev: "", motivo: "", que: "", ...extra };
   if (quien === "cliente") return A.avisar(o.uid, tpl, vars, { href: `/privado/${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
-  return A.avisarNegocio(o.biz, tpl, { ...vars, dep: soloCobros(vars.dep, tpl === "evp_biz_ok" ? { es: "sí", en: "yes" } : undefined), dinero: extra.dinero && typeof extra.dinero === "object" && extra.dinero.sin ? { ...extra.dinero, sin: extra.dinero.sin } : soloCobros(extra.dinero ?? "") }, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
+  return A.avisarNegocio(o.biz, tpl, vars, { href: `/panel/${o.biz}/hoy?det=evp:${numero}`, ref: ["private_event", numero], ...(unaVez ? { unaVez } : {}) });
 }
 export async function avisarEvpNueva(numero: string) { await avisarEvp(numero, "negocio", "evp_nueva"); }
 

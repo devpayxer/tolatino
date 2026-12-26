@@ -7,7 +7,7 @@ const PEND = "p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [L + 'layaway.ts', 'coalesce(sum(cobro_queda(p.id)), 0)::int as n', `coalesce(sum(${PEND}), 0)::int as n`, 'por su cuenta'],
-  [L + 'evt-cambios.ts', 'least(${QUEDA_COBRO}, (select coalesce(sum(t.price_cents)', `least(${PEND}, (select coalesce(sum(t.price_cents)`, 'por su cuenta'],
+  [L + 'evt-cambios.ts', 'sum(cobro_queda(p.id))', `sum(${PEND})`, 'por su cuenta'],
   [N, 'y.devuelto += q.devuelto;', 'y.devuelto += p.ref + pend;', 'por su cuenta'],
   [M, "coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)", '0', 'lo que va de vuelta'],
   [M2, 'select greatest(0, p.amount_cents - cobro_devuelto(p.id) - cobro_al_banco(p.id))', 'select (p.amount_cents - cobro_devuelto(p.id) - cobro_al_banco(p.id))', 'nunca menos de cero'],

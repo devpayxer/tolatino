@@ -62,8 +62,7 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   // (9) SOP-1
   { const ry = fn(se, "resolverYDevolver"), pa = sinComent(`${W}/lib/llave-pantalla.ts`), cae = ry.indexOf('if (fila?.status === "failed") return no('), otro = ry.indexOf("otroMonto(fila.amount)");
     if (cae < 0 || cae > otro || !/if \(fila\.status !== "done"\) return no\(YA_VA\(/.test(ry) || !/if \(P\.some\(\(x\) => x\.status !== "done"\)\) return no\(YA_VA\(/.test(ry)) falla(G, SE, 0, "Soporte dice «ya se devolvieron» solo de lo que quedó hecho");
-    if ((ry.match(/if \(!previa\) await conLlavePropia\(\);/g) ?? []).length !== 2 || // las dos vías: el depósito y el cobro suelto
-       (se.match(/`tk-\$\{randomUUID\(\)\}`/g) ?? []).length !== 2) falla(G, SE, 0, "un intento que no cabe no gasta la llave de la hoja: corregir el monto vale");
+    if (!ry.includes("if (!previa) await conLlavePropia();") || (se.match(/`tk-\$\{randomUUID\(\)\}`/g) ?? []).length !== 2) falla(G, SE, 0, "un intento que no cabe no gasta la llave de la hoja: corregir el monto vale");
     if (!pa.includes("(r as { otra?: unknown }).otra)") || !fn(c, "anotarDevolucionPago").includes("!(await algoVivo(c, p.id, x.idem))) return { ok: false, msg: NO_SALIO, otra: true };") || !c.includes("msg: STRIPE_NO, otra: true };")) falla(G, C, 0, "lo que la pasarela rechazó entero no cuenta como devuelto: el monto corregido es otro intento");
     if (!/r\.status <> 'failed' and starts_with\(r\.idem_key, \$1\)/.test(sinComent(`${W}/lib/drive-staff.ts`)) || !/if \(ya\?\.estado === "failed" && centavos !== "resto" && centavos !== Number\(ya\.monto\)\) return \{ ok: false, msg: NO_SALIO, otra: true \};/.test(sinComent(`${W}/lib/repartidor-dinero.ts`))) falla(G, C, 0, "una devolución de DoorDash o de un tramo que la pasarela rechazó se dice devuelta"); }
   // (8) Seguridad · S-124

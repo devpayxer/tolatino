@@ -132,7 +132,7 @@ const NEG = 'laser-piel-hazleton', LASER = 'NEG-BELL-22', TATU = 'NEG-BELL-35', 
     // Comida: «catering», y su licencia.
     const FB = 'antojitos-la-guera'; await q(`delete from licenses where business_id = $1`, [FB]); await pon(['NEG-FOOD-05', 'NEG-FOOD-09'], FB); await despues(FB);
     ok((await guardadas(FB)).includes('catering') && !(await filtros(FB)).includes('catering') && !(await busca(FB, 'NEG-FOOD', ['catering'])), 'Comida: «catering» no sale sin su licencia');
-    const OT = (await v1(`select id from businesses where category_id = 'NEG-FOOD' and status = 'active' and is_demo and id <> $1 order by id limit 1` /* de la semilla: el que deja otra prueba (alc9al13) no tiene ficha */, [FB])).id; await q(`delete from business_links where a_id = any($1) and b_id = any($1)`, [[FB, OT]]);
+    const OT = (await v1(`select id from businesses where category_id = 'NEG-FOOD' and status = 'active' and id <> $1 order by id limit 1`, [FB])).id; await q(`delete from business_links where a_id = any($1) and b_id = any($1)`, [[FB, OT]]);
     await q(`insert into business_links (a_id, b_id, kind, status) values ($1, $2, (select kind from business_links limit 1), 'ok')`, [OT, FB]);
     const chips = async () => /"chips":\[[^\]]*Catering/.test(JSON.stringify(await L('ficha').ficha(OT, 'es', P))); ok(JSON.stringify(await L('ficha').ficha(OT, 'es', P)).includes(`"${FB}"`) && !(await chips()), 'ni en la ficha de un negocio relacionado');
     await q(`delete from license_rules where license_class = 'alimentos'`); await q(`insert into license_rules (license_class, scope, kind) values ('alimentos', 'PA', $1)`, [KIND]);

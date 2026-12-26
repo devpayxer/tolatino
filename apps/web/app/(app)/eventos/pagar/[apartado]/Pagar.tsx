@@ -10,7 +10,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { PantallaPago } from "@/lib/boletos";
-import { dinero } from "@/lib/evt-comun";
+import { diaCorto, dinero, hora } from "@/lib/evt-comun";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
@@ -48,13 +48,13 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
     setOcupado(false);
     if (r && !r.ok && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`); return; }
     if (r && !r.ok && V.pide(r, () => { void pagar(); })) return;
-    setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión. No se cobró nada.", "Could not do it. Check your connection. Nothing was charged.")); window.scrollTo({ top: 0, behavior: "smooth" }); // 24 dic (EVT-34) · el aviso va arriba, como en Comida: debajo de todo no se veía
+    setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión. No se cobró nada.", "Could not do it. Check your connection. Nothing was charged."));
     if (r && !r.ok && r.tarjeta) setDeclinada(tarjeta.pm);
     if (r && !r.ok && r.vencido) setFin(true);
   };
   const cambiar = async () => { await evtSoltar(p.apartado).catch(() => null); router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`); };
   const volverElegir = () => router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`);
-  const cuando = p.evento.cuando.toUpperCase();
+  const cuando = `${diaCorto(p.evento.dia, es).toUpperCase()} · ${hora(p.evento.h0)}`;
 
   const guardado = fin ? (
     <div role="alert" ref={verAviso} data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">
@@ -119,7 +119,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
     <div data-pantalla="APP-EVT-PAGO" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-PAGO · móvil" className="pb-[140px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Pago", "Payment")} step={2} total={2} backLabel={E2("Volver", "Back")} onBack={() => void cambiar()} /></div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{errorBox}{guardado}{evento}{nombresB}<ResumenPago {...pay} />{antes}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{guardado}{evento}{nombresB}<ResumenPago {...pay} />{antes}{errorBox}</div>
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <Button block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
         </div>
@@ -130,10 +130,10 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-3">{guardado}{evento}{nombresB}{antes}</div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
-            {errorBox}
             <ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               <Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
+              {errorBox}
             </div>
           </aside>
         </div>

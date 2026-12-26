@@ -190,8 +190,7 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
   if (!g) return [];
   const cobros = c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay"); // devolver lo cobrado es de quien maneja Cobros (lo decide el servidor)
   const m = usd(g.monto), n = x.quien.split(" ")[0];
-  const [tone, t]: ["info" | "warn", string] = !cobros ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). Solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). It is only charged if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
-    : g.st === "active" ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). No se ha cobrado nada: solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). Nothing was charged: only if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
+  const [tone, t]: ["info" | "warn", string] = g.st === "active" ? ["info", E2(`Garantía de ${m} (${x.p} ${x.p === 1 ? "persona" : "personas"}). No se ha cobrado nada: solo se cobra si no llegan o si cancelan después de ${hastaEl(g.gratisHasta, true).replace(/^hasta /, "")}.`, `Guarantee of ${m} (${x.p} ${x.p === 1 ? "guest" : "guests"}). Nothing was charged: only if they do not show up or cancel after ${hastaEl(g.gratisHasta, false).replace(/^until /, "")}.`)]
     : g.st === "due" ? ["warn", E2(`Garantía de ${m}: ${n} tiene 48 horas para contestar.${g.cobraDesde ? ` No se cobra ${antesDe(g.cobraDesde, true)}.` : ""}`, `Guarantee of ${m}: ${n} has 48 hours to reply.${g.cobraDesde ? ` It is not charged ${antesDe(g.cobraDesde, false)}.` : ""}`)]
     : g.st === "disputed" ? ["warn", E2(`${n} no está de acuerdo con el cargo de ${m}. Está detenido mientras lo mira To’Latino. Si tiene razón, quítalo tú.`, `${n} disagrees with the ${m} charge. It is on hold while To’Latino reviews it. If they are right, remove it yourself.`)]
     : g.st === "charging" ? ["info", E2(`Se está cobrando la garantía de ${m}.`, `The ${m} guarantee is being charged.`)]
@@ -200,7 +199,7 @@ function garantiaMesa(c: Ctx, x: NonNullable<NonNullable<Ctx["rsv"]>["det"]>): B
     : g.st === "owed_back" ? ["info", E2(`La garantía de ${m} va de vuelta completa al cliente.`, `The ${m} guarantee is on its way back in full to the client.`)]
     : g.st === "refunded" ? ["info", E2(`La garantía de ${m} se devolvió completa.`, `The ${m} guarantee was refunded in full.`)]
     : ["info", E2("Garantía sin cargo.", "Guarantee released with no charge.")];
-  const quita = !cobros ? !!(g as { quita?: boolean }).quita : g.st === "due" || g.st === "disputed" || g.st === "charging" || g.st === "charged", cobrada = g.st === "charged";
+  const quita = g.st === "due" || g.st === "disputed" || g.st === "charging" || (g.st === "charged" && cobros), cobrada = g.st === "charged";
   return [{ type: "note", tone, icon: "card", t },
     ...(quita ? [{ type: "acts" as const, items: [{ l: cobrada ? E2(`Devolver ${usd(g.monto - g.devuelto)}`, `Refund ${usd(g.monto - g.devuelto)}`) : E2("Quitar el cargo", "Remove the charge"), v: "secondary" as const, icon: null, off: c.pending,
       onClick: () => c.run(() => mesaPerdonar(c.d.id, x.numero), cobrada ? E2(`${n} recibe ${usd(g.monto - g.devuelto)} de vuelta.`, `${n} gets ${usd(g.monto - g.devuelto)} back.`) : E2(`Quitaste el cargo. ${n} ya lo sabe.`, `You removed the charge. ${n} has been told.`)) }] }] : [])];

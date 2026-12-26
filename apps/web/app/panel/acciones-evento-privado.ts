@@ -4,7 +4,6 @@
    - Responder (propuesta, otra fecha, cambio, «No puedo») y cancelar un evento confirmado: acceso a «Hoy y pedidos» (parte ord).
    Lo que manda el panel son líneas (cantidad × precio unitario que pone el restaurante) y textos: la BASE calcula subtotal, impuesto, total y
    depósito; nunca llega un total ni un depósito desde aquí. Cancelar devuelve lo que calcula el servidor (todo lo cobrado). */
-import { respuestaSegunCobros } from "@/lib/sin-cobros";
 import { mismoOrigen } from "@/lib/cuenta";
 import { cancelarEvpNegocio, guardarAjustesEvp, noPuedoEvp, proponerEvp, type AjustesIn, type PropuestaIn } from "@/lib/evento-privado";
 import { accesoPanel } from "@/lib/panel";
@@ -24,16 +23,16 @@ export async function evpGuardar(id: string, p: AjustesIn, confirmado?: CambioPr
 export async function evpProponer(id: string, numero: string, p: PropuestaIn): Promise<Res> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
   if (!p || typeof p !== "object") return no("Revisa la propuesta.", "Check the proposal.");
-  return respuestaSegunCobros(a, r2(await proponerEvp(a.negocio.id, String(numero ?? ""), a.yo.id, p)));
+  return r2(await proponerEvp(a.negocio.id, String(numero ?? ""), a.yo.id, p));
 }
 export async function evpNoPuedo(id: string, numero: string, motivo: string): Promise<Res> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
-  return respuestaSegunCobros(a, r2(await noPuedoEvp(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? ""))));
+  return r2(await noPuedoEvp(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? "")));
 }
 // 9v · El restaurante canceló: la acción también dice lo que pasó con la devolución (hecha · en camino · no salió · retención soltada), para que el panel no
 // diga «el cliente recibe su depósito completo» sin mirar.
-const rDev = (r: { ok: true; devolucion?: DevCuenta } | { ok: false; msg: { es: string; en: string } }, a: Parameters<typeof respuestaSegunCobros>[0]): Res & { devolucion?: DevCuenta } => respuestaSegunCobros(a, r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg }); // S-148
+const rDev = (r: { ok: true; devolucion?: DevCuenta } | { ok: false; msg: { es: string; en: string } }): Res & { devolucion?: DevCuenta } => (r.ok ? { ok: true, devolucion: r.devolucion } : { ok: false, mensaje: r.msg });
 export async function evpCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id, "ord"); if (!a) return SIN_ACCESO;
-  return rDev(await cancelarEvpNegocio(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? ""), !!(await accesoPanel(id, "pay"))), a);
+  return rDev(await cancelarEvpNegocio(a.negocio.id, String(numero ?? ""), a.yo.id, String(motivo ?? ""), !!(await accesoPanel(id, "pay"))));
 }

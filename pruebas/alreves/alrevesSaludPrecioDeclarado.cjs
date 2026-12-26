@@ -19,7 +19,7 @@ const casos = [
   [CI, 'if (pagoSin && f.pagoSin !== true) {', 'if (false && f.pagoSin !== true) {', 'pide elegir el precio sin seguro'],
   ['apps/web/lib/citas-flujo.ts', 'where business_id = $1 and uninsured`, [o.biz])', 'where business_id = $1`, [o.biz])', 'solo se puede donde atienden sin seguro'],
   [CI, 'const auto = x.pol.auto && !acc,', 'const auto = x.pol.auto,', 'no se confirma sola'],
-  [CI, 'const dur = Math.max(15, s.dur);\n    const lic', 'const cap = "free_ops_cap"; const dur = Math.max(15, s.dur);\n    const lic', 'no tienen tope al mes'],
+  [CI, 'const dur = Math.max(15, s.dur);\n    const h', 'const cap = "free_ops_cap"; const dur = Math.max(15, s.dur);\n    const h', 'no tienen tope al mes'],
   ['apps/web/app/(app)/publica/acciones.ts', 'if (d.cat === "NEG-SALUD") await nacerSalud(', 'if (d.cat === "NEG-X") await nacerSalud(', 'publicar un consultorio guarda'],
   [M, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Detalles en la app."`, `update notif_templates set body = '{"es":"Tu cita es {cuando} a las {hora}. Lleva tu tarjeta del seguro."`, 'el recordatorio de Doctores'],
   ['apps/web/app/(app)/n/[id]/consulta/Consulta.tsx', '{precioSePregunta(s, P) && <div', '{false && <div', 'dice antes de confirmar'],

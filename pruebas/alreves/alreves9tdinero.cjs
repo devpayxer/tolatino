@@ -88,10 +88,8 @@ const casos = [
   ...casos6,
   // 9t2 · Soporte: el intento que no cabe queda en el libro como fallido (sop7b lo vio rojo cuando se deshacía la transacción entera).
   [IF, SE, "        await c.query(`update support_refunds set status = 'failed', fail_reason = left($2, 200), done_at = now() where id = $1::bigint and status = 'pending'`, [fx.id, a.msg.es]);\n        return a.msg.es;", "        return a.msg.es;"],
-  [IF, SE, '      if (!a.ok) {\n        await c.query("rollback to savepoint anota");\n', "      if (!a.ok) {\n"],
-  [IF, SE, '      await c.query("savepoint anota");\n      const a = ', "      const a = "],
-  [IF, SE, '        if (!b.ok) {\n          await c.query("rollback to savepoint anota");\n', "        if (!b.ok) {\n"], // la otra vía: con elección
-  [IF, SE, '        await c.query("savepoint anota");\n        const b = ', "        const b = "],
+  [IF, SE, '        await c.query("rollback to savepoint anota");\n', ""],
+  [IF, SE, '      await c.query("savepoint anota");\n', ""],
   // (1) Como estaba: la pasarela primero y la devolución nace 'done'.
   [D, CB, "  const a = await tx((c) => anotarDevolucionPago(c, x, alGuardar));\n", "  await pasarela.devolver(\"pi\", x.centavos, x.idem);\n  const a = await tx((c) => anotarDevolucionPago(c, x, alGuardar));\n"],
   [D, CB, "values ($1::bigint, $2, $3, $4, $5, 'pending', $6, $7::bigint, $8) returning id::text`,", "values ($1::bigint, $2, $3, $4, $5, 'done', $6, $7::bigint, $8) returning id::text`,"],

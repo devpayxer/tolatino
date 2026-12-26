@@ -1,5 +1,4 @@
 import "server-only";
-import { paraTodos } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { EQ_NUEVO, LA_TIENE_EL_EQUIPO, type Avisos } from "./citas-salidas";
@@ -129,7 +128,7 @@ async function tomarComoNo(a: Avisos, biz: string, numero: string): Promise<bool
   if (x.auto && !x.dom) p.push({ es: " Pasa por tu carro.", en: " Come pick up your car." });
   const n: Bi = { es: `${d.cierre.local > 0 ? ` Te paga ${usd(d.cierre.local)} por ${v.es}.` : ""}${x.auto && !x.dom ? " Márcala cuando le entregues el carro." : " Ciérrala cuando te vayas."}`, en: `${d.cierre.local > 0 ? ` They pay you ${usd(d.cierre.local)} for ${v.en}.` : ""}${x.auto && !x.dom ? " Mark it when you hand back the car." : " Close it when you leave."}` };
   await a.cliente(numero, "est_callo", { dinero: { es: p.map((z) => z.es).join(""), en: p.map((z) => z.en).join("") } }, { unaVez: `est_callo:${x.id}` });
-  await a.negocio(numero, "biz_est_callo", { dinero: paraTodos(n) }, { unaVez: `biz_est_callo:${x.id}` });
+  await a.negocio(numero, "biz_est_callo", { dinero: n }, { unaVez: `biz_est_callo:${x.id}` });
   return true;
 }
 

@@ -14,5 +14,4 @@ insert into licenses (business_id, kind, title, issuer, number, status, city_id,
 select b.id, k.key, k.title, null, 'MC-91090', 'valid', b.city_id, 'semilla', 2, now(), current_date + 365, now(), current_date + 365 from businesses b join license_kinds k on k.key = 'fmcsa_mc'
  where b.id = 'aeropuerto-seguro' and b.is_demo and not exists (select 1 from licenses l where l.business_id = b.id and l.kind = 'fmcsa_mc');
 
-update licenses set expires_on = current_date + 365, checked_at = clock_timestamp(), updated_at = now() where business_id = 'aeropuerto-seguro' and source = 'semilla' and status = 'valid' and expires_on is null;
 commit;

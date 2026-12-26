@@ -1,5 +1,4 @@
 import "server-only";
-import { totalPagaSql } from "./reparto-comun";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
 import { CAMINO_AVISO_HORAS, CAMINO_EQUIPO_HORAS, CON_DOORDASH_SQL, EN_CAMINO_SQL, NO_ENTREGADO_SQL, PLAZO_AVISO_SQL, PLAZO_EQUIPO_SQL, SALIO_SQL, SIN_LLEGAR_SQL } from "./entrega-tarde-comun";
@@ -38,7 +37,7 @@ export async function barrerEntregasTarde(): Promise<void> {
   // Los que faltan por avisar o por alertar, el que salió hace más tiempo primero. Todo lo que hace falta de cada uno viene en la misma consulta.
   await B.uno("avisar", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<Fila>(
     `select x.id::text, x.numero, x.kind, x.biz, x.negocio, x.ciudad, x.total, extract(epoch from now() - x.salio)::float8 / 3600 as horas, x.aviso, x.alerta, x.salio + x.p_equipo <= now() as equipo
-       from (select o.id, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(${totalPagaSql("o")}, 0) as total, ${SALIO_SQL} as salio, ${PLAZO_AVISO_SQL} as p_aviso, ${PLAZO_EQUIPO_SQL} as p_equipo,
+       from (select o.id, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, ${SALIO_SQL} as salio, ${PLAZO_AVISO_SQL} as p_aviso, ${PLAZO_EQUIPO_SQL} as p_equipo,
                     exists (select 1 from notif_once n where n.key = 'dlv_camino:' || o.id) as aviso,
                     exists (select 1 from money_alerts a where a.kind = 'entrega_stuck' and a.subject_id = 'entrega:' || o.id) as alerta
                from operations o join businesses b on b.id = o.business_id
@@ -77,7 +76,7 @@ const SU_HORA = `coalesce(o.scheduled_at + make_interval(mins => o.extra_min), o
 export async function barrerMercadoSinCerrar(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("mercadoSinCerrar");
   await B.uno("avisar", () => U.porTandas(B, TANDA, async (vistos) => (await db().query<Fila>(
-    `select x.* from (select o.id::text, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(${totalPagaSql("o")}, 0) as total, extract(epoch from now() - ${SU_HORA})::float8 / 3600 as horas,
+    `select x.* from (select o.id::text, o.number as numero, o.kind, o.business_id as biz, b.name as negocio, o.city_id as ciudad, coalesce(o.total_cents, 0) as total, extract(epoch from now() - ${SU_HORA})::float8 / 3600 as horas,
             exists (select 1 from notif_once n where n.key = 'merc_abierto:' || o.id) as aviso, exists (select 1 from money_alerts a where a.kind = 'entrega_stuck' and a.subject_id = 'abierto:' || o.id) as alerta,
             ${SU_HORA} + make_interval(hours => ${CAMINO_EQUIPO_HORAS}) <= now() as equipo
        from operations o join businesses b on b.id = o.business_id

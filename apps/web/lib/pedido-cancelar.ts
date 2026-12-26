@@ -1,6 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
-import { COBRO_ABIERTO, cobroPorAclarar } from "./reparto-comun";
 import { db, tx } from "./db";
 import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
@@ -49,7 +47,6 @@ import type { PoolClient } from "pg";
      ese viaje lo paga To'Latino). No escribe order_business_cancellations; los dos primeros cuentan en la tasa desde operations (0864).
    Candados, en el orden del proyecto: payments por id → operations → releer el estado → anotar la devolución → commit → pasarela. */
 type Bi = { es: string; en: string };
-const COBRO_CLIENTE = { es: "El negocio está aclarando el pago de este pedido. Por ahora no se puede cancelar.", en: "The business is sorting out the payment on this order. It cannot be cancelled for now." };
 const POR = { negocio: "business", equipo: "admin" } as const;
 const CIERRA = { ...POR, cliente: "user", sistema: "system" } as const;
 /* Dónde queda el motivo en operations.details. */
@@ -199,22 +196,16 @@ async function avisar(o: Op, numero: string, q: Quien, m: Bi, L0: DevCancelar[])
   const enc = o.encargo && (await (await import("./encargos-ciclo")).avisarEncargoCanceladoNegocio(o.id, m, d)); // P-2 · con la fecha del encargo
   if (!enc) await A.avisar(o.uid, "ord_cx_neg", { negocio: o.negocio, num: numero, motivo: m, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } },
     { href: `/pedido/${numero}`, ref: ["order", numero], unaVez: `ord_cx_neg:${o.id}` }).catch(() => undefined);
-  await avisarRepartidor(A, o, numero, m);
-}
-/* Al repartidor que lo tenía, una vez. KU (25 dic) · Si se canceló porque no se pudo cobrar, al fijo se le dice que ya no hay que entregarlo y que su pago lo ve con el negocio (es quien le paga); nada del cobro ni de quien pidió. */
-async function avisarRepartidor(A: typeof import("./avisos"), o: Op, numero: string, motivo: Bi) {
-  if (!o.drvUid) return;
-  const sinPago = motivo.es === SIN_PAGO_L.es && !!(await db().query(`select 1 from delivery_drivers d where d.id = $1::bigint and d.kind = 'fixed'`, [o.drv]).catch(() => null))?.rowCount;
-  await A.avisar(o.drvUid, sinPago ? "drv_cx_viaje" : "drv_ord_cx", { negocio: o.negocio, num: sinPago ? `#${numero}` : numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
+  if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref: ["order", numero], unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
 }
 /* S-89 · Al cliente, qué pasó y qué fue de su dinero; al negocio, que ya no lo prepare ni lo mande; al repartidor que lo tenía. Una vez cada uno. */
 async function avisarTarde(A: typeof import("./avisos"), o: Op, numero: string, q: Quien, motivo: Bi, d: DevCancelar) {
   const mi = (t: string) => (t.startsWith("DoorDash") ? t : t.charAt(0).toLowerCase() + t.slice(1)), mot = { es: mi(motivo.es), en: mi(motivo.en) };
   const din = dineroAlCancelar(d), dinNeg = dineroAlCancelarVarios([d], "negocio"), ref: [string, string] = ["order", numero], con = (t: Bi): Bi => ({ es: t.es.trim() ? ` ${t.es.trim()}` : "", en: t.en.trim() ? ` ${t.en.trim()}` : "" });
   await A.avisar(o.uid, "ord_cx_tarde", { negocio: o.negocio, num: `#${numero}`, motivo: mot, dinero: con(din) }, { href: `/pedido/${numero}`, ref, unaVez: `ord_cx_tarde:${o.id}` }).catch(() => undefined);
-  await avisarRepartidor(A, o, numero, motivo);
+  if (o.drvUid) await A.avisar(o.drvUid, "drv_ord_cx", { negocio: o.negocio, num: numero }, { href: "/repartidor", ref, unaVez: `drv_ord_cx:${o.id}` }).catch(() => undefined);
   const sinPago = motivo.es === SIN_PAGO_L.es, motNeg = sinPago ? { es: mi(MOTIVO_TARDE_L.sin_pago.es), en: mi(MOTIVO_TARDE_L.sin_pago.en) } : mot; // «tu tarjeta» es la de quien pidió
-  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: motNeg, dinero: soloCobros(con(dinNeg)), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
+  await A.avisarNegocio(o.bid, "biz_cx_tarde", { num: `#${numero}`, motivo: motNeg, dinero: con(dinNeg), quien: q.k === "cliente" ? { es: "El cliente canceló", en: "The client cancelled" } : { es: "Se canceló solo", en: "The system cancelled" } },
     { href: `/panel/${o.bid}/hoy?det=ped:${numero}`, ref, unaVez: `biz_cx_tarde:${o.id}` }).catch(() => undefined);
 }
 /* A-1 · Los avisos de Mercados y del equipo: el número con su forma (#1051, M-…). Al cliente, al repartidor que lo tenía y, si canceló el equipo, al negocio. */
@@ -224,7 +215,7 @@ async function avisarA1(A: typeof import("./avisos"), o: Op, numero: string, q: 
   const din = dineroAlCancelarVarios(L), ref: [string, string] = ["order", numero], cli = q.k === "equipo" ? "cx_equipo" : "merc_cx_neg";
   await A.avisar(o.uid, cli, { negocio: o.negocio, num, motivo, dinero: { es: ` ${din.es}`, en: ` ${din.en}` } }, { href: o.merc ? `/mercado/${numero}` : `/pedido/${numero}`, ref, unaVez: `${cli}:${o.id}` }).catch(() => undefined);
   if (o.drvUid) await A.avisar(o.drvUid, "drv_cx", { negocio: o.negocio, num }, { href: "/repartidor", ref, unaVez: `drv_cx:${o.id}` }).catch(() => undefined);
-  if (q.k === "equipo") await A.avisarNegocio(o.bid, "biz_cx_equipo", { num, motivo, dinero: soloCobros(dinNeg) }, { href: `/panel/${o.bid}/hoy?det=${o.merc ? "merc" : "ped"}:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
+  if (q.k === "equipo") await A.avisarNegocio(o.bid, "biz_cx_equipo", { num, motivo, dinero: dinNeg }, { href: `/panel/${o.bid}/hoy?det=${o.merc ? "merc" : "ped"}:${numero}`, ref, unaVez: `biz_cx_equipo:${o.id}` }).catch(() => undefined);
 }
 
 export async function cancelarAceptadoNegocio(x: { negocio: string; numero: string; userId: string; motivo: unknown; texto: unknown; puedeDrive: boolean }): Promise<ResCxNeg> {
@@ -285,8 +276,6 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
     if (o.cx) { const d = await devolverTodo(o, q, nota); await avisar(o, numero, q, mAviso, d); return { ok: true, ya: true, devolucion: d.reduce(contar, sinDevoluciones()) }; }
     const por = porQueNo(o, q);
     if (por) return { ok: false, msg: por };
-    // 0829 · Un repartidor dice que ya cobró en efectivo: se pregunta ANTES de cancelar el viaje de DoorDash (la base no deja cancelar el pedido mientras no se decida). El equipo sí puede.
-    if (q.k !== "equipo" && (await cobroPorAclarar(db(), o.id))) return { ok: false, msg: q.k === "negocio" ? COBRO_ABIERTO : COBRO_CLIENTE };
     // DoorDash vivo: primero el viaje. Si no se cancela allá, el pedido sigue (nunca un pedido cancelado con un Dasher en camino).
     // A-1 · Mercados y el equipo: el viaje se cancela aparte y primero.
     if (o.drive && (q.k === "equipo" || o.merc)) return { ok: false, msg: DRIVE_VIVO };
@@ -321,7 +310,6 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
         `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde from operations o where o.id = $1::bigint`, [o.id])).rows[0];
       const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
       if (p2) return p2;
-      if (q.k !== "equipo" && (await cobroPorAclarar(c, o.id))) return q.k === "negocio" ? COBRO_ABIERTO : COBRO_CLIENTE; // subió mientras tanto
       // 25 dic · «La tarjeta no se dejó cobrar» no cuenta en su tasa: solo si es verdad, mirado con los candados puestos (el cliente pudo pagar con otra mientras tanto).
       if (q.k === "negocio" && mo.m === SIN_PAGO && !(await (await import("./pedido-sin-cobro")).decideElNegocio(c as PoolClient, o.id))) return { es: "Ese motivo ya no va: el cliente todavía está a tiempo de poner otra tarjeta, o ya pagó. Actualiza la pantalla.", en: "That reason no longer applies: the client still has time to add another card, or already paid. Refresh the screen." };
       // M4 · «Tenía DoorDash»: el viaje vivo, o el que ESTE negocio ya canceló con el pedido (un reintento después de cancelar el viaje: ya no está vivo).

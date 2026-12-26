@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import type { AlGuardar } from "./db";
@@ -250,7 +249,6 @@ export const seguirNumero = async (numero: string) => {
 };
 
 /* ── Los avisos ── Salen con su llave (unaVez) y solo entonces se dan por dichos. El del cargo abre las 48 horas: due_at se cuenta desde que salió. */
-const GARANTIA = { es: "la garantía", en: "guarantee" }; // en vez del monto, a quien no lleva Cobros
 export async function avisarGarantia(op: string): Promise<boolean> {
   const g = (await db().query<{ num: string; uid: string; vez: string; biz: string; negocio: string; cliente: string | null; monto: number; que: string; de: string; causa: string | null; razon: string | null; dia: string; dia_en: string; hasta: string; hasta_en: string; h: string }>(
     `select o.number as num, cuenta_que_queda(g.user_id)::text as uid, extract(epoch from g.status_at)::bigint::text as vez, g.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, g.amount_cents as monto, g.notice_owed as que, g.notice_from as de, g.cause as causa, g.reason as razon,
@@ -265,12 +263,12 @@ export async function avisarGarantia(op: string): Promise<boolean> {
   const equipo = { es: "Lo miró To’Latino.", en: "To’Latino reviewed it." }, nada = { es: "", en: "" };
   let ok = true;
   const u = async (tpl: string, v: Parameters<typeof av.avisar>[2]) => { if ((await av.avisar(g.uid, tpl, v, suya)) === false) ok = false; };
-  const n = async (tpl: string, v: import("./aviso-dinero").VarsNegocio) => { if ((await av.avisarNegocio(g.biz, tpl, v, del)) === false) ok = false; };
+  const n = async (tpl: string, v: Parameters<typeof av.avisar>[2]) => { if ((await av.avisarNegocio(g.biz, tpl, v, del)) === false) ok = false; };
   if (g.que === "due" && !(await garantiaEncendida(db(), g.biz))) { await db().query(`update reservation_guarantees set status = 'released', reason = 'apagada' where operation_id = $1::bigint and status = 'due' and notice_owed = 'due'`, [op]); return false; }
   if (g.que === "due") await u("mesa_gar_debe", { negocio: g.negocio, porque, monto, hasta: { es: `${g.hasta} a las ${g.h}`, en: `${g.hasta_en} at ${g.h}` } });
-  if (g.que === "disputed") await n("biz_mesa_gar_disputa", { cliente, monto: soloCobros(monto, GARANTIA), num: g.num });
-  if (g.que === "charged") { await u("mesa_gar_cobrada", { negocio: g.negocio, monto, dia, porque: g.razon === "equipo_cobra" ? equipo : nada }); await n("biz_mesa_gar_cobrada", { cliente, monto: soloCobros(monto, { es: "los cargos", en: "The guarantee" }), num: g.num, dia }); }
-  if (g.que === "failed") await n("biz_mesa_gar_nopaso", { cliente, monto: soloCobros(monto, GARANTIA), num: g.num, dia });
+  if (g.que === "disputed") await n("biz_mesa_gar_disputa", { cliente, monto, num: g.num });
+  if (g.que === "charged") { await u("mesa_gar_cobrada", { negocio: g.negocio, monto, dia, porque: g.razon === "equipo_cobra" ? equipo : nada }); await n("biz_mesa_gar_cobrada", { cliente, monto, num: g.num, dia }); }
+  if (g.que === "failed") await n("biz_mesa_gar_nopaso", { cliente, monto, num: g.num, dia });
   if (g.que === "refunded") await u("mesa_gar_devuelta", { negocio: g.negocio, monto, dia });
   if (g.que === "released") { await u("mesa_gar_libre", { negocio: g.negocio, dia }); if (!["perdonada", "si_vino"].includes(g.razon ?? "")) await n("biz_mesa_gar_libre", { cliente, num: g.num, dia, porque: g.razon === "equipo_suelta" ? equipo : nada }); }
   if (!ok) return false;

@@ -143,7 +143,6 @@ const TZ = `'America/New_York'`;
 
   console.log('8 · Pruebas de manejo (horas de todo el lote) y citas sin cupo');
   const DL = await negocio('valle-motors'); mas.push(DL.id);
-  await db().query(`insert into licenses (business_id, city_id, kind, title, status, source, number, expires_on, checked_at, verified_at) values ($1, 'hzl', 'pa_dealer', '{"es":"D","en":"D"}', 'valid', 'panel', 'VD-1', current_date + 300, now(), now())`, [DL.id]); // sin su licencia de dealer sus carros no salen (1303)
   const it = (await q1(`insert into items (business_id, name, price_cents, sell, status, module, svc_kind) values ($1, '{"es":"Honda VNS","en":"Honda VNS"}'::jsonb, 900000, true, 'live', 'svc', 'auto') returning id::text`, [DL.id])).id;
   await db().query(`insert into vehicle_listings (item_id, business_id, city_id, year, make, model, body, miles, title, price_cents, tax_bp, tax_cents, tags_cents, doc_fee_cents, otd_cents, status) values ($1::bigint, $2, 'hzl', 1980, 'Honda', 'Civic', 'pickup', 90000, 'limpio', 900000, 600, 54000, 10000, 10000, 974000, 'lot')`, [it, DL.id]);
   const P1 = await cupo(null, 3, 600, 1, DL.id, 'prueba'), P2 = await cupo(null, 4, 600, 1, DL.id, 'prueba');

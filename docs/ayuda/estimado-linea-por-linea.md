@@ -12,9 +12,6 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pronto** y **puede esperar**. Lo necesario viene marcado; tú marcas o desmarcas lo que quieras.
 - **Apruebas línea por línea.** Si el negocio cobra con tarjeta en la app, se **retiene** en tu tarjeta solo lo que
   apruebas; si no, le pagas al negocio, en persona, al terminar.
-- **Antes de que llegue, tu cita ya dice cómo se paga.** Si el negocio cobra con tarjeta en la app: «Al responder el estimado» (en Hogar, «Al responder el precio completo»), lo
-  que falte se retiene en tu tarjeta y se cobra al terminar. Si no llegas a responder uno, lo pagas en persona. En Hogar, donde el estado pone un máximo, también dice que una parte la
-  pagas en persona; en un estado cuya regla To'Latino todavía no tiene, y si el negocio no cobra con tarjeta, todo se paga en persona. El negocio lee lo mismo en su panel.
 - **Trabajos grandes en casa: el máximo del estado.** Algunos estados limitan lo que se paga o se retiene antes de terminar un trabajo del hogar. En
   Pensilvania, si pasa de $1,000, es hasta un tercio del total. Antes de aprobar, la pantalla te dice cuánto se retiene en tu tarjeta, cuánto le pagas al negocio en
   persona al terminar y por qué. Cuentan tu depósito, lo retenido y lo que el negocio anotó que ya le pagaste en persona.
@@ -68,8 +65,6 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
-- **Si la tarjeta no dejó cobrar una parte:** esa parte queda por cobrar en persona, aunque ya hayas anotado lo demás. Si faltan las dos, eliges **qué te pagó** (todo, lo de en persona o lo de
-  la tarjeta) y cómo. Cada parte se anota una vez. El equipo de To'Latino deja de tenerlo pendiente cuando no falta nada.
 - **Ya me pagó en persona:** si te paga en el mostrador antes de terminar, anótalo en la cita con el monto y cómo pagó. La app no lo cobra
   otra vez y el cliente lo ve. Si te equivocaste, quítalo antes de cerrar.
 - **Trabajos grandes en casa (máximo del estado):** antes de que el cliente apruebe, y después, la cita te dice cuánto se retiene en su tarjeta y cuánto te paga en persona al
@@ -136,9 +131,6 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   checked; you check or uncheck whatever you want.
 - **You approve line by line.** If the business charges by card in the app, only what you approve is **held** on your card; otherwise you
   pay the business, in person, when it is done.
-- **Before it arrives, your booking already says how you pay.** If the business takes cards in the app: “When you answer the estimate” (for home services, “When you answer the full
-  price”), what is left is held on your card and charged when they finish. If you do not get to answer one, you pay in person. For home services, where the state sets a maximum, it also
-  says you pay part of it in person; in a state whose rule To'Latino does not have yet, or if the business does not take cards, everything is paid in person. The business reads the same in its dashboard.
 - **Large jobs at home: the state maximum.** Some states limit what can be paid or held before a home job is done. In Pennsylvania, if it is over $1,000, it is up
   to one third of the total. Before you approve, the screen tells you how much is held on your card, how much you pay the business in person when it is done, and why. Your
   deposit, what is held and what the business noted you already paid in person all count.
@@ -194,8 +186,6 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
-- **If the card could not be charged for part of it:** that part is left to collect in person, even if you already noted the rest. If both are missing, you choose **what they paid** (everything, the
-  in-person part or the card part) and how. Each part is noted once. The To'Latino team stops tracking it once nothing is missing.
 - **Already paid me in person:** if they pay at the counter before you finish, note it on the booking with the amount and how they paid. The
   app does not charge it again and the customer sees it. If you made a mistake, remove it before closing.
 - **Large jobs at home (state maximum):** before the customer approves, and after, the booking tells you how much is held on their card and how much they pay you in person when

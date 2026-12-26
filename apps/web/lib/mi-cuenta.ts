@@ -148,7 +148,7 @@ export async function resumen(userId: string) {
           from job_applications a join businesses b on b.id = a.business_id join cities c on c.id = a.city_id join job_postings j on j.id = a.job_id
          where a.user_id = $1 and a.status = 'interview' and not a.interview_confirmed and a.interview_at > now() limit 3)
        union all
-       (select 'msg', b.name, t.business_id, '/cuenta/mensajes/' || t.business_id || '?de=msj', ${ISO("t.last_at")}, c.timezone,
+       (select 'msg', b.name, t.business_id, '/cuenta/mensajes/' || t.business_id, ${ISO("t.last_at")}, c.timezone,
               case when t.last_from <> 'system' then t.last_text when (select lang from users where id = $1) = 'en' then split_part(t.last_text, ' · ', 2) else split_part(t.last_text, ' · ', 1) end
           from chat_threads t join businesses b on b.id = t.business_id join cities c on c.id = b.city_id where t.user_id = $1 and not ${OCULTO} and t.user_unread > 0 order by t.last_at desc limit 3)
        union all

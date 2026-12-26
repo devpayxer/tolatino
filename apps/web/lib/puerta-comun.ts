@@ -8,16 +8,6 @@ export type Resultado =
 export type Tono = "ok" | "warn" | "bad";
 
 /* El veredicto grande de la puerta: color + palabra + ícono (nunca solo color: accesibilidad). */
-/* 24 dic · Por qué algo que se marcó sin señal no contó al subir (la puesta al día del portero). */
-export const porQueNoConto = (por: string, es: boolean): string => {
-  const M: Record<string, [string, string]> = {
-    door_closed: ["Fue después de la hora de cerrar la puerta.", "It was after the door closing time."], not_inside: ["No quedaba nadie adentro por esta puerta.", "Nobody was inside through this door."],
-    already_used: ["Ya habían llegado todos los de esa lista.", "Everyone on that RSVP had already arrived."], void: ["Estaba anulado o lo canceló la persona.", "It was void or the person cancelled it."],
-    refunded: ["Ese boleto se devolvió.", "That ticket was refunded."], replaced: ["Ese QR ya no valía: el boleto cambió.", "That QR was no longer valid: the ticket changed."], pending_transfer: ["Ese boleto se estaba transfiriendo.", "That ticket was being transferred."],
-    wrong_day: ["Es de otro día.", "It is for another day."], wrong_event: ["Es de otro evento.", "It is for another event."], not_found: ["No está en la lista de este evento.", "It is not on this event’s list."], forged: ["El QR no es válido.", "The QR is not valid."] };
-  const m = M[por] ?? ["Esta puerta ya no lo recibe.", "This door no longer accepts it."];
-  return m[es ? 0 : 1];
-};
 export const RESULTADO: Record<Resultado, { t: Bi; tono: Tono; icon: string }> = {
   valid: { t: { es: "VÁLIDO", en: "VALID" }, tono: "ok", icon: "check" },
   manual: { t: { es: "ENTRÓ · A MANO", en: "IN · BY HAND" }, tono: "ok", icon: "check" },
@@ -115,22 +105,7 @@ export const MOTIVOS_MANUAL: { k: string; l: Bi }[] = [
   { k: "sin_bateria", l: { es: "Teléfono sin batería", en: "Phone is dead" } },
   { k: "otro", l: { es: "Otro motivo", en: "Other reason" } },
 ];
-/* 23 dic (EVT-12) · Una puerta se identifica por su clave (`id`: lo que guarda la base en door_name, con lo que se cuenta y se mira su aforo), nunca por el texto del idioma:
-   «Principal» y «Main» son la misma puerta. La base hace la misma cuenta (0817 › puerta_clave). Guardián puertaPorSuClave. */
-export const PUERTAS_SUGERIDAS: { id: string; l: Bi }[] = [
-  { id: "Principal", l: { es: "Principal", en: "Main" } }, { id: "VIP", l: { es: "VIP", en: "VIP" } }, { id: "Terraza", l: { es: "Terraza", en: "Terrace" } }, { id: "Lateral", l: { es: "Lateral", en: "Side" } },
-];
-const sugerida = (x: string) => { const k = x.toLowerCase(); return PUERTAS_SUGERIDAS.find((p) => [p.id, p.l.es, p.l.en].some((y) => y.toLowerCase() === k)); };
-/* La clave de lo que se tocó o se escribió, en cualquiera de los dos idiomas; una puerta con nombre propio es su nombre (hasta 30). */
-export function puertaClave(texto: unknown): string {
-  const x = String(texto ?? "").replace(/\s+/g, " ").trim().slice(0, 30).trim();
-  return sugerida(x)?.id ?? x;
-}
-/* Cómo se lee esa puerta en el idioma de quien mira. */
-export function puertaNombre(clave: string, es: boolean): string {
-  const p = sugerida(clave);
-  return p ? (es ? p.l.es : p.l.en) : clave;
-}
+export const PUERTAS_SUGERIDAS: Bi[] = [{ es: "Principal", en: "Main" }, { es: "VIP", en: "VIP" }, { es: "Terraza", en: "Terrace" }, { es: "Lateral", en: "Side" }];
 
 /* 6h · Lo que chocó al subir la cola (pantalla 24 «Volvió la señal»): un boleto que entró dos veces; la primera cuenta. `aqui` = la de este
    teléfono. De la persona, nombre + inicial y los últimos 4 del código. */
@@ -160,22 +135,22 @@ export function nombreCorto(nombre: string | null | undefined, apellido?: string
 /* 6h · Cómo se lee una incidencia en la puerta, el panel y el Super Admin (las automáticas con las dos puertas y horas). */
 export type IncidenciaVista = { kind: string; nota: string; code: string | null; quien: string; puerta: string | null; auto?: boolean; aPuerta?: string | null; aHora?: string | null; gPuerta?: string | null; gHora?: string | null; res?: Resultado | null };
 export function textoIncidencia(x: IncidenciaVista, es: boolean): { t: string; s: string; icon: string } {
-  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), pn = (p: string | null | undefined) => (p ? puertaNombre(p, es) : "—");
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (x.auto && (x.kind === "duplicado" || x.kind === "sin_valor")) {
     const A = INCIDENCIAS_AUTO[x.kind];
     const linea = x.kind === "duplicado"
-      ? E2(`Entró por ${pn(x.aPuerta)} a las ${x.aHora ?? "—"}; ya había entrado por ${pn(x.gPuerta)} a las ${x.gHora ?? "—"}.`, `Got in through ${pn(x.aPuerta)} at ${x.aHora ?? "—"}; already in through ${pn(x.gPuerta)} at ${x.gHora ?? "—"}.`)
-      : E2(`Entró por ${pn(x.aPuerta)} a las ${x.aHora ?? "—"} sin señal; al subir: ${x.res ? RESULTADO[x.res].t.es : "no valía"}.`, `Got in through ${pn(x.aPuerta)} at ${x.aHora ?? "—"} offline; on upload: ${x.res ? RESULTADO[x.res].t.en : "not valid"}.`);
+      ? E2(`Entró por ${x.aPuerta ?? "—"} a las ${x.aHora ?? "—"}; ya había entrado por ${x.gPuerta ?? "—"} a las ${x.gHora ?? "—"}.`, `Got in through ${x.aPuerta ?? "—"} at ${x.aHora ?? "—"}; already in through ${x.gPuerta ?? "—"} at ${x.gHora ?? "—"}.`)
+      : E2(`Entró por ${x.aPuerta ?? "—"} a las ${x.aHora ?? "—"} sin señal; al subir: ${x.res ? RESULTADO[x.res].t.es : "no valía"}.`, `Got in through ${x.aPuerta ?? "—"} at ${x.aHora ?? "—"} offline; on upload: ${x.res ? RESULTADO[x.res].t.en : "not valid"}.`);
     return { t: es ? A.l.es : A.l.en, s: [linea, x.code].filter(Boolean).join(" · "), icon: A.icon };
   }
   const I = INCIDENCIAS.find((o) => o.k === x.kind);
-  return { t: I ? (es ? I.l.es : I.l.en) : x.kind, s: [x.nota, x.code, `${x.quien}${x.puerta ? ` · ${pn(x.puerta)}` : ""}`].filter(Boolean).join(" · "), icon: I?.icon ?? "info" };
+  return { t: I ? (es ? I.l.es : I.l.en) : x.kind, s: [x.nota, x.code, `${x.quien}${x.puerta ? ` · ${x.puerta}` : ""}`].filter(Boolean).join(" · "), icon: I?.icon ?? "info" };
 }
 /* Un escaneo en «últimos en la puerta»: el resultado vigente, y si fue sin conexión o quedó repetido. */
 export function lineaUltimo(x: { res: Resultado; k: number; dir: string; puerta: string; offline?: boolean; repetido?: boolean; desviado?: boolean }, es: boolean): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = x.repetido ? E2("REPETIDO", "REPEATED") : es ? RESULTADO[x.res].t.es : RESULTADO[x.res].t.en;
-  return `${r}${x.k > 1 ? ` · ${x.k}` : ""}${x.dir === "out" ? E2(" · salida", " · exit") : ""} · ${puertaNombre(x.puerta, es)}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.desviado ? E2(" · reloj desviado", " · clock off") : ""}`;
+  return `${r}${x.k > 1 ? ` · ${x.k}` : ""}${x.dir === "out" ? E2(" · salida", " · exit") : ""} · ${x.puerta}${x.offline ? E2(" · sin conexión", " · offline") : ""}${x.desviado ? E2(" · reloj desviado", " · clock off") : ""}`;
 }
 
 /* S-67 · Qué aparato es (aparato_clase de la base, por cómo se presentó al entrar en la cuenta). */

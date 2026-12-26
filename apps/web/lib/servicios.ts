@@ -372,7 +372,7 @@ export async function serviciosPanel(negocio: string): Promise<SvcPanel> {
   const hacen = (id: string) => H.rows.filter((h) => h.item === id).map((h) => h.member);
   const fe = x.cat === "NEG-FE" ? await (await import("./fe")).herramientaFe(negocio) : null;
   return {
-    sinQuien: toman ? I.rows.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk" && !toman(s.id, hacen(s.id)).length).map((s) => s.id) : null,
+    sinQuien: toman ? I.rows.filter((s) => !s.extra && !s.oculto && s.adm == null && s.k !== "walk" && !toman(hacen(s.id)).length).map((s) => s.id) : null,
     porPasar, rubro: rubroSvc(x.cat), sp: rub ? await herramientaSP(negocio, rub) : null, fiesta: x.cat === "NEG-FIESTA" ? await (await import("./fiestas")).herramientaFiesta(negocio) : null, trans: x.cat === "NEG-TRANS" ? await (async () => { const h = await (await import("./transporte")).herramientaTrans(negocio); return h && { ...h, falta: (await (await import("./viajes-falta")).faltaViajes(negocio)) ?? [] }; })() : null,
     viaje: x.cat === "NEG-TRANS" ? (await db().query<{ st: string; subs: { id: string; name: Bi }[]; formas: string[] }>(
       `select c.state as st, coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name) order by array_position(b.subcategory_ids, s.id)) from subcategorias_vivas s where s.id = any (b.subcategory_ids) and s.category_id = 'NEG-TRANS'), '[]') as subs,

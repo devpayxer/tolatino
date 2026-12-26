@@ -9,7 +9,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
   pausa, si To'Latino llegó al tope del mes de la IA o si ya abriste una ayuda, llegas directo aquí. Ver `el-compa.md`.
 - **Ayuda con esta orden** abre **¿Qué pasó?** con cuatro opciones:
   - **No veo mis boletos** → te mandamos un aviso a tu cuenta con tus boletos (también están en Mi cuenta › Boletos).
-  - **Cambiar un nombre** → gratis hasta 2 h antes del día de tu boleto.
+  - **Cambiar un nombre** → gratis hasta 2 h antes del evento.
   - **Un problema con el pago** → la solicitud **B-** («Me cobraron dos veces» · «El cobro no es el que vi» · «Pagué y no tengo mis boletos» ·
     «Otra cosa con el pago»), qué quieres (que te devuelvan lo cobrado de más o que lo revisen) y tu nota. **Lo revisa To'Latino**: el cobro de
     boletos lo hizo To'Latino, no el organizador. Una solicitud por orden.
@@ -22,9 +22,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 | Caso | Qué pasa |
 |---|---|
 | To'Latino resuelve con un mensaje | Lo ves en tu solicitud y te llega un aviso. |
-| Se te cobró dos veces de verdad | Vuelve el cobro repetido en 3–5 días hábiles y tu boleto **sigue valiendo**. |
-| To'Latino devuelve la compra completa (un solo cobro) | Vuelve a tu tarjeta en 3–5 días hábiles y esos boletos **dejan de valer**. |
-| To'Latino te devuelve algo de cortesía | Lo paga To'Latino y tu boleto **sigue valiendo**. En la orden lees qué se devolvió y qué pasa con tu boleto. |
+| To'Latino devuelve dinero | Vuelve a tu tarjeta en 3–5 días hábiles; tus boletos siguen valiendo (para quitarlos, se cancelan). |
 | Ya tienes una solicitud en esa orden | No se abre otra; ves la que tienes. |
 | Pasaron más de 7 días del evento | Ya no se abre una solicitud nueva. |
 | Una cortesía | No tiene ayuda con el pago (no se cobró nada). |
@@ -51,9 +49,7 @@ _Pantallas: **la orden** (`/eventos/orden/B-…` › **Ayuda con esta orden**), 
 | Case | What happens |
 |---|---|
 | To'Latino resolves with a message | You see it on your request and get a notice. |
-| You really were charged twice | The duplicate charge goes back in 3–5 business days and your ticket **stays valid**. |
-| To'Latino refunds the whole purchase (a single charge) | It goes back to your card in 3–5 business days and those tickets **stop being valid**. |
-| To'Latino refunds you something as a courtesy | To'Latino pays it and your ticket **stays valid**. Your order says what was refunded and what happens to your ticket. |
+| To'Latino refunds money | It goes back to your card in 3–5 business days; your tickets stay valid (to remove them, they are cancelled). |
 | You already have a request on that order | Another one is not opened; you see the one you have. |
 | More than 7 days have passed since the event | A new request can no longer be opened. |
 | A comp ticket | It has no payment help (nothing was charged). |
