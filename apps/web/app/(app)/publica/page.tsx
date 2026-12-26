@@ -35,11 +35,12 @@ export default async function Page() {
     `select category_id as cat, name->>'es' as es, coalesce(nullif(name->>'en', ''), name->>'es') as en from subcategorias_vivas v where ${SIN_ABOGADO("v.id")} order by category_id, sort`)).rows) (subs[x.cat] ??= []).push([x.es, x.en]);
   // 9n · Lo que el Catálogo decide para Publica: las categorías apagadas en esta ciudad, la plantilla de horario y los ejemplos de cada
   // categoría, y los límites del plan (Configuración).
-  const [cats, lim, control] = await Promise.all([
+  const [cats, lim, control, casa] = await Promise.all([
     db().query<{ id: string; onb: PlantillaCat; off: boolean }>(`select id, onb, (status <> 'on' or $1 = any(off_cities)) as off from categories`, [loc.ciudad]),
     valores("free_items", "free_fotos", "free_ops_cap"), controlAlta(),
+    db().query<{ pide: boolean }>(`select exists (select 1 from cocina_de_casa_control()) as pide`),
   ]);
-  const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap }, control };
+  const catalogo: CatalogoPublica = { plantillas: Object.fromEntries(cats.rows.map((x) => [x.id, x.onb ?? {}])), limites: { items: lim.free_items, fotos: lim.free_fotos, ops: lim.free_ops_cap }, control, casaPide: !!casa.rows[0]?.pide };
   const nombre = u ? { nombre: [u.first_name, u.last_name?.[0] ? `${u.last_name[0]}.` : ""].filter(Boolean).join(" ") || u.nick || "", primero: u.first_name ?? "" } : null;
   const sigue = r?.business_id ? (await sigueDe(r.business_id)).filter((x) => vende || x.k !== "pro") : []; // «Lo que sigue»: la misma lista que al publicar
   return (

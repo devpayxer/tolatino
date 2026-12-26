@@ -258,6 +258,9 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
             count(*) filter (where reply is null and stars <= 3)::int as crit from reviews where business_id = $1 and status = 'visible'`, [id])).rows[0]!;
   // PR-2a F · Profesionales: «Agrega 3 o más servicios» lleva a los que ya tiene guardados sin salir, si los hay.
   const porSacar = pag && b.cat === "NEG-PRO" && items < 3 ? (await sigueCatalogo(id)).reduce((n, x) => n + (x.ok ? 0 : x.n ?? 0), 0) : 0;
+  // COM-41 · «Lo que falta» de Hoy en Comida: el permiso sin mandar (a quien lleva la página: ahí se manda) y los platos sin precio (a quien lleva el menú). Los mismos datos que la última pantalla del alta.
+  const faltaVender = { permiso: pag && b.cat === "NEG-FOOD" ? permisos.permisos.find((p) => p.para.length && !["verificada", "revision"].includes(p.estado))?.t ?? null : null,
+    precio: cat && b.cat === "NEG-FOOD" ? (await sigueCatalogo(id)).reduce((n, x) => n + (x.k === "precio" && !x.ok ? x.n ?? 0 : 0), 0) : 0 };
   const f0 = fuerza({
     items, itemsW, porSacar, galeria: fotos.rows.length, about: !!b.about?.es, logo: !!b.logo, sello: b.verified, correo: b.email_ok, faqs: faqs.rows[0]?.n ?? 0,
     resenasSinResponder: rs.crit, equipo: okEquipo.length, aDomicilio: b.op === "casa", diasAbiertos: dias.filter((d) => d.on).length, amenidades: b.amen.length, pro,
@@ -315,6 +318,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     reservado: clienteReservado(b.cat, b.subs),
     // IV (POR-7) · Si puede cobrar algo en la app, qué cobra, si su cuenta ya cobra y si quien mira maneja Cobros. De aquí salen la pestaña «Cobros con tarjeta»,
     // «Lo que falta» de Hoy y «esperando tu cuenta de cobro» donde se pone un depósito. Solo un sí o no: ni la cuenta ni el banco viajan.
+    faltaVender,
     cobro: await cobroDelPanel(id, b.cat, b.mods, pro, pay && !acc.soloVer),
     // 9n · Cotizaciones y Staff en pausa de To’Latino (el motivo que ve el dueño; null = no están en pausa; el motivo siempre se escribe).
     pausas: { cot: b.pausa_cot, staff: b.pausa_staff }, op: b.op, domFalta: b.dom_falta, itemsW, items, // domFalta (BEL-4): Belleza a domicilio sin su radio o su punto: no recibe reservas a domicilio en línea
