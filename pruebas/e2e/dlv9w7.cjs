@@ -230,7 +230,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
       `al «Recogí» el viaje queda cobrado, a Inés, y el simulador lo capturó entero (${cap && `${cap.status} · ${cap.sim} ${cap.cc}/${cap.monto}`})`);
     ok(sql(`select count(*) from driver_ledger where leg_id = ${m1.id}`) === '0', 'antes de entregar, el libro no tiene nada de este viaje');
     const dest = (await suelta(`select p.street from delivery_legs l join shipment_parties p on p.id = l.dropoff_party_id where l.id = $1::bigint`, [m1.id])).rows[0].street;
-    ok((await pI.locator('body').innerText()).includes(dest), '2c · ya con la dirección completa de la entrega'); await publicar();
+    ok(await pI.waitForFunction((d) => document.body.innerText.includes(d), dest, { timeout: 15000 }).then(() => true, () => false), '2c · ya con la dirección completa de la entrega'); await publicar();
     await shot(pI, '2c');
     await alLugar(pI, m1.id, 'dropoff');
     await boton(pI, 'Llegué').click(); ok(await visible(pI, 'Entregar en mano'), '2d · «Entregar en mano»');
