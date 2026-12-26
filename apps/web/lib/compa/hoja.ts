@@ -4,6 +4,7 @@ import { disponible } from "./interruptores";
 import { alTope } from "./tope";
 import { CITA_A_MEDIAS, PUEDE_NO_ATENDIDA } from "../ayuda-etapa";
 import { SIN_LLEGAR_SQL } from "../entrega-tarde-comun";
+import { comoCambia, type ComoCambia } from "../como-cambia";
 
 /* 7d · La hoja de ayuda (2as) y los pasos guiados (2at) de El Compa para vecinos — SOLO LECTURA y barata (fase7-compa.md §4 7d, §7 «abrir la hoja
    ≤ 150 ms sin esperar al modelo»). Lo que la pantalla necesita para empezar: si El Compa está para esta persona (interruptores de nivel, canal,
@@ -17,6 +18,7 @@ type Bi = { es: string; en: string };
 export type Grupo = "pedido" | "cita" | "evento" | "boleto";
 export type RazonK = "cancel" | "alt" | "late" | "wrong" | "money" | "pay" | "other";
 export type OpHoja = {
+  cambio?: ComoCambia; // HGR-56 · visitas de Auto y Hogar: el botón que de verdad hay para moverla (lib/cambio-cita.ts); sin valor = como las demás citas
   numero: string; kind: string; grupo: Grupo; negocio: string; negocioId: string; ciudad: string; titulo: Bi; estado: { l: Bi; tone: string }; cuando: Bi;
   enCamino: boolean; momento: "media" | "noatendio" | null;   // una cita sin terminar en la que ya se puede pedir ayuda (las reglas de lib/ayuda-etapa.ts)
   sinLlegar: boolean;   // un envío en camino y fuera de plazo: ya se puede decir «No me llegó» (lib/entrega-tarde.ts)
@@ -62,13 +64,14 @@ const fecha = (iso: string, tz: string, es: boolean) => {
   return `${dia} · ${h}`;
 };
 
-type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"]; enPlan: boolean; sinLlegar: boolean };
+type Fila = { id: string; number: string; kind: string; status: string; detail: string | null; pago: string | null; negocio: string; nid: string; ciudad: string; at: string; tz: string; ayuda: boolean; vigentes: number | null; momento: OpHoja["momento"]; enPlan: boolean; sinLlegar: boolean; seMira: boolean };
 /* Las operaciones que El Compa puede tocar con esta persona: suyas y no sensibles. `extra` = más condiciones sobre «o». */
 const SQL_OPS = (extra: string) => `
   select o.id::text, o.number, o.kind, o.status, o.status_detail as detail, o.pay_status as pago, b.name as negocio, b.id as nid, o.city_id as ciudad,
          to_char(coalesce(o.scheduled_at, o.sent_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, coalesce(ci.timezone, 'America/New_York') as tz,
          exists (select 1 from help_requests h where h.operation_id = o.id) as ayuda,
          case when o.kind = 'tickets' then (select count(*)::int from tickets t where t.operation_id = o.id and t.status = 'valid') end as vigentes,
+         o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar') and o.status in ('pending', 'confirmed', 'change_proposed') as "seMira",
          case when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' end as momento,
          o.kind = 'hold' and exists (select 1 from layaway_plans lp where lp.operation_id = o.id) as "enPlan",
          o.kind in ('order', 'market_order', 'hold') and ${SIN_LLEGAR_SQL} as "sinLlegar"
@@ -118,7 +121,9 @@ export function razonesDe(op: OpHoja): Razon[] {
   if (op.momento === "media" && op.ayudaHref) return [...mal, ...(op.enCamino ? [cancelar] : []), otra];
   const mesaOCita = op.kind === "appointment" || op.kind === "table";
   return [cancelar,
-    ...(mesaOCita ? [r("alt", { es: "Pedir otra hora", en: "Ask for another time" }, { es: `Lo pides desde tu ${op.kind === "table" ? "reservación" : "cita"}`, en: `You ask from your ${op.kind === "table" ? "reservation" : "booking"}` }, "clock")] : []),
+    ...(!mesaOCita || op.cambio === null ? []
+      : op.cambio === "dia" || op.cambio === "fija" ? [r("alt", { es: "Cambiar de día", en: "Change the day" }, op.cambio === "dia" ? { es: "En tu cita, en «Cancelar cita»", en: "In your booking, under “Cancel booking”" } : { es: "En tu cita, en «Cambiar el día»", en: "In your booking, under “Change the day”" }, "calendar")]
+      : [r("alt", { es: "Pedir otra hora", en: "Ask for another time" }, { es: `Lo pides desde tu ${op.kind === "table" ? "reservación" : "cita"}`, en: `You ask from your ${op.kind === "table" ? "reservation" : "booking"}` }, "clock")]),
     ...(mesaOCita && op.estado.tone === "signal" ? [r("late", { es: "Voy tarde", en: "Running late" }, { es: "Le avisas al negocio", en: "You let the business know" }, "warning")] : []),
     otra];
 }
@@ -137,11 +142,21 @@ export async function vecinoDisponible(userId: string, negocio?: string | null, 
   return e.encendido && !e.alTope;
 }
 
+/* HGR-56 · En las visitas vivas de Auto y Hogar se mira lo mismo que la pantalla de la cita para saber qué botón hay para moverlas. */
+async function conCambio(userId: string, x: Fila): Promise<OpHoja> {
+  const v = vista(x);
+  if (!x.seMira) return v;
+  const c = await (await import("../citas")).citaVista(userId, x.number);
+  if (!c) return v;
+  const vp = c.plan ? await (await import("../acceso-db")).txAcceso({ usuario: userId }, async (q) => (await import("../plan-botones")).visitaDelPlan(q, x.number)) : null;
+  return { ...v, cambio: comoCambia(c, vp) };
+}
+
 /* Una operación de ESTA persona (por número) que El Compa puede tocar, o null (ajena, sensible o inexistente). */
 export async function opVecino(userId: string, numero: string): Promise<(OpHoja & { id: string; ayuda: boolean }) | null> {
   if (!/^([A-Z]{1,2}-)?\d{1,12}$/.test(String(numero ?? ""))) return null;
   const x = (await db().query<Fila>(SQL_OPS("and o.number = $2"), [userId, numero])).rows[0];
-  return x ? { ...vista(x), id: x.id, ayuda: x.ayuda } : null;
+  return x ? { ...(await conCambio(userId, x)), id: x.id, ayuda: x.ayuda } : null;
 }
 
 /* La hoja de una operación, o null = el camino de siempre (apagado, al tope, sensible, ajena, o ya hay una solicitud de ayuda: se ve su estado). */
@@ -155,5 +170,6 @@ export async function hojaDe(userId: string, numero: string, kinds: string[]): P
 
 /* Para los pasos guiados (2at): sus operaciones recientes (90 días) que El Compa puede tocar, sin las canceladas. */
 export async function opsVecino(userId: string): Promise<OpHoja[]> {
-  return (await db().query<Fila>(SQL_OPS(`and o.status <> 'cancelled' and coalesce(o.scheduled_at, o.sent_at) > now() - interval '90 days' order by o.sent_at desc limit 30`), [userId])).rows.map((x) => { const v = vista(x); return { ...v, razones: razonesDe(v) }; });
+  const L = (await db().query<Fila>(SQL_OPS(`and o.status <> 'cancelled' and coalesce(o.scheduled_at, o.sent_at) > now() - interval '90 days' order by o.sent_at desc limit 30`), [userId])).rows;
+  return Promise.all(L.map(async (x) => { const v = await conCambio(userId, x); return { ...v, razones: razonesDe(v) }; }));
 }

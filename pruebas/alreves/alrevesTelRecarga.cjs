@@ -11,11 +11,21 @@ const casos = [
   // (revisión de Sonnet, 7 dic) la recarga justo antes de marcar(…) en «Llamar al cliente»
   ['apps/web/app/repartidor/Repartidor.tsx', '    setPinP({ pedido: numero, pin: r.pin });\n    marcar(r.numero);', '    setPinP({ pedido: numero, pin: r.pin });\n    router.refresh();\n    marcar(r.numero);'],
   // el link de quien recibe («Llamar al repartidor»)
-  ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    window.location.href = `tel:${r.numero}`;', '    setPin(r.pin);\n    router.refresh();\n    window.location.href = `tel:${r.numero}`;'],
+  ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    abrirTelefono(r.numero);', '    setPin(r.pin);\n    router.refresh();\n    abrirTelefono(r.numero);'],
   // otra pantalla cualquiera que llama (la solicitud de empleo): el guardián mira todo apps/web
   ['apps/web/app/(app)/solicitud/[num]/Solicitud.tsx', '() => { location.href = `tel:${a.btel}`; }', '() => { router.refresh(); location.href = `tel:${a.btel}`; }'],
   // QA2 (12 dic) · la recarga con la guarda sin red (refrescar) justo antes del marcador cuenta igual
-  ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    window.location.href = `tel:${r.numero}`;', '    setPin(r.pin);\n    refrescar(router);\n    window.location.href = `tel:${r.numero}`;'],
+  ['apps/web/app/_llamada/LlamarRepartidor.tsx', '    setPin(r.pin);\n    abrirTelefono(r.numero);', '    setPin(r.pin);\n    refrescar(router);\n    abrirTelefono(r.numero);'],
+  // 25 dic · el refresco que va DESPUÉS (run del panel): cada sitio que llama tras una acción vuelve a abrir el tel: a mano
+  ['apps/web/app/panel/Citas.tsx', '(r: { tel: string }) => abrirTelefono(r.tel)', '(r: { tel: string }) => { location.href = `tel:${r.tel}`; }'],
+  ['apps/web/app/panel/MisCitas.tsx', '(r: { tel: string }) => abrirTelefono(r.tel)', '(r: { tel: string }) => { location.href = `tel:${r.tel}`; }'],
+  ['apps/web/app/panel/FiestasReservas.tsx', 'if (r?.tel) abrirTelefono(r.tel);', 'if (r?.tel) location.href = `tel:${r.tel}`;'],
+  ['apps/web/app/panel/Envios.tsx', 'abrirTelefono(r.numero);', 'window.location.href = `tel:${r.numero}`;'],
+  ['apps/web/app/(app)/mandao/Mandao.tsx', 'abrirTelefono(r.numero);', 'window.location.href = `tel:${r.numero}`;'],
+  ['apps/web/app/_llamada/ContactoRepartidor.tsx', 'abrirTelefono(r.numero);', 'window.location.assign(`tel:${r.numero}`);'],
+  // y la pieza común: que marque la salida, y que el refresco pendiente se haga al volver
+  ['apps/web/lib/nativo/senal.ts', '  saliendo = true;\n', ''],
+  ['apps/web/lib/nativo/senal.ts', '  if (r) refrescar(r);\n', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

@@ -137,6 +137,7 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla; un
     const vale = (await v1(`select valid_until::text as v from service_requests where number = $1`, [QB])).v;
     const c1 = await reserva(uB, QB, A, 4950); ok(c1.ok && (await S.solicitudPanel(G, QB)).vivo === false && (await S.solicitudPanel(G, QB)).quien === '', 'elige a uno: los otros se cierran y ya no ven a la persona', c1);
     ok(dichos.filter((z) => z.tpl === 'pq_cerrado').length >= 2 && dichos.filter((z) => z.tpl === 'pq_cerrado').every((z) => z.v.cliente.es === 'El cliente'), 'y el aviso que reciben no lleva el nombre');
+    ok(dichos.filter((z) => z.tpl === 'pq_cerrado').every((z) => z.o?.href === `/panel/${z.b}/hoy?det=sol:${z.o.ref[1]}`), 'HGR-33 · y lleva a esa solicitud en su panel');
     ok((await S.presupuestoDeCita(uB, c1.numero)) === null, 'con la cita en pie, no se ofrece elegir a otro');
     const np1 = await noPuedo(A, c1.numero), v1b = await S.solicitudVista(uB, QB), D1 = Object.fromEntries(v1b.destinos.map((x) => [x.negocio.id, x]));
     ok(np1.ok && v1b.st === 'answered' && !v1b.vencida && v1b.cita === null && D1[G].st === 'rng' && D1[A].st === 'closed' && D1[A].solto && D1[N3].st === 'expired', '«No puedo»: el otro que contestó vuelve a ser opción; el que no pudo y el que no contestó, no', [np1, await est(QB)]);

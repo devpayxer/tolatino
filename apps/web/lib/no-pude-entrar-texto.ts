@@ -12,6 +12,8 @@ export type MotivoEntrar = keyof typeof MOTIVOS_ENTRAR;
 export const esMotivoEntrar = (x: unknown): x is MotivoEntrar => typeof x === "string" && Object.hasOwn(MOTIVOS_ENTRAR, x);
 /* El cliente eligió «No voy a estar» y dijo cómo entrar (la hoja de la visita). Una urgencia y la visita de un plan guardan el acceso por otro camino, sin esa pregunta: no cuentan. */
 export const avisoAusente = (det: Record<string, unknown> | null | undefined): boolean => det?.acceso === "llave" && !det?.emer && !det?.plan;
+/* S-134 · Antes de marcar: en Hogar, con el aviso del cliente, su depósito vuelve a él. El gemelo de ayuda-etapa › HOGAR_NO_ENTRO (`avisado` = avisoAusente, que ya deja fuera los planes). */
+export const depVuelve = (rubro: string | null | undefined, avisado: boolean): boolean => rubro === "hogar" && avisado;
 /* Lo que falta para marcarlo, en una frase. null: está todo. */
 export function faltaParaEntrar(x: { motivo: boolean; nota: boolean; foto: boolean; llamo: boolean }): Bi | null {
   const F: Bi[] = [];
