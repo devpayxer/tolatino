@@ -10,6 +10,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ApartadoFila } from "@/lib/apartados";
 import { apartadoAccionPanel, apartadoNoEntregado } from "./acciones-apartados";
 import { avisoTarde, noEntregaBloques } from "./NoEntrega";
+import { soltarBloques } from "./SoltarApartado";
 import { NO_ENTREGA_L } from "@/lib/encargo-no-entregado-comun";
 import type { Ctx, Editor } from "./Panel";
 import type { ApartadoPanelVista } from "@/lib/apartados";
@@ -71,10 +72,13 @@ export function apartadoDetalle(c: Ctx): Sec {
     x.imp > 0 ? { type: "kv", items: [{ k: E2("IMPUESTO (INCLUIDO EN EL TOTAL)", "TAX (INCLUDED IN TOTAL)"), v: money(x.imp) }] } : null,
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
+  if (x.sinCobro) out.push({ type: "note", tone: "warn", icon: "card", t: x.plan ? E2(`El abono no se pudo cobrar y el plan no empezó. Le pedimos otra tarjeta a ${nombre}; si no la pone, cancela el plan.`, `The down payment could not be charged and the plan has not started. We asked ${nombre} for another card; if they do not add one, cancel the plan.`)
+    : x.ship ? E2(`El cobro no está confirmado: no lo envíes. Le pedimos otra tarjeta a ${nombre}; si no la pone, suelta el apartado.`, `The payment is not confirmed: do not ship it. We asked ${nombre} for another card; if they do not add it, release the hold.`)
+      : E2(`El cobro no está confirmado. Le pedimos otra tarjeta a ${nombre}; si viene antes, al tocar «Lo recogió» pasa a la caja.`, `The payment is not confirmed. We asked ${nombre} for another card; if they come first, tapping “Picked up” moves it to the register.`) });
   out.push(avisoTarde(c, x.tarde)); // A-1 · arriba, como en Comida y Mercados
   // Lo que se paga en la caja no trae impuesto (lo suma la tienda): se le recuerda a quien cobra, con las palabras que ya leyó el cliente.
   const masImp = x.imp > 0 || x.pagado || x.plan ? ["", ""] : [", más el impuesto si el artículo lo lleva", ", plus tax if the item is taxable"];
-  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string | ((r: { dinero?: { es: string; en: string }; ya?: true }) => string), after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
+  const acc = (a: Parameters<typeof apartadoAccionPanel>[2], ok: string | ((r: { dinero?: { es: string; en: string }; dicho?: { es: string; en: string }; ya?: true }) => string), after?: () => void) => c.run(() => apartadoAccionPanel(c.d.id, x.numero, a), ok, after);
   if (x.st === "pending") {
     const hh = x.faltan; // los minutos que quedan los cuenta el servidor: lo que pinta el navegador al cargar es lo mismo que mandó
     out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Confirma que lo tienes ${hh >= 60 ? `en las próximas ${Math.floor(hh / 60)} h` : `en ${hh} min`}; si no, vence y ${nombre} lo sabe. Las unidades ya están reservadas.`, `Confirm you have it ${hh >= 60 ? `within ${Math.floor(hh / 60)} h` : `within ${hh} min`}; otherwise it expires and ${nombre} is told. The units are already reserved.`) });
@@ -101,8 +105,8 @@ export function apartadoDetalle(c: Ctx): Sec {
     out.push({ type: "kv", items: [{ k: E2("PLAN", "PLAN"), v: `${money(p.pagado)} ${E2("de", "of")} ${money(p.total)}` }, { k: E2("FALTA", "LEFT"), v: money(p.falta) }, { k: E2("PRÓXIMO PAGO", "NEXT PAYMENT"), v: p.siguiente ? `${money(p.siguiente.monto)} · ${f(p.siguiente.vence)}${p.siguiente.st === "late" ? E2(" · ATRASADO", " · LATE") : ""}` : "—" }] });
     out.push({ type: "rows", k: E2("PAGOS", "PAYMENTS"), items: p.pagos.map((z): Fila => ({ key: `lp${z.seq}`, icon: z.st === "paid" || z.st === "waived" ? "check" : z.st === "late" ? "warning" : "clock", t: z.seq === 0 ? E2("Abono", "Down payment") : `${E2("Pago", "Payment")} ${z.seq}`, s: z.st === "paid" || z.st === "waived" ? `${f(z.pagado)} · ${z.donde === "store" ? E2("en la tienda", "at the store") : E2("en la app", "in the app")}` : f(z.vence), r: money(z.monto), tag: z.st === "late" ? E2("ATRASADO", "LATE") : null, tone: "danger", chev: false })) });
     out.push({ type: "acts", items: [
-      ...(p.siguiente ? [{ l: `${E2("Pagó en la tienda", "Paid at the store")} · ${money(p.siguiente.monto)}`, v: "primary" as const, icon: "check", off: c.pending, onClick: () => acc({ que: "pagoTienda", cuota: p.siguiente!.seq }, (r) => r.ya ? E2("Ese pago ya estaba anotado.", "That payment was already recorded.") : E2("Listo: pago anotado.", "Done: payment recorded.")) }] : []),
-      ...(p.puedeCancelarTienda ? [{ l: E2("Cancelar el plan", "Cancel the plan"), v: "secondary" as const, icon: "close", off: c.pending, onClick: () => acc({ que: "cancelarPlan" }, (r) => `${E2("Listo: plan cancelado.", "Done: plan cancelled.")}${r.dinero ? nm(r.dinero) : ""}${p.siCancela.tienda ? E2(` Tú devuelves ${money(p.siCancela.tienda)} de lo pagado en la tienda.`, ` You return ${money(p.siCancela.tienda)} paid at the store.`) : ""}`) }] : [])] });
+      ...(p.siguiente && p.st !== "pending" ? [{ l: `${E2("Pagó en la tienda", "Paid at the store")} · ${money(p.siguiente.monto)}`, v: "primary" as const, icon: "check", off: c.pending, onClick: () => acc({ que: "pagoTienda", cuota: p.siguiente!.seq }, (r) => r.ya ? E2("Ese pago ya estaba anotado.", "That payment was already recorded.") : E2("Listo: pago anotado.", "Done: payment recorded.")) }] : []),
+      ...(p.puedeCancelarTienda || p.abonoMuerto ? [{ l: E2("Cancelar el plan", "Cancel the plan"), v: "secondary" as const, icon: "close", off: c.pending, onClick: () => acc({ que: "cancelarPlan" }, (r) => `${E2("Listo: plan cancelado.", "Done: plan cancelled.")}${r.dinero ? nm(r.dinero) : ""}${p.siCancela.tienda ? E2(` Tú devuelves ${money(p.siCancela.tienda)} de lo pagado en la tienda.`, ` You return ${money(p.siCancela.tienda)} paid at the store.`) : ""}`) }] : [])] });
     if (!p.puedeCancelarTienda && p.st === "late") out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Lleva ${p.atrasoDias} días de atraso. Con 14 puedes cancelar el plan (te quedas con el ${p.cargo} % de lo abonado).`, `${p.atrasoDias} days late. At 14 you can cancel the plan (you keep ${p.cargo}% of what was paid).`) });
   } else if (x.st === "confirmed" && x.ship) {
     // Envío de la tienda: «Enviado» (con el enlace de seguimiento si tienes) cobra lo que va; después «Entregado».
@@ -110,13 +114,14 @@ export function apartadoDetalle(c: Ctx): Sec {
       const key = `aptT:${x.numero}`, val = (c.ui[key] as string | undefined) ?? "";
       out.push({ type: "note", tone: "info", icon: "info", t: E2(`Envíalo antes de ${new Date(x.hasta).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" })}. Al marcarlo «Enviado» se cobran ${money(Math.min(x.tot, x.retenido ?? x.tot))} en la tarjeta de ${nombre}. Si no lo envías a tiempo, se libera.`, `Ship it before ${new Date(x.hasta).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short" })}. Marking it “Shipped” charges ${money(Math.min(x.tot, x.retenido ?? x.tot))} to ${nombre}’s card. If you do not ship in time, it is released.`) });
       out.push({ type: "field", k: E2("ENLACE DE SEGUIMIENTO (OPCIONAL)", "TRACKING LINK (OPTIONAL)"), val, ph: "https://", max: 300, onChange: (v: string) => c.setUi({ [key]: v }), help: E2("USPS, UPS, FedEx… El cliente lo ve en su pedido.", "USPS, UPS, FedEx… The client sees it in their order.") });
-      out.push({ type: "acts", items: [{ l: E2("Enviado", "Shipped"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "enviado", track: val.trim() || null }, E2(`Listo: enviado y cobrado. ${nombre} lo sabe.`, `Done: shipped and charged. ${nombre} knows.`)) }] });
+      out.push({ type: "acts", items: [{ l: E2("Enviado", "Shipped"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "enviado", track: val.trim() || null }, (r) => `${E2(`Listo: enviado. ${nombre} lo sabe.`, `Done: shipped. ${nombre} knows.`)}${r.dicho ? nm(r.dicho) : ""}`) }] });
     } else {
       out.push({ type: "note", tone: "info", icon: "info", t: x.track ? E2(`En camino · ${x.track}`, `On its way · ${x.track}`) : E2("En camino.", "On its way.") });
       out.push({ type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "entregado" }, E2("Listo: entregado.", "Done: delivered.")) }] });
     }
   } else if (x.st === "confirmed" && x.plan) {
     out.push({ type: "note", tone: "info", icon: "check", t: E2(`Terminó de pagar el plan (${money(x.plan.total)}). Entrégaselo cuando pase.`, `The plan is fully paid (${money(x.plan.total)}). Hand it over when they come.`) });
+    out.push(...guardaNota(c));
     out.push({ type: "acts", items: [{ l: E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "recogio" }, E2("Listo: recogido.", "Done: picked up.")) }] });
   } else if (x.st === "confirmed" && x.pagado && x.recoger) {
     // P-1 · Pagado en línea: se entrega con su código (o su identificación, desde la hora que eligió) y en ese momento se cobra. El código nunca llega aquí.
@@ -138,18 +143,26 @@ export function apartadoDetalle(c: Ctx): Sec {
     else out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Sin el código, con su identificación desde ${fh(R.idDesde, "es-US")}`, `Without the code, with their ID from ${fh(R.idDesde, "en-US")}`) });
   } else if (x.st === "confirmed") {
     if (x.caja) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`La tarjeta no pasó. Cóbrale ${money(x.tot)} en la caja antes de entregarlo y después toca «Lo recogió».`, `The card did not go through. Charge ${money(x.tot)} at the register before handing it over, then tap “Picked up”.`) });
-    out.push({ type: "note", tone: "info", icon: "info", t: E2(`Guárdalo hasta ${new Date(x.hasta).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Cobras ${money(x.tot)} en la caja${masImp[0]}. Si no pasa, vuelve solo al estante.`, `Keep it until ${new Date(x.hasta).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Collect ${money(x.tot)} at the register${masImp[1]}. If they do not come, it returns to the shelf on its own.`).replace(/\.\./g, ".") });
+    out.push({ type: "note", tone: "info", icon: "info", t: E2(`Guárdalo hasta ${new Date(x.hasta).toLocaleString("es-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).replace(/\.$/, "")}. Cobras ${money(x.tot)} en la caja${masImp[0]}. Si no pasa, vuelve solo al estante.`, `Keep it until ${new Date(x.hasta).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}. Collect ${money(x.tot)} at the register${masImp[1]}. If they do not come, it returns to the shelf on its own.`).replace(/\.\./g, ".") });
     out.push({ type: "acts", items: [{ l: E2("Lo recogió", "Picked up"), v: "primary", icon: "check", off: c.pending, onClick: () => acc({ que: "recogio" }, E2("Listo: recogido.", "Done: picked up.")) }] });
   } else if (x.st === "change_proposed") { const o = x.lineas.find((l) => l.st === "out" && l.otra); out.push({ type: "note", tone: "info", icon: "clock", t: o ? E2(`${nombre} decide si quiere la talla ${o.otra!.label} (no la apartes todavía), la quita o cancela. Tiene 24 horas.`, `${nombre} decides whether to take size ${o.otra!.label} (do not set it aside yet), remove it or cancel. They have 24 hours.`) : E2(`${nombre} decide si quita lo que falta y sigue con lo demás, o cancela.`, `${nombre} decides whether to remove the missing item and keep the rest, or cancel.`) }); }
   else out.push({ type: "note", tone: "info", icon: "info", t: x.st === "done" ? (x.pagado ? (x.cobrado != null ? E2(`Recogido · ${money(x.cobrado)} cobrado en línea${vuelta(c, x)}.`, `Picked up · ${money(x.cobrado)} charged online${vuelta(c, x)}.`) : E2(`Recogido · el cobro de ${money(x.tot)} está en camino.`, `Picked up · the ${money(x.tot)} charge is on its way.`)) : x.plan ? E2("Recogido · el plan ya estaba pagado completo.", "Picked up · the layaway was already paid in full.") : E2(`Recogido · ${money(x.tot)} en la caja${masImp[0]}.`, `Picked up · ${money(x.tot)} at the register${masImp[1]}.`)) : x.st === "expired" ? E2("Venció: las unidades volvieron al estante.", "Expired: the units went back on the shelf.") : x.st === "declined" ? (x.lineas.every((l) => !l.item) ? E2("Dijiste que no la tenías: se soltó el apartado.", "You said you didn’t have it: the hold was released.") : E2("No lo tenías: esos artículos quedaron en 0 en tu Tienda.", "Not in stock: those items are now at 0 in your Shop.")) : x.noEntregado ? E2(`No se pudo entregar: ${NO_ENTREGA_L[x.noEntregado].es}. Las unidades no vuelven solas al estante.`, `Could not deliver: ${NO_ENTREGA_L[x.noEntregado].en}. The units do not go back on the shelf automatically.`) : E2("Cancelado: las unidades volvieron al estante.", "Cancelled: the units went back on the shelf.") });
   // A-1 · «No se pudo entregar» de un envío en camino. Si la ayuda contestó que se cierra así, sale junto a ella con el motivo ya elegido.
   const cerrar = !!c.ui[`cerrar:${x.numero}`], noEnt = noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: "envio", desde: cerrar ? "enc_no_llevado" : undefined, accion: (m, visto) => apartadoNoEntregado(c.d.id, x.numero, m, visto) });
   if (!cerrar) out.push(...noEnt);
+  out.push(...soltarBloques(c, x)); // TIE-0 · S4
   out.push(...ayudaCita(c, x.numero, nombre ?? x.cliente));
   if (cerrar) out.push(...noEnt);
   return { blocks: out, ed: null };
 }
 
+/* TIE-0 · S8 · Ya pagado y sin recoger: hasta cuándo lo guarda, y que nada se vende ni se devuelve por su cuenta (lib/sin-recoger.ts). */
+function guardaNota(c: Ctx): Bloque[] {
+  const { E2 } = c, g = c.citas?.aptGuarda;
+  if (!g) return [];
+  return [{ type: "note", tone: g.paso ? "warn" : "info", icon: g.paso ? "warning" : "clock", t: g.paso ? E2(`Pasaron los ${g.dias} días y nadie lo recogió. Guárdalo y no lo vendas: el equipo de To'Latino lo decide contigo.`, `${g.dias} days went by and nobody picked it up. Keep it and do not sell it: the To'Latino team decides with you.`)
+    : E2(`Ya está pagado: guárdalo hasta el ${g.hasta.es}. Le avisamos al cliente.`, `It is already paid: keep it until ${g.hasta.en}. We remind the customer.`) }];
+}
 /* P-2 · El encargo en el panel. Lo que se puede hacer lo decide el servidor (e.puedeListo, e.puedeEntregar, x.recoger); aquí solo se dice. */
 function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
   const { E2, es } = c, e = x.encargo!, nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es), tt = (b: { es: string; en: string }) => (es ? b.es : b.en), nombre = x.cliente.split(" ")[0]!;
@@ -198,6 +211,7 @@ function encargoDetalle(c: Ctx, x: ApartadoPanelVista): Sec {
     else if (x.etapa === "ready") out.push({ type: "note", tone: "info", icon: "check", t: E2(`Listo y pagado: no le cobres en la caja. Se entrega el ${e.para.es}.`, `Ready and paid: do not charge at the register. Hand over on ${e.para.en}.`) });
     else if (e.futuro) out.push({ type: "note", tone: "info", icon: "calendar", t: E2(`Confirmado y cobrado. Empieza a prepararlo el ${e.empieza.es}; ahí podrás marcarlo listo.`, `Confirmed and charged. Start preparing on ${e.empieza.en}; then you can mark it ready.`) });
     else out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Prepáralo para el ${e.para.es}. Ya está cobrado.`, `Prepare it for ${e.para.en}. Already charged.`) });
+    if (!sinPagar) out.push(...guardaNota(c));
     if (e.puedeListo && !sinPagar) out.push({ type: "acts", items: [{ l: E2("Está listo", "It’s ready"), v: "primary", icon: "bag", off: c.pending, onClick: () => acc({ que: "listo" }, E2(`Listo: ${nombre} lo sabe.`, `Done: ${nombre} knows.`)) }] });
     if (e.puedeEntregar && R && !sinPagar) {
       const entregar = (a: { codigo?: string; identificacion?: boolean }) => acc({ que: "recogio", ...a }, E2("Listo: entregado. Ya estaba pagado, no se cobra nada más.", "Done: handed over. It was already paid; nothing more is charged."), () => c.setUi({ [key]: "" }));

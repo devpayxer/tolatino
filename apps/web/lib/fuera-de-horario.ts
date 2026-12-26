@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { pausaPorEstafa } from "./ayuda-estafa";
+import { MARCA_VIVA } from "./cita-por-asignar";
 import { CATS_CITA, contexto, hm2m, trabaja, type Turno } from "./citas";
 import { tx } from "./db";
 import { enteroONulo } from "./llave-sql";
@@ -118,7 +119,7 @@ async function sueltas(c: PoolClient, negocio: string, L: Fila[]): Promise<{ de:
     `select id::text, status as st, leaving is not null as saliendo, show_on_page and hidden_by_admin is null as visible, takes_bookings and show_on_page and hidden_by_admin is null as recibe from business_members where business_id = $1`, [negocio])).rows.map((p) => [p.id, p]) : []);
   const I = new Map(svcs.length ? (await c.query<{ id: string; quitado: string | null; sell: boolean }>(`select id::text, extract(epoch from removed_at)::bigint::text as quitado, sell from items where business_id = $1 and id = any($2::bigint[])`, [negocio, svcs])).rows.map((x) => [x.id, x]) : []);
   const H = new Map<string, Set<string>>();
-  if (svcs.length) for (const h of (await c.query<{ i: string; m: string }>(`select item_id::text as i, member_id::text as m from staff_services where item_id = any($1::bigint[])`, [svcs])).rows) H.set(h.i, (H.get(h.i) ?? new Set()).add(h.m));
+  if (svcs.length) for (const h of (await c.query<{ i: string; m: string }>(`select s.item_id::text as i, s.member_id::text as m from staff_services s where s.item_id = any($1::bigint[]) and ${MARCA_VIVA}`, [svcs])).rows) H.set(h.i, (H.get(h.i) ?? new Set()).add(h.m));
   const off = (k: string) => { const p = b.off?.[k]; return p && !pausaPorEstafa(p.reason) ? `${k}:${p.at ?? ""}` : null; };
   return { sinFicha: (f) => { const p = f.mid ? G.get(f.mid) : null; return !!f.mid && f.kind === "appointment" && !(p?.st === "active" && p.visible); }, de: (f) => {
     const out: Suelta[] = [], mas = (tipo: Suelta["tipo"], ...x: unknown[]) => { out.push({ tipo, causa: md5(JSON.stringify([tipo, ...x])) }); };

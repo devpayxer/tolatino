@@ -229,8 +229,8 @@ export async function avisarAnulados(d: DevAnotada): Promise<void> {
     if (d.aviso.fecha) await (await import("./espera")).ofrecer(d.aviso.fecha);
   } catch (e) { console.error(`[boletos] aviso de la devolución ${d.rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
-const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi }>({ sistema: "devolucion-equipo" },
-  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title from operations o where o.id = $1::bigint`, [op])).rows[0];
+const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi; hoy: boolean; vendio: string | null }>({ sistema: "devolucion-equipo" },
+  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title, v.hoy, v.uid::text as vendio from operations o cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint`, [op])).rows[0];
 /* El dinero SALIÓ (la llama quien marca la devolución 'done', una vez: al momento, el barrido o la consulta a Stripe): la persona y el organizador leen la misma frase: lo
    anotado, con lo que vale en ese momento. Es el ÚNICO aviso a la persona por esto: sustituye a «Te devolvimos», «Tu caso quedó resuelto» y «Solicitud resuelta». Si Stripe dijo que no, no se avisa de nada. */
 export async function avisarHecha(rf: string, caso: string | null): Promise<void> {
@@ -243,6 +243,8 @@ export async function avisarHecha(rf: string, caso: string | null): Promise<void
     if (!d || !o) return;
     const que = decirEquipo(d.que), { dineroDevolucion } = await import("./boletos-despues"), { avisar, avisarNegocio } = await import("./avisos"), dinero = dineroDevolucion("hecha", d.monto);
     await avisar(o.uid, "bol_dev_equipo", { evento: o.title, que, dinero }, { href: caso ? `/soporte?caso=${encodeURIComponent(caso)}` : `/eventos/orden/${o.num}`, ref: ["tickets", o.num] });
-    await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
+    // S-72 · Si la vendió un dueño anterior, es su dinero: lo lee esa persona, no quien lleva el negocio hoy.
+    if (!o.hoy) { if (o.vendio) await avisar(o.vendio, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: "/soporte", ref: ["tickets", o.num] }); }
+    else await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
   } catch (e) { console.error(`[boletos] aviso de la devolución ${rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }

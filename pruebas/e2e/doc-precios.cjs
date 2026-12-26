@@ -50,7 +50,7 @@ const nuevos = [];
     await c.goto(B + `/n/${S}?tab=svc`); await c.getByText(/Aceptan tu Medicaid/).first().waitFor({ timeout: 20000 });
     let t = await texto(c);
     ok(/Aceptan tu Medicaid[^·]*· pregunta tu copago/.test(t) && !/\$0\b|no pagas/i.test(t), 'con Medicaid: «pregunta tu copago», sin «$0» ni «no pagas»');
-    ok(/Pregunta tu copago/.test(t) && /SIN SEGURO \$85/.test(t) && /Sin costo/.test(t) && /LO CONFIRMA EL CONSULTORIO/.test(t), 'la consulta dice el copago y el precio sin seguro; «gratis con tu seguro» lo confirma el consultorio');
+    ok(/Pregunta tu copago/.test(t) && /SIN SEGURO \$85/.test(t) && /Sin costo/.test(t) && /CONFÍRMALO ANTES DE IR/.test(t), 'la consulta dice el copago y el precio sin seguro; «gratis con tu seguro» lo confirma el consultorio');
     ok(!/\bGratis\b/.test(t.replace(/GRATIS CON TU SEGURO|gratis con tu seguro|Gratis con (tu seguro|Medicaid)[^.]*/gi, '')), '«Gratis» no sale en un servicio que el consultorio no marcó gratis');
     await c.screenshot({ path: OUT + 'doc1-ficha-medicaid-m.png', fullPage: true });
     ok(!/Vacunas[^$]{0,80}\$85/.test(t), 'una vacuna no toma el precio de la consulta');
@@ -84,7 +84,7 @@ const nuevos = [];
     // El consultorio dice que no acepta ese seguro: seguir sin seguro solo donde atienden sin seguro (también si la pantalla es vieja).
     const segNo = (u) => { sql(`update operations set status_detail = 'seg', respond_by = now() + interval '2 hours' where number = '${n1}'`); pon(`uninsured = ${u}`); };
     segNo(true); await c.goto(B + `/cita/${n1}`); const seguir = c.getByRole('button', { name: /Seguir sin seguro · \$85/ }).first(); await seguir.waitFor({ timeout: 20000 });
-    segNo(false); await seguir.click(); await c.getByText(/Este consultorio no atiende sin seguro/).first().waitFor({ timeout: 20000 });
+    segNo(false); await seguir.click(); await c.getByText(/Aquí no atienden sin seguro/).first().waitFor({ timeout: 20000 });
     ok(sql(`select status || '|' || status_detail from operations where number = '${n1}'`) === 'pending|seg', 'no atienden sin seguro: «Seguir sin seguro» no confirma la cita');
     await c.goto(B + `/cita/${n1}`); await c.getByText(/Aquí no atienden sin seguro/).first().waitFor({ timeout: 20000 });
     ok(await c.getByRole('button', { name: /Seguir sin seguro/ }).count() === 0, 'y su cita no ofrece ese botón'); pon(`uninsured = true`);
@@ -144,6 +144,12 @@ const nuevos = [];
     r = await accion(v.p, GUARDAR, [idV, { cash: 12000, ins: ['medicaid', 'highmark'] }]);
     consulta(idV); await c.goto(B + `/n/${idV}`); await c.waitForLoadState('networkidle').catch(() => {}); t = await texto(c); ok(r?.ok === true && /\$120/.test(t), 'puesto en el panel, $120 sale en su ficha');
     r = await accion(v.p, GUARDAR, [idV, { cash: null }]); ok(r?.ok === true && sql(`select cash_cents is null from health_settings where business_id = '${idV}'`) === 't', 'y lo puede quitar');
+
+    // KE · quitar un seguro lo quita de «gratis con tu seguro»: sin ninguno y sin precio, el sugerido deja de salir.
+    const KE = sql(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, duration_min, sell, status, subcategory_id) values ('${idV}', 'svc', '{"es":"Vacuna KE2","en":"Vaccine KE2"}', 0, 'free', '{"seg":["medicaid","highmark"]}', 30, true, 'live', 'NEG-SALUD-01') returning id`).split('\n')[0];
+    const ve = async () => { await c.goto(B + `/n/${idV}?tab=svc`); await c.waitForLoadState('networkidle').catch(() => {}); return /Vacuna KE2/.test(await texto(c)); };
+    r = await accion(v.p, GUARDAR, [idV, { ins: ['medicaid'] }]); ok(r?.ok === true && sql(`select svc_attrs->>'seg' from items where id = ${KE}`) === '["medicaid"]' && await ve(), 'deja de aceptar uno: el servicio conserva el otro y sigue saliendo');
+    r = await accion(v.p, GUARDAR, [idV, { ins: [], sin: true }]); ok(r?.ok === true && sql(`select svc_attrs->>'seg' from items where id = ${KE}`) === '[]' && !(await ve()), 'sin ninguno, «gratis con tu seguro» sin precio deja de salir');
 
     console.log('12 · La migración 1070');
     const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/1070_salud_precio_declarado.sql'), 'utf8'), correr = () => execSync(`docker exec -i ${ENT.DB} psql -q -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: SQL, stdio: ['pipe', 'pipe', 'pipe'] });

@@ -1,4 +1,5 @@
 import "server-only";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
@@ -40,12 +41,16 @@ export type Renovar = {
      «ya no hay depósito retenido» solo con «liberada»; «retenida» y «cobrada» lo dicen (26 nov, LAUNCH (i)). */
   avisar: (m: Motivo, s: Suelta) => Promise<void>;
 };
-type Fila = { id: string; st: string; enviada: boolean; llave: boolean; viva: boolean; n: number; err: string | null; ciudad: string | null };
+type Fila = { id: string; st: string; enviada: boolean; llave: boolean; viva: boolean; muerta: boolean; n: number; err: string | null; ciudad: string | null };
 export type Quedo = "hecha" | "fallida" | "no_llego" | "devuelto" | "soltada" | "sigue" | "ya_no_estaba";
 import { usd as money } from "./dinero-comun";
-import { hayAcceso, ponerAcceso, qAcceso } from "@/lib/acceso-db";
+import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
+/* viva: la vieja todavía sirve por su hora. */
 const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(sent_at > now() - make_interval(hours => ${HORAS_LLAVE}), true) as llave,
              old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva, attempts as n, last_error as err, city_id as ciudad`;
+
+/* 25 dic · La de una cita que el banco ya soltó: su renovación en camino no se manda otra vez. Lee los cobros: solo donde ya se dijo quién pide. */
+const VIEJA_MUERTA_SQL = `(kind = 'estimado' and exists (select 1 from payments vp where vp.id = payment_id and vp.failure_code in ${CAPTURA_TERMINAL_SQL})) as muerta`;
 
 /* Paso 1 (idempotente): la intención de renovar ESTA retención (o la que ya estaba).
    29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros», Opus y Fable al hacer 10bd5c9) · La de una renta se anota
@@ -67,7 +72,7 @@ async function anotar(x: Renovar): Promise<Fila & { pm: string | null }> {
       `insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at)
        select p.id, $2, $3::bigint, $4, $5, $6, $7, $8, p.held_at from payments p where p.id = $1::bigint on conflict (payment_id) do nothing`,
       [x.pago, x.kind, x.op, x.negocio, x.ciudad, x.monto, Math.min(x.fee, x.monto), x.idem]);
-    return { ...(await c.query<Fila>(`select ${SEL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!, pm };
+    return { ...(await c.query<Fila>(`select ${SEL}, ${VIEJA_MUERTA_SQL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!, pm };
   });
 }
 
@@ -86,6 +91,7 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
   if (!f.enviada && (!x.destino || !pm)) return cerrarSin(x, f.id, "sin_tarjeta", false);
   // 23 dic (TAR-1) · Y la que su dueña ya quitó tampoco se manda: es no tener tarjeta.
   if (!f.enviada && !(await tarjetaParaCobrar(x.uid, pm!)).ok) return cerrarSin(x, f.id, "sin_tarjeta", false);
+  if (f.enviada && f.muerta) return (await resolverRenovacion(f.id, { origen: "barrido" }, x)).quedo; // 25 dic · la vieja ya no se cobra: no se manda otra, se pregunta cómo quedó la que salió
   // (2) Se manda (o se reintenta con la MISMA llave) solo si nunca se mandó, o si Stripe todavía la recuerda Y la vieja sigue viva.
   if (!f.enviada || (f.llave && f.viva)) {
     const m = (await db().query<{ gref: string | null }>(`update hold_renewals set gateway_ref = case when sent_at is null then 'hold_renewals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [f.id])).rows[0];
@@ -115,9 +121,9 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
    desde la base). La consulta va FUERA de cualquier transacción; el cierre, una vez. */
 export async function resolverRenovacion(id: string, o: import("./consulta-pasarela").Origen, x0?: Renovar): Promise<{ resultado: import("./consulta-pasarela").Resultado | null; quedo: Quedo }> {
   const K = await import("./consulta-pasarela");
-  const h = (await db().query<Fila & { monto: number; biz: string; pago: string; kind: "renta" | "estimado" }>(
-    `select ${SEL}, amount_cents as monto, business_id as biz, payment_id::text as pago, kind from hold_renewals where id = $1::bigint`, [id])).rows[0];
-  if (!h || h.st !== "pending" || !h.enviada || (h.llave && h.viva)) return { resultado: null, quedo: "ya_no_estaba" };
+  const h = await txAcceso({ sistema: "renovar" }, async (c) => (await c.query<Fila & { monto: number; biz: string; pago: string; kind: "renta" | "estimado" }>(
+    `select ${SEL}, ${VIEJA_MUERTA_SQL}, amount_cents as monto, business_id as biz, payment_id::text as pago, kind from hold_renewals where id = $1::bigint`, [id])).rows[0]);
+  if (!h || h.st !== "pending" || !h.enviada || (h.llave && h.viva && !h.muerta)) return { resultado: null, quedo: "ya_no_estaba" };
   const x = x0 ?? await flujoDe(h.kind, h.pago);
   if (!x) return { resultado: null, quedo: "ya_no_estaba" };
   const rev = await K.revisada("hold_renewals", id);
@@ -136,6 +142,17 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
   return { resultado: resultado ?? v?.resultado ?? null, quedo };
 }
 
+/* Seguridad · S-86 · ¿La renta ya fijó lo que se cobra del depósito (rentas › fijarCierre)? Se toma la renta primero (el orden de anotar y de fijarCierre: renta, renovación, pagos): la
+   renovación y la captura no se cruzan. Con el cierre fijado se cobra la retención vieja, y la nueva, si salió, se suelta. */
+async function cierreFijado(c: import("pg").PoolClient, x: Renovar): Promise<boolean> {
+  return !!x.renta && !!(await c.query<{ fijo: boolean }>(`select settle_cents is not null as fijo from rentals where id = $1::bigint for update`, [x.renta])).rows[0]?.fijo;
+}
+
+/* 25 dic · La de una cita se cierra con el candado de la cita, antes que nada: quien aprueba lee lo retenido y puede cambiarlo por otra retención, y no puede aparecer una nueva en medio. */
+async function tomarCita(c: import("pg").PoolClient, x: Renovar): Promise<void> {
+  if (x.kind === "estimado") await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.negocio]);
+}
+
 /* La nueva quedó retenida: en UNA transacción, una vez, la nueva se anota (y la renovación queda hecha); después se suelta la vieja en Stripe.
    Si la vieja ya no estaba retenida (la renta volvió o la cita se cerró mientras tanto), la nueva no hace falta: se suelta (dropped).
    26 nov (LAUNCH «el dinero dice lo que pasó» (i), Opus) · La vieja ya NO se marca 'released' en esta transacción (antes de que Stripe la suelte): el libro
@@ -145,10 +162,13 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
 async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: string | null; l4: string | null; pm?: string | null }, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
+    await tomarCita(c, x);
+    const fijo = await cierreFijado(c, x);
     const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals where id = $1::bigint and status = 'pending' for update`, [id])).rows[0];
     if (!f) return null;
-    const v = await c.query(`select 1 from payments where id = $1::bigint and status = 'held' for update`, [x.pago]);
-    if (!v.rowCount) {
+    // 25 dic (dinero) · La de una cita que el banco ya soltó y se dijo (cobro-dicho): ese monto se paga en persona, así que la nueva tampoco hace falta.
+    const v = await c.query(`select 1 from payments where id = $1::bigint and not ($2::boolean and coalesce(failure_code, '') in ${CAPTURA_TERMINAL_SQL}) and status = 'held' for update`, [x.pago, x.kind === "estimado"]);
+    if (!v.rowCount || fijo) {
       await c.query(`update hold_renewals set status = 'dropped', stripe_pi = $2, last_error = 'ya_no_hacia_falta' where id = $1::bigint and status = 'pending'`, [id, r.pi]);
       if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "hold_renewals", id, f.ciudad, { estado: "soltada: la retención vieja ya no estaba retenida", pi: r.pi });
       return "soltada" as const;
@@ -164,7 +184,7 @@ async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: strin
   // La vieja, DESPUÉS de anotar la nueva (o la nueva, si ya no hacía falta). Si Stripe no contesta, se suelta sola a los 7 días (horas, no días).
   // 26 nov (LAUNCH «el dinero dice lo que pasó» (1)) · Por cobros › soltarSuelta: si Stripe no la suelta (o ya la había cobrado), el equipo de dinero tiene su alerta.
   if (h === "hecha") await soltarVieja(x, { es: "la retención vieja, ya renovada", en: "the old hold, already renewed" });
-  else await soltarSuelta(r.pi, suelta(x, { es: "la renovación que ya no hacía falta (la retención vieja ya no estaba retenida)", en: "the renewal that was no longer needed (the old hold was no longer held)" }));
+  else await anotarSoltada(id, await soltarSuelta(r.pi, suelta(x, { es: "la renovación que ya no hacía falta (la retención vieja ya no estaba retenida)", en: "the renewal that was no longer needed (the old hold was no longer held)" })));
   return h;
 }
 
@@ -194,6 +214,9 @@ async function soltarVieja(v: Vieja, por: Bi, primera = true): Promise<Suelta> {
 async function cerrarSin(x: Renovar, id: string, m: Motivo, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
     if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: "renovar" }); // Seguridad · S-02 (0471)
+    await tomarCita(c, x);
+    // S-86 · Con el cierre de la renta fijado, la vieja se está cobrando: no se suelta. La renovación se cierra sola cuando la vieja deje de estar retenida (barrerRenovaciones).
+    if ((await cierreFijado(c, x)) && (await c.query(`select 1 from payments where id = $1::bigint and status = 'held'`, [x.pago])).rowCount) return null;
     const f = (await c.query<{ ciudad: string | null }>(`update hold_renewals set status = 'failed', last_error = coalesce($2, last_error) where id = $1::bigint and status = 'pending' returning city_id as ciudad`,
       [id, m === "banco" ? (porConsulta ? "consulta_fallido" : null) : m])).rows[0];
     if (!f) return null;
@@ -256,6 +279,23 @@ export async function barrerRenovaciones(): Promise<number> {
     const x = await flujoDe(h.kind, h.pago);
     if (x && (await renovarRetencion(x)) === "soltada") n++;
   });
+  n += await soltarSobrantes();
   return n + (await reintentarViejas());
+}
+/* 25 dic (dinero) · La nueva que ya no hacía falta se suelta DESPUÉS de anotarla «dropped»: si el proceso muere en medio, nadie más la conoce y quedaría retenida hasta vencer. El barrido
+   vuelve a soltar las que no dicen cómo quedaron (soltar dos veces no hace nada). */
+const anotarSoltada = async (id: string, s: Suelta) => { if (s.e !== "retenida") await db().query(`insert into notif_once (key) values ('renov_suelta:' || $1::text) on conflict do nothing`, [id]); }; // la renovación cerrada ya no cambia (0204)
+async function soltarSobrantes(): Promise<number> {
+  const L = (await qAcceso<{ id: string; pi: string; kind: "renta" | "estimado"; op: string; negocio: string; ciudad: string | null; monto: number }>({ sistema: "renovar" },
+    `select h.id::text, h.stripe_pi as pi, h.kind, h.operation_id::text as op, h.business_id as negocio, h.city_id as ciudad, h.amount_cents as monto from hold_renewals h
+      where h.status = 'dropped' and h.stripe_pi is not null and not exists (select 1 from notif_once n where n.key = 'renov_suelta:' || h.id::text) and h.created_at between now() - interval '14 days' and now() - interval '2 minutes' order by h.id limit 20`)).rows;
+  let n = 0;
+  await (await import("./barrido-uno")).cadaUno("renovaciones sobrantes", L, (h) => h.id, async (h) => {
+    const uid = (await qAcceso<{ uid: string }>({ sistema: "renovar" }, `select user_id::text as uid from operations where id = $1::bigint`, [h.op])).rows[0]?.uid ?? "";
+    const s = await soltarSuelta(h.pi, suelta({ ...h, uid }, { es: "la renovación que ya no hacía falta", en: "the renewal that was no longer needed" }));
+    await anotarSoltada(h.id, s);
+    if (s.e === "liberada") n++;
+  });
+  return n;
 }
 export type { Bi };

@@ -32,7 +32,7 @@ export function cotizadoVale({ falla, sinComent, archivos }) {
   { const F = "apps/web/lib/citas-flujo.ts", DB = "apps/web/lib/cita-cuenta-db.ts", fl = una(F), db = una(DB);
     si(fl.includes("const falta = sinPrecio(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`"), F, "«Sí, se hizo» a domicilio con el precio abierto no pasa a «Lista»: primero el estimado contestado (sinPrecio)");
     const CS = "apps/web/lib/citas-salidas.ts", cs = una(CS), dec = cs.slice(cs.indexOf("export const DECIDE_EQUIPO"), cs.indexOf("export const REVISA_EQUIPO"));
-    si(dec.includes("or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO(\"o\")}))`;") && cp.includes("in ('auto', 'hogar') and (${CITA_DESDE(o)} or (coalesce(${o}.details->>'nose', '') = 'true' and not ${CONTESTADO(o)})))`;"),
+    si(dec.includes("or (o.details #>> '{sm,si}' is not null and ${SIN_PRECIO(\"o\")}) or ${DISPUTA_ABIERTA})`;") && cp.includes("in ('auto', 'hogar') and (${CITA_DESDE(o)} or (coalesce(${o}.details->>'nose', '') = 'true' and not ${CONTESTADO(o)})))`;"),
       CS, "el cliente dice que sí se hizo, el negocio calla y nadie aprobó un precio: lo decide el equipo; cerrarla sola daría por final un precio que nadie acordó");
     si(db.includes("x.k not in ('cotiza', 'desde') and not x.abierto and not x.plan as cero") && db.includes("coalesce(o.details->>'desde', '') = 'true' as abierto"), DB, "una cita con el precio abierto en $0 dice «Se cotiza», no «Sin cargo de visita»"); }
   const quien = archivos.filter((f) => /^apps\/web\/.*\.(ts|tsx)$/.test(f) && !f.includes("/.next/") && /\bvaleCita\(/.test(sinComent(f))).sort().join(" ");
@@ -51,4 +51,10 @@ export function cotizadoVale({ falla, sinComent, archivos }) {
     P, "«hay que verlo» en Hogar: la fila, el botón y el toque salen de visitaDe (el mismo servicio y su precio)");
   si(sc.includes('k === "cotiza" && pausa && !conCot;') && env.includes("if (cotEnPausa(P.s.k, !!P.x.off.cot, !!f.pre)) { await c.query(\"rollback\"); return no(") && v.includes("if (cotEnPausa(P.s.k, !!P.x.off.cot, conPre)) return null;") && of.includes("(cotEnPausa(s.k, op.cotOff, pre) && !a.walk) ||") && pg.includes("if (cotEnPausa(s.k, op.cotOff, !!pre)) redirect("),
     SC, "con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: la ficha llama, la página vuelve y el servidor lo rechaza (cotEnPausa)");
+  // HGR-60 (25 dic) · Con dos casas, la visita salía para la principal de hoy y no para la que se cotizó.
+  si(env.includes("const casaPre = f.pre ? (await c.query<{ h: string | null }>(`select home_id::text as h from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.h ?? null : null;")
+    && env.includes("and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc") && env.includes("[userId, negocio, casaPre])") && env.includes('if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }'),
+    V, "con una cotización, la visita va a la casa que se cotizó y es de esa persona; si ya no está guardada, no se manda a otra");
+  si(s.includes("r.home_id::text as casa") && pg.includes("op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }))") && vi.includes("fijo = vehFijo || !!casaPre"), `${N}visita/page.tsx`, "la pantalla enseña la casa que se cotizó y no deja cambiarla");
+  si(of.includes("const casaCot = !auto && v.pre?.svc === s0.id, casaU = casaCot ? v.casas.find((x) => x.id === v.pre?.de?.casa) ?? null : v.casa;") && of.includes("bad = !casaCot && (") && of.includes("!conPre && !(auto && vehM ===") && s.includes("${COT} as cot, r.home_id::text as casa from"), `${N}Oficios.tsx`, "la hoja del servicio con una cotización no enseña ni juzga la casa principal");
 }

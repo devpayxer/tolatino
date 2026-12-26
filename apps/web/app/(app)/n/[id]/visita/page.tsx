@@ -31,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (sp.cambiar) {
     if (!u) redirect(`/entrar?volver=${encodeURIComponent(`/n/${id}/visita?cambiar=${sp.cambiar}`)}`);
     const cv = await citaVista(u.id, sp.cambiar);
-    if (cv && !cv.rubro && !cv.salud && !cv.pro) redirect(paginaCambiar(cv.negocio.id, cv.numero, null));
+    if (cv && !cv.rubro && !cv.pro) redirect(paginaCambiar(cv.negocio.id, cv.numero, cv.salud ? "salud" : null));
     // Lo que no cambia de hora vuelve a Tu cita, que dice por qué.
     if (!cv?.rubro || cv.negocio.id !== id || cv.noCambia || (cv.st !== "pend" && cv.st !== "ok") || cv.paso || cv.chg) redirect(`/cita/${encodeURIComponent(sp.cambiar)}`);
     return <CambiarHora c={cv} es={lang === "es"} />;
@@ -68,6 +68,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pre = u && sp.pre ? await preVigente(u.id, sp.pre, id, s.id) : null;
   // AUT-16 · La pantalla enseña el carro que se cotizó, no el principal de hoy (el servidor hace lo mismo al enviar).
   if (pre?.veh && op.rubro === "auto" && op.vehiculos.some((x) => x.id === pre.veh)) op.vehiculos = op.vehiculos.map((x) => ({ ...x, def: x.id === pre.veh })).sort((a, b) => Number(b.def) - Number(a.def));
+  // HGR-60 · Y la casa que se cotizó, no la principal de hoy.
+  if (pre?.casa && op.rubro === "hogar") op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }));
   // H-1b (P3) · Con un pre-estimado que ya venció no se abre una reserva normal como si nada: vuelve a su pantalla, que lo dice y deja pedirlo otra vez.
   // AUT-23 · Lo mismo cuando venció solo el precio de este negocio y la solicitud sigue viva por el de otro.
   const sv0 = u && sp.pre && !pre ? await solicitudVista(u.id, sp.pre) : null;

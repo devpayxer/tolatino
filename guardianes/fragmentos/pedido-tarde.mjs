@@ -14,7 +14,7 @@ export const NOMBRE = "pedidoTarde";
 
 export function pedidoTarde({ existsSync, falla, sinComent }) {
   const G = NOMBRE, W = "apps/web", R = `${W}/lib/pedido-tarde-comun.ts`, T = `${W}/lib/pedido-tarde.ts`, C = `${W}/lib/pedido-cancelar.ts`, B = `${W}/lib/barrido.ts`, E = `${W}/lib/encargos.ts`, AC = `${W}/app/(app)/pedido/[num]/acciones.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`,
-    MT = `${W}/lib/mayoreo-tarde.ts`, CB = `${W}/lib/cobros.ts`, M = "packages/db/migrations/0864_pedido_que_no_queda_listo.sql";
+    MT = `${W}/lib/mayoreo-tarde.ts`, CB = `${W}/lib/vendido-hoy.ts`, M = "packages/db/migrations/0864_pedido_que_no_queda_listo.sql";
   for (const f of [R, T, C, B, E, AC, AP, M, MT, CB]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo del pedido que pasa su hora");
   const no = (f, t) => falla(G, f, 0, t), r = sinComent(R), t = sinComent(T), c = sinComent(C);
   const de = (s, n) => { const i = s.search(new RegExp(`\\bfunction ${n}\\(`)); if (i < 0) return ""; const j = s.slice(i + 1).search(/\n(?:export )?(?:async )?(?:function|const|type) /); return j < 0 ? s.slice(i) : s.slice(i, i + 1 + j); };

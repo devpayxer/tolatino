@@ -133,6 +133,8 @@ async function publicar(br) {
     const t1 = cita(BAR, '', -(tol - 5), { dep: 1000 }); r = await bar(t1, 'nollego'); ok(r?.ok === false && /Espera hasta las/.test(msg(r)) && est(t1) === 'confirmed||', `antes de la tolerancia no (${msg(r)})`);
     const t2 = cita(BAR, '', -(tol + 5), { dep: 1000, det: { late: 15 } }); r = await bar(t2, 'nollego'); ok(r?.ok === false && est(t2) === 'confirmed||', 'si avisó que va 15 min tarde, se suman');
     const t3 = cita(BAR, '', -(tol + 16), { dep: 1000, det: { late: 15 } }); bien(await bar(t3, 'nollego'), 'no llegó'); ok(op(t3, 'status_detail') === 'noshow' && pago(t3) === 'captured|0', 'pasada la tolerancia, sí');
+    { const v1 = cita(BAR, '', 30, {}); bien(await yo(v1, 'tarde', 10), 'voy tarde'); const van = () => [avisos(v1, 'biz_cita_tarde'), eventos(v1, 'late'), op(v1, `details->>'late'`)].join();
+      ok(van() === '1,1,10', 'avisa que va 10 min tarde: un aviso al negocio'); await Promise.all([yo(v1, 'tarde', 10), yo(v1, 'tarde', 5)]); ok(van() === '1,1,10', 'repetirlo (o decir menos) no avisa otra vez'); }
     const t4 = cita(h, 'hogar', 70, { win: true }), t5 = cita(h, 'hogar', 55, { win: true }); r = await neg(t4, 'llegue'); ok(r?.ok === false && /1 hora antes/.test(msg(r)) && est(t4) === 'confirmed||', `«Llegué» 70 min antes no (${msg(r)})`);
     bien(await neg(t5, 'llegue'), 'llegué'); ok(est(t5) === 'confirmed|in|', '55 min antes, sí');
 

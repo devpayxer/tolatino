@@ -62,7 +62,9 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
     }
     // Desde Hoy, en el teléfono: el pedido se abre con la pregunta a la vista, no arriba del todo.
     await nt.goto(P); await fila(nt).getByRole('button', { name: 'Rechazar', exact: true }).click(); await vis(nt, /POR QUÉ NO PUEDES/).waitFor(); await nt.waitForTimeout(1500);
-    const y = (await vis(nt, /POR QUÉ NO PUEDES/).boundingBox()).y; ok(y >= 60 && y < 420, 'rechazar desde Hoy (tel): la pregunta queda a la vista', y); await foto(nt, '2b-rechazar-desde-hoy-tel');
+    /* En un teléfono, en la mitad de arriba. En una pantalla más alta (iPad) la página puede acabarse antes de subir tanto: entonces, la pregunta con todos sus motivos dentro de la pantalla. */
+    const m = await vis(nt, /POR QUÉ NO PUEDES/).evaluate((e) => { const a = e.closest('[data-ancla]').getBoundingClientRect(); return { y: e.getBoundingClientRect().y, abajo: a.bottom, alto: innerHeight, fin: innerHeight + scrollY >= document.documentElement.scrollHeight - 2 }; });
+    ok(m.y >= 60 && (m.y < 420 || (m.alto > 1000 && m.fin && m.abajo <= m.alto)), 'rechazar desde Hoy (tel): la pregunta queda a la vista', m); await foto(nt, '2b-rechazar-desde-hoy-tel');
     await boton(nt, 'Cierre imprevisto').click(); await boton(nt, 'Rechazar pedido').click(); await hasta(n, (z) => z.status === 'declined', 'no se rechazó');
     await ct.goto(`${U}/pedido/${n}`); await vis(ct, /Cierre imprevisto|cierre imprevisto/).waitFor(); await foto(ct, '3-rechazado-tel'); ok(true, 'el cliente lee el motivo');
     ok(await vis(ct, 'ERA PARA ENTREGAR EN').isVisible() && !await ct.getByText('ENTREGA', { exact: true }).locator('visible=true').count(), 'delivery rechazado: la dirección se lee en pasado');
@@ -81,6 +83,12 @@ const era = (n, min) => mueve(n, `update operations set ready_at = now() - make_
       ok(m.dentro === 'none' && m.caja === 'solid 2px', `precio con foco (${nom}): un solo marco, en la caja`, m); await foto(p, `7-precio-foco-${nom}`, c); }
 
     await q(`update businesses set works_from_home = true where id = $1`, [B]);
+    // Donde se pide el permiso de comida casera (Comida encendida), sin él su página no invita a pedir ni a pasar por su casa.
+    if ((await q('select 1 from cocina_de_casa_control()')).length) for (const [p, nom, lang] of [[ct, 'tel', 'es'], [cc, 'comp', 'en']]) { await p.goto(`${U}/n/${B}`); await vis(p, lang === 'es' ? 'Todavía no recibe pedidos.' : 'Not taking orders yet.').waitFor(); const t = await p.locator('body').innerText();
+      ok(!/pide en el local|order in store|pide llamando|call to order|en el local\.|in store\./i.test(t), `sin permiso (${nom}): no invita a pedir ni a ir a su casa`); await foto(p, `3c-casa-sin-permiso-${nom}`); }
+    // Con su permiso comprobado por el equipo, vende en cualquier base.
+    await q(`insert into licenses (business_id, city_id, kind, title, number, status, issued_by) values ($1, 'hzl', 'comida_casera', '{"es":"Permiso","en":"Permit"}', 'A-1', 'review', 'Oficina de prueba')`, [B]);
+    await q(`update licenses set status = 'valid', checked_at = now() + interval '1 second', expires_on = fecha_en_ciudad('hzl', now()) + 200 where business_id = $1 and kind = 'comida_casera'`, [B]);
     for (const [p, nom, lang] of [[ct, 'tel', 'es'], [cc, 'comp', 'en']]) {
       await p.goto(`${U}/n/${B}`); await p.evaluate(([b, id]) => { localStorage.setItem('tl-carrito-v1', JSON.stringify({ [b]: { at: Date.now(), lines: [{ id, ch: {}, q: 1, nt: '', k: {} }] } })); localStorage.setItem('tl-modo-v1', JSON.stringify({ [b]: 'pickup' })); }, [B, String(it)]);
       await p.goto(`${U}/n/${B}/pagar`); const frase = vis(p, lang === 'es' ? 'La dirección se ve al confirmar' : 'The address shows once confirmed'); await frase.waitFor(); const t = await p.locator('body').innerText();

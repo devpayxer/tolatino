@@ -145,7 +145,7 @@ const casos = [
   ['reporteDelSistema', 'apps/web/lib/moderacion.ts', "created_at >= $2 and not by_system`", "created_at >= $2`"],
   ['reporteDelSistema', RS, "interval '1 day' and not by_system`", "interval '1 day'`"],
   ['reporteDelSistema', F, "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true", "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', false"],
-  ['reporteDelSistema', X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };', 'export const NO_ES_SUYA: Record<string, string> = {};'],
+  ['reporteDelSistema', X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system", notifications: " and aviso_vive(member_id, tpl)" };', 'export const NO_ES_SUYA: Record<string, string> = {};'],
   ['reporteDelSistema', 'apps/web/lib/admin-colas.ts', "case when cr.by_system then null else nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') end as quien", "nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') as quien"],
   ['reporteDelSistema', 'apps/web/app/admin/Colas.tsx', `v: r0 ? (r0.by_system ? E2("To'Latino (automático)", "To'Latino (automatic)") : r0.by_business`, 'v: r0 ? (r0.by_business'],
   ['reporteDelSistema', F9, 'el archivo de quien aplicó la fusión no trae el reporte «coi»', 'el archivo de quien aplicó la fusión'],

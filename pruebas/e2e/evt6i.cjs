@@ -167,7 +167,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(sql(`select s.status || '|' || s.captured_cents || '|' || s.destination || '|' || s.fee_cents from sim_intents s join payments p on p.stripe_payment_intent = s.id join operations o on o.id = p.operation_id where o.number = '${E1}'`) === `succeeded|22790|acct_sim_${SAB}|1823`, 'el simulador: capturado al restaurante (cuenta conectada) con la comisión evp 8 % ($18.23)');
     ok(op(E1) === 'confirmed|' && sql(`select total_cents || '|' || deposit_cents || '|' || party_size from operations where number = '${E1}'`) === '91160|22790|30', 'la solicitud: CONFIRMADO con el total, el depósito y las personas de la v2');
     ok(sqlErr(`insert into private_event_acceptances (quote_id, operation_id, kind, user_id) select q.id, q.operation_id, 'quote', '${U1}' from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E1}' and q.version = 2`).length > 0, 'la base: la misma propuesta no se acepta dos veces');
-    { const esp = smsEsperado('evp_ok', `'${U1}'`); ok(await esperaV(() => sql(`select sms_status from notifications where user_id = '${U1}' and tpl = 'evp_ok' and ref_id = '${E1}' order by id desc limit 1`), esp) === esp, 'aviso evp_ok con SMS'); }
+    { const esp = smsEsperado('evp_ok_din', `'${U1}'`); ok(await esperaV(() => sql(`select sms_status from notifications where user_id = '${U1}' and tpl = 'evp_ok_din' and ref_id = '${E1}' order by id desc limit 1`), esp) === esp, 'aviso evp_ok con SMS'); }
     await t2.close();
     ok(await contiene(m, 'Depósito cobrado: $227.90') && await contiene(m, 'Lo que acordaron'), 'cliente: CONFIRMADO · «Depósito cobrado: $227.90» y lo acordado');
     await m.screenshot({ path: OUT + 'e6i-confirmado-m.png', fullPage: true });
@@ -319,6 +319,11 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(/acceso/i.test(await repetir(cj, capCxN, capCxN.body.replace(E3, E1))) && /acceso/i.test(await repetir(cj, capAj)) && sql(`select deposit_pct from private_event_settings where business_id = '${SAB}'`) === '25', 'IDOR: el dueño de otro negocio repite «Cancelar» y «Guardar ajustes» → sin acceso');
     ok(/acceso/i.test(await repetir(c2, capProp)), 'IDOR: un vecino repite «Mandar propuesta» del panel → sin acceso');
     // Otro restaurante: El Fogón (sin dueño en la semilla). C2 le pide; Sabor no la ve ni la toca.
+    // Sin cuenta de cobro activa no se ofrece un evento privado (su depósito no se podría cobrar): primero lo dice, y con su cuenta de prueba, se pide.
+    if (sql(`select count(*) from stripe_accounts where business_id = '${FOG}'`) === '0') {
+      ok((await m2.goto(B + `/n/${FOG}/evento-privado?p=20`)).status() === 404, 'un restaurante sin cuenta de cobro no ofrece evento privado');
+      sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${FOG}', 'acct_sim_evt6i_${FOG}', 'enabled', true, true, true)`);
+    }
     await pedir(m2, { p: 20, dias: 14, hora: '7 PM', ext: [], slug: FOG }); await m2.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); const EF = m2.url().match(/EP-\d+/)[0];
     ok(sql(`select business_id from operations where number = '${EF}'`) === FOG, `${EF}: pedida a El Fogón (otro restaurante)`);
     await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${EF}`);
@@ -345,6 +350,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(err.filter((e) => !/Failed to load|404|pexels|ERR_|NEXT_NOT_FOUND|NEXT_HTTP_ERROR/.test(e)).length === 0, `sin errores en la página${err.length ? ': ' + err.slice(0, 3).join(' | ') : ''}`);
   } finally {
     limpiar();
+    try { sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_evt6i_${FOG}'`); } catch { /* queda la cuenta de prueba: la corrida siguiente la usa */ }
     for (const [u, v] of Object.entries(PREFS)) sql(`update users set notif_prefs = ${v ? `'${v.replace(/'/g, "''")}'::jsonb` : 'null'} where id = '${u}'`);
     if (FOG_SIN) sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_${FOG}'`);
     if (AJ0) sql(`update private_event_settings set is_on = true, deposit_pct = 25 where business_id = '${SAB}'`);

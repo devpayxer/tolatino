@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { enviarEvento, guardarEvento, repetirEvento, type Envio } from "@/lib/evt";
 import { accesoPanel, type Acceso } from "@/lib/panel";
+import { desdeFuera } from "@/lib/puerta-aparatos";
 import { SinTraductor, traducirTexto } from "@/lib/traductor";
 import type { Res } from "./acciones";
 import { type CambioPrecio } from "@/lib/dinero-comun";
@@ -125,6 +126,8 @@ export async function evtCortesia(negocio: string, eventoId: string, x: { nombre
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
+  const fuera = await desdeFuera(a.negocio.id, a.yo.id); // S-67
+  if (fuera) return { ok: false, mensaje: fuera.msg };
   const r = await (await import("@/lib/boletos-despues")).darCortesia(a.negocio.id, a.yo.id, String(eventoId), x ?? {},
     (c, g) => auditar(c, a, "eventos.cortesia.dar", { evento: String(eventoId), orden: g.numero, entradas: Math.floor(Number(x?.q)) || 0, sms: g.sms ? "Sí" : "No" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
@@ -141,6 +144,7 @@ export async function evtBoletosOrden(negocio: string, numero: string) {
   const a = await entrar(negocio);
   // Seguridad · S-69 · Es la hoja de «Devolver» (lleva lo que pagó cada boleto): pide también la parte de Cobros.
   if (!a || !(await accesoPanel(a.negocio.id, "pay"))) return [];
+  if (!a || (await desdeFuera(a.negocio.id, a.yo.id))) return []; // S-67
   return (await import("@/lib/boletos-despues")).boletosOrdenPanel(a.negocio.id, String(numero));
 }
 export async function evtDevolver(negocio: string, numero: string, codes: string[], clave: string): Promise<Res & { monto?: number; devolucion?: "hecha" | "en_camino" | "fallida" }> {

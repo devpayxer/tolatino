@@ -109,7 +109,11 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     console.log('3 · El precio de una mudanza');
     {
       const EN = L('envios'), b = await negocio('NEG-TRANS', '{svc}'), num = `V-${Date.now() % 1e9}`, clave = id();
-      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}', 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo])).id;
+      // S-62 · la mudanza dice de qué servicio es, y ese servicio sigue a la vista y con sus permisos
+      const svcId = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, duration_min, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Mudanza","en":"Move"}', 0, 'cotiza', 60, '{}', true, 'live') returning id::text`, [b])).id;
+      await q(`insert into licenses (business_id, kind, title, number, status, checked_at, city_id, expires_on) select $1, k.kind, '{"es":"Prueba","en":"Test"}', 'X-1', 'valid', now(), 'hzl', current_date + 90
+        from viaje_clases($2::bigint) c(clase) cross join lateral (select r.kind from license_rules r where r.license_class = c.clase and r.status = 'on' order by (r.scope = 'US') desc, r.kind limit 1) k`, [b, svcId]);
+      const op = (await v1(`insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, scheduled_at, details, total_cents, pay_mode, respond_by, client_key, is_test) values ($1, 'trip', 'hzl', $2, $3, 'pending', 'precio', now() + interval '9 days', '{"k":"cotiza","svc":{"es":"Mudanza","en":"Move"}}'::jsonb || jsonb_build_object('svcId', $4::text), 0, 'app', now() + interval '1 day', gen_random_uuid(), true) returning id::text`, [num, b, yo, svcId])).id;
       await q(`insert into written_totals (operation_id, business_id, city_id, version, fee_cents, total_cents, valid_until, status) values ($1::bigint, $2, 'hzl', 1, 50000, 50000, now() + interval '1 day', 'sent')`, [op, b]);
       const A = await tarjeta(yo), B = await tarjeta(yo);
       await quitar(A); await seNiega('mudanza', A, () => EN.aceptarPrecio(yo, num, 1, A, null, clave));
@@ -142,7 +146,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const plan = () => v1(`select s.id::text, s.status as st, s.charges_ok::int as ok, s.fail_count::int as fallos, s.payment_method as pm from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [r.numero]);
       const cambio = await intento(() => PL.planCliente(yo, r.numero, 'tarjeta', A)); ok(dice(cambio) && (await plan()).pm === B, 'plan: no se cambia a una tarjeta quitada', cambio);
       // Su cobro solo: la tarjeta se quitó entre un mes y otro → lo de una tarjeta que no pasa (cuenta el fallo), sin cobro; con otra, el mes se cobra.
-      const toca = (p) => q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]);
+      const toca = async (p) => { await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [r.numero, hoy]); return q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); }; // KG, pieza 4: un plan nuevo se cobra el día de su visita
       let p = await plan(); await quitar(B); await toca(p); const k = llamadas.length; await PL.barrerPlanes({ numero: r.numero }); p = await plan();
       ok(p.ok === 0 && p.fallos === 1 && llamadas.length === k && (await enPasarela(B)) === 0 && !(await pagoDe(r.numero)), 'plan: el mes con la tarjeta quitada no se cobra y cuenta como una tarjeta que no pasó', { p, l: llamadas.slice(k) });
       const c = await intento(() => PL.planCliente(yo, r.numero, 'tarjeta', Z)); await toca(p); await PL.barrerPlanes({ numero: r.numero }); p = await plan(); const pg = await pagoDe(r.numero);

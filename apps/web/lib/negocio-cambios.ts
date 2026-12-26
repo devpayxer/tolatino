@@ -1,6 +1,7 @@
 import "server-only";
 import { marcarDerivados } from "./tipo-cambio";
 import type { PoolClient } from "pg";
+import { candadoEquipo, quitarProfesional } from "./equipo-permisos";
 import { asegurarTarifa } from "./tarifa";
 import { accesoPuesto, ponerAcceso, volverAcceso } from "./acceso-db";
 import { cuentaDe } from "./cierre-citas";
@@ -101,7 +102,8 @@ export async function ponerDueno(c: PoolClient, bid: string, uid: string, razon:
     `select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(last_name, '')), ''), 'Dueño') as nombre, phone from users where id = $1`, [uid])).rows[0]!;
   await c.query(`update business_members set status = 'removed', removed_reason = $3, removed_at = now(), panel_access = '{}', updated_at = now()
                   where business_id = $1 and kind = 'owner' and status = 'active' and user_id is distinct from $2`, [bid, uid, razon]);
-  const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [bid, uid])).rowCount;
+  const ya = (await c.query(`update business_members set kind = 'owner', panel_access = '{all}', leaving = null, panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now() where business_id = $1 and user_id = $2 and status = 'active'`, [bid, uid])).rowCount;
+  // `leaving` fuera: si estaba saliendo del equipo y ahora es quien es dueño, ya no sale (sin esto quedaba sin panel, y la baja se la llevaba al decidir su última cita).
   // La fila que esperaba a su mismo teléfono se vuelve la suya; las demás invitaciones sin aceptar (equipo y puerta) vencen.
   const suya = ya || !u.phone ? 0 : (await c.query(
     `update business_members set user_id = $2, kind = 'owner', panel_access = '{all}', status = 'active', invite_code = null, invite_expires_at = null, accepted_at = now(), panel_off_at = null, panel_off_by = null, panel_off_reason = null, updated_at = now()
@@ -142,7 +144,9 @@ export async function enCurso(c: Pick<PoolClient, "query">, id: string): Promise
 /* Fusionar: `dup` se une a `queda`. Reseñas (las que no chocan con una de la misma persona en el que queda), seguidores y guardados pasan al que
    queda; el duplicado queda «merged» (sale de todo y su ficha redirige). Si el que queda no tiene dueño y el duplicado sí, el dueño pasa con él. */
 export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: string; aprobo: string; motivo: string }): Promise<Aplicado> {
-  await tomarTraspasos(c, [x.queda, x.dup]);
+  for (const id of [x.queda, x.dup].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  for (const id of [x.queda, x.dup].sort()) await candadoEquipo(c, id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
+  await tomarTraspasos(c, [x.queda, x.dup]); // después de los dos candados: quien los tiene escribe filas de este negocio, y al revés se esperarían uno al otro
   const L = (await c.query<{ id: string; name: string; status: string; owner: string | null; city_id: string }>(
     `select id, name, status, owner_user_id::text as owner, city_id from businesses where id = any($1::text[]) order by id for update`, [[x.queda, x.dup]])).rows;
   const q = L.find((b) => b.id === x.queda), d = L.find((b) => b.id === x.dup);
@@ -184,6 +188,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
    las de la nueva) y de los filtros quedan solo los que existen en la categoría nueva (o en todas). */
 export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string }): Promise<Aplicado> {
   await candados(c, x.id); // antes que el negocio, como la puerta
+  await candadoEquipo(c, x.id); // JT · nadie da «Profesional» mientras cambia la categoría; antes que la fila del negocio
   const b = (await c.query<{ name: string; status: string; owner: string | null; cat: string }>(`select name, status, owner_user_id::text as owner, category_id as cat from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !VIVO.includes(b.status)) return { ok: false, msg: "El negocio ya no está activo." };
   if (b.cat === x.a) return { ok: false, msg: "Ya está en esa categoría." };
@@ -197,6 +202,7 @@ export async function aplicarCategoria(c: PoolClient, x: { id: string; a: string
   await marcarDerivados(c, x.id); // si ya tuvo la herramienta de esa categoría, el barrido rehace su tarjeta y sus filtros
   const avisos: Aviso[] = b.owner ? [{ uid: b.owner, tpl: "biz_categoria_cambio", vars: { negocio: b.name, categoria: cat.es, categoria_en: cat.en }, href: `/panel/${x.id}`, ref: ["business", x.id] }] : [];
   if (b.owner && g.dentro.length) avisos.push({ uid: b.owner, tpl: "biz_por_decidir", vars: enPalabras(g.dentro), href: `/panel/${x.id}/hoy`, ref: ["business", x.id] });
+  avisos.push(...(await quitarProfesional(c, x.id)));
   return { ok: true, dentro: g.dentro.length, avisos, antes: { categoria: cat.antes }, despues: { categoria: cat.es, subcategorias: "las elige el dueño" } };
 }
 
@@ -212,7 +218,9 @@ export async function daActiva(c: Pick<PoolClient, "query">, uid: string): Promi
 const VIVO_TRASPASO = ["active", "temp_closed", "hidden"];
 export async function aplicarTransferencia(c: PoolClient, x: { id: string; a: string; de?: string | null; traspaso?: string | null; aprobo?: string | null }): Promise<Aplicado> {
   const previo = await accesoPuesto(c);
-  await tomarTraspasos(c, [x.id]);
+  await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.id]); // E-4 · quien sale suelta sus citas: el mismo candado que reservar y confirmar, y antes que las filas
+  await candadoEquipo(c, x.id); // S-71 · nadie da partes ni invita mientras cambia el dueño (después del de las citas, como al quitar a alguien)
+  await tomarTraspasos(c, [x.id]); // después de los dos candados (igual en aplicarFusion)
   await ponerAcceso(c, { sistema: "traspaso" });
   const b = (await c.query<{ name: string; status: string; owner: string | null }>(`select name, status, owner_user_id::text as owner from businesses where id = $1 for update`, [x.id])).rows[0];
   if (!b || !(x.traspaso ? VIVO_TRASPASO : VIVO).includes(b.status)) return { ok: false, msg: "El negocio ya no está activo.", en: "The business is no longer active." };

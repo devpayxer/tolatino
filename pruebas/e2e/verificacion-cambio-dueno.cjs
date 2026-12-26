@@ -33,6 +33,9 @@ const hoja = (p) => p.locator('[data-pantalla="PAGO-3DS"]');
       const pa = await pagina(br, true); await N.entrarComo(pa, A.tel); await conectar(pa, id);
       await db.query(`insert into booking_policies (business_id, deposit_cents) values ($1, 1000) on conflict (business_id) do update set deposit_cents = 1000`, [id]);
       await db.query(`update items set price_cents = 3000, sell = true where business_id = $1 and module = 'svc'`, [id]);
+      // La cita es con alguien del equipo que sigue al cambiar el dueño: con quien se fue ya no se reserva (BEL-2).
+      const con = (await q1(`insert into business_members (business_id, kind, display_name, panel_access, status, takes_bookings, show_on_page, same_as_business_hours) values ($1, 'staff', 'Leo Sigue', '{}', 'active', true, true, true) returning id::text as i`, [id])).i;
+      await db.query(`insert into staff_services (member_id, item_id) select $2::uuid, id from items where business_id = $1 and module = 'svc' and removed_at is null on conflict do nothing`, [id, con]);
       return { id, a1: await viva(id) };
     };
     const segundo = async (id) => { const t = N.telLibre(), p = await pagina(br, true); await N.entrarComo(p, t, { nombre: 'Beto', apellido: 'Segundo' });

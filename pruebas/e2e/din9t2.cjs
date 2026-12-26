@@ -57,7 +57,7 @@ const P = completarPasarela({
 const SE = {}; // lib/soporte-equipo (se llena abajo: cobros lo importa al cerrar una devolución de Soporte)
 // 9t7 · Lo que pasó la ventana de la llave se le pregunta a la pasarela (lib/devolucion-consulta.ts, lib/consulta-pasarela.ts): los módulos reales. Esta
 // pasarela de mentira dice que Stripe no tiene la devolución (nada se cierra solo, como antes); lo que hace con cada respuesta lo prueba din9t7.
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BOS,
@@ -176,7 +176,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
 
   console.log('3 · Ayuda de la cita: llave del caso y lo devuelto una vez');
   const XB = await datos('NEG-BELL');
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), './ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), './garantia-reclamo': REALES.garantia(D), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(D, cobros), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: () => '24', valor: async () => 24 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" }, './db': D, './cobros': cobros,
     './ayuda': { escalarVencidas: async () => undefined }, './ayuda-estafa': { esEstafa: () => false, esReservada: () => false, pausarPorAyuda: async () => undefined }, './avisos': avisos });
   async function ayuda() {
     const c = await cobro(XB, 3000, { num: `C-${++NUM}`, kind: 'appointment', pkind: 'deposit' });
@@ -236,7 +236,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const S = { id: staffU, role: 'admin', cities: [], first_name: 'Equipo', puede: () => true };
   async function caso() {
     const c = await cobro(X);
-    const num = `TK-${String(++NUM).slice(-8)}`;
+    const num = `TK-${String(++NUM).slice(-8).padStart(8, "0")}`;
     const k = (await q1(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, operation_id, business_id) values ($1, $2, 'hzl', 'pago', now() + interval '1 day', $3::bigint, $4) returning id::text`, [num, X.u, c.op, X.b])).id;
     return { ...c, k, num };
   }
@@ -358,7 +358,7 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
   class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
   // 3 dic (0267) · La ruta solo verifica la firma; anotar, reclamar y aplicar viven en lib/stripe-eventos.ts (lo que se reprocesa lo prueba webhook9t).
-  const EVS = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas });
+  const EVS = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/correo/recibos': { reciboPedido: async () => undefined }, '@/lib/pedido-sin-cobro': { decirSinCobro: async () => true }, '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas });
   const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/pagos/stripe': stripe, '@/lib/stripe-eventos': EVS });
   const webhook = async (ev, firma = true) => {
     const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');

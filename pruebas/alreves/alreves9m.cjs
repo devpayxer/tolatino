@@ -47,6 +47,8 @@ const casos = [
   ['mensajesEnVivo', PN, '  const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;', '  useEffect(() => { if (ruta.sec !== "msg") return; const t = window.setInterval(() => router.refresh(), 5000); return () => window.clearInterval(t); }, [ruta.sec, router]);\n  const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;'],
   ['mensajesEnVivo', RV, '  const u = await yo();\n  if (!u) return NO();', '  const u = (await yo()) ?? { id: "anon" };'],
   ['mensajesEnVivo', RV, 'if (negocio && !(await accesoPanel(negocio, "msg"))) return NO();', 'if (negocio && !negocio) return NO();'],
+  ['mensajesEnVivo', RV, 'if (!(await sigue())) return fin();', ''], // S-118 · el latido no vuelve a mirar
+  ['mensajesEnVivo', RV, ' && (!negocio || !!(await accesoPanel(negocio, "msg")));', ';'],
   ['mensajesEnVivo', RV, 'JSON.stringify({ k: x.k, t: x.t, con, para })', 'JSON.stringify({ k: x.k, t: x.t, con, para, texto: "" })'],
   ['mensajesEnVivo', M, "perform pg_notify('mensajes', json_build_object('k', 'chat', 't', new.thread_id, 'u', t.user_id, 'b', t.business_id)::text);", "perform pg_notify('mensajes', json_build_object('k', 'chat', 't', new.thread_id, 'u', t.user_id, 'b', t.business_id, 'body', new.body)::text);"],
   ['mensajesEnVivo', M, 'create trigger dm_messages_vivo after insert or update of hidden_at on dm_messages for each row execute function dm_messages_vivo();', ''],

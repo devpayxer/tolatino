@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso } from "./acceso-db";
+import { quienCita } from "./citas-quien-regla";
 import { aDom } from "./citas-salidas";
 import { txAuditada, type AlGuardar } from "./db";
 import { avisoAusente, esMotivoEntrar, faltaParaEntrar, MOTIVOS_ENTRAR, type MotivoEntrar } from "./no-pude-entrar-texto";
@@ -10,7 +11,7 @@ import { soloLectura } from "./vista-equipo";
 
 /* 24 dic · «No había nadie» cuando el cliente avisó que no estaría y dejó cómo entrar. El negocio dice por qué no pudo entrar (lista corta y nota), con una foto del lugar, y tiene que haber
    llamado desde la app después de marcar «Llegué»; si falta algo, no se marca y se dice qué. Queda en details.ausencia (motivo, nota, foto y quién lo marcó).
-   El cliente contesta con la misma espera que «No llegó» (lib/cita-no-llego.ts › abrirEspera); en este caso su respuesta va directa al equipo de To'Latino.
+   El cliente contesta con la misma espera que «No llegó» (lib/cita-no-llego.ts › abrirEspera); en este caso su respuesta va directa al equipo de To'Latino. En Hogar el depósito vuelve al cliente, conteste o no (S-134).
    La llamada que cuenta es el toque en «Llamar» de esta cita: la hace el teléfono de quien va, así que se sabe que la pidió, no que le contestaran. */
 type Bi = { es: string; en: string };
 export type Ausencia = { motivo?: string | null; nota?: string | null; foto?: string | null };
@@ -49,10 +50,11 @@ export async function llamarAlCliente(negocio: string, numero: string, actorId: 
   const r = await txAuditada(alGuardar, async (c): Promise<{ ok: true } | { ok: false; msg: Bi }> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
-    const o = (await c.query<{ id: string; status: string; detail: string | null; det: Record<string, unknown>; tel: string | null }>(
-      `select o.id::text, o.status, o.status_detail as detail, o.details as det, case when ${VE_TELEFONO("o")} then u.phone end as tel from operations o join users u on u.id = o.user_id
+    const o = (await c.query<{ id: string; status: string; detail: string | null; det: Record<string, unknown>; mid: string | null; tel: string | null }>(
+      `select o.id::text, o.status, o.status_detail as detail, o.details as det, o.member_id::text as mid, case when ${VE_TELEFONO("o")} then u.phone end as tel from operations o join users u on u.id = o.user_id
         where o.business_id = $1 and o.number = $2 and o.kind = 'appointment' for update of o`, [negocio, numero])).rows[0];
-    if (!o || !aDom(o.det)) return no("Esa cita no existe.", "That booking does not exist.");
+    // E-6 · Quien lleva «Hoy y pedidos», cualquiera; quien solo tiene «Mis citas», la que atiende.
+    if (!o || !aDom(o.det) || !(await quienCita(c, negocio, actorId, o))) return no("Esa cita no existe.", "That booking does not exist.");
     if (o.status !== "confirmed" || !["", "road", "in", "est", "work", "xtra", "ready"].includes(o.detail ?? "")) return no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
     if (!o.tel) return no("Este cliente no tiene teléfono: escríbele por Mensajes.", "This customer has no phone number: write through Messages.");
     // Dos toques seguidos son la misma llamada.

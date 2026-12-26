@@ -77,7 +77,7 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
   const pedirMud = async (shot) => {
     await m.goto(B + `/n/${MU}/viaje?s=${MUD}`); await m.getByText('FOTOS').first().waitFor();
     await m.locator('input[type=file]').first().setInputFiles(OUT + 'z1-caja-paso1-m.png'); await m.locator('[aria-label="Quitar foto"]').first().waitFor({ timeout: 20000 });
-    await llenar(m.getByLabel('A dónde va'), '120 Alter St, Hazleton · 2.º piso');
+    await llenar(m.getByLabel('A dónde va'), '120 Alter St, Hazleton, PA · 2.º piso');
     if (shot) await m.screenshot({ path: OUT + 'z5-mudanza-paso1-m.png', fullPage: true });
     await clic(m.getByRole('button', { name: 'Continuar' })); await diaHora(m, d2, '9:00 AM');
     await clic(m.getByRole('button', { name: 'Continuar' })); await m.getByText(/Nada se agrega el día de la mudanza/).first().waitFor();

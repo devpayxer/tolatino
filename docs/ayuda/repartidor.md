@@ -32,6 +32,8 @@ efectivo, y el detalle del pedido en el panel («¿Quién lo lleva?»). Repartid
 | Cobro en efectivo | Antes de marcar entregado, la pantalla separa «Entrega al negocio» y «Tu propina»: la propina te la quedas en el momento. Queda en el cuadre. |
 | Te dieron menos o más que el total | Toca «Me dieron otra cantidad» y escríbela. Si es menos, lo que falta sale primero de tu propina; si no alcanza, el negocio ve cuánto le faltó. Si es más, lo de más es propina. |
 | Pagado con tarjeta | No se cobra nada: dice «Pagado con tarjeta». |
+| Con tarjeta y todavía sin cobrar | Dice «Con tarjeta: el cobro sigue pendiente». No le cobres tú: lo ve el negocio. |
+| El pago no está confirmado y estás en el local | Dice que no te lo lleves todavía y «Recogí» espera. El negocio ya lo sabe: pregúntale si esperas. Si el cliente paga con otra tarjeta, puedes salir; si se paga en efectivo, aquí ves cuánto cobrar. |
 | El negocio quita al repartidor | Lo que tenía asignado queda sin repartidor para dárselo a otro. |
 | El negocio cambia de repartidor antes de recogerlo | Pasa directo a la otra persona. Lo saben el cliente, quien lo llevaba y quien lo lleva. |
 | Ya lo recogiste y no puedes seguir | El negocio se lo pasa a otra persona. Mira «Pasar un pedido que ya salió». |
@@ -153,6 +155,8 @@ Nada de lo que marques sin señal se pierde. Si cuando sube el pedido ya no es t
 | Cash payment | Before marking delivered, the screen separates "Hand to the business" and "Your tip": you keep the tip on the spot. It goes into the reconciliation. |
 | You were given less or more than the total | Tap "I was given another amount" and type it. If it is less, what is missing comes out of your tip first; if that is not enough, the business sees how much it is short. If it is more, the extra is your tip. |
 | Paid by card | Nothing is collected: it says "Paid by card." |
+| By card and not charged yet | It says "By card: the charge is still pending." Do not collect it: the business handles it. |
+| The payment is not confirmed and you are at the store | It says not to take it yet and “Picked up” waits. The business already knows: ask them whether to wait. If the client pays with another card, you can go; if it is paid in cash, you see how much to collect here. |
 | The business removes the driver | What was assigned to them is left with no driver so it can be given to someone else. |
 | The business changes drivers before pickup | It goes straight to the other person. The customer, the previous driver and the new one are told. |
 | You already picked it up and cannot continue | The business hands it to someone else. See “Passing an order that already left”. |

@@ -422,7 +422,7 @@ export async function paso(q: { userId: string }, x: { conversacion?: string | n
       : { es: `Te abro ${tu.es}: ahí ${op.f ? "la" : "lo"} cancelas y ves si tiene algún costo.`, en: `I'll open ${tu.en}: you cancel it there and see if there is any cost.` },
       { label: { es: `SEGÚN LA POLÍTICA DE ${N.toUpperCase()}`, en: `PER THE POLICY OF ${N.toUpperCase()}` }, porque: "paso:cancel_politica", ir: op.cancelarHref });
   }
-  if (k === "alt") return decir({ es: `Te abro ${tu.es} para pedirle otra hora a ${N}.`, en: `I'll open ${tu.en} so you can ask ${N} for another time.` }, { porque: "paso:alt", ir: op.opHref });
+  if (k === "alt") return decir(op.cambio === "dia" || op.cambio === "fija" ? { es: `Te abro ${tu.es} para cambiar de día tu visita con ${N}.`, en: `I'll open ${tu.en} so you can change the day of your visit with ${N}.` } : { es: `Te abro ${tu.es} para pedirle otra hora a ${N}.`, en: `I'll open ${tu.en} so you can ask ${N} for another time.` }, { porque: "paso:alt", ir: op.opHref });
   if (k === "late") return decir({ es: `Te abro ${tu.es}: ahí le avisas a ${N} que vas tarde.`, en: `I'll open ${tu.en}: let ${N} know you're running late from there.` }, { porque: "paso:late", ir: op.opHref });
   if (k === "wrong" || k === "pay") return decir(k === "pay"
     ? { es: "Te abro la ayuda con el pago: la revisa To'Latino.", en: "I'll open payment help: To'Latino reviews it." }
@@ -866,10 +866,7 @@ async function unaRespuestaAuto(t: HiloAuto): Promise<string> {
   if (otra === null) return comoAntes(t, "ya_no");
   // Aviso al negocio (dueño y quien lleva Mensajes), uno por hilo hasta que el negocio conteste.
   if (resp.pasar && !S.pasado) {
-    const { avisar } = await import("../avisos");
-    const L = (await db().query<{ id: string }>(
-      `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [t.negocio])).rows;
-    for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, { deNegocio: t.negocio, href: `/panel/${t.negocio}/mensajes?det=msg:${t.id}`, ref: ["chat", t.id] }).catch(() => undefined);
+    await (await import("../avisos")).avisarHilo(t.negocio, "compa_te_paso", { cliente: t.quien ?? { es: "un cliente", en: "a customer" }, texto: ultimo.slice(0, 80) }, String(t.id)).catch(() => undefined);
   }
   return otra ? "otra" : resp.pasar ? "paso" : "ok";
 }
@@ -923,11 +920,8 @@ export async function respuestaAutoCanal(x: { negocio: { id: string; nombre: str
   if (resp.pasar) {
     const ya = (await db().query(`select 1 from compa_handoffs where conversation_id = $1 and "to" = 'owner' and at > now() - interval '1 day' offset 1`, [conv.id])).rowCount;
     if (!ya) {
-      const { avisar } = await import("../avisos");
-      const L = (await db().query<{ id: string }>(
-        `select distinct user_id::text as id from equipo_hoy where business_id = $1 and partes && array['all', 'msg']::text[]`, [x.negocio.id])).rows;
       const quien = x.canal === "whatsapp" ? { es: "un cliente en WhatsApp", en: "a customer on WhatsApp" } : { es: "un cliente en SMS", en: "a customer on SMS" };
-      for (const u of L) await avisar(u.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { deNegocio: x.negocio.id, href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
+      await (await import("../avisos")).avisarNegocio(x.negocio.id, "compa_te_paso", { cliente: quien, texto: ultimo.slice(0, 80) }, { href: `/panel/${x.negocio.id}/compa`, ref: ["compa", conv.number] }).catch(() => undefined);
     }
   }
   return { texto: tapar(texto).texto, pasar: resp.pasar, conversacion: conv.id, numero: conv.number, motor: resp.motor };

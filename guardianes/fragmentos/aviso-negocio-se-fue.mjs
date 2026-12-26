@@ -43,7 +43,7 @@ export function avisoNegocioSeFue({ existsSync, falla, sinComent, archivos, read
   if (/if \(!f\) \{(?:(?!\n  \}).)*negocioIdo\(/s.test(t[PN])) falla(G, PN, 0, "lo suyo se le enseña también cuando la página del negocio sigue abierta para los demás");
   // (5)
   if (!/<InfoCard/.test(fn(UIF, "AvisoSeFue")) || !/franjaSeFue\(persona, numero\)/.test(t[FR])) falla(G, FR, 0, "la franja es una sola pieza");
-  for (const f of PAGINAS) if (!/franja=\{<FranjaSeFue persona=\{u\.id\} numero=/.test(sinComent(f))) falla(G, f, 0, "la página de lo pedido enseña la franja");
+  for (const f of PAGINAS) if (!/franja=\{(?:<>)?<FranjaSeFue persona=\{u\.id\} numero=/.test(sinComent(f))) falla(G, f, 0, "la página de lo pedido enseña la franja");
   // (6)
   if (!/"negociosIdos", async \(\) => \(await import\("\.\/negocio-se-fue"\)\)\.barrerNegociosIdos\(\)/.test(t[B])) falla(G, B, 0, "el barrido manda el aviso");
   // (7)

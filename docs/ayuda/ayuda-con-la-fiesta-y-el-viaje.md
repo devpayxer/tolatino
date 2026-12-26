@@ -26,7 +26,7 @@ al negocio te lo devuelve el negocio.
 ## Viaje
 Motivos: cobró más del precio cerrado (foto del recibo) · salió o llegó muy tarde · no pasó a recogerme · **manejo inseguro** ·
 perdió o dañó mi equipaje o caja (foto) · otra cosa. **Manejo inseguro va directo a To'Latino con prioridad** (no espera al negocio, que no lo ve, y
-no cuenta en el límite de solicitudes del día). Qué quieres: que me devuelvan · que lo repongan · solo avisar.
+el límite de solicitudes del día nunca lo frena). Qué quieres: que me devuelvan · que lo repongan · solo avisar.
 
 ## Para el negocio
 La ayuda sale en Panel › Hoy («Ayuda que espera tu respuesta») y en el detalle de la fiesta o del viaje: **Tiene razón** ·
@@ -63,7 +63,7 @@ charged more than the package (photo) · they damaged something or did not pick 
 ### Trip
 Reasons: they charged more than the fixed price (photo of the receipt) · left or arrived very late · did not pick me up · **unsafe driving** ·
 lost or damaged my luggage or box (photo) · something else. **Unsafe driving goes straight to To'Latino with priority** (it does not wait for the
-business, which does not see it, and does not count toward the daily limit of requests). What you want: a refund · a replacement · just let you know.
+business, which does not see it, and the daily limit of requests never blocks it). What you want: a refund · a replacement · just let you know.
 
 ### For the business
 The request shows up in Dashboard › Today («Help awaiting your reply») and in the detail of the party or trip: **They are right** ·

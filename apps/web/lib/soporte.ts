@@ -10,6 +10,7 @@ import { hrefAyuda } from "./ayuda-cita";
 import { db, tx } from "./db";
 import { CON_OPERACION, TEMAS, TEMAS_NEGOCIO, TEMAS_VECINO, horarioEquipo, type EstadoVecino, type Tema } from "./soporte-comun";
 import { usd } from "./dinero-comun";
+import { cargosQuitadosSql } from "./reparto-comun";
 
 /* 7b · Soporte del lado de la persona (fase7-compa.md §4 7b; diseño «To'Latino Soporte.dc.html», APP-SOPORTE). Un caso es de quien lo abrió;
    uno abierto desde el panel de un negocio lo ve también el dueño de ese negocio (y nadie más del negocio). TODO lo que llega aquí trae el
@@ -86,7 +87,7 @@ export type OpSop = { num: string; t: Bi; s: string; desde?: boolean; tema: Tema
 const opLabel = (k: string, num: string, biz: string): Bi => ({ es: `${KIND_L[k]?.es ?? "Operación"} ${num.startsWith("#") || /^\d/.test(num) ? "#" : ""}${num} · ${biz}`, en: `${KIND_L[k]?.en ?? "Operation"} ${/^\d/.test(num) ? "#" : ""}${num} · ${biz}` });
 async function operaciones(userId: string): Promise<OpSop[]> {
   const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; desde: boolean; hasta: number | null; pagado: boolean; at: string }>({ usuario: userId }, 
-    `select o.number as num, o.kind as k, b.name as biz, coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
+    `select o.number as num, o.kind as k, b.name as biz, coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end) - ${cargosQuitadosSql("o")} as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
             exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded', 'held')) as pagado,
             ${ISO("coalesce(o.scheduled_at, o.sent_at)")} as at
        from operations o join businesses b on b.id = o.business_id

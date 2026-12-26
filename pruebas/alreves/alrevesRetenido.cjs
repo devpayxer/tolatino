@@ -5,7 +5,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'retenidoSeConserva', L = 'apps/web/lib', API = 'apps/web/app/api';
 const M = 'packages/db/migrations/1123_retencion_legal.sql', RL = `${L}/retencion-legal.ts`, RD = `${L}/retencion-decidir.ts`, FR = `${L}/fotos-revision.ts`, FC = `${L}/fotos-revision-copia.ts`, MED = `${L}/medios.ts`, AP = `${L}/apelaciones.ts`, LEG = `${API}/medios/legal/[id]/route.ts`,
   ACC = 'apps/web/app/admin/acciones-colas.ts', RESP = 'infra/comun/respaldos/respaldar.sh';
-const MP = 'packages/db/migrations/1130_papel_retenido.sql', PAPL = `${L}/retencion-papel.ts`, HUE = `${L}/huella-foto.ts`, DOC = `${L}/repartidor-papeles.ts`, RAM = `${L}/alcohol-ramp.ts`;
+const M32 = 'packages/db/migrations/1132_papeles_vuelven_a_revision.sql', MP = 'packages/db/migrations/1130_papel_retenido.sql', PAPL = `${L}/retencion-papel.ts`, HUE = `${L}/huella-foto.ts`, DOC = `${L}/repartidor-papeles.ts`, RAM = `${L}/alcohol-ramp.ts`;
 const VNEG = `${L}/video-negocio.ts`, MV = 'packages/db/migrations/1129_video_retenido.sql', RV = `${L}/retencion-video.ts`, SUB = `${API}/negocio/video/route.ts`, AN = 'apps/web/app/admin/acciones-negocios.ts';
 const casos = [
   [G, M, "when (new.decision = 'rechazar' and new.motivo = 'menores')", "when (new.decision = 'rechazar' and new.motivo = 'otro')", 'la retención no entra sola'],
@@ -151,6 +151,19 @@ const casos = [
   [G, ACC, 'if (await esSuNegocio(c, s.id, ...(await L.negociosDelCaso(c, q.subject_id)))) return MIO(E2);', '', 'decide el de su negocio'],
   [G, AN, 'action: "fotos.caso.abrir", targetKind: "media", targetId: null, city: b.city_id, after: null', 'action: "fotos.caso.abrir", targetKind: "media", targetId: video, city: b.city_id, after: null', 'la auditoría dice qué video'],
   ['rlsTablasDelicadas', M, "or (select acceso_es_admin()))\n  with check", "or (select acceso_ve_todo()))\n  with check", 'la lee todo el equipo'],
+  // Un documento aprobado que vuelve a revisión (1132)
+  [G, M32, '\n             and not driver_papel_en_revision(u, d.kind)', '', 'el despacho le sigue ofreciendo'],
+  [G, M32, "driver_papel_en_revision(u, t.k)\n         or not exists", 'not exists', 'no queda en pausa'],
+  [G, M32, "d.reviewed_at is not null and r.estado = 'espera' and papel_contenido_retenido('documento', d.id)", 'false', 'subir otro lo saca de la revisión'],
+  [G, M32, 'perform driver_indep_al_dia(new.de_quien);', 'perform 1;', 'su estado no se pone al día'],
+  [G, M32, 'revoke execute on function driver_papel_en_revision(uuid, text) from tolatino_app;', '', 'se puede preguntar desde la app'],
+  [G, M32, "then 'review' else p.indep_status end", "then 'paused' else p.indep_status end", 'la persona lee otra cosa'],
+  [G, DOC, 'driver_documento_visible(n.user_id, n.kind, n.status)', 'n.status', 'el documento dice otra cosa'],
+  [G, 'apps/web/app/repartidor/turno.ts', 'driver_indep_visible(user_id) as indep', 'indep_status as indep', 'Inicio dice otra cosa'],
+  [G, `${L}/datos/mapa.ts`, ', driver_indep_visible(user_id) as indep_status', '', 'su archivo de datos dice otra cosa'],
+  [G, PAPL, 'order by d.id for update', 'order by d.id', 'al decidir, los documentos sin tomar primero'],
+  [G, PAPL, '  await avisarAdmins();\n', '', 'el caso no avisa'],
+  [G, PAPL, "m.role = 'admin'", "m.role <> ''", 'le avisa a cualquiera del equipo'],
   // Los papeles del repartidor y las constancias RAMP (1130)
   [G, PAPL, 'await retenerSubido(p, userId, repartidor); return true;', 'return false;', 'un contenido retenido entra como papel'],
   [G, PAPL, 'huellas: unicas([sha(c), sha(x.foto), sha(x.crudo)])', 'huellas: [sha(x.foto)]', 'un papel sin su huella canónica'],
@@ -204,7 +217,7 @@ const correr = (g, f) => {
   return [!!l, l ?? nuevas[0] ?? ''];
 };
 // Los que la regla dice en otro archivo que el cambiado (el que manda la regla).
-const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
+const EN = { [MV]: [M], [require('../lib/ultima-fn.cjs').archivoUltimaFn('caso_partes')]: [MV, MP], [VNEG]: [RV], [RD]: [LEG], 'guardianes/run.mjs': [`${API}/negocio/video/route.ts`], 'infra/comun/respaldos/abrir-conservado.mjs': [`${L}/cifrado.ts`], [RESP]: ['infra/comun/respaldos/restaurar-prueba.sh'] };
 const NOMBRA = (x, f) => [f, ...(EN[f] ?? [])].some((y) => x.includes(y));
 for (const g of new Set(casos.map((x) => x[0]))) ANTES.set(g, new Set(lineas(g)));
 for (const [g, f, a, b, que] of casos) {

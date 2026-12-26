@@ -57,24 +57,25 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
     const limpio = (a, m) => ok(!/Zulema|Quintanilla|RESPUESTA/i.test(`${a.title} ${a.body}`), `${m}: sin el nombre del cliente ni lo que se le escribió`);
 
     // 1 · Decidir.
+    const vio = async (c) => (await v1(`select extract(epoch from h.updated_at)::text from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [c.id]))?.extract; // S-141 · la versión que enseñó la pantalla
     const AC = cargarApp('apps/web/app/admin/acciones-colas.ts', stubs());
     const o1 = await cita(); await pago(o1, 'captured'); const c1 = await caso(o1);
-    const r1 = await AC.decidirSop(c1.id, 'RESPUESTA para la persona.', '12.50', crypto.randomUUID());
+    const r1 = await AC.decidirSop(c1.id, 'RESPUESTA para la persona.', '12.50', crypto.randomUUID(), null, null, await vio(c1));
     ok(r1.ok === true, `decidir devolviendo ($12.50): ${r1.mensaje}`);
     let a = await avisos(c1.num);
     ok(a.length === 1 && a[0].u === biz.dueno && /devolvimos \$12\.50 al cliente/.test(a[0].body) && a[0].body.includes(o1.num) && a[0].href === `/panel/${biz.id}/hoy?det=cita:${o1.num}`, `al dueño le llega la decisión con el monto y el enlace («${a[0]?.body}»)`);
     limpio(a[0], 'con dinero');
-    await AC.decidirSop(c1.id, 'RESPUESTA otra vez.', '12.50', crypto.randomUUID());
+    await AC.decidirSop(c1.id, 'RESPUESTA otra vez.', '12.50', crypto.randomUUID(), null, null, await vio(c1));
     ok((await avisos(c1.num)).length === 1, 'decidirlo otra vez no repite el aviso');
     const o2 = await cita(), c2 = await caso(o2);
-    ok((await AC.decidirSop(c2.id, 'RESPUESTA sin dinero.')).ok, 'resolver sin devolver');
+    ok((await AC.decidirSop(c2.id, 'RESPUESTA sin dinero.', null, null, null, null, await vio(c2))).ok, 'resolver sin devolver');
     a = await avisos(c2.num);
     ok(a.length === 1 && /sin devolver dinero/.test(a[0].body), `también avisa («${a[0]?.body}»)`);
     const REP = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...stubs(), 'apps/web/lib/ayuda.ts': { reponerEn: async () => ({ ok: true, nuevo: '4321' }), avisarAyuda: async () => undefined, avisarRepuesto: async () => undefined } });
     const o3 = await cita();
     await q(`update operations set kind = 'order', number = '99' || id, member_id = null where id = $1::bigint`, [o3.id]);
     const num3 = (await v1(`select number from operations where id = $1::bigint`, [o3.id])).number, c3 = await caso(o3);
-    const r3 = await REP.reponerSop(c3.id, 'RESPUESTA con reposición.');
+    const r3 = await REP.reponerSop(c3.id, 'RESPUESTA con reposición.', await vio(c3));
     ok(r3.ok === true, `resolver y reponer (la reposición, con doble): ${r3.mensaje}`);
     a = await avisos(c3.num);
     ok(a.length === 1 && /#4321 de \$0/.test(a[0].body) && a[0].href === `/panel/${biz.id}/hoy?det=ped:${num3}`, `reponer avisa al negocio («${a[0]?.body}»)`);

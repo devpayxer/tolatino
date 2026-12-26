@@ -20,7 +20,7 @@ vecino. Tema: explorar._
 - **¿Cómo se cobra lo que va por peso?** Se retiene el estimado + 10 %. Lo pesan, te mandan la foto y se cobra el peso real; el
   resto se libera en 3–5 días.
 - **¿Y si algo no hay?** Te preguntan antes de cambiarlo; si no contestas en 10 minutos, lo quitan y no se cobra.
-- **¿Aceptan EBT?** Si el mercado lo marcó, en la tienda y al recoger. No cubre comida caliente, alcohol, tabaco ni el envío.
+- **¿Aceptan EBT?** Si el mercado lo marcó, en su tienda. Los pedidos de la app no se pagan con EBT. No cubre comida caliente, alcohol, tabaco, limpieza ni comida de mascotas.
 
 ## English
 
@@ -40,4 +40,4 @@ vecino. Tema: explorar._
 - **How is what goes by weight charged?** The estimate + 10 % is held. They weigh it, send you the photo and the real weight is charged; the rest is released
   in 3–5 days.
 - **What if something is not available?** They ask you before replacing it; if you do not answer in 10 minutes, they remove it and it is not charged.
-- **Do you accept EBT?** If the market marked it, in the store and at pickup. It does not cover hot food, alcohol, tobacco or delivery.
+- **Do you accept EBT?** If the market marked it, in its store. App orders are not paid with EBT. It does not cover hot food, alcohol, tobacco, cleaning items or pet food.

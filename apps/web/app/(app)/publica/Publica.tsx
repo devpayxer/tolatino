@@ -9,7 +9,7 @@ import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { empezarDeNuevo, guardarBorrador, leerBorrador, negocioIgual, probarPromo, publicar, publicarOtro, sugeridosAuto, sugeridosCatalogo } from "./acciones";
-import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, puntoBase, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas } from "./logica";
+import { autoVivo, cap, catalogoVivo, cocinaCasa, plantillasVivas, D0, dig, F, Fl, fmtPh, items, ok, opOf, own, panelDe, puntoBase, SEQ, subL, X, zoneOf, type Borrador, type CatalogoPublica, type Paso, type SubsVivas, puntoObligado } from "./logica";
 import { K, PasoB1, PasoC1, type UiB } from "./PasosBC";
 import { PasoD1, PasoE1 } from "./PasosDE";
 import { fechasPrueba, foto, PasoF1, PasoH1, type Publicado } from "./PasosFH";
@@ -20,6 +20,7 @@ import type { AutoAlta } from "@/lib/onb/alta-auto-comun";
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { enviarJson } from "@/lib/enviar-json";
+import { REVISION_DONDE } from "@/lib/moderacion-comun";
 type N = "Icon" | "Button" | "Tag" | "OnbTopBar" | "OnbPhases" | "OnbProgress" | "OnbActionBar" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Tag, OnbTopBar, OnbPhases, OnbProgress, OnbActionBar, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
@@ -131,7 +132,7 @@ export function Publica({ v }: { v: VistaPublica }) {
     const last = elegido?.started && SEQ.includes(elegido.last as never) ? (elegido.last as Paso) : "B1";
     go(last);
   }, [go, router, setUi]);
-  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
+  const falloEnvio = (r: { mensaje?: { es: string; en: string }; sinRed?: boolean }) => "revision" in r ? REVISION_DONDE[v.lang] : r.mensaje ? r.mensaje[v.lang] : r.sinRed ? E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.") : E2("Algo falló.", "Something failed.");
   const pedirCodigo = async (reenvio = false) => {
     setUi({ busy: true, err: null });
     const r = await enviar("/api/cuenta/codigo", { telefono: dig(ui.ph) });
@@ -214,6 +215,9 @@ export function Publica({ v }: { v: VistaPublica }) {
   if (st === "E1") { H.t = E2("¿Dónde y cuándo?", "Where and when?"); H.s = E2("Así saben dónde estás y si estás abierto ahora.", "So people know where you are and whether you are open now.");
     if (!ok("E1", d)) note = cocinaCasa(d) && d.leyes !== true ? E2("ACEPTA LA LÍNEA DE LEYES DE COMIDA", "ACCEPT THE FOOD LAWS LINE") : op === "rento" && !(d.join || d.joinName) ? E2("ELIGE EL NEGOCIO", "PICK THE BUSINESS") : d.addr.trim().length < 4 && (op !== "casa" || puntoBase(d)) ? (op === "casa" ? E2("FALTA TU PUNTO BASE", "HOME BASE MISSING") : E2("FALTA LA DIRECCIÓN", "ADDRESS MISSING")) : E2("MARCA AL MENOS UN DÍA", "TURN ON AT LEAST ONE DAY"); }
   if (flow && !ok(st, d, dupPend)) goB.disabled = true;
+  // HGR-53 · Sin el punto base que el servidor exige, «Seguir» no promete nada: espera y dice qué falta.
+  const [sinPunto, setSinPunto] = useState(false);
+  if (st === "E1" && sinPunto && puntoObligado(d)) { goB.disabled = true; if (!note) note = E2("FALTA UNA DIRECCIÓN QUE SE ENCUENTRE", "WE NEED AN ADDRESS WE CAN FIND"); }
 
   // F1 (tu foto y tu página) y H1 (publicada): textos del diseño; publicar lo hace el servidor.
   const [publicando, setPublicando] = useState(false), [promoMal, setPromoMal] = useState(false);
@@ -359,7 +363,7 @@ export function Publica({ v }: { v: VistaPublica }) {
           {st === "C1" ? <PasoC1 d={d} up={up} es={es} /> : null}
           {st === "C1" && d.cat === "NEG-AUTO" ? <PreguntasAuto d={d} up={up} es={es} auto={auto} /> : null}
           {st === "D1" ? (conCat ? <PasoD1Auto d={d} up={up} es={es} auto={auto} /> : <PasoD1 d={d} up={up} es={es} />) : null}
-          {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} tz={v.tz} irA={go} /> : null}
+          {st === "E1" ? <PasoE1 d={d} up={up} es={es} ciudad={v.ciudad} tz={v.tz} irA={go} onSinPunto={setSinPunto} /> : null}
           {cuerpoF1}{cuerpoH1}
           {desk && !(a1 && ui.back) ? <div style={{ marginTop: 24 }}><OnbActionBar {...barra} /></div> : null}
         </main>

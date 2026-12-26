@@ -15,11 +15,11 @@ import { accesoPanel, type Acceso } from "@/lib/panel";
 import type { Res } from "./acciones";
 
 /* Cobros con tarjeta (Panel v2 · DASH-COBROS · stripe): conectar la cuenta de cobro de Stripe, ver su estado y abrir el
-   panel de Stripe (banco, datos fiscales). La ve quien tiene «Cobros»; el banco de una cuenta que ya
+   panel de Stripe (banco, datos fiscales). La ve quien tiene «Cobros»; conectarla y completarla, solo el dueño (JT); el banco de una cuenta que ya
    recibe lo cambia solo el dueño, con un código a su teléfono (1147, lib/banco-cobro.ts). To'Latino nunca ve el SSN,
    el EIN ni los números del banco: los pide Stripe en su propia página. Todo queda en la auditoría. */
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
-const SIN_ACCESO = no("Solo el dueño maneja los cobros.", "Only the owner manages payouts.");
+const SIN_ACCESO = no("No tienes acceso a Cobros y plan.", "You don’t have access to Payouts and plan.");
 async function entrar(id: unknown): Promise<Acceso | null> {
   if (!(await mismoOrigen())) return null;
   return typeof id === "string" ? accesoPanel(id, "pay") : null;
@@ -35,9 +35,11 @@ async function origen() { const h = await headers(); return `${h.get("x-forwarde
 export async function cobrosConectar(id: string): Promise<Res & { url?: string }> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
+  if (!(await esElDueno(a))) return { ok: false, mensaje: SOLO_DUENO }; // JT · como en Square: quien lleva «Cobros y plan» ve el dinero, pero la cuenta la conecta solo el dueño
   if (pasarela.modo() === "apagado") return no("Los cobros con tarjeta todavía no están encendidos en To’Latino.", "Card payouts are not on in To’Latino yet.");
   try {
-    let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]?.a ?? null;
+    // Solo si la cuenta es de quien pregunta: si el negocio cambia de dueño entre medias, nunca se abre la de otro.
+    let acct = (await qAcceso<{ a: string }>({ negocio: a.negocio.id }, `select stripe_account_id as a from stripe_accounts where business_id = $1 and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`, [a.negocio.id, a.yo.id])).rows[0]?.a ?? null;
     if (!acct) {
       // 24 dic · Después de un cambio de dueño, la cuenta es otra (lib/cuenta-cobro-dueno.ts): con la clave de la primera, Stripe devolvería la del dueño anterior.
       const k = await claveDeCuenta(a.negocio.id);
@@ -54,7 +56,7 @@ export async function cobrosConectar(id: string): Promise<Res & { url?: string }
         if (!(await mismoDueno(c, a.negocio.id, k.dueno))) return null;
         await c.query(`insert into stripe_accounts (business_id, stripe_account_id, simulated) values ($1, $2, $3) on conflict (business_id) do nothing`, [a.negocio.id, cuenta, cuenta.startsWith("acct_sim_")]);
         await auditar(c, a, "cobros.conectar", { cuenta: "creada" });
-        return (await c.query<{ a: string }>(`select stripe_account_id as a from stripe_accounts where business_id = $1`, [a.negocio.id])).rows[0]!.a;
+        return (await c.query<{ a: string }>(`select stripe_account_id as a from stripe_accounts where business_id = $1 and (owner_user_id is null or cuenta_que_queda(owner_user_id) = cuenta_que_queda($2::uuid))`, [a.negocio.id, a.yo.id])).rows[0]?.a ?? null;
       });
       if (!acct) return SIN_ACCESO;
     }

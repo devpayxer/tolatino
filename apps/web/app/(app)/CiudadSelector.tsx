@@ -115,7 +115,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, 
     if (r.k === "zone") { const c = d.ciudades.find((x) => x.id === r.ciudad)!; return { icon: "pin", t: es ? r.es : r.en, m: E2(`BARRIO DE ${c.corto.toUpperCase()} · `, `${c.corto.toUpperCase()} NEIGHBORHOOD · `) + (es ? r.calleEs : r.calleEn).toUpperCase(), mc: "rgba(11,14,18,.6)",
       onClick: () => { setQ(""); setDr({ c: c.id, z: r.id, r: c.radios.includes(dr.r) ? dr.r : c.radio, g: null }); } }; }
     if (r.k === "town") { const c = d.ciudades.find((x) => x.id === r.ciudad)!, need = c.radios.find((x) => x >= r.d) ?? c.radios[c.radios.length - 1]!, fits = r.d <= c.radios[c.radios.length - 1]!, CC = c.corto.toUpperCase();
-      return { icon: "pin", t: `${r.n}, PA`, m: fits ? E2(`${r1(r.d)} MI DE ${CC} · SE VE CON ${need} MI`, `${r1(r.d)} MI FROM ${CC} · SHOWN WITHIN ${need} MI`) : E2(`${r1(r.d)} MI DE ${CC}`, `${r1(r.d)} MI FROM ${CC}`), mc: "var(--tl-action)",
+      return { icon: "pin", t: `${r.n}, ${c.n.split(", ").pop()}`, m: fits ? E2(`${r1(r.d)} MI DE ${CC} · SE VE CON ${need} MI`, `${r1(r.d)} MI FROM ${CC} · SHOWN WITHIN ${need} MI`) : E2(`${r1(r.d)} MI DE ${CC}`, `${r1(r.d)} MI FROM ${CC}`), mc: "var(--tl-action)",
         onClick: () => { setQ(""); setDr({ c: c.id, z: "centro", r: need, g: null }); } }; }
     return { icon: "plus", t: E2(`Pedir ${r.a}`, `Request ${r.a}`), m: E2("AÚN NO ESTAMOS AHÍ · TE AVISAMOS", "NOT THERE YET · WE WILL LET YOU KNOW"), mc: "rgba(11,14,18,.6)",
       onClick: () => { setQ(""); setView("ask"); setAskV(r.a); setAskDone(null); } };

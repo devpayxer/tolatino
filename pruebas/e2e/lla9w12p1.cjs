@@ -221,7 +221,7 @@ async function parteB() {
           const sale = await espera(async () => (await mal.count()) === 1, 15000); await dormir(1200);
           const [c, b] = [await mal.first().boundingBox().catch(() => null), await boton.first().boundingBox().catch(() => null)];
           await pg.screenshot({ path: `${OUT}${ruta}-sin-senal-${corto}.png` });
-          ok(sale && c && b && c.y >= 0 && c.y + c.height <= o.viewport.height && Math.abs(c.y - b.y) < 400, `${pantalla} · ${nom}: sin señal, el porqué sale cerca de «${etiqueta}» y a la vista`);
+          ok(sale && c && b && c.y >= 0 && c.y + c.height <= pg.viewportSize().height && Math.abs(c.y - b.y) < 400, `${pantalla} · ${nom}: sin señal, el porqué sale cerca de «${etiqueta}» y a la vista`);
           await ctx.setOffline(false);
         }
         const antes = await intentos(ped);

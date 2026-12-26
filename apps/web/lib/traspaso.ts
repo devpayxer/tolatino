@@ -83,6 +83,7 @@ export async function pedirCodigoTraspaso(userId: string, negocio: string): Prom
   if (!r.ok) return r;
   try { return { ok: true, ...(await pedirCodigo(r.b.tel, "biz_transfer", r.b.name)) }; } catch (e) {
     if (!(e instanceof ErrorCuenta)) throw e;
+    if (e.codigo === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en);
     return e.codigo === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
       : no("No se pudo mandar el código. Prueba más tarde.", "The code could not be sent. Try later.");
   }

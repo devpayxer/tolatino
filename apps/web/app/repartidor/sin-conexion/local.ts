@@ -66,7 +66,7 @@ export async function guardarTurno(entregas: EntregaRep[], es: boolean) {
   try {
     const hoy = entregas.map((x): EntregaIsla => ({
       numero: x.numero, negocio: x.negocio.nombre, dirNegocio: x.negocio.direccion, cliente: x.cliente, calle: x.calle, apto: x.apto, zip: x.zip,
-      indicaciones: x.entrega?.note?.slice(0, 300) || null, efectivo: x.efectivo, pagado: x.pagado, cobroPorAclarar: x.cobroPorAclarar, stage: x.stage, status: x.status,
+      indicaciones: x.entrega?.note?.slice(0, 300) || null, efectivo: x.efectivo, pagado: x.pagado && !x.sinCobrar, cobroPorAclarar: x.cobroPorAclarar, stage: x.stage, status: x.status,
     }));
     await ALM.poner("turno", { k: "turno", at: Date.now(), es, entregas: hoy } satisfies Turno);
   } catch { /* sin almacenamiento */ }

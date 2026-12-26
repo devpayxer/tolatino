@@ -10,13 +10,15 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { catExperiencia, famAgregar, famEstado, famMover, famNombre, subTipo, tipoEstado, tipoMover, tipoNombre } from "./acciones-catalogo";
 import type { ApagadoAdmin, ClaseSinRegla, FamiliaAdmin, SubPide, TipoAdmin } from "@/lib/admin-catalogo";
-import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
+import { catCiudad, catEjemplo, catHorario, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer, etiquetaGuardar } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
 import { CatalogoAlcohol } from "./CatalogoAlcohol";
+import type { SeguroAdmin } from "@/lib/admin-catalogo";
 import { CatalogoPermisos } from "./CatalogoPermisos";
+import { CatalogoSeguros } from "./CatalogoSeguros";
 import { CatalogoCuota } from "./CatalogoCuota";
 import { CatalogoReglasDealer } from "./CatalogoReglasDealer";
 import { CatalogoReglasVivienda } from "./CatalogoReglasVivienda";
@@ -57,7 +59,7 @@ export type DatosCatalogo = {
   mods?: { key: string; es: string; en: string; cats: string[]; apagado: string[] }[];
   mod?: { key: string; es: string; en: string; cats: string[]; ciudades: Ciudad[]; porCiudad: boolean; historial: Hist };
   limites?: { filas: Limite[]; admin: boolean }; histMod?: Hist;
-  seg?: { filas: { key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }[]; historial: Hist };
+  seg?: { filas: SeguroAdmin[]; estados: { st: string; ciudades: number }[]; historial: Hist };
   etq?: { filas: { clave: string; es: string; en: string; porDefecto: { es: string; en: string }; cambiada: boolean }[]; historial: Hist };
   dealer?: { tope: number; nota: string | null; dealers: number; enTope: number; carros: number; historial: Hist; historialReglas: Hist; estados: import("@/lib/admin-dealer-estado").ReglasDealerAdmin; admin: boolean };
   alc?: AlcCatalogo & { historial: Hist };
@@ -392,20 +394,8 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
             tag: c.filtros_off ? E2("EDITADO", "EDITED") : null, tone: "action", chev: true, onClick: () => ir({ f: c.id }) })) }]} />
       </>);
   } else if (d.tab === "seg" && d.seg) {
-    // Catálogo › Seguros (4h-3): el de Pensilvania. Ocultar pide motivo; nada se borra.
-    const fila = (x: NonNullable<DatosCatalogo["seg"]>["filas"][number]) => ({ key: x.key, icon: "insurance", t: en ? x.en || x.es : x.es, s: `${x.hidden ? E2("Oculto · ", "Hidden · ") : ""}${x.consultorios} ${x.consultorios === 1 ? E2("consultorio lo acepta", "practice accepts it") : E2("consultorios lo aceptan", "practices accept it")} · ${x.personas} ${E2("en Mis seguros", "in My insurance")}${x.planes ? ` · ${x.planes} ${E2("planes", "plans")}` : ""}`,
-      tag: x.hidden ? E2("OCULTO", "HIDDEN") : null, tone: "danger", tgOn: !x.hidden,
-      onTg: !d.puede ? () => setToast(E2("Tu rol no edita el catálogo.", "Your role can’t edit the catalog.")) : x.hidden ? () => setConf({ titulo: E2(`¿Por qué vuelve ${x.es}?`, `Why is ${x.en || x.es} coming back?`), nota: "interna", hacer: (m) => seguroVisible(x.key, true, m) })
-        : () => setConf({ titulo: E2(`Ocultar ${x.es}`, `Hide ${x.en || x.es}`), sub: E2(`Deja de salir en Tu herramienta, en las fichas y en «Tu seguro». ${x.consultorios} consultorios lo tienen marcado: lo conservan y vuelve si lo muestras otra vez.`, `It stops showing in Your tool, on listings and in “Your insurance”. ${x.consultorios} practices have it checked: they keep it and it comes back if you show it again.`), peligro: true, plantillas: [E2("El seguro ya no opera en Pensilvania", "The insurer no longer operates in Pennsylvania"), E2("Nombre equivocado o duplicado", "Wrong or duplicate name")], nota: "interna", hacer: (m) => seguroVisible(x.key, false, m) }) });
-    cuerpo = (
-      <>
-        <PanelBloques bloques={[{ type: "note", tone: "info", icon: "insurance", t: E2("Los seguros que un consultorio puede marcar en «Seguros e idiomas» y que el vecino elige en «Tu seguro». To’Latino no guarda el historial médico de nadie: de la tarjeta del seguro solo se guardan los últimos 4.", "The insurance a practice can check in “Insurance and languages” and the neighbor picks in “Your insurance”. To’Latino doesn’t store anyone’s medical history: only the last 4 of the insurance card are kept.") },
-          { type: "rows", k: E2("PÚBLICOS", "PUBLIC"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: d.seg.filas.filter((x) => x.kind === "pub").map(fila) },
-          { type: "rows", k: E2("PRIVADOS", "PRIVATE"), cols: desk ? "repeat(2,minmax(0,1fr))" : undefined, items: d.seg.filas.filter((x) => x.kind === "priv").map(fila) },
-          { type: "note", tone: "ink", t: E2("Un seguro nuevo entra con una migración del catálogo (datos reales, revisados), no desde aquí.", "A new insurer comes in with a catalog migration (real, reviewed data), not from here.") },
-          { type: "group", k: E2("HISTORIAL RECIENTE", "RECENT HISTORY") }]} />
-        {historial(d.seg.historial)}
-      </>);
+    // Catálogo › Seguros (4h-3; por estado, DO-2).
+    cuerpo = <CatalogoSeguros filas={d.seg.filas} estados={d.seg.estados} puede={d.puede} desk={desk} setConf={setConf} setToast={setToast} historial={historial(d.seg.historial)} />;
   } else if (d.tab === "vj" && d.vj) {
     // Catálogo › Vivienda justa (4ib · §3): frases que frenan un anuncio de Bienes Raíces. Las de fábrica no se apagan; solo un Admin cambia.
     const v = d.vj, fila = (x: NonNullable<DatosCatalogo["vj"]>["filas"][number]) => ({ key: x.id, icon: "law", t: x.phrase, s: `${x.lang === "es" ? E2("Español", "Spanish") : E2("Inglés", "English")} · ${x.base ? E2("De fábrica · no se apaga", "Built in · can’t be turned off") : x.quien ? E2(`Agregada por ${x.quien}`, `Added by ${x.quien}`) : E2("De la lista inicial", "From the initial list")}${x.active ? "" : E2(" · apagada", " · off")}`,

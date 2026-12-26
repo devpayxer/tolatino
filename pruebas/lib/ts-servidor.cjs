@@ -68,6 +68,8 @@ function cargar(rel, stubs = {}) {
     // ('es'), así que todo texto E2 sale en español. Para el inglés, pasa tu propio doble en stubs (van antes que esto), con la llave tal como la escribe
     // el import: { './idioma': { idioma: async () => 'en' } } (o '@/lib/idioma'). Con cargarApp la llave es la ruta resuelta y este doble no aplica (carga
     // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
+    // 24 dic (S-114) · Lo que frena un pago a un repartidor: el real, con los dobles de quien lo carga.
+    if (m === './repartidor-freno') return cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), ...stubs });
     if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
     // Seguridad · S-99 · LA regla de lo reservado para el equipo (lib/delicado-equipo.ts) son textos de SQL y la llave sellada: se carga la real, sin stub.
     if (/(^|\/)delicado-equipo$/.test(m)) return cargar('apps/web/lib/delicado-equipo.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './cifrado': cargar('apps/web/lib/cifrado.ts') });
@@ -88,19 +90,30 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)drive-dinero$/.test(m)) return DOBLE_DRIVE;
     // 12 dic (9dd-4) · Las clases de lo que DoorDash no lleva (lib/drive-clases.ts) no tienen importaciones: se carga la real, sin stub (son las de la base).
     if (/(^|\/)drive-clases$/.test(m)) return cargar('apps/web/lib/drive-clases.ts');
+    // 24 dic (MER-0b) · «Llegué» y «Va por el pedido» de quien lo lleva ahora (lib/reparto-comun.ts) no tienen importaciones: se carga la real, sin stub.
+    if (/(^|\/)reparto-comun$/.test(m)) return cargar('apps/web/lib/reparto-comun.ts');
     if (/(^|\/)borde$/.test(m)) return DOBLE_BORDE;
+    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
+    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
+    // 24 dic (MER-0a) · Pesar una línea (lib/pesar.ts: solo la conexión que le pasan y la foto nueva), lo que la persona vio (lib/monto-visto.ts) y las unidades y
+    // alérgenos (lib/unidad-venta.ts), sin importaciones: se cargan las reales, sin stub.
+    if (/(^|\/)pesar$/.test(m)) return cargar('apps/web/lib/pesar.ts');
+    if (/(^|\/)monto-visto$/.test(m)) return cargar('apps/web/lib/monto-visto.ts');
+    if (/(^|\/)unidad-venta$/.test(m)) return cargar('apps/web/lib/unidad-venta.ts');
     // 24 dic (S-95) · Cuánto queda por devolver (lib/cobro-queda.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
     if (/(^|\/)cobro-queda$/.test(m)) return cargar('apps/web/lib/cobro-queda.ts');
+    // 24 dic (S-82) · Qué cobros resolvió ya el equipo (lib/cobro-revisado.ts): trozos fijos de SQL, sin importaciones.
+    if (/(^|\/)cobro-revisado$/.test(m)) return cargar('apps/web/lib/cobro-revisado.ts');
     // 24 dic (S-82) · Lo que se debe devolver (lib/devolucion-sola.ts): se carga la real, con la base, los cobros y los textos que la prueba ya pasó en stubs. Sin su base
     // o sus cobros falla en voz alta (no se inventa que el dinero volvió).
     if (/(^|\/)devolucion-sola$/.test(m)) return cargar('apps/web/lib/devolucion-sola.ts', { ...(stubs['./db'] ? { './db': stubs['./db'] } : {}), ...(stubs['./cobros'] ? { './cobros': stubs['./cobros'] } : {}),
-      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
+      ...(stubs['./acceso-db'] ? { './acceso-db': stubs['./acceso-db'] } : {}), ...(stubs['./avisos'] ? { './avisos': stubs['./avisos'] } : {}), ...(stubs['./dinero-alertas'] ? { './dinero-alertas': stubs['./dinero-alertas'] } : {}), './devolucion-cancelar': stubs['./devolucion-cancelar'] ?? cargar('apps/web/lib/devolucion-cancelar.ts') });
+    // S-82 · Lo común de las salidas de una tienda (lib/salida-tienda.ts), con lo mismo que la prueba ya pasó.
+    if (/(^|\/)salida-tienda$/.test(m)) return cargar('apps/web/lib/salida-tienda.ts', stubs);
     // 23 dic (TAR-1) · La tarjeta sigue guardada (lib/tarjeta-viva.ts) pregunta a la base a nombre de quien paga (RLS): con `cargar` la base puede ser de mentira y
     // quien paga no se declara (acceso-doble), así que sin stub este doble la da por viva. La de verdad corre con cargarApp y en el servidor (pruebas/e2e/tarjeta-quitada.cjs).
     if (/(^|\/)llave-servidor$/.test(m)) return DOBLE_LLAVE;
     if (/(^|\/)tarjeta-viva$/.test(m)) return DOBLE_TARJETA;
-    // 23 dic · La foto nueva que sostiene un cobro (lib/foto-nueva.ts) solo usa la conexión que le pasan: se carga la real, sin stub.
-    if (/(^|\/)foto-nueva$/.test(m)) return cargar('apps/web/lib/foto-nueva.ts');
     // 22 dic · Quién ve la dirección en un pedido (lib/lugar-pedido.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)lugar-pedido$/.test(m)) return cargar('apps/web/lib/lugar-pedido.ts');
     // 24 dic · De quién es «Llegué» y qué cuenta como entregado (lib/reparto-comun.ts): sin importaciones, la real.
@@ -125,8 +138,10 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)acceso-db$/.test(m)) return require('./acceso-doble.cjs')(stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? null);
     // 24 dic (1144) · La cuenta de cobro por dueño (lib/cuenta-cobro-dueno.ts): la real, con la base que la prueba pasó.
     if (/(^|\/)cuenta-cobro-dueno$/.test(m)) return cargar('apps/web/lib/cuenta-cobro-dueno.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('cuenta-cobro-dueno sin ./db'); } } });
+    // 24 dic (6b) · Lo que un aviso de derechos retiene (lib/derechos-retencion.ts), cuando otro archivo lo importa: el real, con la base que la prueba pasó.
+    if (/(^|\/)derechos-retencion$/.test(m)) return cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } });
     // 24 dic (IX) · Lo escrito a mano (lib/escrito-a-mano.ts y sus textos): los reales, sin stub; usan la conexión que les pasan. Y los textos de los códigos (S-94), que no importan nada.
-    { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, x[1] === 'escrito-a-mano' ? { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } }) } : {}); }
+    { const x = /(?:^|\/)(escrito-a-mano|escrito-comun|codigos-textos)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, x[1] === 'escrito-a-mano' ? { './visitas-inm': { visitasDelAnuncio: (...a) => cargarApp('apps/web/lib/visitas-inm.ts').visitasDelAnuncio(...a) }, './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', { './db': stubs['./db'] ?? stubs['../db'] ?? stubs['@/lib/db'] ?? { db: () => { throw new Error('derechos-retencion sin ./db'); } } }) } : {}); }
     // …y lo que mira si algo está retenido por derechos de autor (lib/derechos-retencion.ts), el real: escrito-a-mano no vuelve a publicar lo retenido.
     // 22 dic (CA-3) · Cómo se elige el tipo de un negocio (lib/tipo-negocio-comun.ts) no tiene importaciones: se carga la real, sin stub.
     if (/(^|\/)tipo-negocio-comun$/.test(m)) return cargar('apps/web/lib/tipo-negocio-comun.ts');
@@ -134,6 +149,9 @@ function cargar(rel, stubs = {}) {
     // con otra lista de formas que el servidor. Desde fuera («./cobro/auto», «@/lib/cobro/indice») y entre ellos («./auto» dentro de lib/cobro).
     { const x = /(?:^|\/)cobro\/([a-z]+)$/.exec(m) ?? (/^apps\/web\/lib\/cobro\//.test(rel) ? /^\.\/([a-z]+)$/.exec(m) : null);
       if (x) return cargar(`apps/web/lib/cobro/${x[1]}.ts`); }
+    // 25 dic (dinero) · Guardar con la retención en la mano (lib/guardia-retencion.ts) y decir lo que pasó con el cobro (lib/cobro-dicho.ts): las reales, con la base, los cobros y los avisos que
+    // la prueba pasó en stubs. Lo que les falte falla en voz alta: un doble diría que se soltó o que se cobró sin que pasara.
+    { const x = /(?:^|\/)(guardia-retencion|cobro-dicho)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`, { './dinero-alertas': { alertar: async () => undefined, alertarOReabrir: async () => undefined, cerrarAlertaSola: async () => false }, ...stubs, './db': stubs['./db'] ?? { db: () => { throw new Error(`${x[1]} usó la base: pásala en stubs`); } }, './cobros': stubs['./cobros'] ?? {} }); }
     // 24 dic · Cómo se dice el depósito (lib/deposito-comun.ts) no tiene importaciones: la real.
     if (/(^|\/)deposito-comun$/.test(m)) return cargar('apps/web/lib/deposito-comun.ts');
     // Seguridad · S-47 · Lo retenido se conserva aparte (lib/retencion-legal.ts): se carga la real, con la base y el almacén que la prueba pasó en stubs (o el
@@ -153,6 +171,10 @@ function cargar(rel, stubs = {}) {
       return cargar('apps/web/lib/archivo-publico.ts', b); }
     // 24 dic (CTA-2) · La purga cierra los traspasos del negocio con lib/negocio-cambios.ts: el real, con sus importaciones de verdad y la base de la prueba.
     if (/(^|\/)negocio-cambios$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/negocio-cambios.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
+    // 24 dic (KR) · La purga guarda la huella del teléfono con lib/huella-baneo.ts: el real, con la base de la prueba.
+    // El cambio de número (lib/perfil.ts) la mira al vuelo: la misma, con la base que le pasó su prueba.
+    if (/(^|\/)huella-baneo$/.test(m) && rel === 'apps/web/lib/perfil.ts') return cargarApp('apps/web/lib/huella-baneo.ts', { 'apps/web/lib/db.ts': stubs['./db'] });
+    if (/(^|\/)huella-baneo$/.test(m) && rel === 'apps/web/lib/datos/purgar.ts') return cargarApp('apps/web/lib/huella-baneo.ts', { 'apps/web/lib/db.ts': stubs['../db'] });
     // Lo mismo con la puerta de las subidas (lib/retencion-subida.ts): la real, con la base y el almacén de la prueba. Lo que solo hace falta si la foto está retenida
     // (fotos-revision) avisa si se llama sin pasarlo: nunca contesta en falso.
     if (/(^|\/)retencion-subida$/.test(m)) { const de = (n) => stubs[`./${n}`] ?? stubs[`../${n}`] ?? stubs[`@/lib/${n}`];
@@ -169,8 +191,8 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)opciones-svc$/.test(m)) return cargar('apps/web/lib/opciones-svc.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts') });
     // 23 dic (Hogar H-1b) · La cuenta de «Pagaste en total» (lib/cita-recibo.ts): un texto de SQL, la real.
     if (/(^|\/)cita-recibo$/.test(m)) return cargar('apps/web/lib/cita-recibo.ts');
-    // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales.
-    { const x = /(?:^|\/)(dinero-silla|operacion-delicada)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
+    // 24 dic (S-105) · De quién es el depósito de una silla rentada (lib/dinero-silla.ts) y qué es delicado (lib/operacion-delicada.ts): textos de SQL sin importaciones; los reales. Y el freno de los reintentos de cobro (S-130, lib/cobro-freno.ts).
+    { const x = /(?:^|\/)(dinero-silla|operacion-delicada|cobro-freno)$/.exec(m); if (x) return cargar(`apps/web/lib/${x[1]}.ts`); }
     // Los papeles y constancias (lib/retencion-papel.ts): la real, con sus importaciones de verdad y la base, el almacén y el equipo de la prueba. Sin base en los
     // stubs (quien solo usa pdfActivo) también se carga: nada la llama.
     if (/(^|\/)retencion-papel$/.test(m)) { const s = {}; for (const [k, v] of Object.entries(stubs)) if (/^(?:\.{1,2}|@\/lib)\/(?:db|medios|admin|acceso-db|avisos)$/.test(k)) s[`apps/web/lib/${k.split('/').pop()}.ts`] = v;

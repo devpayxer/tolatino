@@ -45,6 +45,7 @@ export async function pedirCodigo(id: string): Promise<ResRec> {
     const r = await codigoReclamo(x.b.phone);
     return { ok: true, codigoPrueba: r.codigoPrueba };
   } catch (e) {
+    if (e instanceof ErrorCuenta && e.codigo === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en);
     const k = e instanceof ErrorCuenta ? e.codigo : "sin_proveedor", t = ERR[k] ?? ERR.sin_proveedor!;
     return no(t[0], t[1]);
   }

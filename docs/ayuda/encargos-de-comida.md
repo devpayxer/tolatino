@@ -25,6 +25,7 @@ referencia. Se recoge en el negocio o, si ese negocio lleva con su propio equipo
 | El negocio no contesta a tiempo (24 horas, o un poco más si está cerrado; antes de enviar ves la hora) | El encargo vence y la retención se suelta: no se cobra nada. |
 | El negocio no puede | Se libera lo retenido. |
 | La tarjeta no se deja cobrar al aceptar | El encargo no queda en pie y no se cobra. Hazlo otra vez con otra tarjeta. |
+| Tu banco suelta lo retenido antes de que contesten | Te avisamos: con esa tarjeta ya no lo pueden aceptar. Cancélalo y hazlo otra vez con otra. No se cobra nada. |
 | El cobro queda pendiente | El encargo sigue aceptado; te avisamos cuando el cobro pase. |
 | Cancelas antes de la hora límite | Gratis, también si ya lo aceptaron: vuelve todo (lo retenido se suelta o lo cobrado se devuelve). |
 | Ya pasó la hora límite | Empezó la preparación: solo lo puede cancelar el negocio, y te devuelve lo cobrado. |
@@ -72,6 +73,7 @@ dozen or by the pack and have a minimum. The business may ask for a text (for ex
 | No answer in time (24 hours, or a bit longer if it is closed; you see the time before sending) | The order expires and the hold is released: nothing is charged. |
 | The business cannot take it | The hold is released. |
 | The card cannot be charged on acceptance | The order does not go through and nothing is charged. Place it again with another card. |
+| Your bank releases the hold before they answer | We tell you: they can no longer accept it with that card. Cancel it and order again with another one. Nothing is charged. |
 | The charge is pending | The order stays accepted; we tell you when the charge goes through. |
 | You cancel before the deadline | Free, even after acceptance: everything comes back (hold released or charge refunded). |
 | The deadline has passed | Preparation started: only the business can cancel, and you get back what was charged. |

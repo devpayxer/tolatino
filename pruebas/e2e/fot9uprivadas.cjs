@@ -55,7 +55,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const COPIA = {}; // se llaman entre sí: se llena abajo
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './fotos-revision-copia': COPIA, './db': base, './medios': medios, './fotos-variantes': V });
   const CAT = cargar('apps/web/lib/fotos-catalogo.ts', { './derechos-retencion': cargar('apps/web/lib/derechos-retencion.ts', {}) });
-  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
+  const AY = cargar('apps/web/lib/ayuda-cita.ts', { './ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), './ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': base }), './foto-libre': { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }, './garantia-reclamo': REALES.garantia(base), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './motivo-seguridad': cargar('apps/web/lib/motivo-seguridad.ts', { './idioma': { idioma: async () => 'es' } }), './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './compa/tapar': { tapar: (t) => ({ texto: String(t ?? ''), tapado: false }) }, './vista-equipo': { soloLectura: () => false }, './pro-camino': cargar('apps/web/lib/pro-camino.ts'), './ayuda-acuerdo': REALES.acuerdo(base, {}), './ayuda-etapa': REALES.etapa(), './devolucion-cancelar': REALES.cancelar(), './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
     './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './foto-propia': cargar('apps/web/lib/foto-propia.ts', { './db': base }), './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {}, './motivos-plantilla': {},
     './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {},
@@ -285,18 +285,18 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       ok(await F.guardarVariantesEn(llave, JPG) === 'sin_maestra' && !ANCH.some((w) => G.has(`privado/m/${id}.w${w}.webp`)), 'F3b: si la maestra ya no está (purgada mientras tanto), no queda ninguna variante');
     }
     // Mensajes: la foto subida y nunca mandada (24 h): sale del almacén con sus variantes.
-    const MP = cargar('apps/web/lib/mensajes-purga.ts', { './db': base, './medios': medios, './fotos-privadas': F });
+    const MP = cargar('apps/web/lib/mensajes-purga.ts', { './foto-libre': { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }, './db': base, './medios': medios, './fotos-privadas': F });
     await c.query(`update media set created_at = now() - interval '25 hours' where id = $1::uuid`, [priv.m.id]);
     await MP.purgarFotosSinEnviar();
     ok((await q1(`select purged_at is not null as p from media where id = $1::uuid`, [priv.m.id])).p && !G.has(priv.m.llave) && !ANCH.some((w) => G.has(`privado/m/${priv.m.id}.w${w}.webp`)), 'F3b: Mensajes: la purga de la foto sin mandar se lleva la maestra y sus variantes');
     // Entrega: a los entrega_foto_dias (sin disputa abierta) sale con sus variantes.
-    const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')` }, './db': base, './medios': medios, './fotos-privadas': F });
+    const RB = cargar('apps/web/lib/repartidor-barrido.ts', { './foto-libre': { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './db': base, './medios': medios, './fotos-privadas': F });
     const opE = await q1(`select o.id::text from operations o where not exists (select 1 from disputes d where d.operation_id = o.id) order by o.id limit 1`);
     await c.query(`update media set owner_id = $2, created_at = now() - interval '400 days' where id = $1::uuid`, [priv.e.id, opE.id]);
     await RB.purgarFotosEntrega();
     ok((await q1(`select purged_at is not null as p from media where id = $1::uuid`, [priv.e.id])).p && !G.has(priv.e.llave) && !ANCH.some((w) => G.has(`privado/e/${priv.e.id}.w${w}.webp`)), 'F3b: entrega: la retención de la foto de la entrega se lleva la maestra y sus variantes');
     // Reclamo: a los retener_doc_reclamo_dias de decidido, el documento sale con sus variantes.
-    const RT = cargar('apps/web/lib/datos/retener.ts', { '../db': base, '../medios': medios, '../fotos-privadas': F });
+    const RT = cargar('apps/web/lib/datos/retener.ts', { '../foto-libre': { conFotoLibre: async (_id, f) => { await f(); return true; } }, '../db': base, '../medios': medios, '../fotos-privadas': F });
     const bz = await q1(`select id, city_id from businesses order by id limit 1`);
     await c.query(`insert into claims (business_id, user_id, role, method, doc_kind, doc_media, status, decided_at, city_id) values ($1, $2::uuid, 'dueno', 'document', 'licencia', $3::uuid, 'rejected', now() - interval '400 days', $4)`, [bz.id, subio, priv.r.id, bz.city_id]);
     await RT.retenerDocReclamo();

@@ -98,6 +98,10 @@ export const REGLAS = [
   ["apps/web/app/admin/Colas.tsx", "if (k.reservado && conf) return <><ConfirmarMotivo", "en un caso reservado de Colas, «Ver con motivo» abre la hoja del motivo"],
   [L + "admin-negocio-oper.ts", 'x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x', "Negocio 360 › Operación no dice la persona ni el número de lo reservado"],
   [L + "admin-negocio-oper.ts", 'num: r.res ? "" : r.num,', "las cancelaciones de Negocio 360 no dicen el número de lo reservado", 2],
+  [L + "admin-viajes.ts", `case when \${OPERACION_DELICADA("o")} then '' else o.number end as num`, "los viajes sin cerrar no dicen el número reservado"],
+  [L + "admin-viajes.ts", "if (await operacionCerrada(s.id, x.numero)) return", "cancelar o cerrar un viaje reservado pide abrirlo"],
+  [L + "sin-recoger.ts", "case when o.resv then '' else o.number end as num", "lo pagado sin recoger no dice el número reservado"],
+  [L + "apartado-soltar.ts", 'if (await V.operacionCerrada(s.id, String(x.numero ?? ""))) return', "soltar un apartado reservado pide abrirlo"],
   ["apps/web/app/panel/acciones-citas.ts", 'a.negocio.category_id === "NEG-PRO" || resv ?', "lo escrito en una cita reservada no va a la auditoría", 2],
 ];
 /* El recorrido: todo archivo de lib/ que lee estas tablas y tiene un lector del equipo pasa por lib/delicado-equipo, o está aquí con su porqué. */
@@ -116,6 +120,8 @@ export const FUERA = {
   "mayoristas-admin.ts": "los mayoristas, sin clientes", "mensajes.ts": NADIE, "mi-casa.ts": NADIE, "ninos-privado.ts": "se abre desde Colas, con motivo y auditoría", "nota-negocio.ts": "se abre con motivo y auditoría", "pedido-cancelar.ts": ACTUA, "pedidos.ts": NADIE,
   "rastro-lectura.ts": "es el rastro de las lecturas", "repartidor-dinero.ts": "el dinero del repartidor", "repartidor-ofertas.ts": NADIE, "reparto-admin-vivo.ts": ACTUA, "reparto-codigo-admin.ts": ACTUA, "reparto-envios.ts": NADIE, "reparto-links-admin.ts": ACTUA,
   "reparto-paga.ts": CIFRAS, "reparto-tarifas.ts": CIFRAS, "reportar.ts": "fallos de la app que manda la gente, sin negocio", "reporte-diario.ts": CIFRAS, "revision-pasarela.ts": "la revisión de un cobro, por su referencia", "ruta.ts": "el recorrido: la acción exige la operación abierta",
+  "ayuda-plan.ts": NADIE, "equipo-salida.ts": NADIE, "mercado.ts": NADIE, "plan-botones.ts": NADIE, "planes.ts": NADIE, "rentas.ts": NADIE, "plan-cola.ts": "planes del Hogar: ninguna de sus subcategorías es reservada", "plan-convertir.ts": "planes del Hogar, sin la persona",
+  "datos/al-unir.ts": "qué impide unir dos cuentas, por sección: sin negocio donde pidió, sin número ni monto", "formas-lugar-admin.ts": CIFRAS, "apartado-soltar.ts": "soltar uno reservado exige la operación abierta (regla de arriba)", "repartidor-freno.ts": "los pagos del repartidor",
   "soporte.ts": NADIE, "vivienda-textos.ts": "los textos del propio negocio para la revisión de vivienda justa, sin clientes",
 };
 export function loDelicadoTapadoAlEquipo({ existsSync, falla, sinComent, archivos }) {

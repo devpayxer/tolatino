@@ -196,6 +196,11 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
     const tot = async (z) => { await h.goto(B + `/panel/${H.id}/hoy?det=cita:${z.num}`); await visto(h.getByText('TOTAL', { exact: true })).waitFor({ timeout: 20000 }); return texto(h); };
     ok(/TOTAL Por definir/.test(await tot(await cita(H, cli, 'hogar', { k: 'pres', sub: 0, paso: 'in' }))), 'sin precio todavía: «Por definir»');
     ok(/TOTAL Por definir/.test(await tot(await cita(H, cli, 'hogar', { k: 'hora', sub: 12000, base: 0, lineas: [3180] }))), 'mandado y sin aprobar, por hora: «Por definir»');
+    // HGR-54 · La visita de un plan y la de una garantía no dicen «Por definir» ni mandan cobrar.
+    for (const [marca, total] of [[{ plan: 'PL-1' }, /TOTAL Incluida en su plan/], [{ warr: 'H-1' }, /TOTAL Sin cargo · garantía/]]) {
+      const z = await cita(H, cli, 'hogar', { k: 'fijo', sub: 0, paso: 'in' }); await db.query(`update operations set details = details || $2::jsonb where id = $1::bigint`, [z.id, JSON.stringify(marca)]);
+      const t9 = await tot(z); ok(total.test(t9) && !/Por definir|Cobras el/.test(t9) && /no cobras nada al terminar/.test(t9), `ya cubierta (${Object.keys(marca)[0]}): no se cobra`);
+    }
     const lejos = await cita(H, cli, 'hogar', { paso: null, mins: 180 }), cerca = await cita(H, cli, 'hogar', { paso: null, mins: 20 });
     await db.query(`update operations set status_detail = null where id = any($1::bigint[])`, [[lejos.id, cerca.id]]);
     ok(/odrás marcar [^.]*«Llegué» desde la/.test(await tot(lejos)), 'a tres horas: dice desde cuándo se marca «Llegué»');
@@ -241,6 +246,8 @@ const usd = (c) => '$' + (c / 100).toFixed(2).replace(/\.00$/, '');
       const otra = await cita(n, rosa, rubro, { k, sub: 8900, lineas: [3180], svcId: it, siNo: 0 }); await P.sesion(rosa); ok((await C.estimadoDecidir(otra.num, otra.L, null, true)).ok, 'una que se reservó sin la opción'); await cobra(otra, 8900, 'sigue con lo mínimo');
       ok(x31.total === 3180, 'nunca se sumó la visita');
       const cambio = await V.enviarVisita(rosa, n.id, { svc: it, i: 6, m: 600, clave: randomUUID(), vistoSiNo: si - 100 }, 'pruebas'); ok(!cambio.ok && cambio.precio === true && /^Cambió cuánto pagas/.test(cambio.msg.es), 'si cambió mientras reservaba, no se reserva: se lo enseña otra vez');
+      if (rubro === 'hogar') { const pide = (accesoNota) => V.enviarVisita(rosa, n.id, { svc: it, i: 6, m: 600, clave: randomUUID(), vistoSiNo: si, acceso: 'llave', accesoNota }, 'pruebas'), sin = await pide('  '); ok(!sin.ok && /^Escribe cómo entrar/.test(sin.msg.es) && /^Write how to get in/.test(sin.msg.en), '«dejo cómo entrar» sin decir cómo: no se reserva');
+        const con = await reserva(n, it, si, { acceso: 'llave', accesoNota: 'La llave con la vecina' }); igual((await q1(`select details->>'accesoNota' as x from operations where id = $1::bigint`, [con.id])).x, 'La llave con la vecina', 'diciéndolo, sí, y queda en la cita'); }
       if (k === 'diag') { const v0 = await reserva(n, it, undefined); igual(v0.siNo, 0, 'una pantalla que no dijo los $95 no los compromete'); }
     }
     const [hl, al] = [await reserva(H, await svc(H, 'visita', 9900, { cred: true, free: true }), 9900), await reserva(A, await svc(A, 'diag', 0, { alt: 9500 }), 9500)];

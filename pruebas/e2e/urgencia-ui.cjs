@@ -35,7 +35,7 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
   };
   const panel = (b, det) => `/panel/${b}/hoy${det ? `?det=${det}` : ''}`;
   const noche = () => { const u = +sql(`select extract(hour from now() at time zone 'UTC')::int`); let d = 2 - u; if (d > 14) d -= 24; if (d < -12) d += 24; return `Etc/GMT${d > 0 ? '-' : '+'}${Math.abs(d)}`; };
-  const st0 = () => sql(`select string_agg(distinct n.sms_status, ',') from notifications n where n.tpl = 'biz_em' and n.ref_id = (select max(number) from service_requests where user_id = '${X.CL}')`);
+  const st0 = () => sql(`select string_agg(distinct n.sms_status, ',') from notifications n where n.tpl = 'biz_em' and n.ref_id = (select max(number) from service_requests where user_id = '${X.CL}') and exists (select 1 from business_members m where m.user_id = n.user_id and m.kind = 'owner' and m.status = 'active' and split_part(n.href, '/', 3) = m.business_id)`); // E-3 · el mensaje de texto es para la dueña; al resto del equipo solo le llega la notificación
   try {
     X.limpiar(); sql(`update request_targets set fell_at = fell_at - interval '30 days' where business_id in ('${H.a}', '${H.b}', '${A.a}', '${A.b}') and fell_at is not null`);
     console.log('grúa · buscando, en camino, cancela el negocio');
@@ -81,6 +81,7 @@ const TEL = { width: 390, height: 844 }, PC = { width: 1360, height: 900 };
     const foto = sql(`select '/api/medios/privada/' || reply_photo from request_targets where business_id = '${H.a}' and request_id = (select id from service_requests where number = '${E2}')`);
     const pide = (p) => p.evaluate(async (u) => (await fetch(u)).status, foto);
     ok((await pide(X.eq)) === 200 && (await pide(X.cl)) === 404, 'la ve el negocio; la persona no');
+    sql(`update media set uploaded_by = null where url = '${foto}'`); ok((await pide(X.eq)) === 200 && (await pide(X.cl)) === 404, 'y la ve el equipo del negocio aunque no la haya subido quien mira');
 
     console.log('«No había nadie» y sí estaba; y una que cayó tarde, sin buscar a otro');
     X.limpiar(); const E3 = await X.pedir('auto'), D3 = await X.tomada(A.a, E3);

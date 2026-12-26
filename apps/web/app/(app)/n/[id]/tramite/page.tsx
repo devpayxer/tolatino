@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { proPublico } from "@/lib/pro-publico";
 import { Tramite } from "./Tramite";
+import { askServicio } from "@/lib/catalogo-sub";
 import { valor } from "@/lib/config";
 import { titulo } from "@/lib/titulo";
 
@@ -16,8 +17,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pp = await proPublico(id);
   if (!pp) notFound();
   const s = pp.servicios.find((x) => x.id === sp.s);
-  if (!pp.booking || !s || s.k === "walk") redirect(`/n/${id}?tab=svc`);
-  const con = sp.c && pp.gente.some((p) => p.id === sp.c) ? sp.c : "any";
+  if (!s || !s.toma.length) redirect(`/n/${id}?tab=svc`);
+  const con = sp.c && s.toma.includes(sp.c) ? sp.c : "any";
   // 9n-5 · A los cuántos días se borra la nota (Configuración · sp_notas_purga_dias).
-  return <Tramite pp={pp} svcId={s.id} con0={con} notaDias={await valor("sp_notas_purga_dias")} es={lang === "es"} yo={!!u} />;
+  return <Tramite pp={pp} svcId={s.id} con0={con} pide={(await askServicio(id, s.id))?.preguntas ?? []} notaDias={await valor("sp_notas_purga_dias")} es={lang === "es"} yo={!!u} />;
 }

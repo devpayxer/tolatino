@@ -2,7 +2,8 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, L = 'apps/web/lib/', DM = 'packages/db/migrations/', G = 'licenciaVigente';
-const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', M34 = DM + '1234_licencia_vale.sql', M39 = DM + '1239_licencia_una_sola_verdad.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
+const M7 = DM + '0807_licencia_vigente.sql', M21 = DM + '0821_servicios_de_abogado.sql', M34 = DM + '1234_licencia_vale.sql', M79 = DM + '1379_permiso_guarda_su_plan.sql', M60 = DM + '1260_permiso_vigente_una_sola.sql', VAL = " and l.status = 'valid' and licencia_vale(l.id)";
+const GUARDA = 'language plpgsql stable set search_path = public, pg_temp set plan_cache_mode = force_generic_plan as $$';
 const FIRMA = '(p_licencia bigint, p_at timestamptz default now()) returns boolean language sql stable';
 const FIRMA_P = '(p_business text, p_class text, p_at timestamptz default now(), p_state text default null) returns boolean language sql stable';
 const CUERPO = fs.readFileSync(path.join(R, M7), 'utf8').match(/function licencia_vale[\s\S]*?\$\$([\s\S]*?)\$\$/)[1];
@@ -10,10 +11,10 @@ const CUERPO = fs.readFileSync(path.join(R, M7), 'utf8').match(/function licenci
 const casos = [
   // La clase: un lector que da por buena una licencia solo por su sello.
   [L + 'pro-publico.ts', "l.member_id = m.id" + VAL, "l.member_id = m.id and l.status = 'valid'", 'la ficha de Profesionales'],
-  [L + 'viajes.ts', ' and licencia_vale(l.id) limit 1', ' limit 1', 'el transporte'],
+  [L + 'transporte.ts', " and l.status = 'valid' and licencia_con_fecha(l.id, ${momento})", " and l.status = 'valid'", 'el transporte'],
   [L + 'ninos.ts', "l.status = 'valid' and licencia_vale(l.id) and", "l.status = 'valid' and", 'la guardería'],
   [L + 'admin-analitica.ts', "l.status = 'valid' and licencia_vale(l.id))::int as vigentes,", "l.status = 'valid')::int as vigentes,", 'las cifras'],
-  [L + 'trans-publico.ts', "(l.status = 'review' or (l.status = 'valid' and licencia_vale(l.id)))", "l.status in ('valid', 'review')", 'escrito con una lista'],
+  [L + 'trans-publico.ts', "l.status = 'valid' and licencia_vale(l.id)", "l.status in ('valid', 'review')", 'escrito con una lista'],
   ['apps/web/app/panel/acciones.ts', "l.status = 'valid' and licencia_vale(l.id) as vigente", "l.status = 'valid' as vigente", 'la renovación en el panel'],
   [L + 'citas-salud.ts', "l.status = 'valid'", "l.status = 'valid' and licencia_vale(l.id)", 'una excepción que ya no hace falta'],
   [L + 'alreves-lic.ts', null, 'import { db } from "./db";\nexport const x = (n: string) => db().query(`select 1 from licenses where business_id = $1 and status = \'valid\'`, [n]);\n', 'un lector nuevo sin alias'],
@@ -47,14 +48,27 @@ const casos = [
     [`create or replace function permiso_vigente${FIRMA_P} as 'select true';`, 'el permiso, con el cuerpo entre comillas simples'],
     ['drop routine permiso_vigente(text, text, timestamptz, text);', 'el permiso, quitado'],
   ].map(([s, que]) => [DM + '9999_alreves_lic.sql', null, `begin;\n${s}\ncommit;\n`, que]),
-  [M39, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
-  [M39, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
-  [M39, "\n       and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", '', 'el permiso local sin fecha'],
-  [M39, 'and (k.alcohol is not true or al.license_id is not null)', '', 'la de licor sin su ficha'],
-  [M39, ' or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)', '', 'sin su plazo'],
-  [M60, 'and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))', '', 'el licor sin su ficha'],
+  [M79, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on > fecha_en_ciudad(l.city_id, p_at)', 'el día del vencimiento no vale'],
+  [M79, 'l.expires_on >= fecha_en_ciudad(l.city_id, p_at)', 'l.expires_on >= current_date', 'el día no es el de la ciudad'],
+  [M79, "\n       and (k.local_issuer is not true or k.alcohol or l.expires_on is not null)", '', 'el permiso local sin fecha'],
+  [M79, 'and (k.alcohol is not true or al.license_id is not null)', '', 'la de licor sin su ficha'],
+  [M79, ' or l.sin_fecha_hasta >= fecha_en_ciudad(l.city_id, p_at)', '', 'sin su plazo'],
+  [M79, 'and (not k.alcohol or l.id = alcohol_licencia_vigente(p_business, p_at))', '', 'el licor sin su ficha'],
+  // El envoltorio de la 1379: el que guarda su plan, y solo ese.
+  [M79, "begin return (\n  select exists (\n    select 1 from licenses l left", "begin return true or (\n  select exists (\n    select 1 from licenses l left", 'algo de más delante del cuerpo', 'ninguno de los revisados'],
+  [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n) or true; end $$;", 'algo de más detrás del cuerpo', 'ninguno de los revisados'],
+  [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n); end $$ security definer;", 'otra cabecera detrás del cuerpo', 'no sé leer lo que le hace a licencia_vale'],
+  [M79, "l.expires_on is not null))\n); end $$;", "l.expires_on is not null))\n); end $$ set plan_cache_mode = auto;", 'el plan, deshecho detrás del cuerpo', 'no sé leer lo que le hace a licencia_vale'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text ${GUARDA} begin return (select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $$ set search_path = otro, public;\ncommit;\n`, 'el estado, con otra cabecera detrás', 'no sé leer lo que le hace a estado_negocio'],
+  [M79, `returns text ${GUARDA}`, 'returns text language plpgsql stable as $$', 'el estado vuelve a planear', 'estado_negocio no guarda su plan'],
+  [M79, `p_state text default null) returns boolean ${GUARDA}`, 'p_state text default null) returns boolean language plpgsql stable security definer as $$', 'el permiso con otro envoltorio', 'permiso_de_persona no guarda su plan'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function licencia_vale${FIRMA} as $$${CUERPO}$$;\ncommit;\n`, 'una migración posterior la deja como antes', 'licencia_vale no guarda su plan'],
+  [DM + '9999_alreves_lic.sql', null, "begin;\nalter function permiso_de_persona(text, text, uuid, timestamptz, text) reset all;\ncommit;\n", 'un alter le quita el envoltorio', 'no sé leer lo que le hace a permiso_de_persona'],
+  [DM + '9999_alreves_lic.sql', null, "begin;\nalter function estado_negocio(text) security definer volatile;\ncommit;\n", 'un alter le cambia el dueño con que corre', 'no sé leer lo que le hace a estado_negocio'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text security definer ${GUARDA} begin return (select coalesce(b.state, c.state) from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $$;\ncommit;\n`, 'otra cabecera con el mismo final', 'estado_negocio con otra firma'],
+  [DM + '9999_alreves_lic.sql', null, `begin;\ncreate or replace function estado_negocio(p_business text) returns text ${GUARDA.replace('$$', '$f$$')} begin return (select c.state from businesses b join cities c on c.id = b.city_id where b.id = p_business); end $f$;\ncommit;\n`, 'el estado de la ciudad, con otra etiqueta', 'estado_negocio cambió'],
   [M7, "if to_regprocedure('licencia_vale(bigint, timestamptz)') is null then", 'if true then', 'pisa la cuenta de la otra migración'],
-  [M39, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
+  [M79, "where l.id = p_licencia and l.status = 'valid'", 'where l.id = p_licencia', 'la que nadie verificó'],
   [M34, "l.status = 'valid' and licencia_vale(l.id)), '{}')", "l.status = 'valid'), '{}')", 'el sello cuenta la vencida'],
   [M34, "and licencia_vale(l.id) and (b.category_id = 'NEG-PRO'", "and (b.category_id = 'NEG-PRO'", 'el filtro cuenta la vencida'],
   [L + 'licencias.ts', 'await c.query(`select licencias_refrescar($1)`, [x.b]);', '', 'el barrido no pone al día el sello'],

@@ -8,6 +8,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { idioma } from "@/lib/idioma";
+import { decidirTelefonoAdmin } from "@/lib/puerta-aparatos";
 import { negocioDeIncidencia } from "@/lib/puerta-admin";
 import { esSuNegocio } from "@/lib/su-persona";
 import { estadoIncidencia, exportarAdmin, notaIncidencia, type TipoExport } from "@/lib/puerta-flujo";
@@ -44,6 +45,18 @@ export async function puertaIncNota(id: string, tipo: "nota_interna" | "mensaje_
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo(String(id));
   return { ok: true, mensaje: tipo === "nota_interna" ? E2("Nota guardada. Solo la ve el equipo.", "Note saved. Only the team sees it.") : E2("Mensaje enviado al negocio.", "Message sent to the business.") };
+}
+
+/* S-67 · Los teléfonos de la puerta: permitir uno que espera, negarlo, o permitir otra vez uno revocado. evt:aprobar, con motivo (cómo se comprobó quién es), nunca lo suyo y auditado
+   (lib/puerta-aparatos.ts). Es la salida del dueño que perdió su único teléfono y no tiene llave de acceso. */
+export async function puertaTelefono(que: "permitir" | "negar" | "reabrir", id: string, motivo: string): Promise<ResAdm> {
+  const { E2 } = await bi();
+  const s = await requerir("evt", "aprobar");
+  if (!(await mismoOrigen())) return { ok: false, mensaje: E2("No permitido.", "Not allowed.") };
+  const r = await decidirTelefonoAdmin(s, que, String(id), quitaControl(motivo, 300));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  revalidatePath("/admin/eventos/puerta");
+  return { ok: true, mensaje: que === "negar" ? E2("Listo. Ese teléfono no abre y queda en la auditoría.", "Done. That phone cannot open and it stays in the audit log.") : E2("Permitido. Le avisamos a la persona y queda en la auditoría.", "Allowed. We told the person and it stays in the audit log.") };
 }
 
 /* Exportar un CSV de la auditoría de una fecha: evt:exportar y motivo; sin teléfonos ni correos. El servidor devuelve el aviso si llegó al tope de filas. */

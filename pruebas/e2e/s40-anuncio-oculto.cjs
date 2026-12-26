@@ -3,7 +3,7 @@
 //   pausar   → quedan en espera: sin dirección, sin recordatorio, sin confirmar ni aceptar otra hora; decir que no y cancelar sí se puede;
 //   mostrar  → las que esperaban siguen en pie, con su aviso y su dirección;
 //   en pausa y sin tiempo (2 h antes o plazo vencido) → se cancelan solas;
-//   «Posible estafa» → cancela las demás y deja la de quien pidió la ayuda;
+//   una revisión del equipo → cancela todas las visitas igual; el caso de ayuda sigue abierto;
 //   a la vez: aceptar otra hora mientras el equipo oculta espera a que termine y no deja una visita confirmada.
 // Precondiciones propias (corre dos veces seguidas): su negocio, sus clientes y sus visitas. Cada comprobación escribe «✓ …» o «✗ …».
 // Uso: node pruebas/e2e/s40-anuncio-oculto.cjs   (sin servidor)
@@ -120,12 +120,21 @@ const DIR = '742 Calle Prueba';
     ok((await q1(`select status as s from items where id = $1::bigint`, [c7])).s === 'live' && new Date((await q1(`select respond_by as r from operations where id = $1::bigint`, [V7.op])).r) - new Date(r7) >= 1000, 'al soltarlo el aviso de derechos, el anuncio vuelve y la visita recupera el tiempo de la pausa');
     ok(await n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'vis_sigue'`, [V7.op]) === 1, 'y queda anotado que sigue, para avisar a los dos');
 
-    console.log('«Posible estafa»: cancela las demás y deja la de la ayuda');
+    console.log('Una revisión del equipo cancela todas las visitas igual (S-112)');
     const c3 = await casa('Casa S-40 C'), R = await visita(c3, 'confirmed', { horas: 0.1 }), S = await visita(c3, 'confirmed');
     const h = await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) values ($1, $2::bigint, $3, 'hzl', $4, 'ver', 'avisar', 'Me cobraron por ver la casa', 'open') returning id::text, number, business_id, city_id, user_id::text`, [A.num('A'), R.op, B, R.u]);
     await conTx((c) => E.pausarPorAyuda(c, h, { kind: 'user', id: R.u }));
-    await V.barrerVisitas({ negocio: B });
-    ok((await est(S)).st === 'cancelled' && (await est(R)).st === 'confirmed', 'cancela la otra visita y no la de quien pidió la ayuda');
+    const igual = async (a, b) => { const f = async (z) => JSON.stringify(await q1(`select o.status, o.status_detail as d, o.cancelled_by as p, o.cancel_reason as r, o.cancelled_at::text as t, (select array_agg(e.kind || ':' || coalesce(e.actor, '') || ':' || coalesce(e.note->>'es', '') order by e.id) from operation_events e where e.operation_id = o.id) as ev from operations o where o.id = $1::bigint`, [z.op])); const x = await f(a), y = await f(b); return x === y ? true : (console.log(x, y), false); };
+    ok(await igual(R, S), 'las dos quedan canceladas a la vez, con el mismo texto y la misma historia');
+    const n3 = avisados.length; await V.avisarRetiradas(B); const av3 = avisados.slice(n3).map(([, uid, tpl, v]) => ({ uid, tpl, v }));
+    ok((await est(R)).st === 'cancelled' && (await est(S)).st === 'cancelled', 'las dos siguen canceladas');
+    ok(av3.filter((a) => a.tpl === 'biz_vis_retiradas').length === 1 && av3.find((a) => a.tpl === 'biz_vis_retiradas').v.n === '2', 'el negocio recibe un solo aviso, con las dos', av3);
+    ok(av3.some((a) => a.tpl === 'vis_vendido_caso' && a.uid === R.u) && av3.some((a) => a.tpl === 'vis_vendido' && a.uid === S.u) && !av3.some((a) => a.tpl === 'vis_vendido_caso' && a.uid !== R.u), 'solo a la persona con el caso se le dice que sigue abierto', av3);
+    ok((await q1(`select status as st from help_requests where id = $1::bigint`, [h.id])).st === 'open', 'su caso sigue abierto por dentro');
+    // «Solo pausar» con poco tiempo: también las dos.
+    { const c8 = await casa('Casa S-40 H'), R8 = await visita(c8, 'confirmed', { horas: 0.1 }), S8 = await visita(c8, 'confirmed', { horas: 0.1 });
+      await db.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, body, status) values ($1, $2::bigint, $3, 'hzl', $4, 'ver', 'avisar', 'Me cobraron por ver la casa', 'open')`, [A.num('A'), R8.op, B, R8.u]);
+      await conTx(async (c) => { await c.query(`update items set status = 'hidden' where id = $1::bigint`, [c8]); await V.pausarVisitas(c, B, c8); }); ok((await est(R8)).st === 'cancelled' && await igual(R8, S8), 'al pausar con poco tiempo, las dos se cancelan igual'); }
     ok((await q1(`select status as st from items where id = $1::bigint`, [c3])).st === 'hidden', 'el anuncio queda en pausa');
 
     console.log('A la vez: aceptar otra hora mientras el equipo oculta');

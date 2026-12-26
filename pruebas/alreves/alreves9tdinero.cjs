@@ -48,7 +48,7 @@ const casos6 = [
   [RT6, RRF, "  else if (v?.noLlego) quedo = await cerrarSin(x, id, \"nunca_llego\", true);", "  else if (v?.resultado === \"no_hallado\") quedo = await cerrarSin(x, id, \"nunca_llego\", true);"],
   [RT6, RRF, "  if (quedo === \"sigue\") await alertaSigue(x, h);\n", ""],
   // (5) La vieja se suelta en Stripe antes de anotar la nueva.
-  [RT6, RRF, "  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals", "  await soltarSuelta(x.pi, suelta(x, { es: \"\", en: \"\" }));\n  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals"],
+  [RT6, RRF, "  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    await tomarCita(c, x);\n    const fijo = await cierreFijado(c, x);\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals", "  await soltarSuelta(x.pi, suelta(x, { es: \"\", en: \"\" }));\n  const h = await tx(async (c) => {\n    if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { sistema: \"renovar\" }); // Seguridad · S-02 (0471)\n    await tomarCita(c, x);\n    const fijo = await cierreFijado(c, x);\n    const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals"],
   // El aviso dice «tu banco» siempre; la base deja dos renovaciones por retención.
   [RT6, ESF, 'm === "banco" ? "hold_fallo" : "hold_no_renovada"', '"hold_fallo"'],
   [RT6, MG4, "  payment_id      bigint not null unique references payments (id),", "  payment_id      bigint not null references payments (id),"],
@@ -108,8 +108,8 @@ const casos = [
   // (2) Colas › Ayuda con monto: la llave vuelve a ser el toque; el caso suma lo tecleado; la pasarela antes de anotar.
   [D, CL, 'idem = `sop-q${id}`;', 'idem = `sop-${clave}`;'],
   [D, CL, "select amount_cents as amt from refunds where id = $1::bigint and (status = 'done' or manual_at is not null)", "select $2::int as amt from refunds where id = $1::bigint"],
-  [D, CL, "  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
-    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
+  [D, CL, "  const a = await V.sinTrabarse(() => tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n",
+    "  await cobros.ejecutarDevolucionPago(\"0\");\n  const a = await V.sinTrabarse(() => tx(async (c): Promise<string | { rf: string[] | null; pend?: string[]; estado?: null; acordado?: number; cancelada?: string; fiesta?: Extract<Awaited<ReturnType<typeof fiestaDia.decidirCaso>>, { cancelada: unknown }> }> => {\n"],
   // Soporte y la ayuda de la cita dan por fallida (o reabren) una devolución en camino.
   [D, SE, '    if (!d.enCamino) {\n', '    {\n'],
   [D, AY, '    if (!d.ok && d.enCamino) camino = true;\n    else if (!d.ok) rechazo = d.msg;\n', '    if (!d.ok) rechazo = d.msg;\n'],
@@ -168,7 +168,7 @@ const casos = [
   [BF, CB, "    if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2) where id = $1::bigint`, [cx[1], r.amt]);\n", ''],
   [BF, CB, '    return { ...r, bol };\n', "    await c.query(`update tickets set status = 'valid' where id in (select ticket_id from ticket_refund_lines where refund_id = $1::bigint)`, [r.id]);\n    return { ...r, bol };\n"],
   // evt_liq_calc: la última migración que la define es la que manda (archivoUltimaFn; hoy la 0266).
-  [BF, require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_liq_calc'), "from ticket_refund_lines l join refunds r on r.id = l.refund_id\n                      where l.operation_id = p.op and r.status in ('pending', 'done')", 'from ticket_refund_lines l where l.operation_id = p.op'],
+  [BF, require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'), "from ticket_refund_lines l join refunds r on r.id = l.refund_id\n                      where l.operation_id = p.op and r.status in ('pending', 'done')", 'from ticket_refund_lines l where l.operation_id = p.op'],
   // (f) La ayuda de la cita: se corta en el primer «no», reabre aunque algo haya salido, o muestra lo pedido en vez de lo que salió.
   [AN, AY, '    else if (!d.ok) rechazo = d.msg;\n', '    else if (!d.ok) { rechazo = d.msg; break; }\n'],
   [AN, AY, 'if (L.salio + L.va === 0) {', 'if (L.salio === 0) {'],
@@ -222,7 +222,7 @@ const casos = [
   [FA, PLN, "  if (r.enCamino) return false;\n  await falloPlan(a.id);\n  return false;\n}", "  await falloPlan(a.id);\n  return false;\n}"],
   [FA, PLN, "where id = $1::bigint and next_charge_on = $3::date and status = 'active'`", "where id = $1::bigint`"],
   // Rentas: los días tarde fuera de la transacción de la devolución; el depósito con otra llave por toque; vence con un cobro en camino.
-  [FA, REN, 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } }, c);', 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } });'],
+  [FA, REN, 'que: "tarde", dias: r.lateD } }, c);', 'que: "tarde", dias: r.lateD } });'],
   [FA, REN, 'idem: `${a.idem}-dep`', 'idem: `${a.idem}-dep-${Date.now()}`'],
   [FA, REN, " and status = 'held' and expires_at < now() and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`", " and status = 'held' and expires_at < now()`"],
   // Patrocinios: en camino termina el patrocinio; la intención no se cierra con el patrocinio nuevo; la renovación sin su intención (sin ref).

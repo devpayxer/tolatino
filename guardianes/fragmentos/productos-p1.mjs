@@ -28,8 +28,9 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/if \(conPago && ship\) return no\(/.test(ap)) no(A, "apartar: pagar ahora para recoger no se combina con envío ni con plan");
   if (!/pago\?: \{ pm: string \} \| null;/.test(a)) no(A, "ApartarIn.pago lleva solo la tarjeta (pm): ningún importe del teléfono");
   if (!/export const RETENCION_MAX_DIAS = [1-6];/.test(a) || !/if \(conPago && !retencionCabe\(cuando!\.seg\)\) return no\(/.test(ap)) no(A, "un pagado en línea nunca se guarda más de 6 días (la retención de la tarjeta dura unos 7)");
-  if (!/if \(enLinea && \(f\.visto \?\? \(f\.envio \? cta\.sub \+ cta\.envio : null\)\) !== cta\.total\) return no\(/.test(ap)) no(A, "apartar: si el total que vio no es el que calcula el servidor, no se retiene");
-  if (ap.indexOf("!== cta.total") > ap.indexOf("retenerPedido(")) no(A, "apartar: el total visto se compara ANTES de retener");
+  if (!/const vio = montoVisto\(\{ total: f\.visto, [^\n]*\}, \{ total: cta\.total, [^\n]*\n\s*if \(!vio\.vale\) \{ await ponerAcceso\(c, \{ usuario: userId \}\); await \(await import\("\.\/cobros"\)\)\.soltarVerificacionVieja\(c, userId, f\.clave\); \}\s*if \(!vio\.vale\) return \{ ok: false, msg: vio\.msg, cambio: true \};/.test(ap)) no(A, "apartar: si el total que calcula el servidor es más que el que vio (o no llegó), no se retiene (S-48: monto-visto.ts)");
+  const iVio = ap.indexOf("if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };"), iRet = ap.indexOf("retenerPedido(");
+  if (iVio < 0 || iRet < 0 || iVio > iRet) no(A, "apartar: el total visto se compara ANTES de retener");
 
   // (2) El cobro.
   const co = fn("cobrarApartado");

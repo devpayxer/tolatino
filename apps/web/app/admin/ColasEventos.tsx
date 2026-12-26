@@ -185,6 +185,7 @@ export function cuerpoEventos(k: Caso, x: Omit<Ctx, "puede">): { bloques: Bloque
     const bloques: Bloque[] = [
       { type: "kv", cols: 2, items: [{ k: E2("EVENTO", "EVENT"), v: `${p.evento} · ${p.dia}` }, { k: E2("BRUTO", "GROSS"), v: usd(p.bruto) }, { k: E2("LE TOCA AL ORGANIZADOR", "ORGANIZER'S SHARE"), v: usd(p.neto), fg: "var(--tl-open-text)" }, { k: E2("ÓRDENES", "ORDERS"), v: String(p.ordenes) },
         { k: E2("DEVUELTO", "REFUNDED"), v: usd(p.devuelto) }, { k: E2("DISPUTAS DEL EVENTO", "EVENT DISPUTES"), v: String(p.disputas) }, { k: E2("EN TO'LATINO DESDE", "ON TO'LATINO SINCE"), v: p.desde }, { k: E2("EVENTOS ENVIADOS", "EVENTS SUBMITTED"), v: `${p.eventos}${p.verificado ? E2(" · verificado", " · verified") : ""}` }] },
+      ...(p.dueno ? [{ type: "note", tone: "warn", icon: "wallet", t: E2(`Estos boletos los vendió ${p.dueno}, dueño anterior: el pago es suyo y soltarlo no le da confianza al dueño de hoy.`, `${p.dueno}, the previous owner, sold these tickets: the payout is theirs, and releasing it doesn’t clear today’s owner.`) } as Bloque] : []),
       { type: "note", tone: "info", icon: "info", t: E2("Mira que el evento haya pasado (fotos, reseñas, que nadie reclame) antes de soltar. Retener deja el pago guardado con tu motivo: el organizador lo ve en Cobros.", "Check that the event took place (photos, reviews, no complaints) before releasing. Holding keeps the payout with your reason: the organizer sees it in Payouts.") },
     ];
     const ok = "puedeSoltar" in k && !!k.puedeSoltar && p.st === "held";

@@ -74,7 +74,8 @@ const js = JSON.stringify, MOT = { es: 'Un motivo de prueba.', en: 'A test reaso
     ok(ve(await item({ restricted: 'tabaco', ebt: true })) === js([21, true, 'tabaco', false]), 'tabaco sin 21, fuera de la tienda y con EBT (lo que manda la app anterior): queda en 21, en la tienda y sin EBT');
     ok((await caso(item, { restricted: 'tabaco', age_min: 21, in_store_only: true })) === 'pasó', 'tabaco con 21 y en la tienda: entra');
     ok((await caso(item, { tax_class: 'comida' })) === 'items_tax_class' && (await caso(item, { tax_class: 'ropa' })) === 'pasó', 'la clase de impuesto, de la lista cerrada');
-    ok((await v1(`select count(*)::int as n from items where tax_class is not null and name->>'es' <> 'Fila de prueba'`)).n === 0, 'a nada de lo publicado se le puso clase');
+    // Los negocios que otras pruebas crean (terminan en sus 8 letras al azar) sí pueden tener clase: la app se la pone al cargar una carta (c6-carta-base).
+    ok((await v1(`select count(*)::int as n from items where tax_class is not null and name->>'es' <> 'Fila de prueba' and business_id !~ '-[0-9a-f]{8}$'`)).n === 0, 'a nada de lo publicado se le puso clase');
     const talla = (l) => cod(`insert into item_variants (item_id, business_id, label) values ($1, $2, $3)`, [id, neg, l]);
     ok((await talla('Recién nacido')) === 'pasó' && (await talla('x'.repeat(16))) === 'pasó' && (await talla('x'.repeat(17))) === 'item_variants_label_check', 'una talla de 16 letras entra y una de 17 no');
 

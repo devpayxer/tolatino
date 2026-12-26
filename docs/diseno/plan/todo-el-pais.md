@@ -150,3 +150,65 @@ se anota el gasto real de A con `scripts/medir/proceso.py` y con él se corrige 
 
 ## 10. Revisión
 La hizo otro modelo el 23 dic, contra el código y la base local: 12 hallazgos, todos recogidos arriba (guardianes que exigen el literal, retención, respaldo silencioso, topes, casos 11 a 14).
+
+**Pieza 8 (estado del negocio, 0782; 23 dic), dos miradas de otro modelo.** Hoy ningún negocio tiene un estado distinto del de su ciudad. Antes de admitir a uno así falta:
+- **Hecho (0788):** evento privado, estimados, total del carro y citas del panel preguntan `ciudad_da_tasa`: en otro estado no hay tasa y no se cobra (nunca con la de la ciudad ni con 0). Lo vigila
+  `tasaDeLaCiudad`. Falta el dato de la tasa de esos cuatro en otro estado: `tax_rules` es por ciudad y en centésimas enteras (6.625 % no cabe).
+- **Candado (0788):** la base no admite un negocio en un estado distinto del de su ciudad (`businesses_mismo_estado`). Se quita con otra migración cuando esta lista esté vacía; no es un interruptor.
+- Permisos: `permiso_vigente` y `articulo_en_estado` cambian juntas al estado del negocio, en la migración de Pendientes. Hasta entonces se exige el del estado de la ciudad y el del destino.
+- El cambio de dirección o de punto que hace el equipo (`acciones-negocios`) no actualiza el estado: espera a Productos.
+- El alta con una calle que no está en el mapa queda con el estado de su ciudad; la revisión del equipo lo ve.
+
+## 11. Relevo (24 dic)
+**Dónde va.** Rama `claude/carril-pais`. Entregado a Integración para el Paquete 6: `31a23f891`, ya montado sobre el Paquete 5 (`45823bdf0`): D, E, la tasa de la ciudad con su candado (0788) y el depósito
+de Fiestas (0789). Van juntos, nunca por separado. Migraciones nuevas: 0782, 0787, 0788 y 0789. No quedó nada a medias; el carril está en espera (JV).
+**Sin segunda mirada de otro modelo:** `soltarSinDeposito` (`lib/fiestas-reservas.ts`) y la resolución de los choques con el 5.
+**Menor, sin arreglar:** si el depósito de Fiestas se abre con la reserva ya en pantalla, hay que recargarla para elegir tarjeta; el resumen del panel sigue diciendo el monto junto al aviso de cerrado; el acuerdo
+de una fiesta sin depósito dice que el negocio se lo queda (avisado a Fiestas).
+
+**El candado (0788) se quita con otra migración cuando se cumplan las tres:**
+1. Una tasa con tres decimales, por estado, para evento privado, estimados, total del carro y citas del panel.
+2. Que el cambio de dirección o de punto que hace el equipo (`acciones-negocios`) actualice el estado del negocio.
+3. Los permisos por el estado del negocio: `permiso_vigente` y `articulo_en_estado` juntas, en la 0807 de Pendientes.
+
+**Sin empezar, esperan su turno:**
+- Impuesto de un envío a otro estado: hoy sale sin impuesto y así sigue hasta que conteste el contador. No se abrió a medias: pide su tabla con fuente y fecha, su gestión en Super Admin, su guardián y otra
+  mirada, y la respuesta puede ser enviar solo dentro de Pensilvania. Ojo: varios estados vecinos suman tasas locales, y la del estado sola no basta.
+- C (reparto y panel) y los informes por día (0781), sobre lo de Pendientes.
+- `n/[id]/page.tsx` (el estado de la dirección en los datos para buscadores), `compa/contexto-negocio.ts`, `ficha.ts`, `alcohol-reglas.ts`, `legal.ts`, `Entrar.tsx`, la portada y el pie: textos y reglas que dan por hecha Pensilvania.
+
+## 12. Paquete 6b (24 dic): qué lleva esta rama
+**Qué se unió**, sobre `claude/integracion` `e1487cde8` (el 5b y el 6, con sus pruebas al día y KP): Profesionales `e7ad59fc0`, Doctores `a14b2db42`, Bienes Raíces y Venta de Autos `0e45a17a8`, Tiendas `eef6ca631`, Transporte, Iglesias, Noche
+y lo de este carril. Las migraciones de la unión son 1321–1325, 1340 y 1341; quedan libres 1326–1329.
+- `1340`: `caso_partes` con todas sus ramas. Va por número después de la 1331, que no conocía las de vivienda (1046) ni las de velorio (1031). **Quien la rehaga, parte de la 1340.**
+- `1341`: `archivo_se_ve` conoce la foto de un aviso de velorio. **Quien la rehaga, parte de la 1341.**
+
+**Reglas que quedaron al unir** (no se vuelven a separar):
+- Todo precio de Autos, Bienes Raíces, Viajes, Iglesias, Doctores y Profesionales se escribe en `cajaDinero` o `cajaCantidad` y se lee con `lib/dinero-comun.ts`. `lib/numero-escrito.ts` se borró y su guardián no lo deja volver.
+- La dirección de otro estado se rechaza en `puntoDelAlta` (0788), que contesta «otro» y no publica.
+- El aviso de un apartado soltado lo manda solo `barrerSoltados`, con su motivo; `barrerDeudas` salda ese dinero, pero no avisa.
+- El seguro y «para quién» de una cita salen en el panel solo mientras la cita sigue viva, también dentro del precio de una sesión de paquete.
+- La página de la fila (`/n/[id]/fila`) es una sola para clínicas (`FilaSalud`) y restaurantes (`Fila`).
+
+**Los dos repartos** (`pruebas/reparto*.json`) son los de Integración: los mide ella al unir. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo aquí.
+**Ya dentro (24 dic, tarde):** «dinero de citas» y «cierre de Belleza» (Integración `c59521840`, sin la 1171).
+- Deshacer un «No llegó» de Doctores, o contestar «Sí fui», no deja escrito en la línea de tiempo que lo hubo; una falta discutida no cuenta; la fusión de cuentas lleva las esperas de Doctores y lo guardado de velorio.
+- Un apartado soltado que debe dinero lo termina `barrerDeudas`; si la tienda se queda con un cargo, primero se suelta la cuota retenida y lo abonado vuelve a la vuelta siguiente.
+**Comprobado aquí:** tipos, semgrep, redefiniciones y todos los guardianes (salvo los dos repartos); más de 130 pruebas de lo tocado en base recién sembrada, y los «al revés» de lo que cambió en la unión.
+**Sin correr aquí:** la batería completa, los 9 dispositivos, el contrato con Stripe (no se pudo bajar `stripe-mock`) y `registro-nginx.test.sh` (no hay nginx). Los corre la completa.
+**Los textos para REVISION y LAUNCH** ya están pegados en `docs/REVISION.md` y `docs/LAUNCH-CHECKLIST.md` (25 dic).
+
+## 13. Lo que va encima, para el 7 (24 dic)
+Son S-119, S-120 y S-121, cada uno con su guardián, su «al revés» y una mirada de otro modelo. Migraciones 1357 a 1362 y 1374: no queda ninguna libre. De la 1360 en adelante son índices para borrar avisos viejos sin recorrer la tabla. La 6b sola es la rama sin estos commits.
+- S-119 usa el candado que ya traía la unión (`'intento:'`), uno solo para todos los motores. El guardián `mismoEnvio` lo exige también a los que vengan.
+- **`lib/datos/exportar.ts` al unir con Servicios** (`36b0a3ced`): conservar las dos reglas. «operaciones»: su unión con `business_members m` y su columna `cobra_quien_renta_silla`, y los importes con `DE_DOCTORES`. «clientes»: su `filter`
+  de la silla por fuera y `case when DE_DOCTORES then null` por dentro. Después, `dineroDeLaSilla` y `saludSinDatosAlEquipo` con sus «al revés».
+
+**Unido encima (25 dic):** Servicios y Equipo (`b8bfb02f2`), Alta (`9e68bd00e`) y Productos (`05ee00ff9`). Lo que quien venga después no puede perder:
+- `0799`: `media_foto_puesta` con la foto de la devolución de una renta (0693) y la de «No pude entrar» (0767). Con lo servido al día o en una base nueva, es la última que la define.
+- `1344`: `caso_partes` con todas sus ramas, también las de velorio y vivienda. **Quien la rehaga, parte de la 1344** (ya no de la 1340).
+- `0798` (en la 6b): la etiqueta de inspector mira el estado del negocio.
+- `cobros.ts`: una retención suelta se suelta una sola vez; con llave pregunta por la llave y, sin ella, por su operación.
+- `rentas.ts`: el freno de lo que ya no se deja cobrar va dentro del cierre fijado de los días tarde.
+- Los textos de Productos para REVISION, DECISIONES (FA a FE) y LAUNCH están en `docs/relevo-productos.md`: los pega Integración.
+- Los dos repartos se vuelven a medir al final. Hasta entonces, `dirigidaEnPartes` y `repartoAsignado` salen en rojo.

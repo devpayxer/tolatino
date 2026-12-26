@@ -12,7 +12,7 @@ import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { hayAcceso, ponerAcceso } from "@/lib/acceso-db";
-import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
+import { leerSancion, SANCIONES } from "@/lib/sanciones";
 import { aplicarSancion, avisarLevantada, avisarSancion, cerrarApelacionesDe, levantarSanciones, ponerCuentaAlDia, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
 import { esSuPersona } from "@/lib/su-persona";
@@ -40,7 +40,7 @@ const BORRADA = ["deleted_pending", "deleted", "merged"];
 const EST: Record<string, string> = { active: "activa", muted: "silenciada", suspended: "suspendida", banned: "baneada", deleted_pending: "borrándose", deleted: "borrada", merged: "fusionada" };
 const listo = (id: string) => { revalidatePath(`/admin/usuarios/${id}`); revalidatePath("/admin/usuarios"); };
 
-async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean } = {}): Promise<ResAdm> {
+async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean; antes?: (c: PoolClient) => Promise<void>; negada?: (s: Staff, motivo: string) => Promise<void> } = {}): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !permisos.some((a) => s.puede("usr", a))) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
@@ -48,6 +48,7 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
   const m = opc.sinMotivo ?? motivoOk(motivo);
   if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const r = await tx(async (c) => {
+    await opc.antes?.(c); // los candados que van antes que el de la persona
     const u = await persona(c, s, id);
     if (!u) return E2("Esa persona no existe.", "That person does not exist.");
     // 30 nov (0258) · Su propia persona, antes que nada (también una fusionada o borrada suya): lo hace otra persona del equipo.
@@ -57,7 +58,7 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
     if (!opc.borrada && BORRADA.includes(u.status)) return E2("Esta cuenta está borrada.", "This account is deleted.");
     return fn(c, s, u, m, E2);
   }).catch(textoSiNoAplica); // 29 nov · aplicarSancion sobre una cuenta fusionada: el texto claro y la transacción entera se deshace.
-  if (r) return no(r);
+  if (r) { await opc.negada?.(s, m); return no(r); }
   listo(id);
   return { ok: true, mensaje: ok };
 }
@@ -78,18 +79,19 @@ export async function notaUsuario(id: string, texto: string): Promise<ResAdm> {
 }
 
 /* Sancionar (usr:retirar; banear solo un Admin). El efecto lo aplica el servidor. */
-export async function sancionar(id: string, kind: Sancion, motivo: string): Promise<ResAdm> {
+export async function sancionar(id: string, sancion: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  if (!ORDEN_SANCIONES.includes(kind)) return no(E2("Elige la sanción.", "Pick the sanction."));
-  const k = SANCIONES[kind];
+  const x = leerSancion(sancion);
+  if (!x) return no(E2("Elige la sanción.", "Pick the sanction."));
+  const { kind, clase } = x, k = SANCIONES[kind];
   if (k.admin) { const s = await staff(); if (s?.role !== "admin") return no(E2("Solo un Admin banea una cuenta.", "Only an Admin bans an account.")); }
   let hecha: { sid: string; m: string } | null = null;
   const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
     if (u.estado === "banned") return E2("La cuenta ya está baneada.", "The account is already banned.");
     // 5d · Una sola forma de sancionar (lib/apelaciones.ts aplicarSancion: sanción, estado de la cuenta, sesiones) y el aviso con «Apelar».
-    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, motivo: m, staffId: s.id, E2 }), m };
-    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es }, reason: m });
+    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, clase, motivo: m, staffId: s.id, E2 }), m };
+    await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es, ...(clase ? { clase } : {}) }, reason: m });
     return null;
   }, kind === "susp14" || kind === "ban" ? E2("Sanción aplicada. Sus sesiones se cerraron; ve el motivo al intentar entrar.", "Sanction applied. Their sessions were closed; they see the reason when they try to sign in.") : E2("Sanción aplicada. La ve con su motivo en su cuenta y puede apelar.", "Sanction applied. They see it with its reason in their account and can appeal."));
   const h = hecha as { sid: string; m: string } | null;
@@ -103,13 +105,17 @@ export async function levantar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let hecho: Parameters<typeof avisarLevantada>[0] | null = null;
   const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
+    // KR · En una cuenta ya borrada solo se levanta su baneo vigente (borra la huella de su teléfono); la cuenta sigue borrada.
+    const fuera = BORRADA.includes(u.status);
+    if (fuera && (u.status !== "deleted" || !(await c.query(`select 1 from sanctions where target_kind = 'user' and target_id = $1::text and kind = 'ban' and lifted_at is null`, [u.id])).rowCount)) return E2("Esta cuenta está borrada.", "This account is deleted.");
+    if (fuera && s.role !== "admin") return E2("Lo levanta un Admin.", "An Admin lifts it.");
     const L = await levantarSanciones(c, { userId: u.id, staffId: s.id, motivo: m });
     if (!L.length && u.estado === "active") return E2("No tiene sanciones vigentes.", "They have no current sanctions.");
     const apeladas = await cerrarApelacionesDe(c, "sanction", L.map((x) => x.id), s.id, m);
-    hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
+    if (!fuera) hecho = { userId: u.id, sanciones: L, estado: u.estado, apeladas, motivo: m };
     await auditar(c, { actor: s.id, action: "usuario.levantar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { estado: "sin sanción" }, reason: m });
     return null;
-  }, E2("Sanción levantada. La persona recibe el aviso con el motivo.", "Sanction lifted. The person gets the notice with the reason."));
+  }, E2("Sanción levantada. Si su cuenta sigue abierta, recibe el aviso con el motivo.", "Sanction lifted. If their account is still open, they get the notice with the reason."), { borrada: true });
   if (r.ok && hecho) await avisarLevantada(hecho);
   return r;
 }
@@ -270,24 +276,44 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
 export async function pedirFusion(id: string, telefono: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const falta: { s: Staff | null; tel: string; ciudad: string | null } = { s: null, tel: "", ciudad: null }; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
+  const t = String(telefono ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""), tel = `+1${t}`, bien = /^[2-9]\d{9}$/.test(t);
+  let otra: string | null = null;
   return hacer(id, ["editar"], motivo, async (c, s, u, m, E2) => {
-    if (u.staff) return E2("Es del equipo de To’Latino: se revisa desde Sistema › Equipo.", "It belongs to the To’Latino team: it is reviewed from System › Team.");
-    const t = String(telefono ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-    if (!/^[2-9]\d{9}$/.test(t)) return E2("Escribe los 10 números del teléfono de la otra cuenta.", "Write the 10 digits of the other account’s phone number.");
-    const tel = `+1${t}`, h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [tel])).rows[0];
+    if (!bien) return E2("Escribe los 10 números del teléfono de la otra cuenta.", "Write the 10 digits of the other account’s phone number.");
+    const h = (await c.query<{ id: string; status: string; phone: string | null }>(`select id::text, status, phone from users where id = $1::uuid`, [otra])).rows[0];
     if (!h) { falta.s = s; falta.tel = tel; falta.ciudad = u.city_id; return E2("No hay una cuenta con ese teléfono.", "There is no account with that phone number."); }
+    // El teléfono cambió de cuenta mientras se bloqueaban las dos: no se toma otra fuera de orden.
+    if (h.phone !== tel) { otra = null; return E2("Ese teléfono acaba de cambiar de cuenta: inténtalo otra vez.", "That phone number just changed accounts: try again."); }
     if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");
     // 30 nov (0258) · La otra punta tampoco es su propia persona (juntar una cuenta con la suya): lo pide otra persona del equipo.
     if (await esSuPersona(c, s.id, h.id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member requests it.");
-    if (["deleted_pending", "deleted", "merged"].includes(h.status)) return E2("La otra cuenta está borrada o fusionada.", "The other account is deleted or merged.");
+    if (["deleted", "merged"].includes(h.status)) return E2("La otra cuenta está borrada o fusionada.", "The other account is deleted or merged.");
     if ((await c.query(`select 1 from sensitive_changes where type = 'mergeUser' and target_id = $1 and status = 'pending'`, [u.id])).rowCount) return E2("Ya hay un pedido de fusión en la cola.", "There is already a merge request in the queue.");
+    // S-113 · Lo que impide unirlas se dice ya al pedirlo, con las dos bloqueadas; al aplicarlo se vuelve a mirar.
+    const AU = await import("@/lib/datos/al-unir"), mot = await AU.porQueNo(c, s, u.id, h.id);
+    if (mot.length) { const d = AU.enUnaLinea(mot); return E2(d.es, d.en); }
     const cs = (await c.query<{ id: string }>(
       `insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ('mergeUser', 'user', $1, $2, $3::jsonb, $4, $5) returning id`,
       [u.id, u.city_id, JSON.stringify({ into: h.id }), m, s.id])).rows[0]!;
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, city_id) values ('cambio', 'sensitive_change', $1, $2)`, [cs.id, u.city_id]);
     await auditar(c, { actor: s.id, action: "usuario.fusion.pedir", targetKind: "user", targetId: u.id, city: u.city_id, after: { pedido: cs.id, hacia: h.id }, reason: m });
     return null;
-  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it.")).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel: falta.tel }, "usuarios.fusion", { ciudad: falta.ciudad }); });
+  }, E2("En la cola de Cambios sensibles: lo aplica otra persona del equipo.", "In the Sensitive changes queue: another team member applies it."), {
+    // Las dos cuentas, siempre en el mismo orden (por id), como fusionar: dos pedidos cruzados se esperan, no se traban.
+    antes: async (c) => {
+      if (!bien) return;
+      otra = (await c.query<{ id: string }>(`select id::text from users where phone = $1`, [tel])).rows[0]?.id ?? null;
+      await c.query(`select id from users where id = any ($1::uuid[]) order by id for update`, [otra ? [id, otra] : [id]]);
+    },
+    // S-113 · Toda negativa queda en la auditoría: quién la pidió, de cuál y hacia cuál. Sin el porqué: el historial lo lee gente que quizá no ve esa sección.
+    negada: async (s, m) => {
+      if (falta.s) return; // un teléfono sin cuenta deja su propio rastro, abajo
+      await tx(async (c) => {
+        const de = (await c.query<{ id: string; ciudad: string | null }>(`select id::text, home_city_id as ciudad from users where id = $1::uuid`, [id])).rows[0];
+        if (de) await auditar(c, { actor: s.id, action: "usuario.fusion.negada", targetKind: "user", targetId: de.id, city: de.ciudad, after: otra ? { hacia: otra } : null, reason: m });
+      });
+    },
+  }).finally(async () => { if (falta.s) await (await import("@/lib/admin-busqueda-rastro")).rastroSinResultado(falta.s, { tel: falta.tel }, "usuarios.fusion", { ciudad: falta.ciudad }); });
 }
 
 /* 5i · Usuarios 360° › Comunidad › «Abrir caso de red de cuentas» (MEM 699): seguidores o votos desde el mismo dispositivo que esta cuenta.

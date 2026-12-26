@@ -64,6 +64,7 @@ const entrar = async (p) => {
   await p.getByText('Invitar', { exact: true }).last().click(); await p.locator('text=Invitar a alguien').waitFor();
   await p.getByPlaceholder('Ej. Yahaira Cruz').fill('Kelvin Rosario');
   await p.getByPlaceholder('(570) 555-0123').fill('(570) 555-' + String(Date.now()).slice(-4));
+  await p.getByText('Recepción', { exact: true }).last().click(); // E-2: no se invita sin decir qué puede hacer
   await p.waitForTimeout(450); await p.screenshot({ path: OUT + 'h10-invitar-m.png', fullPage: true });
   await p.getByText('Mandar invitación', { exact: true }).last().click(); await p.locator('text=/Invitación guardada|Invitación enviada/').waitFor();
   await p.waitForTimeout(800);

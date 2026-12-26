@@ -17,6 +17,8 @@ _Pantallas: `/panel/{negocio}/hoy` (Hoy), teléfono y escritorio. Comida y Bebid
   **Teléfono:** buscador arriba, pestañas que se deslizan y tarjetas compactas.
 - **Antes de aceptar** la fila dice qué pidió (hasta tres platos «y 2 más») y si **trae una nota**. **Rechazar** abre el pedido y pide confirmarlo. Dos
   toques seguidos en **Aceptar** aceptan solo ese pedido.
+- **En cocina** la fila dice los platos y, en rojo y completa, la **nota del cliente** y la **petición de alergia** que aceptaste, sin abrir el pedido. Abre el
+  pedido para ver las opciones de cada plato.
 - **Pedidos en pausa:** Hoy lo dice con la hora en que vuelven, y **Reanudar** los abre otra vez (con acceso a «Lo que vendes»).
 - **Esperan tu respuesta** cuenta también las ayudas con un pedido que no has contestado; están abajo, en «Ayuda con pedidos».
 - Las cifras de arriba (esperan tu respuesta, hoy en tu agenda, vendido hoy, vistas) no cambian con la búsqueda ni con los filtros.
@@ -61,6 +63,8 @@ Más atrás, en Clientes › Pedidos.
   **Phone:** search on top, swipeable tabs and compact cards.
 - **Before you accept**, the row says what they ordered (up to three dishes “and 2 more”) and whether it **has a note**. **Decline** opens the order and asks
   you to confirm. Two quick taps on **Accept** accept only that order.
+- **Cooking:** the row shows the dishes and, in red and in full, the **client’s note** and the **allergy request** you accepted, without opening the order. Open
+  the order to see the options of each dish.
 - **Orders paused:** Today says so with the time they come back, and **Resume** opens them again (with access to “What you sell”).
 - **Awaiting you** also counts order help requests you have not answered; they are below, under “Order help”.
 - The figures at the top (awaiting your answer, on today’s agenda, sold today, views) do not change with search or filters.

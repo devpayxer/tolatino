@@ -69,7 +69,7 @@ export async function barrerNoAtendidas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("citasNoAtendidas");
   const L = (await db().query<{ id: string; op: string; biz: string }>(
     `select h.id::text, h.operation_id::text as op, h.business_id as biz from help_requests h join operations o on o.id = h.operation_id
-      where h.status = 'open' and h.reason = 'noatendio' and ${AYUDA_VENCIDA("h.")} and ${CITA_SIN_EMPEZAR}
+      where h.status = 'open' and h.reason = 'noatendio' and ${AYUDA_VENCIDA("h.")} and ${CITA_SIN_EMPEZAR} and not cita_en_disputa(o.id)
       order by h.created_at, h.id limit 100`)).rows;
   await B.cada(L, (x) => `solicitud ${x.id}`, async (x) => {
     const si = await tx(async (c) => {
@@ -77,7 +77,7 @@ export async function barrerNoAtendidas(): Promise<number> {
       // La cita primero (el orden de todos los pasos) y la solicitud después: si el negocio respondió en este momento, no se cancela.
       await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.biz]);
       await c.query(`select 1 from operations where id = $1::bigint for update`, [x.op]);
-      const h = await c.query(`select 1 from help_requests where id = $1::bigint and status = 'open' for update`, [x.id]);
+      const h = await c.query(`select 1 from help_requests where id = $1::bigint and status = 'open' and not cita_en_disputa(operation_id) for update`, [x.id]); // S-112 · con el banco decidiendo, espera
       if (!h.rowCount || !(await cancelarNoAtendida(c, x.biz, x.op, { por: "system", actorId: null }))) return false;
       await c.query(`update help_requests set status = 'resolved', closed_by = 'system', resolved_at = now(), updated_at = now(),
                             resolution = 'El negocio no contestó a tiempo: la cita quedó cancelada y se devuelve lo pagado.' where id = $1::bigint`, [x.id]);

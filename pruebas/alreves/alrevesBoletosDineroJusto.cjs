@@ -56,7 +56,7 @@ const casos = [
   [L + 'evt-cambios.ts', 'await barrerElecciones(B)', '0', 'lo termina el barrido'],
   [L + 'disputas.ts', '  if (deQuien) return (', '  if (false) return (', 'no se le dice que se queda'],
   [L + 'boletos-despues.ts', 'if (k.total > 0) topar(k, await restoDe(c, o.pid));', '', 'después de una cortesía'], // el fallo real: recibía un «no»
-  [L + 'evt-cambios.ts', '({ negocio }, POR_DEVOLVER, [eventoId])', '({ negocio }, `select id::text, 0 as monto from event_dates where event_id = $1::bigint`, [eventoId])', 'el panel dice lo que se va a devolver'],
+  [L + 'evt-cambios.ts', '({ negocio }, POR_DEVOLVER, [eventoId, todas])', '({ negocio }, `select id::text, 0 as monto from event_dates where event_id = $1::bigint`, [eventoId])', 'el panel dice lo que se va a devolver'],
   [L + 'evt-cambios.ts', 'filter (where z.vuelve > 0)::int as ordenes', '::int as ordenes', 'el panel dice lo que se va a devolver'], // el fallo real (EVT-31)
   [L + 'boletos-devolucion-equipo.ts', "la paga To'Latino.`, en:", "la paga To'Latino. ${x.vale ? \"El boleto sigue valiendo.\" : \"\"}`, en:", 'es solo lo que se hizo'], // el fallo real (EVT-32)
   [L + 'boletos-ventana.ts', "d.status <> 'cancelled' and e.status <> 'cancelled') then null", "d.status <> 'skipped') then null", 'se decide con el estado de ahora'],

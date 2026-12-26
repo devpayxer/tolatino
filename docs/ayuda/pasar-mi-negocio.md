@@ -19,7 +19,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 1. Abre el enlace del SMS y entra con **ese mismo teléfono**. Si no tienes cuenta, la creas ahí.
 2. Revisa qué recibes: el negocio, quién te lo pasa, cuántas personas entran al panel y a la puerta (sus nombres los ves al aceptar), si tiene cuenta de cobro y si tiene Pro.
 3. Toca **«Aceptar el negocio»** o **«No lo quiero»**.
-4. Cuando el equipo lo apruebe, te avisamos. Revisa en tu panel quién entra y quién escanea en la puerta.
+4. Cuando el equipo lo apruebe, te avisamos. Quien ya entraba al panel sigue en tu equipo, pero sin permisos hasta que se los des en **Equipo**. Los porteros terminan solo el evento que ya empezó o que empezaba en las 12 horas siguientes; después decides tú quién sigue.
 5. Para cobrar por la app, conecta tu cuenta en **Panel › Cobros y plan**. Para seguir con Pro, tú o alguien de tu equipo con permiso de cobros pone una tarjeta.
 
 ## Qué pasa en cada caso
@@ -67,7 +67,7 @@ recibe la otra persona (`/traspaso/{código}`). Teléfono y escritorio. Versión
 1. Open the link in the text and sign in with **that same phone**. If you have no account, you create it there.
 2. Check what you receive: the business, who is handing it over, how many people open the dashboard and scan at the door (you see their names once you accept), whether it has a payout account and whether it has Pro.
 3. Tap **"Accept the business"** or **"I don't want it"**.
-4. We let you know when the team approves it. Check in your dashboard who gets in and who scans at the door.
+4. We let you know when the team approves it. People who could open the dashboard stay on your team, but with no permissions until you give them in **Team**. Door staff only finish the event that had started or was starting within the next 12 hours; after that you decide who stays.
 5. To take payments in the app, connect your account in **Dashboard › Payouts and plan**. To keep Pro, you or someone on your team with payments permission adds a card.
 
 ### What happens in each case

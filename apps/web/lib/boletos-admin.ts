@@ -132,11 +132,11 @@ export async function ventasEventoAdmin(eventoId: string, staffId: string) {
               (select count(*)::int from ticket_transfers x join tickets t on t.id = x.ticket_id where t.event_id = $1::bigint and x.kind = 'transfer' and x.status = 'claimed') as transferidos,
               (select count(*)::int from waitlist w where w.event_id = $1::bigint and w.status in ('waiting', 'offered')) as espera,
               (select count(*)::int from tickets where event_id = $1::bigint and status = 'refunded') as cancelados,
-              -- 23 dic (EVT-8) · El dinero, del libro del organizador (evt_liq_calc por fecha: el que paga el martes y el de «Dinero por fecha»), nunca de otra suma: la
+              -- 23 dic (EVT-8) · El dinero, del libro del organizador (evt_tramo_calc por fecha, con todos sus dueños: el que paga el martes y el de «Dinero por fecha»), nunca de otra suma: la
               -- comisión baja con lo que se devolvió, entero o en parte. Lo que To'Latino pagó de cortesía no es del organizador y va aparte. Guardián boletosDineroJusto.
-              coalesce((select sum(q.gross) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as bruto,
-              coalesce((select sum(q.fee) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as comision,
-              coalesce((select sum(q.refunded) from event_dates d cross join lateral evt_liq_calc(d.id) q where d.event_id = $1::bigint), 0)::int as devuelto,
+              coalesce((select sum(q.gross) from event_dates d cross join lateral evt_tramo_calc(d.id, null::bigint) q where d.event_id = $1::bigint), 0)::int as bruto,
+              coalesce((select sum(q.fee) from event_dates d cross join lateral evt_tramo_calc(d.id, null::bigint) q where d.event_id = $1::bigint), 0)::int as comision,
+              coalesce((select sum(q.refunded) from event_dates d cross join lateral evt_tramo_calc(d.id, null::bigint) q where d.event_id = $1::bigint), 0)::int as devuelto,
               coalesce((select sum(r.amount_cents) from refunds r join payments y on y.id = r.payment_id join operations z on z.id = y.operation_id
                          where exists (select 1 from operation_events v where v.operation_id = z.id and v.kind = 'team_refund' and v.note->>'modo' = 'cortesia' and v.note->>'devolucion' = coalesce(r.retry_of, r.id)::text) and r.status in ('pending', 'done') and z.kind = 'tickets' and (z.details->>'event_id')::bigint = $1::bigint), 0)::int as cortesiadin,
               count(o.id)::int as ordenes

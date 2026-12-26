@@ -26,7 +26,7 @@ export type MGrp = { id: string; name: Bi; required: boolean; max: number; optio
 export type MCfg = { last: number; pause: string | null; pauseKind: string | null; busy: number; low: number; alergias: boolean | null /* C-6 · ¿atiende peticiones de alergia? null = apagado en la ciudad */; prep: number /* minutos de preparación (Pedidos en línea) */ };
 /* 9n-2 · `v30`: pedidos, unidades y dinero de cada plato en los últimos 30 días; `pop`: los que hoy salen en Populares (fijados + más pedidos). */
 export type MenuPanel = { completo: boolean /* C-6 · interruptor menu_completo: opciones en dos pasos y con cantidad, combos, medias libras */; mod: "menu" | "shop"; sections: MSec[]; items: MItem[]; groups: MGrp[]; cfg: MCfg; cat: boolean /* la categoría tiene el catálogo encendido */;
-  tasas: Record<string, number | null> /* porción C · la tasa de cada clase de impuesto en la ciudad del negocio, en % (null = sin tasa todavía) */; tasaCiudad: number /* la de lo que no tiene clase */; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[];
+  tasas: Record<string, number | null> /* porción C · la tasa de cada clase de impuesto en la ciudad del negocio, en % (null = sin tasa todavía) */; tasaCiudad: number | null /* la de lo que no tiene clase (null: el negocio está en otro estado que su ciudad) */; estadoFuera: string | null /* 0782 · ese otro estado */; off: { menu: string | null; pedidos: string | null }; v30: Ventas30; pop: string[];
   carta?: boolean /* C-6 · se puede leer la carta de una foto, o hay una lectura sin cerrar */;
   combo?: import("./combos").ComboPanel | null /* C-6 · el plato abierto en el editor, visto como combo (det=item: o det=combo:) */;
   sug?: import("./onb/alta-catalogo").SugPanel | null }; // CA-5 · «Sugeridos para tu negocio» (categoría con catalog_on)
@@ -63,14 +63,14 @@ export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"):
   const v30: Ventas30 = {};
   for (const r of vt.rows) v30[r.id] = { pedidos: r.pedidos, uds: r.uds, cents: r.cents };
   const cf = c.rows[0], al = mod === "menu" ? await (await import("./alergia-pedido")).alergiasDe(negocio) : null;
-  const off = b.rows[0]?.off ?? {}, lugar = await (await import("./admin-impuestos")).tasasDelLugar(b.rows[0]!.ciudad);
+  const off = b.rows[0]?.off ?? {}, lugar = await (await import("./admin-impuestos")).tasasDelLugar(b.rows[0]!.ciudad, negocio);
   return {
     sug: await (await import("./onb/alta-catalogo")).sugeridosPanel(negocio, mod),
     mod, sections: s.rows,
     items: i.rows.map(({ agotado, quedan, ...x }) => ({ ...x, desc: x.desc?.es ? x.desc : { es: "", en: "" }, ago: agotado || (x.stk !== "none" && quedan <= 0), left: Math.max(0, quedan) })),
     groups: g.rows.map(({ max_pick, ...x }) => ({ ...x, max: max_pick })),
     cfg: { last: cf?.last_min ?? 15, pause: cf?.pause_until ?? null, pauseKind: cf?.pause_kind ?? null, busy: cf?.busy_min ?? 0, low: cf?.low_alert ?? 3, alergias: al?.on ? al.atiende : null, prep: b.rows[0]?.prep ?? 20 },
-    completo: b.rows[0]?.completo === true, cat: b.rows[0]?.cat === true, tasas: lugar.clases, tasaCiudad: lugar.ciudad, off: { menu: off.menu?.reason ?? null, pedidos: off.pedidos?.reason ?? null },
+    completo: b.rows[0]?.completo === true, cat: b.rows[0]?.cat === true, tasas: lugar.clases, tasaCiudad: lugar.ciudad, estadoFuera: lugar.fuera, off: { menu: off.menu?.reason ?? null, pedidos: off.pedidos?.reason ?? null },
     v30, pop: populares(v30, i.rows.filter((x) => x.feat && !x.hidden).map((x) => x.id)),
   };
 }

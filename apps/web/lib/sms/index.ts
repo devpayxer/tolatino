@@ -76,7 +76,7 @@ export async function enviarSms(x: { tel: string; texto: string; tpl?: string | 
     const id = (await db().query<{ id: string }>(
       `insert into sms_outbox (city_id, to_hash, to_enc, to_last4, from_number, tpl, origin_kind, origin_id, body_enc, chars, provider, status, max_attempts, expires_at, is_test)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, case when $14::int is null then null else now() + make_interval(secs => $14::int) end, $15) returning id::text`,
-      [x.ciudad ?? null, huella(tel), cifrar(tel), tel.slice(-4), x.de ?? null, x.tpl ?? null, x.origen.kind, x.origen.id ?? null, cifrar(texto), texto.length, p,
+      [x.ciudad ?? null, huella(tel), cifrar(tel), tel.slice(-4), x.de ?? null, /^(biz_)?sal_(cita_noshow|sifui)/.test(x.tpl ?? "") ? "sal_cita_pasada" : x.tpl ?? null /* S-121 · el registro de SMS no se borra: no dice quién no llegó a su cita de Doctores */, x.origen.kind, x.origen.id ?? null, cifrar(texto), texto.length, p,
         sin ? "sin_proveedor" : "pendiente", esConfirmacion(x.origen) ? 1 : Math.max(1, cfg.sms_reintentos), x.venceSeg ?? null, !!x.test || ENTORNO !== "produccion"])).rows[0]!.id;
     if (baja) return { id, estado: await cortarBaja(id) };
     if (sin) return { id, estado: "sin_proveedor" };
@@ -100,13 +100,19 @@ async function promoCortada(tpl: string | null): Promise<boolean> {
   return promoFija(tpl);
 }
 
+/* ¿Este SMS es el aviso de un negocio que ya no le toca a esa persona (aviso_vive, 1242)? Por su aviso: el que lo lleva anotado, o el que lo originó (sms_id se anota al volver). */
+const ajeno = async (id: string): Promise<boolean> => !!(await db().query(
+  `select 1 from notifications n where (n.sms_id = $1::bigint or n.id = (select case when s.origin_kind = 'aviso' and s.origin_id ~ '^[0-9]{1,18}$' then s.origin_id::bigint end from sms_outbox s where s.id = $1::bigint))
+      and n.member_id is not null and not aviso_vive(n.member_id, n.tpl) limit 1`, [id])).rowCount;
 /* Un intento: reclamarlo (una vez), hablar con el proveedor, anotarlo. */
 export async function intentar(id: string): Promise<EstadoSms> {
   // Lo que ya estaba en la cola y es de promoción no sale con el interruptor apagado: se cierra sin gastar un intento y su aviso queda «sin_promo».
   // Si no se puede leer, esta fila se salta (queda como estaba y el barrido la retoma); las demás siguen.
-  let pr: { tpl: string | null } | undefined;
-  try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; }
+  let pr: { tpl: string | null } | undefined, suyo = true;
+  try { pr = (await db().query<{ tpl: string | null }>(`select tpl from sms_outbox where id = $1::bigint and status in ('pendiente', 'reintento', 'sin_proveedor')`, [id])).rows[0]; if (pr) suyo = !(await ajeno(id)); }
   catch { return "pendiente"; }
+  // E-3 · Un aviso de negocio que ya no es de esa persona (la quitaron del equipo, o perdió la parte, mientras el SMS esperaba) no sale.
+  if (pr && !suyo) return cerrar(id, "fallo", "ya_no_es_suyo", "La persona ya no está en el equipo o perdió esa parte");
   if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);
   const baja = await filaEnBaja(id);
   if (baja === null) return "pendiente";

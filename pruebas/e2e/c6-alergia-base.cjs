@@ -211,6 +211,9 @@ const NOTA = 'Reacción fuerte, usen sartén limpia';
     x = await PD.aprobarCambioCliente(otra, n); ok(!x.ok, 'otra persona tampoco');
     ok((await A.peticionDePedido(n, { usuario: r.u }))?.ajuste === 'Lo hacemos sin la salsa de maní' && !(await A.peticionDePedido(n, { usuario: otra })) && !(await A.peticionDePedido(n, { negocio: N, persona: sinOrd })), 'el cambio lo lee quien pidió, no otra persona ni quien no atiende pedidos');
     x = await PD.aprobarCambioCliente(r.u, n); o = await op1(n); ok(x.ok && o.status === 'confirmed' && o.respuesta === 'aceptada' && o.por === r.u && /accepted:user/.test(o.ev), 'el cliente lo aprueba y el pedido queda aceptado', { x, o });
+    { const co = async (b, p, l = [n]) => (await A.alergiasEnCocina(b, p, l)).get(n), y = await co(N, dueno); // COM-31 · lo que la cocina ve sin abrir el pedido
+      ok(y?.ajuste === 'Lo hacemos sin la salsa de maní' && y.alergenos.length > 0 && !(await co(N, sinOrd)) && !(await co(N, otra)) && !(await co(NB, duenoB)) && !(await co(N, dueno, [])), 'en cocina: la alergia aceptada la ve quien atiende pedidos, no otro empleado ni otro negocio', y);
+      const z = (await pedir(P)).numero; ok(!(await A.alergiasEnCocina(N, dueno, [z])).size, 'sin contestar todavía, no sale como aceptada'); }
     ok((await falla(() => q(`update operation_allergies set ajuste = 'otro' where operation_id = $1::bigint`, [o.id])))?.hint === 'alergia_fija', 'lo propuesto no se cambia después');
     n = (r = await pedir(P)).numero; await A.proponerAjuste(N, n, dueno, 'Sin la salsa', nada); await q(`update operations set respond_by = now() - interval '1 second' where number = $1`, [n]);
     x = await PD.aprobarCambioCliente(r.u, n); o = await op1(n); ok(!x.ok && o.status === 'cancelled' && o.cancelled_by === 'system' && o.cancel_reason === 'cambio_sin_aprobar' && !/expired/.test(o.ev), 'sin aprobarlo a tiempo se cancela solo y no cuenta como «nadie contestó»', { x, o });

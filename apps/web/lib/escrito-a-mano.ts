@@ -8,6 +8,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { noVuelve } from "./derechos-retencion";
+import { visitasDelAnuncio } from "./visitas-inm";
 import { avisoMano, MARCA_MANO, textoMano, type ControlMano, type TextoMano } from "./escrito-comun";
 
 type Bi = { es: string; en: string };
@@ -39,11 +40,14 @@ export async function revisarEscritos(c: PoolClient, negocio: string, ids: reado
     if (f.status === "hidden" && !suyo) continue; // la ocultó el equipo, con su motivo
     if (f.abierta && !(grado && igual)) await cerrarRevision(c, f.id, "cambiada", "El dueño lo cambió, o ya tiene lo que pedía");
     if (grado === "claro") {
-      if (!suyo) await (await import("./visitas-inm")).retirarAnuncio(c, negocio, f.id, "equipo"); // S-40 · un servicio también puede tener visitas pedidas
       if (!suyo || !igual) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [f.id, negocio, MARCA_MANO + texto]);
+      if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true); // S-40 · mientras se decide, sus visitas esperan
       out.ocultos.push({ id: f.id, nombre: f.nombre, control: texto });
-    } else if (suyo && !(await noVuelve(c, "item", f.id, (a) => a))) await c.query( // con un aviso de derechos de autor encima, queda oculto por él
+    } else if (suyo && !(await noVuelve(c, "item", f.id, (a) => a))) {
+      await c.query( // con un aviso de derechos de autor encima, queda oculto por él
       `update items set status = 'live', hidden_reason = null, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [f.id, negocio]);
+      await visitasDelAnuncio(c, negocio, f.id, false, false);
+    }
     if (grado && !igual) {
       await c.query(`insert into item_text_reviews (item_id, business_id, city_id, frase, template_id, control, grado) values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7)`, [f.id, negocio, f.city, f.frase, f.tpl, f.control, grado]);
       await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('mano', 'listing', $1, $2, $3, $4) on conflict do nothing`, [f.id, negocio, f.city, grado === "claro" ? "alta" : "normal"]);
@@ -77,17 +81,19 @@ export async function decidirEscrito(c: PoolClient, x: { negocio: string; item: 
   await cerrarRevision(c, x.item, x.ok ? "ok" : "no");
   const aviso = x.ok && suyo ? await noVuelve(c, "item", x.item, (a) => a) : null; // lo retiene un aviso de derechos de autor: queda oculto solo por él
   if (x.ok && suyo && !aviso) await c.query(`update items set status = 'live', hidden_reason = null, hidden_by = null, hidden_cause = null, updated_at = now() where id = $1::bigint and business_id = $2`, [x.item, x.negocio]);
-  if (!x.ok && i.status === "live") await (await import("./visitas-inm")).retirarAnuncio(c, x.negocio, x.item, "equipo"); // S-40
   if (!x.ok && (suyo || i.status === "live")) await c.query(`update items set status = 'hidden', hidden_reason = $3, hidden_by = $4, hidden_cause = 'otra', updated_at = now() where id = $1::bigint and business_id = $2`, [x.item, x.negocio, x.motivo, x.staff]);
+  if (x.ok ? suyo : suyo || i.status === "live") await visitasDelAnuncio(c, x.negocio, x.item, !x.ok, false); // S-40 · aprobado, siguen; que no, se cancelan con aviso
   return { nombre: i.nombre, estabaOculto: suyo };
 }
 
-/* Lo que ve quien decide. */
+/* Lo que ve quien decide, con su versión (S-141): el dueño puede cambiar la descripción sin tocar el nombre, y el caso sigue abierto. Se compara con el artículo ya tomado. */
+const VISTO_ESCRITO_SQL = (i: string) => `md5(jsonb_build_array(${i}.name, ${i}.descr, ${i}.status = 'hidden', ${i}.removed_at is not null, (select jsonb_agg(jsonb_build_array(z.id, z.status) order by z.id) from licenses z where z.business_id = ${i}.business_id and z.status <> 'withdrawn'))::text)`;
 export async function casoEscrito(c: { query: PoolClient["query"] }, item: string, negocio: string) {
-  return (await c.query<{ nombre: string; en: string; descr: string; precio: number; con: Bi; sub: Bi; motivo: Bi | null; control: ControlMano; grado: "claro" | "duda"; oculto: boolean; quitado: boolean; lics: { t: string; st: string }[] }>(
+  return (await c.query<{ nombre: string; en: string; descr: string; precio: number; con: Bi; sub: Bi; motivo: Bi | null; control: ControlMano; grado: "claro" | "duda"; oculto: boolean; quitado: boolean; visto: string; lics: { t: string; st: string }[] }>(
     `select i.name->>'es' as nombre, coalesce(i.name->>'en', '') as en, coalesce(i.descr->>'es', '') as descr, i.price_cents as precio, t.name as con, s.name as sub, t.control_reason as motivo, v.control, v.grado,
-            i.status = 'hidden' as oculto, i.removed_at is not null as quitado,
+            i.status = 'hidden' as oculto, i.removed_at is not null as quitado, ${VISTO_ESCRITO_SQL("i")} as visto,
             coalesce((select jsonb_agg(jsonb_build_object('t', coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es', 'st', l.status) order by l.id) from licenses l join license_kinds k on k.key = l.kind where l.business_id = i.business_id and l.status <> 'withdrawn'), '[]'::jsonb) as lics
        from items i join item_text_reviews v on v.item_id = i.id join service_templates t on t.id = v.template_id join subcategorias_vivas s on s.id = t.subcategory_id
       where i.id = $1::bigint and i.business_id = $2 order by v.id desc limit 1`, [item, negocio])).rows[0] ?? null;
 }
+export const vistoEscrito = async (c: { query: PoolClient["query"] }, item: string, negocio: string): Promise<string | null> => (await casoEscrito(c, item, negocio))?.visto ?? null;

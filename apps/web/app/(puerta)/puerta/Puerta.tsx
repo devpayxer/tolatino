@@ -21,7 +21,7 @@ import { horaAhora } from "@/lib/puerta-veredicto";
 import type { LadoChoque } from "@/lib/puerta-comun";
 import { Cabeza, Hoja, kpiOscuro, SinAcceso } from "./Marco";
 import { avisoSinSenal, EstadoPuerta } from "./sin-conexion/Estado";
-import { soltarSesion, usePuertaLocal, type NoConto } from "./sin-conexion/usePuertaLocal";
+import { soltarSesion, revisarGuardadas, usePuertaLocal, type NoConto } from "./sin-conexion/usePuertaLocal";
 import { refrescar as refrescarRed, sinRed } from "@/lib/nativo/senal";
 import { uuid } from "@/lib/uuid";
 import { esApp, plataforma } from "@/lib/nativo/puente";
@@ -41,11 +41,12 @@ function filasNoContaron(L: NoConto[], es: boolean, tz: string): Bloque[] {
     ...(L.length > 20 ? [{ key: "mas", icon: "info", t: E2(`Y ${L.length - 20} más`, `And ${L.length - 20} more`), s: E2("Están en el historial de la puerta.", "They are in the door history."), compact: true, chev: false } as Fila] : [])] }];
 }
 
-export function PuertaCerrada({ es, sesion }: { es: boolean; sesion?: string }) {
+export function PuertaCerrada({ es, sesion, cuenta }: { es: boolean; sesion?: string; cuenta?: boolean }) {
   const router = useRouter(), [no, setNo] = useState<{ x: NoConto[]; tz: string }>({ x: [], tz: "" });
   // 6h · Sin acceso a esta puerta: lo que quedó sin subir se intenta subir y nada de ella queda en el teléfono.
-  useEffect(() => { if (sesion) void soltarSesion(sesion, (x, tz) => setNo((y) => ({ x: [...y.x, ...x], tz }))); }, [sesion]);
-  return <><SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} />{no.x.length ? <div className="mx-auto w-full max-w-[640px] px-4 pb-8"><PanelBloques bloques={filasNoContaron(no.x, es, no.tz)} /></div> : null}</>;
+  // S-67 · Y se mira cada puerta guardada, no solo esta: el servidor dice cuál se borra y de cuál se guarda lo escaneado.
+  useEffect(() => { void (async () => { if (sesion) await soltarSesion(sesion, (x, tz) => setNo((y) => ({ x: [...y.x, ...x], tz }))); await revisarGuardadas(); })(); }, [sesion]);
+  return <><SinAcceso es={es} volver={() => router.push("/puerta")} ayuda={() => router.push("/ayuda?t=puerta")} entrar={cuenta ? () => router.push(`/entrar?volver=${encodeURIComponent("/puerta")}`) : undefined} />{no.x.length ? <div className="mx-auto w-full max-w-[640px] px-4 pb-8"><PanelBloques bloques={filasNoContaron(no.x, es, no.tz)} /></div> : null}</>;
 }
 
 export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, incid, equipo, cierre, mia, noche, ultimos }: {
@@ -200,10 +201,10 @@ export function Puerta({ es, t, f, ctx, r0, lista, conteos, mas, aforo, mesas, i
     B.push({ type: "search", val: nq, ph: E2("Nombre o código de 4 números", "Name or 4-digit code"), onChange: (v: string) => setNq(v), onClear: () => setNq("") });
     const L = nFilas ?? noche ?? [];
     B.push(L.length ? { type: "rows", items: L.map((x): Fila => {
-      const quedan = x.pax - x.entraron;
-      return { key: x.numero, icon: x.k === "lista" ? "users" : "drink", t: x.nombre, s: `${bi(x.svc)} · ${x.pax} ${E2("personas", "people")} · ${E2("llega", "arrives")} ${x.llega}`, compact: true, chev: false,
+      const quedan = x.pax - x.entraron, off = !!x.desde; // S-70 · antes de su momento, apagado y con la hora
+      return { key: x.numero, icon: x.k === "lista" ? "users" : "drink", t: x.nombre, s: `${bi(x.svc)} · ${x.pax} ${E2("personas", "people")} · ${E2("llega", "arrives")} ${x.llega}${off ? ` · ${E2("se marca desde las", "can be marked from")} ${x.desde}` : ""}`, compact: true, chev: false,
         tag: E2(`ENTRARON ${x.entraron} DE ${x.pax}`, `${x.entraron} OF ${x.pax} IN`), tone: quedan <= 0 ? "signal" : "neutral",
-        acts: quedan > 0 ? [{ l: E2("Entró 1", "1 in"), v: "primary", icon: "check", onClick: () => noch(x.numero, 1) }, ...(quedan > 1 ? [{ l: E2(`Entraron ${quedan}`, `${quedan} in`), v: "secondary", onClick: () => noch(x.numero, quedan) }] : [])] : undefined };
+        acts: quedan > 0 ? [{ l: E2("Entró 1", "1 in"), v: "primary", icon: "check", off, onClick: () => noch(x.numero, 1) }, ...(quedan > 1 ? [{ l: E2(`Entraron ${quedan}`, `${quedan} in`), v: "secondary", off, onClick: () => noch(x.numero, quedan) }] : [])] : undefined };
     }) } : { type: "empty", icon: "users", t: E2("Nadie en la lista de esta noche", "Nobody on tonight’s list"), s: E2("Las listas y mesas de Noche de esta noche salen aquí.", "Tonight’s Night lists and tables show here.") });
   } else if (t === "aforo" && aforo) {
     // 28 · Aforo (en Más): adentro, entraron, salieron, entradas por hora, por puerta y por tipo; el aviso ámbar al 90 % y el rojo al llegar.

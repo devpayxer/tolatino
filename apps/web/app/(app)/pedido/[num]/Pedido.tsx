@@ -142,10 +142,11 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   const etaK = nuevaHora ? E2("AHORA PARA", "NOW FOR") : tarde && !tarde.acepto ? E2("ERA PARA", "WAS FOR") : E ? (p.noEntregado ? E2("ERA PARA", "WAS FOR") : E.entrega ? E2("LLEGA", "ARRIVES") : E2("PARA EL", "FOR")) : falloDD || noEntregado ? "" : cerrado ? (p.status === "cancelled" ? E2("CANCELADO A LAS", "CANCELLED AT") : "") : fin ? (dl ? E2("ENTREGADO", "DELIVERED") : E2("RECOGIDO", "PICKED UP")) : dl ? E2("LLEGA", "ARRIVES") : yaListo ? E2("LISTO DESDE LAS", "READY SINCE") : E2("LISTO A LAS", "READY AT");
   const eta = nuevaHora ?? (E ? E.para : (falloDD || noEntregado ? "" : cerrado ? V.cxAt : fin ? (dl ? p.tiempos.delivered : p.tiempos.picked_up) ?? p.listo : dl ? ENT?.llega ?? p.listo : yaListo ?? p.programado ?? p.listo) ?? "");
   const g = p.pago, tj = g?.tarjeta ? ` · ${g.tarjeta.toUpperCase()}` : "";
-  // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente.
-  const money = g?.estado === "held" && E && p.status === "confirmed" ? E2(`COBRO PENDIENTE · ${g.monto}${tj}`, `CHARGE PENDING · ${g.monto}${tj}`) : g ? ({
+  // P-2 · Aceptado con la tarjeta todavía retenida = cobro pendiente. 25 dic · En todo pedido, no solo en los encargos; y si ya no se deja cobrar, no se te cobró.
+  const money = g?.estado === "held" && ["confirmed", "done"].includes(p.status) ? E2(`COBRO PENDIENTE · ${g.monto}${tj}`, `CHARGE PENDING · ${g.monto}${tj}`) : g ? ({
     held: cerrado ? E2(`RETENIDO ${g.monto}${tj} · SIN SOLTAR TODAVÍA`, `HELD ${g.monto}${tj} · NOT RELEASED YET`) : E2(`RETENIDO ${g.monto}${tj} · SE COBRA AL ACEPTAR`, `HELD ${g.monto}${tj} · CHARGED WHEN ACCEPTED`),
     captured: E2(`PAGADO ${g.monto}${tj}`, `PAID ${g.monto}${tj}`),
+    failed: E2(`NO SE PUDO COBRAR${tj} · NO SE TE COBRÓ NADA`, `COULD NOT BE CHARGED${tj} · YOU WERE NOT CHARGED`),
     released: E2(`LIBERADO · NO SE TE COBRÓ`, `RELEASED · YOU WERE NOT CHARGED`),
     refunded: E2(`DEVUELTO ${g.devuelto ?? g.monto}${tj}`, `REFUNDED ${g.devuelto ?? g.monto}${tj}`),
     partially_refunded: E2(`PAGADO ${g.monto} · DEVUELTOS ${g.devuelto}`, `PAID ${g.monto} · ${g.devuelto} REFUNDED`),
@@ -163,7 +164,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
           <div className="mt-[7px] font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{V.title}</div>
           <div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{V.sub}</div>
           {guarda && !cerrado && !fin && <div data-guarda className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{es ? guarda.es : guarda.en}</div>}
-          {p.masMin > 0 && !cerrado && !fin && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
+          {p.masMin > 0 && !cerrado && !fin && p.stage !== "ready" && p.stage !== "on_the_way" /* COM-28 · ya listo, no es noticia */ && <div data-mas-min className="mt-[7px] text-pretty text-[13.5px] font-bold leading-[1.5]">{E2(`El negocio pidió ${p.masMin} minutos más. Esta es la hora nueva.`, `The business asked for ${p.masMin} more minutes. This is the new time.`)}</div>}
         </div>
       </div>
       <div className="mt-[18px] flex flex-wrap items-end justify-between gap-3 border-t border-ink/[.07] pt-4">

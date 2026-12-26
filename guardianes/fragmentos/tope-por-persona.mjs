@@ -2,13 +2,14 @@
 //   (1) todo `insert into operations` vive en un archivo declarado aquí: o pasa antes por el tope, o está en TODAVIA_SIN_CONECTAR con cuántos tiene. La lista solo encoge: uno nuevo pasa por el
 //       tope, y el que se conecta sale de ella;  (2) los cuatro envíos de una cita llaman a topeSolicitudes después del candado del negocio y antes de retener la tarjeta y de guardar, y pasan el depósito donde lo hay;
 //   (3) la función de la base toma el candado de la persona antes de contar, y cuenta lo que espera, lo confirmado por venir, lo enviado en 24 horas en cualquier estado y el cupo.
+//   (4) HGR-3: la visita sin cargo de un plan pregunta al tope como todas; que no cuente lo decide una consulta a la base (el sí guardado, la persona, el negocio y ninguna viva), nunca el parámetro.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesTopePersona.cjs. Lo que pasa de verdad: pruebas/e2e/tope-persona.cjs.
 const G = "topePorPersona";
 export const NOMBRE = G;
 const L = "apps/web/lib/", T = `${L}citas-tope.ts`, P = `${L}tope-persona.ts`, M = "packages/db/migrations/0720_tope_persona.sql";
 const CITAS = { "citas.ts": "P.x, dep > 0)", "visitas.ts": "x, dep > 0)", "citas-salud.ts": "x)", "citas-pro.ts": "x)" };
 const GARANTIA = "visita-garantia.ts";
-const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1, "mercado.ts": 1,
+const TODAVIA_SIN_CONECTAR = { "apartados-encargo.ts": 1, "apartados.ts": 4, "ayuda.ts": 1, "boletos-despues.ts": 1, "boletos.ts": 1, "fiestas-reservas.ts": 1, "inscripciones.ts": 1,
   "noche-reservas.ts": 1, "planes.ts": 2, "rentas.ts": 1, "reparto-envios.ts": 1, "solicitudes.ts": 1, "viajes.ts": 1, "visitas-inm.ts": 1 };
 /* Cuántas operaciones guarda un archivo sin llamar antes al tope dentro de la misma función. */
 const sinTope = (t) => [...t.matchAll(INSERTA)].filter((m) => { const a = t.slice(0, m.index), f = [...a.matchAll(/^(?:export )?(?:async )?function |^(?:export )?const \w+ = (?:async )?\(/gm)].pop(); return !LLAMA.test(a.slice(f?.index ?? 0)); }).length;
@@ -44,6 +45,15 @@ export function topePorPersona({ existsSync, falla, sinComent, archivos, ultimaF
     else if (!t.slice(i, i + 260).includes(sale)) falla(G, f, 0, "si el tope dice que no, el pedido no se guarda y se explica");
   }
   if (!/topePersona\(c, userId, negocio, "appointment", \{ conDeposito \}\)/.test(sinComent(T)) || !/select tope_persona\(\$1::uuid, \$2, \$3, \$4\) as r/.test(sinComent(P))) falla(G, T, 0, "topeSolicitudes usa la función común (topePersona → tope_persona)");
+  // (4) La garantía: la exención es de la base.
+  const GP = `${L}garantia-plan.ts`, tp = u(sinComent(P)), ex = /const GARANTIA_SQL = `([^`]*)`;/.exec(tp)?.[1] ?? "", cu = tp.slice(tp.indexOf("export async function topePersona(")), G4 = "la visita sin cargo no gasta el tope solo si la base lo confirma";
+  if (!cu.includes("if (o.garantia && /^\\d{1,18}$/.test(o.garantia) && (await c.query(GARANTIA_SQL, [o.garantia, userId, negocio.id])).rowCount) return null; const r = (await c.query") || (cu.match(/garantia/g) ?? []).length !== 4 || (cu.match(/return null;/g) ?? []).length !== 2) falla(G, P, 0, `${G4}: la decide la consulta, con la persona y el negocio de la solicitud, no el parámetro`);
+  for (const [pide, que] of [["from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ", "esa ayuda y su operación"], ["h.user_id = $2::uuid and o.user_id = $2::uuid and ", "la ayuda y la operación son de esa persona"], ["and o.business_id = $3 and ", "es de ese negocio"], ["and h.wants = 'reponer' and ", "pidió que volvieran"],
+    ["and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.status = 'resolved' and h.closed_by = 'admin' and (h.warranty_op_id is not null or h.resolved_at = now()))) and ", "hay un sí guardado"], [" and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id))", "no tiene ya una visita viva"]]) if (!ex.includes(pide)) falla(G, P, 0, `${G4}: ${que}`);
+  if (existsSync(GP)) {
+    const g = u(sinComent(GP)), y = ["pg_advisory_xact_lock(hashtext('cita:'", "for update of h`", "if (h.ya) return", 'const tope = await topePersona(c, v.uid, { id: v.biz, name: v.neg }, "appointment", { garantia: ayuda }); if (tope) return { num: null, dia: null, nueva: false, motivo: tope };', "insert into operations ("].map((x) => g.indexOf(x, g.indexOf("export async function ponerGarantiaDePlan(")));
+    if (y.some((x, k) => x < 0 || (k && x < y[k - 1]))) falla(G, GP, 0, "la visita sin cargo pregunta al tope con la solicitud tomada y antes de guardarse, y si dice que no, no nace");
+  }
   const b = u(ultimaFn("tope_persona").replace(/--[^\n]*/g, "")), lee = b.indexOf("from operations"), can = b.indexOf("perform pg_advisory_xact_lock(hashtext('persona:' || p_user::text))");
   if (can < 0 || lee < can) falla(G, M, 0, "tope_persona toma el candado de la persona antes de contar");
   if (!/\(y\.espera or y\.status = 'confirmed'\) and y\.futura and y\.deposit_cents = 0 as viva/.test(b)) falla(G, M, 0, "tope_persona cuenta también lo confirmado que todavía no pasa");

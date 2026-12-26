@@ -138,7 +138,7 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
       await auditar(c, { actor: s.id, action: "evento.cupo.ajustar", targetKind: "event", targetId: f.eid, city: f.city, before: { [x.nombre?.es ?? "Aforo del día"]: x.q }, after: { [x.nombre?.es ?? "Aforo del día"]: n, fecha: f.dia }, reason: m });
       return { ok: true, msg: `Cupo ajustado: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
     });
-    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+    if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
     return r.ok ? { ok: true, msg: r.msg } : r;
   } catch (e) {
     if (/check|_check/.test(String((e as Error).message))) return no("No baja de lo vendido y apartado.");
@@ -174,7 +174,7 @@ export async function extenderVenta(s: Staff, fechaId: string, hasta: "doors" | 
     await auditar(c, { actor: s.id, action: "evento.venta.extender", targetKind: "event", targetId: f.eid, city: f.city, before: { venta_hasta: x.antesH }, after: { venta_hasta: x.nuevaH, fecha: f.dia }, reason: m });
     return { ok: true, msg: `Venta extendida: ${que}. El organizador recibe el aviso.`, aviso: { biz: f.biz, v: { evento: f.title, cuando: cuandoBi(f.dia, f.h0), que: { es: que, en: queEn }, motivo: m } } };
   });
-  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: "/panel", ref: ["event_date", fechaId] });
+  if (r.ok && r.aviso) await avisarNegocio(r.aviso.biz, "evt_ajuste_admin", r.aviso.v, { href: `/panel/${r.aviso.biz}/eventos`, ref: ["event_date", fechaId] });
   return r.ok ? { ok: true, msg: r.msg } : r;
 }
 
@@ -255,7 +255,7 @@ export type Actividad360 = NonNullable<Awaited<ReturnType<typeof actividadEvento
 export async function eventos360(negocio: string) {
   const [L, C] = await Promise.all([
     db().query<{ st: string; n: number; neto: number }>(
-      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_liq_calc(s.event_date_id)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
+      `select s.status as st, count(*)::int as n, coalesce(sum(coalesce(s.net_cents, (evt_tramo_calc(s.event_date_id, s.tramo)).base)), 0)::int as neto from event_settlements s where s.business_id = $1 group by 1`, [negocio]),
     db().query<{ evento: Bi; scope: string; reason: string; by: string; ordenes: number; devuelto: number; at: string }>(
       `select e.title as evento, x.scope, x.reason_key as reason, x.by_kind as by, x.orders_n as ordenes, x.refunded_cents as devuelto, to_char(x.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from event_cancellations x join events e on e.id = x.event_id where x.business_id = $1 order by x.created_at desc limit 10`, [negocio]),
