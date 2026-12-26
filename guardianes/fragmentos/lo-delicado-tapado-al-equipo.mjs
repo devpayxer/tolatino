@@ -98,7 +98,7 @@ export const REGLAS = [
   [L + "ver-como.ts", "vaciaAlEquipo(q.tabla, x) ? `case when not coalesce(t.", "«Ver como» no dice el monto ni el negocio de lo reservado"],
   ["apps/web/app/admin/Colas.tsx", "if (k.reservado && conf) return <><ConfirmarMotivo", "en un caso reservado de Colas, «Ver con motivo» abre la hoja del motivo"],
   [L + "admin-negocio-oper.ts", 'x.reservado ? { ...x, id: "", num: "", quien: rot, at: alDia(x.at) } : x', "Negocio 360 › Operación no dice la persona ni el número de lo reservado"],
-  [L + "admin-negocio-oper.ts", 'num: r.res ? "" : r.num,', "las cancelaciones de Negocio 360 no dicen el número de lo reservado", 2],
+  [L + "admin-negocio-oper.ts", 'num: r.res ? "" : r.num,', "las cancelaciones de Negocio 360 no dicen el número de lo reservado", 3],
   [L + "datos/exportar.ts", '"aid_turn_again", TABLA_FILA, TABLA_ESPERA])', "la fila y la lista de espera de un consultorio no van en el archivo que saca el equipo"],
   [L + "admin-pedidos-cierre.ts", "Still open and past its time", "un pedido sin cerrar reservado no dice el negocio en su detalle"],
   [L + "admin-viajes.ts", `case when \${OPERACION_DELICADA("o")} then '' else o.number end as num`, "los viajes sin cerrar no dicen el número reservado"],
