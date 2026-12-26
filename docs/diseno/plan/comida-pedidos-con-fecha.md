@@ -1,0 +1,92 @@
+# Comida · Pedidos para otro día y ventas con fecha (plan del 26 dic 2026, sin aprobar)
+
+_Pedido del fundador, 26 dic: quien abre uno o dos días a la semana, o los fines de semana, tiene que poder recoger pedidos entre semana para su próxima apertura; y quien crea
+un producto para una fecha, recoger pedidos hasta el día que decida y luego repartirlos. Nada de esto se construye hasta su OK. Reabre Comida (KW) solo para esta pieza, con su
+lista cerrada, su recorrido y su OK (método de KT)._
+
+## Lo que hay hoy (leído en el código, `main` 7b4031770)
+| Caso | Hoy | Dónde |
+|---|---|---|
+| Producto por encargo | Existe: días antes (desde 1), por 1, 6, 12 o 24, mínimo, hasta 2 datos (texto o foto), tope de encargos por día, recoger o entrega con su equipo. Se pide aunque hoy esté cerrado | `lib/encargos.ts`, 0543 a 0554 |
+| Plato normal con el local cerrado hoy | **No se puede pedir:** «Cerrado hoy. Los pedidos se abren cuando abra». Solo se programa para hoy mismo | `lib/pedir.ts` › `calcEstado` |
+| Venta para una fecha, con cierre | **No existe.** El encargo se ofrece cualquier día abierto, hasta 30 días adelante, sin «pedidos hasta» | `lib/encargos.ts` › `dias` |
+| Tope por producto | **No existe;** solo un tope de encargos por día (cuenta pedidos, no docenas) | `encargo_settings.cap_dia` |
+| Aceptar | Uno por uno, en 24 horas. Un encargo nunca se acepta solo | `lib/aceptar-solo.ts` |
+| Qué cocinar | La agenda va pedido por pedido; no suma docenas por sabor | `lib/encargos-panel.ts` |
+
+En el plan aprobado (EA), «otro día» era de C-7a y el menú de la semana con corte, de C-10. No se encontraron construidos.
+
+## Comparado (BU)
+- **Hotplate** (cocineros y panaderos que venden por fecha): menú, cantidad y horas de recogida; cuándo abren y cierran los pedidos; tope por producto y por hora; al llegar al tope se cierra;
+  lista de preparación con la suma y un tiquete por cliente. **Se toma todo.** help.hotplate.com/articles/384984-how-hotplate-works, blog.hotplate.com
+- **Square Online**: fecha o rango de entrega del producto y «dejar de tomar pedidos el»; horas propias de ese día. **Se toma** la fecha de cierre y las horas propias. squareup.com/help/us/en/article/8285
+- **Uber Eats y DoorDash**: el cliente programa para otro día dentro del horario de la tienda y la tienda puede apagarlo. **Se toma** programar para la próxima apertura. Los días exactos no se confirmaron.
+- **Facebook Marketplace** (las capturas del fundador): un volante con precio de $1 o gratis, y todo lo demás por mensaje. Es lo que se reemplaza.
+
+## Qué se construye
+
+### 1. Pedidos para la próxima apertura
+- Ajuste del negocio: **Recibir pedidos cuando estoy cerrado** (apagado, próxima apertura, o hasta 7 o 14 días). Vale para el menú entero, sin tocar plato por plato.
+- **Pedidos hasta:** a la hora de abrir, o tantas horas o días antes. Tope de pedidos por día y por media hora.
+- El cliente ve «Abre el sábado. Pide desde ahora» y elige día y hora. El carrito dice siempre para qué día es.
+- «Cerrado hoy» deja de ser un final: si el negocio lo encendió, se pide; si no, dice cuándo abre.
+
+### 2. Ventas con fecha
+- El negocio crea una venta en un minuto: título y foto (puede ser su volante), productos con precio y opciones, **pedidos hasta** (día y hora), **entrega** (uno o varios días, con sus horas), dónde se
+  recoge o hasta dónde se lleva, y **cuántos hay** de cada producto. Las horas de la venta valen aunque ese día no abra.
+- Los pedidos se aceptan solos mientras quede cantidad. Se cierra sola en su fecha o al agotarse. El negocio puede cerrarla antes, alargarla o subir la cantidad.
+- Un pedido puede mezclar sabores: 6 de pollo y 6 de cerdo son una docena.
+- **Página de la venta con su enlace** para WhatsApp y Facebook. Se avisa a los seguidores del negocio al publicarla y una vez antes de cerrar.
+- **Hacer otra igual:** repite la venta con otra fecha.
+- Dónde se ve: en la página del negocio y en la portada de Comida, con las piezas que ya existen; dice el día de entrega, cuándo cierra y cuántos quedan (solo la cifra real).
+
+### 3. Cocinar y repartir
+- **Qué cocinar:** la suma por producto y sabor («14 docenas: 8 de cerdo, 6 de pollo»), con sus notas. Se imprime.
+- **Quién recoge:** por hora, con nombre, número y pagado o no; se marca entregado con el código.
+- **Quién lo recibe en casa:** por código postal, para asignar a su repartidor. Sin DoorDash.
+- **Avisar a todos** los de esa venta: un mensaje en la app y en la campana. Recordatorio automático al cliente el día antes.
+- **Cancelar la venta:** devuelve todo a todos y les avisa, con una confirmación que dice cuántos y cuánto.
+
+### 4. Super Admin, ayuda y El Compa
+Interruptor por ciudad; ver, pausar y cancelar una venta; topes en Configuración; Transacciones con filtro por venta; ayuda ES/EN de cliente, negocio y equipo.
+
+## Reglas recomendadas
+| # | Regla | Por qué |
+|---|---|---|
+| 1 | En una venta con fecha se cobra al pedir. En «próxima apertura», al aceptar, como hoy | En la venta ya hay cantidad y fecha fijas; aceptar 80 uno por uno no sirve |
+| 2 | El dinero le llega al negocio después de entregar, nunca antes | Si no cumple, hay con qué devolver |
+| 3 | El cliente cancela gratis hasta que cierran los pedidos; después, solo el negocio y con devolución completa | El negocio ya compró |
+| 4 | Si nadie recoge, la comida estaba hecha: no se devuelve, y se dice antes de pagar | Igual que hoy en Comida |
+| 5 | La fecha no se mueve con pedidos dentro: se propone otra, y quien no la quiera recupera todo | Quien compró para el 24 no lo quiere el 26 |
+| 6 | La cocina en casa necesita el permiso de su estado para publicar una venta, como hoy | Decisión DH |
+| 7 | Nada con alcohol (el coquito, solo «sin alcohol») | Sigue apagado hasta el abogado |
+| 8 | En el plan gratis cuentan para los 10 pedidos al mes, y la venta lo avisa al crearla | Es el tope de hoy; cambiarlo es decisión aparte |
+| 9 | Hasta 60 días adelante | El tope de los encargos |
+
+## Piezas, en serie
+| Pieza | Qué | Quién | Horas |
+|---|---|---|---|
+| F-1 | Próxima apertura: motor, cobro, plazos y pantallas | Opus y Sonnet | 4 a 5 |
+| F-2 | Ventas con fecha: base, cantidad por producto, cobro, cancelar y devolver | Opus | 5 a 6 |
+| F-3 | Panel: crear, cerrar, listas y avisar a todos | Sonnet | 5 a 6 |
+| F-4 | Cliente: página, enlace, pagar y seguir | Sonnet | 3 a 4 |
+| F-5 | Super Admin, ayuda, recorrido y capturas | Sonnet | 3 |
+
+**Total: 20 a 24 horas y cerca del 50 % de los tokens de una semana** (estimación, con la proporción del plan de Comida). Dinero y datos los lee otro modelo antes y después, en una ronda.
+Orden: después de cerrar Hogar. Migraciones: las da la coordinadora al empezar.
+
+## Lista de comprobaciones
+1. Dos personas piden la última docena a la vez: entra una.
+2. Un pedido justo al cerrar: el servidor decide con la hora del negocio.
+3. Quien estaba pagando cuando se agotó: no se le cobra y se le dice.
+4. Cancelar la venta con pedidos cobrados: vuelve todo una sola vez a cada uno, también si el servidor se cae a mitad.
+5. Un pedido de la venta no descuenta el inventario del menú de hoy ni sale en Cocina antes de su día.
+6. Cambio de hora, medianoche y horario que cruza la medianoche.
+7. Negocio que se oculta, se suspende, cierra o pierde el permiso con una venta abierta.
+8. Quién ve las listas: solo quien tiene «Hoy y pedidos»; el repartidor, solo lo suyo.
+9. El aviso a todos no enseña a un cliente los datos de otro.
+10. Un carrito no mezcla una venta con el menú de hoy: lo dice y ofrece hacer dos pedidos.
+11. Encargos que ya existen: siguen igual, sin cambios para quien los usa.
+
+## Qué no entra
+Suscripción semanal que se renueva sola (C-10), mínimo de ventas para que salga, ruta con varias paradas ordenada en el mapa, DoorDash, y otras categorías: el motor queda listo para Tiendas y Fiestas.
