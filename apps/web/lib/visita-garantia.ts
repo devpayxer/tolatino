@@ -6,17 +6,16 @@ import { contexto, fecha, gente, huecos, ocupadas, type Ctx, type Hueco, type Pe
 import { db } from "./db";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
-import { accesoDe, armarDias, DIAS_V, FALTA_ENTRAR, faltaEntrar, franjas, puedeVisita, type AccesoIn, type HorasVisita, type VisitaIn } from "./visitas";
+import { accesoDe, armarDias, DIAS_V, franjas, puedeVisita, type AccesoIn, type HorasVisita, type VisitaIn } from "./visitas";
 import { copiarLugar, lugarMio } from "./lugar-auto";
 import { mismoVehiculo } from "./vehiculos";
 import { CONTROL_OK } from "./visible-publico";
-import { anotarEstados } from "./deposito-comun";
 
 /* 24 dic · La visita «que vuelva sin cargo» que el negocio aceptó en una ayuda (Auto y Hogar). La garantía es por el
    MISMO trabajo; lo demás es otro trabajo: se reserva en otra cita y se paga.
    Lo aceptado se cumple: la visita sale de la FOTO de la cita original (su servicio, opciones, extras, duración, vehículo o casa y dirección), no de la lista de precios de hoy. Vale aunque el
    servicio ya no se venda o la original fuera una emergencia, y no vuelve a poner nada a la venta: con una garantía solo se reserva esa visita, una vez, a $0 y sin depósito.
-   visitaDeGarantia es LA puerta: quien reserve una visita sin cargo (menos la de un plan, que la pone el servidor: garantia-plan) pasa por ella. Prueba: pruebas/e2e/visita-garantia.cjs. */
+   visitaDeGarantia es LA puerta: quien reserve una visita sin cargo (también la de un plan, cuando se haga) pasa por ella. Prueba: pruebas/e2e/visita-garantia.cjs. */
 type Bi = { es: string; en: string };
 type Det = Record<string, unknown> & {
   svc?: Bi; svcId?: string; opts?: { g: Bi; o: Bi }[]; adds?: { name: Bi }[]; sel?: Record<string, number>; veh?: { size?: string }; w?: string; dom?: boolean; plan?: unknown;
@@ -47,8 +46,8 @@ export async function visitaDeGarantia(c: Q, userId: string, num: string, o: { n
   // Si el equipo ya decidió el caso, vale lo que decidió: la visita sin cargo que faltaba no queda además pendiente (con dinero devuelto serían las dos cosas).
   if (r.decidida) return DECIDIDA;
   const d = r.det, rubro = d.rubro as "auto" | "hogar";
-  // La visita de un plan no se reserva por aquí (HGR-3): la pone el servidor con su fecha, desde la solicitud (garantia-plan).
-  if (d.plan) return { ok: false, por: "plan", msg: { es: `Esa visita fue de tu plan con ${r.nombre}: la visita sin cargo la pone la app. Abre tu solicitud de ayuda para ver la fecha.`, en: `That visit was part of your plan with ${r.nombre}: the app sets the free visit. Open your help request to see the date.` } };
+  // La visita de un plan todavía no se reserva por aquí: se dice, y queda la salida de siempre.
+  if (d.plan) return { ok: false, por: "plan", msg: { es: `Esa visita fue de tu plan con ${r.nombre}: escríbele para acordar cuándo vuelve sin cargo.`, en: `That visit was part of your plan with ${r.nombre}: message them to agree when they come back at no charge.` } };
   const dom = rubro === "hogar" || d.dom === true || d.w === "dom";
   return { ok: true, g: { id: r.id, num, de: r.de, opId: r.op, negocio: r.negocio, nombre: r.nombre, rubro, svc: d.svc ?? { es: "", en: "" }, svcId: /^\d{1,18}$/.test(String(d.svcId ?? "")) ? String(d.svcId) : null,
     opts: lista<{ g: Bi; o: Bi }>(d.opts).map((x) => ({ g: x.g, o: x.o })), adds: lista<{ name: Bi }>(d.adds).map((x) => x.name), det: d, dom, dur: dom ? 120 : Math.max(15, Math.min(600, r.dur)),
@@ -134,7 +133,6 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
     if (!A.ok) return await mal({ ok: false, msg: A.msg });
     const { x } = A, inq = g.casa?.tenure === "inq";
     if (inq && !f.landlord) return await mal(no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."));
-    if (g.casa && faltaEntrar(f)) return await mal(no(FALTA_ENTRAR.es, FALTA_ENTRAR.en));
     // El permiso del oficio en el estado de esa dirección se mira igual que al reservar (CA-7a).
     const dir = g.casa?.id ? { casa: g.casa.id } : g.dom && g.lugar ? { texto: g.lugar } : null;
     if (dir && g.svcId && !(await atiendeEnDestino(c, g.svcId, dir))) return await mal(no(SIN_PERMISO_AHI.es, SIN_PERMISO_AHI.en));
@@ -156,7 +154,6 @@ export async function enviarGarantia(userId: string, negocio: string, f: Garanti
               case when $9 = 'confirmed' then now() end, case when $9 = 'confirmed' then now() end, $13, $14, a.customer_plate, a.customer_vin
          from operations a where a.id = $15::bigint returning id::text`,
       [numero, g.negocio, x.city, userId, h.who, ymd, m, x.tz, auto ? "confirmed" : "pending", g.dur, nota, JSON.stringify(det), f.clave, entorno !== "produccion", g.opId])).rows[0]!.id;
-    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
     await copiarLugar(c, userId, g.opId, op);
     // La línea nombra el trabajo, con el artículo de la línea original si lo tenía (nada vuelve a la venta).
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, (select l.item_id from operation_lines l where l.operation_id = $2::bigint and l.item_id is not null order by l.id limit 1), $3::jsonb, 1, 0, 0, 0, $4::jsonb)`,

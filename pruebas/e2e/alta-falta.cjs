@@ -28,11 +28,6 @@ async function conBorrador(br, extra) {
     await h.p.locator('[data-q="zone"]').getByText('20 mi', { exact: true }).click(); await h.p.locator('[data-q="gar"]').getByText('3 meses', { exact: true }).click();
     await boton(h.p, /^Seguir$/).click(); await paso(h.p, 'D1'); await h.p.waitForTimeout(1500); /* el borrador se guarda solo, con pausa */ await h.p.goto(B + '/publica?paso=F1'); await paso(h.p, 'F1'); await h.p.waitForTimeout(900);
     await boton(h.p, /^Publicar/).click(); await paso(h.p, 'E1'); ok(await h.p.getByText(/^Falta tu punto base/).first().waitFor().then(() => true), 'contestadas, lo siguiente que falta es su punto base, y lo dice');
-    // HGR-53 · Con una dirección que no se encuentra no se promete publicar: se dice que hace falta y «Seguir» espera.
-    await h.p.getByPlaceholder('312 N Wyoming St').fill('9999 Calle Que No Existe'); const np = h.p.locator('[data-nota=sin-punto]'); await np.waitFor({ timeout: 8000 });
-    const nt = await np.innerText(); ok(/no puedes publicar/.test(nt) && !/publicas igual/.test(nt), `dice la verdad (${nt})`);
-    await h.p.getByText('FALTA UNA DIRECCIÓN QUE SE ENCUENTRE').first().waitFor();
-    ok(await boton(h.p, /^Seguir$/).evaluate((x) => x.closest('[aria-disabled=true], [disabled]') !== null || getComputedStyle(x).pointerEvents === 'none'), 'y «Seguir» espera');
     ok(!sql(`select id from businesses where owner_user_id = '${h.uid}'`), 'mientras tanto no se publicó nada');
     console.log('2 · Comida, sin nada contestado');
     const c = await conBorrador(br, { cat: 'NEG-FOOD', subs: ['Comida casera'], name: 'Falta Comida', op: 'local', addr: '412 N Wyoming St' });

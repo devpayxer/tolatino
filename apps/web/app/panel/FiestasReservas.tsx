@@ -4,7 +4,6 @@
    el depósito, «Otra solicitud para ese día» si choca; Confirmar (ocupa el día y, si se llena, declina solas las demás) ·
    Otra hora · No puedo; confirmada: el acuerdo por escrito, «Cancelar la fecha» con motivo (devolución completa) y, pasada la
    fiesta, «Terminó». */
-import { abrirTelefono } from "@/lib/nativo/senal";
 import { rotuloPago } from "@/lib/como-se-pago";
 import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
@@ -56,7 +55,7 @@ function elDia(c: Ctx, num: string, h: NonNullable<FiestaPanelV["hoy"]>): Bloque
   const acts = [
     ...(h.llegue ? [{ l: E2("Ya llegué", "I’m here"), v: "primary", icon: "pin", off: c.pending, onClick: () => void c.run(async () => fiestaLlegue(id, num, await dondeEstoy()), (r: { donde?: string }) => (r?.donde === "lejos" ? E2("Tu teléfono está lejos del lugar: márcalo otra vez al llegar.", "Your phone is far from the place: mark it again when you get there.") : E2("Listo: el cliente ya lo sabe.", "Done: the customer knows."))) }] : []),
     ...(h.contestar ? [{ l: E2("Voy en camino", "I’m on my way"), v: "secondary", icon: "clock", off: c.pending, onClick: () => void c.run(() => fiestaContestar(id, num, "voy"), E2("Listo: ya lo sabe.", "Done: they know.")) }] : []),
-    ...(h.llamar ? [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", off: c.pending, onClick: () => void c.run(() => fiestaLlamar(id, num), undefined, (r: { tel?: string }) => { if (r?.tel) abrirTelefono(r.tel); }) }] : []),
+    ...(h.llamar ? [{ l: E2("Llamar al cliente", "Call the customer"), v: "secondary", icon: "phone", off: c.pending, onClick: () => void c.run(() => fiestaLlamar(id, num), undefined, (r: { tel?: string }) => { if (r?.tel) location.href = `tel:${r.tel}`; }) }] : []),
     ...(h.noEstaba ? [{ l: E2("El cliente no estaba", "Customer wasn’t there"), v: "ghost", icon: "close", off: c.pending, onClick: () => void c.run(() => fiestaNoEstaba(id, num), E2("Le preguntamos al cliente. Te avisamos.", "We asked the customer. We will let you know.")) }] : []),
   ];
   if (acts.length) out.push({ type: "acts", items: acts });

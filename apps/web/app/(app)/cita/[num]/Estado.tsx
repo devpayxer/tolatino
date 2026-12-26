@@ -2,22 +2,19 @@
 /* APP-NEG-CITA · móvil (prototipo citaVals): «Cita · estado» (Solicitud enviada / Cita confirmada / Te propone otra hora
    / No pudo tomarla / Sin respuesta / Cita cancelada / Cita terminada), el camino (OrderTracker), los detalles, el dinero
    y Llamar · Mensaje. Se actualiza solo mientras espera respuesta. Compuesto con el sistema de diseño. */
-import { dicePago, quedoCobro } from "@/lib/como-se-pago";
 import { cancelaCitaOk } from "@/lib/puede-cancelar";
 import { refrescar } from "@/lib/nativo/senal";
 import { notaAlSoltar } from "@/lib/devolucion-cancelar";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { citaAccion, visitaPlanAccion } from "./acciones";
-import type { VisitaPlan } from "@/lib/plan-botones";
-import { DiaFija } from "./DiaFija";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { citaAccion } from "./acciones";
 import { cabezaSalida, CasoPro, totalConExtras } from "./CasoPro";
 import { BorrarNino } from "../../BorrarNino";
 import { conGob, gobDe } from "@/lib/pro-camino";
 import type { CitaVista } from "@/lib/citas";
 import { antesDe, cierraSola, horasTxt, plazoFrase, sueleContestar } from "@/lib/plazo-txt";
-import { noCambiaTxt, paginaCambiar, vpDosDe, vpTardeDe } from "@/lib/cambio-cita";
+import { noCambiaTxt, paginaCambiar } from "@/lib/cambio-cita";
 import { EstimadoCliente, type PagoEst } from "./EstimadoCliente";
 import { ReciboCita } from "./ReciboCita";
 import { reciboLocal } from "@/lib/pago-local";
@@ -48,7 +45,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 
 const diaCorto = (es: boolean, ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
-export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false, vp = null }: { pagada?: boolean; vp?: VisitaPlan | null; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
+export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = null, seguridad = null, urg = null, presu = null, pagada = false }: { pagada?: boolean; presu?: { numero: string; hay: boolean } | null; urg?: UrgenciaVista | null; franja?: ReactNode; seguridad?: ReactNode; c: CitaVista; cuenta: CuentaCita | null; yo: string; es: boolean; cambio?: boolean; pago?: PagoEst }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
@@ -90,18 +87,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   const soloBanco = !!bancoT && (c.banco.abierta || queda <= 0); // si queda algo que no devolvió el banco, se puede pedir como siempre
   const pendT = [camino ? E2(`La devolución de ${dinero(camino)} va en camino a tu tarjeta.`, `The ${dinero(camino)} refund is on its way to your card.`) : "",
     fallida ? E2(`La devolución de ${dinero(fallida)} no salió: escríbenos en Soporte y lo resolvemos.`, `The ${dinero(fallida)} refund did not go through: write to us in Support and we will sort it out.`) : ""].filter(Boolean).join(" ");
-  // HGR-6 · La visita de un plan: lo que pasó con el dinero sale de lo cobrado de su mes, nunca «No se cobró nada» sin mirar.
-  const repL = c.repuestaDia ? diaCorto(es, c.repuestaDia) : "", devPlan = !vp || c.dep ? null
-    : c.repuesta ? (vp.pagada ? E2(`Tu plan ya la pagó; se repone el ${repL}.`, `Your plan already paid for it; it is made up on ${repL}.`) : E2(`Se repone el ${repL}. Todavía no se ha cobrado.`, `It is made up on ${repL}. It has not been charged yet.`))
-    : c.planCuenta ? (vp.pagada ? E2(`Cuenta como hecha. Ya pagaste ${dinero(vp.monto)}.`, `It counts as done. You already paid ${dinero(vp.monto)}.`) : E2(`Cuenta como hecha: ese mes (${dinero(vp.monto)}) se cobra.`, `It counts as done: that month (${dinero(vp.monto)}) is charged.`))
-    : vp.estado === "moved" ? (vp.pasoA ? E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a tu visita del ${diaCorto(es, vp.pasoA)}.`, `What you paid (${dinero(vp.monto)}) moved to your visit on ${diaCorto(es, vp.pasoA)}.`) : E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a otra visita de tu plan.`, `What you paid (${dinero(vp.monto)}) moved to another plan visit.`))
-    : vp.estado === "refunded" ? E2(`Te devolvimos ${dinero(vp.monto)} a tu tarjeta.`, `We refunded ${dinero(vp.monto)} to your card.`)
-    : vp.estado === "review" ? E2("To'Latino está revisando ese mes.", "To'Latino is reviewing that month.")
-    : vp.fijo ? [vp.fijo.devuelto ? E2(`Te devolvimos ${dinero(vp.fijo.devuelto)} a tu tarjeta.`, `We refunded ${dinero(vp.fijo.devuelto)} to your card.`) : "", vp.fijo.camino ? E2(`${dinero(vp.fijo.camino)} van en camino a tu tarjeta.`, `${dinero(vp.fijo.camino)} is on its way to your card.`) : "",
-        vp.fijo.cobrado > vp.fijo.devuelto + vp.fijo.camino ? (vp.cancelado ? E2(`Quedan ${dinero(vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino)} sin devolver de lo que pagaste para esta visita. Si no te cuadra, escríbenos en Soporte.`, `${dinero(vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino)} of what you paid for this visit has not been refunded. If that looks wrong, write to us in Support.`) : E2(`Lo que pagaste para esta visita (${dinero(vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino)}) no se pierde: míralo en tu plan.`, `What you paid for this visit (${dinero(vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino)}) is not lost: see it in your plan.`)) : ""].filter(Boolean).join(" ")
-    : vp.pagada ? (vp.conFilas ? E2(`Lo que pagaste (${dinero(vp.monto)}) no se pierde: míralo en tu plan.`, `What you paid (${dinero(vp.monto)}) is not lost: see it in your plan.`) : E2("Tu plan ya pagó ese mes.", "Your plan already paid for that month."))
-    : null;
-  const dev = devPlan ? devPlan : !c.dep || !c.pago ? E2("No se cobró nada.", "Nothing was charged.")
+  const dev = !c.dep || !c.pago ? E2("No se cobró nada.", "Nothing was charged.")
     : c.pago === "held" ? E2(`No se cobró nada, pero la retención de ${dinero(c.cobro)} todavía no se soltó de tu tarjeta: la seguimos soltando sola.`, `Nothing was charged, but the ${dinero(c.cobro)} hold has not come off your card yet: we keep releasing it automatically.`)
       : c.pago === "released" ? E2(`No se cobró nada: se soltó la retención de ${dinero(c.cobro)} de tu tarjeta.`, `Nothing was charged: the ${dinero(c.cobro)} hold came off your card.`)
         : c.pago === "failed" ? E2(`El cobro del depósito de ${dinero(c.cobro)} no se hizo: no se te cobró nada.`, `The ${dinero(c.cobro)} deposit charge did not go through: you were not charged.`)
@@ -120,8 +106,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   // Reglas 6 y 7 · Hasta cuándo contesta (con su día) y, con el local abierto, lo que suele tardar. Nada de «en 2 horas».
   const cuando = c.plazo ? `${plazoFrase(c.plazo, who1, !!es)}${c.plazo.abierto && !c.plazo.poco ? ` ${sueleContestar(c.resp, !!es)}` : ""}` : E2(`${who1} todavía no contestó.`, `${who1} has not replied yet.`);
   // HGR-14 · Si una parte del depósito volvió antes de terminar, se dice lo que de verdad se descontó (cuenta del servidor).
-  // HGR-49 · Con la disputa perdida, lo del banco va primero: ese dinero ya volvió.
-  const descontado = c.banco.devolvio ? ` ${bancoT}` : cobrado && q && q.deposito < c.cobro ? (q.deposito ? E2(` Se descontaron ${dinero(q.deposito)} de tu depósito del total.`, ` ${dinero(q.deposito)} of your deposit came off the total.`) : "")
+  const descontado = cobrado && q && q.deposito < c.cobro ? (q.deposito ? E2(` Se descontaron ${dinero(q.deposito)} de tu depósito del total.`, ` ${dinero(q.deposito)} of your deposit came off the total.`) : "")
     : `${c.dep && cobrado ? E2(` El depósito de ${dinero(c.dep)} se descontó del total.`, ` The ${dinero(c.dep)} deposit came off the total.`) : ""}`;
   const H: Record<CitaVista["st"], [string, string, string, string, string, string, string, string]> = {
     pend: ["clock", "bg-pro/[.18]", "var(--tl-pro-ink)", E2("Solicitud enviada", "Request sent"), `${cuando} ${E2("Te avisamos en Avisos apenas responda.", "We notify you in Alerts as soon as they do.")}`, E2("PENDIENTE DE CONFIRMAR", "WAITING FOR CONFIRMATION"), "bg-pro/20", "var(--tl-pro-ink)"],
@@ -176,14 +161,13 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   if (aDom && c.st === "done" && c.noshow) H.done = ["warning", "bg-danger/10", "var(--tl-danger)", E2("No había nadie", "Nobody home"), `${autoDom ? E2(`${c.negocio.nombre} llegó a donde está tu carro y no encontró a nadie. `, `${c.negocio.nombre} arrived where your car is and found no one. `) : bellDom ? E2(`${c.negocio.nombre} fue a tu dirección y no encontró a nadie. `, `${c.negocio.nombre} went to your address and found no one. `) : E2(`${c.negocio.nombre} fue a tu casa y no encontró a nadie. `, `${c.negocio.nombre} went to your home and found no one. `)}${c.falto?.detenido ? E2(`${cobrado && queda > 0 ? `Tu depósito de ${dinero(queda)} está detenido. ` : ""}${c.falto.puede ? `Si sí estabas, dilo aquí abajo.${cobrado && queda > 0 ? " Si no contestas, se queda con el negocio." : ""}` : "Se está resolviendo lo que dijiste."}`, `${cobrado && queda > 0 ? `Your ${dinero(queda)} deposit is on hold. ` : ""}${c.falto.puede ? `If you were there, say so below.${cobrado && queda > 0 ? " If you do not reply, it stays with the business." : ""}` : "What you said is being resolved."}`) : c.dep && cobrado && queda > 0 ? E2(`El depósito de ${dinero(queda)} se queda con el negocio.`, `The ${dinero(queda)} deposit stays with the business.`) : E2("No se cobró nada.", "Nothing was charged.")}`, E2("NO HABÍA NADIE", "NOBODY HOME"), "bg-danger/10", "var(--tl-danger)"];
   // 24 dic (S-88) · La visita de un plan ya la paga el mes: nunca «no se cobró nada». Dice si se repone (con su fecha), si cuenta como hecha o si lo revisa el equipo.
   const dePlan = c.plan && !c.dep ? c.plan : null, sinDar = c.st === "done" && c.noshow, repF = c.repuestaDia ? diaCorto(es, c.repuestaDia).split(", ").join(es ? " " : ", ") : "";
-  const cxPlan = !dePlan ? null : c.repuesta ? `/cita/${c.repuesta}` : devPlan && !c.planCuenta ? `/plan/${dePlan}` : null;
   if (dePlan && c.st === "done" && c.noshow) H.done = [H.done![0], H.done![1], H.done![2], H.done![3], `${E2(`${c.negocio.nombre} fue a tu casa y no encontró a nadie. `, `${c.negocio.nombre} went to your home and found no one. `)}${c.repuesta ? E2("Tu plan repone esta visita sin costo. Si vuelve a pasar, con esa o con otra del mes, cuenta como hecha.", "Your plan makes up this visit at no cost. If it happens again, with that one or another this month, it counts as done.") : c.planCuenta ? E2("Tu plan ya repuso una visita, así que esta cuenta como hecha.", "Your plan already made up a visit, so this one counts as done.") : c.planQuitada === "no" ? E2("La visita que la reponía se quitó con el cambio de tu plan.", "The visit that made it up was removed when your plan changed.") : c.planQuitada ? E2("La visita que la reponía se quitó porque ese mes no se cobró. Si se cobra, te ponemos otra y te avisamos.", "The visit that made it up was removed because that month was not charged. If it is charged, we set another one and let you know.") : E2("No pudimos poner otra fecha sola: nuestro equipo lo revisa.", "We could not set a new date automatically: our team is reviewing it.")}`, H.done![5], H.done![6], H.done![7]];
   // 24 dic · Avisó que no estaría y no pudieron entrar: por qué, y hasta cuándo puede contestar (la misma espera que «No llegó», c.falto). Lo que conteste lo revisa el equipo.
   const aus = c.st === "done" && c.noshow ? c.ausencia : null;
-  if (aus) { const con = c.dep && cobrado && queda > 0, D = dinero(queda), vuelveD = !!c.falto?.vuelve, viva = !!c.falto?.detenido || !!c.falto?.puede, tinta = viva ? "var(--tl-pro-ink)" : "var(--tl-danger)", det = !con ? vuelveD && c.dep && c.devuelto ? E2(` Tu depósito de ${dinero(c.devuelto)} volvió a tu tarjeta.`, ` Your ${dinero(c.devuelto)} deposit went back to your card.`) : "" : vuelveD ? E2(` Tu depósito de ${D} vuelve a tu tarjeta.`, ` Your ${D} deposit goes back to your card.`) : E2(` Tu depósito de ${D} está detenido.`, ` Your ${D} deposit is on hold.`);
+  if (aus) { const con = c.dep && cobrado && queda > 0, D = dinero(queda), viva = !!c.falto?.detenido, tinta = viva ? "var(--tl-pro-ink)" : "var(--tl-danger)", det = con ? E2(` Tu depósito de ${D} está detenido.`, ` Your ${D} deposit is on hold.`) : "";
     H.done = ["warning", viva ? "bg-pro/[.18]" : "bg-danger/10", tinta, E2("No pudieron entrar", "They could not get in"),
-      `${E2(`${c.negocio.nombre} dice: ${aus.motivo.es}.`, `${c.negocio.nombre} says: ${aus.motivo.en}.`)}${c.falto?.puede ? `${det}${E2(" Si no fue así, dilo aquí abajo.", " If that is not right, say so below.")}${!vuelveD && c.dep && cobrado && queda > 0 ? E2(" Si no contestas, se queda con el negocio.", " If you do not answer, the business keeps it.") : ""}`
-        : vuelveD ? `${det || E2(" No se cobró nada.", " Nothing was charged.")}${c.ayuda && c.ayuda.st !== "resolved" ? E2(" Ya contestaste y lo revisa el equipo de To'Latino.", " You answered and the To'Latino team is reviewing it.") : ""}` : viva ? `${E2(" Ya contestaste y lo revisa el equipo de To'Latino.", " You answered and the To'Latino team is reviewing it.")}${det}` : c.dep && cobrado && queda > 0 ? E2(` El depósito de ${D} se queda con el negocio.`, ` The ${D} deposit stays with the business.`) : E2(" No se cobró nada.", " Nothing was charged.")}`,
+      `${E2(`${c.negocio.nombre} dice: ${aus.motivo.es}.`, `${c.negocio.nombre} says: ${aus.motivo.en}.`)}${c.falto?.puede ? `${det}${E2(" Si no fue así, dilo aquí abajo.", " If that is not right, say so below.")}${c.dep && cobrado && queda > 0 ? E2(" Si no contestas, se queda con el negocio.", " If you do not answer, the business keeps it.") : ""}`
+        : viva ? `${E2(" Ya contestaste y lo revisa el equipo de To'Latino.", " You answered and the To'Latino team is reviewing it.")}${det}` : c.dep && cobrado && queda > 0 ? E2(` El depósito de ${D} se queda con el negocio.`, ` The ${D} deposit stays with the business.`) : E2(" No se cobró nada.", " Nothing was charged.")}`,
       E2("NO PUDIERON ENTRAR", "COULD NOT GET IN"), viva ? "bg-pro/20" : "bg-danger/10", tinta]; }
   if (c.rubro && c.st === "ok" && !c.paso) H.ok = ["check", "bg-signal/[.18]", "var(--tl-open-text)", aDom ? E2("Visita confirmada", "Visit confirmed") : E2("Cita confirmada", "Booking confirmed"),
     aDom ? `${E2(`${cap(diaL)}: llega entre ${win}.`, `${cap(diaL)}: arrives between ${win}.`)}${c.con ? E2(` Va ${c.con.nombre}.`, ` ${c.con.nombre} is coming.`) : ""}` : `${cap(diaL)}${E2(" a las ", " at ")}${horaL(c.m)}${c.veh ? ` · ${c.veh}` : ""}.`, E2("CONFIRMADA", "CONFIRMED"), "bg-signal/20", "var(--tl-open-text)"];
@@ -296,17 +280,14 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
       if (c.pago === "held") plata.push(["card", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${alt ? E2(" · se cobra solo si aceptas la otra hora", " · charged only if you accept the new time") : E2(" · se cobra solo si confirman", " · charged only if they confirm")}`]);
       else if (cobrado) plata.push(["card", E2("Depósito cobrado", "Deposit charged"), dinero(c.cobro), "var(--tl-pro-ink)", tarjeta]);
     } else if (falto && cobrado) {
-      if (queda > 0) plata.push(c.falto?.vuelve ? ["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(queda), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`] : c.falto?.detenido ? ["clock", E2("Depósito detenido", "Deposit on hold"), dinero(queda), "var(--tl-pro-ink)", E2("No es de nadie hasta que se resuelva", "It belongs to no one until this is resolved")] : ["warning", `${E2("Se queda con ", "Kept by ")}${who1}`, dinero(queda), "var(--tl-danger)", aDom ? E2("No había nadie", "Nobody home") : E2("No llegaste", "No-show")]);
+      if (queda > 0) plata.push(c.falto?.detenido ? ["clock", E2("Depósito detenido", "Deposit on hold"), dinero(queda), "var(--tl-pro-ink)", E2("No es de nadie hasta que se resuelva", "It belongs to no one until this is resolved")] : ["warning", `${E2("Se queda con ", "Kept by ")}${who1}`, dinero(queda), "var(--tl-danger)", aDom ? E2("No había nadie", "Nobody home") : E2("No llegaste", "No-show")]);
       if (c.devuelto) plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
     } else if (ok || done) {
       // Confirmada con la captura que no salió (el cobro sigue retenido): retenido, nunca «pagado».
-      // HGR-49 · Lo que el banco devolvió por la disputa no sigue pagado: va en su fila, y aquí solo queda el resto.
-      const delBanco = Math.min(c.cobro, c.banco.devolvio);
-      if (delBanco && cobrado) plata.push(["check", E2("Te lo devolvió tu banco", "Returned by your bank"), dinero(delBanco), "var(--tl-open-text)", E2("Por la disputa", "Through the dispute")]);
-      if (!cobrado || delBanco < c.cobro)
-      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro - delBanco), "var(--tl-open-text)", delBanco ? `${tarjeta}${E2(" · lo que queda después de la disputa", " · what is left after the dispute")}` : `${tarjeta}${q?.banco && !q.deposito ? E2(" · ya no se descuenta del total", " · no longer comes off the total") : q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
+      if (cobrado) plata.push(["check", E2("Depósito pagado", "Deposit paid"), dinero(c.cobro), "var(--tl-open-text)", `${tarjeta}${q?.banco && !q.deposito ? E2(" · ya no se descuenta del total", " · no longer comes off the total") : q && q.deposito < c.cobro ? E2(` · se descuentan ${dinero(q.deposito)} del total`, ` · ${dinero(q.deposito)} taken off the total`) : E2(" · se descuenta del total", " · taken off the total")}`]);
       else if (c.pago === "held") plata.push(["clock", E2("Depósito retenido", "Deposit held"), dinero(c.cobro), "var(--tl-pro-ink)", `${tarjeta}${E2(" · todavía no se cobró", " · not charged yet")}`]);
       else if (c.pago === "refunded") plata.push(["check", E2("Depósito devuelto", "Deposit refunded"), dinero(c.devuelto), "var(--tl-open-text)", tarjeta]);
+      if (q?.banco && cobrado) plata.push(["check", E2("Te lo devolvió tu banco", "Returned by your bank"), dinero(q.banco), "var(--tl-open-text)", E2("Por la disputa", "Through the dispute")]);
       if (volvioT > 0 && cobrado) plata.push(["check", E2("Volvió a tu tarjeta", "Back on your card"), dinero(volvioT), "var(--tl-open-text)", `${tarjeta}${E2(" · 3 a 5 días hábiles", " · 3 to 5 business days")}`]);
       if (done && vuelve > volvio && cobrado) plata.push(fallida ? ["warning", E2("La devolución no salió", "The refund did not go through"), dinero(fallida), "var(--tl-danger)", E2("Escríbenos en Soporte", "Write to us in Support")]
           : ["clock", E2("Vuelve a tu tarjeta", "Goes back to your card"), dinero(vuelve - volvio), "var(--tl-pro-ink)", `${tarjeta}${E2(" · se manda sola", " · sent automatically")}`]);
@@ -381,14 +362,9 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
     : done && prof && c.paso === "sinterminar" ? [["help", ayudaPro, () => router.push(`/cita/${c.numero}/ayuda`)]]
     : done && dePlan ? [["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${dePlan}`)], ...(c.noshow && !c.ayuda ? [["help", E2("Sí estaba", "I was home"), () => router.push(`/cita/${c.numero}/ayuda?estaba=1`)] as [string, string, () => void]] : [["help", E2("Ayuda con la visita", "Visit help"), () => router.push(`/cita/${c.numero}/ayuda`)] as [string, string, () => void]])]
     : done ? [["calendar", E2("Volver a reservar", "Book again"), () => router.push(otra)], ["help", c.rubro === "hogar" ? E2("Ayuda con la visita", "Visit help") : prof ? ayudaPro : E2("Ayuda con la cita", "Appointment help"), () => router.push(`/cita/${c.numero}/ayuda`)]]
-      // KG · Desde la visita cancelada de un plan siempre se puede ir al plan y pedir ayuda (la que ya se pidió sale en su fila). Si no la canceló el negocio la ve el equipo: la ayuda con el negocio (DE_PLAN_SQL) no se abre.
-      : dead && dePlan ? [...(cxPlan && !c.repuesta ? [] : [["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${dePlan}`)] as [string, string, () => void]]), ...(c.ayuda ? [] : [["help", E2("Ayuda con la visita", "Visit help"), () => router.push(c.st === "cx" && !["negocio", "no_llego", "lic_vencida"].includes(c.cxRazon ?? "") ? `/soporte?nuevo=1&tema=cita&op=${encodeURIComponent(c.numero)}` : `/cita/${c.numero}/ayuda`)] as [string, string, () => void]])]
       : pend ? [["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))], ["close", E2("Cancelar solicitud", "Cancel request"), () => setHoja("cx")]] : [];
   // 22 dic · Una visita de un plan, un traslado, una flota o una urgencia no cambian de hora desde aquí: sin botón y con el porqué (lib/cambio-cita.ts).
-  const fijaTxt = c.noCambia && !(vp?.fijos && vp.puede) && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
-  // Meses fijos: su visita no se salta ni se cancela; se cambia de día en su hoja, con su tope.
-  const vpFija = !!vp?.fijos && vp.puede && !c.alt && !c.chg;
-  if (vpFija) acts.push(["calendar", E2("Cambiar el día", "Change the day"), () => { setCxCambio(null); setHoja("cx"); }]);
+  const fijaTxt = c.noCambia && (pend || (ok && !enCurso)) ? noCambiaTxt(c.noCambia, c.negocio.nombre) : null, sigueHora = (i: string) => i !== "edit" || !c.noCambia;
   if (fijaTxt && c.noCambia === "plan" && c.plan) acts.push(["calendar", E2("Ver tu plan", "See your plan"), () => router.push(`/plan/${c.plan}`)]);
   // Doctores: cambia la hora sin cancelar (DO-3, S8), menos mientras elige qué hacer con su seguro; por video, sin «Cómo llegar».
   // Profesionales, pasada la hora: ya no se avisa que va tarde (la oficina marca qué pasó).
@@ -403,17 +379,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
       <div className="text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2("Cambiar de seguro o buscar otro lugar cancela esta solicitud (es gratis). Si no eliges, la hora se libera sola.", "Changing insurance or finding another place cancels this request (free). If you do not choose, the time frees up on its own.")}</div>
     </div>
   ) : null;
-  // KG + JP · Lo que se puede hacer con la visita de un plan, dicho antes de confirmar y con los montos de su mes.
-  const vpTarde = vpTardeDe(vp), vpDos = vpDosDe(vp, pagada);
-  const tocarPlan = async (que: "mes" | "tarde" | "cambiar" | "devolver") => {
-    if (ocupado) return; setOcupado(true); setCxCambio(null);
-    const r = await visitaPlanAccion(c.numero, que, que === "tarde" ? (vp?.repone ?? undefined) : undefined).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
-    setOcupado(false);
-    if (!r.ok) { setCxCambio(es ? r.msg.es : r.msg.en); return; }
-    if (que === "cambiar") { router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro)); return; }
-    setHoja(null); aviso(r.dicho ? (es ? r.dicho.es : r.dicho.en) : E2("Listo", "Done")); refrescar(router);
-  };
-  const cxT = vpFija ? E2("Cambiar el día", "Change the day") : vpTarde ? E2("Ya es tarde para cancelarla", "It is late to cancel it") : vpDos ? E2("Ya pagaste este mes", "You already paid for this month") : pagada ? E2("Ya la pagaste", "You already paid for it") : pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
+  const cxT = pagada ? E2("Ya la pagaste", "You already paid for it") : pend ? E2("¿Cancelar la solicitud?", "Cancel the request?") : E2("¿Cancelar tu cita?", "Cancel your booking?");
   // 23 dic (salidas) · Lo que pasa si cancela AHORA lo dice el servidor (cancelar.razon y lo que se queda); aquí solo se cuenta, antes de confirmar.
   const C = c.cancelar, aTiempo = C.razon === "a_tiempo";
   const nlT = `${E2("La visita se cancela sin costo para ti. ", "The visit is cancelled at no cost to you. ")}${pideCx || E2("No se ha cobrado nada en la app.", "Nothing was charged in the app.")}${c.plan ? E2(" Tu plan te repone esta visita.", " Your plan makes up this visit.") : ""}`;
@@ -454,7 +420,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
         </div>
         {c.falto?.puede && <div data-pieza="si-fui" className="flex flex-col gap-2.5 rounded-[18px] border-[1.5px] border-ink bg-white p-4">
           <div className="text-pretty text-[13px] font-bold leading-[1.45]">{aus ? E2("¿No fue así?", "Is that not right?") : aDom ? E2("¿Sí estuviste?", "Were you there?") : E2("¿Sí fuiste?", "Did you come?")}</div>
-          <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{aus ? E2(`Puedes decirlo ${antesDe(c.falto.hasta, true)}. ${c.falto.vuelve ? "Lo revisa el equipo de To'Latino." : "Lo revisa y lo decide el equipo de To'Latino."}`, `You can say so ${antesDe(c.falto.hasta, false)}. ${c.falto.vuelve ? "The To'Latino team reviews it." : "The To'Latino team reviews it and decides."}`) : E2(`Puedes decirlo ${antesDe(c.falto.hasta, true)}. El negocio contesta y, si no están de acuerdo, decide To'Latino.`, `You can say so ${antesDe(c.falto.hasta, false)}. The business replies and, if you disagree, To'Latino decides.`)}</div>
+          <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/70">{aus ? E2(`Puedes decirlo ${antesDe(c.falto.hasta, true)}. Lo revisa y lo decide el equipo de To'Latino.`, `You can say so ${antesDe(c.falto.hasta, false)}. The To'Latino team reviews it and decides.`) : E2(`Puedes decirlo ${antesDe(c.falto.hasta, true)}. El negocio contesta y, si no están de acuerdo, decide To'Latino.`, `You can say so ${antesDe(c.falto.hasta, false)}. The business replies and, if you disagree, To'Latino decides.`)}</div>
           <div className="grid"><Button disabled={ocupado} onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{aus ? E2("No fue así", "That is not right") : aDom ? E2("Sí estuve", "I was there") : E2("Sí fui", "I was there")}</Button></div>
         </div>}
         {urg && <UrgenciaEnCita u={urg} numero={c.numero} es={es} />}
@@ -518,9 +484,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
         {/* HGR-20 · El negocio no pudo y la cita salía de un presupuesto: elegir a otro de los que contestaron o, sin ninguno que valga, mandarlo otra vez. */}
         {dead && presu && <div data-pieza="otro-presupuesto" className="flex"><Button variant="primary" icon="quote" block onClick={() => router.push(`/pre/${presu.numero}`)}>{presu.hay ? E2("Elegir otro presupuesto", "Choose another estimate") : E2("Ver tu presupuesto", "See your estimate request")}</Button></div>}
         {sal?.parada && <OtrosConsultorios p={sal.parada} volver={otra} es={es} />}
-        {/* 25 dic · La visita de un plan no se vuelve a pagar aparte: el botón lleva a la que la repone o a su plan (mes movido, devuelto o en revisión); sin nada que reponer, no sale. */}
-        {dead && cxPlan && <div className="flex" data-pieza="cx-plan"><Button variant="primary" icon="calendar" block onClick={() => router.push(cxPlan)}>{c.repuesta ? E2("Ver la visita que la repone", "See the make-up visit") : E2("Ver tu plan", "See your plan")}</Button></div>}
-        {dead && !dePlan && c.cxRazon !== "chg" && !urg && !sal?.parada && <div className="flex"><Button variant={presu ? "secondary" : "primary"} icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
+        {dead && c.cxRazon !== "chg" && !urg && !sal?.parada && <div className="flex"><Button variant={presu ? "secondary" : "primary"} icon="calendar" block onClick={() => router.push(otra)}>{E2("Buscar otra hora", "Find another time")}</Button></div>}
         {c.eta && <div className="flex items-center gap-2.5 rounded-2xl bg-action/[.07] px-3.5 py-3" data-eta="1"><span className="grid flex-none"><Icon name="clock" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[13px] font-bold leading-[1.45]">{E2(`Listo aprox. ${c.eta.dia ? `${c.eta.dia.es} ` : ""}${c.eta.hora}`, `Ready about ${c.eta.dia ? `${c.eta.dia.en} ` : ""}${c.eta.hora}`)}</span></div>}
         {sal && (ok || pend || alt) && <QueTraer trae={sal.trae} tele={sal.tele} quien={c.negocio.nombre} mascota={sal.para === "mascota"} es={es} />}
         <div className="grid"><OrderTracker steps={steps} /></div>
@@ -559,32 +523,14 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
         {ok && !c.ayuda && c.pedirAyuda.puede && !qNo && !(prof && c.paso) && <div className="grid"><Button variant="secondary" size="md" icon="help" onClick={() => router.push(`/cita/${c.numero}/ayuda`)}>{ayudaT}</Button></div>}
         {ok && !c.ayuda && !c.pedirAyuda.puede && c.pedirAyuda.desde && <div className="text-pretty px-1 text-center text-[11.5px] font-medium leading-[1.5] text-ink/60">{E2(`Si no te atienden, podrás decirlo desde las ${c.pedirAyuda.desde}.`, `If you are not seen, you can say so from ${c.pedirAyuda.desde}.`)}</div>}
         {(done || dead) && c.purga != null && <BorrarNino numero={c.numero} dias={c.purga} es={es} />}
-        {puedeCx && !vpFija && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
+        {puedeCx && <div className="py-1 text-center"><button type="button" onClick={() => { setCxCambio(null); setHoja("cx"); }} className="text-[12.5px] font-bold text-danger">{E2("Cancelar cita", "Cancel booking")}</button></div>}
       </div>
       {hoja && (
         <div className="fixed inset-0 z-[60]">
           <div onClick={() => setHoja(null)} className="absolute inset-0 bg-ink/50" />
           <div role="dialog" aria-modal="true" aria-label={sheetT} data-screen-label={hoja === "cx" ? "Cita · cancelar" : hoja === "nl" ? "Cita · no llegó" : "Cita · voy tarde"}
             className="absolute inset-x-0 bottom-0 rounded-t-[26px] bg-white px-5 pb-7 pt-6 lg:inset-auto lg:left-1/2 lg:top-1/2 lg:w-[440px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:rounded-[26px]">
-            {hoja === "cx" && vpFija ? (
-              <DiaFija cita={c.numero} es={es} cerrar={() => setHoja(null)} listo={(t) => { setHoja(null); aviso(t); refrescar(router); }} />
-            ) : hoja === "cx" && (vpTarde || vpDos) ? (
-              <div data-pieza={vpTarde ? "plan-tarde" : "plan-dos-caminos"}>
-                <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
-                {cxCambio && <div role="alert" className="mt-3 text-pretty rounded-2xl bg-danger/10 px-3.5 py-3 text-[12.5px] font-bold leading-[1.5] text-danger">{cxCambio}</div>}
-                <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{vpTarde
-                  ? `${vp!.tarde === "camino" ? E2(`${c.negocio.nombre} ya va en camino. `, `${c.negocio.nombre} is already on the way. `) : E2(`Faltan menos de ${vp!.cxh} h. `, `Less than ${vp!.cxh} h to go. `)}${vp!.repone === "revisa" ? E2("Si la cancelas ahora, no hay otra fecha para reponerla: el equipo de To'Latino revisa si cuenta como hecha. Mientras, no se cobra ni se devuelve nada. ", "If you cancel now, there is no other date to make it up: the To'Latino team reviews whether it counts as done. Meanwhile, nothing is charged or refunded. ") : vp!.repone === "repone" ? E2("Si la cancelas ahora, tu plan la repone: pasa una sola vez al mes. La siguiente cuenta como hecha. ", "If you cancel now, your plan makes it up: that happens only once a month. The next one counts as done. ") : E2("Si la cancelas ahora, cuenta como hecha y no se repone. ", "If you cancel now, it counts as done and is not made up. ")}${vp!.pagada ? E2(`Ya pagaste ${dinero(vp!.monto)} de este mes.`, `You already paid ${dinero(vp!.monto)} for this month.`) : vp!.repone === "revisa" ? "" : vp!.repone === "repone" ? E2(`Los ${dinero(vp!.monto)} de este mes se cobran el día de la nueva.`, `This month's ${dinero(vp!.monto)} is charged on the day of the new one.`) : E2(`Los ${dinero(vp!.monto)} de este mes se cobran una vez, el día de la visita.`, `This month's ${dinero(vp!.monto)} is charged once, on the day of the visit.`)}`
-                  : vp!.cancelado ? `${dicePago(quedoCobro({ cob: vp!.monto }), E2)} ${E2("Es por esta visita, y tu plan ya está cancelado. Puedes cambiarla de día o pedir que te lo devolvamos.", "It is for this visit, and your plan is already cancelled. You can change its day or have it refunded.")}`
-                      : E2(`Son ${dinero(vp!.monto)} y no se pierden. Cámbiala de día, o úsala el mes que viene: ese mes no se cobra.`, `It is ${dinero(vp!.monto)} and it is not lost. Change its day, or use it next month: that month is not charged.`)}</p>
-                <div className="mt-5 flex flex-col gap-2">
-                  {!vpTarde && <div className="grid"><Button icon="calendar" disabled={ocupado} onClick={() => void tocarPlan("cambiar")}>{E2("Cambiar de día", "Change the day")}</Button></div>}
-                  {!vpTarde && !vp!.cancelado && <div className="grid"><Button variant="secondary" icon="clock" disabled={ocupado} onClick={() => void tocarPlan("mes")}>{E2("Usarla el mes que viene", "Use it next month")}</Button></div>}
-                  {!vpTarde && vp!.cancelado && <div className="grid"><Button variant="secondary" icon="card" disabled={ocupado} onClick={() => void tocarPlan("devolver")}>{E2(`Cancelarla y que vuelvan ${dinero(vp!.monto)}`, `Cancel it and get ${dinero(vp!.monto)} back`)}</Button></div>}
-                  {vpTarde && <div className="grid"><Button variant="danger" disabled={ocupado} onClick={() => void tocarPlan("tarde")}>{E2("Sí, cancelar", "Yes, cancel")}</Button></div>}
-                  <div className="grid"><Button variant="secondary" onClick={() => setHoja(null)}>{E2("No, mantenerla", "No, keep it")}</Button></div>
-                </div>
-              </div>
-            ) : hoja === "cx" && pagada ? (
+            {hoja === "cx" && pagada ? (
               <div data-pieza="ya-pagada">
                 <div className="font-display text-[20px] font-extrabold tracking-[-0.03em]">{cxT}</div>
                 <p className="m-0 mt-2 text-pretty text-[13px] leading-[1.55] text-ink/65">{E2(`Esta visita ya está pagada con tu plan. Si ese día no puedes, escríbele a ${c.negocio.nombre} o pide ayuda para cambiarla: así no la pierdes.`, `Your plan already paid for this visit. If you cannot make it that day, message ${c.negocio.nombre} or ask for help to change it, so you do not lose it.`)}</p>

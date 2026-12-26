@@ -1,7 +1,6 @@
 "use client";
 /* Equipo E-6 · «Mis citas»: la agenda de quien solo abre las suyas. Como «Basic» de Fresha y «su propio calendario» de Square: por día, sin precios ni las citas de los demás. Solo compone
    bloques del panel; qué se ve y qué se puede marcar lo decide el servidor (lib/citas-quien.ts). */
-import { abrirTelefono } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { MiCita, MiFila } from "@/lib/citas-quien";
 import type { PasoCita } from "@/lib/citas-flujo";
@@ -47,7 +46,7 @@ export function miCitaDetalle(c: Ctx, numero: string): Sec {
     ...(seguro ? [{ type: "note", tone: "warn", icon: "warning", t: E2("¿Fuiste y no había nadie? La cita se cierra y el negocio se entera de que lo marcaste tú. Toca otra vez para confirmar.", "You went and nobody was home? The booking closes and the business sees that you marked it. Tap again to confirm.") } as Bloque] : []),
     ...(pasos.length ? [{ type: "acts", items: pasos.map((p, i) => ({ l: B[p]!.l, v: i ? "secondary" : "primary", icon: i ? null : "check", off: c.pending || !!c.d.soloVer, onClick: marca(p) })) } as Bloque] : []),
     ...(x.ausente && !c.d.soloVer ? noPudeEntrar(c, x, { ...x.ausente, ausente: x.ausente }, "", {
-      sinTel: !x.tel, llamar: () => c.run(() => miCitaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => abrirTelefono(r.tel)),
+      sinTel: !x.tel, llamar: () => c.run(() => miCitaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => { location.href = `tel:${r.tel}`; }),
       marcar: (a, cierra) => c.run(() => miCitaMarcar(c.d.id, x.numero, "nadie", a), E2("Anotado: el cliente ya lo sabe y puede contestar.", "Noted: the customer knows and can answer."), cierra) }) : []),
     ...(x.tel && !x.ausente ? [{ type: "acts", items: [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => window.location.assign(`tel:${x.tel}`) }] } as Bloque] : []),
     ...(x.viva && !x.pasos.length ? [{ type: "note", tone: "info", t: E2("Lo que sigue lo marca quien lleva «Hoy y pedidos».", "Whoever has “Today and orders” marks what comes next.") } as Bloque] : []),

@@ -56,7 +56,6 @@ cuántas ya empezaron. Al confirmar:
 - Sus pagos al banco quedan congelados en ese mismo momento, también los de sus eventos y los de las personas de su equipo con cuenta propia.
 - Lo pedido o pagado que nadie ha recibido (pedidos, apartados, citas, reservaciones, fiestas, viajes, visitas, rentas sin recoger, clases, boletos y planes) se cancela. Lo cobrado en
   la app vuelve completo, cargos incluidos, sin que nadie lo pida; lo retenido se suelta; los códigos canjeados con monedas vuelven a monedas.
-- De un plan con meses fijos vuelven todos los cobros cuya visita no se dio, no solo el último. Si no se sabe si se dio, o el cobro está en disputa, sale una alerta en Planes › Ingresos › Alertas y la persona lee que lo revisa el equipo.
 - Lo que ya empezó o ya se entregó no se devuelve solo: queda en Colas › «Pagos congelados», para decidir una por una. Lo que está en disputa lo decide el banco.
 - Lo pagado que ya había empezado y no ha terminado (un pedido en camino, un estimado pagado) sale en ese caso como **«Pagos por decidir · 24 horas»**. La persona lee, en su aviso y en
   la página de lo suyo, que estamos revisando su pago y para cuándo le contestamos. Lo devuelves en Transacciones, o tocas «Dejar … como está» con un motivo, y la persona recibe la
@@ -331,7 +330,6 @@ many have already started. When you confirm:
 - Its bank payouts are frozen right then, including those of its events and of team members with their own account.
 - Anything ordered or paid that no one has received (orders, holds, appointments, reservations, parties, trips, visits, rentals not picked up, classes, tickets and plans) is cancelled.
   What was charged in the app goes back in full, fees included, without anyone asking; what was held is released; codes redeemed with coins go back to coins.
-- For a plan with fixed months, every charge whose visit was not done goes back, not only the last one. If it is not known whether it was done, or the charge is in dispute, an alert shows in Plans › Revenue › Alerts and the customer reads that the team is reviewing it.
 - What already started or was delivered is not refunded automatically: it stays in Queues › “Frozen payouts”, to decide one by one. What is in dispute is decided by the bank.
 - Anything paid that had started and is not finished (an order on its way, a paid estimate) shows in that case as **“Payments to decide · 24 hours”**. The customer reads, in the notice
   and on the page of what is theirs, that we are reviewing the payment and by when we will answer. Refund it in Transactions, or tap “Leave … as is” with a reason, and the customer

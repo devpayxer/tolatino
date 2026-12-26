@@ -141,8 +141,6 @@ export const visitaDe = (d: DestinoVer, pq: boolean): { svc: string; cents: numb
   const suya = pq ? d.reply?.visita ?? d.vista ?? d.precio : d.k === "visita" ? d.precio : null;
   return d.item && suya != null && (d.vive !== false || (d.st ?? "see") !== "see") ? { svc: d.item, cents: suya } : d.diag ? { svc: d.diag.id, cents: d.diag.cents } : null; };
 /* S-107 · Con las cotizaciones en pausa, lo que «Se cotiza» no se reserva: la ficha llama y el servidor lo rechaza. Con una cotización ya contestada, sí. */
-/* HGR-60 · La casa que se cotizó ya no está guardada: la pantalla lo dice antes y el servidor no manda la visita a otra. */
-export const CASA_COT_FUERA = { es: "La casa que te cotizaron ya no está en Mi casa. Pide otra cotización para la casa a la que van a ir.", en: "The home this quote was for is no longer in My home. Request a new quote for the home they will visit." };
 export const cotEnPausa = (k: string, pausa: boolean, conCot: boolean): boolean => k === "cotiza" && pausa && !conCot;
 /* Lo que puede contestar el negocio: vacío = la misma que se enseñó; más cara, no. Sin ese dato (lo pedido antes), como siempre. */
 export const visitaContestada = (visita: number | null, vista: number | null): { ok: boolean; visita: number | null } =>

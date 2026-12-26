@@ -59,7 +59,7 @@ export function minimoLaVisita({ existsSync, falla, sinComent, archivos, readFil
   const v = de.indexOf("const minimo = !siNoCita(o); if (vioMinimo !== minimo && descuentoVisita(e.credit, apr, sel.length > 0, true) !== descuentoVisita(e.credit, apr, sel.length > 0, false))"), g = de.indexOf("update estimate_lines set decision");
   if (v < 0 || g < 0 || v > g) falla(G, E, 0, "si la pantalla no dijo la regla de hoy y el total cambia, no se guarda nada");
   // (4)
-  if (!/est\.credit > 0 && <div data-screen-label="Cita · mínimo la visita"/.test(p) || !/estimadoDecidir\(c\.numero, sel, pm, est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: selHold \} : \{\}\), \.\.\.vioT\(selT\) \}\)/.test(p)) falla(G, P, 0, "lo mínimo se dice antes de aprobar, y la pantalla manda qué regla dijo");
+  if (!/est\.credit > 0 && <div data-screen-label="Cita · mínimo la visita"/.test(p) || !/estimadoDecidir\(c\.numero, sel, pm, est\.minimo, \{ v: est\.v, \.\.\.\(conTarjeta \? \{ retiene: selHold \} : \{\}\) \}\)/.test(p)) falla(G, P, 0, "lo mínimo se dice antes de aprobar, y la pantalla manda qué regla dijo");
   // (5)
   const x = u(sinComent(X)), v5 = u(sinComent(V));
   const sn = /siNoDe = \([^)]*\{[^}]*\}, visita: number\): number => (s\.gratis \?.*?);/.exec(x)?.[1], fn = sn && hacer(["s", "visita"], sn);

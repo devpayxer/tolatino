@@ -35,8 +35,7 @@ const casos = [
   [AC, ' || casoSoloAdmin(s, q.subject_kind)', '', 'lo decide solo un Admin'],
   ['apps/web/lib/reporte-diario.ts', " and q.subject_kind <> 'baneo_revision'", '', 'nadie más lo cuenta'],
   ['apps/web/app/admin/acciones-usuarios.ts', 'if (fuera && s.role !== "admin") return', 'if (false) return', 'el baneo lo levanta un Admin'],
-  // caso_partes vive en su última definición: la 1377 (el mes de un plan) la volvió a escribir entera.
-  ['packages/db/migrations/1377_caso_partes_mes_de_plan.sql', "    when 'baneo_revision' then", "    when 'baneo_otra' then", 'de quién es'],
+  [M, "    when 'baneo_revision' then", "    when 'baneo_otra' then", 'de quién es'],
   [AP, 'if (s.kind === "ban" && !s.clase) throw', 'if (false) throw', 'sin decir la clase'],
 ];
 let bien = 0;

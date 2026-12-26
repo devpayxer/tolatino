@@ -11,7 +11,7 @@ import { soloLectura } from "./vista-equipo";
 
 /* 24 dic · «No había nadie» cuando el cliente avisó que no estaría y dejó cómo entrar. El negocio dice por qué no pudo entrar (lista corta y nota), con una foto del lugar, y tiene que haber
    llamado desde la app después de marcar «Llegué»; si falta algo, no se marca y se dice qué. Queda en details.ausencia (motivo, nota, foto y quién lo marcó).
-   El cliente contesta con la misma espera que «No llegó» (lib/cita-no-llego.ts › abrirEspera); en este caso su respuesta va directa al equipo de To'Latino. En Hogar el depósito vuelve al cliente, conteste o no (S-134).
+   El cliente contesta con la misma espera que «No llegó» (lib/cita-no-llego.ts › abrirEspera); en este caso su respuesta va directa al equipo de To'Latino.
    La llamada que cuenta es el toque en «Llamar» de esta cita: la hace el teléfono de quien va, así que se sabe que la pidió, no que le contestaran. */
 type Bi = { es: string; en: string };
 export type Ausencia = { motivo?: string | null; nota?: string | null; foto?: string | null };

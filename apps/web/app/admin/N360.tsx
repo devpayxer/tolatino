@@ -68,9 +68,6 @@ const FOTO = (E2: EF) => [E2("No es de este negocio", "Not from this business"),
 const SELLO_NO = (E2: EF) => [E2("La dirección no coincide con la página", "The address doesn’t match the page"), E2("No pudimos confirmar que representas el negocio", "We couldn’t confirm you represent the business"), E2("Las fotos no son del local", "The photos aren’t of the place"), E2("El nombre puede confundirse con otro negocio", "The name can be confused with another business")];
 /* Verbo de cada acción en el historial (prototipo actL). */
 const VERBO = (E2: EF): Record<string, string> => ({
-  "plan.mes_dio": E2("decidió que se dio la visita del plan", "decided the visit happened for plan"),
-  "plan.mes_no_dio": E2("decidió que no se dio la visita del plan", "decided the visit did not happen for plan"),
-  "plan.mes_pasa": E2("pasó al mes que viene el pago del plan", "moved to next month the payment of plan"),
   "negocio.ver_como_cliente": E2("vio como cliente a", "viewed as a customer the page of"),
   "pedidos.tarjeta": E2("cambió si cobra con tarjeta en la app", "changed whether it takes cards in the app at"), "pedidos.encender": E2("encendió los pedidos en línea de", "turned on online orders for"),
   "pedidos.apagar": E2("apagó los pedidos en línea de", "turned off online orders for"), "pedidos.ajustes": E2("cambió los ajustes de pedidos en línea de", "changed the online order settings of"),

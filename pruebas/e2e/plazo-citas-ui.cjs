@@ -95,7 +95,6 @@ const plazoDice = async (p, momento, re, n) => { const l = visible(p, `[data-pla
       await p.goto(B + `/panel/${bell.id}/hoy?det=cita:${c3}`); await p.getByText(/Si no respondes antes de/).filter({ visible: true }).first().waitFor({ timeout: 20000 });
       ok(/Si no respondes antes (de las?|de mañana|del) /.test(limpio(await p.locator('body').innerText())), `panel ${l}: la hora límite con su día`); await foto(p, `panel-cita-${l}`, p.getByText(/Si no respondes antes de/).filter({ visible: true }).first());
       await p.goto(B + `/panel/${bell.id}/vendes/citas`); const h = p.getByText('PLAZO PARA CONTESTAR UNA CITA').filter({ visible: true }).first(); await h.waitFor({ timeout: 20000 }); await foto(p, `panel-plazo-${l}`, h);
-      const panel = limpio(await p.locator('body').innerText()); ok(/SUELES CONTESTAR EN/i.test(panel) && /aquí no vence nada/i.test(panel) && !/TARDAS EN CONTESTAR/i.test(panel), `HGR-51 · panel ${l}: cada plazo dice qué es`);
     }
     // El panel en inglés escribe la fecha del historial como allá: 12/23, no 23/12. La fecha es la del paso guardado (la de `sent_at` se retrasó 12 h arriba y, antes del mediodía, cae en el día anterior).
     const [mm, dd] = sql(`select to_char(e.at at time zone '${TZ}', 'FMMM') || ' ' || to_char(e.at at time zone '${TZ}', 'FMDD') from operation_events e join operations o on o.id = e.operation_id where o.number = '${c3}' and e.kind = 'sent'`).split(' ');

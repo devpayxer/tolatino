@@ -340,23 +340,14 @@ function Pocas({ v }: { v: CtlResenas }) {
 function Prompt({ v }: { v: CtlResenas }) {
   const { r, es } = v;
   if (!r.prompt) return null;
-  // HGR-51 · Cada cosa por su nombre: «Pedido» solo en los pedidos; en una cita, «Visita» si es de Hogar o a domicilio y «Cita» en el resto.
-  const mesa = r.prompt.kind === "table", k = r.prompt.kind;
-  const [rot, nom]: [[string, string], [string, string]] = k === "order" || k === "market_order" ? [["TU PEDIDO DE HOY", "YOUR ORDER TODAY"], ["Pedido #", "Order #"]]
-    : mesa ? [["TU MESA DE HOY", "YOUR TABLE TODAY"], ["Reservación ", "Booking "]]
-    : r.prompt.visita ? [["TU VISITA DE HOY", "YOUR VISIT TODAY"], ["Visita ", "Visit "]]
-    : k === "appointment" ? [["TU CITA DE HOY", "YOUR APPOINTMENT TODAY"], ["Cita ", "Appointment "]]
-    : k === "hold" ? [["TU APARTADO DE HOY", "YOUR HOLD TODAY"], ["Apartado ", "Hold "]]
-    : k === "party" ? [["TU FIESTA DE HOY", "YOUR PARTY TODAY"], ["Fiesta ", "Party "]]
-    : k === "trip" ? [["TU VIAJE DE HOY", "YOUR TRIP TODAY"], ["Viaje ", "Trip "]]
-    : k === "night" ? [["TU NOCHE DE HOY", "YOUR NIGHT TODAY"], ["Noche ", "Night "]]
-    : [["TU INSCRIPCIÓN", "YOUR ENROLLMENT"], ["Inscripción ", "Enrollment "]];
+  const mesa = r.prompt.kind === "table";
   return (
     <div data-screen-label="Reseñas · tu pedido" className="rounded-[18px] border-[1.5px] border-ink bg-white p-4">
-      <div className={K}>{es ? rot[0] : rot[1]}</div>
+      <div className={K}>{mesa ? (es ? "TU MESA DE HOY" : "YOUR TABLE TODAY") : es ? "TU PEDIDO DE HOY" : "YOUR ORDER TODAY"}</div>
       <div className="mt-2 font-display text-[18px] font-extrabold leading-[1.2] tracking-[-0.02em]">{es ? "¿Cómo estuvo?" : "How was it?"}</div>
       <div className="mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/60">
-        {es ? `${nom[0]}${r.prompt.numero} · toca las estrellas y sale como reseña verificada.` : `${nom[1]}${r.prompt.numero} · tap the stars and it posts as a verified review.`}
+        {mesa ? (es ? `Reservación ${r.prompt.numero} · toca las estrellas y sale como reseña verificada.` : `Booking ${r.prompt.numero} · tap the stars and it posts as a verified review.`)
+          : es ? `Pedido #${r.prompt.numero} · toca las estrellas y sale como reseña verificada.` : `Order #${r.prompt.numero} · tap the stars and it posts as a verified review.`}
       </div>
       {/* 20 nov · A 320 px las cinco estrellas quedaban en 42 de ancho (confirmación 44755954339, segunda pasada: a11y9c): en pantallas
           angostas el espacio entre ellas baja a 2 px y cada una mide 44 o más. */}

@@ -182,8 +182,6 @@ export function descEs(it: Fila) {
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
 /* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
 export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
-/* HGR-53 · El de Hogar no se publica sin que su punto base se encuentre (el servidor lo exige: sin punto no hay zona). */
-export const puntoObligado = (d: Borrador) => d.cat === "NEG-HOGAR" && puntoBase(d);
 export function locOk(d: Borrador) {
   const op = opOf(d); if (op === "casa") return !puntoBase(d) || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;

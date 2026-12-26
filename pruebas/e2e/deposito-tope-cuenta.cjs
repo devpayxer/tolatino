@@ -2,7 +2,7 @@
 //   1. Los ejemplos con números, a los dos lados del monto. 2. Las reglas de dos estados, con y sin «la retención cuenta». 3. Lo que siempre se cumple, con 20,000 casos al azar.
 // Uso: node pruebas/e2e/deposito-tope-cuenta.cjs
 const { cargar } = require('../lib/ts-servidor.cjs');
-const { topeAntes } = cargar('apps/web/lib/deposito-tope-comun.ts', { './estados': cargar('apps/web/lib/estados.ts', {}) });
+const { topeAntes } = cargar('apps/web/lib/deposito-tope-comun.ts', {});
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const PA = { over: 100000, num: 1, den: 3, cuenta: true };
 const es = (e, s, m) => { const r = topeAntes(e); const mal = Object.keys(s).filter((k) => r[k] !== s[k]); ok(!mal.length, m + (mal.length ? ` · salió ${JSON.stringify(r)}` : '')); };

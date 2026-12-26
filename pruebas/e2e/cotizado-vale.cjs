@@ -64,7 +64,6 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla
       for (const [x, it] of [[b, item], ...mas]) await q(`insert into request_targets (request_id, business_id, item_id) values ($1::bigint, $2, $3::bigint)`, [s, x, it]);
       return num; };
     const contesta = (b, num, lo, hi, mas = {}) => S.responderSolicitud(b, num, DU, { que: 'rng', lo, hi, inc: [], chg: [], nota: '', ...mas });
-    const cotiza2 = async (p, b, item, casa) => { const num = await pide({ ...p, casa }, b, item, { auto: false }); await contesta(b, num, 24500, 24500); return num; };
     let dia = 0;
     const manda = async (p, b, svc, visto, mas = {}) => { let r; dia = (dia % 10) + 1; for (let i = dia; i < dia + 3; i++) for (let m = 480; m < 1200; m += 120) { r = await V.enviarVisita(p.u, b, { svc, opts: {}, adds: [], z: null, w: 'deja', visto: visto && { u: null, o: [], hasta: null, ...visto }, pm: p.pm, i, m, acceso: 'casa', lugar: null, ...mas, clave: randomUUID() }, 'pruebas'); if (r.ok || !r.hora) return r; } return r; };
     const equipo = { id: DU, cities: [], ciudadesRol: [], role: 'super', puede: () => true, colas: [] };
@@ -148,35 +147,6 @@ const LAT = 41.9, LNG = -76.9, MI = 0.01449; // un punto lejos de la semilla
       const p2 = await nuevo(), n2 = await pide(p2, H, item, { auto: false, ...opc }); await contesta(H, n2, 10000, 20000, { que: 'see', visita }); await q(`update items set sell = false where id = $1::bigint`, [item]); const d2 = (await S.solicitudVista(p2.u, n2)).destinos[0], z2 = reservable(d2, opc.mode === 'pq');
       const r2 = await manda(p2, H, z2?.svc ?? item, { total: z2?.cents, dep: 0 }, { pre: n2, w: null }); ok(z2?.svc === hV2 && z2?.cents === 4000 && r2.ok && (await todos(p2, H, r2.numero)).o.total === 4000, 'si ese ya no se reserva: el otro, con su precio a la vista', { z2, r2 }); await q(`update items set sell = true where id = $1::bigint`, [item]);
     }
-
-    console.log('6b · Dos casas (HGR-60): la visita va a la que se cotizó');
-    { const p = await nuevo(), otra = async (calle, lat = LAT) => { const a = (await v1(`insert into user_addresses (user_id, street, zip, city_id, geo, geo_quality) values ($1, $2, '18201', 'hzl', st_setsrid(st_point($3::float8, $4::float8), 4326)::geography, 'numero') returning id`, [p.u, calle, LNG, lat])).id;
-        const h = (await v1(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', false) returning id::text`, [p.u, a])).id; return { a, h }; };
-      const principal = (h) => q(`update user_homes set is_default = (id = $2::uuid) where user_id = $1`, [p.u, h]), casaDe = async (r) => (r.ok ? (await v1(`select details->'casa' as c from operations where number = $1`, [r.numero])).c : r);
-      const B = await otra('700 Otra St'), cotiza = async () => { const num = await pide(p, H, hA, { auto: false }); await contesta(H, num, 24500, 24500); return num; }, va = (num) => manda(p, H, hA, { total: 24500, dep: 0, u: 'pie2' }, { pre: num, w: null });
-      const n1 = await cotiza(); await principal(B.h); // se cotizó la primera y después la principal es otra
-      const pv = await S.preVigente(p.u, n1, H, hA), r1 = await va(n1), c1 = await casaDe(r1); ok(pv?.casa === p.casa && c1?.id === p.casa && /100 W Broad St/.test(c1.dir), 'con otra casa de principal, la visita va a la casa cotizada', { pv, c1 });
-      const ajena = await nuevo(), na = await pide(ajena, H, hA, { auto: false }); await contesta(H, na, 24500, 24500); const rx = await va(na); ok(!rx.ok, 'con la cotización de otra persona no se reserva', rx);
-      const r2 = await manda(p, H, hV, { total: 8900, dep: 0 }, { w: null }), c2 = await casaDe(r2); ok(c2?.id === B.h, 'sin cotización, a la principal', c2);
-      const n3 = await cotiza2(p, H, hA, B.h), lejos = await otra('900 Lejos Rd', LAT + 3); await principal(lejos.h); const r3 = await va(n3), c3 = await casaDe(r3); ok(c3?.id === B.h, 'con una principal fuera de la zona, la cotizada sigue valiendo', c3);
-      const n4 = await cotiza2(p, H, hA, B.h); await q(`update user_homes set removed_at = now() where id = $1::uuid`, [B.h]); const r4 = await va(n4); ok(!r4.ok && /ya no está en Mi casa/.test(r4.msg.es) && /no longer in My home/.test(r4.msg.en) && (await S.solicitudVista(p.u, n4)).st === 'answered', 'si la cotizada ya no está guardada, no se manda a otra: se dice y la solicitud sigue', r4); }
-
-    console.log('6c · Dos casas en dos estados: el depósito es el de la casa cotizada');
-    { // PA tiene tope (un tercio, si pasa de $1,000); NJ no tiene regla en Hogar: allí no se retiene nada.
-      const D = await negocio('Plomería de dos estados', 'NEG-HOGAR', { dep: 90000 }), dA = await servicio(D, 'area', 900, { u: 'pie2', min: 60000 }), d0 = await servicio(D, 'visita', 0), T1 = 150000, p = await nuevo(), DEP = L('total-servicio').depositoDe;
-      const regla = (await q(`select scope from deposit_rules where category_id = 'NEG-HOGAR' and status = 'on'`)).rows.map((x) => x.scope); ok(regla.includes('PA') && !regla.includes('NJ'), 'la regla: PA sí, NJ no', regla);
-      const nj = (await v1(`insert into user_addresses (user_id, street, zip, city_id, geo, geo_quality) values ($1, '7 Jersey Ave', '07001', 'hzl', st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, 'numero') returning id`, [p.u, LNG, LAT])).id;
-      const casaNJ = (await v1(`insert into user_homes (user_id, address_id, tenure, is_default) values ($1, $2, 'dueno', false) returning id::text`, [p.u, nj])).id;
-      for (const [est, cot, otra, dep] of [['PA', p.casa, casaNJ, 50000], ['NJ', casaNJ, p.casa, 0]]) { const de = `cotizada en ${est}`;
-        await q(`update user_homes set is_default = false where user_id = $1`, [p.u]); await q(`update user_homes set is_default = true where id = $1::uuid`, [otra]);
-        const num = await pide({ ...p, casa: cot }, D, dA, { auto: false }); await contesta(D, num, T1, T1);
-        const op = await OP.oficiosPublico(D, p.u), ve = DEP(op.pol, { k: 'area', a: null }, T1, op.casas.find((x) => x.id === cot).topes), hoja = await S.visitaDeCot({ query: q }, p.u, num, D, dA); ok(ve === dep && hoja?.casa === cot, `${de}: la pantalla usa esa casa y dice $${dep / 100}`, { ve, hoja });
-        if (dep) { const m0 = await manda(p, D, dA, { total: T1, dep: 0, u: 'pie2' }, { pre: num, w: null }); ok(!m0.ok && m0.precio === true, `${de}: con el depósito de la otra casa no se reserva sin decirlo`, m0); }
-        const r = await manda(p, D, dA, { total: T1, dep, u: 'pie2' }, { pre: num, w: null }), o = r.ok ? await v1(`select total_cents::int as total, coalesce(deposit_cents, 0)::int as dep, details#>>'{casa,id}' as casa, id::text as op, (select coalesce(sum(tax_pct), 0)::int from operation_lines l where l.operation_id = operations.id) as imp, (select coalesce(sum(amount_cents), 0)::int from payments y where y.operation_id = operations.id and y.kind = 'deposit') as cobro from operations where number = $1`, [r.numero]) : r;
-        ok(o.total === T1 && o.dep === dep && o.cobro === dep && o.casa === cot && o.imp === 0, `${de}, con la principal en el otro: ${dep ? 'se retiene el tercio que deja PA' : 'no se retiene nada'}, y va a esa casa`, o); // Al aprobar $1,200, PA deja $400: sobran $100. Con el estado de la principal (NJ, sin regla) no sobraría nada.
-        if (dep) { const t = await tx((c) => L('deposito-tope').topeAlAprobar(c, o.op, 120000)); ok(t.sobra === 10000, `${de}: al aprobar por menos, el tope también es el de esa casa`, t); }
-        // La visita a $0 de «hay que verlo» dice el depósito de la casa cotizada.
-        const nv = await pide({ ...p, casa: cot }, D, dA, { auto: false }), rv = await S.responderSolicitud(D, nv, DU, { que: 'see', lo: T1, hi: T1 }), dg = JSON.stringify(await S.solicitudVista(p.u, nv)).match(/"diag":(\{.*?\}[^}]*?\})/)?.[1] ?? ''; ok(rv.ok && dg.includes(`"id":"${d0}"`) && dg.includes(`"dep":${dep ? 90000 : 0}`), `${de}: la visita a $0 dice $${dep ? 900 : 0}`, { rv, dg }); } }
 
     console.log('7 · Cotizaciones en pausa');
     { const p = await nuevo(), num = await pide(p, T, sC); await contesta(T, num, 20000, 20000); await q(`update businesses set modules_off = '{"cot": {"motivo": "prueba"}}'::jsonb where id = $1`, [T]);

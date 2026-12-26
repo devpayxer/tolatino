@@ -11,12 +11,6 @@ import type { Q } from "./citas";
      const tope = await topePersona(c, userId, negocio, "order", { conDeposito: dep > 0 });  // 2.º
      if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }               // el mensaje {es, en} se enseña tal cual
      // 3.º: bloquear filas, retener la tarjeta e insertar en operations, en esta misma transacción. Y en el guardián topePorPersona, el archivo sale de la lista. */
-/* HGR-3 · garantia: la ayuda (su id) por la que se pone una visita sin cargo. No cuenta, como toda garantía, pero lo dice la base, no quien llama: esa ayuda es de esta persona, de una operación
-   suya con este negocio, pidió que volvieran, hay un sí guardado (del negocio; o del equipo, escrito en esta misma transacción o que ya puso una visita que se perdió: cerrar el caso con solo un mensaje no es un sí) y no tiene ya una visita viva. Si algo falta, se cuenta como cualquiera. */
-const GARANTIA_SQL = `select 1 from help_requests h join operations o on o.id = h.operation_id
-  where h.id = $1::bigint and h.user_id = $2::uuid and o.user_id = $2::uuid and o.business_id = $3 and h.wants = 'reponer'
-    and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.status = 'resolved' and h.closed_by = 'admin' and (h.warranty_op_id is not null or h.resolved_at = now())))
-    and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id))`;
 type Bi = { es: string; en: string };
 // Lo pedido, en singular y plural; `una`: «cancela una» o «cancela uno».
 const QUE = {
@@ -37,8 +31,7 @@ const QUE = {
 export type KindTope = keyof typeof QUE;
 type Regla = "esperando_negocio" | "esperando_total" | "vivas_negocio" | "vivas_total" | "enviadas_negocio" | "enviadas_total" | "cupo";
 
-export async function topePersona(c: Q, userId: string, negocio: { id: string; name: string }, kind: KindTope, o: { conDeposito?: boolean; garantia?: string } = {}): Promise<Bi | null> {
-  if (o.garantia && /^\d{1,18}$/.test(o.garantia) && (await c.query(GARANTIA_SQL, [o.garantia, userId, negocio.id])).rowCount) return null;
+export async function topePersona(c: Q, userId: string, negocio: { id: string; name: string }, kind: KindTope, o: { conDeposito?: boolean } = {}): Promise<Bi | null> {
   const r = (await c.query<{ r: Regla | null }>(`select tope_persona($1::uuid, $2, $3, $4) as r`, [userId, negocio.id, kind, o.conDeposito === true])).rows[0]!.r;
   if (!r) return null;
   const q = QUE[kind], x = negocio.name;
