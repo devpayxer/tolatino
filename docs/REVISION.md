@@ -15,11 +15,6 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 26 dic · Paquete 11: planes del Hogar y la ubicación del repartidor (sin servir todavía)
-- **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento. Una computadora nunca la toma sola: solo con el botón.
-- **Elegido mientras tanto (se puede cambiar): 3 minutos** de espera, para que un túnel no cambie de teléfono.
-- **Qué mirar:** con una entrega en curso, abre el Repartidor en el teléfono y en la computadora con la misma cuenta; la segunda dice «se comparte desde otro teléfono o pestaña».
-
 ## 26 dic · Paquete 10: eventos, dinero que falla tarde, planes parados y avisos del equipo (sin servir todavía)
 - **Plan del Hogar parado y visita sin marcar** (regla de la sesión organizadora, sale de JP: «si el negocio no va, no se cobra»). Si el servicio o el negocio dejó de estar y la visita de ese mes pasó sin que nadie la marcara, al volver el plan no cobra ese mes solo. Se cobra una vez si el negocio la marca, o si el cliente dice que sí y el negocio calla; si nadie contesta, se cierra sin cobro y sin otra visita. La pregunta dice antes qué se cobra. Sin migración. Guardián `planUnMesUnPago` (11) con su «al revés».
 - **Un plan que queda en pausa por falta de tarjeta** avisa ese mismo día a la persona y al negocio (1387).

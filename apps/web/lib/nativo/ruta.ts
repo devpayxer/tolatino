@@ -76,36 +76,10 @@ function empezarWeb(t: TokenRuta): "ok" | "sin_gps" {
     }
     void subirWeb();
   }, cada) };
-  // Sin permiso no hay nada que mandar: se deja de compartir (antes quedaba diciendo «Compartiendo» para siempre).
-  w.mira = navigator.geolocation.watchPosition(tomar, (e) => { if (e.code === 1 && web === w) pararWeb(); }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+  w.mira = navigator.geolocation.watchPosition(tomar, () => undefined, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
   web = w;
   void subirWeb();
   return "ok";
-}
-
-/* 26 dic · La huella del token con el que ESTA página empezó a compartir (nunca el token: con la huella no se puede mandar una posición). Con ella, al recargar o reabrir la app, el
-   servidor sabe que es la misma y le da otro al momento; otra pestaña u otro teléfono no la tiene. En la app, de la app; en la web, de esa pestaña. */
-const LLAVE_PREVIA = "tl_ruta_previa";
-const cajon = (): Storage | null => { try { return plugin<TLRuta>("TLRuta") ? window.localStorage : window.sessionStorage; } catch { return null; } };
-const previas = (): [string, string][] => { try { const x: unknown = JSON.parse(cajon()?.getItem(LLAVE_PREVIA) ?? "[]"); return Array.isArray(x) ? (x as [string, string][]) : []; } catch { return []; } };
-/* Se guarda nada más recibir el token, antes de la hoja del permiso: el servidor ya anuló el anterior. Una por entrega, las 5 últimas. */
-export async function guardarPrevia(t: TokenRuta): Promise<void> {
-  try { const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t.token))), h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
-    cajon()?.setItem(LLAVE_PREVIA, JSON.stringify([...previas().filter((x) => x[0] !== t.numero), [t.numero, h]].slice(-5))); } catch { /* sin almacén: espera el rato, o toca «Compartir» */ }
-}
-export function rutaPrevia(numero: string): string | null { return previas().find((x) => x[0] === numero)?.[1] ?? null; }
-/* ¿Podría compartir esta página ahora mismo? Se mira ANTES de pedir el token: quien no puede no se lo lleva de quien sí. */
-export async function puedeCompartir(): Promise<true | "negado" | "sin_gps"> {
-  const p = await permisoRuta();
-  if (p) return p === "negado" ? "negado" : true;
-  if (typeof navigator === "undefined" || !navigator.geolocation || !window.isSecureContext) return "sin_gps";
-  return new Promise((ok) => navigator.geolocation.getCurrentPosition(() => ok(true), (e) => ok(e.code === 1 ? "negado" : "sin_gps"), { enableHighAccuracy: true, maximumAge: 60000, timeout: 10000 }));
-}
-
-/* ¿Es un teléfono (o una tableta)? La app, o un navegador que se maneja con el dedo. Si no se sabe, cuenta como computadora. */
-export function esTelefono(): boolean {
-  if (plugin<TLRuta>("TLRuta")) return true;
-  try { return navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches; } catch { return false; }
 }
 
 /* Empezar a compartir con el token que dio el servidor (después de la hoja previa del permiso). */

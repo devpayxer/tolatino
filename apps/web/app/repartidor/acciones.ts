@@ -5,7 +5,7 @@ import { choferAbordo, choferPaso } from "@/lib/chofer";
 import { aceptarInvitacion, enLinea, pasoRepartidor, problemaRepartidor, salirEquipo, type PasoRep } from "@/lib/repartidor";
 import { aceptarOferta, aceptarTramo, escribirCliente, rechazarOferta, rechazarTramo, soltarTramo } from "@/lib/repartidor-ofertas";
 import { detPanel, hrefCliente, KIND_REPARTO } from "@/lib/reparto-comun";
-import { reanudar, type RutaEnOtra, type RutaToken } from "@/lib/ruta";
+import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { darLatido, guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora, fijoSinAlta, soloFijo, SOLO_INDEP } from "@/lib/repartidor-dinero";
@@ -69,11 +69,10 @@ export async function repPaso(numero: string, paso: PasoRep, efectivo?: number, 
   return r.ok ? { ok: true, ...("ruta" in r ? { ruta: r.ruta ?? null } : {}) } : r;
 }
 /* 8e · La app se abrió otra vez con una entrega en curso: el teléfono vuelve a compartir con un token nuevo, si la ruta sigue abierta para ti. */
-/* `pide`: la persona tocó «Compartir». `previo`: la huella del token que tenía ESTA página. Quién puede tomarlo lo decide el servidor (lib/ruta.ts reanudar). */
-export async function repRutaReanudar(numero: string, pide?: boolean, previo?: string | null, puede?: boolean, telefono?: boolean): Promise<RutaToken | RutaEnOtra | null> {
+export async function repRutaReanudar(numero: string): Promise<RutaToken | null> {
   const u = await quien();
   if (!u) return null;
-  return reanudar(u.id, String(numero ?? ""), { pide: pide === true, previo: typeof previo === "string" && /^[a-f0-9]{64}$/.test(previo) ? previo : null, puede: puede !== false, telefono: telefono === true });
+  return reanudar(u.id, String(numero ?? ""));
 }
 export async function repProblema(numero: string, motivo: string, nota: string): Promise<R> {
   const u = await quien();
