@@ -7,7 +7,7 @@ import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
 import { sinEntregaEncargo } from "./pedir";
-import { cancelarAceptadoNegocio } from "./pedido-cancelar";
+import { cancelarAceptadoNegocio, cancelarDeVentaEquipo } from "./pedido-cancelar";
 import { leerMotivoCxNeg } from "./pedido-cancelar-comun";
 
 /* F-2 (plan docs/diseno/plan/fogon-f2.md) · El Fogón, del lado del negocio: armar la venta, publicarla, cambiarla con pedidos dentro, cerrarla y cancelarla. Quien llama ya exigió su parte del
@@ -204,16 +204,16 @@ export async function cancelarVenta(negocio: string, por: string, id: string, x:
   await cancelarPedidos(B, id);
   return { ok: true, pedidos, faltan: await vivos(id) };
 }
-const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready')`, [id])).rows[0]!.n;
-async function cancelarPedidos(B: Fallos, venta: string | null): Promise<void> {
+export const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready')`, [id])).rows[0]!.n;
+export async function cancelarPedidos(B: Fallos, venta: string | null): Promise<void> {
   const H = (await db().query<{ id: string }>(`select a.id::text from fogon_apartados a join fogones f on f.id = a.fogon_id where f.estado = 'cancelada' and a.status = 'held' and coalesce(a.pagando_hasta, '-infinity') < clock_timestamp() and ($1::bigint is null or f.id = $1::bigint) order by a.id limit 500`, [venta])).rows;
   await B.cada(H, (h) => `carrito ${h.id}`, (h) => tx((c) => c.query(`select fogon_soltar($1::uuid, 'released')`, [h.id])));
-  const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string }>({ sistema: "fogon" },
-    `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
+  const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
+    `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
       where f.estado = 'cancelada' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ($1::bigint is null or f.id = $1::bigint) order by o.id limit 200`, [venta])).rows;
   await B.cada(L, (o) => `pedido ${o.num}`, async (o) => {
     const [k, t] = o.motivo.startsWith("otro:") ? ["otro", o.motivo.slice(5)] : [o.motivo, null];
-    const q = await cancelarAceptadoNegocio({ negocio: o.biz, numero: o.num, userId: o.por, motivo: k, texto: t, puedeDrive: false });
+    const q = o.equipo ? await cancelarDeVentaEquipo(o.por, o.num, { m: k!, t: t ?? null }) : await cancelarAceptadoNegocio({ negocio: o.biz, numero: o.num, userId: o.por, motivo: k, texto: t, puedeDrive: false });
     if (!q.ok) throw new Error(`venta cancelada, pedido ${o.num} sigue vivo: ${q.msg.es}`);
   });
 }

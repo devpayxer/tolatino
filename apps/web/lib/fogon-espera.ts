@@ -58,29 +58,33 @@ export async function ofrecerFogon(venta: string): Promise<number> {
   const v = await ventaDe(db(), { id: venta });
   if (!v || !(await puedeVender(db(), v.biz)).ok) return 0;
   const min = (await valores("espera_oferta_min")).espera_oferta_min;
-  const L = (await tx((c) => c.query<{ id: string }>(`select espera_id::text as id from fogon_ofrecer($1::bigint, $2::int)`, [venta, min]))).rows;
+  const L = await tx(async (c) => {
+    const r = (await c.query<{ id: string; ap: string }>(`select espera_id::text as id, apartado::text as ap from fogon_ofrecer($1::bigint, $2::int)`, [venta, min])).rows;
+    if (r.length) await c.query(`update fogon_apartados set hora_puesta = true where id = any($1::uuid[])`, [r.map((x) => x.ap)]); // la hora la puso el sistema: se elige antes de pagar
+    return r;
+  });
   await avisarOfertas(L.map((x) => x.id));
   return L.length;
 }
 async function avisarOfertas(ids: string[]): Promise<void> {
   if (!ids.length) return;
-  const L = (await db().query<{ id: string; uid: string; biz: string; l: LineaF; negocio: string; min: number }>(
-    `select e.id::text, e.user_id::text as uid, b.id as biz, e.lineas->0 as l, b.name as negocio, greatest(1, round(extract(epoch from a.expires_at - e.offered_at) / 60))::int as min
+  const L = (await db().query<{ id: string; uid: string; enlace: string; l: LineaF; negocio: string; min: number }>(
+    `select e.id::text, e.user_id::text as uid, f.enlace, e.lineas->0 as l, b.name as negocio, greatest(1, round(extract(epoch from a.expires_at - e.offered_at) / 60))::int as min
        from fogon_espera e join fogon_apartados a on a.id = e.apartado_id join fogones f on f.id = e.fogon_id join businesses b on b.id = f.business_id where e.id = any($1::bigint[])`, [ids])).rows;
   const { avisar } = await import("./avisos");
-  for (const x of L) await avisar(x.uid, "fog_espera", { que: queDe(x.l), negocio: x.negocio, min: String(x.min) }, { href: `/n/${x.biz}`, /* F-3 · abre su pantalla de pago */ ref: ["fogon_espera", x.id], unaVez: `fog_espera:${x.id}` });
+  for (const x of L) await avisar(x.uid, "fog_espera", { que: queDe(x.l), negocio: x.negocio, min: String(x.min) }, { href: `/venta/${x.enlace}/pagar`, ref: ["fogon_espera", x.id], unaVez: `fog_espera:${x.id}` });
 }
 /* Cada minuto: las ofertas que terminaron se cierran y la fila avanza. Un aviso que no quedó escrito se repite (va una vez por oferta). */
 export async function barrerEsperaFogon(): Promise<void> {
   const B = new (await import("./barrido-uno")).Fallos("fogonEspera");
-  const L = (await db().query<{ id: string; uid: string; st: string; l: LineaF; negocio: string; biz: string }>(
-    `select e.id::text, e.user_id::text as uid, a.status as st, e.lineas->0 as l, b.name as negocio, b.id as biz from fogon_espera e join fogon_apartados a on a.id = fogon_actual(e.apartado_id) join fogones f on f.id = e.fogon_id join businesses b on b.id = f.business_id
+  const L = (await db().query<{ id: string; uid: string; st: string; l: LineaF; negocio: string; enlace: string }>(
+    `select e.id::text, e.user_id::text as uid, a.status as st, e.lineas->0 as l, b.name as negocio, f.enlace from fogon_espera e join fogon_apartados a on a.id = fogon_actual(e.apartado_id) join fogones f on f.id = e.fogon_id join businesses b on b.id = f.business_id
       where e.status = 'offered' and a.status <> 'held' order by e.id limit 200`)).rows;
   await B.cada(L, (x) => `oferta ${x.id}`, async (x) => {
     // Se mira su carrito de ahora: si le cambió la hora, su turno sigue. Solo se avisa si de verdad venció.
     const st = x.st === "converted" ? "converted" : x.st === "expired" ? "expired" : "left";
     if (!(await db().query(`update fogon_espera set status = $2 where id = $1::bigint and status = 'offered'`, [x.id, st])).rowCount || st !== "expired") return;
-    await (await import("./avisos")).avisar(x.uid, "fog_espera_vence", { que: queDe(x.l), negocio: x.negocio }, { href: `/n/${x.biz}`, /* F-3 · abre la venta */ ref: ["fogon_espera", x.id], unaVez: `fog_espera_vence:${x.id}` });
+    await (await import("./avisos")).avisar(x.uid, "fog_espera_vence", { que: queDe(x.l), negocio: x.negocio }, { href: `/venta/${x.enlace}`, ref: ["fogon_espera", x.id], unaVez: `fog_espera_vence:${x.id}` });
   });
   await B.uno("avisos", async () => avisarOfertas((await db().query<{ id: string }>(`select e.id::text from fogon_espera e where e.status = 'offered' and e.offered_at > now() - interval '1 hour' and not exists (select 1 from notifications n where n.user_id = e.user_id and n.tpl = 'fog_espera' and n.ref_kind = 'fogon_espera' and n.ref_id = e.id::text) order by e.id limit 100`)).rows.map((x) => x.id)));
   const V = (await db().query<{ id: string }>(`select distinct e.fogon_id::text as id from fogon_espera e join fogones f on f.id = e.fogon_id where e.status = 'waiting' and f.estado = 'programada' and f.cierra_at > now() and fogon_quedan(e.producto_id) >= e.cant limit 200`)).rows;

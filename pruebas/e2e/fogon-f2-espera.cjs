@@ -24,7 +24,8 @@ X.correr(async () => {
   ok(ea?.estado === 'offered' && eb?.estado === 'offered' && ec?.estado === 'waiting' && ec.lugar === 1, 'en orden: las dos primeras; la tercera sigue, ahora primera');
   ok(await avisos(A, 'fog_espera') === 1 && await avisos(C, 'fog_espera') === 0 && (await X.cuentas(V.v)).p.Pan === '3/0', 'aviso solo a quien se le guardó');
   await Promise.all([W.barrerEsperaFogon(), W.barrerEsperaFogon(), W.ofrecerFogon(V.v)]); ok(await avisos(A, 'fog_espera') === 1 && (await X.cuentas(V.v)).p.Pan === '3/0', 'tres barridos a la vez no ofrecen de más');
-  let b = await X.pagar(F, B1, eb.apartado); ok(b.ok, 'la paga como cualquier carrito'); ok(!(await F.carritoFogon(C, ea.apartado)).ok, 'nadie más ve ese carrito');
+  let b = await X.pagar(F, B1, eb.apartado); ok(!b.ok && b.hora, 'antes de pagar elige la hora: la que tenía la puso el sistema');
+  eb = { apartado: (await F.apartarFogon(B1, { venta: V.v, hora: V.h[1], lineas: una(V.p.Pan) })).apartado }; b = await X.pagar(F, B1, eb.apartado); ok(b.ok, 'con su hora, la paga como cualquier carrito'); ok(!(await F.carritoFogon(C, ea.apartado)).ok, 'nadie más ve ese carrito');
   await vence(ea.apartado); await barrer(); await barrer();
   ec = (await W.misEsperas(C, V.v))[0]; ok((await W.misEsperas(A, V.v)).length === 0 && ec?.estado === 'offered' && await avisos(A, 'fog_espera_vence') === 1, 'la que no paga a tiempo pierde el turno y pasa a la siguiente');
   ok((await X.cuentas(V.v)).p.Pan === '1/1', 'y las cuentas cuadran');

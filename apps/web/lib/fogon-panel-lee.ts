@@ -1,0 +1,131 @@
+import "server-only";
+import { qAcceso, txAcceso } from "./acceso-db";
+import { esAlcoholSql } from "./alcohol-comun";
+import { comision } from "./cobros";
+import { db } from "./db";
+import { FOTO_ITEM } from "./foto-se-ve";
+import { puedeVender, type NoFogon } from "./fogon";
+import type { VentaIn } from "./fogon-panel";
+import { VE_LA_NOTA } from "./lugar-pedido";
+import { base, sinEntregaEncargo, topeFree } from "./pedir";
+import { soloLectura } from "./vista-equipo";
+
+/* F-3 (plan docs/diseno/plan/fogon-f3.md) · Lo que lee el panel del negocio de su Fogón: la lista, lo guardado de una venta para seguirla o repetirla, qué cocinar y quién recoge. Quien llama ya exigió
+   «Hoy y pedidos» de ese negocio. Solo lee, salvo «hechas» (cuántas van listas). Comparado con Square (cupo y entrega por fecha) y DoorDash (preparación por producto y hora). */
+type Bi = { es: string; en: string };
+const ID = /^\d{1,18}$/;
+const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } });
+
+export type VentaPanel = { id: string; enlace: string; titulo: Bi; foto: string | null; estado: "borrador" | "programada" | "abierta" | "cerrada" | "cancelada"; abre: string | null; cierra: string | null; tz: string; dias: string[]; van: number; hay: number; quedan: number; pedidos: number; ventas: number; desde: number | null; porEntregar: number };
+export type FogonPanel = { ciudad: boolean; pausado: string | null /* el motivo del equipo */; falta: Bi | null /* por qué no se puede prender ahora */; ventas: VentaPanel[]; comision: { fogon: number; normal: number } /* centésimas de % */; entrega: { puede: boolean; por: Bi | null; envio: number }; libres: number | null /* los pedidos que le quedan este mes con el plan gratis; null = Pro */ };
+const LISTA = (donde: string) => `select f.id::text, f.enlace, f.titulo, (select m.url from media m where m.id = f.foto_media and m.status = 'visible' and m.purged_at is null and not m.private) as foto, f.abre_at as abre, f.cierra_at as cierra, c.timezone as tz,
+            case when f.estado = 'programada' and now() >= f.cierra_at then 'cerrada' when f.estado = 'programada' and now() >= f.abre_at then 'abierta' else f.estado end as estado,
+            array(select d.fecha::text from fogon_dias d where d.fogon_id = f.id order by d.fecha) as dias, v.van, v.pedidos, v.ventas, v.falta as "porEntregar", v.van + v.cesta + fogon_quedan_total(f.id) as hay, fogon_quedan_total(f.id) as quedan,
+            (select min(p.precio_cents) from fogon_productos p where p.fogon_id = f.id and p.suelto and not p.off) as desde
+       from fogones f join cities c on c.id = f.city_id cross join lateral (select coalesce(sum(a.unidades) filter (where a.status = 'converted'), 0)::int as van, coalesce(sum(a.unidades) filter (where a.status = 'held'), 0)::int as cesta, count(*) filter (where a.status = 'converted')::int as pedidos,
+            coalesce(sum(a.subtotal_cents) filter (where a.status = 'converted'), 0)::int as ventas, count(*) filter (where o.status = 'confirmed')::int as falta from fogon_apartados a left join operations o on o.id = a.operation_id where a.fogon_id = f.id and a.vuelto_at is null and a.status in ('held', 'converted')) v where ${donde}`;
+const DE_NEGOCIO = LISTA(`f.business_id = $1 order by (f.estado in ('borrador', 'programada')) desc, coalesce(f.cierra_at, f.created_at) desc, f.id desc limit 40`);
+const iso = <T extends { abre: string | null; cierra: string | null }>(v: T): T => ({ ...v, abre: v.abre && new Date(v.abre).toISOString(), cierra: v.cierra && new Date(v.cierra).toISOString() });
+export const ventasDeNegocio = async (negocio: string): Promise<VentaPanel[]> => (await qAcceso<VentaPanel>({ sistema: "fogon" }, DE_NEGOCIO, [negocio])).rows.map(iso);
+
+export async function fogonPanel(negocio: string): Promise<FogonPanel | null> {
+  const n = (await db().query<{ ciudad: boolean; pausado: string | null; envio: number }>(
+    `select flag_en_ciudad('comida.fogon', b.city_id) as ciudad, b.modules_off->'fogon'->>'reason' as pausado, coalesce(d.fee_cents, 0)::int as envio from businesses b left join delivery_settings d on d.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FOOD'`, [negocio])).rows[0];
+  if (!n) return null;
+  const ventas = await ventasDeNegocio(negocio);
+  if (!n.ciudad && !ventas.length) return { ciudad: false, pausado: n.pausado, falta: null, ventas, comision: { fogon: 0, normal: 0 }, entrega: { puede: false, por: null, envio: 0 }, libres: null };
+  const [pv, b, fog, ped] = [await puedeVender(db(), negocio), await base(db(), negocio), await comision(db(), "fog", 10000), await comision(db(), "ped", 10000)];
+  const por = b ? await sinEntregaEncargo(db(), b, "otroDia") : null;
+  const t = b && b.plan !== "pro" ? await topeFree(db(), b.id, b.mes) : null;
+  return { ciudad: n.ciudad, pausado: n.pausado, falta: pv.ok ? null : pv.msg, ventas, comision: { fogon: fog, normal: ped }, entrega: { puede: !!b && !por, por, envio: n.envio }, libres: t ? Math.max(0, t.cap - t.usados) : null };
+}
+
+/* ── Prender un Fogón ── Lo del menú que puede ir y, si es un borrador o se repite otro, lo guardado. */
+export type PlatoFogon = { id: string; n: Bi; cents: number; foto: string | null; no: Bi | null /* por qué no puede ir */ };
+export async function platosParaFogon(negocio: string): Promise<PlatoFogon[]> {
+  return (await db().query<Omit<PlatoFogon, "no"> & { tax: boolean; alcohol: boolean; combo: boolean }>(
+    `select i.id::text, i.name as n, i.price_cents as cents, ${FOTO_ITEM("i")} as foto, tasa_articulo_o_nula(i.id, b.city_id) is not null as tax, ${esAlcoholSql("i")} as alcohol, exists (select 1 from combo_slots s where s.item_id = i.id and s.removed_at is null) as combo
+       from items i join businesses b on b.id = i.business_id left join item_sections s on s.id = i.section_id where i.business_id = $1 and i.module = 'menu' and i.removed_at is null and i.status <> 'hidden' order by s.sort nulls last, i.sort, i.id limit 400`, [negocio])).rows
+    .map(({ tax, alcohol, combo, ...i }) => ({ ...i, no: alcohol ? { es: "Lleva alcohol", en: "Has alcohol" } : combo ? { es: "Es un combo: agrega sus platos", en: "It's a combo: add its items" } : !tax ? { es: "Le falta el impuesto", en: "Missing its tax" } : null }));
+}
+/* La venta guardada, con la forma de lo que se manda a guardar. */
+export async function ventaGuardada(negocio: string, id: string): Promise<{ id: string; estado: string; v: VentaIn } | null> {
+  if (!ID.test(id)) return null;
+  const f = (await db().query<{ estado: string; titulo: Bi; nota: Bi; foto: string | null; abre: string; cierra: string; privada: boolean; reloj: number; tope: number | null; recoge: boolean; lleva: boolean; ah: boolean; am: boolean; aq: boolean }>(
+    `select f.estado, f.titulo, f.nota, (select m.url from media m where m.id = f.foto_media and m.status = 'visible' and m.purged_at is null and not m.private) as foto, to_char(f.abre_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as abre, to_char(f.cierra_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as cierra,
+            f.privada, f.reloj_min::int as reloj, f.tope_persona::int as tope, f.recoge, f.lleva, f.antes_hora as ah, f.antes_menu as am, f.antes_quedan as aq from fogones f join cities c on c.id = f.city_id where f.id = $1::bigint and f.business_id = $2`, [id, negocio])).rows[0];
+  if (!f) return null;
+  const [D, G, P] = await Promise.all([
+    db().query<{ id: string; fecha: string; a: number; z: number; cada: number; cap: number | null; antes: number; prep: number }>(`select id::text, fecha::text, desde_min::int as a, hasta_min::int as z, cada_min::int as cada, cap_hora::int as cap, antes_min::int as antes, prep_min::int as prep from fogon_dias where fogon_id = $1::bigint order by fecha`, [id]),
+    db().query<{ id: string; nombre: Bi; hay: number }>(`select id::text, nombre, hay from fogon_grupos where fogon_id = $1::bigint order by id`, [id]),
+    db().query<{ id: string; item: string | null; grupo: string | null; usa: number; precio: number; hay: number; piezas: number | null; sabores: string[]; suelto: boolean; dias: { fecha: string; hay: number }[] }>(
+      `select p.id::text, i.id::text as item, p.grupo_id::text as grupo, p.grupo_usa::int as usa, p.precio_cents as precio, p.hay, p.piezas::int, p.sabores::text[] as sabores, p.suelto, coalesce((select jsonb_agg(jsonb_build_object('fecha', d.fecha::text, 'hay', pd.hay) order by d.fecha) from fogon_producto_dias pd join fogon_dias d on d.id = pd.dia_id where pd.producto_id = p.id), '[]'::jsonb) as dias
+         from fogon_productos p left join items i on i.id = p.item_id and i.removed_at is null where p.fogon_id = $1::bigint order by p.sort, p.id`, [id]),
+  ]);
+  const hm = (m: number) => `${String(Math.floor((m % 1440) / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`, item = new Map(P.rows.map((p) => [p.id, p.item])), par = (x: string | null) => { const [d = "", h = ""] = (x ?? "").split(" "); return { d, h }; };
+  return { id, estado: f.estado, v: {
+    titulo: f.titulo, nota: f.nota, foto: f.foto, abre: par(f.abre), cierra: par(f.cierra), privada: f.privada, antesHora: f.ah, antesMenu: f.am, antesQuedan: f.aq, relojMin: f.reloj, topePersona: f.tope, recoge: f.recoge, lleva: f.lleva,
+    dias: D.rows.map((d) => ({ fecha: d.fecha, desde: hm(d.a), hasta: hm(d.z), cada: d.cada, capHora: d.cap, antesMin: d.antes, prepMin: d.prep })), grupos: G.rows.map((g) => ({ k: g.id, nombre: g.nombre, hay: g.hay })),
+    // Un plato que ya no está en el menú no se repite.
+    productos: P.rows.filter((p) => p.item && p.sabores.every((s) => item.get(s))).map((p) => ({ item: p.item!, precio: p.precio, hay: p.hay, grupo: p.grupo, usa: p.usa, piezas: p.piezas, sabores: p.sabores.map((s) => item.get(s)!), suelto: p.suelto, porDia: p.dias })),
+  } };
+}
+
+/* ── Qué cocinar ── Por día: cuántas se pidieron de cada producto y cuántas van hechas, lo mismo por hora y lo que escribió cada quien. Una caja se cocina por sus sabores: se suman ahí. Lo cancelado no cuenta. */
+const quien = `coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '')`;
+const VIVO = `o.status in ('confirmed', 'done')`;
+export type CocinarF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; productos: { id: string; n: Bi; pedidas: number; hechas: number }[]; porHora: { hora: string; n: Bi; q: number }[]; notas: { id: string; n: Bi; q: number; nota: string; quien: string }[] };
+const titulo = async (negocio: string, venta: string) => (ID.test(venta) ? (await db().query<{ id: string; titulo: Bi }>(`select id::text, titulo from fogones where id = $1::bigint and business_id = $2 and estado <> 'borrador'`, [venta, negocio])).rows[0] : undefined);
+/* El día que se abre solo: el primero que no ha pasado, o el último. */
+async function diasDe(negocio: string, venta: string, solo: "todos" | "recoge"): Promise<{ id: string; fecha: string; n: number; pasado: boolean }[]> {
+  return (await qAcceso<{ id: string; fecha: string; n: number; pasado: boolean }>({ negocio }, solo === "recoge"
+    ? `select d.id::text, d.fecha::text, count(o.id)::int as n, d.fecha < (now() at time zone zona_ciudad(d.city_id))::date as pasado from fogon_dias d left join fogon_horas h on h.dia_id = d.id left join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null left join operations o on o.id = a.operation_id and ${VIVO} where d.fogon_id = $1::bigint group by d.id order by d.fecha`
+    : `select d.id::text, d.fecha::text, coalesce(sum(x.n), 0)::int as n, d.fecha < (now() at time zone zona_ciudad(d.city_id))::date as pasado from fogon_dias d left join lateral (select sum(c.cant) as n from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join fogon_apartado_cantidades c on c.apartado_id = a.id join fogon_productos p on p.id = c.producto_id and p.piezas is null where h.dia_id = d.id) x on true where d.fogon_id = $1::bigint group by d.id order by d.fecha`, [venta])).rows;
+}
+const elDia = (D: { id: string; pasado: boolean }[], dia: string | null) => D.find((d) => d.id === dia) ?? D.find((d) => !d.pasado) ?? D[D.length - 1];
+export async function cocinarFogon(negocio: string, venta: string, dia: string | null): Promise<CocinarF | null> {
+  const v = await titulo(negocio, venta);
+  if (!v) return null;
+  const D = await diasDe(negocio, venta, "todos"), d = elDia(D, dia);
+  if (!d) return null;
+  const Q = (await qAcceso<{ id: string; n: Bi; hora: string; q: number; hechas: number }>({ negocio },
+    `select p.id::text, p.nombre as n, to_char(h.inicio at time zone zona_ciudad(h.city_id), 'HH24:MI') as hora, sum(c.cant)::int as q, coalesce(max(x.hechas), 0)::int as hechas
+       from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join fogon_apartado_cantidades c on c.apartado_id = a.id join fogon_productos p on p.id = c.producto_id and p.piezas is null
+       left join fogon_hechas x on x.producto_id = p.id and x.dia_id = h.dia_id where h.dia_id = $1::bigint group by p.id, h.id order by h.inicio, p.sort, p.id`, [d.id])).rows;
+  const nota = soloLectura() ? "false" : VE_LA_NOTA("o");
+  const N = (await qAcceso<{ id: string; n: Bi; q: number; nota: string; quien: string }>({ negocio },
+    `select x.* from (select l.id::text, l.name as n, l.qty as q, l.instructions as nota, ${quien} as quien, h.inicio, l.id as o1 from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and o.status = 'confirmed' join users u on u.id = o.user_id
+         join operation_lines l on l.operation_id = o.id where h.dia_id = $1::bigint and coalesce(l.instructions, '') <> '' and ${nota}
+       union all select 'n' || o.id, null, 0, o.customer_note, ${quien}, h.inicio, o.id from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and o.status = 'confirmed' join users u on u.id = o.user_id
+         where h.dia_id = $1::bigint and coalesce(o.customer_note, '') <> '' and ${nota}) x order by x.inicio, x.o1 limit 200`, [d.id])).rows;
+  const P = new Map<string, CocinarF["productos"][number]>();
+  for (const x of Q) { const p = P.get(x.id) ?? P.set(x.id, { id: x.id, n: x.n, pedidas: 0, hechas: x.hechas }).get(x.id)!; p.pedidas += x.q; }
+  return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, productos: [...P.values()].map((p) => ({ ...p, hechas: Math.min(p.hechas, p.pedidas) })), porHora: Q.map((x) => ({ hora: x.hora, n: x.n, q: x.q })), notas: N.map((x) => ({ id: x.id, n: x.n ?? { es: "", en: "" }, q: x.q, nota: x.nota, quien: x.quien })) };
+}
+/* Suma o corrige las hechas de un producto en un día. Suma sobre lo que haya: dos personas marcando a la vez no se pisan. Nunca menos de cero ni más de lo pedido. */
+export async function sumarHechas(negocio: string, producto: string, dia: string, mas: number): Promise<{ ok: true; hechas: number } | NoFogon> {
+  if (!ID.test(String(producto)) || !ID.test(String(dia)) || !Number.isInteger(mas) || !mas || Math.abs(mas) > 1000) return no("Revisa la cantidad.", "Check the quantity.");
+  return txAcceso({ negocio }, async (c): Promise<{ ok: true; hechas: number } | NoFogon> => {
+    const p = (await c.query<{ city: string; q: number }>(`select p.city_id as city, coalesce((select sum(k.cant) from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join fogon_apartado_cantidades k on k.apartado_id = a.id and k.producto_id = p.id where h.dia_id = d.id), 0)::int as q
+         from fogon_productos p join fogones f on f.id = p.fogon_id join fogon_dias d on d.fogon_id = f.id and d.id = $2::bigint where p.id = $1::bigint and f.business_id = $3 and f.estado <> 'borrador'`, [producto, dia, negocio])).rows[0];
+    if (!p) return no("Ese producto no es de esta venta.", "That item is not in this sale.");
+    const r = (await c.query<{ h: number }>(`insert into fogon_hechas as x (producto_id, dia_id, city_id, hechas) values ($1::bigint, $2::bigint, $3, greatest(0, least($5::int, $4::int))) on conflict (producto_id, dia_id) do update set hechas = greatest(0, least($5::int, least(x.hechas, $5::int) + $4::int)), updated_at = now() returning hechas as h`, [producto, dia, p.city, mas, p.q])).rows[0]!;
+    return { ok: true, hechas: r.h };
+  });
+}
+
+/* ── Quién recoge ── Por hora: quién, qué lleva, lo pagado y si ya se entregó. Lo que va con el repartidor se cuenta aparte. */
+export type RecogeF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; horas: { hora: string; pedidos: { numero: string; quien: string; total: number; unidades: number; estado: "por_entregar" | "entregado" | "no_recogido"; puedeId: boolean /* ya es su hora: vale su identificación */; lineas: { q: number; n: Bi }[] }[] }[]; recogen: number; unidades: number; reparto: { pedidos: number; unidades: number } };
+export async function recogeFogon(negocio: string, venta: string, dia: string | null): Promise<RecogeF | null> {
+  const v = await titulo(negocio, venta);
+  if (!v) return null;
+  const D = await diasDe(negocio, venta, "recoge"), d = elDia(D, dia);
+  if (!d) return null;
+  const R = (await qAcceso<{ numero: string; quien: string; total: number; unidades: number; hora: string; modo: string; st: string; det: string | null; ya: boolean; lineas: { q: number; n: Bi }[] }>({ negocio },
+    `select o.number as numero, ${quien} as quien, o.total_cents as total, a.unidades::int as unidades, to_char(h.inicio at time zone zona_ciudad(h.city_id), 'HH24:MI') as hora, a.modo, o.status as st, o.status_detail as det, o.scheduled_at <= now() as ya,
+            (select jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) from operation_lines l where l.operation_id = o.id and l.sub_of is null) as lineas
+       from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join users u on u.id = o.user_id where h.dia_id = $1::bigint order by h.inicio, o.id limit 600`, [d.id])).rows;
+  const H = new Map<string, RecogeF["horas"][number]>(), A = R.filter((x) => x.modo === "pickup"), B = R.filter((x) => x.modo !== "pickup"), suma = (L: typeof R) => L.reduce((n, x) => n + x.unidades, 0);
+  for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, lineas: x.lineas ?? [] });
+  return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };
+}
