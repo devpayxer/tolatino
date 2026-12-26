@@ -187,7 +187,7 @@ function Paso3(c: Ctx) {
         { k: E2("POR PERSONA", "PER PERSON"), v: E2("Hasta 4 docenas", "Up to 4 dozen") }, { k: E2("CADA MEDIA HORA", "EVERY HALF HOUR"), v: E2("3 pedidos", "3 orders") }] },
       { type: "rows", items: [
         { key: "com", icon: "dollar", t: E2("Tu comisión es 5% en vez de 10%", "Your fee is 5% instead of 10%"), chev: false },
-        { key: "cob", icon: "wallet", t: E2("Se cobra al pedir", "Charged when ordered"), s: E2("Recibes el dinero después de entregar.", "You get the money after handover."), chev: false }] },
+        { key: "cob", icon: "wallet", t: E2("Se cobra al pedir", "Charged when ordered"), s: E2("Lo recibes al día siguiente de entregar.", "You get it the day after handover."), chev: false }] },
       ...(c.desk ? [] : cliente),
       boton(E2("Prender Fogón", "Start Fogón"), "hot"),
     ]}
