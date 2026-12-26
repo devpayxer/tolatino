@@ -143,7 +143,7 @@ Interruptor por ciudad; ver, pausar y cancelar una venta; topes en Configuració
 | F-5 | Super Admin, ayuda, recorrido y capturas | Sonnet | 3 |
 
 **Total: 26 a 32 horas y cerca del 65 % de los tokens de una semana** (estimación, con lo sumado de Hotplate). Dinero y datos los lee otro modelo antes y después, en una ronda.
-Orden: después de cerrar Hogar. Migraciones: las da la coordinadora al empezar.
+Orden: la parte 1 arranca el 26 dic, en paralelo con el cierre de Hogar (LE); si las dos necesitan subir o probar a la vez, pasa primero Hogar. Migraciones: F-1, 1390 a 1399; F-2 y F-3, 1400 a 1429.
 
 ## Lista de comprobaciones
 1. Dos personas piden la última docena a la vez: entra una.
