@@ -4,6 +4,12 @@ _Pedido del fundador, 26 dic: quien abre uno o dos días a la semana, o los fine
 un producto para una fecha, recoger pedidos hasta el día que decida y luego repartirlos. **Aprobado el 26 dic con sus reglas y con lo que faltaba del
 plan de Comida (KZ).** Reabre Comida (KW) con la lista cerrada del final, un recorrido y un OK por parte (método de KT). Va justo después de Hogar y antes de Belleza._
 
+## Se llama Fogón (LD)
+Las ventas con fecha se llaman **Fogón** para el cliente y para el negocio, igual en español y en inglés, siempre con su línea corta al lado: «Pide hasta el jueves, recoge el sábado» / «Order by Thursday, pick up Saturday».
+- **Prendido** = se puede pedir. **Apagado** = cerró o se acabó. Negocio: «Prende tu Fogón». Cliente: «Fogón prendido», «Quedan 7», «Fogón apagado · avísame del próximo».
+- Pedir para la próxima apertura (parte 1 de abajo) no es un Fogón: es un pedido normal para otro día.
+- En el código y la base se usa el nombre neutro (venta con fecha), y el nombre visible sale de un solo sitio, para poder cambiarlo si el abogado encuentra un choque de marca. Esa revisión va antes de usarlo en producción.
+
 ## Lo que hay hoy (leído en el código, `main` 7b4031770)
 | Caso | Hoy | Dónde |
 |---|---|---|
