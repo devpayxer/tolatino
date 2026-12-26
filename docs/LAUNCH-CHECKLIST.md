@@ -23,7 +23,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · (25 dic) Lo escrito en un formulario del panel se pierde si la página se recarga por otra causa: decidir si se guarda en el navegador, porque puede llevar códigos de entrada y fotos.
 - [ ] **→ 9b** · (25 dic) Impuesto del estimado cuando la casa está en otro estado que el negocio: lo confirma el contador; hoy todo es PA.
 - [ ] **→ 9b** · (25 dic) Planes de Hogar: si el banco abre una disputa en los milisegundos entre que el equipo decide «no se dio» y sale la devolución, la devolución no se manda (bien) y el mes vuelve a la cola, pero el aviso al cliente y al negocio dice igual que el dinero «vuelve a la tarjeta» (`trasDecidir`, `lib/plan-cola.ts`). No mueve dinero de más. Leído en el código, no reproducido.
-- [ ] **→ 9b** · (CI, va solo; detrás de las inestables `033fde68a` y de `250f62691`, 25 dic) `panel-guarda.cjs todos` cada noche: los siete negocios enteros, unas dos horas.
+- [ ] **→ 9b** · (CI, va solo; detrás de las inestables `640300cfc` y de `36d45890a`, 25 dic) `panel-guarda.cjs todos` cada noche: los siete negocios enteros, unas dos horas.
 - [ ] **→ 9b** · (herramienta, va solo, 25 dic) `textos.cjs`: que aprenda a leer las 49 suites «al revés» con otro formato; una quedó con un texto viejo y solo la vio la completa.
 - [ ] **→ 9b** · (herramienta, va solo, 25 dic) `subir.mjs --dirigida --ensayo` lanza de verdad: debe negarse o ensayar, nunca lanzar.
 - [ ] **→ 9b** · (herramienta, 25 dic) `scripts/tiendas/ci.mjs:77`: el paso que pide las llaves falla a la primera si el servidor contesta 503 mientras cambia de versión (corrida 51837131928, Android · checkin). Que espere y reintente solo ante un 503, con tope; cualquier otra respuesta sigue siendo fallo.
@@ -48,6 +48,9 @@ en el momento. Se marca solo cuando está hecho de verdad.
 - [ ] **→ 9b** · Comida: el plazo de un pedido enviado no se alarga si cambia el horario; no hay aviso al abrir con lo que espera; el 360 del negocio no enseña el envío ni el pedido grande; la nota del cliente en la exportación, `mercado.ts`, `mayoreo.ts` y `citas-panel.ts`; prueba de pantalla del campo de envío y de «Hasta 99»; K2b y K3; foto de la entrega; `operaciones.partes_vivas`.
 - [ ] **→ 9b** · La regla de las 48 h del teléfono (Productos, relevo del 25 dic).
 - [ ] **→ 9r** · Seguridad · S-147 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-135 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-136 (antes de producción).
+- [ ] **→ 9r** · Seguridad · S-137 (antes de producción).
 - [ ] **→ 9r** · Aviso al dueño cuando se publica un evento desde un aparato que está fuera de la puerta (decisión de la coordinación, 25 dic).
 - [ ] **→ 9r** · **Antes de abrir** · Editar textos y fotos de un evento de varios días (o una serie) ya empezado: hoy no se guarda desde ningún aparato («Ese día ya pasó»). Sin tocar los días pasados. Lo asigna la coordinación.
 - [ ] **→ 9r** · Textos de los avisos `puerta_tel_pide` y `puerta_tel_permitido`: dicen «abrir la puerta» también a quien solo atiende Hoy en un local de noche. Van en una migración (ES/EN).
