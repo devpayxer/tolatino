@@ -70,7 +70,7 @@ const VISTAS = [{ k: 'telefono', viewport: { width: 393, height: 852 }, deviceSc
 
     console.log('4 · La emergencia');
     casa(SINZ);
-    await cuatro('/emergencia?ek=e:fuga', 'z4-emergencia', async (p, es, m) => { await p.getByRole('button', { name: es ? /^Fuga/ : /leak/i }).filter({ visible: true }).first().click(); await hay(p, es ? /^No pudimos ubicar tu casa\. Revisa la dirección\.$/ : /^We could not locate your home\. Check the address\.$/, `${m}: dice qué falta`); await no(p, /Ningún negocio Pro 24\/7 llega|No Pro 24\/7 business can reach/, `${m}: no dice que nadie llega`); });
+    await cuatro('/emergencia?ek=e:fuga', 'z4-emergencia', async (p, es, m) => { await hay(p, es ? /^No pudimos ubicar tu casa\. Revisa la dirección\.$/ : /^We could not locate your home\. Check the address\.$/, `${m}: dice qué falta`); await no(p, /Ningún negocio Pro 24\/7 llega|No Pro 24\/7 business can reach/, `${m}: no dice que nadie llega`); });
     ok(!errores.length, `sin errores de página ${errores.join(' | ').slice(0, 300)}`);
   } finally { X.limpiar(); await br.close(); }
   console.log('\nzona-promesas-ui ✓'); process.exit(0);
