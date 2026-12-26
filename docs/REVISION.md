@@ -7,11 +7,87 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 25 dic · Comida: la tarjeta que no se deja cobrar y la cocina en casa (sin servir todavía)
+- **Un pedido con la tarjeta rechazada no sale:** ni en el restaurante, ni con repartidor, ni por DoorDash. Si el banco solo tarda en contestar, la comida no se frena. El cliente recibe el aviso y pone otra tarjeta desde su pedido; a los 10 minutos (Super Admin, de 2 a 60) el negocio decide: esperar, cobrar en persona o cancelar sin que cuente en su tasa. El repartidor lee qué pasa, sin montos.
+- **Elegido mientras tanto (se puede cambiar): cobrar en persona va sin los cargos de To'Latino.** El cliente paga $19.50 en vez de $20.50 y To'Latino no cobra su cargo de servicio en ese pedido. No se ofrece con alcohol, DoorDash, app externa ni repartidor independiente.
+- **Por decidir:** si el negocio cancela con el repartidor ya en el local, hoy ese viaje no se paga.
+- **Cocina en casa sin permiso:** su página dice «Todavía no recibe pedidos» y no invita a ir a su casa.
+- **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
+- **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
+
+## 26 dic · Paquete 10: eventos, dinero que falla tarde, planes parados y avisos del equipo (sin servir todavía)
+- **Plan del Hogar parado y visita sin marcar** (regla de la sesión organizadora, sale de JP: «si el negocio no va, no se cobra»). Si el servicio o el negocio dejó de estar y la visita de ese mes pasó sin que nadie la marcara, al volver el plan no cobra ese mes solo. Se cobra una vez si el negocio la marca, o si el cliente dice que sí y el negocio calla; si nadie contesta, se cierra sin cobro y sin otra visita. La pregunta dice antes qué se cobra. Sin migración. Guardián `planUnMesUnPago` (11) con su «al revés».
+- **Un plan que queda en pausa por falta de tarjeta** avisa ese mismo día a la persona y al negocio (1387).
+- **Lo pagado en persona cuando la tarjeta no deja cobrar al entregar** se anota por partes, cada una con su monto, y el recibo no da por pagado lo que falta.
+- **Equipo.** Si al salir alguien un servicio se queda sin nadie marcado, el panel lo dice en Hoy, Servicios y Citas, con «Marcar» para elegir a otra persona (Belleza, Tiendas y Profesionales). En «¿Quién la atiende?» las filas se apagan mientras la pantalla se pone al día, para que ningún toque se pierda.
+- **El aviso del equipo dice lo mismo que el panel.** Once avisos tienen su plantilla para quien no lleva Cobros («El pago no está confirmado. Avísale a quien lleva los cobros.» y qué hacer, o solo qué hacer en los cuatro de envíos y mercado), o no le llegan si no tiene nada que hacer (1386).
+- **Seguridad · S-58, S-61, S-63, S-69, S-78, S-80, S-91, S-117, S-122, S-123, S-126, S-147, S-148, S-149, S-150 y S-151.** Hechas, con sus pruebas. El dinero de la entrega entera lo leyó otro modelo, ya unida (`f0ab552a4`).
+- **Las reglas de publicar una novedad** (permiso, especialidad, carro y propiedad) quedan juntas en la 1388: al unir ramas, una borraba la condición de otra.
+- **Al devolver boletos desde Colas,** a quien se los pasaron le llega un solo aviso.
+- **A quien no tiene «Cobros»,** una solicitud vencida se le dice solo como vencida, sin hablar del depósito.
+- La prueba `aviso-fijo-canales` fallaba detrás de `avi9l` por el tope de números por minuto: no era la app.
+- **El guardián `cobroComoFue`** exige ahora las dos lecturas de lo retenido en el tope del depósito; antes se conformaba con una.
+
+## 25 dic · Paquete 9: Hogar (servido el 26 dic, 03:04 UTC)
+Elegido por ser lo más prudente y reversible; se puede cambiar:
+- **Lo recibido en persona antes de terminar cuenta para el tope del estado;** lo confirma el abogado.
+- **Quien cancela el plan tras su primera visita solo pagó un mes.** Los meses fijos cambian al instante.
+- Una visita tarde con el plan cancelado o pausado cuenta como hecha; una visita pasada sin marcar cuenta como dada en la alerta.
+- «Nadie en casa» sin fecha nueva va al equipo. «Cambiar de día» ofrece 14 días; con meses fijos y la visita lejana, empieza hasta 60 días antes.
+- La cola «plan» usa los permisos de Disputas y un plazo de 48 h. El informe llega a 5000 planes. El tercer rechazo de la tarjeta avisa al negocio.
+- Cancelar la visita sin cargo cuenta como usada (HGR-3). No se nombra el servicio en lo delicado (HGR-46). Los casos viejos no se tocan (HGR-38).
+- La ayuda desde una visita de plan que canceló la persona va al equipo.
+- Si se edita la dirección de la misma casa tras cotizar, la visita va a la nueva (HGR-60).
+- 25 dic · Seguridad · S-145. Cerrada, con su prueba y su guardián. Leída por otro modelo.
+- **«Lo que guardas en el panel, queda guardado»:** prueba nueva, `panel-guarda`. En cada subida mira un negocio y tres pantallas; el recorrido de los siete negocios se corre aparte, en cada hito y antes de producción.
+
+## 25 dic · Paquete 8: dinero, papeles y Colas (servido el 25 dic, 23:36 UTC)
+- Seguridad · S-114. El cargo de un «Cobrar ahora» que hicimos esperar vuelve solo cuando se sabe que el dinero no salió: si se intentó mandar, se le pregunta a Stripe y cuenta la respuesta dada una hora o más después del último intento. La hora la eligió Claude; la coordinadora estuvo de acuerdo. Si el equipo reanuda antes de saberse, el pago sale y el cargo se queda.
+- 25 dic · Seguridad · S-99 · Ajuste en la vista del equipo, con sus guardianes, su «al revés» y sus pruebas. Revisado por otro modelo.
+- 25 dic · Seguridad · S-141 (Colas). Cerrada en `c00b73055`, con su guardián, su «al revés» y su prueba.
+- 25 dic · Seguridad · S-146. Hecha, con su prueba. Leída por otro modelo.
+
+## 25 dic · Paquete 7: Servicios, la Puerta y la cuenta, Mercados y rentas (servido el 25 dic, 19:40 UTC)
+- **Servicios (S-118, S-128, S-130 y S-133).** Quien renta su silla abre solo sus citas y sus clientes; «Voy tarde» con su prueba; el equipo recibe una alerta más en Planes › Ingresos. **Qué mirar:** Tu página › Equipo › alguien que renta su silla › Qué puede hacer; y Dirección y mapa de una cocina que pasa a local.
+- **Teléfonos de la puerta (S-67).** Un teléfono que el negocio revoca no vuelve a abrir su puerta hasta que lo permite el negocio (Panel › Eventos › Teléfonos de la puerta) o el Super Admin, con motivo. La persona sigue en otro aparato distinto que ya usaba desde un día antes; si no, pide permiso. El dueño se permite con su llave de acceso o desde otro aparato suyo conocido; sin ninguno, lo permite el Super Admin tras comprobar quién es. **Elegido por seguro y reversible:** el margen de un día, y que un teléfono del mismo tipo espere permiso.
+- **La cuenta del portero que no puede entrar (S-129).** Su teléfono borra la lista de asistentes y dice «Tu cuenta no puede entrar ahora»; el organizador ve «SIN ACCESO» y que ponga a otra persona, sin el motivo; el Super Admin ve «CUENTA SIN ACCESO». Si la cuenta vuelve antes de que pase la fecha, lo contado sin señal sube. Migración 1370.
+- **Códigos para entrar (S-94 y S-116).** Cada dispositivo tiene su propio código y pedir uno no apaga el de otro. Los topes no suben: 50 intentos por hora en los aparatos conocidos de una cuenta, 3 códigos vivos por teléfono y motivo. Hecho por un modelo y leído por otros dos. Los casos que salieron de alrevesCodigoUnaSolaVez, cada uno con el que siembra el mismo defecto en la forma nueva: el orden por aparato conocido → `MAX_VIVOS_NUEVOS` a 99 y apagar el código de otro aparato; `MAX_VIVOS - 1` a `+ 99` → quitar `x.todos >= MAX_VIVOS` y `MAX_VIVOS` a 30; `MAX_VIVOS - 2` a `MAX_VIVOS` → `MAX_VIVOS_CONOCIDOS` a 3; `juntos` de 10 a 999 → `juntos` de 8 a 999 y de 8 a 10. La suite pasa de 63 casos a 102.
+- **Avisos al equipo del negocio (S-71 y S-72).** Cada aviso le llega a quien lleva esa parte del panel, incluido «Cancelaron una mesa». Los tres casos que salieron de alrevesAvisoNeutro tienen su pareja: el aviso del chat sin su negocio → el aviso al equipo sin su negocio; `compa_te_paso` y `biz_msg` sin decir el negocio → mandarlos por el aviso personal.
+- **Borrar la cuenta (S-115) y volver tras un baneo grave (KR).** Al borrarse una cuenta sale todo a su fecha; su teléfono espera solo mientras se le deba dinero, y cada espera tiene una alerta que el equipo cierra con motivo. Una cuenta baneada por fraude o seguridad que se borra deja solo la huella de su teléfono: quien coincide lee un texto neutral y puede «Pedir que lo revisen», y decide un Admin que no puso el baneo. **Qué mirar:** al banear hay que elegir por qué (fraude, seguridad u otra cosa); Apelaciones › «Revisión de número RN-…».
+- **Unir cuentas (S-113).** Se rehúsa si algo se perdería o se ganaría; el equipo lee la razón según su rol y su ciudad. **Qué mirar:** la persona invitada a un equipo une su cuenta y conserva su puesto.
+- **Mercados, el pedido completo (MER-0b, MER-60, 63, 64 y 65).** **Qué mirar:** (1) panel de un mercado › un pedido › pesar: si pasa de lo visto, la persona da el OK (10 min, recordatorio a los 5); (2) un sustituto que propone el equipo del negocio; (3) Super Admin › Colas › Ayuda de un pedido con dos cobros: la cifra «Hasta $X» es la que se acepta.
+- **Rentas, días tarde (S-86), y las salidas del mercado (S-82, segunda mitad).** **Qué mirar:** devolver tarde una herramienta: las dos partes dan su versión antes de cobrar; y cancelar un pedido del mercado ya cobrado: el aviso al cliente y la nota del panel dicen el mismo monto.
+- **Integración · pruebas que dependían de otra o de la hora:** `equipo-avisos` encontró que el aviso de la mesa cancelada solo iba al dueño (era la app; 1326), y `admin-retirar-y-anular`, que la hora en una renta por decidir no se escribía como en el resto del Super Admin (era la app). `compa7d` y `din9sf-cargos` salieron inestables una vez.
+- **La marca de quien ya salió del equipo no cuenta (E-4).** Una cita empezada por asignar la toma quien recibe citas o el dueño, y el dueño la puede cancelar con todo devuelto. En Salud y Profesionales sigue pidiendo licencia; lo cobrado en la cuenta de una silla solo se cancela. En la reserva nueva del cliente, un servicio cuya única persona marcada salió sigue sin ofrecerse hasta que el negocio marque a otra (no se cambió).
+
+## 25 dic · Paquete 6b: lo de País, la nocturna de Productos y el cierre de Comida (sin servir todavía)
+- **Comida, cierre (COM-27 a COM-36).** El restaurante recibe un aviso cuando el cliente cancela su mesa o dice «No, gracias» a la otra hora. En «En cocina» se ven los platos, la nota y la alergia aceptada, sin abrir cada pedido. La comisión se resta una sola vez y lo que se soltó sin cobrar no lleva. En el alta, «Lo que sigue» habla de platos o de productos, no de servicios. **Qué mirar:** panel de un restaurante › En cocina, con un pedido que lleve nota.
+- **Tiendas, TIE-0 (S4, S8, D4 y lo agotado).** La tienda o el equipo pueden soltar un apartado ya confirmado, con motivo: al cliente le vuelve todo, sin cargo, y lo que pagó en la tienda se lo devuelve la tienda. Lo pagado que nadie recoge avisa el día y a los 3 días; pasado el plazo de la tienda (30 días de fábrica) entra en la cola del equipo, y nada se cancela solo. Lo agotado se dice en Guardados, en la barra y en «Tu apartado». Comparado con Shopify y Target (soltar), y Best Buy y Walmart (recoger). Tiendas sigue apagada.
+- **Doctores, Iglesias, Noche, Profesionales, Transporte y Bienes Raíces:** lo que hizo cada carril está en su relevo (`docs/diseno/plan/`). Doctores sigue apagada.
+- **Seguridad · S-140.** Hecho. Lo escribió un modelo y lo leyó otro. Guardián condicionEntreParentesis con su al revés.
+- **Integración · pruebas que fallaban por la hora o el día, no por la app.** `prd2b-ui` y `prd2b-entrega`, de 12 a 1 de la mañana; `plan-visita-repuesta`, recién pasada la medianoche; `cobros-para-todos`, los viernes: elegía el domingo, que la barbería cierra. Y `axe23d` no llegaba a crear el aviso sin leer que tenía que mirar.
+
+## 25 dic · Paquete A3: Comida, Servicios y un arreglo del panel en el teléfono (sin servir todavía)
+- **HGR-52 · la lista de Servicios del panel en el teléfono.** Cuando una fila lleva a la derecha dos cosas o más (etiqueta, precio, cantidad, interruptor) y no caben, bajan juntas a otro renglón; el nombre ya no sale a una letra por línea. **Qué mirar:** panel › Servicios en el teléfono, en un negocio recién dado de alta.
+- **Integración · pruebas.** `cita-salidas` fallaba solo de 8 a 9 de la noche: la cita que sembraba cruzaba la medianoche. Era la prueba, no la app. Y `patrocinio-precio-visto` fallaba en iPad: salía de la pantalla antes de recibir la respuesta del pago; la app avisó de que el anterior sí quedó hecho y no volvió a cobrar, que es lo que debe hacer.
+
+## 25 dic · Autos A2: el cierre de la lista (en el sandbox: 390e25d42, 761 migraciones)
+**Qué mirar (capturas en la página privada «Autos: lo último de la lista»):** (1) el taller toca «No llegó»: pregunta antes y dice que el cliente puede contestar; (2) el cliente ve que lo marcaron, hasta cuándo puede contestar y que su depósito queda en revisión; (3) cambiar la hora de una visita sin cancelarla; (4) quien compra tu carro y no tiene local: «DÓNDE» pide acordar el lugar por Mensajes; (5) un servicio de grúa que no dice para qué es: «Sin urgencias» debajo de su nombre, y se abre para marcarlo.
+**Elegido mientras tanto (se puede cambiar):** varios servicios de grúa sin marcar no reciben urgencias hasta que el negocio diga para qué es cada uno; si es el único, sí. Los sugeridos del catálogo ya vienen marcados y el Super Admin los cambia (Catálogo).
+S-133 · servicios · migración 1373, revisada. Guardián depositoDelBanco con su al revés. Ayuda en tu-cita.md, ES/EN.
+Verificación: completa 51718987120 (tres rojas, las tres de prueba) y su repaso 51726539600 en verde.
+
+## 24 dic · Autos, segunda tanda del informe (en el sandbox desde el 25 dic)
+Informe: `docs/diseno/plan/revision-autos.md` (AUT-13, 15 a 17, 22, 26, 28, 29, 39, 66, 67, 72, 75 a 77, 81, 82 y 87). **Comparado:** Thumbtack (si un profesional no puede, su página ofrece a otros que sí) y Yelp (el precio de una cotización vale 7 días, según la ayuda de Thryv, que se integra con ellos; no encontramos la página de Yelp).
+**Qué mirar:** (1) pides precio a varios talleres, reservas con uno y cancelas (o el taller no contesta): la cotización se abre otra vez, con los precios que todavía valen; (2) «Ya no las necesito» pregunta antes de cancelar; (3) si cotizaste el carro que no es tu principal, la reserva sale con ese carro; (4) pides una grúa: llega como remolque, nunca como cambio de goma; (5) un traslado con el mismo punto de recogida y entrega no se deja mandar, y la cita dice a dónde va el carro.
+**Elegido mientras tanto (se puede cambiar):** si cancelas tú, el taller que habías elegido vuelve a ser opción; si él no pudo, no. Dos lugares a menos de 80 metros cuentan como el mismo. Un negocio con varios servicios de grúa sin marcar no recibe la urgencia hasta que diga para qué es cada uno.
+
 ## 24 dic · Dinero de citas + cierre de Belleza, lo que hizo cada carril (en el sandbox; reversible salvo que se diga)
 - **Servicios · Cierre de Belleza (FM).** Lo revisó otro modelo en una ronda, con 6 hallazgos: tres arreglados (la hora aceptada con otra persona, quién ve la dirección, lo vendido hoy), deshacer «No había nadie» lo puso Autos, y dos quedan en LAUNCH.
 - **Servicios y Productos · Seguridad · S-98 y S-82**, juntas.
 - **Autos · Dinero de las citas de Auto y Hogar (S-100).** El botón, la retención y el cobro final son el mismo número; lo que se paga en el local se queda en el local y el panel lo puede anotar durante la cita. Lo revisó otro modelo en dos miradas.
 - **Integración.** El paquete entero lo revisó otro modelo en dos miradas (permisos y datos; dinero y carreras); lo que encontró quedó arreglado antes de lanzar.
+- **Integración · la completa roja del 24 dic (51661679259).** 20 rojas. De la app o la base eran cuatro: la consulta que cambia la tarjeta de un patrocinio; el orden de Buscar en un negocio con especialidad con permiso; el mes de un plan ya cancelado, que se calculaba sin hacer falta; y las cifras de la visita mínima de la Analítica, que ahora salen de una vista con dos números (`citas_visita_aparte`, 0737). Nada cambia en lo que se ve. Siete guardianes quedaron más estrictos (miran cada sitio, no uno) y las demás eran pruebas atrasadas. `alrevesRls` corre en dos partes, con los mismos 275 casos. Lo revisó otro modelo.
 
 ## 24 dic · Hogar H-2: repaso de presupuestos, opciones y «Desde» (sin servir todavía)
 Plan: `docs/diseno/plan/hogar-2.md`. **Comparado:** Thumbtack (si un profesional dice que no, sigues pidiendo a otros) y Fresha (la lista y la página dicen el mismo «desde», con la opción más barata).

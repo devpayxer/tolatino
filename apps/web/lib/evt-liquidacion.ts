@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { cfgSql, valor } from "./config";
@@ -169,7 +170,7 @@ async function retenerAuto(id: string, hold: "nuevo" | "seguridad" | "disputa" |
 }
 /* S-72 (1247) · El aviso del dinero de una liquidación va a quien vendió esos boletos: el negocio, si es del dueño de hoy; si es de uno anterior, a esa persona (sin panel: Soporte). */
 const CUENTA_ANTES: Bi = { es: "La cuenta con la que cobrabas en ese negocio no recibe pagos ahora: escríbele a Soporte.", en: "The account you got paid with at that business cannot receive payouts right now: write to Support." };
-async function avisarDeSuDinero(biz: string, tramo: string, tpl: "evt_pago" | "evt_pago_retenido", v: Record<string, string | Bi>, ref: string, antes: Record<string, Bi> = {}): Promise<void> {
+async function avisarDeSuDinero(biz: string, tramo: string, tpl: "evt_pago" | "evt_pago_retenido", v: import("./aviso-dinero").VarsNegocio, ref: string, antes: Record<string, Bi> = {}): Promise<void> {
   const A = await import("./avisos");
   const x = (await qAcceso<{ hoy: boolean; uid: string | null; n: string }>({ sistema: "liquidacion" }, `select evt_tramo_de_hoy(b.id, $2::bigint) as hoy, evt_tramo_dueno(b.id, $2::bigint)::text as uid, b.name as n from businesses b where b.id = $1`, [biz, tramo])).rows[0];
   if (!x) return;
@@ -256,7 +257,7 @@ async function cerrarPagada(s: LiqEnCamino, tr: string | null, porConsulta = fal
     await auditar(c, { actor: null, action: "evento.liquidacion.pagar", id: s.id, city: s.city, after: { monto: dinero(s.net), transferencia: tr ?? "sin transferencia (neto $0)", ...(porConsulta ? { origen: "consulta a la pasarela" } : {}) } });
     return true;
   });
-  if (ok && s.net > 0) await avisarDeSuDinero(s.biz, s.tramo, "evt_pago", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), monto: dinero(s.net) }, s.id);
+  if (ok && s.net > 0) await avisarDeSuDinero(s.biz, s.tramo, "evt_pago", { evento: s.t, cuando: cuandoBi(s.dia, s.h0), monto: soloCobros(dinero(s.net), { es: "los pagos", en: "the payment" }) }, s.id);
   return ok;
 }
 /* 9t5 · Una transferencia de más de HORAS_LLAVE: NUNCA a la pasarela con su llave. Se cierra con el último veredicto de la consulta. */
@@ -417,7 +418,7 @@ async function ejecutarReversion(id: string): Promise<boolean> {
   // barrido); aquí, sin la pasarela, la alerta (una vez) si nadie la cerró.
   if (r.vieja) { await alertaReversionVieja(r, !!r.gref); return false; }
   // 9t7 · Que se manda y con qué dato buscable, ANTES de la llamada y en una sentencia (el dato, solo la primera vez).
-  const m = (await db().query<{ gref: string | null }>(`update event_settlement_reversals set gateway_ref = case when sent_at is null then 'event_settlement_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update event_settlement_reversals set gateway_ref = case when sent_at is null then 'event_settlement_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
   if (!m) return false;
   const { llaveDe } = await import("./cobros");
   const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined).catch(() => ({ ok: false as const, codigo: "error" }));

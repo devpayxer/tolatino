@@ -21,7 +21,9 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Cómo se usa
 - **Resolver:** en la incidencia, «Resolver» › una plantilla o tu texto › «Resolver».
-- **Sancionar:** en el 360°, «Sancionar» › Aviso, Suspender o Banear › los días si suspendes › el motivo › «Sancionar».
+- **Sancionar:** en el 360°, «Sancionar» › Aviso, Suspender, Suspender por seguridad o fraude, o Banear › los días si suspendes › el motivo › «Sancionar».
+- **Sus pagos:** el baneo y la suspensión por seguridad o fraude los pasan a revisión, 7 días como máximo (mira `admin-pagos-a-repartidores.md`). Una suspensión por otra cosa no los toca. Si quien
+  levanta la sanción también decide pagos, la revisión se cierra con ella; si no, sigue en las alertas del dinero.
 - **Levantar:** en la sanción vigente, «Levantar» › el motivo.
 - **Abrir una incidencia:** «Abrir incidencia» › el número de pedido (0 si no es de un pedido) › qué pasó.
 
@@ -68,6 +70,9 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
   ubicación de un paso** (120 s; de 30 a 600) y **Viaje · mensajes del repartidor por viaje** (6; de 1 a 20). Aplican al independiente; el fijo
   de un negocio todavía no manda su punto.
 
+## Cobros en efectivo por decidir
+**Repartidores › Cobros por decidir** (también desde la cola de entregas y la alerta): efectivo que un repartidor dijo que cobró y subió tarde. **Por decidir**, **Por devolver** (dinero que vuelve al cliente) y **Decididos**. Decidir pide editar Repartidores y aprobar Transacciones; queda en la auditoría. El equipo decide los de alcohol sin identificación revisada y aquellos con los que el repartidor no está de acuerdo. Nadie decide lo suyo ni lo de un negocio suyo. Una incidencia con un cobro abierto no se «resuelve»: se decide el cobro.
+
 ## English
 
 ### What it does
@@ -88,7 +93,9 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 
 ### How to use it
 - **Resolve:** on the incident, «Resolve» › a template or your text › «Resolve».
-- **Sanction:** in the 360°, «Sanction» › Warning, Suspend or Ban › the days if you suspend › the reason › «Sanction».
+- **Sanction:** in the 360°, «Sanction» › Warning, Suspend, Suspend for safety or fraud, or Ban › the days if you suspend › the reason › «Sanction».
+- **Their payouts:** a ban and a suspension for safety or fraud put them under review, 7 days at most (see `admin-pagos-a-repartidores.md`). A suspension for anything else does not touch them. If
+  whoever lifts the sanction also decides payouts, the review closes with it; if not, it stays in the money alerts.
 - **Lift:** on the active sanction, «Lift» › the reason.
 - **Open an incident:** «Open incident» › the order number (0 if not about an order) › what happened.
 
@@ -134,3 +141,6 @@ tab: the driver who carries or carried it and **See route**, with a reason that 
 - **Settings › Driver.** **Trip · distance for «I'm here» and «No one is there»** (200 m; 50 to 1000), **Trip · how recent a step's location
   must be** (120 s; 30 to 600) and **Trip · driver messages per trip** (6; 1 to 20). They apply to independents; a business's own driver does
   not send their point yet.
+
+### Cash payments to decide
+**Drivers › Payments to decide** (also from the delivery queue and the alert): cash a driver said they collected that came in late. **To decide**, **To give back** (money going back to the customer) and **Decided**. Deciding needs edit on Drivers and approve on Transactions; it goes to the audit log. The team decides alcohol orders with no ID check and those the driver disagrees with. Nobody decides their own or their own business's. An incident with an open payment is not "resolved": the payment is decided.

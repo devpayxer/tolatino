@@ -61,7 +61,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
   out.push({ type: "rows", k: E2(`TU EQUIPO · ${ok.length}`, `YOUR TEAM · ${ok.length}`), link: E2("Invitar", "Invite"), onLink: () => c.det("stf:new"),
     items: ok.map((m): Fila => {
       const td = hoyPersona(semanaDe(c, m), dow, t, c.es), frX = !d.pro && m.kind !== "owner" && m.show;
-      return { ...pic(m), imgW: "44px", t: m.name, s: m.sale != null ? saliendo(c, m.sale) : [L(c, m.role), td.l].filter(Boolean).join(" · "),
+      return { ...pic(m), imgW: "44px", t: m.name, s: m.sale != null ? saliendo(c, m.sale, m.saleTapada) : [L(c, m.role), td.l].filter(Boolean).join(" · "),
         ...(m.sale == null && m.kind !== "owner" && !m.partes.length && !m.dicho ? { m: E2("FALTA DECIR QUÉ PUEDE HACER", "SAY WHAT THEY CAN DO"), mFg: "var(--tl-action)" } : {}),
         tag: m.sale != null ? E2("SALIENDO", "LEAVING") : m.hidden !== null ? E2("QUITADO POR TO’LATINO", "REMOVED BY TO’LATINO") : !m.show ? E2("NO SALE", "HIDDEN") : frX ? E2("NO SALE CON FREE", "NOT ON FREE") : null,
         tone: m.hidden !== null ? "danger" : "neutral", dim: (!m.show || frX) && !(m.kind !== "owner" && !m.partes.length && !m.dicho), onClick: () => c.det(`stf:${m.id}`) };
@@ -72,7 +72,7 @@ export function equipoBloques(c: Ctx): (Bloque | null)[] {
 }
 
 /* Quitada con citas por delante: ya no recibe ni entra al panel; sale del equipo al decidir la última. */
-const saliendo = (c: Ctx, n: number) => (!n ? c.E2("Saliendo: falta que salga una devolución", "Leaving: a refund still has to go through") : n === 1 ? c.E2("Saliendo: falta 1 cita", "Leaving: 1 booking to go") : c.E2(`Saliendo: faltan ${n} citas`, `Leaving: ${n} bookings to go`));
+const saliendo = (c: Ctx, n: number, tapada?: boolean) => (tapada ? c.E2("Saliendo", "Leaving") : !n ? c.E2("Saliendo: falta que salga una devolución", "Leaving: a refund still has to go through") : n === 1 ? c.E2("Saliendo: falta 1 cita", "Leaving: 1 booking to go") : c.E2(`Saliendo: faltan ${n} citas`, `Leaving: ${n} bookings to go`));
 const smsToast = (c: Ctx, si: string) => (r: { sms?: boolean }) => (r.sms ? si : c.E2("Invitación guardada. Puede que el SMS no le llegue ahora (por la hora, porque ese número pidió no recibirlos o porque no están saliendo SMS): avísale tú a la persona.", "Invite saved. The text may not reach them now (because of the hour, because that number asked not to get them, or because texts are not going out): let the person know yourself."));
 
 export function equipoDetalle(c: Ctx, mid: string): Sec {
@@ -130,7 +130,7 @@ export function equipoDetalle(c: Ctx, mid: string): Sec {
   }
 
   if (m.sale != null) {
-    out.push(H({ eye: E2("SALIENDO DEL EQUIPO", "LEAVING THE TEAM"), t: m.name, s: saliendo(c, m.sale) }));
+    out.push(H({ eye: E2("SALIENDO DEL EQUIPO", "LEAVING THE TEAM"), t: m.name, s: saliendo(c, m.sale, m.saleTapada) }));
     out.push({ type: "note", tone: "warn", icon: "calendar", t: E2(`${fn} ya no recibe citas ni entra al panel. Sale del equipo cuando no le quede ninguna sin decidir.`, `${fn} no longer takes bookings or opens the dashboard. They leave the team once none are left to sort out.`), ...(d.kind === "owner" || d.partes.includes("all") || d.partes.includes("ord") ? { cta: E2("Resolver", "Sort out"), onCta: () => c.setUi({ resolver: true }) } : {}) });
     return { blocks: out, ed: null };
   }

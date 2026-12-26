@@ -28,7 +28,7 @@ const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount
     const PASO = idDe('citaResponder', 'acciones-citas'), MANDAR = idDe('estimadoMandar', 'acciones-estimado'), DECIDIR = idDe('estimadoDecidir', 'cita/[num]/acciones');
     await Ana.p.goto(B + '/'); await Dora.p.goto(B + `/panel/${N.auto.id}/hoy`);
     const nueva = (k) => X.cita(N[k].id, Ana, k, -60, { total: k ? 0 : 18600, dep: 5000, svc: S[k], paso: k ? 'in' : 'live', det: k ? { k: K[k] } : {} });
-    const manda = async (k, c) => bien(await accion(Dora.p, MANDAR, [N[k].id, c, [L(17547)]]), 'mandar'); // $175.47 + 6 % = $186
+    const manda = async (k, c, cents = 17547) => bien(await accion(Dora.p, MANDAR, [N[k].id, c, [L(cents)]]), 'mandar'); // $175.47 + 6 % = $186
     const aprueba = async (c) => bien(await accion(Ana.p, DECIDIR, [c, [linea(c)], pm]), 'aprobar');
     const paso = async (k, c, ...P) => { for (const p of P) bien(await accion(Dora.p, PASO, [N[k].id, c, p, null, null]), p); };
     const lee = async (w, k, c, nom) => {
@@ -84,6 +84,14 @@ const trabajo = (num) => sql(`select coalesce(string_agg(status || '|' || amount
     console.log('Con la disputa todavía abierta al terminar');
     const t3 = nueva('auto'); await manda('auto', t3); await aprueba(t3); disputa(t3, 'needs_response'); await paso('auto', t3, 'listo', 'entregado'); es(base(t3, 'cita_deposito') + '|' + base(t3, 'cita_en_persona'), '5000|0', 'el depósito cuenta, como hoy');
     pasa(t3, 'lost'); es(base(t3, 'cita_deposito') + '|' + base(t3, 'cita_en_persona'), '5000|0', 'y si se pierde después, no cambia');
+    console.log('Super Admin · Transacciones: lo que sobró del depósito, antes y después de que el banco devuelva el resto');
+    const { cargarApp } = require('../lib/ts-servidor.cjs'), DB = cargarApp('apps/web/lib/db.ts'), TX = cargarApp('apps/web/lib/admin-tx.ts', { 'apps/web/lib/db.ts': DB, 'apps/web/lib/acceso-db.ts': require('../lib/acceso-doble.cjs')(DB) });
+    const adm = async (num) => { const z = (await TX.listaTx({ id: Dora.id, cities: [], puede: () => true }, TX.leerFiltrosTx({ q: num }))).filas[0]; return z.sobra + '|' + z.volvio; };
+    for (const monto of [3000, 1000]) {
+      const y = nueva('hogar'); await manda('hogar', y, 2830); await aprueba(y); await paso('hogar', y, 'listo', 'entregado');
+      es(await adm(y), '2000|2000', 'final de $30 con $50 de depósito: sobraron $20 y volvieron'); disputa(y, 'lost', monto); es(await adm(y), '2000|2000', `el banco devuelve después $${monto / 100}: sigue diciendo los $20 que volvieron`);
+    }
+    const y2 = nueva('hogar'); disputa(y2, 'lost'); await manda('hogar', y2); bien(await accion(Ana.p, DECIDIR, [y2, [], pm]), 'no aprobar'); await paso('hogar', y2, 'entregado'); es(await adm(y2), '0|0', 'devuelto por el banco antes de terminar: no dice que sobró');
     console.log('Belleza · la misma cuenta');
     const g = nueva(''); disputa(g, 'lost'); const cg = await lee(Ana, '', g), ng = await lee(Dora, '', g);
     ok(cg.includes(FRASE) && ng.includes(FRASE), 'los dos leen que el depósito ya no se descuenta'); await paso('', g, 'terminada'); es(base(g, 'cita_en_persona'), 18600, 'al cerrar se paga todo en persona');

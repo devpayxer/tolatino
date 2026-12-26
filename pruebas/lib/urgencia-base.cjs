@@ -35,6 +35,9 @@ async function montar() {
   const nueva = async (tel) => { const c = await br.newContext({ viewport: { width: 1360, height: 900 }, locale: 'es-US' }), p = await c.newPage(); await p.goto(B + '/entrar'); sql(`delete from otp_codes where phone = '+1${tel}'`);
     const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); return p; };
   const cl = await nueva(CT), eq = await nueva(ST);
+  // Solo los dos de la prueba pueden ir: otro Pro con 24/7 en la ciudad (AUT-75 marcó sus servicios de grúa) la recibiría también, y «nadie más puede ir» no se podría probar. Vuelven en fin().
+  const OTROS = sql(`select t.business_id from trade_settings t join businesses b on b.id = t.business_id join business_stats_cache c on c.business_id = b.id where t.h24 and c.plan = 'pro' and b.city_id = 'hzl' and b.id not in ('${NEGS.join("','")}')`).split('\n').filter(Boolean);
+  const otros = (si) => { if (OTROS.length) sql(`update trade_settings set h24 = ${si} where business_id in ('${OTROS.join("','")}')`); };
   const X = {
     CL, EQ, casa, carro, otra, cl, eq, br, nueva,
     // Pide una con foto, nota y (Auto) destino. Devuelve su E-…
@@ -59,9 +62,10 @@ async function montar() {
         update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now() where user_id = '${CL}' and status = 'confirmed';
         update service_requests set created_at = created_at - interval '2 days', updated_at = updated_at - interval '2 days', form = form - 're' where user_id = '${CL}';`)
       + (sql(`select count(*) from information_schema.columns where column_name = 'fell_at'`) === '1' ? sql(`update request_targets t set fell_at = fell_at - interval '2 days' from service_requests r where r.id = t.request_id and r.user_id = '${CL}' and fell_at is not null;`) : ''),
-    async fin() { try { X.limpiar(); sql(`update business_members set status = 'removed', removed_reason = 'left', removed_at = now() where user_id = '${EQ}' and status = 'active'; update user_homes set removed_at = now() where user_id = '${CL}' and removed_at is null;
+    async fin() { try { X.limpiar(); otros(true); sql(`update business_members set status = 'removed', removed_reason = 'left', removed_at = now() where user_id = '${EQ}' and status = 'active'; update user_homes set removed_at = now() where user_id = '${CL}' and removed_at is null;
         update user_addresses set removed_at = now() where user_id = '${CL}' and removed_at is null; update sessions set signed_out_at = now() where user_id in ('${CL}', '${EQ}') and signed_out_at is null;`); } finally { await br.close(); } },
   };
+  otros(false);
   await cl.goto(B + '/emergencia'); await eq.goto(B + `/panel/${RUBROS.auto.a}/hoy`);
   return X;
 }

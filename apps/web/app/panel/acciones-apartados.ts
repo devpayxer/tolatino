@@ -1,6 +1,7 @@
 "use server";
 import { mismoOrigen } from "@/lib/cuenta";
 import { accesoPanel } from "@/lib/panel";
+import { llevaCobros, respuestaSegunCobros } from "@/lib/sin-cobros";
 import { apartadoNegocio, type QueNegocioApt } from "@/lib/apartados";
 
 import type { DevCancelar } from "@/lib/devolucion-cancelar";
@@ -26,9 +27,9 @@ export async function apartadoAccionPanel(id: string, numero: string, a: QueNego
   const r = await apartadoNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,
     [x.yo.id, `apartado.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ apartado: numero, ...(a.que === "recogio" && a.identificacion === true ? { con: "identificacion" } : {}) })]));
-  if (!r.ok) return { ok: false, mensaje: r.msg, ...(r.caja ? { caja: r.caja } : {}), ...(r.agotado ? { agotado: true as const } : {}) };
+  if (!r.ok) return { ok: false, mensaje: (!llevaCobros(x) && r.neutro) || r.msg, ...(r.caja ? { caja: r.caja } : {}), ...(r.agotado ? { agotado: true as const } : {}) };
   // P-2 · «Lo tengo» de un encargo también dice su cobro (al confirmar se cobra todo), y cancelarlo, qué pasó con la devolución.
-  return { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}), ...(r.ya ? { ya: true as const } : {}) };
+  return respuestaSegunCobros(x, { ok: true, ...(r.cobro ? { cobro: r.cobro, monto: r.monto } : {}), ...(r.devolucion ? { devolucion: r.devolucion } : {}), ...(r.dinero ? { dinero: r.dinero } : {}), ...(r.dicho ? { dicho: r.dicho } : {}), ...(r.ya ? { ya: true as const } : {}) });
 }
 /* A-1 · «No se pudo entregar» de un envío de la tienda que ya salió: solo «No pudimos llevarlo», con todo de vuelta (lib/encargo-no-entregado.ts decide). Mueve
    dinero: el dueño, «todo el panel» o quien tiene «Hoy y pedidos» Y «Cobros». */
@@ -40,4 +41,16 @@ export async function apartadoNoEntregado(id: string, numero: string, motivo: st
   if (!/^A-\d{1,10}$/.test(String(numero ?? ""))) return { ok: false, mensaje: { es: "Ese apartado no existe.", en: "That hold does not exist." } };
   const r = await (await import("@/lib/encargo-no-entregado")).noEntregado({ negocio: x.negocio.id, numero: String(numero), userId: x.yo.id, motivo, visto });
   return r.ok ? { ok: true, devolucion: r.devolucion, ...(r.dinero ? { dinero: r.dinero } : {}) } : { ok: false, mensaje: r.msg, ...(r.cambio != null ? { cambio: r.cambio } : {}) };
+}
+/* TIE-0 · S4 · Soltar un apartado ya confirmado, con su motivo (lib/apartado-soltar.ts decide). Sin dinero en la app basta «Hoy y pedidos»; con dinero, además
+   «Cobros» (o el dueño, o todo el panel): lo mira el servidor con los candados puestos. */
+export async function apartadoSoltar(id: string, numero: string, motivo: string, texto: string, faltan: string[]): Promise<{ ok: true; dinero: Bi; vuelven: number; quedan: number } | { ok: false; mensaje: Bi }> {
+  if (!(await mismoOrigen())) return SIN;
+  const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
+  if (!x) return SIN;
+  const cobros = x.kind === "owner" || x.partes.includes("all") || x.partes.includes("pay");
+  const r = await (await import("@/lib/apartado-soltar")).soltarApartadoNegocio({ negocio: x.negocio.id, userId: x.yo.id, cobros, numero: String(numero ?? ""), motivo, texto, faltan }, (c) => c.query(
+    `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'apartado.soltar', 'business', $2, $3, null, $4::jsonb)`,
+    [x.yo.id, x.negocio.id, x.negocio.city_id, JSON.stringify({ apartado: String(numero), motivo: String(motivo) })]));
+  return r.ok ? r : { ok: false, mensaje: r.msg };
 }

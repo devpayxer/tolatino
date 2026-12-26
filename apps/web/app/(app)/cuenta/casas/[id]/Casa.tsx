@@ -1,6 +1,7 @@
 "use client";
 /* USR-CASA · Una casa (Hogar H-7). Comparado (regla 4): Centriq (cada equipo con su garantía y lo que hay que hacerle) y Thumbtack (lo que toca lleva a quien lo hace; el historial se llena solo).
    Compuesto con los bloques de Mi cuenta (Marco), como el historial de un vehículo. */
+import { precioCitaL } from "@/lib/oficios-texto";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { metaCasa } from "@/lib/casa-comun";
@@ -54,7 +55,7 @@ export function Casa({ es, hoy, yo, c, tipos, equipos, recs, gars, hist, serv }:
     acts: [...(e.tarea && !e.recordatorio ? [[E2("Recordármelo", "Remind me"), "secondary", () => nuevoRec(e)] as [string, string, () => void]] : []), [E2("Editar", "Edit"), "secondary", () => editaEq(e)],
       [E2("Quitar", "Remove"), "secondary", () => ui.setHoja({ title: E2("¿Quitar este equipo?", "Remove this item?"), sub: E2(`${nomEq(e)}. También se apaga su recordatorio.`, `${nomEq(e)}. Its reminder turns off too.`), yes: E2("Quitar", "Remove"), peligro: true, onYes: () => toca(() => equipoQuitar(e.id), E2("Equipo quitado.", "Item removed.")) })]] });
   const filaCita = (x: CitaCasa): Fila => { const g = x.garantia; return { key: x.numero, date: caja(x.ymd, es), al: "flex-start", t: nm(x.svc) || E2("Servicio", "Service"), chev: true, on: () => router.push(`/cita/${x.numero}`),
-    tag: x.st === "done" ? [E2("TERMINADO", "DONE"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"], s: x.negocio.toUpperCase(), v: x.total > 0 ? usd(x.total) : undefined, vs: x.total > 0 ? x.numero : undefined,
+    tag: x.st === "done" ? [E2("TERMINADO", "DONE"), "signal"] : [E2("CONFIRMADA", "CONFIRMED"), "neutral"], s: x.negocio.toUpperCase(), v: x.total > 0 ? precioCitaL(x.total, x, es) : undefined, vs: x.total > 0 ? x.numero : undefined,
     x: g ? (g.vigente ? E2(`Garantía hasta el ${fechaL(g.hasta, true)}.`, `Warranty until ${fechaL(g.hasta, false)}.`) : E2(`La garantía venció el ${fechaL(g.hasta, true)}.`, `Warranty ended ${fechaL(g.hasta, false)}.`)) : undefined }; };
   const mas = <T,>(sig: string | null, f: (s: string) => Promise<{ ok: true; filas: T[]; sigue: string | null } | { ok: false }>, pon: (filas: T[], sigue: string | null) => void): Bloque | false => !!sig && { type: "more", l: ocupado ? E2("Cargando…", "Loading…") : E2("Ver más", "Show more"),
     on: () => { if (!ocupado) start(async () => { const r = await f(sig).catch(() => null); if (r?.ok) pon(r.filas, r.sigue); else ui.toast(E2("No se pudo cargar. Recarga la página.", "Could not load. Reload the page.")); }); } };

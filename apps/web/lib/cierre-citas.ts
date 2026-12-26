@@ -13,6 +13,7 @@ import { LIMITE_SQL } from "./plazo-negocio";
 import { limiteAviso, type Limite } from "./plazo-txt";
 import { MOTIVOS_CX_MESA, primeraMesa, proponerMesa, retirarMesa, rsvCambio, rsvPaso, type MesaDada } from "./reservas";
 import { cancelarVisita, horasVisNegocio, proponerVisita, responderVisita, retirarVisita } from "./visitas-inm";
+import { slotDe } from "./visitas-inm-comun";
 
 /* 24 dic (CIT-3; docs/diseno/plan/cierre-con-citas.md) · Qué hace el negocio con lo que le quedó dentro de un cierre. Aquí no se cancela, se devuelve ni se confirma nada: cada salida es la
    función de su motor (cita, mesa o visita), con sus candados, su dinero y su aviso. Una por una: la que falla se queda en la lista con su motivo.
@@ -114,7 +115,7 @@ export const alFreno = (e: unknown): No => { if (e instanceof Freno) return { ok
 async function confirmar(negocio: string, x: Fuera, actorId: string, aud: Auditar): Promise<{ ok: true } | No> {
   const numero = x.numero;
   if (x.motor === "cita") { const z = await citaPaso(negocio, numero, "confirmar", actorId, async (c) => { const f = await frenoPersona(c, negocio, numero); if (f) throw new Freno(f); await aud(c, "cita.confirmar", { cita: numero, estado: "Confirmada" }); }).catch(alFreno); return z.ok ? { ok: true } : z; }
-  if (x.motor === "visita") { const z = await responderVisita(negocio, numero, "confirmar", actorId); return z.ok ? { ok: true } : z; }
+  if (x.motor === "visita") { const z = await responderVisita(negocio, numero, "confirmar", actorId, undefined, undefined, slotDe(x.ymd, x.m)); return z.ok ? { ok: true } : z; }
   const z = await rsvPaso(negocio, numero, "confirmar", actorId, (c) => aud(c, "reserva.confirmar", { reservacion: numero, paso: "Confirmada" }));
   if (!z.ok) return z;
   await avisarMesa(numero, "rsv_ok");

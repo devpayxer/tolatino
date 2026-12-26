@@ -23,6 +23,7 @@ const POR_RELOJ = {
   "inscripciones.ts › responderInsc": [4, CLIENTE],
   "noche-reservas.ts › responderMesa": [2, CLIENTE],
   "viajes.ts › responderViaje": [2, CLIENTE],
+  "viajes-cambios.ts › proponerCambio": [1, CLIENTE],           // el negocio pide otra hora o baja el precio de lo confirmado
   "visitas-inm.ts › abrirOtraHora": [2, CLIENTE],                // otra hora que propone el negocio: en la solicitud (responderVisita) y en la confirmada (proponerVisita)
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mayoreo.ts › proponerMenos": [1, CLIENTE],                  // hay menos cajas: el cliente dice si las quiere
@@ -43,10 +44,10 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
   "solicitudes.ts › solicitudCliente": [1, `${SEGUNDA} (enviarla otra vez)`],
-  "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
-const RECIBE = { "apartados-encargo.ts › encargar": /const res = await reservarEncargo\(c,[\s\S]*const plan = res\.plan,(?![\s\S]*respondBy\s*[:=])/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/ };
+const RECIBE = { "apartados-encargo.ts › encargar": /const res = await reservarEncargo\(c,[\s\S]*const plan = res\.plan,(?![\s\S]*respondBy\s*[:=])/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/,
+  "visitas-inm.ts › cambiarHoraVisita": /const p = await plazo\(c, o\.biz, ini\);/ };
 const CUENTA = /\bplazo_(?:negocio|cita|ayuda)\(|\$\{PLAZO_(?:CITA|CAMBIO|HORAS)\(/, SUMA = /\bnow\(\)(?:::\w+)?\s*\+/;
 const ESCRIBE = /insert\s+into\s+[a-z_]+\s*\([^)]*\brespond_by\b[^)]*\)|\brespond_by\s*=(?!\s*null\b)/gi;
 // Las pantallas de una cita. En la Ayuda y la reseña el número viene de la base: ahí solo se niega el escrito a mano. «~15 min» es lo que suele tardar, no un plazo.

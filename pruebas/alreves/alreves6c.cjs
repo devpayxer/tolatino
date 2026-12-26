@@ -25,7 +25,7 @@ const casos = [
   // nadaSeCobraSinBoleto
   ['nadaSeCobraSinBoleto', BO, "    const numero = `B-${", "    await pasarela.capturarPlataforma(pi, h.total);\n    const numero = `B-${"],
   ['nadaSeCobraSinBoleto', BO, "      if ((await anularPorCobro(op, pi, cap.codigo ?? \"error\", { usuario: userId })) === \"cobrada\")", "      if (op === \"cobrada\")"],
-  ['nadaSeCobraSinBoleto', BO, "      if (pi) sol = await (await import(\"./cobros\")).soltarSuelta(pi, ", "      if (pi) sol = await (await import(\"./cobros\")).noSoltar(pi, "],
+  ['nadaSeCobraSinBoleto', BO, "      await gd.fallo();\n", "      await c.query(\"rollback\");\n"],
   ['nadaSeCobraSinBoleto', CO, "o.kind not in ('market_order', 'hold', 'tickets')\n      order by p.held_at nulls first, p.id limit 20", "o.kind not in ('market_order', 'hold')\n      order by p.held_at nulls first, p.id limit 20"],
   ['nadaSeCobraSinBoleto', BAD, "export async function kpiBoletosAdmin(s: Staff) {", "export async function cobrarYa(pi: string) { await (await import(\"./pagos/pasarela\")).pasarela.capturarPlataforma(pi, 100); }\nexport async function kpiBoletosAdmin(s: Staff) {"],
   // precioConCargos

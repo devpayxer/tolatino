@@ -3,28 +3,32 @@ import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "@/lib/fotos-catalogo";
-import { accesoPanel } from "@/lib/panel";
+import { accesoPanel, puedeParte } from "@/lib/panel";
+import { formaExigir } from "@/lib/formas-lugar";
+import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import { rentaNegocio, type QueNegocio } from "@/lib/rentas";
+import { llevaCobros, mensajeSinCobros, respuestaSegunCobros } from "@/lib/sin-cobros";
 import type { Res } from "./acciones";
 import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
 
-/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (se
-   libera; los días tarde salen del depósito), la devolvió con un daño (foto y monto; el cliente decide) o cancelar el
-   apartado. Pide «Hoy y pedidos» (ord). Queda en la auditoría. */
+/* Rentas de herramienta (4f-2) desde el panel: la recogió (se cobra la renta y se retiene el depósito), la devolvió (qué día; los
+   días tarde se piden, S-86), la devolvió con un daño (foto y monto; el cliente decide), no me la han devuelto, no cobrar los días tarde, o cancelar el
+   apartado. Pide «Hoy y pedidos» (ord); deshacer una entrega devuelve dinero y pide además «Cobros y plan» (pay), como devolver un pedido. Queda en la auditoría. */
 const SIN = { ok: false as const, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
-const QUE = new Set(["recogio", "devolvio", "cancelar", "dano"]);
-export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio): Promise<Res> {
+const QUE = new Set(["recogio", "devolvio", "cancelar", "dano", "proponer", "deshacer", "no_volvio", "sin_tarde"]);
+export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio): Promise<Res & { aviso?: { es: string; en: string } }> {
   if (!(await mismoOrigen())) return SIN;
   const x = typeof id === "string" ? await accesoPanel(id, "ord") : null;
   if (!x) return SIN;
   if (!a || !QUE.has(String(a.que))) return { ok: false, mensaje: { es: "Esa acción no existe.", en: "That action does not exist." } };
+  if (a.que === "deshacer" && !puedeParte(x.partes, "pay")) return { ok: false, mensaje: { es: "Deshacer la entrega devuelve dinero: pídeselo al dueño o a alguien con «Cobros y plan».", en: "Undoing the handover refunds money: ask the owner or someone with “Payouts and plan”." } };
   // 9n · La auditoría entra en la misma transacción que el paso de la renta (guardián auditoriaEnLaTransaccion).
   const r = await rentaNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,
-    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true };
+    [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...((a.que === "devolvio" || a.que === "dano") && a.dia ? { recibida: String(a.dia).slice(0, 10) } : {}), ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
+  if (!r.ok) return respuestaSegunCobros(x, { ok: false, mensaje: r.msg }, "neutro" in r ? (r.neutro as { es: string; en: string }) : undefined); // S-148
+  return { ok: true, ...(r.aviso && (llevaCobros(x) || mensajeSinCobros(r.aviso) === r.aviso) ? { aviso: r.aviso } : {}) };
 }
 
 /* ── 9n-16 · Editor de lo que se renta (LAUNCH «Editor de artículos de Tienda/Renta»): nombre, descripción, precio por día, depósito,
@@ -60,6 +64,7 @@ export async function articuloRentaGuardar(negocio: string, itemId: string, x: A
     const attrs = b.veh ? { mpd, mi } : {};
     const name = JSON.stringify({ es: n, en: nEn || n }), descr = JSON.stringify({ es: d, en: dEn || d });
     if (itemId === "new") {
+      if (dep > 0 && !(await formaExigir(c, "renta_deposito", a.negocio.id))) return { ok: false as const, mensaje: FORMA_CERRADA_PANEL };
       const cuantos = Number((await c.query<{ n: string }>(`select count(*) as n from items where business_id = $1 and module = 'renta' and removed_at is null`, [a.negocio.id])).rows[0]!.n);
       if (cuantos >= 60) return noA("Llegaste a 60 cosas para rentar: quita una para agregar otra.", "You reached 60 rental items: remove one to add another.");
       nuevo = (await c.query<{ id: string }>(
@@ -74,6 +79,7 @@ export async function articuloRentaGuardar(negocio: string, itemId: string, x: A
     const it = (await c.query<{ n: string; p: number; dep: number; libres: number; mi: number | null }>(
       `select name->>'es' as n, price_cents as p, deposit_cents as dep, stock_left as libres, (svc_attrs->>'mi')::int as mi from items where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null for update`, [itemId, a.negocio.id])).rows[0];
     if (!it) return noA("Ese artículo ya no está.", "That item is gone.");
+    if (dep > it.dep && !(await formaExigir(c, "renta_deposito", a.negocio.id))) return { ok: false as const, mensaje: FORMA_CERRADA_PANEL };
     const pide = pideConfirmar([{ campo: "p", nombre: { es: "Por día", en: "Per day" }, antes: it.p, ahora: p }, { campo: "dep", nombre: { es: "Depósito", en: "Deposit" }, antes: it.dep, ahora: dep }, ...(mi == null ? [] : [{ campo: "mi", nombre: { es: "La milla de más", en: "Each extra mile" }, antes: it.mi, ahora: mi }])], confirmado);
     if (pide) return pide;
     const vivas = Number((await c.query<{ n: string }>(`select count(*) as n from rentals where item_id = $1::bigint and status in ('held', 'out')`, [itemId])).rows[0]!.n);
@@ -110,6 +116,8 @@ export async function articuloRentaVisible(negocio: string, itemId: string, visi
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a || typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return SIN;
   return tx(async (c) => {
+    if (visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2 and coalesce(deposit_cents, 0) > 0`, [itemId, a.negocio.id])).rowCount && !(await formaExigir(c, "renta_deposito", a.negocio.id)))
+      return { ok: false as const, mensaje: FORMA_CERRADA_PANEL };
     const der = visible && (await c.query(`select 1 from items where id = $1::bigint and business_id = $2`, [itemId, a.negocio.id])).rowCount ? await avisoPanel(c, "item", itemId) : null;
     if (der) return noA(der.es, der.en);
     const r = (await c.query<{ n: string }>(`update items set sell = $3, updated_at = now() where id = $1::bigint and business_id = $2 and module = 'renta' and removed_at is null returning name->>'es' as n`, [itemId, a.negocio.id, !!visible])).rows[0];

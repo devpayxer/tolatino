@@ -36,7 +36,7 @@ const casos = [
   ['tresDSecure', PE, 'const v = (await import("./pagos/verificacion")).pideVerificar(ret);', 'const v = null as null | { verificar: never };'],
   ['tresDSecure', PG, '      {V.hoja}\n', ''],
   // … otra persona podría completar la verificación, o el servidor le cree a la pantalla
-  ['tresDSecure', VE, 'if (!a || a.user_id !== userId) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." } };', 'if (!a) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." } };'],
+  ['tresDSecure', VE, 'if (!a || a.user_id !== userId) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };', 'if (!a) return { ok: false, msg: { es: "Esa verificación no existe.", en: "That verification does not exist." }, fin: true };'],
   // … la renovación de Pro cobra otra vez sin mirar la verificación vieja
   ['tresDSecure', SU, '  if (await soltarVerificaciones(s.business_id)) return { ok: true };\n', ''],
   // … retenerPedido deja de pasar quien paga
@@ -61,7 +61,8 @@ const casos = [
   // 0249, luego 0267, ahora 0269 con connect_cost): una migración nueva que lo vuelve a definir no deja este caso sembrando donde el guardián ya no mira.
   ['alertasDelDinero', ULTIMO_CHECK_ALERTAS, "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
   // 23 dic (A-1, 0561) · Una migración que amplía la lista desde su definición viva: el tipo que añade cuenta (en la app y en la base) y no la reescribe a ciegas.
-  ['alertasDelDinero', AL, '| "entrega_stuck";', ';'],
+  ['alertasDelDinero', AL, '| "entrega_stuck"\n', '\n'],
+  ['alertasDelDinero', AL, '| "sin_recoger";', ';'], // TIE-0 · S8 (0930)
   ['alertasDelDinero', M561, "tipo_nuevo constant text := 'entrega_stuck';", "tipo_nuevo constant text := 'entrega_otra';"],
   ['alertasDelDinero', M561, 'select pg_get_constraintdef(oid) into de_hoy from', 'select null::text into de_hoy from'],
   ['alertasDelDinero', M561, "then raise exception 'money_alerts_kind_check no tiene la forma esperada: %', coalesce(de_hoy, '(no existe)'); end if;", 'then return; end if;'],
@@ -107,6 +108,9 @@ const casos = [
   ['devolverDiceLoQueQueda', DEQ, ' party: ["deposit"],', ''],
   ['devolverDiceLoQueQueda', DEQ, "p.kind in ('deposit', 'estimate', 'extra', 'visit')", "p.kind in ('deposit')"],
   ['devolverDiceLoQueQueda', ACO, 'case when o.kind = \'appointment\' then ${QUEDA_CITA}', 'case when o.kind = \'appointment\' then 0'],
+  ['devolverDiceLoQueQueda', 'apps/web/app/admin/acciones-colas.ts', "case when o.kind = 'market_order' and ${TOPE_COBRO_SQL} < $2::int then ${TOPE_COBRO_SQL} end desc nulls last, ", ''],
+  ['devolverDiceLoQueQueda', ACO, 'then (select max(${TOPE_COBRO_SQL}) from payments p', 'then (select sum(${TOPE_COBRO_SQL}) from payments p'],
+  ['devolverDiceLoQueQueda', ACO, "jsonb_set(${YA_DEL_CASO}, '{sigue}', 'false')", 'null'],
   ['devolverDiceLoQueQueda', SEQ, '(x.disputa ? 0 : x.queda)', 'x.queda'],
   ['devolverDiceLoQueQueda', CLA, 'if (q.k === "appointment") {', 'if (q.k === "nunca") {'],
   ['devolverDiceLoQueQueda', SEQ, 'if (op?.k === "appointment" && !previa)', 'if (op?.k === "nunca" && !previa)'],
@@ -123,6 +127,17 @@ const casos = [
   ['devolverDiceLoQueQueda', 'apps/web/lib/deposito-tope.ts', "    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || o.business_id)) from operations o where o.id = $1::bigint`, [opId]);\n", ''],
   // La llave tras un rechazo, la etiqueta, el total del caso en la hoja y en el mensaje.
   ['devolverDiceLoQueQueda', CB, 'r.key_n + ${LLAVES_GASTADAS} as kn', 'r.key_n as kn'],
+  // SOP-1
+  ['devolverDiceLoQueQueda', SEQ, '  if (fila?.status === "failed") return no(', '  if (fila?.status === "nunca") return no('],
+  ['devolverDiceLoQueQueda', SEQ, 'anota");\n        if (!previa) await conLlavePropia();\n', 'anota");\n'],
+  ['devolverDiceLoQueQueda', SEQ, 'anota");\n          if (!previa) await conLlavePropia();\n', 'anota");\n'], // la otra vía: con elección
+  ['devolverDiceLoQueQueda', SEQ, '[k.id, p.id, `tk-${randomUUID()}`, cents, s.id]', '[k.id, p.id, idem, cents, s.id]'],
+  ['devolverDiceLoQueQueda', SEQ, 'if (P.some((x) => x.status !== "done")) return no(YA_VA(E2, mandado));', ''],
+  ['devolverDiceLoQueQueda', CB, 'msg: NO_SALIO, otra: true }', 'msg: otroMonto(h.monto) }'],
+  ['devolverDiceLoQueQueda', CB, 'msg: STRIPE_NO, otra: true }', 'msg: STRIPE_NO }'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/drive-staff.ts', " and r.status <> 'failed' and starts_with", ' and starts_with'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/repartidor-dinero.ts', 'if (ya?.estado === "failed" && centavos', 'if (ya?.estado === "nunca" && centavos'],
+  ['devolverDiceLoQueQueda', 'apps/web/lib/llave-pantalla.ts', ' || (r as { otra?: unknown }).otra)', ')'],
   // Seguridad · S-124
   ['devolverDiceLoQueQueda', CB, '  if (r.sinsaber) return aRevision(r);\n', ''],
   ['devolverDiceLoQueQueda', CB, '  if (m.skn === null && r.gast > 0) return aRevision(r);', ''],

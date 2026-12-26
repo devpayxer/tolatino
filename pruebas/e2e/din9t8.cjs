@@ -71,7 +71,7 @@ const P = completarPasarela({
 const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {}, RE = {};
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: auditarStaff }, './consulta-pasarela': K, './devolucion-consulta': DC,
   './revision-pasarela': RV, './patrocinio': PA, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {} });
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': {}, './evt-liquidacion': {}, './revision-pasarela': RV,
@@ -85,7 +85,7 @@ Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './monto-visto': cargar
   './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K, './patrocinio-evento': PE }));
 Object.assign(PE, cargar('apps/web/lib/patrocinio-evento.ts', { './monto-visto': cargar('apps/web/lib/monto-visto.ts', {}), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { valores: valoresPat }, './db': D, './pagos/pasarela': { pasarela: P }, './patrocinio': PA, './avisos': avisos, './cobro-fuera': CF,
   './cobros': cobros, './evt-publico': {} }));
-Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P },
+Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './visto-colas': cargar('apps/web/lib/visto-colas.ts'), './formas-lugar': cargar('apps/web/lib/formas-lugar.ts', { './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './db': D }), './formas-lugar-comun': cargar('apps/web/lib/formas-lugar-comun.ts'), './silencio': cargar('apps/web/lib/silencio.ts'), './ya-es-hora': cargar('apps/web/lib/ya-es-hora.ts', { './db': D, './evento-privado-comun': cargar('apps/web/lib/evento-privado-comun.ts') }), './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P },
   './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': {}, './consulta-pasarela': K }));
 
 const db = D.db();

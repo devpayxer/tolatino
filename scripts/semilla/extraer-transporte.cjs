@@ -37,7 +37,7 @@ function attrs(it) {
   if (it.inc && it.inc.length) a.inc = it.inc.slice(0, 6).map((z) => bi(z[0], z[1]));
   if (it.k === "asiento") {
     a.sal = (it.sal || []).slice(0, 12); a.pax = Number(it.pax || 14);
-    const d = DEST[it.n]; a.to = d ? bi(d[0]) : bi(it.ne || it.n); if (d) a.dmin = d[1];
+    const d = DEST[it.n]; a.to = d ? bi(d[0]) : bi("Humboldt Industrial Park, PA"); if (d) a.dmin = d[1];
     a.from = bi("15 N Wyoming St");
     if (it.child) a.child = c(it.child);
   }

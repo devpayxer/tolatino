@@ -1,4 +1,5 @@
 import "server-only";
+import { txConRetencion } from "./guardia-retencion";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { sinParte, textoParteFuera } from "./partes-vivas";
@@ -14,6 +15,7 @@ import { avisarEncargoCanceladoNegocio, avisarEncargoNuevo, avisarEncargoRecogid
 import { diaTexto, momentoTexto } from "./encargos-comun";
 import { notaLinea } from "./nota-linea";
 import { leerMotivoCxNeg, motivoCxNegTexto } from "./pedido-cancelar-comun";
+import { montoVisto } from "./monto-visto";
 import type { FechasEncargo } from "./pedir";
 import { AGOTADO_SQL } from "./menu";
 import { CONTROL_OK } from "./visible-publico";
@@ -26,7 +28,7 @@ import { CONTROL_OK } from "./visible-publico";
    Las reglas (fechas, cupo, plazos, cancelar, devolver) son del motor (lib/encargos.ts); cobrar y avisar, de lib/encargos-ciclo.ts. apartados.ts manda aquí
    todo lo que es un encargo. Lo personalizado no va en avisos, eventos ni auditoría. Guardián encargoConFecha. */
 type Bi = { es: string; en: string };
-const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
+const no = (es: string, en: string, neutro?: Bi): { ok: false; msg: Bi; neutro?: Bi } => ({ ok: false, msg: { es, en }, ...(neutro ? { neutro } : {}) });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, ID = /^\d{1,18}$/;
 export const MAX_QTY_ENCARGO = 20, MAX_ESPERANDO = 3;
 /* Los encargos vivos de un apartado, para las consultas de apartados.ts que son solo de lo de siempre. o: el alias de operations. */
@@ -52,7 +54,7 @@ export async function fechasEncargoTienda(negocio: string, lineas: LineaEncargo[
 
 /* ── Encargar ── Una transacción: el día con su candado (reservarEncargo) → la tarjeta → la operación y sus líneas → guardarEncargo. Si algo falla después de
    retener, se suelta. */
-export type NoEncargar = { ok: false; msg: Bi; encargo?: { fecha?: true; item?: string; campo?: string } };
+export type NoEncargar = { ok: false; msg: Bi; cambio?: true; encargo?: { fecha?: true; item?: string; campo?: string } };
 export async function encargar(userId: string, f: ApartarIn, entorno: string): Promise<{ ok: true; numero: string } | NoEncargar> {
   if (!UUID.test(String(f?.clave)) || !Array.isArray(f?.lineas)) return no("Revisa tu encargo y vuelve a intentarlo.", "Check your special order and try again.");
   if (f.envio || f.plan) return no("Un encargo se recoge en la tienda y se paga en línea.", "A special order is picked up in store and paid online.");
@@ -65,9 +67,9 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
   const T = await tiendaDe(f.negocio);
   if (!T) return NO_TOMA;
   const cob = await import("./cobros");
-  let retenido: import("./cobros").Retenida | null = null, nuevo = false;
+  let nuevo = false;
   try {
-    const r = await tx(async (c): Promise<{ ok: true; numero: string } | NoEncargar> => {
+    const r = await txConRetencion(async (c, gd): Promise<{ ok: true; numero: string } | NoEncargar> => {
       await ponerAcceso(c, { usuario: userId });
       // Los envíos de una persona, de uno en uno: el doble toque encuentra el primero ya guardado (y nunca suelta su retención).
       await c.query(`select pg_advisory_xact_lock(hashtextextended('encargar:' || $1::text, 0))`, [userId]);
@@ -96,24 +98,27 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
         if (vs.length && !vs.some((v) => v.id === l.v)) return { ...no(`Elige la talla de «${it.n.es}».`, `Choose the size of “${it.n.en || it.n.es}”.`), encargo: { item: l.item } };
         if (!vs.length && l.v != null) return { ...no("Ese artículo no tiene tallas.", "That item has no sizes."), encargo: { item: l.item } };
       }
-      // P-1 · El impuesto de cada artículo en la ciudad del negocio, por línea. Si el total que vio no es el de ahora, no se retiene nada.
+      // P-1 · El impuesto de cada artículo en la ciudad del negocio, por línea. Si ahora es más que el total que vio (o no llegó), no se retiene nada (monto-visto.ts).
       const tasa = await tasasDe(c, f.negocio, ids, null), cta = cuentaDe(L.map((l) => ({ p: I.get(l.item)!.p, qty: l.qty, tax: tasa.get(l.item)! })), null);
-      if (f.visto !== cta.total) return no(`Cambió el total: ahora son ${usd(cta.total)}. Revísalo y vuelve a enviarlo.`, `The total changed: it is now ${usd(cta.total)}. Check it and send it again.`);
+      const vio = montoVisto({ total: f.visto }, { total: cta.total });
+      if (!vio.vale) await cob.soltarVerificacionVieja(c, userId, f.clave);
+      if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };
       if (cta.total < 50) return no("Este monto es muy bajo para pagarlo en línea.", "This amount is too low to pay online.");
       const numero = `A-${(await c.query<{ n: string }>(`select nextval('hold_seq')::text as n`)).rows[0]!.n}`;
       const ret = await cob.retenerPedido({ negocio: f.negocio, cuenta: T.cuenta, clave: f.clave, total: cta.total, subtotal: cta.sub, pm, userId, numero, tipo: "apt" }, c);
       if (!ret.ok) return no(ret.mensaje.es, ret.mensaje.en);
-      retenido = { pi: ret.pi, que: { es: `Encargo ${numero} (se retuvo y no se guardó)`, en: `Special order ${numero} (held and not saved)` }, monto: cta.total, persona: userId, negocio: f.negocio, ciudad: T.ciudad };
+      const suya: import("./cobros").Retenida = { pi: ret.pi, que: { es: `Encargo (se retuvo y no se guardó)`, en: `Special order (held and not saved)` }, monto: cta.total, persona: userId, negocio: f.negocio, ciudad: T.ciudad, llave: ret.llave };
       if (ret.estado === "accion") {
         const v = (await import("./pagos/verificacion")).pideVerificar(ret);
-        if (v) retenido = null;
+        if (!v) await gd.tomar(suya);
         return { ...no(v ? "Tu banco pide confirmar que eres tú. Confírmalo y seguimos; no se cobró nada todavía." : "Tu banco pide una verificación extra. Prueba con otra tarjeta.", v ? "Your bank asks you to confirm it is you. Confirm it and we continue; nothing was charged yet." : "Your bank asks for an extra verification. Try another card."), ...(v ?? {}) };
       }
+      await gd.tomar(suya);
       const [h = 0, m = 0] = plan.hora.split(":").map(Number);
       const op = (await c.query<{ id: string }>(
         `insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, scheduled_at, ready_at, respond_by, customer_note, details, subtotal_cents, tax_cents, total_cents, pay_mode, client_key, is_test)
          values ($1, 'hold', $2, $3, $4::uuid, 'pending', 'sent', 'pickup', $5::timestamptz, $5::timestamptz, $6::timestamptz, $7, $8::jsonb, $9, $10, $11, 'app', $12::uuid, $13) returning id::text`,
-        [numero, T.ciudad, f.negocio, userId, plan.para, plan.respondBy, nota.nota, JSON.stringify({ como: "encargo", dia: plan.fecha, hora: h * 60 + m, sms: f.sms !== false, imp: true }), cta.sub, cta.imp, cta.total, f.clave, entorno !== "produccion"])).rows[0]!.id;
+        [numero, T.ciudad, f.negocio, userId, plan.para, plan.respondBy, nota.nota, JSON.stringify({ ...(vio.bajo ? { bajo: true } : {}), como: "encargo", dia: plan.fecha, hora: h * 60 + m, sms: f.sms !== false, imp: true }), cta.sub, cta.imp, cta.total, f.clave, entorno !== "produccion"])).rows[0]!.id;
       await cob.registrarRetencion(c, { opId: op, userId, negocio: f.negocio, city: T.ciudad, total: cta.total, comision: ret.comision, r: ret, pm });
       const lineas: string[] = [];
       for (const l of L) {
@@ -128,11 +133,9 @@ export async function encargar(userId: string, f: ApartarIn, entorno: string): P
       await cerrarLlave(c, userId, f.clave, "apartado", f.negocio, { numero }); // Seguridad · S-65
       return { ok: true, numero };
     });
-    if (!r.ok && retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
     if (r.ok && nuevo) await avisarEncargoNuevo(r.numero).catch(() => undefined);
     return r;
   } catch (e) {
-    if (retenido) await cob.soltarSuelta((retenido as import("./cobros").Retenida).pi, retenido);
     if (e instanceof SinTasa) return NO_TASA;
     const X = errorEncargo(e);
     if (X) return { ok: false, msg: X, encargo: { ...((e as { hint?: string }).hint === "encargo_lleno" ? { fecha: true as const } : {}) } };
@@ -160,7 +163,7 @@ export async function encargoDe(op: string, quien: { usuario: string } | { negoc
   const ok = x.st === "confirmed", cob = x.pay === "captured" || x.pay === "partially_refunded";
   return { fecha: x.f, para: momentoTexto(x.p), responde: x.st === "pending" && x.r ? momentoTexto(x.r) : null, empieza: momentoTexto(x.i), futuro: ok && x.stage === "accepted",
     cancela: { puede: (await puedeCancelar(db(), op, x.uid))?.puede ?? false, hasta: momentoTexto(x.c) }, cobro: x.pay === "held" ? (ok ? "pendiente" : "retenido") : cob ? "cobrado" : null,
-    sinCobro: x.st === "cancelled" && x.cxr === "tarjeta", puedeListo: ok && x.listo && x.stage !== "ready", puedeEntregar: ok && x.dia && cob, personal: await leerPersonalizado(op, quien) };
+    sinCobro: x.st === "cancelled" && x.cxr === "tarjeta", puedeListo: ok && x.listo && cob && x.stage !== "ready", puedeEntregar: ok && x.dia && cob, personal: await leerPersonalizado(op, quien) };
 }
 
 /* ── Quien encargó ── Cancelar lo decide el motor (gratis hasta que empieza la preparación). No hay «quitar» ni «otra talla»: un encargo no se cambia. */
@@ -185,6 +188,15 @@ function pendiente(o: Fila) {
   if (o.status === "pending" && o.vivo) return null;
   return o.status === "cancelled" ? no("El cliente ya lo canceló.", "The client already cancelled it.") : o.status === "pending" || o.status === "expired" ? no("No se contestó a tiempo: el encargo se liberó.", "It was not answered in time: the special order was released.") : YA_CAMBIO;
 }
+/* S-148 · «Listo» avisa al cliente de que pase: con el cobro pendiente, o devuelto entero, ni se marca listo ni se entrega. neutro: lo mismo para quien no lleva Cobros. */
+const SIN_CONFIRMAR: Bi = { es: "El pago no está confirmado: no lo prepares ni lo entregues.", en: "The payment is not confirmed: do not prepare it or hand it over." };
+const PENDIENTE: [string, string, Bi] = ["El cobro de la tarjeta sigue pendiente. Espera un momento y vuelve a intentarlo.", "The card charge is still pending. Wait a moment and try again.", SIN_CONFIRMAR];
+const DEVUELTO: [string, string, Bi] = ["Este encargo ya no está pagado: se devolvió el dinero.", "This special order is no longer paid: the money was refunded.", SIN_CONFIRMAR];
+const sinPago = (st: string | undefined) => (st === "held" ? no(...PENDIENTE) : st === "captured" || st === "partially_refunded" ? null : no(...DEVUELTO));
+async function comoVaElPago(c: import("pg").PoolClient, op: string, negocio: string): Promise<string | undefined> {
+  await ponerAcceso(c, { negocio }); // los cobros llevan RLS
+  return (await c.query<{ st: string }>(`select status as st from payments where operation_id = $1::bigint and kind = 'full' order by id desc limit 1`, [op])).rows[0]?.st;
+}
 /* El candado primero; el estado y los plazos se miran con la hora de ese momento (clock_timestamp): quien esperó detrás de «cancelar» ve lo cancelado. */
 async function conCandado(c: import("pg").PoolClient, op: string, negocio: string): Promise<Fila | null> {
   if (!(await c.query(`select 1 from operations o where o.id = $1::bigint and o.business_id = $2 and o.kind = 'hold' and ${ES_ENCARGO} for update of o`, [op, negocio])).rowCount) return null;
@@ -205,11 +217,11 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   }
   if (a?.que !== "tengo" && a?.que !== "no" && a?.que !== "listo") return no("Un encargo no se cambia: acéptalo como lo pidió o di que no puedes.", "A special order cannot be changed: accept it as requested or say you cannot.");
   const p = PASOS[a.que];
-  const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi }> => {
+  const r = await tx(async (c): Promise<{ ok: true } | { ok: false; msg: Bi; neutro?: Bi }> => {
     if (a.que === "no") await tomarCobros(c, x.op);
     const o = await conCandado(c, x.op, negocio);
     if (!o) return no("Ese encargo no existe.", "That special order does not exist.");
-    const mal = p.puede(o);
+    const mal = p.puede(o) ?? (a.que === "listo" ? sinPago(await comoVaElPago(c, x.op, negocio)) : null);
     if (mal) return mal;
     await c.query(`update operations set status = case $2::text when 'accepted' then 'confirmed' when 'declined' then 'declined' else status end, stage = case $2::text when 'accepted' then 'accepted' when 'ready' then 'ready' else stage end,
         answered_at = case when $2::text = 'ready' then answered_at else now() end, confirmed_at = case when $2::text = 'accepted' then now() else confirmed_at end, updated_at = now() where id = $1::bigint`, [x.op, p.ev]);
@@ -222,7 +234,7 @@ export async function encargoNegocio(x: XApt, negocio: string, a: QueNegocioApt,
   if (a.que === "listo") { await avisarPasoEncargo(x.numero, "ord_ready"); return { ok: true }; }
   if (a.que === "no") { await avisarPasoEncargo(x.numero, "ord_no"); return { ok: true }; } // suelta la tarjeta y dice lo que de verdad pasó
   const e = await terminarAceptar(x.op);
-  if (e === "rechazada") return no("La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card.");
+  if (e === "rechazada") return no("La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card.", { es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." });
   if (e === "cancelado") return no("El cliente ya lo canceló.", "The client already cancelled it.");
   return { ok: true, cobro: e === "cobrado" ? "cobrado" : "pendiente" };
 }
@@ -241,8 +253,8 @@ async function entregarEncargo(x: XApt, negocio: string, a: { codigo?: string | 
     if (!o || o.status !== "confirmed") return YA_CAMBIO;
     if (!o.dia) return no("Es un encargo para otro día: se entrega en su fecha.", "This special order is for another day: hand it over on its date.");
     const pg = (await c.query<{ st: string }>(`${pagoDe} for update`, [x.op])).rows[0];
-    if (pg?.st === "held") return no("El cobro de la tarjeta sigue pendiente. Espera un momento y vuelve a intentarlo.", "The card charge is still pending. Wait a moment and try again.");
-    if (pg?.st !== "captured" && pg?.st !== "partially_refunded") return no("Este encargo ya no está pagado: se devolvió el dinero.", "This special order is no longer paid: the money was refunded.");
+    if (pg?.st === "held") return no(...PENDIENTE);
+    if (pg?.st !== "captured" && pg?.st !== "partially_refunded") return no(...DEVUELTO);
     if (porId) {
       if (!o.hora) return no("Con identificación se entrega desde la hora en que quedó de pasar. Antes, pide su código.", "With ID you can hand it over from the time they chose. Before that, ask for the code.");
     } else {

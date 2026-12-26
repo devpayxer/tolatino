@@ -8,7 +8,7 @@ import {
   aceptarDrive, altaTiendaDrive, cancelarDrive, cotizarDrive, cotizacionVigente, cuentaDrive, ESPERA_MS, INTENTOS, leerEntregaDrive, modoDrive, type DireccionDrive, type EntregaDrive, type EstadoDrive,
   type FalloDrive, type PedidoDrive,
 } from "./drive-proveedor";
-import { detPanel, KIND_REPARTO } from "./reparto-comun";
+import { COBRO_ABIERTO, cobroPorAclarar, detPanel, KIND_REPARTO } from "./reparto-comun";
 import { CLASE_NOMBRE } from "./drive-clases";
 import { usd } from "./dinero-comun";
 
@@ -73,8 +73,8 @@ export function quienLleva(x: EntradaLleva): Lleva {
    aquí solo se pregunta y se dice el motivo en ES/EN. Las cocinas de casa NO son un motivo (BP): las gobierna «reparto.drive_sin_cocinas_casa» dentro de
    drive_puede_negocio. Con el pedido, además lo que exige la base al crear la entrega (0427), dicho antes para no intentar en vano. Con { alCotizar }, solo lo
    que puede cambiar con la entrega ya creada (el negocio y lo prohibido: el equipo pausó, la ciudad cambió su lista o sus límites). */
-export type Carrito = { negocio: string; sub: number; millas: number | null; articulos: string[] };
-export type Prohibido = { motivo: "categoria" | "articulo" | "valor" | "distancia"; clase: string | null; es: string | null; en: string | null; max?: number };
+export type Carrito = { negocio: string; sub: number; millas: number | null; articulos: string[]; libras?: number /* lo que va por peso (mercado) */ };
+export type Prohibido = { motivo: "categoria" | "articulo" | "valor" | "distancia" | "peso"; clase: string | null; es: string | null; en: string | null; max?: number };
 export type Puede = { ok: true; modo: "fallback" | "always"; espera: number } | { ok: false; motivo: string; msg: Bi; prohibido: Prohibido | null };
 /* Por qué DoorDash no lo lleva (panel, despacho) y, con soloPickup, lo que ve el cliente cuando el negocio no tiene forma propia de entregar: «solo para recoger». */
 export function motivoProhibido(p: Prohibido, soloPickup = false): Bi {
@@ -85,6 +85,7 @@ export function motivoProhibido(p: Prohibido, soloPickup = false): Bi {
   }
   if (p.motivo === "valor") return { es: `Este pedido pasa de ${usd(p.max ?? 0)}${fin.es}`, en: `This order is over ${usd(p.max ?? 0)}${fin.en}` };
   if (p.motivo === "distancia") return { es: `La dirección queda a más de ${p.max ?? 0} mi${fin.es}`, en: `The address is more than ${p.max ?? 0} mi away${fin.en}` };
+  if (p.motivo === "peso") return { es: `Este pedido pesa más de ${p.max ?? 0} lb${fin.es}`, en: `This order weighs more than ${p.max ?? 0} lb${fin.en}` };
   return { es: "En esta ciudad DoorDash no es para esta categoría de negocio.", en: "In this city DoorDash is not for this kind of business." };
 }
 const noPuede = (motivo: string, p: Prohibido | null = null): Puede => ({ ok: false, motivo, msg: p ? motivoProhibido(p) : NO[motivo] ?? NO.sin_proveedor!, prohibido: p });
@@ -94,8 +95,8 @@ export async function driveSePuede(c: Q, pedido: string | Carrito, o: { alCotiza
     const ids = [...new Set((Array.isArray(pedido.articulos) ? pedido.articulos : []).filter((x) => typeof x === "string" && /^\d{1,18}$/.test(x)))].slice(0, 200);
     const r = (await c.query<{ modo: "off" | "fallback" | "always" | null; flag: boolean; puede: boolean; espera: number; p: Prohibido | null }>(
       `select (drive_regla_negocio(b.id)).drive_mode as modo, flag_en_ciudad('reparto.drive', b.city_id) as flag, drive_puede_negocio(b.id) as puede,
-              (select l.espera_min from drive_limites(b.city_id) l) as espera, drive_prohibido(b.id, $2::int, $3::numeric, $4::bigint[]) as p
-         from businesses b where b.id = $1`, [pedido.negocio, Number.isSafeInteger(pedido.sub) ? pedido.sub : 0, pedido.millas, ids])).rows[0];
+              (select l.espera_min from drive_limites(b.city_id) l) as espera, coalesce(drive_prohibido(b.id, $2::int, $3::numeric, $4::bigint[]), drive_prohibido_peso($5::numeric)) as p
+         from businesses b where b.id = $1`, [pedido.negocio, Number.isSafeInteger(pedido.sub) ? pedido.sub : 0, pedido.millas, ids, Number.isFinite(pedido.libras) ? pedido.libras : null])).rows[0];
     if (!r) return noPuede("no_existe");
     if (!r.flag) return noPuede("apagado");
     if (!r.modo || r.modo === "off") return noPuede("sin_regla");
@@ -204,20 +205,26 @@ const NO: Record<string, Bi> = {
   categoria: { es: "En esta ciudad DoorDash no es para esta categoría de negocio.", en: "In this city DoorDash is not for this kind of business." },
   articulo: { es: "Este pedido lleva algo que DoorDash no lleva.", en: "This order has something DoorDash does not carry." },
   valor: { es: "Este pedido pasa del valor máximo para DoorDash.", en: "This order is over the maximum value for DoorDash." },
+  peso: { es: "Este pedido pesa más de lo que DoorDash lleva.", en: "This order weighs more than DoorDash carries." },
   distancia: { es: "La dirección queda más lejos de lo que DoorDash lleva.", en: "The address is farther than DoorDash goes." },
 };
 // Lo prohibido (9dd-4) vuelve al panel con su motivo: nunca se cotiza.
-const PROHIBIDO = new Set(["categoria", "articulo", "valor", "distancia"]);
+const PROHIBIDO = new Set(["categoria", "articulo", "valor", "distancia", "peso"]);
 const falla = (motivo: string, panel: boolean, msg?: Bi): Mandado => ({ ok: false, motivo, msg: msg ?? NO[motivo] ?? NO.sin_proveedor!, panel });
 
 export async function mandarDrive(opId: string, razon: Razon, actorId: string | null = null): Promise<Mandado> {
   if (!/^\d{1,18}$/.test(opId)) return falla("no_existe", false);
   if (modoDrive() === "apagado") return falla("sin_proveedor", true);
+  // 25 dic (dinero) · Con un «no» claro del banco no se le pide a nadie. No va al panel como «nadie lo tomó»: en cuanto se paga con otra tarjeta, el barrido lo manda.
+  const sinCobro = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId });
+  if (sinCobro) return falla("sin_cobro", false, sinCobro);
   // 1 · La fila (idempotente): el pedido bloqueado; si ya hay una viva, ESA.
   const p = await tx(async (c) => {
     await c.query(`select id from operations where id = $1::bigint for update`, [opId]);
     const viva = (await c.query<{ id: string; status: string }>(`select id::text, status from drive_deliveries where operation_id = $1::bigint and ${VIVO}`, [opId])).rows[0];
     if (viva) return { ya: true as const, id: viva.id, status: viva.status };
+    // 0829 · Un cobro en efectivo por aclarar: primero se decide (la base lo repite).
+    if (await cobroPorAclarar(c, opId)) return { no: "cobro" as const, msg: COBRO_ABIERTO };
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from drive_deliveries where operation_id = $1::bigint`, [opId])).rows[0]!.n;
     if (n >= MAX_INTENTOS) return { no: "intentos" as const };
     // Revisión 5 (F) · Una entrega que canceló el NEGOCIO no se vuelve a mandar SOLA (el barrido, el respaldo del equipo, otro intento tras DoorDash): solo
@@ -233,13 +240,13 @@ export async function mandarDrive(opId: string, razon: Razon, actorId: string | 
       [opId, razon, actorId])).rows[0]!.id;
     return { ya: false as const, id, status: "requesting" };
   });
-  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo" || PROHIBIDO.has(p.no!), "msg" in p ? p.msg : undefined);
+  if ("no" in p) return falla(p.no!, p.no === "intentos" || p.no === "alcohol" || p.no === "negocio" || p.no === "apagado" || p.no === "negocio_cancelo" || p.no === "cobro" || PROHIBIDO.has(p.no!), "msg" in p ? p.msg : undefined);
   if (p.ya) return { ok: true, entrega: p.id, estado: p.status, ya: true };
   return cotizarYAceptar(p.id, opId);
 }
 
 /* Cotizar y aceptar UNA entrega que está pidiendo (la que acaba de nacer o la que el barrido rescata). */
-async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> {
+async function cotizarYAceptar(entrega: string, opId: string, rescate = false): Promise<Mandado> {
   // 9dd-8 (revisión) · La PAUSA del equipo (0430) y cualquier otro «este negocio ya no puede llevar DoorDash» (drive_puede_negocio) cortan lo que está en vuelo
   // y todavía no se aceptó: la entrega pasa a quote_rejected y el pedido vuelve al equipo del negocio (alPanelSiRechazo), como un rechazo normal. Si ya se
   // le pudo mandar el «aceptar» (hay cuenta anotada: la respuesta se pudo perder), decide la LECTURA de DoorDash: «viva» sigue su curso (lo ya aceptado no
@@ -263,6 +270,12 @@ async function cotizarYAceptar(entrega: string, opId: string): Promise<Mandado> 
   const pr = await driveSePuede(db(), opId, { alCotizar: true });
   if (!pr.ok && pr.prohibido && !(sigue && (await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount))
     return alPanelSiRechazo(entrega, opId, pr.motivo, pr.motivo);
+  // 25 dic (dinero) · Entre pedirla (mandarDrive ya lo miró) y el rescate del barrido el banco pudo soltar lo retenido: con un «no» claro no se acepta. Queda pidiendo: si se paga con otra
+  // tarjeta, el barrido la manda; si no, a los 10 minutos vuelve al panel (soltarAtascada). Si ya se le pudo mandar el «aceptar», sigue su curso.
+  if (rescate && !(sigue && (await db().query(`select 1 from drive_events where external_delivery_id = $1 and event_name = 'API_CUENTA' limit 1`, [sigue.ext])).rowCount)) {
+    const no = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ op: opId });
+    if (no) return falla("sin_cobro", false, no);
+  }
   const P = await pedidoDe(db(), entrega);
   if (!P) return alPanelSiRechazo(entrega, opId, "datos", "datos");
   const neg = (await db().query<{ b: string }>(`select business_id as b from operations where id = $1::bigint and kind in ('order', 'market_order')`, [opId])).rows[0]?.b;
@@ -518,7 +531,12 @@ export async function sincronizarDrive(entrega: string, fuente: "webhook" | "api
     } catch (x) {
       if ((x as { hint?: string })?.hint !== "drive_estado") throw x;
       await c.query(`rollback to savepoint mover`);
-      await c.query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [entrega]);
+      // MER-0b · Se perdió la lectura de «recogido» y la primera que llega ya es la vuelta a la tienda: se anota la recogida y la vuelta, para que la entrega no quede viva.
+      const vuelta = avanza && ["enroute_to_return", "arrived_at_return", "returned"].includes(nuevo!) && !!(await c.query(`savepoint vuelta`).then(async () => {
+        await c.query(`update drive_deliveries set status = 'picked_up' where id = $1::bigint`, [entrega]);
+        return (await c.query(`update drive_deliveries set status = $2, synced_at = now() where id = $1::bigint`, [entrega, nuevo])).rowCount;
+      }).catch(async (y) => { if ((y as { hint?: string })?.hint !== "drive_estado") throw y; await c.query(`rollback to savepoint vuelta`); return 0; }));
+      if (!vuelta) await c.query(`update drive_deliveries set synced_at = now() where id = $1::bigint`, [entrega]);
     }
     await c.query(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body)
                    select city_id, id, external_delivery_id, 'API_' || upper(status), encode(sha256(convert_to(id::text || '|' || status || '|' || coalesce(dasher_name, ''), 'UTF8')), 'hex'), $2, '{}'::jsonb
@@ -751,7 +769,7 @@ export async function barridoDrive(): Promise<number> {
     `select id::text, operation_id::text as op, external_delivery_id as ext, created_at < now() - interval '10 minutes' as viejo from drive_deliveries where status in ('requesting', 'quote') and (support_at is null or support_reason = 'sin_respuesta') and updated_at < now() - interval '1 minute' order by drive_deliveries.id limit 50`)).rows;
   for (const x of P) {
     if (x.viejo) { await soltarAtascada(x.id, x.op, x.ext).catch(() => undefined); n++; continue; }
-    await cotizarYAceptar(x.id, x.op).catch(() => undefined); n++;
+    await cotizarYAceptar(x.id, x.op, true).catch(() => undefined); n++;
   }
   // 2 · Activas sin leer en 5 min (un aviso perdido): se leen.
   const A = (await db().query<{ id: string }>(
@@ -782,7 +800,7 @@ export async function barridoDrive(): Promise<number> {
        from operations o join operation_drive_splits s on s.operation_id = o.id left join delivery_settings ds on ds.business_id = o.business_id
       where o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status = 'confirmed' and o.driver_id is null and coalesce(o.stage, '') <> 'delivered'
         and not (o.details ? 'rep_nadie') and flag_en_ciudad('reparto.drive', o.city_id)
-        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status = 'delivered' or d.picked_up_at is not null or (d.status = 'cancelled' and d.cancelled_by = 'business')))
+        and not exists (select 1 from drive_deliveries d where d.operation_id = o.id and (${VIVO.replace("status", "d.status")} or d.status in ('delivered', 'returned') or d.picked_up_at is not null or (d.status = 'cancelled' and d.cancelled_by = 'business')))
         and (o.kind = 'order' or o.status_detail = 'listo')
         and not exists (select 1 from delivery_offers f where f.operation_id = o.id and f.status = 'open' and f.expires_at > now())
         and ((drive_regla_negocio(o.business_id)).drive_mode = 'always'

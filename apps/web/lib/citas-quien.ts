@@ -3,6 +3,8 @@ import type { PoolClient } from "pg";
 import { citaPaso, type PasoCita, type ResC } from "./citas-flujo";
 import { db, tx } from "./db";
 import { clienteReservado } from "./equipo-partes";
+import { nadieAusente } from "./citas-negocio";
+import { avisoAusente, type Ausencia } from "./no-pude-entrar";
 import { direccionCita, lugarCita } from "./lugar-auto";
 import { quienCita, PASOS_SUYOS } from "./citas-quien-regla";
 
@@ -17,6 +19,7 @@ export type MiFila = { numero: string; who: string; svc: Bi; ymd: string; dia: n
 export type MiCita = MiFila & {
   viva: boolean; reservado: boolean; pide: Bi[]; nota: string | null; veh: string | null; tel: string | null; dir: string | null; entrada: string | null;
   pasos: PasoCita[]; desde: number | null; // desde: el minuto del día en que ya se puede marcar (null = ya)
+  ausente: { puede: boolean; no: Bi | null; llamo: boolean } | null; // el cliente avisó que no estaría: «No pude entrar» pide la llamada, el motivo y la foto (lib/no-pude-entrar.ts)
 };
 const COLS = `o.number as numero, trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')) as who, coalesce(o.details->'svc', '{"es":"","en":""}'::jsonb) as svc,
   (o.scheduled_at at time zone c.timezone)::date::text as ymd, ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia,
@@ -47,9 +50,9 @@ function pasosDe(st: MiFila["st"], rubro: string | null, dom: boolean): PasoCita
 
 export async function miCita(negocio: string, persona: string, numero: string): Promise<MiCita | null> {
   if (!NUM.test(numero) || !UUID.test(persona)) return null;
-  const r = (await db().query<MiFila & { id: string; viva: boolean; cat: string; subs: string[] | null; rubro: string | null; dom: boolean; veh: string | null; tel: string | null; nota: string | null; pide: Bi[] | null }>(
+  const r = (await db().query<MiFila & { id: string; viva: boolean; cat: string; subs: string[] | null; rubro: string | null; dom: boolean; aviso: Record<string, unknown>; veh: string | null; tel: string | null; nota: string | null; pide: Bi[] | null }>(
     `select ${COLS}, o.id::text, o.status = 'confirmed' as viva, b.category_id as cat, b.subcategory_ids as subs, o.details->>'rubro' as rubro,
-            (o.details->>'rubro' = 'hogar' or coalesce(o.details->>'dom' = 'true', false)) as dom, case when o.status = 'confirmed' then o.details #>> '{veh,t}' end as veh,
+            (o.details->>'rubro' = 'hogar' or coalesce(o.details->>'dom' = 'true', false)) as dom, o.details as aviso, case when o.status = 'confirmed' then o.details #>> '{veh,t}' end as veh,
             case when o.status = 'confirmed' then u.phone end as tel, case when o.status = 'confirmed' then o.customer_note end as nota,
             case when o.status = 'confirmed' then (select jsonb_agg(x.n) from (select z->'o' as n from jsonb_array_elements(case when jsonb_typeof(o.details->'opts') = 'array' then o.details->'opts' else '[]' end) z
                union all select z->'name' from jsonb_array_elements(case when jsonb_typeof(o.details->'adds') = 'array' then o.details->'adds' else '[]' end) z) x where jsonb_typeof(x.n) = 'object') end as pide
@@ -57,23 +60,24 @@ export async function miCita(negocio: string, persona: string, numero: string): 
   if (!r) return null;
   // En Doctores, abogados y Niños: ni nota ni lo que pidió. Leer el motivo es otro permiso, que se da aparte.
   const reservado = clienteReservado(r.cat, r.subs), casa = r.viva && r.dom ? await direccionCita(db(), { negocio, opId: r.id }) : null, carro = r.viva && r.dom && r.rubro === "auto" ? await lugarCita(db(), { negocio, opId: r.id }) : null;
-  const pasos = r.viva ? pasosDe(r.st, r.rubro, r.dom) : [];
+  const toca = r.viva ? pasosDe(r.st, r.rubro, r.dom) : [], avisado = toca.includes("nadie") && avisoAusente(r.aviso), ausente = avisado ? await nadieAusente(negocio, r.numero) : null;
+  const pasos = avisado && !ausente ? toca.filter((p) => p !== "nadie") : toca;
   return {
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, viva: r.viva, reservado, veh: r.veh, tel: r.tel,
     pide: reservado ? [] : (r.pide ?? []).map((x) => ({ es: String(x.es ?? ""), en: String(x.en || x.es || "") })).filter((x) => x.es), nota: reservado ? null : r.nota,
     dir: carro?.exacto ? [carro.texto, carro.ref].filter(Boolean).join(" · ") : casa?.exacto ? casa.dir : null, entrada: casa?.exacto && casa.llave ? casa.entrada : null,
-    pasos, desde: r.st === "ok" && pasos.length ? Math.max(0, r.m - 60) : null,
+    pasos, ausente, desde: r.st === "ok" && pasos.length ? Math.max(0, r.m - 60) : null,
   };
 }
 
 /* Marcar un paso de una cita suya. La regla (¿es suya?, ¿ese paso le toca?) la mira citaPaso dentro de su transacción; aquí solo se corta antes lo que nunca le toca. */
-export async function citaMiaPaso(negocio: string, persona: string, numero: string, paso: PasoCita, alGuardar: (c: PoolClient) => Promise<void>): Promise<ResC> {
+export async function citaMiaPaso(negocio: string, persona: string, numero: string, paso: PasoCita, alGuardar: (c: PoolClient) => Promise<void>, ausencia?: Ausencia | null): Promise<ResC> {
   if (!PASOS_SUYOS.has(paso)) return { ok: false, msg: { es: "Eso lo marca quien lleva «Hoy y pedidos».", en: "Whoever has “Today and orders” marks that." } };
   // «No había nadie» se queda el depósito: el aviso al dueño se apunta dentro de la misma transacción, y si no sale ahora lo manda el barrido.
   const r = await citaPaso(negocio, numero, paso, persona, async (c) => {
     if (paso === "nadie") await c.query(`insert into cita_avisos_cola (operation_id, nadie) select o.id, true from operations o where o.business_id = $1 and o.number = $2 on conflict (operation_id) do update set nadie = true, v = cita_avisos_cola.v + 1`, [negocio, numero]);
     await alGuardar(c);
-  });
+  }, null, null, paso === "nadie" && ausencia && typeof ausencia === "object" ? ausencia : null);
   if (r.ok && paso === "nadie") await avisarNadie(negocio, numero).catch(() => false);
   return r;
 }

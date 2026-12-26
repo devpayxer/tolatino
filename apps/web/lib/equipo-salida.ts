@@ -77,7 +77,7 @@ export async function resolverLoSuyo(x: { negocio: string; miembro: string; que:
   const { cancelarCitaNegocio } = await import("./citas-negocio"), { citaPaso } = await import("./citas-flujo"), { relevar } = await import("./citas-relevo");
   for (const v of L) {
     if (cancela.includes(v)) {
-      const r = v.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, v.numero, MOTIVO.es, x.actor, x.pay) : await citaPaso(x.negocio, v.numero, "nopuedo", x.actor, undefined, null, undefined, true);
+      const r = v.status === "confirmed" ? await cancelarCitaNegocio(x.negocio, v.numero, MOTIVO.es, x.actor, x.pay) : await citaPaso(x.negocio, v.numero, "nopuedo", x.actor, undefined, null, undefined, null, true);
       if (!r.ok) return no(`La cita ${v.numero} no se pudo cancelar: ${r.msg.es}`, `Booking ${v.numero} could not be cancelled: ${r.msg.en}`);
       hecho.canceladas++;
       if ("devolucion" in r && r.devolucion && fallo(r.devolucion)) await anotarSinDevolver(x.negocio, v.id, x.miembro);

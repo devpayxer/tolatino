@@ -6,7 +6,7 @@ import { cifrar, descifrar, huella } from "./cifrado";
 import { cfgSql } from "./config";
 import { cuandoBi } from "./evt-comun";
 import { equipo, incidencias, resumenFecha, ultimos } from "./puerta";
-import type { Bi, Resumen } from "./puerta-comun";
+import { puertaClave, type Bi, type Resumen } from "./puerta-comun";
 
 /* 6g · Porteros del negocio y el lado del panel de la puerta (DASH-EVENTOS «PORTEROS · ESCANEAN EN LA PUERTA», «REGLAS DE PUERTA»,
    Monitor en vivo; doorDet del Panel v2). El patrón es el del Repartidor (2l): el negocio invita por nombre + teléfono → código de 7
@@ -19,7 +19,7 @@ type R = { ok: true } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 
 export type PorteroPanel = { id: string; nombre: string; tel4: string; estado: "invited" | "active"; todos: boolean; eventos: string[]; codigo: string | null; vence: string | null;
-  ultima: string | null; enPuerta: boolean; cambio: null | "cerrado" | "hoy" };
+  ultima: string | null; enPuerta: boolean; cambio: null | "cerrado" | "hoy"; /* S-129 · su cuenta no puede entrar ahora (sin decir por qué: es asunto suyo) */ sinCuenta: boolean };
 /* Los porteros del negocio (los de este evento primero: los de «todos tus eventos» y los asignados a él). Sin teléfono: «··1234». */
 export async function porterosDe(negocio: string): Promise<PorteroPanel[]> {
   return (await db().query<PorteroPanel>(
@@ -28,6 +28,7 @@ export async function porterosDe(negocio: string): Promise<PorteroPanel[]> {
             case when f.status = 'invited' then to_char(f.invite_expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') end as vence,
             (select to_char(max(s.started_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from door_sessions s where s.door_staff_id = f.id) as ultima,
             exists (select 1 from door_sessions s where s.door_staff_id = f.id and s.ended_at is null and puerta_acceso(s.id, s.user_id)) as "enPuerta",
+            f.status = 'active' and not cuenta_entra(f.user_id) as "sinCuenta",
             case when f.owner_change_at is null or f.status <> 'active' then null
                  when exists (select 1 from events e join event_dates d on d.event_id = e.id where e.business_id = f.business_id and e.status in ('live', 'paused') and d.status = 'scheduled'
                                 and (f.scope = 'all' or e.id = any(f.event_ids)) and now() < portero_hasta(f.owner_change_at, d.id)) then 'hoy' else 'cerrado' end as cambio
@@ -197,7 +198,7 @@ export async function reglasPuerta(negocio: string, eventoId: string, r: ReglasC
   if (cierre !== null && !(cierre >= 0 && cierre <= 720)) return no("La hora de cerrar la puerta es hasta 12 h después de empezar.", "The door closing time is up to 12 h after the start.");
   const caps: Record<string, number> = { ...(antes.caps ?? {}) };
   if (r.cap) {
-    const p = String(r.cap.puerta ?? "").replace(/\s+/g, " ").trim().slice(0, 30), n = r.cap.n === null ? null : Math.floor(Number(r.cap.n));
+    const p = puertaClave(r.cap.puerta), n = r.cap.n === null ? null : Math.floor(Number(r.cap.n));
     if (n === null) delete caps[p];
     else {
       if (!p || !(n >= 1 && n <= 20000)) return no("El aforo de una puerta va de 1 a 20,000.", "A door’s capacity goes from 1 to 20,000.");

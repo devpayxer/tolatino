@@ -177,7 +177,7 @@ export async function driveDevolver(entrega: string, monto: string, motivo: stri
   if (n === null) return { ok: false, mensaje: es ? MONTO_MAL.es : MONTO_MAL.en };
   const r = await devolverCulpaDoorDashStaff(s, { entrega: ent, centavos: n, motivo: String(motivo ?? ""), idem: `${llave}-${n}` });
   listo();
-  return r.ok ? { ok: true, mensaje: E2("Devuelto al cliente. Lo pone To’Latino: al negocio no le baja nada.", "Refunded to the customer. To’Latino covers it: the business loses nothing.") } : { ok: false, mensaje: es ? r.msg.es : r.msg.en };
+  return r.ok ? { ok: true, mensaje: E2("Devuelto al cliente. Lo pone To’Latino: al negocio no le baja nada.", "Refunded to the customer. To’Latino covers it: the business loses nothing.") } : { ok: false, mensaje: es ? r.msg.es : r.msg.en, ...("otra" in r && r.otra ? { otra: true as const } : {}) };
 }
 /* El crédito que dio el soporte de DoorDash, con su referencia (vale una vez). */
 export async function driveCredito(entrega: string, monto: string, ref: string, motivo: string): Promise<ResAdm> {

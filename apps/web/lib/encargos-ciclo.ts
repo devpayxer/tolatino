@@ -1,9 +1,11 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { CAPTURA_TERMINAL, cobrarOperacion } from "./cobros";
 import { db, tx } from "./db";
 import { dineroAlCancelar, dineroAlNegocio, type DevCancelar } from "./devolucion-cancelar";
 import { usd } from "./dinero-comun";
+import { voyADecirlo } from "./devolucion-sola";
 import { cajasVuelven, cancelarEncargo, devolverEncargo, encargoDicho } from "./encargos";
 import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
@@ -34,7 +36,7 @@ const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : tpl)
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
-async function alNegocio(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
+async function alNegocio(d: D, tpl: string, x: import("./aviso-dinero").VarsNegocio = {}) {
   return (await import("./avisos")).avisarNegocio(d.biz, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).panel, ref: sitio(d).ref, unaVez: `${tpl}:${d.id}` });
 }
 
@@ -64,6 +66,7 @@ export async function avisarEncargoVencido(opId: string): Promise<void> {
   const d = await porId(opId);
   if (!d) return;
   const dev = await devolverEncargo(opId, null);
+  if (!(await voyADecirlo(`ccx-${opId}`))) return; // con una tanda larga, el barrido de las deudas pudo decirlo ya
   await alCliente(d, "enc_exp", { dinero: dineroAlCancelar(dev) });
   await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, dev.e === "nada" ? [] : [dev]);
   await encargoDicho(opId);
@@ -99,7 +102,7 @@ export async function cancelarEncargoCliente(userId: string, numero: string, mot
   const d = r.ya ? null : await porId(r.opId); // un segundo toque no avisa: lo hace quien lo cerró o, si se cortó, el barrido (lib/devolucion-sola.ts)
   if (d) {
     await alCliente(d, "enc_cx", { dinero: dineroAlCancelar(r.devolucion) });
-    await alNegocio(d, "biz_enc_cx", { dinero: dineroAlNegocio(r.devolucion) });
+    await alNegocio(d, "biz_enc_cx", { dinero: soloCobros(dineroAlNegocio(r.devolucion)) });
     await encargoDicho(r.opId);
   }
   return { ok: true, devolucion: r.devolucion };
@@ -254,7 +257,7 @@ async function terminarPendientes(): Promise<void> {
                or p.st = 'captured' and not exists (select 1 from notif_once n where n.key = 'enc_cobrado:' || o.id)
                or o.confirmed_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_ok:' || o.id || ':' || o.user_id))
              or o.status = 'cancelled' and o.cancel_reason = 'tarjeta' and o.cancelled_at > now() - interval '3 days' and not exists (select 1 from notif_once n where n.key = 'enc_tarjeta:' || o.id || ':' || o.user_id)
-               and not exists (select 1 from refund_dues d where d.idem_key = 'ccx-' || o.id and d.told_at is not null))
+               and not exists (select 1 from refund_dues d where d.idem_key = 'ccx-' || o.id and d.told_at > '-infinity'))
       order by o.confirmed_at, o.id limit 50`, [[...TARJETA_NO]])).rows;
   const B = new (await import("./barrido-uno")).Fallos("encargos.cobrar");
   await B.cada(L, (x) => `op ${x.id}`, (x) => terminarAceptar(x.id));

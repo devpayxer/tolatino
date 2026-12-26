@@ -41,8 +41,12 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | El reloj del teléfono está mal | Se corrige al subir (se mide en cada subida) y el portero/panel ve «reloj desviado». |
 | Un boleto que se vendió después de la última lista | Si su QR es de To'Latino, la puerta pregunta: si lo dejas entrar, se revisa al volver la señal. |
 | El negocio cierra tu puerta | Lo que escaneaste sin señal antes del cierre todavía sube; después se borra todo del teléfono. |
-| El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
+| Contaste personas sin señal y subes después | Cuentan por la hora en que las contaste. Si fue después de la hora de cerrar la puerta, esa no cuenta, y **NO CONTARON** dice cuáles, a qué hora y por qué. |
+| El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo lo de ese negocio (también otras puertas guardadas) y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
+| Quieres volver a abrir en ese teléfono | No se puede, con ninguna cuenta, hasta que el negocio lo permita otra vez. |
+| Entras en otro teléfono después de eso | Si ya lo usabas desde al menos un día antes y es claramente otro, sigues. Si no, sale **Pedir permiso**: el negocio lo permite una vez. Mientras espera, la lista se borra de ese teléfono y lo que escaneaste queda cifrado; sube cuando te lo permitan. |
 | Sales de tu cuenta | Primero se sube lo que falta y se borra todo lo de la puerta. Si algo no se pudo subir, te dice cuántos escaneos son y te pregunta otra vez; si sales igual, se borra la lista y esos escaneos quedan cifrados en el teléfono hasta que vuelvas a entrar ahí. Otra persona con ese teléfono no los ve ni los sube. |
+| Sale **Tu cuenta no puede entrar ahora** | No puedes abrir la puerta ni escanear, y la lista se borra de ese teléfono en la próxima señal. Los boletos que escaneaste sin señal quedan guardados y cifrados: suben si vuelves a entrar antes de que venza la lista. Toca **Entrar para ver por qué** y avísale al negocio para que ponga a otra persona. |
 | Pasan 6 horas después del final | La lista vence: el teléfono la borra y ya no se puede subir nada de esa fecha. |
 | Otro teléfono con tu misma cuenta | No recibe la lista de tu puerta: abre su propia puerta. |
 
@@ -98,8 +102,12 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | The phone's clock is wrong | It is corrected on upload (it is measured on every upload) and the door staff/dashboard sees «clock off». |
 | A ticket sold after the last list | If its QR is from To'Latino, the door asks: if you let it in, it is checked when the signal comes back. |
 | The business closes your door | What you scanned without a signal before the closing still uploads; after that, everything is erased from the phone. |
-| The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything and **You no longer have access to this door** shows. What was not uploaded **no longer counts** (it is not uploaded). |
+| You counted people offline and upload later | They count by the time you counted them. If it was after the door closing time, that one does not count, and **NOT COUNTED** says which ones, at what time and why. |
+| The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything from that business (other saved doors too) and **You no longer have access to this door** shows. What was not uploaded **no longer counts** (it is not uploaded). |
+| You want to open again on that phone | You cannot, with any account, until the business allows it again. |
+| You sign in on another phone after that | If you had already used it for at least a day and it is clearly a different one, you keep going. If not, **Ask for permission** shows: the business allows it once. While it waits, the list is erased from that phone and what you scanned stays encrypted; it uploads once they allow it. |
 | You sign out of your account | First what is missing is uploaded and everything about the door is erased. If something could not be uploaded, it tells you how many scans and asks again; if you still sign out, the list is erased and those scans stay encrypted on the phone until you sign in there again. Someone else on that phone cannot see or upload them. |
+| It says **Your account can't sign in right now** | You can't open the door or scan, and the list is erased from that phone on the next signal. The tickets you scanned offline stay saved and encrypted: they upload if you sign in again before the list expires. Tap **Sign in to see why** and tell the business so they can put someone else. |
 | 6 hours pass after the end (Settings) | The list expires: the phone erases it and nothing more can be uploaded for that date. |
 | Another phone with your same account | It does not receive your door's list: it opens its own door. |
 

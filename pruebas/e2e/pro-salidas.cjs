@@ -18,6 +18,18 @@ async function enFila(biz, a, b) {
     await k.query('commit'); return await Promise.all([pa, pb]);
   } finally { await k.end(); }
 }
+// Seguridad · S-99 · «Abrir con motivo», fila por fila y con los botones de verdad, hasta que `listo` diga que ya está.
+const conMotivo = async (p, listo, max = 20) => {
+  const bot = () => p.getByRole('button', { name: 'Abrir con motivo' }).filter({ visible: true }), si = p.getByRole('button', { name: 'Abrir', exact: true }).filter({ visible: true });
+  for (let i = 0; i < max && !(await listo()); i++) {
+    const k = await bot().count(); if (!k) break;
+    await bot().first().click(); await p.getByText('La persona pidió ayuda y hay que revisar su caso.').filter({ visible: true }).first().click(); await si.first().click();
+    let ya = false; for (let j = 0; j < 80 && !ya; j++) { ya = !(await si.count()) && (await bot().count()) === k - 1; if (!ya) await new Promise((r) => setTimeout(r, 250)); }
+    if (!ya) throw new Error('ASSERT abrir con motivo no abrió la fila');
+  }
+  for (let j = 0; j < 40 && !(await listo()); j++) await new Promise((r) => setTimeout(r, 250)); // la última tarda en volver a pintarse
+  return listo();
+};
 (async () => {
   const br = await chromium.launch(), volver = [], err = [];
   try {
@@ -105,7 +117,8 @@ async function enFila(biz, a, b) {
     const f6 = pro(-6 * 1440, { paso: 'consulted' }), f8 = pro(-8 * 1440, { paso: 'consulted' }), f31 = pro(-31 * 1440, { paso: 'consulted' }), hv = await contratada();
     evento(f6, 'consulted', 6); evento(f8, 'consulted', 8); evento(f31, 'consulted', 31); evento(hv, 'consulted', 90); sql(`update operations set updated_at = now() - interval '90 days' where number = '${hv}'`);
     await barrido('totales'); await barrido('totales');
-    ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 1 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, un solo aviso a la oficina');
+    ok(avisos(f6, 'biz_pro_falta') === 0 && avisos(f8, 'biz_pro_falta') === 2 && est(f8) === 'confirmed|consulted|', 'a los 6 días nada; a los 8, avisa a la oficina');
+    ok(sql(`select string_agg(user_id::text, ',' order by user_id) from notifications where tpl = 'biz_pro_falta' and ref_id = '${f8}'`) === [Dora.id, Citas.id].sort().join(','), 'uno a la dueña y uno a quien lleva «Hoy», una sola vez cada uno; a quien lleva otra parte, no');
     // El borrado de lo privado corre a lo sumo una vez por minuto: se espera (hasta 80 s) a que pase, con vueltas reales del barrido.
     const borrado = () => sql(`select (near_enc is null and close_code is null and purge_at is not null)::text from op_private where operation_id = ${deOp(viejo)}`) === 'true';
     for (let i = 0; i < 40 && !borrado(); i++) { await Ana.p.goto(B + `/cita/${viejo}`); await pausa(2000); }
@@ -185,6 +198,11 @@ async function enFila(biz, a, b) {
       }
     }
     const Adm = await (await br.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await X.entrar(Adm, '5705550199');
+    // S-99 · Primero reservadas: el negocio y su dinero, sin número, persona, paso ni total por escrito. Una se abre con los botones; las demás, con la misma fila que deja abrir (break_glass).
+    const dice = () => Adm.locator('body').innerText(); await Adm.goto(B + `/admin/transacciones?tab=pro&q=${N.id}`); await Adm.getByText(/ · Reservado · (Cobro \d+|Sin cobro en la app)$/).first().waitFor();
+    { const A = await dice(); ok(!/cerrada sin total|total por escrito|\$950|C-\d{3,}|notomar|No puedo tomarlo/i.test(A) && !A.includes('Ana P'), 'Super Admin: las filas salen reservadas, sin su paso, su total, su número ni la persona'); }
+    ok(await conMotivo(Adm, async () => /C-\d{3,}/.test(await dice()), 1), 'con motivo se abre la fila');
+    sql(`insert into break_glass (staff_id, target_kind, target_id, city_id, reason, expires_at) select (select id from users where phone = '+15705550199'), 'operation', id::text, city_id, 'Prueba pro-salidas', now() + interval '10 minutes' from operations where business_id = '${N.id}'`);
     for (const l of ['es', 'en']) for (const [z, vp] of [['d', { width: 1360, height: 900 }], ['m', { width: 390, height: 844 }]]) { await idioma(Adm, l); await Adm.setViewportSize(vp); await Adm.goto(B + '/admin/transacciones?tab=pro'); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().waitFor(); await Adm.getByText(l === 'es' ? /cerrada sin total/ : /closed with no total/).first().scrollIntoViewIfNeeded(); await pausa(700); await Adm.screenshot({ path: `${CAP}pro1-admin-${z}-${l}.png` });
       const A = await Adm.locator('body').innerText(); if (/· ·/.test(A) || /notomar|No puedo tomarlo|I cannot take it/i.test(A)) throw new Error('ASSERT el Super Admin: un paso sin nombre o un motivo privado'); if (l === 'es' && !/\$950/.test(A)) throw new Error('ASSERT el Super Admin dice la misma cifra ($950) que el cliente y la oficina'); }
     ok(true, 'Super Admin: cada salida con su nombre, la misma cifra que ven el cliente y la oficina, y ningún motivo');

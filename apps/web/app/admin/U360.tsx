@@ -18,13 +18,14 @@ import type { Actividad360 } from "@/lib/evt-admin";
 import { diaCorto } from "@/lib/evt-comun";
 import { usrAjustarMonedas, usrAjustarPuntos, usrPisoRango } from "./acciones-gam";
 import { PLANT_COM } from "@/lib/motivos-plantilla";
-import { ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
+import { opcionesSancion, ORDEN_SANCIONES, PLANTILLAS_USR, SANCIONES, sub as subSancion, type Sancion } from "@/lib/sanciones";
 import {
   cambiarCiudadUsuario, cerrarSesiones, enviarMensaje, dispositivoAccion, exportarDatos, llaveRevocar, pushRevocar, levantar, notaUsuario, pedirBorrado, pedirFusion, quitarFotoPerfil, restablecerVerificacion, restaurarCuenta, sancionar, usrCasoRed, verComo,
 } from "./acciones-usuarios";
 import type { Privacidad360 } from "@/lib/datos/admin";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { hojaAbrir } from "./Reservado";
 import { EST_USR, haceUsr } from "./Usuarios";
 import { U360Alcohol } from "./U360Alcohol";
 import type { AlcPersona } from "@/lib/admin-alcohol";
@@ -75,6 +76,7 @@ const VERBO = (E2: EF): Record<string, string> => ({
   "usuario.red.caso": E2("abrió un caso de red de cuentas de", "opened an account-network case for"),
   "usuario.evt.caso": E2("abrió un caso de Eventos de", "opened an Events case for"),
   "usuario.ver_como": E2("vio en solo lectura los datos de", "viewed read-only the data of"),
+  "usuario.fusion.negada": E2("pidió fusionar, y no se pudo, la cuenta de", "requested merging, and it was not possible, the account of"),
   "usuario.fusion.pedir": E2("pidió fusionar la cuenta de", "requested merging the account of"),
   "usuario.fusionar": E2("fusionó la cuenta de", "merged the account of")
 });
@@ -123,6 +125,11 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     avisos.push(<A.AdminNote key="d" tone="bad" icon="trash" cta={gracia && P.admin ? E2("Restaurar", "Restore") : undefined}
       onCta={() => setConf({ titulo: E2(`Restaurar la cuenta de ${corto}`, `Restore ${corto}’s account`), sub: E2("Vuelve a como estaba y puede entrar otra vez.", "It goes back to how it was and they can sign in again."), nota: "interna", hacer: (m) => restaurarCuenta(u.id, m) })}>
       {gracia ? E2(`Borrada. Período de gracia hasta el ${fecha(u.delete_at)}: hasta entonces se puede restaurar. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.`, `Deleted. Grace period until ${fecha(u.delete_at)}: until then it can be restored. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe.`) : u.status === "merged" ? E2("Fusionada con otra cuenta: ya no entra.", "Merged into another account: can no longer sign in.") : E2("Borrada.", "Deleted.")}</A.AdminNote>);
+    // KR · Baneada y ya borrada: el baneo se levanta aquí; la cuenta sigue borrada.
+    const ban = u.status === "deleted" ? vigentes.find((s) => s.kind === "ban") : undefined;
+    if (ban) avisos.push(<A.AdminNote key="b" tone="warn" icon="lock" cta={P.retirar ? E2("Levantar el baneo", "Lift the ban") : undefined}
+      onCta={() => setConf({ titulo: E2("¿Por qué se levanta el baneo?", "Why is the ban being lifted?"), sub: E2("La cuenta sigue borrada. Si guardábamos la huella de su teléfono, se borra y ese número puede volver a usarse.", "The account stays deleted. If we kept its phone fingerprint, it is deleted and the number can be used again."), plantillas: PLANT_COM(E2).levantar, nota: "interna", hacer: (m) => levantar(u.id, m) })}>
+      {ban.ban_class === "fraude" || ban.ban_class === "seguridad" ? E2(`Estaba baneada (${ban.ban_class}). Al borrarse queda solo la huella de su teléfono, para reconocer el número si vuelve.`, `It was banned (${ban.ban_class === "fraude" ? "fraud" : "safety"}). Once deleted, only its phone fingerprint is kept, to recognize the number if it comes back.`) : E2("Estaba baneada. No queda huella de su teléfono.", "It was banned. No phone fingerprint is kept.")}</A.AdminNote>);
   } else if (u.estado !== "ok") {
     const v = vigentes[0], hasta = v?.ends_at ? E2(` hasta el ${fecha(v.ends_at)}`, ` until ${fecha(v.ends_at)}`) : "";
     const lo = u.estado === "susp" || u.estado === "ban" ? E2("Lo ve al intentar entrar.", "They see it when trying to sign in.") : E2("Lo ve en su cuenta.", "They see it in their account.");
@@ -299,7 +306,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       </>;
     else if (sub === "cup") parte = <PanelBloques bloques={[
       { type: "group", k: `${E2("CUPONES CANJEADOS", "REDEEMED COUPONS")} · ${com.cupones.length}` },
-      com.cupones.length ? { type: "rows", items: com.cupones.map((x) => ({ key: x.id, icon: "ticket", t: `${x.titulo} · ${x.negocio}`, s: `${x.costo} ${E2("monedas", "coins")} · ${x.codigo} · ${fecha(x.at)}`, tag: EST_K[x.status] ?? x.status, tone: x.status === "used" ? "signal" : "neutral" })) }
+      com.cupones.length ? { type: "rows", items: com.cupones.map((x) => ({ key: x.id, icon: "ticket", t: x.reservado ? x.negocio : `${x.titulo} · ${x.negocio}`, s: `${x.costo} ${E2("monedas", "coins")} · ${x.codigo} · ${fecha(x.at)}`, tag: EST_K[x.status] ?? x.status, tone: x.status === "used" ? "signal" : "neutral" })) }
         : { type: "empty", icon: "ticket", t: E2("Sin cupones", "No coupons"), s: E2("Todavía no ha canjeado monedas por un cupón.", "Hasn’t redeemed coins for a coupon yet.") },
       { type: "group", k: E2("REFERIDOS · SIN DINERO, SOLO CUENTAN PARA CAPITÁN", "REFERRALS · NO MONEY, THEY ONLY COUNT TOWARD CAPITÁN") },
       { type: "kv", cols: desk ? 3 : 2, items: [{ k: E2("SU CÓDIGO", "THEIR CODE"), v: com.referidos.codigo ?? E2("Todavía no tiene", "None yet") }, { k: E2("INVITADOS", "INVITED"), v: String(com.referidos.invitados) }, { k: E2("PARTICIPAN", "TAKING PART"), v: String(com.referidos.activos) },
@@ -337,12 +344,12 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     cuerpo = <PanelBloques bloques={[
       { type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [{ k: E2("PEDIDOS · 90 D", "ORDERS · 90 D"), v: String(k.pedidos) }, { k: E2("CITAS · 90 D", "BOOKINGS · 90 D"), v: String(k.citas) }, { k: E2("RESERVACIONES · 90 D", "RESERVATIONS · 90 D"), v: String(k.reservas), s: k.privados ? E2(`${k.privados} eventos privados`, `${k.privados} private events`) : undefined },
         { k: E2("BOLETOS", "TICKETS"), v: String(k.boletos), s: `${k.rsvp} RSVP · ${E2("devuelto", "refunded")} ${usd(act.devuelto.devuelto)}` }] },
-      act.boletos.length ? { type: "rows", k: `${E2("BOLETOS DE EVENTOS", "EVENT TICKETS")} · ${act.boletos.length}`, items: act.boletos.map((b) => ({ key: b.code, icon: "ticket", t: `${bi(b.evento)} · ${diaCorto(b.dia, !en)}`,
+      act.boletos.length ? { type: "rows", k: `${E2("BOLETOS DE EVENTOS", "EVENT TICKETS")} · ${act.boletos.length}`, items: act.boletos.map((b) => ({ key: b.code, icon: "ticket", t: b.dia ? `${bi(b.evento)} · ${diaCorto(b.dia, !en)}` : bi(b.evento),
         s: [b.code, b.tipo ? bi(b.tipo) : undefined, b.kind === "comp" ? E2("cortesía", "comp") : b.precio ? usd(b.precio) : null, b.num, b.de ? E2("lo recibió por transferencia", "received by transfer") : null, b.a ? (b.a === "transfiriendo" ? E2("transfiriendo", "transferring") : E2("lo pasó a otra persona", "passed it to someone else")) : null, b.entro ? `${E2("entró", "got in")} ${b.entro}` : null].filter(Boolean).join(" · "),
         tag: ST[b.st]?.[0] ?? b.st, tone: ST[b.st]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/eventos/boleto/${b.code}`) })) } as Bloque
         : { type: "note", tone: "info", icon: "ticket", t: E2("Sin boletos.", "No tickets.") } as Bloque,
-      act.rsvp.length ? { type: "rows", k: `RSVP · ${act.rsvp.length}`, items: act.rsvp.map((r, i) => ({ key: `r${i}`, icon: "users", t: `${bi(r.evento)} · ${diaCorto(r.dia, !en)}`, s: E2(`${r.party} ${r.party === 1 ? "persona" : "personas"}${r.llegaron ? ` · llegaron ${r.llegaron}` : ""}`, `${r.party} ${r.party === 1 ? "person" : "people"}${r.llegaron ? ` · ${r.llegaron} arrived` : ""}`),
-        tag: RV[r.st] ?? r.st, tone: r.st === "going" ? "signal" : "neutral", chev: true, onClick: () => router.push(`/admin/eventos/${r.eid}`) })) } as Bloque
+      act.rsvp.length ? { type: "rows", k: `RSVP · ${act.rsvp.length}`, items: act.rsvp.map((r, i) => ({ key: `r${i}`, icon: "users", t: r.dia ? `${bi(r.evento)} · ${diaCorto(r.dia, !en)}` : bi(r.evento), s: E2(`${r.party} ${r.party === 1 ? "persona" : "personas"}${r.llegaron ? ` · llegaron ${r.llegaron}` : ""}`, `${r.party} ${r.party === 1 ? "person" : "people"}${r.llegaron ? ` · ${r.llegaron} arrived` : ""}`),
+        tag: RV[r.st] ?? r.st, tone: r.st === "going" ? "signal" : "neutral", chev: !!r.eid, onClick: r.eid ? () => router.push(`/admin/eventos/${r.eid}`) : undefined })) } as Bloque
         : { type: "note", tone: "info", icon: "users", t: E2("Sin RSVP.", "No RSVPs.") } as Bloque,
     ]} />;
   } else if (tab === "din" && din) {
@@ -351,11 +358,15 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
     const PST: Record<string, [string, string]> = { held: [E2("RETENIDO", "HELD"), "action"], captured: [E2("COBRADO", "CHARGED"), "neutral"], released: [E2("LIBERADO", "RELEASED"), "neutral"], refunded: [E2("DEVUELTO", "REFUNDED"), "neutral"], partially_refunded: [E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), "neutral"], failed: [E2("FALLÓ", "FAILED"), "danger"] };
     cuerpo = <PanelBloques bloques={[
       { type: "kpis", cols: desk ? "repeat(3,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [{ k: E2("COBRADO · 90 D", "CHARGED · 90 D"), v: usd(din.cobrado) }, { k: E2("RETENIDO AHORA", "HELD NOW"), v: usd(din.retenido) }, { k: E2("DEVUELTO · 90 D", "REFUNDED · 90 D"), v: usd(din.devuelto) }] },
+      // S-99 · Lo reservado suma aparte, en su línea: el total de la persona es la suma de las dos.
+      ...(din.aparte.n ? [{ type: "rows", items: [{ key: "resv", icon: "lock", t: `${E2("Reservado", "Private")} · ${din.aparte.n} ${din.aparte.n === 1 ? E2("cobro", "charge") : E2("cobros", "charges")}`,
+        s: `${E2("cobrado", "charged")} ${usd(din.aparte.cobrado)} · ${E2("retenido", "held")} ${usd(din.aparte.retenido)} · ${E2("devuelto", "refunded")} ${usd(din.aparte.devuelto)} · ${E2("aparte de los totales de arriba", "on top of the totals above")}` }] } as Bloque] : []),
       { type: "group", k: E2("MÉTODOS DE PAGO", "PAYMENT METHODS") },
       din.tarjetas.length ? { type: "rows", items: din.tarjetas.map((t, i) => ({ key: `t${i}`, icon: "card", t: `${t.brand} •••• ${t.last4}`, s: `${E2("Vence", "Expires")} ${t.exp}${t.def ? E2(" · predeterminada", " · default") : ""}${t.sim ? E2(" · simulada", " · simulated") : ""}`, m: "STRIPE" })) } as Bloque
         : { type: "note", tone: "info", icon: "card", t: E2("Todavía no ha guardado una tarjeta.", "Hasn’t saved a card yet.") } as Bloque,
       { type: "note", tone: "info", icon: "lock", t: E2("El número completo lo guarda Stripe; aquí solo se ven los últimos 4.", "Stripe keeps the full number; only the last 4 show here.") },
-      din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
+      din.cobros.length ? { type: "rows", k: `${E2("ÚLTIMOS COBROS", "LATEST CHARGES")} · ${din.n}`, items: din.cobros.map((c) => c.reservado ? { key: c.id, icon: "lock", t: `${c.negocio} · ${E2(`Cobro ${c.id}`, `Charge ${c.id}`)}`, r: usd(c.cents), s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}${c.llave ? E2(" · se abre con motivo", " · opens with a reason") : ""}`,
+        tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: !!c.llave, onClick: c.llave ? () => setConf(hojaAbrir(E2, "operation", c.llave!)) : undefined } : ({ key: c.id, icon: "dollar", t: `${c.negocio}${c.num ? ` · ${c.num}` : ""}`,
         s: `${fechaCasa(c.at, !en, { day: "numeric", month: "short", year: "numeric" })}${c.last4 ? ` · •••• ${c.last4}` : ""}${c.devuelto ? ` · ${E2("devuelto", "refunded")} ${usd(c.devuelto)}` : ""}`,
         r: usd(c.cents), tag: PST[c.status]?.[0] ?? c.status, tone: PST[c.status]?.[1] ?? "neutral", chev: true, onClick: () => router.push(`/admin/negocios/${c.biz}?tab=din`) })) } as Bloque
         : { type: "note", tone: "info", icon: "dollar", t: E2("Sin cobros con tarjeta.", "No card charges.") } as Bloque,
@@ -407,7 +418,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         <PanelBloques bloques={[{ type: "group", k: E2("BORRADO A LOS 30 DÍAS", "DELETION AFTER 30 DAYS") }]} />
         {x?.purga ? <>
           <PanelBloques bloques={[{ type: "kv", cols: desk ? 3 : 2, items: [
-            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
+            { k: E2("PURGADA", "PURGED"), v: fecha(x.purga.at) }, { k: E2("RESULTADO", "RESULT"), v: x.purga.ok ? E2("Completa", "Complete") : x.purga.devolucion ? E2("Falta devolverle un dinero: su teléfono se guarda hasta entonces", "A refund is still owed: their phone is kept until then") : E2(`Faltan ${x.purga.pendientes} filas`, `${x.purga.pendientes} rows left`), fg: x.purga.ok ? OK : BAD },
             { k: E2("FILAS", "ROWS"), v: String(x.purga.filas) }, { k: E2("TABLAS REVISADAS", "TABLES CHECKED"), v: String(x.purga.tablas) }, { k: E2("NEGOCIOS SIN DUEÑO", "BUSINESSES WITHOUT OWNER"), v: String(x.purga.negocios) }, { k: E2("FOTOS FUERA DEL ALMACÉN", "PHOTOS REMOVED FROM STORAGE"), v: String(x.purga.fotos - x.purga.fotosEsperan - x.purga.fotosCompartidas) },
           ] }]} />
           {/* 29 nov (0246) · Las fotos salen del almacén después del commit de la purga; la que no salió espera su reintento (el barrido). */}
@@ -462,8 +473,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
       nota: "interna", hacer: (m, e, v) => enviarMensaje(u.id, e ?? "push", v, m) }) });
     if (P.retirar && !borrada && u.estado !== "ban" && !intocable) acts.push({ l: E2("Sancionar", "Sanction"), v: "danger", icon: "warning", onClick: () => setConf({
       titulo: E2(`Sanción a ${corto}`, `Sanction for ${corto}`), peligro: true, plantillas: PLU,
-      elegir: { label: E2("SANCIÓN", "SANCTION"), items: ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin).map((k) => ({ k, l: `${bi(SANCIONES[k])} · ${subS(k)}` })) },
-      nota: "persona", hacer: (m, e) => sancionar(u.id, (e ?? "") as Sancion, m) }) });
+      elegir: { label: E2("SANCIÓN", "SANCTION"), items: opcionesSancion(ORDEN_SANCIONES.filter((k) => !SANCIONES[k].admin || P.admin), (k) => ({ t: bi(SANCIONES[k]), s: subS(k) }), en) },
+      nota: "persona", hacer: (m, e) => sancionar(u.id, e ?? "", m) }) });
     if (P.editar && !borrada && !intocable && !pedido) acts.push({ l: E2("Borrar datos", "Delete data"), icon: "trash", onClick: () => setConf({
       titulo: E2("Pedido de borrado", "Deletion request"), sub: E2("Entra a Cambios sensibles; otra persona lo aprueba. Luego hay 30 días de gracia para restaurarla. Después se borra todo lo suyo; sus pedidos y cobros quedan como «Cuenta borrada» (lo pide la ley) y los pagos con tarjeta quedan en Stripe.", "It goes to Sensitive changes; another person approves it. Then there are 30 grace days to restore it. After that everything of theirs is deleted; their orders and charges remain as “Deleted account” (required by law) and card payments stay in Stripe."),
       cta: E2("Enviar a la cola", "Send to the queue"), nota: "interna", hacer: (m) => pedirBorrado(u.id, m) }) });

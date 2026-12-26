@@ -8,7 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import { diaCorto } from "@/lib/evt-comun";
 import type { AccionNegocio, puertaAdmin } from "@/lib/puerta-admin";
-import { RESULTADO, type Bi } from "@/lib/puerta-comun";
+import { puertaNombre, RESULTADO, type Bi } from "@/lib/puerta-comun";
 import type { ConteoHist, FilaHistorial, TipoExport } from "@/lib/puerta-flujo";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { puertaExportar } from "./acciones-puerta-adm";
@@ -65,18 +65,18 @@ export function PuertaAuditoria({ d, hist, siguiente, conteo, res, puerta, accio
 
   const sesiones: Bloque = { type: "rows", k: E2("SESIONES DE PORTERO · CADA UNA ES UN TELÉFONO", "DOOR SESSIONS · EACH ONE IS A PHONE"), cols: desk ? "repeat(3,minmax(0,1fr))" : undefined,
     items: d.equipo.length ? d.equipo.map((x): Fila => ({ key: x.sesion, icon: "users", t: `${x.nombre}${x.miembro ? E2(" · equipo del negocio", " · business team") : ""}`,
-      s: E2(`Puerta ${x.puerta} · desde ${x.desde}${x.ultimo ? ` · último ${x.ultimo}` : ""} · ${x.rechazos} rechazos${x.sinConexion ? ` · ${x.sinConexion} sin conexión${x.subio ? ` (subió ${x.subio})` : ""}` : ""}${x.repetidos ? ` · ${x.repetidos} repetidos` : ""}${x.desfase != null ? ` · reloj ${x.desfase > 0 ? "atrasado" : "adelantado"} ${Math.abs(Math.round(x.desfase / 60000)) || 1} min` : " · reloj al día"}`,
-        `${x.puerta} door · since ${x.desde}${x.ultimo ? ` · last ${x.ultimo}` : ""} · ${x.rechazos} rejections${x.sinConexion ? ` · ${x.sinConexion} offline${x.subio ? ` (uploaded ${x.subio})` : ""}` : ""}${x.repetidos ? ` · ${x.repetidos} repeated` : ""}${x.desfase != null ? ` · clock ${x.desfase > 0 ? "behind" : "ahead"} ${Math.abs(Math.round(x.desfase / 60000)) || 1} min` : " · clock in sync"}`),
-      r: String(x.entradas), tag: x.activa ? E2("ABIERTA", "OPEN") : x.cerradaPor === "revoked" ? E2("REVOCADA", "REVOKED") : E2("CERRADA", "CLOSED"), tone: x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false }))
+      s: E2(`Puerta ${puertaNombre(x.puerta, true)} · desde ${x.desde}${x.ultimo ? ` · último ${x.ultimo}` : ""} · ${x.rechazos} rechazos${x.sinConexion ? ` · ${x.sinConexion} sin conexión${x.subio ? ` (subió ${x.subio})` : ""}` : ""}${x.repetidos ? ` · ${x.repetidos} repetidos` : ""}${x.desfase != null ? ` · reloj ${x.desfase > 0 ? "atrasado" : "adelantado"} ${Math.abs(Math.round(x.desfase / 60000)) || 1} min` : " · reloj al día"}`,
+        `${puertaNombre(x.puerta, false)} door · since ${x.desde}${x.ultimo ? ` · last ${x.ultimo}` : ""} · ${x.rechazos} rejections${x.sinConexion ? ` · ${x.sinConexion} offline${x.subio ? ` (uploaded ${x.subio})` : ""}` : ""}${x.repetidos ? ` · ${x.repetidos} repeated` : ""}${x.desfase != null ? ` · clock ${x.desfase > 0 ? "behind" : "ahead"} ${Math.abs(Math.round(x.desfase / 60000)) || 1} min` : " · clock in sync"}`),
+      r: String(x.entradas), tag: x.sinCuenta ? E2("CUENTA SIN ACCESO", "ACCOUNT BLOCKED") : x.activa ? E2("ABIERTA", "OPEN") : x.cerradaPor === "revoked" ? E2("REVOCADA", "REVOKED") : E2("CERRADA", "CLOSED"), tone: x.sinCuenta ? "danger" : x.activa ? "signal" : x.cerradaPor === "revoked" ? "danger" : "neutral", compact: true, chev: false }))
       : [{ key: "nada", icon: "key", t: E2("Ninguna puerta se abrió en esta fecha", "No door was opened on this date"), compact: true, chev: false }] };
   const filtros: Bloque[] = [
     { type: "group", k: E2(`ESCANEOS · ${conteo.todos}`, `SCANS · ${conteo.todos}`) },
     { type: "chips", items: ([[null, E2(`Todos · ${conteo.todos}`, `All · ${conteo.todos}`)], ["no_entraron", E2(`Rechazados y repetidos · ${conteo.no_entraron}`, `Rejected and repeated · ${conteo.no_entraron}`)], ["manual", E2(`A mano · ${conteo.manual}`, `By hand · ${conteo.manual}`)],
       ["offline", E2(`Sin conexión · ${conteo.offline}`, `Offline · ${conteo.offline}`)], ["salidas", E2(`Salidas · ${conteo.salidas}`, `Exits · ${conteo.salidas}`)]] as [string | null, string][]).map(([k, l]) => ({ l, v: res === k ? "selected" : "filter", onClick: () => ir({ res: k }) })) },
-    ...(d.puertas.length > 1 ? [{ type: "chips", k: E2("PUERTA", "DOOR"), items: [[null, E2("Todas", "All")] as [string | null, string], ...d.puertas.map((p) => [p.puerta, p.puerta] as [string | null, string])].map(([k, l]) => ({ l, v: puerta === k ? "selected" : "filter", onClick: () => ir({ puerta: k }) })) } as Bloque] : [])];
+    ...(d.puertas.length > 1 ? [{ type: "chips", k: E2("PUERTA", "DOOR"), items: [[null, E2("Todas", "All")] as [string | null, string], ...d.puertas.map((p) => [p.puerta, puertaNombre(p.puerta, !en)] as [string | null, string])].map(([k, l]) => ({ l, v: puerta === k ? "selected" : "filter", onClick: () => ir({ puerta: k }) })) } as Bloque] : [])];
 
   /* «CÓMO Y POR QUÉ» (pantalla 44): a mano con su motivo; sin conexión con cuándo subió y cómo quedó; en línea con el grupo y, si ya había entrado, la 1.ª entrada. */
-  const primera = (x: FilaHistorial) => (x.primeroPuerta ? `${x.primeroPuerta} ${x.primeroHora ?? ""}`.trim() : null);
+  const primera = (x: FilaHistorial) => (x.primeroPuerta ? `${puertaNombre(x.primeroPuerta, !en)} ${x.primeroHora ?? ""}`.trim() : null);
   const como = (x: FilaHistorial) => {
     if (x.como === "manual") return x.motivo ? E2(`Motivo: ${x.motivo}`, `Reason: ${x.motivo}`) : E2("A mano", "By hand");
     const p = primera(x), grupo = x.k > 1 ? E2(" · grupo", " · group") : "", sale = x.dir === "out" ? E2(" · salida", " · exit") : "";
@@ -91,10 +91,10 @@ export function PuertaAuditoria({ d, hist, siguiente, conteo, res, puerta, accio
     : desk
       ? <A.DenseTable columns="118px minmax(0,1.2fr) minmax(0,1.4fr) 130px 100px minmax(0,1fr) minmax(0,2fr)"
           head={[E2("HORA DEL SERVIDOR", "SERVER TIME"), E2("PERSONA", "PERSON"), E2("BOLETO", "TICKET"), E2("RESULTADO", "RESULT"), E2("PUERTA", "DOOR"), E2("PORTERO", "DOOR STAFF"), E2("CÓMO Y POR QUÉ", "HOW AND WHY")].map((label) => ({ label }))}
-          rows={hist.map((x) => ({ key: x.id, cells: [{ text: x.seg }, { text: x.nombre, bold: true }, { text: `${x.tipo}${x.c4 ? ` · ···${x.c4}` : ""}` }, { tag: rotulo(x), tone: tn(x) }, { text: x.puerta }, { text: x.portero }, { text: como(x) }] }))}
+          rows={hist.map((x) => ({ key: x.id, cells: [{ text: x.seg }, { text: x.nombre, bold: true }, { text: `${x.tipo}${x.c4 ? ` · ···${x.c4}` : ""}` }, { tag: rotulo(x), tone: tn(x) }, { text: puertaNombre(x.puerta, !en) }, { text: x.portero }, { text: como(x) }] }))}
           page={pager} />
       : <PanelBloques bloques={[{ type: "rows", items: hist.map((x): Fila => ({ key: x.id, icon: tn(x) === "danger" ? "warning" : "check", ibg: tn(x) === "danger" ? "rgba(192,57,43,.1)" : tn(x) === "signal" ? "rgba(0,229,196,.18)" : undefined, ifg: tn(x) === "danger" ? "var(--tl-danger)" : tn(x) === "signal" ? "var(--tl-open-text)" : undefined,
-          t: x.nombre, s: `${x.tipo}${x.c4 ? ` · ···${x.c4}` : ""} · ${E2("Puerta", "Door")} ${x.puerta} · ${x.portero} · ${como(x)}`, m: x.seg, tag: rotulo(x), tone: tn(x), compact: true, chev: false })) }]} />;
+          t: x.nombre, s: `${x.tipo}${x.c4 ? ` · ···${x.c4}` : ""} · ${E2("Puerta", "Door")} ${puertaNombre(x.puerta, !en)} · ${x.portero} · ${como(x)}`, m: x.seg, tag: rotulo(x), tone: tn(x), compact: true, chev: false })) }]} />;
 
   const ACC: Record<string, [string, string]> = {
     "puerta.aforo": ["Cambió el aforo", "Changed the capacity"], "puerta.reglas": ["Cambió las reglas de la puerta", "Changed the door rules"], "puerta.invitar": ["Invitó a un portero", "Invited door staff"],

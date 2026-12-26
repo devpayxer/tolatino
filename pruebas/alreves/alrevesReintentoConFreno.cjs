@@ -13,10 +13,16 @@ const casos = [
   [M, "not ((o.status = 'done'", "((o.status = 'done'", FIN],
   [M, 'if (!nadie) await alertarNoSeCobra(opId, p.id, monto, r.codigo!);', 'if (!nadie) await Promise.resolve();', SIN],
   [Y, "and not (((p.kind = 'balance'", "and (((p.kind = 'balance'", FIN],
-  [Y, '${YA_NO_SE_COBRA}', 'false', FIN],
+  [Y, "o.status = 'confirmed')) and ${YA_NO_SE_COBRA})", "o.status = 'confirmed')) and false)", FIN],
   [Y, 'if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'if (r.codigo === "") await cob.alertarNoSeCobra(', SIN],
-  [T, ' > 0 and ${YA_NO_SE_COBRA})', ' > 0 and false)', FIN],
-  [T, 'and not (r.late_cents', 'and (r.late_cents', FIN],
+  [Y, '    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', '    if (await cerrarCuotaMuerta(p, enPersona)) return { ok: false, listo: false, cerrada: true };\n    if (cob.CAPTURA_TERMINAL.has(r.codigo ?? "")) await cob.alertarNoSeCobra(', 'antes de avisar al equipo'], // el fallo real
+  [Y, "p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL}", 'false', 'no repone la alerta'],
+  [L + 'dinero-alertas.ts', "z.kind = 'balance' and z.failure_code in", "z.kind = 'nada' and z.failure_code in", 'se cierra sola aunque se siga debiendo'], // el fallo real
+  [Y, "limit 1), '') <> 'resuelta_sola')", "limit 1), '') <> 'resuelta')", 'vuelve la que el equipo cerró a mano'],
+  [L + 'barrido.ts', ', ...(await (await import("./layaway")).negociosConCuotaSinAlerta())', '', 'el barrido no va al negocio'], // el fallo real
+  [Y, '  if (hecho?.vivo) await cerrarAlertaCuota(p.id);', '', 'se queda abierta'], [Y, '  if (muerta) await cerrarAlertaCuota(muerta);', '', 'se queda abierta'],
+  [T, "p.status = 'held' and ${YA_NO_SE_COBRA}))", "p.status = 'held' and false))", FIN],
+  [T, 'and not (coalesce(r.settle_cents, 0) > 0', 'and (coalesce(r.settle_cents, 0) > 0', FIN],
   [T, '${RR.HORAS_RENOVAR}) and not ${YA_NO_SE_COBRA}', '${RR.HORAS_RENOVAR})', 'se vuelve a retener'],
   [T, 'if (CAPTURA_TERMINAL.has(r.codigo ?? "")) await alertarNoSeCobra(', 'if (false) await alertarNoSeCobra(', SIN],
   [T, 'set failure_code = $2, updated_at = now() where id = $1::bigint and status', 'set updated_at = now() where id = $1::bigint and $2::text is not null and status', SIN],

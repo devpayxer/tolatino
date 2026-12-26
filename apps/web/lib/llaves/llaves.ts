@@ -67,8 +67,8 @@ async function anotar(c: PoolClient | null, x: { llave?: string | null; user?: s
 
 /* Para qué es cada reto (webauthn_challenges.purpose): registrar, entrar y, 9t (0184), confirmar UNA cosa con la llave en vez del código. */
 type Proposito = "registro" | "entrar" | Confirmacion;
-export type Confirmacion = "data_export" | "account_delete";
-const CONFIRMACIONES: readonly string[] = ["data_export", "account_delete"];
+export type Confirmacion = "data_export" | "account_delete" | "door_device";
+const CONFIRMACIONES: readonly string[] = ["data_export", "account_delete", "door_device"];
 
 /* Reto nuevo: 32 bytes al azar; se guarda solo su huella, con el dispositivo, la dirección y (para registrar) la cuenta. Tope por dirección
    (o por dispositivo si no hay dirección) por hora. */
@@ -329,8 +329,9 @@ export async function confirmarConLlave(u: Yo, proposito: Confirmacion, cuerpo: 
   return p;
 }
 
-export type ResConfirmar = "ok" | "llave_desconocida" | "reto_vencido" | "dispositivo_bloqueado" | "cuenta_bloqueada" | "verificar_sms";
-export async function usarConfirmacionEn(c: PoolClient, u: { id: string }, p: PruebaLlave, proposito: Confirmacion): Promise<ResConfirmar> {
+export type ResConfirmar = "ok" | "llave_desconocida" | "reto_vencido" | "dispositivo_bloqueado" | "cuenta_bloqueada" | "verificar_sms" | "llave_nueva";
+/* S-67 · `antesDe` (1369, «door_device»): la llave tiene que ser de antes de esa fecha. Con el teléfono robado y el SMS se puede guardar una llave nueva; esa no prueba nada. */
+export async function usarConfirmacionEn(c: PoolClient, u: { id: string }, p: PruebaLlave, proposito: Confirmacion, antesDe?: Date | null): Promise<ResConfirmar> {
   const f = FIRMADAS.get(p);
   FIRMADAS.delete(p); // un uso
   if (!f || p.proposito !== proposito || p.userId !== u.id || f.k.user_id !== u.id) return "llave_desconocida";
@@ -342,6 +343,7 @@ export async function usarConfirmacionEn(c: PoolClient, u: { id: string }, p: Pr
   // Con la llave bloqueada: sigue viva, es de esta cuenta y el contador no se movió mientras tanto (dos usos a la vez con la misma firma: uno).
   const x = (await c.query<{ sign_count: string }>(`select sign_count::text from passkeys where id = $1 and user_id = $2 and revoked_at is null for update`, [f.k.id, u.id])).rows[0];
   if (!x || x.sign_count !== f.k.sign_count) return mal("llave_desconocida");
+  if (proposito === "door_device" && !(antesDe && (await c.query(`select 1 from passkeys where id = $1 and created_at < $2`, [f.k.id, antesDe])).rowCount)) return mal("llave_nueva");
   // La llave no salta un bloqueo: este dispositivo, o el dispositivo o la sesión donde nació, bloqueados → no.
   if ((f.dev && (await c.query(`select 1 from blocked_devices where device = $1::uuid and lifted_at is null`, [f.dev])).rowCount)
     || (f.k.created_device && (await c.query(`select 1 from blocked_devices where device = $1::uuid and lifted_at is null`, [f.k.created_device])).rowCount)

@@ -91,13 +91,13 @@ export async function tarjetasQuitadas(pms: string[]): Promise<string[]> {
 
 /* 9k · 3-D Secure: después de la hoja, el servidor mira la respuesta del banco (Stripe) y, si se confirmó, la verificación queda hecha y la pantalla
    vuelve a enviar lo mismo. En el sandbox, la hoja contesta por el «banco» simulado. Solo la verificación de quien está en la sesión. */
-export async function verificarPago(pi: string): Promise<{ ok: true; listo: boolean } | { ok: false; msg: Bi }> {
+export async function verificarPago(pi: string): Promise<{ ok: true; listo: boolean } | { ok: false; msg: Bi; fin?: true }> {
   if (!(await mismoOrigen())) return no("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
   const u = await yo();
   if (!u) return no("Entra para seguir.", "Sign in to continue.");
   return (await import("@/lib/pagos/verificacion")).confirmarVerificacion(u.id, String(pi ?? ""));
 }
-export async function bancoSimulado(pi: string, aprobar: boolean): Promise<{ ok: true; listo: boolean } | { ok: false; msg: Bi }> {
+export async function bancoSimulado(pi: string, aprobar: boolean): Promise<{ ok: true; listo: boolean } | { ok: false; msg: Bi; fin?: true }> {
   if (!(await mismoOrigen())) return no("No se pudo. Recarga la página.", "Could not do it. Reload the page.");
   const u = await yo();
   if (!u) return no("Entra para seguir.", "Sign in to continue.");

@@ -11,15 +11,17 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, type ComponentType, type MouseEvent } from "react";
 import type { Casa, OficioPub, OficiosPublico, Vehiculo } from "@/lib/oficios-publico";
 import type { AskServicio } from "@/lib/catalogo-sub";
-import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, precioL, normalizarMedida, puedeNoSaber, puedePre, siNoDe, unidadDe, visitaCero } from "@/lib/oficios-texto";
+import { PRE_K, cobroMinimo, desdeDe, detalleL, minimoUnidad, paraDeposito, precioCitaL, precioL, normalizarMedida, puedeNoSaber, puedePre, siNoDe, unidadDe, valeCita, visitaCero } from "@/lib/oficios-texto";
 import { conLoQueFalta, precioLista, precioOpcionL } from "@/lib/opciones-svc";
-import { admiteLlanta, admitePq, admitePz, conVisitaCot } from "@/lib/solicitudes-comun";
+import { admiteLlanta, admitePq, admitePz, conVisitaCot, cotEnPausa } from "@/lib/solicitudes-comun";
+import type { DeCot } from "@/lib/solicitudes";
 import { visitaDelPresupuesto } from "./visita/acciones";
 import { casaElegir, casaGuardar, vehiculoElegir, vehiculoGuardar } from "./acciones-oficio";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { ctaEtiqueta } from "@/lib/catalogo-sub-comun";
 import { espPublica } from "@/lib/catalogo-auto-comun";
+import { loConfirma } from "@/lib/zona-texto";
 import { fotoFondo } from "@tolatino/ui";
 
 type N = "Icon" | "Button" | "Chip" | "OptionGroup" | "AddOnRow" | "DepositNote" | "ReservationCard";
@@ -68,8 +70,10 @@ export function compatVeh(op: OficiosPublico, v: Vehiculo | null, es: boolean) {
 export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
   if (!c) return null;
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), d = c.millas, z = op.tool.zone ?? 20;
-  if (!c.enZona) return { ok: false, warn: false, t: E2(`Tu casa queda a ${d ?? "—"} mi: llegan hasta ${z} mi`, `Your home is ${d ?? "—"} mi away: they go up to ${z} mi`) };
+  if (c.zona === "fuera") return { ok: false, warn: false, t: E2(`Tu casa queda a ${d ?? "—"} mi: llegan hasta ${z} mi`, `Your home is ${d ?? "—"} mi away: they go up to ${z} mi`) };
   if (c.tenure === "inq" && op.compat.tenure && !op.compat.tenure.includes("inq")) return { ok: false, warn: false, t: E2("Solo trabajan con dueños de casa", "They only work with homeowners") };
+  // Falta la ubicación del negocio o la de la casa: no se promete que llega; lo confirma él, y por eso la visita sale como solicitud aunque confirme al instante (lib/visitas.ts).
+  if (c.zona !== "dentro") { const t = loConfirma(op.negocio.nombre, c.zona); return { ok: true, warn: true, confirma: true, t: `${es ? t.es : t.en}${c.tenure === "inq" ? E2(". Necesitas el permiso de tu landlord", ". You need your landlord’s permission") : ""}` }; }
   if (c.tenure === "inq") return { ok: true, warn: true, t: E2(`Llega a tu casa${d != null ? ` (${d} mi)` : ""}. Necesitas el permiso de tu landlord`, `They reach you${d != null ? ` (${d} mi)` : ""}. You need your landlord’s permission`) };
   return { ok: true, warn: false, t: E2(`Llega a tu casa${d != null ? ` · ${d} mi` : ""}`, `They reach your home${d != null ? ` · ${d} mi` : ""}`) };
 }
@@ -77,7 +81,7 @@ export function compatCasa(op: OficiosPublico, c: Casa | null, es: boolean) {
 /* La misma cuenta que retiene el servidor (depositoDe); con la casa elegida, también el tope de su estado. */
 export const depositoVer = (op: OficiosPublico, s: OficioPub, precio: number, casa?: Casa | null) => depositoDe(op.pol, s, precio, casa?.topes ?? op.topes);
 /* La casa elegida tiene un código postal de ningún estado y este servicio pide depósito: el mismo aviso que da el servidor, donde se elige la casa. */
-export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.enZona && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
+export const zipMalo = (op: OficiosPublico, s: OficioPub, precio: number, casa: Casa | null, es: boolean) => (casa && casa.zona !== "fuera" && faltaZip(op.pol, s, precio, casa.topes) ? { ok: false, warn: false, t: es ? REVISA_ZIP.es : REVISA_ZIP.en } : null);
 
 type Hoja = { svc: string; opts: Record<string, number>; adds: number[]; sz: number | null; wm: string | null };
 /* La acción de un servicio según el botón de SU subcategoría (cta). null = la reserva de siempre: la grúa, «sin cita», el negocio que no toma citas, la emergencia y los planes mandan por encima,
@@ -108,7 +112,8 @@ export function modoDe(op: OficiosPublico, s: OficioPub, tienda: boolean, pre = 
   // C-2b · Un servicio por llanta con «precio según la medida» (a.pm) no se reserva: se pregunta el precio (la página de pieza). Con un pre-estimado o
   // presupuesto de ese servicio (?pre=) sí se reserva. Sin Preguntar precio disponible (cotizaciones o piezas apagadas), se llama.
   const pm = auto && admiteLlanta(a) && !pre && !a.walk && op.can, pmGo = pm && !op.cotOff && !op.solOff.pz;
-  const llamar = (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
+  // S-107 (AUT-84) · Con las cotizaciones en pausa, lo que «Se cotiza» se llama (con una cotización ya contestada sí se reserva): el servidor dice lo mismo.
+  const llamar = (cotEnPausa(s.k, op.cotOff, pre) && !a.walk) || (s.k === "grua" && !desp) || (s.k === "emer" && !emer) || (s.k === "plan" && !plan) || !op.can || acc === "llamar" || (acc === "piezas" && !tiendaGo) || (pm && !pmGo)
     // 22 dic · Lo que se reserva con día y hora necesita a alguien del equipo que reciba visitas (op.atiende): sin nadie, se llama (antes la reserva moría en un paso sin días).
     || (!op.atiende && !a.walk && !desp && !emer && !plan && !pm && !tiendaGo && !cotizarSolo);
   return { acc, tiendaGo, cotizarSolo, emer, desp, plan, llamar, pm, pmGo, nodom: false };
@@ -137,10 +142,10 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
   const [casas, setCasas] = useState<Casa[]>(op?.casas ?? []);
   const [sheet, setSheet] = useState<null | "veh" | "casa">(null);
   // 4e: «Reservar con este pre-estimado» abre la hoja del servicio (?of=servicio&pre=P-…) y el Booking lleva el pre-estimado.
-  const [pre, setPre] = useState<{ num: string; svc: string; visita?: number | null } | null>(null); // vale para ese servicio, no para los demás de la ficha
+  const [pre, setPre] = useState<{ num: string; svc: string; de?: DeCot | null } | null>(null); // vale para ese servicio, no para los demás de la ficha
   useEffect(() => {
     const q = new URLSearchParams(window.location.search), of = q.get("of"), p = q.get("pre");
-    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) { setPre({ num: p, svc: of }); void visitaDelPresupuesto(op?.negocio.id ?? "", of, p).then((visita) => setPre((x) => (x?.num === p ? { ...x, visita } : x))).catch(() => undefined); }
+    if (p && of && /^[PQ]-\d{1,10}$/.test(p)) { setPre({ num: p, svc: of }); void visitaDelPresupuesto(op?.negocio.id ?? "", of, p).then((de) => setPre((x) => (x?.num === p ? { ...x, de } : x))).catch(() => undefined); }
     if (of && /^\d{1,18}$/.test(of) && op?.servicios.some((s) => s.id === of)) setHoja({ svc: of, opts: {}, adds: [], sz: null, wm: null });
   }, [op]);
   if (!op) return null;
@@ -162,7 +167,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
       ...seccionesDe(op.servicios.filter((s) => !grupos.some((g) => g.e.id === s.sub)))];
   }
   const notes: [string, string][] = [];
-  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. El taller te da el estimado antes de tocar el carro.", "Nothing is done or charged without your OK. The shop gives you the estimate before touching the car.")]
+  notes.push(auto ? ["shield", E2("Nada se hace ni se cobra sin tu OK. Si hace falta un estimado, te llega antes de tocar el carro.", "Nothing is done or charged without your OK. If an estimate is needed, you get it before they touch the car.")]
     : ["shield", E2("Precio completo antes de empezar. Si algo cambia, te pregunta primero.", "Full price before starting. If something changes, they ask you first.")]);
   for (const k of ESP_NOTA) if (op.esp[k] === true) notes.push(["check", espPublica(k, !es)]);
   for (const x of op.etq ?? []) notes.push(["check", nm(x)]); // ASE, inspector de PA, seguros: el rótulo vigente del Super Admin
@@ -181,7 +186,7 @@ export function useOficio(op: OficiosPublico | null, es: boolean, sesion: boolea
     { k: E2("EMERGENCIAS", "EMERGENCIES"), v: op.tool.h24 ? "24/7" : E2("No", "No") },
     { k: E2("DEPÓSITO", "DEPOSIT"), v: dep ? dinero(dep) : E2("No pide", "None") },
   ];
-  const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
+  const nota = !reserva ? notes.find((n) => n[0] === "clock")?.[1] ?? "" : op.pol.auto && !(cp && "confirma" in cp) ? E2("Confirma al instante: si ves la hora libre, es tuya.", "Confirms instantly: if the time is open, it is yours.")
     : E2("Es una solicitud: el negocio la confirma. Antes de enviar ves hasta cuándo contesta.", "This is a request: the business confirms it. Before sending you see when they reply by.");
   return {
     op, es, E2, auto, nm, reserva, secs, notes, top: op.servicios.slice(0, tope).map(item), total: op.servicios.length, desde, riel, nota, abrir, hoja, setHoja, cerrar: () => setHoja(null),
@@ -259,7 +264,7 @@ export function OfHoja({ v }: { v: Of }) {
   if (!q) return null;
   const s0 = op.servicios.find((x) => x.id === q.svc);
   if (!s0) return null;
-  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
+  const s = conVisitaCot(s0, v.pre?.svc === s0.id ? v.pre.de?.visita : null); // H-2 · con su presupuesto, la visita a lo que se comparó
   const up = (o: Partial<Hoja>) => v.setHoja({ ...q, ...o });
   const a = s.a ?? {};
   // El tamaño del carro (lavado): del vehículo si lo hay; si no, se elige.
@@ -287,11 +292,16 @@ export function OfHoja({ v }: { v: Of }) {
   if (libre) total = Math.max(total * minimoUnidad(s), cobroMinimo(s));
   q.adds.forEach((i) => { const x = extras[i]; if (x) { total += x.p; dur += x.m; } });
   const precioOk = !a.sz || szIdx != null;
-  const dep = depositoVer(op, s, total, auto ? null : v.casa), zipM = auto ? null : zipMalo(op, s, total, v.casa, es);
+  // S-107 · Con su cotización, lo que vale es lo cotizado y los extras (valeCita, la misma cuenta del Booking y del servidor).
+  const vale = valeCita(s, total, q.adds.reduce((m, i) => m + (extras[i]?.p ?? 0), 0), v.pre?.svc === s0.id ? v.pre.de?.cot : null, cambios), sDep = paraDeposito(s, vale);
+  total = vale.total;
+  // HGR-60 · Con una cotización la casa es la que se cotizó, no la principal: aquí no se ofrece otra ni se juzga la principal (la enseña y la revisa el paso siguiente).
+  const casaCot = !auto && v.pre?.svc === s0.id, casaU = casaCot ? v.casas.find((x) => x.id === v.pre?.de?.casa) ?? null : v.casa;
+  const dep = depositoVer(op, sDep, total, auto ? null : casaU), zipM = auto || casaCot ? null : zipMalo(op, sDep, total, casaU, es);
   // HGR-40 · Una visita a $0: «Gratis» solo si el negocio la marcó (s0: conVisitaCot da por gratis toda visita cotizada en $0); si no, sin cargo y con su depósito.
   const cero = visitaCero({ gratis: s0.gratis, dep, siNo: siNoDe(s, total) }, es);
-  const totalL = sinTotal ? E2("No disponible", "Not available") : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
-  const pend = groups.find((g) => !g.done), bad = (!!cpU && !cpU.ok) || !!zipM, sinDato = auto ? vehM === "req" && !v.veh : !v.casa;
+  const totalL = sinTotal ? E2("No disponible", "Not available") : vale.cot ? precioCitaL(total, { desde: vale.abierto, hasta: vale.hasta }, es) : s.k === "cotiza" ? E2("Se cotiza", "Quoted") : precioOk ? `${((["desde", "pres"].includes(s.k) && s.visita == null) || libre || F.desde) && total > 0 ? E2("Desde ", "From ") : ""}${s.k === "plan" ? precioL({ ...s, cents: total }, es) : total ? dinero(total) : cero.corto}` : `${E2("Desde ", "From ")}${dinero(total)}`;
+  const pend = groups.find((g) => !g.done), bad = !casaCot && ((!!cpU && !cpU.ok) || !!zipM), sinDato = auto ? vehM === "req" && !v.veh : !casaCot && !v.casa;
   // Lo que no tiene Booking en este bloque: la grúa y «solo sin cita» se llaman o se visitan; emergencia, presupuesto a
   // varios y planes llegan con sus bloques (4e y 4f): por ahora se llama al negocio.
   // 4e: la emergencia se pide a los Pro 24/7 que llegan a tu casa (/emergencia); la grúa y los planes, todavía llamando.
@@ -348,7 +358,8 @@ export function OfHoja({ v }: { v: Of }) {
             {op.negocio.direccion && op.negocio.telefono && <div className="mt-3 flex"><Button variant="secondary" size="md" icon="pin" block onClick={() => void abrirComoLlegar({ dir: op.negocio.direccion! })}>{E2("Cómo llegar", "Directions")}</Button></div>}
           </div>
         )}
-        {!llamar && !desp && !pm && !a.walk && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
+        {/* AUT-16 · con una cotización el carro ya es el cotizado, y se ve en el paso siguiente: aquí no se ofrece otro */}
+        {!llamar && !desp && !pm && !a.walk && !conPre && !(auto && vehM === "no") && <div className="mt-5"><Bloque v={zipM ? { ...v, cp: zipM } : v} sz={!!a.sz} /></div>}
         {pm && (
           <div data-screen-label="Servicio · el precio depende de la medida" className="mt-5 rounded-2xl bg-paper p-3.5">
             <div className="flex items-start gap-[11px]">

@@ -8,6 +8,8 @@ import { COBROS_TX as KINDS } from "@/lib/devolver-equipo";
 import { csv } from "@/lib/csv";
 import { devolverOperacion } from "@/lib/cobros";
 import { db, tx } from "@/lib/db";
+import { ABIERTO, OPERACION_DELICADA } from "@/lib/delicado-equipo";
+import { OPERACION_CERRADA, operacionCerrada } from "@/lib/sistema/vidrio";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
 import { llamadasDePedido } from "@/lib/llamada-pedidos-admin";
@@ -46,10 +48,12 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
-  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null }>(
-    `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental', 'table')
-        and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
+  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null; cerrada: boolean }>(
+    `select ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$3", "o.id::text")} as cerrada, o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'hold', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental', 'table')
+        and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities, s.id])).rows[0];
   if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
+  // Seguridad · S-99 · Una operación reservada se devuelve con el caso abierto por quien devuelve (su motivo, 10 minutos).
+  if (o.cerrada) return { ok: false, mensaje: E2("Es una operación reservada: ábrela con tu motivo para devolver. Lo que escribiste sigue aquí.", "This is a private operation: open it with your reason to refund. What you wrote is still here.") };
   // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
   if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
@@ -70,9 +74,28 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const ref = /^([A-Z]+)-/.test(String(numero)) ? String(numero) : `#${numero}`, usd = (n: number) => `$${(n / 100).toFixed(2)}`; /* dinero fijo: super admin */
   const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: mo.m, idem: `adm-${clave}`, visto: { devuelto: visto } },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: mo.m }));
-  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en) }; }
+  if (!r.ok) { revalidatePath("/admin/transacciones"); return { ok: false, mensaje: E2(r.msg.es, r.msg.en), ...(r.otra ? { otra: true as const } : {}) }; }
   if (o.kind === "table") await (await import("@/lib/mesa-garantia")).garantiaDevuelta(o.id).catch((e) => console.error("[garantia]", o.id, e instanceof Error ? e.message : e)); // lo termina el barrido
   return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
+}
+
+/* Seguridad · S-70 · Deshacer la entrega de una renta marcada antes de su día: el motor (lib/rentas.ts › deshacerRecogida) decide si todavía se puede, devuelve todo, suelta el depósito y la
+   deja apartada. El mismo permiso y las mismas puertas que «Devolver» (tx:aprobar, tus ciudades, nunca lo tuyo ni lo de tu negocio), con motivo; la auditoría, en su transacción. */
+export async function deshacerRentaTx(numero: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
+  const mo = motivoDinero(motivo, { max: MOTIVO_DEVOLUCION_MAX });
+  if (!mo.ok) return { ok: false, mensaje: E2(mo.msg.es, mo.msg.en) };
+  const o = /^T-\d{1,12}$/.test(String(numero ?? "")) ? (await db().query<{ id: string; city: string | null; quien: string | null; negocio: string | null }>(
+    `select o.id::text, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind = 'rental' and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [numero, s.cities])).rows[0] : null;
+  if (!o) return { ok: false, mensaje: E2("Esa renta no existe (o no es de tus ciudades).", "That rental does not exist (or it is not in your cities).") };
+  if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
+  if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  if (await operacionCerrada(s.id, String(numero))) return { ok: false, mensaje: E2(OPERACION_CERRADA.es, OPERACION_CERRADA.en) }; // S-99
+  const r = await (await import("@/lib/rentas")).deshacerRecogida(numero, { por: "admin", actorId: s.id, motivo: mo.m }, (c) => auditar(c, { actor: s.id, action: "renta.deshacer_entrega", targetKind: "operation", targetId: o.id, city: o.city, after: { renta: numero, queda: "apartada · se devuelve todo" }, reason: mo.m }));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  return { ok: true, mensaje: r.aviso ? E2(r.aviso.es, r.aviso.en) : E2("Entrega deshecha: se devolvió todo y sigue apartada. Los dos ya lo saben.", "Handover undone: everything was refunded and it stays on hold. Both of them already know.") };
 }
 
 /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su alerta refund_failed (Planes › Ingresos › Alertas). El mismo permiso que «Devolver»
@@ -123,6 +146,7 @@ export async function verLlamadasTx(numero: string): Promise<ResAdm & { llamadas
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no ve transacciones.", "Your role does not view transactions.") };
+  if (await operacionCerrada(s.id, String(numero ?? ""))) return { ok: false, mensaje: E2(OPERACION_CERRADA.es, OPERACION_CERRADA.en) }; // S-99
   const r = await llamadasDePedido(s, String(numero ?? ""));
   return r ? { ok: true, llamadas: r } : { ok: false, mensaje: E2("Ese pedido no existe o no es de tus ciudades.", "That order doesn't exist or isn't in your cities.") };
 }

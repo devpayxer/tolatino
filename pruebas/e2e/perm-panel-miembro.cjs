@@ -146,6 +146,7 @@ const sinAcceso = async (p, ruta) => { await p.goto(B + ruta); await p.waitForLo
     await m2.goto(B + P); await m2.waitForURL('**' + P + '/hoy');
     ok(true, 'Hoy + Mensajes: /panel/{negocio} aterriza en Hoy');
     await m2.locator('text=ESPERAN TU RESPUESTA').first().waitFor(); await dormir(400);
+    ok((await m2.getByText(/(Buenos días|Buenas tardes|Buenas noches), Oscar$/).count()) > 0, 'HGR-51 · el panel saluda a quien entra, no al dueño');
     const bm2 = await barraMovil(m2);
     ok(bm2.join('|') === 'Hoy|Clientes|Mensajes|Más', `390 · la barra de abajo es Hoy, Clientes, Mensajes y Más (${bm2.join(', ')})`);
     await foto(m2, 'ord-hoy-390');

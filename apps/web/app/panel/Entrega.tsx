@@ -8,19 +8,23 @@
 import type { PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { AjustesPed } from "@/lib/pedidos";
 import { entregaAjustes, type EntregaIn } from "./acciones-pedidos";
-import { repInvitar, repAuto, repPruebas, repQuitar } from "./acciones-repartidores";
+import { repInvitar, repAuto, repCobroRecibido, repPruebas, repQuitar } from "./acciones-repartidores";
 import { driveEjemplo, driveGuardar } from "./acciones-drive";
 import type { ValoresDrive } from "@/lib/drive-dinero";
 import type { Ctx, Editor } from "./Panel";
 import { alcoholEntrega } from "./AlcoholPanel";
+import { cobrosPorDecidir } from "./CobroTardePanel";
+import { notaSinEnvio } from "./Pedidos";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cajaDinero, leerDinero, textoDeCentavos } from "@/lib/dinero-comun";
+import { numVisible } from "@/lib/reparto-comun";
 
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 /* 9dd-6 · El formulario de Entrega lleva también lo de «DoorDash de respaldo» (drv, solo si el negocio puede encenderlo) y la línea de las leyes de comida. */
 type EntregaForm = EntregaIn & { drv: ValoresDrive | null; leyes: boolean; feeT: string; autoT: string /* C-4a · como se escriben; al servidor van en centavos */ };
 const AUTO_LIM = { min: 1, max: 10_000 }; // en dólares, como los del servidor (acciones-pedidos › AUTO_MAX)
 const mn = (c: number) => `$${(c / 100).toFixed(c % 100 ? 2 : 0)}`;
+const diaCorto = (d: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", day: "numeric", month: "short" }).format(new Date(`${d}T12:00:00Z`)).replace(/\./g, "");
 const ZONA = (es: unknown): Record<number, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { 1: E2("Unas cuadras a la redonda", "A few blocks around"), 3: E2("Tu barrio y los de al lado", "Your neighborhood and nearby"), 5: E2("Casi toda la ciudad", "Most of the city"), 10: E2("La ciudad y pueblos cercanos", "The city and nearby towns") }; };
 export const extL = (ext: string | null, es: boolean) => (ext === "doordash" ? "DoorDash" : ext === "uber_eats" ? "Uber Eats" : es ? "una app externa" : "an external app");
 
@@ -104,16 +108,26 @@ export function entregaBloques(c: Ctx): Sec {
 /* 9n · Entrega del mercado: Tus repartidores (invitar, quitar, en línea) y lo que pides al recoger y al entregar. Con una app externa, o con el envío
    apagado, lo dice y lleva a donde se cambia. */
 export function entregaMercado(c: Ctx): Sec {
-  const { E2 } = c, a = c.mped?.aj;
+  const { E2, d } = c, a = c.mped?.aj;
   const out: (Bloque | null)[] = [{ type: "head", t: E2("Entrega", "Delivery"), s: E2("Tus repartidores llevan los envíos del mercado con la app To’Latino Repartidor. La zona, el costo y las franjas se cambian en Tu herramienta.", "Your drivers deliver the market orders with the To’Latino Driver app. Area, fee and time slots are changed in Your tool.") }];
   if (!a) return { blocks: out, ed: null };
   if (a.dlvAdm) out.push({ type: "note", tone: "danger", icon: "warning", t: E2(`To’Latino pausó tu envío: en tu página solo sale recoger. Motivo: ${a.dlvAdm}`, `To’Latino paused your delivery: your page only offers pickup. Reason: ${a.dlvAdm}`) });
   if (a.drivePausa) out.push({ type: "note", tone: "danger", icon: "warning", t: E2("DoorDash pausado por To’Latino: tus pedidos no se mandan a DoorDash y no se puede encender desde aquí. Los entregas con tu equipo o los recogen en tu local. Si tienes dudas, escríbenos en Ayuda.", "DoorDash paused by To’Latino: your orders are not sent to DoorDash and it can't be turned on from here. Your team delivers them or clients pick them up. If you have questions, write to us in Help.") });
   if (!a.delivery) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El envío está apagado: tus clientes solo piden para recoger. Lo enciendes en Tu herramienta.", "Delivery is off: your clients only order pickup. Turn it on in Your tool."), cta: E2("Tu herramienta", "Your tool"), onCta: () => c.go("mod") });
   else if (a.who === "external") out.push({ type: "note", tone: "info", icon: "truck", t: E2("Entregas con una app externa: tú marcas «Va en camino» y «Entregado» en cada pedido.", "You deliver with an external app: you mark “On the way” and “Delivered” on each order.") });
+  if (c.mped?.sinEnvio) out.push(notaSinEnvio(c, c.mped.sinEnvio));
+  // MER-0b (S3) · DoorDash de respaldo, igual que en Comida: encender, apagar y lo que cuesta. Lo demás del envío (zona, costo, franjas) sigue en Tu herramienta.
+  const A = c.mped?.drv ?? null, baseDrv: ValoresDrive | null = A?.puede ? A.valores : null;
+  let ed: Editor | null = null;
+  if (A && a.delivery && a.who === "team") {
+    const F = c.form<{ drv: ValoresDrive | null; leyes: boolean }>(`dlvm:${d.id}`, { drv: baseDrv, leyes: A.leyes }), v = F.d;
+    out.push(...driveBloques(c, A, baseDrv, v, F));
+    if (A.puede) ed = { F, l: E2("Guardar", "Save"), valid: !!v.drv, toast: E2("Guardado · el cliente ya lo ve así.", "Saved · clients see it like this now."),
+      apply: async (x: { drv: ValoresDrive | null; leyes: boolean }) => (x.drv && JSON.stringify(x.drv) !== JSON.stringify(baseDrv) ? driveGuardar(d.id, x.drv, A.vista, x.leyes) : { ok: true }) };
+  }
   out.push(...repartidoresBloques(c, a, true));
   out.push(...alcoholEntrega(c)); // 9al-7 · Entrega › Alcohol (AlcoholPanel.tsx)
-  return { blocks: out, ed: null };
+  return { blocks: out, ed };
 }
 
 /* Tus repartidores (con «Mi equipo» y el delivery encendido): invitar, quitar, quién está en línea, lo que pides al recoger y al entregar y el
@@ -129,7 +143,7 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
         : `${(VH[x.vehiculo ?? ""] ?? ["", ""])[es ? 0 : 1]}${x.enLinea ? E2(" · en línea", " · online") : E2(" · fuera de línea", " · offline")} · ${x.hoy.entregas} ${E2("hoy", "today")}${x.hoy.activos ? ` · ${x.hoy.activos} ${E2("en curso", "active")}` : ""}`,
       tag: x.estado === "invited" ? E2("INVITADO", "INVITED") : x.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: x.enLinea ? "signal" : "neutral", chev: true, onClick: () => c.det(`rep:${x.id}`),
       acts: [{ l: x.estado === "invited" ? E2("Cancelar", "Cancel") : E2("Quitar", "Remove"), v: "secondary", off: c.pending,
-        onClick: () => { if (window.confirm(E2(`¿Quitar a ${x.nombre}?`, `Remove ${x.nombre}?`))) c.run(() => repQuitar(d.id, x.id, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned.")); } }] })) });
+        onClick: () => { if (window.confirm(E2(`¿Quitar a ${x.nombre}?`, `Remove ${x.nombre}?`) + (x.hoy.activos ? E2(" Lleva pedidos: si alguno es en efectivo y no tiene señal, puede que ya lo haya cobrado. Llámale antes.", " They have orders: if one is paid in cash and they have no signal, they may already have collected it. Call them first.") : ""))) c.run(() => repQuitar(d.id, x.id, ""), E2("Quitado. Lo que tenía asignado queda sin repartidor.", "Removed. Their assigned orders are unassigned.")); } }] })) });
     if (cod) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Dale este código: ${cod}. Que abra tolatino.com/repartidor, entre con su teléfono y escriba el código. Vence en 7 días.`, `Give them this code: ${cod}. They open tolatino.com/repartidor, sign in with their phone and type the code. It expires in 7 days.`), cta: E2("Listo", "Done"), onCta: () => c.setUi({ repCod: undefined }) });
     if (inv) {
       out.push({ type: "field", k: E2("NOMBRE", "NAME"), val: inv.n, onChange: (v: string) => c.setUi({ repInv: { ...inv, n: v.slice(0, 40) } }) });
@@ -149,10 +163,18 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
           : E2("Cuando aceptas un delivery, se ofrece solo a los que están en línea; el primero que acepta se lo lleva. Los programados, antes de su hora. Si nadie lo toma, te avisamos.", "When you accept a delivery, it is offered to the drivers who are online; the first to accept takes it. Scheduled ones, before their time. If nobody takes it, we tell you."),
         tgOn: a.autoOffer, onTg: () => c.run(() => repAuto(d.id, !a.autoOffer), a.autoOffer ? E2("Listo: ya no se ofrece solo.", "Done: no longer offered automatically.") : E2("Listo: los deliveries se ofrecen solos.", "Done: deliveries are offered automatically.")), chev: false },
     ] });
-    const cuadre = R.filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0);
-
-    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
+    out.push(...cobrosPorDecidir(c));
+    // El corte del servidor (corteDe): incluye a quien ya no está en el equipo y cobró hoy.
+    const cuadre = (c.corte ?? []).filter((x) => x.hoy.efectivo > 0 || x.hoy.falta > 0 || x.hoy.propinas > 0 || x.tarde.length > 0);
+    if (cuadre.length) out.push({ type: "rows", k: E2("EFECTIVO DE HOY · LO ENTREGAN AL CERRAR", "TODAY'S CASH · THEY HAND IT IN AT CLOSING"), items: cuadre.map((x) => ({ key: `c${x.id}`, icon: "dollar", t: x.estado === "removed" ? E2(`${x.nombre} · ya no está en el equipo`, `${x.nombre} · no longer on the team`) : x.nombre, s: [`${x.hoy.entregas} ${x.hoy.entregas === 1 ? E2("entrega", "delivery") : E2("entregas", "deliveries")}`, E2(`sus propinas, ${mn(x.hoy.propinas)}, ya las tiene`, `already has their tips, ${mn(x.hoy.propinas)}`)].join(" · "),
       r: mn(x.hoy.efectivo), tag: x.hoy.falta ? E2(`FALTARON ${mn(x.hoy.falta)}`, `${mn(x.hoy.falta)} SHORT`) : null, tone: "warn", chev: false, compact: true })) });
+    // REP-1 · Lo que decidió una persona: cuenta el día en que se decide; mientras no lo reciban, sigue aquí.
+    const puedeRecibir = d.kind === "owner" || d.partes.includes("all") || d.partes.includes("pay");
+    const tarde = (c.corte ?? []).flatMap((x) => x.tarde.map((m) => ({ m, quien: x.nombre })));
+    if (tarde.length) out.push({ type: "rows", k: E2("COBROS QUE SUBIERON TARDE", "PAYMENTS SENT LATE"), items: tarde.map(({ m, quien }) => ({ key: `t${m.cobro}`, icon: "clock", t: `${quien} · ${numVisible(m.numero)}`,
+      s: [E2(`cobrado el ${diaCorto(m.dia, true)}, decidido el ${diaCorto(m.decidido, true)}`, `collected ${diaCorto(m.dia, false)}, decided ${diaCorto(m.decidido, false)}`), m.enEsteCorte ? E2("sumado arriba", "included above") : E2("no está sumado hoy", "not in today's total"), m.propina ? E2(`propina ${mn(m.propina)}`, `tip ${mn(m.propina)}`) : "", m.debe && m.debe !== m.efectivo ? E2(`por entregar ${mn(m.debe)}`, `${mn(m.debe)} to hand in`) : "", m.deMas ? E2(`entregó ${mn(m.deMas)} de más: acláralo con esa persona`, `handed in ${mn(m.deMas)} too much: sort it out with them`) : ""].filter(Boolean).join(" · "),
+      r: mn(m.efectivo), tag: m.porEntregar ? E2("POR ENTREGAR", "TO HAND IN") : m.recibido ? E2("RECIBIDO", "RECEIVED") : E2("CORREGIDO", "CORRECTED"), tone: m.porEntregar ? "warn" : m.recibido ? "signal" : "neutral", chev: false, compact: true,
+      acts: m.porEntregar && puedeRecibir ? [{ l: E2("Ya me lo entregó", "I received it"), v: "secondary", off: c.pending, onClick: () => { if (window.confirm(E2(`¿${quien} te entregó ${mn(m.debe)}?`, `Did ${quien} hand you ${mn(m.debe)}?`))) c.run(() => repCobroRecibido(d.id, m.cobro, m.debe), E2("Anotado como recibido.", "Recorded as received.")); } }] : undefined })) });
   }
   return out;
 }
@@ -160,7 +182,7 @@ function repartidoresBloques(c: Ctx, a: AjustesPed, mercado: boolean): Bloque[] 
 
 /* 9dd-6 · «DoorDash de respaldo» y «Lo que paga el cliente con DoorDash» (plan doordash-drive.md §1.3, decisión BS): chips y notas del panel, sin pieza nueva. El ejemplo
    de costo es UNA fila `kv` que calcula el servidor (driveEjemplo / lib/drive-panel-calculo.ts): el teléfono no suma nada. */
-function driveBloques(c: Ctx, A: NonNullable<Ctx["ped"]>["drv"] & object, baseDrv: ValoresDrive | null, v: EntregaForm, F: { set: (p: Partial<EntregaForm>) => void }): Bloque[] {
+function driveBloques(c: Ctx, A: NonNullable<Ctx["ped"]>["drv"] & object, baseDrv: ValoresDrive | null, v: { drv: ValoresDrive | null; leyes: boolean }, F: { set: (p: { drv?: ValoresDrive | null; leyes?: boolean }) => void }): Bloque[] {
   const { E2, es, d } = c, out: Bloque[] = [];
   out.push({ type: "group", k: E2("DOORDASH DE RESPALDO", "DOORDASH AS BACKUP") });
   if (!A.puede) { if (A.motivo) out.push({ type: "note", tone: "info", icon: "truck", t: es ? A.motivo.es : A.motivo.en }); return out; }

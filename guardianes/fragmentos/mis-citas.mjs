@@ -2,6 +2,7 @@
 //   (1) una regla (quienCita), y citaPaso la pregunta dentro de su transacción, con la cita ya leída y bloqueada; cerrar, que cobra antes, se corta antes;
 //   (2) un lector (lib/citas-quien.ts), con su lista de llaves: sin dinero, sin historial, sin lo privado, y la dirección y el teléfono solo con la cita viva;
 //   (3) la acción pide «own» y deja su auditoría; «Mis citas» y «Hoy y pedidos» no se guardan juntas (juntas saltaban la espera de los clientes reservados);
+//   (3b) si el cliente avisó que no estaría, desde aquí se llama, se dice por qué y se manda la foto; «Llamar» solo da el teléfono de la cita que lleva;
 //   (4) los avisos salen de la base (un disparador), no llevan al cliente, y no van a quien ya recibe los del negocio.
 // Al revés: pruebas/alreves/alrevesMisCitas.cjs. Lo que pasa de verdad: pruebas/e2e/mis-citas.cjs.
 const G = "misCitasSoloLoMio";
@@ -24,13 +25,21 @@ export function misCitasSoloLoMio({ falla, sinComent, ultimaFn, readFileSync }) 
   pide(L, l, /pide: reservado \? \[\] : .*?nota: reservado \? null : r\.nota/, "en Doctores, abogados y Niños sale lo que el cliente escribió");
   pide(L, l, /o\.done_at > now\(\) - interval '\$\{DIAS_TERMINADA\} days'/, "las terminadas se quedan para siempre en su agenda");
   // (3)
-  pide(A, a, /await mismoOrigen\(\)\) && typeof id === "string" \? await accesoPanel\(id, "own"\) : null/, "marcar una cita suya pide la parte «Mis citas»");
-  pide(A, a, /insert into audit_entries/, "lo que marca no queda en la auditoría");
+  // Cada acción de «Mis citas», por separado: pide su parte y deja su auditoría.
+  const acc = a.split("export async function ").slice(1); if (acc.length < 2) falla(G, A, 0, "faltan las acciones de «Mis citas»: marcar y llamar");
+  for (const x of acc) { const n = x.split("(")[0];
+    pide(A, x, /await mismoOrigen\(\)\) && typeof id === "string" \? await accesoPanel\(id, "own"\) : null/, `${n}: marcar una cita suya pide la parte «Mis citas»`);
+    pide(A, x, /insert into audit_entries/, `${n}: lo que marca no queda en la auditoría`); }
   pide(L, l, /if \(!PASOS_SUYOS\.has\(paso\)\) return \{ ok: false/, "un paso que no le toca llega hasta la cita");
   pide(L, l, /if \(paso === "nadie"\) await c\.query\(`insert into cita_avisos_cola \(operation_id, nadie\).*?if \(x\.nadie\) ok = await avisarNadie\(/, "«No había nadie» se queda el depósito sin que el dueño sepa quién lo marcó");
   pide(PE, pe, /return sinRepetir\(\[\.\.\.new Set\(x as Parte\[\]\)\]\.sort\(\)\)/, "«Mis citas» junto a «Hoy y pedidos» salta la espera de los clientes reservados");
   pide(PE, pe, /=> x\.every\(\(k\) => cubre\(yo, k\)\)/, "quien lleva «Hoy y pedidos» y Equipo no puede dar «Mis citas»");
   pide(EP, ep, /sinRepetir = [^;]*partes\.includes\("ord"\) \? partes\.filter\(\(k\) => k !== "own"\)/, "«Mis citas» junto a «Hoy y pedidos» salta la espera de los clientes reservados");
+  // (3b) «No pude entrar» desde «Mis citas»: se puede dar lo que se pide, y llamar es solo a la suya.
+  const NE = "apps/web/lib/no-pude-entrar.ts", MC = "apps/web/app/panel/MisCitas.tsx", ne = lee(NE), mc = lee(MC);
+  pide(NE, ne, /if \(!o \|\| !aDom\(o\.det\) \|\| !\(await quienCita\(c, negocio, actorId, o\)\)\) return no\(.*?insert into operation_events/, "«Llamar» da el teléfono de una cita que no lleva quien toca");
+  pide(L, l, /ausente = avisado \? await nadieAusente\(negocio, r\.numero\) : null/, "su pantalla no sabe que hay que decir por qué no pudo entrar: el botón no tiene salida");
+  pide(MC, mc, /x\.ausente && !c\.d\.soloVer \? noPudeEntrar\(/, "«No había nadie» pide el motivo y la foto, y su pantalla no deja darlos");
   // (4)
   const t = uno(ultimaFn("cita_de_quien_atiende").replace(/--[^\n]*/g, ""));
   pide(M, t, /from equipo_hoy e where e\.member_id = old\.member_id and 'own' = any\(e\.partes\)/, "quien recibió «Mis citas» con citas de antes: la que se mueve saldría como nueva");

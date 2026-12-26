@@ -24,3 +24,7 @@ export const VE_LA_NOTA_FECHA = (o: string) => `(${NOTA(o, `${o}.status = 'confi
 /* Los datos del pedido como los puede ver el negocio: sin calle, apartamento ni cómo entregar cuando no toca. */
 export const DETALLES_PARA_NEGOCIO = (o: string, ve: string) =>
   `case when ${ve} then ${o}.details else (${o}.details - 'to' - 'drop') || case when ${o}.details ? 'to' then jsonb_build_object('to', jsonb_build_object('zip', ${o}.details->'to'->'zip', 'mi', ${o}.details->'to'->'mi')) else '{}'::jsonb end end`;
+
+/* MER-0b (D5) · Una sola regla para el envío de un mercado, para la página, /mercado, el panel y el servidor: se paga con tarjeta, y sin el punto del mercado en el mapa no se mide la distancia.
+   Nulo: se ofrece (o está apagado). */
+export const sinEnvioMerc = (x: { delivery: boolean; tarjeta: boolean; punto: boolean }): "tarjeta" | "punto" | null => (!x.delivery ? null : !x.tarjeta ? "tarjeta" : !x.punto ? "punto" : null);

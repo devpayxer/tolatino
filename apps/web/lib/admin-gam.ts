@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { NEGOCIO_DELICADO, RESERVADO, rotuloReservado } from "./delicado-equipo";
 import { mesesDe } from "./tabla";
 import { susNegocios } from "./su-persona";
 
@@ -135,18 +136,19 @@ async function cuponesAdm(s: Staff, ciudad: string, estado: string | undefined, 
               (select count(*)::int from coupon_redemptions r where r.coupon_id = c.id and r.status = 'used') as usados,
               (select count(*)::int from coupon_redemptions r where r.coupon_id = c.id and r.status = 'issued' and r.expires_at > now()) as vivos, ${ISO("c.created_at")} as creado
          from coupons c join businesses b on b.id = c.business_id where c.city_id = $1 and c.status = $2 and ($3::bigint is null or c.id < $3::bigint) order by c.id desc limit 31`, [ciudad, e, cur]),
-    db().query<{ id: string; code: string; title: Bi; bname: string; f: string | null; l: string | null; status: "issued" | "used" | "expired"; cost: number; at: string; usado: string | null }>(
-      `select r.id::text, r.code, c.title, b.name as bname, u.first_name as f, u.last_name as l, r.status, r.cost_coins as cost, ${ISO("r.created_at")} as at, case when r.used_at is not null then ${ISO("r.used_at")} end as usado
+    db().query<{ id: string; code: string; title: Bi; bname: string; f: string | null; l: string | null; status: "issued" | "used" | "expired"; cost: number; at: string; usado: string | null; del: boolean }>(
+      `select r.id::text, r.code, c.title, b.name as bname, ${NEGOCIO_DELICADO("r.business_id")} as del, u.first_name as f, u.last_name as l, r.status, r.cost_coins as cost, ${ISO("r.created_at")} as at, case when r.used_at is not null then ${ISO("r.used_at")} end as usado
          from coupon_redemptions r join coupons c on c.id = r.coupon_id join businesses b on b.id = r.business_id join users u on u.id = r.user_id
         where r.city_id = $1 order by r.id desc limit 20`, [ciudad]),
     // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Sus negocios, una vez por página: «suyo» por cupón.
     susNegocios(db(), s.id),
   ]);
+  const rot = await rotuloReservado(); // Seguridad · S-99 · junto a una persona, el cupón de un negocio reservado no dice cuál es
   const conteo = { pending: 0, live: 0, paused: 0, ended: 0 } as Record<EstadoCuponAdm, number>;
   for (const x of N.rows) conteo[x.status] = x.n;
   const filas = L.rows.slice(0, 30).map((x) => ({ id: x.id, negocio: x.bname, bid: x.bid, titulo: x.title, condiciones: x.terms, costo: x.cost, cupo: x.stock, dias: x.dias, estado: x.status, pausaPor: x.pb, motivo: x.motivo, mes: x.mes, usados: x.usados, vivos: x.vivos, creado: x.creado, suyo: mios.has(x.bid) }));
   return { estado: e, conteo, filas, mas: L.rows.length > 30 ? filas.at(-1)!.id : null,
-    canjes: C.rows.map((x) => ({ id: x.id, codigo: x.code, titulo: x.title, negocio: x.bname, persona: `${x.f ?? ""}${x.l ? ` ${x.l.slice(0, 1)}.` : ""}`.trim() || "Vecino", estado: x.status, costo: x.cost, at: x.at, usado: x.usado })) };
+    canjes: C.rows.map((x) => ({ id: x.id, codigo: x.code, titulo: x.del ? RESERVADO : x.title, negocio: x.del ? rot : x.bname, persona: `${x.f ?? ""}${x.l ? ` ${x.l.slice(0, 1)}.` : ""}`.trim() || "Vecino", estado: x.status, costo: x.cost, at: x.at, usado: x.usado })) };
 }
 
 /* Usuarios 360° › Comunidad › Monedas: el saldo y los últimos 12 movimientos (con quién del equipo y el motivo cuando es un ajuste). */

@@ -31,7 +31,8 @@ export function pagoLocalAdmin(es: boolean, como: ComoPago | null): string {
 const juntar = (L: string[], y: string) => (L.length < 2 ? L.join("") : `${L.slice(0, -1).join(", ")} ${y} ${L[L.length - 1]}`);
 export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null, negocio: string): string {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), out: string[] = [], solo = !r.tarjeta && !r.persona && !r.porPagar && !r.enCamino;
-  const pk = como && como !== "unpaid" ? como : r.mostrador, forma = r.persona && pk ? { cash: E2("en efectivo", "cash"), card: E2("con tarjeta", "by card"), other: E2("de otra forma", "another way") }[pk] : "";
+  const pk = como && como !== "unpaid" ? como : r.mostrador, formaDe = (k: typeof pk) => (k ? { cash: E2("en efectivo", "cash"), card: E2("con tarjeta", "by card"), other: E2("de otra forma", "another way") }[k] : "");
+  const dos = !!r.mostrador && r.mostradorN > 0 && r.persona > r.mostradorN && pk !== r.mostrador; // pagó por partes y de dos formas
   if (r.plan && !r.pagado && !r.porPagar && !r.enCamino) return E2("Esta visita va incluida en tu plan.", "This visit is included in your plan.");
   if (r.deposito && solo) {
     if (!r.volvio && !r.porVolver) return E2("Tu depósito cubrió todo.", "Your deposit covered everything.");
@@ -39,7 +40,7 @@ export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null,
     out.push(`${de}${juntar([...(r.volvio ? [E2(`volvieron ${dinero(r.volvio)} a tu tarjeta`, `${dinero(r.volvio)} went back to your card`)] : []), ...(r.porVolver ? [E2(`vuelven ${dinero(r.porVolver)} a tu tarjeta`, `${dinero(r.porVolver)} is going back to your card`)] : [])], E2("y", "and"))}.`);
   } else {
     const L = [...(r.deposito ? [E2(`${dinero(r.deposito)} de depósito`, `${dinero(r.deposito)} deposit`)] : []), ...(r.tarjeta ? [E2(`${dinero(r.tarjeta)} a tu tarjeta`, `${dinero(r.tarjeta)} to your card`)] : []),
-      ...(r.persona ? [E2(`${dinero(r.persona)} en persona, ${forma}, según ${negocio}`, `${dinero(r.persona)} in person, ${forma}, according to ${negocio}`)] : [])];
+      ...(r.persona ? (dos ? [[r.mostradorN, r.mostrador!], [r.persona - r.mostradorN, pk!]] as const : [[r.persona, pk]] as const).map(([n, k]) => E2(`${dinero(n)} en persona, ${formaDe(k)}, según ${negocio}`, `${dinero(n)} in person, ${formaDe(k)}, according to ${negocio}`)) : [])];
     if (L.length) out.push(`${juntar(L, E2("y", "and"))}.`);
     if (r.volvio) out.push(E2(`Volvieron ${dinero(r.volvio)} a tu tarjeta.`, `${dinero(r.volvio)} went back to your card.`));
     if (r.porVolver) out.push(E2(`Vuelven ${dinero(r.porVolver)} a tu tarjeta.`, `${dinero(r.porVolver)} is going back to your card.`));
@@ -54,7 +55,7 @@ export function reciboCitaTxt(es: boolean, r: ReciboCita, como: ComoPago | null,
 export function montoEntrega(r: ReciboCita | null): { es: string; en: string } {
   const f = (es: boolean) => {
     const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-    if (!r || r.porPagar) return E2("lo pagas en el negocio", "you pay at the business");
+    if (!r || r.porPagar) return E2("le pagas al negocio en persona", "you pay the business in person");
     if (r.persona) return E2(`pagaste ${dinero(r.persona)} en persona`, `you paid ${dinero(r.persona)} in person`);
     if (!r.deposito) return E2("no debes nada", "you owe nothing");
     const v = r.volvio + r.porVolver;

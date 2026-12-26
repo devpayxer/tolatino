@@ -4,7 +4,7 @@ import { db, tx } from "../db";
 import { metaSinCobro } from "../encendido-pendiente";
 import { ENTORNO } from "../entorno";
 import { llaveYa } from "../llaves-proveedores";
-import { ESPERA_BANCO, cerrarIntento, empezarIntento } from "./intento-tarjeta";
+import { ESPERA_BANCO, cerrarIntento, empezarIntento, sinRespuesta } from "./intento-tarjeta";
 import { ErrorStripe, stripe, stripeArchivo } from "./stripe";
 /* 8i · Una cuenta de revisión de Apple o Google no paga con tarjeta: cada cobro con la tarjeta de la persona lo pregunta primero (guardián revisionAcotada). */
 const pagoRevision = async () => (await import("../tiendas/revision")).pagoBloqueado();
@@ -60,7 +60,7 @@ export function mismoLado(pm: string | null | undefined, cuenta: string | null |
    (retener, cobrarFuera) en toda respuesta «ok» de un cobro a nombre del negocio, para anotarla (registrarRetencion). Sin alcohol no viene (lo de siempre). */
 export type Retencion = { ok: true; pi: string; estado: "retenido" | "accion"; secreto?: string; marca: string | null; ultimos4: string | null; huella?: string | null; verificar?: Verificar; aNombreDe?: string }
   /* 24 dic (ADM-50) · definitivo: el banco (o Stripe, antes de mover nada) dijo que no; sin él, no se sabe y el mismo intento conserva su llave. */
-  | { ok: false; codigo: string; mensaje: { es: string; en: string }; definitivo?: true; otraLlave?: true };
+  | { ok: false; codigo: string; mensaje: { es: string; en: string }; definitivo?: true; otraLlave?: true; /* no se sabe si quedó retenido */ sinSaber?: true };
 /* 9k · 3-D Secure: lo que la hoja necesita para completar la verificación del banco (Stripe.js handleNextAction, o confirmCardPayment con la tarjeta
    guardada en una renovación fuera de sesión; en el sandbox, la verificación simulada). El monto es solo para mostrarlo: lo decidió el servidor. */
 export type Verificar = { pi: string; secreto: string; monto: number; pm: string | null; vence: string; renovacion: boolean;
@@ -112,7 +112,8 @@ const SIM_3DS = "3184";
    ···· 0404 = la pasarela no contesta y nada sale (cada intento, igual); ···· 0408 = el cobro SÍ sale pero la respuesta se pierde (el primer intento con
    esa llave no contesta; el siguiente con la misma llave dice «hecho», como Stripe con Idempotency-Key). 25 nov · También la captura de lo retenido con
    esas tarjetas (pasarela.cobrar): 0404 no captura; 0408 captura y no contesta. */
-const SIM_CALLA = "0404", SIM_COBRA_Y_CALLA = "0408";
+/* ···· 0416 = en sesión, la retención SÍ sale y su respuesta se pierde (el siguiente intento con la misma llave dice «retenido»): 0404 y 0408 retienen normal, para ensayar la captura. */
+const SIM_CALLA = "0404", SIM_COBRA_Y_CALLA = "0408", SIM_RETIENE_Y_CALLA = "0416";
 const SIN_RESPUESTA_SIM = { es: "Tu banco no respondió. Prueba de nuevo en un momento.", en: "Your bank did not respond. Try again in a moment." };
 /* 9k · La huella simulada (card.fingerprint): la misma marca y los mismos 4 dan la misma huella en cualquier cuenta, como una tarjeta física. */
 export const huellaSim = (marca: string, l4: string) => `fpsim${createHash("sha256").update(`tl-sim-card:${marca}:${l4}`).digest("hex").slice(0, 20)}`;
@@ -141,6 +142,14 @@ async function registrarAccion(x: { pi: string; base: string; idem: string; quie
     ...(x.que ? { que: x.que } : {}) };
 }
 export { registrarAccion };
+/* 24 dic · Una llave cuya retención se soltó o caducó: queda anotada con su intento ('soltada') y accionPrevia da otra llave (base-vN) a quien la vuelva a usar. Una por intento, repetible. */
+async function anotarGastada(x: { pi: string; base: string; quien: Quien; monto: number; pm?: string | null }): Promise<void> {
+  const u = await db().query(`update payment_actions set status = 'soltada' where pi = $1::text and status in ('pendiente', 'verificada')`, [x.pi]);
+  if (!u.rowCount) await db().query(
+    `insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, status, expires_at, done_at)
+     values ($1::text, $2::text, 'gastada-' || $1::text, $3::uuid, $4::text, $5::text, 'en_sesion', $6::int, $7::text, 'soltada', now(), now()) on conflict do nothing`,
+    [x.pi, x.base, x.quien.id, x.quien.negocio ?? null, x.quien.ciudad ?? null, x.monto, x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null]);
+}
 /* 28 nov (LAUNCH 9q) · De una verificación 'renta': la del COBRO de la renta lleva la base `<llave de la intención>-cobro`; la del depósito, `<llave>-dep`. */
 export const esCobroRenta = (base: string) => base.endsWith("-cobro");
 const VERIFICAR_MSG = { es: "Tu banco pide confirmar que eres tú. Confírmalo para seguir.", en: "Your bank asks you to confirm it is you. Confirm it to continue." };
@@ -163,11 +172,11 @@ const llaveDeVendedor = (idem: string, obo: string | null) => (obo ? `${idem}-a-
 /* La evidencia de una disputa con los nombres de campo de Stripe (la prueba de contrato los compara con el objeto disputa
    de la especificación: stripe-mock no valida los campos dentro de «evidence»). */
 export type ArchivosEvidencia = { recibo?: string; conversacion?: string; entrega?: string; otro?: string };
-export function evidenciaStripe(e: { texto: string; producto: string; cliente: string; fecha: string; envio?: string | null; archivos?: ArchivosEvidencia }) {
+export function evidenciaStripe(e: { texto: string; producto: string; cliente: string; fecha: string; envio?: string | null; cita?: boolean /* un servicio dado, no un envío */; archivos?: ArchivosEvidencia }) {
   const a = e.archivos ?? {};
   // 9k · Los archivos subidos por la API de archivos (file_…): recibo, conversación con el cliente y la constancia de entrega.
   return { uncategorized_text: e.texto.slice(0, 20000), product_description: e.producto.slice(0, 20000), customer_name: e.cliente, service_date: e.fecha, ...(e.envio ? { shipping_address: e.envio.slice(0, 500) } : {}),
-    ...(a.recibo ? { receipt: a.recibo } : {}), ...(a.conversacion ? { customer_communication: a.conversacion } : {}), ...(a.entrega ? { shipping_documentation: a.entrega } : {}), ...(a.otro ? { uncategorized_file: a.otro } : {}) };
+    ...(a.recibo ? { receipt: a.recibo } : {}), ...(a.conversacion ? { customer_communication: a.conversacion } : {}), ...(a.entrega ? (e.cita ? { service_documentation: a.entrega } : { shipping_documentation: a.entrega }) : {}), ...(a.otro ? { uncategorized_file: a.otro } : {}) };
 }
 /* E1 · El calendario de los pagos al banco de una cuenta conectada (de un negocio o de una silla): semanal los martes (decisión del fundador; Configuración ›
    Dinero «pagos_banco_dia», fija), o manual mientras el Super Admin los pausa; y siempre debit_negative_balances (LAUNCH 966: un saldo negativo se recupera
@@ -240,6 +249,8 @@ const mirarIntento = {
   intento: (pi: string) => pasarela.intento(pi), soltar: (pi: string, x: { monto: number; persona: string }) => soltarIntento(pi, x), simulada: (pm: string) => modoPm(pm) === "simulador",
   buscar: (ref: string, pm: string) => pasarela.buscarCobro(ref, { retencion: true, via: pm }),
 };
+/* 25 dic · El barrido: los intentos que el banco no contestó y nadie volvió a tocar (intento-tarjeta › sinRespuesta). */
+export const barrerSinRespuesta = (): Promise<number> => sinRespuesta(mirarIntento);
 export const pasarela = {
   modo: modoPago,
   /* 9 dic (modo por cuenta) · El modo de algo que ya tiene id (una cuenta, un cobro, una tarjeta), y si el simulador existe (fuera de producción). */
@@ -261,7 +272,15 @@ export const pasarela = {
     if (metaSinCobro(x.meta)) return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el lugar.", en: "Card payment is not available. Pay on site." } };
     const obo = vendedor(x.aNombreDe, x.destino);
     if (obo === "malo") return { ok: false, codigo: "a_nombre_de", mensaje: A_NOMBRE_DE_MAL };
+    const pedido = x;
     if (obo) x = { ...x, idem: llaveDeVendedor(x.idem, obo) };
+    // 24 dic · La llave trajo una retención que ya no está (se soltó o caducó): se anota gastada y se retiene de nuevo con la llave que sigue. Sin quien paga no hay a nombre de quién
+    // anotarla: se dice que no, nunca «retenido».
+    const otraVez = async (pi: string): Promise<Retencion> => {
+      if (!x.usuario) return { ok: false, codigo: "canceled", mensaje: traducir("processing_error") };
+      await anotarGastada({ pi, base: x.idem, quien: x.usuario, monto: x.centavos, pm: x.pm });
+      return this.retener(pedido);
+    };
     // 9al-3 · Toda respuesta «ok» dice a nombre de quién salió (aNombreDe): Stripe, el simulador y la verificación previa del mismo cobro (su llave ya
     // lleva al vendedor). Quien la anota (cobros › registrarRetencion, el extra por peso) la toma de aquí. Sin alcohol, la misma respuesta de siempre.
     const r = await (async (): Promise<Retencion> => {
@@ -284,6 +303,7 @@ export const pasarela = {
       const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);
       const ya = (await db().query<{ id: string; status: string; monto: number }>(`select id, status, amount_cents as monto from sim_intents where id = $1`, [id])).rows[0];
       if (ya && ya.monto !== x.centavos) return { ok: false, codigo: "idempotency_error", mensaje: traducir(null), otraLlave: true }; // S-100 · como Stripe: la misma llave con otro monto es un error
+      if (ya?.status === "canceled") return otraVez(ya.id);
       if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined"), definitivo: true } : { ok: true, pi: ya.id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
       // 9t6 · La renovación fuera de sesión (fuera) ensaya «sin respuesta» como los cobros: ···· 0404 nada sale; ···· 0408 la retención sale y la respuesta
       // se pierde (el siguiente intento con la misma llave dice «retenido», como Stripe con Idempotency-Key).
@@ -293,6 +313,7 @@ export const pasarela = {
       if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, x.comision, x.destino, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta), obo]);
       if (x.fuera && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
+      if (!x.fuera && !ya && m[2] === SIM_RETIENE_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM }; // S-144
       if (r) return { ok: false, codigo: r, mensaje: traducir(r), definitivo: true };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
         verificar: x.usuario ? await registrarAccion({ pi: id, base: x.idem, idem, quien: x.usuario, kind: x.verif?.kind ?? "en_sesion", op: x.verif?.op, monto: x.centavos, pm: x.pm, secreto: secretoSim(id) }) : undefined };
@@ -301,13 +322,15 @@ export const pasarela = {
     if (modo === "apagado") return { ok: false, codigo: "apagado", mensaje: { es: "El pago con tarjeta no está disponible. Paga en el local.", en: "Card payment is not available. Pay at the store." } };
     if (modoPm(x.pm) !== "stripe") return { ok: false, codigo: "modo", mensaje: MEZCLA }; // nunca una tarjeta simulada hacia Stripe
     try {
+      const eco: { repetida?: boolean } = {};
       const pi = await stripe<{ id: string; status: string; amount?: number; client_secret: string; payment_method?: { card?: { brand?: string; last4?: string; fingerprint?: string } } }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", capture_method: "manual", confirm: true, payment_method: x.pm, customer: x.cliente ?? undefined, off_session: x.fuera ? true : undefined,
         // Tarjeta y billeteras, sin salir de la app. El dinero va al negocio (destino) y To'Latino cobra su comisión.
         automatic_payment_methods: { enabled: true, allow_redirects: "never" }, application_fee_amount: x.comision, transfer_data: { destination: x.destino },
         // 9al-3 · Con alcohol, a nombre del negocio (la misma cuenta que el destino); sin alcohol, undefined: el formulario no lo manda (lo de siempre).
         on_behalf_of: obo ?? undefined, metadata: x.meta, expand: ["payment_method"],
-      }, { idem: `ret-${idem}` });
+      }, { idem: `ret-${idem}`, eco });
+      if (eco.repetida && pi.status === "requires_capture" && (await this.intento(pi.id))?.estado === "canceled") return await otraVez(pi.id);
       const card = pi.payment_method?.card;
       if (pi.amount !== undefined && pi.amount !== x.centavos) return OTRO_MONTO;
       if (pi.status === "requires_capture") return { ok: true, pi: pi.id, estado: "retenido", marca: card?.brand ?? null, ultimos4: card?.last4 ?? null, huella: card?.fingerprint ?? null };
@@ -725,7 +748,7 @@ export const pasarela = {
   },
   /* Disputas (contracargos). Responder: la evidencia va en un solo envío (submit). Aceptar: se cierra y el banco devuelve.
      En el simulador (dp_sim_…) no hay banco: la app guarda el estado. */
-  async disputaResponder(id: string, e: { texto: string; producto: string; cliente: string; fecha: string; envio?: string | null; archivos?: ArchivosEvidencia }): Promise<boolean> {
+  async disputaResponder(id: string, e: { texto: string; producto: string; cliente: string; fecha: string; envio?: string | null; cita?: boolean /* un servicio dado, no un envío */; archivos?: ArchivosEvidencia }): Promise<boolean> {
     if (esIdSim(id) && !haySimulador()) return false; // CANDADO: una disputa simulada en producción no va a ningún lado
     if (id.startsWith("dp_sim_") || modoPago() === "simulador") {
       // 9k · El «banco» del sandbox recibe lo mismo que Stripe (campos y archivos) y pasa a revisar.
@@ -880,6 +903,9 @@ export const pasarela = {
     return c.id;
   },
   simId,
+
+  /* 24 dic · Quien suelta una retención que no se guardó gasta su llave antes (cobros › soltarSuelta). */
+  gastarLlave: (x: { pi: string; base: string; quien: Quien; monto: number }) => anotarGastada(x),
 
   /* ── 9k · 3-D Secure ── */
   /* La verificación previa del mismo cobro (por la llave del flujo). `r`: lo que se contesta sin volver a cobrar; `idem`: la llave nueva si la

@@ -127,7 +127,8 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
 
     console.log('3 · Un solo cierre');
     const h2 = cita(H.id, 'hogar', vis, 8900, { k: 'visita', paso: 'road' }), a5 = cita(A.id, 'auto', dia, 8900, { k: 'diag' });
-    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p); if (r?.ok !== false || !/se cierra cuando la entregas/.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    for (const [n, num] of [[H, h2], [A, a5]]) for (const p of ['llego', 'nollego', 'terminada']) { const s = op(num, `status || status_detail`), r = await paso(n, num, p), dice = n === A && p === 'nollego' ? /^Esta cita ya cambió/ : /se cierra cuando la entregas/; if (r?.ok !== false || !dice.test(r.mensaje?.es) || op(num, `status || status_detail`) !== s) throw new Error(`${p}: ${JSON.stringify(r)}`); }
+    // AUT-19 · «No llegó» sí existe en el taller, pero solo antes de recibir el carro: aquí ya está recibido y contesta que la cita cambió.
     ok(true, '«llegó», «no llegó» y «terminada» de Belleza se rechazan en Auto y Hogar, y nada cambia');
     sql(`update operations set scheduled_at = now() - interval '90 minutes' where number = '${h2}'`); bien(await paso(H, h2, 'llegue'), 'llegué'); sql(`set session_replication_role = replica; update operation_events set at = at - interval '15 minutes' where kind = 'arrived' and operation_id = (select id from operations where number = '${h2}')`); let r = await paso(H, h2, 'nadie'); bien(r, 'nadie');
     ok(op(h2, 'status_detail') === 'noshow' && plata(h2) === '8900|0|8900' && (await accion(H.p, PAGO, [H.id, h2, 'cash']))?.ok === false, '«No había nadie» no guarda total ni cómo se pagó');
@@ -203,7 +204,7 @@ const fotoDe = (uid) => sql(`insert into media (owner_kind, owner_id, url, uploa
     const SQL = fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/migrations/0582_cita_total_final.sql'), 'utf8').replace(/^\s*(begin|commit);\s*$/gm, ''), L4 = [h1, a1, a2, h3].map((n) => `'${n}'`).join(',');
     ok(!/^\s*(begin|commit)\b/m.test(SQL), 'la migración corre dentro de la transacción de la prueba');
     const lee4 = `select 'LEE ' || string_agg(total_cents || '|' || tax_cents || '|' || subtotal_cents, ' ' order by array_position(array[${L4}], number::text)) || ' # ' || string_agg(ctid::text, ' ' order by number) from operations where number in (${L4});`;
-    const sale = execSync(`docker exec -i ${ENT.DB} psql -qAt -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: `begin; update operations set total_cents = subtotal_cents, tax_cents = 0 where number in (${L4});\n${SQL}\n${lee4}\n${SQL}\n${lee4}\nrollback;`, stdio: ['pipe', 'pipe', 'pipe'] }).toString().split('\n').filter((x) => x.startsWith('LEE '));
+    const sale = execSync(`docker exec -i ${ENT.DB} psql -qAt -v ON_ERROR_STOP=1 -U tolatino -d tolatino`, { input: `begin; set constraints all immediate; update operations set total_cents = subtotal_cents, tax_cents = 0 where number in (${L4});\n${SQL}\n${lee4}\n${SQL}\n${lee4}\nrollback;`, stdio: ['pipe', 'pipe', 'pipe'] }).toString().split('\n').filter((x) => x.startsWith('LEE '));
     ok(sale.length === 2 && sale[0].startsWith('LEE 20375|750|8900 20100|600|8900 15300|300|10000 20375|750|8900 #') && sale[1] === sale[0], `corrige las ya cerradas con la misma cuenta, y repetirla no cambia nada (${sale.join(' / ')})`);
     ok(plata(h2) === '8900|0|8900' && plata(b1) === '5500|0|4000' && plata(a5) === '8900|0|8900', '«no había nadie», Belleza y las que siguen abiertas quedan igual');
 

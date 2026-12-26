@@ -13,15 +13,20 @@ En la hoja ves **EL PRECIO INCLUYE** y cómo se paga: se **retiene** en tu tarje
 no sale o no confirman, se libera completo.
 
 El Resumen dice **¿CUÁNTO ES EN TOTAL?**, la **licencia** del negocio verificada por To'Latino (por ejemplo, la autoridad
-interestatal para ir a Nueva York), las maletas incluidas y la maleta extra. Para una caja dice qué día sale y en cuántas semanas
+interestatal para ir a Nueva York), con el estado que la dio, el día en que la revisamos y hasta cuándo vale, las maletas incluidas y la maleta extra. Para una caja dice qué día sale y en cuántas semanas
 llega.
+
+**Buscar por destino y día.** Arriba de la lista de Transporte está «¿A dónde vas?»: eliges el destino y el día (hoy y los 6 siguientes)
+y tocas **Buscar viaje**. Salen los negocios que tienen ese día una salida con lugar, o un viaje privado a ese destino.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | El negocio no tiene válida la licencia que su tipo necesita | «Licencia en revisión»: por ahora se reserva llamando. |
 | La salida de hoy ya pasó o está llena | Te muestra la próxima con asientos (hoy o mañana). |
-| Negocio sin plan Pro | Solo «Llamar»: no reserva en To'Latino. |
+| Negocio con plan Free | Se reserva igual, hasta su tope de reservas en línea del mes. Con el tope lleno dice que llames; lo que ya reservaste sigue igual. |
+| Buscas un día y la salida está llena, se canceló o el negocio no tiene vigente su licencia ese día | Ese negocio no sale en la búsqueda de ese día. |
+| No ves tu destino en la lista | Ningún negocio de tu ciudad lo ofrece todavía; quita el destino para verlos todos. |
 | El negocio escribió su propia pregunta en Tu página | Gana la suya sobre la automática. |
 
 ## FAQ
@@ -41,14 +46,19 @@ On the sheet you see **THE PRICE INCLUDES** and how it is paid: it is **held** o
 the trip does not leave or they do not confirm, it is released in full.
 
 The Summary says **HOW MUCH IS IT IN TOTAL?**, the business's **license** verified by To'Latino (for example, the interstate authority to go
-to New York), the luggage included and the extra bag. For a box it says what day it leaves and in how many weeks it arrives.
+to New York), with the state that issued it, the day we checked it and until when it is valid, the luggage included and the extra bag. For a box it says what day it leaves and in how many weeks it arrives.
+
+**Search by destination and day.** At the top of the Transportation list there is «Where are you going?»: pick the destination and the day (today
+and the next 6) and tap **Find a ride**. You see the businesses that have a departure with a seat open that day, or a private ride to that destination.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | The business does not have valid the license its type needs | «License under review»: for now, book by phone. |
 | Today's departure has passed or is full | It shows you the next one with seats (today or tomorrow). |
-| Business without the Pro plan | Only «Call»: no booking on To'Latino. |
+| Business on the Free plan | You book just the same, up to its monthly limit of online bookings. Once full it says to call; what you already booked stays as it is. |
+| You search a day and the departure is full, was canceled or the business has no valid license that day | That business does not show in that day's search. |
+| You don't see your destination in the list | No business in your city offers it yet; remove the destination to see them all. |
 | The business wrote its own question in Your page | Theirs wins over the automatic one. |
 
 ### FAQ

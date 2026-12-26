@@ -1,6 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { db } from "./db";
+import { soloLectura } from "./vista-equipo";
 import { etiquetaGrupo, fechaCorta, KINDS_INSC, PLANES, precioInsc, sumarDiasI, usdI, type Bi, type CursoH, type GrupoH, type HerrEdu, type KindInsc } from "./inscripciones-comun";
 
 /* Educación (Fase 4 · bloque 4ea). Plan: docs/diseno/plan/fase4-edu-ninos-deporte.md §2, §4ea y §5. Diseño: dash2-cat.js blocksE
@@ -28,6 +29,8 @@ export async function herramientaEdu(negocio: string, c: Q = db()): Promise<Herr
             g.seats_outside as fuera, g.seats_booked as ocupados, greatest(0, g.seats_total - g.seats_outside - g.seats_booked) as libres, g.status as estado, g.ongoing as sigue, g.join_url is not null as "enLinea"
        from class_groups g join businesses b on b.id = g.business_id join cities ci on ci.id = b.city_id
       where g.business_id = $1 and g.status in ('open', 'started') and (g.ends_on is null or g.ends_on >= ${HOY_SQL}) order by g.starts_on, g.start_min nulls first, g.id`, [negocio])).rows;
+  // Seguridad · S-99 · En la vista del equipo. Guardián inscripcionReservadaAlEquipo.
+  if (soloLectura() && (await (await import("./inscripciones")).gruposTapados(negocio))) for (const g of G) Object.assign(g, { tapado: true, total: 0, fuera: 0, ocupados: 0 });
   const cursos: CursoH[] = I.map((x) => ({
     id: x.id, name: x.name, k: x.k, cents: x.cents, mat: x.mat, plan: Number(x.a.plan_n ?? 0), g1: x.a.g1 === true, sem: x.a.sem != null ? Number(x.a.sem) : null, hrs: x.a.horas != null ? Number(x.a.horas) : null,
     cert: (x.a.cert as Bi) ?? null, oficial: x.a.oficial === true, vende: x.vende,

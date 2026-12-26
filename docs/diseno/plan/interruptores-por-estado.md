@@ -27,7 +27,7 @@ Admin toma la fila con `for update` y cuenta lo que está en curso con ella bloq
 | Citas por video | en Salud, el servicio a distancia entero (no distingue video de teléfono); en Profesionales, solo `modo = video` | la opción, sus filtros y los textos que nombran el video | mover o cerrar una cita ya hecha |
 | Apartado con abonos | `apartar` con plan; en el panel, encenderlo | chip, filtro y texto «layaway» | confirmar, cuotas, cancelar, devolver |
 
-Los filtros `layaway`, `tele`, `remoto`, `itin` y `plan` están guardados en `businesses.filter_values` y no cambian al apagar. No se recalculan: el buscador y la portada preguntan además la regla cuando ese filtro está puesto, y las tarjetas
+Los filtros `layaway`, `tele`, `itin` y `plan` están guardados en `businesses.filter_values` y no cambian al apagar. No se recalculan: el buscador y la portada preguntan además la regla cuando ese filtro está puesto, y las tarjetas
 quitan el chip con la lista de formas cerradas del lugar (guardada en memoria y avisada como los flags). Un artículo que solo se vende con plan, o un dealer que solo financia, no enseña esa acción; el panel del negocio dice por qué.
 
 ## Pantallas (regla 8)
@@ -50,4 +50,11 @@ Unas 3 horas. Revisión de dos miradas (dinero y carreras; permisos y datos).
 - La mesa de restaurante no lleva depósito: no tiene interruptor. El depósito de un restaurante es el del evento privado, y entra en «mesas y VIP».
 - «Un día más» de una renta en curso es parte de esa renta: no se corta.
 - Quien ya pidió un evento privado puede aceptar su propuesta y pagar el depósito.
-- Un lugar que no es ninguna de las cinco: Fiestas también retiene depósito al reservar y no está en DI. Se pregunta al fundador si lleva interruptor.
+- **Fiestas (0789)** lleva su propio interruptor, abierto en Pensilvania. Cerrado, la fecha se pide igual y sin depósito, como en un negocio sin cuenta de cobro.
+
+## Cómo quedó (23 dic, dos miradas de otro modelo)
+- Cerrar un estado cierra también sus ciudades con decisión propia. Quien solo tiene unas ciudades ve esas, y no abre una por encima de su estado cerrado.
+- «Remoto» no se quita de Buscar: incluye la consulta por teléfono, que sigue abierta. Lo que se corta es el video.
+- Repetir una renta o un plan ya guardado contesta lo mismo aunque la forma se haya cerrado después.
+- Si alguien está pagando, el cambio espera 5 segundos como mucho y pide repetirlo.
+- La puerta de la cita de salud a distancia (`lib/citas-salud.ts`) y su nota en el panel las pone el carril de Doctores, con su fila en el guardián `formasPorLugar`.

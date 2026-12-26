@@ -9,7 +9,8 @@ const casos = [
   // (a) «Agotado».
   [AP, '...(ago ? { quedan: 0,', '...(ago ? { quedan: 99,', 'sale en 0'],
   [AP, 'if (ago) return { ok: false, msg: agotado(ago.n) };', '', 'apartar: lo marcado «Agotado» se rechaza'],
-  [AP, '${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'false as ago from items', 'apartar: lo marcado «Agotado» se rechaza'],
+  [AP, 'shop_kind as k, ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'shop_kind as k, false as ago from items', 'apartar: lo marcado «Agotado» se rechaza'],
+  [AP, 'select ${AGOTADO_SQL("items", RELOJ("items"))} as ago from items', 'select false as ago from items', 'estaAgotado: otra talla'],
   [AE, 'if (ago) return { ok: false, msg: agotado(ago.n), encargo: { item: ago.id } };', '', 'encargar: lo marcado «Agotado» se rechaza'],
   // (b) La vitrina.
   [V, 'and not coalesce(${ARTICULO_TIENDA_VIVO("i")}', 'and coalesce(${ARTICULO_TIENDA_VIVO("i")}', 'menos lo que se aparta'],
@@ -19,6 +20,7 @@ const casos = [
   [P, 'vitrinaTienda(f.id, !!plan)', 'vitrinaTienda(f.id, true)', 'con el plan de verdad'],
   // (c) La página.
   [T, 'card off name={nm(x.n)}', 'card off onPlus={() => agregar(x as never, 1)} name={nm(x.n)}', 'no lleva botón'],
+  [T, 'local.arts.filter((x) => !x.serv), false]', '[], false]', 'todo lo de la vitrina sale'],
   [T, '{cambios && <div data-cambios', '{false && <div data-cambios', 'los días de cambio'],
   [T, 'disabled={agotada || falta}', 'disabled={falta}', 'la hoja de un producto agotado'],
 ];

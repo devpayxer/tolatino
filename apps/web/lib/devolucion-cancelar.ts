@@ -12,14 +12,15 @@
    cerrarse sola). Nunca «No se cobró nada» ni «se soltó» de ese dinero. */
 import { usd } from "./dinero-comun";
 type Bi = { es: string; en: string };
-export type EstadoCancelar = "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "cobrada" | "disputada" | "banco" | "nada";
-export type DevCancelar = { e: EstadoCancelar; monto: number; regla?: ReglaTarde };
+export type EstadoCancelar = "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "cobrada" | "disputada" | "banco" | "revision" | "nada";
+/* total: todo lo devuelto de ese pedido, solo cuando antes ya se había devuelto una parte (lib/devuelto-total.ts): así el texto y la etiqueta dicen lo mismo. */
+export type DevCancelar = { e: EstadoCancelar; monto: number; regla?: ReglaTarde; total?: number };
 /* 25 nov (revisión de 00ac9b7) · «cobrada» en una cancelación TARDE de quien pagó: la regla se aplicó con lo cobrado (cobros › reglaTardeConLoCobrado):
    queda = lo que se quedó el negocio; dev = lo que pasó con la devolución del resto (viaje) o null (evento privado: el depósito se queda). */
 export type ReglaTarde = { queda: number; dev: DevCancelar | null };
 /* Lo que la acción del panel le responde a la pantalla: cuántas devoluciones salieron, cuántas van en camino y cuántas no salieron; y cuántas
    retenciones (nada cobrado) se soltaron y cuántas no se soltaron todavía. cobradas: las retenciones que Stripe ya había cobrado (solo si hay alguna). */
-export type DevCuenta = { hechas: number; camino: number; fallidas: number; liberadas: number; retenidas: number; cobradas?: number; disputadas?: number; delBanco?: number };
+export type DevCuenta = { hechas: number; camino: number; fallidas: number; liberadas: number; retenidas: number; cobradas?: number; disputadas?: number; delBanco?: number; enRevision?: number };
 
 /* El monto como lo dicen estos textos (dinero-comun › usd: «$12.50», «$45»), para quien arma su propio {dinero} (avisos › avisarPedido). */
 export const usdTxt = usd;
@@ -27,7 +28,7 @@ export const usdTxt = usd;
 /* {dinero} del aviso a quien pagó. */
 export function dineroAlCancelar(d: DevCancelar): Bi {
   // 26 nov (revisión de 5255ce2, a) · «hecha» sin cifra (monto 0): ya se había devuelto todo lo cobrado antes de esta cancelación (cobros › devolverAlCancelar).
-  if (d.e === "hecha") return d.monto > 0 ? { es: `Te devolvimos ${usd(d.monto)} a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.`, en: `We refunded ${usd(d.monto)} to your card; your bank shows it in 3–5 business days.` }
+  if (d.e === "hecha") return d.monto > 0 ? { es: `Te devolvimos ${usd(d.total ?? d.monto)}${d.total ? " en total" : ""} a tu tarjeta; tu banco lo muestra en 3–5 días hábiles.`, en: `We refunded ${usd(d.total ?? d.monto)}${d.total ? " in total" : ""} to your card; your bank shows it in 3–5 business days.` }
     : { es: "Ya se te había devuelto todo lo cobrado.", en: "Everything charged had already been refunded to you." };
   if (d.e === "en_camino") return { es: `La devolución de ${usd(d.monto)} a tu tarjeta va en camino: la seguimos mandando sola.`, en: `The ${usd(d.monto)} refund to your card is on its way: we keep sending it automatically.` };
   if (d.e === "fallida") return { es: `La devolución de ${usd(d.monto)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, en: `The ${usd(d.monto)} refund did not go through: the To'Latino team already has the alert to sort it out with you.` };
@@ -39,6 +40,8 @@ export function dineroAlCancelar(d: DevCancelar): Bi {
   if (d.e === "disputada") return { es: `El cobro de ${usd(d.monto)} está en disputa con tu banco: cuando la cierre, te devolvemos solos lo que falte.`, en: `The ${usd(d.monto)} charge is in dispute with your bank: once it closes, whatever is still owed is refunded automatically.` };
   // S-98 · La disputa se cerró a favor de quien pagó: ese dinero ya se lo devolvió su banco.
   if (d.e === "banco") return { es: `Tu banco ya te devolvió ${usd(d.monto)} de este cobro por la disputa.`, en: `Your bank already returned ${usd(d.monto)} of this charge to you through the dispute.` };
+  // 24 dic · El equipo ya había revisado ese cobro con el pedido vivo y después se cerró: lo decide el equipo. Ni se promete el dinero ni «No se cobró nada».
+  if (d.e === "revision") return { es: `El equipo de To'Latino está revisando el cobro de ${usd(d.monto)} de este pedido. Si tienes dudas, escríbenos por Ayuda.`, en: `The To'Latino team is reviewing the ${usd(d.monto)} charge for this order. If you have questions, write to us in Help.` };
   if (d.e === "cobrada") return d.monto > 0 ? { es: `La retención no se pudo soltar: ya se habían cobrado ${usd(d.monto)} en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo.`,
     en: `The hold could not be released: ${usd(d.monto)} had already been charged to your card. The To'Latino team already has the alert to review it with you.` }
     : { es: "La retención no se pudo soltar: ya se había cobrado en tu tarjeta. El equipo de To'Latino ya tiene el aviso para revisarlo contigo.", en: "The hold could not be released: it had already been charged to your card. The To'Latino team already has the alert to review it with you." };
@@ -47,7 +50,8 @@ export function dineroAlCancelar(d: DevCancelar): Bi {
 
 /* A-1 · Un pedido del mercado tiene dos cobros (el primero y lo de más con su OK) y pueden acabar distinto. Uno solo se dice como siempre; con varios, lo que se
    retuvo se dice aparte: con algo cobrado al lado, nunca «No se cobró nada». Sin espacio delante (cliente) o con él (negocio), como las de una. */
-export function dineroAlCancelarVarios(L: DevCancelar[], para: "cliente" | "negocio" = "cliente"): Bi {
+export function dineroAlCancelarVarios(L0: DevCancelar[], para: "cliente" | "negocio" = "cliente"): Bi {
+  const suelta = (d: DevCancelar) => Number(d.e === "liberada" || d.e === "retenida"), L = [...L0].sort((a, b) => suelta(a) - suelta(b)); // lo cobrado, primero
   const uno = (d: DevCancelar): Bi => (para === "cliente" ? dineroAlCancelar(d) : dineroAlNegocio(d));
   if (L.length <= 1) return uno(L[0] ?? { e: "nada", monto: 0 });
   const otra = (d: DevCancelar): Bi => (d.e === "liberada" ? { es: `También se soltó una retención de ${usd(d.monto)}.`, en: `A ${usd(d.monto)} hold was also released.` }
@@ -76,6 +80,7 @@ export function dineroAlNegocio(d: DevCancelar): Bi {
   if (d.e === "retenida") return sinSoltarNegocio(d.monto);
   if (d.e === "disputada") return { es: ` El cobro de ${usd(d.monto)} está en disputa con su banco: cuando se cierre, se le devuelve solo lo que falte.`, en: ` The ${usd(d.monto)} charge is in dispute with their bank: once it closes, whatever is still owed is refunded automatically.` };
   if (d.e === "banco") return { es: ` Su banco ya le devolvió ${usd(d.monto)} de este cobro por la disputa.`, en: ` Their bank already returned ${usd(d.monto)} of this charge through the dispute.` };
+  if (d.e === "revision") return { es: ` El equipo de To'Latino está revisando el cobro de ${usd(d.monto)} de este pedido.`, en: ` The To'Latino team is reviewing the ${usd(d.monto)} charge for this order.` };
   if (d.e === "cobrada") return d.monto > 0 ? { es: ` La retención no se pudo soltar: ya se habían cobrado ${usd(d.monto)} en su tarjeta. El equipo de To'Latino ya tiene el aviso y lo revisa con el cliente.`,
     en: ` The hold could not be released: ${usd(d.monto)} had already been charged to their card. The To'Latino team already has the alert and reviews it with the client.` }
     : { es: " La retención no se pudo soltar: ya se había cobrado en su tarjeta. El equipo de To'Latino ya tiene el aviso y lo revisa con el cliente.", en: " The hold could not be released: it had already been charged to their card. The To'Latino team already has the alert and reviews it with the client." };
@@ -93,7 +98,7 @@ export const sinSoltarNegocio = (monto: number): Bi => ({ es: ` No se había cob
   en: ` Nothing had been charged, but the ${usd(monto)} hold on their card has not been released yet: it keeps being released automatically and the To'Latino team already has the alert.` });
 /* La frase de lo soltado: la de siempre si se soltó (o no había nada), la de «retenida» si la pasarela no la soltó, la de «cobrada» si Stripe ya la había
    cobrado (25 nov: nunca «Se liberó tu depósito» de un dinero cobrado). */
-export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
+export const soltadaO = (s: Soltada | SoltadaVista, siSalio: string | Bi, para: "cliente" | "negocio" = "cliente"): string | Bi => (s.e === "retenida" ? (para === "cliente" ? sinSoltarCliente(s.monto) : sinSoltarNegocio(s.monto))
   : s.e === "cobrada" ? (para === "cliente" ? (() => { const t = dineroAlCancelar({ e: "cobrada", monto: s.monto }); return { es: ` ${t.es}`, en: ` ${t.en}` }; })() : dineroAlNegocio({ e: "cobrada", monto: s.monto })) : siSalio);
 
 /* 26 nov (LAUNCH «el dinero dice lo que pasó» (2), Opus) · Lo que la PANTALLA de quien soltó dice después de tocar «Listo», «No me sirve», «No hay cupo /
@@ -102,22 +107,25 @@ export const soltadaO = (s: Soltada, siSalio: string | Bi, para: "cliente" | "ne
    NO se soltó: «retenida» o «cobrada», con su monto: lo retenido o lo que Stripe capturó) y la pantalla arma su nota con notaAlSoltar, el MISMO texto del
    aviso (soltadaO: sinSoltarCliente / sinSoltarNegocio / la cobrada). Sin `soltada`, la pantalla dice lo suyo de siempre (se soltó o no había nada).
    El servidor decide; la pantalla solo lo muestra. Guardián liberarSoloPorLaRegla (6). */
-export type SoltadaVista = { e: "retenida" | "cobrada"; monto: number };
+export type SoltadaVista = { e: "retenida" | "cobrada" | "hecha" | "en_camino" | "fallida" | "disputada" | "banco" | "revision"; monto: number };
 export const vistaSoltada = (s: { e: string; monto: number } | null | undefined): SoltadaVista | undefined =>
   s && (s.e === "retenida" || s.e === "cobrada") ? { e: s.e, monto: Math.max(0, Math.round(Number(s.monto) || 0)) } : undefined;
+/* Seguridad · S-126 · Donde lo que vuelve es una deuda (lib/devolucion-sola.ts), también lo que ya estaba cobrado y se devolvió, va en camino o no salió: la pantalla dice lo mismo que el aviso, nunca «se liberó». */
+export const vistaDevuelta = (s: DevCancelar | null | undefined): SoltadaVista | undefined => (s && s.e !== "liberada" && s.e !== "nada" ? { e: s.e, monto: s.monto } : undefined);
 /* La nota de la pantalla: «Listo.» (quien pagó) o «Listo: el cliente sabe.» (el negocio), o lo que la pantalla diga antes, y detrás lo que pasó. E2: el de
    la pantalla (elige el idioma de quien mira). */
 export function notaAlSoltar(s: SoltadaVista, para: "cliente" | "negocio", E2: (es: string, en: string) => string, antes?: Bi): string {
   const a = antes ?? (para === "cliente" ? { es: "Listo.", en: "Done." } : { es: "Listo: el cliente sabe.", en: "Done: the client knows." });
+  if (s.e !== "retenida" && s.e !== "cobrada") { const d = para === "cliente" ? dineroAlCancelar(s) : dineroAlNegocio(s); return E2(`${a.es} ${d.es.trim()}`, `${a.en} ${d.en.trim()}`); }
   const t = soltadaO(s, { es: "", en: "" }, para) as Bi;
   return E2(`${a.es}${t.es}`, `${a.en}${t.en}`);
 }
 
 export const sinDevoluciones = (): DevCuenta => ({ hechas: 0, camino: 0, fallidas: 0, liberadas: 0, retenidas: 0 });
 export function contar(c: DevCuenta, d: DevCancelar): DevCuenta {
-  const cobradas = (c.cobradas ?? 0) + (d.e === "cobrada" ? 1 : 0), disputadas = (c.disputadas ?? 0) + (d.e === "disputada" ? 1 : 0), delBanco = (c.delBanco ?? 0) + (d.e === "banco" ? 1 : 0);
+  const cobradas = (c.cobradas ?? 0) + (d.e === "cobrada" ? 1 : 0), disputadas = (c.disputadas ?? 0) + (d.e === "disputada" ? 1 : 0), delBanco = (c.delBanco ?? 0) + (d.e === "banco" ? 1 : 0), enRevision = (c.enRevision ?? 0) + (d.e === "revision" ? 1 : 0);
   return { hechas: c.hechas + (d.e === "hecha" ? 1 : 0), camino: c.camino + (d.e === "en_camino" ? 1 : 0), fallidas: c.fallidas + (d.e === "fallida" ? 1 : 0),
-    liberadas: c.liberadas + (d.e === "liberada" ? 1 : 0), retenidas: c.retenidas + (d.e === "retenida" ? 1 : 0), ...(cobradas ? { cobradas } : {}), ...(disputadas ? { disputadas } : {}), ...(delBanco ? { delBanco } : {}) };
+    liberadas: c.liberadas + (d.e === "liberada" ? 1 : 0), retenidas: c.retenidas + (d.e === "retenida" ? 1 : 0), ...(cobradas ? { cobradas } : {}), ...(disputadas ? { disputadas } : {}), ...(delBanco ? { delBanco } : {}), ...(enRevision ? { enRevision } : {}) };
 }
 
 /* La línea del panel después de «Sí, cancelar y devolver»: lo que salió, lo que va en camino y lo que no salió (lo tiene el equipo de To'Latino); y, aparte,
@@ -125,11 +133,12 @@ export function contar(c: DevCuenta, d: DevCancelar): DevCuenta {
 export function textoPanelCancelar(d: DevCuenta | undefined): Bi {
   const x = { ...sinDevoluciones(), ...d }, cob = x.cobradas ?? 0, dev = x.hechas + x.camino + x.fallidas, ret = x.liberadas + x.retenidas;
   // S-98 · Las que el banco tiene en disputa (esperan) y las que ya devolvió él: aparte, nunca «No se había cobrado nada» ni «Le devolvimos».
-  if (x.disputadas || x.delBanco) {
-    const r = dev || ret || cob ? textoPanelCancelar({ ...x, disputadas: 0, delBanco: 0 }) : null, es: string[] = r ? [r.es] : [], en: string[] = r ? [r.en] : [];
+  if (x.disputadas || x.delBanco || x.enRevision) {
+    const r = dev || ret || cob ? textoPanelCancelar({ ...x, disputadas: 0, delBanco: 0, enRevision: 0 }) : null, es: string[] = r ? [r.es] : [], en: string[] = r ? [r.en] : [];
     if (x.disputadas) { es.push(x.disputadas === 1 ? "El banco tiene una disputa de un cobro: lo que falte se devuelve solo cuando la cierre." : `El banco tiene una disputa de ${x.disputadas} cobros: lo que falte se devuelve solo cuando las cierre.`);
       en.push(x.disputadas === 1 ? "The bank has a dispute on one charge: anything still due is refunded automatically once it closes." : `The bank has a dispute on ${x.disputadas} charges: anything still due is refunded automatically once they close.`); }
     if (x.delBanco) { es.push(x.delBanco === 1 ? "Un cobro ya lo devolvió el banco." : `${x.delBanco} cobros ya los devolvió el banco.`); en.push(x.delBanco === 1 ? "One charge was already returned by the bank." : `${x.delBanco} charges were already returned by the bank.`); }
+    if (x.enRevision) { es.push(x.enRevision === 1 ? "El equipo de To'Latino está revisando un cobro de este pedido." : `El equipo de To'Latino está revisando ${x.enRevision} cobros de este pedido.`); en.push(x.enRevision === 1 ? "The To'Latino team is reviewing one charge for this order." : `The To'Latino team is reviewing ${x.enRevision} charges for this order.`); }
     return { es: es.join(" "), en: en.join(" ") };
   }
   // 25 nov · Las retenciones que Stripe ya había cobrado (nunca «No se había cobrado nada» de ellas): aparte, con el equipo de To'Latino.
@@ -201,5 +210,5 @@ export function pideSoltarSi(si: "confirman" | "sirve", p: { st: string | null; 
    escribir (guardián cancelarPideCobros), y el panel para no ofrecer lo que no se puede. Citas tiene la suya, igual (citas-negocio › SIN_COBROS). */
 export type ConDinero = { status: string; pay: string | null; amount?: number | null; refunded?: number | null };
 export const hayQueDevolver = (o: ConDinero) => (o.status === "confirmed" && o.pay === "held") || ((o.pay === "captured" || o.pay === "partially_refunded") && (o.amount == null || o.amount > (o.refunded ?? 0)));
-export const FALTA_COBROS: Bi = { es: "Aquí hay dinero que devolver. Pídele al dueño o a quien tiene el permiso «Cobros» que lo cancele.", en: "There is money to refund here. Ask the owner or someone with the “Payouts” permission to cancel it." };
+export const FALTA_COBROS: Bi = { es: "Aquí hay dinero de por medio. Pídele al dueño o a quien tiene el permiso «Cobros» que lo cancele.", en: "There is money involved here. Ask the owner or someone with the “Payouts” permission to cancel it." };
 export const faltaCobros = (o: ConDinero | ConDinero[], pagar: boolean): { ok: false; msg: Bi } | null => (pagar !== true && (Array.isArray(o) ? o : [o]).some(hayQueDevolver) ? { ok: false, msg: FALTA_COBROS } : null);

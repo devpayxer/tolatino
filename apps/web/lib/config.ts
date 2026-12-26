@@ -26,11 +26,11 @@ export type ClaveConfig =
   | "pts_tope_dia"
   | "sp_seguro_guardar_h" | "sp_total_escrito_dias" | "sp_notas_purga_dias" | "sp_fotos_ayuda_dias"
   // PR-1 · Profesionales: las salidas de una consulta y de un caso (1180, lib/total-escrito.ts)
-  | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d"
-  | "ayuda_negocio_h" | "cita_noatendio_min" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
-  | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
+  | "pro_nollego_min" | "pro_sipaso_d" | "pro_sintotal_aviso_d" | "pro_sintotal_cierra_d" | "pro_total_aviso_d" | "pro_total_renueva_d" | "pro_ayuda_meses"
+  | "ayuda_negocio_h" | "cita_noatendio_min" | "sp_nollego_veces" | "sp_nollego_meses" | "cita_nollego_resp_h" | "cita_nollego_deshacer_min" | "cita_final_corrige_h"
+  | "noche_aclarar_h" | "noche_responder_min" | "noche_mesa_guardada_min" | "noche_fila_viva_min" | "noche_corte_min"
   | "insc_responder_h" | "insc_oferta_h" | "insc_baja_h" | "ninos_purga_dias" | "ninos_sigue_dias" | "ninos_sigue_resp_dias" | "insc_grupos_n" | "insc_grupos_dias"
-  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "lic_aviso_dias" | "dealer_doc_fee_cap_cents"
+  | "fe_responder_h" | "vis_responder_h" | "vis_paso_h" | "vis_purga_dias" | "vivienda_senal_min" | "vivienda_senal_pct" | "lic_aviso_dias" | "especialidad_plazo_dias" | "dealer_doc_fee_cap_cents"
   // 6a · Eventos (0106)
   | "evt_revision_h" | "evt_fechas_max" | "evt_dias_adelante" | "evt_fotos_max" | "evt_dias_seguidos_max"
   // 6b · RSVP (0107)
@@ -51,12 +51,14 @@ export type ClaveConfig =
   | "puerta_paquete_h" | "puerta_sync_seg" | "puerta_offline_aviso_min" | "puerta_sync_lote" | "puerta_reloj_desvio_seg"
   // 9a · la puerta, flujo completo: intentos en serie y plazos de incidencias escaladas (0319)
   | "puerta_serie_n" | "puerta_serie_min" | "puerta_inc_plazo_h" | "puerta_inc_plazo_seg_h" | "puerta_reenvio_dia_max"
+  // 23 dic · Transporte TR-1: las salidas de un viaje (0872; lib/viajes-salidas.ts)
+  | "viaje_aviso_min" | "viaje_nollego_priv_min" | "viaje_nollego_aero_min" | "viaje_nollego_salida_min" | "viaje_gracia_min" | "viaje_marca_h" | "viaje_pregunta_h" | "viaje_cierre_h"
   // 6i · evento privado (0114)
   | "evp_deposito_pct" | "evp_cancelar_h" | "evp_responder_h" | "evp_propuesta_h" | "evp_anticipacion_dias" | "evp_dias_adelante" | "evp_pendientes_max" | "evp_propuestas_max" | "evp_cambios_max"
   // 7a · El Compa: la ayuda como base (0116; las lee El Compa desde 7c)
   | "ayuda_trozos_max" | "ayuda_umbral_rank"
   // 7b · Soporte (0117)
-  | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "soporte_reabrir_dias"
+  | "seguridad_guardia_min" | "soporte_sla_h" | "soporte_dias" | "soporte_desde_h" | "soporte_hasta_h" | "soporte_casos_dia_max" | "soporte_devolver_max_cents" | "drive_conciliacion_firma_cents" | "drive_peso_max_lb" | "soporte_reabrir_dias"
   // 9t · el tope de «Ayuda con …» por persona en 24 h (0182)
   | "ayuda_tope_dia"
   // 7c · El Compa: el motor, el tope y los límites (0118)
@@ -104,9 +106,10 @@ export type ClaveConfig =
   // 9w-2 · el pago del lunes a los repartidores independientes y el costo de Connect (0269)
   | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
-  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
+  | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "codigos_stop_dia" | "soporte_whatsapp" | "pedido_tarde_min" | "pedido_extra_max_min" | "pedido_grande_platos" | "pedido_sin_contestar_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // S-89 · el pedido aceptado que no queda listo a su hora, y el listo que nadie recoge (0864, lib/pedido-tarde-comun.ts)
   | "pedido_tarde_cancela_min" | "pedido_tarde_equipo_min" | "pedido_tarde_auto_min" | "encargo_tarde_min" | "encargo_tarde_equipo_min" | "encargo_tarde_auto_h" | "sinrecoger_aviso_min" | "sinrecoger_aviso2_min" | "sinrecoger_cierre_min" | "sinrecoger_cierra_h" | "repartidor_llega_min"
+  | "pedido_otra_tarjeta_min" // 25 dic · cuánto se espera la otra tarjeta de un pedido de comida aceptado (1287, lib/pedido-sin-cobro.ts)
   // 10 dic · los SMS de promoción salen o no (0320; lo decide la base: sms_promo_cortado, en el único camino de los SMS)
   | "sms_promociones"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)
@@ -114,7 +117,7 @@ export type ClaveConfig =
   // 9o · Despliegues: la vigilancia de 10 minutos y sus umbrales de la vuelta atrás, y el aviso del mantenimiento a los vecinos (0145; Configuración › Despliegues)
   | "vuelta_vigilancia_min" | "vuelta_5xx_pct" | "vuelta_p95_ms" | "vuelta_errores_nuevos" | "vuelta_salud_fallos" | "mantenimiento_aviso_h"
   // 9n · Repartidor: la oferta con cuenta regresiva, el código del cliente, la foto de la entrega y los mensajes al cliente (0144; Configuración › Repartidor)
-  | "oferta_seg" | "entrega_codigo_intentos" | "entrega_foto_dias" | "rep_mensajes_max"
+  | "oferta_seg" | "entrega_codigo_intentos" | "cobro_tarde_dia" | "entrega_foto_dias" | "rep_mensajes_max"
   // 9n-4 · Repartidor (asignación automática y programados) y «Me lo devolvieron» sin respuesta (0148; Configuración › Repartidor y › Iglesias, Bienes Raíces y Autos)
   | "rep_auto_intentos" | "rep_programado_min" | "ayuda_devuelto_dias"
   // 9w-4 · El despacho por tramos: lo programado empieza a buscar antes, el punto que vale, las vencidas que desconectan y cuántos por ronda (0271; Configuración › Repartidor)
@@ -123,7 +126,7 @@ export type ClaveConfig =
   | "cola_tomado_min" | "cola_sla_sello" | "cola_sla_nuevo" | "cola_sla_lic" | "cola_sla_medios" | "cola_sla_cambio" | "cola_sla_rep" | "cola_sla_chat" | "cola_sla_disputa"
   | "cola_sla_sop" | "cola_sla_renta" | "cola_sla_mesa" | "cola_sla_noid" | "cola_sla_cuidado" | "cola_sla_salir" | "cola_sla_grupo" | "cola_sla_plantones" | "cola_sla_estafa"
   | "cola_sla_vivienda" | "cola_sla_mano" | "cola_sla_repusr" | "cola_sla_apel" | "cola_sla_evtcx" | "cola_sla_evtpago" | "cola_sla_rec" | "cola_sla_entrega"
-  | "cola_sla_firmar"
+  | "cola_sla_firmar" | "cola_sla_plan"
   // 9n-6 · Hogar y Auto: pre-estimado, presupuesto, emergencia y apartado (0150; Configuración › Hogar y Auto) y el techo de Free (Configuración › Dinero)
   | "sol_pre_h" | "sol_pq_h" | "sol_em_min" | "sol_em_dia" | "sol_em_max_neg" | "apartado_h" | "free_ops_cap"
   | "act_mediana_n" | "act_mediana_resp" // E-3 · «Tu actividad por servicio»: negocios y respuestas mínimos de la mediana de la ciudad (0515)
@@ -132,7 +135,7 @@ export type ClaveConfig =
   // S-70 (0607) · cuánto antes de la hora se puede marcar, por categoría (lib/ya-es-hora.ts)
   | "antes_min_auto" | "antes_min_bell" | "antes_min_dealer" | "antes_min_deporte" | "antes_min_edu" | "antes_min_fe" | "antes_min_fiesta" | "antes_min_food" | "antes_min_hogar" | "antes_min_inmueble" | "antes_min_merc" | "antes_min_ninos" | "antes_min_noche" | "antes_min_pro" | "antes_min_salud" | "antes_min_tienda" | "antes_min_trans"
   | "tel_negocio_h" | "tel_empleo_dias" // S-74 (0608) · hasta cuándo ve el negocio el teléfono de una persona (lib/ve-telefono.ts)
-  | "cita_nollego_min" | "cita_sinmarcar_h" | "visita_sinmarcar_vuelve" | "cita_camino_min" | "llegue_tope_min" | "nadie_espera_min"
+  | "cita_nollego_min" | "cita_sinmarcar_h" | "est_aviso1_h" | "est_aviso2_h" | "est_silencio_h" | "visita_sinmarcar_vuelve" | "cita_camino_min" | "llegue_tope_min" | "nadie_espera_min"
   | "em_nollego_min" | "em_sola_h" | "em_suelta_n" // 24 dic · una urgencia que se cae (0738, lib/urgencia-otra.ts)
   | "plan_sinhecha_h"
   // 0901 · Fiestas: los días de cada política y el rato para arrepentirse (lib/fiestas-politica.ts).
@@ -191,6 +194,8 @@ export type ClaveConfig =
   | "alcohol_id_vigencia_min" | "alcohol_id_radio_m" | "alcohol_reposicion_cents" | "alcohol_vuelta_espera_min"
   // 9al-7 · el plazo de la cola «alc» y la pregunta F4 (comisión y cargo de servicio sobre el alcohol; fijas en 100 = igual que hoy, 0444)
   | "cola_sla_alc" | "cola_sla_repneg" | "dmca_revisar_horas" | "dmca_volver_min_dias" | "dmca_volver_max_dias" | "dmca_contestar_dias" | "dmca_reincidencia_n" | "dmca_reincidencia_meses" | "retener_derechos_meses" | "alcohol_comision_pct" | "alcohol_servicio"
+  // Ig-7 · El aviso de velorio (1031): el plazo de su cola, lo que se guarda después de cerrarlo y los topes de «Quitar este aviso» (los lee la base).
+  | "cola_sla_velorio" | "velorio_permiso_meses" | "velorio_huella_dias" | "velorio_quitar_ip_h" | "velorio_quitar_aviso_h" | "velorio_quitar_total_h"
   // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
   | "link_confirmar_dia";
 

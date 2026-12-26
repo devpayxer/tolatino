@@ -1,4 +1,5 @@
 import "server-only";
+import { formaAbierta } from "./formas-lugar";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
 import { cuentaActiva, depositoVisible } from "./cuenta-activa";
@@ -32,6 +33,7 @@ export async function fiestaPublico(negocio: string, userId: string | null): Pro
   if (!b || b.cat !== "NEG-FIESTA" || (b.off ?? {}).svc) return null;
   const s = (await db().query<{ dep: number; guests: number | null; ahead: number }>(
     `select deposit_cents as dep, guests_max as guests, book_ahead_days as ahead from fiesta_settings where business_id = $1`, [negocio])).rows[0];
+  if (s && s.dep > 0 && !(await formaAbierta("fiesta_deposito", negocio))) s.dep = 0; // DI (0789)
   // IV (POR-6) · Sin cuenta de cobro activa no se cobra depósito: la página no lo anuncia.
   const activa = await cuentaActiva(negocio);
   const ahead = s?.ahead ?? 180, hasta = sumarDias(b.hoy, ahead);

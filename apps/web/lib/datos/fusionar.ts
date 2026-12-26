@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { dineroAtras } from "./fusion-dinero";
 import { ident, mapa } from "./mapa";
 import { ponerAcceso } from "../acceso-db";
+import type { Motivo } from "./al-unir";
 
 /* 9d · Fusionar cuentas (L186; fase9-apertura.md §2 0134 account_merges, §4 9d). Una persona con dos cuentas (cambió de número y creó otra):
    lo pide una persona del equipo en Usuarios 360° › Privacidad (Cambios sensibles, tipo mergeUser) y lo aplica OTRA (decidirCambio; la base lo
@@ -34,9 +35,13 @@ import { ponerAcceso } from "../acceso-db";
    lo mismo al cambiar el autor y al seguir (com_autor_antes y follows_antes con toda la persona).
    30 nov (0264) · Una persona, una vez: nada la cuenta dos veces. Al cerrar la cuenta, la base (users_fusionada_una_vez → persona_una_vez) termina los
    seguimientos dobles o entre sus cuentas (un estado: follows.ended_at), deja contando un solo voto suyo a lo de un tercero y un solo «útil», devuelve la
-   primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null». */
+   primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null».
+   24 dic (0713) · El puesto de mercado que lleva la cuenta que se va pasa a la que queda, con su lista y sus apartados (cuelgan del puesto). Solo el que lleva hoy:
+   uno que el mercado le quitó ya no la nombra, y no vuelve. No da nada del equipo ni del panel del mercado.
+   24 dic (S-113) · Qué impide unirlas, qué se queda y por qué: lib/datos/al-unir.ts (LA lista). Se vuelve a mirar aquí, con las dos cuentas bloqueadas. La invitación a
+   la beta de una ciudad pasa (0714); si la que queda ya tuvo una de esa ciudad, viva o quitada, manda la suya. */
 export type ResFusion = { ok: true; avisos: Array<import("../negocio-cambios").Aviso>; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
-  votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
+  votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string; en?: string; motivos?: Motivo[] };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
    permite»). La fusión movía cada fila «mover» tal cual: si la cuenta que se va seguía a la que queda, la que queda terminaba siguiéndose a sí misma;
@@ -95,7 +100,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   } },
   "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
   "user_homes.user_id": { columnas: { address_id: SUYO } },
-  "user_insurances.user_id": { columnas: { insurer: NADIE } },
+  "user_insurances.user_id": { columnas: { insurer: NADIE, state: NADIE } },
   // 21 dic (mandato D, 0503) · El millaje, «Lo hice yo» y los recordatorios del carro van con su vehículo y su cita (de la misma persona). La línea del
   // estimado que hizo nacer un recordatorio es del taller (el título va copiado): no relaciona a nadie con la cuenta que queda.
   "vehicle_odometer.user_id": { columnas: { vehicle_id: SUYO, operation_id: SUYO } },
@@ -115,11 +120,19 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   // C-6 (0855) · La petición de alergia es de su pedido, que también se mueve; la contestó alguien del negocio (o quien pidió, si aprobó un ajuste: su cuenta de entonces queda en el registro).
   "operation_allergies.user_id": { columnas: { operation_id: SUYO, answered_by: EQUIPO } },
   "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
-  "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
+  "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, said_photo: NADIE, license_checked_by: EQUIPO } },
   "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
   "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE, subcategory_id: NADIE } },
+  "health_waits.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
+  "wake_saves.user_id": { columnas: { notice_id: { pasa: "guardar un aviso de velorio de su propio negocio se puede" } } },
   "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
   "puesto_apartados.user_id": { columnas: { business_id: NEGOCIO_PASA, puesto_id: { pasa: "apartar no cobra nada: si el puesto lo lleva la cuenta que queda, ve lo apartado por los dos lados y lo cancela" } } },
+  // 24 dic (0713) · Una persona puede llevar varios puestos, también en el mismo mercado: pasan todos, sin juntarlos.
+  "mercado_puestos.vendedor_id": {
+    columnas: { business_id: { pasa: "llevar un puesto en su propio mercado se puede (aceptar la invitación no mira de quién es); el puesto no da nada del panel" },
+      pagina_id: { pasa: "la página se conserva solo si la cuenta que queda es dueña de ese negocio, activo; si no, la base la vacía al pasar el puesto (puestos_antes)" }, foto_media: NADIE, hidden_by: EQUIPO },
+    encima: { puesto_apartados: { pasa: "lo que la cuenta que queda ya había apartado en ese puesto sigue: no cobra nada, y lo ve y lo cancela por los dos lados. Apartar de nuevo en él, no (puesto_propio)" } },
+  },
   "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
   "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
   "reviews.user_id": {
@@ -169,6 +182,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   } },
   "sponsorship_waits.user_id": { columnas: { business_id: NEGOCIO_PASA, category_id: NADIE } },
   "early_access.user_id": { columnas: { source_code: NADIE } },
+  "city_beta_invites.user_id": { columnas: { invited_by: EQUIPO, revoked_by: EQUIPO } },
 };
 /* Las condiciones «queda» de una fila del mapa (vacío si no tiene). */
 export const condicionesQueda = (tabla: string, columna: string): string[] => {
@@ -232,6 +246,9 @@ async function candadosDeLoVivo(c: PoolClient, desde: string): Promise<void> {
   await c.query(`select id from reservation_waitlist where user_id = $1::uuid and status in ('waiting', 'offered') order by id for update`, [desde]);
   await c.query(`select id from reservation_holds where user_id = $1::uuid and expires_at > now() order by id for update`, [desde]);
   await c.query(`select id from coupon_redemptions where user_id = $1::uuid and status = 'issued' order by id for update`, [desde]);
+  // 25 dic · Un plan o una renta que la persona está cambiando (reanudar, otra tarjeta): se espera y se mira como quedó.
+  await c.query(`select id from plan_subscriptions where user_id = $1::uuid and status <> 'cancelled' order by id for update`, [desde]);
+  await c.query(`select id from rentals where user_id = $1::uuid and status in ('held', 'out', 'back') order by id for update`, [desde]);
 }
 
 /* Pasa LO_VIVO, dentro de la fusión (con su marca puesta) y en su transacción. */
@@ -273,6 +290,10 @@ async function moverLoVivo(c: PoolClient, o: { desde: string; hacia: string; apr
   }
 }
 
+/* Para la mirada de al-unir.ts: el mismo Mandao vivo que frena abajo. */
+// nosemgrep: tolatino-sql-con-texto-interpolado — MANDAO_VIVO es una constante de este archivo; el valor va como $1
+export const mandaoVivo = async (c: PoolClient, desde: string): Promise<boolean> => !!(await c.query<{ si: boolean }>(`select ${MANDAO_VIVO} as si`, [desde])).rows[0]?.si;
+
 /* ADM-18 · Lo que verá quien aprueba: qué se mueve y qué se queda, contado AHORA con las mismas listas que usa fusionar (el mapa, CON_LA_OTRA y LO_VIVO). Solo
    lee; la llama la ficha del cambio (lib/admin-colas.ts) en una transacción que declara a la persona del equipo. */
 const MUEVE_L: Record<string, Bi> = {
@@ -281,7 +302,7 @@ const MUEVE_L: Record<string, Bi> = {
   "user_addresses.user_id": { es: "Direcciones", en: "Addresses" }, "favorites.user_id": { es: "Guardados", en: "Saved items" }, "reviews.user_id": { es: "Reseñas", en: "Reviews" },
   "com_posts.author_user_id": { es: "Publicaciones", en: "Posts" }, "com_comments.author_user_id": { es: "Comentarios", en: "Comments" },
 };
-export type ResumenFusion = { mueve: { t: Bi; n: number }[]; queda: { t: Bi; n: number }[]; frena: Bi[] };
+export type ResumenFusion = { mueve: { t: Bi; n: number }[]; queda: { t: Bi; n: number }[] };
 export async function resumenFusion(c: PoolClient, desde: string, hacia: string): Promise<ResumenFusion> {
   const M = (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona");
   const partes: string[] = [];
@@ -296,8 +317,7 @@ export async function resumenFusion(c: PoolClient, desde: string, hacia: string)
   partes.push(`select 'tarjetas' as k, 0 as si, count(*)::int as no from payment_methods x where x.user_id = $1::uuid and x.status = 'active'`,
     `select 'monedas' as k, 0 as si, coalesce((select p.coins from community_profiles p where p.user_id = $1::uuid), 0)::int as no`,
     `select 'pasados' as k, 0 as si, count(*)::int as no from tickets x where x.holder_user_id = $1::uuid and not (${BOLETO_VIVO("x")})`,
-    `select 'mensajes' as k, 0 as si, count(*)::int as no from chat_threads x where x.user_id = $1::uuid`,
-    `select 'mandao' as k, 0 as si, (${MANDAO_VIVO})::int as no`);
+    `select 'mensajes' as k, 0 as si, count(*)::int as no from chat_threads x where x.user_id = $1::uuid`);
   // nosemgrep: tolatino-sql-con-texto-interpolado — nombres de data_map y de LO_VIVO por ident(); las condiciones son constantes de este archivo; los valores van como $1/$2
   const R = new Map((await c.query<{ k: string; si: number; no: number }>(partes.join("\nunion all\n"), [desde, hacia])).rows.map((x) => [x.k, x]));
   const si = (k: string) => R.get(k)?.si ?? 0, no = (k: string) => R.get(k)?.no ?? 0;
@@ -309,8 +329,6 @@ export async function resumenFusion(c: PoolClient, desde: string, hacia: string)
     queda: [{ t: { es: "Tarjetas guardadas: las vuelve a guardar", en: "Saved cards: they save them again" }, n: no("tarjetas") }, { t: { es: "Monedas", en: "Coins" }, n: no("monedas") },
       { t: { es: "Boletos usados, devueltos o de eventos que ya pasaron", en: "Tickets used, refunded or for past events" }, n: no("pasados") }, { t: { es: "Conversaciones con negocios", en: "Conversations with businesses" }, n: no("mensajes") },
       { t: { es: "Repetido o de las dos cuentas entre sí: la que queda ya lo tiene", en: "Duplicates or between the two accounts: the one that stays already has it" }, n: repetido }].filter((x) => x.n > 0),
-    // 24 dic · Todo lo que falta por resolver, lo mismo que mira fusionar: el Mandao vivo y el dinero que se quedaría atrás.
-    frena: [...(no("mandao") ? [{ es: "Tiene un Mandao en camino o programado: no se puede fusionar hasta que termine o lo cancele.", en: "They have a Mandao on its way or scheduled: it can’t be merged until it finishes or they cancel it." }] : []), ...(await dineroAtras(c, desde))],
   };
 }
 
@@ -322,8 +340,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción (tx); fuera de una, cada paso se confirmaría solo y la fusión podría quedar a medias. No se movió nada.");
   // E5 · La fusión mueve también lo de las tablas con RLS (papeles y antecedentes del repartidor): declara al sistema en ESTA transacción.
   await ponerAcceso(c, { sistema: "fusion" });
-  if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
-  if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
+  if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo.", en: "That same person requested it: another team member approves it." };
+  if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta.", en: "It is the same account." };
   // 23 dic (plan cta2) · Los traspasos vivos de un negocio en los que está cualquiera de las dos (quien lo da, quien lo aceptó, o el teléfono de la que se va, que ya no podrá
   // aceptarlo): sus candados, antes que los de las cuentas. Se cierran abajo, cuando ya se sabe que la fusión sigue.
   const { cerrarTraspaso, tomarTraspasos } = await import("../negocio-cambios");
@@ -333,6 +351,9 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
       where t.status in ('offered', 'accepted') and (t.from_user = any($1::uuid[]) or t.to_user = any($1::uuid[]) or (t.status = 'offered' and t.to_phone_hash = $2)) order by t.id`,
     [[o.desde, o.hacia], telD ? (await import("../cifrado")).huella(telD) : null])).rows;
   if (TV.length) await tomarTraspasos(c, TV.map((x) => x.negocio));
+  // 24 dic (S-113) · Después del negocio, las dos personas, bloqueadas en un orden fijo: primero el candado con el que cada motor crea algo para una persona, después su fila. Lo que nazca
+  // a la vez para una de las dos (una sanción, una invitación aceptada) o ya se ve aquí o espera y encuentra la cuenta cerrada (cuenta_unida_no_recibe, 0714).
+  for (const u of [o.desde, o.hacia].sort()) await c.query(`select pg_advisory_xact_lock(hashtext('persona:' || $1))`, [u]);
   await candadosDeLoVivo(c, o.desde);
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
@@ -340,15 +361,15 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 24 dic · El mismo orden de candados que decidirReincide (el caso y después la cuenta): decidir su reincidencia a la vez que se juntan no se traba.
   await c.query(`select id from queue_items where queue = 'dmca' and subject_kind = 'user' and subject_id = any ($1::text[]) and status = 'open' order by id for update`, [[o.desde, o.hacia]]);
   const U = (await c.query<{ id: string; status: string; borrar: boolean; staff: boolean; sancion: boolean }>(
-    `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
+    `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status in ('active', 'paused')) as staff,
             (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
               or exists (select 1 from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null and (x.ends_at is null or x.ends_at > now())
                            and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion
-       from users u where u.id = any ($1::uuid[]) for update of u`,
+       from users u where u.id = any ($1::uuid[]) order by u.id for update of u`,
     [[o.desde, o.hacia]])).rows;
   const d = U.find((x) => x.id === o.desde), h = U.find((x) => x.id === o.hacia);
-  if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe." };
-  if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
+  if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe.", en: "One of the two accounts does not exist." };
+  if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada.", en: "One of the two accounts is already deleted or merged." };
   // 29 nov · Una cuenta en sus 30 días antes de borrarse: si es la que queda, lo fusionado se purgaría con ella (la purga recorre sus fusionadas); si
   // es la que se va, su contenido escaparía del borrado que se pidió. Primero se restaura (Usuarios 360°, el borrado del equipo) o la persona cancela
   // el suyo entrando con esa cuenta (el borrado que pidió ella); o se deja que se borre.
@@ -374,7 +395,11 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 24 dic · El dinero no se queda atrás: con saldo, retención, devolución o reclamo sin resolver, no sigue. Con las cuentas ya bloqueadas (for update): lo que se escribe a su nombre
   // espera por la llave foránea y no se cuela entre mirar y fusionar. Lo que nazca DESPUÉS (una propina, algo que cuelga de un cobro viejo) sale en la lista de Colas.
   const falta = await dineroAtras(c, o.desde);
-  if (falta.length) return { ok: false, msg: `Antes de fusionar falta resolver esto en la cuenta que se va: ${falta.map((x) => x.es).join(" ")}` };
+  if (falta.length) return { ok: false, msg: `Antes de fusionar falta resolver esto en la cuenta que se va: ${falta.map((x) => x.t.es).join(" ")}` };
+  // Los textos de aquí son los de quien aplica sin pantalla; lo que lee el equipo, con todo a la vez y según su rol, sale de porQueNo (al-unir.ts).
+  // 24 dic (S-113) · Lo demás que impide unirlas, en las dos cuentas y ya bloqueadas (también se miró al pedirlo y al abrir el caso).
+  const U2 = await import("./al-unir"), motivos = await U2.motivosParaNoUnir(c, o.desde, o.hacia);
+  if (motivos.length) return { ok: false, msg: U2.enUnaLinea(U2.decirMotivos(motivos, () => true)).es, motivos };
   const avisos: Array<import("../negocio-cambios").Aviso> = [];
   for (const t of TV) {
     const x = await cerrarTraspaso(c, { id: t.id, estado: t.suyo ? "canceled" : "expired", actor: { kind: "staff", id: o.aprobo }, razon: t.suyo ? "cuenta_fusionada" : "vencio" });
@@ -400,6 +425,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
   // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
   await c.query(`select set_config('tl.fusion', $1::text, true)`, [`${o.desde}>${o.hacia}`]);
+  // Iglesias, Ig-6 · Los turnos de una ayuda: con dos vivos queda el más próximo y el otro se cancela. No se anotan en account_merges (diría que la persona pidió ayuda).
+  await c.query(`select aid_turnos_fusionar($1, $2)`, [o.desde, o.hacia]);
   for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")) {
     const T = ident(f.tabla), K = ident(f.columna);
     const choque = (await unicos(c, f.tabla, f.columna)).map((resto) =>
@@ -472,6 +499,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // → persona_una_vez, con toda la persona en cadena): el seguimiento entre sus cuentas, el de un tercero a dos cuentas suyas y el de dos cuentas suyas a lo
   // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
   // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
+  // 24 dic (Doctores · DO-3) · Si una de las dos ocultaba lo de Doctores, la que queda también: sus citas llegan con ella.
+  await c.query(`update users set health_hidden = true where id = $2::uuid and not health_hidden and exists (select 1 from users x where x.id = $1::uuid and x.health_hidden)`, [o.desde, o.hacia]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   await (await import("../derechos")).alFusionarCuentas(c, o.desde, o.hacia); // 24 dic · su caso por avisos de derechos de autor pasa a la que queda
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las

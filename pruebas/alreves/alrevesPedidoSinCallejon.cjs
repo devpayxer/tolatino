@@ -39,7 +39,7 @@ const casos = [
   [NC, 'return m === "enc_no_llevado" ? queda :', 'return m === "enc_no_llevado" ? queda - x.envio :', 'vuelve:'],
   [NE, 'const L = z.pago ? await saldarCierre(op, z) : [];', 'const L: DevCancelar[] = [];', 'trasCerrar:'],
   [MC, 'let queda = NADIE_ABRIO(o) ? o.viaje : 0;', 'let queda = o.viaje;', 'solo «nadie abrió» deja algo cobrado'],
-  [MC, '  await soltarMercado(opId, motivo);\n', '  await soltarRetencion(opId, motivo);\n', 'suelta sus dos retenciones'],
+  [MC, '  await saldarSalida(opId, motivo);\n', '  await soltarRetencion(opId, motivo);\n', 'suelta sus dos retenciones'],
   [MC, '["confirmed", "done"].includes(o.status) || (', '["confirmed", "done", "cancelled"].includes(o.status) || (', 'liquidarMercado:'],
   [AP, " and o.status in ('confirmed', 'done')\n", '\n', 'cobrarApartado:'],
   // (5) «No me llegó».
@@ -94,6 +94,8 @@ const casos = [
   [MC, "and a.subject_id = 'cancelacion:mcx-' || o.id || '-p' || p.id)", "and a.subject_id = 'x')", 'sale del barrido'],
   [NE, "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n", '', 'la termina (y alerta) barrerDeudas'],
   [NE, "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n", "               and not exists (select 1 from refund_dues d where d.operation_id = o.id)\n               and not exists (select 1 from money_alerts a where a.kind = 'refund_stuck')\n", 'una alerta no saca nada del barrido'],
+  ['apps/web/lib/cobro-revisado.ts', "a.kind in ('refund_stuck', 'hold_stuck') and a.subject_id in (${sujetos})", "a.subject_id in (${sujetos})", 'solo la alerta que el equipo resolvió'],
+  ['apps/web/lib/cobro-revisado.ts', "limit 1) in ('resuelta', 'resuelta_a_mano'))`;", "limit 1) in ('resuelta', 'resuelta_a_mano', 'resuelta_sola'))`;", 'solo la alerta que el equipo resolvió'],
   ['apps/web/lib/salida-tienda.ts', "limit 1) in ('resuelta', 'resuelta_a_mano'))`;", "limit 1) in ('resuelta', 'resuelta_a_mano', 'resuelta_sola'))`;", 'solo la alerta que el equipo resolvió'],
   [NE, "               and not ${RESUELTA_SQL(\"case when o.kind = 'hold' then 'anx-' else 'pcx-' end || o.id\")}\n", '', 'un cierre viejo que el equipo ya resolvió'],
   ['apps/web/lib/encargos.ts', "        and not ${RESUELTA_SQL(\"'ccx-' || o.id\")}\n", '', 'un encargo viejo que el equipo ya resolvió'],

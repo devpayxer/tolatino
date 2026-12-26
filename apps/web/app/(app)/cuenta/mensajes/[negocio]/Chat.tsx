@@ -18,6 +18,7 @@ import { LineaTr, useTraducir } from "../../../Traducir";
 import type { Conversacion, Msj } from "@/lib/mensajes";
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../../Marco";
 import { cuando, sistema } from "../Mensajes";
+import { diaCorto } from "../../fechas";
 import { mensajeEnviar, mensajeReportar, mensajesNuevos } from "../acciones";
 import { useAhora } from "@/lib/ahora";
 import { normalizarDatos } from "@/lib/texto-datos";
@@ -26,7 +27,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // Un teléfono son 10 dígitos (con +1 delante o no); una tarjeta (13–19) no es un teléfono: el servidor la tapa como Soporte (9m).
 const TEL = /(?<!\d[\s.\-()]*)(?:\+?1[\s.\-()]*)?(?:\d[\s.\-()]*){9}\d(?![\s.\-()]*\d)/;
-export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es: boolean; yo: Yo }) {
+export function Chat({ c, op, srv, seguir, es, yo }: { c: Conversacion; op: string | null; srv: string | null; seguir: boolean; es: boolean; yo: Yo }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
@@ -64,7 +65,7 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
     if (TEL.test(normalizarDatos(x))) { // 11 dic (OP1 · C): como el servidor (lib/mensajes.ts › conTelefono)
       ui.toast(E2("Por seguridad, sin teléfonos en los mensajes.", "For your safety, no phone numbers in messages.")); return; }
     start(async () => {
-      const r = await conRed(() => mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null));
+      const r = await conRed(() => mensajeEnviar(c.negocio.id, x, op, foto?.id ?? null, srv, seguir));
       if (!r.ok) { ui.toast(es ? r.msg.es : r.msg.en); return; }
       setV(""); setFoto(null);
       if (r.tapado) ui.toast(E2("No compartas eso aquí. Nunca te lo pedimos. Lo tapamos.", "Don't share that here. We never ask for it. We covered it."));
@@ -80,6 +81,8 @@ export function Chat({ c, op, es, yo }: { c: Conversacion; op: string | null; es
   if (rep && hilo) B.push({ type: "note", tone: "info", ic: "warning", s: E2("¿Por qué la reportas? To’Latino la revisa y, solo con tu reporte, puede leerla.", "Why are you reporting it? To’Latino reviews it and, only with your report, can read it.") },
     { type: "acts", btns: ([...(msjs.some((m) => m.compa) ? [["compa", E2("Una respuesta de El Compa", "An El Compa reply")]] as const : []), ["spam", E2("Spam o publicidad", "Spam or ads")], ["off", E2("Ofensivo o amenaza", "Offensive or threat")], ["pii", E2("Pide datos o dinero", "Asks for data or money")], ["otro", E2("Otra cosa", "Something else")]] as const).map(([k, l]) => [l, "secondary", "warning", () => start(async () => { const r = await conRed(() => mensajeReportar(hilo, k, "")); setRep(false); ui.toast(r.ok ? E2("Gracias. To’Latino lo revisa en 48 horas.", "Thank you. To’Latino reviews it within 48 hours.") : (es ? r.msg.es : r.msg.en)); })] as [string, string, string, () => void]), cols: "1fr 1fr" });
   if (hilo) B.unshift({ type: "tel", b: [{ type: "sec", t: E2("Conversación", "Conversation"), a: rep ? E2("Cancelar", "Cancel") : E2("Reportar", "Report"), onA: () => setRep((x) => !x), mt: "0" }] });
+  // 24 dic (DO-3) · Con un consultorio: qué no escribir aquí y cuánto se guarda; con el aviso ya mandado, el día en que se borra.
+  if (c.salud) B.push({ type: "note", tone: "info", ic: "shield", s: `${E2("No escribas aquí síntomas ni resultados. Los mensajes con un consultorio se borran 12 meses después del último.", "Do not write symptoms or results here. Messages with a health office are deleted 12 months after the last one.")}${c.borra ? E2(` Esta conversación se borra el ${diaCorto(c.borra, yo.tz, true)}, si nadie escribe antes.`, ` This conversation will be deleted on ${diaCorto(c.borra, yo.tz, false)}, unless someone writes first.`) : ""}` });
   // 24 dic · Donde El Compa no contesta solo (Doctores, abogados y Profesionales): la línea fija, siempre y sin leer nada. Se queda pegada bajo el
   // encabezado, porque la conversación se abre en lo último.
   if (c.emergencia) B.unshift({ type: "pieza", el: (

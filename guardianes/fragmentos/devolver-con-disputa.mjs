@@ -36,6 +36,7 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   // (3)
   if (!orden(fn("bol", "anotarDevolucion"), "for update`", "await quedaDe(", "if (q.disputa) throw", "if (q.banco > 0 && x.k.total > q.queda) throw", "insert into refunds")) mal("bol", "boletos: con el cobro tomado y antes de anotar");
   if (!orden(fn("bol", "ejecutarDevolucion"), "r.sent_at is null and (cobro_en_disputa(r.payment_id)", '"charge_disputed", true)', "update refunds set gateway_ref")) mal("bol", "boletos: la que nunca se mandó no sale con una disputa");
+  for (const [n, f, c] of [["cobros", "ejecutarDevolucionPago", "refunds"], ["bol", "ejecutarDevolucion", "r"]]) if (!fn(n, f).includes(`- cobro_devuelto_al_mandar(${c}.id) < cobro_al_banco(${c}.payment_id)`)) mal(n, "antes de mandar, lo resuelto a mano no se cuenta dos veces");
   // (4)
   const cx = fn("cobros", "devolverAlCancelar");
   if (!/if \(q\.disputa\) \{[\s\S]{0,220}?await deber\(\);\s*return \{ e: "disputada"/.test(cx) || !/if \(!f && r\.disputa\) \{ await deber\(\);/.test(cx)) mal("cobros", "cancelar con una disputa deja la deuda, que espera al banco");
@@ -43,11 +44,11 @@ export function devolverConDisputa({ existsSync, falla, sinComent, archivos, rea
   if (!/"disputa" in d && d\.disputa\) \{[\s\S]{0,400}?seDebe\(/.test(t.alc)) mal("alc", "alcohol: con una disputa queda la deuda, no un error cada minuto");
   if (!/"disputa" in d1 && d1\.disputa\) await [^\n]*alertar\("refund_stuck"/.test(t.drv)) mal("drv", "el cierre de DoorDash avisa al equipo si la disputa lo frena");
   if (!/const toca = b\.banco > 0 \? Math\.min\(r\.refund, b\.cabe\) : r\.refund;/.test(t.drv) || /centavos: r\.refund/.test(t.drv)) mal("drv", "el cierre de DoorDash devuelve solo lo que no devolvió el banco");
-  if (!/cobro_en_disputa\(\$1::bigint\) as disputa from refunds r/.test(t.mer) || !/cobro_queda\(p\.id\) > 0 and not cobro_en_disputa\(p\.id\)/.test(t.mer)) mal("mer", "un pedido cancelado con una disputa perdida en parte devuelve el resto");
+  if (!/cobro_en_disputa\(\$1::bigint\) as disputa, \(select \$\{DEL_EQUIPO_SQL\} from payments p join operations o on o\.id = p\.operation_id where p\.id = \$1::bigint\) as equipo from refunds r where r\.payment_id = \$1::bigint/.test(t.mer) || !/cobro_queda\(p\.id\) > 0 and not cobro_en_disputa\(p\.id\)/.test(t.mer)) mal("mer", "un pedido cancelado con una disputa perdida en parte devuelve el resto");
   // S-82 · Encargos y lo que salió y no se entregó: la deuda se escribe aunque haya disputa (espera al banco sin plazo) y el barrido de los que no la tienen no la salta.
   for (const [k, n] of [["enc", "barrerEncargosSinDevolver"], ["noe", "barrerNoEntregados"]]) if (!/not exists \(select 1 from refund_dues d where d\.operation_id = o\.id\)\s*and cobro_queda\(p\.id\) > 0/.test(fn(k, n)) || /en_disputa|from disputes/.test(fn(k, n))) mal(k, `${n}: con una disputa la deuda se escribe igual y vuelve solo lo que no devolvió el banco`);
   if (!/if \(q\.disputa\) L\.push\(\{ e: "disputada"/.test(fn("noe", "comoVa")) || !/q\.banco > 0\) L\.push\(\{ e: "banco"/.test(fn("noe", "comoVa"))) mal("noe", "comoVa: con una disputa no dice que va en camino");
-  if (!/r\.que === "duda" \|\| r\.que === "disputa"\) \? \{[^}]*revisar: r\.que !== "sin_dar", disputa: r\.que === "disputa"/.test(t.pla) || !/cobro_queda\(p\.id\) as monto/.test(t.pla) || !/cobro_en_disputa\(p\.id\) as disputa/.test(t.pla) || !/r\.monto <= 0 \? "devuelto"/.test(t.pla)) mal("pla", "la visita sin dar de un plan con disputa le llega al equipo");
+  if (!/r\.que === "duda" \|\| r\.que === "disputa"\) \? \{[^}]*revisar: r\.que !== "sin_dar" \|\| r\.equipo, disputa: r\.que === "disputa" \} : null;/.test(t.pla) || !/cobro_queda\(p\.id\) as monto/.test(t.pla) || !/cobro_en_disputa\(p\.id\) as disputa/.test(t.pla) || !/r\.monto <= 0 \? "devuelto"/.test(t.pla)) mal("pla", "la visita sin dar de un plan con disputa le llega al equipo");
   if (!/if \(b\.disputa \|\| b\.banco > 0\) \{[\s\S]{0,340}?"alc_devuelto_banco"/.test(t.alc) || !/return espera \? 0 : m;/.test(t.alc)) mal("alc", "el aviso del alcohol no promete lo que el banco tiene en disputa");
   if (!/else if \(p\.disputa\) suma\("disputada"/.test(t.mer)) mal("mer", "Mercados dice que espera al banco, no que se cobró");
   // (5)

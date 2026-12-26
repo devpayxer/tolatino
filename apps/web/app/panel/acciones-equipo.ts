@@ -9,6 +9,7 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 import { candadoEquipo, partesPedidas, ponerPartes, profesionalEspera, puedeInvitar, puedeTocar, yaEsDelEquipo, type Veredicto } from "@/lib/equipo-permisos";
 import { empezarSalida, esSalida, queTiene, resolverLoSuyo, sinDevolver, soltarLoSuyo, type Hecho, type QueTiene, type Salida, terminarSalidas } from "@/lib/equipo-salida";
 import { semanaValida } from "@/lib/panel-reglas";
+import { desdeFuera } from "@/lib/puerta-aparatos";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import type { ListaFuera } from "@/lib/cierre-txt";
 import { mirandoEn } from "@/lib/fuera-de-horario";
@@ -41,6 +42,8 @@ async function auditar(c: PoolClient, a: Acceso, action: string, mid: string, af
 class NoToca extends Error { constructor(readonly mensaje: Bi) { super("equipo"); } }
 const MUCHOS_SMS: Bi = { es: "Ya le mandamos varias veces el SMS. Llámale para que lo busque.", en: "We already texted several times. Call them to find it." };
 const exige = (v: Veredicto) => { if (!v.ok) throw new NoToca(v.mensaje); return v.m; };
+/* S-67 · Dar acceso al equipo es meter a alguien: no se hace desde un teléfono que está fuera de la puerta de este negocio (lib/puerta-aparatos.ts). Quitarlo, sí. */
+async function desdeDentro(c: PoolClient, a: Acceso) { const f = await desdeFuera(a.negocio.id, a.yo.id, c); if (f) throw new NoToca(f.msg); }
 async function cambio(f: (c: PoolClient) => Promise<void>): Promise<ResEq> {
   try { await tx(f); return { ok: true }; } catch (e) { if (e instanceof NoToca) return { ok: false, mensaje: e.mensaje }; throw e; }
 }
@@ -68,12 +71,15 @@ export async function equipoInvitar(id: string, x: { kind: string; name: string;
   const kind = x?.kind === "renta" && !NO_RENTA.includes(a.negocio.category_id) ? "renter" : "staff";
   const falta = [name.length < 2 ? "nombre" : null, !tel ? "teléfono de 10 números" : null, !role && a.negocio.category_id !== "NEG-BELL" ? "qué hace" : null].filter(Boolean);
   if (falta.length) return no(`Para enviar falta: ${falta.join(" · ")}.`, "Some fields are missing.");
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [name, role], donde: "Tu equipo", actor: a.yo.id }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no("El nombre o lo que hace dice algo que escoge a la gente por quién es. Cámbialo y vuelve a enviar.", "The name or role says something that picks people by who they are. Change it and send again.");
   const pide = partesPedidas(x?.partes ?? []), partes = pide && kind === "renter" ? partesDeRenta(pide) : pide;
   if (!partes) return no("Revisa qué puede hacer esta persona.", "Check what this person can do.");
   const code = randomBytes(6).toString("base64url");
   try {
     await tx(async (c) => {
       const falta = await puedeInvitar(c, a, partes); if (falta) throw new NoToca(falta);
+      await desdeDentro(c, a);
       const espera = await profesionalEspera(c, a.negocio.id, partes); if (espera) throw new NoToca(espera);
       const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from business_members where business_id = $1 and invited_at > now() - interval '1 day'`, [a.negocio.id])).rows[0]!.n; // con el candado puesto
       if (hoy >= 20) throw new NoToca({ es: "Mandaste muchas invitaciones hoy. Prueba mañana.", en: "You sent many invites today. Try tomorrow." });
@@ -108,6 +114,7 @@ export async function equipoReenviar(id: string, mid: string): Promise<ResEq> {
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["invited"]));
     await sinEspera(c, a, hoy.partes);
+    await desdeDentro(c, a);
     if (hoy.envios >= 5) throw new NoToca(MUCHOS_SMS);
     await c.query(`update business_members set invite_code = $2, invited_by = $3, invited_at = now(), invite_expires_at = now() + interval '7 days', invite_sends = invite_sends + 1, updated_at = now() where id = $1 and status = 'invited'`, [m.id, code, a.yo.id]);
     await auditar(c, a, "panel.equipo_reenviar", m.id, null);
@@ -126,6 +133,7 @@ export async function equipoEnlace(id: string, mid: string): Promise<ResEq & { r
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m?.id ?? "", undefined, ["invited"]));
     await sinEspera(c, a, hoy.partes);
+    await desdeDentro(c, a);
     ruta = (await c.query<{ r: string }>(`select '/e/' || invite_code as r from business_members where id = $1 and status = 'invited' and invite_expires_at > now()`, [m!.id])).rows[0]?.r ?? null;
     if (!ruta) throw new NoToca({ es: "Esa invitación ya venció. Reenvíala.", en: "That invite expired. Resend it." });
     await auditar(c, a, "panel.equipo_enlace", m!.id, null);
@@ -152,11 +160,12 @@ export async function equipoResponder(id: string, mid: string, aceptar: boolean)
   if (!m || m.status !== "requested") return no("Esa solicitud ya no está.", "That request is gone.");
   const r = await cambio(async (c) => {
     const hoy = exige(await puedeTocar(c, a, m.id, undefined, ["requested"]));
+    if (aceptar) await desdeDentro(c, a);
     if (aceptar && hoy.user_id && (await yaEsDelEquipo(c, a.negocio.id, hoy.user_id))) throw new NoToca({ es: "Esa persona ya está en tu equipo.", en: "That person is already on your team." });
     if (aceptar) await c.query(`update business_members set status = 'active', show_on_page = true, same_as_business_hours = true, accepted_at = now(), updated_at = now() where id = $1`, [m.id]);
     else await c.query(`update business_members set status = 'removed', removed_reason = 'declined', removed_at = now(), updated_at = now() where id = $1`, [m.id]);
     await auditar(c, a, aceptar ? "panel.equipo_aceptar" : "panel.equipo_no_aceptar", m.id, null);
-  });
+  }).catch(async (e) => { const { CUENTA_UNIDA, esCuentaUnida } = await import("@/lib/cuenta-unida"); if (!esCuentaUnida(e)) throw e; return no(CUENTA_UNIDA.panel.es, CUENTA_UNIDA.panel.en); });
   if (!r.ok) return r;
   // 9n-2 · Quien pidió unirse se entera de la respuesta (L1741).
   await (await import("@/lib/equipo-invitacion")).avisarPersonaEquipo(m.id, aceptar ? "equipo_unirse_ok" : "equipo_unirse_no");
@@ -187,6 +196,7 @@ export async function equipoPermisos(id: string, mid: string, pedidas: string[])
     const m = exige(await puedeTocar(c, a, mid, partes, ["active", "invited"]));
     if (m.kind === "renter") partes = partesDeRenta(partes); // S-118
     const antes = [...m.partes].sort();
+    if (partes.some((x) => !m.partes.includes(x))) await desdeDentro(c, a);
     const igual = antes.join() === partes.join();
     if (igual && m.dicho) return;
     await ponerPartes(c, m.id, partes, true, a.yo.id);
@@ -307,6 +317,8 @@ export async function equipoGuardar(id: string, mid: string, x: {
   const same = m.kind === "renter" ? true : !!x?.same;
   if (!same && !(semanaValida(x?.wk) && x.wk.some(Boolean))) return no("Para guardar falta: al menos un día de trabajo.", "To save, add: at least one work day.");
   const propio = m.kind === "owner" && m.user_id === a.yo.id;
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [role.es, ...sp.map((s) => s.es), ...(propio ? [limpioArea(x?.bio?.[0], 280)] : [])], en: [role.en, ...sp.map((s) => s.en), ...(propio ? [limpioArea(x?.bio?.[1], 280)] : [])], donde: "Tu equipo", actor: a.yo.id }); // Br-2
+  if (vj) return no(vj.es, vj.en);
   // Su horario propio puede dejar citas suyas fuera: pasa por la misma puerta que los demás (CIT-3).
   try { const g = await mirando(a, async (c) => {
     if (!propio) exige(await puedeTocar(c, a, m.id));

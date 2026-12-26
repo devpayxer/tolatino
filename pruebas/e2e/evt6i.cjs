@@ -50,8 +50,12 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
   for (const u of Object.keys(PREFS)) sql(`update users set notif_prefs = coalesce(notif_prefs, '{}'::jsonb) || '{"quiet": false}'::jsonb where id = '${u}'`);
   sql(`update private_event_settings set is_on = true, min_party = 9, capacity = 40, lead_days = 3, deposit_pct = 25, areas = array['salon','terraza'], whole_cents = 25000 where business_id = '${SAB}'`);
   sql(`update private_event_settings set is_on = true where business_id = '${FOG}'`);
-  // Sin cuenta de cobro, un restaurante no recibe eventos privados (cuentaActiva): El Fogón necesita la suya para esta prueba.
-  sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ('${FOG}', 'acct_sim_${FOG}', 'enabled', true, true, '[]'::jsonb, '7788', true) on conflict (business_id) do nothing`);
+  // Sin una cuenta que pueda cobrar no se ofrece el evento privado (nadie podría aceptar la propuesta). El Fogón de la semilla no tiene: se comprueba y se le pone una del simulador.
+  const FOG_SIN = sql(`select count(*) from stripe_accounts where business_id = '${FOG}'`) === '0';
+  if (FOG_SIN) {
+    ok((await fetch(B + `/n/${FOG}/evento-privado?p=20`)).status === 404, 'El Fogón, sin cuenta para cobrar: no ofrece el evento privado');
+    sql(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, simulated) values ('${FOG}', 'acct_sim_${FOG}', 'enabled', true, true, true)`);
+  }
   // 9b-1 · Una tarjeta por persona y últimos 4 (antes una nueva en cada corrida: Marisol llegó a 11 y la lista de la app muestra 10).
   const tarjeta = (u, l4) => { sql(`update payment_methods set is_default = false where user_id = '${u}'`); sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) values ('${u}', 'pm_sim_visa_${l4}_${crypto.createHash('md5').update(u + l4).digest('hex').slice(0, 8)}', 'visa', '${l4}', '12/30', true, 'active', true) on conflict (stripe_pm_id) do update set is_default = true, status = 'active'`); };
   const tz = 'America/New_York', hoy = sql(`select (now() at time zone '${tz}')::date::text`), dia = (k) => sql(`select ('${hoy}'::date + ${k})::text`);
@@ -163,7 +167,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(sql(`select s.status || '|' || s.captured_cents || '|' || s.destination || '|' || s.fee_cents from sim_intents s join payments p on p.stripe_payment_intent = s.id join operations o on o.id = p.operation_id where o.number = '${E1}'`) === `succeeded|22790|acct_sim_${SAB}|1823`, 'el simulador: capturado al restaurante (cuenta conectada) con la comisión evp 8 % ($18.23)');
     ok(op(E1) === 'confirmed|' && sql(`select total_cents || '|' || deposit_cents || '|' || party_size from operations where number = '${E1}'`) === '91160|22790|30', 'la solicitud: CONFIRMADO con el total, el depósito y las personas de la v2');
     ok(sqlErr(`insert into private_event_acceptances (quote_id, operation_id, kind, user_id) select q.id, q.operation_id, 'quote', '${U1}' from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E1}' and q.version = 2`).length > 0, 'la base: la misma propuesta no se acepta dos veces');
-    { const esp = smsEsperado('evp_ok', `'${U1}'`); ok(await esperaV(() => sql(`select sms_status from notifications where user_id = '${U1}' and tpl = 'evp_ok' and ref_id = '${E1}' order by id desc limit 1`), esp) === esp, 'aviso evp_ok con SMS'); }
+    { const esp = smsEsperado('evp_ok_din', `'${U1}'`); ok(await esperaV(() => sql(`select sms_status from notifications where user_id = '${U1}' and tpl = 'evp_ok_din' and ref_id = '${E1}' order by id desc limit 1`), esp) === esp, 'aviso evp_ok con SMS'); }
     await t2.close();
     ok(await contiene(m, 'Depósito cobrado: $227.90') && await contiene(m, 'Lo que acordaron'), 'cliente: CONFIRMADO · «Depósito cobrado: $227.90» y lo acordado');
     await m.screenshot({ path: OUT + 'e6i-confirmado-m.png', fullPage: true });
@@ -348,6 +352,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     limpiar();
     try { sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_evt6i_${FOG}'`); } catch { /* queda la cuenta de prueba: la corrida siguiente la usa */ }
     for (const [u, v] of Object.entries(PREFS)) sql(`update users set notif_prefs = ${v ? `'${v.replace(/'/g, "''")}'::jsonb` : 'null'} where id = '${u}'`);
+    if (FOG_SIN) sql(`delete from stripe_accounts where business_id = '${FOG}' and stripe_account_id = 'acct_sim_${FOG}'`);
     if (AJ0) sql(`update private_event_settings set is_on = true, deposit_pct = 25 where business_id = '${SAB}'`);
     await b.close();
   }

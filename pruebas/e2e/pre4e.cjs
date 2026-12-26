@@ -96,7 +96,7 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   const reenv = () => sql(`select r.status || '|' || t.status || '|' || (r.respond_by > now() + interval '23 hours') from service_requests r join request_targets t on t.request_id = r.id where r.number = '${P2}'`);
   for (let i = 0; i < 60 && reenv() !== 'sent|sent|true'; i++) await new Promise((r) => setTimeout(r, 250)); // «ENVIADO» puede salir antes de guardarse (barajada, 18 nov)
   ok(reenv() === 'sent|sent|true', 'mandado otra vez: 24 h nuevas');
-  await clic(m.getByRole('button', { name: 'Ya no lo necesito' })); await m.getByText('CANCELADO').first().waitFor(); ok(true, 'ya no lo necesito → cancelado');
+  await clic(m.getByRole('button', { name: 'Ya no lo necesito' })); await clic(m.getByRole('button', { name: 'Sí, cancelarla' })); await m.getByText('CANCELADO').first().waitFor(); ok(true, 'ya no lo necesito → cancelado');
   // ── Hogar: «No lo hacemos» ──
   await m.goto(B + `/n/${H}/preestimado?s=${sql(`select id from items where business_id = 'plomeria-rodriguez' and name->>'es' = 'Visita y diagnóstico' and removed_at is null order by id limit 1`)}`); await m.getByText('Tu casa').first().waitFor();
   await clic(m.getByRole('button', { name: 'Baño', exact: true }));
@@ -119,6 +119,12 @@ const limpiar = () => { sql(`update service_requests set status = 'cancelled' wh
   await m.waitForTimeout(800); await m.goto(B + `/pre/${P3}`); await m.getByText('NO LO HACEN').first().waitFor();
   ok(!!(await vis(m.getByText('LO HACEN EN TU CIUDAD'))), 'cliente: no lo hacen + otros negocios de la ciudad');
   await m.screenshot({ path: OUT + 'p6-preest-no-m.png', fullPage: true });
+  // HGR-33 · Sin ningún otro negocio que lo haga (la solicitud, por un momento, en una ciudad sin negocios de Hogar): no lo promete y deja «Buscar otro negocio».
+  const cd = sql(`select city_id from service_requests where number = '${P3}'`);
+  sql(`update service_requests set city_id = (select c.id from cities c where not exists (select 1 from businesses b where b.city_id = c.id and b.category_id = 'NEG-HOGAR') order by c.id limit 1) where number = '${P3}'`);
+  await m.reload(); await m.getByText('No encontramos otro negocio de la ciudad que lo haga', { exact: false }).first().waitFor();
+  ok(!(await vis(m.getByText('sí lo hacen', { exact: false }))) && !!(await vis(m.getByRole('button', { name: 'Buscar otro negocio' }))), 'cliente: sin otros negocios, no los promete y ofrece buscar');
+  sql(`update service_requests set city_id = '${cd}' where number = '${P3}'`);
   // Un servicio con precio cerrado no admite pre-estimado (el servidor redirige)
   await m.goto(B + `/n/${T}/preestimado?s=` + sql(`select id from items where business_id = '${T}' and svc_kind = 'fijo' and removed_at is null limit 1`)); await m.waitForURL(/\?tab=svc/); ok(true, 'precio cerrado: sin pre-estimado');
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); limpiar(); await b.close(); console.log('OK');

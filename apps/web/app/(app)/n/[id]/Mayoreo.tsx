@@ -45,7 +45,7 @@ export function siguienteTexto(p: CajaVista, cajas: number, es: boolean): string
 export function useMay(cat: CatalogoMayoreo | null | undefined, es: boolean) {
   const router = useRouter();
   const [lines, setLines] = useState<MercLineaIn[]>([]), [hoja, setHoja] = useState<string | null>(null);
-  useEffect(() => { if (cat) setLines(leerCarritoMay(cat.negocio.id)); }, [cat]);
+  useEffect(() => { if (cat) setLines(cat.lleno ? [] : leerCarritoMay(cat.negocio.id)); }, [cat]); // con el mes lleno no hay pedido que armar; lo guardado se queda para el mes que viene
   if (!cat) return null;
   const poner = (n: MercLineaIn[]) => { setLines(n); guardarCarritoMay(cat.negocio.id, n); };
   const C = cuentaMay(cat, lines);
@@ -68,7 +68,7 @@ export function MayCondiciones({ cat, es }: { cat: CatalogoMayoreo; es: boolean 
   const min = cat.minimo ? `${E2("Pedido mínimo", "Minimum order")} ${money(cat.minimo)}` : E2("Sin pedido mínimo", "No minimum order");
   return (
     <div data-may-condiciones className="flex items-start gap-[11px] rounded-2xl bg-action/[.07] px-3.5 py-[13px]"><span className="grid flex-none pt-px"><Icon name="store" size={17} color="var(--tl-action)" /></span>
-      <span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{`${min}${cat.entrega.on && cat.minimoEntrega > cat.minimo ? E2(` · con entrega ${money(cat.minimoEntrega)}`, ` · ${money(cat.minimoEntrega)} with delivery`) : ""}. ${cat.soloNegocios ? E2("Vende solo a negocios.", "Sells to businesses only.") : E2("Vende a negocios y a cualquier persona.", "Sells to businesses and to anyone.")}`}</span></div>
+      <span className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.55] text-ink/75">{`${min}${cat.entrega.on && !cat.lleno && cat.minimoEntrega > cat.minimo ? E2(` · con entrega ${money(cat.minimoEntrega)}`, ` · ${money(cat.minimoEntrega)} with delivery`) : ""}. ${cat.soloNegocios ? E2("Vende solo a negocios.", "Sells to businesses only.") : E2("Vende a negocios y a cualquier persona.", "Sells to businesses and to anyone.")}`}</span></div>
   );
 }
 
@@ -87,7 +87,7 @@ export function MayCatalogo({ v, desk }: { v: May; desk: boolean }) {
           return (
             <div key={x.id} data-caja={x.id} className="grid min-w-0 gap-1.5">
               <MenuItemRow lang={lang} card name={nm(x.nombre)} desc={`${vieneTexto(x, es)} · ${money(hoy)} · ${porUnaTexto(porUnidad(hoy, x.trae), x, es)}`} price={money(hoy)} was={x.was != null ? <PrecioAntes t={money(x.was)} es={es} /> : null}
-                tags={[x.min > 1 ? { label: E2(`MÍNIMO ${cajasTexto(x.empaque, x.min, es).toUpperCase()}`, `MINIMUM ${cajasTexto(x.empaque, x.min, es).toUpperCase()}`), tone: "ink" } : null, !x.puede ? { label: E2("NO SE PUEDE PEDIR AHORA", "NOT AVAILABLE NOW"), tone: "neutral" } : x.quedan != null && x.quedan <= 10 ? { label: E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: "neutral" } : null].filter(Boolean)}
+                tags={[x.min > 1 ? { label: E2(`MÍNIMO ${cajasTexto(x.empaque, x.min, es).toUpperCase()}`, `MINIMUM ${cajasTexto(x.empaque, x.min, es).toUpperCase()}`), tone: "ink" } : null, !x.puede && !cat.lleno ? { label: E2("NO SE PUEDE PEDIR AHORA", "NOT AVAILABLE NOW"), tone: "neutral" } : !cat.lleno && x.quedan != null && x.quedan <= 10 ? { label: E2(`QUEDAN ${x.quedan}`, `${x.quedan} LEFT`), tone: "neutral" } : null].filter(Boolean)}
                 image={x.foto ?? undefined} qty={q} off={!x.puede} open={abierto === x.id} onOpen={abrir} onExpand={() => (x.grupos.length ? v.abrir(x.id) : setAbierto(x.id))} onPlus={mas} onMinus={() => (x.grupos.length ? v.ordenar() : v.cambiar(x, -1))} />
               {x.escalones.length > 0 && <div data-escalones className="px-1 text-[12px] font-semibold leading-[1.5] text-ink/60">{escalonesTexto(x.escalones, x.empaque, es)}</div>}
               {sig && <div data-siguiente className="px-1 text-[12px] font-bold leading-[1.5] text-action">{sig}</div>}
@@ -95,8 +95,8 @@ export function MayCatalogo({ v, desk }: { v: May; desk: boolean }) {
           );
         })}
       </div>
-      {!C.n && <div data-te-falta="" className="text-center text-[12px] font-bold text-pro-ink">{cat.productos.some((x) => x.puede) ? E2("Falta: elige al menos una caja", "Still needed: pick at least one case") : E2("Ahora no hay cajas para pedir", "No cases to order right now")}</div>}
-      <div className="flex"><Button block icon="bag" disabled={!C.n} onClick={v.ordenar}>{C.n ? `${E2("Ordenar", "Order")} · ${money(C.sub)}` : E2("Ordenar", "Order")}</Button></div>
+      {!cat.lleno && !C.n && <div data-te-falta="" className="text-center text-[12px] font-bold text-pro-ink">{cat.productos.some((x) => x.puede) ? E2("Falta: elige al menos una caja", "Still needed: pick at least one case") : E2("Ahora no hay cajas para pedir", "No cases to order right now")}</div>}
+      {cat.lleno ? null : <div className="flex"><Button block icon="bag" disabled={!C.n} onClick={v.ordenar}>{C.n ? `${E2("Ordenar", "Order")} · ${money(C.sub)}` : E2("Ordenar", "Order")}</Button></div>}
       {p && <HojaMerc key={p.id} es={es} p={{ name: p.nombre, cents: p.cents, grp: p.grupos, k: "unid", nota: true, foto: p.foto }} linea={null} puede foto={p.foto} onClose={v.cerrar} cta={E2("Agregar al pedido", "Add to order")}
         cantidades={Array.from({ length: 6 }, (_, i) => p.min + i).filter((n) => n <= Math.min(99, p.quedan ?? 99))} unidadDe={(q) => precioCaja(p.cents, p.escalones, q + (C.son.get(p.id) ?? 0), p.oferta).cents}
         precio={<span className="text-[13px] font-semibold text-ink/70">{`${vieneTexto(p, es)} · ${money(precioCaja(p.cents, p.escalones, p.min, p.oferta).cents)}`}</span>} onOk={(x) => v.agregar({ item: p.id, ...x })} />}

@@ -66,7 +66,10 @@ const parte = (m) => console.log(`\n${m}`);
     await C.query(`update categories set catalog_on = true where id = $1`, [CAT]);
     const on = await F(), d2 = difiere(antes.out, on.out);
     const PUEDE = [/^panel\.[^.]+\.(espec|perfiles|sug)(\.|$)/, /^ficha\.[^.]+\.(espec|equipo)(\.|$)/, /^lista\.(rel|near)\.\d+\.items\.\d+\.perfilSub(\.|$)/, /^vista\.(es|en)\.(ctx\.(familias|famLista)|grupos\.need)(\.|$)/, /^alta(\.|$)/];
-    const deMas = d2.filter((x) => !PUEDE.some((re) => re.test(x)));
+    // Un servicio al que su negocio ya le puso especialidad sí pregunta lo de ella al encender (askServicio); los de otras pruebas de Hogar quedan así. Todos los demás, igual.
+    const conEsp = new Set((await C.query(`select i.id::text from items i join businesses b on b.id = i.business_id where b.category_id = $1 and i.subcategory_id is not null`, [CAT])).rows.map((x) => x.id));
+    ok(Object.keys(antes.out.ask).filter((x) => !conEsp.has(x)).length >= 30, 'y se comparan las preguntas de los servicios sin especialidad (30 o más)');
+    const deMas = d2.filter((x) => !PUEDE.some((re) => re.test(x)) && !(x.startsWith('ask.') && conEsp.has(x.split('.')[1])));
     ok(!deMas.length, `encendida no cambia servicios, precios, citas, reglas, cotizaciones, lo que se pregunta ni Buscar${deMas.length ? ` (de más: ${deMas.slice(0, 6).join(', ')})` : ''}`);
     PUEDE.forEach((re, i) => ok(d2.some((x) => re.test(x)), ['cambian los sugeridos del panel', 'cambian las especialidades de la ficha', 'cambia el botón de la tarjeta', 'salen los chips de familia', 'el alta sale del catálogo'][i]));
     // Hogar ya traía su fila «Qué necesitas» (12 íconos): las familias la reemplazan, no se suman (salía dos veces).

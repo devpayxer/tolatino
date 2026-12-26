@@ -1,4 +1,6 @@
 import "server-only";
+import { rangoCot } from "./oficios-texto";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { qAcceso, txAcceso, type Acceso } from "./acceso-db";
 import { headers } from "next/headers";
 import { leerRotulo } from "./app-nativa-comun";
@@ -8,6 +10,7 @@ import { hrefAyuda } from "./ayuda-cita";
 import { db, tx } from "./db";
 import { CON_OPERACION, TEMAS, TEMAS_NEGOCIO, TEMAS_VECINO, horarioEquipo, type EstadoVecino, type Tema } from "./soporte-comun";
 import { usd } from "./dinero-comun";
+import { cargosQuitadosSql } from "./reparto-comun";
 
 /* 7b · Soporte del lado de la persona (fase7-compa.md §4 7b; diseño «To'Latino Soporte.dc.html», APP-SOPORTE). Un caso es de quien lo abrió;
    uno abierto desde el panel de un negocio lo ve también el dueño de ese negocio (y nadie más del negocio). TODO lo que llega aquí trae el
@@ -83,8 +86,8 @@ const KINDS: Record<string, string[]> = {
 export type OpSop = { num: string; t: Bi; s: string; desde?: boolean; tema: Tema[] };
 const opLabel = (k: string, num: string, biz: string): Bi => ({ es: `${KIND_L[k]?.es ?? "Operación"} ${num.startsWith("#") || /^\d/.test(num) ? "#" : ""}${num} · ${biz}`, en: `${KIND_L[k]?.en ?? "Operation"} ${/^\d/.test(num) ? "#" : ""}${num} · ${biz}` });
 async function operaciones(userId: string): Promise<OpSop[]> {
-  const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; desde: boolean; pagado: boolean; at: string }>({ usuario: userId }, 
-    `select o.number as num, o.kind as k, b.name as biz, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end as total, coalesce(o.details->>'desde', '') = 'true' and not exists (select 1 from estimates e where e.operation_id = o.id) as desde,
+  const L = (await qAcceso<{ num: string; k: string; biz: string; total: number; desde: boolean; hasta: number | null; pagado: boolean; at: string }>({ usuario: userId }, 
+    `select o.number as num, o.kind as k, b.name as biz, coalesce(${CITA_APROBADO("o")}, case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end) - ${cargosQuitadosSql("o")} as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
             exists (select 1 from payments p where p.operation_id = o.id and p.status in ('captured', 'partially_refunded', 'refunded', 'held')) as pagado,
             ${ISO("coalesce(o.scheduled_at, o.sent_at)")} as at
        from operations o join businesses b on b.id = o.business_id
@@ -95,7 +98,7 @@ async function operaciones(userId: string): Promise<OpSop[]> {
     if (KINDS.pedido!.includes(x.k)) tema.push("pedido");
     if (KINDS.cita!.includes(x.k)) tema.push("cita");
     if (x.pagado) tema.push("pago");
-    return { num: x.num, t: opLabel(x.k, x.num, x.biz), s: x.total ? usd(x.total) : "", ...(x.desde ? { desde: true } : {}), tema };
+    return { num: x.num, t: opLabel(x.k, x.num, x.biz), s: x.total ? (x.hasta != null ? rangoCot(x.total, x.hasta) : usd(x.total)) : "", ...(x.desde && x.hasta == null ? { desde: true } : {}), tema };
   });
 }
 
@@ -175,13 +178,13 @@ type Origen = "form" | "panel" | "compa" | "reporte_app" | "correo"; // 9l · «
 /* 8f · Lo que acompaña un «Reportar un problema» (lib/reportar.ts ya lo tapó y lo acotó): queda en support_case_logs, en la MISMA transacción. */
 export type RegistroCaso = { kind: "registro_app" | "captura"; body: Record<string, unknown> };
 const ALTA = /(entr[oó]|entraron|metieron)\s+(a|en)\s+mi\s+cuenta|hacke|me\s+robaron\s+(la|mi)\s+cuenta|no\s+fui\s+yo|me\s+amenaz|me\s+est[aá]\s+acosando|someone\s+(got|logged|broke)\s+into|hacked|not\s+me|threat/i;
-export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
+export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resumen?: string | null; compaConversacion?: number | null; prioridad?: "alta" | null; registros?: RegistroCaso[]; dispositivo?: { device: string; version: string }; vivienda?: { negocio: string; item: string | null; ciudad: string }; enVisita?: { id: string; ciudad: string } | null } = {}): Promise<ResS> {
   const origen: Origen = o.origen ?? (q.negocio ? "panel" : "form");
   const n = q.negocio ? (NEG.test(q.negocio) ? q.negocio : "") : null;
   if (n === "") return no("Ese negocio no existe.", "That business does not exist.");
   const tema = String(x?.tema ?? "") as Tema;
   // Hogar H-3 · «No me siento seguro» durante una visita (lib/seguridad-cita.ts) también entra como seguridad: lo decide el servidor (o.enVisita), nunca el formulario.
-  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
+  const permitidos: Tema[] = n ? TEMAS_NEGOCIO : origen === "compa" || o.enVisita || o.vivienda ? [...TEMAS_VECINO, "seguridad"] : TEMAS_VECINO;
   if (!permitidos.includes(tema)) return no("Elige sobre qué es.", "Pick what it is about.");
   const crudo = limpio(x?.texto, 800);
   if (crudo.replace(/\s+/g, "").length < 10) return no("Cuéntanos un poco más (10 letras o más).", "Tell us a bit more (10 characters or more).");
@@ -220,6 +223,11 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
         enl = (await c.query<{ id: string }>(`select c.id::text from support_cases c where c.number = $1 and ${VISIBLE("$2", "$3")}`, [String(x.enlazado).slice(0, 20), q.userId, n])).rows[0]?.id ?? null;
         if (!enl) return no("Ese caso no existe.", "That case does not exist.");
       }
+      // Br-2 · Un reporte de vivienda abierto por persona y negocio (lo demás se escribe ahí), y el mismo tope diario que los otros casos.
+      if (o.vivienda) {
+        const v = await (await import("./vivienda-reporte")).topeReportes(c, q.userId, o.vivienda.negocio, (await valores("soporte_casos_dia_max")).soporte_casos_dia_max);
+        if (v) return no(v.es, v.en);
+      }
       if (!alta) {
         const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from support_cases where user_id = $1 and created_at > now() - interval '1 day'`, [q.userId])).rows[0]!.n;
         if (hoy >= (await valores("soporte_casos_dia_max")).soporte_casos_dia_max) return no("Abriste muchos casos hoy. Escribe en uno de los que ya tienes o prueba mañana.", "You opened many cases today. Write in one you already have or try tomorrow.");
@@ -238,6 +246,8 @@ export async function abrirCaso(q: Quien, x: AbrirIn, o: { origen?: Origen; resu
       }
       await c.query(`insert into support_messages (case_id, city_id, sender, user_id, body, photo_media_id) values ($1, $2, 'user', $3, $4, $5::uuid)`, [k.id, ciudad, q.userId, t.texto, mid]);
       for (const g of o.registros ?? []) await c.query(`insert into support_case_logs (case_id, city_id, kind, body) values ($1, $2, $3, $4)`, [k.id, ciudad, g.kind, JSON.stringify(g.body)]);
+      // Br-2 · «Creo que me discriminaron»: de qué negocio y propiedad habla, y el caso de Vivienda justa de ese negocio para el equipo. El negocio no se entera.
+      if (o.vivienda) await (await import("./vivienda-reporte")).anotarReporte(c, k.id, o.vivienda);
       const cuando = { es: prometido(k.due, k.tz, true), en: prometido(k.due, k.tz, false) };
       await c.query(`insert into support_messages (case_id, city_id, sender, sys_key, vars) values ($1, $2, 'system', 'recibido', $3)`, [k.id, ciudad, JSON.stringify({ num: k.number, es: cuando.es, en: cuando.en })]);
       return { ok: true, numero: k.number, id: k.id, mensaje: t.tapado ? { es: "Tapamos un dato que no se comparte aquí. Nunca te lo pedimos.", en: "We covered a detail that is not shared here. We never ask for it." } : undefined };

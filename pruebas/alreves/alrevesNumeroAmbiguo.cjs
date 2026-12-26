@@ -12,7 +12,7 @@ const casos = [
   [ADM + 'Prohibidos.tsx', 'onChange: (v: string) => setMax(v)', 'onChange: (v: string) => setMax(v.replace(/[^0-9.]/g, ""))', BORRA],
   [ADM + 'acciones-planes.ts', 'export async function planExtender(', 'const x = (d: string) => Number(d.replace(",", "."));\nexport async function planExtender(', BORRA],
   [PAN + 'acciones-menu.ts', 'const leido = leerDinero(p?.price, LIM_NUM.plato),', 'const malo = parseFloat(String(p?.price)), leido = leerDinero(p?.price, LIM_NUM.plato),', 'lee «12,50» como 12'],
-  [PAN + 'Autos.tsx', 'const p = v; set({ price: p });', 'const p = v.split(",").join(""); set({ price: p });', 'parte y une un número'],
+  [PAN + 'Autos.tsx', 'onChange: (v) => setC({ price: v })', 'onChange: (v) => setC({ price: v.split(",").join("") })', 'parte y une un número'],
   [PAN + 'ViajesPanel.tsx', 'out.push(cajaDinero(E2, { k: E2("PRECIO CERRADO', 'out.push({ type: "field", k: "X", val: monto, pre: "$", onChange: () => undefined }, cajaDinero(E2, { k: E2("PRECIO CERRADO', 'una caja de dinero o de decimales a mano'],
   [PAN + 'Inmuebles.tsx', 'set({ zip: v.replace(', 'set({ zip: String(v).replace(', 'revísala'],
   // fuera del panel: la app del cliente
@@ -29,7 +29,8 @@ const casos = [
   [W + 'lib/repartidor-terminos.ts', '!era ? null : pideConfirmar(', '!era ? null : noPide(', 'sin confirmar un cambio de diez veces o más'],
   [ADM + 'acciones-confianza.ts', 'const pide = pideConfirmar(', 'const pide = noPide(', 'sin confirmar un cambio de diez veces o más'],
   [PAN + 'Menu.tsx', '@/lib/dinero-comun', '@/lib/numero-escrito', 'importa numero-escrito'],
-  [PAN + 'Inmuebles.tsx', '@/lib/numero-escrito', '@/lib/dinero-comun', 'ya nadie usa el puente'],
+  [PAN + 'Inmuebles.tsx', '@/lib/dinero-comun', '@/lib/numero-escrito', 'importa numero-escrito'],
+  [PAN + 'Inmuebles.tsx', 'out.push(cajaDinero(E2, { k: E2("DEPÓSITO"', 'out.push({ type: "field", k: "X", val: d.dep, pre: "$", onChange: () => undefined }, cajaDinero(E2, { k: E2("DEPÓSITO"', 'una caja de dinero o de decimales a mano'],
   [W + 'lib/combo-grupos.ts', 'max: EXTRA_MAX / 100', 'max: EXTRA_MAX', 'va en centavos y el lector lo toma en dólares'],
   [PAN + 'CartaFoto.tsx', 'val: p.precio, ...LIM_NUM.carta,', 'val: p.precio, max: PRECIO_MAX,', 'va en centavos y el lector lo toma en dólares'],
   // el módulo

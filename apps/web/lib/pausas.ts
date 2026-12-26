@@ -43,7 +43,7 @@ export async function moduloDebajo(c: PoolClient, negocio: string, mod: string, 
 }
 
 /* ── Un artículo (plato, servicio, propiedad, carro) ── */
-/* Sus visitas vivas se cancelan (S-40), menos la de la ayuda. Devuelve si se veía (y hay que recalcular lo que sale de él), o null si ya no existe. */
+/* Sus visitas vivas se cancelan todas a la vez (S-40). Devuelve si se veía (y hay que recalcular lo que sale de él), o null si ya no existe. */
 export async function revisarArticulo(c: PoolClient, negocio: string, item: string, motivo: string): Promise<{ visto: boolean } | null> {
   const x = (await c.query<{ st: string; rev: boolean }>(`select status as st, coalesce(hidden_reason, '') like $3 as rev from items where id = $1::bigint and business_id = $2 and removed_at is null for update`, [item, negocio, REV])).rows[0];
   if (!x) return null;

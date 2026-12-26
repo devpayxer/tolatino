@@ -23,9 +23,9 @@ const casos = [
   ['compaUnSoloProveedor', MO, 'export interface Modelo {', 'export const otroProveedor = "https://api.openai.com/v1/chat";\nexport interface Modelo {'],
   ['compaUnSoloProveedor', TD, 'import "server-only";', 'import "server-only";\nimport { turno } from "./compa/conversacion";\nvoid turno;'],
   // compaPorElTope
-  ['compaPorElTope', C, '  const reserva = await gastar({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, modelo: id, entradaMax: Math.ceil(largo / 2) + 200, salidaMax: cfg.compa_salida_tokens });', '  const reserva = { ok: true as const, id: "x", modelo: id };'],
+  ['compaPorElTope', C, '  const reserva = await gastar({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, modelo: id, entradaMax: Math.ceil(largo / 2) + 200, salidaMax: cfg.compa_salida_tokens, donde: x.donde });', '  const reserva = { ok: true as const, id: "x", modelo: id };'],
   ['compaPorElTope', C, '  await anotarUso({ reserva: reserva.id, conversacion: x.convId, uso: x.uso, ciudad: x.ciudad, negocio: x.negocio ?? null, userId: x.userId, modelo: id, tokens: sal.tokens, ms, resultado: v.ok ? "ok" : "invalid" });\n', ''],
-  ['compaPorElTope', T, '  const d = await disponible({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null });\n  if (!d.ok) return { ok: false, por: "off" };\n', ''],
+  ['compaPorElTope', T, '  const d = await disponible({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, donde: x.donde });\n  if (!d.ok) return { ok: false, por: "off" };\n', ''],
   ['compaPorElTope', AD, 'const USOS = new Set(', 'const PRECIO_HAIKU = 100000; void PRECIO_HAIKU;\nconst USOS = new Set('],
   ['compaPorElTope', T, 'export async function gastoDelMes(', 'export async function sumar(n: number) { await db().query(`update compa_spend_month set spent_microusd = spent_microusd + $1`, [n]); }\nexport async function gastoDelMes('],
   // costosIA
@@ -59,7 +59,7 @@ const casos = [
   ['compaSinDatosSensibles', X, "          and o.kind not in ('enrollment')\n", ''],
   ['compaSinDatosSensibles', X, "          and not (o.kind = 'appointment' and coalesce(o.details->>'rubro', '') in ('salud', 'pro'))\n", ''],
   ['compaSinDatosSensibles', X, "          and not op_tiene_privado(o.id)\n", "          and (select note_enc from op_private p where p.operation_id = o.id limit 1) is null\n"],
-  ['compaSinDatosSensibles', X, "else o.total_cents end end as total,\n", "else o.total_cents end end as total, o.door_code,\n"],
+  ['compaSinDatosSensibles', X, '${cargosQuitadosSql("o")} as total,\n', '${cargosQuitadosSql("o")} as total, o.door_code,\n'],
   // compaTapaEnElMotor
   ['compaTapaEnElMotor', C, '[conv.id, ciudad, q.userId, t.texto]', '[conv.id, ciudad, q.userId, crudo]'],
   ['compaTapaEnElMotor', C, 'texto: tapar(h.body).texto', 'texto: h.body'],

@@ -48,7 +48,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
       ok(!r2.ok && /acaba de ocupar/.test(r2.msg.es), `la de 40 no cabe: «${r2.ok ? 'ok' : r2.msg.es}»`);
       ok(quedan.length === 1 && quedan[0] === bien.hold, 'y la retención que tenía SIGUE guardada (la misma)');
 
-      const V = cargar('apps/web/lib/vecinos.ts', { './db': B, './avisos': {}, './puntos': {}, './monedas': {}, './comunidad-filtro': { revisarTexto: () => null }, './comunidad-comun': {},
+      const V = cargar('apps/web/lib/vecinos.ts', { './db': B, './avisos-comunidad': {}, './puntos': {}, './monedas': {}, './comunidad-filtro': { revisarTexto: () => null }, './comunidad-comun': {},
         './comunidad': { no: (es, en, campo) => ({ ok: false, msg: { es, en }, campo }) }, './direcciones': {}, './mensajes-vecinos': {} });
       const nueva = (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, is_test) values ($1, now(), 'Nueva', 'Prueba', true) returning id::text`, [await tel.telNuevo((q, p) => v1(q, p))])).id;
       const otraZona = (await v1(`select id from zones where city_id <> 'hzl' order by zones.id limit 1`)).id;
@@ -161,7 +161,7 @@ const adminDe = (B) => cargar('apps/web/lib/repartidor-admin.ts', { './db': B, '
 
       // La descarga: «ofertas_recibidas» (lo de 0271 + el mapa de 9w-9c).
       const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': Y.B, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
-      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
+      const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../salud-espera': { TABLA_ESPERA: 'health_waits' }, '../salud-fila': { TABLA_FILA: 'health_queue' }, '../reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), '../fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), '../solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), '../operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), '../db': Y.B, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts'), '../ninos-privado': { privadoDe: async () => [] } });
       const vp = await Y.B.tx(async (c) => X9.vistaPrevia((await X9.datosDeCuenta(uIndep, c)).filter((q) => q.nombre === 'ofertas_recibidas'), c, 5));
       const fila = vp[0]?.filas.find((f) => String(f.offer_id) === of.id);
       ok(vp[0]?.n >= 1 && !!fila && fila.outcome === 'accepted', `«Descargar mis datos» trae ofertas_recibidas (${vp[0]?.n ?? 0}), con esta oferta y su resultado`);

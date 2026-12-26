@@ -11,6 +11,7 @@ import { recalcularFiltrosSP } from "@/lib/salud-pro";
    sitio, miembro activo con acceso a «Lo que vendes» (parte cat), datos revisados en el servidor y una línea en la
    auditoría. Nada se borra (removed_at). Las citas ya pedidas guardan su copia del servicio: cambiar aquí no las toca. */
 import type { PoolClient } from "pg";
+import { TIENDA_CON_CITA } from "@/lib/citas-tienda";
 import { avisoPanel } from "@/lib/derechos-retencion";
 import { mismoOrigen } from "@/lib/cuenta";
 import { ponerAcceso } from "@/lib/acceso-db";
@@ -25,9 +26,11 @@ import { rubroDe, tienePrecio, type Attrs } from "@/lib/oficios";
 import { puedeGratis } from "@/lib/oficios-texto";
 import { GRATIS_NO_COBRA, gratisCobra, peorCombinacion, sinCobros } from "@/lib/total-servicio";
 import { opcionesDeBelleza, precioBelleza } from "@/lib/opciones-svc";
-import { PLAN_OFRECIDO } from "@/lib/visible-publico";
+import { CONTROL_OK, PLAN_OFRECIDO } from "@/lib/visible-publico";
 import { plazoCitaH } from "@/lib/plazos-cita";
+import { faltaPermiso } from "@/lib/viaje-permiso";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
+import { ESCOGER, escogerEspecialidad, faltaEscoger } from "@/lib/especialidad-servicio";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
@@ -35,12 +38,21 @@ const ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/;
 const txt = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const ent = (v: unknown, min: number, max: number, def: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def; };
 
+// Hogar y Autos tienen sus propias reglas de citas (citasOficioGuardar): las de Belleza (del negocio, de cada silla y el modelo) no se guardan encima.
+const OTRAS_REGLAS = no("Las reglas de tus citas se cambian en Lo que vendes › Citas.", "Change your booking rules in What you sell › Bookings.");
+
+/* Un «no» después de haber escrito: se lanza para que la transacción se deshaga entera (tx confirma lo que solo retorna). */
+class SinGuardar extends Error { constructor(readonly res: Res) { super("sin guardar"); } }
+
 type ConDentro = Res & { id?: string; dentro?: ListaFuera };
-/* `mira`: el cambio puede dejar citas sin resolver (belleza-cierre.md): pasa por la puerta, que toma sus candados antes que el negocio y devuelve lo que quedó dentro. */
-async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>, mira = false): Promise<ConDentro> {
+/* `mira`: el cambio puede dejar citas sin resolver (belleza-cierre.md): pasa por la puerta, que toma sus candados antes que el negocio y devuelve lo que quedó dentro.
+   `antes`: lo que se mira con el acceso ya comprobado y fuera de la transacción (vivienda justa deja su registro aunque no se guarde nada). */
+async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res | null>, mira = false, antes?: (a: Acceso) => Promise<{ es: string; en: string } | null>): Promise<ConDentro> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof id === "string" ? await accesoPanel(id, "cat") : null;
   if (!a) return SIN_ACCESO;
+  const alto = await antes?.(a);
+  if (alto) return no(alto.es, alto.en);
   const todo = async (c: PoolClient) => {
     await c.query(`select 1 from businesses where id = $1 for no key update`, [a.negocio.id]); // el negocio antes que el servicio, como todos (los filtros de abajo lo escriben)
     const x = await fn(c, a);
@@ -48,15 +60,19 @@ async function hacer(id: string, fn: (c: PoolClient, a: Acceso) => Promise<Res |
     if (!x || x.ok) { await recalcularFiltrosSP(c, a.negocio.id); await recalcularFiltrosFiesta(c, a.negocio.id); await recalcularFiltrosTrans(c, a.negocio.id); await recalcularFiltrosNoche(c, a.negocio.id); await recalcularFiltrosEdu(c, a.negocio.id); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id); await (await import("@/lib/deporte")).recalcularFiltrosDeporte(c, a.negocio.id); await (await import("@/lib/fe")).recalcularFiltrosFe(c, a.negocio.id); }
     return x;
   };
-  if (!mira) return (await tx(todo)) ?? { ok: true };
-  const g = await mirando(a, todo);
-  return g.r && !g.r.ok ? g.r : { ...(g.r ?? { ok: true as const }), ...g.res };
+  try {
+    if (!mira) return (await tx(todo)) ?? { ok: true };
+    const g = await mirando(a, todo);
+    return g.r && !g.r.ok ? g.r : { ...(g.r ?? { ok: true as const }), ...g.res };
+  } catch (e) { if (e instanceof SinGuardar) return e.res; throw e; }
 }
 async function auditar(c: PoolClient, a: Acceso, action: string, before: unknown, after: unknown) {
   await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, $5::jsonb, $6::jsonb)`,
     [a.yo.id, action, a.negocio.id, a.negocio.city_id, JSON.stringify(before ?? null), JSON.stringify(after ?? null)]);
 }
 
+/* Br-2 · El nombre de cada grupo de opciones y de cada opción, para la revisión de vivienda justa. */
+const opcionesDe = (p: ServicioIn, g: "t" | "tEn", n: "n" | "nEn"): string[] => (Array.isArray(p?.opts) ? p.opts : []).slice(0, 3).flatMap((x) => [txt(x?.[g], 60), ...(Array.isArray(x?.o) ? x.o : []).slice(0, 5).map((o) => txt(o?.[n], 60))]);
 /* ── Servicio: crear o guardar ── */
 export type ServicioIn = {
   name: string; en: string; desc: string; descEn: string; sec: string; newSec: string; price: number; desde: boolean; dur: number; buf: number;
@@ -64,10 +80,10 @@ export type ServicioIn = {
   /* 0536 · El dueño lo marcó «Gratis». Sin el campo, al editar se conserva. */
   gratis?: boolean;
   /* Belleza · Cómo trabajaba el negocio cuando se abrió el editor: si ya cambió, los precios que trae son de la otra forma y no se guardan. */
-  model?: string; opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
+  model?: string; sub?: string; /* S-37 · Transporte: cuál de sus subcategorías es */ opts: { t: string; tEn: string; o: { n: string; nEn: string; p: number; m: number }[] }[];
 };
 export async function servicioGuardar(negocio: string, itemId: string, p: ServicioIn, confirmado?: CambioPrecio[] | null): Promise<ConDentro> {
-  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined;
+  let nuevoId: string | undefined, aviso: { es: string; en: string } | undefined, escoger: string | undefined;
   const r = await hacer(negocio, async (c, a) => {
     const name = txt(p?.name, 50), en = txt(p?.en, 50), desc = txt(p?.desc, 120), descEn = txt(p?.descEn, 120), extra = !!p?.extra;
     if (name.length < 2) return no("Escribe el nombre del servicio.", "Type the service name.");
@@ -96,9 +112,16 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       // Un servicio gratis se revisa como los demás (salidas, asientos, semanas…) con un precio de paso de $1 que nunca se guarda: queda en $0. El depósito,
       // la matrícula y los pagos van en 0 (no ausentes): mesas y cursos exigen que vengan.
       const cV = gratis ? 100 : cents, aV = gratis ? { ...sinCobros(p?.a), dep: 0, plan_n: 0 } : p?.a;
-      const v = rub === "fe" ? limpiarFe(p?.k, centavosDe(p?.price), p?.a, fun) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? centavosDe(p?.price) : cV, aV);
+      const familia = rub === "fe" ? await (await import("@/lib/fe")).familiaFe(c, a.negocio.id, itemId, p?.k, { es: name, en }) : null; // Ig-2: precio de caja y piezas, solo en su familia
+      const v = rub === "fe" ? limpiarFe(p?.k, centavosDe(p?.price), p?.a, fun, familia) : rub === "fiesta" ? limpiarFiesta(p?.k, cV, aV) : rub === "trans" ? limpiarTrans(p?.k, cV, aV) : rub === "noche" ? limpiarNoche(p?.k, cV, aV) : rub === "edu" || rub === "ninos" || rub === "dep" ? limpiarInsc(p?.k, cV, aV, rub) : limpiarSP(rub, p?.k, rub === "pro" && p?.k === "pct" ? centavosDe(p?.price) : cV, aV);
       if (!v.ok) return no(v.es, v.en);
       k = v.k; attrs = v.a; cents2 = gratis ? 0 : v.cents;
+      // Doctores · «Gratis con tu seguro»: con cuáles, de los que acepta hoy. Lo dice el consultorio; sin ninguno no se guarda como gratis.
+      if (rub === "salud" && k === "free") {
+        const mios = (await c.query<{ i: string[] }>(`select insurers as i from health_settings where business_id = $1 for share`, [a.negocio.id])).rows[0]?.i ?? [];
+        attrs.seg = (attrs.seg ?? []).filter((s) => mios.includes(s));
+        if (!attrs.seg.length) return no("Marca con qué seguros no cuesta. Si falta uno, agrégalo primero en «Seguros e idiomas».", "Pick which insurance it costs nothing with. If one is missing, add it first in “Insurance and languages”.");
+      }
       // 6b · Noche especial: el evento tiene que ser de este negocio.
       if (rub === "noche" && k === "evento" && attrs.event_id && !(await c.query(`select 1 from events where id = $1::bigint and business_id = $2`, [attrs.event_id, a.negocio.id])).rowCount) return no("Ese evento no es de tu negocio.", "That event is not from your business.");
       // Noche: la entrada sigue al cover de «Esta noche» (no tiene precio propio).
@@ -123,7 +146,7 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
       if (x && !tienePrecio(cat, k ?? x.k, cents2, dur, k ? (attrs as Attrs) : x.a, gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
     }
     // S-1 · Belleza, lo del catálogo: tampoco a $0 por el precio propio de una persona o silla, aunque se guarde oculto («mostrar» no lo mira).
-    const delCat = cat === "NEG-BELL" && ID.test(itemId) && !!(await c.query(`select 1 from items where id = $2 and business_id = $1 and (subcategory_id is not null or template_id is not null)`, [a.negocio.id, itemId])).rowCount;
+    const delCat = (cat === "NEG-BELL" || cat === "NEG-TIENDA") && ID.test(itemId) && !!(await c.query(`select 1 from items where id = $2 and business_id = $1 and (subcategory_id is not null or template_id is not null)`, [a.negocio.id, itemId])).rowCount;
     if (delCat && Object.values(p?.hacen ?? {}).some((v) => v != null && v !== -1 && !(Number(v) > 0))) return no("Cada persona que lo hace lleva su precio.", "Each person who does it needs a price.");
     const foto = typeof p?.foto === "string" && /^(https?:\/\/|\/)[^\s"']{1,500}$/.test(p.foto) ? p.foto : null;
     // F3 · Una foto nueva: de media, visible, no privada (lib/fotos-catalogo.ts; el mismo criterio que los demás destinos públicos).
@@ -134,6 +157,8 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     // Fuera del tope se dice siempre, también en un grupo que después no se guarda por tener una sola opción.
     if (!extra && (Array.isArray(p?.opts) ? p.opts : []).some((g) => (Array.isArray(g?.o) ? g.o : []).some((o) => !Number.isFinite(precioBelleza(o?.p))))) return no("Una opción cambia el precio de −$200 a +$500.", "An option changes the price from −$200 to +$500.");
     const opts = extra ? [] : opcionesDeBelleza(p?.opts);
+    // PR-2b H2 · Profesionales: solo un precio fijo cambia con la opción; en las demás formas el total llega por escrito y la opción solo cambia el tiempo.
+    if (rub === "pro" && k !== "fijo" && opts.some((g) => g.o.some((o) => o.p !== 0))) return no("Solo un servicio de precio fijo lleva opciones que cambian el precio.", "Only a flat-price service can have options that change the price.");
     // S-1 · Lo del catálogo tampoco queda en $0 con las opciones que restan, y ningún servicio baja de $0 (la reserva lo rechaza igual: lib/citas.ts calcular).
     const menor = opts.reduce((n, g) => n + Math.min(...g.o.map((o) => o.p)), 0), suyos = Object.values(p?.hacen ?? {}).map((v) => centavosDe(v)).filter((v) => v >= 0);
     const precios = delCat ? [cents2, ...suyos].filter((v) => v > 0) : cents2 > 0 || !suyos.length ? [cents2, ...suyos] : suyos;
@@ -163,21 +188,37 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     const vals = [a.negocio.id, sec, JSON.stringify({ es: name, en }), JSON.stringify({ es: desc, en: descEn }), cents2, dur, buf, !!p?.desde && !extra, JSON.stringify(opts), extra, foto ? [foto] : [], p?.visible !== false, k, JSON.stringify(attrs ?? {}), gratis];
     let id = itemId;
     if (itemId === "new") {
+      // S-56 · Un servicio nuevo de Transporte nace con su tipo: ponérselo después sería un cambio de tipo.
+      const nace = rub === "trans" && typeof p?.sub === "string" && p.sub ? p.sub : null;
+      if (nace && !(await c.query(`select 1 from businesses b join subcategorias_vivas s on s.id = $2 and s.category_id = 'NEG-TRANS' where b.id = $1 and $2 = any (b.subcategory_ids)`, [a.negocio.id, nace])).rowCount) return no("Elige uno de los servicios de tu negocio.", "Pick one of your business services.");
       id = (await c.query<{ id: string }>(
-        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, is_free, sort)
-         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, $15, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, vals)).rows[0]!.id;
+        `insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, buffer_min, price_from, svc_opts, is_extra, photos, sell, svc_kind, svc_attrs, is_free, subcategory_id, sort)
+         values ($1, 'svc', $2, $3::jsonb, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14::jsonb, $15, $16, (select coalesce(max(sort), -1) + 1 from items where business_id = $1 and module = 'svc')) returning id::text`, [...vals, nace])).rows[0]!.id;
       nuevoId = id;
     } else {
       if (!ID.test(itemId)) return no("Ese servicio no existe.", "That service does not exist.");
       const u = await c.query(`update items set section_id = $2, name = $3::jsonb, descr = $4::jsonb, price_cents = $5, duration_min = $6, buffer_min = $7, price_from = $8, svc_opts = $9::jsonb, is_extra = $10, photos = $11, sell = $12,
                                svc_kind = coalesce($13, svc_kind), svc_attrs = case when $13::text is null then svc_attrs else $14::jsonb end, is_free = $15, updated_at = now()
                                where id = $16 and business_id = $1 and module = 'svc' and removed_at is null and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [...vals, itemId]); // una propiedad (4ib) se edita en Propiedades
-      if (!u.rowCount) return no("Ese servicio ya no está.", "That service is gone.");
+      if (!u.rowCount) throw new SinGuardar(no("Ese servicio ya no está.", "That service is gone."));
+    }
+    // S-37 · Transporte: qué es (una de las suyas; puesta una vez no cambia, 0534) y, si se muestra, con el permiso que pide su ruta.
+    if (rub === "trans") {
+      if (typeof p?.sub === "string" && p.sub) {
+        const u = await c.query(`update items i set subcategory_id = $3 from businesses b where i.id = $2 and i.business_id = $1 and b.id = $1 and i.subcategory_id is null and $3 = any (b.subcategory_ids)
+                                    and exists (select 1 from subcategorias_vivas s where s.id = $3 and s.category_id = 'NEG-TRANS')`, [a.negocio.id, id, p.sub]);
+        if (!u.rowCount && !(await c.query(`select 1 from items where id = $2 and business_id = $1 and subcategory_id = $3`, [a.negocio.id, id, p.sub])).rowCount) throw new SinGuardar(no("Elige uno de los servicios de tu negocio.", "Pick one of your business services."));
+      }
+      const f = p?.visible !== false ? await faltaPermiso(c, id) : null;
+      if (f?.p === "no") throw new SinGuardar(no(f.msg.es, f.msg.en));
     }
     // Noche: el depósito de la mesa o del VIP (lo que se retiene al pedirla en 4nc). Lo demás, sin depósito.
     if (rub === "noche" || rub === "edu" || rub === "ninos" || rub === "dep") await c.query(`update items set deposit_cents = $3 where id = $2 and business_id = $1`, [a.negocio.id, id, attrs?.dep ?? 0]);
     // Iglesias (4ia): nunca un depósito (§3); el donativo es sugerido y se da en persona.
     if (rub === "fe") await c.query(`update items set deposit_cents = 0 where id = $2 and business_id = $1 and deposit_cents <> 0`, [a.negocio.id, id]);
+    // La lista de precios lleva la fecha del último cambio de PRECIO (o de uno nuevo), no la de una foto o un nombre.
+    const fe0 = (era?.a as { fe?: string } | null | undefined)?.fe;
+    if (rub === "fe" && (attrs?.fe === "tot" || attrs?.fe === "pieza") && cents2 > 0 && (era?.cents !== cents2 || (fe0 !== "tot" && fe0 !== "pieza"))) await (await import("@/lib/fe")).tocarLista(c, a.negocio.id);
     // Quién lo hace (y su precio, con sillas rentadas). Solo gente activa de este negocio.
     const gente = (await c.query<{ id: string }>(`select id::text from business_members where business_id = $1 and status = 'active'`, [a.negocio.id])).rows.map((x) => x.id);
     const hacen = Object.entries(p?.hacen ?? {}).filter(([k, v]) => UUID.test(k) && gente.includes(k) && v !== undefined);
@@ -187,10 +228,11 @@ export async function servicioGuardar(negocio: string, itemId: string, p: Servic
     for (const [k, v] of suyos2) await c.query(`insert into staff_services (member_id, item_id, price_cents) values ($1, $2, $3) on conflict (member_id, item_id) do update set price_cents = case when $4::boolean then excluded.price_cents else staff_services.price_cents end`,
       [k, id, !sillas2 || v == null ? null : sillasP.get(k) ?? 0, gratis || (sillas2 && v != null)]);
     aviso = (await revisarEscritos(c, a.negocio.id, [id])).aviso; // 1146 · lo escrito a mano, contra el catálogo
+    if (p?.visible !== false && (await faltaEscoger(c, a.negocio.id, id))) { escoger = id; aviso ??= ESCOGER; } // S-91 · la base lo guardó sin salir (1263)
     await auditar(c, a, itemId === "new" ? "servicio.crear" : "servicio.editar", null, { servicio: name, precio: usd(cents2), ...(gratis ? { gratis: true } : {}), dura: `${dur} min` });
     return null;
-  }, true);
-  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}) };
+  }, true, async (a) => (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [txt(p?.name, 50), txt(p?.desc, 120), txt(p?.newSec, 40), ...opcionesDe(p, "t", "n")], en: [txt(p?.en, 50), txt(p?.descEn, 120), ...opcionesDe(p, "tEn", "nEn")], donde: txt(p?.name, 50) || "Servicio", actor: a.yo.id })); // Br-2 · Bienes Raíces: vivienda justa
+  return { ...r, id: nuevoId, ...(r.ok && aviso ? { aviso } : {}), ...(r.ok && escoger ? { escoger } : {}) };
 }
 export async function servicioVisible(negocio: string, itemId: string, visible: boolean): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
@@ -207,11 +249,39 @@ export async function servicioVisible(negocio: string, itemId: string, visible: 
         `select b.category_id as cat, coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.duration_min as dur, i.svc_attrs as a, i.is_free as gratis from items i join businesses b on b.id = i.business_id
           where i.id = $2 and i.business_id = $1 and i.module = 'svc' and (i.subcategory_id is not null or i.template_id is not null) for update of i`, [a.negocio.id, itemId])).rows[0];
       if (x && !tienePrecio(x.cat, x.k, x.cents, x.dur, x.a, x.gratis)) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      // S-37 · Transporte: no se muestra sin el permiso que pide su ruta.
+      const viaje = (await c.query(`select 1 from items i join businesses b on b.id = i.business_id where i.id = $2 and i.business_id = $1 and b.category_id = 'NEG-TRANS' and i.module = 'svc' and not i.is_extra`, [a.negocio.id, itemId])).rowCount;
+      const f = viaje ? await faltaPermiso(c, itemId) : null;
+      if (f?.p === "no") return no(f.msg.es, f.msg.en);
+      // TR-2 · Ni sin lo que su motor pide (las horas de salida, los asientos): un sugerido nace sin su hora.
+      const t = viaje ? (await c.query<{ k: string; cents: number; a: Attrs }>(`select coalesce(svc_kind, 'priv') as k, price_cents as cents, svc_attrs as a from items where id = $2 and business_id = $1`, [a.negocio.id, itemId])).rows[0] : null;
+      const v = t ? limpiarTrans(t.k, t.cents || 100, t.a) : null;
+      if (v && !v.ok) return no(v.es, v.en);
+      // PR-2a F · Profesionales: el alta guarda servicios sin subcategoría; los que su forma no deja a $0 (la regla del motor al guardarlos) tampoco salen sin precio.
+      const y = x ? undefined : (await c.query<{ k: string; cents: number; a: Attrs }>(`select coalesce(i.svc_kind, 'fijo') as k, i.price_cents as cents, i.svc_attrs as a from items i join businesses b on b.id = i.business_id
+        where i.id = $2 and i.business_id = $1 and i.module = 'svc' and b.category_id = 'NEG-PRO' and i.price_cents <= 0 and not i.is_extra`, [a.negocio.id, itemId])).rows[0];
+      if (y && !limpiarSP("pro", y.k, y.cents, y.a).ok) return no("Ponle tu precio para que salga en tu página.", "Set your price so it shows on your page.");
+      // Ig-2 · Un precio de caja sin ser ya tienda, o una pieza sin ser ya funeraria: se dice claro (la base tampoco lo deja: items_fe_forma).
+      if ((await c.query(`select 1 from items i where i.id = $2 and i.business_id = $1 and i.svc_attrs->>'fe' in ('pcaja', 'pieza') and not fe_item_cabe(i.business_id, i.svc_attrs->>'fe', i.subcategory_id, i.template_id)`, [a.negocio.id, itemId])).rowCount)
+        return no("Ese precio es de una tienda religiosa o de una funeraria, y tu negocio ya no lo es. Ábrelo y ponlo «Gratis» o con «Donativo sugerido».", "That price is for a religious goods store or a funeral home, and your business no longer is one. Open it and set it as “Free” or “Suggested donation”.");
     }
-    await c.query(`update items set sell = $3, updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
+    await c.query(`update items set sell = $3, svc_attrs = svc_attrs - 'alta', updated_at = now() where id = $2 and business_id = $1 and module = 'svc' and coalesce(svc_kind, '') not in ('renta', 'venta', 'auto')`, [a.negocio.id, itemId, !!visible]);
+    if (visible && (await faltaEscoger(c, a.negocio.id, itemId))) return { ok: true, aviso: ESCOGER, escoger: itemId }; // S-91 · la base no lo publica sin su especialidad (1263)
     await auditar(c, a, visible ? "servicio.mostrar" : "servicio.ocultar", null, { servicio: itemId });
     return null;
   }, true);
+}
+/* Seguridad · S-91 · De qué especialidad es (una de las suyas). `publicar`: venía de guardarlo o de «mostrar»; se muestra por el mismo camino de siempre, con sus reglas. */
+export async function servicioEspecialidad(negocio: string, itemId: string, sub: string, publicar = false): Promise<Res> {
+  const r = await hacer(negocio, async (c, a) => {
+    const mal = await escogerEspecialidad(c, a.negocio.id, String(itemId), String(sub));
+    if (mal) return no(mal.es, mal.en);
+    await auditar(c, a, "servicio.especialidad", null, { servicio: itemId, especialidad: sub });
+    return null;
+  });
+  if (!r.ok || publicar !== true) return r;
+  const v = await servicioVisible(negocio, itemId, true);
+  return v.ok ? v : { ok: true, aviso: v.mensaje }; // la especialidad quedó; lo que falta (su precio…) se dice
 }
 export async function servicioQuitar(negocio: string, itemId: string): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
@@ -247,6 +317,7 @@ async function conDepositoVivo(c: PoolClient, negocio: string): Promise<boolean>
    precio que el cliente aceptó (operations.total_cents). */
 export async function modeloGuardar(negocio: string, model: string, renta: number | null, comision: number | null, confirmado?: CambioPrecio[] | null, visto?: string): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
+    if (rubroDe(a.negocio.category_id) && model !== "emp") return OTRAS_REGLAS; // volver a «Empleados» sí: la salida de quien llegó de otra categoría con sillas
     if (!["emp", "comm", "chair"].includes(model)) return no("Elige cómo trabajas.", "Pick how you work.");
     const lr = model === "chair" && renta != null ? leerDinero(renta, { max: 5000 }) : null;
     if (lr && !lr.ok) return no(lr.msg.es, lr.msg.en);
@@ -273,6 +344,7 @@ export async function modeloGuardar(negocio: string, model: string, renta: numbe
 const CORTES_CITA = [0, 15, 30, 60];
 export async function citasGuardar(negocio: string, p: { auto: boolean; resp: number; dep: number; cxh: number; pick: boolean; corte?: number; exp?: number }): Promise<Res> {
   return hacer(negocio, async (c, a) => {
+    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, cxh = [2, 4, 24, 72].includes(Number(p?.cxh)) ? Number(p.cxh) : 2;
     const dep = [0, 500, 1000, 2000, 5000].includes(Number(p?.dep)) ? Number(p.dep) : 0;
     const corte = CORTES_CITA.includes(Number(p?.corte)) ? Number(p.corte) : 0, exp = plazoCitaH(p?.exp);
@@ -285,14 +357,38 @@ export async function citasGuardar(negocio: string, p: { auto: boolean; resp: nu
 }
 export async function citasModulo(negocio: string, on: boolean): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
-    await c.query(`update businesses set modules_on = case when $2 then array(select distinct unnest(modules_on || array['citas'])) else array_remove(modules_on, 'citas') end, updated_at = now() where id = $1`, [a.negocio.id, !!on]);
+    // TIE-1b · Una tienda enciende a la vez Servicios y Citas: sin servicios no hay nada que reservar.
+    //          Solo la que atiende con hora: su subcategoría se reserva y la lista está encendida (o ya tiene servicios).
+    const r = await c.query(`update businesses set modules_on = case when $2 then array(select distinct unnest(modules_on || case when category_id = 'NEG-TIENDA' then array['svc', 'citas'] else array['citas'] end)) else array_remove(modules_on, 'citas') end, updated_at = now()
+      where id = $1 and (not $2 or category_id <> 'NEG-TIENDA' or ${TIENDA_CON_CITA("businesses")})`, [a.negocio.id, !!on]);
+    if (!r.rowCount) return no("Tu tipo de tienda todavía no recibe citas en To'Latino.", "Your type of store cannot take appointments on To'Latino yet.");
     await auditar(c, a, on ? "citas.encender" : "citas.apagar", null, null);
     return null;
   }, true);
 }
+/* TIE-1b · Un servicio que la tienda ya tiene en sus productos («Ruedo de pantalón», «Baño») pasa a reservarse con cita: la misma fila, con su nombre, su precio y su foto,
+   deja de salir en Productos y sale en Servicios. Solo lo que es un servicio, nunca una mercancía ni algo de 21+. Entra con 30 min; el dueño los ajusta enseguida. */
+export async function servicioConCita(negocio: string, itemId: string): Promise<Res & { id?: string }> {
+  return hacer(negocio, async (c, a) => {
+    if (!ID.test(String(itemId))) return no("Ese servicio no existe.", "That service does not exist.");
+    const b = (await c.query<{ cat: string; mods: string[] }>(`select category_id as cat, modules_on as mods from businesses where id = $1`, [a.negocio.id])).rows[0];
+    if (b?.cat !== "NEG-TIENDA" || !b.mods.includes("svc")) return no("Enciende primero los servicios con cita.", "Turn on services by appointment first.");
+    const it = (await c.query<{ name: { es: string } }>(`select name from items i where id = $2::bigint and business_id = $1 and module = 'shop' and shop_kind = 'serv' and age_min = 0 and restricted is null and alcohol_class is null and removed_at is null and ${CONTROL_OK("i")} for update`, [a.negocio.id, itemId])).rows[0];
+    if (!it) return no("Ese servicio ya no está en tus productos.", "That service is no longer in your products.");
+    // Una oferta viva se quedaría con un precio que la cita no cobra: primero se quita.
+    if ((await c.query(`select 1 from business_posts where business_id = $1 and item_id = $2::bigint and kind = 'oferta' and status = 'live' and (ends_at is null or ends_at > now()) limit 1`, [a.negocio.id, itemId])).rowCount)
+      return no("Tiene una oferta en tus novedades. Quítala primero: en la cita se cobra su precio normal.", "It has an offer in your updates. Remove it first: the appointment charges its regular price.");
+    const sec = (await c.query<{ id: string }>(`select id::text from item_sections where business_id = $1 and module = 'svc' and removed_at is null and lower(name->>'es') <> 'extras' order by sort, item_sections.id limit 1`, [a.negocio.id])).rows[0]?.id
+      ?? (await c.query<{ id: string }>(`insert into item_sections (business_id, module, name, sort) values ($1, 'svc', '{"es":"Servicios","en":"Services"}'::jsonb, 0) returning id::text`, [a.negocio.id])).rows[0]!.id;
+    await c.query(`update items set module = 'svc', shop_kind = null, section_id = $3::bigint, group_ids = '{}', duration_min = coalesce(duration_min, 30), stock_mode = 'none', sell = price_cents > 0, featured = false, updated_at = now() where id = $2::bigint and business_id = $1`, [a.negocio.id, itemId, sec]);
+    await auditar(c, a, "servicio.con_cita", { modulo: "shop", nombre: it.name.es }, { modulo: "svc" });
+    return null;
+  });
+}
 /* Una silla: confirma al instante, cuánto tarda en contestar, depósito y si recibe citas («Sillas y agenda»). */
 export async function sillaGuardar(negocio: string, miembro: string, p: { auto: boolean; resp: number; dep: number; recibe: boolean }): Promise<ConDentro> {
   return hacer(negocio, async (c, a) => {
+    if (rubroDe(a.negocio.category_id)) return OTRAS_REGLAS;
     if (!UUID.test(String(miembro))) return no("Esa silla no existe.", "That chair does not exist.");
     if (!cadaSilla((await c.query<{ m: string }>(`select svc_model as m from businesses where id = $1 for share`, [a.negocio.id])).rows[0]?.m)) return no("Con empleados o a comisión mandan las reglas del negocio, en Citas.", "With employees or on commission, the business’s rules apply, in Bookings.");
     const resp = [15, 30, 60, 180].includes(Number(p?.resp)) ? Number(p.resp) : 30, dep = [0, 500, 1000, 1500, 2000].includes(Number(p?.dep)) ? Number(p.dep) : 0;

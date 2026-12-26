@@ -64,7 +64,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // Un plan de verdad (empezarPlan) puesto en la fecha que toca; sus citas se quitan para que cada caso ponga las suyas.
     const plan = async (x, meses = null) => {
       const it = (await v1(`insert into items (business_id, module, name, price_cents, svc_kind, svc_attrs, sell, status) values ($1, 'svc', '{"es":"Plan de confort","en":"Comfort plan"}', 14900, 'plan', '{"fr":"mes"}', true, 'live') returning id::text`, [b])).id;
-      const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es);
+      const fecha = (await PL.opcionesPlan(b, it)).dias[0].fechas[0], r = await PL.empezarPlan(yo, { negocio: b, svc: it, fecha, pm: PM, clave: id(), visto: { total: 14900 } }, E); if (!r.ok) throw new Error(r.msg.es); await require('../lib/plan-sin-meses.cjs')(q, r.numero);
       const num = r.numero;
       await q(`update operations set status = 'cancelled' where kind = 'appointment' and details->>'plan' = $1`, [num]);
       const c = { status: 'active', visit_months: meses, charge_day: DIA, next_visit_on: mas(9), paused_until: null, charges_ok: 0, fail_count: 0, ...x }, K = Object.keys(c);
@@ -79,7 +79,7 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     // La primera visita del plan, corrida a ahora (la franja ya empezó y nadie marcó «Llegué»): lo que el negocio ve cuando toca «No había nadie».
     const det = async (num) => (await v1(`select id::text, status as st, status_detail as sd, details as d, scheduled_at as at, (scheduled_at at time zone 'America/New_York')::date::text as ymd, cancel_reason as razon from operations where number = $1`, [num]));
     let cual = 0;
-    const visita = async (x, cuando = `now() - interval '20 minutes'`, extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
+    const visita = async (x, cuando = `greatest(now() - interval '20 minutes', (now() at time zone (select timezone from cities where id = 'hzl'))::date::timestamp at time zone (select timezone from cities where id = 'hzl'))`, /* hoy, también pasada la medianoche */ extra = {}) => { const num = `C-8${String(Date.now()).slice(-5)}${String(++cual).padStart(2, '0')}`;
       await q(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, details, subtotal_cents, total_cents, pay_mode, client_key, is_test) values ($1, 'appointment', 'hzl', $2, $3, 'confirmed', ${cuando}, 120, $4::jsonb, 0, 0, 'app', gen_random_uuid(), true)`,
         [num, b, yo, JSON.stringify({ k: 'plan', ...(x ? { plan: x.num } : {}), rubro: 'hogar', svc: { es: 'Plan', en: 'Plan' }, ...extra })]); return num; };
     // «Llegué» marcado a la hora de la cita, con la espera ya cumplida: antes de eso «No había nadie» no se acepta (0735).
@@ -218,7 +218,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       const V = await AY.ayudaDeCita(yo, a); ok(V.puede === true, 'la ayuda está abierta', { p: V.puede, m: V.motivo }); }
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p, `now() - interval '4 days'`), b = await visita(p, `now() - interval '4 days'`); await q(`update operations set details = details - 'plan' where number = $1`, [b]);
       // Primero se pregunta a los dos; se cierra cuando pasa la fecha que se les dijo sin que nadie conteste (cita-silencio).
-      for (const n of [a, b]) await F.vencerCitas({ numero: n }); const pre = await det(a); ok(pre.st === 'confirmed' && !pre.d.repuesta && !!pre.d.sm?.p1, 'primero se pregunta: ni se cierra ni se repone todavía', pre.d);
+      // De noche no se pregunta (cita-silencio, 7): mientras se pregunta, en su ciudad es mediodía. Todo se deshace al final.
+      const zona = (await v1(`select timezone as t from cities where id = 'hzl'`)).t, u = new Date().getUTCHours() - 12; await q(`update cities set timezone = $1 where id = 'hzl'`, [`Etc/GMT${u < 0 ? u : `+${u}`}`]);
+      for (const n of [a, b]) await F.vencerCitas({ numero: n }); await q(`update cities set timezone = $1 where id = 'hzl'`, [zona]); const pre = await det(a); ok(pre.st === 'confirmed' && !pre.d.repuesta && !!pre.d.sm?.p1, 'primero se pregunta: ni se cierra ni se repone todavía', pre.d);
       await q(`update operations set details = jsonb_set(details, '{sm}', details->'sm' || jsonb_build_object('p2', now() - interval '1 day', 'hasta', now() - interval '1 minute')) where number = any($1)`, [[a, b]]);
       await abre(async () => { for (const n of [a, a, b]) await F.vencerCitas({ numero: n }); });
       const o = await det(a), t = avisados.filter((z) => z.u === yo && z.tpl === 'plan_repone'), ob = await det(b);
@@ -239,13 +241,13 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     { const p = await plan({ ...lejos, charges_ok: 1 }), a = await visita(p); await nadie(a); const c = await visita(p); await nadie(c);
       const pide = await AY.pedirAyudaCita(yo, c, { reason: 'otro', body: 'Sí estaba en casa y nadie tocó.', wants: 'corr' }), K = await persona('Karla'), h = await v1(`update help_requests h set status = 'escalated', escalated_by = 'user' from operations o where o.id = h.operation_id and o.number = $1 returning h.id::text`, [c]);
       await q(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('sop', 'help_request', $1, $2, 'hzl', 'normal') on conflict do nothing`, [h.id, b]);
-      const caso = (await v1(`select id::text from queue_items where queue = 'sop' and subject_id = $1`, [h.id])).id, aud = [];
-      const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { colasVisibles: () => ['sop'] },
+      const caso = (await v1(`select id::text from queue_items where queue = 'sop' and subject_id = $1`, [h.id])).id, aud = [], vio = async () => (await v1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [caso])).v; // S-141 · la versión que enseñó la pantalla
+      const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', { ...STUBS, 'next/cache': { revalidatePath() {} }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' }, 'apps/web/lib/admin-colas.ts': { exigirCola: async () => null, colasVisibles: () => ['sop'] },
         'apps/web/lib/admin.ts': { staff: async () => ({ id: K, cities: [], roles: ['admin'], puede: () => true }), auditar: async (_c, x) => { aud.push(x); } } }, REF);
-      avisados.length = 0; const r = await ACO.reponerSop(caso, 'Revisamos tu visita: te ponemos otra sin costo.'), o = await det(c);
+      avisados.length = 0; const r = await ACO.reponerSop(caso, 'Revisamos tu visita: te ponemos otra sin costo.', await vio()), o = await det(c);
       ok(pide.ok && r.ok && !!o.d.repuesta && (await v1(`select status from help_requests where id = $1::bigint`, [h.id])).status === 'resolved', 'nace la visita y el caso queda resuelto', { pide, r, d: o.d });
       ok(aud.length === 1 && aud[0].action === 'soporte.reponer' && avisados.some((z) => z.u === yo && z.tpl === 'plan_repone'), 'queda en la auditoría y la persona recibe la fecha', { aud, a: avisados.map((z) => z.tpl) });
-      const r2 = await ACO.reponerSop(caso, 'Otra vez.'); ok(!r2.ok, 'una sola vez', r2); }
+      const r2 = await ACO.reponerSop(caso, 'Otra vez.', await vio()); ok(!r2.ok, 'una sola vez', r2); }
     console.log('16 · El banco dice que no, y después sí');
     { const p = await plan({ next_visit_on: hoy, next_charge_on: hoy }), a = await visita(p); await nadie(a); const r1 = (await det(a)).d.repuesta, dia1 = (await det(r1)).ymd, v = [P.cobrarFuera, P.cobrarDirecto];
       P.cobrarFuera = P.cobrarDirecto = async () => ({ ok: false, codigo: 'rechazada', mensaje: { es: 'no', en: 'no' } });
@@ -275,6 +277,9 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
       ok(ido && r.ok && dv === 14900 && (await det(rp)).st === 'cancelled', '«no había nadie» repuesto y nunca dado: vuelve el mes entero y la nueva se quita', { ido, r, dv, st: (await det(rp)).st });
       const r2 = await PL.planCliente(yo, deAntes.num, 'cancelar'), d2 = (await v1(`select coalesce(sum(rf.amount_cents), 0)::int as n from refunds rf join payments y on y.id = rf.payment_id join operations o on o.id = y.operation_id where o.number = $1`, [deAntes.num])).n;
       ok(r2.ok && d2 === 14900 && (await alertas((await det(rAntes)).id)) === 1, 'la que reponía a una de un mes anterior: vuelve el último mes y el equipo tiene la alerta de la otra', { r2, d2, a: await alertas((await det(rAntes)).id) });
+      const dos = / Los otros \$149 los estamos revisando y te avisamos\.$/, dosEn = / We are reviewing the other \$149 and will let you know\.$/, av = avisados.filter((z) => z.u === yo && z.tpl === 'plan_cancelado_dev').pop()?.v.dinero;
+      ok(r2.dinero?.es.replace(dos, '') === r.dinero?.es && dos.test(r2.dinero.es) && dosEn.test(r2.dinero.en), 'el resultado dice cómo quedó la devolución y lo que se revisa, y solo si hay de los dos', { r2: r2.dinero, r: r.dinero });
+      ok(dos.test(av?.es) && dosEn.test(av?.en), 'y el aviso también', av);
       for (const x of saltados) { const r3 = await PL.planCliente(yo, x.p.num, 'cancelar'), d3 = (await v1(`select coalesce(sum(rf.amount_cents), 0)::int as n from refunds rf join payments y on y.id = rf.payment_id join operations o on o.id = y.operation_id where o.number = $1`, [x.p.num])).n;
         ok(x.ok && r3.ok && d3 === 14900 && (await det(x.a)).st === 'cancelled', `«${x.que}» con la próxima pagada, el negocio se va y cancela: vuelve el mes entero`, { x, r3, d3, st: (await det(x.a)).st }); } }
   } catch (e) { fallas++; console.log(`  ✗ se cayó: ${e.stack}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }

@@ -11,6 +11,7 @@ import type { Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
 import { subControl } from "./acciones-permisos";
 import { fechaDeIso, fechaTecleada } from "@/lib/admin-alcohol-comun";
+import { CAMINO_ETIQ, CAMINOS, type Camino } from "@/lib/pro-camino";
 import { perfilGuardar, plantillaAgregar, plantillaControl, plantillaEditar, plantillaEstado, plantillaMover } from "./acciones-catalogo-sub";
 import type { Familia, Cta, Pide, Perfil } from "@/lib/catalogo-sub";
 import type { PlantillaAdmin } from "@/lib/admin-catalogo";
@@ -35,11 +36,12 @@ export type SubExp = {
   control: { control: Exclude<Control, "normal">; motivo: Bi | null; permiso: string | null; desde: string | null; gracia: string | null } | null; clasesConRegla: string[]; estadosControl: string[] /* donde se puede comprobar el permiso de la subcategoría */; // CA-7a · el de la subcategoría entera
   /* CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto) y cuántas formas de cobrar exige el perfil (Auto, 1; las demás, 0). */
   modulos: Mod[]; kindsMin: number;
+  urg?: { k: string; es: string; en: string }[]; // AUT-75 · las urgencias de Auto que un sugerido de grúa puede atender
   etq?: Record<string, { es: string; en: string }>; // Revisión E · el rótulo vigente de ASE, inspector de PA y seguros (Catálogo › Etiquetas de Auto)
   actividad?: FilaAutoSub | null; minCasos?: number; // E-2 · su actividad de 30 días (Auto, con el mínimo de casos), si quien mira ve Analítica
   historial: { action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }[];
 };
-export type DraftPerfil = { familia: Familia; cta: Cta; kinds: string[]; veh: Pide; vin: Pide; fotos: Pide; ubic: Pide; sintomas: boolean; seguro: boolean; pq: "" | "flota" | "traslado"; biz: string; esEs: string; esEn: string };
+export type DraftPerfil = { camino: Camino; familia: Familia; cta: Cta; kinds: string[]; veh: Pide; vin: Pide; fotos: Pide; ubic: Pide; sintomas: boolean; seguro: boolean; pq: "" | "flota" | "traslado"; biz: string; esEs: string; esEn: string };
 export type DraftPl = { id: string | null; nameEs: string; nameEn: string; descEs: string; descEn: string; k: string; dur: string; w: string; coordina: boolean; q: [string, string][]; a: Record<string, unknown>;
   mod: Mod; unit: string; sk: string }; // CA-4 · plato o producto: su unidad y, en la tienda, su clase (los checks de items, 0022 y 0064)
 type Mod = "svc" | "menu" | "shop";
@@ -72,7 +74,7 @@ const val = (x: unknown) => (x && typeof x === "object" ? Object.values(x as Rec
 const hace = (iso: string, ahora: number, E2: EF) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("hace un momento", "just now") : h < 24 ? E2(`hace ${Math.floor(h)} h`, `${Math.floor(h)} h ago`) : E2(`hace ${Math.floor(h / 24)} d`, `${Math.floor(h / 24)} d ago`); };
 
 const draftPerfil = (p: Perfil | null, kinds: string[], fam0 = ""): DraftPerfil => ({
-  familia: p?.familia ?? fam0, cta: p?.cta ?? "reservar", kinds: p?.kinds ?? kinds.slice(0, 1), veh: p?.ask.veh ?? "no", vin: p?.ask.vin ?? "no", fotos: p?.ask.fotos ?? "no", ubic: p?.ask.ubic ?? "no",
+  camino: p?.camino ?? "caso", familia: p?.familia ?? fam0, cta: p?.cta ?? "reservar", kinds: p?.kinds ?? kinds.slice(0, 1), veh: p?.ask.veh ?? "no", vin: p?.ask.vin ?? "no", fotos: p?.ask.fotos ?? "no", ubic: p?.ask.ubic ?? "no",
   sintomas: p?.ask.sintomas === true, seguro: p?.ask.seguro === true, pq: p?.ask.pq ?? "", biz: (p?.biz ?? []).join(", "), esEs: p?.equipo?.es ?? "", esEn: p?.equipo?.en ?? "",
 });
 const draftPl = (t: PlantillaAdmin | null, kinds: string[], mod: Mod = "svc"): DraftPl => ({
@@ -120,7 +122,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
     const enviar = () => setConf({
       titulo: p ? E2(`Experiencia de «${d.es}»`, `Experience of “${nombre}”`) : E2(`Crear la experiencia de «${d.es}»`, `Create the experience of “${nombre}”`), cta: E2("Guardar", "Save"), 
       sub: E2("Cambia lo que ve el cliente y lo que pide el panel en esta subcategoría. Queda en la auditoría.", "It changes what the customer sees and what the panel asks for in this subcategory. It stays in the audit log."),
-      nota: "interna", hacer: (m) => perfilGuardar(d.id, { familia: f.familia, cta: f.cta, kinds: f.kinds, ask: { veh: f.veh, vin: f.vin, fotos: f.fotos, ubic: f.ubic, sintomas: f.sintomas, seguro: f.seguro, ...(f.pq ? { pq: f.pq } : {}) }, biz: bizN,
+      nota: "interna", hacer: (m) => perfilGuardar(d.id, { ...(d.cat === "NEG-PRO" ? { camino: f.camino } : {}), familia: f.familia, cta: f.cta, kinds: f.kinds, ask: { veh: f.veh, vin: f.vin, fotos: f.fotos, ubic: f.ubic, sintomas: f.sintomas, seguro: f.seguro, ...(f.pq ? { pq: f.pq } : {}) }, biz: bizN,
         equipo: f.esEs.trim() ? { es: f.esEs.trim(), en: f.esEn.trim() || f.esEs.trim() } : null }, m),
     });
     const yn = (k: string, v: boolean, on: (b: boolean) => void): Bloque => ({ type: "chips", k, items: [chip(E2("Sí", "Yes"), v, () => on(true)), chip(E2("No", "No"), !v, () => on(false))] });
@@ -130,6 +132,8 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "chips", k: E2("FAMILIA", "FAMILY"), items: Object.keys(F).map((x) => chip(F[x]!, f.familia === x, () => set({ familia: x as Familia }))) },
           { type: "chips", k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), items: Object.keys(C).map((x) => chip(C[x]!, f.cta === x, () => set({ cta: x as Cta }))) },
           ...(kindsOk.length ? [{ type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), help: d.kindsMin ? E2("Una o más", "One or more") : E2("Ninguna si solo sugiere productos", "None if it only suggests products"), items: kindsOk.map((x) => chip(kn(x), f.kinds.includes(x), () => set({ kinds: f.kinds.includes(x) ? f.kinds.filter((y) => y !== x) : [...f.kinds, x] }))) } as Bloque] : []),
+          ...(d.cat === "NEG-PRO" ? [{ type: "chips", k: E2("CAMINO", "PATH"), help: E2("«De una vez» solo cambia los de precio fijo: se reservan, se hacen y se pagan en la oficina. Los otros caminos siguen hoy el del caso. Las citas ya hechas no cambian.", "“One-time” only changes flat-fee services: booked, done and paid at the office. The other paths follow the case path today. Existing bookings do not change."),
+            items: CAMINOS.map((x) => chip(CAMINO_ETIQ[x][en ? "en" : "es"], f.camino === x, () => set({ camino: x }))) } as Bloque] : []),
           { type: "group", k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED") },
           ...ASK.filter(pideOk).map((k): Bloque => ({ type: "chips", k: askL(k, en).toUpperCase(), items: (["req", "opt", "no"] as Pide[]).map((x) => chip(P[x], f[k] === x, () => set({ [k]: x }))) })),
           ...(pideOk("sintomas") ? [yn(askL("sintomas", en).toUpperCase(), f.sintomas, (b) => set({ sintomas: b }))] : []), ...(pideOk("seguro") ? [yn(askL("seguro", en).toUpperCase(), f.seguro, (b) => set({ seguro: b }))] : []),
@@ -175,6 +179,8 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
     const setQ = (i: number, j: 0 | 1, v: string) => set({ q: q.map((x, n): [string, string] => (n === i ? (j === 0 ? [v, x[1]] : [x[0], v]) : x)) });
     const preguntas = q.filter((x) => x[0].trim()).map((x) => ({ es: x[0].trim(), en: x[1].trim() || x[0].trim() }));
     const a = { ...f.a } as Record<string, unknown>; if (f.w) a.w = f.w; else delete a.w;
+    const sym = Array.isArray(f.a.sym) ? f.a.sym.map(String) : [], esGrua = f.k === "grua" && !!d.urg?.length;
+    if (!esGrua) { const r = sym.filter((x) => !x.startsWith("u:")); if (r.length) a.sym = r; else delete a.sym; }
     const enviar = () => setConf({
       titulo: f.id ? E2(`Servicio «${f.nameEs}»`, `Service “${f.nameEs}”`) : E2("Nuevo servicio sugerido", "New suggested service"), cta: E2("Guardar", "Save"),
       sub: f.id ? E2("Los servicios que cada negocio ya creó con este no cambian. Queda en la auditoría.", "Services each business already created from this one don’t change. It stays in the audit log.") : E2("Entra al final de la lista y los negocios lo ven como sugerido. Sin precio: lo pone cada negocio.", "It goes at the end of the list and businesses see it as suggested. No price: each business sets its own."),
@@ -191,6 +197,8 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
           { type: "chips", k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), items: (p?.kinds ?? []).map((x) => chip(kn(x), f.k === x, () => set({ k: x }))) },
           cajaCantidad(E2, { k: E2("DURACIÓN · MINUTOS (5 A 480)", "DURATION · MINUTES (5 TO 480)"), val: f.dur, decimales: 0, cero: false, onChange: (v) => set({ dur: v }) }),
           { type: "chips", k: E2("DÓNDE SE HACE", "WHERE IT IS DONE"), items: DONDE(E2).map(([v, l]) => chip(l, f.w === v, () => set({ w: v }))) },
+          ...(esGrua ? [{ type: "chips", k: E2("PARA QUÉ URGENCIA ES", "WHICH EMERGENCY IT IS FOR"), help: E2("El servicio que se cree con este sugerido solo recibe estas urgencias. Sin marcar, ninguna.", "A service created from this suggestion only gets these emergencies. Unmarked, none."),
+            items: d.urg!.map((x) => chip(en ? x.en : x.es, sym.includes(x.k), () => { const r = sym.includes(x.k) ? sym.filter((y) => y !== x.k) : [...sym, x.k]; const b = { ...f.a }; if (r.length) b.sym = r; else delete b.sym; set({ a: b }); })) } as Bloque] : []),
           { type: "chips", k: E2("SE COORDINA POR TELÉFONO", "COORDINATED BY PHONE"), items: [chip(E2("Sí", "Yes"), f.coordina, () => set({ coordina: true })), chip(E2("No, se reserva en línea", "No, booked online"), !f.coordina, () => set({ coordina: false }))] },
           { type: "group", k: E2("PREGUNTAS AL CLIENTE · HASTA 3", "QUESTIONS FOR THE CUSTOMER · UP TO 3") },
           ...q.flatMap(([es, e], i): Bloque[] => [
@@ -253,6 +261,7 @@ export function SubFicha({ d, puede, encender, ed, setEd, setConf, setToast, des
     { k: E2("FAMILIA", "FAMILY"), v: F[p.familia] ?? p.familia }, { k: E2("BOTÓN PRINCIPAL", "MAIN BUTTON"), v: C[p.cta] ?? p.cta }, { k: E2("CÓMO SE COBRA", "HOW IT IS CHARGED"), v: p.kinds.map(kn).join(" · ") || E2("Solo productos", "Products only") },
     { k: E2("QUÉ SE LE PIDE AL CLIENTE", "WHAT THE CUSTOMER IS ASKED"), v: [...ASK.filter(pideOk).map((k) => `${askL(k, en)}: ${P[p.ask[k] ?? "no"].toLowerCase()}`), p.ask.sintomas ? askL("sintomas", en) : "", p.ask.seguro ? askL("seguro", en) : "", p.ask.pq ? `${askL("pq", en)}: ${PQ_ETIQ[p.ask.pq][en ? "en" : "es"].toLowerCase()}` : ""].filter(Boolean).join(" · ") },
     { k: E2("DATOS QUE LLENA EL NEGOCIO", "WHAT THE BUSINESS FILLS IN"), v: p.biz.map((k) => claveL(k, en, d.etq)).join(" · ") || "—" }, { k: E2("QUIÉN ATIENDE", "WHO SERVES"), v: p.equipo ? (en ? p.equipo.en || p.equipo.es : p.equipo.es) : "—" },
+    ...(p.camino ? [{ k: E2("CAMINO", "PATH"), v: CAMINO_ETIQ[p.camino][en ? "en" : "es"] }] : []),
     ...(p.edad ? [{ k: E2("EDAD MÍNIMA", "MINIMUM AGE"), v: E2(`${p.edad} años: se confirma al reservar`, `${p.edad}: confirmed when booking`) }] : [])] } : null;
   const crear = conExp && fam0 ? () => setEd({ t: "perfil", f: draftPerfil(null, kindsOk, fam0) }) : undefined;
   return (

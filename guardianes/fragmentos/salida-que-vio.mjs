@@ -4,6 +4,7 @@
 //   (3) Al aceptar, la visita nace con el menor entre el que vio y el de hoy, leído del destino después de ganar.
 //   (4) Si sale sola, solo a quien hoy no pide más de lo que ya vio.
 //   (5) El panel enseña ese mismo precio; /pre, el que vio al pedir mientras se busca y el de la visita cuando la toman.
+//   (6) 25 dic (AUT-75) · Un servicio de grúa sin marcar no se adivina con el más barato: el de un sugerido no sale; el del negocio, solo si es el único. La ficha pública sigue la misma regla.
 // Al revés: pruebas/alreves/alrevesSalidaQueVio.cjs. De verdad: pruebas/e2e/urgencia-precio.cjs y urgencia-precio-ui.cjs.
 export const NOMBRE = "salidaQueVio";
 const L = "apps/web/lib/", RO = `${L}urgencia-ronda.ts`, S = `${L}solicitudes.ts`, M = "packages/db/migrations/0770_salida_que_vio.sql", A = "apps/web/app/(app)/emergencia/";
@@ -33,6 +34,12 @@ export function salidaQueVio({ existsSync, falla, sinComent, readFileSync }) {
   const ce = fn(s, "candEm"), va = fn(s, "volverASalir");
   si(ce.includes("($7::int is null or i.price_cents <= $7::int)") && ce.includes("($6::int is null or i.price_cents <= $6::int)") && (ce.match(/de\?\.techo \?\? null\]/g) ?? []).length === 2, S, "candEm: el techo se mira en la consulta, en Hogar y en Auto");
   si(orden(va, "await techoEm(c, reqId)", "await ponerRonda(c, reqId, await candEm(c, userId, s.ek, punto, { ...de, techo }))"), S, "volverASalir: sale sola a quien hoy pide más de lo que la persona vio");
+  // (6)
+  const gm = /const GRUA_SIN_MARCAR = `[\s\S]*?`;/.exec(s)?.[0] ?? "", gv = /export const gruaSinMarcarVale = [\s\S]*?;\n/.exec(s)?.[0] ?? "";
+  si(ce.includes("then i.svc_attrs->'sym' ? $3 else ${TIENE_SUB_A_LA_VISTA(\"b\", \"$4\")} and ${GRUA_SIN_MARCAR} end") && ce.includes("ek, SOLO_DE(ek), punto.ciudad") && gm.includes("`i.template_id is null and item_subcategoria(i.id) = any($4::text[]) and not exists (select 1 from items g")
+    && gm.includes("item_subcategoria(g.id) = item_subcategoria(i.id)") && s.includes("filter((t) => t[2].includes(x)).length === 1);"), S, "candEm: un servicio de grúa sin marcar se manda por ser el más barato");
+  si(gv.includes("!s.tpl && !!s.sub && ") && gv.includes("SOLO_DE(ek).includes(s.sub!)") && gv.includes("vivas.filter((g) => g.sub === s.sub") && gv.includes(".length <= 1;"), S, "gruaSinMarcarVale: la misma regla que candEm");
+  for (const f of ["oficios-publico.ts", "oficios.ts", "onb/alta-auto.ts"]) si(sinComent(`${L}${f}`).replace(/^import .*$/gm, "").includes("gruaSinMarcarVale("), `${L}${f}`, "dice que recibe urgencias un servicio de grúa que no saldría");
   // (5)
   const ep = fn(s, "emergenciasPanel"), vi = fn(s, "solicitudVista");
   si(/\{emer,salida\}[^`\n]*\$\{SALIDA_EM\}\) as salida/.test(ep) && !/i\.price_cents as salida/.test(ep), S, "emergenciasPanel: el negocio ve, antes de aceptar, el precio con el que se crea la visita");

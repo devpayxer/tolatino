@@ -2,14 +2,22 @@
 // se restaura y al final todo queda limpio. Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/visita-cambiar.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'cambiarHoraSuPagina', P = 'apps/web/lib/cambio-cita.ts', V = 'apps/web/lib/visitas-cambio.ts', E = 'apps/web/app/(app)/cita/[num]/Estado.tsx';
+const R = ENT.RAIZ, G = 'cambiarHoraSuPagina', P = 'apps/web/lib/cambio-cita.ts', V = 'apps/web/lib/visitas-cambio.ts', E = 'apps/web/app/(app)/cita/[num]/Estado.tsx', F = 'apps/web/lib/citas-flujo.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [E, '["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, c.rubro))]', '["edit", E2("Cambiar", "Change"), () => router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)]', 'arma a mano'], // el fallo real
-  [P, '${rubro ? "visita" : "cita"}?cambiar=', '${rubro ? "cita" : "cita"}?cambiar=', 'no manda Auto y Hogar'],
+  [E, '["edit", E2("Cambiar", "Change"), () => router.push(paginaCambiar(c.negocio.id, c.numero, sal ? "salud" : c.rubro))]', '["edit", E2("Cambiar", "Change"), () => router.push(`/n/${c.negocio.id}/cita?cambiar=${c.numero}`)]', 'arma a mano'], // el fallo real
+  [P, ': rubro ? "visita" : "cita"}?cambiar=', ': rubro ? "cita" : "cita"}?cambiar=', 'no manda Auto y Hogar'],
   [V, "await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);", '', 'sin tomar antes el candado'],
   [V, 'await suya(c, userId, negocio, numero, true)', 'await suya(c, userId, negocio, numero, false)', 'sin tomar antes el candado'],
   [V, 'and o.user_id = $2 and o.business_id = $3', 'and $2 <> $3', 'sea de quien la cambia'],
+  [P, 'rubro === "salud" ? "consulta" : rubro ?', 'rubro === "salud" ? "cita" : rubro ?', 'no manda Auto y Hogar'],
+  [F, 'cita_chg_ok: "sal_cita_chg_ok", ', '', 'cita_chg_ok no sale en su versión neutra'],
+  [F, 'cita_chg_no: "sal_cita_chg_no"', '', 'cita_chg_no no sale en su versión neutra'],
+  [F, 'biz_cita_chg: "biz_sal_chg"', '', 'biz_cita_chg no sale en su versión neutra'],
+  [F, 'const x = await contexto(c, negocio, CON_CITA, { loAceptado: true }); if', 'const x = await contexto(c, negocio, undefined, { loAceptado: true }); if', 'deja fuera a Doctores'], // el fallo real
+  [F, 'if (per.lic != null && i >= per.lic) return no(', 'if (false) return no(', 'hoy no podría tomar la cita'],
+  [V, ' && (p.lic == null || p.lic > 0)', '', 'hoy no podría tomar la cita'],
+  [V, 'salud ? enteroONulo(o.det.svcId) : null', 'null', 'hoy no podría tomar la cita'],
   [V, 'if (!(await moverHora(c,', 'await c.query(`update operations set total_cents = 0 where id = $1::bigint`, [o.id]);\n      if (!(await moverHora(c,', 'toca el dinero'],
 ];
 let bien = 0;

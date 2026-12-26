@@ -24,7 +24,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
   - Hogar: hasta dónde van (10, 15, 20 o 30 millas) y si atienden emergencias 24 h.
   - Las reglas que no se apagan (estimado línea por línea, nada extra sin el OK del cliente, la visita o el diagnóstico se
     descuenta si el cliente aprueba el trabajo, impuesto solo en piezas o materiales). Cada toque se guarda y la página lo dice.
-- **Citas:** si confirmas tú o al instante, cuánto tardas en contestar, el depósito (de 5 en 5), en qué formas de cobrar se
+- **Citas:** si confirmas tú o al instante, cuánto sueles tardar en contestar (solo informa al cliente; la solicitud vence con el «Plazo para contestar una cita»), el depósito (de 5 en 5), en qué formas de cobrar se
   pide, un depósito más alto para trabajos grandes y desde qué precio, y hasta cuándo se cancela gratis (2, 4, 12 o 24 h,
   o 3 días).
 - **Los filtros de tu categoría** (sin cita, a domicilio, diagnóstico gratis, presupuesto gratis, por hora, emergencias
@@ -44,6 +44,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | Cambias un servicio con extras a grúa o plan | El editor avisa: esas formas de cobrar no llevan extras y al guardar se quitan. |
 | Auto: un servicio de precio según la medida deja de cobrarse por goma | El editor avisa: al guardar, el precio deja de depender de la medida. |
 | Dejas apagado **Más depósito en trabajos grandes** o vacío el «solo si el trabajo cuesta desde» | Se guarda igual: el depósito es el mismo para todos los trabajos. |
+| Pides el depósito **solo en** algunas formas de cobrar | Se pide solo en esas. En un taller también puedes elegir «Desde» y «Se cotiza después de verlo». Cambiar otra cosa y guardar no toca lo que elegiste. Si no eliges ninguna, se pide en todas. |
 | El depósito pasa de $500, o el de un trabajo grande de $1,000 | No deja guardar y dice hasta cuánto. El que tenías sigue. |
 | Un precio que pasa del tope (por ejemplo, $20,000 en precio fijo) | No deja guardar: «El precio llega hasta $20,000.» Si es un extra, dice cuál: «El extra «Cerámica» llega hasta $2,000.» Para trabajos más caros, usa el presupuesto con su rango. |
 | Diagnóstico gratis sin decir cuánto cuesta si no lo arreglan | No deja guardar. |
@@ -99,7 +100,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
   - Home: how far they go (10, 15, 20 or 30 miles) and whether they handle 24 h emergencies.
   - The rules that can't be turned off (line-by-line estimate, nothing extra without the customer's OK, the visit or diagnosis is deducted
     if the customer approves the work, tax only on parts or materials). Every tap is saved and the page says so.
-- **Appointments:** whether you confirm or it confirms instantly, how long you take to reply, the deposit (in steps of $5), which ways of charging
+- **Appointments:** whether you confirm or it confirms instantly, how long you usually take to reply (information for the client only; the request expires under “Time to reply to a booking”), the deposit (in steps of $5), which ways of charging
   it applies to, a higher deposit for big jobs and from what price, and until when it can be canceled for free (2, 4, 12 or 24 h, or 3 days).
 - **The filters for your category** (no appointment, at home, free diagnosis, free estimate, hourly, 24 h emergencies, deposit, warranty…) are
   calculated by themselves from what you enter; nobody marks them by hand. “Free diagnosis” is only the one that costs $0, not the one that is
@@ -118,6 +119,7 @@ Negocios › Lo que vende. Versión: 24 dic 2026. Audiencia: negocio. Tema: pane
 | You change a service with add-ons to towing or plan | The editor warns you: those ways of charging have no add-ons and they are removed on save. |
 | Auto: a price-by-size service stops being charged per tire | The editor warns you: on save, the price no longer depends on the tire size. |
 | You leave **Bigger deposit on big jobs** off or “only if the job costs from” empty | It saves all the same: the deposit is the same for every job. |
+| You ask for the deposit **only on** some ways of charging | It is asked only on those. A shop can also pick “From” and “Quoted after seeing it”. Changing something else and saving does not touch your choice. If you pick none, it is asked on all of them. |
 | The deposit goes over $500, or the big job deposit over $1,000 | It doesn't let you save and says the limit. The one you had stays. |
 | A price over the limit (for example, $20,000 on a fixed price) | It doesn't let you save: “The price goes up to $20,000.” If it is an extra, it says which one: “The extra “Ceramic” goes up to $2,000.” For bigger jobs, use the estimate with its range. |
 | Free diagnosis without saying how much it costs if they don't fix it | It doesn't let you save. |

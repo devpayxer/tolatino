@@ -1,11 +1,12 @@
 "use client";
 /* Equipo E-6 · «Mis citas»: la agenda de quien solo abre las suyas. Como «Basic» de Fresha y «su propio calendario» de Square: por día, sin precios ni las citas de los demás. Solo compone
    bloques del panel; qué se ve y qué se puede marcar lo decide el servidor (lib/citas-quien.ts). */
+import { abrirTelefono } from "@/lib/nativo/senal";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { MiCita, MiFila } from "@/lib/citas-quien";
 import type { PasoCita } from "@/lib/citas-flujo";
-import { miCitaMarcar } from "./acciones-mias";
-import { diaL, hora } from "./Citas";
+import { miCitaLlamar, miCitaMarcar } from "./acciones-mias";
+import { diaL, hora, noPudeEntrar } from "./Citas";
 import type { Ctx, Sec } from "./Panel";
 import { telBonito } from "@/lib/tel-bonito";
 
@@ -36,7 +37,7 @@ const BOTON = (E2: Ctx["E2"]): Partial<Record<PasoCita, { l: string; ok: string 
 export function miCitaDetalle(c: Ctx, numero: string): Sec {
   const { E2, es } = c, x = c.mias?.det;
   if (!x || x.numero !== numero) return { ed: null, blocks: [{ type: "head", onBack: c.closeDet, t: E2("Esta cita ya no está en tu agenda", "This booking is no longer on your schedule") }] };
-  const B = BOTON(E2), t = estado(c, x.st), it = (k: string, v: string | null) => (v ? [{ k, v }] : []), seguro = c.ui.nadie === x.numero;
+  const B = BOTON(E2), t = estado(c, x.st), it = (k: string, v: string | null) => (v ? [{ k, v }] : []), seguro = c.ui.nadie === x.numero, pasos = x.ausente ? x.pasos.filter((p) => p !== "nadie") : x.pasos;
   const marca = (p: PasoCita) => () => { if (p === "nadie" && !seguro) return c.setUi({ nadie: x.numero }); c.setUi({ nadie: null }); c.run(() => miCitaMarcar(c.d.id, x.numero, p), B[p]!.ok); };
   return { ed: null, blocks: [
     { type: "head", onBack: c.closeDet, eye: `${E2("CITA", "BOOKING")} ${x.numero}${t ? ` · ${t[0]}` : ""}`, t: x.who, s: `${diaL(c, x.ymd, x.dia)} · ${hora(x.m)} · ${x.dur} min` },
@@ -44,8 +45,11 @@ export function miCitaDetalle(c: Ctx, numero: string): Sec {
     ...(x.nota ? [{ type: "note", tone: "warn", icon: "edit", t: `${E2("Nota del cliente: ", "Client note: ")}${x.nota}` } as Bloque] : []),
     ...(x.reservado && x.viva ? [{ type: "note", tone: "info", icon: "lock", t: E2("Lo que el cliente escribió es privado. Si lo necesitas para atenderlo, pídeselo al negocio.", "What the client wrote is private. If you need it to see them, ask the business.") } as Bloque] : []),
     ...(seguro ? [{ type: "note", tone: "warn", icon: "warning", t: E2("¿Fuiste y no había nadie? La cita se cierra y el negocio se entera de que lo marcaste tú. Toca otra vez para confirmar.", "You went and nobody was home? The booking closes and the business sees that you marked it. Tap again to confirm.") } as Bloque] : []),
-    ...(x.pasos.length ? [{ type: "acts", items: x.pasos.map((p, i) => ({ l: B[p]!.l, v: i ? "secondary" : "primary", icon: i ? null : "check", off: c.pending || !!c.d.soloVer, onClick: marca(p) })) } as Bloque] : []),
-    ...(x.tel ? [{ type: "acts", items: [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => window.location.assign(`tel:${x.tel}`) }] } as Bloque] : []),
+    ...(pasos.length ? [{ type: "acts", items: pasos.map((p, i) => ({ l: B[p]!.l, v: i ? "secondary" : "primary", icon: i ? null : "check", off: c.pending || !!c.d.soloVer, onClick: marca(p) })) } as Bloque] : []),
+    ...(x.ausente && !c.d.soloVer ? noPudeEntrar(c, x, { ...x.ausente, ausente: x.ausente }, "", {
+      sinTel: !x.tel, llamar: () => c.run(() => miCitaLlamar(c.d.id, x.numero), undefined, (r: { tel: string }) => abrirTelefono(r.tel)),
+      marcar: (a, cierra) => c.run(() => miCitaMarcar(c.d.id, x.numero, "nadie", a), E2("Anotado: el cliente ya lo sabe y puede contestar.", "Noted: the customer knows and can answer."), cierra) }) : []),
+    ...(x.tel && !x.ausente ? [{ type: "acts", items: [{ l: E2("Llamar", "Call"), icon: "phone", v: "secondary", onClick: () => window.location.assign(`tel:${x.tel}`) }] } as Bloque] : []),
     ...(x.viva && !x.pasos.length ? [{ type: "note", tone: "info", t: E2("Lo que sigue lo marca quien lleva «Hoy y pedidos».", "Whoever has “Today and orders” marks what comes next.") } as Bloque] : []),
     ...(!x.viva ? [{ type: "note", tone: "info", icon: "lock", t: E2("Ya terminó: el teléfono y la dirección ya no se ven.", "It is done: the phone and address are no longer shown.") } as Bloque] : []),
   ] };

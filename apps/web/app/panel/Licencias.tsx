@@ -12,6 +12,7 @@ import { motivoLic, NOTA_USDOT, QUIEN_MAX, RENUEVA_DIAS, tocaComprobar } from "@
 import { LIC_LEGAL, NO_HAGO } from "@/lib/no-hago";
 import type { LicOpcion, PermisoNeg } from "@/lib/permisos-negocio";
 import { licenciaAgregar, licenciaFecha, licenciaNumero, licenciaQuitar, licenciaRenovada, noHago } from "./acciones";
+import { especialidadDeclarar } from "./acciones-oficios";
 import type { Ctx, Sec } from "./Panel";
 
 type Bi = { es: string; en: string };
@@ -77,7 +78,28 @@ function pedir(c: Ctx, clave: string, op: LicOpcion[], k: string): Bloque[] {
   ];
 }
 
+/* 0792 · La inspección del estado: no lleva número. El taller declara su etiqueta de inspector aquí mismo y el equipo la verifica; donde el estado no tiene programa no se pide. */
+function etiquetaBloques(c: Ctx, p: PermisoNeg): Bloque[] {
+  const { E2, d } = c, st = bi(c, estadoNombre(d.lic!.st)), lista = (L: Bi[]) => L.map((x) => bi(c, x)).join(", ");
+  const T = p.sinPrograma ? { ...VERDE, tag: E2("NO SE PIDE", "NOT NEEDED"), s: E2(`${st} no tiene programa de inspección ni de emisiones`, `${st} has no inspection or emissions program`) }
+    : p.estado === "verificada" ? { ...VERDE, tag: E2("VERIFICADA", "VERIFIED"), s: E2("Verificada por To’Latino · tu inspección sale en tu página", "Verified by To’Latino · your inspection shows on your page") }
+    : p.estado === "revision" ? { ...AMBAR, tag: E2("EN REVISIÓN", "IN REVIEW"), s: E2("Ya la declaraste: To’Latino la comprueba", "You declared it: To’Latino is checking it") }
+    : p.estado === "no" ? { ...ROJO, tag: E2("NO VERIFICADA", "NOT VERIFIED"), s: E2("No pudimos comprobar que estás autorizado", "We couldn’t confirm you are authorized") }
+    : { ...ROJO, tag: E2("FALTA", "NEEDED"), s: p.sinComprobar ? E2(`Todavía no comprobamos las reglas de ${st}: mientras, la pedimos`, `We haven’t checked ${st}’s rules yet: meanwhile, we ask for it`) : E2(`La inspección de ${st} la hace solo un taller autorizado`, `Only an authorized shop can do the ${st} inspection`) };
+  const m = p.para.length ? `${E2("PARA", "FOR")}: ${lista(p.para)}${p.ocultos ? E2(` · ${p.ocultos} ${p.ocultos === 1 ? "NO SALE" : "NO SALEN"} HOY`, ` · ${p.ocultos} NOT SHOWING TODAY`) : ""}` : `${E2("SI OFRECES", "IF YOU OFFER")}: ${lista(p.podria)}`;
+  const out: Bloque[] = [{ type: "rows", items: [{ key: `perm:${p.clase}`, icon: "shield", ibg: T.ibg, ifg: T.ifg, t: bi(c, p.t), s: T.s, m, tag: T.tag, tone: T.tone, chev: false }] }];
+  if (p.estado === "verificada") return out;
+  out.push({ type: "note", tone: "info", icon: "info", t: p.estado === "revision" ? E2("Hasta que quede verificada, la inspección del estado y la de emisiones no salen en tu página ni se reservan. Al verificarla salen solas. Tus citas ya hechas y tus demás servicios siguen igual.", "Until it is verified, the state inspection and the emissions test don’t show on your page or get booked. Once verified they show on their own. Your existing bookings and other services stay the same.")
+    : p.estado === "no" ? E2("Si ya estás autorizado, decláralo otra vez y lo volvemos a comprobar. Mientras, la inspección del estado y la de emisiones no salen en tu página.", "If you are authorized now, declare it again and we’ll check it again. Meanwhile, the state inspection and the emissions test don’t show on your page.")
+    : p.sinComprobar ? E2(`Si ${st} autoriza a los talleres de inspección y tú estás autorizado, dilo aquí y To’Latino lo comprueba. Si tu estado no tiene inspección ni emisiones, escríbenos por Ayuda y Soporte: al comprobarlo, tu servicio sale sin pedirte nada. Tus citas ya hechas y tus demás servicios siguen igual.`, `If ${st} authorizes inspection shops and you are authorized, tell us here and To’Latino checks it. If your state has no inspection or emissions program, write to us from Help and Support: once we check it, your service shows without asking you for anything. Your existing bookings and other services stay the same.`)
+    : E2("Si tu estado te autorizó como taller de inspección, dilo aquí. To’Latino lo comprueba y, al quedar verificado, tu inspección sale sola. Tus citas ya hechas y tus demás servicios siguen igual.", "If your state authorized you as an inspection shop, tell us here. To’Latino checks it and, once verified, your inspection shows on its own. Your existing bookings and other services stay the same.") });
+  if (!d.soloVer) out.push({ type: "acts", items: [p.estado === "revision" ? { l: E2("Ya no soy inspector autorizado", "I’m no longer an authorized inspector"), v: "secondary", off: c.pending, onClick: () => c.run(() => especialidadDeclarar(d.id, "inspector_pa", false), E2("Guardado", "Saved")) }
+    : { l: p.estado === "no" ? E2("Declararlo otra vez", "Declare it again") : E2("Soy inspector autorizado", "I’m an authorized inspector"), v: "primary", icon: "shield", off: c.pending, onClick: () => c.run(() => especialidadDeclarar(d.id, "inspector_pa", true), E2("Listo. To’Latino lo comprueba.", "Done. To’Latino will check it.")) }] });
+  return out;
+}
+
 function permisoBloques(c: Ctx, p: PermisoNeg): Bloque[] {
+  if (p.etiqueta) return etiquetaBloques(c, p);
   const { E2, d } = c, st = bi(c, estadoNombre(d.lic!.st)), nombre = bi(c, p.t), v = p.lic?.vence, local = p.opciones.some((o) => o.local);
   const T = p.estado === "verificada" && p.lic?.plazo ? { ...AMBAR, tag: E2("FALTA LA FECHA", "DATE MISSING"), s: sinFechaTxt(c, p.lic.plazo, true) }
     : p.estado === "sin_fecha" ? { ...ROJO, tag: E2("FALTA LA FECHA", "DATE MISSING"), s: sinFechaTxt(c, p.lic?.plazo, false) }
@@ -120,6 +142,8 @@ export function licencias(c: Ctx): Sec {
   if (!c.d.lic) return { blocks: [{ type: "note", tone: "info", icon: "info", t: c.E2("Tu categoría no pide licencias en To’Latino.", "Your category does not need licenses on To’Latino.") }], ed: null };
   const { d, E2 } = c, L = d.lic!, out: (Bloque | null)[] = [], vivas = L.filas, legal = ["NEG-PRO", "NEG-FE", "NEG-INMUEBLE", "NEG-DEALER"].includes(d.cat), pideFecha = (x: (typeof vivas)[number]) => !!x.falta && !x.alcohol && ["valid", "sin_fecha", "review"].includes(x.status);
   const F = c.form<{ nums: Record<string, string>; quien: Record<string, string>; fechas: Record<string, string> }>(`lic:${d.id}`, { nums: Object.fromEntries(vivas.map((x) => [x.id, x.number ?? ""])), quien: Object.fromEntries(vivas.filter((x) => x.local).map((x) => [x.id, x.quien ?? ""])), fechas: Object.fromEntries(vivas.filter(pideFecha).map((x) => [x.id, fechaDeIso(x.dicha ?? null)])) });
+  // S-58 · La de dealer que está por vencer: su renovación se manda con el número de trámite que da el estado; sin él también se manda, pero no da días de más.
+  const T = c.form<{ t: Record<string, string> }>(`licren:${d.id}`, { t: {} }), porVencer = (x: (typeof vivas)[number]) => !d.soloVer && !!x.dealer && !!x.number && x.status === "valid" && !x.recomprobar && pronto(c, x.vence);
   if (L.permisos.length) {
     out.push({ type: "group", k: E2("PERMISOS QUE PIDE LO QUE VENDES", "PERMITS NEEDED FOR WHAT YOU SELL") });
     for (const p of L.permisos) out.push(...permisoBloques(c, p));
@@ -135,11 +159,15 @@ export function licencias(c: Ctx): Sec {
       : { ...ROJO, s: motivoL(c, x.motivo, x.local) ?? E2("No se pudo verificar · revisa el número", "Could not be verified · check the number"), tag: E2("NO VERIFICADA", "NOT VERIFIED") };
     const deCat = L.catalogo.some((k) => k.key === x.kind), quita = !d.soloVer && (!deCat || vivas.filter((y) => L.catalogo.some((k) => k.key === y.kind)).length > 1), renueva = !d.soloVer && !!x.number && (x.status === "valid" ? pronto(c, x.vence) : x.status !== "review");
     const acts = [
-      ...(renueva ? [{ l: x.status === "not_found" ? E2("Mandarla otra vez", "Send it again") : x.recomprobar ? E2("Pedir que la comprueben", "Ask for the check") : E2("Ya la renové", "I renewed it"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id), enviada(c)) }] : []),
+      ...(renueva && !porVencer(x) ? [{ l: x.status === "not_found" ? E2("Mandarla otra vez", "Send it again") : x.recomprobar ? E2("Pedir que la comprueben", "Ask for the check") : E2("Ya la renové", "I renewed it"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id), enviada(c)) }] : []),
       ...(quita ? [{ l: E2("Quitar", "Remove"), v: "secondary", off: c.pending, onClick: () => c.run(() => licenciaQuitar(d.id, x.id), E2("Licencia quitada.", "License removed.")) }] : [])];
     return { key: x.id, icon: "law", ibg: st.ibg, ifg: st.ifg, t: `${bi(c, x.title)}${x.estado ? ` · ${x.estado}` : ""}`, s: st.s, ...(x.quien ? { m: `${E2("LA DIO", "ISSUED BY")}: ${x.quien}` } : {}), tag: st.tag, tone: st.tone, chev: false, acts: acts.length ? acts : undefined };
   }) });
-  for (const x of vivas) { out.push({ type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${bi(c, x.title).toUpperCase()}`, val: F.d.nums[x.id] ?? "", max: 40, pre: x.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v) => F.set({ nums: { ...F.d.nums, [x.id]: limpio(v) } }), help: x.status === "valid" ? E2("Si cambias el número, vuelve a revisión y deja de contar hasta que se verifique.", "If you change the number, it goes back to review and stops counting until it is verified.") : ayudaNum(c, x.local) });
+  for (const x of vivas.filter(porVencer)) { const t = (T.d.t[x.id] ?? "").trim();
+    out.push({ type: "field", k: `${E2("TRÁMITE DE LA RENOVACIÓN", "RENEWAL APPLICATION")} · ${bi(c, x.title).toUpperCase()}`, val: T.d.t[x.id] ?? "", max: 40, ph: E2("El número que te dio el estado", "The number the state gave you"), onChange: (v: string) => T.set({ t: { ...T.d.t, [x.id]: limpio(v) } }),
+      help: x.tramite ? E2(`Enviado: ${x.tramite}. Si vence antes de que la verifiquemos, tus carros siguen hasta 10 días más, sin el sello.`, `Sent: ${x.tramite}. If it expires before we verify it, your cars stay up to 10 more days, without the seal.`) : E2("Con este número antes de que venza, tus carros siguen hasta 10 días más mientras la verificamos. Sin él, quedan en pausa el día que venza.", "With this number before it expires, your cars stay up to 10 more days while we verify it. Without it, they are paused the day it expires.") });
+    out.push({ type: "acts", items: [{ l: E2("Ya la renové", "I renewed it"), v: "secondary", icon: "calendar", off: c.pending, onClick: () => c.run(() => licenciaRenovada(d.id, x.id, t), t || x.tramite ? enviada(c) : E2("Enviada sin número de trámite. Si vence antes de verificarla, tus carros quedan en pausa.", "Sent without an application number. If it expires before we verify it, your cars are paused."), () => T.set({ t: { ...T.d.t, [x.id]: "" } })) }] }); }
+  for (const x of vivas) { out.push({ type: "field", k: `${E2("NÚMERO", "NUMBER")} · ${bi(c, x.title).toUpperCase()}`, val: F.d.nums[x.id] ?? "", max: 40, pre: x.label, ph: E2("Como sale en tu licencia", "As it appears on your license"), onChange: (v) => F.set({ nums: { ...F.d.nums, [x.id]: limpio(v) } }), help: x.status === "valid" && x.dealer ? E2("Si cambias el número, vuelve a revisión y el sello se quita. Tus carros siguen hasta 10 días mientras se verifica.", "If you change the number, it goes back to review and the seal is removed. Your cars stay up to 10 days while it is verified.") : x.status === "valid" ? E2("Si cambias el número, vuelve a revisión y deja de contar hasta que se verifique.", "If you change the number, it goes back to review and stops counting until it is verified.") : ayudaNum(c, x.local) });
     if (x.local) out.push(campoQuien(c, `${E2("QUIÉN TE LA DIO", "WHO ISSUED IT")} · ${bi(c, x.title).toUpperCase()}`, F.d.quien[x.id] ?? "", (v) => F.set({ quien: { ...F.d.quien, [x.id]: quienTxt(v) } })));
     if (pideFecha(x)) out.push(campoFecha(c, `${E2("VENCE", "EXPIRES")} · ${bi(c, x.title).toUpperCase()}`, F.d.fechas?.[x.id] ?? "", (v) => F.set({ fechas: { ...F.d.fechas, [x.id]: v } }))); }
   if (vivas.some((x) => x.kind === "usdot")) out.push({ type: "note", tone: "info", icon: "info", t: bi(c, NOTA_USDOT.dueno) });

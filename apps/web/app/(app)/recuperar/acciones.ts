@@ -14,6 +14,7 @@ const ERR: Record<string, [string, string]> = {
   espera: ["Espera unos segundos para pedir otro código.", "Wait a few seconds to ask for another code."],
   demasiados: ["Demasiados intentos. Prueba más tarde o usa un documento.", "Too many tries. Try later or use a document."],
   sin_proveedor: ["Los mensajes de texto todavía no están disponibles. Usa un documento.", "Text messages are not available yet. Use a document."],
+  de_baja: ["El teléfono de este negocio pidió no recibir mensajes de To'Latino. Desde ese teléfono, responde START al último mensaje nuestro y pide el código otra vez, o usa un documento.", "This business's phone asked not to get messages from To'Latino. From that phone, reply START to our last text and ask for the code again, or use a document."],
   codigo_incorrecto: ["Ese código no es. Revísalo e intenta otra vez.", "That code is not right. Check it and try again."],
   codigo_vencido: ["El código venció. Pide otro.", "The code expired. Ask for another."],
 };
@@ -44,6 +45,7 @@ export async function pedirCodigo(id: string): Promise<ResRec> {
     const r = await codigoReclamo(x.b.phone);
     return { ok: true, codigoPrueba: r.codigoPrueba };
   } catch (e) {
+    if (e instanceof ErrorCuenta && e.codigo === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en);
     const k = e instanceof ErrorCuenta ? e.codigo : "sin_proveedor", t = ERR[k] ?? ERR.sin_proveedor!;
     return no(t[0], t[1]);
   }

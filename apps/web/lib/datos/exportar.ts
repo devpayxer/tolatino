@@ -12,11 +12,14 @@ import { celda } from "../csv";
 import { VE_LA_NOTA } from "../lugar-pedido";
 import { AVISO_CERRADO } from "../solicitud-cerrada";
 import { zipPorPartes } from "../pases/zip";
-import { OPERACION_DELICADA } from "../operacion-delicada";
+import { CASO_DELICADO, NEGOCIO_DELICADO, OPERACION_DELICADA, SOPORTE_DELICADO } from "../delicado-equipo";
 import { EN_SILLA, PAGO_DE_SILLA } from "../dinero-silla";
 import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 import { MOTIVO_TEXTO, motivoVisible, type MotivoRechazo } from "../fotos-decision";
+import { cargosQuitadosSql } from "../reparto-comun";
+import { TABLA_ESPERA } from "../salud-espera";
+import { TABLA_FILA } from "../salud-fila";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
    - Se pide con el código de entrada otra vez (propósito data_export; como borrar la cuenta). Uno vivo a la vez y uno cada export_cada_dias (7);
@@ -51,24 +54,55 @@ export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Se
 /* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
 export const FUSIONADA = "cuenta-fusionada-";
 
-/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada, lo que habló con ese negocio y lo que su reseña guarda de
+/* Seguridad · S-36 · Lo que el equipo no lee al armar o mirar los datos de una persona: qué pidió en una operación delicada (también en su ayuda), lo que habló con ese negocio y lo que su reseña guarda de
    la visita (Profesionales, entero). La condición, por tabla; las columnas, juntas: solo se vacían en una fila marcada. Su seguro médico, nunca. El archivo que pide la propia persona
    lo trae todo: es suyo. Guardián inscripcionesReservadas. */
-const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "facts", "answers", "insurer", "plan", "member_last4"]);
+const QUE_PIDIO = new Set(["details", "customer_note", "customer_answers", "last_text", "context", "body", "items", "first_version", "facts", "answers", "insurer", "plan", "member_last4", "text", "summary", "promised_reply", "reply", "chips"]);
+const SIN_DE_QUE = (k: string) => `(${k}.operation_id is null and ${k}.help_request_id is null and ${k}.business_id is null)`; // lo escrito sin decir de qué es
+const DESTINO = (t: string, clase: string) => `(${t}.${clase} = 'business' and negocio_delicado(${t}.target_id))`;
 const OCULTO_AL_EQUIPO: Record<string, string> = {
   operations: OPERACION_DELICADA("operations"),
-  chat_threads: "conversacion_reservada(chat_threads.business_id)",
+  help_requests: "operacion_reservada_equipo(help_requests.operation_id)",
+  chat_threads: "hilo_reservado(chat_threads.id)", // 1261 · por su negocio, y el chat que quedó reservado
   chat_messages: "hilo_reservado(chat_messages.thread_id)",
+  compa_messages: "compa_conversacion_reservada_equipo(compa_messages.conversation_id)", // 1261 · las copias que guarda El Compa, igual
+  compa_handoffs: "compa_conversacion_reservada_equipo(compa_handoffs.conversation_id)",
   reviews: "conversacion_reservada(reviews.business_id)",
   user_insurances: "true",
+  // S-99 · Lo demás que dice con quién fue, qué era o cuánto costó: por la misma regla (lib/delicado-equipo.ts). El texto de un aviso no lo lee el equipo (S-73).
+  notifications: "true",
+  payments: CASO_DELICADO("payments.operation_id", "payments.business_id"),
+  support_cases: `(${SOPORTE_DELICADO("support_cases")} or ${SIN_DE_QUE("support_cases")})`,
+  support_messages: `coalesce((select ${SOPORTE_DELICADO("ks")} or ${SIN_DE_QUE("ks")} from support_cases ks where ks.id = support_messages.case_id), true)`,
+  service_requests: "((service_requests.subcategory_id is not null and subcategoria_delicada(service_requests.subcategory_id)) or exists (select 1 from request_targets rt where rt.request_id = service_requests.id and negocio_delicado(rt.business_id)))",
+  favorites: DESTINO("favorites", "kind"),
+  follows: DESTINO("follows", "target_kind"),
+  appointment_alerts: NEGOCIO_DELICADO("appointment_alerts.business_id"),
+  waitlist_entries: CASO_DELICADO("waitlist_entries.operation_id", "waitlist_entries.business_id"),
+  plan_subscriptions: CASO_DELICADO("plan_subscriptions.operation_id", "plan_subscriptions.business_id"),
+};
+/* S-99 · En una fila marcada solo queda esto: qué clase de cosa es, su número, su estado y sus fechas. Todo lo demás (negocio, monto, motivo, dirección) va vacío. */
+const QUEDA = /^(id|user_id|number|kind|status|city_id|lang|sender|channel|stars|sort|.*_at|at)$/;
+export const vaciaAlEquipo = (tabla: string | undefined, col: string): boolean => !!tabla && Object.hasOwn(OCULTO_AL_EQUIPO, tabla) && !QUEDA.test(col);
+/* Iglesias, Ig-6 · Lo que el equipo no recibe ni vacío: los turnos de una ayuda y desde cuándo puede volver (ni la parte sale: su sola fila ya diría que la persona pidió ayuda), y sus
+   avisos. El archivo que pide la propia persona sí los trae. Si un día la consulta de avisos cambia de forma, no sale ninguno. Guardián equipoNoVeTurno. */
+/* S-99 · Tampoco su lugar en la fila o en la lista de espera de un consultorio: el equipo solo sabe cuántos hay (rls.json). */
+const SOLO_DE_LA_PERSONA = new Set(["aid_turns", "aid_turn_again", TABLA_FILA, TABLA_ESPERA]);
+const sinAvisosDeTurno = (q: Consulta): Consulta => {
+  if (q.tabla !== "notifications") return q;
+  const sql = q.sql.replace(/ from "?notifications"? where /, (m) => `${m}tpl not in ('turno_hora', 'turno_cambio') and `);
+  return { ...q, sql: sql === q.sql ? q.sql.replace(/ order by /, " and false order by ") : sql };
 };
 /* Las mismas consultas, marcando esas filas: «limpiar» las vacía. Lo privado que escribió la persona (Ni-1: su niño, su nota) no va, ni la cuenta de cuánto hay. */
 export const paraElEquipo = (todas: Consulta[]): Consulta[] => marcadas(todas.filter((q) => !q.privado));
 const marcadas = (Q: Consulta[]): Consulta[] =>
-  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q));
+  Q.map((q) => (q.tabla && Object.hasOwn(OCULTO_AL_EQUIPO, q.tabla) ? { ...q, sql: q.sql.replace(/^select \*/, `select *, ${OCULTO_AL_EQUIPO[q.tabla]} as "__delicada__"`) } : q)).filter((q) => !(q.tabla && SOLO_DE_LA_PERSONA.has(q.tabla))).map(sinAvisosDeTurno);
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
+/* Noche · Mientras falta aclarar una mesa, lo que contestó el local no sale en el archivo del cliente (la pantalla tampoco lo enseña: noche-reservas › lineaDe). Después, sí. */
+const DEL_LOCAL = new Set(["fue_neg", "fue_neg_at"]);
+const sinLoDelLocal = (d: unknown): unknown => (d && typeof d === "object" ? Object.fromEntries(Object.entries(d).filter(([k]) => !DEL_LOCAL.has(k))) : d);
 function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
@@ -77,11 +111,12 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
     if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
     if (f.__delicada__ === true && QUE_PIDIO.has(k)) { o[k] = null; continue; }
+    if (f.__delicada__ === true && vaciaAlEquipo(tabla, k)) { o[k] = null; continue; } // S-99
     if (f.__cerrado__ === true && k === "body") { o[k] = null; continue; } // S-103 · el aviso de una solicitud que ya no es de su negocio: sin lo de la persona
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
     if (typeof s === "string" && f[`__sale__${k}`] !== true) { o[k] = null; continue; }
-    o[k] = v instanceof Date ? v.toISOString() : v;
+    o[k] = v instanceof Date ? v.toISOString() : tabla === "operations" && k === "details" && f.status_detail === "por_aclarar" ? sinLoDelLocal(v) : v;
   }
   // S-47 · El motivo de una foto suya, el mismo que ve en la pantalla (también en las filas de antes).
   if (tabla === "media" && typeof o.rev_motivo === "string") {
@@ -169,12 +204,15 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
   return out;
 }
 
+/* S-121 · Los importes de una cita de Doctores no van en el archivo del negocio, igual que en su panel; lo cobrado por la app sale en «cobros». */
+const DE_DOCTORES = `(coalesce(o.details->>'rubro', '') = 'salud' or exists (select 1 from businesses sb where sb.id = o.business_id and sb.category_id = 'NEG-SALUD'))`;
 /* El archivo de un negocio: lo que su panel ya muestra. Ningún teléfono, correo ni dirección de un cliente; el cliente con su nombre y la inicial. */
 export function datosDeNegocio(negocio: string): Consulta[] {
   const L = (nombre: string, sql: string, tabla?: string, fuera: string[] = []): Consulta => ({ nombre, sql, args: [negocio], fuera: new Set(fuera), tabla });
   const cliente = `nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '')`;
   // S-72 (1247) · Los boletos que vendió un dueño anterior salen (hay que recibir a esa gente) sin sus montos: ese dinero no es del de hoy.
   const SUYO = `(not (select negocio_tuvo_otro_dueno($1)) or case when o.kind = 'tickets' then evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) else not coalesce(operacion_de_dueno_anterior(o.business_id, o.id), false) end)`, siX = (que: string, col: string) => `case when ${SUYO} then ${que} end as ${col}`, si = (col: string) => siX(`o.${col}`, col);
+  const siD = (que: string, col: string) => siX(`case when ${DE_DOCTORES} then null else ${que} end`, col); // el importe de una cita de Doctores no sale
   return [
     L("negocio", `select id, name, category_id, subcategory_ids, city_id, status, operation, address, phone, whatsapp, email, instagram, facebook, languages, about, founded_year,
                          amenities, payment_modes, modules_on, created_at from businesses where id = $1`),
@@ -183,8 +221,8 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     // hidden_by: quién del equipo lo ocultó (una cuenta del equipo) no sale; el Panel tampoco lo dice.
     L("catalogo", `select i.*${banderasDeNotas("items")} from items i where i.business_id = $1 order by i.id`, "items", ["hidden_by"]),
     L("operaciones", `select o.number as numero, o.kind as tipo, o.status as estado, o.mode as modo, o.sent_at as pedido, o.scheduled_at as para, o.done_at as terminado,
-                             o.cancelled_at as cancelado, ${siX("case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end", "subtotal_cents")}, ${siX("case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end", "delivery_cents")}, ${si("tip_cents")}, ${siX("case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end", "tax_cents")},
-                             ${si("discount_cents")}, ${siX("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end", "total_cents")}, o.pay_mode as pago,
+                             o.cancelled_at as cancelado, ${siD("case when o.mayoreo then (select x.sub from mayoreo_cuenta(o.id) x) else o.subtotal_cents end", "subtotal_cents")}, ${siX("case when o.mayoreo then (select x.envio from mayoreo_cuenta(o.id) x) else o.delivery_cents end", "delivery_cents")}, ${si("tip_cents")}, ${siD("case when o.mayoreo then (select x.tax from mayoreo_cuenta(o.id) x) else o.tax_cents end", "tax_cents")},
+                             ${siD("o.discount_cents", "discount_cents")}, ${siD("case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end", "total_cents")}, ${siD(cargosQuitadosSql("o"), "cargos_que_no_se_cobraron")}, o.pay_mode as pago,
                              case when not ${OPERACION_DELICADA("o")} and ${VE_LA_NOTA("o")} then o.customer_note end as nota_del_cliente, ${cliente} as cliente,
                              case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, 'silla rentada') end as cobra_quien_renta_silla
                         from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 order by o.kind, o.sent_at desc, o.id`),
@@ -193,7 +231,7 @@ export function datosDeNegocio(negocio: string): Consulta[] {
     L("cobros", `select p.kind as tipo, p.method as forma, p.amount_cents, p.fee_cents, p.refunded_cents, p.status as estado, p.created_at as fecha, p.captured_at as cobrado,
                         o.number as operacion from payments p left join operations o on o.id = p.operation_id where p.business_id = $1 and not ${PAGO_DE_SILLA("p.operation_id")}
                         and (not (select negocio_tuvo_otro_dueno($1)) or not coalesce(case when p.cuenta_cobro is not null then cuenta_de_dueno_anterior($1, p.cuenta_cobro) else operacion_de_dueno_anterior($1, p.operation_id) end, false)) order by p.created_at desc, p.id`),
-    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
+    L("clientes", `select ${cliente} as cliente, o.kind as tipo, count(*)::int as operaciones, max(o.sent_at) as ultima, (sum(case when ${SUYO} and not ${DE_DOCTORES} then case when o.mayoreo then mayoreo_debe(o.id) else o.total_cents end - ${cargosQuitadosSql("o")} end) filter (where (${EN_SILLA("o", "m")}) is not true))::int as total_cents
                      from operations o join users u on u.id = o.user_id left join business_members m on m.id = o.member_id where o.business_id = $1 group by u.id, u.first_name, u.last_name, o.kind order by max(o.sent_at) desc, u.id, o.kind`),
     L("resenas", `select r.stars as estrellas, case when r.status = 'visible' then r.body end as texto, r.reply as respuesta, r.created_at as fecha, r.status as estado, ${cliente} as cliente
                     from reviews r join users u on u.id = r.user_id where r.business_id = $1 order by r.created_at desc, r.id`),
@@ -332,6 +370,7 @@ export async function pedirCodigoArchivo(tel: string): Promise<ResExp> {
   try { const r = await pedirCodigo(tel, "data_export"); return { ok: true, codigoPrueba: r.codigoPrueba }; }
   catch (e) {
     const k = e instanceof ErrorCuenta ? e.codigo : "";
+    if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en);
     return k === "espera" ? no("Espera un momento para pedir otro código.", "Wait a moment to ask for another code.")
       : k === "demasiados" ? no(TOPE_DENTRO.es, TOPE_DENTRO.en)
       : no("No pudimos mandar el código ahora. Prueba más tarde.", "We could not send the code right now. Try later.");
@@ -418,7 +457,8 @@ export async function armarPendientes(max = 3): Promise<number> {
       await db().query(
         `update data_exports set status = 'listo', media_key = $2, sha256 = $3, bytes = $4::int, sections = $5::jsonb, ready_at = now(), expires_at = now() + make_interval(hours => cfg_int('export_vence_h'))
           where id = $1::uuid and status = 'armando'`,
-        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].map(([k, v]) => [k, v.filas])),
+        // Ig-6 · Cuántos turnos traía el archivo no se anota: esta fila se queda y los turnos se borran a los 7 días.
+        [e.id, clave, sha256, bytes, JSON.stringify({ ...Object.fromEntries([...secciones].filter(([k]) => !/(^|\/)(turnos_de_ayuda|ayuda_puedes_volver)$/.test(k)).map(([k, v]) => [k, v.filas])),
           ...([...secciones].some(([, v]) => v.partes > 1 || v.fuera) ? { _partes: Object.fromEntries([...secciones].filter(([, v]) => v.partes > 1 || v.fuera).map(([k, v]) => [k, v])) } : {}),
           _ms: Date.now() - t0 })]);
       const { avisar } = await import("../avisos");

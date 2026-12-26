@@ -8,12 +8,12 @@
    contacto, sin presión. */
 import { useState, type MouseEvent } from "react";
 import { fechaCorta, usdI, type Bi } from "@/lib/inscripciones-comun";
-import { REGLAS_FUN, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, fechaFeTexto, horaFe, papelesFe, respuestaFe } from "@/lib/fe-comun";
+import { PAGO_ALLA, REGLAS_FUN, ayudaDiasTexto, ayudaHoyTexto, cortoFe, costoFe, fechaFeTexto, horaFe, listaTexto, paisTexto, papelesFe, respuestaFe } from "@/lib/fe-comun";
 import type { FePublica, SvcFePub } from "@/lib/fe-publico";
 import { Barra, Button, Caja, Hoja, Icon, Lista, Nota, Renglon, Resumen, Riel, Top, stop, type Cta, type Item, type TopT } from "./Kit4i";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
+type Acc = { llamar: () => void; escribir: (srv?: string) => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const lst = (L: string[]) => L.join(" · ");
 export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -28,13 +28,17 @@ export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc,
     if (s.forma === "curso") { const g = s.grupos.find((x) => x.libres > 0); return [s.don ? E2("DONATIVO SUGERIDO · SI NO PUEDES, NO SE COBRA", "SUGGESTED DONATION · NO CHARGE IF YOU CANNOT") : E2("GRATIS", "FREE"), g ? E2(`EMPIEZA ${fechaCorta(g.inicio, true).toUpperCase()}`, `STARTS ${fechaCorta(g.inicio, false).toUpperCase()}`) : nm(s.dur).toUpperCase()].filter(Boolean).join(" · "); }
     if (s.forma === "don") return E2("DONATIVO SUGERIDO · SI NO PUEDES, NO SE COBRA", "SUGGESTED DONATION · NO CHARGE IF YOU CANNOT");
     if (s.forma === "tot") return E2("PRECIO TOTAL POR ESCRITO", "WRITTEN TOTAL PRICE");
+    if (s.forma === "pcaja") return E2("PRECIO DE CAJA · SE PAGA ALLÁ", "REGISTER PRICE · PAID THERE");
+    if (s.forma === "pieza") return E2("PIEZA SUELTA · SE PAGA ALLÁ", "SINGLE ITEM · PAID THERE");
     if (s.dur) return `${nm(s.dur).toUpperCase()}${E2(" · GRATIS", " · FREE")}`;
     return lst(horasDe(s)).toUpperCase();
   };
   const precio = (s: SvcFePub) => (s.cents ? usdI(s.cents) : E2("Gratis", "Free"));
-  const btnDe = (s: SvcFePub) => (s.forma === "tot" ? E2("Pedir información", "Ask for info") : s.forma === "curso" ? E2("Inscribirme", "Sign up") : s.forma === "don" || s.dur ? E2("Pedir fecha", "Ask for a date") : k === "consejo" || k === "oracion" ? E2("Pedir cita", "Book") : E2("Ver detalles", "See details"));
+  const btnDe = (s: SvcFePub) => (s.forma === "tot" || s.forma === "pieza" ? E2("Pedir información", "Ask for info") : s.forma === "pcaja" ? E2("Ver detalles", "See details") : s.forma === "curso" ? E2("Inscribirme", "Sign up") : s.forma === "don" || s.dur ? E2("Pedir fecha", "Ask for a date") : k === "consejo" || k === "oracion" ? E2("Pedir cita", "Book") : E2("Ver detalles", "See details"));
   // 4ie · Se pide en la app: «Pedir fecha» (donativo o con cita) e «Inscribirme» (catecismo). Lo demás: llegas a la hora.
-  const pide = (s: SvcFePub) => s.forma === "curso" || s.forma === "don" || !!s.dur || k === "consejo" || k === "oracion", pedirHref = (id: string) => `/n/${fp.negocio.id}/inscribirme?svc=${id}`;
+  // Ig-2 · Lo que tiene precio de caja o es una pieza suelta nunca pide fecha: se paga allá.
+  const conPrecio = (s: SvcFePub) => s.forma === "pcaja" || s.forma === "pieza" || s.forma === "tot";
+  const pide = (s: SvcFePub) => !conPrecio(s) && (s.forma === "curso" || s.forma === "don" || !!s.dur || k === "consejo" || k === "oracion"), pedirHref = (id: string) => `/n/${fp.negocio.id}/inscribirme?svc=${id}`;
   const item = (s: SvcFePub): Item => ({ id: s.id, name: nm(s.name), desc: nm(s.desc), foto: s.foto, price: precio(s), meta: meta(s), btn: pro || pide(s) ? btnDe(s) : "" });
   const secs = [...fp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: fp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: fp.secciones.length ? E2("OTROS", "OTHER") : E2("SERVICIOS", "SERVICES"), items: fp.servicios.filter((s) => !fp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
@@ -47,12 +51,13 @@ export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc,
   // Ig-1 · Solo lo que el lugar contestó; la ayuda de hoy sale de su horario (S4, S5).
   const dice = (q: Parameters<typeof respuestaFe>[1]) => respuestaFe(fp.resp, q, es), hoyA = ayudaHoyTexto(fp, es, fp.ahora), coste = costoFe(fp, es), estatus = dice("estatus"), miembro = dice("miembro");
   const NO_DICE = E2("No lo dice en su página.", "Their page does not say.");
-  const top: TopT = k === "fun" ? { k: E2("¿ME DAN EL PRECIO ANTES?", "DO I GET THE PRICE FIRST?"), v: E2("Sí, el total por escrito", "Yes, the written total"), s: E2("Antes de firmar, con todo lo que va aparte.", "Before you sign, including anything extra.") }
+  const top: TopT = k === "fun" ? { k: E2("¿ME DAN EL PRECIO ANTES?", "DO I GET THE PRICE FIRST?"), v: fp.lista ? E2("Sí, precio claro", "Yes, clear price") : E2("Pregunta el precio", "Ask for the price"),
+      s: fp.lista ? `${listaTexto(fp.lista, fp.hoy, es)}. ${E2("El total va por escrito antes de firmar.", "The total is in writing before you sign.")}` : E2("No ha puesto su lista de precios aquí. Por teléfono te los tienen que decir y en persona te dan la lista.", "They have not posted their price list here. They have to tell you prices by phone and give you the list in person.") }
     : k === "ayuda" ? { k: E2("¿PIDEN PAPELES?", "DO THEY ASK FOR PAPERS?"), v: fp.resp.papeles === "no" ? "No" : papelesFe(fp, es), s: `${fp.resp.papeles ? "" : `${NO_DICE} `}${E2("La ayuda es gratis.", "Help is free.")}` }
     : k === "tienda" ? { k: E2("¿EL PRECIO ES EL DE LA CAJA?", "IS IT THE REGISTER PRICE?"), v: E2("Sí", "Yes"), s: linea }
     : k === "consejo" ? { k: E2("¿CUÁNTO CUESTA?", "HOW MUCH IS IT?"), v: coste.v, s: E2("No es terapia médica. Si piensas hacerte daño, llama o escribe al 988.", "It is not medical therapy. If you think of hurting yourself, call or text 988.") }
     : { k: E2("¿HAY QUE INSCRIBIRSE?", "DO I NEED TO SIGN UP?"), v: E2("No: llegas al servicio", "No: just come to the service"), s: miembro ?? "" };
-  const top2: TopT = k === "fun" ? (fp.repatria ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: E2(`A RD en ${fp.rep} días`, `To the DR in ${fp.rep} days`), s: E2("Con los papeles del consulado.", "With the consulate paperwork.") } : null)
+  const top2: TopT = k === "fun" ? (fp.repatria ? { k: E2("REPATRIACIÓN", "REPATRIATION"), v: fp.paises[0] ? paisTexto(fp.paises[0], es) : E2("Pregunta a qué países", "Ask to which countries"), s: fp.paises[0] ? E2("Los días los pone la funeraria; los papeles pueden alargarlos.", "The funeral home sets the days; paperwork can make it longer.") : E2("Y cuántos días tarda cada uno.", "And how many days each one takes.") } : null)
     : k === "ayuda" ? { k: E2("LA AYUDA DE HOY", "TODAY’S HELP"), v: hoyA.v, s: hoyA.s }
     : k === "consejo" && dice("privado") ? { k: E2("¿ES PRIVADO?", "IS IT PRIVATE?"), v: fp.resp.privado === "si" ? E2("Sí, con una excepción", "Yes, with one exception") : E2("No del todo", "Not entirely"), s: dice("privado")!.replace(/^(Sí|Yes|No del todo|Not entirely)\. /, "") }
     : nx ? { k: nxK, v: nxV, s: `${nm(nx.label)}${nx.fin ? ` · ${E2("termina", "ends")} ${horaFe(nx.fin % 1440)}` : ""} · ${({ es: E2("en español", "in Spanish"), en: E2("en inglés", "in English"), bil: E2("español e inglés", "Spanish and English"), otro: E2("otro idioma", "another language") } as Record<string, string>)[nx.lang]}` } : null;
@@ -64,23 +69,25 @@ export function useFe(fp: FePublica | null, es: boolean, pro: boolean, acc: Acc,
   if (estatus) notes.push(["verified", estatus]);
   else if (k === "ayuda" && fp.resp.papeles === "no") notes.push(["verified", dice("papeles")!]);
   for (const s of fp.sellos) notes.push(["verified", `${nm(s.titulo)}${s.numero ? ` · ${s.etiqueta} ${s.numero}` : ""}`]);
-  if (!pro) notes.unshift(["phone", E2("Pide la fecha aquí o llama a la oficina.", "Ask for the date here or call the office.")]);
+  const libre = k === "fun" || k === "tienda" ? E2("Llama o escribe para preguntar.", "Call or write to ask.") : E2("Pide la fecha aquí o llama a la oficina.", "Ask for the date here or call the office.");
+  if (!pro) notes.unshift(["phone", libre]);
   // fromLabel y CTA (L129–136, L149–151).
-  const algoConFecha = fp.servicios.some((s) => s.forma === "don" || s.forma === "curso" || s.dur);
-  const desde = pro ? (k === "fun" ? E2("Precio por escrito", "Written price") : k === "ayuda" ? E2("La ayuda es gratis", "Help is free") : k === "tienda" ? E2("Precios de la caja", "Register prices")
+  const algoConFecha = fp.servicios.some((s) => !conPrecio(s) && (s.forma === "don" || s.forma === "curso" || s.dur));
+  const desde = pro ? (k === "fun" ? (fp.lista ? E2("Precio claro", "Clear price") : E2("Pregunta el precio", "Ask for the price")) : k === "ayuda" ? E2("La ayuda es gratis", "Help is free") : k === "tienda" ? E2("Precios de la caja", "Register prices")
       : k === "oracion" ? (fp.h24 ? E2("Gratis · a cualquier hora", "Free · any time") : E2("Gratis", "Free")) : k === "consejo" || k === "sacr" ? coste.v : E2("El servicio es gratis", "The service is free"))
     : k === "misa" ? E2("Ve a misa", "Go to mass") : k === "culto" ? E2("Ve al servicio", "Go to the service") : k === "ayuda" ? E2("Ve en su horario", "Go during hours") : k === "fun" ? (fp.h24 ? E2("Llama a cualquier hora", "Call any time") : E2("Llama", "Call")) : k === "grupo" ? E2("Ve a la reunión", "Go to the meeting") : E2("Llama", "Call");
-  const llamarC: Cta = fp.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
+  const llamarC: Cta = fp.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: () => acc.escribir() };
   // Ig-4 · Lo de cada fecha, los días de la ayuda, cuándo se confirmaron los horarios y la transmisión (se abre fuera; sin reproductor propio).
   const dias = (["despensa", "ropa"] as const).map((q) => [q === "despensa" ? E2("Despensa", "Food pantry") : E2("Ropa", "Clothing"), ayudaDiasTexto(fp, q, es)] as const).filter((x) => x[1]).map((x) => `${x[0]}: ${x[1]}`);
   const alDia = !fp.horarios.length ? "" : fp.confirmado ? `${E2("Horarios actualizados el", "Times updated on")} ${fechaCorta(fp.confirmado, es)}${fp.viejo ? E2(". Llama antes de ir.", ". Call before you go.") : ""}` : E2("Llama antes de ir: no han confirmado sus horarios.", "Call before you go: they have not confirmed their times.");
   const cta: Cta = !pro ? (fp.negocio.telefono ? llamarC : { l: E2("Cómo llegar", "Directions"), icon: "pin", go: acc.llegar })
     : k === "fun" ? { l: E2("Pedir información", "Ask for info"), icon: "phone", go: () => setContacto(true) }
     : k === "ayuda" ? { l: E2("Ver la ayuda", "See the help"), icon: "bag", go: acc.irTab }
+    : k === "tienda" ? llamarC
     : k === "oracion" ? { l: E2("Llamar ahora", "Call now"), icon: "phone", go: llamarC.go }
     : algoConFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "calendar", go: acc.irTab } : { l: E2("Ver horarios", "See times"), icon: "calendar", go: acc.irTab };
   const sub = k === "fun" ? (fp.h24 ? E2("ATIENDE LAS 24 HORAS", "OPEN 24 HOURS") : "") : k === "ayuda" ? hoyA.v.toUpperCase() : nx ? `${nxK} · ${nxV}` : fp.h24 ? E2("ATIENDE LAS 24 HORAS", "OPEN 24 HOURS") : "";
-  return { fp, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: fp.td ?? [], contacto, setContacto, especiales: fp.fechas.slice(0, 6).map((x) => ({ id: x.id, t: fechaFeTexto(x, es) })), dias, alDia, transmision: fp.transmision,
+  return { turnos: fp.turnos, irTurno: () => acc.pedir(`/n/${fp.negocio.id}/turno`), fp, es, E2, nm, pro, secs, notes: notes.slice(0, 4), desde, linea, tabL, top, top2, hoja, cta, llamarC, acc, sub, td: fp.td ?? [], contacto, setContacto, especiales: fp.fechas.slice(0, 6).map((x) => ({ id: x.id, t: fechaFeTexto(x, es) })), dias, alDia, transmision: fp.transmision, libre, conPrecio, paises: fp.paises.length > 1 ? fp.paises.map((x) => ({ id: x.p, t: paisTexto(x, es) })) : [],
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); else acc.pedir(pedirHref(id)); }, cerrar: () => setHoja(null), primeros: fp.servicios.slice(0, tope).map(item), total: fp.servicios.length, item, pide, pedirHref };
 }
 export type FeV = NonNullable<ReturnType<typeof useFe>>;
@@ -88,12 +95,17 @@ export type FeV = NonNullable<ReturnType<typeof useFe>>;
 /* Ig-4 · FECHAS ESPECIALES, cuándo es la ayuda, «Horarios actualizados el…» y el botón a la transmisión. */
 function FeHorarios({ v }: { v: FeV }) {
   const { E2 } = v;
-  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision) return null;
+  if (!v.especiales.length && !v.dias.length && !v.alDia && !v.transmision && !v.paises.length && !v.turnos && !v.fp.velorios) return null;
   return (
     <div data-screen-label="Iglesia · horarios al día" className="flex flex-col gap-2.5">
       {v.especiales.length > 0 && <Caja k={E2("FECHAS ESPECIALES", "SPECIAL DATES")}>{v.especiales.map((x) => <Renglon key={x.id} t={x.t} />)}</Caja>}
+      {v.paises.length > 0 && <Caja k={E2("REPATRIACIÓN · DÍAS QUE TARDA", "REPATRIATION · DAYS IT TAKES")}>{v.paises.map((x) => <Renglon key={x.id} t={x.t} />)}</Caja>}
       {v.dias.length > 0 && <Caja k={E2("CUÁNDO ES LA AYUDA", "WHEN HELP IS GIVEN")}>{v.dias.map((t) => <Renglon key={t} t={t} />)}</Caja>}
+      {v.turnos && <div data-turnos className="flex flex-col gap-1.5"><div className="flex"><Button variant="primary" icon="clock" block onClick={v.irTurno}>{E2("Apartar turno", "Book a turn")}</Button></div>
+        <span className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{E2("Gratis y con un apodo. No es obligatorio: sin turno te atienden igual.", "Free, with a nickname. Not required: you are helped without a turn too.")}</span></div>}
       {v.transmision && <Button variant="secondary" icon="globe" block onClick={() => window.open(v.transmision!, "_blank", "noopener,noreferrer")}>{E2("Ver la transmisión", "Watch the livestream")}</Button>}
+      {/* Ig-7 · Solo el enlace: ningún nombre queda en el HTML de la ficha. */}
+      {v.fp.velorios && <Button variant="secondary" icon="calendar" block onClick={() => window.location.assign(`/aviso/negocio/${v.fp.negocio.id}`)}>{E2("Avisos de velorio", "Funeral notices")}</Button>}
       {v.alDia && <div className="text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.alDia}</div>}
     </div>
   );
@@ -115,14 +127,16 @@ export function FeHoja({ v }: { v: FeV }) {
   const s = fp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
   const it = v.item(s);
+  const info = s.forma === "tot" || s.forma === "pieza";
   const con = s.forma === "tot" ? v.linea
+    : s.forma === "pcaja" || s.forma === "pieza" ? nm(PAGO_ALLA)
     : v.pide(s) ? `${s.don ? E2("El donativo es sugerido: si no puedes, no se cobra. ", "The donation is suggested: if you cannot, there is no charge. ") : E2("Es gratis. ", "It is free. ")}${s.forma === "curso" ? E2("Te inscribes aquí y la oficina te confirma el lugar.", "Sign up here and the office confirms your spot.") : E2("Pides la fecha aquí y la oficina te la confirma.", "Ask for the date here and the office confirms it.")}`
     : `${E2("Es gratis y no hay que inscribirse: llegas a la hora. ", "It is free and there is no signup: just arrive on time. ")}${v.linea}`;
-  const cta: Cta = s.forma === "tot" ? { l: E2("Pedir información", "Ask for info"), icon: "phone", go: () => { v.cerrar(); v.setContacto(true); } }
+  const cta: Cta = info ? { l: E2("Pedir información", "Ask for info"), icon: "phone", go: () => { v.cerrar(); v.setContacto(true); } }
     : v.pide(s) ? { l: it.btn, icon: "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref(s.id)); } } : { l: E2("Entendido", "Got it"), icon: "check", go: v.cerrar };
   return (
     <Hoja label="Servicio · iglesia" titulo={it.name} fotos={[s.foto ?? fp.negocio.foto].filter((x): x is string => !!x)} price={it.price} meta={it.meta} desc={it.desc} cerrar={v.cerrar} cerrarL={E2("Cerrar", "Close")}
-      pieK={s.forma === "tot" ? E2("PRECIO TOTAL", "TOTAL PRICE") : s.don ? E2("DONATIVO SUGERIDO", "SUGGESTED DONATION") : E2("COSTO", "COST")} pieV={it.price} cta={cta}>
+      pieK={s.forma === "tot" ? E2("PRECIO TOTAL", "TOTAL PRICE") : s.forma === "pcaja" ? E2("PRECIO DE CAJA", "REGISTER PRICE") : s.forma === "pieza" ? E2("PRECIO DE LA PIEZA", "ITEM PRICE") : s.don ? E2("DONATIVO SUGERIDO", "SUGGESTED DONATION") : E2("COSTO", "COST")} pieV={it.price} cta={cta}>
       {s.inc.length > 0 && <Caja k={E2("INCLUYE", "INCLUDES")}>{s.inc.map((z) => <Renglon key={z.es} t={nm(z)} ok />)}</Caja>}
       {s.no.length > 0 && <Caja k={E2("VA APARTE", "EXTRA")}>{s.no.map((z) => <Renglon key={z.es} t={nm(z)} />)}</Caja>}
       {s.grupos.length > 0 && (
@@ -133,7 +147,7 @@ export function FeHoja({ v }: { v: FeV }) {
               <div className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: g.libres ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{g.libres ? E2(`${g.libres} CUPOS`, `${g.libres} SEATS`) : E2("LLENO", "FULL")}</div>
             </div>))}
         </div>)}
-      <Nota ic={s.forma === "tot" ? "dollar" : "check"} t={con} />
+      <Nota ic={v.conPrecio(s) ? "dollar" : "check"} t={con} />
     </Hoja>
   );
 }
@@ -168,7 +182,7 @@ export function FeContacto({ v }: { v: FeV }) {
 export function FeResumen({ v, desk, onAll }: { v: FeV; desk: boolean; onAll?: () => void }) {
   return <Resumen titulo={v.tabL} primeros={v.primeros} desk={desk} can abrir={v.abrir} onAll={onAll} verTodo={v.E2("Ver todo", "See all")}
     top={<div className="flex flex-col gap-3">{v.pro && <Top top={v.top} top2={v.top2} label="iglesia" />}<FeHorarios v={v} /></div>}
-    pie={!v.pro ? <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.E2("Pide la fecha aquí o llama a la oficina.", "Ask for the date here or call the office.")}</div> : undefined} />;
+    pie={!v.pro ? <div className="mt-3 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{v.libre}</div> : undefined} />;
 }
 export function FeRiel({ v }: { v: FeV }) {
   return <Riel desde={v.desde} td={v.pro ? v.td : []} linea={v.linea} cta={v.cta} label="iglesia" />;

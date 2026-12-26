@@ -39,7 +39,7 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   const lin = ultimaFn("operation_lines_mayoreo");
   for (const x of ["new.qty > old.qty", "new.tax_pct_exact", "old.tax_pct_exact", "hint = 'mayoreo_aparte'"]) if (!lin.includes(x)) no(S, `la base: las líneas de mayoreo solo bajan, con el precio y la tasa que se guardaron (${x})`);
   // A-1 · Lo del mercado de siempre (cancelar ya aceptado, «no se pudo entregar», reparar) no toca un pedido de mayoreo: su dinero lo mueve el motor de los encargos, con su llave.
-  if ((sinComent(ME).match(/o\.kind = 'market_order' and not o\.mayoreo and o\.status = 'cancelled'/g) ?? []).length !== 2) no(ME, "lo cancelado y cobrado que repara el mercado no incluye los de mayoreo");
+  if ((sinComent(ME).match(/o\.kind = 'market_order' and not o\.mayoreo and (?:o\.status = 'cancelled'|\$\{CERRADO_SQL\}|o\.status in \('declined', 'expired', 'cancelled'\))/g) ?? []).length !== 3) no(ME, "lo cancelado y cobrado que repara el mercado no incluye los de mayoreo");
   pide(L + "pedido-cancelar.ts", sinComent(L + "pedido-cancelar.ts"), "o.kind in ('order', 'market_order') and not o.mayoreo and", "cancelar un pedido aceptado no toca los de mayoreo");
   pide(L + "encargo-no-entregado.ts", sinComent(L + "encargo-no-entregado.ts"), "o.kind in ('order', 'market_order', 'hold') and not o.mayoreo and", "«no se pudo entregar» no toca los de mayoreo");
   // Lo que ya no va se suelta solo, y el equipo puede cancelar lo aceptado: por el mismo motor.
@@ -126,7 +126,8 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(M, cr, 'const tope = await topePersona(c, userId, b, "market_order", { conDeposito: conTarjeta });', "el tope de pedidos en espera es el de cada persona (topePersona)");
   pide(M, cr, 'if (tope) { await c.query("rollback"); return { ok: false, msg: tope }; }', "si el tope dice que no, el pedido no se guarda y se explica");
   if (!(cr.indexOf("hashtext('pedido:' || $1)") < cr.indexOf("await topePersona(") && cr.indexOf("await topePersona(") < cr.indexOf("await leerCajas(") && cr.indexOf("await leerCajas(") < cr.indexOf("await retenerPedido("))) falla(G, M, 0, "el tope por persona va después del candado del negocio y antes de bloquear los productos y retener la tarjeta");
-  pide(ME, sinComent(ME), "where user_id = $1 and kind = 'market_order' and not mayoreo and status = 'pending'", "el tope del mercado no cuenta los de mayoreo");
+  // MER-0b · El mercado pasa por el mismo tope común: el de tres en espera de cada clase quedó dentro de él.
+  pide(ME, sinComent(ME), 'const tope = await topePersona(c, userId, { id: b.id, name: b.name }, "market_order", { conDeposito: conTarjeta });', "el pedido del mercado pasa por el tope por persona");
   pide(ME, fn(sinComent(ME), "repararMercado"), "and not o.mayoreo and", "el arreglo del mercado no toca un pedido de mayoreo");
   pide(L + "comision-aviso.ts", sinComent(L + "comision-aviso.ts"), "least($7::int, mayoreo_comision_de(b.id, false)) end as despues", "el aviso de la comisión dice la que ese mayorista va a pagar");
   // El local y el panel.
@@ -144,7 +145,7 @@ export function mayoreoPrecioDeLaBase({ readFileSync, existsSync, falla, sinCome
   pide(ME, tots, "cerrado = r.cob > 0 && !r.pend, igual = !cerrado || r.anotado === r.svc + r.peq", "DF · en lo ya cobrado los cargos son los que se cobraron");
   pide(ME, tots, "envio = r.sub > 0 || cerrado ? r.envio : 0", "DF · si falta todo no se cobra nada, tampoco el envío");
   const ps = fn(mer, "pasoMercado");
-  if (!/if \(!q\.quedan\) \{\s*await c\.query\(`update operations set status = 'declined'[\s\S]*?await S\.seDebe\(c, \{ opId: o\.id, idem,[\s\S]*?await S\.saldar\(idem\)/.test(ps) || ps.indexOf("if (!q.quedan)") > ps.indexOf("status_detail = 'pesado'") || !ps.includes('paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail')) falla(G, ME, 0, "un pedido del mercado sin nada que entregar no sale: se cierra y se suelta la tarjeta");
+  if (!/if \(!q\.quedan\) \{\s*const cierra = await cerrarSinNada\(c, o\.id, numero, "member", actorId\);\s*despues = async \(\) => \{\s*const D = await cierra\(\), n = dineroNegocio\(D\);\s*soltada = vistaSoltada\(D\[0\]\); dice = \{/.test(ps) || !/const extra = await marcarSoltadas\(c, opId\);[\s\S]*?await c\.query\(`update operations set status = 'declined'[\s\S]*?await seDebe\(c, \{ opId, idem,[\s\S]*?await soltarMarcadas\(extra\);\s*const L = await saldar\(idem\)[\s\S]*?await dicho\(idem\)/.test(fn(mer, "cerrarSinNada")) || ps.indexOf("if (!q.quedan)") > ps.indexOf("status_detail = 'pesado'") || !ps.includes('paso === "mandar" || paso === "mas" || paso === "listo") && (o.detail')) falla(G, ME, 0, "un pedido del mercado sin nada que entregar no sale: se cierra y se suelta la tarjeta");
   pide(ME, li, "const cargos = Math.max(0, t.servicio + t.pequeno - ya.svc);", "DF · con dos retenciones los cargos del pedido van una sola vez");
   pide(M, sinComent(M), "cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [o.id, s.sub])", "DF · «Tengo menos» calcula los cargos sobre lo que queda");
   pide(M, fn(sinComent(M), "decidirMenos"), "await bajarLoRetenido(c, o.id, t.total, comisionMayor(t.sub, o.bp) + t.cargos, t.cargos);", "DF · con menos cajas bajan juntos el cobro, la comisión y la parte del cargo");

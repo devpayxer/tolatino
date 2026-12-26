@@ -22,7 +22,14 @@ export type EstadoLocal = {
      cambió mientras no había señal. Se queda hasta que el portero toca «Seguir escaneando». */
   puesta?: Puesta | null;
 };
-export type Puesta = { hora: number; subidos: number; aceptados: number; repetidos: number; choques: Choque[]; cambios: L.Cambios | null };
+export type Puesta = { hora: number; subidos: number; aceptados: number; repetidos: number; choques: Choque[]; cambios: L.Cambios | null; noContaron: NoConto[] };
+/* 24 dic · Lo que este teléfono dejó pasar sin señal y el servidor no contó, uno por uno: a qué hora fue y por qué (un resultado de la puerta, o «cerrada»: esa puerta ya no lo recibe). */
+export type NoConto = { id: string; at: number; tipo: L.ItemCola["tipo"]; dir: "in" | "out"; por: string };
+export function noContados(lote: L.ItemCola[], hechos: { id: string; estado: string; res?: string; resolucion?: string }[]): NoConto[] {
+  return lote.flatMap((x, i) => { const h = hechos[i]; if (!h || !x.entro) return [];
+    const por = h.estado === "ok" ? (h.resolucion === "rejected" ? h.res ?? "cerrada" : null) : h.estado === "repetido" ? null : "cerrada";
+    return por ? [{ id: x.id, at: x.at, tipo: x.tipo, dir: x.dir, por }] : []; });
+}
 export type PuertaLocal = EstadoLocal & {
   escanear: (c: Record<string, unknown>) => Promise<ResEscaneo | { ok: true; res: string; k: number }>;
   notar: (c: Record<string, unknown>, r: ResEscaneo) => void;
@@ -63,14 +70,15 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
   const sinSenal = useCallback(() => setSt((s) => (vivo.current ? { ...s, enLinea: false, desde: s.desde ?? Date.now() } : s)), []);
   const conSenal = useCallback(() => pon({ enLinea: true, desde: null }), [pon]);
   // Se cerró, se revocó o venció: nada de esta puerta queda en el teléfono.
-  const olvidar = useCallback(async (revocada: boolean) => { await L.borrarSesion(sesion).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(revocada); }, [pon, sesion]);
+  // S-67 · `soloLista`: este aparato espera permiso; se va la lista y lo escaneado queda cifrado hasta que se lo permitan.
+  const olvidar = useCallback(async (revocada: boolean, soloLista = false) => { await (soloLista ? L.soloCola(sesion) : L.borrarSesion(sesion)).catch(() => undefined); est.current = null; pon({ listo: false, revocada, porSubir: 0 }); cerrada.current(revocada); }, [pon, sesion]);
 
   // Bajar el paquete completo (con la llave de la sesión).
   const completo = useCallback(async (): Promise<boolean> => {
     const r = await post("/api/puerta/paquete", { sesion, llave: true, gz: hayDS() });
     if (!r) { sinSenal(); return false; }
     conSenal();
-    if (!r.j.ok) { if (r.j.cerrada) await olvidar(false); else pon({ error: r.j.msg as Bi }); return false; }
+    if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); else pon({ error: r.j.msg as Bi }); return false; }
     await L.guardarLlave(sesion, String(r.j.llave));
     reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: false }, null));
     pon({ sincronizado: Date.now(), error: null });
@@ -81,8 +89,8 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
   const sincronizar = useCallback(async (): Promise<boolean> => {
     if (ocupado.current) return false;
     ocupado.current = true;
-    const acum: Puesta = { hora: 0, subidos: 0, aceptados: 0, repetidos: 0, choques: [], cambios: null };
-    const publicar = () => { if (acum.subidos > 0) setSt((s) => (vivo.current ? { ...s, puesta: { ...acum, hora: Date.now() } } : s)); };
+    const acum: Puesta = { hora: 0, subidos: 0, aceptados: 0, repetidos: 0, choques: [], cambios: null, noContaron: [] };
+    const publicar = () => { if (acum.subidos > 0 || acum.noContaron.length) setSt((s) => (vivo.current ? { ...s, puesta: { ...acum, hora: Date.now() } } : s)); };
     try {
       for (let vuelta = 0; vuelta < 50; vuelta++) {
         const C = await L.cola(sesion);
@@ -91,13 +99,14 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
         const r = await post("/api/puerta/escanear", { tipo: "cola", sesion, ahora: Date.now(), escaneos: lote });
         if (!r) { sinSenal(); return false; }
         conSenal();
-        if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada); return false; }
-        const hechos = (r.j.hechos as { id: string; estado: string; resolucion?: string }[]) ?? [];
+        if (!r.j.ok) { if (r.j.cerrada) await olvidar(!!r.j.revocada, !!r.j.ajena); return false; }
+        const hechos = (r.j.hechos as { id: string; estado: string; res?: string; resolucion?: string }[]) ?? [];
         const nuevos = hechos.filter((h) => h.estado === "ok");
         acum.subidos += nuevos.length; acum.aceptados += nuevos.filter((h) => h.resolucion === "accepted").length; acum.repetidos += nuevos.filter((h) => h.resolucion === "duplicate").length;
+        acum.noContaron.push(...noContados(lote, hechos));
         for (const ch of (r.j.choques as Choque[] | undefined) ?? []) if (!acum.choques.some((y) => y.id === ch.id)) acum.choques.push(ch);
-        // Lo que el servidor ya tiene (decidido, repetido, ajeno o mal formado) sale de la cola; «cerrada» (RSVP o conteo con la puerta ya
-        // cerrada) también: la puerta no lo puede marcar.
+        // Lo que el servidor ya tiene (decidido, repetido, ajeno o mal formado) sale de la cola; «cerrada» (un conteo en
+        // un evento que no cuenta así) también: la puerta no lo puede marcar, y la puesta al día lo dice.
         await L.quitarDeCola(lote.map((x, i) => (hechos[i] ? x.id : "")).filter(Boolean));
         await contar();
         if (hechos.length < lote.length) break;
@@ -108,7 +117,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
       const r = await post("/api/puerta/paquete", { sesion, desde: e.cursor, gz: hayDS() });
       if (!r) { sinSenal(); return false; }
       conSenal();
-      if (!r.j.ok) { if (r.j.cerrada) { await olvidar(false); return false; } if (r.j.completo) return completo(); return false; }
+      if (!r.j.ok) { if (r.j.cerrada) { await olvidar(!!r.j.revocada, !!r.j.ajena); return false; } if (r.j.completo) return completo(); return false; }
       reflejar(await L.recibir(sesion, { iv: String(r.j.iv), c: String(r.j.c), gz: !!r.j.gz, delta: true }, e, (c) => { acum.cambios = c; }));
       pon({ sincronizado: Date.now(), error: null });
       return true;
@@ -205,7 +214,7 @@ export function usePuertaLocal(sesion: string, es: boolean, o: { puerta: string;
 /* Una puerta que ya no está abierta para esta persona: lo que quedó en su cola se sube (la base lo acepta si se cerró por ella, el panel o
    el barrido y no venció; revocada = no) y después se borra todo de esa puerta. Sin señal: se intenta la próxima vez (sigue cifrado).
    "ajena": la hizo otra cuenta en este mismo teléfono; se borra su lista y los escaneos se quedan cifrados hasta que esa persona vuelva a entrar. */
-export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
+export async function soltarSesion(s: string, dile?: (x: NoConto[], tz: string) => void): Promise<boolean | "ajena"> {
   try {
     for (let vuelta = 0; vuelta < 50; vuelta++) {
       const C = await L.cola(s);
@@ -213,7 +222,8 @@ export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
       const lote = C.slice(0, 200), r = await post("/api/puerta/escanear", { tipo: "cola", sesion: s, ahora: Date.now(), escaneos: lote });
       if (!r) return false;
       if (!r.j.ok) { if (r.j.ajena) { await L.soloCola(s); return "ajena"; } if (r.j.cerrada) break; return false; }  // revocada o vencida: lo que quedó ya no cuenta. Otro fallo (la sesión venció, el servidor): se queda para después
-      const h = ((r.j.hechos as unknown[]) ?? []).length;
+      const hechos = (r.j.hechos as { id: string; estado: string; res?: string; resolucion?: string }[]) ?? [], h = hechos.length, no = noContados(lote, hechos);
+      if (no.length) dile?.(no, (await L.leerEstado(s).catch(() => null))?.ev.tz ?? "");
       await L.quitarDeCola(lote.slice(0, h).map((x) => x.id));
       if (h < lote.length) return false;
     }
@@ -224,4 +234,15 @@ export async function soltarSesion(s: string): Promise<boolean | "ajena"> {
 /* /puerta (con señal): lo guardado de puertas que ya no están abiertas para esta persona se sube y se borra. */
 export async function limpiarSesiones(abiertas: string[]) {
   try { for (const x of await L.sesionesGuardadas()) if (!abiertas.includes(x.s)) await soltarSesion(x.s); for (const s of await L.sesionesEnCola()) if (!abiertas.includes(s)) await soltarSesion(s); } catch { /* sin almacenamiento */ }
+}
+/* S-67 · Una puerta se cerró: ¿las demás guardadas siguen abiertas en este teléfono? El servidor contesta de cada una (la cola vacía basta para preguntar);
+   la que ya no, se borra (o queda solo su cola cifrada si este aparato espera permiso). Sin señal no se toca nada. */
+export async function revisarGuardadas() {
+  try {
+    for (const x of await L.sesionesGuardadas()) {
+      const r = await post("/api/puerta/escanear", { tipo: "cola", sesion: x.s, ahora: Date.now(), escaneos: [] });
+      if (!r) return;
+      if (r.j.ajena) await L.soloCola(x.s); else if (r.j.cerrada) await L.borrarSesion(x.s);
+    }
+  } catch { /* sin almacenamiento */ }
 }

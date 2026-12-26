@@ -1,7 +1,7 @@
 # Pedir cita en un taller o un servicio del hogar · Booking for auto shops and home services
 
 _Pantallas: la ficha › **Servicios** (hoja del servicio, **Tu vehículo**, **Tu casa**) y el Booking (`/n/{negocio}/visita`: APP-NEG-AUTO-BOOKING y
-APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
+APP-NEG-HOGAR-BOOKING). Versión: 24 dic 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 - **Tu vehículo (Auto):** marca, modelo, año, millaje y tipo (carro, SUV o pickup, van, moto, camión o diésel). Se guarda
@@ -24,12 +24,14 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 - **La cantidad:** en un servicio por llanta, por sensor o por eje sale **¿CUÁNTAS LLANTAS?** (o **¿CUÁNTOS SENSORES?**, o **¿CUÁNTOS EJES?**) con un selector de uno en uno
   (**Uno menos** y **Uno más**). Parte de 4 en llantas y sensores y de 1 en ejes; el tope es 6 llantas, 6 sensores o 3 ejes. Debajo ves la cuenta, por
   ejemplo «4 × $25 = $100». El total es (precio + opciones) × cantidad; los extras se suman una sola vez. El depósito, si lo hay, se calcula sobre ese
-  total. Si la visita es de garantía (sin cargo), es una sola unidad y no sale el selector. La cantidad queda en la cita: en **Revisa y envía**
+  total. La visita sin cargo de una garantía tiene su propia pantalla: lo que cubre ya está puesto y solo eliges cuándo (ver `ayuda-con-la-visita.md`). La cantidad queda en la cita: en **Revisa y envía**
   («CANTIDAD»), en la cita que ves después («4 llantas»), en el panel del negocio y en los registros de To'Latino.
 - **¿Cuánto mide? (Hogar, por medida):** si el servicio se cobra por pie², por cuarto o por salida de aire, escribes la medida y ves la cuenta. Si el negocio tiene un mínimo y tu
   medida da menos, pagas el mínimo y la cuenta lo dice. Si no la sabes, toca **No sé la medida**: reservas con el mínimo y el negocio mide y te manda el precio antes de seguir.
 - **¿Cuántas horas? (Hogar, por hora):** eliges las horas con **Uno menos** y **Uno más**, desde el mínimo del negocio hasta 10. Ves la cuenta y tu visita aparta ese tiempo.
 - En los dos es un estimado: lo final se aprueba en tu casa.
+- **Con una cotización:** el total es lo que te cotizaron, no el precio publicado. Un solo precio es el total; un rango se ve como rango. El depósito se calcula sobre eso y nunca lo pasa.
+- **«Desde» y «Se cotiza» (Auto):** no son un total. Tu cita dice «Desde» o el rango, y el taller te manda el precio para que lo apruebes antes de terminar.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -37,7 +39,10 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Sin sesión | Puedes ver servicios y horas; para guardar tu vehículo o casa y enviar, entras. |
 | El taller no trabaja con tu vehículo | La hoja lo dice y no deja seguir. |
 | Tu casa queda fuera de su zona | «Tu casa queda a X mi: llegan hasta Y mi»; no deja seguir. |
+| Tu casa no quedó ubicada en el mapa | «No pudimos ubicar tu casa. Revisa la dirección; si está bien, *el negocio* te confirma si llega». Tu visita sale como solicitud aunque ese negocio confirme al instante, y el depósito se retiene sin cobrarse hasta que acepte. Si la calle no se encuentra vale el centro de tu código postal: esto solo sale cuando tampoco lo reconocemos. |
+| El negocio (Hogar) todavía no puso su ubicación | «*El negocio* te confirma si llega a tu casa». Tu visita sale como solicitud aunque ese negocio confirme al instante, y el depósito se retiene sin cobrarse hasta que acepte. |
 | Eres inquilino y el negocio solo trabaja con dueños | No deja seguir. |
+| Eliges «No: dejo cómo entrar» y no escribes cómo | No se envía: escribe cómo entrar, o elige «Sí, estaré en casa». |
 | Alguien tomó la hora mientras enviabas | «Esa hora ya no está libre»: vuelves a elegir. |
 | Tarjeta rechazada | No se crea la cita ni se cobra nada. |
 | Aún no tienes tarjeta y piden depósito | La fila dice «Agregar tarjeta» y el botón de abajo dice **Agregar tarjeta** (no queda apagado): te abre la hoja para agregarla. Con tarjetas guardadas dice **Elegir tarjeta**. Al elegirla vuelve a su rótulo de siempre. |
@@ -50,6 +55,7 @@ APP-NEG-HOGAR-BOOKING). Versión: 23 dic 2026. Audiencia: vecino. Tema: citas._
 | Reservas la visita sin cargo de una garantía | No cuenta para esos límites. |
 | Quieres más del tope de la cantidad | El selector se detiene en el tope (6 llantas, 6 sensores o 3 ejes). |
 | Tu medida pasa del tope (20,000 pie², 20 cuartos o 60 salidas) o el total pasa de $20,000 | No se reserva así: pide un presupuesto. |
+| El negocio tiene las cotizaciones en pausa y el servicio «Se cotiza» | No se reserva en línea: el botón es para llamar. Si ya tienes su respuesta y sigue vigente, sí reservas con ella. |
 | El negocio cambió el precio mientras reservabas | No se envía ni se retiene nada: «El precio cambió», y ves el nuevo. |
 | Tu depósito es mayor que lo que apruebas al final | Lo que sobre vuelve a tu tarjeta al cerrar la cita (ver `tu-cita.md`). |
 
@@ -89,12 +95,14 @@ La cantidad también sale en las Transacciones del Super Admin.
 - **The quantity:** on a per-tire, per-sensor or per-axle service, **HOW MANY TIRES?** (or **HOW MANY SENSORS?**, or **HOW MANY AXLES?**) shows with a one-by-one selector (**One less**
   and **One more**). It starts at 4 for tires and sensors and at 1 for axles; the limit is 6 tires, 6 sensors or 3 axles. Below it you see the math, for
   example «4 × $25 = $100». The total is (price + options) × quantity; extras are added once. The deposit, if there is one, is worked out on that total.
-  If the visit is a warranty visit (no charge), it is a single unit and the selector does not show. The quantity stays on the appointment: in **Review and
+  The free visit of a warranty has its own screen: what it covers is already set and you only pick when (see `ayuda-con-la-visita.md`). The quantity stays on the appointment: in **Review and
   send** («QUANTITY»), in the appointment you see afterwards («4 tires»), in the business dashboard and in To'Latino's records.
 - **How big is it? (Home, by size):** if the service is charged per square foot, per room or per air vent, you type the size and see the math. If the business has a minimum and your size
   comes to less, you pay the minimum and the math says so. If you do not know it, tap **I don't know**: you book with the minimum, and the business measures and sends you the price before going on.
 - **How many hours? (Home, by the hour):** you choose the hours with **One less** and **One more**, from the business's minimum up to 10. You see the math and your visit holds that time.
 - Both are an estimate: you approve the final price at home.
+- **With a quote:** the total is what you were quoted, not the posted price. A single price is the total; a range shows as a range. The deposit is worked out on that and never goes over it.
+- **«From» and «Quoted» (Auto):** they are not a total. Your booking says «From» or the range, and the shop sends you the price to approve before finishing.
 
 ### What happens in each case
 | Case | What happens |
@@ -102,7 +110,10 @@ La cantidad también sale en las Transacciones del Super Admin.
 | No session | You can see services and times; to save your vehicle or home and to send, you sign in. |
 | The shop does not work on your vehicle | The sheet says so and does not let you continue. |
 | Your home is outside their area | «Your home is X mi away: they reach up to Y mi»; it does not let you continue. |
+| Your home was not located on the map | «We could not locate your home. Check the address; if it is right, *the business* will confirm if they reach you». Your visit goes out as a request even if that business confirms instantly, and the deposit is held, not charged, until they accept. If the street is not found, the center of your ZIP code counts: this only shows when we do not recognize the ZIP code either. |
+| The business (Home) has not set its location yet | «*The business* will confirm if they reach your home». Your visit goes out as a request even if that business confirms instantly, and the deposit is held, not charged, until they accept. |
 | You are a renter and the business only works with owners | It does not let you continue. |
+| You choose «No: I leave access instructions» and do not write how | It is not sent: write how to get in, or choose «Yes, I will be home». |
 | Someone took the time while you were sending | «That time is no longer free»: you choose again. |
 | Card declined | The appointment is not created and nothing is charged. |
 | You have no card yet and a deposit is asked | The row says «Add a card» and the button below says **Add card** (it is not greyed out): it opens the sheet to add one. With saved cards it says **Choose card**. Once chosen it goes back to its usual label. |
@@ -115,6 +126,7 @@ La cantidad también sale en las Transacciones del Super Admin.
 | You book the free visit of a warranty | It does not count toward those limits. |
 | You want more than the quantity limit | The selector stops at the limit (6 tires, 6 sensors or 3 axles). |
 | Your size is over the limit (20,000 sq ft, 20 rooms or 60 vents) or the total is over $20,000 | It cannot be booked like this: ask for a quote. |
+| The business has quotes on pause and the service is «Quoted» | It cannot be booked online: the button is to call. If you already have their answer and it is still good, you can book with it. |
 | The business changed the price while you were booking | Nothing is sent or held: «The price changed», and you see the new one. |
 | Your deposit is more than what you approve in the end | What is left goes back to your card when the booking closes (see `tu-cita.md`). |
 

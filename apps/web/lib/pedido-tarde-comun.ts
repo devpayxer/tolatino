@@ -2,17 +2,21 @@
    listo que nadie recoge. Uno solo para el pedido del día y para el encargo: las pantallas, el barrido, la ayuda y la función que cancela preguntan con estas
    mismas condiciones. Sin importaciones que toquen la base. Todo sobre operations o. */
 import type { ClaveConfig } from "./config";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 
 type Bi = { es: string; en: string };
 /* Cómo queda un pedido que se cierra por esto (operations.cancel_reason). Los dos primeros cuentan en la tasa del negocio (0864); los otros, no. */
-export type MotivoTarde = "sin_listo" | "sin_salir" | "dd_tarde";
-export const esMotivoTarde = (m: unknown): m is MotivoTarde => m === "sin_listo" || m === "sin_salir" || m === "dd_tarde";
+export type MotivoTarde = "sin_listo" | "sin_salir" | "dd_tarde" | "sin_pago";
+export const esMotivoTarde = (m: unknown): m is MotivoTarde => m === "sin_listo" || m === "sin_salir" || m === "dd_tarde" || m === "sin_pago";
+/* Cerrado por el reloj (el sistema o quien pidió). sin_pago también lo elige el negocio al cancelar (pedido-cancelar.ts): ese lleva su propio texto. */
+export const CERRO_RELOJ_SQL = `(o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde') or o.cancel_reason = 'sin_pago' and o.cancelled_by in ('user', 'system'))`;
 export const MOTIVO_TARDE_L: Record<MotivoTarde | "no_recogido", Bi> = {
   sin_listo: { es: "No estuvo listo a su hora", en: "It was not ready on time" },
   sin_salir: { es: "No salió a su hora", en: "It did not leave on time" },
   dd_tarde: { es: "DoorDash no lo recogió a tiempo", en: "DoorDash did not pick it up in time" },
+  sin_pago: { es: "No se pudo cobrar la tarjeta", en: "The card could not be charged" }, // 25 dic · no salió porque no debía salir: no es del negocio ni cuenta en su tasa
   no_recogido: { es: "Nadie lo recogió", en: "Nobody picked it up" },
 };
 /* «las 3:00 PM» si es de hoy; si no, «el vie, 25 de dic, 3:00 PM». Va detrás de «para», «desde» o «hasta». x: hora de la base en el reloj del negocio (AAAA-MM-DD HH:MM). */
@@ -67,10 +71,12 @@ export const CLIENTE_CANCELA_SQL = `(${SIN_LISTO_SQL} and coalesce((select case 
    vuelve a abrir en las próximas seis horas. */
 const CERRO_SQL = `(not ${ES_ENCARGO} and now() >= ${EFECTIVA_SQL} + ${PLAZO_CANCELA_SQL}
   and (select negocio_abierto(o.business_id, (${EFECTIVA_SQL} at time zone tc.timezone)::timestamp) and not exists (select 1 from generate_series(0, 360, 20) tg(m) where negocio_abierto(o.business_id, ((now() + make_interval(mins => tg.m)) at time zone tc.timezone)::timestamp)) from cities tc where tc.id = o.city_id))`;
-export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL})
+export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL}) and not op_cobro_por_aclarar(o.id)
   and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`;
+/* 0829 · Ni lo que espera que alguien decida un cobro en efectivo: la base tampoco lo deja. */
 /* Por qué se cierra: lo que faltó. Con el viaje de DoorDash ya cancelado por esto mismo (un reintento), sigue siendo por DoorDash. */
 export const MOTIVO_TARDE_SQL = `(case when ${ESPERA_DOORDASH_SQL} or exists (select 1 from drive_closures tk where tk.operation_id = o.id and tk.order_cancelled and tk.closing = 'tolatino_cancel') then 'dd_tarde'
+  when o.kind = 'order' and o.pay_mode = 'app' and exists (select 1 from payments tp where tp.operation_id = o.id and tp.kind = 'full' and tp.status in ('held', 'released') and tp.failure_code in ${CAPTURA_TERMINAL_SQL}) then 'sin_pago'
   when o.stage = 'ready' then 'sin_salir' else 'sin_listo' end)`;
 /* El negocio propone otra hora: desde la prometida con sus minutos de más (antes, «Más minutos»: un botón a la vez; un encargo, desde tres horas antes), hasta dos veces, y otra solo cuando la anterior ya pasó.
    Con DoorDash ya pedido no: su Dasher ya tiene su hora (como DoorDash y Uber Eats, que solo dejan mover la hora antes de que alguien vaya por él). */
@@ -93,7 +99,7 @@ export const HASTA_SQL = `(select td.hold_until from operation_delays td where t
 /* Una ayuda por este pedido que todavía decide: sin contestar, con el equipo, o contestada hace menos de un día (puede no estar de acuerdo y pasarla al equipo). */
 export const AYUDA_VIVA_SQL = `exists (select 1 from help_requests th where th.operation_id = o.id and (th.status in ('open', 'escalated') or th.status = 'answered' and coalesce(th.reply_at, th.updated_at) > now() - interval '24 hours'))`;
 /* Queda «No recogido»: al cumplirse lo que se le dijo, y nunca antes de 45 minutos después del primer recordatorio. Sin recordatorio, no se cierra. */
-export const SE_CIERRA_SQL = `(case when ${HASTA_SQL} is not null and ${RECORDADO_SQL} is not null then greatest(${HASTA_SQL}, ${RECORDADO_SQL} + interval '45 minutes') end)`;
+export const SE_CIERRA_SQL = `(case when not op_cobro_por_aclarar(o.id) and ${HASTA_SQL} is not null and ${RECORDADO_SQL} is not null then greatest(${HASTA_SQL}, ${RECORDADO_SQL} + interval '45 minutes') end)`;
 /* Los recordatorios de después del primero. Un pedido del día: a la hora y poco antes de cerrar. Un encargo: al día siguiente, cuando abren. */
 const RECORDADO_YA = (k: string) => `exists (select 1 from notif_once tn where tn.key = 'ord_sin_recoger:' || o.id || ':${k}')`;
 const ANTES_DE_CERRAR = `(${HASTA_SQL} - make_interval(mins => ${cfgSql("sinrecoger_cierre_min")}))`;

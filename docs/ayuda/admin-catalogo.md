@@ -37,6 +37,9 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
   «Avísame cuando haya» (30 días). Es la lista de reclutamiento; no crea semillas.
 - **Familias de filtros:** por categoría, cada filtro con su interruptor y cuántos negocios lo tienen («RÁPIDO» = sale
   arriba en la página). Lo que apagas deja de salir al instante en la hoja de filtros y en los rápidos. «Encender todos».
+- **Seguros (Doctores), por estado:** las aseguradoras y los planes que un consultorio puede marcar y que el vecino elige en «Tu seguro». Cada estado tiene los
+  suyos: **Agregar Medicaid, CHIP y Medicare** lo abre, **Agregar compañía** y **Agregar plan** lo completan. Ocultar pide el motivo y no borra nada: quien ya
+  lo tenía lo conserva y vuelve si se muestra otra vez. Si hay ciudades en un estado sin seguros, la pantalla lo avisa. Pide el permiso de editar el catálogo.
 - **Módulos y Free/Pro:** qué módulo puede usar cada categoría y qué ve Free y qué ve Pro.
   - **Cada módulo, activo por ciudad:** toca un módulo y apágalo en una ciudad. Todos sus negocios de esa ciudad lo tienen
     en pausa (la misma pausa que el equipo pone a un negocio en Negocios 360°: deja de ofrecerse en su página y el dueño ve
@@ -121,6 +124,9 @@ cada negocio cambia el suyo en su panel.
   recruiting list; it does not create seeds.
 - **Filter families:** per category, each filter with its switch and how many businesses have it («QUICK» = shows at the top of the page). What you turn off
   stops showing at once in the filter sheet and in the quick filters. «Turn all on».
+- **Insurance (Doctors), by state:** the insurers and plans a clinic can check and neighbors pick in «Your insurance». Each state has its own: **Add Medicaid, CHIP
+  and Medicare** opens it, **Add company** and **Add plan** complete it. Hiding asks for the reason and deletes nothing: whoever had it keeps it, and it comes back
+  if shown again. If there are cities in a state with no insurance, the screen says so. It takes the permission to edit the catalog.
 - **Modules and Free/Pro:** which module each category can use and what Free sees and what Pro sees.
   - **Each module, on by city:** tap a module and turn it off in a city. All of that city's businesses have it paused (the same pause the team sets on a
     business in Business 360°: it stops being offered on its page and the owner sees the reason in their panel), and so will anyone who lists later. Turning

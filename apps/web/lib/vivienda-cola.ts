@@ -37,16 +37,24 @@ export async function revisarMayores(c: PoolClient, negocio: string, itemId: str
   return { ok: true, nombre: x.name };
 }
 
+/* ¿Queda algo que mirar en el caso además de los textos? Un reporte abierto o una señal: entonces no se cierra solo, lo cierra una persona. */
+export async function quedaPorMirar(c: PoolClient, negocio: string): Promise<boolean> {
+  const { senalesDe, pasaDeLoNormal } = await import("./vivienda-senales"), { valores } = await import("./config");
+  const k = await valores("vivienda_senal_min", "vivienda_senal_pct"), s = await senalesDe(c, negocio);
+  return s.republicadas > 0 || pasaDeLoNormal(s, k.vivienda_senal_min, k.vivienda_senal_pct) || (await (await import("./vivienda-reporte")).reportesDe(c, negocio)).some((x) => x.abierto);
+}
 /* Lo que necesita el caso para decidir. */
-export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subject: string, negocio: string) {
+export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subject: string, negocio: string, suyo = false) {
   if (kind === "listing") {
     const p = (await c.query<{ id: string; name: string; st: string; senior: string; rent: number | null; zip: string | null; oculta: boolean; desde: string; razon: string | null; rev: string; textos: string[] }>(
       `select i.id::text, i.name->>'es' as name, pl.status as st, pl.senior_status as senior, pl.rent_cents as rent, pl.zip, i.status = 'hidden' as oculta,
               pl.created_at::text as desde, i.hidden_reason as razon, pl.updated_at::text as rev,
               array_remove(array[nullif(i.descr->>'es', ''), nullif(pl.papers->>'es', ''), nullif(pl.lease->>'es', '')], null) as textos
          from property_listings pl join items i on i.id = pl.item_id where pl.item_id = $1::bigint and pl.business_id = $2`, [subject, negocio])).rows[0];
-    return { tipo: "mayores" as const, propiedad: p ? { ...p, addr: await (await import("./inmuebles")).calleParaRevisar(c, negocio, subject) as string | null } : null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0 };
+    return { tipo: "mayores" as const, propiedad: p ? { ...p, addr: await (await import("./inmuebles")).calleParaRevisar(c, negocio, subject) as string | null } : null, frenadas: [] as { frase: string; propiedad: string; at: string; quien: string }[], total: 0, advertencias: 0, textos: [] as Array<import("./vivienda-textos").TextoPorRevisar>, reportes: [] as Array<import("./vivienda-reporte").ReporteVivienda>, senales: null as null | import("./vivienda-senales").Senales };
   }
+  // Si quien mira es de ese negocio, el caso sale vacío: ni que hay un reporte, ni las señales (Br-2, 1046).
+  if (suyo) return { tipo: "frases" as const, propiedad: null, frenadas: [], total: 0, advertencias: 0, textos: [] as Array<import("./vivienda-textos").TextoPorRevisar>, reportes: [] as Array<import("./vivienda-reporte").ReporteVivienda>, senales: null };
   const L = (await c.query<{ frase: string; propiedad: string; at: string; quien: string }>(
     `select a.after->>'frase' as frase, coalesce(a.after->>'propiedad', '') as propiedad, a.at::text as at,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Alguien del negocio') as quien
@@ -55,5 +63,6 @@ export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subj
   const x = (await c.query<{ n: number; adv: number }>(
     `select (select count(*)::int from audit_entries a where a.action = 'inm.vivienda_justa.frenada' and a.target_id = $1 and a.at > now() - interval '30 days') as n,
             (select count(*)::int from sanctions where target_kind = 'business' and target_id = $1 and reason like 'Vivienda justa:%' and lifted_at is null) as adv`, [negocio])).rows[0];
-  return { tipo: "frases" as const, propiedad: null, frenadas: L, total: x?.n ?? L.length, advertencias: x?.adv ?? 0 };
+  const reportes = await (await import("./vivienda-reporte")).reportesDe(c, negocio), senales = await (await import("./vivienda-senales")).senalesDe(c, negocio);
+  return { tipo: "frases" as const, propiedad: null, frenadas: L, total: x?.n ?? L.length, advertencias: x?.adv ?? 0, textos: await (await import("./vivienda-textos")).textosPorRevisar(c, negocio), reportes, senales };
 }

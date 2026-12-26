@@ -14,8 +14,8 @@ export function techoFree({ falla, sinComent, archivos }) {
     falla(G, DIR + ult, 0, "lo rechazado y lo que venció o se canceló sin aceptarse no cuentan para el techo Free");
   let cuentas = 0;
   for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(x))) {
-    // Dos formas y ninguna más (consulta de Profesionales que no llegó): soltar el mes GUARDÁNDOLO en la misma orden, y devolverle ESE mismo mes si al final sí vino.
-    const s = sinComent(f).replace("details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null where", "where").replace("free_quota_month = coalesce(free_quota_month, details->>'qmes'),", "");
+    // Dos formas y ninguna más (consulta de Profesionales que no llegó): soltar el mes GUARDÁNDOLO en la misma orden, y devolverle ESE mismo mes si al final sí vino (al reabrirla, o al cerrarla de una vez).
+    const s = sinComent(f).replace("details = details || jsonb_strip_nulls(jsonb_build_object('qmes', free_quota_month)), free_quota_month = null where", "where").replace("done_at = now(), free_quota_month = coalesce(free_quota_month, details->>'qmes'),", "").replace("done_at = null, free_quota_month = coalesce(free_quota_month, details->>'qmes'),", "");
     if (/update operations\b[^`]*?\bset\b(?:(?!\bwhere\b)[^`])*\bfree_quota_month\b/.test(s)) falla(G, f, 0, "vuelve a poner el mes del techo Free al cambiar una operación: solo se pone al crearla");
     for (const m of s.matchAll(/usados`/g)) { const t = s.slice(Math.max(0, m.index - 420), m.index); if (/from operations/.test(t) && /free_ops_cap/.test(t)) { cuentas++; if (!/free_quota_month/.test(t)) falla(G, f, 0, "cuenta el techo Free sin free_quota_month"); } }
   }

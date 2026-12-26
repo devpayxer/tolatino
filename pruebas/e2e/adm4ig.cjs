@@ -3,6 +3,7 @@
 // rutas de «Posible estafa» / Plantones / ayudas, Notificaciones con las plantillas nuevas, Analítica › Iglesias · Bienes Raíces · Autos con
 // sus cifras contra SQL, y el triángulo (Tu herramienta → ficha, tarjeta de categoría y Buscar → Super Admin lo ve y puede pausar u ocultar)
 // en las tres. Escritorio 1360 y un pase en teléfono 390. Deja todo como lo encontró.
+const { hidratado } = require('../lib/hidratado.cjs');
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
 const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
@@ -96,12 +97,15 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   ok(await espera(() => Number(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550433' and n.tpl = 'biz_mayores_ok'`)) === m0 + 1), 'el negocio recibe «Vivienda para mayores confirmada»');
 
   // ── 3 · Licencias de las tres: por vencer y vencida vuelven a la cola; «Verificada» mueve la revisión ──
+  // S-58 · El dealer de ejemplo ya lleva su licencia (0075) y solo cabe una viva de cada tipo: se aparta mientras dura la prueba y vuelve al final; sin ella sus carros no salen.
+  const L0 = sql(`update licenses set status = 'withdrawn' where business_id = '${DEA}' and kind = 'pa_dealer' and status = 'valid' and source = 'semilla' returning id`).split('\n')[0];
+  const vuelve = () => L0 && sql(`update licenses set status = 'valid' where id = ${L0} and status = 'withdrawn'`);
   const L1 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_dealer', '{}', 'valid', 'panel', 'PRUEBA-4IG-1', current_date + 5, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${DEA}' returning id`).split('\n')[0];
   const L2 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'pa_corredor', '{}', 'valid', 'panel', 'PRUEBA-4IG-2', current_date - 2, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = '${INM}' returning id`).split('\n')[0];
   // 9b-3 · Si la prueba se cae a la mitad, sus licencias de prueba igual se retiran: verificadas, autos4ic e inm4ib (barajadas después) no veían «sin verificar».
   // 9n-7 · y la de cualquier otra categoría con licencia (aquí Transporte: la CDL de un chofer), no solo las tres de 4ig.
   const L3 = sql(`insert into licenses (business_id, city_id, kind, title, status, source, number, next_review, verified_at, checked_at, expires_on) select id, city_id, 'cdl', '{}', 'valid', 'panel', 'PRUEBA-9N7-1', current_date + 3, now() - interval '3 months', now() - interval '3 months', current_date + 300 from businesses where id = 'aeropuerto-seguro' returning id`).split('\n')[0];
-  process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); } catch { /* la base ya no está */ } });
+  process.on('exit', () => { try { sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2}, ${L3}) and status <> 'withdrawn'`); vuelve(); } catch { /* la base ya no está */ } });
   barrer();
   ok(sql(`select priority from queue_items where queue = 'lic' and subject_id = '${L3}' and status = 'open'`) === 'normal', '9n-7 · el barrido también reabre la licencia por vencer de otra categoría (Transporte)');
   sql(`update licenses set status = 'withdrawn', updated_at = now() where id = ${L3}`); sql(`update queue_items set status = 'decided', decision = 'retirada', reason = 'prueba 9n-7', decided_at = now() where queue = 'lic' and subject_id = '${L3}' and status = 'open'`);
@@ -174,12 +178,17 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
 
   // 7b · Bienes Raíces: «Sin seguro social · aceptas ITIN».
   await yes.goto(`${B}/panel/${INM}/vendes/herramienta`); await yes.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  // Br-1 (D11): el requisito es de cada propiedad; se cambia una por una y el filtro del negocio se va cuando ninguna lo tiene.
+  const chips = yes.getByRole('button', { name: 'Sin seguro social', exact: true }), con = () => sql(`select count(*) from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${INM}' and i.removed_at is null and i.status = 'live' and not pl.ssn_required and pl.status in ('available', 'pending')`);
+  const unaPorUna = async (hasta) => { await chips.first().waitFor(); const n = await chips.count(); for (let i = 0; i < n; i++) { if (!(await chips.nth(i).isVisible())) continue;
+    // La que ya estaba como se quiere (otra prueba dejó una que sí lo pide) vuelve con un segundo toque.
+    for (let v = 0; v < 2; v++) { const x0 = Number(con()); await (await hidratado(chips.nth(i))).click(); if (!(await espera(() => Number(con()) !== x0))) return false; if ((Number(con()) > x0) === hasta) break; } } return espera(() => (hasta ? Number(con()) > 0 : con() === '0')); };
+  ok(await unaPorUna(false), 'cada propiedad en renta cambia con su propio toque');
   ok(await espera(() => !/sinssn/.test(fv(INM))), 'Bienes Raíces: apagar «Sin seguro social» quita el filtro');
   await pub.goto(`${B}/n/${INM}`); ok(await contiene(pub, 'Sí, o ITIN'), 'Bienes Raíces → ficha: «¿PIDEN SEGURO SOCIAL? Sí, o ITIN»');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → la categoría con «Sin seguro social» ya no la lista');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); await pub.waitForLoadState('networkidle'); ok(!(await texto(pub)).includes('Rentas Hazleton Latino'), 'Bienes Raíces → Buscar «Sin seguro social» ya no la muestra');
-  await clic(yes.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }));
+  ok(await unaPorUna(true), 'y se encienden igual, una por una');
   ok(await espera(() => /sinssn/.test(fv(INM))), 'encendido otra vez');
   await pub.goto(`${B}/c/bienes-raices?f=sinssn`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'la categoría la lista otra vez');
   await pub.goto(`${B}/buscar?cat=bienes-raices&f=sinssn&tab=biz`); ok(await contiene(pub, 'Rentas Hazleton Latino'), 'y Buscar también');
@@ -248,6 +257,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
   const VD = cf.url().match(/D-\d+/)[0], GD = sql(`select details->>'group_id' from operations where number = '${VD}'`);
   ok(sql(`select status || ':' || total_cents || ':' || pay_mode from operations where number = '${VD}'`) === 'pending:0:none', `visita ${VD} pedida: pendiente, $0 y sin pago`);
   await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VD}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'No se puede' }));
+  await clic(detalleOPagina(yes).getByText("No puedo ese día", { exact: true })); // Br-2 · el motivo sale de una lista cerrada
   ok(await espera(() => sql(`select status from operations where number = '${VD}'`) === 'declined'), '«No se puede» → la solicitud queda «no se puede»');
   ok(await espera(() => sql(`select count(*) from operations o where o.kind = 'visit' and o.status in ('pending','confirmed','change_proposed') and o.details->>'group_id' = '${GD}' and o.number = '${VD}'`) === '0'), 'la solicitud ya no ocupa esa hora');
   ok(await espera(() => sql(`select count(*) from notifications where ref_id = '${VD}' and tpl = 'vis_no'`) === '1'), 'le llega «No hay visita a esa hora» (ES/EN, sin cobro)');
@@ -269,7 +279,7 @@ const enFila = (p, titulo, boton) => p.getByText(titulo, { exact: true }).first(
 
   // ── Deja todo como estaba ──
   sql(`update sanctions set lifted_at = now(), lift_reason = 'Prueba 4ig' where target_kind = 'business' and target_id = '${INM}' and reason like 'Vivienda justa:%' and lifted_at is null`);
-  sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2})`);
+  sql(`update licenses set status = 'withdrawn', updated_at = now() where id in (${L1}, ${L2})`); vuelve();
   sql(`update queue_items set status = 'decided', decision = 'prueba', decided_at = now() where queue = 'lic' and status = 'open' and subject_id in ('${L1}', '${L2}')`);
   if (sinArchivo.size) console.log(`  · aviso: ${sinArchivo.size} fotos de barberías de pruebas anteriores sin archivo en el almacenamiento local (no son de este grupo)`);
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

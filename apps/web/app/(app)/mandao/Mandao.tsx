@@ -4,7 +4,7 @@
    (guardián mandaoPrecioDelServidor); El Compa solo prellena el asistente (guardián compaSoloPrellena): quien paga es la persona, en el último paso.
    Una pieza del tablero sin equivalente en el sistema (el mapa dibujado del seguimiento, el chat con el repartidor) no se inventa: queda en LAUNCH. */
 import { verAviso } from "@/lib/ver-aviso";
-import { refrescar, sinRed } from "@/lib/nativo/senal";
+import { abrirTelefono, refrescar, sinRed } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType, type CSSProperties, type ReactNode } from "react";
@@ -142,7 +142,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const entrada = useCallback((x: W, c: Cot | null): Entrada => ({ tipo: x.tipo, para: x.para ?? "", de: x.de, direccion: x.direccion,
     otra: x.dirVal.calle && (x.dirVal.pin ?? x.dirVal.origen) ? { calle: x.dirVal.calle, apto: "", zip: x.dirVal.zip, notas: "", lat: (x.dirVal.pin ?? x.dirVal.origen)![0], lng: (x.dirVal.pin ?? x.dirVal.origen)![1] } : null,
     categoria: x.categoria, que: x.que, tamano: x.tamano, fotoId: x.fotoId, acepto: x.acepto, lista: lista?.id ?? "", cuando: x.cuando, dia: x.dia, hora: x.hora, vuelta: x.vuelta, semana: x.semana, propinaCents: x.propinaCents, clave: clave.current,
-    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0, topeVistoCents: c && c.ok && c.tope ? c.tope.cents : null, nota: x.nota }), [lista]);
+    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0, topeVistoCents: c && c.ok && c.tope ? c.tope.cents : null, sinSmsVisto: c && c.ok && c.sinSms ? c.sinSms.es : null, nota: x.nota }), [lista]);
   const clavesCot = w ? JSON.stringify([w.tipo, w.para, w.de, w.direccion, w.dirVal.calle, w.dirVal.pin, w.dirVal.origen, w.vuelta, w.propinaCents, w.paso >= 1]) : "";
   useEffect(() => {
     if (!w || w.paso < 1 || !w.para || (w.tipo === "between" && !w.de)) { setCot(null); return; }
@@ -256,6 +256,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const dirOk = !!w && (w.direccion === "laPone" || (w.direccion === "guardada" && !!otro?.conDireccion) || (w.direccion === "otra" && !!w.dirVal.calle && !!(w.dirVal.pin ?? w.dirVal.origen)));
   const nuevoOk = !!w?.nuevoOn && !!w.nuevo && w.nuevo.nombre.trim().length >= 2 && w.nuevo.telefono.replace(/\D/g, "").length >= 10;
   const quienOk = !!w && (w.tipo === "between" ? !!(w.de && w.para && w.de !== w.para && gente.find((g) => g.id === w.de)?.conDireccion) : nuevoOk || (!!w.para && dirOk));
+  const sinSms = cot && cot.ok && cot.sinSms ? <div role="alert" data-sin-sms><Nota tono="danger">{es ? cot.sinSms.es : cot.sinSms.en}</Nota></div> : null;
   const quienCompleto = quienOk && !lejos && (w?.tipo === "between" || !!dire) && (nuevoOk || !cot || cot.ok);
   const listo = w ? [true, quienCompleto, w.que.trim().length >= 2 && !!w.categoria && w.acepto && (!necesitaFoto || !!w.fotoId), w.cuando !== "later" || (!!w.dia && !!w.hora), !!cot && cot.ok && !cotizando && !!w.pm] : [];
   // Con «Seguir» o «Pedir» apagado, la barra dice lo primero que falta en ese paso.
@@ -305,6 +306,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
               </> : null}
             </>}
             {!dire && w.tipo !== "between" ? <Nota tono="danger">{E2("Para esto necesitas tu dirección guardada.", "You need your saved address for this.")} <a href={`/cuenta/direcciones?volver=${encodeURIComponent("/mandao")}`} style={{ color: "inherit", fontWeight: 800 }}>{E2("Agregar mi dirección", "Add my address")}</a></Nota> : null}
+            {sinSms}
             {cot && cot.ok ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-ds-f1efea)", color: "var(--tl-ink)", font: "700 13px Manrope,sans-serif" }} data-cotizacion="viaje">
               <Icon name="pin" size={16} /><span>{cot.sinPrecio ? E2(`El precio sale cuando ${f} ponga su dirección${cot.tope ? ` · como máximo ${usd(cot.tope.cents)}` : ""}`, `The price is set once ${f} adds their address${cot.tope ? ` · at most ${usd(cot.tope.cents)}` : ""}`) : E2(`${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} el viaje`, `${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} the trip`)}</span></div>
               : cot && !cot.ok ? <div role="alert" ref={verAviso} data-cotizacion="lejos" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}><Icon name="warning" size={16} /><span>{cot.lejos ? E2(`Muy lejos para un Mandao · ${cot.lejos.millas} mi (hasta ${cot.lejos.max} mi)`, `Too far for a Mandao · ${cot.lejos.millas} mi (up to ${cot.lejos.max} mi)`) : es ? cot.msg.es : cot.msg.en}</span></div>
@@ -355,7 +357,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             <button type="button" onClick={() => setHojaPago(true)} aria-label={E2("Cambiar la tarjeta", "Change the card")} style={{ ...card(true), padding: "12px 14px", display: "flex", gap: 10, alignItems: "center", font: "700 13px Manrope,sans-serif" }}><Icon name="card" size={15} /><span style={{ flex: 1 }}>{pm ? tarjetaL(pm) : E2("Agregar una tarjeta", "Add a card")}</span><span style={{ color: "var(--tl-action)" }}>{E2("Cambiar", "Change")}</span></button>
             <Nota>{inicio.cancelGratisMin > 0 ? E2(`Mandao no asegura lo que mandas. Cancelar es gratis hasta ${inicio.cancelGratisMin} min después de que un repartidor acepta, y mientras no vaya hacia la recogida.`, `Mandao doesn't insure what you send. Canceling is free until ${inicio.cancelGratisMin} min after a driver accepts, and while they aren't heading to the pickup.`)
               : E2("Mandao no asegura lo que mandas. Cancelar es gratis hasta que un repartidor acepta y mientras no vaya hacia la recogida.", "Mandao doesn't insure what you send. Canceling is free until a driver accepts and while they aren't heading to the pickup.")}</Nota>
-            {errPedido ? <div role="alert" ref={verAviso}><Nota tono="danger">{errPedido}</Nota></div> : null}
+            {sinSms}
+            {errPedido && !(cot && cot.ok && cot.sinSms && errPedido === (es ? cot.sinSms.es : cot.sinSms.en)) ? <div role="alert" ref={verAviso}><Nota tono="danger">{errPedido}</Nota></div> : null}
           </>) : null}
       </>
     );
@@ -447,7 +450,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <span style={{ width: 42, height: 42, borderRadius: 14, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", font: `800 13px ${SORA}`, flex: "none" }}>{ini(s.repartidor.nombre)}</span>
           <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", font: "800 15px Manrope,sans-serif" }}>{s.repartidor.nombre}</span>{s.repartidor.vehiculo ? <span style={{ display: "block", marginTop: 2, font: "600 12px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{s.repartidor.vehiculo}</span> : null}{s.repartidor.calif != null ? <span data-calif style={{ display: "flex", alignItems: "center", gap: 4, marginTop: 2, font: "700 12px Manrope,sans-serif", color: "var(--tl-text-2)" }}><Icon name="star" size={12} />{s.repartidor.calif.toFixed(1)}</span> : null}</span>
           {s.llamar && s.tramoId && pinLl?.tramo === s.tramoId ? <span data-pin-llamada title={E2(`PIN de esta llamada: ${pinLl.pin}. Márcalo si te lo piden.`, `PIN for this call: ${pinLl.pin}. Enter it if asked.`)}><Tag tone="neutral">{`PIN ${pinLl.pin}`}</Tag></span> : null}
-          {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) { setPinLl({ tramo: s.tramoId!, pin: r.pin }); toast(E2(`PIN de esta llamada: ${r.pin}. Márcalo si te lo piden.`, `PIN for this call: ${r.pin}. Enter it if asked.`)); window.location.href = `tel:${r.numero}`; } else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
+          {s.llamar && s.tramoId ? <button type="button" aria-label={E2("Llamar", "Call")} onClick={() => start(async () => { const r = await mLlamar(s.tramoId!); if (r.ok) { setPinLl({ tramo: s.tramoId!, pin: r.pin }); toast(E2(`PIN de esta llamada: ${r.pin}. Márcalo si te lo piden.`, `PIN for this call: ${r.pin}. Enter it if asked.`)); abrirTelefono(r.numero); } else toast(es ? r.msg.es : r.msg.en); })} style={{ width: 44, height: 44, borderRadius: 14, border: 0, background: "var(--tl-fill)", display: "grid", placeItems: "center", cursor: "pointer" }}><Icon name="phone" size={16} /></button> : null}</div> : null}
         {avisoProp ? <Nota tono="danger">{avisoProp}</Nota> : null}
         {s.linkNo && s.fase !== "esperando" ? <Nota tono="danger">{L(s.linkNo)}</Nota> : null}
         {s.origenLlego && !["entregado", "devuelto", "cancelado"].includes(s.fase) ? <Nota tono="ok">{E2("Le llegó el link a quien entrega: ya puede seguir el envío.", "The link reached the person handing it over: they can follow the delivery now.")}</Nota> : null}

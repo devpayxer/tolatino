@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { db } from "./db";
 import { valores } from "./config";
 import { verificarFirma } from "./boletos-qr";
-import { hora12, nombreCorto, type Bi, type Choque, type Resultado } from "./puerta-comun";
+import { aparatoDeAhora, estadoEnSesion } from "./puerta-aparatos";
+import { hora12, nombreCorto, puertaNombre, type Bi, type Choque, type Resultado } from "./puerta-comun";
 
 /* 6h · La cola de escaneos sin conexión (fase6-eventos.md §3 «Sin conexión y varios porteros», pasos 1–5).
    - El teléfono manda su cola EN ORDEN, de a puerta_sync_lote, con la hora del teléfono de ahora (`ahora`): el servidor mide el desfase de
@@ -62,17 +63,19 @@ async function uno(sesion: string, userId: string, x: EscaneoCola, desfase: numb
         const ef = (await db().query<{ result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select result, resolution, admits_n from ticket_scans_ef where id = $1::uuid`, [r.id])).rows[0] ?? r;
         return { id: x.id, estado: r.nuevo ? "ok" : "repetido", res: ef.result, resolucion: ef.resolution, k: ef.admits_n };
       }
-      // RSVP y conteo: como en línea (puerta_rsvp / puerta_contar con la marca sin conexión y la hora del teléfono). Necesitan la puerta abierta.
-      const q = x.tipo === "rsvp"
-        ? await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select id::text, result, resolution, admits_n from puerta_rsvp($1::uuid, $2::bigint, $3, $4::bigint, $5, to_timestamp($6::double precision / 1000), true)`, [x.id, sesion, userId, x.rsvp ?? null, x.n, at])
-        : await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number }>(`select id::text, result, resolution, admits_n from puerta_contar($1::uuid, $2::bigint, $3, $4, $5, to_timestamp($6::double precision / 1000), true)`, [x.id, sesion, userId, x.n, x.dir, at]);
-      const r = q.rows[0]!;
-      return { id: x.id, estado: "ok", res: r.result, resolucion: r.resolution, k: r.admits_n };
+      // RSVP y conteo (0823): las reglas de la cola, como un boleto. La puerta que cerró el panel todavía sube, vale la hora a la que pasó y quien entró sin señal se queda adentro.
+      const r = (await db().query<{ id: string; result: Resultado; resolution: "accepted" | "duplicate" | "rejected"; admits_n: number; nuevo: boolean }>(
+        `select (s).id::text, (s).result, (s).resolution, (s).admits_n, (s).sync_id is not distinct from $11::bigint as nuevo
+           from (select puerta_conteo_cola($1::uuid, $2::bigint, $3, $4, $5::bigint, $6, $7, to_timestamp($8::double precision / 1000), $9, $10, $11::bigint) as s offset 0) z`,
+        [x.id, sesion, userId, x.tipo, x.tipo === "rsvp" ? x.rsvp ?? null : null, x.n, x.dir, at, desfase, x.entro, syncId])).rows[0]!;
+      return { id: x.id, estado: r.nuevo ? "ok" : "repetido", res: r.result, resolucion: r.resolution, k: r.admits_n };
     } catch (e) {
       const m = errDe(e), code = (e as { code?: string }).code;
       if ((code === "40P01" || code === "40001") && intento < 3) continue;
       if (/puerta_id_ajeno/.test(m)) return { id: x.id, estado: "ajeno" };
-      if (/puerta_revocada|puerta_vencida/.test(m)) throw e;
+      if (/puerta_revocada|puerta_vencida|puerta_cuenta/.test(m)) throw e;
+      // S-129 · Si lo que falló es la cuenta, no se da por cerrada: el teléfono guarda lo que falta.
+      if (/puerta_sin_acceso/.test(m) && !(await db().query<{ si: boolean }>(`select cuenta_entra($1::uuid) as si`, [userId])).rows[0]?.si) throw new Error("puerta_cuenta");
       if (/puerta_cerrada|puerta_sin_acceso|puerta_no_cuenta/.test(m)) return { id: x.id, estado: "cerrada" };
       if (/puerta_direccion|invalid input syntax/.test(m)) return { id: x.id, estado: "malo" };
       throw e;
@@ -87,6 +90,10 @@ export async function aplicarCola(userId: string, sesion: string, device: string
     `select s.ended_by, now() > d.ends_at + make_interval(hours => cfg_int('puerta_paquete_h')) as vence from door_sessions s join event_dates d on d.id = s.event_date_id where s.id = $1::bigint and s.user_id = $2`, [sesion, userId])).rows[0];
   if (!s) return no("Esa puerta no es tuya.", "That door is not yours.", { cerrada: true, ajena: true });
   if (s.ended_by === "revoked" || s.ended_by === "removed") return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+  // S-67 · Un teléfono revocado no sube nada de ninguna de sus puertas en ese negocio, y lo borra. Uno que espera permiso borra la lista y guarda cifrado lo que escaneó: sube cuando se lo permitan.
+  const est = await estadoEnSesion(sesion, userId, await aparatoDeAhora());
+  if (est === "revocado") return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+  if (est === "espera") return no("Este aparato espera permiso del negocio. Lo que escaneaste sube cuando te lo permitan.", "This device is waiting for the business’s permission. What you scanned uploads once they allow it.", { cerrada: true, ajena: true });
   if (s.vence) return no("Ya pasó el plazo para subir los escaneos de esa fecha.", "The deadline to upload scans for that date has passed.", { cerrada: true, vencida: true });
   const cfg = await valores("puerta_sync_lote", "puerta_reloj_desvio_seg");
   const todos = Array.isArray(escaneosRaw) ? escaneosRaw : [];
@@ -104,6 +111,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
   } catch (e) {
     const m = errDe(e);
     if (/puerta_revocada/.test(m)) return no("El negocio revocó este teléfono: lo que no se subió ya no cuenta.", "The business revoked this phone: anything not uploaded no longer counts.", { cerrada: true, revocada: true });
+    if (/puerta_cuenta/.test(m)) return no("Tu cuenta no puede entrar ahora.", "Your account can’t sign in right now.", { cerrada: true, ajena: true });
     if (/puerta_vencida/.test(m)) return no("Ya pasó el plazo para subir los escaneos de esa fecha.", "The deadline to upload scans for that date has passed.", { cerrada: true, vencida: true });
     throw e;
   }
@@ -120,7 +128,7 @@ export async function aplicarCola(userId: string, sesion: string, device: string
       where i.auto and i.event_date_id = s.event_date_id and i.at >= $2::timestamptz and i.by_user = s.user_id`, [sesion, t0])).rows[0];
   if (inc && inc.n > 0) {
     // Lo detecta To'Latino al subir la cola de ese teléfono (no lo reportó el portero).
-    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: inc.puerta, evento: inc.t ?? { es: "tu evento", en: "your event" }, tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
+    await (await import("./avisos")).avisarNegocio(inc.neg, "puerta_incidencia", { quien: "To'Latino", puerta: { es: puertaNombre(inc.puerta, true), en: puertaNombre(inc.puerta, false) }, evento: inc.t ?? { es: "tu evento", en: "your event" }, tipo: inc.n === 1 ? { es: "boleto que entró sin conexión y no valía o ya había entrado", en: "ticket that got in offline and was not valid or had already been used" } : { es: `${inc.n} boletos que entraron sin conexión y no valían o ya habían entrado`, en: `${inc.n} tickets that got in offline and were not valid or had already been used` }, nota: "" },
       { href: `/panel/${inc.neg}/eventos?det=door:${inc.eid}@${inc.fid}`, ref: ["event_date", inc.fid] }).catch(() => undefined);
   }
   // Lo que entró sin señal también cuenta para el aviso del % del aforo (una vez por fecha: la base).

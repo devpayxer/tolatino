@@ -10,6 +10,7 @@ import { casoEquipo, money } from "../soporte-equipo";
 import type { Lang } from "./modelo";
 import { tapar, TAPADO } from "./tapar";
 import { usd } from "../dinero-comun";
+import { hayDelMes } from "../ayuda-plan-txt";
 
 /* 7g · Lo que El Compa sabe de un caso para el COPILOTO del equipo (fase7-compa.md §3 «Qué datos ve» · Copiloto; guardianes compaSoloSusDatos,
    compaSinDatosSensibles y copilotoSoloBorrador). Recibe a la persona del equipo de la SESIÓN (Staff, con sus permisos de la matriz y sus
@@ -77,6 +78,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (!(s.puede("sop", "ver") && s.puede("sop", "editar"))) return null;
   const k = await casoEquipo(s, numero);   // la misma lectura de la ficha: su permiso y sus ciudades
   if (!k || k.status === "resolved" || k.status === "merged") return null;
+  if (k.delicado) return null; // Seguridad · S-99 · de lo reservado, ni con el caso abierto: al modelo no va nada
   const lang: Lang = k.persona.lang === "en" ? "en" : "es", nombre = paraModelo(k.persona.nombre.split(" ")[0] ?? "", 40);
   const leeNotas = s.puede("sop", "ver");   // la ficha muestra las notas internas a quien ve Soporte
   const priv = k.op ? await sensible(k.op.num, k.persona.id, k.negocio?.id ?? null) : false;
@@ -134,6 +136,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!s.puede("colas", "aprobar")) return null;
   const k = await casoCola(s, id);   // la misma lectura de la ficha: la cola es de su rol y de su ciudad
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
+  if (k.delicado) return null; // Seguridad · S-99
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
   if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
@@ -159,7 +162,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
     operacion: { numero, tipo: tipo.es, negocio, ...(h.svc ? { servicio: paraModelo(h.svc, 80) } : {}), total: usd(h.total) },
     lo_que_cuenta_la_persona: cuerpo || null,
     respuesta_del_negocio: resp ? { decision: DECISION[h.decision ?? ""] ?? "respondió", texto: resp, ...(h.offer ? { propuso: usd(h.offer) } : {}) } : (h.escalated_by === "system" ? "vino directo a To'Latino" : "el negocio no respondió en 24 horas"),
-    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : "nada: no se pagó en la app",
+    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : h.mes ? hayDelMes(h.mes, "equipo").es : "nada: no se pagó en la app",
     fotos: h.fotos.length,
     tu_rol: { resolver_y_devolver: puedeDevolver },
     conversacion: [cuerpo ? `PERSONA: ${cuerpo}` : "", resp ? `NEGOCIO: ${resp}` : ""].filter(Boolean),

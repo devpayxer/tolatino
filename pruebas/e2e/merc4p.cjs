@@ -25,6 +25,7 @@ const pedir = async (m, lines) => {
 };
 (async () => {
   sql(`update operations set status = 'cancelled' where kind = 'market_order' and user_id = ${MAR} and status in ('pending', 'confirmed')`);
+  sql(`update operations set sent_at = sent_at - interval '25 hours' where kind = 'market_order' and user_id = ${MAR} and sent_at > now() - interval '24 hours'`); // MER-0b · el tope de 24 horas por persona
   sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id = '${M}'`); // 9b-3 · y con su cuenta llena (existenciaPropia)
   sql(`update retail_settings set slot_cap = 6, sub_default = 'call' where business_id = '${M}'`);
   sql(`update items set price_cents = 249 where business_id = '${M}' and name->>'es' = 'Pierna de cerdo'`); // 9b-3 · el precio de la semilla (ret4n lo sube 10¢; la barajada lo vio)
@@ -49,7 +50,7 @@ const pedir = async (m, lines) => {
   await verV(m.getByText('PEDIDO ENVIADO')); ok(!!(await vis(m.getByText(/Se retuvieron \$39\.32/))), 'cliente: «Se retuvieron $39.32. Si no aceptan en 10 min, se libera.»');
   // ── Panel: aceptar, pesar con foto, no hay ──
   await h.goto(B + `/panel/${M}/hoy`); await verV(h.getByText(/PEDIDOS DEL MERCADO/));
-  await clic(h.getByText(new RegExp(`^${N1} · pickup`)));
+  await clic(h.getByText(new RegExp(`^${N1} · recoger`)));
   const D = h.locator('aside[data-screen-label="Panel v2 · detalle"]');
   await clic(D.getByRole('button', { name: 'Aceptar' }));
   ok(await espera(() => sql(`select status || '|' || status_detail from operations where id = ${O1}`), 'confirmed|preparando') === 'confirmed|preparando', 'aceptado · preparando');
@@ -89,9 +90,17 @@ const pedir = async (m, lines) => {
   await clic(D.getByRole('button', { name: 'Lo recogió' }));
   ok(await espera(() => sql(`select status || '|' || (select count(*) from payments where operation_id = ${O1} and status = 'captured') from operations where id = ${O1}`), 'done|1') === 'done|1', 'lo recogió · terminado (no se cobra dos veces)');
   // ── Cancelar antes de aceptar; vencer a los 10 min ──
+  // La misma pantalla en el teléfono y en la computadora (sin esperar al pie de la página).
+  const cap = async (que, alAbrir) => { await m.screenshot({ path: `${ENT.S}/cap/merc4p-${que}-390.png` }); const cx = await m.context().browser().newContext({ viewport: { width: 1360, height: 900 }, locale: 'es-US', storageState: await m.context().storageState() }), d = await cx.newPage();
+    await d.goto(m.url()); if (alAbrir) await alAbrir(d); await d.waitForTimeout(900); await d.screenshot({ path: `${ENT.S}/cap/merc4p-${que}-1360.png` }); await cx.close(); };
   const N2 = await pedir(m, [{ item: id('Arroz 10 lb'), q: 1, o: null }]), O2 = sql(`select id from operations where number = '${N2}'`);
-  await clic(m.getByRole('button', { name: 'Cancelar pedido' }));
+  await clic(m.getByRole('button', { name: 'Cancelar pedido' })); await verV(m.locator('[data-merc-cancelar]')); (await vis(m.locator('[data-merc-cancelar]'))).scrollIntoViewIfNeeded(); await m.waitForTimeout(500);
+  await cap('cancelar-pregunta', async (d) => { await clic(d.getByRole('button', { name: 'Cancelar pedido' })); await verV(d.locator('[data-merc-cancelar]')); });
+  ok(sql(`select status from operations where id = ${O2}`) === 'pending', 'cancelar pregunta antes: el primer toque no cancela');
+  await clic(m.getByRole('button', { name: 'Sí, cancelar el pedido' }));
   ok(await espera(() => sql(`select o.status || '|' || p.status from operations o join payments p on p.operation_id = o.id where o.id = ${O2}`), 'cancelled|released') === 'cancelled|released', 'cancelado antes de aceptar → se libera todo');
+  await m.reload(); await verV(m.getByText('Cancelaste tu pedido'));
+  { const t = await m.innerText('body'); ok(!/Preparando|Preparado|Pesado|Enviado/.test(t), 'cancelado antes de aceptar: no enseña pasos que nunca pasaron'); } await cap('cancelado');
   const N3 = await pedir(m, [{ item: id('Arroz 10 lb'), q: 1, o: null }]), O3 = sql(`select id from operations where number = '${N3}'`);
   sql(`update operations set respond_by = now() - interval '1 minute' where id = ${O3}`);
   await m.goto(B + `/mercado/${N3}`); await verV(m.getByText('SIN RESPUESTA'));

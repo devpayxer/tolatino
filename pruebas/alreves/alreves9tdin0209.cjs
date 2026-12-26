@@ -11,6 +11,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const MG = 'packages/db/migrations/0209_devolver_otra_vez_y_envio_reciente.sql', DA = 'apps/web/lib/dinero-alertas.ts', CB = 'apps/web/lib/cobros.ts';
 const PA = 'apps/web/lib/patrocinio.ts', RV = 'apps/web/lib/revision-pasarela.ts', AT = 'apps/web/app/admin/acciones-tx.ts', PT = 'apps/web/app/admin/Planes.tsx';
+const MO = require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_otra_vez'); // 24 dic · 0822 la redefine
 const M = 'manoTrasEnvioReciente', O = 'devolverOtraVezUnaVez';
 const casos = [
   // (b) La base
@@ -20,26 +21,35 @@ const casos = [
   [M, MG, "create trigger gateway_refunds_envio_reciente before insert or update on gateway_refunds for each row execute function dinero_envio_reciente();\n", '', 'gateway_refunds: sin el trigger'],
   [M, MG, "create trigger sponsorship_refunds_envio_reciente before insert or update on sponsorship_refunds for each row execute function dinero_envio_reciente();\n", '', 'sponsorship_refunds: sin el trigger'],
   // (b) Por clase: un envío que no anota el último
-  [M, PA, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'sponsorship_refunds: anota que se manda pero no el último envío'],
-  [M, RV, "sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'gateway_refunds: anota que se manda pero no el último envío'],
-  [M, CB, "sent_at = coalesce(sent_at, now()), last_sent_at = now(), sent_key_n", "sent_at = coalesce(sent_at, now()), sent_key_n", 'refunds: anota que se manda pero no el último envío'],
+  [M, PA, "sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'sponsorship_refunds: anota que se manda pero no el último envío'],
+  [M, RV, "sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint", "sent_at = coalesce(sent_at, now()) where id = $1::bigint", 'gateway_refunds: anota que se manda pero no el último envío'],
+  [M, CB, "sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()), sent_key_n", "sent_at = coalesce(sent_at, now()), sent_key_n", 'refunds: anota que se manda pero no el último envío'],
   // (b) La app
   [M, DA, 'export const MINUTOS_ENVIO_MANO = 10;', 'export const MINUTOS_ENVIO_MANO = 5;', 'siguientes a su último envío'],
   [M, DA, 'aMano: mano && ult !== "resuelta_a_mano" && !reciente', 'aMano: mano && ult !== "resuelta_a_mano"', 'alertasDinero no ofrece «Resolver a mano»'],
   [M, DA, "when a.kind = 'extra_refund_stuck' then exists (select 1 from gateway_refunds z where z.id = a.subject_id::bigint and z.status = 'pending' and z.last_sent_at > now() - interval '10 minutes')", "when a.kind = 'extra_refund_stuck' then false", 'alertasDinero no ofrece «Resolver a mano»'],
+  // Dos envíos a la vez (24 dic): cada uno de los ocho, otra vez con now() a secas.
+  [M, 'apps/web/lib/cobros.ts', "'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'refunds: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/boletos-despues.ts', "'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'refunds: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/evt-liquidacion.ts', "'event_settlement_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'event_settlement_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'event_settlement_reversals: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/patrocinio.ts', "'sponsorship_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'sponsorship_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'sponsorship_refunds: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/revision-pasarela.ts', "'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'gateway_refunds: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/revision-pasarela.ts', "'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'driver_payout_extra_reversals: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/repartidor-dinero.ts', "'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'leg_charge_refunds: el último envío se anota sin greatest'],
+  [M, 'apps/web/lib/repartidor-dinero.ts', "'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now())", "'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now()", 'driver_payout_reversals: el último envío se anota sin greatest'],
   [M, DA, "    if (/dinero_a_mano_reciente/.test(String((e as Error)?.message ?? \"\"))) return E2(`Se mandó", "    if (/x/.test(String((e as Error)?.message ?? \"\"))) return E2(`Se mandó", 'notaAlerta dice que espere'],
   [M, DA, '    throw e;\n  });\n  return r === "ok"', '    return "error";\n  });\n  return r === "ok"', 'notaAlerta dice que espere'],
   // (a) La base
   [O, MG, 'create unique index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'create index if not exists refunds_otra_vez_uq on refunds (retry_of) where retry_of is not null;', 'una sola devolución de otra vez por fallida'],
-  [O, MG, "    if f.status <> 'failed' or f.manual_at is not null then raise exception", "    if f.manual_at is not null then raise exception", 'solo de una fallida sin resolver a mano'],
-  [O, MG, "    if f.payment_id <> new.payment_id or f.amount_cents <> new.amount_cents then raise exception", "    if f.payment_id <> new.payment_id then raise exception", 'del mismo cobro y por el mismo monto'],
-  [O, MG, "    if new.initiated_by <> 'admin' or new.actor_id is null then raise exception", "    if new.actor_id is null then raise exception", 'la pide una persona del equipo'],
-  [O, MG, "    if not exists (select 1 from ticket_refund_lines l where l.refund_id = new.lines_of) then raise exception 'otra_vez: solo devoluciones de boletos'; end if;\n", '', 'solo devoluciones de boletos'],
-  [O, MG, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", "d.status in ('needs_response')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", 'sin disputa con el banco'],
-  [O, MG, "    new.lines_of := null;\n", '', 'lines_of solo lo pone la base'],
-  [O, MG, "  if old.status = 'failed' and new.status <> 'failed' and exists (select 1 from refunds x where x.retry_of = old.id) then\n", "  if false then\n", 'la fallida que ya tiene la suya sigue fallida'],
-  [O, MG, '    select * into f from refunds where id = new.retry_of for update;', '    select * into f from refunds where id = new.retry_of;', 'lee la fallida con candado'],
-  [O, MG, "  if new.manual_at is not null and old.manual_at is null and exists (select 1 from refunds x where x.retry_of = old.id and x.status in ('pending', 'done')) then\n", "  if false then\n", 'una que ya se devolvió otra vez no se resuelve a mano'],
+  [O, MO, "    if f.status <> 'failed' or f.manual_at is not null then raise exception", "    if f.manual_at is not null then raise exception", 'solo de una fallida sin resolver a mano'],
+  [O, MO, "    if f.payment_id <> new.payment_id or f.amount_cents <> new.amount_cents then raise exception", "    if f.payment_id <> new.payment_id then raise exception", 'del mismo cobro y por el mismo monto'],
+  [O, MO, "      if new.initiated_by <> 'admin' or new.actor_id is null then raise exception", "      if new.actor_id is null then raise exception", 'la pide una persona del equipo'],
+  [O, MO, "    if not exists (select 1 from ticket_refund_lines l where l.refund_id = new.lines_of) then raise exception 'otra_vez: solo devoluciones de boletos'; end if;\n", '', 'solo devoluciones de boletos'],
+  [O, MO, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", "d.status in ('needs_response')) then\n      raise exception 'otra_vez: el cobro tiene una disputa", 'sin disputa con el banco'],
+  [O, MO, "    new.lines_of := null;\n", '', 'lines_of solo lo pone la base'],
+  [O, MO, "  if old.status = 'failed' and new.status <> 'failed' and exists (select 1 from refunds x where x.retry_of = old.id) then\n", "  if false then\n", 'la fallida que ya tiene la suya sigue fallida'],
+  [O, MO, '    select * into f from refunds where id = new.retry_of for update;', '    select * into f from refunds where id = new.retry_of;', 'lee la fallida con candado'],
+  [O, MO, "  if new.manual_at is not null and old.manual_at is null and exists (select 1 from refunds x where x.retry_of = old.id and x.status in ('pending', 'done')) then\n", "  if false then\n", 'una que ya se devolvió otra vez no se resuelve a mano'],
   [O, DA, "if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(", "if (/dinero_a_mano: solo lo que sigue pendiente/.test(", 'notaAlerta dice que ya se devolvió otra vez'],
   // (a) La app
   [O, DA, 'idem: `bol-otra-${a.sujeto}`, otraVezDe: a.sujeto', 'idem: `bol-otra-${a.sujeto}-${Date.now()}`, otraVezDe: a.sujeto', 'la llave sale de la devolución fallida'],

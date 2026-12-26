@@ -168,7 +168,7 @@ export async function retirarRamp(userId: string, certId: string, alGuardar?: Al
 /* ── Sin ID: el repartidor vuelve con el pedido ──
    Solo después de un «no» de la revisión (sin «ok» después) que registró ESTE repartidor en ESTE pedido. Una vez (un segundo toque no repite). El pedido
    sigue suyo y activo hasta que el negocio confirme que volvió (no toma otro viaje mientras: repartidor_ocupado). */
-export async function volverConAlcohol(userId: string, numero: string, motivo?: ResultadoId): Promise<ResE & { aviso?: { negocio: string; vars: Record<string, string | Bi> } }> {
+export async function volverConAlcohol(userId: string, numero: string, motivo?: ResultadoId): Promise<ResE & { aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio } }> {
   if (!UUID.test(userId) || !NUM_REPARTO.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   return tx(async (c) => {
     const o = (await c.query<{ id: string; negocio: string; rep: string; alc: boolean; stage: string | null }>(
@@ -293,9 +293,10 @@ async function avisarVuelta(opId: string, hecho: number | null): Promise<void> {
       return void await avisar(x.uid, "alc_devuelto_banco", { negocio: x.negocio, num: x.num, donde, dinero }, { href: hrefCliente(x.num), ref: ["order", x.num] }).catch(() => undefined);
     }
   }
+  const unaVez = `alc_devuelto:${hecho === null ? "cierre" : "dinero"}:${opId}`; // dos barridos a la vez no lo dicen dos veces
   await (toca > 0
-    ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num] })
-    : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num] })).catch(() => undefined);
+    ? avisar(x.uid, "alc_devuelto", { negocio: x.negocio, num: x.num, donde, monto: money(toca) }, { href: hrefCliente(x.num), ref: ["order", x.num], unaVez })
+    : avisar(x.uid, "alc_devuelto_sin_cobro", { negocio: x.negocio, num: x.num, donde }, { href: hrefCliente(x.num), ref: ["order", x.num], unaVez })).catch(() => undefined);
 }
 
 /* La cuenta de lo que vuelve por el alcohol, al centavo: lo que se cobró por él, entero. El cupón nunca toca el alcohol (lib/pedir.ts: su base y su descuento son de lo

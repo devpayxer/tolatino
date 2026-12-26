@@ -90,7 +90,11 @@ se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días par
 - **Tus alertas** (Avisos): las de «Avísame cuando haya» y «Avísame de nuevas vacantes», cada una con **Quitar**.
 - **Sesiones abiertas** (Ajustes › Privacidad): cada una dice dónde está abierta, y la de una app su nombre y su versión («Este iPhone · To'Latino
   1.0 (12)»). Cierra las que no reconozcas.
+- **Dispositivos donde ya saliste** (Ajustes › Privacidad): los recordamos para que tu código te llegue ahí aunque otra persona gaste intentos con tu
+  número. Si uno ya no es tuyo (lo vendiste, lo perdiste o era prestado), toca **Olvidar**: para volver a entrar ahí se pide el código como en uno nuevo.
+  Si guardaste una llave de acceso ahí, quítala también en «Llaves de acceso»: con ella se puede entrar.
 - **Buscar con la voz** (Ajustes › Privacidad): enciéndelo o apágalo.
+- **Ocultar lo de Doctores** (Ajustes › Privacidad): si alguien más usa tu teléfono, la portada de Mi cuenta no enseña tus citas, pedidos, eventos ni mensajes con consultorios. Ver «Tus datos de salud y de tu caso».
 - **Direcciones:** sugerencias mientras escribes, «Usar mi ubicación» y el pin en tu puerta. Ver «Tus direcciones y el pin en la puerta».
 - **Mis boletos:** al abrir Boletos con señal, el teléfono guarda los QR de todos tus próximos boletos para verlos sin señal.
 
@@ -117,6 +121,8 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 - **Cambiar tu número:** cuando cambias el teléfono de tu cuenta, al número **viejo** le llega un mensaje «Tu número de To'Latino cambió…» con los
   últimos 4 del nuevo, por si no fuiste tú.
 - **Borrar tu cuenta:** el día que se borra (a los 30 días) te llega un último mensaje «Tu cuenta se borró» a tu número.
+- **Si el número nuevo pidió STOP,** no le mandamos el código: responde START desde ese teléfono y pídelo otra vez. Si el que lo pidió es el **viejo**, el
+  aviso del cambio queda en tu campana.
 - **El código para entrar** llega por mensaje de texto; si tu teléfono lo reconoce, se llena solo. Si no llega, el sistema lo reintenta; si ya venció,
   pide otro.
 - **Correo › Resumen semanal del barrio** (apagado de fábrica): los lunes, los negocios nuevos y los eventos de los próximos 7 días en tu ciudad.
@@ -129,6 +135,7 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
   hay una para ti) y **Pedir**, que abre el negocio en su menú con el plato ya abierto.
 - **Si el plato ya no está:** si el negocio lo quitó del menú, To'Latino lo ocultó, el menú está en pausa o el negocio ya no sale, el plato sigue
   en tu lista con **No disponible** y sin **Pedir**. Si vuelve, vuelve a salir para pedir.
+- **Si está agotado:** sale con su precio, dice **Agotado** y el botón es **Ver**. Cuando vuelva a haber, sale otra vez para pedir o apartar.
 - **Productos de mercados y tiendas:** en un mercado o una tienda, abre el producto: el mismo corazón está abajo, a la izquierda. En la lista
   sale con su precio (lo que va por libra, «$X/lb», como en el mercado; en una tienda con tallas, el precio del artículo) y **Pedir** (el
   mercado que toma pedidos), **Ver** (el mercado que no toma pedidos en To'Latino) o **Apartar** (la tienda), que abre el negocio con ese
@@ -227,7 +234,11 @@ your orders and bookings leave your account. You have 30 days to change your min
 - **Your alerts** (Notifications): the ones from «Notify me when there is one» and «Notify me of new jobs», each with **Remove**.
 - **Open sessions** (Settings › Privacy): each one says where it is open, and an app's says its name and its version («This iPhone ·
   To'Latino 1.0 (12)»). Close the ones you do not recognize.
+- **Devices you signed out of** (Settings › Privacy): we remember them so your code still reaches you there even if someone else uses up attempts with
+  your number. If one is no longer yours (you sold it, lost it or it was borrowed), tap **Forget**: to sign in there again, the code is requested as on a new one.
+  If you saved a passkey there, remove it too under «Passkeys»: it can still be used to sign in.
 - **Voice search** (Settings › Privacy): turn it on or off.
+- **Hide Doctors items** (Settings › Privacy): if someone else uses your phone, the front page of My account does not show your visits, orders, events or messages with health offices. See «Your health and case data».
 - **Addresses:** suggestions while you type, «Use my location» and the pin at your door. See «Your addresses and the pin at the door».
 - **My tickets:** when you open Tickets with a signal, the phone saves the QR codes of all your upcoming tickets so you can see them offline.
 
@@ -253,6 +264,8 @@ Support cases are emptied (charges stay in Stripe).
 - **Changing your number:** when you change your account's phone, the **old** number receives a message «Your To'Latino number changed…» with
   the last 4 digits of the new one, in case it was not you.
 - **Deleting your account:** on the day it is deleted (after 30 days) you receive a last message «Your account was deleted» at your number.
+- **If the new number asked for STOP,** we don't send it the code: reply START from that phone and ask again. If it was the **old** one, the change
+  notice stays in your bell.
 - **The sign-in code** arrives by text message; if your phone recognizes it, it fills in by itself. If it does not arrive, the system tries
   again; if it has already expired, ask for another.
 - **Email › Weekly neighborhood digest** (off by default): on Mondays, the new businesses and the events of the next 7 days in your city.
@@ -265,6 +278,7 @@ Support cases are emptied (charges stay in Stripe).
   deal if there is one for you) and **Order**, which opens the business on its menu with the dish already open.
 - **If the dish is gone:** if the business removed it from the menu, To'Latino hid it, the menu is paused or the business no longer shows,
   the dish stays on your list with **Not available** and without **Order**. If it comes back, you can order it again.
+- **If it is sold out:** it shows its price, says **Sold out** and the button is **View**. When there is more, you can order or hold it again.
 - **Market and store products:** in a market or a store, open the product: the same heart is at the bottom, on the left. On the list it
   shows its price (by the pound, «$X/lb», as in the market; in a store with sizes, the item price) and **Order** (a market that takes
   orders), **View** (a market that does not take To'Latino orders) or **Hold** (a store), which opens the business with that product. If it

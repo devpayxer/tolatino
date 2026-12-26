@@ -2,6 +2,7 @@
 /* Pre-estimados, presupuestos y piezas en el panel (4e, C-2a). El diseño no trae esta pantalla (plan §1 hueco #3: respuesta
    estructurada): se compone con los bloques del panel. Lo que el negocio manda es lo que el cliente ve en su solicitud
    (neg-auto-pre.js / neg-hogar-pre.js › stVals): rango, qué incluye, qué puede cambiarlo y su respuesta. */
+import { rangoCot } from "@/lib/oficios-texto";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { centavosDe, enteroDe, leerDinero, leerEntero, malEscrito, noSiMal, tecleo, textoDeCentavos, usd, cajaDinero, cajaCantidad } from "@/lib/dinero-comun";
 import type { EmFila, SolFila, SolRespondida } from "@/lib/solicitudes";
@@ -45,7 +46,7 @@ const partesReply = (c: Ctx, st: string, r: Reply | null): string[] => {
     return [r?.precio != null ? money2(r.precio) : null, cond ? (c.es ? cond.es : cond.en) : null, r?.gar != null ? (r.gar ? E2(`garantía ${r.gar} días`, `${r.gar}-day warranty`) : E2("sin garantía", "no warranty")) : null,
       st === "con" && r?.dias != null ? E2(`en ${r.dias} días`, `in ${r.dias} days`) : null].filter((z): z is string => !!z);
   }
-  return r?.lo ? [`${money(r.lo)}–${money(r.hi ?? r.lo)}`] : [];
+  return r?.lo ? [rangoCot(r.lo, r.hi ?? r.lo)] : [];
 };
 const resumenReply = (c: Ctx, st: string, r: Reply | null): string => partesReply(c, st, r).join(" · ");
 
@@ -159,7 +160,7 @@ export function solicitudDetalle(c: Ctx): Sec {
   out.push({ type: "note", tone: avisa ? "warn" : "info", t: avisa ? E2("Pon desde y hasta (el «hasta» no puede ser menor).", "Enter from and to (“to” cannot be lower).")
     : que === "rng" && tr ? E2("Pon un rango, o el mismo número arriba y abajo para un precio cerrado. La dirección exacta la ves cuando el cliente confirme.", "Enter a range, or the same amount in both for a fixed price. You see the exact address when the client confirms.")
     : que === "rng" ? E2("Es un rango, no un precio final. El precio real va en el estimado, después de verlo; nada se hace ni se cobra sin su OK.", "It is a range, not a final price. The real price goes in the estimate after you see it; nothing is done or charged without their OK.")
-      : que === "see" ? (auto ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico en tu taller.", "The client sees the wide range and can book the diagnosis at your shop.") : E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.")) : E2("El cliente ve otros negocios de la ciudad que sí lo hacen.", "The client sees other businesses in the city that do it.") });
+      : que === "see" ? (auto ? E2("El cliente ve el rango amplio y puede reservar el diagnóstico en tu taller.", "The client sees the wide range and can book the diagnosis at your shop.") : E2("El cliente ve el rango amplio y puede reservar el diagnóstico o la visita.", "The client sees the wide range and can book the diagnosis or visit.")) : E2("Le decimos al cliente que no haces este trabajo. Si otros negocios de la ciudad lo hacen, se los enseñamos.", "We tell the client you do not do this job. If other businesses in the city do it, we show them.") });
   out.push({ type: "acts", items: [{ l: E2("Mandar respuesta", "Send reply"), v: "primary", icon: "check", off: c.pending || visAlta,
     onClick: () => malo ? pon({ solI: true }) : c.run(() => (que === "no" ? null : noSiMal([lo, leerDinero], [hi, leerDinero], [conVisita ? vis : "", leerDinero])) ?? solicitudResponder(c.d.id, x.numero, { que, lo: cents(lo) || 0, hi: cents(hi) || 0, inc: L(inc), chg: L(chg), nota, visita: que !== "no" && conVisita && vis.trim() !== "" ? cents(vis) : null, dias: dias || null }),
       E2(`${x.quien.split(" ")[0]} ya tiene tu respuesta.`, `${x.quien.split(" ")[0]} has your reply.`), () => pon(SOL_LIMPIA)) }] });
@@ -238,7 +239,7 @@ export function emergenciaDetalle(c: Ctx): Sec {
   const { E2, es } = c, x = c.citas?.emDet;
   if (!x) return { blocks: [{ type: "head", t: E2("Emergencia no encontrada", "Emergency not found"), onBack: c.closeDet }, { type: "empty", icon: "warning", t: E2("Esa emergencia no es para ti", "That emergency is not for you"), s: E2("Solo la ven los negocios a los que se mandó.", "Only the businesses it was sent to see it.") }], ed: null };
   const auto = x.rubro === "auto";
-  const cierre: Bloque = { type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") };
+  const cierre: Bloque = { type: "note", tone: x.st === "taken" ? "ok" : "info", t: x.dejo === "cancelled" || x.dejo === "address" ? E2("Cancelaste esta urgencia. Ya no te vuelve a salir.", "You cancelled this emergency. It will not come to you again.") : x.dejo === "not_there" ? E2("El cliente dijo que no había llegado nadie y buscó a otro. No vayas.", "The customer said nobody had arrived and found someone else. Do not go.") : x.dejo ? E2("No llegaste a la hora y el cliente buscó a otro. No vayas.", "You did not make the time and the client found someone else. Do not go.") : x.cx ? E2("El cliente ya no la necesita. No vayas.", "The customer no longer needs it. Do not go.") : x.st === "cancelled" ? E2("El cliente ya no la necesita: la canceló.", "The customer no longer needs it: they cancelled it.") : x.st === "taken" ? E2("La tomaste tú.", "You took it.") : x.st === "lost" ? E2("Ya la tomó otro negocio.", "Another business took it.") : E2("Se cerró sin que nadie la tomara.", "It closed without anyone taking it.") };
   const verVisita: Bloque | null = x.cita ? { type: "acts", items: [{ l: E2("Ver la visita", "See the visit"), v: "secondary", icon: "calendar", onClick: () => c.det(`cita:${x.cita}`) }] } : null; // solo si la visita es de este negocio (lo dice el servidor)
   // S-103 · Ya no puede tomarla ni la tiene: su historial (qué pidieron, número, cuándo y en qué quedó); nada de la persona.
   if (!x.vivo) return { blocks: [

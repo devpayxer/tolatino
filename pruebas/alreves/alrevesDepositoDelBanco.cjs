@@ -21,9 +21,11 @@ const casos = [
   [M, "p.kind = 'deposit' and p.status in ('captured', 'partially_refunded', 'refunded')), 0)", "p.status in ('captured', 'partially_refunded', 'refunded')), 0)", 'no mira las disputas perdidas'],
   [M, 'select tolatino_privilegios();', 'drop trigger operations_dep_banco on operations;', 'apaga el disparador'],
   ['apps/web/app/(app)/cita/[num]/Estado.tsx', '!!c.dep && !(q?.banco && !q.deposito)', '!!c.dep', 'se resta un depósito'],
+  ['apps/web/app/(app)/cita/[num]/Estado.tsx', '? 0 : q?.deposito ?? c.dep;', '? 0 : c.dep;', 'se resta un depósito'],
   ['apps/web/app/panel/Citas.tsx', '!porQue && !x.cuenta?.banco && (x', '!porQue && (x', 'está pagado el depósito'],
   [M, 'sum(least(cobro_al_banco(p.id), greatest(0, p.amount_cents - p.refunded_cents)))', 'sum(cobro_al_banco(p.id))', 'no mira las disputas perdidas'],
   ['apps/web/lib/admin-tx.ts', 'greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select sum(cobro_al_banco(p5.id))', 'greatest(0, coalesce(o.surplus_cents, 0) - coalesce((select 0 * sum(cobro_al_banco(p5.id))', 'sobrante por volver'],
+  ['apps/web/lib/admin-tx.ts', '0)::int else 0 end)::int as "sobra"', '0)::int * 0 else 0 end)::int as "sobra"', 'lo que ya había vuelto'],
   [M, '-- Vuelta atrás:', '-- Para volver atrás:', null],
 ];
 let bien = 0;

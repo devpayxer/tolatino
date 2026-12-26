@@ -101,8 +101,14 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
       await entrar(p, CL_T);
 
       parte('1 · El formulario');
-      await p.goto(`${B}/n/${FICHA}/presupuestos?s=${sF}`, { waitUntil: 'networkidle' });
+      // 25 dic · Se entra por «Cotizar», en la hoja del servicio: abre el formulario del traslado (con su destino y su fecha), no el pre-estimado. Lo que sigue se hace desde ahí.
+      await p.goto(`${B}/n/${FICHA}?tab=svc&of=${sF}`, { waitUntil: 'networkidle' });
+      const hoja = p.getByRole('dialog', { name: 'Traslado de prueba' }); await hoja.waitFor({ timeout: 60000 }); await cap('tr-hoja-cotizar');
+      await hoja.getByRole('button', { name: 'Cotizar', exact: true }).click(); await p.waitForURL(/\/presupuestos\?s=/, { timeout: 60000 }); await p.waitForLoadState('networkidle');
       await p.getByText('Traslado a hasta 3').first().waitFor();
+      ok(await p.locator('[data-pieza="lugar-carro"]').count() === 2, '«Cotizar» abre el formulario del traslado, con Recoger y Entregar');
+      { const L = p.locator('[data-pieza="lugar-carro"]'), a = await L.nth(0).innerText(), b = await L.nth(1).innerText();
+        ok(/Escribe la dirección donde está el carro/.test(a) && /Escribe la dirección a donde va el carro/.test(b) && !/donde está el carro/.test(b), 'en «Entregar», «Otra dirección» pide a donde va el carro'); }
       ok(await p.getByText('Recoger', { exact: true }).first().isVisible() && await p.getByText('Entregar', { exact: true }).first().isVisible(), 'los dos selectores: Recoger y Entregar');
       ok(await p.getByLabel('Fecha deseada').isVisible() && await p.getByText('¿ENCIENDE?').first().isVisible() && await p.getByText('¿RUEDA?').first().isVisible(), 'fecha, «¿Enciende?» y «¿Rueda?»');
       ok(await p.getByText('No escribas direcciones aquí: ya van aparte y el transportista las ve al confirmar.').first().isVisible(), 'el aviso de la nota: no escribir direcciones');
@@ -176,7 +182,7 @@ const J = (x) => JSON.stringify(x).replace(/'/g, "''");
       ok(await p.locator('[data-pieza="lugar-carro"]').count() === 0 && await p.locator('[data-lugar]').count() === 0, 'sin selector de lugar: no se pueden cambiar');
       await cap('tr-reserva');
       // El servidor ignora cualquier otro lugar que llegue con ese traslado.
-      const cita = await V.enviarVisita(CL, FICHA, { svc: item, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: Q, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
+      const cita = await V.enviarVisita(CL, FICHA, { svc: item, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), visto: { total: 25000, hasta: 35000, dep: 0 }, pre: Q, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
       ok(cita.ok, `la cita entra (${cita.ok ? cita.numero : cita.msg.es})`);
       const op = cita.ok ? sql(`select id || '|' || address_text || '|' || tow_dest from operations where number = '${cita.numero}'`).split('|') : [];
       if (op[0]) hechos.ops.push(op[0]);

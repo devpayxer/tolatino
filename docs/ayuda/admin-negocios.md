@@ -39,6 +39,7 @@ Compa como copiloto del equipo). Versión: 24 dic 2026. Audiencia: equipo. Tema:
 | Pausar / Reanudar Menú o Pedidos en línea (Comida) | 360 › Lo que vende | neg · retirar | Menú: la pestaña sale de su página. Pedidos: el menú se ve, sin poder pedir. Aviso con el motivo en su panel. El módulo dice cuántos pedidos en línea lleva este mes (y, con Free, cuántos de su techo) |
 | Ocultar / Volver a mostrar un plato | 360 › Lo que vende | neg · retirar | El plato sale de su menú; «OCULTO POR TO’LATINO» con el motivo en su panel |
 | Pausar / Ocultar una propiedad o un carro | 360 › Lo que vende | neg · retirar | Pausar: sale de su página mientras se revisa y sus visitas esperan (sin dirección ni recordatorio; las que faltan 2 horas o menos se cancelan). Ocultar: además cancela sus visitas y avisa a las dos partes, sin acusar a nadie. Volver a mostrar: las visitas en espera siguen · *Pause: off their page while we review; visits wait. Hide: also cancels its visits and tells both sides. Show again: waiting visits go on* |
+| Esconder / Devolver un aviso de velorio | 360 › Lo que vende › Avisos de velorio | colas · aprobar, con la cola Avisos de velorio | Deja de verse o vuelve a verse al momento. El motivo se elige de la lista. Si queda algo por revisar, su caso está en Colas. La fila dice «no se ve» si la licencia, el sello o el negocio no están al día, o si los avisos están apagados en su ciudad |
 | Mantener / Ocultar / Ocultar y sancionar (advertencia, silencio 7 días, bloquear publicación 30 días, suspender 14 días) | Reportes de contenido (reseñas, 24 h) | colas · aprobar | Mantener: la reseña se queda; si el negocio pidió revisarla, el cliente ve «Revisada». Ocultar: sale de la página y de las ★; el autor ve OCULTA y el motivo en «Tu reseña» |
 | Ocultar / Restaurar una reseña | 360 › Contenido | neg · retirar | Igual que Ocultar en Reportes de contenido; Restaurar la devuelve a la página y a las ★ |
 | Ocultar / Mostrar una novedad · Pausar / Reanudar Novedades | 360 › Contenido | neg · retirar | La novedad sale de su página; panel: «OCULTA POR TO’LATINO» con el motivo. En pausa: sin pestaña y sin precios de oferta; el dueño ve el motivo |
@@ -55,6 +56,7 @@ cuántas ya empezaron. Al confirmar:
 - Sus pagos al banco quedan congelados en ese mismo momento, también los de sus eventos y los de las personas de su equipo con cuenta propia.
 - Lo pedido o pagado que nadie ha recibido (pedidos, apartados, citas, reservaciones, fiestas, viajes, visitas, rentas sin recoger, clases, boletos y planes) se cancela. Lo cobrado en
   la app vuelve completo, cargos incluidos, sin que nadie lo pida; lo retenido se suelta; los códigos canjeados con monedas vuelven a monedas.
+- De un plan con meses fijos vuelven todos los cobros cuya visita no se dio, no solo el último. Si no se sabe si se dio, o el cobro está en disputa, sale una alerta en Planes › Ingresos › Alertas y la persona lee que lo revisa el equipo.
 - Lo que ya empezó o ya se entregó no se devuelve solo: queda en Colas › «Pagos congelados», para decidir una por una. Lo que está en disputa lo decide el banco.
 - Lo pagado que ya había empezado y no ha terminado (un pedido en camino, un estimado pagado) sale en ese caso como **«Pagos por decidir · 24 horas»**. La persona lee, en su aviso y en
   la página de lo suyo, que estamos revisando su pago y para cuándo le contestamos. Lo devuelves en Transacciones, o tocas «Dejar … como está» con un motivo, y la persona recibe la
@@ -172,6 +174,7 @@ cuenta por Soporte sin pedirle capturas.
 - **Lo privado no sale:** lo que el dueño ve cifrado (la nota y el motivo de una cita de salud o de un trámite, los datos de un niño inscrito, la nota de
   consejería de una iglesia, la dirección de la casa en una prueba de manejo, el destinatario de un envío) no se muestra aquí, igual que en el resto del
   Super Admin. De los teléfonos de los clientes, solo los últimos 2 números.
+- **Negocio reservado:** se abre su página y lo que vende. Hoy, Clientes, Mensajes, Eventos y Cobros dicen «Esta parte es reservada»: lo que haga falta se abre desde el caso, con motivo.
 - **Auditoría:** cada sección que abres queda en la auditoría con la sección y la hora (la misma sección, una vez cada 10 minutos), y el historial del
   360° dice «abrió en solo lectura el panel de…».
 
@@ -190,6 +193,8 @@ Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con s
 dice su total final y, si el negocio lo marcó, cómo le pagaron en persona («según el negocio»): es un dato suyo, no un cobro de To'Latino. Solo la ve quien ve Transacciones (como Dinero).
 Si un cliente marcó que **el negocio no llegó** a una cita, sale arriba cuántas veces en 90 días, y en la línea de esa cita. En los negocios con
 citas, la tasa de cancelaciones cuenta también las citas aceptadas que canceló el negocio.
+
+- **Lo reservado en Operación:** sale con su tipo, su estado y su fecha, sin la persona, el número ni el monto. Se mira en Transacciones, abriéndolo con motivo.
 
 ## Cancelaciones del negocio (12 dic, BX)
 Cuando un negocio cancela un pedido que **ya había aceptado** (desde su panel, con un motivo de la lista), el cliente recibe todo su dinero de
@@ -237,7 +242,7 @@ borrador o cerrada por unos días no cuenta: no recibe nada nuevo, pero lo que y
 | Entregar una renta que nadie recogió (al tocar «La recogió» se cancela sin cobro) | Un cobro que ya iba en camino |
 
 Al negocio nunca se le dice por qué su cliente ya no está, ni al cliente por qué el negocio no recibe. Al negocio le sale: «Tu página no está recibiendo nada
-nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Desde el 23 dic, al suspender (o cerrar) lo que el negocio todavía no había aceptado se cancela solo, también si tenía un cambio de hora propuesto: lo retenido se suelta, lo ya cobrado vuelve entero y el cliente recibe un aviso que no dice por qué. Lo aceptado sigue; si el cliente lo cancela, recupera todo, sin importar el plazo. Al suspender, además, sus pagos al banco y los de sus sillas quedan en pausa; al restaurar vuelven solos, salvo que el equipo los haya pausado aparte. Lo que se canceló no vuelve al restaurar.
+nuevo. Termina lo que ya aceptaste; si tienes dudas, escríbele a Soporte.» Desde el 23 dic, al suspender (o cerrar) lo que el negocio todavía no había aceptado se cancela solo, también si tenía un cambio de hora propuesto: lo retenido se suelta, lo ya cobrado vuelve entero y el cliente recibe un aviso que no dice por qué. Lo aceptado sigue; si el cliente lo cancela, recupera todo, sin importar el plazo. Al suspender, además, sus pagos al banco y los de sus sillas quedan en pausa; al restaurar vuelven solos, salvo que el equipo los haya pausado aparte. Lo que se canceló no vuelve al restaurar. En Doctores, la suspensión por licencia o seguridad cancela además las citas ya aceptadas: abajo.
 
 **Lo que recibe el cliente.** En la siguiente pasada del barrido, cada persona con algo vivo recibe **un** aviso por negocio (no uno por pedido), sin el motivo, y ve una franja
 en la página de cada cosa. Lo que esperaba respuesta (solicitud, pre-estimado) dice «Ya no está disponible» y ofrece buscar otro. La renta que nadie recogió se cierra sola, sin
@@ -248,6 +253,16 @@ hasta que se borra. En Doctores y en las inscripciones reservadas el aviso es ne
 **Licencias desde el 360° › Lo que vende.** **Verificar** pide hasta cuándo vale. Marcarla **Vencida** o **retirarla** le avisa al negocio, igual que desde Colas › Licencias. Tu nota interna no va en el aviso.
 
 Si un cliente cancela un plan del hogar y su visita pagada ya pasó sin que nadie la marcara como hecha, el equipo recibe una alerta de devolución atascada y decide.
+
+### Doctores: suspender por licencia o por seguridad
+En el 360° de un consultorio, el menú tiene además **Suspender por licencia o seguridad**. Es la única suspensión que cancela lo ya aceptado:
+- **Sus citas por venir se cancelan en el momento.** La persona no queda con una cancelación ni con un «No llegó». La que ya se está atendiendo la cierra el consultorio.
+- **El aviso sale primero a quien va antes** y dice solo que su cita cambió: ni el motivo, ni el consultorio, ni el servicio. En su cita lee que el consultorio no puede
+  atenderle ese día y que no es por algo que hizo, con hasta tres consultorios cerca que aceptan su seguro, buscar más y la Ayuda.
+- **Quien va hoy y no lo abre en 10 minutos** sale en Colas › Ayuda con pedidos y citas › **Avisar por teléfono**, con su hora. Llámale, no digas por qué, y marca **Ya hablé con…**.
+  El caso se cierra solo cuando todas las personas lo saben.
+- **Si lo restauras, esas citas no vuelven.** La persona ve **Pedirla otra vez**. Una suspensión normal, después, no cancela nada.
+- El dueño ve tu motivo en su panel. Todo queda en la auditoría. Sirve también con un consultorio que ya estaba oculto o suspendido.
 
 ### El interruptor «operaciones.partes_vivas» (Sistema › Interruptores)
 - **Qué gobierna:** solo que no nazcan ni se acepten operaciones nuevas (pedidos, citas, reservas, compras) de un negocio que no recibe o de una cuenta en borrado.
@@ -302,6 +317,7 @@ ponerse (se reintentan solos). ¿Lo aprobé y todavía no sale? Puede tardar un 
 | Internal note | 360 › Overview | biz · edit | The business never sees it |
 | Pause / Resume Menu or Online orders (Food) | 360 › What it sells | biz · remove | Menu: the tab leaves its page. Orders: the menu shows, without being able to order. A notice with the reason in their dashboard. The module says how many online orders it has this month (and, with Free, how many of its cap) |
 | Hide / Show a dish again | 360 › What it sells | biz · remove | The dish leaves its menu; «HIDDEN BY TO’LATINO» with the reason in their dashboard |
+| Hide / Show again a funeral notice | 360 › What it sells › Funeral notices | queues · approve, with the Funeral notices queue | It stops showing or shows again right away. The reason is picked from the list. If something is left to review, its case is in Queues. The row says «not showing» if the license, badge or business is not current, or if notices are off in their city |
 | Keep / Hide / Hide and sanction (warning, 7-day mute, 30-day posting block, 14-day suspension) | Content reports (reviews, 24 h) | queues · approve | Keep: the review stays; if the business asked for a review of it, the customer sees «Reviewed». Hide: it leaves the page and the ★; the author sees HIDDEN and the reason in «Your review» |
 | Hide / Restore a review | 360 › Content | biz · remove | Same as Hide in Content reports; Restore puts it back on the page and in the ★ |
 | Hide / Show an update · Pause / Resume Updates | 360 › Content | biz · remove | The update leaves its page; dashboard: «HIDDEN BY TO’LATINO» with the reason. When paused: no tab and no deal prices; the owner sees the reason |
@@ -318,6 +334,7 @@ many have already started. When you confirm:
 - Its bank payouts are frozen right then, including those of its events and of team members with their own account.
 - Anything ordered or paid that no one has received (orders, holds, appointments, reservations, parties, trips, visits, rentals not picked up, classes, tickets and plans) is cancelled.
   What was charged in the app goes back in full, fees included, without anyone asking; what was held is released; codes redeemed with coins go back to coins.
+- For a plan with fixed months, every charge whose visit was not done goes back, not only the last one. If it is not known whether it was done, or the charge is in dispute, an alert shows in Plans › Revenue › Alerts and the customer reads that the team is reviewing it.
 - What already started or was delivered is not refunded automatically: it stays in Queues › “Frozen payouts”, to decide one by one. What is in dispute is decided by the bank.
 - Anything paid that had started and is not finished (an order on its way, a paid estimate) shows in that case as **“Payments to decide · 24 hours”**. The customer reads, in the notice
   and on the page of what is theirs, that we are reviewing the payment and by when we will answer. Refund it in Transactions, or tap “Leave … as is” with a reason, and the customer
@@ -436,6 +453,7 @@ what the owner reports through Support without asking for screenshots.
 - **Private details stay private:** what the owner sees encrypted (the note and reason of a health or legal appointment, an enrolled child's details, a
   church counseling note, the home address for a test drive, a package recipient) is not shown here, just like in the rest of the Super Admin. For client
   phones, only the last 2 digits show.
+- **Private business:** its page and what it sells open. Today, Customers, Messages, Events and Charges say “This part is private”: open what you need from the case, with a reason.
 - **Audit trail:** every section you open is logged with the section and time (the same section, once every 10 minutes), and the 360° history says
   "opened read-only the dashboard of…".
 
@@ -456,6 +474,8 @@ Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions w
 (like Money).
 If a customer marked that **the business did not come** to a booking, the count for 90 days shows at the top and on that booking's line. For
 businesses with bookings, the cancellation rate also counts accepted bookings the business cancelled.
+
+- **Private items in Operations:** they show their type, status and date, without the person, the number or the amount. See them in Transactions, opening them with a reason.
 
 ### Business cancellations (Dec 12, BX)
 When a business cancels an order it **had already accepted** (from its dashboard, with a reason from the list), the client gets all their money
@@ -514,6 +534,16 @@ until it is deleted. For Doctors and private enrollments the notice is neutral: 
 **Licenses from the 360° › What it sells.** **Verify** asks for its expiration date. Marking one **Expired** or **withdrawing** it notifies the business, same as from Queues › Licenses. Your internal note is not in the notice.
 
 If a customer cancels a home plan and its paid visit already passed with nobody marking it done, the team gets a stuck-refund alert and decides.
+
+#### Doctors: suspend over the license or safety
+On an office's 360°, the menu also has **Suspend over license or safety**. It is the only suspension that cancels what was already accepted:
+- **Its upcoming appointments are cancelled right away.** The person does not get a cancellation or a "No-show" on their record. A visit already under way is closed by the office.
+- **The notice goes first to whoever is booked earliest** and only says that the appointment changed: not the reason, the office or the service. On their appointment they read that the
+  office cannot see them that day and that it is not because of anything they did, with up to three nearby offices that take their insurance, a wider search and Help.
+- **Anyone booked today who does not open it in 10 minutes** shows up in Queues › Order and booking help › **Call to let them know**, with their time. Call, do not say why, and tap
+  **I talked to…**. The case closes on its own when everyone knows.
+- **If you restore it, those appointments do not come back.** The person sees **Request it again**. A regular suspension later on cancels nothing.
+- The owner sees your reason in their dashboard. Everything stays in the audit log. It also works on an office that was already hidden or suspended.
 
 #### The "operaciones.partes_vivas" switch (System › Switches)
 - **What it governs:** only that no new operations (orders, appointments, reservations, purchases) are created or accepted for a business that takes nothing or an

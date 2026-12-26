@@ -34,6 +34,7 @@ que va grabado) o una foto de referencia. **Se recoge en la tienda y se paga en 
 | Se cierra y tu tarjeta ya se había cobrado | Todo vuelve solo a tu tarjeta y te decimos cuánto. |
 | Tu pedido mezcla encargos y cosas de hoy | Todo se recoge junto el día elegido y se paga en línea. |
 | El código se escribe mal varias veces | Deja de servir: se entrega con identificación. |
+| Está pagado y no lo recoges | Te avisamos el día y a los 3 días. La tienda te lo guarda los días que ella diga (15, 30, 60 o 90; 30 si no los cambió) y los ves en tu pantalla. Después lo ve el equipo de To'Latino con la tienda. Tu dinero no se pierde y no se cobra nada más. |
 
 ## Preguntas
 - **¿Quién ve mi texto y mi foto?** Tú y esa tienda.
@@ -75,6 +76,7 @@ engrave) or a reference photo. **It is picked up in store and paid online by car
 | It closes and your card was already charged | Everything goes back to your card on its own and we tell you how much. |
 | Your order mixes made-to-order and regular items | Everything is picked up together on the chosen day and paid online. |
 | The code is mistyped several times | It stops working: hand over with ID. |
+| It is paid and you do not pick it up | We remind you on the day and 3 days later. The store keeps it for the days it chose (15, 30, 60 or 90; 30 if it did not change them) and you see them on your screen. After that, the To'Latino team looks at it with the store. You do not lose your money and nothing else is charged. |
 
 ### Questions
 - **Who sees my text and photo?** You and that store.

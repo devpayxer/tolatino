@@ -37,6 +37,7 @@ const APARTE = new Set([
   "apps/web/lib/equipo-salida.ts › *",                      // la segunda mitad de quitar a alguien: solo sin ninguna cita por delante (abajo)
   "apps/web/lib/negocio-cambios.ts › ponerDueno",           // cambia el dueño: nadie se frena, sus citas salen en Hoy porque se calculan siempre (regla 5)
   "apps/web/lib/negocio-cambios.ts › aplicarFusion",        // el duplicado con algo vivo no se fusiona
+  "apps/web/lib/vivienda-textos.ts › decidirTexto",         // vivienda justa: quita la nota escrita de un día especial, no el día ni sus horas
   "apps/web/app/admin/acciones-colas.ts › decidirReclamo",  // cambia el dueño: lo mismo que ponerDueno
   "apps/web/lib/pausas.ts › revisarModulo",                 // solo la llama ayuda-estafa.ts, en el mismo camino
   "apps/web/lib/pausas.ts › levantarModulo",                // quita una pausa, o deja la que ya había debajo: nada nuevo se frena
@@ -63,7 +64,7 @@ export function horarioMiraDentro({ existsSync, falla, sinComent, archivos }) {
       if (APARTE.has(`${f} › *`) || APARTE.has(`${f} › ${fn}`)) continue;
       if (/^update reservation_blocks$/i.test(m[0].replace(/\s+/g, " ")) && /^ set removed_at = now\(\)/.test(s.slice(m.index + m[0].length))) continue; // quitar un cierre
       const cuerpo = k ? s.slice(k.index, (() => { const j = s.indexOf("\n}\n", m.index); return j < 0 ? undefined : j; })()) : "";
-      if (PUERTAS.some((p) => cuerpo.includes(p)) || (/hacer\(/.test(cuerpo) && /\}, true\);|, false, (?:V|\{ dentro: \[\] \})\);/.test(cuerpo) && PUERTAS.some((p) => s.includes(p)))) continue;
+      if (PUERTAS.some((p) => cuerpo.includes(p)) || (/hacer\(/.test(cuerpo) && /\}, true(?:\);|, async \(a\) => )|, false, (?:V|\{ dentro: \[\] \})\);/.test(cuerpo) && PUERTAS.some((p) => s.includes(p)))) continue;
       falla(G, f, antes.split("\n").length, `${fn} cambia algo que puede dejar reservas sin resolver sin pasar por la puerta: mirando(a, …) o mirandoEn(c, …)`);
     }
   }

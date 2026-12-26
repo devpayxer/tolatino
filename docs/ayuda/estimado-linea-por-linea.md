@@ -1,6 +1,6 @@
 # El estimado línea por línea · The line-by-line estimate
 
-_Pantallas: **Tu cita** (`/cita/{número}`) para el cliente; Panel › Hoy › el detalle de la cita para el taller o el servicio del hogar. Versión: 23 dic
+_Pantallas: **Tu cita** (`/cita/{número}`) para el cliente; Panel › Hoy › el detalle de la cita para el taller o el servicio del hogar. Versión: 25 dic
 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
@@ -12,6 +12,15 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pronto** y **puede esperar**. Lo necesario viene marcado; tú marcas o desmarcas lo que quieras.
 - **Apruebas línea por línea.** Si el negocio cobra con tarjeta en la app, se **retiene** en tu tarjeta solo lo que
   apruebas; si no, le pagas al negocio, en persona, al terminar.
+- **Antes de que llegue, tu cita ya dice cómo se paga.** Si el negocio cobra con tarjeta en la app: «Al responder el estimado» (en Hogar, «Al responder el precio completo»), lo
+  que falte se retiene en tu tarjeta y se cobra al terminar. Si no llegas a responder uno, lo pagas en persona. En Hogar, donde el estado pone un máximo, también dice que una parte la
+  pagas en persona; en un estado cuya regla To'Latino todavía no tiene, y si el negocio no cobra con tarjeta, todo se paga en persona. El negocio lee lo mismo en su panel.
+- **Trabajos grandes en casa: el máximo del estado.** Algunos estados limitan lo que se paga o se retiene antes de terminar un trabajo del hogar. En
+  Pensilvania, si pasa de $1,000, es hasta un tercio del total. Antes de aprobar, la pantalla te dice cuánto se retiene en tu tarjeta, cuánto le pagas al negocio en
+  persona al terminar y por qué. Cuentan tu depósito, lo retenido y lo que el negocio anotó que ya le pagaste en persona.
+  - Ejemplo: depósito de $500 y trabajo de $3,000: se retienen $500 más y pagas **$2,000** en persona al terminar.
+  - Ejemplo: depósito de $600 y trabajo de $1,200: vuelven **$200** a tu tarjeta y pagas $800 al terminar.
+  - Ejemplo: $900 retenidos y apruebas $200 más: se sueltan los $900, se retienen $366.66 y pagas $733.34 al terminar.
 - **Lo mínimo es la visita (o el diagnóstico).** Pagas lo que sea mayor: la visita o lo que apruebas. Si lo que apruebas cuesta más que la
   visita, la visita se descuenta entera. Si cuesta menos, pagas la visita con el arreglo incluido. La pantalla te lo dice, con el total,
   **antes de aprobar**. Los extras que sumaste al reservar se pagan aparte. Si no apruebas nada, pagas solo lo que reservaste.
@@ -21,6 +30,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   pagas solo lo que apruebas; si no apruebas nada, pagas la visita o el diagnóstico, con el precio que viste al reservar. Lo dicen la página del
   servicio, la reserva, tu cita y el estimado.
   - Ejemplo: visita de $99, gratis con el arreglo, y arreglo de $31.80: pagas **$31.80**.
+- **Si no contestas:** a las 4 horas te lo recordamos y a las 24 horas te decimos hasta qué hora puedes contestar; esa hora también está en tu cita. Si llega y no contestaste, cuenta como que no a lo nuevo: con el estimado, no se hace ningún arreglo y pagas solo la visita o el diagnóstico que aceptaste al reservar; con «Algo más», siguen con lo que ya aprobaste. No se te retiene ni se te cobra nada por no contestar. Ningún aviso sale de noche.
 - **Algo más:** si mientras trabajan encuentran otra cosa, **paran** y te preguntan con foto y precio. Si dices que no, no
   se hace ni se cobra. Si dices que sí, se retiene lo que de verdad sube tu total: si la visita ya cubre una parte, la pregunta lo dice.
 - **El botón dice lo que se retiene.** Lo que ibas a pagar en persona sigue en persona: si reservaste un servicio de $45 y apruebas
@@ -45,6 +55,7 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 - El total que ves mientras armas es para mirar; los montos los calcula To'Latino al mandarlo (mano de obra = horas × tu
   tarifa de Tu herramienta; impuesto solo sobre piezas o materiales, con la tasa de tu ciudad).
 - Si nunca tocaste tu tarifa, vale la de fábrica: **$95 la hora**, la misma que ves en Tu herramienta.
+- **Si el cliente no contesta,** tu cita dice hasta cuándo puede hacerlo. Pasada esa hora cuenta como que no: cobras la visita o el diagnóstico y cierras la cita, o sigues con lo que ya aprobó. Mientras espera puedes **Retirar** lo que mandaste (y armar otro), o cancelar si todavía no aprobó nada. Con trabajo aprobado, **No puedo terminarlo** le pide al equipo de To'Latino que decida: mientras lo revisa no se pide, no se aprueba ni se retiene nada nuevo, y el cliente no tiene que contestar. Si al final lo terminas, márcalo y la cita sigue como siempre; lo que esperaba respuesta cuenta como que no.
 - **Lo mínimo que paga el cliente es la visita o el diagnóstico.** Si aprueba algo que cuesta más, se le descuenta entero; si cuesta menos,
   paga la visita y el arreglo va incluido. No se apaga.
 - **Si la das gratis con el arreglo** («Gratis si hacen el arreglo contigo», o el diagnóstico en $0 con su precio «si no hace el arreglo contigo»), no hay
@@ -57,14 +68,23 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
+- **Si la tarjeta no dejó cobrar una parte:** esa parte queda por cobrar en persona, aunque ya hayas anotado lo demás. Si faltan las dos, eliges **qué te pagó** (todo, lo de en persona o lo de
+  la tarjeta) y cómo. Cada parte se anota una vez. El equipo de To'Latino deja de tenerlo pendiente cuando no falta nada.
 - **Ya me pagó en persona:** si te paga en el mostrador antes de terminar, anótalo en la cita con el monto y cómo pagó. La app no lo cobra
   otra vez y el cliente lo ve. Si te equivocaste, quítalo antes de cerrar.
+- **Trabajos grandes en casa (máximo del estado):** antes de que el cliente apruebe, y después, la cita te dice cuánto se retiene en su tarjeta y cuánto te paga en persona al
+  terminar. Cuando te pague, márcalo al cerrar como siempre.
 - **Tope por pieza:** cada pieza o material va hasta $20,000; si cuesta más, repártelo en dos.
 - Un servicio con estimado **no se puede empezar** sin el OK del cliente.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El cliente contesta justo cuando se cumple el plazo | Vale lo que llegó primero, nunca los dos. |
+| El recordatorio con la hora límite no salió | El plazo no corre: empieza cuando el aviso sale de verdad. |
+| Hay una Ayuda sin resolver o una disputa | El plazo queda en pausa; al resolverse llega otro recordatorio con otra hora. |
+| El negocio tocó «No puedo terminarlo» | Lo decide el equipo de To'Latino con los dos. Mientras tanto no hay nada que contestar y no se retiene nada nuevo. |
+| El negocio manda otra versión o retira lo que mandó | El plazo de antes ya no vale; la versión nueva empieza el suyo. |
 | El cliente aprueba unas líneas y otras no | Solo se hacen y se cobran las aprobadas. |
 | El cliente no aprueba nada | El botón dice «Pagar solo la visita · $89» (o el diagnóstico). No se hace ningún trabajo y paga solo eso. |
 | Lo que aprueba cuesta menos que la visita | Paga la visita, con el arreglo incluido. |
@@ -76,6 +96,10 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
 | La visita o el diagnóstico es gratis | No hay mínimo: paga lo que aprueba. |
 | Un estimado viejo quedó sin tarifa por hora | «Algo más» no acepta horas ahí: el negocio pone la mano de obra con su precio. |
 | El banco rechaza la tarjeta al aprobar | No se aprueba nada; el cliente elige otra tarjeta y vuelve a aprobar. |
+| Hogar: el total pasa el monto que pone tu estado o el del negocio | Se retiene solo hasta el máximo; lo demás se le paga al negocio, en persona, al terminar. Si los dos estados son distintos, vale el máximo más bajo. |
+| Hogar: tu estado o el del negocio todavía no tiene su regla en To'Latino, o no sabemos en qué estado está la casa | Al aprobar no se retiene nada; todo se le paga al negocio, en persona, al terminar. |
+| Hogar: ya le pagaste algo en persona al negocio | Cuenta para el máximo: se retiene menos, o nada. El depósito que ya pagaste no se mueve por eso. |
+| Hogar: el banco rechaza la tarjeta al cambiar lo retenido por el máximo | No se aprueba nada y lo que ya estaba retenido sigue igual. |
 | El negocio no cobra con tarjeta en la app | No se retiene nada; el total se le paga al negocio, en persona. El panel dice cuánto cobrar. |
 | El negocio anotó que ya le pagaron y luego el total baja | Tu cita dice cuánto te devuelve el negocio, en persona. |
 | Cierras sin marcar cómo te pagó, o cierra el cliente | La cita terminada te lo vuelve a preguntar. Hasta entonces, el recibo del cliente dice que todavía no lo anotaste. |
@@ -112,6 +136,15 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   checked; you check or uncheck whatever you want.
 - **You approve line by line.** If the business charges by card in the app, only what you approve is **held** on your card; otherwise you
   pay the business, in person, when it is done.
+- **Before it arrives, your booking already says how you pay.** If the business takes cards in the app: “When you answer the estimate” (for home services, “When you answer the full
+  price”), what is left is held on your card and charged when they finish. If you do not get to answer one, you pay in person. For home services, where the state sets a maximum, it also
+  says you pay part of it in person; in a state whose rule To'Latino does not have yet, or if the business does not take cards, everything is paid in person. The business reads the same in its dashboard.
+- **Large jobs at home: the state maximum.** Some states limit what can be paid or held before a home job is done. In Pennsylvania, if it is over $1,000, it is up
+  to one third of the total. Before you approve, the screen tells you how much is held on your card, how much you pay the business in person when it is done, and why. Your
+  deposit, what is held and what the business noted you already paid in person all count.
+  - Example: $500 deposit and a $3,000 job: $500 more is held and you pay **$2,000** in person when it is done.
+  - Example: $600 deposit and a $1,200 job: **$200** goes back to your card and you pay $800 when it is done.
+  - Example: $900 held and you approve $200 more: the $900 is released, $366.66 is held and you pay $733.34 when it is done.
 - **The minimum is the visit (or the diagnosis).** You pay whichever is higher: the visit or what you approve. If what you approve costs more
   than the visit, the visit is fully credited. If it costs less, you pay the visit with the work included. The screen tells you, with the total,
   **before you approve**. Extras you added when booking are paid separately. If you approve nothing, you pay only what you booked.
@@ -121,6 +154,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   approve something, you pay only what you approve; if you approve nothing, you pay the visit or the diagnosis, at the price you saw when booking. The
   service page, the booking, your appointment and the estimate all say so.
   - Example: $99 visit, free with the repair, and a $31.80 repair: you pay **$31.80**.
+- **If you do not answer:** after 4 hours we remind you, and after 24 hours we tell you until what time you can answer; that time is also on your booking. If it passes with no answer, it counts as a no to what is new: with the estimate, no work is done and you pay just the visit or the diagnosis you accepted when booking; with “Something else”, they go on with what you already approved. Nothing is held or charged because you did not answer. No reminder goes out at night.
 - **Something else:** if they find something else while working, they **stop** and ask you with a photo and a price. If you say no, it is not
   done or charged. If you say yes, only what really raises your total is held: if the visit already covers part of it, the question says so.
 - **The button says what is held.** What you were going to pay in person stays in person: if you booked a $45 service and approve
@@ -145,6 +179,7 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 - The total you see while building is for reference; the amounts are calculated by To'Latino when it is sent (labor = hours × your rate from Your
   tool; tax only on parts or materials, at your city's rate).
 - If you never changed your rate, the default applies: **$95 an hour**, the same one you see in Your tool.
+- **If the customer does not answer,** your booking says until when they can. After that it counts as a no: you get paid the visit or the diagnosis and close the booking, or go on with what they already approved. While it waits you can **Withdraw** what you sent (and build another one), or cancel if nothing is approved yet. With approved work, **I cannot finish it** asks the To'Latino team to decide: while they review it nothing new is asked, approved or held, and the customer does not have to answer. If you do finish it, mark it and the booking goes on as usual; what was waiting for an answer counts as a no.
 - **The minimum the customer pays is the visit or the diagnosis.** If they approve something that costs more, it is fully credited; if it costs
   less, they pay the visit and the work is included. It can't be turned off.
 - **If you give it free with the repair** («Free if they do the repair with you», or a $0 diagnosis with its «if they do not do the repair with you» price),
@@ -159,14 +194,23 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
+- **If the card could not be charged for part of it:** that part is left to collect in person, even if you already noted the rest. If both are missing, you choose **what they paid** (everything, the
+  in-person part or the card part) and how. Each part is noted once. The To'Latino team stops tracking it once nothing is missing.
 - **Already paid me in person:** if they pay at the counter before you finish, note it on the booking with the amount and how they paid. The
   app does not charge it again and the customer sees it. If you made a mistake, remove it before closing.
+- **Large jobs at home (state maximum):** before the customer approves, and after, the booking tells you how much is held on their card and how much they pay you in person when
+  it is done. When they pay you, mark it when closing, as always.
 - **Limit per part:** each part or material goes up to $20,000; if it costs more, split it in two.
 - A service with an estimate **cannot be started** without the customer's OK.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The customer answers right when the time is up | What arrived first counts, never both. |
+| The reminder with the deadline did not go out | The time does not run: it starts when the notice really goes out. |
+| There is an open help request or a dispute | The time is paused; once resolved, another reminder comes with another time. |
+| The business tapped “I cannot finish it” | The To'Latino team decides with both. Meanwhile there is nothing to answer and nothing new is held. |
+| The business sends another version or withdraws it | The earlier deadline is void; the new version starts its own. |
 | The customer approves some lines and not others | Only the approved ones are done and charged. |
 | The customer approves nothing | The button says «Pay just the visit · $89» (or the diagnosis). No work is done and they pay only that. |
 | What they approve costs less than the visit | They pay the visit, with the work included. |
@@ -178,6 +222,10 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
 | The visit or diagnosis is free | There is no minimum: they pay what they approve. |
 | An old estimate was left with no hourly rate | «Something else» doesn't take hours there: the business enters the labor with its price. |
 | The bank declines the card when approving | Nothing is approved; the customer chooses another card and approves again. |
+| Home: the total goes over the amount set by your state or the business's | Only up to the maximum is held; the rest is paid to the business, in person, when it is done. If the two states differ, the lower maximum applies. |
+| Home: your state or the business's has no rule in To'Latino yet, or we do not know what state the home is in | Nothing is held when you approve; everything is paid to the business, in person, when it is done. |
+| Home: you already paid the business something in person | It counts toward the maximum: less is held, or nothing. The deposit you already paid does not move because of it. |
+| Home: the bank declines the card when what is held changes because of the maximum | Nothing is approved and what was already held stays the same. |
 | The business doesn't charge by card in the app | Nothing is held; the total is paid to the business, in person. The dashboard says how much to charge. |
 | The business noted it was already paid and then the total goes down | Your booking says how much the business gives you back, in person. |
 | You close without marking how they paid, or the customer closes | The finished booking asks you again. Until then, the customer's receipt says you have not noted it. |

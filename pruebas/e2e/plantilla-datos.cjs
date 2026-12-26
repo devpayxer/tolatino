@@ -59,6 +59,7 @@ const CASOS = [
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
       await C.query(`update service_templates set attrs = attrs - 'u' where attrs->>'u' in ('pie', 'cuadro', 'yarda', 'punto')`); // las unidades de la 0750 no existían cuando corrió la 0535
+      await C.query(`update service_templates set attrs = attrs - 'sym' where attrs ? 'sym'`); // tampoco la marca de urgencia de los sugeridos de grúa (1375)
       await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'cred', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
@@ -100,7 +101,7 @@ const CASOS = [
       ok(mias.length === ts.length, `${cat}: se sugieren las ${ts.length} (${mias.length})`);
       const creadas = await AC.altaCatalogo(cx, { cat, negocio: b.id, ciudad: b.city, actor: b.yo, op: b.op ?? 'local', tpls: mias.map((t) => t.id), cust: [] });
       const F = (await q(`select t.key, i.svc_kind as k, i.svc_attrs as a, i.price_cents as c, i.sell, i.is_free as gratis, i.deposit_cents as dep, (${VP.SERVICIO_VIVO('i')}) as vivo from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and t.key like 'zz\\_%'`, [b.id])).rows;
-      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, a) || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
+      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, cat === 'NEG-TRANS' ? (({ sal: _, ...z }) => z)(a) : a) /* TR-2 · la hora de salida la marca el dueño: de una plantilla no pasa */ || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
       ok(creadas === ts.length && F.length === ts.length && !malas.length, `${cat}: el alta crea ${creadas} filas con sus datos, a $0, sin vender, sin «Gratis» y sin salir${malas.length ? ` (mal: ${malas.map((x) => x[0])}; ${JSON.stringify(F)})` : ''}`);
       const r = await AC.agregarSugerido(cx, b.id, 'svc', mias[0].id);
       ok(r.ok && r.nuevo === false, `${cat}: «Agregar» desde el panel la reconoce`);
@@ -148,7 +149,7 @@ const CASOS = [
     await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
     ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
       && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
-    ok((await v1(`select (select string_agg(category_id, ',') from catalog_age_ready) = 'NEG-BELL' and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y la app no la escribe');
+    ok((await v1(`select (select array_agg(category_id order by category_id) from catalog_age_ready) = array['NEG-BELL','NEG-SALUD'] and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y Doctores (1077) y la app no la escribe');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE')`);
     ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514'), 'que otra categoría la exija no abre esta');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-DEPORTE')`);

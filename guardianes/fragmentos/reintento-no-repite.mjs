@@ -6,7 +6,7 @@ const u = (t) => t.replace(/\s+/g, " ");
 // [archivo, textos EN ESTE ORDEN dentro de la función (o del archivo), función o null, mensaje]
 const ORDEN = [
   [`${L}layaway.ts`, ["export const planTomado = async", "from layaway_plans where operation_id = $1::bigint for update`"], null, "planTomado ya no toma el candado del plan antes de cobrar la cuota"],
-  [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "await planTomado(c, x.op)", "if (s?.seq !== cuota) {", "retenerPedido("], "pagarCuota", "la cuota que se cobra no es la que la pantalla estaba viendo"],
+  [`${L}layaway.ts`, ["await planTomado(c, x.op)", "const cual = cuotaValida(visto?.seq) ? visto!.seq : null;", "const pagada = cual ? await cuotaPagada(c, x.plan, cual) : null;", "if (cual && pagada) {", "if (cual && s.seq !== cual) {", "if (!vio.vale) return", "retenerPedido("], "pagarCuota", "la cuota que se cobra no es la que la pantalla estaba viendo"],
   [`${L}layaway.ts`, ["if (!cuotaValida(cuota)) return NO_CUOTA;", "const antes = await cuotaPagada(c, x.plan, cuota);", "if (s?.seq !== cuota) return NO_CUOTA;"], "pagoEnTienda", "«Pagó en la tienda» anota otra cuota que la que se veía"],
   [`${L}cobros.ts`, ["for update", "if (x.visto) {", "h.hecho !== x.visto.devuelto", "yaDevuelto("], "anotarDevolucionPago", "la devolución no compara lo que veía la pantalla con el cobro bloqueado"],
   [`${L}cobros.ts`, ["...(x.visto && !partes ? { visto: x.visto } : {})"], "devolverOperacion", "la devolución por partes no pasa lo que veía la pantalla"],
@@ -37,7 +37,7 @@ const ORDEN = [
   [`${L}evt.ts`, ['await unoPorUno(c, "evento", a.userId);', "if (igual) throw new YaNacio(", "insert into events"], "guardarEvento", "un evento nuevo igual nace dos veces"],
 ];
 // Lo que se envía con clave y retiene: el candado del intento va justo antes de mirar si ya nació.
-const CON_CLAVE = ["viajes", "fiestas-reservas", "noche-reservas", "inscripciones", "citas", "visitas", "citas-pro", "citas-salud", "visitas-inm", "evento-privado", "rentas", "planes", "reparto-envios"];
+const CON_CLAVE = ["viajes", "fiestas-reservas", "noche-reservas", "inscripciones", "citas", "visitas", "visita-garantia", "citas-pro", "citas-salud", "visitas-inm", "evento-privado", "rentas", "planes", "reparto-envios"];
 // La pantalla manda lo que veía (sin esto el servidor compara con nada).
 const PANTALLAS = [
   [`${A}(app)/apartado/[num]/ApartadoEstado.tsx`, "pagarPlan(x.numero, tarjeta.pm, cuota)"], [`${A}panel/Apartados.tsx`, '{ que: "pagoTienda", cuota: p.siguiente!.seq }'],
@@ -48,12 +48,12 @@ const PANTALLAS = [
 
 /* La llave de lo que cobra, pide o devuelve la da y la guarda el servidor (lib/llave-servidor.ts). [motor de lib/, veces que mira si la llave se cambió, veces que la cierra]: siempre con el cliente
    de la transacción (c); un número solo sube cuando nace otra forma de pedir o cobrar. */
-const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mayoreo", 1, 1], ["mercado", 1, 1], ["puestos", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["rentas", 2, 2], ["soporte-equipo", 1, 0], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1], ["visitas", 1, 1]];
+const MOTORES = [["apartados-encargo", 1, 1], ["apartados", 2, 2], ["citas-pro", 1, 1], ["citas-salud", 1, 1], ["citas", 1, 3], ["cobros", 1, 1], ["envios", 1, 1], ["evento-privado", 2, 2], ["fiestas-reservas", 1, 1], ["inscripciones", 1, 1], ["mayoreo", 1, 1], ["mercado", 1, 1], ["puestos", 1, 1], ["noche-reservas", 1, 1], ["patrocinio-evento", 1, 1], ["patrocinio", 1, 1], ["pedir", 1, 1], ["planes", 1, 1], ["rentas", 2, 2], ["soporte-equipo", 1, 0], ["repartidor-dinero", 2, 3], ["reparto-admin-vivo", 1, 1], ["reparto-envios", 1, 1], ["viajes", 1, 1], ["visitas", 1, 1], ["visita-garantia", 1, 1]];
 // La pantalla la pide, la mira antes de mandar y dice qué contestó: [archivo, clase].
 const DEL_SERVIDOR = [
   [`${N}pagar/Pagar.tsx`, "comida"], [`${N}mercado/PedidoMercado.tsx`, "mercado"], [`${N}apartar/Apartar.tsx`, "apartado"], [`${A}(app)/pre/[num]/apartar/ApartarPieza.tsx`, "pieza"], [`${N}rentar/Rentar.tsx`, "renta"],
   [`${A}(app)/renta/[num]/RentaEstado.tsx`, "renta_dia"], [`${N}plan/Plan.tsx`, "plan"], [`${A}(app)/mandao/Mandao.tsx`, "mandao"], [`${N}viaje/ViajeBooking.tsx`, "viaje"], [`${A}(app)/viaje/[num]/ViajeEstado.tsx`, "viaje_precio"],
-  [`${N}fiesta/Booking.tsx`, "fiesta"], [`${N}cita/Booking.tsx`, "cita"], [`${N}visita/Visita.tsx`, "cita"], [`${N}noche/Reservar.tsx`, "noche"], [`${N}evento-privado/PedirEvp.tsx`, "evento_privado"], [`${A}(app)/privado/[num]/EstadoEvp.tsx`, "evento_privado_ok"],
+  [`${N}fiesta/Booking.tsx`, "fiesta"], [`${N}cita/Booking.tsx`, "cita"], [`${N}visita/Visita.tsx`, "cita"], [`${N}visita/VisitaGarantia.tsx`, "cita"], [`${N}noche/Reservar.tsx`, "noche"], [`${N}evento-privado/PedirEvp.tsx`, "evento_privado"], [`${A}(app)/privado/[num]/EstadoEvp.tsx`, "evento_privado_ok"],
   [`${N}inscribirme/Inscribirme.tsx`, "inscripcion"], [`${N}mercado/PedidoMayoreo.tsx`, "mercado"], [`${N}Puestos.tsx`, "puesto"],
 ];
 // Las hojas del equipo y del panel: [archivo, clase, la llamada con la llave que da].
@@ -77,6 +77,7 @@ const PROPIA = [
   `${A}(app)/n/[id]/tramite/Tramite.tsx`,
   `${A}(app)/n/[id]/ver/Visita.tsx`,
   `${A}(app)/soporte/Soporte.tsx`,
+  `${A}(app)/soporte/discriminacion/Discriminacion.tsx`,
   `${A}(app)/soporte/reportar/Reportar.tsx`,
   `${A}(puerta)/puerta/Escanear.tsx`,
   `${A}(puerta)/puerta/Puerta.tsx`,
@@ -101,7 +102,7 @@ ORDEN.push(
   [`${L}citas.ts`, ["llaveCambiada(c, userId,", "if (cambia && (await llaveHecha(c, userId, f.clave))) {", "moverHora("], "enviarCita", YA_HECHA],
   [`${L}envios.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarPrecio", YA_HECHA],
   [`${L}evento-privado.ts`, ["llaveCambiada(c, userId,", "if (await llaveHecha(c, userId, clave))", "pasarela.retener("], "aceptarEvp", YA_HECHA],
-  [`${L}rentas.ts`, ["const a = await tx(async (c) => {", "'cobro-fuera:renta:'", 'llaveCambiada(c, userId, String(clave), "renta_dia", numero)', "return CF.anotarCobro(", "}, c); })"], "rentaCliente", "«un día más» no mira la llave en la transacción que anota el cobro"],
+  [`${L}rentas.ts`, ["const p = await tx(async (c)", "await tomarRenta(c, x)", "'cobro-fuera:renta:'", 'llaveCambiada(c, userId, String(clave), "renta_dia", numero)', "return CF.anotarCobro(", "toque: clave } }, c); }"], "rentaCliente", "«un día más» no mira la llave en la transacción que anota el cobro"],
   [`${L}llave-pantalla.ts`, ["if (r.ok) { if (!(await l.contesto(r)) && hecho) { avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); } }"], null, "la hoja dice «listo» por algo que ya se había enseñado"],
 );
 

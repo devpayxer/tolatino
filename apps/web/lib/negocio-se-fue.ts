@@ -1,11 +1,12 @@
 import "server-only";
 import { slugCat } from "./directorio";
+import { PRECIO_VALE } from "./fotos-privadas";
 import { db } from "./db";
 import type { Bi } from "./partes-vivas";
 
 /* 23 dic (Hogar H-1b, P2; decisión DE) · Lo que se le dice al cliente cuando un negocio deja de dar servicio. La regla vive en la base (negocio_se_fue); aquí solo se
    pregunta, y nunca se dice por qué. Vale para todas las categorías.
-   - barrerNegociosIdos (lib/barrido.ts): manda UN aviso por persona y negocio, no uno por pedido. En Doctores y en lo reservado (consejería, oración), neutro. La renta que nadie recogió la cierra, justo antes, lib/rentas.ts.
+   - barrerNegociosIdos (lib/barrido.ts): manda UN aviso por persona y negocio, no uno por pedido. En un negocio delicado (negocio_delicado, 0805) y en lo reservado, neutro. La renta que nadie recogió la cierra, justo antes, lib/rentas.ts.
    - franjaSeFue: si la página de algo suyo enseña la franja. negocioIdo: si la página del negocio, que ya no existe para los demás, se lo dice a quien tiene algo vivo.
    - Lo aceptado se cumple: nada de esto cancela, cobra ni devuelve. Si el negocio vuelve, la franja se quita sola.
    Guardián avisoNegocioSeFue; lo que pasa de verdad, pruebas/e2e/negocio-se-fue.cjs. */
@@ -25,7 +26,7 @@ const VIVA = `o.status in ('pending', 'change_proposed', 'confirmed') and o.kind
   and (o.kind not in ('table', 'trip') or coalesce(o.scheduled_at, now()) > now() - case o.kind when 'table' then interval '3 hours' else interval '24 hours' end)
   and (o.kind <> 'rental' or not exists (select 1 from rentals r where r.operation_id = o.id and r.status = 'held'))`;
 /* Una solicitud que ese negocio todavía tenía en sus manos (la urgencia no: dura minutos y se manda a varios). */
-const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con')`;
+const ABIERTA = `r.mode <> 'em' and r.status in ('sent', 'answered') and (r.status = 'sent' or r.valid_until is null or r.valid_until > now()) and t.status in ('sent', 'rng', 'see', 'ten', 'con') and ${PRECIO_VALE}`;
 
 /* La franja de la página de algo suyo: el nombre del negocio y si ya se lo había aceptado; null = no sale. Es suyo si lo pidió o si lleva uno de sus boletos. */
 export async function franjaSeFue(persona: string, numero: string): Promise<{ negocio: string; aceptado: boolean } | null> {
@@ -62,7 +63,7 @@ export async function barrerNegociosIdos(): Promise<{ avisados: number }> {
     `with ido as materialized (
        select b.id from cities c join businesses b on b.city_id = c.id and b.status in ('suspended', 'closed') where coalesce(b.status_at, b.updated_at) > now() - interval '30 days'
        union select m.business_id from users u join business_members m on m.user_id = u.id and m.kind = 'owner' where u.delete_at is not null and u.purged_at is null and u.status <> 'merged'),
-     fuera as materialized (select b.id, b.name, b.category_id = 'NEG-SALUD' as neutro from ido i join businesses b on b.id = i.id where b.status <> 'merged' and negocio_se_fue(b.id)),
+     fuera as materialized (select b.id, b.name, negocio_delicado(b.id) as neutro from ido i join businesses b on b.id = i.id where b.status <> 'merged' and negocio_se_fue(b.id)),
      cosas as (
        select o.business_id as b, o.user_id as u, o.kind, o.number as numero, o.sent_at as desde, coalesce(o.scheduled_at, o.ready_at, o.sent_at) as cuando,
               f.neutro or coalesce(o.details->>'rubro' = 'salud', false) or coalesce(o.details->>'neutro' = 'true', false) as neutro from fuera f join operations o on o.business_id = f.id where ${VIVA}

@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import type { PoolClient } from "pg";
 import { valores } from "./config";
@@ -422,7 +423,7 @@ export async function ejecutarDevolucionPat(id: string): Promise<"done" | "pendi
   if (r.mano || r.vieja) return "pending";
   // Que se manda (sent_at) y con qué dato buscable (gateway_ref), ANTES de la llamada y en una sentencia; el dato, solo la primera vez (un reintento de una que
   // salió sin él va sin él: la misma llave con otros parámetros, Stripe la rechaza).
-  const m = (await db().query<{ gref: string | null }>(`update sponsorship_refunds set gateway_ref = case when sent_at is null then 'sponsorship_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update sponsorship_refunds set gateway_ref = case when sent_at is null then 'sponsorship_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
   if (!m) return ((await leerPd(r.id))?.st ?? "failed");
   // Un cobro de la plataforma (el patrocinio se cobra a To'Latino): sin transferencia ni comisión que revertir.
   const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: true, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
@@ -756,7 +757,7 @@ export async function cambiarTarjetaPatrocinio(kind: "negocio" | "evento", quien
   if (!/^\d{1,18}$/.test(String(id))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
   const T = kind === "evento" ? "event_sponsorships" : "sponsorships", K = kind === "evento" ? "patrocinio_evento" : "patrocinio_negocio";
   return tx(async (c): Promise<ResPat> => {
-    const s = (await c.query<{ ref: string; ciudad: string }>(`select ${kind === "evento" ? "event_id::text" : "business_id"} as ref, city_id as ciudad from ${T}
+    const s = (await c.query<{ ref: string; ciudad: string }>(`select ${kind === "evento" ? "event_id::text as ref, city_id as ciudad from event_sponsorships" : "business_id as ref, city_id as ciudad from sponsorships"}
        where id = $1::bigint and payer_user_id = $2::uuid and card_pm = $3 and status in ('activo', 'reservado') for update`, [id, quien, de])).rows[0];
     if (!s) return no("Ese patrocinio ya cambió.", "That sponsorship already changed.");
     await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))`, [K, id]);
@@ -980,7 +981,7 @@ export async function avisoNeg(negocio: string, tpl: string, v: { hasta?: string
   const hasta: string | Bi = v.hasta ? { es: fh("es-US"), en: fh("en-US") } : "";
   const A = await import("./avisos"), todo = { negocio: x.negocio, donde: { es: x.donde, en: x.donde_en }, hasta, monto: v.monto ?? "", tarjeta: v.tarjeta ?? "", motivo: v.motivo ?? "", n: v.n ?? "", total: v.total ?? "" }, href = `/panel/${negocio}/cobros/patrocinio`;
   if (solo) return !!(await A.avisar(solo.uid, tpl, todo, { href, ref: ["business", negocio], unaVez: solo.unaVez }));
-  await A.avisarNegocio(negocio, tpl, todo, { href });
+  await A.avisarNegocio(negocio, tpl, { ...todo, monto: soloCobros(todo.monto), tarjeta: soloCobros(todo.tarjeta) }, { href });
   return true;
 }
 

@@ -14,7 +14,7 @@ const casos = [
   [E, 'apTotal = r.base - apCredito + aprobado;', 'apTotal = r.base - r.credit + aprobado;', 'salen del mismo descuento'],
   [E, '{ base: e.base, credit: e.credit, minimo: e.minimo }', '{ base: e.base, credit: e.credit, minimo: true }', 'no la de hoy'],
   [L + 'resenas.ts', '  const ok = o.ok == null', '  const zz = o.total - o.credit; const ok = o.ok == null', 'nadie resta la visita por su cuenta'],
-  [L + 'admin-tx.ts', 'coalesce(o.surplus_cents, 0) as "sobra"', '(select max(credit_cents) from estimates) as cr, coalesce(o.surplus_cents, 0) as "sobra"', 'la lee solo la cuenta de la cita'],
+  [L + 'admin-tx.ts', 'greatest(0, coalesce(o.surplus_cents, 0) - ', '(select max(credit_cents) from estimates) as cr, greatest(0, coalesce(o.surplus_cents, 0) - ', 'la lee solo la cuenta de la cita'],
   [M, 'visit_min boolean not null default false', 'visit_min boolean not null default true', 'la marca nace en la regla de antes'],
   [E, 'answered_at = now(), visit_min = $2 where', 'answered_at = now() where', 'en el momento de aprobar'],
   [E, 'if (vioMinimo !== minimo && ', 'if (false && ', 'no se guarda nada'],
@@ -29,8 +29,11 @@ const casos = [
   [V, 'f.vistoSiNo == null && s.k === "diag" ? 0 : siHoy', 'siHoy', 'la opción que la persona vio'],
   [V, '...(seDescuenta(s.k) ? { siNo } : {}), ', '', 'la opción que la persona vio'],
   [X, ' · mínimo, la visita', '', 'la ficha dice que lo mínimo'],
-  [AN, 'x.fin + cita_visita_aparte(x.id, true)', 'x.fin', 'aprobado y cobrado cuentan lo mínimo'],
-  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.n, true, e.visit_min)', 'l.n, true, true)', 'cita_visita_aparte: la visita menos cita_descuento'],
+  [AN, 'x.fin + coalesce(v.cobrado, 0)', 'x.fin', 'aprobado y cobrado cuentan lo mínimo'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.fin, true, e.visit_min)', 'l.fin, true, true)', 'citas_visita_aparte: la visita menos cita_descuento'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', 'l.ap, true, e.visit_min)', 'l.ap, true, true)', 'citas_visita_aparte: la visita menos cita_descuento'],
+  ['packages/db/migrations/0737_subida_y_visita_aparte.sql', ' and m.version > e.version)', ')', 'citas_visita_aparte: la visita menos cita_descuento'],
+  [AN, 'x.ap + coalesce(v.aprobado, 0)', 'x.ap', 'aprobado y cobrado cuentan lo mínimo'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

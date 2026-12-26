@@ -42,7 +42,12 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   if (!/a\.city_id = any \(\$2::text\[\]\)/.test(pd) || !/s\.user_id = \$3::uuid and s\.status = 'active'/.test(pd)) no(L, "el equipo la ve solo en sus ciudades y estando activo");
   if (!/rp\.section = 'sop' and rp\.action = 'ver' and rp\.allowed/.test(pd) || !/a\.city_id = any \(s\.cities\)/.test(pd)) no(L, "el equipo la ve solo con el permiso de Soporte, comprobado en la misma consulta");
   if (!/data-alergia-sin-nombres[\s\S]{0,200}No escribas nombres ni edades/.test(readFileSync(P, "utf8"))) no(P, "la petición no lleva el nombre de nadie: la pantalla pide que no se escriba");
-  if (/operation_allergies/.test(l.replace(de("guardarPeticion"), "").replace(pd, "").replace(de("responderPeticion"), ""))) no(L, "otra función toca operation_allergies: guardar, leer y contestar son las únicas");
+  if (/operation_allergies/.test(l.replace(de("guardarPeticion"), "").replace(pd, "").replace(de("responderPeticion"), "").replace(de("alergiasEnCocina"), ""))) no(L, "otra función toca operation_allergies: guardar, leer (una o las de la cocina) y contestar son las únicas");
+  // COM-31 · Las de la cocina: la misma puerta que el panel, solo las aceptadas de pedidos en marcha, y quien llama no la pide para el equipo que mira.
+  const co = de("alergiasEnCocina"), PG = readFileSync(`${W}/app/panel/[id]/[[...r]]/page.tsx`, "utf8");
+  if ((co.match(/from operation_allergies a/g) ?? []).length !== 1 || !/qAcceso<[^(]*>\(\{ negocio \},/.test(co) || !/if \(soloLectura\(\) \|\| !uuidONulo\(persona\) \|\| !numeros\.length\) return new Map\(\);/.test(co) || !/o\.business_id = \$1 and o\.number = any \(\$2::text\[\]\)/.test(co)
+    || !/o\.status = 'confirmed' and a\.respuesta = 'aceptada' and a\.purged_at is null and atiende_pedidos\(o\.business_id, \$3::uuid\)/.test(co)) no(L, "la cocina ve las alergias aceptadas de SUS pedidos en marcha, y solo quien atiende pedidos");
+  if (!/persona: acc\.soloVer \? null : acc\.yo\.id/.test(PG)) no(`${W}/app/panel/[id]/[[...r]]/page.tsx`, "la lista de la cocina se pide con la persona que mira, y sin ella para el equipo de To'Latino");
 
   // (d) · Nada se copia.
   const re = de("responderPeticion");
@@ -60,7 +65,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
 
   // (e2) · El enganche con el pedido: pedir, aceptar y vencer.
   const PI = `${W}/lib/pedir.ts`, PD = `${W}/lib/pedidos.ts`, AP = `${W}/app/panel/acciones-pedidos.ts`, pi = sinComent(PI), pe = sinComent(PD), ap = sinComent(AP);
-  if (!/const pa = leerPeticion\(p\.alergia\);\s*if \(!pa\.ok\) return pa;/.test(pi) || !/const auto = [^;\n]* && !pa\.peticion;/.test(pi) || !/if \(pa\.peticion\) \{ const g = await guardarPeticion\(c, [^\n]*if \(!g\.ok\) \{ await c\.query\("rollback"\)/.test(pi)) no(PI, "un pedido con petición de alergia no nace aceptado, y si no se puede guardar no se envía callándola");
+  if (!/const pa = leerPeticion\(p\.alergia\);\s*if \(!pa\.ok\) return pa;/.test(pi) || !/const auto = [^;\n]* && !pa\.peticion;/.test(pi) || !/if \(pa\.peticion\) \{ const g = await guardarPeticion\(c, [^\n]*if \(!g\.ok\) \{ await dinero\.deshacer\(\); return g; \}/.test(pi)) no(PI, "un pedido con petición de alergia no nace aceptado, y si no se puede guardar no se envía callándola");
   if ((pi.match(/\bp\.alergia\b/g) ?? []).length !== 1) no(PI, "la petición solo pasa por leerPeticion: no se copia a la nota ni a los datos del pedido");
   if (!/if \(paso === "aceptar" && espera === "negocio" && !x\.peticion\) return \{ ok: false, msg: CONTESTA \};/.test(pe) || !/if \(paso === "aceptar" && espera === "cliente" && !x\.cliente\) return/.test(pe)) no(PD, "«Aceptar» sin contestar la petición, o con un cambio sin aprobar, no acepta");
   if (!/if \(x\.cliente && \(paso !== "aceptar" \|\| espera !== "cliente"\)\) return/.test(pe) || (pe.match(/\{ cliente: true \}/g) ?? []).length !== 1) no(PD, "quien pidió solo acepta un cambio que el negocio le propuso, nunca su propio pedido");

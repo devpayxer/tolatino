@@ -10,7 +10,7 @@ const casos = [
   [V, H, 'if (kind === "comment" && v !== 1) return', 'if (false) return', 'deja pasar un voto en contra'],
   [V, M, "check (target_kind <> 'comment' or v = 1)", 'check (true)', 'acepta un voto en contra'],
   [V, M, "delete from com_votes where target_kind = 'comment' and v = -1;", '', 'siguen contando'],
-  [F, AN, 'temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`', 'temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`', 'sin el negocio bloqueado'],
+  [F, AN, 'temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for no key update`', 'temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`', 'sin el negocio bloqueado'],
   [F, AC, 'q.business_id) await c.query(`select 1 from businesses where id = $1 for update`', 'q.business_id) await c.query(`select 1 from businesses where id = $1`', 'no bloquea el negocio'],
   [F, AN, 'if (res.ok && v) await avisarNegocio(id, "biz_sin_fotos"', 'if (res.ok && v) void (id, "biz_sin_fotos"', 'no se avisa al dueño'],
   [F, AC, 'await avisarNegocio(id, "biz_sin_fotos"', 'void (id, "biz_sin_fotos"', 'no se avisa al dueño'],

@@ -200,7 +200,7 @@ const rot = (hm, franja) => (franja ? `${hL(hm)}–${hL(`${Number(hm.split(':')[
       sql(`update operations set status = 'cancelled' where number = '${num}'`);
     }
     // Que de verdad se hayan tocado (los botones del sistema no son <button>: sin esto la vuelta salía limpia sin mirar casi nada).
-    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
+    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'salud', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
     ok(!faltan.length, `${r}: se tocaron ${[...vistos].join(', ')}${faltan.length ? ` · FALTAN ${faltan.join(', ')}` : ''}`);
     ok(!caidos.length, `${r}: ${n} botones abren una página que existe${caidos.length ? ' · ' + caidos.join(' · ') : ''}`);
   }

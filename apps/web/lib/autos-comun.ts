@@ -3,6 +3,7 @@
    calcula el servidor (lib/autos.ts) y aquí solo se escriben con sus palabras (siempre con tasa, meses y enganche; siempre «estimado»).
    Tipos de negocio por subcategoría (neg-dealer-kind.js KS L9–14; el prototipo recorre las subcategorías en su orden): venden lot · new ·
    bhph · work · moto · rv · lux · salv · mayor · broker; servicios cash · placas · fin · taller · envio. */
+import type { ReglaDealer } from "./dealer-estado";
 import type { Bi } from "./inscripciones-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { tipoDe } from "./tipo-negocio-comun";
@@ -14,6 +15,8 @@ export type KindAutos = "lot" | "new" | "bhph" | "work" | "moto" | "rv" | "lux" 
 export const KINDS_AUTOS: KindAutos[] = ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "mayor", "broker", "cash", "placas", "fin", "taller", "envio"];
 /* kind(b) del prototipo: el tipo forzado gana; si no, el de sus subcategorías (CA-3: subcategories.business_type, lo lee el servidor); si no, lot. */
 export const kindAutosDe = (tipo: string | null | undefined, override?: string | null): KindAutos => tipoDe(KINDS_AUTOS, tipo, override, "lot");
+/* AUT-50 · En compra de carros, «Pedir oferta» es solo de lo que trata de vender el carro; una grúa o un trámite se piden como cita. */
+export const esOferta = (n: { es: string; en: string }) => /ofert|offer|compr|buy|vend|sell|efectivo|cash|tasaci|aval[uú]|apprais/i.test(`${n.es} ${n.en}`);
 /* Los que publican vehículos con su total en la puerta. La subasta y el mayorista quedan en directorio y contacto (§6 #20); compra en
    efectivo, placas, financiamiento, taller y envío van en Servicios (la gente pide cita o llama). */
 export const conInventario = (k: KindAutos) => ["lot", "new", "bhph", "work", "moto", "rv", "lux", "salv", "broker"].includes(k);
@@ -84,8 +87,15 @@ export const SIN_GARANTIA: Bi = { es: "To’Latino no consulta tu crédito, no d
 export const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
 export const pctBp = (bp: number) => `${(bp / 100).toFixed(2).replace(/\.?0+$/, "")} %`;
 /* El total en la puerta con su desglose, tal como lo devolvió el servidor. */
-export type Puerta = { price: number; taxBp: number; tax: number; tags: number; fee: number; otd: number };
+/* D1 · tags null: el dealer no ha dicho sus placas y título; se cotizan aparte, no entran en el total y se dice donde salga ese total. */
+export type Puerta = { price: number; taxBp: number; tax: number; tags: number | null; fee: number; otd: number };
+export const puertaK = (d: Pick<Puerta, "tags">, es: boolean) => (d.tags == null ? (es ? "EN LA PUERTA, SIN PLACAS" : "OUT THE DOOR, BEFORE TAGS") : es ? "EN LA PUERTA" : "OUT THE DOOR");
+export const PLACAS_APARTE: Bi = { es: "Placas y título se cotizan aparte: pide el número por escrito.", en: "Tags and title are quoted separately: ask for the number in writing." };
+/* El valor general es para lo que se registra para la calle; un bote, un remolque o un carrito de golf lleva el suyo o se cotiza aparte. */
+export const usaPlacasGenerales = (b: Body, calle: boolean) => calle && BODY[b].calle && b !== "trailer" && b !== "remolque";
 export function puertaTexto(d: Puerta, es: boolean) {
+  if (d.tags == null) return es ? `En la puerta: ${usd(d.price)} + impuesto ${pctBp(d.taxBp)} ${usd(d.tax)} + cargo del dealer ${usd(d.fee)} = ${usd(d.otd)}. ${PLACAS_APARTE.es}`
+    : `Out the door: ${usd(d.price)} + ${pctBp(d.taxBp).replace(" %", "%")} tax ${usd(d.tax)} + dealer fee ${usd(d.fee)} = ${usd(d.otd)}. ${PLACAS_APARTE.en}`;
   return es ? `En la puerta: ${usd(d.price)} + impuesto ${pctBp(d.taxBp)} ${usd(d.tax)} + placas y título ${usd(d.tags)} + cargo del dealer ${usd(d.fee)} = ${usd(d.otd)}`
     : `Out the door: ${usd(d.price)} + ${pctBp(d.taxBp).replace(" %", "%")} tax ${usd(d.tax)} + tags and title ${usd(d.tags)} + dealer fee ${usd(d.fee)} = ${usd(d.otd)}`;
 }
@@ -168,24 +178,34 @@ export type CarroAuto = {
   id: string; name: Bi; desc: Bi; fotos: string[]; vin: string | null; year: number; make: string; model: string; trim: string | null; body: Body;
   miles: number | null; hours: number | null; trans: Trans | null; fuel: Fuel | null; drive: Drive | null; title: Titulo; history: boolean; historySrc: string | null; inspeccion: boolean;
   warranty: Garantia; wMonths: number | null; wMiles: number | null; street: boolean; cdl: boolean;
-  puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; adm: string | null;
+  tagsOwn: number | null; plan: PlanCarro | null; puerta: Puerta; est: Pago | null; bhph: Bhph | null; status: EstadoCarro; /** Borrador: espera el impuesto de su ciudad (1052). */ espera?: boolean; adm: string | null;
 };
+/* D7 · El plan de ESTE carro: enganche y meses con su tasa (financiamiento) o con su pago a la semana (compre aquí pague aquí), o sin plan. null = el general. */
+export type PlanCarro = { off: true } | { down: number; months: number; aprBp?: number | null; week?: number | null };
 export type HerrAutos = {
   kind: KindAutos; forzado: boolean; subs: string[]; pro: boolean; carros: CarroAuto[];
-  fin: boolean; itin: boolean; noCredit: boolean; itinDown: number; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
-  fee: number; tags: number; tope: number; taxBp: number | null; lot: number; vendidos30: number; bhphDown: number; bhphWeek: number; bhphMonths: number; lic: string | null;
+  fin: boolean; itin: boolean; noCredit: boolean; itinDown: number | null; aprBp: number | null; termM: number | null; trade: boolean; casa: boolean; reporta: boolean; garantia: number;
+  fee: number; tags: number | null; tope: number; topeRegla: ReglaDealer | null; elec: boolean | null; tasa: ReglaDealer | null; hoy: number; taxBp: number | null; vendidos30: number; bhphDown: number | null; bhphWeek: number | null; bhphMonths: number | null; lic: string | null;
+  // S-58 · Si sus carros salen: ok · gracia (venció, con la renovación enviada a tiempo y en revisión, hasta ese día) · revision · vencida · falta. En los tres últimos están en pausa.
+  anuncio: { est: "ok" | "gracia" | "revision" | "vencida" | "fecha" | "falta"; hasta: string | null };
   // 4ie · Horas de prueba de manejo «cualquier carro» (patrón semanal → 14 días adelante) y cuántas siguen abiertas.
   prueba: { pattern: { dow: number; min: number; on: boolean }[]; cupo: number; horas: number };
 };
 
+export const enPausaLic = (h: Pick<HerrAutos, "anuncio">) => h.anuncio.est !== "ok" && h.anuncio.est !== "gracia";
 export function tituloAutos(h: Pick<HerrAutos, "kind">, es: boolean) { return conInventario(h.kind) ? (es ? "Inventario del lote" : "Lot inventory") : es ? "Tu herramienta" : "Your tool"; }
+/* D5 · Lo que la página dice de la garantía sale de los carros que se ven, nunca de una casilla general. */
+export function garantiaLote(L: Pick<CarroAuto, "warranty">[]): "todas" | "algunas" | "ninguna" {
+  const n = L.filter((x) => x.warranty !== "como_esta").length;
+  return n === 0 ? "ninguna" : n === L.length ? "todas" : "algunas";
+}
 const vivos = (h: HerrAutos) => h.carros.filter((x) => visibleCarro(x.status) && x.adm == null);
-/* summary L321: «36 en el lote · 2 vendidos · ITIN desde $1,500 · garantía 3 meses · cargo del dealer $399». */
+/* summary L321: «5 en tu página · 2 vendidos · ITIN desde $1,500 · 3 con garantía · cargo del dealer $399». */
 export function resumenAutos(h: HerrAutos, es: boolean) {
   if (!conInventario(h.kind)) return es ? "Lo tuyo va en Servicios: la gente pide cita o llama" : "Yours goes in Services: people book or call";
-  const n = Math.max(h.lot, vivos(h).length), v = h.vendidos30;
-  return [`${n} ${es ? "en el lote" : "on the lot"}`, v ? (es ? `${v} ${v === 1 ? "vendido" : "vendidos"}` : `${v} sold`) : "",
-    h.kind === "bhph" ? `${es ? "enganche" : "down"} ${usd(h.bhphDown)} + ${usd(h.bhphWeek)}${es ? "/semana" : "/week"}`
-      : [h.itin ? `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", h.garantia ? (es ? `garantía ${h.garantia} meses` : `${h.garantia}-month warranty`) : es ? "como está" : "as is"].filter(Boolean).join(" · "),
+  const V = vivos(h), n = V.length, v = h.vendidos30, g = V.filter((x) => x.warranty !== "como_esta").length;
+  return [`${n} ${es ? "en tu página" : "on your page"}`, v ? (es ? `${v} ${v === 1 ? "vendido" : "vendidos"}` : `${v} sold`) : "",
+    h.kind === "bhph" ? h.bhphDown == null || h.bhphWeek == null ? (es ? "sin plan general" : "no general plan") : `${es ? "enganche" : "down"} ${usd(h.bhphDown ?? 0)} + ${usd(h.bhphWeek ?? 0)}${es ? "/semana" : "/week"}`
+      : [h.itin ? h.itinDown == null ? "ITIN" : `ITIN${es ? " desde" : " from"} ${usd(h.itinDown)}` : "", g ? (es ? `${g} con garantía` : `${g} with warranty`) : ""].filter(Boolean).join(" · "),
     `${es ? "cargo del dealer" : "dealer fee"} ${usd(h.fee)}`].filter(Boolean).join(" · ");
 }

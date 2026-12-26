@@ -18,7 +18,7 @@ const casos = [
   [G, P, 'if (pago.length < 8 || !x.idem.startsWith(pago)) return true;', ''],
   [G, L + 'estimados.ts', '-${linea}-${pm.slice(-24)}`', '-${seq}-${pm.slice(-24)}`'],
   [G, L + 'estimados.ts', '"extra", seq, `l${l.id}`', '"extra", seq, `s${seq}`'],
-  [G, L + 'estimados.ts', 'if (r) await soltarSuelta(r.pi, r); throw e;', 'throw e;'],
+  [G, L + 'estimados.ts', '  await gd.tomar({ pi: r.pi, que: {', '  void ({ pi: r.pi, que: {'],
   [G, L + 'pagos/intento-tarjeta.ts', 'grupoDe(x.idem, x.pm, x.pago)', 'grupoDe(x.idem, x.pm)'],
   [G, L + 'cuenta-cita.ts', 'x.falta - Math.max(0, x.local - x.bajaLocal)', 'x.falta'],
   [G, L + 'cuenta-cita.ts', 'x.local - x.bajaLocal)', 'x.local)'],
@@ -32,6 +32,7 @@ const casos = [
   [G, 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', 'alSi = conTarjeta ? mas.retiene : sube;', 'alSi = sube;'],
   [G, 'apps/web/app/(app)/cita/[num]/EstimadoCliente.tsx', 'if (est && est.v !== vSel) {', 'if (est && !vSel) {'],
   [G, L + 'citas.ts', 'pago: `cita-${f.clave}-`, ', ''],
+  [G, L + 'visitas.ts', 'pago: `visita-${f.clave}-`, ', ''],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

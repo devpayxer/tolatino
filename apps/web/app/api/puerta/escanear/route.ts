@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
+import { cuentaDetenida, dispositivo, mismoOrigen, yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { accesoPuerta, contar, entradaManual, escanearQR, idAjeno, entradaNoche, marcarRsvp } from "@/lib/puerta";
 import { aplicarCola } from "@/lib/puerta-sync";
@@ -9,11 +9,13 @@ import { aplicarCola } from "@/lib/puerta-sync";
    en ESE momento (accesoPuerta → puerta_acceso de la base); si no, 403 y la pantalla dice que la puerta se cerró. La respuesta nunca
    trae montos, teléfonos ni correos (D1: la puerta solo escanea). 6h: { tipo: "cola" } sube la cola sin conexión (lib/puerta-sync.ts). */
 export const dynamic = "force-dynamic";
-const NO = (es: string, en: string, status: number, cerrada = false) => NextResponse.json({ ok: false, msg: { es, en }, ...(cerrada ? { cerrada: true } : {}) }, { status, headers: { "cache-control": "no-store" } });
+const NO = (es: string, en: string, status: number, cerrada = false, ajena = false) => NextResponse.json({ ok: false, msg: { es, en }, ...(cerrada ? { cerrada: true } : {}), ...(ajena ? { ajena: true } : {}) }, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(req: Request) {
   if (!(await mismoOrigen())) return NO("Petición no permitida.", "Request not allowed.", 403);
   const u = await yo();
+  // S-129 · La cuenta no puede entrar ahora: el teléfono borra la lista y guarda cifrado lo escaneado por si vuelve.
+  if (!u && (await cuentaDetenida())) return NO("Tu cuenta no puede entrar ahora.", "Your account can’t sign in right now.", 401, true, true);
   if (!u) return NO("Tu sesión terminó. Entra otra vez.", "Your session ended. Sign in again.", 401);
   let b: Record<string, unknown>;
   try { b = (await req.json()) as Record<string, unknown>; } catch { return NO("Petición mal formada.", "Malformed request.", 400); }

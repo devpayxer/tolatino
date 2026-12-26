@@ -80,7 +80,7 @@ const h2 = "font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.0
 export type SillaFicha = { k: string; name: string; meta: string; logo: string | null; href: string; miembro: string };
 export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial, silla }: { fila?: FilaPublica | null; puestos?: MercadoPuestos | null; f: F; t: Textos; menu: MenuPublico | null; rsv: RsvPublica | null; svc: CitasPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null; merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null; inm?: InmPublica | null; dl?: AutosPublica | null; tienda?: { local?: import("@/lib/tienda-vitrina").VitrinaTienda | null; L: ArticuloRenta[]; V: ArticuloVenta[]; mia: { abiertos: { numero: string; st: string; n: number; tot: number }[]; goma: { modelo: string; size: string } | null }; horas: number; plan?: import("@/lib/layaway-comun").ReglaPlan | null; g?: string[] } | null; silla?: SillaFicha | null; resenas: ResumenResenas | null; novedades: NovedadesFicha | null; jobs: VacanteFicha[]; eventos?: TarjetaEvt[]; sesion: boolean; es: boolean; tabInicial?: string; platoInicial?: string; productoInicial?: string; rsvInicial?: { p?: number; i?: number; h?: number; editar?: string } }) {
   const router = useRouter();
-  const [tab, setTabS] = useState(tabInicial === "menu" || (tabInicial === "svc" && (svc || ofi || salud || prof || merc || fiesta || trans || noche || insc || fe || inm || dl) && f.pro) || (tabInicial === "rsv" && rsv) || (tabInicial === "rev" && f.pro && resenas) || (tabInicial === "nov" && novedades) || (tabInicial === "jobs" && jobs.length) || (tabInicial === "evt" && eventos.length && f.pro) || (tabInicial === "shop" && tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro) ? tabInicial : "res");
+  const [tab, setTabS] = useState(tabInicial === "menu" || (tabInicial === "svc" && (svc || ofi || salud || prof || merc || fiesta || trans || noche || insc || fe || inm || dl) && (f.pro || !!merc?.ord || !!merc?.lleno)) || (tabInicial === "rsv" && rsv) || (tabInicial === "rev" && f.pro && resenas) || (tabInicial === "nov" && novedades) || (tabInicial === "jobs" && jobs.length) || (tabInicial === "evt" && eventos.length && f.pro) || (tabInicial === "shop" && tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro) ? tabInicial : "res");
   // Sin sesión: «Entra» y vuelve al pago con el carrito igual (vive en el teléfono).
   // 9m · «Ir a pagar» sin cuenta abre la hoja «Entra para pedir» (AuthSheet bilingüe, L240) sobre la ficha: el pedido se queda igual.
   const [entrar, setEntrar] = useState(false);
@@ -107,12 +107,12 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   // Transporte (Fase 4 · 4x): precio cerrado, la próxima salida y la licencia.
   const vi = useViaje(trans ?? null, es, f.pro, tope);
   // Noche (Fase 4 · 4nb): el cover de esta noche, la fila con su hora real, la lista y las mesas.
-  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: () => escribir(), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
+  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: (srv?: string) => escribir(srv), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
   // Educación, Niños y Deporte (Fase 4 · 4ed): cursos, programas o membresías con sus grupos; inscribirse en la app llega con 4ee.
-  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar() }, tope);
+  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar() }, tope);
   // Iglesias, Bienes Raíces y Venta de Autos (Fase 4 · 4id): pestaña por tipo, tarjeta de arriba, lista, hoja; pedir en la app llega con 4ie.
   // 4ie · «Pedir visita», «Prueba de manejo», «Pedir fecha» e «Inscribirme» ya llevan a su solicitud (Free también: 10 al mes, §6 #6).
-  const acc4i = { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
+  const acc4i = { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
   const fv = useFe(fe ?? null, es, f.pro, acc4i, tope);
   const iv = useInm(inm ?? null, es, f.pro, acc4i, tope);
   const dv = useDealer(dl ?? null, es, f.pro, acc4i, tope);
@@ -131,16 +131,17 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   // 9t · ?producto=<id>: la hoja de ese producto del mercado se abre una vez, ya hidratada la ficha (la de la tienda la abre TiendaTab).
   const productoHecho = useRef(false);
   useEffect(() => { if (productoHecho.current || !productoInicial || !me) return; productoHecho.current = true; if (me.mp.prods.some((p) => p.id === productoInicial)) me.abrir(productoInicial); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const gratisMerc = !f.pro && !!(merc?.ord || merc?.lleno); // lleno: sus productos se siguen viendo y la ficha dice que no toma más este mes. FK (6) · un mercado Gratis recibe pedidos hasta su cupo del mes: su página enseña los productos y «Ordenar», como lo acepta el servidor
   // Free con pedidos este mes: se pide desde el Resumen; Free sin pedidos: la lista de platos y Llamar.
   const freeOn = !!mn && !f.pro && (mn.est.freeLeft ?? 0) > 0;
   // C-1 · ¿Se pide en la app? Pro o Free con cupo, y además con pedidos encendidos (mn.m.pide) o encargos: si no, la barra y la tarjeta dicen que se llama.
   const sePide = !!mn && (mn.est.encargos.on ? f.pro || freeOn : mn.m.pide && (f.pro || freeOn));
   const { dl: conDl = false, pk: conPk = false } = f.hoy.ofrece ?? {}; // C-1 · lo que dice la barra cuando no se puede pedir en la app
-  const aviso = conDl || conPk ? `${conDl && conPk ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : conDl ? "DELIVERY" : es ? "RECOGER" : "PICKUP"} · ${f.telefono ? (es ? "PIDE LLAMANDO" : "CALL TO ORDER") : es ? "PIDE EN EL LOCAL" : "ORDER IN STORE"}` : es ? "PAGO EN EL LOCAL" : "PAY IN STORE";
+  const aviso = f.cocinaNo ? (es ? "TODAVÍA NO RECIBE PEDIDOS" : "NOT TAKING ORDERS YET") : conDl || conPk ? `${conDl && conPk ? (es ? "DELIVERY O RECOGER" : "DELIVERY OR PICKUP") : conDl ? "DELIVERY" : es ? "RECOGER" : "PICKUP"} · ${f.telefono ? (es ? "PIDE LLAMANDO" : "CALL TO ORDER") : es ? "PIDE EN EL LOCAL" : "ORDER IN STORE"}` : es ? "PAGO EN EL LOCAL" : "PAY IN STORE";
   const setTab = (id: string) => { setTabS(id); window.scrollTo({ top: 0 }); };
   // «Booking»: en Pro, la pestaña Servicios; en Free (una sola página), la lista del Resumen.
   const irSvc = () => {
-    if (f.pro) return setTab("svc");
+    if (f.pro || gratisMerc) return setTab("svc");
     const el = document.querySelector('[data-screen-label="Resumen · servicios"]') ?? document.querySelector('[data-screen-label="Resumen desktop · servicios"]');
     if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 90, behavior: "smooth" });
   };
@@ -162,8 +163,8 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   const [copiado, setCopiado] = useState(false);
   const [fallo, decir] = useAvisoFallo();
   const [faq, setFaq] = useState<number | null>(null);
-  const tabs = [{ id: "res", label: t.tabRes, icon: "grid" }, ...(mn && f.pro ? [{ id: "menu", label: es ? "Menú" : "Menu", icon: "restaurant" }] : []), ...((sv || ov || sa || pr || (me && !meVacio) || fi || vi || (no && no.secs.length) || (ins && ins.secs.length) || (v4i && v4i.secs.length)) && f.pro ? [{ id: "svc", label: v4i ? v4i.tabL : ins ? ins.tabL : no ? no.tabL : me ? (es ? "Productos" : "Products") : es ? "Servicios" : "Services", icon: fv ? "calendar" : iv ? "home" : dv ? "car" : ins ? (insc?.rubro === "dep" ? "star" : insc?.rubro === "ninos" ? "users" : "calendar") : me ? "bag" : ov ? (ov.auto ? "wrench" : "home") : sa ? "insurance" : pr ? "law" : fi ? "party" : vi ? "truck" : no ? "drink" : "scissors" }] : []), ...(tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro ? [{ id: "shop", label: f.cat === "NEG-TIENDA" ? (es ? "Productos" : "Products") : f.cat === "NEG-TRANS" ? (es ? "Rentar" : "Rent") : es ? "Tienda" : "Shop", icon: f.cat === "NEG-TRANS" ? "car" : "bag" }] : []), ...(rv ? [{ id: "rsv", label: es ? "Reservaciones" : "Reservations", icon: "calendar" }] : []), ...(novedades ? [{ id: "nov", label: es ? "Novedades" : "News", icon: "news" }] : []), ...(jobs.length ? [{ id: "jobs", label: "Jobs", icon: "brief" }] : []), ...(eventos.length && f.pro ? [{ id: "evt", label: es ? "Eventos" : "Events", icon: "ticket" }] : []), ...(rs && f.pro ? [{ id: "rev", label: es ? "Reseñas" : "Reviews", icon: "star" }] : []), ...(f.relacionados.length ? [{ id: "rel", label: t.tabRel, icon: "store" }] : [])];
-  const conTabs = f.pro && tabs.length > 1;
+  const tabs = [{ id: "res", label: t.tabRes, icon: "grid" }, ...(mn && f.pro ? [{ id: "menu", label: es ? "Menú" : "Menu", icon: "restaurant" }] : []), ...((sv || ov || sa || pr || (me && !meVacio) || fi || vi || (no && no.secs.length) || (ins && ins.secs.length) || (v4i && v4i.secs.length)) && (f.pro || gratisMerc) ? [{ id: "svc", label: v4i ? v4i.tabL : ins ? ins.tabL : no ? no.tabL : me ? (es ? "Productos" : "Products") : es ? "Servicios" : "Services", icon: fv ? "calendar" : iv ? "home" : dv ? "car" : ins ? (insc?.rubro === "dep" ? "star" : insc?.rubro === "ninos" ? "users" : "calendar") : me ? "bag" : ov ? (ov.auto ? "wrench" : "home") : sa ? "insurance" : pr ? "law" : fi ? "party" : vi ? "truck" : no ? "drink" : "scissors" }] : []), ...(tienda && (tienda.L.length || tienda.V.length || tienda.local?.arts.length) && f.pro ? [{ id: "shop", label: f.cat === "NEG-TIENDA" ? (es ? "Productos" : "Products") : f.cat === "NEG-TRANS" ? (es ? "Rentar" : "Rent") : es ? "Tienda" : "Shop", icon: f.cat === "NEG-TRANS" ? "car" : "bag" }] : []), ...(rv ? [{ id: "rsv", label: es ? "Reservaciones" : "Reservations", icon: "calendar" }] : []), ...(novedades ? [{ id: "nov", label: es ? "Novedades" : "News", icon: "news" }] : []), ...(jobs.length ? [{ id: "jobs", label: "Jobs", icon: "brief" }] : []), ...(eventos.length && f.pro ? [{ id: "evt", label: es ? "Eventos" : "Events", icon: "ticket" }] : []), ...(rs && f.pro ? [{ id: "rev", label: es ? "Reseñas" : "Reviews", icon: "star" }] : []), ...(f.relacionados.length ? [{ id: "rel", label: t.tabRel, icon: "store" }] : [])];
+  const conTabs = (f.pro || gratisMerc) && tabs.length > 1;
   const verFotos = (i?: number) => router.push(`/n/${f.id}/fotos${typeof i === "number" ? `?at=${i}` : ""}`);
 
   // La página de una silla rentada (3d, prototipo «Ficha · renta su silla en»): el local donde renta, con «Ver el local».
@@ -174,7 +175,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
       <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
     </button>
   ) : null;
-  const escribir = () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); };
+  const escribir = (srv?: string) => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}${srv ? `?srv=${encodeURIComponent(srv)}` : ""}`); };
   const llamar = () => { if (!f.telefono) return; contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; };
   const llegar = () => {
     if (f.lat == null || f.lng == null) return;
@@ -429,7 +430,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           <div className="flex flex-none gap-2">
             <Button variant={guardado ? "soft" : "secondary"} size="md" icon="heart" onClick={guardar}>{guardado ? t.saved : t.save}</Button>
             <Button variant="secondary" size="md" icon="share" onClick={compartir}>{copiado ? t.copied : t.share}</Button>
-            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={escribir}>{t.msg}</Button>}
+            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={() => escribir()}>{t.msg}</Button>}
             {f.telefono && <Button variant="secondary" size="md" icon="phone" onClick={llamar}>{t.call}</Button>}
           </div>
         </div>
@@ -483,7 +484,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           </div>
           <div className="mt-3.5 flex gap-[9px]">
             {f.telefono && <div className="flex min-w-0 flex-1"><Button icon="phone" block onClick={llamar}>{t.call}</Button></div>}
-            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={escribir} />}
+            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={() => escribir()} />}
             <IconButton icon="heart" label={guardado ? t.saved : t.save} active={guardado} onClick={guardar} />
             <IconButton icon="share" label={t.share} onClick={compartir} />
           </div>

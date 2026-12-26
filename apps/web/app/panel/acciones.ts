@@ -2,6 +2,7 @@
 import { hoyEn } from "@/lib/fecha-local";
 import { ponerCierreDeHoy } from "@/lib/cerrar-hoy";
 import { claveAmenidad } from "@/lib/amenidades";
+import { recalcularFiltrosTrans } from "@/lib/transporte";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -22,7 +23,7 @@ import { type CambioPrecio } from "@/lib/dinero-comun";
    (solo inserción). La pantalla solo muestra. */
 type Bi = { es: string; en: string };
 /* confirma: un precio ya guardado cambia diez veces o más; la pantalla enseña el antes y el después, y se guarda solo con esa misma lista (lib/dinero-comun pideConfirmar). */
-export type Res = { ok: true; aviso?: Bi } | { ok: false; mensaje: Bi; confirma?: CambioPrecio[] }; // aviso: se guardó, y esto es lo que hay que decir en vez de «ya se ve» (1146)
+export type Res = { ok: true; aviso?: Bi; escoger?: string /* S-91 · el servicio que quedó sin salir hasta escoger su especialidad: el panel abre la hoja */ } | { ok: false; mensaje: Bi; confirma?: CambioPrecio[] }; // aviso: se guardó, y esto es lo que hay que decir en vez de «ya se ve» (1146)
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -171,6 +172,7 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<ResH
         [a.negocio.id, f.weekday, f.open, JSON.stringify(f.ranges)]);
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // Transporte: «24/7» sale del horario (TR-2)
     await auditar(c, a, "panel.horario", antes, filas);
     await alDiaFe(c, a);
   });
@@ -242,6 +244,8 @@ export async function especialAgregar(id: string, x: { kind: string; desde: stri
   if (n >= 50) return no("Tienes muchos días especiales por delante. Quita alguno.", "You have many special days ahead. Remove some.");
   if (kind === "season" && (await db().query(`select 1 from special_hours where business_id = $1 and status = 'active' and kind = 'season'`, [a.negocio.id])).rowCount)
     return no("Ya tienes una temporada: quítala para poner otra.", "You already have a season: remove it to set another.");
+  const vj = nombre ? await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [nombre], donde: "Un día especial", actor: a.yo.id }) : null; // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const label = nombre ? { es: nombre, en: nombre } : null;
   const g = await mirando(a, async (c) => {
     await c.query(`insert into special_hours (business_id, kind, date_from, date_to, closed, ranges, label, created_by) values ($1, $2, $3::date, $4::date, $5, $6::jsonb, $7::jsonb, $8)`,
@@ -283,6 +287,8 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
   const t = (s: unknown) => (typeof s === "string" ? s.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim() : "");
   const es = t(x?.es), en = t(x?.en);
   if (es.length > 300 || en.length > 300) return no("Máximo 300 letras.", "300 characters max.");
+  const vj = await (await import("@/lib/vivienda-textos")).frenoVivienda(a.negocio.id, { es: [es], en: [en], donde: "Quiénes somos", actor: a.yo.id }); // Br-2 · Bienes Raíces: vivienda justa
+  if (vj) return no(vj.es, vj.en);
   const pedidas = Array.isArray(x?.amen) ? [...new Set(x.amen.filter((k) => typeof k === "string").map(claveAmenidad))].slice(0, 30) : [];
   const validas = (await db().query<{ key: string }>(
     `select key from amenities where key = any($2::text[]) and (categories = '{}' or $1 = any(categories))`, [a.negocio.category_id, pedidas])).rows.map((r) => r.key);
@@ -295,6 +301,7 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
     if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // lo de su herramienta (asiento de niño, 24/7…) no se marca aquí
     await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };
@@ -368,7 +375,7 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
               (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''),
               coalesce($7, (select nullif(estado_negocio($1), ci.state) from cities ci where ci.id = $2)), $8 -- sin estado escrito es el de su ciudad: si el del negocio es otro, se escribe
-         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
+         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4 and k.holder <> 'negocio'))
        on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado, dio])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);
@@ -410,11 +417,15 @@ export async function licenciaNumero(id: string, licId: string, numero: string, 
   return { ok: true };
 }
 /* CA-7a (P5) · «Ya la renové»: muchas se renuevan con el mismo número. La que venció o no se pudo verificar vuelve a revisión; la que sigue vigente y vence pronto
-   (RENUEVA_DIAS) solo abre su caso: sus servicios no dejan de salir mientras el equipo la mira. La fecha nueva la pone el equipo, nunca el negocio. */
-export async function licenciaRenovada(id: string, licId: string): Promise<Res> {
+   (RENUEVA_DIAS) solo abre su caso: sus servicios no dejan de salir mientras el equipo la mira. La fecha nueva la pone el equipo, nunca el negocio.
+   S-58 · `tramite`: el número de la renovación que da el estado. Con él, antes de vencer, los carros de un dealer siguen hasta 10 días más; sin él se manda igual y no da días. */
+export async function licenciaRenovada(id: string, licId: string, tramite?: string | null): Promise<Res> {
   const a = await entrar(id, "page");
   if (!a) return SIN_ACCESO;
   if (!/^\d{1,18}$/.test(String(licId))) return no("Esa licencia no existe.", "That license doesn’t exist.");
+  const pelado = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const t = typeof tramite === "string" ? tramite.trim().slice(0, 40) : "";
+  if (t && !(/^[A-Za-z0-9 #./-]{3,40}$/.test(t) && /\d/.test(t))) return no("Escribe el número de trámite como sale en tu renovación.", "Type the application number as it appears on your renewal.");
   const r = await tx(async (c) => {
     const l = (await c.query<{ id: string; numero: string | null; vigente: boolean; pronto: boolean; est: string }>(
       `select l.id::text, l.number as numero, l.status as est, l.status = 'valid' and licencia_vale(l.id) as vigente,
@@ -422,18 +433,21 @@ export async function licenciaRenovada(id: string, licId: string): Promise<Res> 
          from licenses l join license_kinds k on k.key = l.kind and not k.alcohol where l.id = $1::bigint and l.business_id = $2 and l.status <> 'withdrawn' for update of l`, [licId, a.negocio.id, RENUEVA_DIAS])).rows[0];
     if (!l) return "no";
     if (!l.numero) return "numero";
+    if (t && pelado(t) === pelado(l.numero)) return "mismo";
     if (l.est === "review") return null; // ya está en revisión
     if (l.vigente && !l.pronto) return "lejos";
-    if (!l.vigente) {
-      await c.query(`update licenses set status = 'review', biz_reason = null, updated_at = now() where id = $1::bigint`, [licId]);
+    if (l.vigente) await c.query(`update licenses set renovada_at = now(), renovacion_num = coalesce($2, renovacion_num), updated_at = now() where id = $1::bigint`, [licId, t || null]); // S-58 · enviada a tiempo: la base calcula hasta cuándo sigue publicado (1303)
+    else {
+      await c.query(`update licenses set status = 'review', renovada_at = now(), renovacion_num = coalesce($2, renovacion_num), biz_reason = null, updated_at = now() where id = $1::bigint`, [licId, t || null]);
       await c.query(`select licencias_refrescar($1)`, [a.negocio.id]); await (await import("@/lib/ninos")).recalcularFiltrosNinos(c, a.negocio.id);
       await recalcularFiltrosSP(c, a.negocio.id);
     }
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3) on conflict do nothing`, [l.id, a.negocio.id, a.negocio.city_id]);
-    await auditar(c, a, "panel.licencia_renovada", null, { licencia: licId, vigente: l.vigente });
+    await auditar(c, a, "panel.licencia_renovada", null, { licencia: licId, vigente: l.vigente, tramite: !!t });
     return null;
   });
   if (r === "numero") return no("Primero escribe el número de tu licencia.", "First enter your license number.");
+  if (r === "mismo") return no("Ese es el número de tu licencia. Escribe el del trámite de la renovación.", "That is your license number. Enter the renewal application number.");
   if (r === "lejos") return no("Todavía le queda tiempo: avísanos cuando falten 60 días o menos.", "It still has time: let us know when 60 days or fewer are left.");
   if (r) return no("Esa licencia no existe.", "That license doesn’t exist.");
   return { ok: true };

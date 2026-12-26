@@ -72,7 +72,7 @@ const { sql, ok, bien, malo, accion, idDe, cita, op, est, pago, salio, aviso, av
     const m = await falta(Z, { dep: 1500 }); bien(await paso(Z, m, 'deshacer'), 'deshacer'); ok(est(m) === 'confirmed||' && op(m, `details ? 'nl'`) === 'f' && op(m, 'done_at is null') === 't' && avisos(m, 'cita_noshow_fix') === 1 && pago(m) === 'captured|0', 'la cita vuelve a como estaba y se le avisa');
     malo(await pide(m), /Ya pasó el tiempo|sigue abierta|cuando la cita/, 'y ya no hay «Sí fui»'); bien(await paso(Z, m, 'nollego'), 'otra vez'); ok(avisos(m, 'cita_noshow') === 2, 'si vuelve a marcarla, se le avisa otra vez');
     sql(`update operations set done_at = now() - interval '16 minutes' where number = '${m}'`); malo(await paso(Z, m, 'deshacer'), /durante 15 minutos/, 'pasados 15 minutos, no');
-    const n = await falta(Z, { dep: 1500 }); bien(await pide(n), 'sí fui'); malo(await paso(Z, n, 'deshacer'), /ya dijo que sí fue/, 'si ella ya contestó, se le contesta'); ok(est(n) === 'done|noshow|', 'y no cambia nada');
+    const n = await falta(Z, { dep: 1500 }); bien(await pide(n), 'sí fui'); malo(await paso(Z, n, 'deshacer'), /ya contestó que no fue así/, 'si ella ya contestó, se le contesta'); ok(est(n) === 'done|noshow|', 'y no cambia nada');
 
     console.log('8 · Un negocio delicado: el aviso no dice de qué era la cita');
     const T = X.negocio('NEG-NINOS', 'fterapia', Dora), CANC = idDe('citaAccion', 'cita/[num]'); sql(`update businesses set subcategory_ids = '{NEG-NINOS-27}' where id = '${T.id}'`);

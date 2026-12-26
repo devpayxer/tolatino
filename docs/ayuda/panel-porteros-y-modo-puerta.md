@@ -16,7 +16,7 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   - **Se puede salir y volver a entrar**: el QR marca la salida y deja volver.
   - **Pedir ID · 21+** (si el evento tiene edad): la puerta pide ver la identificación antes de marcar cada entrada.
   - **Hora de cerrar la puerta**: sin hora, 1, 2 o 3 horas después de empezar; después no entra nadie nuevo.
-  - **Aforo por puerta**: el tope de una puerta (por ejemplo VIP 50). Llena, esa puerta no deja entrar a más.
+  - **Aforo por puerta**: el tope de una puerta (por ejemplo VIP 50). Llena, esa puerta no deja entrar a más. «Principal» y «Main» son la misma puerta: el tope es uno, use quien use la app en español o en inglés.
 - **Modo puerta** (tú o quien tenga «Eventos»): **Empezar a escanear** abre tu sesión de puerta; **Escanear boleto** abre la cámara a pantalla
   completa (la misma de To'Latino Puerta, con los mismos resultados); **Buscar por nombre o código** → **Dejar entrar** con motivo; **Abrir en
   To'Latino Puerta** para la app completa. En un evento de varios días eliges el día.
@@ -27,6 +27,23 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
   veces (sin conexión)»** (con las dos puertas y horas) y **«Entró sin conexión con un boleto que ya no valía»** las abre To'Latino solas.
 - **Revocar este teléfono**: para un teléfono perdido o en malas manos. Se cierra su puerta, su lista se borra en la próxima señal y lo que no
   haya subido **ya no cuenta**. **Cerrar su puerta**, en cambio, deja subir lo que escaneó sin señal antes del cierre.
+- **Un teléfono revocado no vuelve a abrir tu puerta**, con ninguna cuenta, hasta que tú lo permitas. La persona sigue en otro aparato claramente distinto
+  que ya usaba desde al menos un día antes. En uno nuevo, o en uno que podría ser el mismo, tiene que **Pedir permiso** una vez.
+- **TELÉFONOS DE LA PUERTA** (arriba en Eventos y en «Porteros y reglas»): los que esperan permiso, con **Permitir** o **No es suyo**, y los revocados,
+  con **Permitir otra vez**. Llama a la persona antes de permitir: quien tenga el teléfono perdido también puede pedirlo.
+- Desde un teléfono revocado, o que espera permiso, el panel no enseña la puerta ni quién va, y no se invita a nadie (ni porteros ni equipo) ni se
+  permite o revoca ningún teléfono. Sí se puede quitar gente. Tampoco se ven los teléfonos de la puerta (nombres, aparatos ni motivos): el panel dice que
+  el tuyo está fuera y a quién pedirle acceso.
+- Desde ese aparato **no se hace nada que toque a tus clientes o tu dinero en Eventos**: ni cambiar la fecha, la hora, el lugar, la entrada, los precios, el
+  cupo, las cantidades, la duración o la edad de un evento publicado; ni pausar o reanudar la venta, saltar una fecha, cambiar el artista de una fecha, cancelar,
+  devolver, avisar, crear códigos, reenviar boletos, patrocinar o encender y apagar Eventos. Hazlo desde otro aparato tuyo que sí abra la puerta. Los textos, las
+  fotos y quién se presenta sí se cambian, y puedes crear un evento nuevo. **Si eres el dueño**, en tu teléfono nuevo no te quedas
+  fuera: si guardaste antes una llave de acceso, el panel te pide **Confirmar aquí**; si no, sigues con tus eventos (lo que decide quién entra se cambia al abrir
+  la puerta desde un aparato permitido). Y nadie puede dar de baja el teléfono que tiene en la mano si no tiene otro: ciérrale la puerta. Un cambio que To'Latino te devolvió o no aprobó tampoco se reenvía desde ahí.
+- **Locales de noche:** desde un teléfono **dado de baja** no se ve la lista ni las mesas de esta noche, ni se marcan llegadas, ni se cambia el cover, la
+  edad, la fila o el programa, ni se confirma o cancela una mesa. Una petición de ayuda de un cliente sí se contesta. Tampoco desde **otro aparato sin aprobar** de una persona del equipo que tiene uno de baja: toca **Pedir permiso** y, en cuanto lo apruebas, vuelve a
+  verlo todo. Al aprobarlo, el panel te dice que esa persona tiene otro aparato de baja. No le pasa al dueño en su aparato nuevo, ni a quien nunca tuvo uno de
+  baja: no hay que registrar nada.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -43,6 +60,11 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 | Cancelas el evento | Las puertas abiertas de ese evento se cierran solas. |
 | Dos porteros sin señal dejaron entrar el mismo boleto | Al volver la señal entra una sola vez: gana el primero por la hora; el otro queda REPETIDO con incidencia. |
 | Un portero perdió el teléfono | **Revocar este teléfono** (en el Monitor): su lista se borra y lo que no subió no cuenta. |
+| El portero sigue en otro teléfono | Si ya lo usaba y es claramente otro, sigue sin hacer nada. Si es nuevo, toca **Pedir permiso** y tú tocas **Permitir**. |
+| Un portero, o alguien de tu equipo, dice SIN ACCESO | Su cuenta de To'Latino no puede entrar ahora: no abre la puerta, no escanea y no recibe la lista. Pon a otra persona: **Agregar** en PORTEROS, o escanea tú. No te decimos el motivo, porque es de su cuenta; esa persona lo ve al entrar. Si vuelve a poder entrar, abre su puerta otra vez sin que la invites. |
+| Apareció el teléfono, o lo revocaste por error | **TELÉFONOS DE LA PUERTA** › **Permitir otra vez**. |
+| Eres el dueño y perdiste **tu** teléfono | Entra desde otro aparato en el que ya entrabas desde el día anterior o antes, como tu computadora (en una Mac, con Chrome, Edge o Firefox): revoca el perdido y permite el nuevo. |
+| Eres el dueño, estás solo y ese era tu único teléfono | En el nuevo, abre To'Latino Puerta y toca **Permitir con Face ID** (o tu huella), si guardaste una llave de acceso al menos un día antes. Sin llave, **Escribir a Soporte**: comprobamos quién eres y lo permitimos. El código por mensaje no basta, porque le llega a quien tenga tu teléfono. |
 
 ## Preguntas frecuentes
 - **¿Puede el portero vender boletos?** No. En la puerta no se vende: se escanea.
@@ -69,7 +91,7 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
   - **People can leave and come back in**: the QR marks the exit and lets them back.
   - **Ask for ID · 21+** (if the event has an age limit): the door asks to see ID before marking each entry.
   - **Door closing time**: no time, or 1, 2 or 3 hours after it starts; after that nobody new gets in.
-  - **Capacity per door**: a door's cap (for example VIP 50). When full, that door lets no more in.
+  - **Capacity per door**: a door's cap (for example VIP 50). When full, that door lets no more in. "Principal" and "Main" are the same door: one cap, whether the app is in Spanish or English.
 - **Door mode** (you or whoever has «Events»): **Start scanning** opens your door session; **Scan ticket** opens the camera full screen (the same
   as in To'Latino Door, with the same results); **Search by name or code** → **Let in** with a reason; **Open in To'Latino Door** for the full
   app. For a multi-day event you pick the day.
@@ -80,6 +102,24 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
   and times) and **«Got in offline with a ticket that was no longer valid»** are opened by To'Latino automatically.
 - **Revoke this phone**: for a lost phone or one in the wrong hands. Its door closes, its list is wiped on the next signal and whatever it hadn't
   uploaded **no longer counts**. **Close their door**, instead, lets it upload what it scanned without signal before the close.
+- **A revoked phone cannot open your door again**, with any account, until you allow it. The person keeps going on a clearly different device
+  they had already used for at least a day. On a new one, or on one that could be the same phone, they have to **Ask for permission** once.
+- **DOOR PHONES** (at the top of Events and in “Door staff and rules”): the ones waiting, with **Allow** or **Not theirs**, and the revoked ones, with
+  **Allow again**. Call the person before you allow it: whoever has the lost phone can also ask.
+- From a revoked phone, or one that is waiting, the dashboard does not show the door or who is going, nobody can be invited (door staff or team) and no
+  phone can be allowed or revoked. Removing people still works. The door phones (names, devices and reasons) are not shown either: the dashboard says
+  yours is off and who to ask for access.
+- From that device **nothing that affects your customers or your money can be done in Events**: no changing the date, time, place, entry, prices, spots,
+  quantities, duration or age of a live event; no pausing or resuming sales, skipping a date, changing one date's performer, canceling, refunding, notifying,
+  creating codes, resending tickets, sponsoring, or turning Events on or off. Do it from another device of yours that can open the door. Texts, photos and who
+  performs can still be changed, and you can create a new event. **If you are the owner**, you are not locked out on your new
+  phone: if you had saved a passkey before, the dashboard asks you to **Confirm here**; if not, you keep managing your events (what decides who gets in is
+  changed from an allowed device). And nobody can revoke the phone in their hand if they have no other: close its door instead. A change To'Latino sent back or did not approve cannot be resent from there either.
+- **Nightlife venues:** from a **revoked** phone you cannot see tonight's list or tables, mark arrivals, change the cover, the age, the line or the lineup, or
+  confirm or cancel a table. A customer's help request can still be answered.
+  The same goes for **another device nobody approved** when a team member has one revoked: they tap **Ask for permission** and, once you approve it, they see
+  everything again. When you approve it, the dashboard tells you that person has another device revoked. It does not affect the owner on a new device, or anyone
+  who never had one revoked: there is nothing to register.
 
 ### What happens in each case
 | Case | What happens |
@@ -96,6 +136,11 @@ El tope diario de invitaciones se cambia en Configuración › Eventos.
 | You cancel the event | That event's open doors close by themselves. |
 | Two door staff without signal let the same ticket in | When the signal returns it gets in only once: the first wins by time; the other is marked REPEATED with an incident. |
 | A door staff member lost their phone | **Revoke this phone** (in the Monitor): its list is wiped and what wasn't uploaded doesn't count. |
+| They keep going on another phone | If they already used it and it is clearly a different one, nothing to do. If it is new, they tap **Ask for permission** and you tap **Allow**. |
+| A door staffer, or someone on your team, shows NO ACCESS | Their To'Latino account can't sign in right now: they can't open the door, scan or get the list. Put someone else: **Add** in DOOR STAFF, or scan yourself. We don't tell you the reason, because it belongs to their account; they see it when they sign in. If they can sign in again, they open their door without a new invitation. |
+| The phone turned up, or you revoked it by mistake | **DOOR PHONES** › **Allow again**. |
+| You are the owner and lost **your** phone | Sign in from another device you had already used since the day before or earlier, such as your computer (on a Mac, with Chrome, Edge or Firefox): revoke the lost one and allow the new one. |
+| You are the owner, on your own, and that was your only phone | On the new one, open To'Latino Door and tap **Allow with Face ID** (or your fingerprint), if you saved a passkey at least a day before. Without one, **Contact Support**: we check who you are and allow it. The text code is not enough, because it reaches whoever has your phone. |
 
 ### FAQ
 - **Can door staff sell tickets?** No. Nothing is sold at the door: you scan.

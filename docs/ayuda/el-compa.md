@@ -13,7 +13,8 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
   - **Cancelarla:** si es una cita o una reservación que el negocio todavía no confirmó y que no tiene cobro, El Compa te muestra **Así queda**
     (Cobro $0 · lo retenido se libera · el negocio lo ve al instante) y **tú confirmas** con «Sí, cancelar la solicitud». En los demás casos te abre
     la operación o su cancelación para que canceles ahí y veas si tiene algún costo.
-  - **Pedir otra hora** o **Voy tarde**: te abre tu cita o tu reservación, donde están esos botones.
+  - **Pedir otra hora** o **Voy tarde**: te abre tu cita o tu reservación, donde están esos botones. En una visita de un plan o de meses fijos que
+    no cambia de hora, dice **Cambiar de día** y dónde está; si esa visita no se puede mover desde ahí, no lo ofrece.
   - **Algo no salió bien** (o **Un problema con el pago** en un boleto): te abre el formulario de **Ayuda con …** de siempre.
   - **Me cobraron de más**: pasa tu caso a **una persona del equipo** con un resumen.
   - **Otra cosa**: lo escribes con tus palabras y El Compa contesta con el **Centro de ayuda** (te dice de qué artículo sale, con su enlace) y
@@ -67,7 +68,8 @@ abajo) y escritorio (panel a la derecha). Versión: 10 nov 2026. Audiencia: veci
   - **Cancel it:** if it is an appointment or a reservation the business has not confirmed yet and that has no charge, El Compa shows you **Here's
     how it ends up** (Charge $0 · whatever was held is released · the business sees it right away) and **you confirm** with «Yes, cancel the
     request». In the other cases it opens the operation or its cancellation so you cancel there and see whether it has any cost.
-  - **Ask for another time** or **Running late**: it opens your appointment or your reservation, where those buttons are.
+  - **Ask for another time** or **Running late**: it opens your appointment or your reservation, where those buttons are. On a plan or
+    fixed-months visit that cannot change time, it says **Change the day** and where it is; if that visit cannot be moved there, it is not offered.
   - **Something went wrong** (or **A payment problem** on a ticket): it opens the usual **Help with …** form.
   - **I was overcharged**: it passes your case to **a person on the team** with a summary.
   - **Something else**: you write it in your own words and El Compa answers with the **Help center** (it tells you which article it comes

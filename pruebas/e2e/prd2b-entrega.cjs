@@ -141,10 +141,10 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok([t1, t2].filter((t) => t.ok).length === 1, 'dos a la vez: lo toma uno', [t1, t2]);
     const me = (await REP.misEntregas(G.u))[0];
     ok(me?.calle === CALLE && me.pidePrueba && me.entrega.drop === 'mano' && me.llega && (await activos(G)) === 1 && !JSON.stringify(me).includes(SECRETO) && (await REP.misEntregas(P.u)).length === 0, 'quien lo lleva ve la dirección, en la mano y con prueba; nunca lo personalizado', me);
-    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día.
+    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día. 26 horas y no 24: la franja empieza una hora antes de «listo» y recién pasada la medianoche todavía sería hoy.
     const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, (scheduled_at at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
     ok(enc0 && (hoyY.h === hoyY.d ? enc0.dia === null && mo[0].encargo?.dia === null : !!enc0.dia), 'la oferta y el pedido llevan su franja, y el día solo si no es hoy', [enc0, mo[0].encargo, hoyY]);
-    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
+    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day 2 hours', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
     const meD = (await REP.misEntregas(G.u))[0]; ok(!!meD.encargo.dia?.es && !!meD.encargo.dia?.en, 'pasó a mañana: el repartidor ve el día en su pedido', meD.encargo);
     await REP.asignarRepartidor(B, a.numero, null, DU); const asD = await REP.asignarRepartidor(B, a.numero, G.id, DU);
     ok(asD.ok && asD.aviso.vars.calle.es.includes(meD.encargo.dia.es) && asD.aviso.vars.calle.en.includes(meD.encargo.dia.en), 'y en el aviso', asD.aviso);
@@ -168,10 +168,10 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const o1 = await OF.ofrecer(B, b, DU, null), o2 = await REP.asignarRepartidor(B, b, R1.id, DU), o3 = await PED.cambiarPaso(B, b, 'encamino', DU), o4 = await PED.cambiarPaso(B, b, 'entregado', DU); await fuerza(b, R1);
     const o5 = await REP.pasoRepartidor(R1.u, b, 'recogi'); await db.query('select 1');
     const o6 = await lanza((c) => c.query(`update operations set stage = 'on_the_way' where number = $1`, [b]), 'encargo_cobro');
-    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /pendiente/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
+    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /El pago no está confirmado/.test(o.msg.es) && !/tarjeta/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
     const k1 = await db.connect(); await k1.query('begin'); await k1.query('set local session_replication_role = replica'); await k1.query(`update operations set stage = 'on_the_way' where number = $1`, [b]); await k1.query('commit'); k1.release();
     const cod = (await q1(`select cliente from delivery_codes where operation_id = $1::bigint`, [y.id])).cliente, o7 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod });
-    ok(!o7.ok && /pendiente/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
+    ok(!o7.ok && /El pago no está confirmado: este encargo todavía no puede salir ni entregarse/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
     decir = null; const o8 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod }); y = await estado(b);
     ok(o8.ok && y.status === 'done' && y.pago === 'captured', 'el repartidor lo intenta cobrar otra vez y, cobrado, sí', [o8, y]);
     const sl = await pedir(U, dia(4), { sinPropina: true }); await PED.cambiarPaso(B, sl.numero, 'aceptar', DU); await alDia(sl.numero, 40);
@@ -284,7 +284,8 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
 
     const n5 = await salio(6), cuenta5 = async () => [(await avisos(n5, 'biz_enc_camino')).length, (await q1(`select count(*)::int as n from money_alerts where kind = 'encargo_stuck' and subject_id = 'encargo:' || $1`, [(await estado(n5)).id])).n].join();
     await alDia(n5, -175); await CICLO.barrerEncargos(); const c0 = await cuenta5(); await alDia(n5, -181); await Promise.all([CICLO.barrerEncargos(), CICLO.barrerEncargos()]); await CICLO.barrerEncargos(); const c1b = await cuenta5(); await alDia(n5, -25 * 60 - 1); await CICLO.barrerEncargos(); await CICLO.barrerEncargos(); const c2b = await cuenta5(), w5 = await avisos(n5, 'biz_enc_camino');
-    ok(c0 === '0,0' && c1b === '1,0' && c2b === '1,1' && !/[{}]/.test(w5[0].body), `sigue en camino: a las 2 horas el negocio, una vez; a las 24, el equipo: «${w5[0]?.body}»`, [c0, c1b, c2b]);
+    const quien5 = w5.map((x) => x.uid).sort().join(), les5 = (await q(`select user_id::text as u from business_members where business_id = $1 and status = 'active' and (kind = 'owner' or 'ord' = any (panel_access))`, [B])).map((x) => x.u).sort(); // E-3 · a la dueña y a quien lleva Pedidos, uno a cada quien; a quien solo lleva el catálogo, no
+    ok(c0 === '0,0' && les5.length === 2 && c1b === '2,0' && c2b === '2,1' && quien5 === les5.join() && !/[{}]/.test(w5[0].body), `sigue en camino: a las 2 horas el negocio, una vez; a las 24, el equipo: «${w5[0]?.body}»`, [c0, c1b, c2b, quien5]);
     v0 = await ve(n5); await cierra(n5, 'enc_no_llevado', v0.negocio); await CICLO.barrerEncargos(); ok((await q1(`select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.subject_id = 'encargo:' || $1 order by n.id desc limit 1`, [(await estado(n5)).id]))?.action === 'resuelta_sola', 'al cerrarlo, la alerta se cierra sola');
 
     const p7 = await pedir(U, dia(8), { sinPropina: true }), s0 = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = false where business_id = $1`, [B]); const s1b = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = true where business_id = $1`, [B]);
