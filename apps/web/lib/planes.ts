@@ -678,7 +678,7 @@ async function planFrenado(x: { id: string; numero: string }, visita: string | n
                   returning v.number as num, (v.scheduled_at at time zone ci.timezone)::date::text as dia, (select m.payment_id::text from plan_months m where m.plan_id = s.id and m.month = plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone) and m.payment_id is not null) as pago, (v.number = any($3::text[]) or (not (v.details ? 'repone') and ${PAGADA})) as pagada`, [x.id, x.numero, pagadas]);
     await soltarRepuestas(c, x.numero, s.razon !== "servicio");
     if (visita) await visitaSiDeja(c, x.numero, visita, entorno);
-    if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar(c, x.id); // que pasara su hora no basta para cobrar ese mes (plan-parada)
+    await pararSinMarcar(c, x.id); // que pasara su hora no basta para cobrar ese mes (plan-parada)
     // KG + JP · Con registro por mes: la que se quitó sin pagar se le dice a los dos; la pagada de un servicio que ya no está vuelve entera, anotada aquí mismo.
     if (await mesesAlDia(c, x, entorno)) {
       await avisaQuitadas(c, x.id, s.razon === "servicio" ? [] : q.rows.filter((v) => !v.pagada));
@@ -1165,6 +1165,7 @@ async function esperaCuenta(subId: string, s: { op: string; num: string; biz: st
       { es: `El negocio no tiene su cuenta de cobro conectada: el cobro de ${money(s.cents)} no se hizo y el plan espera sin visitas ni cobros`, en: `The business has no payout account connected: the ${money(s.cents)} charge was not made and the plan waits with no visits or charges` })]);
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now() and number <> all($2::text[])`, [s.num, await repuestasPagadas(c, s.num)]);
     await soltarRepuestas(c, s.num, true);
+    await pararSinMarcar(c, subId); // plan-parada: que pasara su hora no basta para cobrar ese mes
     return true;
   });
   if (hecho) await avisosPlan(subId);
@@ -1225,10 +1226,13 @@ async function siguePorCuenta(x: { id: string; numero: string }, hoy: string): P
     href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:${w.desde}` }] };
   let perd: Perdonada[] = [];
   const hecho = await tx(async (c) => {
+    await candadoCitas(c, x.id);
     perd = await perdonadas(c, x.id, next);
     const u = await c.query(`update plan_subscriptions set status = 'active', account_wait_at = null, paused_until = null, next_visit_on = $2::date, next_charge_on = greatest(coalesce(next_charge_on, $2::date), $2::date),
                                     retry_on = null, fail_count = 0, notice_owed = $3::jsonb, updated_at = now() where id = $1::bigint and status = 'paused' and account_wait_at is not null`, [x.id, next, JSON.stringify(debe)]);
     if (!u.rowCount) return false;
+    await pararSinMarcar(c, x.id);
+    await mesesAlDia(c, x, ENTORNO); // como en seguirPlanDelNegocio, antes de que toque ningún cobro
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_resumed', 'system', $2::jsonb)`, [w.op, JSON.stringify(
       { es: `El negocio ya tiene su cuenta de cobro: el plan sigue (próxima visita el ${next}; ese día se cobra)`, en: `The business now has its payout account: the plan continues (next visit on ${next}; charged that day)` })]);
     return true;
@@ -1670,6 +1674,7 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
       const pn = await puedeCobrarNuevo({ negocio: s.biz, persona: userId }, c); // Decisión DE · la razón de la pausa se borra sola al reanudar
       if (!pn.ok) return { ok: false, msg: pn.parte === "negocio" ? PLAN_PARADO.negocio : textoParte("persona", "cliente") };
       if (s.razon === "servicio") return { ok: false, msg: PLAN_PARADO.servicio };
+      if (s.razon === "cuenta") await pararSinMarcar(c, s.id); // plan-parada: pidió borrar su cuenta y volvió. La pausa de un mes que pidió ella no entra: la empezada se cobra (S-110)
       // HOG-6 · El mes de una visita pagada que sigue en pie ya tiene la suya: el plan sigue en el siguiente. Y en un plan de cada mes, el mes que vuelve se cobra con su visita si no estaba cobrado.
       const enPie = new Set((await pagadasEnPie(c, numero)).map((v) => v.dia.slice(0, 7))), cobrados = s.meses?.length ? null : await mesesCobrados(c, numero);
       let next = siguienteVisita(hoy, s.dow, s.nth, s.meses);

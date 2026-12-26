@@ -180,7 +180,7 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
   await recalcular(c, planId);
   return true;
 }
-/* El plan se para (o vuelve de estar parado) porque su servicio o su negocio no está: sus visitas con la hora ya pasada que nadie marcó, de un mes abierto y sin ningún cobro en camino ni hecho, quedan «paradas» (plan-parada).
+/* El plan se para (o vuelve de estar parado) porque una de sus partes no está (plan-parada): sus visitas con la hora ya pasada que nadie marcó, de un mes abierto y sin ningún cobro en camino ni hecho, quedan «paradas» (plan-parada).
    En la transacción de quien llama, con las citas del negocio y el plan tomados; después van los meses al día. Llamarla otra vez no cambia nada. */
 export async function pararSinMarcar(c: PoolClient, planId: string): Promise<void> {
   await c.query(`update operations v set details = v.details || jsonb_build_object('parada', extract(epoch from v.scheduled_at)::bigint::text), updated_at = now()

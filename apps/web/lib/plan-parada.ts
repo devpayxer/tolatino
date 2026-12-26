@@ -1,5 +1,5 @@
 /* 26 dic (dinero; sale de JP: «si el negocio no va, no se cobra») · La visita «parada» de un plan con registro por mes: su hora ya había pasado y nadie la había marcado cuando el plan se paró
-   porque su servicio no estaba (oculto por seguridad) o el negocio dejó de dar servicio. Que pasara la hora no basta para cobrar ese mes cuando el plan vuelve: se cobra cuando queda hecha: el negocio la marca, o el cliente dice que sí se hizo y el
+   porque su servicio no estaba (oculto por seguridad), el negocio dejó de dar servicio o no tenía cuenta de cobro, o la persona pidió borrar su cuenta. Que pasara la hora no basta para cobrar ese mes cuando el plan vuelve: se cobra cuando queda hecha: el negocio la marca, o el cliente dice que sí se hizo y el
    negocio calla (la pregunta de KC, lib/cita-silencio.ts); si nadie contesta en su plazo, el mes se cierra sin cobro. Lo dado y marcado, y el cobro normal del día de la visita, no cambian.
    details.parada guarda la hora que tenía al pararse: si la visita se mueve, deja de contar. La pone plan-meses › pararSinMarcar. Guardián planUnMesUnPago. */
 export const PARADA_SQL = (a: string): string => `coalesce(${a}.details->>'parada' = extract(epoch from ${a}.scheduled_at)::bigint::text and ${a}.status in ('pending', 'confirmed', 'change_proposed', 'expired')

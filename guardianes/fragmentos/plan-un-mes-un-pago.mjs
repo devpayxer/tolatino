@@ -15,7 +15,7 @@
 //   dinero, nadie lo suyo, caso y auditoría juntos; nada automático lo deshace; el informe de los planes por convertir solo lee y «Convertir» está apagado.
 //   (9) pieza 5 (1274), los botones: una visita pagada nunca se quita sin que su pago pase a otro mes o quede anotada su devolución, en la misma transacción; tarde o en camino se repone o cuenta, y se
 //   dice antes; en meses fijos ninguna visita se salta (ni botón ni servidor): se cambia de día hasta 60 después de su fecha original, que guarda la base; saltar, pausar y cancelar no tocan la empezada ni la dada (S-110); cancelar devuelve cada mes pagado sin dar, uno por pago; lo que no se puede reponer vuelve o se cierra sin cobro.
-//   (11) 26 dic · parado porque su servicio o su negocio no está (lib/plan-parada.ts): la visita con la hora ya pasada y sin marcar queda «parada» al parar y al volver, con las citas y el plan tomados, solo si su mes está abierto y sin
+//   (11) 26 dic · parado porque falta su servicio, su negocio, la cuenta de cobro o la persona (lib/plan-parada.ts): la visita con la hora ya pasada y sin marcar queda «parada» al parar y al volver, con las citas y el plan tomados, solo si su mes está abierto y sin
 //   ningún cobro; una parada no da día de cobro ni entra al mes; vencida sin que nadie dijera que sí, el mes se cierra sin cobro y no nace otra que lo cobre; y antes de contestar se dice qué se cobra.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPlanMeses.cjs. Lo que pasa de verdad: pruebas/e2e/plan-meses-base.cjs, plan-meses-pagada.cjs y plan-meses-dinero.cjs.
 const G = "planUnMesUnPago";
@@ -112,8 +112,11 @@ export function planUnMesUnPago({ readFileSync, readdirSync, existsSync, falla, 
   const PP11 = "apps/web/lib/plan-parada.ts", ST11 = "apps/web/lib/silencio-texto.ts", CS11 = "apps/web/lib/citas-salidas.ts", SI11 = "apps/web/lib/cita-silencio.ts";
   for (const x of [PP11, ST11, CS11, SI11]) if (!existsSync(x)) return falla(G, x, 0, "falta la visita parada de un plan");
   const pp11 = sinComent(PP11), ps11 = trozo("pararSinMarcar"), sg11 = tp("seguirPlanDelNegocio"), al11 = trozo("alDia"), st11 = sinComent(ST11), cs11 = sinComent(CS11);
-  if (!antes4(tp("planFrenado"), "await candadoCitas(c, x.id);", "for update`", 'if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar(c, x.id);', "if (await mesesAlDia(c, x, entorno))")
+  if (!antes4(tp("planFrenado"), "await candadoCitas(c, x.id);", "for update`", "\n    await pararSinMarcar(c, x.id);", "if (await mesesAlDia(c, x, entorno))")
     || !antes4(sg11, "await candadoCitas(c, x.id);", "for update of s`", "await pararSinMarcar(c, x.id);", "await mesesAlDia(c, x, ENTORNO);", "const next = siguienteVisita(", "set status = 'active'")
+    || !antes4(tp("esperaCuenta"), "await candadoCitas(c, subId);", "account_wait_at = now()", "await pararSinMarcar(c, subId);", "return true;")
+    || !antes4(tp("siguePorCuenta"), "await candadoCitas(c, x.id);", "set status = 'active', account_wait_at = null", "await pararSinMarcar(c, x.id);", "await mesesAlDia(c, x, ENTORNO);")
+    || !antes4(tp("planCliente"), 'if (que === "reanudar") {', 'if (s.razon === "cuenta") await pararSinMarcar(c, s.id);', "set status = 'active', paused_until = null")
     || !ps11.includes("v.status in ('pending', 'confirmed', 'change_proposed') and coalesce(v.status_detail, '') in ('', 'road') and v.scheduled_at <= now()") || !ps11.includes("m.state = 'open' and m.month = plan_mes_de_visita(") || !/and not exists \(select 1 from offsession_charges q where q\.kind = 'plan' and q\.ref_id = s\.id::text and q\.status in \('pending', 'done'\)/.test(ps11)
     || !cs11.includes('${PLAN_PARADO_SQL("o")} is not null as parada') || !cs11.includes("if (callan && o.parada) o.plan = null;")
     || !pp11.includes("details->>'parada' = extract(epoch from ${a}.scheduled_at)::bigint::text and ${a}.status in ('pending', 'confirmed', 'change_proposed', 'expired')") || !pp11.includes("in ('', 'road', 'sinmarcar')")
