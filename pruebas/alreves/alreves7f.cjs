@@ -21,7 +21,7 @@ const casos = [
   ['compaRespuestaAuto', C, '    texto: [x.ctx.texto, ...trozos.map((z) => `${z.titulo} ${z.seccion} ${z.texto}`)].join("\\n") };', '    texto: [x.ctx.texto, ...trozos.map((z) => `${z.titulo} ${z.seccion} ${z.texto}`), x.ultimo].join("\\n") };'],
   ['compaRespuestaAuto', V, '  if (PCT_TODO.test(todo)) return { ok: false, motivo: "auto_porcentaje" };\n', ''],
   ['compaRespuestaAuto', V, 'const PROMETE = /descuent|', 'const PROMETE = /'],
-  ['compaRespuestaAuto', MS, '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId, "ajustes").catch(() => null);', '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId, "ajustes");'],
+  ['compaRespuestaAuto', MS, '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId).catch(() => null);', '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId);'],
   // 9n-7 · «Si no contestas en N min» que contesta al instante (sin esperar)
   ['compaRespuestaAuto', MS, "set compa_wait_until = coalesce(compa_wait_until, now() + make_interval(mins => cfg_int('compa_auto_espera_min')))", "set compa_pending_until = coalesce(compa_pending_until, now())"],
   ['compaRespuestaAuto', MS, '    else if (b.auto && !b.abierto && !t.auto_reciente) { await ponerRespuestaFija(', '    if (b.auto && !b.abierto && !t.auto_reciente) { await ponerRespuestaFija('],

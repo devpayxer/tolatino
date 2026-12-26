@@ -37,7 +37,7 @@ const T = [
     const D = cargar('apps/web/lib/db.ts'), nada = async () => undefined, yo = (await db.query('select id::text from users order by id limit 1')).rows[0].id;
     const staff = { id: yo, first_name: 'Equipo', role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['nuevo'], puede: () => true };
     const ST = { 'apps/web/lib/db.ts': D, 'apps/web/lib/admin.ts': { staff: async () => staff, requerir: async () => staff, auditar: nada }, 'apps/web/lib/idioma.ts': { idioma: async () => 'es' },
-      'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }), 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
+      'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }), 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true }, 'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined } };
     const NEG = cargarApp('apps/web/app/admin/acciones-negocios.ts', ST), COL = cargarApp('apps/web/app/admin/acciones-colas.ts', ST), EVT = cargarApp('apps/web/app/admin/acciones-eventos.ts', ST);
     const uno = async (sql) => (await db.query(sql)).rows[0] ?? { id: '1', b: '1' };
     const it = await uno(`select i.id::text, i.business_id as b from items i where i.status = 'live' order by i.id limit 1`), m = await uno(`select m.id::text, m.business_id as b from business_members m where m.status = 'active' and m.kind <> 'owner' order by m.id limit 1`);

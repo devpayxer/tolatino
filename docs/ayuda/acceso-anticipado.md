@@ -31,7 +31,7 @@ Tema: cuenta._
 | Tu código postal es de otra parte | La página te dice que no estamos en tu código postal y lo anota en «Pide tu ciudad». |
 | Ya estabas en la lista | Ves tu mismo número: «Ya estabas en la lista». No pierdes tu lugar. |
 | Escribiste mal el código | «Ese código no es». Revísalo; si venció, pide otro. |
-| Pediste muchos códigos seguidos | «Espera unos segundos» o «Prueba otra vez más tarde», como al entrar. |
+| Pediste muchos códigos seguidos | «Espera unos segundos» o «Prueba otra vez en una hora», como al entrar. |
 | Te quitas de la lista | Sales de la lista y de «Avísame». No te escribimos. Si vuelves, recuperas tu lugar. |
 | Ya pasaron los primeros de tu zona | Igual quedas en la lista; la insignia Fundadores ya no aplica. |
 | Publicaste tu negocio en una zona que todavía no abre | Tu página queda lista y guardada; los vecinos la ven el día que abre. Tu panel dice «Tu página se ve el día que abra …». |
@@ -73,7 +73,7 @@ Tema: cuenta._
 | Your ZIP code is somewhere else | "We are not in … yet". It goes to "Ask for your city" with your ZIP code. |
 | You were already on the list | You see the same number: "You were already on the list". You keep your spot. |
 | You typed the code wrong | "That code isn't right". Check it; if it expired, ask for another one. |
-| You asked for many codes in a row | "Wait a few seconds" or "Try again later", like when you sign in. |
+| You asked for many codes in a row | "Wait a few seconds" or "Try again in an hour", like when you sign in. |
 | You take yourself off the list | You leave the list and "Notify me". We do not text you. If you come back, you get your spot back. |
 | The first spots in your area are taken | You are still on the list; the Founders badge no longer applies. |
 | You listed your business in an area that is not open yet | Your page is ready and saved; neighbors see it the day it opens. Your dashboard says "Your page shows the day … opens". |

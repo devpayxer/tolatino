@@ -48,7 +48,6 @@ Tablas propias (`canal_hilos`, `canal_mensajes`), no las del chat: allí toda co
 - **STOP:** valen las mismas palabras de hoy (las operadoras las exigen). La baja se ve en el hilo, con cómo volver: START.
 - **Bloquear y reportar** existen también aquí. Lo de un bloqueado no avisa ni recibe respuesta.
 - **Doctores:** el permiso del motivo cubre también la copia de El Compa, su registro en el panel y el aviso «El Compa te pasó un mensaje», que deja de llevar texto en WhatsApp y SMS. Un solo aviso por mensaje. Si un negocio pasa a Doctores, lo ya guardado toma ese permiso y ese plazo.
-- **Doctores, hasta que se decida (24 dic):** por WhatsApp y SMS, El Compa no contesta solo y el nombre del consultorio no sale en ningún mensaje; manda sobre «con el nombre del negocio» de arriba. Los avisos usan el neutro que ya existe, `apps/web/lib/aviso-neutro.ts` (`neutroDe`; lo trae el carril Doctores): no se escribe otro. Las dos cosas llevan su prueba en las piezas 1 y 2.
 - **Una sola fecha de borrado:** el texto y el teléfono viven en el hilo; las demás copias (entrada, salida, conversación de El Compa, cola de SMS) se vacían a los 30 días como mucho. «Borrar mi cuenta» busca por la huella del teléfono, antes de borrarlo de la cuenta. Quien no tiene cuenta lo pide en la página de privacidad y lo prueba con un código a ese teléfono.
 - **Tope y dobles:** el cupo se reserva antes de enviar, en la misma operación. Cuentan los SMS por partes y todo lo que sale en nombre del negocio, salvo STOP y el aviso del 911 y el 988. Cada envío lleva su propia clave: dos toques, un mensaje. Lo que quedó a medias pasa a «no salió» a los 10 minutos.
 - **De Pro a Free:** los mensajes siguen entrando, se leen y se puede llamar; no se envía. A los 30 días se retira el número, con aviso antes.
@@ -75,7 +74,7 @@ Según la documentación de Meta ([Onboard WhatsApp Business app users](https://
 
 **Costo estimado:** 2 a 2,5 días y ~9 % de los tokens de la semana. Es por comparación con los paquetes 1 y 2 de este carril, no una medida. Dos migraciones, del rango 1300-1319.
 
-**Espera a:** S-58, el permiso del motivo (Doctores y Equipo) el aviso neutro de Doctores y el paquete de Equipo en `main`, que cambia `lib/mensajes.ts`.
+**Espera a:** S-58, el permiso del motivo (Doctores y Equipo) y el paquete de Equipo en `main`, que cambia `lib/mensajes.ts`.
 
 ## Lo que decide el fundador
 | Pregunta | Recomendación |
@@ -83,5 +82,4 @@ Según la documentación de Meta ([Onboard WhatsApp Business app users](https://
 | ¿Quién puede conectar su número? | Pro, como dice hoy la ayuda: cada mensaje cuesta |
 | ¿Quién paga los mensajes? | Incluidos hasta un tope al mes; el dueño ve «Te quedan 20» antes; al llegar no se corta en silencio: ve que se acabaron y puede llamar o seguir por el chat de la app |
 | ¿El dueño nuevo ve lo anterior? | No: puede haber datos personales que no son suyos |
-| En Doctores, ¿El Compa contesta solo por WhatsApp y SMS, y sale el nombre del consultorio? | Mientras no se decida, no a las dos |
 | ¿Cuánto se guardan? | 30 días en Doctores, como la nota de la cita; 12 meses en lo demás |

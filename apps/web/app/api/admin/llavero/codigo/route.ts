@@ -14,7 +14,7 @@ export async function POST() {
     return NextResponse.json({ ok: true, reenviarEn: r.reenviarEn, ...(r.codigoPrueba ? { codigoPrueba: r.codigoPrueba } : {}) }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     const c = e instanceof ErrorCuenta ? e.codigo : "error";
-    const msg = c === "espera" ? `Espera ${(e as ErrorCuenta).espera ?? 30} s para pedir otro código.` : c === "demasiados" ? "Demasiados códigos. Prueba más tarde." : c === "sin_proveedor" ? "No hay proveedor de SMS en este entorno." : "No se pudo mandar el código.";
+    const msg = c === "espera" ? `Espera ${(e as ErrorCuenta).espera ?? 30} s para pedir otro código.` : c === "demasiados" ? "Demasiados códigos en una hora. Prueba más tarde." : c === "sin_proveedor" ? "No hay proveedor de SMS en este entorno." : "No se pudo mandar el código.";
     return NextResponse.json({ ok: false, msg }, { status: c === "espera" || c === "demasiados" ? 429 : 503 });
   }
 }

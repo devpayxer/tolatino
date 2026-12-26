@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { notaLinea } from "./nota-linea";
-import { COBRO_ABIERTO, COBRO_ESPERA, cobroPorAclarar, KIND_REPARTO, NUM_REPARTO, yaSalioSql, totalPagaSql } from "./reparto-comun";
+import { KIND_REPARTO, NUM_REPARTO, yaSalioSql, totalPagaSql } from "./reparto-comun";
 import { DONDE_MAX, RAZONES_PASE, type PasePanel, type PaseRep } from "./repartidor-pase-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 
@@ -14,7 +14,7 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as
 type No = ReturnType<typeof no>;
 const ID = /^\d{1,18}$/;
 const PASE_MIN = 30; // lo que espera una petición sin respuesta
-export type AvisoPase = ({ a: "persona"; vars: Record<string, string | Bi> } | { a: "negocio"; vars: import("./aviso-dinero").VarsNegocio }) & { id: string; tpl: string; numero: string };
+export type AvisoPase = { a: "persona" | "negocio"; id: string; tpl: string; vars: Record<string, string | Bi>; numero: string };
 const candado = (c: PoolClient, uid: string) => c.query(`select pg_advisory_xact_lock(hashtextextended('despacho:' || $1::uuid::text, 0))`, [uid]);
 
 /* Por qué ESA persona no puede llevar este pedido ahora (null = puede). La misma vara al pedirlo y al confirmarlo. */
@@ -33,7 +33,6 @@ const corto = (n: string) => n.split(" ")[0] || n;
 
 /* El negocio lo pide. Con el pedido y el candado de la persona ya tomados por quien llama (asignarRepartidor, cuando nadie lo lleva) o por pedirPase. */
 export async function abrirPase(c: PoolClient, p: { op: string; numero: string; negocio: string; nombreNegocio: string; ciudad: string; de: string | null; para: string; razon: string; donde: string | null; alcohol: boolean; actorId: string }): Promise<{ ok: true; avisos: AvisoPase[] } | No> {
-  if (await cobroPorAclarar(c, p.op)) return { ok: false, msg: COBRO_ABIERTO }; // 0829 · alguien dice que ya cobró este pedido: primero se decide
   const q = await noPuede(c, p.negocio, p.para, p.alcohol);
   if ("msg" in q) return { ok: false, msg: q.msg };
   // Con el pedido tomado por quien llama, nadie más abre otra a la vez: se mira antes de escribir.
@@ -95,7 +94,6 @@ export async function responderPase(userId: string, id: string, tengo: boolean):
       `select h.to_driver::text as para, (select d.user_id::text from delivery_drivers d where d.id = h.from_driver) as de, h.status = 'open' and h.expires_at > now() as vivo, h.status = 'accepted' and o.driver_id = h.to_driver as mio from delivery_handoffs h join operations o on o.id = h.operation_id where h.id = $1::bigint for update of h`, [id])).rows[0]!;
     if (h.mio && tengo) return { ok: true, numero: o.numero, ruta: await empezarRuta(c, op, userId, o.stage === "on_the_way" ? "recogi" : "empezar"), avisos: [] } as const; // el mismo toque dos veces
     if (!h.vivo) return no("Ese cambio ya no está pendiente. Habla con el negocio.", "That handover is no longer pending. Talk to the business.");
-    if (tengo && (await cobroPorAclarar(c, op))) return { ok: false, msg: COBRO_ESPERA } as const; // 0829 · un cobro por aclarar: primero se decide (la base lo repite)
     const q = tengo ? await noPuede(c, o.negocio, h.para, o.alcohol) : null;
     if (q && "msg" in q) return no("Ahora no puedes llevar este pedido: termina tu viaje o revisa tus papeles.", "You cannot take this order right now: finish your trip or check your documents.");
     if (!q) {

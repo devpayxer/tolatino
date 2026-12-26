@@ -27,7 +27,6 @@
 //     con la cuenta pausada; alcohol_bloqueado de una cuenta sigue a cuenta_que_queda (las fusionadas en ella) y manda la última fila. El mostrador
 //     también en los pedidos del mercado: alcRevisar y el detalle (pedidoAlc) buscan order y market_order, MercadoPanel muestra la revisión y apaga
 //     «Lo recogió» sin una en regla, y pasoMercado solo traduce el hint sin_revision (o alcohol_entrega).
-import { createRequire } from "node:module";
 export const NOMBRE = "alcoholPanelYAdmin";
 
 /* El cuerpo de `export async function nombre(` hasta la siguiente función exportada (o el final). */
@@ -176,7 +175,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
+  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
   alcoholPanelYAdmin({ readFileSync: fs.readFileSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento del panel y el Super Admin) — sin fallos`);

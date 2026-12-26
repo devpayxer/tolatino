@@ -21,7 +21,6 @@ export type Inicio = {
 /* Lo que la pantalla enseña de una cotización: las líneas ya redondas y en palabras, y el total que dijo el servidor (con la propina que se eligió). */
 export type Linea = { k: string; es: string; en: string; cents: number; sub?: Bi | null };
 export type Cot = { ok: true; maxMillas: number; millas: number | null; sinPrecio: boolean; lineas: Linea[]; viajeCents: number | null; totalVistoCents: number; cotizaciones: string[]; vence: string;
-    sinSms: Bi | null;   // S-78 · a la otra persona no le llegan nuestros mensajes (pidió STOP): se enseña antes de pagar
     tope: { cents: number; conPropinaCents: number } | null }   // 9w-12h2 · «la pone la otra persona»: lo más que puede costar (del servidor)
   | { ok: false; msg: Bi; lejos?: { millas: number; max: number } };
 /* Lo que se manda a cotizar y a pedir. La distancia y el precio NUNCA van aquí: el servidor los mide y los dice. */
@@ -32,7 +31,6 @@ export type Entrada = {
   cuando: "asap" | "later" | "counterpart"; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; clave: string;
   pm: string; cotizaciones: string[]; totalVistoCents: number;
   topeVistoCents: number | null;   // 9w-12h2 · el tope que vio con «la pone la otra persona» (el servidor lo vuelve a calcular)
-  sinSmsVisto: string | null;   // S-78 · el aviso de sinSms que la pantalla enseñó (el servidor lo vuelve a mirar al pagar)
   nota: string;   // 9w-12c · «Detalle para el repartidor (opcional)», hasta 200 letras (lo valida el servidor)
 };
 // linkNo (9w-12i2): pedido, pero su link no salió. verificar (9w-12j1): el banco pide confirmar (la hoja del banco; se vuelve a pedir con la misma clave).

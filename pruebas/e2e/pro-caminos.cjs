@@ -4,18 +4,6 @@
 const { chromium } = require('playwright');
 const X = require('../lib/citas-negocio-base.cjs'); // su ok() escribe cada ✓
 const { sql, ok, bien, malo, accion, idDe, cita, op, est, aviso, avisos, deOp, configurar, B, ENT } = X, CAP = ENT.S + '/cap/', { randomUUID } = require('crypto');
-// Seguridad · S-99 · «Abrir con motivo», fila por fila y con los botones de verdad, hasta que `listo` diga que ya está.
-const conMotivo = async (p, listo, max = 20) => {
-  const bot = () => p.getByRole('button', { name: 'Abrir con motivo' }).filter({ visible: true }), si = p.getByRole('button', { name: 'Abrir', exact: true }).filter({ visible: true });
-  for (let i = 0; i < max && !(await listo()); i++) {
-    const k = await bot().count(); if (!k) break;
-    await bot().first().click(); await p.getByText('La persona pidió ayuda y hay que revisar su caso.').filter({ visible: true }).first().click(); await si.first().click();
-    let ya = false; for (let j = 0; j < 80 && !ya; j++) { ya = !(await si.count()) && (await bot().count()) === k - 1; if (!ya) await new Promise((r) => setTimeout(r, 250)); }
-    if (!ya) throw new Error('ASSERT abrir con motivo no abrió la fila');
-  }
-  for (let j = 0; j < 40 && !(await listo()); j++) await new Promise((r) => setTimeout(r, 250)); // la última tarda en volver a pintarse
-  return listo();
-};
 (async () => {
   const br = await chromium.launch(), err = [], volver = [], antes = sql(`select catalog_on from categories where id = 'NEG-PRO'`), camino = sql(`select path from subcategory_profiles where subcategory_id = 'NEG-PRO-16'`);
   try {
@@ -96,10 +84,6 @@ const conMotivo = async (p, listo, max = 20) => {
       malo(await guarda(P({ camino: 'caso' }), ''), /motivo/i, 'cambiar el camino sin motivo: no'); malo(await guarda(P({ camino: 'otro' })), /camino/, 'uno que no existe: no'); malo(await guarda(P({ camino: 'caso' }), 'x y z', a), /./, 'quien no es del equipo: no'); ok(ve16() === 'una_vez', 'y sigue igual');
       bien(await guarda(P({ camino: 'caso' })), 'cambia'); ok(ve16() === 'caso' && /camino/.test(sql(`select coalesce(before::text, '') || after::text from audit_entries order by id desc limit 1`)), 'con motivo cambia y queda en la auditoría');
     } finally { sql(`update subcategory_profiles p set kinds = x.kinds, cta = x.cta, ask = x.ask, biz_fields = x.biz_fields, staff_label = x.staff_label, path = x.path, updated_by = x.updated_by from jsonb_populate_record(null::subcategory_profiles, '${perfil.replace(/'/g, "''")}') x where p.subcategory_id = x.subcategory_id`); }
-    // S-99 · Por su número no se encuentra; por el negocio sale reservada, con su dinero; abierta con motivo, la fila de siempre.
-    const dice = () => J.locator('body').innerText(); await J.goto(`${B}/admin/transacciones?q=${q}`); await ve(J, 'Nada con esos filtros'); ok(!/cita de una vez/.test(await dice()), 'por su número, sin abrirla, no sale');
-    await J.goto(`${B}/admin/transacciones?q=${N.id}`); await ve(J, / · Reservado · (Cobro \d+|Sin cobro en la app)$/); { const A = await dice(); ok(/\$60\.00/.test(A) && !A.includes(q) && !/cita de una vez|Apostilla CN|Ana P/.test(A), 'por el negocio: reservada, con su dinero y sin qué es ni de quién'); }
-    ok(await conMotivo(J, async () => (await dice()).includes(q)), 'con motivo se abre');
     await J.goto(`${B}/admin/transacciones?q=${q}`); await ve(J, /cita de una vez · \$60\.00 · hecha/); ok(true, 'Transacciones dice el precio reservado, no «sin total aún»');
     ok(!err.length, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : '')); console.log('OK pro-caminos');
   } finally { sql(`update categories set catalog_on = ${antes === 't' || antes === 'true'} where id = 'NEG-PRO'`); sql(`update subcategory_profiles set path = '${camino}' where subcategory_id = 'NEG-PRO-16'`); volver.forEach((f) => f()); X.limpiar(); await br.close(); }

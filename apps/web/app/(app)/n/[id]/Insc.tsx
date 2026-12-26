@@ -20,7 +20,7 @@ const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo(u, w), backgroundSize: "cover", backgroundPosition: "center" } : {});
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 
-type Acc = { llamar: () => void; escribir: (srv?: string) => void; llegar: () => void };
+type Acc = { llamar: () => void; escribir: () => void; llegar: () => void };
 export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export function useInsc(ip: InscPublica | null, es: boolean, pro: boolean, acc: 
     : [{ k: E2("CUOTA", "FEE"), v: (() => { const m = ip.cursos.find((x) => x.k === "mes"); return m ? usdD(m.cents) : "—"; })() }, { k: E2("CONTRATO", "CONTRACT"), v: dp?.contrato ? E2(`${dp.contrato} meses`, `${dp.contrato} mo`) : E2("No", "No") }, { k: E2("PRIMERA CLASE", "FIRST CLASS"), v: ip.cursos.some((x) => x.g1) ? E2("Gratis", "Free") : "—" }];
   const conPrecio = ip.cursos.filter((x) => x.cents > 0), base = conPrecio.find((x) => x.k === "mes") ?? conPrecio.find((x) => x.k === "semana") ?? conPrecio[0];
   const desde = ni?.cuidado && ni.semana ? E2(`${usdD(ni.semana)} la semana`, `${usdD(ni.semana)} a week`) : base ? `${E2("Desde ", "From ")}${precio(base)}` : ip.cursos.length ? E2("Gratis si calificas", "Free if you qualify") : E2("Pregunta el precio", "Ask for the price");
-  const cta = { l: ip.negocio.telefono ? E2("Llamar", "Call") : E2("Escribir", "Message"), icon: ip.negocio.telefono ? "phone" : "bubble", go: ip.negocio.telefono ? acc.llamar : () => acc.escribir() };
+  const cta = { l: ip.negocio.telefono ? E2("Llamar", "Call") : E2("Escribir", "Message"), icon: ip.negocio.telefono ? "phone" : "bubble", go: ip.negocio.telefono ? acc.llamar : acc.escribir };
   return { ip, es, E2, nm, pro, secs, notes: notes.slice(0, 4), td, desde, linea, tabL, top, top2, hoja, acc, cta, btn,
     abrir: (id: string, ev?: MouseEvent) => { stop(ev); if (pro) setHoja(id); }, cerrar: () => setHoja(null), primeros: ip.cursos.slice(0, tope).map(item), total: ip.cursos.length };
 }
@@ -205,7 +205,7 @@ export function InHoja({ v }: { v: In }) {
     : s.k === "semana" ? E2("Pagas la semana en el lugar.", "You pay the week at the place.") : s.k === "mes" ? ip.dep?.inscripcion ? E2(`Pagas el mes en el lugar, más ${usdI(ip.dep.inscripcion)} de inscripción una sola vez. To’Latino no cobra la mensualidad.`, `You pay the month at the place, plus a one-time ${usdI(ip.dep.inscripcion)} signup fee. To’Latino does not charge the monthly fee.`) : E2("Pagas el mes en el lugar. To’Latino no cobra la mensualidad.", "You pay the month at the place. To’Latino does not charge the monthly fee.") : E2("Se paga en el lugar.", "Paid at the place.");
   const router = useRouter(), enApp = ip.booking && !s.cerrado;
   // 4ee: con un negocio Pro (booking) la hoja lleva a inscribirse; si no, a llamar o escribir.
-  const go = () => { v.cerrar(); if (enApp) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else if (ip.negocio.telefono) v.acc.llamar(); else v.acc.escribir(s.id); };
+  const go = () => { v.cerrar(); if (enApp) router.push(`/n/${ip.negocio.id}/inscribirme?svc=${s.id}`); else v.cta.go(); };
   const ctaL = enApp ? (s.grupos.length && !s.grupos.some((g) => g.libres > 0) ? E2("Lista de espera", "Waitlist") : v.btn === "Ver" || v.btn === "See" ? E2("Inscribirme", "Sign up") : v.btn) : v.cta.l;
   return (
     <div data-screen-label="Servicio · inscripción" className="fixed inset-0 z-[60]">

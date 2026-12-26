@@ -76,7 +76,7 @@ const casos = [
   // El viaje vuelve a llenar {dev} con lo decidido.
   ['viaje_cx con lo decidido', 'apps/web/lib/viajes.ts', 'await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, ', 'await avisarCliente(numero, "viaje_cx", { dev: " Te devolvemos todo.", x: dineroAlCancelarCliente(d, '],
   // La noche vuelve a devolver con devolverPago tirando el resultado.
-  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
+  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
   // El restaurante cancela el evento privado y el aviso vuelve a «Te devolvemos el depósito completo».
   ['evento privado del restaurante sin {dinero}', 'apps/web/lib/evento-privado.ts', '"evp_cancelado_negocio", { motivo: mot, dinero: dineroAlCancelar(d) }', '"evp_cancelado_negocio", { motivo: mot }'],
   // La plantilla de la fiesta vuelve a {dev}.
@@ -94,7 +94,7 @@ const casos = [
   // El panel cuenta la retención soltada como devolución hecha («Le devolvimos todo»).
   ['soltada cuenta como hecha', 'apps/web/lib/devolucion-cancelar.ts', 'hechas: c.hechas + (d.e === "hecha" ? 1 : 0)', 'hechas: c.hechas + (d.e === "hecha" || d.e === "liberada" ? 1 : 0)'],
   // El panel del evento privado vuelve a «el cliente recibe su depósito completo».
-  ['panel del evento privado promete', 'apps/web/app/panel/EventoPrivado.tsx', '(r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${segunCobros(c, E2(t.es, t.en), "")}`.trim(); }', 'E2("Cancelado: el cliente recibe su depósito completo.", "Cancelled: the client gets the full deposit back.")'],
+  ['panel del evento privado promete', 'apps/web/app/panel/EventoPrivado.tsx', '(r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelado.", "Cancelled.")} ${E2(t.es, t.en)}`; }', 'E2("Cancelado: el cliente recibe su depósito completo.", "Cancelled: the client gets the full deposit back.")'],
   // La acción del evento privado deja de pasar lo que pasó.
   ['acción del evento privado sin devolucion', 'apps/web/app/panel/acciones-evento-privado.ts', 'return rDev(await cancelarEvpNegocio(', 'return r2(await cancelarEvpNegocio('],
   // La pantalla del evento privado calla la fallida.
@@ -117,7 +117,7 @@ const casos = [
   // La plantilla del viaje sin cupo vuelve a «Liberamos lo retenido».
   ['plantilla viaje_no sin {dinero}', 'packages/db/migrations/0222_avisos_retencion_y_negocio_lo_que_paso.sql', '{"es":"{negocio} no tiene cupo para el {dia} a las {hora}.{dinero}","en":"{negocio} has no room on {dia} at {hora}.{dinero}"}', '{"es":"{negocio} no tiene cupo para el {dia} a las {hora}. Liberamos lo retenido.","en":"{negocio} has no room on {dia} at {hora}. We released the hold."}'],
   // Al negocio de la noche otra vez «Se le devuelve el depósito» con lo decidido.
-  ['biz_noche_cx con lo decidido', 'apps/web/lib/noche-reservas.ts', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: soloCobros(pierde ?', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dep: o.dep ? ` Se le devuelve el depósito de ${usdN(o.dep)}.` : "", x: (pierde ?'],
+  ['biz_noche_cx con lo decidido', 'apps/web/lib/noche-reservas.ts', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dinero: pierde ?', 'if (!lista) await avisarNeg(numero, "biz_noche_cx", { dep: o.dep ? ` Se le devuelve el depósito de ${usdN(o.dep)}.` : "", x: pierde ?'],
   // Lo que se queda la fiesta vuelve a ser el depósito entero.
   ['fiesta se queda el depósito entero', 'apps/web/lib/fiestas-reservas.ts', '      const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', '      const queda = o.dep;'],
   // El panel de la noche vuelve a «se liberó su depósito» sin mirar.
@@ -139,7 +139,7 @@ const casos = [
   // Al negocio, otra vez el depósito entero aunque ya hubo una devolución parcial.
   ['cita se queda el depósito entero', 'apps/web/lib/citas-flujo.ts', 'const queda = Math.max(0, (o.amount ?? o.dep) - (o.refunded ?? 0));', 'const queda = o.dep;'],
   // biz_cita_cx vuelve a {dep} con lo decidido.
-  ['biz_cita_cx sin {dinero}', 'apps/web/lib/citas-flujo.ts', 'await avisarNeg(numero, "biz_cita_cx", { dinero: soloCobros(pierde ?', 'await avisarNeg(numero, "biz_cita_cx", { dep: soloCobros(pierde ?'],
+  ['biz_cita_cx sin {dinero}', 'apps/web/lib/citas-flujo.ts', 'await avisarNeg(numero, "biz_cita_cx", { dinero: pierde ?', 'await avisarNeg(numero, "biz_cita_cx", { dep: pierde ?'],
   // Las plantillas de 0223 vuelven a lo de antes.
   ['plantilla biz_cita_cx con {dep}', 'packages/db/migrations/0223_avisos_cita_y_pedido_lo_que_paso.sql', '{hora}.{dinero}","en":"{cliente} cancelled {servicio} on {dia} at {hora}.{dinero}"', '{hora}.{dep}","en":"{cliente} cancelled {servicio} on {dia} at {hora}.{dep}"'],
   ['plantilla ord_no fija', 'packages/db/migrations/0223_avisos_cita_y_pedido_lo_que_paso.sql', '\'{"es":"{negocio} no pudo aceptar tu pedido #{num}.{dinero}","en":"{negocio} could not accept your order #{num}.{dinero}"}\'', '\'{"es":"{negocio} no pudo aceptar tu pedido #{num}. No se te cobró nada.","en":"{negocio} could not accept your order #{num}. You were not charged."}\''],
@@ -282,14 +282,6 @@ const casos = [
   ['viajes.ts: «la captura no salió» de una captura sin respuesta', 'apps/web/lib/viajes.ts', ': cobra ? (fallo || capturaSinRespuesta(cap) ? "Cancelación tarde (no se sabe si la captura salió)" :', ': cobra ? (fallo ? "Cancelación tarde (no se sabe si la captura salió)" :'],
   ['cancelarEvp: lo soltado por otro sin decirlo', 'apps/web/lib/evento-privado.ts', '      else if (o2?.pst === "released") d = { e: "liberada", monto: P.dep };', ''],
   ['no(…): «held» de otra sentencia', 'apps/web/lib/fiestas-reservas.ts', '      if (d?.ocupada) return o.dep > 0 && o.pay === "held" ? no(', '      const conRetencion = o.pay === "held";\n      if (d?.ocupada) return o.dep > 0 ? no('],
-  // 25 dic · La salida que pasó a la función común de deuda: se salda en la misma función, se mira lo que contestó, y la función común mira a la pasarela.
-  ['viaje: «No me sirve» escribe la deuda y no la salda', 'apps/web/lib/viajes.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L: Awaited<ReturnType<typeof saldar>> = []; soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);'],
-  ['noche: «No me sirve» salda y tira lo que contestó', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'await saldar(llaveSalida(numero)); soltada = undefined;'],
-  ['viaje: la deuda con una llave que nadie salda', 'apps/web/lib/viajes.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida', 'await seDebe(c, { opId: o.id, idem: `otra-${numero}`, motivo: { es: "No le sirvió la otra salida'],
-  ['noche: «No me sirve» guarda lo que contestó y no lo mira', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L = await saldar(llaveSalida(numero)); soltada = undefined;'],
-  ['viaje: cancelar a tiempo escribe la deuda y no la salda en su rama', 'apps/web/lib/viajes.ts', 'd: (await saldar(llaveSalida(numero)))[0] ?? {', 'd: ([] as Awaited<ReturnType<typeof saldar>>)[0] ?? {'],
-  ['la función común deja de soltar el depósito', 'apps/web/lib/devolucion-sola.ts', '["full", "deposit"].includes(p.kind)', '["full"].includes(p.kind)'],
-  ['la función común suelta sin mirar a la pasarela', 'apps/web/lib/devolucion-sola.ts', 'const s = await soltarRetencion(d.op, d.reason); if (s.e === "retenida"', 'const s = { e: "liberada" as string }; await soltarRetencion(d.op, d.reason); if (s.e === "retenida"'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

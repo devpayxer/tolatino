@@ -160,7 +160,7 @@ export async function cerrarFallo(c: PoolClient, id: string, aplicado: boolean):
    deja 'done'. Si el proceso se corta entre confirmar y avisar, barrerCobrosFuera la toma pasada la gracia (sigue 'applied') y los manda una vez (la llave
    no deja salir dos veces el que ya salió). Uno que no queda se reintenta en su turno (abajo); pasadas AVISO_FALLO_HORAS, la alerta notice_stuck fallo:<id>
    y 'done'. Guardián falloUnaVez. */
-export type AvisoDebido = ({ a: "u"; v: Record<string, string | number | Bi> } | { a: "b"; v: import("./aviso-dinero").VarsNegocio }) & { quien: string; tpl: string; href?: string; ref?: [string, string]; unaVez: string };
+export type AvisoDebido = { a: "u" | "b"; quien: string; tpl: string; v: Record<string, string | number | Bi>; href?: string; ref?: [string, string]; unaVez: string };
 export const AVISO_FALLO_HORAS = 24;
 /* 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · El aviso que no queda ya no se reintenta en cada vuelta del barrido (cada minuto durante
    AVISO_FALLO_HORAS: ~1 440 intentos a la misma persona). Como el «cambia la tarjeta» de la 0236 (TARJETA_ESPERA_MIN) y el aviso de una verificación de la
@@ -572,11 +572,11 @@ export async function reanotar(a: Intencion): Promise<Intencion> {
 
 /* Lo que ya no aplica (el plan se canceló, la renta cambió, el patrocinio terminó): si nunca se mandó, se suelta; si se mandó, se le pregunta a Stripe con
    su llave y, si cobró, queda hecha con la alerta offsession_unapplied (el equipo decide si se devuelve). */
-export async function noAplica(a: Intencion, porque: string, detalle: Bi, alHacer?: (c: PoolClient, r: { pi: string }) => Promise<unknown>, decidido?: () => boolean): Promise<boolean> {
+export async function noAplica(a: Intencion, porque: string, detalle: Bi, alHacer?: (c: PoolClient, r: { pi: string }) => Promise<unknown>): Promise<boolean> {
   if (a.st !== "pending") return false;
   if (!a.enviada && (await soltarSinMandar(a.id, porque))) return true;
   const r = await terminarCobro(a, async (c, h) => { await alHacer?.(c, h); });
-  if (r.ok && !r.ya && !decidido?.()) await alertaSinAplicar(a, detalle); // decidido: quien lo anotó ya resolvió qué pasa con ese dinero
+  if (r.ok && !r.ya) await alertaSinAplicar(a, detalle);
   return r.ok;
 }
 /* S-82 (24 dic) · Lo de una renta que el cliente no debía se le devuelve solo (cobros › anotarRentaDeMas, en la transacción que lo puso en el libro): la alerta

@@ -14,7 +14,7 @@ import type { CambioPrecio } from "@/lib/dinero-comun";
 import { repProponer, repQuitar } from "./acciones-repartidores";
 import { bloquesCobrosIndep, bloquesEnviosLista, bloquesEnvioDetalle, bloquesRepartidorDetalle, bloquesSinRepartidor, type RepFila, type TerminosForm } from "./envios-bloques";
 import { uuid } from "@/lib/uuid";
-import { notaCobros, tieneCobros } from "./cobros-permiso";
+import { notaCobros } from "./cobros-permiso";
 import type { Ctx, Sec } from "./Panel";
 
 export type EnvPanel = { filas?: FilaPanel[]; siguiente?: string | null; cobros?: CobroIndep | null; sinRep?: SinRepartidor | null;
@@ -34,7 +34,7 @@ export function enviosSeccion(c: Ctx): Sec {
   // Sin «Nuevo envío»: crear uno pide precio y cobro y no está conectado (se dice en el reporte); un botón que no hace nada no se deja.
   const head = B[0] as Extract<Bloque, { type: "head" }>; if (head && "act" in head) delete (head as { act?: unknown }).act;
   for (const b of B) if (b.type === "empty") { delete (b as { cta?: unknown }).cta; delete (b as { onCta?: unknown }).onCta; }
-  B.push({ type: "rows", items: [...(!tieneCobros(c) ? [] : [{ icon: "wallet", t: E2("Lo que costaron los independientes", "What independent drivers cost"), s: E2("Últimos 30 días, solo lectura.", "Last 30 days, read only."), chev: true, onClick: () => c.go("env", "cobros") }]),
+  B.push({ type: "rows", items: [{ icon: "wallet", t: E2("Lo que costaron los independientes", "What independent drivers cost"), s: E2("Últimos 30 días, solo lectura.", "Last 30 days, read only."), chev: true, onClick: () => c.go("env", "cobros") },
     { icon: "truck", t: E2("Si no hay repartidor", "If there is no driver"), s: E2("Independientes o esperar a tu equipo.", "Independent drivers or wait for your team."), chev: true, onClick: () => c.det("envsr") }] });
   void base;
   return { blocks: B, ed: null };

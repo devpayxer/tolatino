@@ -13,8 +13,6 @@ import { herramientaNoche, historialNoche, programaSemana } from "./noche";
 import { postTexto, resumenNoche } from "./noche-comun";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
-import { AUDITORIA_DELICADA } from "./delicado-equipo";
-import { COLA_RESERVADA } from "./admin-colas";
 import { aPanel, fuerza, prueba } from "./panel-reglas";
 import { TLOnbNeg } from "./onb/datos";
 import { licenciasTodas } from "./licencias";
@@ -204,14 +202,11 @@ export async function negocio360(s: Staff, id: string) {
     db().query<{ text: string; quien: string | null; at: string }>(
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; actor_kind: string }>(
-      `select a.action, case when not ${AUDITORIA_DELICADA("a")} then a.before end as before, case when not ${AUDITORIA_DELICADA("a")} then a.after end as after, case when not ${AUDITORIA_DELICADA("a")} then a.reason end as reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
+      `select a.action, a.before, a.after, a.reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
          from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
         where a.target_kind = 'business' and a.target_id = $1 and a.actor_kind = 'staff' order by a.at desc limit 6`, [id]),
-    // Seguridad · S-99 · Lo reservado que sigue abierto: solo cuántos hay en cada cola, sin su caso.
-    qAcceso<{ id: string; queue: string; opened_at: string; status: string; n: number | null }>({ equipo: s.id },
-      `with c as materialized (select q.id, q.queue, q.opened_at, q.status, ${COLA_RESERVADA} as del from queue_items q where q.business_id = $1 and (q.status = 'open' or q.id in (select z.id from queue_items z where z.business_id = $1 order by z.opened_at desc limit 10)))
-       (select id::text, queue, opened_at, status, null::int as n from c where not del order by status = 'open' desc, opened_at desc limit 10)
-       union all (select '', queue, null, 'open', count(*)::int from c where del and status = 'open' group by queue order by queue)`, [id]),
+    db().query<{ id: string; queue: string; opened_at: string; status: string }>(
+      `select id::text, queue, opened_at, status from queue_items where business_id = $1 order by status = 'open' desc, opened_at desc limit 10`, [id]),
     db().query<{ status: string; note: string | null; at: string }>(`select status, note, created_at as at from verification_requests where business_id = $1 order by created_at desc limit 1`, [id]),
     db().query<{ v30: number; c30: number }>(
       `select (select coalesce(sum(n),0)::int from business_views_daily where business_id = $1 and day > (now() at time zone 'America/New_York')::date - 30) as v30,
@@ -252,12 +247,11 @@ export async function negocio360(s: Staff, id: string) {
     fuerza: fz,
     ...b, phone: telefonoBonito(b.phone), owner_phone: telefonoBonito(b.owner_phone), trial: tr && tr.on ? tr : null,
     fotos: fotos.rows, horas: dias, equipo: equipo.rows, notas: notas.rows, historial: historial.rows,
-    casos: casos.rows.filter((x) => x.n === null), casosReservados: casos.rows.flatMap((x) => (x.n === null ? [] : [{ queue: x.queue, n: x.n }])), sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
+    casos: casos.rows, sello: sello.rows[0] ?? null, licencias: lic, cifras: cifras.rows[0] ?? { v30: 0, c30: 0 },
     menu: menu.rows.filter((x) => x.module === 'menu'), servicios: menu.rows.filter((x) => x.module === 'svc' && x.k !== 'renta' && x.k !== 'venta' && x.k !== 'auto').map((x) => ({ ...x, porTipo: x.porTipo?.map((k) => ({ k, ...permisoNombre(k) })) ?? null }))
       .map((x) => (hFe && CFe.cajaAlLeer(hFe, { k: x.k, fe: x.a?.fe as string | undefined, cents: x.cents, tipo: x.tipo, name: { es: x.name, en: x.en ?? "" } }) ? { ...x, a: { ...x.a, fe: "pcaja" } } : x)), productos: menu.rows.filter((x) => x.module === 'shop'), modsOff: mods.rows[0]?.off ?? {}, pedidosMes: mods.rows[0]?.mes ?? 0, pedidosFree: mods.rows[0]?.free ?? 0, pedidosCap: mods.rows[0]?.cap ?? 10,
     // CA-3 · El tipo de negocio (las 9 categorías con tipos): el que vale, el de sus subcategorías, el forzado y los tipos encendidos de su categoría.
     tipoNegocio: await (await import("./tipo-negocio")).tipoDelNegocio(id),
-    sinEspecialidad: await (await import("./especialidad-servicio")).especialidadAdmin(id), // S-91
     // Tu herramienta (Auto y Hogar, 4a): solo lectura en el Super Admin.
     // B-0 · Belleza: cómo trabaja su equipo y su regla de citas (lo de cada silla va en equipo), en solo lectura.
     comoTrabaja: b.cat_id === "NEG-BELL" ? (await db().query<{ model: string; auto: boolean; resp: number; dep: number; cxh: number; tol: number }>(
@@ -315,7 +309,6 @@ export async function negocio360(s: Staff, id: string) {
       const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
-        anuncio: h.anuncio, // S-58
         cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${h.tags == null ? "aparte" : C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
         carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, espera: esp[x.id] ?? 0, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,

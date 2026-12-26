@@ -41,7 +41,6 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | El reloj del teléfono está mal | Se corrige al subir (se mide en cada subida) y el portero/panel ve «reloj desviado». |
 | Un boleto que se vendió después de la última lista | Si su QR es de To'Latino, la puerta pregunta: si lo dejas entrar, se revisa al volver la señal. |
 | El negocio cierra tu puerta | Lo que escaneaste sin señal antes del cierre todavía sube; después se borra todo del teléfono. |
-| Contaste personas sin señal y subes después | Cuentan por la hora en que las contaste. Si fue después de la hora de cerrar la puerta, esa no cuenta, y **NO CONTARON** dice cuáles, a qué hora y por qué. |
 | El negocio **revoca tu teléfono** (por ejemplo, se perdió) | En la próxima señal el teléfono borra todo lo de ese negocio (también otras puertas guardadas) y sale **Ya no tienes acceso a esta puerta**. Lo que no se subió **ya no cuenta** (no se sube). |
 | Quieres volver a abrir en ese teléfono | No se puede, con ninguna cuenta, hasta que el negocio lo permita otra vez. |
 | Entras en otro teléfono después de eso | Si ya lo usabas desde al menos un día antes y es claramente otro, sigues. Si no, sale **Pedir permiso**: el negocio lo permite una vez. Mientras espera, la lista se borra de ese teléfono y lo que escaneaste queda cifrado; sube cuando te lo permitan. |
@@ -102,7 +101,6 @@ teléfono. Versión: 23 dic 2026. Audiencia: portero. Tema: puerta._
 | The phone's clock is wrong | It is corrected on upload (it is measured on every upload) and the door staff/dashboard sees «clock off». |
 | A ticket sold after the last list | If its QR is from To'Latino, the door asks: if you let it in, it is checked when the signal comes back. |
 | The business closes your door | What you scanned without a signal before the closing still uploads; after that, everything is erased from the phone. |
-| You counted people offline and upload later | They count by the time you counted them. If it was after the door closing time, that one does not count, and **NOT COUNTED** says which ones, at what time and why. |
 | The business **revokes your phone** (for example, it was lost) | On the next signal the phone erases everything from that business (other saved doors too) and **You no longer have access to this door** shows. What was not uploaded **no longer counts** (it is not uploaded). |
 | You want to open again on that phone | You cannot, with any account, until the business allows it again. |
 | You sign in on another phone after that | If you had already used it for at least a day and it is clearly a different one, you keep going. If not, **Ask for permission** shows: the business allows it once. While it waits, the list is erased from that phone and what you scanned stays encrypted; it uploads once they allow it. |

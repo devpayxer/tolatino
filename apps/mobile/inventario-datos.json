@@ -269,7 +269,6 @@
   ],
   "$noPersonales": "Columnas que el guardián privacidadCoherente encuentra por su nombre (teléfono, correo, geom, fotos, mensajes…) y que NO son datos personales de la persona que usa la app, con su porqué. Cada una nueva se clasifica aquí o en una categoría de arriba.",
   "noPersonales": {
-    "delivery_late_steps.phone_at": "La hora que decía el teléfono cuando el repartidor marcó «Entregado» sin señal (0829): una fecha, no un número de teléfono.",
     "insc_settings.license_pending": "Niños: el negocio dijo que su licencia del estado está en trámite (1140). Un sí o no del negocio, sin número ni documento, no la licencia ni la identificación de una persona.",
     "transport_permits.license_class": "La clase de permiso que pide una forma de vender un viaje según a dónde va (0870, TR-0): una clave de una lista («pasajeros_entre_estados»), no la licencia de nadie.",
     "subcategory_controls.license_need": "La clase de permiso que pide una subcategoría entera (0570, C-0a): una clave de una lista, no la licencia ni la identificación de una persona.",

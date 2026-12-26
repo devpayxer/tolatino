@@ -1,6 +1,5 @@
 import { SILENCIO } from "./silencio";
 import "server-only";
-import { DE_EQUIPO, sinMontos, type VarsNegocio } from "./aviso-dinero";
 import { neutroDe } from "./aviso-neutro";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
@@ -21,7 +20,7 @@ import { enviarSms, hayEnvioSms } from "./sms";
 /* AO · Un valor puede venir en los dos idiomas ({ es, en }): sale el de quien lo recibe (la marca «Anfitriona» · «Host» junto al nombre de una voz). */
 /* 25 dic (permisos) · Un valor con `sin` lleva un monto o lo que dijo el banco: a quien es del equipo y no lleva Cobros le llega `sin` en su lugar (avisarNegocio). Guardián cobroComoFue. */
 type Vars = Record<string, string | number | { es: string; en: string; sin?: { es: string; en: string } }>;
-const sinCobros = (v: Vars): Vars => Object.fromEntries(Object.entries(sinMontos(v)).map(([k, x]) => [k, typeof x === "object" && x.sin ? x.sin : x]));
+const sinCobros = (v: Vars): Vars => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === "object" && x.sin ? x.sin : x]));
 /* 23 dic (ADM-2) · «{motivo}. Puedes apelar.» con un motivo que ya termina en punto (o ? ! …) salía «..»: el punto de la plantilla solo va si el valor no cierra ya la frase. */
 const llenar = (t: string, v: Vars) => t.replace(/\{(\w+)\}(\.?)/g, (_, k: string, punto: string) => {
   const x = v[k], s = x == null ? `{${k}}` : typeof x === "object" ? x.es : String(x);
@@ -33,7 +32,7 @@ const porIdioma = (v: Vars, es: boolean): Vars => Object.fromEntries(Object.entr
    arma el texto («To'Latino: …» y, si la plantilla lo pide, el enlace de seguimiento) y se anota el SMS en su aviso. En el sandbox el aviso sigue
    «en modo pruebas» (el simulador lleva el recorrido en sms_outbox). */
 const BASE_URL = () => (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
-const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo", baja: "baja" };
+const DE_SMS: Record<string, string> = { entregado: "entregado", enviado: "enviado", reintento: "enviado", pendiente: "enviado", fallo: "fallo", vencido: "fallo", sin_proveedor: "sin_proveedor", sin_promo: "sin_promo" };
 async function salirSms(tabla: "notifications" | "phone_messages", id: string, tel: string, body: string, tpl: string, ciudad: string | null, pruebas: boolean, href?: string | null, fin?: { st?: string }): Promise<void> {
   const texto = `To'Latino: ${body}${href && /^\/[A-Za-z0-9/_?=&.%-]*$/.test(href) ? ` ${BASE_URL()}${href}` : ""}`;
   const r = await enviarSms({ tel, texto, tpl, origen: { kind: tabla === "notifications" ? "aviso" : "telefono", id }, ciudad });
@@ -42,7 +41,6 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   // 10 dic · Un SMS de promoción con el interruptor apagado no se encoló (lib/sms › enviarSms, el único punto que lo corta): el aviso dice «sin_promo»,
   // también en el sandbox (no es «en modo pruebas»: no salió).
   const sinPromo = r?.estado === "sin_promo";
-  if (r?.estado === "baja") pruebas = false;   // S-78 · el teléfono está de baja: el aviso dice «baja», también en el sandbox
   // Seguridad · S-02 · phone_messages tiene RLS: lo anota el sistema declarado (los avisos); el aviso de una cuenta (notifications), como siempre.
   const pm = tabla === "phone_messages", sms = r?.id ?? null, est = r ? DE_SMS[r.estado] ?? "fallo" : "fallo";
   const anotar = () => pruebas && !sinPromo
@@ -54,13 +52,13 @@ async function salirSms(tabla: "notifications" | "phone_messages", id: string, t
   await anotar().catch(() => anotar());
 }
 
-/* 7h · ¿Este teléfono pidió STOP? (0826 › sms_en_baja). Quien decide de verdad es lib/sms: si aquí no se puede leer, el aviso sigue su camino y enviarSms lo deja
-   en la cola sin mandarlo (S-78), en vez de darlo por perdido. */
+/* 7h · ¿Este teléfono pidió STOP al número de SMS de To'Latino? (compa_canal_consent; la última palabra manda). Ante la duda (la base falla), no se
+   manda: mejor un SMS de menos que uno a quien pidió que no. */
 export async function enBajaSms(tel: string): Promise<boolean> {
   try {
     const { huella } = await import("./cifrado");
-    return (await db().query<{ v: boolean }>(`select sms_en_baja($1) as v`, [huella(tel)])).rows[0]?.v === true;
-  } catch { return false; }
+    return !!(await db().query<{ v: boolean }>(`select compa_canal_en_baja($1, 'sms', null) as v`, [huella(tel)])).rows[0]?.v;
+  } catch { return true; }
 }
 
 /* 25 nov (revisión de 621f214) · Dice si el aviso quedó: true si quedó en la campana; undefined si la persona eligió no recibirlo (apagado: no se manda y
@@ -275,7 +273,7 @@ export async function plantillaFalta(tpl: string): Promise<boolean> {
    quedó): va a cada persona con avisar(…, { unaVez }), que anota la marca <unaVez>:<persona> con la fila; el reintento solo le llega a los que faltan.
    Guardián liberarMira. */
 /* 24 dic (KC) · tambien: otra persona del equipo a la que le toca (la silla rentada, cuyo depósito es suyo). Le llega aunque el grupo esté apagado o no lleve esa parte, y una sola vez si ya le tocaba. */
-export async function avisarNegocio(negocio: string, tpl: string, v: VarsNegocio, o: { href?: string; ref?: [string, string]; unaVez?: string; actor?: string | null; asignada?: string | null; tambien?: string } = {}): Promise<boolean> {
+export async function avisarNegocio(negocio: string, tpl: string, v: Vars, o: { href?: string; ref?: [string, string]; unaVez?: string; actor?: string | null; asignada?: string | null; tambien?: string } = {}): Promise<boolean> {
   const { asignada, tambien, ...resto } = o;
   const q = await db().query<{ id: string; member: string; sms: boolean; fuera: boolean; cobros: boolean }>(
     `select a.user_id::text as id, a.member_id::text as member, a.duena or a.asignada as sms, a.fuera, a.duena or exists (select 1 from equipo_hoy e where e.member_id = a.member_id and e.partes && array['all', 'pay']) as cobros from avisos_equipo($1, $2, $3, $4, $5::uuid) a`,
@@ -286,15 +284,13 @@ export async function avisarNegocio(negocio: string, tpl: string, v: VarsNegocio
     `select (t.h24_noche_at is null and extract(hour from now() at time zone c.timezone) not between 7 and 21) as si from businesses b join cities c on c.id = b.city_id left join trade_settings t on t.business_id = b.id where b.id = $1`, [negocio])
     .then((r) => r.rows[0]?.si === true, () => true) : false;
   let todos = true;
-  const suya = tpl in DE_EQUIPO ? DE_EQUIPO[tpl] ?? "" : tpl; // la plantilla de quien no lleva Cobros; vacía: no le llega
-  const laDe = (u: string, cobros: boolean) => (cobros || u === tambien ? tpl : suya); // quien renta la silla es dueño de ese depósito: lee la de siempre, sin el monto
   const mas = { ...resto, ...(sinSms ? { sinSms } : {}), negocio, deNegocio: negocio };
-  for (const u of q.rows) if (laDe(u.id, u.cobros) && (await avisar(u.id, laDe(u.id, u.cobros), u.cobros ? v : sinCobros(v), { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
+  for (const u of q.rows) if ((await avisar(u.id, tpl, u.cobros ? v : sinCobros(v), { ...mas, equipo: { member: u.member, sms: u.sms, fuera: u.fuera } })) === false) todos = false;
   if (tambien && !q.rows.some((u) => u.id === tambien) && (await avisar(tambien, tpl, sinCobros(v), mas)) === false) todos = false;
   return todos;
 }
 /* E-3 · Lo de una conversación (mensaje nuevo, lo que El Compa pasó): si alguien la lleva, a la dueña y a esa persona; si no, a todo el que lleva Mensajes. */
-export async function avisarHilo(negocio: string, tpl: string, v: VarsNegocio, hilo: string): Promise<boolean> {
+export async function avisarHilo(negocio: string, tpl: string, v: Vars, hilo: string): Promise<boolean> {
   const a = (await qAcceso<{ u: string | null }>({ sistema: "avisos" }, `select assigned_user_id::text as u from chat_threads where id = $1::bigint and business_id = $2`, [hilo, negocio]).catch(() => null))?.rows[0]?.u;
   return avisarNegocio(negocio, tpl, v, { href: `/panel/${negocio}/mensajes?det=msg:${hilo}`, ref: ["chat", hilo], asignada: a });
 }
