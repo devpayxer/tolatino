@@ -93,10 +93,14 @@ const casos = [
   [P, 'if (v.curso || (await', 'if ((await', 'quita la que ya va en camino'],
   [P, '...(p.mes ? { mes: p.mes } : {}), ', '', 'nace sin su mes'],
   [P, '    await visitaDelMes(c, s!.id, n);', '', 'nace sin su mes'],
-  // 26 dic: parado (su servicio o su negocio no está) con la hora ya pasada y sin marcar.
-  [P, '    if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar(c, x.id);', '', 'cobra, al volver'],
-  [P, 'if (s.razon === "servicio" || s.razon === "negocio") await pararSinMarcar', 'if (s.razon === "servicio") await pararSinMarcar', 'cobra, al volver'],
-  [P, '    await pararSinMarcar(c, x.id);\n    await mesesAlDia(c, x, ENTORNO);', '', 'cobra, al volver'],
+  // 26 dic: parado (falta su servicio, su negocio, la cuenta de cobro o la persona) con la hora ya pasada y sin marcar.
+  [P, '    await pararSinMarcar(c, x.id); // que pasara', '    // que pasara', 'cobra, al volver'],
+  [P, '    await pararSinMarcar(c, x.id); // que pasara', '    if (s.razon === "servicio") await pararSinMarcar(c, x.id); // que pasara', 'cobra, al volver'],
+  [P, '    await pararSinMarcar(c, x.id);\n    await mesesAlDia(c, x, ENTORNO); // otra vez', '    // otra vez', 'cobra, al volver'],
+  [P, '    await pararSinMarcar(c, subId);', '', 'cobra, al volver'],
+  [P, '    await pararSinMarcar(c, x.id);\n    await mesesAlDia(c, x, ENTORNO); // como en', '    // como en', 'cobra, al volver'],
+  [P, '    await candadoCitas(c, x.id);\n    perd = await perdonadas(c, x.id, next);\n    const u =', '    perd = await perdonadas(c, x.id, next);\n    const u =', 'cobra, al volver'],
+  [P, 'if (s.razon === "cuenta") await pararSinMarcar(c, s.id);', '', 'cobra, al volver'],
   [T, "and coalesce(v.status_detail, '') in ('', 'road') and v.scheduled_at <= now()", 'and v.scheduled_at <= now()', 'cobra, al volver'],
   [T, "m.plan_id = s.id and m.state = 'open' and m.month = plan_mes_de_visita(", 'm.plan_id = s.id and m.month = plan_mes_de_visita(', 'cobra, al volver'],
   [T, "q.ref_id = s.id::text and q.status in ('pending', 'done')", "q.ref_id = s.id::text and q.status = 'done'", 'cobra, al volver'],
