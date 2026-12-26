@@ -170,7 +170,8 @@ con lo que ya exista confirmado antes de construir. Los % son del plan de EA; lo
 parte va en la 3. C-10 usa el motor de planes de Hogar (H-5) y por eso va después de cerrarlo.
 
 ## Las pantallas del cliente (F-4), vistas en dos tiendas reales
-Capturas del fundador, 26 dic 2026. Se toma el recorrido; el dibujo es el nuestro y la ficha del negocio no cambia de diseño: la venta entra en ella como una pieza más.
+Capturas del fundador, 26 dic 2026. **Al fundador no le gusta el diseño de Hotplate: son referencia de qué hace cada pantalla, nunca de cómo se ve.** Nada de sus fondos de color, sus tarjetas ni su barra. El aspecto sale de
+nuestro sistema de diseño, limpio y con el espacio bien usado, como DoorDash (lo que él pidió); cada pantalla se le enseña en captura y espera su OK antes de conectarse. El dibujo es el nuestro y la ficha del negocio no cambia de diseño: la venta entra en ella como una pieza más.
 
 | Paso | Cómo es en Hotplate | Nosotros |
 |---|---|---|
