@@ -5,6 +5,7 @@ import { guardarEvento } from "@/lib/evt";
 import { nuevoBorrador, type Bi, type FormatoKey } from "@/lib/evt-comun";
 import { formatosDe } from "@/lib/evt";
 import { accesoPanel } from "@/lib/panel";
+import { desdeFuera } from "@/lib/puerta-aparatos";
 import { leerDinero, leerEntero, LIM_NUM, PANTALLA_VIEJA } from "@/lib/dinero-comun";
 
 /* Publica tu evento (APP-EVT-EDITAR): el formulario corto → el mismo guardarEvento del panel, enviado a revisión (o publicado si el
@@ -38,7 +39,7 @@ export async function publicarEvento(x: PubIn): Promise<PubRes> {
     boletos: x.entrada === "tickets" ? [{ id: "t1", n: { ...F.f.tk0 }, s: { es: "", en: "" }, p: precio, cap: cupo, off: false }] : [],
     esp: x.esp ?? [],
   };
-  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, null, d, { enviar: true, origen: "publica" });
+  const r = await guardarEvento({ userId: a.yo.id, negocio: a.negocio.id }, null, d, { enviar: true, origen: "publica", puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id)) });
   if (!r.ok) return { ok: false, error: "otro", msg: r.msg };
   await db().query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, 'evento.publica', 'business', $2, $3, null, $4::jsonb)`,
     [a.yo.id, a.negocio.id, a.negocio.city_id, JSON.stringify({ evento: r.id, envio: r.envio })]);

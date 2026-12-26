@@ -4,34 +4,60 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'puertaAparatoFuera', W = 'apps/web/', AP = W + 'lib/puerta-aparatos.ts', EV = W + 'lib/evt.ts', AE = W + 'app/panel/acciones-eventos.ts', AN = W + 'app/panel/acciones-noche.ts',
   PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx', PP = W + 'app/panel/EventosPuerta.tsx', PA = W + 'app/admin/PuertaAdmin.tsx', ES = W + 'app/panel/EventosSeries.tsx';
-const ENTRA = 'se cambia quién entra a un evento publicado', EDITOR = 'el editor ofrece cambiar', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147\n';
+const ENTRA = 'se cambia un evento publicado', OFRECE = 'la pantalla ofrece lo que no se va a guardar', NIEGA = 'se hace desde un aparato que está fuera', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147\n';
 const sinBaja = (n) => { const t = fs.readFileSync(path.join(R, AN), 'utf8'), i = t.indexOf(`export async function ${n}(`), j = t.indexOf(BAJA, i); return [t.slice(i, j + BAJA.length), t.slice(i, j)]; };
+const APE = W + 'app/panel/acciones-patrocinio-evento.ts', EC0 = W + 'lib/evt-comun.ts', LINEA = '  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147\n';
+const trozo = (f, n) => { const t = fs.readFileSync(path.join(R, f), 'utf8'), i = t.indexOf(`async function ${n}(`), j = t.indexOf(LINEA, i); return i < 0 || j < 0 ? ['', ''] : [t.slice(i, j), t.slice(j + LINEA.length).split('\n')[0]]; };
+const sin = (f, n) => { const [a] = trozo(f, n); return [a + LINEA, a]; }, tarde = (f, n) => { const [a, sig] = trozo(f, n); return [a + LINEA + sig + '\n', a + sig + '\n' + LINEA]; };
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [AE, 'puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id))', 'puertaFija: false', 'no mira desde qué aparato'],
   [EV, 'if (e && vivo && o.puertaFija) {', 'if (e && !vivo && o.puertaFija) {', ENTRA],
-  [EV, 'd.edad !== (espera?.edad ?? e.min_age) || ', '', ENTRA],
-  [EV, 'd.entrada !== (espera?.entrada ?? e.entry) || ', '', ENTRA],
+  [EV, 'cambiosQueImportan(antes, d).length || (d.entrada', '(d.entrada', ENTRA],
   [EV, '(d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)', 'false', ENTRA],
-  [EV, ' || d.dcap !== (espera?.dcap ?? e.day_cap)', '', ENTRA],
-  [EV, ' || cuantos(d.boletos, d.mesas) !== cuantos(espera?.boletos ?? e.tickets_cfg, espera?.mesas ?? e.tables_cfg)', '', ENTRA],
-  [EV, '\n          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)', '', ENTRA],
+  [EV, ' || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(', ') return no(', ENTRA],
   [EV, 'd.rep.n, d.dia,', '', ENTRA],
   [EV, 'e.pending_status === "review" && !org.verificado ? e.pending', 'e.pending ? e.pending', ENTRA],
   [EV, 'e.pending_status === "review" && !org.verificado ?', 'e.pending_status === "review" ?', ENTRA],
+  [EV, 'pideId: e.id_required, cupo: e.rsvp_capacity, personas', 'cupo: e.rsvp_capacity, personas', ENTRA],
+  [EV, 'hasta: e.sales_until, ', '', ENTRA],
   [EV, '(!o.puertaFija || espera)', 'true', 'se borra el cambio devuelto'],
-  [EP, '(noSale ? e0.vivo : e0.d)', 'e0.d', EDITOR],
-  [AE, 'const fuera = saltar ? null : await', 'const fuera = !saltar ? null : await', 'se vuelve a abrir una fecha saltada'],
-  [ES, ' || (sk && !!c.evt?.puertaFuera)', '', EDITOR],
-  [EP, '...(fija ? [cuanto(E2("DURACIÓN"', '...(false ? [cuanto(E2("DURACIÓN"', EDITOR],
-  [W + 'lib/evt-comun.ts', 'dh: HorarioDia[] | null; dcap: number;', 'dh: HorarioDia[] | null; dcap: number; reserva: number;', 'sin decidir si suben cuánta gente entra: reserva'],
-  [EV, '[x.id, x.cap, x.dy ?? null, !!x.off]', '[x.id]', ENTRA],
-  [EP, 'fija ? cuanto(E2("CUÁNTOS", "HOW MANY"), String(t.cap)) : numC(', 'numC(', EDITOR],
-  [EP, 'if (d.span > 1 && fija) out.push(cuanto(', 'if (false) out.push(cuanto(', EDITOR],
-  [EV, 'd.pideId = e.id_required; d.cupo = e.rsvp_capacity;', 'd.cupo = e.rsvp_capacity;', ENTRA],
-  [EP, '.filter((v) => !fija || v === d.entrada)', '', EDITOR],
-  [EP, 'F.ages.filter((a) => !fija || a === d.edad)', 'F.ages', EDITOR],
-  [EP, '  if (fija) out.push(porFija);\n', '', EDITOR],
+  [EV, 'if (o.puertaFija && o.enviar && !vivo &&', 'if (false && o.puertaFija && o.enviar && !vivo &&', 'se enciende Eventos mandando un borrador'],
+  [EV, '{ enviar: true, puertaFija }', '{ enviar: true }', 'se enciende Eventos mandando un borrador'],
+  [AE, 'String(id), !!(await desdeFuera(a.negocio.id, a.yo.id)), (c, g)', 'String(id), false, (c, g)', 'se enciende Eventos mandando un borrador'],
+  [W + 'app/(app)/eventos/publicar/acciones.ts', 'puertaFija: !!(await desdeFuera(a.negocio.id, a.yo.id))', 'puertaFija: false', 'guarda un evento ya creado'],
+  [EC0, 'dh: HorarioDia[] | null; dcap: number;', 'dh: HorarioDia[] | null; dcap: number; reserva: number;', 'sin decidir si se cambian desde fuera de la puerta: reserva'],
+  [EC0, '"h0", "h1", "puertas", "donde"', '"h1", "puertas", "donde"', 'h0 ya no cuenta como cambio que importa'],
+  // Cada acción, sin su comprobación.
+  ...['evtModulo', 'evtCodigoCrear', 'evtCodigoCambiar', 'evtReenviar', 'evtQuitarCortesia', 'evtDevolver', 'evtAvisarLista', 'evtPausar', 'evtMover', 'evtCancelar', 'evtAvisar', 'evtSaltar', 'evtArtista'].map((n) => [AE, ...sin(AE, n), `${n}: ${NIEGA}`]),
+  ...['pevComprar', 'pevAvisame', 'pevRenovarSolo', 'pevAceptarPrecio', 'pevTerminar'].map((n) => [APE, ...sin(APE, n), `${n}: ${NIEGA}`]),
+  ...['nocheGuardar', 'nocheFila', 'nocheResponder', 'nocheCancelarNeg'].map((n) => [AN, ...sin(AN, n), `${n}: ${NIEGA}`]),
+  [AN, ...sin(AN, 'hacer'), 'el programa de la noche ' + NIEGA],
+  // Una acción nueva, en cada archivo.
+  [AE, 'export async function evtPausar(', 'export async function evtNueva(negocio: string): Promise<Res> {\n  const a = await entrar(negocio);\n  if (!a) return SIN_ACCESO;\n  return { ok: true };\n}\nexport async function evtPausar(', `evtNueva: ${NIEGA}`],
+  [APE, 'export async function pevTerminar(', 'export async function pevNueva(id: string, evento: string): Promise<Res> {\n  const a = await entrar(id, evento);\n  if (!a) return SIN_ACCESO;\n  return { ok: true };\n}\nexport async function pevTerminar(', `pevNueva: ${NIEGA}`],
+  [AN, 'export async function nocheCancelarNeg(', 'export async function nocheNueva(id: string): Promise<Res> {\n  const a = await entrar(id); if (!a) return SIN_ACCESO;\n  return { ok: true };\n}\nexport async function nocheCancelarNeg(', `nocheNueva: ${NIEGA}`],
+  [AN, 'export async function nocheCancelarNeg(', 'export const nocheOtra = async (id: string): Promise<Res> => ((await entrar(id)) ? { ok: true } : SIN_ACCESO);\nexport async function nocheCancelarNeg(', 'nocheOtra: una acción se exporta como función'],
+  // La comprobación, floja o tarde.
+  [AE, ...tarde(AE, 'evtMover'), `evtMover: ${NIEGA}`],
+  [AE, 'const f = await noDesdeFuera(a.negocio.id, a.yo.id);', 'const f = null as Awaited<ReturnType<typeof noDesdeFuera>>;', 'cerradaAqui ya no mira el aparato'],
+  [AN, 'const f = await noDesdeFuera(a.negocio.id, a.yo.id, true);', 'const f = await noDesdeFuera(a.negocio.id, a.yo.id);', 'cerradaAqui ya no mira el aparato'],
+  [AP, 'noche ? await dadoDeBaja(negocio, userId) : await desdeFuera(negocio, userId)', 'await dadoDeBaja(negocio, userId)', 'el aviso ya no dice'],
+  [W + 'app/panel/acciones-equipo.ts', 'export async function equipoInvitar(', 'export async function equipoPausa(n: string, e: string) { const L = await import("@/lib/evt-cambios"); return L.pausarVenta({ n } as never, e, true, async () => undefined); }\nexport async function equipoInvitar(', 'pausarVenta se llama fuera de sus acciones'],
+  // Las pantallas.
+  [ES, 'f.empezo || !!c.evt?.puertaFuera ? []', 'f.empezo ? []', OFRECE],
+  [ES, '!x.empezo && !c.evt?.puertaFuera) {', '!x.empezo) {', OFRECE],
+  [W + 'app/panel/EventosCambios.tsx', '  if (X.puertaFuera) { out.push(notaFuera(c)); return out; }', '', OFRECE],
+  [EP, '...(X.puertaFuera ? {} : { tgOn: X.mod.on, onTg:', '...(false ? {} : { tgOn: X.mod.on, onTg:', OFRECE],
+  [EP, '  if (X.puertaFuera) return out;', '', OFRECE],
+  [EP, 'publico && X.cobra && !X.puertaFuera &&', 'publico && X.cobra &&', OFRECE],
+  [EP, 'if (fija) out.splice(', 'if (false) out.splice(', OFRECE],
+  [EP, 'F.ages.length > 1 && !fija', 'F.ages.length > 1', OFRECE],
+  [EP, '(noSale ? e0.vivo : e0.d)', 'e0.d', OFRECE],
+  [W + 'app/panel/Noche.tsx', '  if (c.noc?.baja) return { blocks: [...out, notaBaja(', '  if (false) return { blocks: [...out, notaBaja(', OFRECE],
+  [W + 'app/panel/Panel.tsx', '!c.svc.noche.porFecha && !c.noc?.baja)', '!c.svc.noche.porFecha)', OFRECE],
+  [NR, 'if (x.st === "pending" && !c.noc?.baja) {', 'if (x.st === "pending") {', 'no sabe por qué no ve la noche'],
+  [NR, '!lista && !x.llego && !c.noc?.baja) {', '!lista && !x.llego) {', 'no sabe por qué no ve la noche'],
   [AP, '  if (e === "ok") return null;\n  if (e === "revocado")', '  if (e !== "revocado") return null;\n  if (e === "revocado")', 'se entra desde otro sin aprobar'],
   [AP, '  if ((await c.query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) return null;\n', '', 'se cierra a quien no toca'],
   [AP, "\n  or (equipo_hoy_puede($1, $2::uuid, '{ord}') and exists (select 1 from businesses b where b.id = $1 and b.category_id = 'NEG-NOCHE'))", '', 'sin poder pedir permiso'],

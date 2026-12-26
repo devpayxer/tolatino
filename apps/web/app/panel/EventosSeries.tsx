@@ -119,7 +119,7 @@ export function seriesBloques(c: Ctx, e: EvtPanel, v: BorradorEvt, F: FormatoEvt
     if (base.length) {
       const ed = ui.evLuD === `${e.id}|${x.id}`, T1 = String(ui.evLuT ?? LU[0]?.who ?? "");
       out.push({ type: "rows", k: `${E2("QUIÉN SE PRESENTA · ", "WHO PERFORMS · ")}${diaCorto(x.dia, es).toUpperCase()}`, items: LU.map((l, i): Fila => ({ key: `lu${i}`, icon: "star", t: l.who, s: `${bi(l.role, es)}${l.role.es ? " · " : ""}${hora(l.h)}`, compact: true, chev: false, tag: x.lu ? E2("SOLO ESTA FECHA", "THIS DATE ONLY") : null, tone: "action" })) });
-      if (live && !x.empezo) {
+      if (live && !x.empezo && !c.evt?.puertaFuera) {
         if (ed) out.push({ type: "field", k: `${E2("QUIÉN SE PRESENTA EL ", "WHO PERFORMS ON ")}${diaCorto(x.dia, es).toUpperCase()}`, val: T1, ph: E2("Nombre del artista o grupo", "Artist or group name"), onChange: (t) => c.setUi({ evLuT: t.slice(0, 60) }) },
           { type: "acts", items: [{ l: E2("Guardar solo esta fecha", "Save for this date only"), v: "primary", icon: "check", off: c.pending || T1.trim().length < 2, onClick: () => c.run(() => evtArtista(c.d.id, x.id, T1),
             (r) => (r?.avisados ? E2(`Listo. Solo cambia el ${diaCorto(x.dia, true)}; ${r.avisados} personas reciben el aviso en la app.`, `Done. Only ${diaCorto(x.dia, false)} changes; ${r.avisados} people get a notice in the app.`) : E2(`Listo. Solo cambia el ${diaCorto(x.dia, true)}.`, `Done. Only ${diaCorto(x.dia, false)} changes.`)), () => c.setUi({ evLuD: null, evLuT: null })) },
@@ -138,7 +138,7 @@ export function seriesBloques(c: Ctx, e: EvtPanel, v: BorradorEvt, F: FormatoEvt
           s: cx ? `${E2("Cancelada", "Cancelled")}${f.motivo ? ` · ${f.motivo}` : ""}` : sk ? E2("Saltada · no sale en Eventos", "Skipped · not shown in Events") : tix ? E2(`${f.vendidos} ${f.vendidos === 1 ? `${bi(F.f.tk1, true).toLowerCase()} vendido` : `${cnt} vendidos`}`, `${f.vendidos} ${f.vendidos === 1 ? `${bi(F.f.tk1, false).toLowerCase()} sold` : `${cnt} sold`}`) : E2(`${f.rsvp} ${f.rsvp === 1 ? "va" : "van"}`, `${f.rsvp} going`),
           compact: true, dim: sk, tag: f.id === x.id ? E2("VIENDO", "VIEWING") : cx ? E2("CANCELADA", "CANCELLED") : sk ? E2("SALTADA", "SKIPPED") : null, tone: cx ? "danger" : sk ? "neutral" : "action",
           ...(sk || cx ? {} : { onClick: () => c.det(`evt:${e.id}@${f.id}`) }),
-          acts: !live || cx || f.empezo || (sk && !!c.evt?.puertaFuera) ? [] : sk ? [{ l: E2("Volver a ponerla", "Add it back"), icon: "check", onClick: () => c.run(() => evtSaltar(c.d.id, e.id, f.id, false), E2("Fecha puesta otra vez.", "Date added back.")) }]
+          acts: !live || cx || f.empezo || !!c.evt?.puertaFuera ? [] : sk ? [{ l: E2("Volver a ponerla", "Add it back"), icon: "check", onClick: () => c.run(() => evtSaltar(c.d.id, e.id, f.id, false), E2("Fecha puesta otra vez.", "Date added back.")) }]
             : f.gente || primera ? [] : [{ l: E2("Saltar", "Skip"), icon: "ban", onClick: () => c.run(() => evtSaltar(c.d.id, e.id, f.id, true), E2("Fecha saltada: no sale en Eventos.", "Date skipped: it will not show in Events.")) }] };
       }) });
     if (live) out.push({ type: "note", tone: "info", icon: "calendar", t: E2("Una fecha con boletos o gente apuntada no se salta: se cancela con devolución (abajo). Para cambiar la hora de todas las fechas, usa Editar; para una sola, «Cambiar fecha u hora».",

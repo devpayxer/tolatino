@@ -11,7 +11,7 @@ import type { EvtPanel } from "@/lib/evt";
 import type { FilaLiq, LiqPanel } from "@/lib/evt-liquidacion";
 import { diaSemana, diaSemanaTxt } from "@/lib/plazo-txt";
 import { evtAvisar, evtCancelar, evtMover, evtPausar } from "./acciones-eventos";
-import { calendario } from "./EventosPanel";
+import { calendario, notaFuera } from "./EventosPanel";
 import type { Ctx } from "./Panel";
 
 // 25 nov · Cada texto va como E2("…", "…") dentro de la lista (la recibe de la pantalla): así el extractor del CMS lo ve y se edita en Super Admin › Cadenas.
@@ -77,6 +77,7 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   out.push(...dineroBloques(c));
   // Sin fechas por delante (ya pasó o se canceló) no hay nada que pausar, mover, cancelar ni avisar.
   if (!live || X.org.bloqueado || !proxima) return out;
+  if (X.puertaFuera) { out.push(notaFuera(c)); return out; } // S-147 · avisar, pausar, mover y cancelar: desde otro aparato
 
   // AVISOS A LOS QUE VAN (push y en la app; nunca SMS: §6 #7).
   const op = ui.evMsg === e.id, T0 = String(ui.evMsgT ?? ""), quedan = Math.max(0, K.avisoMax - K.avisos.length);

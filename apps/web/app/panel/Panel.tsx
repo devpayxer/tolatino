@@ -752,7 +752,7 @@ function hoy(c: Ctx): (Bloque | null)[] {
   out.push(...faltaRadio(c));
   // Pedidos (Comida): cifras, los que esperan respuesta y la agenda de hoy (Panel v2 · DASH-HOY).
   // Noche (4na): la fila de esta noche se cambia desde Hoy (la puerta), sin entrar a Lo que vendes.
-  if (c.svc?.noche && !c.svc.noche.porFecha) out.push(filaAhoraBloque(c, c.svc.noche, true));
+  if (c.svc?.noche && !c.svc.noche.porFecha && !c.noc?.baja) out.push(filaAhoraBloque(c, c.svc.noche, true));
   out.push(...hoyPausa(c), ...hoyEmergencias(c));
   out.push(...hoyPedidos(c));
   out.push(...hoyMensajes(c));

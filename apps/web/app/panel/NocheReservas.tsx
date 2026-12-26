@@ -39,7 +39,7 @@ const entraron = (c: Ctx, t: string, s: string, x: FilaNoche): Bloque => { const
   save: (n, desde) => c.run(() => nocheMarcar(c.d.id, x.numero, "entraron", n), n > desde ? E2("Entró.", "Got in.") : E2("Listo.", "Done.")) }); };
 
 /* S-147 · El teléfono dado de baja en la puerta: qué no se ve desde aquí y a quién pedirle acceso. */
-const notaBaja = (c: Ctx, b: Bi & { pide: boolean }): Bloque => ({ type: "note", tone: "danger", icon: "lock", t: `${c.es ? b.es : b.en} ${pideAcceso(c, b.pide)}`, ...(b.pide ? { cta: c.E2("Pedir permiso", "Ask for permission"), onCta: () => c.nav("/puerta") } : {}) });
+export const notaBaja = (c: Ctx, b: Bi & { pide: boolean }): Bloque => ({ type: "note", tone: "danger", icon: "lock", t: `${c.es ? b.es : b.en} ${pideAcceso(c, b.pide)}`, ...(b.pide ? { cta: c.E2("Pedir permiso", "Ask for permission"), onCta: () => c.nav("/puerta") } : {}) });
 
 export function hoyNoche(c: Ctx): Bloque[] {
   const { E2, es, ui } = c, H = c.noc?.hoy, nm = (b: Bi) => (es ? b.es : b.en || b.es);
@@ -92,7 +92,8 @@ export function nocheDetalle(c: Ctx): Sec {
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
-  if (x.st === "pending") {
+  if (c.noc?.baja) out.push(notaBaja(c, c.noc.baja)); // desde aquí no se confirma ni se cancela
+  if (x.st === "pending" && !c.noc?.baja) {
     const otra = ui.nOtra === x.numero;
     out.push({ type: "acts", items: [
       { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => nocheResponder(c.d.id, x.numero, "confirmar"), (r: { cobro?: CobroMesa }) => r?.cobro === "cobrado" ? E2("Confirmada: se cobró el depósito y le llegó su código.", "Confirmed: the deposit was charged and they got their code.")
@@ -134,7 +135,7 @@ export function nocheDetalle(c: Ctx): Sec {
   if (x.detalle === "nadie_dijo") out.push({ type: "note", tone: "ink", icon: "clock", t: x.pay === "refunded" || x.pay === "released" ? E2("Nadie dijo a tiempo si llegaron: el depósito volvió al cliente.", "Nobody said in time whether they arrived: the deposit went back to the customer.") : E2("Nadie dijo a tiempo si llegaron: pedimos que el depósito vuelva al cliente.", "Nobody said in time whether they arrived: we are requesting that the deposit go back to the customer.") });
   if (x.detalle === "resuelta") out.push({ type: "note", tone: "ink", icon: "check", t: E2(`El equipo de To’Latino ya decidió este caso. El depósito: ${pay}.`, `The To’Latino team has decided this case. The deposit: ${pay}.`) });
   if (x.detalle === "en_ayuda") out.push({ type: "note", tone: "ink", icon: "help", t: E2("No quedó claro si llegaron: lo revisa el equipo de To’Latino. El depósito sigue como está hasta entonces.", "It is not clear whether they arrived: the To’Latino team is reviewing it. The deposit stays as it is until then.") });
-  if (x.st === "confirmed" && !lista && !x.llego) {
+  if (x.st === "confirmed" && !lista && !x.llego && !c.noc?.baja) {
     const k = `ncx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pay }));
     if (falta) out.push(falta);
     else if (mot == null) out.push({ type: "acts", items: [{ l: E2("Cancelar la mesa", "Cancel the table"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });

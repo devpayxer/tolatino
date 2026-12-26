@@ -10,13 +10,15 @@ import { guardarNoche, guardarPrograma, herramientaNoche, quitarPrograma, recalc
 import { aclararNoche, avisarCoverSube, cancelarNocheNegocio, deshacerEntrada, marcarNoche, proponerEntrada, responderMesa, type CobroMesa, type MarcaMesa, type PasoMesa } from "@/lib/noche-reservas";
 import type { NocheIn, ProgramaIn } from "@/lib/noche-comun";
 import { accesoPanel } from "@/lib/panel";
-import { dadoDeBaja } from "@/lib/puerta-aparatos";
+import { dadoDeBaja, noDesdeFuera } from "@/lib/puerta-aparatos";
 import type { DevCuenta, SoltadaVista } from "@/lib/devolucion-cancelar";
 import type { Res } from "./acciones";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
 const SIN_ACCESO = no("No tienes acceso a esta parte del panel.", "You don’t have access to this part of the dashboard.");
 
+/* S-147 · Toda acción de Noche que toque a un cliente o dinero (también el cover, la edad, la fila y el programa, que el cliente ve antes de ir) empieza por aquí. */
+async function cerradaAqui(a: NonNullable<Awaited<ReturnType<typeof accesoPanel>>>): Promise<(Res & { ok: false }) | null> { const f = await noDesdeFuera(a.negocio.id, a.yo.id, true); return f && { ok: false, mensaje: f.msg }; }
 async function guardar(a: NonNullable<Awaited<ReturnType<typeof accesoPanel>>>, p: NocheIn, accion: string): Promise<Res> {
   return tx(async (c) => {
     const k = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.cat;
@@ -33,6 +35,7 @@ export async function nocheGuardar(negocio: string, p: NocheIn): Promise<Res> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   // Si sube el cover de una noche con listas o mesas vivas (o lo de «después de»), les llega un aviso (lo que ya mandaron no cambia; 4nc, No-1).
   const antes = p?.cover !== undefined || p?.after !== undefined || p?.byDow !== undefined || p?.igual ? await herramientaNoche(a.negocio.id) : null;
   const r = await guardar(a, p, "noche.herramienta");
@@ -44,6 +47,7 @@ export async function nocheFila(negocio: string, min: number): Promise<Res> {
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? (await accesoPanel(negocio, "ord")) ?? (await accesoPanel(negocio, "cat")) : null;
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   return guardar(a, { fila: Number(min) }, "noche.fila");
 }
 
@@ -53,6 +57,7 @@ async function hacer(negocio: string, accion: string, after: Record<string, unkn
   if (!(await mismoOrigen())) return SIN_ACCESO;
   const a = typeof negocio === "string" ? await accesoPanel(negocio, "cat") : null;
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   return tx(async (c) => {
     const k = (await c.query<{ cat: string }>(`select category_id as cat from businesses where id = $1 for update`, [a.negocio.id])).rows[0]?.cat;
     if (k !== "NEG-NOCHE") return no("Esto es para Vida Nocturna.", "This is for nightlife businesses.");
@@ -83,6 +88,7 @@ const rDev = (r: { ok: true; devolucion?: DevCuenta } | { ok: false; msg: { es: 
 async function entrar(id: unknown) { if (!(await mismoOrigen())) return null; return typeof id === "string" ? accesoPanel(id, "ord") : null; }
 export async function nocheResponder(id: string, numero: string, paso: PasoMesa, alt?: number): Promise<Res & { cobro?: CobroMesa }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   if (!["confirmar", "otra", "nohay"].includes(paso)) return no("Ese paso no existe.", "That step does not exist.");
   const r = await responderMesa(a.negocio.id, String(numero ?? ""), paso, a.yo.id, alt == null ? undefined : Number(alt));
   return r.ok && r.cobro ? { ...r2(r), cobro: r.cobro } : r2(r); // D4 · lo que pasó de verdad con el depósito
@@ -106,6 +112,7 @@ export async function nocheDeshacer(id: string, numero: string): Promise<Res> {
 }
 export async function nocheCancelarNeg(id: string, numero: string, motivo: string): Promise<Res & { devolucion?: DevCuenta }> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   return rDev(await cancelarNocheNegocio(a.negocio.id, String(numero ?? ""), String(motivo ?? ""), a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 /* «¿Llegaron?»: la mesa con depósito que quedó sin marcar al cerrar la noche. */
