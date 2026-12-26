@@ -390,7 +390,7 @@ export async function fechasOtroDia(negocio: string, lineas: { item: string; q: 
   const modos: ModoEncargo[] = [...(lleva ? ["delivery" as const] : []), ...(rec ? ["pickup" as const] : [])], m = modos.includes(modo) ? modo : modos[0];
   if (!m) return { ok: false, msg: sinApertura(b, tope, modo) ?? { es: "Este negocio no toma pedidos en línea.", en: "This business does not take online orders." } };
   const est = calcEstado(b, await rangosHoy(c, b.id, b.dow, b.hoy), tope.usados, tope.cap, true), ids = lineas.map((l) => String(l?.item ?? "")).filter((x) => /^\d{1,18}$/.test(x));
-  const ex = ids.length ? (await c.query<{ n: number }>(`select coalesce(max(extra_min), 0)::int as n from items where business_id = $1 and id = any($2::bigint[])`, [b.id, ids])).rows[0]!.n : 0;
+  const ex = ids.length ? (await c.query<{ n: number }>(`select coalesce(max(i.extra_min), 0)::int as n from items i where i.business_id = $1 and i.id = any($2::bigint[]) and ${CONTROL_OK("i")}`, [b.id, ids])).rows[0]!.n : 0;
   const r = await fechasApertura(c, { negocio: b.id, lineas, prep: b.prep_min + ex, entrega: m === "delivery" ? entregaPlan(b) : null, hoyPuede: est.canOrd });
   return r.ok ? { ok: true, modos, dias: r.dias.map((d) => ({ ...d, dia: diaTexto(d.fecha) })) } : { ok: false, msg: r.msg, ...(r.item ? { item: r.item } : {}) };
 }
@@ -561,6 +561,13 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!conTarjeta && !E.efectivo) { await c.query("rollback"); return no("Este negocio cobra los encargos con tarjeta. Elige con qué tarjeta pagas.", "This business charges special orders by card. Choose the card you pay with.", { tarjeta: true }); }
       if (conTarjeta && !T?.cuenta) { await c.query("rollback"); return no("Este negocio no está cobrando con tarjeta ahora.", "This business is not taking cards right now.", { tarjeta: true }); }
     }
+    if (!E && !paraOtroDia && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? b.sin_punto ? no(SIN_PUNTO.es, SIN_PUNTO.en, { menu: true }) : no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene para recoger ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
+    if (!E && !paraOtroDia && !est.canOrd) { await c.query("rollback"); return no(est.closedT ? `${est.closedT}.` : "Este negocio no toma más pedidos en línea este mes. Llama para pedir.", est.closedT ? "Online ordering is not available right now." : "This business takes no more online orders this month. Call to order."); }
+    // La forma de pago es una de las que el negocio tiene encendidas ahora (una pantalla vieja puede traer otra). Lo del encargo ya se miró arriba; lo de otro día (F-1), antes de reservarlo.
+    if (!E) {
+      const F1 = formaDePago(b, modo, conTarjeta, !!T?.cuenta);
+      if (F1) { await c.query("rollback"); return no(F1.es, F1.en, { tarjeta: true }); }
+    }
     // F-1 · Para otro día: el motor decide el día, la hora, el plazo y los topes, con el candado de ese día hasta el commit, ANTES de retener.
     if (paraOtroDia) {
       const cierra = sinApertura(b, tope, modo) ?? (modo === "delivery" ? await sinEntregaEncargo(c, b, "otroDia") : null);
@@ -571,13 +578,6 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { apertura: { ...(r.fecha ? { fecha: true } : {}), ...(r.item ? { item: r.item } : {}) }, ...(r.item ? { menu: true as const } : {}) }); }
       E = AP = r.plan;
-    }
-    if (!E && est.canOrd && !est.modes.includes(modo)) { await c.query("rollback"); return modo === "delivery" ? b.sin_punto ? no(SIN_PUNTO.es, SIN_PUNTO.en, { menu: true }) : no(`${b.name} no hace delivery ahora. Pide para recoger.`, `${b.name} is not delivering now. Order pickup.`, { menu: true }) : no(`${b.name} no tiene para recoger ahora.`, `${b.name} has no pickup now.`, { menu: true }); }
-    if (!E && !est.canOrd) { await c.query("rollback"); return no(est.closedT ? `${est.closedT}.` : "Este negocio no toma más pedidos en línea este mes. Llama para pedir.", est.closedT ? "Online ordering is not available right now." : "This business takes no more online orders this month. Call to order."); }
-    // La forma de pago es una de las que el negocio tiene encendidas ahora (una pantalla vieja puede traer otra). Lo del encargo ya se miró arriba.
-    if (!E || AP) {
-      const F1 = formaDePago(b, modo, conTarjeta, !!T?.cuenta);
-      if (F1) { await c.query("rollback"); return no(F1.es, F1.en, { tarjeta: true }); }
     }
     let refMin = est.now, programado: number | null = null;
     if (E) { programado = hm2m(E.hora); refMin = programado; }

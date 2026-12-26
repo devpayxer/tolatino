@@ -4,7 +4,7 @@
    Comparado (BU): DoorDash y Toast (pedidos programados: hasta cuándo se pide y tope por franja; lista de preparación por producto) y
    Square Online (venta anticipada con cupo por producto y agenda por fecha de entrega). */
 import { FOTO as CLI } from "./ClienteFogon2";
-import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
+import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import type { ReactNode } from "react";
 import { usd } from "@/lib/dinero-comun";
 import type { Ctx, Pantalla } from "./tipos";
@@ -39,7 +39,6 @@ const FOTO = {
   reyes: "/paginas/food-dulces-panaderia.72644226.webp",
   antes: "/paginas/food-platos-empanadas.cf6bb96d.webp",
 };
-const url = (f: string) => `url("${f}")`;
 
 /* Lo que se vende en el Fogón: docena, precio, cuántas hay y cuántas van vendidas (18 + 16 + 8 = 42 de 25 + 20 + 15 = 60). */
 const PRODUCTOS = [
@@ -99,15 +98,15 @@ function Lista(c: Ctx) {
   const { E2 } = c;
   return <Dos c={c}
     arriba={[{ type: "head", eye: E2("LO QUE VENDES", "WHAT YOU SELL"), t: "Fogón", s: c.desk ? E2("Vende por adelantado y cocina solo lo que te pidieron.", "Sell ahead and cook only what was ordered.") : undefined, act: { l: E2("Prender un Fogón", "Start a Fogón"), icon: "plus", onClick: nada } }]}
-    izq={[{ type: "evhd", eye: E2("PRENDIDO AHORA", "LIVE NOW"), tag: E2("PRENDIDO", "LIVE"), tone: "signal", img: url(FOTO.portada), t: E2("Tamales de fin de año", "New Year’s tamales"),
+    izq={[{ type: "evhd", eye: E2("PRENDIDO AHORA", "LIVE NOW"), tag: E2("PRENDIDO", "LIVE"), tone: "signal", img: fotoFondo(FOTO.portada, 360), t: E2("Tamales de fin de año", "New Year’s tamales"),
       when: E2("Pedidos hasta el viernes 1, 6:00 PM", "Orders until Friday 1, 6:00 PM"), where: E2("Entrega sáb 2 y dom 3", "Handed over Sat 2 and Sun 3"),
       progT: E2(`${VAN} docenas vendidas de ${HAY}`, `${VAN} of ${HAY} dozen sold`), progR: `${Math.round((VAN / HAY) * 100)}%`, pct: `${Math.round((VAN / HAY) * 100)}%`, barC: "var(--tl-ink)",
       stats: [{ k: E2("COBRADO", "CHARGED"), v: usd(COBRADO) }, { k: E2("PEDIDOS", "ORDERS"), v: String(PEDIDOS) }, { k: E2("QUEDAN", "LEFT"), v: String(HAY - VAN) }],
       tools: [{ l: E2("Qué cocinar", "Prep list"), icon: "restaurant", onClick: nada }, { l: E2("Quién recoge", "Pickups"), icon: "bag", onClick: nada }, { l: E2("Compartir", "Share"), icon: "share", onClick: nada }] }]}
     der={[grupo(E2("PROGRAMADO", "SCHEDULED")),
-      { type: "evrow", items: [{ key: "r", img: url(FOTO.reyes), bm: E2("ENE", "JAN"), bd: "4", m: E2("ABRE EL LUNES", "OPENS MONDAY"), t: E2("Pasteles de Reyes", "Three Kings cakes"), s: E2("Lunes 4, 9:00 AM", "Monday 4, 9:00 AM"), l: E2("20 A LA VENTA", "20 FOR SALE"), r: usd(1800), onClick: nada }] },
+      { type: "evrow", items: [{ key: "r", img: fotoFondo(FOTO.reyes, 360), bm: E2("ENE", "JAN"), bd: "4", m: E2("ABRE EL LUNES", "OPENS MONDAY"), t: E2("Pasteles de Reyes", "Three Kings cakes"), s: E2("Lunes 4, 9:00 AM", "Monday 4, 9:00 AM"), l: E2("20 A LA VENTA", "20 FOR SALE"), r: usd(1800), onClick: nada }] },
       grupo(E2("ANTERIORES", "PAST")),
-      { type: "rows", items: [{ key: "a", img: url(FOTO.antes), imgW: "64px", t: E2("Empanadas de Nochebuena", "Christmas Eve empanadas"), s: E2("24 de dic · 80 de 80 vendidas", "Dec 24 · 80 of 80 sold"), chev: false, acts: [{ l: E2("Hacer otro igual", "Run it again"), v: "secondary", icon: "plus", onClick: nada }] }] }]} />;
+      { type: "rows", items: [{ key: "a", img: fotoFondo(FOTO.antes, 360), imgW: "64px", t: E2("Empanadas de Nochebuena", "Christmas Eve empanadas"), s: E2("24 de dic · 80 de 80 vendidas", "Dec 24 · 80 of 80 sold"), chev: false, acts: [{ l: E2("Hacer otro igual", "Run it again"), v: "secondary", icon: "plus", onClick: nada }] }] }]} />;
 }
 
 const cabeza = (c: Ctx, n: number, t: string): Bloque => ({ type: "head", onBack: nada, eye: c.E2(`PRENDER UN FOGÓN · PASO ${n} DE 3`, `START A FOGÓN · STEP ${n} OF 3`), t });
@@ -119,7 +118,7 @@ function Paso1(c: Ctx) {
     arriba={[cabeza(c, 1, E2("Cuándo y dónde", "When and where"))]}
     izq={[
       { type: "field", k: E2("TÍTULO", "TITLE"), val: E2("Tamales de fin de año", "New Year’s tamales"), onChange: nada },
-      { type: "photos", k: E2("FOTO", "PHOTO"), count: "1/3", cols: 3, items: [{ key: "p", bg: url(FOTO.portada), onClick: nada }], addL: E2("Agregar foto", "Add photo"), onAdd: nada },
+      { type: "photos", k: E2("FOTO", "PHOTO"), count: "1/3", cols: 3, items: [{ key: "p", bg: fotoFondo(FOTO.portada, 360), onClick: nada }], addL: E2("Agregar foto", "Add photo"), onAdd: nada },
       { type: "field", k: E2("TEXTO CORTO", "SHORT TEXT"), area: true, rows: 3, val: E2("Hechos en casa, en hoja de plátano. Pide por docena y recibe el primer fin de semana del año.", "Homemade, wrapped in banana leaf. Order by the dozen and get them the first weekend of the year."), onChange: nada },
     ]}
     der={[
@@ -135,7 +134,7 @@ function Paso1(c: Ctx) {
 }
 
 /* ── Paso 2: qué vendes ── */
-const filaProducto = (c: Ctx, p: (typeof PRODUCTOS)[number], extra: Partial<Fila>): Fila => ({ key: p.k, img: url(FOTO[p.k]), imgW: "64px", t: c.E2(p.es, p.en), chev: false, ...extra });
+const filaProducto = (c: Ctx, p: (typeof PRODUCTOS)[number], extra: Partial<Fila>): Fila => ({ key: p.k, img: fotoFondo(FOTO[p.k], 360), imgW: "64px", t: c.E2(p.es, p.en), chev: false, ...extra });
 function Paso2(c: Ctx) {
   const { E2 } = c;
   return <Dos c={c}
@@ -159,7 +158,7 @@ function Paso3(c: Ctx) {
   const { E2 } = c;
   const cliente: Lista = [
     grupo(E2("ASÍ LO VE TU CLIENTE", "WHAT YOUR CUSTOMER SEES")),
-    { type: "evrow", items: [{ key: "v", img: url(FOTO.portada), bm: E2("ENE", "JAN"), bd: "2", m: "FOGÓN · COCINA DOÑA LILA", t: E2("Tamales de fin de año", "New Year’s tamales"), s: E2("Pide hasta el viernes 1, 6:00 PM", "Order by Friday 1, 6:00 PM"), l: E2("DESDE, LA DOCENA", "FROM, PER DOZEN"), r: usd(2400) }] },
+    { type: "evrow", items: [{ key: "v", img: fotoFondo(FOTO.portada, 360), bm: E2("ENE", "JAN"), bd: "2", m: "FOGÓN · COCINA DOÑA LILA", t: E2("Tamales de fin de año", "New Year’s tamales"), s: E2("Pide hasta el viernes 1, 6:00 PM", "Order by Friday 1, 6:00 PM"), l: E2("DESDE, LA DOCENA", "FROM, PER DOZEN"), r: usd(2400) }] },
     { type: "rows", items: PRODUCTOS.map((p) => filaProducto(c, p, { r: usd(p.cents), compact: true })) },
   ];
   return <Dos c={c}

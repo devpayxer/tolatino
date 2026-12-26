@@ -124,7 +124,7 @@ function FogonCarrito({ c }: { c: Ctx }) {
       <Venta c={c} />
       <div className="fixed inset-0 z-[60]">
         <div className="absolute inset-0 bg-ink/50" />
-        <div role="dialog" className="absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-3 overflow-y-auto rounded-t-[26px] bg-paper px-4 pb-[22px] pt-3">
+        <div role="dialog" aria-modal="true" aria-label={c.E2("Tu pedido", "Your order")} className="absolute inset-x-0 bottom-0 flex max-h-full flex-col gap-3 overflow-y-auto rounded-t-[26px] bg-paper px-4 pb-[22px] pt-3">
           <div className="flex items-center justify-between pl-1">{titulo}<button type="button" aria-label={c.E2("Cerrar", "Close")} className="grid size-11 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button></div>
           <Cesta c={c} />
         </div>

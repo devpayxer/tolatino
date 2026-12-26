@@ -33,12 +33,12 @@ export const MISMA_HORA_MANANA = 1440;
 const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`; // como config › cfgSql, que es solo del servidor
 const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · un pedido para otro día, en su día, es un pedido normal
 const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => case when ${ES_ENCARGO} then ${cfgSql(enc)} else ${cfgSql(normal)} end)`;
-const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id)`;
+const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · la de un pedido para otro día la guardó la base (promised_at)
 /* A qué hora se prometió la PRIMERA vez: el encargo, la suya (con entrega, el final de su franja); lo demás, la que guardó la base al nacer el pedido (promised_at, 0704: estar listo o, con
    entrega, llegar). Los minutos que el negocio pide de más no la mueven. Mayoreo y los de antes no la guardan: cuando debía estar listo (ready_at). */
 export const PROMETIDA_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`;
 /* La última que se le dijo con «Más minutos» (C-4a): la primera más lo pedido, una vez. Sin promised_at, ready_at ya los lleva. Hasta aquí se piden minutos; desde aquí se propone otra hora. */
-export const VIGENTE_SQL = `coalesce(${ENC_PROMETIDA} + make_interval(mins => o.extra_min), o.promised_at + make_interval(mins => o.extra_min), o.ready_at)`;
+export const VIGENTE_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at + make_interval(mins => o.extra_min), o.ready_at)`;
 /* La que cuenta para el equipo y para cerrarlo solo: la vigente o la que propuso el negocio, la más tarde. */
 export const EFECTIVA_SQL = `greatest(${VIGENTE_SQL}, (select td.new_at from operation_delays td where td.operation_id = o.id))`;
 /* Lo que lleva este reloj: el pedido (también con fecha) y el de mayoreo (s89-mayoreo.md). El mercado de cada semana, no: lo pesa y lo lleva con sus propios pasos. */

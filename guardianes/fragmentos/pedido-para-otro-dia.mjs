@@ -27,8 +27,7 @@ export function pedidoParaOtroDia({ existsSync, falla, sinComent, ultimaFn }) {
   pide(A, r, [["least($2::timestamptz, cita_tope_envio(now()))", "el plazo para contestar puede pasar de la retención"], ["answerFrom: p.abre", "desde cuándo cuenta el plazo no sale de la misma cuenta"]]);
   pide(A, t, [["clock_timestamp() < t.cierra", "se puede pedir después del cierre"], ["t.para at time zone $5 = l.loc", "se ofrece una hora que ese día no existe"], ["z.contesta <= t.prep", "se ofrece una hora que el negocio no alcanza a contestar"], ["if (p.alcohol) return no(", "deja pedir alcohol para otro día"]]);
   const p = sinComent(P);
-  orden(P, p, ["if (paraOtroDia) {", 'if (modo === "delivery" && !conTarjeta) {', 'p.entrega.drop === "puerta"', "await reservarApertura(c,", "guardarEncargo(c", "if (AP) await apartarApertura(c, opId, cuenta);"], "el pedido para otro día no reserva, guarda y aparta en su orden (a domicilio: con tarjeta y en la mano)");
-  pide(P, p, [["if (!E || AP) {", "un pedido para otro día se salta la revisión de la forma de pago"]]);
+  orden(P, p, ["const F1 = formaDePago(b, modo, conTarjeta", "if (paraOtroDia) {", 'if (modo === "delivery" && !conTarjeta) {', 'p.entrega.drop === "puerta"', "await reservarApertura(c,", "guardarEncargo(c", "if (AP) await apartarApertura(c, opId, cuenta);"], "el pedido para otro día no mira la forma de pago, reserva, guarda y aparta en su orden (a domicilio: con tarjeta y en la mano)");
   const j = sinComent(J);
   orden(J, j, ["await mismoOrigen()", 'accesoPanel(negocio, "ord")', "if (!a) return no(", "return tx(", "insert into apertura_settings", "'apertura.ajustes'"], "el ajuste se guarda sin la parte de pedidos o sin su línea en la auditoría");
 }

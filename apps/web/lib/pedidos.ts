@@ -427,8 +427,9 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
   // 25 dic (dinero) · Con un «no» claro del banco no sale ni se entrega (pedido-sin-cobro.ts); lo que ya va en camino se termina.
   if (paso === "entregado" || paso === "encamino") { const m = await (await import("./pedido-sin-cobro")).noSaleSinCobro({ negocio, numero }); if (m) return { ok: false, msg: m }; }
   // S-89 · Con DoorDash pedido, «Listo» también vale en un delivery del día: dice que la comida ya espera al Dasher (si él tarda, no es del negocio).
+  let clase: ClaseEncargo = "encargo"; // F-1 · con qué palabra se dice
   return txAuditada(alGuardar, async (c) => {
-    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; drive: boolean; enc: { clase: string; listo: boolean; dia: boolean } | null }>(
+    const o = (await c.query<{ id: string; status: string; stage: string | null; vivo: boolean; mode: string; alcohol: boolean; drive: boolean; enc: { clase: ClaseEncargo; listo: boolean; dia: boolean } | null }>(
       `select id::text, status, stage, (status <> 'pending' or respond_by > clock_timestamp()) as vivo, coalesce(mode, 'pickup') as mode, alcohol, exists (select 1 from drive_deliveries dd where dd.operation_id = operations.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected')) as drive,
               (select jsonb_build_object('clase', e.clase, 'listo', clock_timestamp() >= e.prep_from, 'dia', (clock_timestamp() at time zone c.timezone)::date >= e.fecha)
                  from operation_encargos e join cities c on c.id = e.city_id where e.operation_id = operations.id) as enc from operations where business_id = $1 and number = $2 and kind = 'order' for update`, [negocio, numero])).rows[0];
@@ -486,7 +487,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (paso === "rechazar" && !o.enc) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "El negocio rechazó el pedido", en: "The business declined the order" }, por: "business", actorId: null });
     const kind = { aceptar: "accepted", rechazar: "declined", listo: "ready", encamino: "on_the_way", entregado: o.mode === "delivery" ? "delivered" : "picked_up" }[paso];
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1, $2, $4, $3)`, [o.id, kind, actorId, x.cliente ? "user" : "member"]);
-    return { ok: true, op: o.id, enc: o.enc?.clase ?? null } as const;
+    clase = o.enc?.clase ?? "encargo";
+    return { ok: true, op: o.id, enc: !!o.enc } as const;
   }).catch((e: unknown) => {
     // Decisión DE · Al aceptar, la base exige a las dos partes (operations_partes); no se cobró nada: la retención se suelta al vencer su plazo.
     const msg = textoParteFuera(e, "negocio");
@@ -500,7 +502,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     // P-2 · Aceptar un encargo: cobra, avisa con su fecha y, si la tarjeta dice que no, el encargo no queda aceptado.
     if (r.ok && "op" in r && r.enc && paso === "aceptar") {
       const e = await (await import("./encargos-ciclo")).terminarAceptar(r.op as string);
-      if (e === "rechazada") return { ok: false as const, msg: deClase({ es: "La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", en: "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card." }, r.enc), neutro: deClase({ es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." }, r.enc) /* sin Cobros */ };
+      const NO_COBRO = { msg: { es: "La tarjeta del cliente no se dejó cobrar: el encargo no quedó aceptado. Ya se le avisó para que lo haga otra vez con otra tarjeta.", en: "The client’s card could not be charged: the special order was not accepted. They were told so they can place it again with another card." }, neutro: { es: "El encargo no quedó aceptado; el cliente ya lo sabe.", en: "The special order was not accepted; the client already knows." } /* sin Cobros */ };
+      if (e === "rechazada") return { ok: false as const, msg: deClase(NO_COBRO.msg, clase), neutro: deClase(NO_COBRO.neutro, clase) };
       return e === "cancelado" ? { ok: false as const, msg: { es: "El cliente ya lo canceló.", en: "The client already cancelled it." } } : { ok: true as const, cobro: e };
     }
     // La tarjeta: se cobra al aceptar; se libera si se rechaza (después de guardar el paso, fuera de la transacción).

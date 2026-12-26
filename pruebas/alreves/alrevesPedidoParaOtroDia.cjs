@@ -24,7 +24,7 @@ const casos = [
   [G, A, 'z.contesta <= t.prep', 'true'],
   [G, A, 'if (p.alcohol) return no(', 'if (false) return no('],
   [G, P, 'if (modo === "delivery" && !conTarjeta) {', 'if (false) {'],
-  [G, P, 'if (!E || AP) {', 'if (!E) {'],
+  [G, P, 'const F1 = formaDePago(b, modo, conTarjeta', 'const F1 = sinForma(b, modo, conTarjeta'],
   [G, P, 'if (AP) await apartarApertura(c, opId, cuenta);', ''],
   [G, J, 'accesoPanel(negocio, "ord")', 'accesoPanel(negocio, "cat")'],
   [G, J, "'apertura.ajustes'", "'otra'"],
