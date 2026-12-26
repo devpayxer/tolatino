@@ -169,4 +169,29 @@ con lo que ya exista confirmado antes de construir. Los % son del plan de EA; lo
 **Total: cerca del 205 % de los tokens de una semana.** Fuera de la lista: C-13 (alcohol), que espera al abogado, y DoorDash, que espera su acceso. C-9 y C-8a comparten contratar el camión para un evento: esa
 parte va en la 3. C-10 usa el motor de planes de Hogar (H-5) y por eso va después de cerrarlo.
 
-_Lo que falta por ver de Hotplate: la página de una tienda, la venta abierta con el reloj, elegir la hora y el pago. Con capturas del fundador, antes de dibujar F-4._
+## Las pantallas del cliente (F-4), vistas en dos tiendas reales
+Capturas del fundador, 26 dic 2026. Se toma el recorrido; el dibujo es el nuestro y la ficha del negocio no cambia de diseño: la venta entra en ella como una pieza más.
+
+| Paso | Cómo es en Hotplate | Nosotros |
+|---|---|---|
+| Página del negocio | Foto, nombre, estrellas, texto corto que se abre, botón «avísame» y la venta de ahora en una tarjeta: foto, días, lugar y pedir | Igual, dentro de la ficha |
+| Sin venta programada | Lo dice y ofrece avisar de la próxima | Igual |
+| Más abajo | Preguntas frecuentes, ventas pasadas y reseñas con lo que pidió cada persona | Igual; las reseñas, las que ya tenemos |
+| La venta | Portada con título, días y lugar; secciones que se quedan arriba al bajar; productos de dos en dos, con foto, precio y «quedan 7» | Igual |
+| Agregar | Al ponerlo en el carrito, «quedan 7» pasa a «quedan 6» para todos y sale la barra: carrito, reloj y cantidad | Igual |
+| Carrito | Hoja con lo elegido, más y menos, subtotal, reloj y un solo botón: elegir hora y pagar | Igual |
+| Pagar | Tres pasos (datos, hora, pago) con el reloj siempre arriba | Dos: hora y pago. Los datos ya están en la cuenta |
+
+Lo que se vio flojo y aquí se hace bien:
+- **Días que ya pasaron.** La tarjeta seguía anunciando los tres primeros días de la venta, pasados hacía más de dos semanas. Aquí sale siempre el próximo día que todavía se puede pedir.
+- **El total no se explica.** Subía $2.86 sobre el subtotal mientras la línea de cargos pedía elegir el lugar. Aquí cada cargo va en su línea antes de pagar.
+- **La dirección de una casa.** Se veía completa antes de comprar. Aquí se mantiene la regla que ya existe: antes, la zona; la exacta, al confirmarse el pedido.
+- **Producto sin foto.** Deja la cuadrícula dispareja. Aquí la tarjeta mide lo mismo con foto o sin ella.
+- **Aceptar publicidad al pagar.** Va en la misma línea que los avisos del pedido. Aquí son dos permisos, y el de promociones empieza apagado.
+- **Avisar a todos a la vez.** Una tienda con más de 22,000 seguidores apagó los avisos porque casi nadie alcanzaba. Aquí el tope por pedido se ofrece al crear la venta y quien no alcanza entra en la lista de espera.
+- **Cambiar la hora.** Allá hay que escribirle al negocio. Aquí el cliente cambia la hora solo, el mismo día y mientras haya sitio, hasta que cierran los pedidos; el día no se cambia.
+
+Se suma a la lista de comprobaciones: 18, la tarjeta nunca enseña un día pasado; 19, la dirección de quien vende desde su casa no viaja al teléfono antes de confirmarse el pedido; 20, los cargos suman exactamente el total; 21, pagar sin
+aceptar promociones no apunta a nadie; 22, cambiar la hora respeta el tope de esa hora y no cambia lo cobrado.
+
+_Sin ver: elegir la hora y el pago de Hotplate, que piden un teléfono real. No hace falta: sus reglas están confirmadas arriba._
