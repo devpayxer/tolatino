@@ -221,8 +221,12 @@ end $$;
 create or replace function fogon_apartados_antes() returns trigger language plpgsql as $$
 begin
   if tg_op = 'DELETE' then raise exception 'fogon_apartados: nada se borra'; end if;
-  if (new.fogon_id, new.hora_id, new.lineas, new.unidades, new.subtotal_cents, new.modo) is distinct from (old.fogon_id, old.hora_id, old.lineas, old.unidades, old.subtotal_cents, old.modo) then
-    raise exception 'fogon_apartados: lo apartado, su precio y su hora no cambian';
+  -- La hora de uno ya vendido se puede mover el mismo día (fogon_cambiar_hora, 1403).
+  if new.hora_id <> old.hora_id and not (old.status = 'converted' and old.vuelto_at is null and (select dia_id from fogon_horas where id = new.hora_id) = (select dia_id from fogon_horas where id = old.hora_id)) then
+    raise exception 'fogon_apartados: esa hora no se cambia';
+  end if;
+  if (new.fogon_id, new.lineas, new.unidades, new.subtotal_cents, new.modo) is distinct from (old.fogon_id, old.lineas, old.unidades, old.subtotal_cents, old.modo) then
+    raise exception 'fogon_apartados: lo apartado y su precio no cambian';
   end if;
   if old.user_id is not null and new.user_id is distinct from old.user_id then raise exception 'fogon_apartados: no cambia de persona'; end if;
   if old.status <> 'held' and new.status is distinct from old.status then raise exception 'fogon_apartados: de % no se vuelve', old.status; end if;
@@ -401,6 +405,11 @@ declare o operations; tope int; media int; zona text;
 begin
   if tg_op = 'DELETE' then raise exception 'operation_encargos: nada se borra'; end if;
   if tg_op = 'UPDATE' then
+    -- Un pedido de una venta puede cambiar de hora el mismo día (fogon_cambiar_hora, 1403): sus plazos van con ella. Su fecha no.
+    if old.clase = 'fogon' and (new.operation_id, new.fecha, new.modo, new.cobro_pct, new.clase) is not distinct from (old.operation_id, old.fecha, old.modo, old.cobro_pct, old.clase)
+       and exists (select 1 from fogon_apartados a join fogon_horas h on h.id = a.hora_id join operations x on x.id = a.operation_id where x.id = new.operation_id and h.inicio = x.scheduled_at and new.prep_from <= h.inicio) then
+      return new;
+    end if;
     if (new.operation_id, new.fecha, new.prep_from, new.cancel_until, new.modo, new.cobro_pct, new.clase) is distinct from (old.operation_id, old.fecha, old.prep_from, old.cancel_until, old.modo, old.cobro_pct, old.clase) then
       raise exception 'operation_encargos: la fecha, el modo, la clase y los plazos del encargo no cambian';
     end if;

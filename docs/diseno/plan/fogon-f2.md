@@ -82,4 +82,5 @@ De la 8, 9, 17, 18, 21 y 22 aquí se prueba el servidor; la pantalla, en F-3 y F
 - **Fuera de F-2:** efectivo. Hoy en Comida un pedido en efectivo no deja cobro: no pagaría el 5 %. Apagado hasta decidirlo.
 - **Hecho (26 dic):** base y apartar (1400), cobrar y reparar, publicar, cambiar, cerrar y cancelar con devolución (`lib/fogon.ts`, `lib/fogon-panel.ts`, `lib/fogon-recoge.ts`), avisos (1401). Prueba: `pruebas/e2e/fogon-f2.cjs`.
 - **Hecho (26 dic):** pagarle al negocio (1402, `lib/fogon-liquidacion.ts`): al día siguiente de entregar, con sus esperas y sus reversas; aviso de lo que quedó sin cerrar. `fogonCobros` da lo que pintará la pantalla de Cobros (F-3). El impuesto se queda en la plataforma, en su línea (preguntado a Coordinación). Prueba: `pruebas/e2e/fogon-f2-dinero.cjs`.
-- **Qué sigue:** lista de espera, enlace y cambiar la hora (1403); guardián `fogonSinSobreventa` con su «al revés»; mapa de datos; la revisión de dos miradas.
+- **Hecho (26 dic):** lista de espera y cambiar la hora (1403, `lib/fogon-espera.ts`); pedido a mano con enlace (1404, `lib/fogon-enlace.ts`). Prueba: `pruebas/e2e/fogon-f2-espera.cjs`. El mensaje de texto (17) es de F-4.
+- **Qué sigue:** guardián `fogonSinSobreventa` con su «al revés»; mapa de datos y reparto de pruebas; la revisión de dos miradas; tipos, guardianes y pruebas de lo tocado, una vez.

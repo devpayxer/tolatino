@@ -147,6 +147,7 @@ async function apartarYa(userId: string, x: { venta: string; hora: string; modo?
   if (!pv.ok) return pv;
   if (modo === "delivery") { const m = await sinEntregaEncargo(db(), pv.b, "otroDia"); if (m) return { ok: false, msg: m }; }
   await vencerFogon({ venta: x.venta });
+  await (await import("./fogon-espera")).ofrecerFogon(x.venta); // lo que volvió es primero de quien espera
   try {
     return await tx(async (c): Promise<{ ok: true; apartado: string; segundos: number } | NoFogon> => {
       // El mismo candado de la base, antes de leer los precios: dos toques de la misma persona van en fila; después, la venta (sus productos no cambian mientras se aparta).

@@ -137,7 +137,7 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // cortada entre la orden y la captura se captura o se anula (nada se cobra sin boleto).
         ["evtApartados", () => bol.vencerApartados()], ["boletosReparar", () => bol.repararBoletos()],
         // F-2 · El Fogón: los carritos vencidos vuelven a su venta y su autorización sin pedido se suelta; lo que quedó a medias al cancelar una venta se termina.
-        ["fogonApartados", async () => (await import("./fogon")).vencerFogon()], ["fogonCancelar", async () => (await import("./fogon-panel")).terminarVentasCanceladas()], ["fogonLiquidar", async () => (await import("./fogon-liquidacion")).barrerLiquidacionesFogon()],
+        ["fogonApartados", async () => (await import("./fogon")).vencerFogon()], ["fogonEspera", async () => (await import("./fogon-espera")).barrerEsperaFogon()], ["fogonEnlaces", async () => (await import("./fogon-enlace")).purgarEnlaces()], ["fogonCancelar", async () => (await import("./fogon-panel")).terminarVentasCanceladas()], ["fogonLiquidar", async () => (await import("./fogon-liquidacion")).barrerLiquidacionesFogon()],
         // Después de comprar (6d): lo que nadie recibió a tiempo vuelve a quien lo mandó (QR nuevo); las ofertas de la lista de espera
         // que vencen pasan a la siguiente y lo libre se ofrece en orden; una devolución de boletos que Stripe no hizo se reintenta con su llave.
         ["bolTransferencias", () => desp.vencerTransferencias()], ["espera", () => espera.barrerEspera()], ["bolDevoluciones", () => desp.barrerDevolucionesBoletos()],

@@ -175,6 +175,7 @@ export async function cambiarVenta(negocio: string, por: string, id: string, x: 
       return { ok: true };
     } catch (e) { return e instanceof Deshacer ? deshacer(e.r) : deshacer(dicho(e)); }
   }).catch(salir);
+  if (r.ok) await (await import("./fogon-espera")).ofrecerFogon(id); // subir la cantidad llama primero a la lista de espera
   return r;
 }
 /* ── Cancelar la venta ── Marca primero: desde ahí nadie aparta ni paga. Después suelta los carritos y cancela y devuelve pedido por pedido. Repetirla sigue donde iba. */
