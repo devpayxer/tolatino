@@ -67,7 +67,7 @@ export function viejas(migraciones) {
     }
     por.set(nombre, [...L, { f: m.f, l }]);
   }
-  return R;
+  return R.filter((r) => por.get(r.funcion).at(-1).f === r.f); // si otra posterior la vuelve a definir, manda esa: se mira esa
 }
 
 const git = (...a) => execFileSync("git", a, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
