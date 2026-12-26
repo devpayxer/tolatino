@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso } from "./acceso-db";
 import { cobrarOperacion } from "./cobros";
 import { uuidONulo } from "./llave-sql";
+import { deClase } from "./encargos-comun";
 
 /* P-2b (plan docs/diseno/plan/productos-p2b.md) · Las puertas de un encargo con entrega, las mismas para el panel y para el repartidor: no se ofrece, no se
    asigna, no sale y no se entrega si no es su día, no está «Listo» o no se cobró. Lo contesta la base (encargo_motivo_salida, 0552), que además lo exige al
@@ -18,8 +19,8 @@ const MOTIVO: Record<string, Bi> = {
 /* Lo que se le contesta a quien quiere ofrecerlo, tomarlo o asignarlo (null = puede). futuro: la misma regla de reparto-comun (encargoEnSuDiaSql). */
 export const noSaleAun = async (c: Pick<PoolClient, "query">, opId: string, futuro: boolean): Promise<Bi | null> => (await motivoSalida(c, opId)) ?? (futuro ? NO_ES_SU_DIA : null);
 export async function motivoSalida(c: Pick<PoolClient, "query">, opId: string): Promise<Bi | null> {
-  const m = (await c.query<{ m: string | null }>(`select encargo_motivo_salida($1::bigint) as m`, [opId])).rows[0]?.m;
-  return m ? MOTIVO[m] ?? NO_ES_SU_DIA : null;
+  const r = (await c.query<{ m: string | null; clase: string | null }>(`select encargo_motivo_salida($1::bigint) as m, (select e.clase from operation_encargos e where e.operation_id = $1::bigint) as clase`, [opId])).rows[0];
+  return r?.m ? deClase(MOTIVO[r.m] ?? NO_ES_SU_DIA, r.clase) : null;
 }
 /* Antes de «En camino» o «Entregado» (fuera de la transacción del paso): se intenta cobrar lo pendiente. quien: el negocio, o el repartidor que lo lleva.
    Solo un encargo aceptado, en su día y con el cobro todavía retenido. */

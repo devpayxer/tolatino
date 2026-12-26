@@ -105,6 +105,7 @@ async function platos(c: Q, negocio: string, lineas: LineaApertura[], entrega: b
     if (!p.vende || p.vuelve === "nunca") return no(`«${es}» no está disponible. Quítalo de tu pedido.`, `“${en}” is not available. Remove it from your order.`, { item: p.id });
     if (p.alcohol) return no(`«${es}» no se puede pedir para otro día.`, `“${en}” cannot be ordered for another day.`, { item: p.id });
     if (!p.canal) return no(entrega ? `«${es}» es solo para recoger.` : `«${es}» es solo a domicilio.`, entrega ? `“${en}” is pickup only.` : `“${en}” is delivery only.`, { item: p.id });
+    if (p.stk === "qty" && p.left <= 0) return no(`«${es}» se agotó. Quítalo de tu pedido.`, `“${en}” is sold out. Remove it from your order.`, { item: p.id });
     if (p.stk === "qty" && p.left < cuantos.get(p.id)!) return no(`«${es}»: solo quedan ${p.left}.`, `“${en}”: only ${p.left} left.`, { item: p.id });
   }
   return { ok: true, P, cuantos };
@@ -140,6 +141,7 @@ export async function reservarApertura(c: PoolClient, x: PideApertura & { modo: 
   const r = await fechasApertura(c, x, x.fecha);
   if (!r.ok) return r;
   const h = r.dias[0]?.horas.find((y) => y.h === x.hora);
+  if (h && r.dias[0]!.lleno) return no("Ese día se llenó. Elige otro.", "That day is full. Pick another.", { fecha: true });
   if (h?.llena) return no("Esa hora se llenó. Elige otra.", "That time is full. Pick another.", { fecha: true });
   if (!h) return no("Ese día o esa hora ya no se puede. Elige otra.", "That day or time is no longer available. Pick another.", { fecha: true });
   const m = Number(x.hora.slice(0, 2)) * 60 + Number(x.hora.slice(3)), viaje = x.entrega?.viaje ?? 0;

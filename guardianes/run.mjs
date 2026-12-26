@@ -38644,21 +38644,24 @@ const guardianes = {
     }
     // 14 dic (9al, decisión BQ) · Lo mismo para /diseno-alcohol, las pantallas compuestas del alcohol: 404 en producción antes de leer nada; ningún archivo de la
     // carpeta lee la cuenta, el negocio ni la base, llama al servidor ni importa de lib/ más que el entorno, los dos idiomas y el formato del dinero; nada fuera la importa.
-    const DA = "apps/web/app/diseno-alcohol", PA = `${DA}/page.tsx`;
-    if (!existsSync(PA)) return falla(G, PA, 0, "falta la ruta de la maqueta del alcohol");
+    // 26 dic (Fogón, KZ) · Y para /diseno-fogon, las pantallas compuestas del Fogón: la misma regla, sin quitar nada.
+    for (const [DA, QUE] of [["apps/web/app/diseno-alcohol", "del alcohol"], ["apps/web/app/diseno-fogon", "del Fogón"]]) {
+    const PA = `${DA}/page.tsx`, RUTA = DA.split("/").pop();
+    if (!existsSync(PA)) return falla(G, PA, 0, `falta la ruta de la maqueta ${QUE}`);
     const pa = sinComent(PA);
     const kE = pa.search(/if \(ENTORNO === "produccion"\) notFound\(\);/), kL = pa.search(/await searchParams/);
-    if (kE < 0) falla(G, PA, 0, "la maqueta del alcohol no responde 404 en producción (if (ENTORNO === \"produccion\") notFound();)");
-    else if (kL >= 0 && kL < kE) falla(G, PA, 0, "la maqueta del alcohol lee algo antes de comprobar que no es producción");
+    if (kE < 0) falla(G, PA, 0, `la maqueta ${QUE} no responde 404 en producción (if (ENTORNO === "produccion") notFound();)`);
+    else if (kL >= 0 && kL < kE) falla(G, PA, 0, `la maqueta ${QUE} lee algo antes de comprobar que no es producción`);
     for (const f of codigo.filter((y) => y.startsWith(`${DA}/`) && /\.tsx?$/.test(y))) {
       sinComent(f).split("\n").forEach((x, i) => {
         const m = /^import (?!type\b)[^;]*from "(@\/lib\/[^"]+)"/.exec(x);
-        if (m && !/^@\/lib\/(?:entorno|dos-idiomas|dinero-comun)$/.test(m[1])) falla(G, f, i + 1, `la maqueta del alcohol importa ${m[1]}: solo datos de ejemplo (el entorno, los dos idiomas y el formato del dinero)`);
-        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b|\b(?:yo|sesionActual|usuarioActual|staff)\s*\(/.test(x)) falla(G, f, i + 1, "la maqueta del alcohol lee una cuenta, un negocio o la base, o llama al servidor: solo datos de ejemplo");
+        if (m && !/^@\/lib\/(?:entorno|dos-idiomas|dinero-comun)$/.test(m[1])) falla(G, f, i + 1, `la maqueta ${QUE} importa ${m[1]}: solo datos de ejemplo (el entorno, los dos idiomas y el formato del dinero)`);
+        if (/\bfetch\(|"use server"|\bdb\(\)|\bprocess\.env\b|\b(?:yo|sesionActual|usuarioActual|staff)\s*\(/.test(x)) falla(G, f, i + 1, `la maqueta ${QUE} lee una cuenta, un negocio o la base, o llama al servidor: solo datos de ejemplo`);
       });
     }
     for (const f of codigo.filter((y) => /^apps\/web\/.+\.tsx?$/.test(y) && !y.startsWith(`${DA}/`))) {
-      sinComent(f).split("\n").forEach((x, i) => { if (/from "[^"]*diseno-alcohol[^"]*"/.test(x)) falla(G, f, i + 1, "algo fuera de la maqueta importa de /diseno-alcohol: la maqueta no es parte de la app"); });
+      sinComent(f).split("\n").forEach((x, i) => { if (new RegExp(`from "[^"]*${RUTA}[^"]*"`).test(x)) falla(G, f, i + 1, `algo fuera de la maqueta importa de /${RUTA}: la maqueta no es parte de la app`); });
+    }
     }
   },
 

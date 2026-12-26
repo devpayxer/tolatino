@@ -3,6 +3,10 @@ import { notaLinea } from "./nota-linea";
 /* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · Los encargos con fecha: lo que comparten la pantalla y el servidor. Pura (sin base ni cookies). La
    pantalla avisa con esto; el servidor lo vuelve a correr y decide (lib/encargos.ts). La base cierra la forma de los campos (encargo_campos_ok, 0543). */
 type Bi = { es: string; en: string };
+/* F-1 · Un pedido para otro día (clase 'apertura') vive en el motor de los encargos, pero nunca se le llama encargo: es un pedido, con su fecha. */
+export type ClaseEncargo = "encargo" | "apertura";
+export const deClase = (x: Bi, clase: string | null | undefined): Bi => (clase !== "apertura" ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido"),
+  en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order") });
 export const PAQUETES = [1, 6, 12, 24] as const;
 export const CAMPOS_MAX = 2;
 export const TOPE_TEXTO_MAX = 200;

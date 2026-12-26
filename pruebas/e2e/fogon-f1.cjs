@@ -17,7 +17,7 @@ PAS.pasarela.cobrar = async (...a) => decir ?? cobrarReal(...a);
 const S = { 'apps/web/lib/db.ts': D, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
   'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null }, 'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (panel && panel.negocio.id === id && panel.partes.includes(parte) ? panel : null) } };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-const AP = L('apertura'), PEDIR = L('pedir'), PED = L('pedidos'), CXN = L('pedido-cancelar'), CICLO = L('encargos-ciclo'), MARG = L('margenes'), MC = L('margenes-calculo'), HOYV = L('cerrar-hoy');
+const AP = L('apertura'), PEDIR = L('pedir'), PED = L('pedidos'), CXN = L('pedido-cancelar'), CICLO = L('encargos-ciclo'), MARG = L('margenes'), MC = L('margenes-calculo'), HOYV = L('cerrar-hoy'), AV = L('avisos');
 const ACC = cargarApp('apps/web/app/panel/acciones-apertura.ts', S);
 // El reloj de las consultas del motor, fijo.
 const enEl = (ts, c = db) => ({ query: (s, v) => c.query(s.replace(/\b(?:now|clock_timestamp)\(\)/g, `timestamptz '${ts}'`), v) });
@@ -83,7 +83,7 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     ok(!(await pedir(U, ls([TACO]), dia(1), { p: { visto: { envio: 0, propina: 0, total: 1 } } })).ok && (await cuantos()) === 0, 'con otro total en pantalla no se envía ni se guarda nada');
     const clave = crypto.randomUUID(), a = await pedir(U, ls([TACO], [FLAN, 2]), dia(1), { p: { clave } }), a2 = await pedir(U, ls([TACO], [FLAN, 2]), dia(1), { p: { clave } });
     ok(a.ok && a2.numero === a.numero && (await cuantos()) === 1, `el mismo envío dos veces es un pedido (${a.msg?.es ?? a.numero})`);
-    let x = await estado(a.numero);
+    let x = await estado(a.numero); await CICLO.avisarEncargoNuevo(a.numero);
     ok(x.clase === 'apertura' && x.status === 'pending' && x.pago === 'held' && x.fecha === dia(1).fecha, '4 · queda por contestar y retenido, aunque el negocio acepte solo');
     ok(x.respond_by <= x.prep_from && x.respond_by - x.sent_at <= 144 * 3600e3 && x.answer_from > x.sent_at, '10 · contesta antes de preparar y antes de que se acabe la retención; su tiempo cuenta desde que abre');
     ok((await queda(FLAN)) === 1 && !(await pedir(U2, ls([FLAN, 2]), dia(2))).ok, '7 · el inventario fijo se aparta al enviar');
@@ -97,7 +97,7 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     const t = await pedir(U, ls([FLAN]), dia(1)), xt = await estado(t.numero); await PED.cambiarPaso(B, t.numero, 'aceptar', DU); await mover(xt.id, `cancel_until = now() - interval '1 second'`);
     ok(!(await PED.cancelarDelCliente(U, t.numero, 'otra')).ok && (await queda(FLAN)) === 2, 'pasado el cierre, el cliente ya no lo cancela');
     ok((await CXN.cancelarAceptadoNegocio({ negocio: B, numero: t.numero, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true })).ok && (await estado(t.numero)).ref === xt.total && (await queda(FLAN)) === 3, 'lo cancela el negocio: vuelve todo');
-    const r1 = await pedir(U, ls([FLAN]), dia(1)); await PED.cambiarPaso(B, r1.numero, 'rechazar', DU);
+    const r1 = await pedir(U, ls([FLAN]), dia(1)); await PED.cambiarPaso(B, r1.numero, 'rechazar', DU); await AV.avisarPedido(r1.numero, 'ord_no');
     ok((await estado(r1.numero)).pago === 'released' && (await queda(FLAN)) === 3, 'rechazar suelta la tarjeta y devuelve lo apartado');
     const v = await pedir(U, ls([FLAN]), dia(1)); await db.query(`update operations set respond_by = now() - interval '1 second' where number = $1`, [v.numero]); await Promise.all([PED.vencer({ numero: v.numero }), PED.vencer({ numero: v.numero })]);
     ok((await estado(v.numero)).status === 'expired' && (await estado(v.numero)).pago === 'released' && (await queda(FLAN)) === 3, 'vencer, lo mismo, una vez');
@@ -138,9 +138,17 @@ const ajuste = (o) => db.query(`insert into apertura_settings (business_id, city
     await mover(xs.id, `fecha = (now() at time zone '${TZ}')::date, prep_from = now() - interval '1 second', cancel_until = now() - interval '1 second'`); await db.query(`update operations set scheduled_at = now() + interval '20 minutes' where id = $1::bigint`, [xs.id]);
     await CICLO.barrerEncargos();
     ok((await estado(s.numero)).stage === 'preparing' && (await HOYV.vivosDeHoy(B)).some((z) => z.numero === s.numero), 'en su día pasa a Cocina y sale entre los de hoy');
-    ok((await PED.cambiarPaso(B, s.numero, 'listo', DU)).ok && (await PED.cambiarPaso(B, s.numero, 'entregado', DU)).ok, 'y se entrega como cualquiera');
+    ok((await PED.cambiarPaso(B, s.numero, 'listo', DU)).ok && (await AV.avisarPedido(s.numero, 'ord_ready'), true) && (await PED.cambiarPaso(B, s.numero, 'entregado', DU)).ok, 'y se entrega como cualquiera');
     const no = async (p) => { try { await p; return false; } catch { return true; } };
     ok(await no(db.query(`update operation_encargos set clase = 'encargo' where operation_id = $1::bigint`, [xs.id])), 'la clase no cambia');
+    const D3 = (await db.query(`select tpl, title, body from notifications where ref_kind = 'order' and ref_id = any($1::text[])`, [(await db.query(`select number from operations where business_id = $1`, [B])).rows.map((z) => z.number)])).rows, T3 = new Set(D3.map((z) => z.tpl));
+    ok(['biz_ape_req', 'ape_ok', 'ape_no', 'ape_exp', 'ape_cx', 'ape_cx_neg', 'ape_tarjeta', 'ape_listo'].every((t) => T3.has(t)) && !D3.some((z) => /encargo|special order/i.test(z.title + z.body)), `los avisos dicen «pedido» y su día, nunca «encargo» (${[...T3].join(' ')}: «${D3.find((z) => z.tpl === 'ape_ok')?.body}»)`);
+    await ajuste({ dias: 14 }); await db.query(`insert into encargo_settings (business_id, city_id) values ($1, 'hzl') on conflict do nothing`, [B]);
+    await db.query(`insert into item_encargo (item_id, business_id, city_id, enabled, lead_days) values ($1::bigint, $2, 'hzl', true, 2)`, [CALDO, B]);
+    const mez = await pedir(U2, ls([TACO], [CALDO]), dia(3)), n0 = await cuantos();
+    ok(!mez.ok && !mez.apertura && n0 === (await cuantos()), `17 · un carrito con algo por encargo sigue siendo un encargo (${mez.msg?.es})`);
+    await db.query(`update businesses set status = 'suspended' where id = $1`, [B]);
+    ok(!(await pedir(U2, ls([TACO]), dia(3))).ok && !(await PEDIR.fechasOtroDia(B, ls([TACO]))).ok, '15 · con el negocio suspendido no entra ninguno');
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally { await db.query(`update businesses set status = 'suspended' where id = $1`, [B]).catch(() => undefined); await db.end().catch(() => undefined); }
   console.log(`\n${fallas ? '✗' : '✓'} fogon-f1: ${checks - fallas}/${checks}`);
