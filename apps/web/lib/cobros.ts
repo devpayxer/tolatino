@@ -1275,7 +1275,7 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
   if (r.vieja) return { ok: false, msg: VIEJA, enCamino: true };
   if (r.sinsaber) return aRevision(r);
   // S-98 · Si el banco abrió (o cerró) una disputa entre anotarla y mandarla, no se manda. Queda fallida, como si Stripe hubiera dicho que no: libera el saldo y, si nadie mira, alerta al equipo.
-  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto(refunds.payment_id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
+  const d = (await qAcceso<{ abierta: boolean }>({ sistema: "cobros" }, `select cobro_en_disputa(refunds.payment_id) as abierta from refunds where id = $1::bigint and status = 'pending' and manual_at is null and sent_at is null and (cobro_en_disputa(refunds.payment_id) or (cobro_al_banco(refunds.payment_id) > 0 and (select p.amount_cents from payments p where p.id = refunds.payment_id) - cobro_devuelto_al_mandar(refunds.id) < cobro_al_banco(refunds.payment_id)))`, [r.id])).rows[0];
   if (d) {
     if (!(await fallarDevolucionPago(r, "charge_disputed", o.barrido || o.nadieMira || r.por === "policy" ? "stuck" : null, false, true))) return { ok: false, msg: enCamino(r.amt), enCamino: true }; // otro la mandó mientras tanto
     return { ok: false, msg: d.abierta ? EN_DISPUTA : DEL_BANCO, ...(d.abierta ? { disputa: true as const } : {}) };
@@ -1409,7 +1409,8 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
   const R = refDe(h.kind, h.num);
   // 23 dic · La que hizo el equipo por unos boletos lleva un solo aviso, con quién la paga y qué pasó con el boleto (lib/boletos-devolucion-equipo).
   const equipo = h.kind === "tickets" && await deEquipo(id);
-  if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
+  if (h.kind === "tickets" && /^evt(dsp|sob)-\d{1,18}(-parte)?$/.test(h.idem)) await (await import("./boletos-deuda")).avisarDeuda(id).catch(() => undefined); // 24 dic · disputa ganada o segundo cobro de una fecha cancelada: dice por qué le vuelve
+  else if (equipo) await (await import("./boletos-devolucion-equipo")).avisarHecha(id, h.caso);
   else if (!(await sinDecir(h.op))) await (await import("./avisos")).avisar(h.uid, "pay_refund", { monto: money(h.amt), num: R.num, tarjeta }, { href: R.href, ref: R.ref }).catch(() => undefined);
   if (h.caso && !equipo) await (await import("./soporte")).avisarCaso(h.caso, "sop_resuelto").catch(() => undefined);
   if (h.kind === "plan") await (await import("./ayuda-plan")).avisarDevueltoAlNegocio(h.idem, h.amt).catch(() => undefined); // S-111

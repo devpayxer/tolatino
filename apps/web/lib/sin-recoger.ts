@@ -3,6 +3,7 @@ import { totalPagaSql } from "./reparto-comun";
 import { qAcceso, type Acceso } from "./acceso-db";
 import type { Staff } from "./admin";
 import { db } from "./db";
+import { OPERACION_DELICADA } from "./delicado-equipo";
 import { diaTexto } from "./encargos-comun";
 
 /* TIE-0 · S8 (docs/diseno/plan/tiendas-completa.md, decisión FL) · Lo de una tienda que ya está pagado (un encargo con fecha cobrado, un plan terminado) y nadie recoge.
@@ -75,10 +76,11 @@ export async function barrerSinRecoger(desdeLas = HORA): Promise<void> {
 }
 
 /* Super Admin › Transacciones: la cola, en las ciudades del rol de quien mira. */
-export type SinRecoger = { num: string; bname: string; detalle: Bi; monto: number };
+/* S-99 · Uno reservado va sin su número ni lo que lo nombra: se busca por el negocio y se abre con motivo. */
+export type SinRecoger = { num: string; ref: string; bname: string; detalle: Bi; monto: number };
 export async function sinRecogerAdmin(s: Staff): Promise<SinRecoger[]> {
   return (await db().query<SinRecoger>(
-    `select o.number as num, b.name as bname, a.detail as detalle, a.amount_cents::int as monto from money_alerts a join operations o on o.id = entero_o_nulo(substr(a.subject_id, 9)) join businesses b on b.id = o.business_id
+    `select case when o.resv then '' else o.number end as num, a.id::text as ref, b.name as bname, case when o.resv then '{"es":"Ya está pagado y nadie lo recogió","en":"Already paid and nobody picked it up"}'::jsonb else a.detail end as detalle, a.amount_cents::int as monto from money_alerts a join lateral (select op.*, ${OPERACION_DELICADA("op")} as resv from operations op where op.id = entero_o_nulo(substr(a.subject_id, 9))) o on true join businesses b on b.id = o.business_id
       where a.kind = 'sin_recoger' and o.status = 'confirmed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
       order by a.at, a.id limit 20`, [s.cities])).rows;

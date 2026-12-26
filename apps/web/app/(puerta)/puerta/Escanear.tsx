@@ -11,7 +11,7 @@
 import { Button, Cifras, Icon, Pulgar, Ultimo, Veredicto, type PulgarItem, type TonoPuerta, type VeredictoProps } from "@tolatino/ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Escaner } from "./Escaner";
-import { RESULTADO, type Pregunta, type ResEscaneo, type Resumen, type VistaEscaneo } from "@/lib/puerta-comun";
+import { RESULTADO, puertaNombre, type Pregunta, type ResEscaneo, type Resumen, type VistaEscaneo } from "@/lib/puerta-comun";
 import { horaAhora, preguntaDe, veredictoDe, type AccionesVeredicto } from "@/lib/puerta-veredicto";
 import { puertaLlegadaMesa } from "./acciones";
 import { horaLista } from "./sin-conexion/Estado";
@@ -122,7 +122,7 @@ export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, on
   /* El resultado va a pantalla completa, por encima de la barra de abajo. */
   const pantalla = (p: VeredictoProps) => <div role="dialog" aria-modal="true" aria-label={E2("Resultado del escaneo", "Scan result")} style={{ position: "fixed", inset: 0, zIndex: 70, overflowY: "auto", background: "var(--tl-dark-1)" }}><Veredicto {...p} /></div>;
   const errP = (e: Err): VeredictoProps => ({
-    tono: "bad", icon: e.cuerpo ? "wifi" : "warning", palabra: e.cuerpo ? E2("SIN SEÑAL", "NO SIGNAL") : E2("NO SE PUDO", "COULD NOT"), pie: `${puerta ? `${E2("PUERTA", "DOOR")} ${puerta.toUpperCase()} · ` : ""}${horaAhora(tz ?? local?.tz, cuando)}`,
+    tono: "bad", icon: e.cuerpo ? "wifi" : "warning", palabra: e.cuerpo ? E2("SIN SEÑAL", "NO SIGNAL") : E2("NO SE PUDO", "COULD NOT"), pie: `${puerta ? `${E2("PUERTA", "DOOR")} ${puertaNombre(puerta, es).toUpperCase()} · ` : ""}${horaAhora(tz ?? local?.tz, cuando)}`,
     motivo: es ? e.msg.es : e.msg.en,
     acciones: [...(e.cuerpo ? [{ l: E2("Reintentar", "Retry"), icon: "check", onClick: () => { const c = e.cuerpo!; setErr(null); void resolver(c, String(c.qr ?? "")); } }] : []),
       { l: E2("Seguir", "Continue"), v: e.cuerpo ? ("linea" as const) : undefined, icon: "grid", onClick: () => (e.mantener ? setErr(null) : limpiar()) }],
@@ -174,7 +174,7 @@ export function Escanear({ sesion, es, reentrada, libre, onCambio, onCerrada, on
       <div style={{ flex: 1, minHeight: 0, width: "100%", maxWidth: 560, margin: "0 auto", boxSizing: "border-box", padding: "calc(env(safe-area-inset-top, 0px) + 14px) 14px calc(env(safe-area-inset-bottom, 0px) + 76px)", display: "flex", flexDirection: "column", gap: 9 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 3 }}>
-            <span style={{ font: "700 9.5px 'JetBrains Mono',monospace", letterSpacing: ".12em", color: "rgba(255,255,255,.66)" }}>{`${E2("PUERTA", "DOOR")} ${(puerta ?? "").toUpperCase()}`}</span>
+            <span style={{ font: "700 9.5px 'JetBrains Mono',monospace", letterSpacing: ".12em", color: "rgba(255,255,255,.66)" }}>{`${E2("PUERTA", "DOOR")} ${puertaNombre(puerta ?? "", es).toUpperCase()}`}</span>
             <h1 style={{ margin: 0, font: "800 17px/1.2 Sora,sans-serif", letterSpacing: "-.02em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{marco.evento}</h1>
           </div>
           {marco.edad > 0 ? <span style={{ display: "flex", alignItems: "center", gap: 6, height: 32, padding: "0 10px", borderRadius: 10, background: "var(--tl-dark-2)", border: "1px solid var(--tl-dark-line)", font: "800 10px 'JetBrains Mono',monospace", letterSpacing: ".08em", flex: "none" }}>

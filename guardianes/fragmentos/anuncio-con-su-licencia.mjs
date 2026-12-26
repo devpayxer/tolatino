@@ -31,7 +31,7 @@ export const SIN_LICENCIA_INM = {
 const LEE = /(?:\b(?:from|join)|,)\s+(?:lateral\s+)?(?:only\s+)?(?:public\.)?"?vehicle_listings\b/gi, PIDE = /\$\{ANUNCIO_OK(?:(?:_CIUDAD)?\("v", "auto"|_NEGOCIO\("\$1", "auto"\))/g;
 const LEE_I = /(?:\b(?:from|join)|,)\s+(?:lateral\s+)?(?:only\s+)?(?:public\.)?"?property_listings\b/gi, PIDE_I = /\$\{ANUNCIO_OK(?:\("pl", "inm"|_CIUDAD\("p", "inm"|_NEGOCIO\("\$1", "inm"\))/g;
 
-export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, falla, sinComent, codigo }) {
+export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, falla, sinComent, codigo, ultimaFn }) {
   if (!existsSync(M)) return falla(G, M, 0, "falta la migración de anuncio_permitido");
   // (1)
   for (const f of new Set([...codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x) && !x.startsWith(`${L}datos/`)), ...Object.keys(SIN_LICENCIA)])) {
@@ -44,6 +44,9 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
     if (n > c) falla(G, f, 0, `lee propiedades sin mirar si quien las publica tiene su licencia al día (${n}, contadas ${c}): lleva ANUNCIO_OK o se cuenta con su porqué en SIN_LICENCIA_INM`);
     else if (n < c) falla(G, f, 0, `la cuenta de SIN_LICENCIA_INM bajó (${n}, contadas ${c}): actualízala`);
   }
+  // 26 dic · La vigente (1388) junta las cuatro reglas: la última definición tiene que llevar la del carro y la de la propiedad, la escriba quien la escriba (la especialidad la mira especialidadAntesDePublicar).
+  const nov = una(String(ultimaFn("novedad_permitida") ?? "").replace(/--[^\n]*/g, ""));
+  for (const [t, k] of [["vehicle_listings v where v.item_id = p_item and not anuncio_permitido(v.business_id, 'auto')", "un carro"], ["property_listings p where p.item_id = p_item and not anuncio_permitido(p.business_id, 'inm')", "una propiedad"]]) if (!nov.includes(`and not exists (select 1 from ${t})`)) falla(G, "packages/db/migrations/1388_novedad_con_todas_sus_reglas.sql", 0, `la novedad de ${k} en pausa sale`);
   for (const f of codigo.filter((x) => /^apps\/web\/.+\.tsx?$/.test(x))) if (/\$\{ANUNCIO_OK\w*\([^)]*\)\}\s+or\s+(?!\$3::bigint is not null\))/.test(sinComent(f))) falla(G, f, 0, "un «or» al lado de ANUNCIO_OK deja salir el carro sin su licencia");
   const P = una(sinComent(`${L}visible-publico.ts`));
   if (!P.includes("`(select anuncio_permitido(${negocio}, '${tipo}'))`") || !P.includes("`anuncio_permitido(${a}.business_id, '${tipo}')`") || !P.includes("`${a}.business_id <> all ((select negocios_sin_anuncios('${tipo}', ${ciudad}))::text[])`")) falla(G, `${L}visible-publico.ts`, 0, "ANUNCIO_OK ya no pregunta a la base si el anuncio puede salir");
@@ -81,6 +84,6 @@ export function anuncioConSuLicencia({ readFileSync, readdirSync, existsSync, fa
   for (const f of readdirSync(DM).filter((x) => /^\d{4}_.*\.sql$/.test(x) && !M.endsWith(x) && !M2.endsWith(x))) {
     const t = una(readFileSync(`${DM}/${f}`, "utf8"));
     if (/gracia_hasta|function (?:public\.)?(?:anuncio_permitido|permiso_para_anunciar|negocios_sin_anuncios|licenses_gracia|licenses_tarjeta_dealer)\b|trigger (?:if exists )?licenses_gracia\b|alter table (?:only )?(?:public\.)?licenses disable trigger|(?:update|delete from) license_rules\b[^;]*dealer_autos/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
-    else if (f !== "0533_control_por_subcategoria.sql" && /function (?:public\.)?novedad_permitida\b/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
+    else if (!["0533_control_por_subcategoria.sql", "1263_especialidad_de_cada_servicio.sql", "1388_novedad_con_todas_sus_reglas.sql"].includes(f) && /function (?:public\.)?novedad_permitida\b/i.test(t)) falla(G, `${DM}/${f}`, 0, "otra migración cambia quién puede publicar sin su licencia al día: revisa este guardián con ella");
   }
 }

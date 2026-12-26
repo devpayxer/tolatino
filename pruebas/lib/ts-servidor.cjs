@@ -71,6 +71,8 @@ function cargar(rel, stubs = {}) {
     // 24 dic (S-114) · Lo que frena un pago a un repartidor: el real, con los dobles de quien lo carga.
     if (m === './repartidor-freno') return cargar('apps/web/lib/repartidor-freno.ts', { './zona': cargar('apps/web/lib/zona.ts'), ...stubs });
     if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
+    // Seguridad · S-99 · LA regla de lo reservado para el equipo (lib/delicado-equipo.ts) son textos de SQL y la llave sellada: se carga la real, sin stub.
+    if (/(^|\/)delicado-equipo$/.test(m)) return cargar('apps/web/lib/delicado-equipo.ts', { './operacion-delicada': cargar('apps/web/lib/operacion-delicada.ts'), './cifrado': cargar('apps/web/lib/cifrado.ts') });
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
     if (/(^|\/)idioma$/.test(m)) return { idioma: async () => 'es' };
     // 23 nov · El lector de las llaves de proveedores (lib/llaves-proveedores.ts: el entorno y, si no, el llavero de la base). Sin base, su doble lee

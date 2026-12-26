@@ -1,5 +1,6 @@
 import "server-only";
 import { soloCobros } from "./aviso-dinero";
+import { COBRO_ABIERTO, cobroPorAclarar } from "./reparto-comun";
 import { db, tx } from "./db";
 import { anotarDevolucionPago, deberResto, devolverAlCancelar, devDeLaLlave, ejecutarDevolucionPago } from "./cobros";
 import { contar, sinDevoluciones, dineroAlCancelar, dineroAlCancelarVarios, type DevCancelar, type DevCuenta } from "./devolucion-cancelar";
@@ -48,6 +49,7 @@ import type { PoolClient } from "pg";
      ese viaje lo paga To'Latino). No escribe order_business_cancellations; los dos primeros cuentan en la tasa desde operations (0864).
    Candados, en el orden del proyecto: payments por id → operations → releer el estado → anotar la devolución → commit → pasarela. */
 type Bi = { es: string; en: string };
+const COBRO_CLIENTE = { es: "El negocio está aclarando el pago de este pedido. Por ahora no se puede cancelar.", en: "The business is sorting out the payment on this order. It cannot be cancelled for now." };
 const POR = { negocio: "business", equipo: "admin" } as const;
 const CIERRA = { ...POR, cliente: "user", sistema: "system" } as const;
 /* Dónde queda el motivo en operations.details. */
@@ -283,6 +285,8 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
     if (o.cx) { const d = await devolverTodo(o, q, nota); await avisar(o, numero, q, mAviso, d); return { ok: true, ya: true, devolucion: d.reduce(contar, sinDevoluciones()) }; }
     const por = porQueNo(o, q);
     if (por) return { ok: false, msg: por };
+    // 0829 · Un repartidor dice que ya cobró en efectivo: se pregunta ANTES de cancelar el viaje de DoorDash (la base no deja cancelar el pedido mientras no se decida). El equipo sí puede.
+    if (q.k !== "equipo" && (await cobroPorAclarar(db(), o.id))) return { ok: false, msg: q.k === "negocio" ? COBRO_ABIERTO : COBRO_CLIENTE };
     // DoorDash vivo: primero el viaje. Si no se cancela allá, el pedido sigue (nunca un pedido cancelado con un Dasher en camino).
     // A-1 · Mercados y el equipo: el viaje se cancela aparte y primero.
     if (o.drive && (q.k === "equipo" || o.merc)) return { ok: false, msg: DRIVE_VIVO };
@@ -317,6 +321,7 @@ async function cancelar(q: Quien, numero: string, mo0: { m: string; t: string | 
         `select o.status, o.stage, o.status_detail as detalle, ${RECOGIDO_SQL} as recogido, exists (select 1 from payments p join disputes d on d.payment_id = p.id where p.operation_id = o.id and d.status in ${DISPUTA_VIVA}) as disputa, ${DRIVE_SQL} as drive, ${DRIVE_HECHO_SQL} as llevado, ${q.k === "cliente" ? CLIENTE_CANCELA_SQL : q.k === "sistema" ? SE_CANCELA_SOLO_SQL : "false"} as tarde from operations o where o.id = $1::bigint`, [o.id])).rows[0];
       const p2 = z ? porQueNo({ ...o, status: z.status, stage: z.stage, detalle: z.detalle, recogido: z.recogido, llevado: z.llevado, disputa: z.disputa, tarde: z.tarde }, q) ?? (z.drive ? DRIVE_VIVO : null) : { es: "Ese pedido no existe.", en: "That order does not exist." };
       if (p2) return p2;
+      if (q.k !== "equipo" && (await cobroPorAclarar(c, o.id))) return q.k === "negocio" ? COBRO_ABIERTO : COBRO_CLIENTE; // subió mientras tanto
       // 25 dic · «La tarjeta no se dejó cobrar» no cuenta en su tasa: solo si es verdad, mirado con los candados puestos (el cliente pudo pagar con otra mientras tanto).
       if (q.k === "negocio" && mo.m === SIN_PAGO && !(await (await import("./pedido-sin-cobro")).decideElNegocio(c as PoolClient, o.id))) return { es: "Ese motivo ya no va: el cliente todavía está a tiempo de poner otra tarjeta, o ya pagó. Actualiza la pantalla.", en: "That reason no longer applies: the client still has time to add another card, or already paid. Refresh the screen." };
       // M4 · «Tenía DoorDash»: el viaje vivo, o el que ESTE negocio ya canceló con el pedido (un reintento después de cancelar el viaje: ya no está vivo).

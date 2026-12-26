@@ -5,24 +5,40 @@ import "server-only";
    · «normal»    hay un solo cobro: vuelve lo de los boletos válidos, sale del organizador (To'Latino no cobra su comisión) y esos boletos se anulan;
    · «cortesia»  la paga To'Latino (refunds.keep_transfer, 0818): el boleto vale y al organizador no se le descuenta nada.
    La hoja enseña `dice` antes de confirmar y manda la `huella` de lo que enseñó; al anotar, con las órdenes y sus cobros bloqueados, se vuelve a mirar: si algo cambió (otra
-   persona ya devolvió), no se hace nada. Lo que se hizo queda en UNA frase (`que`: operation_events 'team_refund', la auditoría y los dos avisos) y todos leen esa.
+   persona ya devolvió), no se hace nada. Lo que se hizo queda en UNA frase (operation_events 'team_refund', la auditoría y los dos avisos) y todos leen esa; si la compra sigue valiendo se decide al leerla (decirEquipo).
    Guardián boletosDineroJusto; pruebas pruebas/e2e/evt-equipo-dinero.cjs. */
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { esSuPersona } from "./su-persona";
+import { esSuPersona, vendioEsosBoletos } from "./su-persona";
 import { usd } from "./dinero-comun";
-import { DEVUELTO_COBRO, DEVUELTO_EN_DUDA } from "./boletos-ventana";
+import { decirEquipo, DEL_BANCO, EN_CAMINO, EN_EL_BANCO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, RESTO_COBRO, type NotaEquipo } from "./boletos-ventana";
+import { avisoDeDeuda, vuelveSolo } from "./boletos-deuda";
 import type { Bi } from "./evt-comun";
 
 type Q = { query: PoolClient["query"] };
 export type ModoDev = "repetido" | "normal" | "cortesia";
 export type OpcionDev = { k: ModoDev; huella: string; monto: number; l: Bi; dice: Bi };
-type Cobro = { id: string; op: string; num: string; st: string; cx: string | null; amt: number; fee: number; resto: number; duda: boolean; disp: boolean; min: number; firma: string; validos: number; usados: number };
+type Cobro = { id: string; op: string; num: string; st: string; cx: string | null; amt: number; fee: number; resto: number; cxf: boolean; cargos: number; duda: boolean; disp: boolean; abierta: boolean; banco: number; tras: number; deOtro: boolean; retenido: number; min: number; firma: string; validos: number; usados: number };
 type Plan = OpcionDev & { pago: string; opId: string; num: string; buena: string | null; anula: number; vale: boolean; queda: boolean };
 /* Dos compras iguales en estos minutos pueden ser la misma pagada dos veces. Lo confirma la persona del equipo: la hoja le dice cuáles son. */
 const MIN_IGUALES = 30;
+/* Seguridad · S-123 · El banco dio una parte, el resto lo mandó el sistema (suelto o como reintento) y Stripe no lo hizo: lo que falta lo devuelve el equipo desde aquí. También si hay una
+   resuelta a mano sin confirmar (el sistema no decide con ella). Mientras no, lo manda el sistema solo. */
+const RESTO_FALLIDO = `exists (select 1 from refunds r where r.payment_id = p.id and r.idem_key like 'evtdsp-%' and r.status = 'failed' and r.manual_at is null and r.outside_at is null and r.chargeback_at is null and not exists (select 1 from refunds y where y.retry_of = r.id))`;
+/* Lo que falta cuando la persona del equipo ya miró Stripe: la cuenta de cobro_tope_equipo, con lo del banco descontado una sola vez. */
+const TRAS_A_MANO = `least(${QUEDA_EQUIPO}, p.amount_cents - greatest(p.refunded_cents, coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status in ('done', 'pending')), 0)) - ${DEL_BANCO})`;
+/* Una devolución que pidió otra persona (quien compró, el organizador o el equipo), que Stripe no hizo y que sigue abierta, con el banco cerrado en parte: el sistema no la manda sola. */
+const DE_OTRO = `exists (select 1 from refunds r where r.payment_id = p.id and r.status = 'failed' and evt_liq_fallida_abierta(r.id)
+                    and not exists (select 1 from refunds h where h.id = coalesce(r.lines_of, r.id) and h.initiated_by in ('event_cancelled', 'event_moved')))`;
+const RETENIDO = `coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id), 0)`;
+const A_MANO = `(cobro_en_duda(p.id) is not distinct from 'mano' and exists (select 1 from event_dates d join events e on e.id = d.event_id where d.id = (o.details->>'event_date_id')::bigint and (d.status = 'cancelled' or e.status = 'cancelled')))`;
 const NADA_DISPUTA: Bi = { es: "Ese cobro está en disputa con el banco: el dinero va por ahí. Una devolución aquí lo pagaría dos veces.", en: "That charge is in dispute with the bank: the money goes through there. A refund here would pay it twice." };
+const DISPUTA_CANCELADO: Bi = { es: "Ese cobro está en disputa con el banco y el evento se canceló. Esperamos lo que decida, sin plazo. Si el banco nos da la razón, o le devuelve solo una parte, lo que falte vuelve solo a la persona. No lo devuelvas aquí: se pagaría dos veces.", en: "That charge is in dispute with the bank and the event was cancelled. We wait for its decision, with no deadline. If the bank sides with us, or returns only part of it, what is left goes back to the person on its own. Do not refund it here: it would be paid twice." };
+const BANCO_YA = (p: { banco: number; cxf: boolean; falta: number; solo: boolean; deOtro: boolean }): Bi => p.falta <= 0 ? { es: `El banco ya le devolvió ${usd(p.banco)} a la persona por la disputa. No queda nada por devolver.`, en: `The bank already returned ${usd(p.banco)} to the person for the dispute. There is nothing left to refund.` }
+  : p.solo ? { es: `El banco cerró la disputa y le devolvió ${usd(p.banco)} a la persona. ${p.cxf ? "El evento se canceló" : "Había pedido su dinero por el cambio de fecha"} y le faltan ${usd(p.falta)}: el sistema se los manda solo. No los devuelvas aquí.`, en: `The bank closed the dispute and returned ${usd(p.banco)} to the person. ${p.cxf ? "The event was cancelled" : "They had asked for a refund because of the date change"} and they are still owed ${usd(p.falta)}: the system sends it on its own. Do not refund it here.` }
+  : p.deOtro ? { es: `El banco cerró la disputa y le devolvió ${usd(p.banco)} a la persona, y hay una devolución que Stripe no hizo. No sale sola: está en su alerta de dinero. No pagues el monto entero, el banco ya dio una parte.`, en: `The bank closed the dispute and returned ${usd(p.banco)} to the person, and there is a refund Stripe did not make. It does not go out on its own: it is in its money alert. Do not pay the full amount, the bank already gave part of it.` }
+  : { es: `El banco cerró la disputa y le devolvió ${usd(p.banco)} a la persona. Aquí no hay nada que devolver a mano.`, en: `The bank closed the dispute and returned ${usd(p.banco)} to the person. There is nothing to refund by hand here.` };
 const NADA: Bi = { es: "A esta orden no le queda nada cobrado por devolver.", en: "This order has nothing left to refund." };
 const boletos = (n: number): Bi => ({ es: n === 1 ? "1 boleto" : `${n} boletos`, en: n === 1 ? "1 ticket" : `${n} tickets` });
 
@@ -39,14 +55,23 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
   }
   const L = (await c.query<Cobro>(
     `select p.id::text, o.id::text as op, o.number as num, o.status as st, o.cancelled_by as cx, p.amount_cents as amt, p.fee_cents as fee,
-            greatest(0, p.amount_cents - ${DEVUELTO_COBRO})::int as resto, ${DEVUELTO_EN_DUDA} as duda,
-            exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp,
+            greatest(0, ${QUEDA_EQUIPO} - ${POR_FUERA})::int as resto, greatest(0, case when cobro_en_duda(p.id) is not distinct from 'mano' then ${TRAS_A_MANO} else ${RESTO_COBRO} end - ${POR_FUERA})::int as tras, ${DEL_BANCO}::int as banco, ${EN_EL_BANCO} as abierta, ${DE_OTRO} as "deOtro", ${RETENIDO}::int as retenido, ${EN_CAMINO} as duda,
+            exists (select 1 from event_dates d join events e on e.id = d.event_id where d.id = (o.details->>'event_date_id')::bigint and (d.status = 'cancelled' or e.status = 'cancelled')) as cxf,
+            coalesce((select sum(l.fee_kept_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id where r.payment_id = p.id and r.status in ('pending', 'done')), 0)::int as cargos,
+            (${EN_EL_BANCO} or (${DEL_BANCO} > 0 and not ${RESTO_FALLIDO} and not ${A_MANO})) as disp,
             (extract(epoch from coalesce(p.captured_at, p.held_at, p.created_at)) / 60)::float8 as min,
             coalesce((select string_agg((l.options->0->>'k') || ':' || (l.options->0->>'id') || 'x' || l.qty || '@' || l.unit_price_cents, ',' order by l.options->0->>'k', l.options->0->>'id') from operation_lines l where l.operation_id = o.id), '') || '=' || o.total_cents as firma,
             (select count(*)::int from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status = 'valid') as validos,
             (select count(*)::int from tickets t where t.operation_id = o.id and t.kind = 'paid' and t.status = 'used') as usados
        from payments p join operations o on o.id = p.operation_id
       where p.operation_id = any($1::bigint[]) and p.kind = 'full' and p.status in ('captured', 'partially_refunded') order by p.id`, [ops])).rows;
+  // S-123 · Cerrada en parte. Lo del banco ya le llegó y el cargo retenido no se debe. Si nada va a salir solo y la fallida es de otra persona, lo que falta lo devuelve el equipo desde aquí.
+  const solo = L.some((p) => p.op === opId && p.banco > 0 && !p.abierta) ? await vuelveSolo(c, opId) : new Set<string>();
+  for (const p of L) if (p.banco > 0 && !p.abierta) {
+    p.cargos = p.retenido;
+    if (p.op === opId && p.disp && p.deOtro && !solo.has(p.id) && p.validos + p.usados === 0) p.disp = false;
+    if (!p.disp) p.resto = Math.min(p.resto, p.tras);
+  }
   const { previoDevolucionTotal, EN_DUDA } = await import("./boletos-despues");
   // No se sabe cuánto volvió ya de su cobro (una nuestra en camino que Stripe pudo hacer): ninguna salida hasta que se confirme.
   if (L.some((p) => p.op === opId && p.duda && !p.disp)) return { planes: [], aviso: EN_DUDA };
@@ -95,11 +120,17 @@ async function mirar(c: Q, opId: string, bloquear: boolean): Promise<{ planes: P
       // Sin boletos: Stripe cobró una orden que el sistema anuló. No hay nada que anular: vuelve todo.
       else if (p.st === "cancelled" && p.validos + p.usados === 0) poner("normal", p, p.resto, 0, null, { es: `Devolver el cobro · ${usd(p.resto)}`, en: `Refund the charge · ${usd(p.resto)}` }, {
         es: `La orden ${p.num} se anuló y el banco la cobró: no dejó boletos. Vuelve todo (${usd(p.resto)}) y al organizador no le queda nada de ella.`, en: `Order ${p.num} was voided and the bank charged it: it left no tickets. Everything goes back (${usd(p.resto)}) and the organizer keeps nothing from it.` });
+      // 24 dic · El evento se canceló, no quedan boletos y al cobro le queda dinero (una devolución que Stripe no hizo): es de la persona.
+      else if (p.st === "confirmed" && (p.cxf || p.banco > 0) && p.validos + p.usados === 0 && p.resto > p.cargos) { const m = usd(p.resto - p.cargos), otro = p.deOtro && !p.cxf; poner("normal", p, p.resto - p.cargos, 0, null, { es: `Devolver lo que falta · ${m}`, en: `Refund what is left · ${m}` }, {
+        es: `${p.cxf ? `El evento de la orden ${p.num} se canceló` : otro ? `Stripe no hizo la devolución de la orden ${p.num}` : `La orden ${p.num} se deshizo por el cambio de fecha`}${p.banco > 0 ? `, el banco ya le devolvió ${usd(p.banco)}` : ""} y a la persona le faltan ${m} por recibir. Al organizador no le queda nada de ella.`, en: `${p.cxf ? `The event on order ${p.num} was cancelled` : otro ? `Stripe did not make the refund on order ${p.num}` : `Order ${p.num} was undone because of the date change`}${p.banco > 0 ? `, the bank already returned ${usd(p.banco)}` : ""} and the person is still owed ${m}. The organizer keeps nothing from it.` }); }
       if (p.st === "confirmed" && p.validos + p.usados > 0) poner("cortesia", p, p.resto, 0, null, { es: "Cortesía de To'Latino", en: "Courtesy from To'Latino" }, {
         es: `La paga To'Latino, hasta ${usd(p.resto)}. Al organizador no se le descuenta nada${vale(p) ? " y el boleto sigue valiendo" : ""}.`, en: `To'Latino pays it, up to ${usd(p.resto)}. Nothing is taken from the organizer${vale(p) ? " and the ticket stays valid" : ""}.` });
     }
   }
-  return { planes, aviso: planes.length ? null : L.some((p) => p.op === opId && p.disp) || rep?.p.disp ? NADA_DISPUTA : NADA };
+  if (planes.length) return { planes, aviso: null };
+  const enBanco = L.find((p) => p.op === opId && p.disp) ?? (rep?.p.disp ? rep.p : null);
+  if (enBanco?.abierta) return { planes, aviso: enBanco.cxf ? DISPUTA_CANCELADO : NADA_DISPUTA };
+  return { planes, aviso: (await avisoDeDeuda(c, opId)) ?? (enBanco ? BANCO_YA({ ...enBanco, falta: enBanco.tras - enBanco.cargos, solo: solo.has(enBanco.id) }) : NADA) };
 }
 
 /* Lo que la hoja enseña (sin bloquear). null: la operación no es de boletos. */
@@ -112,17 +143,15 @@ export async function previoEquipo(staffId: string, opId: string): Promise<{ opc
   });
 }
 
-/* Lo que se hizo, dicho una vez para todos (la persona, el organizador y la auditoría). */
+/* Lo que se hizo (la persona, el organizador y la auditoría). Si la compra sigue valiendo no se guarda: lo dice boletos-ventana › decirEquipo con el estado de cuando se lee. */
 function queSeHizo(x: Plan, monto: number): Bi {
   const m = usd(monto), b = boletos(x.anula);
-  if (x.k === "cortesia") return { es: `Cortesía de ${m} en la orden ${x.num}: la paga To'Latino. ${x.vale ? "El boleto sigue valiendo y al" : "Al"} organizador no se le descuenta nada.`, en: `${m} courtesy on order ${x.num}: To'Latino pays it. ${x.vale ? "The ticket stays valid and nothing" : "Nothing"} is taken from the organizer.` };
+  if (x.k === "cortesia") return { es: `Cortesía de ${m} en la orden ${x.num}: la paga To'Latino.`, en: `${m} courtesy on order ${x.num}: To'Latino pays it.` };
   if (x.k === "normal") return x.anula ? { es: `Devolución de ${m} de la orden ${x.num}: la paga el organizador y ${x.anula === 1 ? "su boleto quedó anulado" : `sus ${b.es} quedaron anulados`}.`, en: `${m} refund on order ${x.num}: the organizer pays it and its ${x.anula === 1 ? "ticket was" : `${b.en} were`} voided.` }
+    : x.queda ? { es: `Devolución de ${m} que faltaba de la orden ${x.num}: su evento se canceló.`, en: `${m} refund that was still owed on order ${x.num}: its event was cancelled.` }
     : { es: `Devolución de ${m} de la orden ${x.num}, que se anuló y no dejó boletos.`, en: `${m} refund on order ${x.num}, which was voided and left no tickets.` };
-  // Lo de la compra que se queda: solo si la orden sigue viva; «sigue valiendo», solo con un boleto válido.
-  const Q: Bi = !x.queda ? { es: "", en: "" } : x.vale ? { es: `la compra ${x.buena} sigue valiendo y el organizador conserva lo de ella`, en: `purchase ${x.buena} stays valid and the organizer keeps its money` } : { es: `el organizador conserva lo de la compra ${x.buena}`, en: `the organizer keeps the money from purchase ${x.buena}` };
-  const May = (t: string) => t && ` ${t[0]!.toUpperCase()}${t.slice(1)}.`;
-  return x.anula ? { es: `Devolución de la compra repetida ${x.num}: ${m}. ${x.anula === 1 ? "Su boleto quedó anulado" : `Sus ${b.es} quedaron anulados`}; ${Q.es}.`, en: `Refund of the duplicate purchase ${x.num}: ${m}. Its ${x.anula === 1 ? "ticket was" : `${b.en} were`} voided; ${Q.en}.` }
-    : { es: `Devolución del cobro repetido de la orden ${x.num}: ${m}.${May(Q.es)}`, en: `Refund of the duplicate charge on order ${x.num}: ${m}.${May(Q.en)}` };
+  return x.anula ? { es: `Devolución de la compra repetida ${x.num}: ${m}. ${x.anula === 1 ? "Su boleto quedó anulado" : `Sus ${b.es} quedaron anulados`}.`, en: `Refund of the duplicate purchase ${x.num}: ${m}. Its ${x.anula === 1 ? "ticket was" : `${b.en} were`} voided.` }
+    : { es: `Devolución del cobro repetido de la orden ${x.num}: ${m}.`, en: `Refund of the duplicate charge on order ${x.num}: ${m}.` };
 }
 export type EleccionDev = { modo: ModoDev; huella: string };
 export type DevAnotada = { rf: string; monto: number; pago: string; conBoletos: boolean; que: Bi; aviso: { op: string; holders: string[]; fecha: string | null } };
@@ -151,6 +180,8 @@ async function anotarDentro(c: PoolClient, x: { opId: string; eleccion: Eleccion
   const v = await planEquipo(c, x.opId, x.eleccion, x.centavos);
   if (!v.ok) return v;
   const { plan, monto } = v;
+  // S-72 · La compra repetida puede ser otra orden: tampoco la que vendió quien decide.
+  if (plan.opId !== x.opId && await vendioEsosBoletos(c, x.actor, plan.opId)) return { ok: false, msg: { es: "Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", en: "You sold these tickets while the business was yours: another team member decides it." } };
   let rf: string, holders: string[] = [];
   if (plan.anula > 0) {
     const t = await (await import("./boletos-despues")).anotarDevolucionTotal(c, { op: plan.opId, por: "admin", actor: x.actor, byKind: "staff", idem: x.idem, motivo: x.motivo, usados: false });
@@ -161,8 +192,8 @@ async function anotarDentro(c: PoolClient, x: { opId: string; eleccion: Eleccion
     if (!a.ok) return a;
     rf = a.id;
   }
-  const que = queSeHizo(plan, monto);
-  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'team_refund', 'admin', $2, $3::jsonb)`, [plan.opId, x.actor, JSON.stringify({ ...que, devolucion: rf, modo: plan.k })]);
+  const hecho = queSeHizo(plan, monto), buena = plan.buena ?? plan.num, que = decirEquipo({ ...hecho, modo: plan.k, buena, hoy: plan.vale ? "vale" : plan.queda ? "queda" : null });
+  await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'team_refund', 'admin', $2, $3::jsonb)`, [plan.opId, x.actor, JSON.stringify({ ...hecho, devolucion: rf, modo: plan.k, buena })]);
   const f = (await c.query<{ f: string | null }>(`select details->>'event_date_id' as f from operations where id = $1::bigint`, [plan.opId])).rows[0];
   return { ok: true, d: { rf, monto, pago: plan.pago, conBoletos: plan.anula > 0, que, aviso: { op: plan.opId, holders, fecha: plan.anula > 0 ? f?.f ?? null : null } } };
 }
@@ -200,20 +231,22 @@ export async function avisarAnulados(d: DevAnotada): Promise<void> {
     if (d.aviso.fecha) await (await import("./espera")).ofrecer(d.aviso.fecha);
   } catch (e) { console.error(`[boletos] aviso de la devolución ${d.rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
-const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi }>({ sistema: "devolucion-equipo" },
-  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title from operations o where o.id = $1::bigint`, [op])).rows[0];
-/* El dinero SALIÓ (la llama quien marca la devolución 'done', una vez: al momento, el barrido o la consulta a Stripe): la persona y el organizador leen la misma frase que quedó
-   anotada. Es el ÚNICO aviso a la persona por esto: sustituye a «Te devolvimos», «Tu caso quedó resuelto» y «Solicitud resuelta». Si Stripe dijo que no, no se avisa de nada. */
+const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi; hoy: boolean; vendio: string | null }>({ sistema: "devolucion-equipo" },
+  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title, v.hoy, v.uid::text as vendio from operations o cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint`, [op])).rows[0];
+/* El dinero SALIÓ (la llama quien marca la devolución 'done', una vez: al momento, el barrido o la consulta a Stripe): la persona y el organizador leen la misma frase: lo
+   anotado, con lo que vale en ese momento. Es el ÚNICO aviso a la persona por esto: sustituye a «Te devolvimos», «Tu caso quedó resuelto» y «Solicitud resuelta». Si Stripe dijo que no, no se avisa de nada. */
 export async function avisarHecha(rf: string, caso: string | null): Promise<void> {
   try {
-    const d = (await qAcceso<{ op: string; monto: number; que: Bi }>({ sistema: "devolucion-equipo" },
-      `select v.operation_id::text as op, r.amount_cents as monto, jsonb_build_object('es', v.note->>'es', 'en', v.note->>'en') as que
+    const d = (await qAcceso<{ op: string; monto: number; que: NotaEquipo }>({ sistema: "devolucion-equipo" },
+      `select v.operation_id::text as op, r.amount_cents as monto, ${NOTA_EQUIPO} as que
          from refunds r join payments p on p.id = r.payment_id join operation_events v on v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = r.id::text
         where r.id = $1::bigint and r.status = 'done' limit 1`, [rf])).rows[0];
     const o = d && await orden(d.op);
     if (!d || !o) return;
-    const { dineroDevolucion } = await import("./boletos-despues"), { avisar, avisarNegocio } = await import("./avisos"), dinero = dineroDevolucion("hecha", d.monto);
-    await avisar(o.uid, "bol_dev_equipo", { evento: o.title, que: d.que, dinero }, { href: caso ? `/soporte?caso=${encodeURIComponent(caso)}` : `/eventos/orden/${o.num}`, ref: ["tickets", o.num] });
-    await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que: d.que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
+    const que = decirEquipo(d.que), { dineroDevolucion } = await import("./boletos-despues"), { avisar, avisarNegocio } = await import("./avisos"), dinero = dineroDevolucion("hecha", d.monto);
+    await avisar(o.uid, "bol_dev_equipo", { evento: o.title, que, dinero }, { href: caso ? `/soporte?caso=${encodeURIComponent(caso)}` : `/eventos/orden/${o.num}`, ref: ["tickets", o.num] });
+    // S-72 · Si la vendió un dueño anterior, es su dinero: lo lee esa persona, no quien lleva el negocio hoy.
+    if (!o.hoy) { if (o.vendio) await avisar(o.vendio, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: "/soporte", ref: ["tickets", o.num] }); }
+    else await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
   } catch (e) { console.error(`[boletos] aviso de la devolución ${rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }

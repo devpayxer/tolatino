@@ -7,10 +7,12 @@ import { estadoDeKind } from "./estados";
 import { esInspeccion } from "./licencias-comun";
 import { motivoParaNegocio } from "./motivo-seguridad";
 import { permisosDe, SIN_PERMISOS } from "./permisos-negocio";
+import { especialidadPanel, SIN_PEDIR } from "./especialidad-servicio";
 import { quienValido } from "./quien-belleza";
 import { valor, valores } from "./config";
 import { tiendaPuedeCitas } from "./citas-tienda";
 import { db } from "./db";
+import { NEGOCIO_DELICADO } from "./delicado-equipo";
 import { cobroDelPanel } from "./cobro-panel";
 import { yo, type Yo } from "./cuenta";
 import type { Lang } from "./idioma";
@@ -29,7 +31,7 @@ import { LE_QUEDA_VIVO, TIPOS_VIVOS } from "./lo-vivo";
 
 /* Panel del negocio: quién entra. El servidor decide en cada lectura y cada cambio: la persona tiene que ser miembro
    activo del negocio (dueño, o equipo con acceso a esa parte del panel). Nunca se confía en lo que diga la pantalla. */
-export type Acceso = { yo: Yo; negocio: { id: string; name: string; city_id: string; category_id: string; status: string }; kind: "owner" | "staff" | "renter"; partes: string[]; soloVer?: true };
+export type Acceso = { yo: Yo; negocio: { id: string; name: string; city_id: string; category_id: string; status: string; /* S-99 */ reservado?: boolean }; kind: "owner" | "staff" | "renter"; partes: string[]; soloVer?: true };
 
 export async function accesoPanel(negocioId: string, parte?: string): Promise<Acceso | null> {
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
@@ -83,10 +85,12 @@ export async function accesoPanelSoloLectura(negocioId: string): Promise<(Acceso
   if (typeof negocioId !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(negocioId) || negocioId.length > 80) return null;
   const s = await (await import("./admin")).staff();
   if (!s?.puede("neg", "ver")) return null;
-  const negocio = (await db().query<Acceso["negocio"]>(
-    `select b.id, b.name, b.city_id, b.category_id, b.status from businesses b
+  const fila = (await db().query<Acceso["negocio"] & { del: boolean }>(
+    `select ${NEGOCIO_DELICADO("b.id")} as del, b.id, b.name, b.city_id, b.category_id, b.status from businesses b
       where b.id = $1 and b.status <> 'merged' and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [negocioId, s.ciudadesRol])).rows[0];
-  if (!negocio) return null;
+  if (!fila) return null;
+  // Seguridad · S-99 · En un negocio reservado, sus mensajes no salen en esta vista (negocio.reservado): el equipo los lee con un caso.
+  const { del, ...n } = fila, negocio = { ...n, reservado: del };
   return { yo: s, negocio, kind: "owner", partes: ["all"], soloVer: true };
 }
 
@@ -347,6 +351,7 @@ export async function datosPanel(acc: Acceso, lang: Lang) {
     sinRecibir: await faltaParaRecibir(db(), b.id), // nadie recibe citas: la página no deja reservar y el panel dice qué falta
     sinQuien: acc.partes.includes("all") || acc.partes.includes("cat") ? await serviciosSinQuien(db(), b.id, b.cat) : [], // los que nadie hace: no salen (o dicen «Llama») y el panel lo dice
     conf: pag && b.cat === "NEG-HOGAR" ? await (await import("./confianza")).confianzaPanel(id) : null, // Hogar H-3 · Tu página › Confianza y garantía
+    especialidad: cat ? await especialidadPanel(id) : SIN_PEDIR, // S-91 · sus servicios que todavía no dicen de qué especialidad son
     sinPermiso: permisos.sinPermiso, enRevision: permisos.revision, pidePermiso: permisos.pide, // CA-7a · sus artículos que hoy no salen por falta de permiso y los sugeridos que lo piden (id de la plantilla → qué permiso)
     // Licencias de cada persona del equipo (Doctores y Profesionales, 4h-3): solo quien la tiene verificada atiende citas.
     licEq: pag && (b.cat === "NEG-SALUD" || b.cat === "NEG-PRO") ? { filas: licEq, catalogo: licCat.rows.filter((k) => k.holder !== "negocio").map((k) => ({ key: k.key, l: k.title[lang] })) } : null,

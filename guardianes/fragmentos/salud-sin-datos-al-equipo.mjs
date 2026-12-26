@@ -38,7 +38,7 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if (!/case when o\.details->>'rubro' = 'salud' or b\.category_id = 'NEG-SALUD' then null else \$\{FALTO_CON\([^\n]*? end as "espFalto"/.test(tx) || (tx.match(/\$\{FALTO_CON\(/g) ?? []).length !== 1) falla(G, TX, 0, "Transacciones no dice quién no llegó a una cita de Doctores");
   if (!cuerpoFn(cp, "citasLista").includes(`const NOSHOW = soloLectura() ? "(o.status_detail = 'noshow' and coalesce(o.details->>'rubro', '') <> 'salud')"`)) falla(G, CP, 0, "el filtro de la lista le dice al equipo quién no llegó a una cita de Doctores");
   const OP = "apps/web/lib/admin-negocio-oper.ts";
-  if (!existsSync(OP) || !/case when o\.details->>'rubro' = 'salud' or \(o\.kind = 'appointment' and \(select b\.category_id from businesses b where b\.id = o\.business_id\) = 'NEG-SALUD'\) then 0 else [^\n]*? end as total,/.test(sinComent(OP))) falla(G, OP, 0, "Negocios 360° no lleva el importe de una cita de Doctores");
+  if (!existsSync(OP) || !/when o\.details->>'rubro' = 'salud' or \(o\.kind = 'appointment' and \(select b\.category_id from businesses b where b\.id = o\.business_id\) = 'NEG-SALUD'\) then 0 else [^\n]*? end as total,/.test(sinComent(OP))) falla(G, OP, 0, "Negocios 360° no lleva el importe de una cita de Doctores");
   // (4)
   const ac = sinComent(AC);
   if (/noseguro: "[^"]*seguro/i.test(ac) || !/`cita\.\$\{paso === "noseguro" \? "por_decidir" : paso\}`/.test(ac)) falla(G, AC, 0, "la auditoría no dice que la cita espera por el seguro");

@@ -37,6 +37,8 @@ const casos = [
   [`${L}/compa/contexto-negocio.ts`, ' or ${ANUNCIO_OK_NEGOCIO("$1", "inm")}', '', 'lee propiedades sin mirar'],
   [`${L}/inmuebles.ts`, "k.license_need = 'corredor_inmuebles' and not", 'not', 'ya no piden la misma licencia'],
   [M, "v.item_id = p_item and not anuncio_permitido(v.business_id, 'auto')", 'v.item_id = p_item and false', 'la novedad de un carro en pausa'],
+  ['packages/db/migrations/1388_novedad_con_todas_sus_reglas.sql', "v.item_id = p_item and not anuncio_permitido(v.business_id, 'auto')", 'v.item_id = p_item and false', 'la novedad de un carro en pausa'],
+  ['packages/db/migrations/1388_novedad_con_todas_sus_reglas.sql', "p.item_id = p_item and not anuncio_permitido(p.business_id, 'inm')", 'p.item_id = p_item and false', 'la novedad de una propiedad en pausa'],
   [`${L}/ninos.ts`, 'import "server-only";', 'import "server-only";\nexport const X_AL_REVES = "gracia_hasta";', 'no decide un sello'],
   [`${L}/autos-publico.ts`, '${ANUNCIO_OK_NEGOCIO("$1", "auto")}', '(${ANUNCIO_OK_NEGOCIO("$1", "auto")} or true)', 'un «or» al lado'],
   ['packages/db/migrations/1302_quien_puede_atender.sql', 'begin;', 'begin;\ndrop trigger if exists licenses_gracia on licenses;', 'otra migración cambia'],

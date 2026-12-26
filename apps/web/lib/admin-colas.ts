@@ -32,7 +32,8 @@ import { VISTO_AYUDA_SQL, VISTO_RENTA_SQL } from "./visto-colas";
 import { PLAZO_SQL, SIN_FECHA_SQL, VISTO_LIC_SQL, RECOMPROBAR_TOPE_SQL } from "./licencias-comun";
 import { nombreOTel } from "./nombre-equipo";
 import { mesLargo, motivoMes } from "./plan-cola-comun";
-import { OPERACION_DELICADA } from "./operacion-delicada";
+import { CASO_DELICADO, llaveOperacion, NEGOCIO_DELICADO, OPERACION_DELICADA, rotuloReservado, SOPORTE_DELICADO, type ClaseCaso } from "./delicado-equipo";
+import { casoAbierto, CERRADO } from "./sistema/vidrio";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -65,6 +66,14 @@ export const CASOS_POR_PAGINA = 50;
 /* Seguridad · S-47 · El caso de lo retenido por protección de menores existe solo para un Admin: ni en la lista, ni en las cuentas, ni al abrirlo. */
 const SOLO_ADMIN = "retencion_legal", LEGAL = (n: number) => `(q.subject_kind <> '${SOLO_ADMIN}' or $${n}::boolean) and (q.subject_kind <> 'baneo_revision' or $${n}::boolean)`, esAdmin = (s: Staff) => s.role === "admin";
 export const casoSoloAdmin = (s: Staff, kind: string) => [SOLO_ADMIN, "baneo_revision"].includes(kind) && !esAdmin(s); // KR · tampoco la revisión de un número baneado
+/* S-99 · Las colas donde un caso junta a una persona con un negocio, y si ese caso está reservado. */
+export const COLA_RESERVADA = `coalesce(case
+  when q.queue in ('sop', 'cuidado', 'salir', 'estafa') then (select ${CASO_DELICADO("hr.operation_id", "hr.business_id")} from help_requests hr where hr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'ticket' then (select ${SOPORTE_DELICADO("kr")} from support_cases kr where kr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'disputa' then (select ${CASO_DELICADO("dr.operation_id", "dr.business_id")} from disputes dr where dr.id = entero_o_nulo(q.subject_id))
+  when q.queue = 'chat' and q.subject_kind <> 'dm_thread' then hilo_reservado(entero_o_nulo(q.subject_id))
+  when q.queue = 'medios' and exists (select 1 from media mr where mr.id = uuid_o_nulo(q.subject_id) and mr.owner_kind = 'chat') then (${NEGOCIO_DELICADO("q.business_id")} or foto_de_hilo_reservada(uuid_o_nulo(q.subject_id)))
+  when q.queue in ('renta', 'entrega', 'firmar') then ${NEGOCIO_DELICADO("q.business_id")} end, false)`;
 export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boolean; sinAsignar?: boolean; vencidos?: boolean; pag?: number }) {
   const vis = colasVisibles(s);
   const colas = f.cola && vis.includes(f.cola) ? [f.cola] : vis;
@@ -89,10 +98,11 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
     subject_kind: string; revnum: string | null; sctype: string | null; sname: string | null; rpreason: string | null; rpn: number; rpbiz: boolean; chreason: string | null; chn: number; chbiz: boolean; dpnum: string | null; sopk: string | null; sopr: string | null; dpamt: number | null; dpreason: string | null; dpdue: string | null;
     lst: string | null; lnext: string | null; vjn: number; vjp: number; vjf: string | null; vji: { es: string; en?: string } | null;
     ctext: string | null; cn: number; creason: string | null; cflag: string | null; uname: string | null; tuname: string | null; apel: string | null; mkind: string | null; vseg: number | null; evt: string | null; sla_h: number;
-    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: { es: string; en?: string } | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null;
+    tk: string | null; dinc: string | null; fsig: string | null; alck: string | null; nrm: string | null; nrn: number; nrp: { es: string; en?: string } | null; nrs: boolean; dmn: string | null; trp: string | null; plmes: string | null; resv: boolean; dpref: string | null;
   };
   const r = await qAcceso<FilaLista>({ equipo: s.id },
-    `select q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
+    `select ${COLA_RESERVADA} as resv, case when q.queue = 'disputa' then (select d.payment_id::text from disputes d where d.id = entero_o_nulo(q.subject_id)) end as dpref,
+            q.id::text, q.queue, q.opened_at, q.priority, q.assigned_to, u.first_name as assignee, q.subject_kind, sc.type as sctype,
             ${nombreOTel("su")} as sname,
             b.name as bname,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover,
@@ -167,7 +177,10 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       order by pg.orden`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos, esAdmin(s)]);
   /* 25 dic · Cada renglón trae su inglés (en): lo pide el tipo, así que una cola nueva sin él no compila. */
-  const casos = r.rows.map((x): CasoLista => {
+  const rot = await rotuloReservado();
+  const casos = r.rows.map((x0): CasoLista => {
+    // Seguridad · S-99 · Lo reservado sale con su cola, su plazo y quién lo tiene: ni el negocio, ni el motivo, ni lo escrito. Una disputa se cuadra por su cobro.
+    const x: FilaLista = x0.resv ? { ...x0, bname: rot, cover: null, sopr: null, chreason: null, chbiz: false, cflag: null, dpnum: null, dinc: x0.dinc ? `${x0.dinc.split("|")[0]}||` : null, fsig: x0.fsig ? `|${x0.fsig.split("|").slice(1).join("|")}` : null } : x0;
     const e = espera(x.opened_at, x.sla_h);
     const b = x.bname ?? "";
     const diaDp = (l: string) => new Date(x.dpdue!).toLocaleDateString(l, { timeZone: "America/New_York", day: "numeric", month: "short" });
@@ -183,7 +196,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       // Nunca el nombre ni el correo de quien avisó: solo el número (guardián derechosDeAutor).
       : x.queue === "dmca" ? { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Respuesta al aviso" : "Aviso de derechos de autor"} · ${x.dmn.split("|")[0]}` : "Varios avisos de derechos de autor", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Correo sin confirmar" : x.subject_kind === "dmca_counter" ? "Contranotificación" : x.dmn ? "Por revisar" : "Reincidencia: decide un Admin", en: { title: x.dmn ? `${x.subject_kind === "dmca_counter" ? "Reply to the notice" : "Copyright notice"} · ${x.dmn.split("|")[0]}` : "Several copyright notices", sub: x.dmn?.endsWith("|1") && x.subject_kind === "dmca_notice" ? "Email not confirmed" : x.subject_kind === "dmca_counter" ? "Counter-notice" : x.dmn ? "To review" : "Repeat case: an Admin decides" } }
       : x.queue === "repNeg" ? { title: `${x.subject_kind === "property" ? `Propiedad reportada · «${x.nrp?.es ?? "Propiedad"}»` : "Negocio reportado"} · ${b}`, sub: x.nrs ? "Es de un negocio tuyo: lo decide otra persona del equipo" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.es ?? "Otra cosa"}${x.nrn > 1 ? ` · ${x.nrn} reportes` : ""}`, en: { title: `${x.subject_kind === "property" ? `Reported property · “${(x.nrp?.en || x.nrp?.es) ?? "Property"}”` : "Reported business"} · ${b}`, sub: x.nrs ? "It is about a business of yours: another team member decides it" : `${MOTIVOS_NEG[x.subject_kind === "property" ? "property" : "business"][x.nrm ?? "otro"]?.en ?? "Something else"}${x.nrn > 1 ? ` · ${x.nrn} reports` : ""}` } }
-      : x.queue === "firmar" ? { title: `Por firmar · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona`, en: { title: `To sign · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} signed` : "There is one signature"} to release the DoorDash delivery · the second one, from another person, is missing` } }
+      : x.queue === "firmar" ? { title: `Por firmar${fs[0] ? ` · #${fs[0]}` : ""}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} firmó` : "Hay una firma"} para liberar la entrega de DoorDash · falta la segunda, de otra persona`, en: { title: `To sign · #${fs[0] || "—"}${b ? ` · ${b}` : ""}`, sub: `${fs[1] ? `${fs[1]} signed` : "There is one signature"} to release the DoorDash delivery · the second one, from another person, is missing` } }
       : x.queue === "ticket" ? { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.es ?? "Soporte"}${b ? ` · ${b}` : ""}`, sub: "Caso de Soporte", en: { title: `${tk[0]} · ${TEMAS[tk[1] as Tema]?.corto.en ?? "Support"}${b ? ` · ${b}` : ""}`, sub: "Support case" } }
       : x.queue === "sello" ? { title: `Sello · ${b}`, sub: "Las tres comprobaciones, antes de darlo", en: { title: `Badge · ${b}`, sub: "The three checks, before giving it" } }
       : x.queue === "nuevo" ? { title: b, sub: "Publicado desde la app · revisión ligera", en: { title: b, sub: "Posted from the app · light review" } }
@@ -208,7 +221,7 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
       : x.queue === "noid" ? { title: `Sin identificación · ${b}`, sub: `${UMBRAL_NOCHE} o más mesas con depósito en 30 noches`, en: { title: `No ID · ${b}`, sub: `${UMBRAL_NOCHE} or more tables with a deposit in 30 nights` } }
       : x.queue === "plan" ? { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, false)} · $${(pl.cents / 100).toFixed(2)}` : `Mes de un plan · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").es}`, en: { title: pl ? `Plan ${pl.numero} · ${mesLargo(pl.mes, true)} · $${(pl.cents / 100).toFixed(2)}` : `A plan’s month · ${b}`, sub: `${b} · ${motivoMes(pl?.motivo ?? "").en}` } } /* dinero fijo: super admin */
       : x.queue === "renta" ? { title: `Renta por decidir · ${b}`, sub: "Días tarde, daño o devolución · no se cobra hasta decidirlo", en: { title: `Rental to decide · ${b}`, sub: "Late days, damage or return · nothing is charged until it is decided" } }
-      : x.queue === "disputa" ? { title: `Disputa · pedido #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${diaDp("es-US")}` : ""}`, en: { title: `Dispute · order #${x.dpnum ?? "—"} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Business"} · ${MOTIVO[x.dpreason ?? "general"]?.en ?? "Another bank reason"}${x.dpdue ? ` · answer before ${diaDp("en-US")}` : ""}` } } /* dinero fijo: super admin */
+      : x.queue === "disputa" ? { title: `${x.resv ? `Disputa · cobro ${x.dpref ?? "—"}` : `Disputa · pedido #${x.dpnum ?? "—"}`} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Negocio"} · ${MOTIVO[x.dpreason ?? "general"]?.es ?? "Otro motivo del banco"}${x.dpdue ? ` · responder antes del ${diaDp("es-US")}` : ""}`, en: { title: `${x.resv ? `Dispute · charge ${x.dpref ?? "—"}` : `Dispute · order #${x.dpnum ?? "—"}`} · $${((x.dpamt ?? 0) / 100).toFixed(2)}`, sub: `${b || "Business"} · ${MOTIVO[x.dpreason ?? "general"]?.en ?? "Another bank reason"}${x.dpdue ? ` · answer before ${diaDp("en-US")}` : ""}` } } /* dinero fijo: super admin */
       : x.queue === "chat" && x.subject_kind === "dm_thread" ? { title: "Mensajes entre vecinos", sub: `${x.chreason ? MOTIVO_DM[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""} · Comunidad`, en: { title: "Messages between neighbors", sub: `${x.chreason ? C.DM_EN[x.chreason] ?? "Other reason" : "Report"}${x.chn > 1 ? ` · ${x.chn} reports` : ""} · Community` } }
       : x.queue === "chat" ? { title: `Mensajes reportados · ${b}`, sub: `${x.chreason ? MOTIVO_CHAT[x.chreason] ?? "Otro motivo" : "Reporte"}${x.chn > 1 ? ` · ${x.chn} reportes` : ""}${x.chbiz ? " · lo reportó el negocio" : ""}`, en: { title: `Reported messages · ${b}`, sub: `${x.chreason ? C.CHAT_EN[x.chreason] ?? "Other reason" : "Report"}${x.chn > 1 ? ` · ${x.chn} reports` : ""}${x.chbiz ? " · the business reported it" : ""}` } }
       // 5d · Comunidad: publicación o comentario reportado o marcado por una regla; una persona (repUsr); una apelación; una foto.
@@ -293,10 +306,46 @@ export async function casosAbiertos(s: Staff) {
 }
 
 /* S-73 · Una ayuda resuelta, o de un consultorio (Salud) aunque siga abierta, que esta persona ($2) no ha abierto con motivo: ni qué pasó, ni lo escrito, ni las fotos. */
-const AYUDA_SALUD = `exists (select 1 from businesses bs where bs.id = h.business_id and bs.category_id = 'NEG-SALUD')`;
+/* S-99 · Y la de toda operación reservada (lib/delicado-equipo.ts). */
+const AYUDA_SALUD = `(exists (select 1 from businesses bs where bs.id = h.business_id and bs.category_id = 'NEG-SALUD') or ${CASO_DELICADO("h.operation_id", "h.business_id")})`;
 const AYUDA_TAPADA = `((h.status = 'resolved' or ${AYUDA_SALUD}) and not exists (select 1 from break_glass g where g.staff_id = $2 and g.target_kind = 'help_request' and g.target_id = h.id::text and g.expires_at > now()))`;
 /* De Salud y sin motivo vigente: ni qué pasó, ni cuánto pide, ni en qué quedó. */
 const SAL_TAPADA = `(${AYUDA_SALUD} and ${AYUDA_TAPADA})`;
+
+/* Seguridad · S-99 · De qué es un caso de las colas que juntan a una persona con un negocio, si está reservado y si quien mira ya lo abrió con motivo. null = no es de
+   esas colas, o no está reservado. La llave de una operación va sellada. */
+type DeCaso = { queue: Cola; subject_kind: string; subject_id: string };
+/* La lista de un negocio reservado (sus plantones, sus noches, sus fiestas): ni la persona ni el número. */
+async function sinPersona<T extends { num: string; quien: string }>(negocio: string | null, L: T[]): Promise<T[]> {
+  const del = !!negocio && (await db().query<{ d: boolean }>(`select ${NEGOCIO_DELICADO("$1::text")} as d`, [negocio])).rows[0]?.d !== false;
+  if (!del) return L;
+  const rot = await rotuloReservado();
+  return L.map((x) => ({ ...x, num: "", quien: rot, ...("uid" in x ? { uid: "" } : {}), ...("item" in x ? { item: null } : {}), ...("motivo" in x ? { motivo: null } : {}) }));
+}
+type Rsv = { id: string; del: boolean };
+export async function reservaDeCaso(s: Staff, q: DeCaso): Promise<{ clase: ClaseCaso; id: string; abierto: boolean } | null> {
+  const quien = { equipo: s.id }, p = [q.subject_id], cola: string = q.queue;
+  let clase: ClaseCaso, x: Rsv | undefined;
+  if (["sop", "cuidado", "salir", "estafa"].includes(q.queue)) { clase = "help_request"; x = (await qAcceso<Rsv>(quien, `select h.id::text as id, ${CASO_DELICADO("h.operation_id", "h.business_id")} as del from help_requests h where h.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "ticket") { // se abre con su número (TK-…); lo abierto se guarda con su id
+    const k = (await qAcceso<Rsv & { num: string }>(quien, `select k.id::text as id, k.number as num, ${SOPORTE_DELICADO("k")} as del from support_cases k where k.id = entero_o_nulo($1)`, p)).rows[0];
+    return k?.del ? { clase: "support_case", id: k.num, abierto: await casoAbierto(s.id, "support_case", k.id) } : null;
+  }
+  else if (q.queue === "disputa") { clase = "dispute"; x = (await qAcceso<Rsv>(quien, `select d.id::text as id, ${CASO_DELICADO("d.operation_id", "d.business_id")} as del from disputes d where d.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "chat" && q.subject_kind !== "dm_thread") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, hilo_reservado(t.id) as del from chat_threads t where t.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "medios" && q.subject_kind === "media") { clase = "chat_thread"; x = (await qAcceso<Rsv>(quien, `select t.id::text as id, hilo_reservado(t.id) as del from chat_messages m join chat_threads t on t.id = m.thread_id where m.media_id = uuid_o_nulo($1) limit 1`, p)).rows[0]; }
+  else if (q.queue === "renta") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from rentals r join operations o on o.id = r.operation_id where r.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (q.queue === "entrega") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from delivery_incidents i join operations o on o.id = i.operation_id where i.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else if (cola === "firmar") { clase = "operation"; x = (await qAcceso<Rsv>(quien, `select o.id::text as id, ${OPERACION_DELICADA("o")} as del from drive_deliveries dd join operations o on o.id = dd.operation_id where dd.id = entero_o_nulo($1)`, p)).rows[0]; }
+  else return null;
+  return x?.del ? { clase, id: clase === "operation" ? llaveOperacion(x.id) : x.id, abierto: await casoAbierto(s.id, clase, x.id) } : null;
+}
+/* Decidir un caso reservado exige tenerlo abierto (antes de la transacción de la decisión). null = adelante. */
+export async function exigirCola(s: Staff, id: string): Promise<{ es: string; en: string; abrir: { clase: ClaseCaso; id: string } } | null> {
+  if (!/^\d{1,18}$/.test(String(id))) return null;
+  const q = (await db().query<DeCaso>(`select queue, subject_kind, subject_id from queue_items where id = $1::bigint`, [id])).rows[0], r = q ? await reservaDeCaso(s, q) : null;
+  return r && !r.abierto ? { ...CERRADO, abrir: { clase: r.clase, id: r.id } } : null;
+}
 
 /* Un caso con lo que necesita su decisión. null = no existe o no es para esta persona. */
 export async function caso(s: Staff, id: string) {
@@ -314,8 +363,13 @@ export async function caso(s: Staff, id: string) {
   // otra persona) y lo dice; las acciones lo exigen. Guardián equipoNoActuaSobreSuNegocio.
   const pk = await partesDelCaso(null, s.id, q.id);
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...pk.cuentas), esSuNegocio(db(), s.id, ...pk.negocios)]);
-  const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN, desconocido: pk.desconocido };
-  const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
+  const quien = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN, desconocido: pk.desconocido };
+  const base = { ...quien, delicado: false, reservado: null as { clase: ClaseCaso; id: string } | null, abierto: null as { clase: ClaseCaso; id: string } | null };
+  // Seguridad · S-99 · Reservado y sin abrir, en cualquier cola: de qué cola es, cuánto lleva y quién lo tiene. Ni la persona, ni el negocio, ni nada más sale de la base.
+  const rv = await reservaDeCaso(s, q), llaveRv = rv ? { clase: rv.clase, id: rv.id } : null;
+  if (rv && llaveRv) { base.delicado = true; if (rv.abierto) base.abierto = llaveRv; else { base.reservado = llaveRv; base.business_id = null; base.decision = null; } }
+  if (rv && !rv.abierto) return { ...base, negocio: null, ...(rv.clase === "support_case" ? { tk: rv.id } : {}) };
+  const negocio = base.business_id ? await negocioCorto(base.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {
     const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint and not vivienda_oculta_a(id, $2::uuid)`, [enteroONulo(q.subject_id), s.id])).rows[0]?.num ?? null;
@@ -529,7 +583,7 @@ export async function caso(s: Staff, id: string) {
          from operations o join users u on u.id = o.user_id where o.business_id = $1 and o.kind = 'visit' and o.status_detail = 'noshow' and o.done_at > now() - interval '30 days' order by o.done_at desc limit 30`, [q.business_id])).rows;
     const tot = (await db().query<{ n: number }>(`select count(*)::int as n from operations where business_id = $1 and kind = 'visit' and status = 'done' and done_at > now() - interval '30 days'`, [q.business_id])).rows[0]?.n ?? 0;
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'svc', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
-    return { ...base, negocio, plantones: { L, tot, pausado: off } };
+    return { ...base, negocio, plantones: { L: await sinPersona(q.business_id, L), tot, pausado: off } };
   }
   if (q.queue === "vivienda" && q.business_id) {
     // 4ig · Vivienda justa: las frases frenadas de 30 días (qué frase, en qué propiedad, cuándo, quién del negocio) o la propiedad que se
@@ -603,7 +657,7 @@ export async function caso(s: Staff, id: string) {
     // Lectura barata y con .catch: apagado, al tope o con un error, la ficha es la de siempre.
     // 2 dic (revisión de Fable de b2b309d, T1) · Ni en lo suyo (de su persona o de un negocio suyo: suyoP y suyoN de caso_partes, ya leídos arriba, sin
     // otra lectura; lo que no conoce, tampoco): copilotoSugerir lo rechaza y la ficha no lo ofrece. Guardián equipoNoActuaSobreSuNegocio.
-    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !base.suyoP && !base.suyoN && !base.desconocido && !!h && h.k !== "enrollment" && !h.salud && h.rub !== "salud" && h.rub !== "pro"
+    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !base.suyoP && !base.suyoN && !base.desconocido && !!h && !base.delicado && h.k !== "enrollment" && !h.salud && h.rub !== "salud" && h.rub !== "pro"
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.
@@ -698,7 +752,7 @@ export async function caso(s: Staff, id: string) {
         where o.business_id = $1 and o.kind = 'night' and o.night_date > (now() at time zone 'America/New_York')::date - 30 and ${INCIDENTE_SQL[q.queue]}
         order by o.night_date desc, o.id desc limit 50`, [q.business_id])).rows;
     const off = (await db().query<{ off: boolean }>(`select coalesce(modules_off ? 'rsv', false) as off from businesses where id = $1`, [q.business_id])).rows[0]?.off ?? false;
-    return { ...base, negocio, noche: { L, pausado: off } };
+    return { ...base, negocio, noche: { L: await sinPersona(q.business_id, L), pausado: off } };
   }
   if (q.queue === "fcancela") {
     // FI-1a · Las fiestas confirmadas que canceló o a las que no llegó en el período, con lo que pasó con el depósito, y si «Pedir fecha» ya está en pausa.
@@ -709,7 +763,7 @@ export async function caso(s: Staff, id: string) {
          from operations o join cities ci on ci.id = o.city_id join users u on u.id = o.user_id left join payments p on p.operation_id = o.id and p.kind = 'deposit'
         where o.business_id = $1 and ${FALLO_FIESTA} and o.cancelled_at > now() - make_interval(days => ${cfgSql("fiesta_cancelan_dias")}) order by o.cancelled_at desc limit 50`, [q.business_id])).rows;
     const e = (await db().query<{ off: boolean; baja: boolean }>(`select coalesce(b.modules_off ? 'svc', false) as off, coalesce(f.baja_hasta > now(), false) as baja from businesses b left join fiesta_settings f on f.business_id = b.id where b.id = $1`, [q.business_id])).rows[0];
-    return { ...base, negocio, fcancela: { L, pausado: e?.off ?? false, baja: e?.baja ?? false } };
+    return { ...base, negocio, fcancela: { L: await sinPersona(q.business_id, L), pausado: e?.off ?? false, baja: e?.baja ?? false } };
   }
   if (q.queue === "rec") {
     const r = (await db().query<{ business_name: string; cat: string | null; cat_id: string | null; where: string | null; address: string | null; contact_phone: string | null; how_known: string | null; note: string | null; ciudad: string; by_user_id: string; quien: string | null; reveal_me: boolean; is_mine: boolean }>(

@@ -116,7 +116,10 @@ export function vivoAlerta(c: Ctx, e: EvtPanel, P: PuertaPanelX): Bloque[] {
   if (!m) return [];
   const out: Bloque[] = [], casi = m.puertas.filter((p) => p.cap > 0 && p.adentro >= (p.cap * m.alertaPct) / 100).map((p) => E2(`La puerta ${puertaNombre(p.puerta, c.es)} va en ${p.adentro} de ${p.cap}.`, `The ${puertaNombre(p.puerta, c.es)} door is at ${p.adentro} of ${p.cap}.`)).join(" ");
   const sube = c.ui.pAforo ? undefined : E2("Subir el aforo", "Raise capacity"), onCta = () => c.setUi({ pAforo: { v: "", m: "" } });
-  if (m.lleno) out.push({ type: "note", tone: "danger", icon: "warning", t: `${E2(`Llegaste al aforo de hoy (${m.aforo}).`, `You reached today’s capacity (${m.aforo}).`)} ${m.freno ? E2("La puerta no deja entrar hasta que salga alguien.", "The door will not let anyone in until someone leaves.") : E2("El freno está apagado: la puerta deja pasar.", "The stop is off: the door lets people in.")} ${casi}`.trim(), cta: sube, onCta });
+  // 24 dic · Quien entró sin señal se queda adentro aunque pase el aforo (decidido): el panel dice por cuántos se pasó, del evento y de cada puerta.
+  const deMas = m.aforo > 0 ? m.adentro - m.aforo : 0, pasadas = m.puertas.filter((p) => p.cap > 0 && p.adentro > p.cap).map((p) => E2(`La puerta ${puertaNombre(p.puerta, c.es)} tiene ${p.adentro} y caben ${p.cap}.`, `The ${puertaNombre(p.puerta, c.es)} door has ${p.adentro} and fits ${p.cap}.`)).join(" ");
+  if (deMas > 0 || pasadas) out.push({ type: "note", tone: "danger", icon: "warning", t: `${deMas > 0 ? E2(`Se pasó el aforo por ${deMas}: hay ${m.adentro} adentro y caben ${m.aforo}.`, `Over capacity by ${deMas}: ${m.adentro} inside and it fits ${m.aforo}.`) : E2("Una puerta se pasó de su aforo.", "A door went over its capacity.")} ${pasadas} ${E2("Lo que un portero marca sin señal no se frena: quien ya entró se queda adentro y se cuenta al volver la señal.", "What a door person marks offline is not stopped: whoever got in stays in and is counted when the signal is back.")} ${m.freno ? E2("Con señal, no entra nadie más hasta que haya lugar.", "With signal, nobody else gets in until there is room.") : E2("El freno está apagado: la puerta deja pasar.", "The stop is off: the door lets people in.")}`.replace(/ {2,}/g, " ").trim(), cta: sube, onCta });
+  else if (m.lleno) out.push({ type: "note", tone: "danger", icon: "warning", t: `${E2(`Llegaste al aforo de hoy (${m.aforo}).`, `You reached today’s capacity (${m.aforo}).`)} ${m.freno ? E2("La puerta no deja entrar hasta que salga alguien.", "The door will not let anyone in until someone leaves.") : E2("El freno está apagado: la puerta deja pasar.", "The stop is off: the door lets people in.")} ${casi}`.trim(), cta: sube, onCta });
   else if (m.alerta) out.push({ type: "note", tone: "warn", icon: "users", t: `${E2(`Adentro ${m.pct} % del aforo (${m.adentro} de ${m.aforo}).`, `${m.pct}% of capacity inside (${m.adentro} of ${m.aforo}).`)} ${casi}`.trim(), cta: sube, onCta });
   out.push(...formAforo(c, e, m.aforo));
   return out;
@@ -144,10 +147,10 @@ export function vivoGraficos(c: Ctx, P: PuertaPanelX): Bloque[] {
   const { E2 } = c, m = P.flujo?.monitor;
   if (!m) return [];
   const out: Bloque[] = [...graficoHoras(c, m, E2("ENTRADAS POR HORA", "ENTRIES BY HOUR"))];
-  if (m.puertas.length) out.push({ type: "rows", k: E2("POR PUERTA", "BY DOOR"), cols: c.desk ? "repeat(3,minmax(0,1fr))" : undefined, items: m.puertas.map((p): Fila => {
+  if (m.puertas.length) out.push({ type: "rows", k: E2("POR PUERTA", "BY DOOR"), items: m.puertas.map((p): Fila => {
     const llena = p.cap > 0 && p.adentro >= p.cap, casi = !llena && p.cap > 0 && p.adentro >= (p.cap * m.alertaPct) / 100;
     return { key: p.puerta, icon: "key", t: puertaNombre(p.puerta, c.es), s: E2(`adentro ${p.adentro}${p.cap ? ` de ${p.cap}` : ""} · rechazados ${p.rechazados}${p.repetidos ? ` · repetidos ${p.repetidos}` : ""}`, `inside ${p.adentro}${p.cap ? ` of ${p.cap}` : ""} · rejected ${p.rechazados}${p.repetidos ? ` · repeated ${p.repetidos}` : ""}`), r: String(p.entraron),
-      tag: llena ? E2("LLENA", "FULL") : casi ? E2("CASI LLENA", "ALMOST FULL") : undefined, tone: llena ? "danger" : "pro", compact: true, chev: false };
+      tag: llena && p.adentro > p.cap ? E2(`SE PASÓ POR ${p.adentro - p.cap}`, `OVER BY ${p.adentro - p.cap}`) : llena ? E2("LLENA", "FULL") : casi ? E2("CASI LLENA", "ALMOST FULL") : undefined, tone: llena ? "danger" : "pro", compact: true, chev: false };
   }) });
   return out;
 }

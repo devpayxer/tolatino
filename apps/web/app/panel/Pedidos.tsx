@@ -10,6 +10,7 @@ import { menuAjustes } from "./acciones-menu";
 import { horaLocal } from "./Menu";
 import type { Ayuda } from "@/lib/ayuda";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
+import { cobroDelPedido, cobrosPorDecidir } from "./CobroTardePanel";
 import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
@@ -119,6 +120,7 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
     c.vendido === null ? { k: E2("VENDIDO HOY", "SOLD TODAY"), v: "—", s: E2("Lo ve quien lleva los cobros", "Whoever handles payouts can see it") } : { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((c.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },
   ] }];
+  out.push(...cobrosPorDecidir(c)); // REP-1 · cobros en efectivo que subieron tarde
   // Con los pedidos en pausa, Hoy lo dice y deja reanudar (antes solo se veía dentro de Menú).
   if (c.ped?.pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, c.ped.pausa)}.`, `Online orders paused until ${horaLocal(c, c.ped.pausa)}.`),
     ...(c.ped.puedePausa ? { cta: E2("Reanudar", "Resume"), onCta: () => { c.run(() => menuAjustes(d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")); } } : {}) });
@@ -274,6 +276,9 @@ export function pedidoDetalle(c: Ctx): Sec {
     { type: "head", eye: `${enc ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} · ${nombreVisible(x.who, es).toUpperCase()}`, t: enc ? `${E2("Encargo", "Special order")} #${x.numero}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: es ? x.s.es : x.s.en, onBack: c.closeDet },
     { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: nombreVisible(x.who, es) }, enc ? { k: E2("PARA", "FOR"), v: `${fecha} · ${enc.entrega ? E2("entrega", "delivery") : E2("recoge", "pickup")}` } : { k: E2("PROMETIDO", "PROMISED"), v: x.entrega?.llega ?? x.listo }, { k: E2("PAGO", "PAYMENT"), v: x.pago && !tieneCobros(c) ? `${E2("En la app", "In the app")}${["held", "failed"].includes(x.pago.estado) ? ` · ${E2("sin confirmar", "not confirmed")}` : ""}` : x.pago ? `${E2("Tarjeta", "Card")}${x.pago.ultimos4 ? ` ·· ${x.pago.ultimos4}` : ""} · ${PAGO_L(es)[x.pago.estado] ?? x.pago.estado}` : x.entrega ? E2("Efectivo al entregar", "Cash on delivery") : enc ? E2("Efectivo al recoger", "Cash at pickup") : E2("En el local", "At the store") }] },
   ];
+  // REP-1 · Un cobro en efectivo que subió tarde: arriba, porque el pedido espera esa decisión.
+  const cobro = cobroDelPedido(c, x.numero);
+  out.push(...cobro.bloques);
   if (c.ped?.alergia) {
     const kA = `alPed:${x.numero}`, n = nombreVisible(x.who, es).split(" ")[0];
     if (c.ui[`noPed:${x.numero}`] && x.st === "pend" && !enc) out.push(...alergiaBloques(c, c.ped.alergia, false, { aceptar: () => undefined, ajustar: () => undefined, rechazar: () => undefined, texto: null, escribir: () => undefined }), ...rechazarBloques(c, x));
@@ -389,19 +394,24 @@ export function pedidoDetalle(c: Ctx): Sec {
   // P-2b · El repartidor de un encargo se asigna el día de la entrega, con el encargo «Listo» y cobrado (lo mismo que exige el servidor).
   const encEnt = !!enc?.entrega, aunNo = encEnt && !x.repartidor && x.st !== "out" && !(x.st === "ready" && ev?.puedeSalir);
   if (aunNo && (x.st === "ok" || x.st === "ready" || x.st === "out")) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El repartidor se asigna u ofrece el día de la entrega, con el encargo «Listo».", "The driver is assigned or offered on delivery day, once the special order is “Ready”.") });
+  if (cobro.detiene && !x.repartidor) out.push({ type: "note", tone: "warn", icon: "dollar", t: E2("No se puede asignar ni ofrecer hasta que se decida el cobro.", "It can't be assigned or offered until the payment is decided.") });
   if (ENT && !aunNo && x.equipo && !ENT.ext && !x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) {
     const R = (c.reps ?? []).filter((r) => r.estado === "active").sort((p, q) => Number(q.enLinea) - Number(p.enLinea));
     const k9 = x.rep9n;
     if (x.repartidor) {
       out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: x.repartidor.nombre, s: x.st === "out" ? E2("Va en camino", "On the way") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app"), chev: false, compact: true,
-      acts: x.st !== "out" ? [{ l: E2("Cambiar", "Change"), v: "secondary", off: c.pending, onClick: () => c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Asígnalo a otro.", "Removed. Assign someone else.")) }] : undefined }] });
+      acts: x.st !== "out" ? [{ l: E2("Cambiar", "Change"), v: "secondary", off: c.pending, onClick: () => {
+        // REP-1 · En efectivo, quien no tiene señal puede haberlo entregado y cobrado sin que se sepa todavía.
+        if (!x.pago && !window.confirm(E2(`Este pedido se cobra en efectivo. Si ${x.repartidor!.nombre} no tiene señal, puede que ya lo haya entregado y cobrado: llámale antes. ¿Quitarle el pedido?`, `This order is paid in cash. If ${x.repartidor!.nombre} has no signal, they may already have delivered it and collected: call them first. Take the order away?`))) return;
+        c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Asígnalo a otro.", "Removed. Assign someone else."));
+      } }] : undefined }] });
       if (x.st === "out") out.push(...paseBloques(c, x.numero, x.repartidor)); // repartidor2-6 · ya lo tiene en la mano: cambia cuando la otra persona confirma
     }
     // 9n · Una oferta abierta con su cuenta regresiva (el primero que acepta se la lleva); si vence, te llega el aviso.
     else if (k9?.oferta) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Ofrecido ${k9.oferta.a ? `a ${k9.oferta.a}` : "a tus repartidores en línea"} · vence en ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} lo rechazaron` : ""}. El primero que acepta va por él.`,
       `Offered ${k9.oferta.a ? `to ${k9.oferta.a}` : "to your online drivers"} · expires in ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} declined` : ""}. The first to accept heads there.`),
       cta: E2("Cancelar oferta", "Cancel offer"), onCta: () => c.run(() => repOfertaCancelar(c.d.id, x.numero), E2("Oferta cancelada.", "Offer cancelled.")) });
-    else if (R.length) {
+    else if (R.length && !cobro.detiene) {
       if (R.some((r) => r.enLinea)) out.push({ type: "acts", items: [{ l: E2("Ofrecer a los que están en línea", "Offer to online drivers"), v: "primary", icon: "clock", off: c.pending, onClick: () => c.run(() => repOfrecer(c.d.id, x.numero, null), E2("Ofrecido. Te avisamos cuando alguien lo acepte.", "Offered. We will tell you when someone accepts.")) }] });
       out.push({ type: "rows", k: E2("¿QUIÉN LO LLEVA?", "WHO TAKES IT?"), items: R.map((r) => ({ key: r.id, icon: "truck", t: r.nombre, s: `${r.enLinea ? E2("en línea", "online") : E2("fuera de línea", "offline")}${r.hoy.activos ? ` · ${r.hoy.activos} ${E2("en curso", "active")}` : ""}`, tag: r.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: "signal", chev: false, compact: true,
         acts: [{ l: E2("Asignar", "Assign"), v: "primary", off: c.pending, onClick: () => c.run(() => repAsignar(c.d.id, x.numero, r.id), E2(`Asignado a ${r.nombre}. Ya le llegó el aviso.`, `Assigned to ${r.nombre}. They got the notice.`)) },

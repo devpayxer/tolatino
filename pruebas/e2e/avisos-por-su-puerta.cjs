@@ -12,7 +12,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
 
 (async () => {
   const cli = new Client({ connectionString: ENT.DBURL }); await cli.connect();
-  let n = 0, rota = false, ipx = null;
+  let n = 0, rota = false, ipx = null; const tarro = {}; // S-94: el código es del aparato que lo pide
   const q = (t, v) => (rota && /compa_canal_consent|sms_en_baja|compa_canal_en_baja/.test(typeof t === 'string' ? t : t.text) ? Promise.reject(new Error('la base no contesta')) : cli.query(typeof t === 'string' ? t.replace("cfg_int('com_resumen_hora')", '0') : t, v)); // el resumen, a cualquier hora
   const cx = () => { const pila = []; return { release() {}, query: (t, v) => {
     if (/^begin/.test(t)) { pila.push(`ap${++n}`); return cli.query(`savepoint ${pila.at(-1)}`); }
@@ -30,7 +30,7 @@ let malos = 0; const ok = (c, m) => { console.log(`  ${c ? '✓' : '✗'}`, m); 
   const WEB = { ...cargarApp(`${P}webpush.ts`, {}, O), enviarWebPush: async (_d, carga, o) => { salio.push({ por: 'web', x: { carga, tema: o.tema } }); return bien; } };
   let galletas = null; // con un Map, el mismo aparato de una llamada a otra (el código solo sirve donde se pidió)
   const app = (rel) => cargarApp(rel, { 'apps/web/lib/db.ts': DB, [`${P}llaves.ts`]: LL, [`${P}apns.ts`]: APNS, [`${P}fcm.ts`]: FCM, [`${P}webpush.ts`]: WEB,
-    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: (k) => galletas?.get(k), set: (k, value) => galletas?.set(k, { value }) }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
+    'apps/web/lib/compa/ayuda-indice.ts': {}, 'next/headers': { cookies: async () => ({ get: (n) => (galletas ? galletas.get(n) : tarro[n] ? { value: tarro[n] } : undefined), set: (n, v) => { if (galletas) galletas.set(n, { value: v }); else tarro[n] = v; }, delete: (n) => { if (galletas) galletas.delete(n); else delete tarro[n]; } }), headers: async () => new Map(ipx ? [['x-real-ip', ipx]] : []) }, 'next/cache': { unstable_cache: (f) => f, revalidateTag() {}, revalidatePath() {} } }, O);
   const q1 = async (t, v) => Object.values((await cli.query(t, v)).rows[0] ?? {})[0];
   // El tope al día aguanta peticiones a la vez: ocho conexiones, ocho números distintos (fuera de la transacción; su fila se quita).
   { const clave = `s78-${process.pid}-${Date.now()}`, L = await Promise.all(Array.from({ length: 8 }, async () => { const x = new Client({ connectionString: ENT.DBURL }); await x.connect(); return x; }));

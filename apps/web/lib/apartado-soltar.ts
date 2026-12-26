@@ -40,6 +40,8 @@ export async function soltarApartadoEquipo(s: Staff, x: { numero: string; motivo
   const mo = leerMotivoCxEq(x.motivo, x.texto);
   if (!mo.ok) return mo;
   if (!MOTIVOS_SOLTAR_EQ.includes(mo.m)) return no("Ese motivo no es para un apartado.", "That reason is not for a hold.");
+  const V = await import("./sistema/vidrio"); // S-99 · lo reservado se abre antes con motivo
+  if (await V.operacionCerrada(s.id, String(x.numero ?? ""))) return { ok: false, msg: V.OPERACION_CERRADA };
   return soltar({ k: "equipo", id: s.id, ciudades: s.ciudadesRol }, String(x.numero ?? ""), mo, []);
 }
 

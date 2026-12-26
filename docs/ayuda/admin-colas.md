@@ -92,6 +92,15 @@ Una cuenta baneada por fraude o seguridad que se borra deja solo la **huella** d
 **¿Por qué mis casos no están todos en la primera página?** Van los más viejos contra su plazo primero; de a 50. Usa la flecha →, o filtra por cola, «Míos» o «Vencidos».
 **¿La nota que escribo en la hoja de confirmar le llega a la persona?** La hoja lo dice antes de confirmar. Si dice «Queda en la auditoría con tu nombre», es interna: no sale en la pantalla de la persona ni en su «Descargar mis datos». Si dice que le llega a la persona, también puede salir en su archivo.
 
+## Casos reservados
+Algunos casos son **reservados** (por el tipo de negocio o de solicitud). En la lista dicen «Reservado» en vez del negocio: ves la cola, el plazo y quién lo
+tiene, y puedes tomarlo o asignarlo. Una disputa reservada se cuadra por la referencia del cobro y su monto.
+1. Abre el caso y toca **Ver con motivo**.
+2. Escribe por qué lo necesitas (10 letras o más). Queda en la auditoría con tu nombre.
+3. Lo ves completo durante **10 minutos**, solo tú. Para responder, devolver o decidir tiene que estar abierto.
+4. Si se cierra mientras escribes, la misma hoja te pide el motivo otra vez y lo que escribiste se queda. También puedes tocar **Renovar 10 minutos**.
+**Preguntas:** ¿Quién puede abrirlo? Quien puede atender esa cola; quien solo mira, no. ¿Quién lee el motivo? En la auditoría se ve quién lo abrió, cuándo, qué clase de caso y su referencia; el motivo escrito, solo el Super Admin. ¿El Compa sugiere respuestas en un caso reservado? No, ni con el caso abierto. ¿El motivo le llega a la persona? No.
+
 ## English
 
 ### What it does
@@ -183,3 +192,11 @@ and can **Ask for a review**: the case shows in **Appeals** as "Number review RN
 **Why are my cases not all on the first page?** The oldest against their deadline come first, 50 at a time. Use the → arrow, or filter by queue, «Mine» or «Overdue».
 **Does the note I write in the confirmation sheet reach the person?** The sheet says so before you confirm. If it says «It stays in the audit log under your name», it is internal: it does not show on the person's screen or in their «Download my data». If it says it reaches the person, it can also show up in their file.
 
+### Private cases
+Some cases are **private** (because of the type of business or request). The list says “Private” instead of the business: you see the queue, the deadline and who
+has it, and you can take or assign it. A private dispute is matched by its charge reference and amount.
+1. Open the case and tap **View with a reason**.
+2. Write why you need it (10 letters or more). It stays in the audit log with your name.
+3. You see it in full for **10 minutes**, only you. To reply, refund or decide, it has to be open.
+4. If it closes while you write, the same sheet asks for the reason again and what you wrote stays. You can also tap **Renew 10 minutes**.
+**Questions:** Who can open it? Whoever can handle that queue; view-only roles can’t. Who reads the reason? The audit log shows who opened it, when, the kind of case and its reference; the written reason, only the Super Admin. Does El Compa suggest replies on a private case? No, not even when it is open. Does the person get the reason? No.

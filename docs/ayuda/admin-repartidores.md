@@ -70,6 +70,9 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
   ubicación de un paso** (120 s; de 30 a 600) y **Viaje · mensajes del repartidor por viaje** (6; de 1 a 20). Aplican al independiente; el fijo
   de un negocio todavía no manda su punto.
 
+## Cobros en efectivo por decidir
+**Repartidores › Cobros por decidir** (también desde la cola de entregas y la alerta): efectivo que un repartidor dijo que cobró y subió tarde. **Por decidir**, **Por devolver** (dinero que vuelve al cliente) y **Decididos**. Decidir pide editar Repartidores y aprobar Transacciones; queda en la auditoría. El equipo decide los de alcohol sin identificación revisada y aquellos con los que el repartidor no está de acuerdo. Nadie decide lo suyo ni lo de un negocio suyo. Una incidencia con un cobro abierto no se «resuelve»: se decide el cobro.
+
 ## English
 
 ### What it does
@@ -138,3 +141,6 @@ tab: the driver who carries or carried it and **See route**, with a reason that 
 - **Settings › Driver.** **Trip · distance for «I'm here» and «No one is there»** (200 m; 50 to 1000), **Trip · how recent a step's location
   must be** (120 s; 30 to 600) and **Trip · driver messages per trip** (6; 1 to 20). They apply to independents; a business's own driver does
   not send their point yet.
+
+### Cash payments to decide
+**Drivers › Payments to decide** (also from the delivery queue and the alert): cash a driver said they collected that came in late. **To decide**, **To give back** (money going back to the customer) and **Decided**. Deciding needs edit on Drivers and approve on Transactions; it goes to the audit log. The team decides alcohol orders with no ID check and those the driver disagrees with. Nobody decides their own or their own business's. An incident with an open payment is not "resolved": the payment is decided.

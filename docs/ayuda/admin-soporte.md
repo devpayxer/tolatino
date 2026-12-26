@@ -124,6 +124,11 @@ después de la que no se dio, sin costo, y la persona recibe la fecha y puede ca
 cancelado, o el negocio no recibe nada nuevo, te lo dice y no pone nada: resuélvelo con un mensaje; si toca devolver el mes, hazlo desde
 Transacciones con el número del plan. Queda en la auditoría.
 
+## Casos reservados
+En un caso reservado la lista dice «Reservado» en vez del negocio, y la ficha enseña la persona, el tema, el estado y el plazo. **Abrir con motivo** la abre completa
+10 minutos, solo para ti, y queda en la auditoría. Tomar y soltar no lo piden; responder, anotar, resolver, devolver, pasar, unir, ligar y reabrir, sí. El texto que escribiste no se pierde al renovar.
+En Negocios 360° › Soporte, un caso reservado sale sin número: se trabaja desde Soporte.
+
 ## English
 
 ### What it does
@@ -241,3 +246,8 @@ To'Latino merged into yours, or the order is yours) shows no buttons: another te
 one that did not happen, at no cost, and the person gets the date and can change the time. Only one per visit. If the plan is paused or cancelled, or
 the business is not taking anything new, it tells you and sets nothing: resolve it with a message; if the month should be refunded, do it from
 Transactions with the plan number. It stays in the audit log.
+
+### Private cases
+On a private case the list says “Private” instead of the business, and the page shows the person, topic, status and deadline. **Open with a reason** opens it in full
+for 10 minutes, only for you, and it stays in the audit log. Taking and releasing don’t ask for it; replying, notes, resolving, refunding, escalating, merging, linking and reopening do. What you wrote is not lost when you renew.
+In Businesses 360° › Support, a private case shows without its number: work it from Support.

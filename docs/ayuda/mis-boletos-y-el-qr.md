@@ -26,6 +26,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 | Mandaste un boleto y nadie lo ha recibido | Sale como **ENVIADO**; sin QR hasta que lo reciban o lo deshagas. |
 | No hay señal en la puerta | El portero verifica la firma del QR sin conexión. Y tú lo ves sin señal: el boleto que abriste una vez con señal queda **guardado en este teléfono** (cifrado) y se abre igual. |
 | Sales de tu cuenta | Los boletos guardados en el teléfono se borran. Otra cuenta en el mismo teléfono no ve los tuyos. |
+| Un evento de varios días | Tu orden, tu boleto, el botón Calendario y el pase de Wallet dicen el día de **tu** boleto; un pase, todos sus días. |
 
 ## Preguntas frecuentes
 - **¿Puedo mandarle un boleto a otra persona?** Sí: **Transferir** desde la orden o el boleto (hasta 2 h antes). El QR anterior queda anulado y
@@ -64,6 +65,7 @@ escritorio. Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 | You sent a ticket and nobody has received it yet | It shows as **SENT**; no QR until they receive it or you undo it. |
 | There is no signal at the door | The door staff checks the QR's signature offline. And you see it without signal: the ticket you opened once with signal stays **saved on this phone** (encrypted) and opens the same. |
 | You sign out of your account | The tickets saved on the phone are erased. Another account on the same phone does not see yours. |
+| An event of several days | Your order, your ticket, the Calendar button and your Wallet pass show the day of **your** ticket; a pass shows all its days. |
 
 ### FAQ
 - **Can I send a ticket to another person?** Yes: **Transfer** from the order or the ticket (up to 2 hours before). The previous QR is voided and

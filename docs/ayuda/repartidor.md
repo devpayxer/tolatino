@@ -116,6 +116,16 @@ También llevas los **envíos del mercado** (pedidos M-…) si repartes para un 
 
 **¿Por qué no puedo tocar «Recogí» todavía?** El mercado todavía no lo marca listo: espera a que te lo den.
 
+## Cobraste sin señal y el pedido cambió
+Nada de lo que marques sin señal se pierde. Si cuando sube el pedido ya no es tuyo, ya lo cerraron o se canceló, ves **Lo guardamos: lo aclara el negocio**. Cuando alguien decide, sale en Inicio qué pasó.
+
+| Caso | Qué ves y qué haces |
+|---|---|
+| Te quitan o cancelan un pedido | La pantalla lo dice y deja de pedirte pasos. Si ya lo habías cobrado, toca **Ya lo había cobrado** y escribe cuánto. |
+| Dicen que no cobraste | Ves el motivo. Si ya se había decidido otro monto de ese pedido, el nuevo no cuenta y sigue el de antes: ves cuánto es. Toca **No estoy de acuerdo** (una vez): lo revisa el equipo de To'Latino. |
+| Un cobro que no se pudo enviar | Sale en rojo y no se envía solo. Apúntalo, habla con el negocio y, si quieres, **Quitar del teléfono**. |
+| Sale «No cobres» | Otra persona ya marcó el cobro de ese pedido. No le cobres otra vez al cliente. Si ya te pagó, toca **Ya me pagaron a mí** y escribe cuánto: te dice lo que se debía cobrar y no deja pasar de ahí. |
+
 ## English
 
 ### What it does
@@ -230,3 +240,13 @@ You also carry **market deliveries** (M-… orders) if you deliver for a market:
 - **Proof is required**: the delivery photo or the code the customer tells you. When you tap "Delivered", the market charges the real total.
 
 **Why can't I tap "Picked up" yet?** The market has not marked it ready yet: wait until they hand it to you.
+
+### You collected with no signal and the order changed
+Nothing you mark offline is lost. If by the time it is sent the order is no longer yours, was closed or cancelled, you see **We saved it: the business will sort it out**. When someone decides, Home shows what happened.
+
+| Case | What you see and do |
+|---|---|
+| An order is taken from you or cancelled | The screen says so and stops asking for steps. If you had already collected, tap **I had already collected it** and type how much. |
+| They say you did not collect | You see the reason. If another amount for that order had already been decided, the new one does not count and the earlier one stands: you see how much it is. Tap **I disagree** (once): the To'Latino team reviews it. |
+| A payment that could not be sent | It shows in red and does not send on its own. Write it down, talk to the business and, if you want, **Remove from this phone**. |
+| It says "Do not collect" | Someone else already marked that order as paid. Do not charge the customer again. If they already paid you, tap **They already paid me** and type how much: it shows what was due and does not go past it. |

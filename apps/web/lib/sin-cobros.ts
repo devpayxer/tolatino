@@ -137,14 +137,14 @@ export function mensajeSinCobros(m: Bi): Bi {
 }
 
 /* S-151 · Un evento: lo vendido, los precios, el aforo y quién compró sí se ven; lo cobrado, la comisión, lo devuelto y lo que llega, no. Los pagos por fecha ni se leen. */
-export function ventasSinCobros<K extends { bruto: number; comision: number; descuentos: number; extras: number; depositos: number; neto: number }, T extends { kpi: K; compradores: { devuelto: number; estado: unknown }[] }>(x: T): T {
-  return { ...x, kpi: { ...x.kpi, bruto: 0, comision: 0, descuentos: 0, extras: 0, depositos: 0, neto: 0 }, compradores: x.compradores.map((b) => ({ ...b, devuelto: 0, estado: null })) };
+export function ventasSinCobros<T extends { dinero: unknown; compradores: { devuelto: number | null; estado: unknown }[] }>(x: T): T {
+  return { ...x, dinero: null, compradores: x.compradores.map((b) => ({ ...b, devuelto: null, estado: null })) };
 }
 /* Lo de después de comprar: cortesías y transferencias sí; las devoluciones no, y de una ayuda no se dice qué pasó con su pago. */
 export const despuesSinCobros = <T extends { devoluciones: unknown[]; ayudas: { motivo: string }[] }>(x: T): T => ({ ...x, devoluciones: [], ayudas: x.ayudas.map((a) => ({ ...a, motivo: "" })) });
 /* Los cambios del evento: las fechas y cuánta gente va; ni lo cobrado de cada una ni lo que se devolvió al cancelar. */
-export function cambiosSinCobros<T extends { fechas: { monto: number }[]; cancelacion: { st: string; ordenes: number; devuelto: number; pendientes: number } | null }>(x: T): T {
-  return { ...x, fechas: x.fechas.map((f) => ({ ...f, monto: 0 })), cancelacion: x.cancelacion && { ...x.cancelacion, st: "done", ordenes: 0, devuelto: 0, pendientes: 0 } };
+export function cambiosSinCobros<T extends { fechas: { monto: number | null }[]; cancelacion: { st: string; ordenes: number; devuelto: number | null; pendientes: number } | null }>(x: T): T {
+  return { ...x, fechas: x.fechas.map((f) => ({ ...f, monto: null })), cancelacion: x.cancelacion && { ...x.cancelacion, st: "done", ordenes: 0, devuelto: null, pendientes: 0 } };
 }
 /* S-151 · El detalle de un envío: los tramos y cómo van, sin lo que costó cada viaje. Lo que se le cobra al cliente por el trabajo y el valor declarado son del encargo y se quedan. */
 export const envioSinCobros = <T extends { tramos: { precioCents: number | null }[] }>(x: T): T => ({ ...x, tramos: x.tramos.map((t) => ({ ...t, precioCents: null })) });

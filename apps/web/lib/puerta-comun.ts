@@ -8,6 +8,16 @@ export type Resultado =
 export type Tono = "ok" | "warn" | "bad";
 
 /* El veredicto grande de la puerta: color + palabra + ícono (nunca solo color: accesibilidad). */
+/* 24 dic · Por qué algo que se marcó sin señal no contó al subir (la puesta al día del portero). */
+export const porQueNoConto = (por: string, es: boolean): string => {
+  const M: Record<string, [string, string]> = {
+    door_closed: ["Fue después de la hora de cerrar la puerta.", "It was after the door closing time."], not_inside: ["No quedaba nadie adentro por esta puerta.", "Nobody was inside through this door."],
+    already_used: ["Ya habían llegado todos los de esa lista.", "Everyone on that RSVP had already arrived."], void: ["Estaba anulado o lo canceló la persona.", "It was void or the person cancelled it."],
+    refunded: ["Ese boleto se devolvió.", "That ticket was refunded."], replaced: ["Ese QR ya no valía: el boleto cambió.", "That QR was no longer valid: the ticket changed."], pending_transfer: ["Ese boleto se estaba transfiriendo.", "That ticket was being transferred."],
+    wrong_day: ["Es de otro día.", "It is for another day."], wrong_event: ["Es de otro evento.", "It is for another event."], not_found: ["No está en la lista de este evento.", "It is not on this event’s list."], forged: ["El QR no es válido.", "The QR is not valid."] };
+  const m = M[por] ?? ["Esta puerta ya no lo recibe.", "This door no longer accepts it."];
+  return m[es ? 0 : 1];
+};
 export const RESULTADO: Record<Resultado, { t: Bi; tono: Tono; icon: string }> = {
   valid: { t: { es: "VÁLIDO", en: "VALID" }, tono: "ok", icon: "check" },
   manual: { t: { es: "ENTRÓ · A MANO", en: "IN · BY HAND" }, tono: "ok", icon: "check" },

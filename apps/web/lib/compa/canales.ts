@@ -1,4 +1,5 @@
 import "server-only";
+import { NEGOCIO_DELICADO } from "../delicado-equipo";
 import { qAcceso } from "../acceso-db";
 import { auditar, type Staff } from "../admin";
 import { cifrar, descifrar, huella } from "../cifrado";
@@ -463,7 +464,7 @@ export async function datosCanales(antes: string | null): Promise<DatosCanales> 
     // Sin texto ni teléfono: la huella corta (para ver que es el mismo) y si era una cuenta.
     db().query<DatosCanales["entradas"][number]>(
       `select i.id::text, ${ISO("i.received_at")} as at, i.channel as canal, i.provider as proveedor, left(i.from_hash, 6) as tel, i.user_id is not null as cuenta,
-              coalesce(b.name, case when i.number_id is null then 'Sin número' else 'To''Latino' end) as destino, i.kind as tipo, i.result as resultado, i.estado, c.number as cp,
+              coalesce(b.name, case when i.number_id is null then 'Sin número' else 'To''Latino' end) as destino, i.kind as tipo, i.result as resultado, i.estado, case when not ${NEGOCIO_DELICADO("i.business_id")} then c.number end as cp,
               (select o.status from compa_outbound o where o.inbound_id = i.id order by o.id desc limit 1) as salida
          from compa_inbound i left join businesses b on b.id = i.business_id left join compa_conversations c on c.id = i.conversation_id
         where ($1::bigint is null or i.id < $1::bigint) order by i.id desc limit 31`, [cur]),

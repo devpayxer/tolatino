@@ -151,6 +151,8 @@ export async function evtQuitarCortesia(negocio: string, numero: string): Promis
 }
 export async function evtBoletosOrden(negocio: string, numero: string) {
   const a = await entrar(negocio);
+  // Seguridad · S-69 · Es la hoja de «Devolver» (lleva lo que pagó cada boleto): pide también la parte de Cobros.
+  if (!a || !(await accesoPanel(a.negocio.id, "pay"))) return [];
   if (!a || (await desdeFuera(a.negocio.id, a.yo.id))) return []; // S-67
   if (!(await accesoPanel(a.negocio.id, "pay"))) return []; // S-151 · solo se abre para devolver
   return (await import("@/lib/boletos-despues")).boletosOrdenPanel(a.negocio.id, String(numero));

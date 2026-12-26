@@ -133,7 +133,7 @@ export function motorSvc(cat: string, p: Perfil | undefined, op: string, k: stri
 
 /* AUT-66 · El mismo nombre no crea dos servicios: se compara sin tildes, mayúsculas ni espacios de más. */
 export const nombreIgual = (t: unknown) => String(t ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
-export type FilaCat = { sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
+export type FilaCat = { sinSub?: boolean /* S-91 · lo escribió él y su negocio tiene varias especialidades, alguna con control: la escoge en su panel antes de publicarlo (la sección, la de sub) */; sub: string; tpl: string | null; mod: Modulo; name: Bi; desc: Bi; k: string | null; dur: number | null; a: Attrs; unit: string | null; sk: string | null; reglas?: ReglasTpl; secc?: Bi /* H-2 (pieza 4) · solo Hogar: la sección de su plantilla */;
   alcohol?: { clase: string; ml: number; abv: number | null } }; // solo lo pone el editor de alcohol
 /* Inserta las filas: una sección por (módulo, subcategoría) que tiene filas, después de las que ya haya; todas sin precio y sin vender. En Hogar, la de su plantilla
    («Reparaciones», «Instalación»): una por nombre, en el orden en que salen; lo que escribió el negocio va en la de su subcategoría. */
@@ -163,13 +163,17 @@ async function ponerFilas(c: Q, negocio: string, filas: readonly (FilaCat & { se
        from jsonb_to_recordset($2::jsonb) as r(mod text, sec text, name jsonb, descr jsonb, dur int, k text, a jsonb, unit text, sk text, sub text, tpl text, n int,
             edad int, tienda boolean, restr text, ebt boolean, label jsonb, clase text, ml int, abv numeric)
      returning id::text, template_id::text as tpl`,
-    [negocio, JSON.stringify(filas.map((f, i) => ({ mod: f.mod, sec: f.sec, name: f.name, descr: f.desc, dur: f.dur, k: f.k, a: f.a, unit: f.unit, sk: f.sk, sub: f.sub, tpl: f.tpl, n: i + 1,
+    [negocio, JSON.stringify(filas.map((f, i) => ({ mod: f.mod, sec: f.sec, name: f.name, descr: f.desc, dur: f.dur, k: f.k, a: f.a, unit: f.unit, sk: f.sk, sub: f.sinSub ? null : f.sub, tpl: f.tpl, n: i + 1,
       edad: f.reglas?.edad, tienda: f.reglas?.tienda, restr: f.reglas?.restr, ebt: f.reglas?.ebt, label: f.reglas?.label ?? undefined, clase: f.alcohol?.clase, ml: f.alcohol?.ml, abv: f.alcohol?.abv })))])).rows;
   const T = N.flatMap((x) => (filas.find((f) => f.tpl === x.tpl && f.tpl)?.reglas?.tallas ?? []).map((l, i) => ({ id: x.id, l, i })));
   if (T.length) await c.query(`insert into item_variants (item_id, business_id, label, sort, stock_left) select r.id::bigint, $1, r.l, r.i, 0 from jsonb_to_recordset($2::jsonb) as r(id text, l text, i int)`, [negocio, JSON.stringify(T)]);
   return N.map((x) => x.id);
 }
 
+/* S-91 · ¿Lo que escribe él espera a que diga de qué especialidad es? Con varias y alguna con control. Con una sola, es esa. */
+export async function porEscoger(c: Q, negocio: string): Promise<boolean> {
+  return !!(await c.query(`select 1 from businesses where id = $1 and cardinality(subcategory_ids) > 1 and subcategory_ids && subcategorias_en_permiso()`, [negocio])).rowCount;
+}
 /* TR-2 · Transporte: su motor pide las horas de salida, los asientos y el destino, que son del dueño. Para crear lo que él escribió se prueba con esta muestra, que nunca se
    guarda; de una plantilla no pasa la hora de salida (sal): la marca él, y servicioVisible no lo muestra hasta entonces. */
 const MUESTRA_TRANS: AttrsPlantilla = { sal: [6], pax: 4, to: { es: "Destino", en: "Destination" }, u: { es: "unidad", en: "unit" } };
@@ -214,6 +218,7 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
   // Hallazgo G (22 dic) · Un plato o producto solo si el panel de la categoría lo sabe editar. Donde no hay forma de cobrar del catálogo ni editor (Belleza sin perfil),
   // lo que escribió se queda como hoy: en category_attrs.items (JSON), con el precio que puso; nunca una fila de tienda a $0 sin dónde ponerle precio.
   const modC: Modulo | null = k0 && (m?.mods ?? []).includes("svc") ? "svc" : editorDe(x.cat);
+  const sinSub = modC === "svc" && (await porEscoger(c, x.negocio)); // S-91
   const sueltos = modC ? [] : x.cust.slice(0, TOPE_ALTA - filas.length).map((cu) => ({ name: cu.n, ne: cu.n, price: Number(cu.p) || 0, unit: "fijo", dur: 0, desc: "" }));
   const yaEsta = new Set(filas.flatMap((f) => [nombreIgual(f.name.es), nombreIgual(f.name.en)]));
   for (const cu of sub0 && modC ? x.cust : []) {
@@ -222,7 +227,7 @@ export async function altaCatalogo(c: PoolClient, x: EntradaCat): Promise<number
     if (yaEsta.has(nm)) continue; // AUT-66
     yaEsta.add(nm);
     const v = modC === "svc" ? motorSvc(x.cat, p0, x.op, k0!, a1) : null;
-    filas.push({ sub: sub0!, tpl: null, mod: modC!, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: x.cat === "NEG-TRANS" ? {} : v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
+    filas.push({ sub: sub0!, tpl: null, mod: modC!, sinSub, name: { es: cu.n, en: "" }, desc: { es: "", en: "" }, k: v?.k ?? null, dur: v ? 30 : null, a: x.cat === "NEG-TRANS" ? {} : v?.a ?? {}, unit: modC === "svc" ? null : "u", sk: null });
   }
   if (!filas.length && !sueltos.length) no("Marca al menos uno de la lista.", "Check at least one item from the list.", "D1");
   if (sueltos.length) await c.query(`update businesses set category_attrs = coalesce(category_attrs, '{}'::jsonb) || jsonb_build_object('items', $2::jsonb) where id = $1`, [x.negocio, JSON.stringify(sueltos)]);

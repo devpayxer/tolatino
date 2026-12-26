@@ -193,14 +193,29 @@ export async function efectosCierreEn(c: PoolClient, x: { id: string; city: stri
    commit y el aviso, el dueño no se enteraba nunca). undefined si no hay aviso que dar (no está ganada ni perdida, o no hay a quién). */
 export async function avisarCierreDisputa(d: { id: string; biz: string | null; op: string | null; st: string }): Promise<boolean | undefined> {
   const st = d.st;
-  if (!["won", "lost"].includes(st) || !d.biz || !d.op) return undefined;
+  if (!FINAL.includes(st) || !d.biz || !d.op) return undefined;
+  const o = (await db().query<{ n: string; k: string }>(`select number as n, kind as k from operations where id = $1::bigint`, [d.op])).rows[0], num = o?.n ?? "", boletos = o?.k === "tickets";
+  // 24 dic · Cerrada (ganada o no: el banco pudo dar solo una parte, S-123) y la fecha se canceló (o la persona ya había pedido su dinero): lo que quede de ese cobro es suyo. Con el cierre ya guardado y en su propia transacción; si no se puede
+  // anotar ahora (o el proceso se cae), la anota el barrido (evtDeudas), con la misma llave.
+  if (boletos) await (await import("./boletos-deuda")).anotarVueltaDisputa(d.id).catch((e: unknown) => console.error(`[disputas] devolución de la disputa cerrada ${d.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  // 24 dic · Ganada no siempre es «el dinero se queda»: el de un evento cancelado (o ya pedido por el cambio de fecha) es de la persona.
+  const deQuien = boletos ? await (await import("./boletos-deuda")).dineroDeDisputaCerrada(d.id) : null, m = deQuien ? money(deQuien.banco) : "";
+  if (st === "accepted") return undefined; // aceptada: sin aviso del resultado, como siempre
   const resultado = st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" };
-  const cita = await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-fin-${d.id}`).catch(() => false);
+  const cita = boletos ? null : await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-fin-${d.id}`).catch(() => false);
   if (cita !== null) return cita;
-  const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
-  const antes = await deAntes(d.op);
-  if (antes) return antes.uid ? (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-fin-${d.id}` }).catch(() => false) : undefined;
-  return (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+  // S-72 · A quien vendió esos boletos: si fue un dueño anterior, a esa persona (nunca a quien lleva el negocio hoy).
+  const antes = await deAntes(d.op), biz = d.biz;
+  const decir = async (r: { es: string; en: string }): Promise<boolean | undefined> => {
+    if (antes && !antes.uid) return undefined;
+    if (antes) return (await import("./avisos")).avisar(antes.uid!, "biz_dispute_end_antes", { num, resultado: r, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+    return (await import("./avisos")).avisarNegocio(biz, "biz_dispute_end", { num, resultado: r }, { href: `/panel/${biz}/cobros`, unaVez: `disputa-fin-${d.id}` }).catch(() => false);
+  };
+  if (deQuien && deQuien.banco > 0) return decir(deQuien.todo ? { es: `el banco le devolvió ${m} a la persona. ${deQuien.que === "cancelado" ? "El evento se canceló" : "Ya había pedido su devolución por el cambio de fecha"}: de esa orden no se te paga nada`, en: `the bank returned ${m} to the person. ${deQuien.que === "cancelado" ? "The event was cancelled" : "They had already asked for a refund because of the date change"}: nothing is paid to you for that order` }
+    : { es: `el banco le devolvió a la persona una parte, ${m}. ${deQuien.que === "cancelado" ? "El evento se canceló" : "Ya había pedido su devolución por el cambio de fecha"}: lo que falta también vuelve a ella y de esa orden no se te paga nada`, en: `the bank returned part of it to the person, ${m}. ${deQuien.que === "cancelado" ? "The event was cancelled" : "They had already asked for a refund because of the date change"}: what is left goes back to them too, and nothing is paid to you for that order` });
+  if (deQuien) return decir(deQuien.que === "cancelado" ? { es: "el banco nos dio la razón, pero el evento se canceló: ese dinero vuelve a la persona y no se te paga ni se te descuenta nada", en: "the bank sided with us, but the event was cancelled: that money goes back to the person and nothing is paid to you or taken from you" }
+    : { es: "el banco nos dio la razón, pero la persona ya había pedido su devolución por el cambio de fecha: ese dinero vuelve a ella", en: "the bank sided with us, but the person had already asked for a refund because of the date change: that money goes back to them" });
+  return decir(resultado);
 }
 
 /* 24 dic · Hasta hoy, una consulta que el banco cerraba sin contracargo quedaba como «perdida» y se le dijo al negocio que ganó el cliente. A cada perdida se le pregunta su estado real una
@@ -248,6 +263,8 @@ async function avisarCorreccion(d: { id: string; biz: string | null; op: string 
   const resultado = { es: "corrección, el banco solo hizo una consulta y la cerró sin quitarte dinero. Antes te dijimos que ganó el cliente y no fue así", en: "correction, the bank only made an inquiry and closed it without taking money. We told you before that the customer won, and that was wrong" };
   if ((await avisarDeCita({ biz: d.biz, op: d.op }, CITA_FIN, { resultado }, `disputa-consulta-${d.id}`).catch(() => false)) !== null) return;
   const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
+  const antes = await deAntes(d.op); // S-72 · la que vendió un dueño anterior, a esa persona
+  if (antes) { if (antes.uid) await (await import("./avisos")).avisar(antes.uid, "biz_dispute_end_antes", { num, resultado, negocio: antes.n }, { href: "/soporte", unaVez: `disputa-consulta-${d.id}` }).catch(() => false); return; }
   await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado }, { href: `/panel/${d.biz}/cobros`, unaVez: `disputa-consulta-${d.id}` }).catch(() => false);
 }
 

@@ -66,8 +66,8 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   if (K.cancelacion && !conC) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Cancelado · ${K.cancelacion.motivo}. Avisamos a los que iban.`, `Cancelled · ${MOTIVOS(par).find((m) => m[1][0] === K.cancelacion!.motivo)?.[1][1] ?? K.cancelacion.motivo}. We notified everyone going.`) });
   else if (K.cancelacion) {
     const x = K.cancelacion;
-    out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Cancelado · ${x.motivo}. ${tix ? `Devolvemos todo a cada comprador en 3–5 días hábiles: ${x.ordenes} ${x.ordenes === 1 ? "orden devuelta" : "órdenes devueltas"} (${dinero(x.devuelto)})${x.st === "running" || x.pendientes ? "; lo que falta sigue solo, sin que hagas nada" : ""}.` : "Avisamos a los que iban."}`,
-      `Cancelled · ${MOTIVOS(par).find((m) => m[1][0] === x.motivo)?.[1][1] ?? x.motivo}. ${tix ? `Every buyer gets a full refund in 3–5 business days: ${x.ordenes} ${x.ordenes === 1 ? "order refunded" : "orders refunded"} (${dinero(x.devuelto)})${x.st === "running" || x.pendientes ? "; the rest continues on its own, nothing to do" : ""}.` : "We notified everyone going."}`) });
+    out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`Cancelado · ${x.motivo}. ${tix ? `Devolvemos todo a cada comprador en 3–5 días hábiles: ${x.ordenes} ${x.ordenes === 1 ? "orden devuelta" : "órdenes devueltas"}${x.devuelto === null ? "" : ` (${dinero(x.devuelto)})`}${x.st === "running" || x.pendientes ? "; lo que falta sigue solo, sin que hagas nada" : ""}.` : "Avisamos a los que iban."}`,
+      `Cancelled · ${MOTIVOS(par).find((m) => m[1][0] === x.motivo)?.[1][1] ?? x.motivo}. ${tix ? `Every buyer gets a full refund in 3–5 business days: ${x.ordenes} ${x.ordenes === 1 ? "order refunded" : "orders refunded"}${x.devuelto === null ? "" : ` (${dinero(x.devuelto)})`}${x.st === "running" || x.pendientes ? "; the rest continues on its own, nothing to do" : ""}.` : "We notified everyone going."}`) });
   }
   if (K.congelado) out.push({ type: "note", tone: "danger", icon: "lock", t: E2(`To’Latino congeló la venta: ${K.congelado}. Los que compraron entran igual.`, `To’Latino froze sales: ${K.congelado}. Buyers still get in.`) });
   else if (e.st === "paused") out.push({ type: "note", tone: "warn", icon: "clock", t: E2("Venta pausada: la página dice «Venta pausada». Los que ya compraron entran igual.", "Sales paused: the page says “Sales paused”. Buyers still get in.") });
@@ -112,15 +112,18 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
     return out;
   }
   // Cancelar (QUÉ CANCELAS si hay varias fechas · ¿POR QUÉ? · lo que se devuelve · confirmar).
-  if (ui.evCx === e.id && vivas.length && !conC) { // evtCancelar pide Cobros: sin él se dice, en vez de un botón que falla
+  // 24 dic · Cancelar todo se lleva también la fecha que está en curso (el servidor la devuelve entera): entra en el monto, en las personas y se dice.
+  const caen = K.fechas.filter((f) => f.cae), enCurso = caen.filter((f) => f.empezo);
+  if (ui.evCx === e.id && vivas.length && (!conC || !X.cobra)) { // evtCancelar pide Cobros: sin él se dice, en vez de un botón que falla
     out.push({ type: "note", tone: "info", icon: "shield", t: tix ? E2("Un evento lo cancela el dueño o quien tiene el permiso «Cobros». Pídeselo; mientras tanto puedes pausar la venta.", "An event is cancelled by the owner or someone with the “Payouts” permission. Ask them; meanwhile you can pause sales.") : E2("Un evento lo cancela el dueño o quien tiene el permiso «Cobros». Pídeselo.", "An event is cancelled by the owner or someone with the “Payouts” permission. Ask them.") },
       { type: "acts", items: [{ l: E2("Volver", "Back"), v: "secondary", onClick: () => c.setUi({ evCx: null }) }] });
     return out;
   }
   if (ui.evCx === e.id && vivas.length) {
-    const ser = vivas.length > 1 && K.kind !== "span", sc = (ui.evCxS as string) ?? (ser ? "date" : "event"), why = ui.evCxW as string | undefined;
-    const sel = sc === "date" ? [proxima!] : vivas, nB = sel.reduce((s, f) => s + f.ordenes, 0), gB = sel.reduce((s, f) => s + f.monto, 0), nP = sel.reduce((s, f) => s + f.personas, 0), nA = sel.reduce((s, f) => s + f.antes, 0);
+    const ser = caen.length > 1 && K.kind !== "span", sc = (ui.evCxS as string) ?? (ser ? "date" : "event"), why = ui.evCxW as string | undefined;
+    const sel = sc === "date" ? [proxima!] : caen, nB = sel.reduce((s, f) => s + f.ordenes, 0), gB = sel.reduce((s, f) => s + (f.monto ?? 0), 0), nP = sel.reduce((s, f) => s + f.personas, 0), nA = sel.reduce((s, f) => s + f.antes, 0);
     if (ser) out.push({ type: "chips", k: E2("QUÉ CANCELAS", "WHAT YOU CANCEL"), items: [["date", E2(`Solo el ${diaCorto(proxima!.dia, true)}`, `Only ${diaCorto(proxima!.dia, false)}`)], ["event", E2("Toda la serie", "The whole series")]].map(([k2, l]) => ({ l: l!, v: sc === k2 ? "selected" : "filter", onClick: () => c.setUi({ evCxS: k2 }) })) });
+    if (sc !== "date" && enCurso.length && K.kind !== "span") out.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Incluye la fecha que está en curso (${enCurso.map((f) => `${diaCorto(f.dia, true)} · ${hora(f.h0)}`).join(", ")}): también se cancela y se devuelve entera, aunque la gente ya haya entrado.`, `It includes the date happening now (${enCurso.map((f) => `${diaCorto(f.dia, false)} · ${hora(f.h0)}`).join(", ")}): it is cancelled and fully refunded too, even if people already got in.`) });
     out.push({ type: "chips", k: E2("¿POR QUÉ? LO VEN LOS QUE IBAN", "WHY? ATTENDEES SEE IT"), items: MOTIVOS(E2).map(([k2, l]) => ({ l, v: why === k2 ? "selected" : "filter", onClick: () => c.setUi({ evCxW: k2 }) })) },
       { type: "note", tone: "danger", icon: "warning", t: tix && nB && nA ? E2(`Devolvemos todo a los ${nB} que compraron, en 3–5 días hábiles, y les avisamos. ${gB ? `De tus ventas salen ${dinero(gB)}.` : "De tus ventas no sale nada."} La comisión no se cobra y el costo de la tarjeta lo pone To’Latino. No se puede deshacer.`, `We refund everything to the ${nB} who bought, in 3–5 business days, and notify them. ${gB ? `${dinero(gB)} comes out of your sales.` : "Nothing comes out of your sales."} No fee is charged and To’Latino covers the card cost. This cannot be undone.`)
         : tix && nB ? E2(`Devolvemos ${dinero(gB)} completo a los ${nB} que compraron, en 3–5 días hábiles, y les avisamos. La comisión no se cobra y el costo de la tarjeta lo pone To’Latino. No se puede deshacer.`, `We refund the full ${dinero(gB)} to the ${nB} who bought, in 3–5 business days, and notify them. No fee is charged and To’Latino covers the card cost. This cannot be undone.`)
@@ -133,7 +136,7 @@ export function cambiosBloques(c: Ctx, e: EvtPanel, v: BorradorEvt): (Bloque | n
   }
   if (vivas.length) out.push({ type: "acts", items: [
     ...(K.kind !== "span" ? [{ l: K.kind === "series" ? E2(`Cambiar el ${diaCorto(proxima!.dia, true)}`, `Change ${diaCorto(proxima!.dia, false)}`) : E2("Cambiar fecha u hora", "Change date or time"), icon: "calendar", onClick: () => c.setUi({ evMv: e.id, evCx: null }) }] : []),
-    { l: K.kind !== "span" && vivas.length > 1 ? E2("Cancelar una fecha o la serie", "Cancel a date or the series") : E2("Cancelar evento", "Cancel event"), icon: "ban", onClick: () => c.setUi({ evCx: e.id, evMv: null }) }] });
+    { l: K.kind !== "span" && caen.length > 1 ? E2("Cancelar una fecha o la serie", "Cancel a date or the series") : E2("Cancelar evento", "Cancel event"), icon: "ban", onClick: () => c.setUi({ evCx: e.id, evMv: null }) }] });
   return out;
 }
 
