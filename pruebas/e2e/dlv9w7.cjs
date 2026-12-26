@@ -126,7 +126,7 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(b1.ok, 'el negocio busca: la ronda es para su equipo');
     ok(await visible(pF, 'Lo acordado con tu negocio', 90), '1c · la oferta de su equipo llega sola (sin recargar) y dice qué paga');
     const mi = (await D.misOfertasTramo(uFijo))[0]; await publicar();
-    ok(await pF.getByText('2.0 mi').first().isVisible() && await pF.getByText(mi.recogida).first().isVisible(), '1c · dice las millas y la zona (calles sin número)');
+    ok(await visible(pF, '2.0 mi') && await visible(pF, mi.recogida), '1c · dice las millas y la zona (calles sin número)');
     ok(/Quedan \d+ s para aceptar/.test(await pF.locator('body').innerText()), '1c · la cuenta regresiva sale del servidor');
     await shot(pF, '1c');
     await boton(pF, 'Rechazar').click(); await pF.getByText('Ahora no puedo', { exact: true }).click(); await boton(pF, 'Rechazar').click();
