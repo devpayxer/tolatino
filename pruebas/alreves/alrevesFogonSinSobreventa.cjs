@@ -32,6 +32,12 @@ const casos = [
   [Q, '`fog-rev-${id}`', '`fog-rev-${Date.now()}`'],
   [N, 'huella(t), para, por]', 't, para, por]'],
   [U('fogon_tomar'), "if a.user_id is not null then r := 'otro'", "if false then r := 'otro'"],
+  // Integración, 26 dic: dinero movido en otro sitio del mismo archivo.
+  [F, 'export async function pagarFogon(', 'export async function capturarYa(pi: string, n: number) { return pasarela.capturarPlataforma(pi, n); }\nexport async function pagarFogon('],
+  [F, 'export async function pagarFogon(', 'export async function otroCobro(x: never) { return pasarela.retenerPlataforma(x); }\nexport async function pagarFogon('],
+  [Q, 'export async function revertir(', 'export async function pagarAhora(n: number, d: string) { return pasarela.transferir({ centavos: n, destino: d } as never); }\nexport async function revertir('],
+  [Q, 'export async function fogonCobros(', 'export async function quitar(tr: string, n: number) { return pasarela.revertirTransferencia(tr, n, `x-${Date.now()}`); }\nexport async function fogonCobros('],
+  [P, 'export async function cerrarVenta(', 'export async function devolverUno(b: string, n: string, u: string) { return cancelarAceptadoNegocio({ negocio: b, numero: n, userId: u, motivo: "otro", texto: "x", puedeDrive: false }); }\nexport async function cerrarVenta('],
   [B, '["fogonLiquidar"', '["otraCosa"'],
 ];
 let bien = 0, total = 0;
