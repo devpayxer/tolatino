@@ -23,6 +23,7 @@ const POR_RELOJ = {
   "inscripciones.ts › responderInsc": [4, CLIENTE],
   "noche-reservas.ts › responderMesa": [2, CLIENTE],
   "viajes.ts › responderViaje": [2, CLIENTE],
+  "viajes-cambios.ts › proponerCambio": [1, CLIENTE],           // el negocio pide otra hora o baja el precio de lo confirmado
   "visitas-inm.ts › abrirOtraHora": [2, CLIENTE],                // otra hora que propone el negocio: en la solicitud (responderVisita) y en la confirmada (proponerVisita)
   "visitas-inm.ts › seguirVisitas": [1, CLIENTE],               // tras una pausa del equipo, la otra hora que propuso el negocio; lo que contesta el negocio va por plazo_negocio
   "mayoreo.ts › proponerMenos": [1, CLIENTE],                  // hay menos cajas: el cliente dice si las quiere
@@ -43,7 +44,6 @@ const POR_RELOJ = {
   "solicitudes.ts › pedirPqAuto": [1, SEGUNDA],
   "solicitudes.ts › pedirPzTx": [1, SEGUNDA],
   "solicitudes.ts › solicitudCliente": [1, `${SEGUNDA} (enviarla otra vez)`],
-  "mercado.ts › crearPedidoMercado": [1, PRODUCTOS],
 };
 // Reciben el plazo ya calculado: en la misma función se ve de dónde sale.
 const RECIBE = { "apartados-encargo.ts › encargar": /const res = await reservarEncargo\(c,[\s\S]*const plan = res\.plan,(?![\s\S]*respondBy\s*[:=])/, "visitas-inm.ts › pedirVisita": /const p = await plazo\(c, x\.id, ini\);/,

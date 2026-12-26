@@ -215,7 +215,7 @@ const CLASE = 'certificacion_epa_608', KIND = 'pa_prueba_epa', HOG = 'plomeria-r
       ok(await vigente(HOG, CLASE, `, now(), 'NY'`), 'el estado del cliente se puede preguntar aparte: en NY, sin fila suya, vale la federal');
       await q(`delete from license_rules where license_class = $1 and scope = 'US'`, [CLASE]);
       ok(!(await vigente(HOG, CLASE, `, now(), 'NY'`)), 'y en NY, sin regla, no se cumple');
-      const m = (await v1(`select m.id::text from business_members m where m.business_id = $1 limit 1`, [HOG]));
+      const m = (await v1(`select m.id::text from business_members m where m.business_id = $1 and m.status = 'active' limit 1`, [HOG]));
       if (m) { await q(`update licenses set member_id = $2 where business_id = $1 and kind = $3`, [HOG, m.id, KIND]); ok(!(await vigente(HOG)), 'la licencia de una persona no vale por la del negocio'); }
     });
     // El licor: la misma respuesta que su motor (alcohol_licencia_vigente), en todos los negocios de la semilla y con una licencia válida.

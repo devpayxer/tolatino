@@ -8,7 +8,7 @@ import { dentroDelTope } from "./topes";
 /* Mi cuenta · Perfil, Teléfono, Avisos, Mi ciudad, Privacidad y Borrar (diseño profV, phoneV, notifV, cityV, privV, delV).
    Todo lo decide el servidor; cada cambio sensible queda en account_changes. */
 type Bi = { es: string; en: string };
-export type ResP = { ok: true; codigoPrueba?: string } | { ok: false; msg: Bi; campo?: string };
+export type ResP = { ok: true; codigoPrueba?: string } | { ok: false; msg: Bi; campo?: string; revision?: import("./moderacion-comun").RevisionVista };
 const no = (es: string, en: string, campo?: string): ResP => ({ ok: false, msg: { es, en }, campo });
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const ERR: Record<string, [string, string]> = {
@@ -18,13 +18,13 @@ const ERR: Record<string, [string, string]> = {
   baja_tope: ["Hoy ya probaste muchos números. Intenta mañana.", "You tried a lot of numbers today. Try tomorrow."],
   codigo_incorrecto: ["Ese código no es. Revísalo.", "That code is not right. Check it."], codigo_vencido: ["El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
 };
-const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
+const deError = (e: unknown): ResP => { const k = e instanceof ErrorCuenta ? e.codigo : ""; if (e instanceof ErrorCuenta && k === "espera" && e.detalle) return no(e.detalle.es, e.detalle.en); const m = ERR[k] ?? ["No se pudo. Prueba de nuevo.", "Could not do it. Try again."]; return no(m[0], m[1]); };
 
 /* ── Perfil ── */
 export async function perfilDe(userId: string) {
   return (await db().query<{ first: string | null; last: string | null; nick: string | null; email: string | null; verif: boolean; foto: string | null; quitada: string | null; phone: string; ciudad: string | null }>(
     `select u.first_name as first, u.last_name as last, u.nick, u.email::text as email, coalesce(u.email_verified, false) as verif, u.photo_url as foto, u.photo_removed_reason as quitada, u.phone,
-            (select c.name from cities c where c.id = u.home_city_id) as ciudad
+            (select c.name || ', ' || c.state from cities c where c.id = u.home_city_id) as ciudad
        from users u where u.id = $1`, [userId])).rows[0] ?? null;
 }
 /* Seguridad · S-45 · Cada correo nuevo que pide una persona cuenta en su tope ANTES de mirar nada, se guarde o no. Quitar el correo no mira nada y no cuenta. */
@@ -97,16 +97,22 @@ export async function codigoTelNuevo(u: Yo, entrada: string): Promise<ResP> {
 export async function cambiarTelefono(u: Yo, entrada: string, codigo: string): Promise<ResP> {
   const tel = normalizarTelefono(String(entrada ?? ""));
   if (!tel) return no("Escribe los 10 números.", "Enter all 10 digits.", "ph");
+  const H = await import("./huella-baneo");
   const r = await tx(async (c) => {
     const v = await consumirCodigo(c, tel, "phone_change", String(codigo ?? ""));
     if (v !== "ok") return v;
+    await c.query("savepoint cambio");
     const x = await c.query(`update users set phone = $2, phone_verified_at = now() where id = $1 and not exists (select 1 from users where phone = $2) returning 1`, [u.id, tel]);
     if (!x.rowCount) return "usado";
+    // KR · El número de un baneo grave de antes: se deshace el cambio, nunca el código gastado.
+    const h = await H.mirarHuella(c, tel);
+    if (h) { await c.query("rollback to savepoint cambio"); return h; }
     await c.query(`insert into account_changes (user_id, kind, "from", "to", by) values ($1, 'phone', $2, $3, 'user')`, [u.id, u.phone, tel]);
     // S-94 · Con el número nuevo, un aparato del que ya se había salido no conserva el trato de conocido.
     await c.query(`update sessions set salio_solo = false where user_id = $1 and salio_solo and device is distinct from $2::uuid`, [u.id, await dispositivo(false)]);
     return "ok";
   }).catch((e) => { if ((e as { code?: string })?.code === "23505") return "usado" as const; throw e; }); // otra cuenta lo confirmó a la vez (la columna es única)
+  if (typeof r === "object") return { ...no(H.TEXTO_NUMERO.es, H.TEXTO_NUMERO.en, "code"), revision: H.vistaDe(r, await dispositivo(false)) } as ResP;
   if (r === "ok") {
     // 9l · «Cambiaste tu número» al número VIEJO (L322): si no fue la persona, se entera ahí (ya no tiene cuenta: va como SMS a un teléfono, en su idioma).
     const base = (process.env.TOLATINO_URL || "https://pruebas.tolatino.com").replace(/\/$/, "");
@@ -147,13 +153,13 @@ export async function guardarAviso(userId: string, k: string, v: boolean): Promi
 /* ── Mi ciudad: se cambia cada 30 días, solo a una ciudad abierta ── */
 export async function ciudadDe(userId: string) {
   const [u, c] = await Promise.all([
-    db().query<{ id: string | null; name: string | null; desde: string | null; puede: string | null; ok: boolean }>(
-      `select u.home_city_id as id, c.name, to_char(coalesce(u.home_city_changed_at, u.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
+    db().query<{ id: string | null; name: string | null; estado: string | null; desde: string | null; puede: string | null; ok: boolean }>(
+      `select u.home_city_id as id, c.name, c.state as estado, to_char(coalesce(u.home_city_changed_at, u.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde,
               to_char((coalesce(u.home_city_changed_at, u.created_at) + interval '30 days') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as puede,
               (u.home_city_changed_at is null or u.home_city_changed_at <= now() - interval '30 days') as ok
          from users u left join cities c on c.id = u.home_city_id where u.id = $1`, [userId]),
-    db().query<{ id: string; name: string; negocios: number }>(
-      `select c.id, c.name, (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active') as negocios from cities c where ciudad_abierta_para(c.id, $1::uuid) order by c.name`, [userId]),
+    db().query<{ id: string; name: string; estado: string; negocios: number }>(
+      `select c.id, c.name, c.state as estado, (select count(*)::int from businesses b where b.city_id = c.id and b.status = 'active') as negocios from cities c where ciudad_abierta_para(c.id, $1::uuid) order by c.name`, [userId]),
   ]);
   return { ...u.rows[0]!, abiertas: c.rows };
 }
@@ -177,7 +183,25 @@ export async function sesionesDe(userId: string, actual: string | null) {
   return (await db().query<{ id: string; ua: string | null; ip: string | null; visto: string; esta: boolean; app: string; plat: string; ver: string | null; build: number | null; so: string | null }>(
     `select s.id::text, s.user_agent as ua, host(s.ip) as ip, to_char(coalesce(s.last_seen_at, s.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as visto, s.token_hash = $2 as esta,
             s.app, s.platform as plat, s.app_version as ver, s.app_build as build, s.os_version as so
-       from sessions s where s.user_id = $1 and s.signed_out_at is null and s.expires_at > now() order by (s.token_hash = $2) desc, coalesce(s.last_seen_at, s.created_at) desc limit 20`, [userId, actual ?? ""])).rows;
+       from sessions s where s.user_id = $1 and s.signed_out_at is null and s.expires_at > now() order by (s.token_hash = $2) desc, coalesce(s.last_seen_at, s.created_at) desc limit 200`, [userId, actual ?? ""])).rows;
+}
+/* S-94 · Los aparatos de los que la persona ya salió y que siguen siendo conocidos (la misma cuenta que lib/codigos.ts › esConocido): uno por aparato, sin los que tienen una sesión abierta. */
+export async function aparatosSalidos(userId: string) {
+  return (await db().query<{ id: string; ua: string | null; visto: string; app: string; plat: string; ver: string | null; build: number | null }>(
+    `select * from (select distinct on (s.device) s.id::text, s.user_agent as ua, to_char(s.signed_out_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as visto, s.app, s.platform as plat, s.app_version as ver, s.app_build as build
+       from sessions s where s.user_id = $1 and s.device is not null and s.salio_solo and s.signed_out_at is not null and not s.blocked and s.expires_at > now()
+        and not exists (select 1 from sessions r where r.user_id = s.user_id and r.device = s.device and (r.signed_out_at is null and r.expires_at > now() or r.signed_out_at >= s.created_at and not r.salio_solo))
+        and not exists (select 1 from blocked_devices b where b.device = s.device and b.lifted_at is null)
+      order by s.device, s.signed_out_at desc) x order by visto desc limit 200`, [userId])).rows;
+}
+/* «Olvidar»: ese aparato deja de ser conocido en esta cuenta; para entrar ahí hará falta el código como en uno nuevo. Nunca el aparato desde donde se pide. */
+export async function olvidarAparato(userId: string, id: string, actual: string | null): Promise<ResP> {
+  if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Ese dispositivo no existe.", "That device does not exist.");
+  const r = await db().query(
+    `with a as (select (select device from sessions where id = $1::uuid and user_id = $2) as otro, (select device from sessions where token_hash = $3 and user_id = $2) as este)
+     update sessions s set signed_out_at = coalesce(signed_out_at, now()), salio_solo = false from a
+      where s.user_id = $2 and s.device = a.otro and s.device is distinct from a.este and (signed_out_at is null or salio_solo)`, [id, userId, actual ?? ""]);
+  return r.rowCount ? { ok: true } : no("Ese dispositivo ya estaba olvidado.", "That device was already forgotten.");
 }
 export async function cerrarSesionOtra(userId: string, id: string, actual: string | null): Promise<ResP> {
   if (!/^[0-9a-f-]{36}$/.test(String(id))) return no("Esa sesión no existe.", "That session does not exist.");

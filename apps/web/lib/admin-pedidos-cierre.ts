@@ -8,15 +8,15 @@ import { telefonoBonito } from "./panel";
 import { motivoCxNegTexto } from "./pedido-cancelar-comun";
 import { nombreOTel } from "./nombre-equipo";
 
-/* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que salieron y nadie cerró (alerta entrega_stuck) y, de uno cerrado,
+/* A-1, pieza 8 · Lo que el Super Admin (Transacciones) ve de los pedidos con salida: los que siguen sin cerrar (alerta entrega_stuck: en camino, o todavía en el local) y, de uno cerrado,
    quién lo cerró, por qué, qué pasó con el dinero y las pruebas de «nadie abre». Solo lee, en las ciudades del rol de quien mira. */
 type Bi = { es: string; en: string };
-export type Atascado = { num: string; k: string; bname: string; detalle: Bi; monto: number; at: string };
+export type Atascado = { num: string; k: string; bname: string; detalle: Bi; monto: number; at: string; salio: boolean };
 export async function pedidosSinCerrar(s: Staff): Promise<Atascado[]> {
   return (await db().query<Atascado>(
-    `select o.number as num, o.kind as k, case when ${OPERACION_DELICADA("o")} then $2 else b.name end as bname, a.detail as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
+    `select o.number as num, o.kind as k, case when ${OPERACION_DELICADA("o")} then $2 else b.name end as bname, case when ${OPERACION_DELICADA("o")} then '{"es":"Sigue abierto y ya pasó su hora","en":"Still open and past its time"}'::jsonb else a.detail end as detalle, a.amount_cents::int as monto, to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, (a.kind = 'entrega_stuck' and a.subject_id not like 'abierto:%') as salio
        from money_alerts a join operations o on o.id = entero_o_nulo(split_part(a.subject_id, ':', 2)) join businesses b on b.id = o.business_id
-      where (a.kind = 'entrega_stuck' and o.stage = 'on_the_way' or a.kind = 'listo_stuck' and coalesce(o.stage, '') <> 'on_the_way') and o.status = 'confirmed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
+      where (a.kind = 'entrega_stuck' and (o.stage = 'on_the_way' or a.subject_id like 'abierto:%') or a.kind = 'listo_stuck' and coalesce(o.stage, '') <> 'on_the_way') and o.status = 'confirmed' and (cardinality($1::text[]) = 0 or o.city_id = any($1::text[]))
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_sola', 'resuelta_a_mano')
       order by a.at, a.id limit 20`, [s.cities, await rotuloReservado()])).rows;
 }
@@ -63,8 +63,8 @@ export async function cierreDeTx(s: Staff, numero: string): Promise<CierreTx | n
   const a = (await db().query<{ x: { pruebas?: { llego: string | null; llamadas: number; foto: string | null }; repartidor?: { rep: string } | null } }>(
     `select after as x from audit_entries where action = 'pedido.no_entregado' and target_kind = 'operation' and target_id = $1 order by id desc limit 1`, [o.id])).rows[0]?.x;
   const cobros = (await qAcceso<{ st: string; monto: number; devuelto: number }>({ equipo: s.id },
-    `select p.status as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
-       from payments p where p.operation_id = $1::bigint and p.kind in ('full', 'extra') order by p.id`, [o.id])).rows;
+    `select case when p.status = 'released' and p.failure_code is not distinct from 'soltar' then 'held' else p.status end as st, case when p.status in ('held', 'released') then coalesce(p.held_cents, p.amount_cents) else p.amount_cents end as monto, p.refunded_cents as devuelto
+       from payments p where p.operation_id = $1::bigint and (p.kind in ('full', 'extra') or p.kind in ('deposit', 'balance') and exists (select 1 from layaway_plans lp where lp.operation_id = p.operation_id)) order by p.id`, [o.id])).rows;
   const cx = o.por === "admin" ? o.det?.cxEq : o.por === "business" ? o.det?.cxNeg : null; // S-89 · si lo cerró el reloj o quien pidió, el motivo es cancel_reason
   return { num: o.num, k: o.k, bname: o.bname, por: o.por, quien: ev?.quien ?? null, cuando: o.cuando, tz: o.tz, motivo: motivoCxNegTexto(cx?.m ?? o.m, cx?.t ?? null), relato: ev?.nota ?? null, cobros, efectivo: !o.pago,
     pruebas: a?.pruebas ? { ...a.pruebas, rep: a.repartidor?.rep ?? null } : null };

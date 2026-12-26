@@ -46,6 +46,7 @@ async function erroresDeLaBase() {
       '@/lib/admin': { staff: staffTodo, auditar: async (c, e) => { auditados.push(e); } }, '@/lib/cuenta': { mismoOrigen: async () => true },
       '@/lib/admin-catalogo': { FORZADOS: 'select null::text as business_id, null::text as kind_override where false', LIMITES_PLAN: {}, MODULOS_POR_CIUDAD: [], SIN_REGLA: 'select null::text as clase, 0 as subs, 0 as sugeridos, 0 as apagados where $1::text is null' },
       '@/lib/catalogo-sub-comun': { PERMISO_ETIQ: {} }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => 0 }, '@/lib/oficios': { rubroDe: () => null }, '@/lib/catalogo-errores': ERR, '@/lib/encendido-pendiente': cargar('apps/web/lib/encendido-pendiente.ts'),
+      '@/lib/equipo-permisos': { quitarProfesionalTras: async (_c, _n, aplicar) => ({ r: await aplicar(), avisos: [] }) },
       // Aquí no se cambia ningún tipo de negocio (eso lo prueba cat-tipos-lectores con la función real).
       '@/lib/tipo-cambio': { cambioDeTipo: async (_c, _sub, _de, aplicar) => ({ r: await aplicar(), cambian: 0, con: 0 }) },
     });
@@ -236,6 +237,7 @@ async function erroresDeLaBase() {
     sql(`update subcategories set status = 'on' where id = '${SUBP}' and status <> 'on'`); // 4b (SUBP se eligió encendida)
     sql(`update subcategories set business_type = '${T0}', business_type_rank = ${R0} where id = '${S2}'`);
     for (const x of PERM0.split(',')) { const [a, v] = x.split('='); sql(`update role_permissions set allowed = ${v} where role = 'ciudad' and section = 'cat' and action = '${a}'`); }
+    sql(`delete from catalogo_frases f using service_templates t where t.id = f.template_id and t.subcategory_id = '${SUBP}' and t.name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = t.id)`); // sus frases (1146) son derivadas de la plantilla
     sql(`delete from catalogo_frases where template_id in (select t.id from service_templates t where t.subcategory_id = '${SUBM}' and t.name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = t.id))`); // 1146
     sql(`delete from service_templates where subcategory_id = '${SUBM}' and name->>'es' = '${PROD}' and not exists (select 1 from items i where i.template_id = service_templates.id)`);
     sql(`delete from subcategory_profiles where subcategory_id = '${SUBP}' and family = '${KEY}'`);

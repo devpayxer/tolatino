@@ -14,7 +14,7 @@ import { esClaseRestringida } from "@/lib/drive-clases";
 import { editorDe } from "@/lib/modulos-editor";
 import { AGOTADO_SQL, QUEDAN_SQL } from "@/lib/menu";
 import { catalogoOn } from "@/lib/onb/alta-catalogo";
-import { esClaseImpuesto } from "@/lib/clases-impuesto";
+import { CLASES_EBT, esClaseImpuesto } from "@/lib/clases-impuesto";
 import { comoTalla, esPasoLb } from "@/lib/unidad-venta";
 import { guardarCombo, leerCombos } from "@/lib/combos";
 import { leerDinero, primerMal, LIM_NUM, numeroDe, parejas, pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
@@ -154,7 +154,7 @@ export async function platoGuardar(negocio: string, itemId: string, entra: Plato
       const lab = txt(S?.label, 12) || "Talla";
       edad = tabaco || Number(S?.edad) === 21 ? 21 : 0;
       tienda = edad === 21 || k === "serv" || !!S?.tienda;
-      ebt = merc && (k === "peso" || k === "unid") && !!S?.ebt;
+      ebt = merc && (k === "peso" || k === "unid") && !!S?.ebt && (clase === null || CLASES_EBT.has(clase)); // EBT paga comida: lo de otra clase (limpieza, desechables, mascotas) nunca la lleva
       sh = { k, label: !tallas.length ? null : lab === prev?.label?.es ? prev.label : { es: lab, en: DICE_TALLA.has(lab) ? "Size" : lab }, tallas };
     }
     // Lo que fija su sugerido no se baja (la base, items_de_su_plantilla, lo corrige igual).

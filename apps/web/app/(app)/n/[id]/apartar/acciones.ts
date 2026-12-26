@@ -6,9 +6,9 @@ import { fechasEncargoTienda, type NoEncargar } from "@/lib/apartados-encargo";
 import type { FechasEncargo } from "@/lib/pedir";
 
 /* Mandar un apartado. El servidor revisa los artículos, las unidades, el día y la hora; apartar
-   para pagar en la caja no cobra nada; pagado en línea o por envío, retiene el total que vio (f.visto). */
+   para pagar en la caja no cobra nada; pagado en línea o por envío, retiene. Siempre compara lo que la persona vio (f.visto): si es más, cambio. */
 type Bi = { es: string; en: string };
-export async function mandarApartado(f: ApartarIn): Promise<{ ok: true; numero: string } | NoEncargar> {
+export async function mandarApartado(f: ApartarIn): Promise<{ ok: true; numero: string } | (NoEncargar & { cambio?: true })> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();
   if (!u) return { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };

@@ -54,5 +54,5 @@ export function licenciaConFecha({ codigo, existsSync, falla, sinComent, ultimaF
   if (!nv.includes("return hacer(motivo, async") || !nv.includes("if (noVence && k.local) return") || nv.indexOf("await auditar(c,") < nv.indexOf("update license_kinds set no_vence")) falla(G, PE, 0, "«no vence» se cambia sin permiso, sin motivo, sin auditoría o en una de autoridad local");
   // (6)
   const tr = js(`${LIB}/transporte.ts`);
-  if (!tr.includes('and (${YA_SALIA("h", "$4")} or ${LIC_ABRE("$6",') || !tr.includes("licencia_con_fecha(l.id, ${momento})")) falla(G, `${LIB}/transporte.ts`, 0, "una salida nueva se abre sin la licencia de su tipo con su fecha");
+  if (!tr.includes('and (${YA_SALIA("h", "$4")} or ${LIC_ABRE("($3::date + make_interval(hours => h)) at time zone $4")})') || !tr.includes("not exists (select 1 from viaje_clases(i.id) k(clase) where not exists (") || !tr.includes("licencia_con_fecha(l.id, ${momento})")) falla(G, `${LIB}/transporte.ts`, 0, "una salida nueva se abre sin cada permiso que pide ese viaje con su fecha");
 }

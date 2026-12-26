@@ -28,7 +28,7 @@ catecismo. **Nada se cobra en la app: hoy pagas $0, siempre.**
   anuncio en revisión ni a menos de 15 minutos: la pantalla dice por qué.
 - **No se puede:** te avisan «No hay visita a esa hora». Pide otra cuando quieras. Si crees que te rechazaron por quién eres, usa «Creo que me discriminaron» al pie de la propiedad.
 - **Se rentó o se vendió antes:** tu visita se cancela **sin culpa tuya** y te avisamos.
-- **Estamos revisando el anuncio:** tu solicitud queda **en espera** y no enseña la dirección. No vayas hasta que te avisemos: sigue en pie, o se cancela sin culpa tuya.
+- **Estamos revisando el anuncio:** tu solicitud queda **en espera** y no enseña la dirección. No vayas hasta que te avisemos: sigue en pie, o se cancela sin culpa tuya. Si tienes un caso de ayuda abierto, sigue abierto aunque la visita se cancele.
 - **La dirección exacta** de un cuarto o de «solo la zona» te llega **cuando confirman**; antes ves la zona (ciudad y código postal).
 - **Prueba en tu casa:** el dealer ve tu dirección solo cuando confirma; va cifrada, cada vista queda registrada y se borra a los 30 días.
 - **Pasó:** te pedimos tu reseña; sale **verificada**. Si el negocio marca «No vino» no hay multa; si es un error, escríbele por Mensaje.
@@ -79,7 +79,7 @@ app: today you pay $0, always.**
   open help request, while the listing is under review, or less than 15 minutes before: the screen says why.
 - **It cannot be done:** they tell you «There is no visit at that time». Ask for another whenever you want. If you think you were turned down because of who you are, use “I think I was discriminated against” at the bottom of the property.
 - **It was rented or sold before:** your visit is canceled **through no fault of yours** and we tell you.
-- **We are reviewing the listing:** your request goes **on hold** and does not show the address. Do not go until we let you know: it is back on, or it is cancelled through no fault of yours.
+- **We are reviewing the listing:** your request goes **on hold** and does not show the address. Do not go until we let you know: it is back on, or it is cancelled through no fault of yours. If you have an open help case, it stays open even if the visit is cancelled.
 - **The exact address** of a room or of «area only» reaches you **when they confirm**; before that you see the area (city and ZIP code).
 - **Test drive at your home:** the dealer sees your address only when they confirm; it is encrypted, every view is recorded and it is deleted after 30 days.
 - **It's done:** we ask for your review; it shows as **verified**. If the business marks «No-show» there is no fine; if it is a mistake, write to them by Message.

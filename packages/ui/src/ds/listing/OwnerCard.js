@@ -219,7 +219,7 @@ function TodayCard({
       display: 'grid',
       gridTemplateColumns: 'repeat(3,minmax(0,1fr))',
       gap: desktop ? 12 : 10,
-      ...(desktop ? {} : {
+      ...(desktop || !cols.length ? {} : {
         marginTop: 14,
         paddingTop: 13,
         borderTop: '1px solid rgba(11,14,18,.07)'

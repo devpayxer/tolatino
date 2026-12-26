@@ -24,6 +24,9 @@ export function anuncioOcultoCortaVisitas({ existsSync, falla, sinComent, codigo
   }
   if (vistas < 5) falla(G, V, 0, `solo se hallaron ${vistas} funciones que ocultan un artículo (se esperaban 5 o más): el guardián dejó de verlas`);
 
+  const em = "apps/web/lib/escrito-a-mano.ts";
+  if (existsSync(em) && !(new Map(funciones(em)).get("revisarEscritos") ?? "").includes("if (!suyo) await visitasDelAnuncio(c, negocio, f.id, true, true);")) falla(G, em, 0, "revisarEscritos: lo que espera al equipo deja sus visitas en espera");
+
   // (2) y (3)
   const F = new Map(funciones(V)), t = una(sinComent(V)), pide = (n, trozo, msg) => { if (!(F.get(n) ?? "").includes(trozo)) falla(G, V, 0, `${n}: ${msg}`); };
   if (!t.includes("ip.business_id = o.business_id and ip.status = 'hidden'))`")) falla(G, V, 0, "EN_PAUSA: una visita viva cuyo artículo está oculto");
@@ -32,6 +35,10 @@ export function anuncioOcultoCortaVisitas({ existsSync, falla, sinComent, codigo
   pide("visDetalle", "o.status in ('confirmed', 'done') and not ${EN_PAUSA}`", "en espera, el negocio tampoco ve la casa del cliente");
   pide("barrerVisitas", "between now() and now() + interval '2 hours' and not ${EN_PAUSA}", "en espera no hay recordatorio");
   pide("barrerVisitas", 'await retirarUna(c, o.id, grupoVivo(o), "equipo");', "en espera y sin tiempo, se cancela con aviso");
+  // Seguridad · S-112: todas las visitas del anuncio se cancelan igual.
+  for (const n of ["retirarAnuncio", "pausarVisitas", "barrerVisitas"]) if (!F.has(n) || /help_requests/.test(F.get(n))) falla(G, V, 0, `${n}: las visitas de un anuncio retirado se cancelan todas con la misma regla, sin mirar sus casos de ayuda`);
+  pide("avisarRetiradas", 'x.caso ? "vis_vendido_caso" : "vis_vendido"', "a la persona con un caso abierto se le dice que su caso sigue");
+  if (/caso/.test(F.get("avisarNegAnuncio") ?? "caso")) falla(G, V, 0, "avisarNegAnuncio: el aviso del negocio es uno por anuncio, igual para todas");
   for (const n of ["candadoAnuncio", "cerrarAnuncio"]) if (!/await candadoNegocio\(c, negocio\); await c\.query\(`select 1 from items [^`]* for (?:share|update)`/.test(F.get(n) ?? "")) falla(G, V, 0, `${n}: los candados van en un orden, negocio y después artículo (el del equipo): al revés, dos a la vez se cortan`);
   for (const [f, n] of [["apps/web/lib/inmuebles.ts", "cambiarEstadoPropiedad"], ["apps/web/lib/autos.ts", "cambiarEstadoCarro"], ["apps/web/lib/vivienda-cola.ts", "revisarMayores"], ["apps/web/lib/ayuda-estafa.ts", "pausarPorAyuda"]]) {
     const x = new Map(funciones(f)).get(n) ?? "", i = x.indexOf("cerrarAnuncio(c,"), j = x.search(/for update of|update items|update (?:property|vehicle)_listings|\.revisarArticulo\(/);

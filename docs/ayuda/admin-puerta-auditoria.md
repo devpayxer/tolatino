@@ -14,7 +14,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 - **La ficha de un boleto** suma **ESCANEOS EN LA PUERTA**: cada vez que pasó por la puerta, con el resultado (VÁLIDO, YA ENTRÓ, QR ANULADO…), la
   puerta, quién lo escaneó, la fecha y la hora, y si entró **a mano** con su motivo. Sirve de evidencia en una disputa.
 - **Auditoría y exportar** (el botón de arriba en una fecha): las cifras (ENTRARON, RECHAZADOS, REPETIDOS con cuántos fueron sin conexión, SIN CONEXIÓN, A MANO con
-  motivo, INCIDENCIAS con cuántas se escalaron), las **sesiones de portero** (cada una es un teléfono: abierta, cerrada o revocada, con su reloj), **ESCANEOS · N** uno
+  motivo, INCIDENCIAS con cuántas se escalaron), las **sesiones de portero** (cada una es un teléfono: abierta, cerrada, revocada o CUENTA SIN ACCESO: esa cuenta no puede entrar ahora, con su reloj), **ESCANEOS · N** uno
   por uno (**hora del servidor con segundos**, persona con nombre corto, boleto con los últimos 4 del código, resultado, puerta, portero y **cómo y por qué**: a mano con su
   motivo; sin conexión con cuándo subió y cómo quedó; un repetido con su primera entrada), con filtros con su cifra (Todos · Rechazados y repetidos · A mano · Sin conexión ·
   Salidas) y por puerta, y páginas por cursor, y **LO QUE HIZO EL NEGOCIO EN LA PUERTA** (cambios de aforo y reglas, porteros invitados, códigos reenviados o revocados,
@@ -25,9 +25,15 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
   Si el archivo llega al tope de 50,000 filas, la pantalla lo avisa («el archivo llegó al tope…») y el archivo trae las primeras 50,000.
 - Ningún dato de la puerta trae teléfonos completos ni montos.
 
+- **TELÉFONOS DE LA PUERTA** (en Modo puerta): los revocados y los que esperan permiso en tus ciudades. Lo normal es que lo decida el negocio. Aquí se
+  decide cuando nadie allí puede, como el dueño que perdió su único teléfono y no tiene llave de acceso. Pide permiso para aprobar en Eventos y un motivo:
+  escribe **cómo comprobaste quién es**. Queda en la auditoría.
+
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El dueño perdió su único teléfono y no puede permitirse el nuevo | Llama al teléfono del negocio, no al que te dé la persona; pide un dato que solo sepa el dueño; y toca **Permitir** en el teléfono que espera, con el motivo. |
+| Ese negocio, o ese teléfono, es tuyo | No puedes decidirlo: lo decide otra persona del equipo. |
 | Un cliente dice que pagó y no lo dejaron entrar | Busca el boleto: en ESCANEOS ves si se escaneó, con qué resultado, en qué puerta y quién. Sin escaneos, nunca llegó a la puerta. |
 | Un boleto aparece YA ENTRÓ dos veces | El primero entró; los demás fueron intentos con el mismo QR (fotos o capturas). Revisa las puertas y las horas. |
 | Una entrada «a mano» | Dice el motivo (no trajo el QR, el QR no se lee…) y el portero que la marcó. |
@@ -59,7 +65,7 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
 - **A ticket's page** adds **DOOR SCANS**: every time it went through the door, with the result (VALID, ALREADY IN, QR VOIDED…), the door, who
   scanned it, the date and time, and whether it came in **by hand** with its reason. It serves as evidence in a dispute.
 - **Audit and export** (the button at the top of a date): the figures (CAME IN, REJECTED, REPEATED with how many were offline, OFFLINE, BY HAND with a reason,
-  INCIDENTS with how many were escalated), the **door sessions** (each one is a phone: open, closed or revoked, with its clock), **SCANS · N** one by one (**server time
+  INCIDENTS with how many were escalated), the **door sessions** (each one is a phone: open, closed, revoked or ACCOUNT BLOCKED: that account cannot sign in right now, with its clock), **SCANS · N** one by one (**server time
   with seconds**, person with a short name, ticket with the last 4 of the code, result, door, door staff and **how and why**: by hand with its reason; offline with when it
   uploaded and how it ended; a repeat with its first entry), with filters with their count (All · Rejected and repeated · By hand · Offline · Exits) and by door, and cursor
   pages, and **WHAT THE BUSINESS DID AT THE DOOR** (capacity and rule changes, door staff invited, codes resent or revoked, what it escalated), with who and why.
@@ -69,9 +75,15 @@ _Pantallas: **Super Admin › Eventos y boletos › Modo puerta** (`/admin/event
   reaches the 50,000-row limit, the screen says so («the file reached the limit…») and the file carries the first 50,000.
 - No door data carries full phone numbers or amounts.
 
+- **DOOR PHONES** (in Door mode): the revoked ones and the ones waiting in your cities. Normally the business decides. It is decided here when nobody there
+  can, such as the owner who lost their only phone and has no passkey. It needs permission to approve in Events and a reason: write **how you checked who
+  they are**. It stays in the audit log.
+
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The owner lost their only phone and cannot allow the new one | Call the business's phone, not one the person gives you; ask for something only the owner knows; and tap **Allow** on the waiting phone, with the reason. |
+| That business, or that phone, is yours | You cannot decide it: someone else on the team does. |
 | A customer says they paid and were not let in | Look up the ticket: in SCANS you see whether it was scanned, with what result, at which door and by whom. With no scans, it never reached the door. |
 | A ticket shows ALREADY IN twice | The first one got in; the others were attempts with the same QR (photos or screenshots). Check the doors and the times. |
 | An entry «by hand» | It shows the reason (did not bring the QR, the QR does not read…) and the door staff member who marked it. |

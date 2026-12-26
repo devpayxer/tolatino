@@ -98,7 +98,7 @@ async function montarMandao(X) {
   const DA = { alertar: async (kind, sujeto, x) => { if (ALERTAS.some((a) => a.kind === kind && a.sujeto === sujeto)) return false; ALERTAS.push({ kind, sujeto, x }); return true; },
     alertarOReabrir: async (kind, sujeto, x) => { ALERTAS.push({ kind, sujeto, x }); return true; }, alertarOtroMonto: async () => {},
     cerrarAlertaSola: async (kind, sujeto, nota) => { CERRADAS.push({ kind, sujeto, nota }); return true; } };
-  const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async (url) => { BORRADAS.push(url); } }, './medios': { mediosListos: () => !!H.medios },
+  const MB = cargar('apps/web/lib/mandao-barrido.ts', { './foto-libre': { conFotoLibre: async (_id, f) => { await f(); return true; }, fotoSeQueda: async () => false }, './db': X.B, './fotos-privadas': { borrarConVariantes: async (url) => { BORRADAS.push(url); } }, './medios': { mediosListos: () => !!H.medios },
     './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './repartidor-ofertas': CANDADO,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
 

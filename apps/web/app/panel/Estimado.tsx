@@ -3,6 +3,8 @@
    con los bloques del panel (chips, campos, −/+, fotos, filas, notas) y lo que el cliente ve sale de neg-auto-flow.js /
    neg-hogar-flow.js (necesario ahora · recomendado pronto · puede esperar; por qué; pieza + mano de obra + impuesto; foto).
    El total que se ve mientras se arma es solo para mirar: los montos los calcula la base al mandarlo. */
+import { totalCita } from "@/lib/cuenta-cita";
+import { alAprobar, dichoTope, porQueTope, seDice } from "@/lib/deposito-tope-comun";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { CitaPanel } from "@/lib/citas-panel";
 import type { LineaEst, Plantilla } from "@/lib/estimados";
@@ -49,6 +51,11 @@ export function estimadoVista(c: Ctx, x: CitaPanel): Bloque[] {
     ...(rc ? [{ k: E2("PAGÓ EN TOTAL", "PAID IN TOTAL"), v: money(rc.pagado) }] : []),
     ...(x.st === "done" ? [] : [{ k: E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON"), v: money(d.cierre.local) }]), // con lo final; ya cerrada lo dice pagoCerrada (Citas.tsx), con cómo le pagaron
   ] });
+  // 25 dic (Hogar) · El máximo del estado, con las dos cifras y antes de que apruebe: lo de «Algo más», o si aprueba todo el precio completo. Ya aprobado, por qué queda algo por cobrar en persona.
+  const n = x.who.split(" ")[0] ?? x.who, est = e.estimado, todo = est?.lineas.reduce((s, l) => s + l.tot, 0) ?? 0, bruto = est ? totalCita({ base: est.base, credit: est.credit, lineas: todo, aprobo: true, minimo: est.minimo }) : 0;
+  const espera = est?.st === "sent", ta = e.mas ? e.mas.tope : espera ? alAprobar({ total: Math.max(0, bruto - d.rebaja), hoy: Math.max(0, bruto - d.dep - d.mostrador - d.retenido - d.cobrado), tarjeta: d.tarjeta, tope: e.tope }) : undefined;
+  if (ta && seDice(ta)) { const mn = (x: string) => (x.startsWith(n) || x.startsWith("To'Latino") ? x : x.charAt(0).toLowerCase() + x.slice(1)), t = dichoTope(ta, money, { tarjeta: d.tarjeta, enPersona: d.mostrador, n }); out.push({ type: "note", tone: "info", icon: "card", t: `${e.mas ? E2("Si dice que sí: ", "If they say yes: ") : E2("Si aprueba todo: ", "If they approve everything: ")}${mn(es ? t.es : t.en)}` }); }
+  else if (!ta && e.tope && d.cierre.local > 0) { const ya = alAprobar({ total: d.final, hoy: 0, tarjeta: d.tarjeta, tope: e.tope }); if (ya.toca) { const t = porQueTope(ya.regla, money); out.push({ type: "note", tone: "info", icon: "card", t: `${E2(`${n} te paga ${money(d.cierre.local)} en persona al terminar.`, `${n} pays you ${money(d.cierre.local)} in person when it is done.`)} ${es ? t.es : t.en}` }); } }
   return out;
 }
 

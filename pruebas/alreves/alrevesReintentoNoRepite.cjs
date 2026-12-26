@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ, G = 'reintentoNoRepite', L = 'apps/web/lib/', A = 'apps/web/app/', N = A + '(app)/n/[id]/';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
-  [L + 'layaway.ts', 'if (s?.seq !== cuota) { const p', 'if (!s) { const p', 'la cuota que se cobra no es la que'],
+  [L + 'layaway.ts', 'if (cual && s.seq !== cual) {', 'if (!s) {', 'la cuota que se cobra no es la que'],
   [L + 'layaway.ts', 'if (s?.seq !== cuota) return NO_CUOTA;', 'if (!s) return NO_CUOTA;', '«Pagó en la tienda» anota otra cuota'],
   [A + '(app)/apartado/[num]/ApartadoEstado.tsx', 'pagarPlan(x.numero, tarjeta.pm, cuota)', 'pagarPlan(x.numero, tarjeta.pm, 1)', 'la pantalla no manda lo que estaba viendo'],
   [L + 'cobros.ts', 'h.hecho !== x.visto.devuelto', 'false', 'la devolución no compara lo que veía la pantalla con el cobro'],
@@ -60,7 +60,7 @@ const casos = [
   [L + 'citas.ts', 'if (cambia && (await llaveHecha(c, userId, f.clave))) {', 'if (false) {', 'vuelve a ejecutar'],
   [L + 'envios.ts', 'if (await llaveHecha(c, userId, clave))', 'if (false)', 'vuelve a ejecutar'],
   [L + 'evento-privado.ts', 'if (await llaveHecha(c, userId, clave))', 'if (false)', 'vuelve a ejecutar'],
-  [L + 'rentas.ts', 'toque: clave } }, c); })', 'toque: clave } }); })', 'no mira la llave en la transacción'],
+  [L + 'rentas.ts', 'toque: clave } }, c);', 'toque: clave } });', 'no mira la llave en la transacción'],
   [L + 'llave-pantalla.ts', '{ avisado = true; return no(YA_EQUIPO(hecho as Hecho, tz.current)); }', '{ avisado = true; }', 'la hoja dice «listo»'],
   [L + 'visitas.ts', '{ const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } }', '', 'no mira si la llave se cambió'],
   [L + 'visitas.ts', 'await cerrarLlave(c, userId, f.clave, "cita", negocio, { numero });', '', 'no cierra la llave en la transacción'],

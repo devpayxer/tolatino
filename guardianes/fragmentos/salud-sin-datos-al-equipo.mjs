@@ -12,18 +12,18 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   for (const f of [CP, AY, TX, CO, AC, ES]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de las citas de Doctores");
   // (1)
   const cp = sinComent(CP);
-  if (!/\(soloLectura\(\) && x\.salud \? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: x\.st === "seg" \? "pend" : x\.st \} : x\)/.test(cp)) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
+  if (!/\(soloLectura\(\) && \(x\.salud \|\| reservada\)\s+\? \{ \.\.\.x, svc: \{ es: "Cita", en: "Visit" \}, st: PASO_TAPADO\[x\.st\] \?\? x\.st, tapada: true,/.test(cp) || !cp.includes('= { seg: "pend",') || !cp.includes('nos: "done" }')) falla(G, CP, 0, "la vista del equipo no tapa el servicio de una cita de Doctores");
   if (!/\.map\(paraEquipo\)/.test(cuerpoFn(cp, "citasVivas"))) falla(G, CP, 0, "citasVivas pasa por paraEquipo");
   if (!/paraEquipo/.test(cuerpoFn(cp, "citasLista"))) falla(G, CP, 0, "citasLista pasa por paraEquipo");
   if (!/Object\.assign\(r, paraEquipo\(r\)\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "citaPanel pasa por paraEquipo");
-  if (!/if \(soloLectura\(\) && r\.salud\) Object\.assign\(r, \{ det: \{ rubro: "salud" \}, nota: null, total: 0, fotos: \[\] \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
+  if (!/if \(r\.tapada\) Object\.assign\(r, \{ det: r\.salud \? \{ rubro: "salud" \} : \{\}, nota: null, total: 0, fotos: \[\],[^}]* falto: null \}\);/.test(cuerpoFn(cp, "citaPanel"))) falla(G, CP, 0, "el detalle de una cita de Doctores lleva al equipo solo su rubro");
   if (!/sal: d\.rubro === "salud" && !soloLectura\(\) \?/.test(cp)) falla(G, CP, 0, "la ficha de salud (motivo, nota, intérprete) no se arma en la vista del equipo");
-  if (!/soloLectura\(\) && r\.salud \? null : e\.note/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
-  if (!/r\.salud && e\.kind === "declined" && r\.st !== "no"/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
+  if (!/\(r\.tapada \? null : \(\(soloLectura\(\) \|\| \(!r\.viva && e\.kind === "accepted"\)\) && r\.salud \? null : e\.note\)\)/.test(cp)) falla(G, CP, 0, "el historial de una cita de Doctores sale sin sus frases en la vista del equipo");
+  if (!/!\(r\.tapada && e\.kind === "declined" && r\.st !== "no"\)/.test(cp)) falla(G, CP, 0, "el «no» del seguro no queda en el historial que ve el equipo");
   // (2)
   const ay = sinComent(AY);
-  if (!/if \(!r \|\| \(r\.cat === "NEG-SALUD" && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
-  if (!/x\.rub === "salud" && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
+  if (!/if \(!r \|\| \(\(r\.cat === "NEG-SALUD" \|\| r\.reservada\) && soloLectura\(\)\)\) return null;/.test(cuerpoFn(ay, "ayudaCitaPanel"))) falla(G, AY, 0, "la Ayuda de una cita de Doctores no se abre en la vista del equipo");
+  if (!/\(x\.rub === "salud" \|\| reservada\) && soloLectura\(\) \? \{ \.\.\.x, reason: "otro" as const \} : x/.test(cuerpoFn(ay, "ayudasCitasNegocio"))) falla(G, AY, 0, "Hoy no dice el motivo de la Ayuda de Doctores en la vista del equipo");
   // (3)
   const tx = sinComent(TX);
   if (!/case when o\.details->>'rubro' = 'salud' or \$\{OPERACION_DELICADA\("o"\)\} then null else o\.details->'svc'->>'es' end as svc/.test(tx)) falla(G, TX, 0, "Transacciones no dice el servicio de una cita de Doctores");
@@ -34,13 +34,18 @@ export function saludSinDatosAlEquipo({ readFileSync, existsSync, falla, sinCome
   if ((tx.match(SIN) ?? []).length !== 2) falla(G, TX, 0, "Transacciones y su archivo no llevan el importe de una cita de Doctores");
   if ((sinComent(CO).match(SIN) ?? []).length !== 1 || !/coalesce\(o\.details->>'rubro', ''\) <> 'salud' then \(select t\.total from cita_total_final/.test(sinComent(CO))) falla(G, CO, 0, "la ficha del caso no lleva el importe de una cita de Doctores");
   if (!existsSync(BU) || (sinComent(BU).match(SIN) ?? []).length !== 1) falla(G, BU, 0, "el buscador del equipo no lleva el importe de una cita de Doctores");
+  // 24 dic · quién no llegó tampoco: ni en Transacciones, ni en la vista del equipo (tampoco por el filtro en que sale), y Negocios 360° va sin el importe
+  if (!/case when o\.details->>'rubro' = 'salud' or b\.category_id = 'NEG-SALUD' then null else \$\{FALTO_CON\([^\n]*? end as "espFalto"/.test(tx) || (tx.match(/\$\{FALTO_CON\(/g) ?? []).length !== 1) falla(G, TX, 0, "Transacciones no dice quién no llegó a una cita de Doctores");
+  if (!cuerpoFn(cp, "citasLista").includes(`const NOSHOW = soloLectura() ? "(o.status_detail = 'noshow' and coalesce(o.details->>'rubro', '') <> 'salud')"`)) falla(G, CP, 0, "el filtro de la lista le dice al equipo quién no llegó a una cita de Doctores");
+  const OP = "apps/web/lib/admin-negocio-oper.ts";
+  if (!existsSync(OP) || !/when o\.details->>'rubro' = 'salud' or \(o\.kind = 'appointment' and \(select b\.category_id from businesses b where b\.id = o\.business_id\) = 'NEG-SALUD'\) then 0 else [^\n]*? end as total,/.test(sinComent(OP))) falla(G, OP, 0, "Negocios 360° no lleva el importe de una cita de Doctores");
   // (4)
   const ac = sinComent(AC);
   if (/noseguro: "[^"]*seguro/i.test(ac) || !/`cita\.\$\{paso === "noseguro" \? "por_decidir" : paso\}`/.test(ac)) falla(G, AC, 0, "la auditoría no dice que la cita espera por el seguro");
   if (!/=== "NEG-SALUD" \? \{\} : \{ total_cents: q\.total \}/.test(ac)) falla(G, AC, 0, "la auditoría no guarda el importe de una cita de Doctores");
   if (!/\{\} : \{ respuesta: String\(texto\)/.test(ac)) falla(G, AC, 0, "lo que contesta un consultorio no va a la auditoría");
   const AQ = "apps/web/app/admin/acciones-colas.ts", aq = existsSync(AQ) ? cuerpoFn(sinComent(AQ), "decidirSop") : "";
-  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 7 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
+  if ((aq.match(/reason: (?:await enAuditoria\(c\)|razon) \}/g) ?? []).length !== 8 || !aq.includes("const razon = await enAuditoria(c);") || /reason: m\b/.test(aq) || !/b\.category_id = 'NEG-SALUD'/.test(aq)) falla(G, AQ, 0, "lo que el equipo contesta en la Ayuda de un consultorio no va a la auditoría que se lee desde el negocio");
   // (5) la última versión escrita de cada plantilla, y ninguna migración nueva que lo vuelva a nombrar
   const B = `${MIG}/1076_avisos_de_salud_sin_seguro.sql`;
   if (!existsSync(B)) falla(G, B, 0, "falta la migración que deja neutros los avisos de Doctores");

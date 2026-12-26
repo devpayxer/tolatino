@@ -133,7 +133,8 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     return { h, qi: (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h, NEG])).id }; };
   const previo = async (op) => (EQ ? EQ.previoEquipo(staff, op) : { opciones: [] });
   const opcion = async (op, k) => { const x = (await previo(op)).opciones.find((y) => y.k === k); return x && { modo: k, huella: x.huella, dice: x.dice, monto: x.monto }; };
-  const decidir = (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, el);
+  const vio = async (k) => (await q(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items x on h.id::text = x.subject_id where x.id = $1`, [k.qi])).rows[0]?.v ?? null;
+  const decidir = async (k, el, monto = null) => AC.decidirSop(k.qi, 'Lo revisamos y te devolvemos.', monto, crypto.randomUUID(), null, null, await vio(k), el);
   const devs = async (pago) => (await q(`select id::text, amount_cents as amt, status as st, keep_transfer as nuestra, initiated_by as por from refunds where payment_id = $1::bigint order by refunds.id`, [pago])).rows;
 
   await seccion('4', async () => {
@@ -158,7 +159,7 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
     { // Un solo cobro: normal
       const c = await comprar(u, e, pm, 2), k = await caso(c, u), l0 = await libro(e.f), p = await previo(c.op), n = await opcion(c.op, 'normal');
       ok(p.opciones.map((x) => x.k).join() === 'normal,cortesia' && /organizador/.test(n?.dice.es ?? '') && /anulan/.test(n?.dice.es ?? '') && /organizer pays/.test(n?.dice.en ?? ''), `con un solo cobro no hay «repetido», y dice quién paga y qué pasa con el boleto («${n?.dice.es}»)`);
-      const sin = await AC.decidirSop(k.qi, 'Te devolvemos.', '30.00', crypto.randomUUID());
+      const sin = await AC.decidirSop(k.qi, 'Te devolvemos.', '30.00', crypto.randomUUID(), null, null, await vio(k));
       ok(!sin.ok && !(await devs(c.pago)).length, `sin decir qué devolución es, no sale dinero (${sin.mensaje})`);
       const falsa = await decidir(k, { modo: 'repetido', huella: `repetido:${c.pago}:3000:0` });
       ok(!falsa.ok && !(await devs(c.pago)).length, `pedir «repetido» con un solo cobro: el servidor no lo hace (${falsa.mensaje})`);
@@ -490,6 +491,7 @@ const app = (r) => cargarApp(r, STUBS, DE ? { ref: DE } : {});
       const r = await sube(s, [x(2, t - 5 * MIN), x(2, t - 4 * MIN), x(1, t - 3 * MIN), { ...cont(t - 2 * MIN) }]), n = (await q1(`select arrived_n as n from rsvps where id = $1::bigint`, [rv])).n;
       ok(por(r) === 'ok:valid:accepted ok:valid:accepted ok:already_used:rejected cerrada::' && n === 3, `los RSVP, igual: nunca más de los que son, y lo que no cuenta lo dice (${por(r)}; llegaron ${n})`); }
     { const e = await libre(), s = await abrir(e); await q(`update door_sessions set ended_at = now(), ended_by = 'revoked' where id = $1::bigint`, [s]); const r = await sube(s, [cont(Date.now() - 5 * MIN)]); ok(!r.ok && r.revocada && (await dentro(e.f)).n === 0, 'un teléfono revocado sigue sin subir nada');
+      await sinReglas(`update door_revoked_devices set lifted_at = now(), lifted_kind = 'business' where business_id = $1 and lifted_at is null`, [NEG]); // S-67 · revocado, no abre otra hasta que se le permita
       const otro = await persona('Ajeno'), e2 = await libre(), s2 = await abrir(e2), r2 = await SY.aplicarCola(otro, s2, null, Date.now(), [cont(Date.now())]); ok(!r2.ok && r2.ajena, 'ni otra persona, la puerta que no es suya'); }
   });
   await seccion('13', async () => {

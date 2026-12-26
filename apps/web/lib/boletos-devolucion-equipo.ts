@@ -10,7 +10,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { esSuPersona } from "./su-persona";
+import { esSuPersona, vendioEsosBoletos } from "./su-persona";
 import { usd } from "./dinero-comun";
 import { decirEquipo, DEL_BANCO, EN_CAMINO, EN_EL_BANCO, NOTA_EQUIPO, POR_FUERA, QUEDA_EQUIPO, RESTO_COBRO, type NotaEquipo } from "./boletos-ventana";
 import { avisoDeDeuda, vuelveSolo } from "./boletos-deuda";
@@ -180,6 +180,8 @@ async function anotarDentro(c: PoolClient, x: { opId: string; eleccion: Eleccion
   const v = await planEquipo(c, x.opId, x.eleccion, x.centavos);
   if (!v.ok) return v;
   const { plan, monto } = v;
+  // S-72 · La compra repetida puede ser otra orden: tampoco la que vendió quien decide.
+  if (plan.opId !== x.opId && await vendioEsosBoletos(c, x.actor, plan.opId)) return { ok: false, msg: { es: "Son boletos que vendiste cuando el negocio era tuyo: lo decide otra persona del equipo.", en: "You sold these tickets while the business was yours: another team member decides it." } };
   let rf: string, holders: string[] = [];
   if (plan.anula > 0) {
     const t = await (await import("./boletos-despues")).anotarDevolucionTotal(c, { op: plan.opId, por: "admin", actor: x.actor, byKind: "staff", idem: x.idem, motivo: x.motivo, usados: false });
@@ -229,8 +231,8 @@ export async function avisarAnulados(d: DevAnotada): Promise<void> {
     if (d.aviso.fecha) await (await import("./espera")).ofrecer(d.aviso.fecha);
   } catch (e) { console.error(`[boletos] aviso de la devolución ${d.rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
-const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi }>({ sistema: "devolucion-equipo" },
-  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title from operations o where o.id = $1::bigint`, [op])).rows[0];
+const orden = async (op: string) => (await qAcceso<{ uid: string; biz: string; num: string; eid: string; title: Bi; hoy: boolean; vendio: string | null }>({ sistema: "devolucion-equipo" },
+  `select o.user_id::text as uid, o.business_id as biz, o.number as num, o.details->>'event_id' as eid, o.details->'title' as title, v.hoy, v.uid::text as vendio from operations o cross join lateral evt_venta_dueno(o.id) v where o.id = $1::bigint`, [op])).rows[0];
 /* El dinero SALIÓ (la llama quien marca la devolución 'done', una vez: al momento, el barrido o la consulta a Stripe): la persona y el organizador leen la misma frase: lo
    anotado, con lo que vale en ese momento. Es el ÚNICO aviso a la persona por esto: sustituye a «Te devolvimos», «Tu caso quedó resuelto» y «Solicitud resuelta». Si Stripe dijo que no, no se avisa de nada. */
 export async function avisarHecha(rf: string, caso: string | null): Promise<void> {
@@ -243,6 +245,8 @@ export async function avisarHecha(rf: string, caso: string | null): Promise<void
     if (!d || !o) return;
     const que = decirEquipo(d.que), { dineroDevolucion } = await import("./boletos-despues"), { avisar, avisarNegocio } = await import("./avisos"), dinero = dineroDevolucion("hecha", d.monto);
     await avisar(o.uid, "bol_dev_equipo", { evento: o.title, que, dinero }, { href: caso ? `/soporte?caso=${encodeURIComponent(caso)}` : `/eventos/orden/${o.num}`, ref: ["tickets", o.num] });
-    await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
+    // S-72 · Si la vendió un dueño anterior, es su dinero: lo lee esa persona, no quien lleva el negocio hoy.
+    if (!o.hoy) { if (o.vendio) await avisar(o.vendio, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: "/soporte", ref: ["tickets", o.num] }); }
+    else await avisarNegocio(o.biz, "evt_dev_equipo", { evento: o.title, num: o.num, que }, { href: `/panel/${o.biz}/eventos?det=evt:${o.eid}`, ref: ["tickets", o.num] });
   } catch (e) { console.error(`[boletos] aviso de la devolución ${rf}: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }

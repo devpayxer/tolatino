@@ -30,6 +30,9 @@ export function resumenFusionB(r: NonNullable<Fusion["resumen"]>, en: boolean): 
   return [
     ...(r.frena.length ? [{ type: "group", k: E2("FALTA RESOLVER ANTES DE FUSIONAR", "TO RESOLVE BEFORE MERGING") } satisfies Bloque] : []),
     ...r.frena.map((x) => ({ type: "note", tone: "danger", icon: "warning", t: en ? x.en : x.es }) satisfies Bloque),
+    ...(r.frena.length ? [{ type: "note", tone: "ink", icon: "quote", t: r.frena.some((x) => x.es.includes("Dile: «"))
+      ? E2("Dile lo que arriba dice «Dile» solo si escribe con la cuenta que se va: así sabes que es suya. Si no, y de todo lo demás, no le digas el motivo; solo: «No se pueden unir ahora; escríbenos».", "Tell them what says “Tell them” above only if they write from the account that goes away: that shows it is theirs. Otherwise, and for anything else, don’t give the reason; just say: “They can’t be merged right now; write to us”.")
+      : E2("A la persona no le digas el motivo. Dile solo: «No se pueden unir ahora; escríbenos».", "Don’t tell the person the reason. Just say: “They can’t be merged right now; write to us”.") } satisfies Bloque] : []),
     { type: "group", k: E2("SE MUEVE A LA CUENTA QUE QUEDA", "MOVES TO THE ACCOUNT THAT STAYS") },
     r.mueve.length ? { type: "kv", cols: 2, items: kv(r.mueve) } : { type: "note", tone: "info", t: E2("Nada: esta cuenta no tiene nada que mover.", "Nothing: this account has nothing to move.") },
     { type: "group", k: E2("SE QUEDA EN LA CUENTA QUE SE VA", "STAYS IN THE ACCOUNT THAT GOES AWAY") },

@@ -2,17 +2,21 @@
    listo que nadie recoge. Uno solo para el pedido del día y para el encargo: las pantallas, el barrido, la ayuda y la función que cancela preguntan con estas
    mismas condiciones. Sin importaciones que toquen la base. Todo sobre operations o. */
 import type { ClaveConfig } from "./config";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 import { CON_DOORDASH_SQL } from "./entrega-tarde-comun";
 
 type Bi = { es: string; en: string };
 /* Cómo queda un pedido que se cierra por esto (operations.cancel_reason). Los dos primeros cuentan en la tasa del negocio (0864); los otros, no. */
-export type MotivoTarde = "sin_listo" | "sin_salir" | "dd_tarde";
-export const esMotivoTarde = (m: unknown): m is MotivoTarde => m === "sin_listo" || m === "sin_salir" || m === "dd_tarde";
+export type MotivoTarde = "sin_listo" | "sin_salir" | "dd_tarde" | "sin_pago";
+export const esMotivoTarde = (m: unknown): m is MotivoTarde => m === "sin_listo" || m === "sin_salir" || m === "dd_tarde" || m === "sin_pago";
+/* Cerrado por el reloj (el sistema o quien pidió). sin_pago también lo elige el negocio al cancelar (pedido-cancelar.ts): ese lleva su propio texto. */
+export const CERRO_RELOJ_SQL = `(o.cancel_reason in ('sin_listo', 'sin_salir', 'dd_tarde') or o.cancel_reason = 'sin_pago' and o.cancelled_by in ('user', 'system'))`;
 export const MOTIVO_TARDE_L: Record<MotivoTarde | "no_recogido", Bi> = {
   sin_listo: { es: "No estuvo listo a su hora", en: "It was not ready on time" },
   sin_salir: { es: "No salió a su hora", en: "It did not leave on time" },
   dd_tarde: { es: "DoorDash no lo recogió a tiempo", en: "DoorDash did not pick it up in time" },
+  sin_pago: { es: "No se pudo cobrar la tarjeta", en: "The card could not be charged" }, // 25 dic · no salió porque no debía salir: no es del negocio ni cuenta en su tasa
   no_recogido: { es: "Nadie lo recogió", en: "Nobody picked it up" },
 };
 /* «las 3:00 PM» si es de hoy; si no, «el vie, 25 de dic, 3:00 PM». Va detrás de «para», «desde» o «hasta». x: hora de la base en el reloj del negocio (AAAA-MM-DD HH:MM). */
@@ -72,6 +76,7 @@ export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_
 /* 0829 · Ni lo que espera que alguien decida un cobro en efectivo: la base tampoco lo deja. */
 /* Por qué se cierra: lo que faltó. Con el viaje de DoorDash ya cancelado por esto mismo (un reintento), sigue siendo por DoorDash. */
 export const MOTIVO_TARDE_SQL = `(case when ${ESPERA_DOORDASH_SQL} or exists (select 1 from drive_closures tk where tk.operation_id = o.id and tk.order_cancelled and tk.closing = 'tolatino_cancel') then 'dd_tarde'
+  when o.kind = 'order' and o.pay_mode = 'app' and exists (select 1 from payments tp where tp.operation_id = o.id and tp.kind = 'full' and tp.status in ('held', 'released') and tp.failure_code in ${CAPTURA_TERMINAL_SQL}) then 'sin_pago'
   when o.stage = 'ready' then 'sin_salir' else 'sin_listo' end)`;
 /* El negocio propone otra hora: desde la prometida con sus minutos de más (antes, «Más minutos»: un botón a la vez; un encargo, desde tres horas antes), hasta dos veces, y otra solo cuando la anterior ya pasó.
    Con DoorDash ya pedido no: su Dasher ya tiene su hora (como DoorDash y Uber Eats, que solo dejan mover la hora antes de que alguien vaya por él). */

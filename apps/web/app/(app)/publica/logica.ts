@@ -91,7 +91,7 @@ export const phDe = (cat: string | null, k: "ph_nombre" | "ph_item", es: boolean
 /* La plantilla de horario de la categoría (Iglesias no lleva: sale de sus cultos). Sin plantilla en la base, la del diseño. */
 export const plantillaHoras = (h: PlantillaCat["horario"]): Dia[] | null =>
   Array.isArray(h) && h.length === 7 ? h.map((x) => ({ on: !!x.on, a: Number(x.a), b: Number(x.b), two: false, a2: 17, b2: 21 })) : null;
-export const horasDe = (cat: string, own: Record<string, unknown>): Dia[] => (cat !== "NEG-FE" && plantillaHoras(VIVO.plantillas[cat]?.horario)) || Fl.hours(cat, own);
+export const horasDe = (cat: string, own: Record<string, unknown>): Dia[] => (cat === "NEG-TRANS" && own?.h24 ? [0, 1, 2, 3, 4, 5, 6].map(() => ({ on: true, a: 0, b: 24, two: false, a2: 17, b2: 21 })) : null) || (cat !== "NEG-FE" && plantillaHoras(VIVO.plantillas[cat]?.horario)) || Fl.hours(cat, own);
 export const subL = (cat: string | null, sub: string, es: boolean) => { const s = cat ? Fl.subsOf(cat).find((x: string[]) => x[2] === sub) : null; return s ? (es ? s[0] : s[1]) : sub; };
 export function opOf(d: Borrador): string {
   const f = F(d); if (!f) return d.op || "local";
@@ -112,6 +112,7 @@ export function status(d: Borrador, es: boolean, days: Dia[], t: ReturnType<type
   if (d.cita) return { k: "cita", l: E2("Por cita", "By appt."), n: E2("SOLO CITA", "APPOINTMENT ONLY"), s: E2("Solo con cita", "By appointment only"), c: "var(--tl-ink)", dot: "var(--tl-action)" };
   const x = days[TODAY]!, y = days[(TODAY + 6) % 7]!;
   const open = (cl: number) => ({ k: "open", l: E2("Abierto", "Open"), n: E2("CIERRA ", "CLOSES ") + fmt(cl), s: E2("Abierto · cierra ", "Open · closes ") + fmt(cl), c: "var(--tl-open-text)", dot: "var(--tl-open)" });
+  if (x.on && x.a === 0 && x.b === 24) return { ...open(24), n: E2("24 HORAS", "24 HOURS"), s: E2("Abierto 24 horas", "Open 24 hours") };
   if (y.on && y.b > 24 && NOW < y.b - 24) return open(y.b);
   if (x.on && NOW >= x.a && NOW < x.b) return open(x.b);
   let nx: string | null = null; if (x.on && NOW < x.a) nx = E2("hoy ", "today ") + fmt(x.a);
@@ -181,6 +182,8 @@ export function descEs(it: Fila) {
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
 /* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
 export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
+/* HGR-53 · El de Hogar no se publica sin que su punto base se encuentre (el servidor lo exige: sin punto no hay zona). */
+export const puntoObligado = (d: Borrador) => d.cat === "NEG-HOGAR" && puntoBase(d);
 export function locOk(d: Borrador) {
   const op = opOf(d); if (op === "casa") return !puntoBase(d) || (d.addr || "").trim().length >= 4; // E-1 (cambio 1) · el taller a domicilio pone su punto base
   if (cocinaCasa(d) && d.leyes !== true) return false;

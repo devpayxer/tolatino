@@ -38,6 +38,12 @@ export function alergiaBloques(c: C, p: AlergiaVista | null, vivo: boolean, acc:
   return out;
 }
 
+/* COM-31 · En la tarjeta de «En cocina»: la petición ya aceptada en una línea, entera. */
+export function alergiaLinea(c: Pick<C, "es" | "E2">, p: Pick<AlergiaVista, "alergenos" | "nota" | "ajuste">): string {
+  const que = p.alergenos.map((k) => (c.es ? NOMBRES[k].n.es : NOMBRES[k].n.en)).join(", ");
+  return [`${c.E2("ALERGIA", "ALLERGY")}: ${[que, p.nota && `«${p.nota}»`].filter(Boolean).join(" · ")}`, p.ajuste && `${c.E2("ACORDADO", "AGREED")}: «${p.ajuste}»`].filter(Boolean).join(" · ");
+}
+
 /* Super Admin › Soporte: la petición del pedido ligado al caso, solo para leer. */
 export function alergiaEquipo(es: boolean, p: AlergiaVista): Bloque[] {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), que = p.alergenos.map((k) => (es ? NOMBRES[k].n.es : NOMBRES[k].n.en)).join(" · ");

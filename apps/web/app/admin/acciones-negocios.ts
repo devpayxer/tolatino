@@ -50,7 +50,7 @@ async function entrar(id: unknown, accion: "editar" | "retirar", motivo: unknown
 }
 async function negocio(c: PoolClient, s: Staff, id: string): Promise<B | null> {
   return (await c.query<B>(
-    `select id, city_id, status, name, temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0] ?? null;
+    `select id, city_id, status, name, temp_closed_until from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for no key update`, [id, s.cities])).rows[0] ?? null;
 }
 const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalidatePath("/admin/negocios"); };
 /* 24 dic (Belleza, pieza A) · Un cambio del equipo que puede dejar reservas sin resolver (pausar, ocultar, suspender, cerrar) pasa por la puerta, dentro de esta transacción. `visto`: cuántas vio quien
@@ -58,12 +58,13 @@ const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalid
 type Vivas = { visto?: number | null; dentro: Fuera[]; que?: QueCambio; cual?: string | null };
 type QueCambio = "ocultar" | "suspender" | "cerrar" | "pausar" | "persona" | "categoria";
 class OtraCuenta extends Error { constructor(readonly n: number) { super("cambió la cuenta"); } }
-async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false, vivas?: Vivas): Promise<ResAdm> {
+async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false, vivas?: Vivas | null, primero?: (c: PoolClient) => Promise<void>): Promise<ResAdm> {
   const e = await entrar(id, accion, motivo, sinMotivo);
   if ("error" in e) return no(e.error!);
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     if (vivas) await candados(c, id); // antes que el negocio, como la puerta
+    await primero?.(c); // un candado que va antes que la fila del negocio
     const b = await negocio(c, e.s, id);
     if (!b) return E2("Ese negocio no existe.", "That business does not exist.");
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Nada del 360° sobre su propio negocio (su persona es la dueña o es de su equipo con
@@ -225,6 +226,48 @@ export async function cambiarEstado(id: string, estado: "hidden" | "suspended" |
   return seguridad ? r : que ? decidirVivas(id, que, motivoOk(motivo), r, V.dentro) : conAviso(id, r, V.dentro);
 }
 
+/* DO-3 (Doctores; decisión 6 del fundador) · Suspender por la licencia o por la seguridad de los pacientes (neg:retirar): además de salir de todo, sus citas por venir se cancelan en el
+   mismo paso y se avisa primero a quien va antes, sin decirle el motivo (lib/salud-parada.ts). También a uno que ya estaba oculto o suspendido. */
+export async function suspenderSalud(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const P = await import("@/lib/salud-parada");
+  let n = 0;
+  const r = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
+    const x = (await c.query<{ cat: string; ya: boolean }>(`select category_id as cat, safety_stop_at is not null as ya from businesses where id = $1`, [b.id])).rows[0];
+    if (x?.cat !== "NEG-SALUD") return E2("Esto es solo para Doctores.", "This is only for Doctors.");
+    if (x.ya) return E2("Ya está suspendido por licencia o seguridad.", "It is already suspended over its license or safety.");
+    if (!["active", "temp_closed", "hidden", "suspended"].includes(b.status)) return E2("El negocio ya no está activo.", "The business is no longer active.");
+    await ponerAcceso(c, { equipo: s.id }); // como cambiarEstado
+    await c.query(`update businesses set status = 'suspended', safety_stop_at = now(), status_reason = $2, status_at = now(), status_by = $3, updated_at = now() where id = $1`, [b.id, m, s.id]);
+    n = await P.pararCitas(c, b.id, s.id);
+    await auditar(c, { actor: s.id, action: "negocio.suspender_seguridad", targetKind: "business", targetId: b.id, city: b.city_id, before: { estado: ESTADO_L[b.status] ?? b.status }, after: { estado: "suspendido por licencia o seguridad", citas_canceladas: n }, reason: m });
+    return null;
+  }, "", false, { dentro: [] }); // por la puerta: toma los candados de sus citas antes que el negocio
+  if (!r.ok) return r;
+  if (n) await P.avisarParadas(id).catch(() => undefined); // lo que no salga lo repite el barrido
+  return { ok: true, mensaje: n ? E2(`Suspendido. ${n === 1 ? "Se canceló 1 cita y se le avisa a la persona" : `Se cancelaron ${n} citas y se les avisa a las personas`}, sin decir por qué. Quien va hoy y no lo abra en ${P.LLAMAR_MIN} minutos sale en Colas para llamarle.`, `Suspended. ${n === 1 ? "1 appointment was cancelled and the person is being told" : `${n} appointments were cancelled and people are being told`}, without saying why. Anyone booked today who does not open it in ${P.LLAMAR_MIN} minutes shows up in Queues to be called.`)
+    : E2("Suspendido. No tenía citas por venir.", "Suspended. It had no upcoming appointments.") };
+}
+/* Colas › «Avisar por teléfono»: quien ya le habló lo dice, con su nota. Pide lo mismo que decidir en Colas, en su ciudad. */
+export async function paradaLlamada(caso: string, numero: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await requerir("colas", "aprobar"), m = motivoOk(motivo);
+  if (m.length < 4) return no(E2("Escribe qué pasó.", "Write what happened."));
+  if (!(await import("@/lib/admin-colas")).colasVisibles(s).includes("sop")) return no(E2("Tu rol no ve esta cola.", "Your role cannot see this queue."));
+  const { marcarLlamada } = await import("@/lib/salud-parada");
+  const mal = await tx(async (c) => {
+    const q = (await c.query<{ biz: string; city: string }>(`select business_id as biz, city_id as city from queue_items where id = $1::bigint and queue = 'sop' and subject_kind = 'business' and status = 'open' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [String(caso), s.cities])).rows[0];
+    if (!q) return E2("Ese caso ya no está.", "That case is gone.");
+    if (await esSuNegocio(c, s.id, q.biz)) return E2("Este negocio es tuyo: lo hace otra persona del equipo.", "This business is yours: another team member does it.");
+    if (!(await marcarLlamada(c, q.biz, String(numero)))) return E2("Esa persona ya lo sabe.", "That person already knows.");
+    await auditar(c, { actor: s.id, action: "cita.parada_llamada", targetKind: "case", targetId: String(caso), city: q.city, after: { cita: String(numero) }, reason: m });
+    return null;
+  });
+  if (mal) return no(mal);
+  revalidatePath("/admin/colas");
+  return { ok: true, mensaje: E2("Guardado.", "Saved.") };
+}
+
 export async function restaurar(id: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let suspendido = false, congelado = false;
@@ -339,9 +382,9 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
       await c.query(`update businesses set phone = $2 where id = $1`, [b.id, t]);
     } else {
       if (v.length < 5 || v.length > 160) return E2("Revisa la dirección.", "Check the address.");
-      // H-3 · Quien trabaja desde su casa no tiene calle guardada: escribirla aquí se la enseñaría a quien reserva. Guardián puntoBaseNuncaExacto.
-      const casa = (await c.query<{ casa: boolean }>(`select category_id in ('NEG-AUTO', 'NEG-HOGAR') and (works_from_home or operation = 'casa') as casa from businesses where id = $1`, [b.id])).rows[0]?.casa;
-      if (casa) return E2("Trabaja desde su casa: su calle no se guarda. El negocio cambia su punto base en su panel.", "They work from home: their street isn’t saved. The business changes its home base in its dashboard.");
+      // H-3 y S-118 · Quien trabaja desde su casa o solo va a domicilio no tiene calle guardada: escribirla aquí se la enseñaría a quien reserva. Guardián puntoBaseNuncaExacto.
+      const casa = (await c.query<{ casa: boolean }>(`select category_id in ('NEG-AUTO', 'NEG-HOGAR') and works_from_home or operation = 'casa' as casa from businesses where id = $1`, [b.id])).rows[0]?.casa;
+      if (casa) return E2("No tiene local: su calle no se guarda. El negocio cambia su punto base en su panel.", "They have no shop: their street isn’t saved. The business changes its home base in its dashboard.");
       antes = (await c.query<{ address: string | null }>(`select address from businesses where id = $1`, [b.id])).rows[0]?.address; despues = v;
       await c.query(`update businesses set address = $2 where id = $1`, [b.id, v]);
     }
@@ -352,22 +395,28 @@ export async function editarCampo(id: string, campo: keyof typeof CAMPOS, valor:
 }
 
 /* 24 dic (docs/diseno/plan/comida-en-casa.md) · Dónde cocina un negocio de Comida. El dueño lo declara al registrarse y no lo cambia solo: de ahí salen el permiso de comida casera
-   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal. */
+   (0859) y que su dirección no se vea. Lo corrige el equipo, con motivo, cuando se muda o lo dijo mal.
+   S-118 · «En un local» no enseña nada por sí solo: queda por confirmar, y es el dueño quien dice en su panel cuál es la dirección del local y que puede verse
+   (acciones-direccion.ts › direccionGuardar con «local»). Hasta entonces sigue como cocina de casa: su calle no sale y su permiso se pide. Guardián aDomicilioSinCalle. */
 export async function cocinaCambiar(id: string, donde: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (donde !== "casa" && donde !== "local") return no(E2("Elige dónde cocina.", "Choose where they cook."));
   const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
-    const r = await c.query(`update businesses set works_from_home = $2::boolean, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $3::text)), updated_at = now()
-                              where id = $1 and category_id = 'NEG-FOOD' and works_from_home is distinct from $2::boolean`, [b.id, donde === "casa", s.id]);
+    const r = donde === "casa"
+      ? await c.query(`update businesses set works_from_home = true, admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $2::text)), updated_at = now()
+                        where id = $1 and category_id = 'NEG-FOOD' and (not works_from_home or admin_edits->'cocina' ? 'espera')`, [b.id, s.id])
+      : await c.query(`update businesses set admin_edits = admin_edits || jsonb_build_object('cocina', jsonb_build_object('at', now(), 'by', $2::text, 'espera', true)), updated_at = now()
+                        where id = $1 and category_id = 'NEG-FOOD' and works_from_home and not coalesce(admin_edits->'cocina' ? 'espera', false)`, [b.id, s.id]);
     if (!r.rowCount) return E2("No cambió nada: ya estaba así o no es un negocio de Comida.", "Nothing changed: it was already set that way or it is not a Food business.");
-    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde }, reason: m });
+    await auditar(c, { actor: s.id, action: "negocio.cocina", targetKind: "business", targetId: b.id, city: b.city_id, before: { cocina: donde === "casa" ? "local" : "casa" }, after: { cocina: donde === "casa" ? "casa" : "local, por confirmar" }, reason: m });
     return null;
-  }, E2("Guardado. Su permiso y su dirección ya siguen lo nuevo.", "Saved. Their permit and address now follow the change."));
-  // Cambia si su dirección se ve: el dueño lo sabe en el momento.
+  }, donde === "local" ? E2("Guardado. El dueño confirma en su panel la dirección del local; hasta entonces su calle no se ve.", "Saved. The owner confirms the shop’s address in their dashboard; until then their street stays hidden.")
+    : E2("Guardado. Su calle no se ve y se le pide el permiso de comida casera.", "Saved. Their street is hidden and the homemade food permit is required."));
+  // El dueño lo sabe en el momento, y si le toca confirmar, el aviso abre esa pantalla.
   if (r.ok) await avisarNegocio(id, "biz_msg_equipo", donde === "local"
-    ? { texto: "Anotamos que cocinas en un local: tu dirección ya se ve en tu página. Si no es así, escríbenos.", texto_en: "We noted that you cook in a commercial space: your address now shows on your page. If that is not right, write to us." }
+    ? { texto: "Anotamos que ahora cocinas en un local. Confirma su dirección para que salga en tu página; mientras tanto, tu calle no se ve.", texto_en: "We noted that you now cook in a commercial space. Confirm its address so it shows on your page; until then, your street stays hidden." }
     : { texto: "Anotamos que cocinas en tu casa: tu dirección ya no se ve en tu página y hace falta tu permiso de comida casera.", texto_en: "We noted that you cook at home: your address no longer shows on your page and your homemade food permit is required." },
-    { href: `/panel/${id}`, ref: ["business", id] });
+    { href: donde === "local" ? `/panel/${id}/pagina/dir` : `/panel/${id}`, ref: ["business", id] });
   return r;
 }
 
@@ -376,7 +425,9 @@ export async function cocinaCambiar(id: string, donde: string, motivo: string): 
    se actualiza solo (el trigger del documento de búsqueda corre en este mismo update). */
 export async function especialidadesCambiar(id: string, subs: string[], motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+  const EP = await import("@/lib/equipo-permisos");
+  let avisos: Awaited<ReturnType<typeof EP.quitarProfesional>> = [];
+  const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
     const x = (await c.query<{ cat: string; subs: string[] }>(`select category_id as cat, subcategory_ids as subs from businesses where id = $1`, [b.id])).rows[0]!;
     const v = await validarEspecialidades(c, x.cat, subs, x.subs);
     if (!v.ok) return E2(v.es, v.en);
@@ -386,8 +437,11 @@ export async function especialidadesCambiar(id: string, subs: string[], motivo: 
     await c.query(`update businesses set subcategory_ids = $2::text[], admin_edits = admin_edits || jsonb_build_object('subcategory_ids', jsonb_build_object('at', now(), 'by', $3::text)) where id = $1`, [b.id, v.ids, s.id]);
     await (await import("@/lib/tipo-cambio")).marcarDerivados(c, b.id); // su tipo sale de sus subcategorías: el barrido rehace su tarjeta y sus filtros (hallazgo C)
     await auditar(c, { actor: s.id, action: "negocio.especialidades", targetKind: "business", targetId: b.id, city: b.city_id, before: { especialidades: antes, ids: x.subs }, after: { especialidades: despues, ids: v.ids }, reason: m });
+    avisos = await EP.quitarProfesional(c, b.id); // JT · si con estas especialidades «Profesional» no se da, quien lo tenía lo pierde ahora
     return null;
-  }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."));
+  }, E2("Guardado. La página y Buscar la usan en menos de un minuto.", "Saved. The page and Search use it in under a minute."), false, null, (c) => EP.candadoEquipo(c, id));
+  if (r.ok && avisos.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisos) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
+  return r;
 }
 
 /* Fotos: quitar (también la única visible: el equipo saca una que no debe estar) o restaurar una que quitó el equipo. Con el negocio bloqueado (hacer):
@@ -833,6 +887,26 @@ export async function tipoForzado(id: string, kind: string | null, motivo: strin
     { href: `/panel/${encodeURIComponent(String(id))}`, ref: ["business", String(id)] }).catch(() => undefined);
   return r;
 }
+/* Seguridad · S-56 · Dar por revisado el cambio de tipo de un servicio de Transporte: desde ahí se le pide solo lo de su tipo de hoy. Lo hace quien puede encender categorías (el mismo que
+   cambia las reglas de permisos), nunca sobre su propio negocio (hacer), con motivo y auditoría. */
+export async function tipoServicioRevisado(id: string, itemId: string, vistos: string[], motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (typeof itemId !== "string" || !/^\d{1,18}$/.test(itemId)) return no(E2("Ese servicio no existe.", "That service does not exist."));
+  return hacer(id, "editar", motivo, async (c, s, b, m) => {
+    if (!s.puede("cat", "encender")) return E2("Tu rol no decide qué permiso se pide.", "Your role can’t decide which permit is needed.");
+    const x = (await c.query<{ es: string; tipos: string[]; revisar: boolean; faltan: string[] }>(`select name->>'es' as es, kinds_before as tipos, viaje_por_revisar(id) as revisar, array(select k from viaje_clases_antes(items.id) k where k not in (select viaje_clases_hoy(items.id)) order by k) as faltan from items where id = $1::bigint and business_id = $2 and module = 'svc' and removed_at is null for update`, [itemId, b.id])).rows[0];
+    if (!x) return E2("Ese servicio no existe.", "That service does not exist.");
+    if (!x.revisar) return E2("Ese servicio no tiene un cambio por revisar.", "That service has no change to review.");
+    if (!Array.isArray(vistos) || [...vistos].sort().join() !== [...x.faltan].sort().join()) return E2("Lo que pedía cambió mientras lo mirabas. Vuelve a abrir la ficha.", "What it needed changed while you were looking. Open the page again.");
+    const antes = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);
+    await c.query(`update items set kinds_before = '{}', updated_at = now() where id = $1::bigint and business_id = $2`, [itemId, b.id]);
+    const ahora = (await c.query<{ k: string }>(`select viaje_clases(items.id) as k from items where items.id = $1::bigint order by 1`, [itemId])).rows.map((r) => r.k);
+    await (await import("@/lib/transporte")).recalcularFiltrosTrans(c, b.id);
+    await auditar(c, { actor: s.id, action: "negocio.servicio.tipo_revisado", targetKind: "business", targetId: b.id, city: b.city_id, before: { servicio: x.es, "tipos de antes": x.tipos.join(", "), pide: antes.join(", ") }, after: { pide: ahora.join(", ") || "nada" }, reason: m });
+    return null;
+  }, E2("Revisado: desde ahora se le pide lo de su tipo de hoy.", "Reviewed: from now on it needs what its current type needs."));
+}
+
 export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "delivery" | "rsv" | "nov" | "jobs" | "svc" | "citas" | "eventos" | "cot" | "staff", pausar: boolean, motivo: string, visto: number | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (!["menu", "pedidos", "delivery", "rsv", "nov", "jobs", "svc", "citas", "eventos", "cot", "staff"].includes(modulo)) return no(E2("Ese módulo no existe.", "That module does not exist."));
@@ -864,8 +938,7 @@ export async function moduloPausar(id: string, modulo: "menu" | "pedidos" | "del
 /* S-40 · Lo que pasa con las visitas vivas cuando el equipo saca de la vista una propiedad o un carro: ocultar las cancela; solo pausar las deja en
    espera; volver a mostrar suelta las que esperaban. En la misma transacción; el aviso sale después (y si falla, el barrido). */
 async function visitasDelAnuncio(c: PoolClient, negocio: string, itemId: string, ocultar: boolean, soloPausar: boolean): Promise<number> {
-  const V = await import("@/lib/visitas-inm");
-  return !ocultar ? V.seguirVisitas(c, negocio, itemId) : soloPausar ? V.pausarVisitas(c, negocio, itemId) : V.retirarAnuncio(c, negocio, itemId, "equipo");
+  return (await import("@/lib/visitas-inm")).visitasDelAnuncio(c, negocio, itemId, ocultar, soloPausar);
 }
 async function avisarVisitasDelAnuncio(negocio: string) {
   const V = await import("@/lib/visitas-inm");

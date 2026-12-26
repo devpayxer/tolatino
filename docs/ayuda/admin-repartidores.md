@@ -21,7 +21,9 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Cómo se usa
 - **Resolver:** en la incidencia, «Resolver» › una plantilla o tu texto › «Resolver».
-- **Sancionar:** en el 360°, «Sancionar» › Aviso, Suspender o Banear › los días si suspendes › el motivo › «Sancionar».
+- **Sancionar:** en el 360°, «Sancionar» › Aviso, Suspender, Suspender por seguridad o fraude, o Banear › los días si suspendes › el motivo › «Sancionar».
+- **Sus pagos:** el baneo y la suspensión por seguridad o fraude los pasan a revisión, 7 días como máximo (mira `admin-pagos-a-repartidores.md`). Una suspensión por otra cosa no los toca. Si quien
+  levanta la sanción también decide pagos, la revisión se cierra con ella; si no, sigue en las alertas del dinero.
 - **Levantar:** en la sanción vigente, «Levantar» › el motivo.
 - **Abrir una incidencia:** «Abrir incidencia» › el número de pedido (0 si no es de un pedido) › qué pasó.
 
@@ -91,7 +93,9 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 
 ### How to use it
 - **Resolve:** on the incident, «Resolve» › a template or your text › «Resolve».
-- **Sanction:** in the 360°, «Sanction» › Warning, Suspend or Ban › the days if you suspend › the reason › «Sanction».
+- **Sanction:** in the 360°, «Sanction» › Warning, Suspend, Suspend for safety or fraud, or Ban › the days if you suspend › the reason › «Sanction».
+- **Their payouts:** a ban and a suspension for safety or fraud put them under review, 7 days at most (see `admin-pagos-a-repartidores.md`). A suspension for anything else does not touch them. If
+  whoever lifts the sanction also decides payouts, the review closes with it; if not, it stays in the money alerts.
 - **Lift:** on the active sanction, «Lift» › the reason.
 - **Open an incident:** «Open incident» › the order number (0 if not about an order) › what happened.
 

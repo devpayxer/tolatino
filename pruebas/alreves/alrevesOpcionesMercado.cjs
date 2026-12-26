@@ -24,7 +24,7 @@ const casos = [
   [M, 'const x = notaLinea(l?.nota); if (!x.ok) return', 'const x = notaLinea(l?.nota); if (false) return', 'la nota sin filtro', 'la nota pasa por notaLinea'],
   [N, 'PII.test(leido) || ', '', 'teléfonos en la nota', 'notaLinea rechaza'],
   [M, 'case when $2::boolean then null else l.instructions end as nota', 'l.instructions as nota', 'la nota al equipo', 'la vista del equipo sale sin la nota'],
-  [PG, 'vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer', 'vistaMercado(ruta.det.slice(5), { negocio: d.id', 'el panel en solo lectura con la nota', 'el panel en solo lectura pide el pedido como equipo'],
+  [PG, 'M.vistaMercado(ruta.det.slice(5), { negocio: d.id, equipo: !!acc.soloVer }', 'M.vistaMercado(ruta.det.slice(5), { negocio: d.id }', 'el panel en solo lectura con la nota', 'el panel en solo lectura pide el pedido como equipo'],
   [T, 'l.options as ops\n', 'l.options as ops, l.instructions as nota\n', 'la nota en Transacciones', 'no se lee para el equipo ni para el repartidor'],
   [P, 'ago: x.ago || sinOpciones(grp)', 'ago: x.ago', 'la ficha ofrece lo que no tiene opciones', 'la ficha y el pedido leen todos los grupos'],
 ];

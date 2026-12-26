@@ -158,16 +158,23 @@ export async function decidir(negocio: string, D: Decision[], motivo: string, ac
 }
 
 /* Una decisión guardada. La toma con un plazo: dos a la vez no la cumplen dos veces, y si esto se corta, el barrido la retoma cuando el plazo pasa. */
-type Fila = { id: string; biz: string; op: string; clave: string; que: Que; a: string | null; hora: Destino | null; motivo: string | null; yo: string; pagar: boolean; tries: number };
+type Fila = { id: string; biz: string; op: string; clave: string; que: Que; a: string | null; hora: Destino | null; motivo: string | null; yo: string; pagar: boolean; tries: number; cuando: string };
+const YA_SIN_COBROS: Bi = { es: "Quien la canceló ya no tiene el permiso de Cobros: no se devolvió nada. Decide de nuevo.", en: "The person who cancelled it no longer has the Payments permission: nothing was refunded. Decide again." };
+const sigueCobrando = async (f: Fila): Promise<boolean> => (await db().query<{ ok: boolean }>(
+  `select equipo_hoy_puede($1, $2::uuid, array['pay']) or exists (select 1 from staff_members m join users u on u.id = m.user_id join role_permissions p on p.role = m.role and p.section = 'neg' and p.action = 'retirar' and p.allowed join businesses b on b.id = $1
+            where m.user_id = $2::uuid and m.status = 'active' and cuenta_estado(u.status, u.status_until) in ('active', 'muted') and (cardinality(m.cities) = 0 or b.city_id = any(m.cities))) as ok`, [f.biz, f.yo])).rows[0]?.ok === true;
 async function cumplir(id: string, aud: Auditar): Promise<{ ok: true } | No> {
   const f = (await db().query<Fila>(
     `update booking_decisions set tries = tries + 1, next_at = now() + make_interval(mins => $2) where id = $1::bigint and done_at is null and what is not null and next_at <= now()
-     returning id::text, business_id as biz, operation_id::text as op, clave, what as que, member_id::text as a, target as hora, reason as motivo, by_user::text as yo, can_pay as pagar, tries`, [id, ESPERA_MIN])).rows[0];
+     returning id::text, business_id as biz, operation_id::text as op, clave, what as que, member_id::text as a, target as hora, reason as motivo, by_user::text as yo, can_pay as pagar, tries, extract(epoch from decided_at)::bigint::text as cuando`, [id, ESPERA_MIN])).rows[0];
   if (!f) return no("Ya se está resolviendo. Espera un momento.", "It is already being sorted out. Wait a moment.");
   let r: { ok: true } | No;
   try {
     const x = (await porResolver(f.biz)).find((z) => z.clave === f.clave);
-    r = !x || x.espera ? { ok: true } : salidasDe(x, f.pagar).includes(f.que) ? await hacerla(f, x, aud) : { ok: false, msg: SIN_ESO }; // sin esa causa en pie, ya no hace falta
+    // S-118 · Entre que lo decidió y ahora pudieron quitarle Cobros (o el puesto): se mira otra vez, justo antes de mover el dinero. Sin él no se devuelve nada y vuelve a quien pueda.
+    const paga = f.pagar && (await sigueCobrando(f));
+    r = !x || x.espera ? { ok: true } : salidasDe(x, paga).includes(f.que) ? await hacerla({ ...f, pagar: paga }, x, aud) : { ok: false, msg: f.pagar && !paga && f.que === "cancelar" ? YA_SIN_COBROS : SIN_ESO }; // sin esa causa en pie, ya no hace falta
+    if (!r.ok && r.msg === YA_SIN_COBROS && x) await avisarPorDecidir(f.biz, [x], `sin_cobros:${f.id}:${f.cuando}`);
   } catch (e) {
     console.error("cierre.decidir", f.que, e);
     if (f.tries >= INTENTOS) await db().query(`update booking_decisions set next_at = null, error = $2::jsonb where id = $1::bigint and done_at is null`, [f.id, JSON.stringify(OTRA_VEZ)]);

@@ -19,19 +19,21 @@ const chocar = async (llave, ...f) => { const soltar = await sostener(llave), P 
       const R = RUBROS[rubro], una = (e, m) => ok(X.citasDe(e) <= 1 && (X.citasDe(e) === 1) === (X.st(e) === 'taken'), `${m}: ${X.st(e)}, ${X.citasDe(e)} cita viva`);
       const ronda = (e) => +sql(`select em_round from service_requests where number = '${e}'`);
       const dueños = (b) => +sql(`select count(distinct user_id) from business_members where business_id = '${b}' and kind = 'owner' and status = 'active' and user_id is not null`);
+      const suyos = (c) => +sql(`select count(distinct m.user_id) from business_members m join operations o on o.business_id = m.business_id where o.number = '${c}' and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or m.id = o.member_id)`); // 1381: el dueño y quien la lleva
 
       console.log(`${rubro} · 1 y 2 · cancelar y aceptar a la vez; dos la toman`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e), antes = X.avisos('biz_em', e);
         const [s, t] = await Promise.all([X.suelta(R.a, c), X.tomar(R.a, e)]); ok(s.ok && !t.ok, 'el que cancela no la vuelve a tomar en el mismo segundo');
         ok(X.st(e) === 'sent' && ronda(e) === 2 && X.avisos('biz_em', e) - antes === X.viva(e).reduce((k, b) => k + dueños(b), 0), 'una salida, un aviso a cada dueño');
         const [x, y] = await Promise.all([X.tomar(R.b, e), X.tomar(R.b, e)]); ok([x, y].filter((z) => z.ok).length === 1 || (x.ok && x.cita === y.cita), 'dos toques a la vez: una sola cita'); una(e, 'después');
-        ok(sql(`select status || '|' || (fell_at is not null) from request_targets where business_id = '${R.a}' and request_id = (select id from service_requests where number = '${e}')`) === 'closed|true' && sql(`select count(*) from notifications n where n.tpl = 'em_tomada' and n.ref_id = '${e}' and n.user_id in (select user_id from business_members where business_id = '${R.a}' and kind = 'owner' and status = 'active') and n.user_id <> '${X.EQ}'`) === '0', '«ya la tomó otro» no le llega al que la dejó'); X.limpiar(); }
+        ok(sql(`select status || '|' || (fell_at is not null) from request_targets where business_id = '${R.a}' and request_id = (select id from service_requests where number = '${e}')`) === 'closed|true' && sql(`select count(*) from notifications n where n.tpl = 'em_tomada' and n.ref_id = '${e}' and n.user_id in (select user_id from business_members where business_id = '${R.a}' and kind = 'owner' and status = 'active') and n.user_id <> '${X.EQ}'`) === '0', '«ya la tomó otro» no le llega al que la dejó');
+        ok(sql(`select (count(*) > 0 and bool_and(coalesce(href ~ ('^/panel/[^/]+/hoy\\?det=sol:' || ref_id || '$'), false)))::text from notifications where tpl = 'em_tomada' and ref_id = '${e}'`) === 'true', 'HGR-33 · «ya la tomó otro» lleva a esa urgencia en su panel'); X.limpiar(); }
 
       console.log(`${rubro} · 3 · «Buscar a otro» dos veces y con el barrido`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e); X.prometida(c, 20);
         const [p, q] = await chocar(`cita:${R.a}`, () => X.cita(c, 'nollego'), () => X.cita(c, 'nollego')); await X.barrido();
         ok(p.ok && q.ok && ronda(e) === 2 && X.st(e) === 'sent', 'los dos toques salen bien y la solicitud sale una vez');
-        ok(X.avisos('biz_em_cx', c) === dueños(R.a) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
+        ok(X.avisos('biz_em_cx', c) === suyos(c) && +sql(`select coalesce(max(n), 0) from (select count(*) as n from notifications where tpl = 'biz_em' and ref_id = '${e}' and href like '/panel/${R.b}/%' and user_id in (select user_id from business_members where business_id = '${R.b}' and kind = 'owner') group by user_id) z`) === 2 - (X.viva(e).includes(R.b) ? 0 : 1), '«No vayas» una vez; al segundo, un aviso por salida'); X.limpiar(); }
 
       console.log(`${rubro} · 4 · la app se corta después de guardar: el barrido termina`);
       { const e = await X.pedir(rubro), c = await X.tomada(R.a, e);

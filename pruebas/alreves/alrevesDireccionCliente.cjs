@@ -7,6 +7,10 @@ const LA = L + 'lugar-auto.ts', CP = L + 'citas-panel.ts', S = L + 'solicitudes.
   IX = 'packages/db/migrations/0581_operations_entrada_idx.sql', PC = 'apps/web/app/panel/Citas.tsx';
 const G = 'direccionDelCliente';
 const casos = [
+  [L + 'disputas.ts', 'sinChat: o.dom || o.neutro,', 'sinChat: o.neutro,', 'puede llevar al banco la dirección'],
+  [L + 'disputas.ts', '...(e.sinChat ? [] : [', '...(false ? [] : [', 'puede llevar al banco la dirección'],
+  [L + 'disputas.ts', 'neutro ? `${SIN_SERVICIO.en} / ${SIN_SERVICIO.es}` : x.n', 'x.n', 'puede llevar al banco la dirección'],
+  ['apps/web/lib/garantia-plan.ts', '...copiaDeLugar(d, s) };', '...copiaDeLugar(d, s), accesoNota: d.accesoNota };', 'fuera de la lista cerrada'], // HGR-3: la copia vive en planes
   [LA, 'const puede = !soloLectura(), id =', 'const puede = true, id =', 'la vista del equipo recibe la dirección'],
   [LA, "v.status = 'active' and (v.kind = 'owner' or v.id = o.member_id)", "v.status = 'active'", 'cualquiera del equipo vuelve a ver la dirección de Belleza a domicilio'],
   [LA, "($3::boolean and o.status = 'confirmed' and ${VA_O_DUENO}) as ok, b.geo as bgeo", "($3::boolean and o.status in ('confirmed', 'done') and ${VA_O_DUENO}) as ok, b.geo as bgeo", 'la dirección sigue saliendo con la cita terminada'],

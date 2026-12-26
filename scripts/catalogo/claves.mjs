@@ -16,7 +16,7 @@ const SUG = {
       lee: { seccion: true, alias: true, marcas: true, marcas_porcion_c: true, forma: true, forma_lista: true, aviso: B, preguntas_en_espera: true,
         grupos: { lee: { k: true, es: true, en: true, op: B }, ignora: { op_en: "manda el inglés del grupo (fuera.grupos), ya repasado", k_original: "de qué grupo de la lista salió" } } },
       ignora: { key_de_la_lista: INTERNO, key_original: INTERNO, forma_de_la_lista: "la forma de cobrar que traía la lista; la que se carga, ya de las de su categoría, es kind", preguntas_original: "la pregunta antes de corregirse", normas: INTERNO, extra: LUEGO, marcas_en_espera: LUEGO,
-        preguntas_de_salud: "datos de salud: no se piden en un sugerido", alcohol: "Fiestas lo trae apagado, de abogado" },
+        preguntas_de_salud: "datos de salud: no se piden en un sugerido", alcohol: "Fiestas lo trae apagado, de abogado", destino: "ya va en attrs.to", nombre_de_la_lista: INTERNO },
     },
   },
 };
@@ -28,7 +28,7 @@ const SUB = {
       lee: { secciones: B, apagado_abogado: SUG },
       ignora: { boton: LUEGO, boton2: LUEGO, pide: LUEGO, datos_negocio: LUEGO, nota_perfil: INTERNO, sensible: INTERNO, normas: INTERNO, dudas: INTERNO, servicios_sin_forma: LUEGO,
         apagado_abogado_sin_forma: LUEGO, productos_sin_panel: LUEGO, cta_de_la_lista: INTERNO,
-        antes_regla_dg: "Noche: el texto de antes de la regla DG, se queda como historia", regla_por_estado: "Noche: nota para el equipo; la regla por estado es dato de la app, no de la lista" },
+        antes_regla_dg: "Noche: el texto de antes de la regla DG, se queda como historia", regla_por_estado: "Noche: nota para el equipo; la regla por estado es dato de la app, no de la lista", boton_de_la_lista: INTERNO, solo_en_05: INTERNO },
     },
   },
   ignora: { nombre: "el nombre es el de la semilla (subcategories.name)", control_perfil: LUEGO, revisar: INTERNO, fuente: INTERNO },
@@ -40,7 +40,7 @@ export const LISTA_CLAVES = {
     fuera: {
       lee: { grupos: { lee: {}, otras: { lee: { op: B, ob: true, de: true }, ignora: { es: "el nombre del grupo lo trae cada sugerido", en: "el nombre del grupo lo trae cada sugerido" } } } },
       ignora: { que_es: LISTA, marcas: LISTA, formas: LISTA, clase_impuesto: LISTA, licencia_licor: INTERNO, normas: INTERNO, productos_sin_panel: LUEGO, datos_negocio_renombrados: INTERNO,
-        equivalencias_de_forma: LISTA },
+        equivalencias_de_forma: LISTA, opciones_completadas: LISTA, datos_de_muestra: LISTA },
     },
   },
   ignora: { origen: LISTA, en_espera: LUEGO },

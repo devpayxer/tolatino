@@ -1,4 +1,5 @@
 import "server-only";
+import { ES_UNA_SQL } from "./pro-camino";
 import { cfgSql, valor } from "./config";
 import { horasTxt } from "./plazo-txt";
 import { AYUDA_HORAS, AYUDA_VENCE, horasAyudaAhora } from "./plazo-negocio";
@@ -15,14 +16,18 @@ import { esEstafa, esReservada, pausarPorAyuda } from "./ayuda-estafa";
 import type { EntregaDe } from "./entrega-tarde";
 import { aceptarTarde, acordarRebaja, cobroEnMarcha, topeRebaja } from "./ayuda-acuerdo";
 import { soloLectura } from "./vista-equipo";
-import { A_DOMICILIO, CITA_A_MEDIAS, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, PUEDE_SIFUI, type Etapa } from "./ayuda-etapa";
+import { DA_GARANTIA_SQL, DADA_DE_PLAN_SQL, mesParaVer, mirarPagoDeVisita, pagoQueVuelve, salioAlgo, tomarPagoDeVisita } from "./ayuda-plan";
+import { hayDelMes, porQueNo, type MesVisita } from "./ayuda-plan-txt";
+import type { GarantiaPuesta } from "./garantia-plan";
+import { OPERACION_DELICADA } from "./operacion-delicada";
+import { A_DOMICILIO, CITA_A_MEDIAS, VIAJE_EN_MARCHA, ETAPA_SQL, etapaConCandado, PUEDE_NO_ATENDIDA, PUEDE_SIFUI, type Etapa } from "./ayuda-etapa";
 
 /* Ayuda con la cita (diseño neg-cita-help.js · TLCitaHelp bhelp: APP-NEG-CITA-AYUDA y su -ESTADO). La misma solicitud que
    los pedidos (help_requests, una por operación), con los motivos de Belleza. Regla A7: el negocio responde en las horas de Configuración (ayuda_negocio_h, 24 de fábrica)
    (acepta, propone un monto o no puede); si no responde, o la persona no está de acuerdo, To'Latino revisa en 48 h.
    Lo que vuelve a la tarjeta sale del depósito pagado en la app (Stripe); lo pagado en el local se arregla en el local.
    22 dic (S4 de docs/diseno/plan/citas-dinero-salidas.md) · En Auto y Hogar también a media cita: ahí no se devuelve nada, se acuerda una rebaja que se aplica al cerrar (ayuda-acuerdo).
-   La que se abrió antes de terminar se puede ampliar UNA vez en los 7 días de después (first_version guarda cómo estaba). «No me atendieron»: citas-no-atendida. */
+   La que se abrió antes de terminar se puede ampliar UNA vez en los 7 días de después (un trámite contratado, los meses de pro_ayuda_meses) (first_version guarda cómo estaba). «No me atendieron»: citas-no-atendida. */
 type Bi = { es: string; en: string };
 export type MotivoCita = "cobro" | "quien" | "quedo" | "espera" | "dep" | "otro" | "win" | "more" | "bad" | "dmg" | "who" | "tarde" | "igual" | "dano" | "piezas"
   | "seguro" | "noseg" | "interp" | "trato" | "ley" | "nohizo" | "fecha" | "contesta"
@@ -77,7 +82,7 @@ export const DIRECTO = new Set<MotivoCita>(["inseguro", "cuidado", "ver", "mudar
 /* Iglesias (4if): «Me pidieron dinero por la ayuda» (cobro) también va directo; en los demás rubros «cobro» espera al negocio. */
 // 6d · Boletos: todo va directo a To'Latino (el cobro de boletos es de la plataforma, no del organizador).
 const directo = (r: MotivoCita, rubro: RubroAyuda) => DIRECTO.has(r) || esEstafa(r, rubro) || rubro === "evt";
-const rubroDe = (cat: string, numero: string): RubroAyuda => (numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : rubroDeCat(cat));
+const rubroDe = (cat: string, numero: string): RubroAyuda => (numero.startsWith("B-") ? "evt" : numero.startsWith("EP-") ? "evp" : cat === "NEG-TIENDA" && numero.startsWith("C-") ? "belleza" /* TIE-1b · la cita de una tienda, no una compra */ : rubroDeCat(cat));
 const rubroDeCat = (cat: string): RubroAyuda => (cat === "NEG-FE" ? "fe" : cat === "NEG-INMUEBLE" ? "inm" : cat === "NEG-DEALER" ? "dealer" : cat === "NEG-EDU" ? "edu" : cat === "NEG-NINOS" ? "ninos" : cat === "NEG-DEPORTE" ? "dep" : cat === "NEG-NOCHE" ? "noche" : cat === "NEG-FIESTA" ? "fiesta" : cat === "NEG-TRANS" ? "trans" : cat === "NEG-AUTO" ? "auto" : cat === "NEG-HOGAR" ? "hogar" : cat === "NEG-SALUD" ? "salud" : cat === "NEG-PRO" ? "pro" : cat === "NEG-MERC" ? "merc" : cat === "NEG-TIENDA" ? "tienda" : "belleza");
 /* A-1 (reglas 10 a 12) · Los motivos de un pedido del mercado o de una compra de la tienda, según cómo va su entrega (entrega-tarde › entregaDe): en camino y
    pasado el plazo, solo «No me llegó»; cerrado sin entregarse, eso, el pago u otro; entregado, los de siempre, y «No me llegó» solo si lo llevó el negocio. */
@@ -134,13 +139,15 @@ const fila = (x: FilaA): AyudaCita => ({ ...x, wants: W2Q[x.wants] ?? "avis", an
 
 /* Lo que se puede devolver a la tarjeta: el depósito cobrado en la app, menos lo ya devuelto. */
 const KINDS_AYUDA = ["deposit", "estimate", "extra", "visit", "full", "balance"];
-async function depositoDe(opId: string, quien: Acceso) {
+const depositoDe = (opId: string, quien: Acceso, mas: string | null = null) => txAcceso(quien, (c) => cobradoDe(c, opId, mas));
+/* mas (S-111): el cobro del mes del plan que pagó esta visita (cuelga del plan, no de la cita). */
+async function cobradoDe(c: PoolClient, opId: string, mas: string | null) {
   // 9k (L448) · Lo cobrado en la app de TODOS sus cobros (Belleza: el depósito; Auto y Hogar: también estimado, «algo más» y visita): la tarjeta es la del
   // cobro con más saldo; lo devolvible, la suma (devolverOperacion lo reparte entre los cobros).
-  return (await qAcceso<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null; duda: Duda; disputa: boolean; banco: number }>(quien, 
+  return (await c.query<{ id: string; amount: number; refunded: number; status: string; brand: string | null; l4: string | null; duda: Duda; disputa: boolean; banco: number }>(
     // S-98 · Con una disputa abierta ese cobro no ofrece nada; lo que ya devolvió el banco tampoco (cobro_queda lo descuenta).
     `with p as (select id, amount_cents, case when cobro_en_disputa(id) then amount_cents else amount_cents - cobro_queda(id) end as refunded_cents, cobro_en_duda(id) as duda, cobro_en_disputa(id) as disputa, cobro_al_banco(id) as banco,
-                       status, card_brand, card_last4 from payments where operation_id = $1::bigint and kind = any($2::text[]))
+                       status, card_brand, card_last4 from payments where operation_id = $1::bigint and kind = any($2::text[]) or id = $3::bigint)
      select (select id::text from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as id,
             coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), max(amount_cents))::int as amount,
             coalesce(sum(refunded_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as refunded,
@@ -148,7 +155,7 @@ async function depositoDe(opId: string, quien: Acceso) {
                  else (select status from p order by id desc limit 1) end as status,
             (select card_brand from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as brand,
             (select card_last4 from p order by (status in ('captured', 'partially_refunded')) desc, amount_cents - refunded_cents desc, id desc limit 1) as l4, max(duda) as duda, coalesce(bool_or(disputa), false) as disputa, coalesce(sum(banco), 0)::int as banco
-       from p having count(*) > 0`, [opId, KINDS_AYUDA])).rows[0] ?? null;
+       from p having count(*) > 0`, [opId, KINDS_AYUDA, mas])).rows[0] ?? null;
 }
 const devolvible = (p: Awaited<ReturnType<typeof depositoDe>>) => (p && ["captured", "partially_refunded"].includes(p.status) ? p.amount - p.refunded : 0);
 /* S-98 · Por qué no hay nada que devolver a la tarjeta: el banco tiene una disputa abierta, o ya devolvió ese dinero. */
@@ -159,28 +166,35 @@ const tarjetaL = (p: { brand: string | null; l4: string | null } | null) => (p?.
 /* ── La persona ── */
 /* 9n-4 · garantia: «que vuelva sin cargo» aceptado (Auto y Hogar): la persona reserva la visita de garantía a $0 en el Booking (?warr=H-…), sin
    depósito ni retención; una sola (help_requests.warranty_op_id). usada = el número de la cita de garantía. */
-export type GarantiaAyuda = { negocio: string; num: string; usada: string | null; no: Bi | null };
+export type GarantiaAyuda = { negocio: string; num: string; usada: string | null; no: Bi | null;
+  plan: boolean; dia: string | null; diaL?: Bi }; // HGR-3 · la de una visita de plan la pone el servidor (garantia-plan); dia: la fecha de la que está por venir
 export type CitaAyudaVista = { rubro: RubroAyuda; puede: boolean; hecho: boolean; motivo: string | null; a: AyudaCita | null; depPagado: number; devolvible: number; banco: BancoDice; tarjeta: string | null; garantia: GarantiaAyuda | null; plazoH: number;
   // 22 dic (S4) · momento: qué se puede decir ahora ('media' = la cita está en marcha: se acuerda, no se devuelve; 'noatendio' = llegó y no lo atendieron); motivos: los de ese momento;
   // ampliar: ya hay una solicitud de antes de terminar y se puede ampliar (una vez): se manda por la misma acción de pedirla. espera: los minutos para «No me atendieron».
   momento: Momento; motivos: MotivoCita[]; ampliar: boolean; espera: number;
+  meses?: number; // PR-2a F · un trámite contratado que terminó: los meses que su Ayuda sigue abierta
+  una?: boolean; // PR-2a D · Profesionales: cita de una vez (sin total por escrito)
   plan: { nadie: boolean; repuesta: boolean } | null; // 24 dic (S-88) · la visita de un plan que no se dio: sin depósito; se pide otra visita (si no tiene ya la que la repone) o se avisa
+  mes: MesVisita | null; pideRevision: boolean; // 24 dic (S-111) · la visita de un plan que sí se dio: lo cobrado por su mes; y si, tras un «sí» que no devolvió nada, puede pedir revisión
   soloNoLlego?: boolean; noEntregado?: boolean }; // A-1 · solo en Mercados y Tiendas: por qué se ofrecen esos motivos
 export type Momento = "media" | "noatendio" | "sifui" /* S-104 */ | "dada" | "sindar" | "aun";
 /* Profesionales, desde que pasó la consulta: la consulta ya se dio aunque el caso siga abierto. Antes de contratar no hay plazo ni papeles que reclamar (PRO_ANTES). */
 const PRO_EN_CURSO = `(o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('consulted', 'quote', 'hired') and b.category_id = 'NEG-PRO')`;
+/* Un trámite contratado que ya terminó: la multa o el rechazo llega meses después, así que su Ayuda sigue abierta (Configuración · pro_ayuda_meses). Una consulta sola o una cita de una vez, 7 días. */
+const PRO_TERMINADO = `(o.kind = 'appointment' and o.status = 'done' and o.status_detail in ('done', 'sinterminar') and b.category_id = 'NEG-PRO' and not ${ES_UNA_SQL("o")})`;
 /* El momento de la cita para pedir ayuda, y hasta cuándo se puede. Una sola cuenta para la vista y para pedirla. Con alias o y b (el negocio). */
 const ESTADO_SQL = `case when ${BOL_PAGADA} then 'done' when o.kind = 'tickets' then 'aun' when ${VIS_PASO} then 'done' when ${PUEDE_SIFUI} then 'sifui' when o.status_detail = 'noshow' then 'noshow' when ${PRO_EN_CURSO} then 'done'
-                             when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' else o.status end`;
-const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or ${PRO_EN_CURSO} or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA}
+                             when o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req') then 'done' when ${VIAJE_EN_MARCHA} then 'done' when ${CITA_A_MEDIAS} then 'media' when ${PUEDE_NO_ATENDIDA} then 'noatendio' else o.status end`;
+const RECIENTE_SQL = `case when o.kind = 'tickets' then ${BOL_RECIENTE} else coalesce(o.done_at, o.updated_at) > now() - interval '7 days' or (${PRO_TERMINADO} and coalesce(o.done_at, o.updated_at) > now() - make_interval(months => ${cfgSql("pro_ayuda_meses")})) or ${PRO_EN_CURSO} or ${CITA_A_MEDIAS} or ${PUEDE_NO_ATENDIDA} or ${VIAJE_EN_MARCHA}
               or (o.kind = 'enrollment' and o.status = 'confirmed' and o.status_detail in ('started', 'cancel_req')) end`;
 /* 24 dic (S-88) · Una visita de un plan que no se dio: no lleva depósito propio, pero el mes ya la pagó. Se puede reclamar igual, 7 días. */
 export const DE_PLAN_SQL = `coalesce(o.kind = 'appointment' and o.details ? 'plan' and (o.status_detail = 'noshow' or o.status = 'cancelled' and o.cancel_reason in ('negocio', 'no_llego', 'lic_vencida') or o.status = 'expired'), false)`;
-/* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. Las que ya devolvieron todo por esto mismo, no (cita-razones › sinAyuda). */
-const AMPLIABLE_SQL = `(o.kind = 'appointment' and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
+/* La cita ya terminó (dada, cancelada o cerrada sin marcar) y la solicitud es de antes: se puede ampliar una vez. Las que ya devolvieron todo por esto mismo, no (cita-razones › sinAyuda), ni el viaje que se canceló devolviendo todo.
+   23 dic (TR-1) · También el viaje: la caja que preguntaste en camino puede llegar dañada. */
+const AMPLIABLE_SQL = `((o.kind in ('appointment', 'trip') and (h.widened_at is null and h.status = 'resolved' and o.status = 'confirmed' and o.status_detail = 'hired'
     or h.widened_at is null and h.created_at < coalesce(o.done_at, o.cancelled_at)
-    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL})
-    or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at)`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda
+    or h.widened_at is null and o.status = 'expired' and h.created_at < (select max(e.at) from operation_events e where e.operation_id = o.id and e.kind = 'expired')) and coalesce(o.cancel_reason, '') not in ${SIN_AYUDA_SQL} and not (o.kind = 'trip' and coalesce(o.cancel_reason, '') in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo')))
+    or (o.kind = 'party' and o.status = 'done' and h.reason = 'nollego' and h.status = 'resolved' and h.widened_at is null and h.created_at < o.done_at))`; // la fiesta que sí se dio: el caso de ese día no gasta su ayuda (Seguridad · S-140)
 /* Sin contrato no hay trámite que no hicieran ni fecha que se pasara. */
 const PRO_SIN_CONTRATO = new Set(["consulted", "quote", "nohire", "sintotal"]), PRO_ANTES: MotivoCita[] = ["cobro", "ley", "contesta", "trato", "otro"];
 const motivosDe = (r: RubroAyuda, m: Momento, detalle: string | null): MotivoCita[] => m === "noatendio" ? ["noatendio"] : m === "sifui" ? ["sifui"] : m === "media" ? (detalle === "road" ? EN_CAMINO : A_MEDIAS[r] ?? []) : m === "dada" ? (r === "pro" && PRO_SIN_CONTRATO.has(detalle ?? "") ? PRO_ANTES : MOTIVOS[r]) : m === "sindar" ? [...SIN_CITA] : [];
@@ -189,14 +203,15 @@ const NO_ENTRO = `(o.status_detail = 'noshow' and o.details ? 'ausencia')`;
 export async function ayudaDeCita(userId: string, numero: string): Promise<CitaAyudaVista | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const o = (await db().query<{ id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null; plan: boolean; repuesta: boolean }>(
-    `select o.id::text, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, o.details ? 'repuesta' as repuesta, ${DE_PLAN_SQL} as plan, b.category_id as cat, o.status_detail as detalle
+  const o = (await db().query<{ id: string; biz: string; status: string; reciente: boolean; cat: string; detalle: string | null; una: boolean; caso: boolean; plan: boolean; repuesta: boolean; dada: boolean }>(
+    `select o.id::text, ${ES_UNA_SQL("o")} as una, coalesce(${PRO_TERMINADO}, false) as caso, o.business_id as biz, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as reciente, o.details ? 'repuesta' as repuesta, ${DADA_DE_PLAN_SQL} as dada, ${DE_PLAN_SQL} as plan, b.category_id as cat, o.status_detail as detalle
        from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event')`, [numero, userId])).rows[0];
   if (!o) return null;
   const a = (await db().query<FilaA & { ampliable: boolean }>(`select ${COLS}, coalesce(${AMPLIABLE_SQL}, false) as ampliable from help_requests h join operations o on o.id = h.operation_id where h.operation_id = $1::bigint and h.user_id = $2`, [o.id, userId])).rows[0];
   const rubro = rubroDe(o.cat, numero);
   // 4if · Iglesias, Bienes Raíces y Autos: nada se cobró en la app (no se busca un pago que devolver).
-  const p = SIN_DINERO.has(rubro) ? null : await depositoDe(o.id, { usuario: userId }), hecho = o.status === "done";
+  const mes = o.dada ? await mirarPagoDeVisita(o.id) : null;
+  const p = SIN_DINERO.has(rubro) ? null : await depositoDe(o.id, { usuario: userId }, pagoQueVuelve(mes)), hecho = o.status === "done";
   const conDep = !!p && p.status !== "failed";
   // Terminada: hasta 7 días. Sin darse: solo si hubo depósito (para reclamarlo), también hasta 7 días.
   const abierta = o.status === "media" || o.status === "noatendio" || o.status === "sifui";
@@ -208,15 +223,21 @@ export async function ayudaDeCita(userId: string, numero: string): Promise<CitaA
   // Salud y Pro no tienen depósito: si no se dio la cita, no hay nada que reclamar aquí.
   const motivo2 = sinEntregar ? null : en?.cerrado ? "tarde" : (PRIVADA(rubro) || SIN_DINERO.has(rubro)) && !hecho && !abierta && !falto && !motivo ? "aun" : motivo;
   const momento: Momento = motivo2 ? "aun" : hecho ? "dada" : abierta ? (o.status as "media" | "noatendio" | "sifui") : "sindar";
-  const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && a.decision === "ok" && ["answered", "resolved"].includes(a.status)
-    ? (await db().query<GarantiaAyuda>(
-        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada
+  const garantia = a && hecho && (rubro === "auto" || rubro === "hogar") && a.wants === "reponer" && (a.decision === "ok" || a.closedBy === "admin") && ["answered", "resolved"].includes(a.status)
+    ? (await db().query<GarantiaAyuda>( // la de un plan la pone el servidor, también si la decidió el equipo: aquí solo se dice su fecha
+        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada, true as plan,
+                (select (w.scheduled_at at time zone ci.timezone)::date::text from operations w join cities ci on ci.id = w.city_id where w.id = h.warranty_op_id and w.status in ('pending', 'confirmed', 'change_proposed')) as dia
+           from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and ${DA_GARANTIA_SQL} and ${DADA_DE_PLAN_SQL}`, [a.id])).rows[0]
+      ?? (await db().query<GarantiaAyuda>(
+        `select o.business_id as negocio, h.number as num, (select w.number from operations w where w.id = h.warranty_op_id and not garantia_perdida(w.id)) as usada, false as plan, null as dia
            from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint and h.closed_by is distinct from 'admin'`, [a.id])).rows[0] ?? null : null; // lo que decidió el equipo cierra la visita
-  // 24 dic · Si el negocio ya no la puede recibir, se dice por qué y se ofrece la revisión, en vez de un botón que no lleva a nada.
-  if (garantia && !garantia.usada) garantia.no = await (await import("./visita-garantia")).garantiaSinSalida(userId, garantia.num);
+  // 24 dic · Si el negocio ya no la puede recibir, se dice por qué y se ofrece la revisión, en vez de un botón que no lleva a nada. La de un plan la pone el servidor y dice lo suyo.
+  if (garantia && !garantia.usada && !garantia.plan) garantia.no = await (await import("./visita-garantia")).garantiaSinSalida(userId, garantia.num);
+  if (garantia?.dia) garantia.diaL = (await import("./planes")).diaLargo(garantia.dia);
   const { ampliable, ...sola } = a ?? { ampliable: false };
-  return conGarantia({ rubro, plan: o.plan && !conDep ? { nadie: o.detalle === "noshow", repuesta: o.repuesta } : null, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle).filter((m) => m !== "dep" || !falto || conDep), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), garantia,
-    plazoH: a && !ampliable ? a.plazoH : await horasAyudaAhora(o.biz), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) }, o.id, userId, o.reciente); // HGR-4 · la garantía viva abre el reclamo
+  const pideRevision = !!mes && a?.status === "answered" && a.decision === "ok" && a.wants === "devolver" && !(await salioAlgo(a.id, !!a.ampliada));
+  return conGarantia({ rubro, mes: mesParaVer(mes), pideRevision, plan: o.plan && !conDep ? { nadie: o.detalle === "noshow", repuesta: o.repuesta } : null, puede: !motivo2 && !a, hecho, motivo, momento, motivos: en ? hecho || sinEntregar ? motivosCompra(rubro, en) : MOTIVOS[rubro].filter((m) => SIN_CITA.has(m)) : motivosDe(rubro, momento, o.detalle).filter((m) => m !== "dep" || !falto || conDep), ampliar: !motivo2 && ampliable, espera: await valor("cita_noatendio_min"), a: a ? fila(sola as FilaA) : null, depPagado: p && ["captured", "partially_refunded", "refunded"].includes(p.status) ? p.amount : 0, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), garantia,
+    plazoH: a && !ampliable ? a.plazoH : await horasAyudaAhora(o.biz), ...(o.una ? { una: true } : {}), ...(o.caso ? { meses: await valor("pro_ayuda_meses") } : {}), ...(en ? { soloNoLlego: en.sinLlegar, noEntregado: en.noEntregado } : {}) }, o.id, userId, o.reciente); // HGR-4 · la garantía viva abre el reclamo
 }
 
 export type AyudaCitaIn = { reason: string; wants?: string; body?: string; amount?: string | number | null; fotos?: string[] };
@@ -238,10 +259,10 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
   if (fotos.length > 4) return no("Hasta 4 fotos.", "Up to 4 photos.");
   if (conFoto(reason, rubro) && !fotos.length) return no(rubro === "noche" ? "Agrega la foto del recibo o de la pantalla con el cover publicado." : "Agrega una foto.", rubro === "noche" ? "Add a photo of the receipt or of the screen with the posted cover." : "Add a photo.");
   let pausado: string | null = null, hnum = "", revisa = false, alEquipo = directo(reason, rubro);
-  const r = await tx(async (c): Promise<ResC> => {
+  const guardar = () => tx(async (c): Promise<ResC> => {
     await ponerAcceso(c, { usuario: userId });
-    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; dep: boolean; detalle: string | null; plan: boolean; aus: boolean; casa: boolean }>(
-      `select o.id::text, o.business_id, o.city_id, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, ${DE_PLAN_SQL} as plan, ${NO_ENTRO} as aus, ${A_DOMICILIO} as casa, o.status_detail as detalle,
+    const o = (await c.query<{ id: string; business_id: string; city_id: string; status: string; ok: boolean; caso: boolean; dep: boolean; detalle: string | null; plan: boolean; aus: boolean; casa: boolean }>(
+      `select o.id::text, o.business_id, o.city_id, coalesce(${PRO_TERMINADO}, false) as caso, ${ESTADO_SQL} as status, ${RECIENTE_SQL} as ok, ${DE_PLAN_SQL} as plan, ${NO_ENTRO} as aus, ${A_DOMICILIO} as casa, o.status_detail as detalle,
               exists (select 1 from payments p where p.operation_id = o.id and (p.kind = 'deposit' or (p.kind = 'full' and (o.kind in ('trip', 'tickets') or o.mayoreo and o.cancel_reason = 'no_recogido'))) and p.status <> 'failed') as dep
          from operations o join businesses b on b.id = o.business_id where o.number = $1 and o.user_id = $2 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') for update of o`, [numero, userId])).rows[0];
     if (!o) return no("Esa cita no existe.", "That booking does not exist.");
@@ -256,6 +277,7 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
     const gar = await garantiaAlPedir(c, { opId: o.id, userId, reciente: o.ok, rubro, reason, wants: Q2W[q], cents });
     if (gar.no) return { ok: false, msg: gar.no };
     if (gar.abre) o.ok = true;
+    if (!o.ok && o.caso) { const m = await valor("pro_ayuda_meses"); return no(`La ayuda con un trámite se pide hasta ${m} meses después de que terminó.`, `Help with a case can be asked up to ${m} months after it ended.`); }
     if ((!o.ok && !sinEntregar) || (en?.cerrado && !en.noEntregado)) return no(rubro === "evt" ? "La ayuda con una orden de boletos se pide hasta 7 días después del evento." : "La ayuda con una cita se pide hasta 7 días después.", rubro === "evt" ? "Help with a ticket order can be asked up to 7 days after the event." : "Booking help can be asked up to 7 days after.");
     if (reason === "noatendio" && o.status !== "noatendio") { const m = await valor("cita_noatendio_min"); return no(`«No me atendieron» se puede decir ${m} minutos después de tu hora, si el negocio no ha empezado tu cita.`, `You can say “They did not see me” ${m} minutes after your time, if the business has not started your booking.`); }
     if (reason === "sifui" && o.status !== "sifui") return no("Ya pasó el tiempo para contestar. Puedes pedir ayuda y contarnos qué pasó.", "The time to answer has passed. You can ask for help and tell us what happened.");
@@ -303,7 +325,9 @@ export async function pedirAyudaCita(userId: string, numero: string, p: AyudaCit
       if (ok.rowCount !== fotos.length) throw new FotoPerdida();
     }
     return { ok: true, numero: h.number };
-  }).catch((e) => { if (e instanceof FotoPerdida) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); throw e; });
+  });
+  // S-141 · Si se cruza con una devolución que se está cerrando y la base tumba esta, se intenta otra vez y se ve cómo quedó.
+  const r = await guardar().catch((e) => { if ((e as { code?: string })?.code !== "40P01") throw e; return guardar(); }).catch((e) => { if (e instanceof FotoPerdida) return no("Una de las fotos ya no está. Súbela otra vez.", "One of the photos is gone. Upload it again."); throw e; });
   if (r.ok) {
     // 6d · Boletos: el pago es de To'Latino; el organizador lo ve en su panel (sin aviso: no tiene que hacer nada).
     if (rubro !== "evt" && !esReservada(reason, rubro)) await avisarAyudaCita(numero, revisa ? "biz_help_rev" : "biz_help_cita");
@@ -338,7 +362,7 @@ async function ampliar(c: PoolClient, opId: string, userId: string, x: { reason:
 /* Lo que salió y lo que va en camino de la segunda vuelta (su llave), del libro. */
 const libroAmpliada = async (negocio: string, opId: string, id: string) => (await qAcceso<{ salio: number; va: number }>({ negocio },
   `select coalesce(sum(r.amount_cents) filter (where r.status = 'done' or r.manual_at is not null), 0)::int as salio, coalesce(sum(r.amount_cents) filter (where r.status = 'pending' and r.manual_at is null), 0)::int as va
-     from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.idem_key like $2`, [opId, `ayb-v${id}-p%`])).rows[0]!;
+     from refunds r join payments p on p.id = r.payment_id where (p.operation_id = $1::bigint or p.kind = 'plan') and r.idem_key like $2`, [opId, `ayb-v${id}-p%`])).rows[0]!;
 
 /* La persona responde a lo que dijo el negocio: «Entendido» (aceptó), aceptar la propuesta (se devuelve lo propuesto)
    o pedir que To'Latino revise (no pudo, o no le sirve la propuesta).
@@ -349,10 +373,10 @@ class NoCabe extends Error { constructor(readonly m: Bi) { super("no_cabe"); } }
 export type AccionAyuda = "entendido" | "aceptar" | "revisar" | "devuelto" | "nodevuelto";
 export async function citaAyudaCliente(userId: string, numero: string, accion: AccionAyuda, clave: string): Promise<ResC> {
   if (!NUM.test(numero)) return no("Esa cita no existe.", "That booking does not exist.");
-  const h = (await db().query<{ id: string; op: string; status: string; decision: string | null; offer: number | null; reply_by: string | null; business_id: string; city_id: string; cat: string; wants: string; fuera: string | null; etapa: Etapa; ampliada: boolean; caida: boolean; antes: boolean }>(
+  const h = (await db().query<{ id: string; op: string; status: string; decision: string | null; offer: number | null; reply_by: string | null; business_id: string; city_id: string; cat: string; wants: string; fuera: string | null; etapa: Etapa; ampliada: boolean; caida: boolean; antes: boolean; dada: boolean }>(
     `select h.id::text, h.operation_id::text as op, h.status, h.decision, h.offer_cents as offer, h.reply_by::text, h.business_id, h.city_id, b.category_id as cat, h.wants, h.outside_refund as fuera, ${ETAPA_SQL} as etapa,
             h.widened_at is not null as ampliada, coalesce(o.kind = 'appointment' and (o.status = 'cancelled' or o.status_detail = 'noshow') and h.reply_at < coalesce(o.done_at, o.cancelled_at), false) as caida,
-            coalesce(o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar') and o.status = 'done' and o.status_detail = 'done' and h.reply_at < o.done_at and h.agreed_state is null, false) as antes
+            coalesce(o.kind = 'appointment' and o.details->>'rubro' in ('auto', 'hogar') and o.status = 'done' and o.status_detail = 'done' and h.reply_at < o.done_at and h.agreed_state is null, false) as antes, ${DADA_DE_PLAN_SQL} as dada
        from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.user_id = $2`, [numero, userId])).rows[0];
   if (!h) return no("Esa solicitud no existe.", "That request does not exist.");
@@ -420,6 +444,7 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
     if (tarde && (await cobroEnMarcha(h.op, userId))) return no("Tu cita se está terminando de cobrar. Prueba en un minuto.", "Your booking is still being charged. Try again in a minute.");
     let devuelto = 0;
     const llave = h.ampliada ? `ayc-v${h.id}` : `ayc-${h.id}`;
+    if (h.dada && !tarde) return aceptarDelPlan({ ...h, uid: userId }, llave, cambio);
     const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { usuario: userId }), maxi = devolvible(p);
     if (h.offer && bancoDice(p) === "disputa") return { ok: false, msg: EN_DISPUTA }; // S-98
     if (p?.duda && h.offer) return { ok: false, msg: msgDuda(p.duda) };
@@ -444,7 +469,8 @@ export async function citaAyudaCliente(userId: string, numero: string, accion: A
     const r = await db().query(`update help_requests set status = 'resolved', closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id]);
     return r.rowCount ? { ok: true, mensaje: devuelto ? { es: `Te devolvemos ${money(devuelto)} a tu tarjeta.`, en: `Refunding ${money(devuelto)} to your card.` } : h.offer && bancoDice(p) === "devuelto" ? DEL_BANCO : undefined } : cambio();
   }
-  if (h.decision !== "alt" && h.decision !== "no") return cambio();
+  // S-111 · También tras un «sí» que no devolvió nada (la visita de un plan).
+  if (h.decision !== "alt" && h.decision !== "no" && !(h.decision === "ok" && h.dada && h.wants === "devolver" && !(await salioAlgo(h.id, h.ampliada)))) return cambio();
   return escalar(h, numero);
 }
 /* A la cola de To'Latino, una vez: lo que respondió el negocio no le sirve, o lo que aceptó ya no se puede dar. */
@@ -460,6 +486,32 @@ async function escalar(h: { id: string; business_id: string; city_id: string; st
   return { ok: true };
 }
 
+/* S-111 · La persona acepta lo que el negocio propuso por una visita de su plan: en UNA transacción, con todo tomado, la solicitud se cierra y la devolución queda anotada con su llave; después,
+   la pasarela. Dos toques: el segundo ya no la encuentra «respondida». */
+async function aceptarDelPlan(h: { id: string; op: string; business_id: string; offer: number | null; reply_by: string | null; uid: string }, llave: string, cambio: () => ResC): Promise<ResC> {
+  const cobros = await import("./cobros"), offer = h.offer ?? 0;
+  const u = await tx(async (c): Promise<{ ids: string[]; n: number } | null> => {
+    await ponerAcceso(c, { usuario: h.uid });
+    const mes = await tomarPagoDeVisita(c, h.business_id, h.op, h.id), no = mes && porQueNo(mes);
+    if (no) throw new NoCabe(no);
+    const n = Math.min(offer, devolvible(await cobradoDe(c, h.op, pagoQueVuelve(mes))));
+    if (!(n > 0)) throw new NoCabe(mes ? hayDelMes(mes, "cliente") : cambioTxt);
+    if (!(await c.query(`update help_requests set status = 'resolved', closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and status = 'answered' and decision = 'alt'`, [h.id])).rowCount) return null;
+    const a = await cobros.anotarDevolucionOperacion(c, { opId: h.op, centavos: n, kinds: KINDS_AYUDA, por: "business", actorId: h.reply_by, motivo: "Ayuda con la cita: propuesta aceptada", idem: llave, mas: pagoQueVuelve(mes) });
+    if (!a.ok) throw new NoCabe(a.msg);
+    return { ids: a.ids, n };
+  }).catch((e) => { if (e instanceof NoCabe) return e.m; throw e; });
+  if (!u) return cambio();
+  if (!("ids" in u)) return { ok: false, msg: u };
+  let mal: Bi | null = null, sale = false;
+  for (const id of u.ids) { const d = await cobros.ejecutarDevolucionPago(id); if (d.ok || d.enCamino) sale = true; else mal = d.msg; }
+  // Stripe dijo que no a todo: vuelve a poder aceptarla (su llave quedó libre) o pedir revisión.
+  if (mal && !sale) { await db().query(`update help_requests set status = 'answered', closed_by = null, resolved_at = null, updated_at = now() where id = $1::bigint and status = 'resolved' and closed_by = 'user'`, [h.id]); return { ok: false, msg: mal }; }
+  if (mal) return { ok: false, msg: mal };
+  return { ok: true, mensaje: { es: `Te devolvemos ${money(u.n)} a tu tarjeta.`, en: `Refunding ${money(u.n)} to your card.` } };
+}
+const cambioTxt: Bi = { es: "Esta solicitud ya cambió. Actualiza la pantalla.", en: "This request already changed. Refresh the screen." };
+
 /* D-3 · Al negocio: aceptaron su propuesta con la cita ya cerrada y una parte se arregla en persona. */
 async function avisarPersona(negocio: string, numero: string, t: { salio: number; persona: number; vuelve: number }) {
   const h = (await db().query<{ num: string; cliente: string | null }>(`select h.number as num, u.first_name as cliente from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id where o.number = $1`, [numero])).rows[0];
@@ -473,22 +525,23 @@ async function avisarPersona(negocio: string, numero: string, t: { salio: number
 /* ── El negocio ── */
 /* 22 dic (S4) · etapa: 'media' = la cita está en marcha (lo que se ofrezca queda acordado y se aplica al cerrar, hasta tope); 'sin' con el motivo «No me atendieron» = aceptar cancela la cita
    y devuelve lo pagado. */
-export type AyudaCitaPanel = AyudaCita & { plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
+export type AyudaCitaPanel = AyudaCita & { mes: MesVisita | null; /* S-111 · la visita de un plan que sí se dio: lo cobrado por su mes */ plan: { repuesta: boolean } | null; /* S-88 · la visita la paga la mensualidad */ devolvible: number; banco: BancoDice; tarjeta: string | null; etapa: Etapa; tope: number; retenido: number /* A-1 · solo en Mercados y Tiendas: lo que sigue retenido, sin cobrar */ };
 export async function ayudaCitaPanel(negocio: string, numero: string): Promise<AyudaCitaPanel | null> {
   if (!NUM.test(numero)) return null;
   await escalarVencidas();
-  const r = (await db().query<FilaA & { op: string; cat: string; etapa: Etapa; plan: AyudaCitaPanel["plan"] }>(
-    `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${ETAPA_SQL} as etapa, case when o.kind = 'appointment' and o.details ? 'plan' then jsonb_build_object('repuesta', o.details ? 'repuesta') end as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
+  const r = (await db().query<FilaA & { op: string; cat: string; reservada: boolean; etapa: Etapa; dada: boolean; plan: AyudaCitaPanel["plan"] }>(
+    `select ${COLS}, h.operation_id::text as op, b.category_id as cat, ${OPERACION_DELICADA("o")} as reservada, ${ETAPA_SQL} as etapa, ${DADA_DE_PLAN_SQL} as dada, case when o.kind = 'appointment' and o.details ? 'plan' then jsonb_build_object('repuesta', o.details ? 'repuesta') end as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
-  if (!r || (r.cat === "NEG-SALUD" && soloLectura())) return null; // en Doctores, el equipo la ve en su caso, no en el panel del consultorio
+  if (!r || ((r.cat === "NEG-SALUD" || r.reservada) && soloLectura())) return null; // en Doctores y en lo reservado (S-99), el equipo la ve en su caso, no en el panel del negocio
   // HN · Un reporte de seguridad no le llega al negocio (ni motivo, ni palabras, ni fotos, ni quién): su ficha dice lo mismo en todas las visitas del anuncio (enRevisionDelEquipo).
   const rub = rubroDe(r.cat, numero);
   if (esReservada(r.reason, rub) || (r.antes && esReservada(r.antes.reason, rub))) return null;
   // S-73 · En la vista del equipo (solo lectura) ni lo escrito, ni lo de antes, ni las fotos: qué pasó, qué pide, cuánto y en qué va. El texto se lee en Colas, con el caso.
   if (soloLectura()) Object.assign(r, { body: null, reply: null, resolution: null, antes: null, fotos: [] });
-  const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio });
+  const mes = r.dada ? await mirarPagoDeVisita(r.op) : null;
+  const p = SIN_DINERO.has(rubroDe(r.cat, numero)) ? null : await depositoDe(r.op, { negocio }, pagoQueVuelve(mes));
   const retenido = /^[AM]-/.test(numero) ? (await qAcceso<{ n: number }>({ negocio }, `select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and status = 'held'`, [r.op])).rows[0]?.n ?? 0 : 0;
-  return { ...fila(r), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
+  return { ...fila(r), mes: mesParaVer(mes), plan: r.plan, devolvible: devolvible(p), banco: bancoDice(p), tarjeta: tarjetaL(p), retenido, etapa: r.etapa, tope: r.etapa === "media" ? await txAcceso({ negocio }, (c) => topeRebaja(c, r.op)) : devolvible(p) };
 }
 /* Responder: ok (acepta lo que pide; si pide que le devuelvan y pagó el depósito en la app, se devuelve ya),
    alt (propone un monto; se devuelve cuando la persona acepta) o no (no puede; la persona puede pedir revisión).
@@ -505,24 +558,33 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // devolvía $5 a la tarjeta). Vacío: sin monto (lo pedido o el depósito, como siempre). Guardián dineroEntradaEstricta.
   const pedido = x?.monto == null || String(x.monto).trim() === "" ? null : centavosDeTexto(x.monto);
   if (x?.monto != null && String(x.monto).trim() !== "" && pedido === null) return no("Escribe el monto en dólares: mayor que cero y con dos decimales como máximo.", "Write the amount in dollars: more than zero and at most two decimals.");
-  const h = (await db().query<{ id: string; op: string; wants: string; amount: number | null; status: string; cat: string; reason: string; etapa: Etapa; ampliada: boolean; plan: boolean }>(
-    `select h.id::text, h.operation_id::text as op, h.wants, h.amount_cents as amount, h.status, b.category_id as cat, h.reason, ${ETAPA_SQL} as etapa, h.widened_at is not null as ampliada, ${DE_PLAN_SQL} as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
+  const h = (await db().query<{ id: string; op: string; wants: string; amount: number | null; status: string; cat: string; reason: string; etapa: Etapa; ampliada: boolean; plan: boolean; dada: boolean }>(
+    `select h.id::text, h.operation_id::text as op, h.wants, h.amount_cents as amount, h.status, b.category_id as cat, h.reason, ${ETAPA_SQL} as etapa, h.widened_at is not null as ampliada, ${DADA_DE_PLAN_SQL} as dada, ${DE_PLAN_SQL} as plan from help_requests h join operations o on o.id = h.operation_id join businesses b on b.id = h.business_id
       where o.number = $1 and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') and h.business_id = $2`, [numero, negocio])).rows[0];
   if (!h || h.status !== "open") return no("Esta solicitud ya cambió (pasó a To'Latino o ya respondiste).", "This request already changed (it went to To'Latino or you already replied).");
   // 4if · Sin dinero en la app: nada vuelve a una tarjeta; si acepta devolver, lo devuelve fuera de la app y la persona lo confirma.
   const sinDinero = SIN_DINERO.has(rubroDe(h.cat, numero));
-  const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }), maxi = devolvible(p);
+  const mes = h.dada ? await mirarPagoDeVisita(h.op) : null;
+  const p = SIN_DINERO.has(rubroDe(h.cat, numero)) ? null : await depositoDe(h.op, { negocio }, pagoQueVuelve(mes)), maxi = devolvible(p);
   // S-98 · Con la disputa abierta, o con el dinero ya devuelto por el banco, no se acepta ni se propone devolver: nada saldría de aquí, o saldría dos veces.
   if (h.etapa === "fuera" && bancoDice(p) && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: bancoDice(p) === "disputa" ? EN_DISPUTA : DEL_BANCO };
   if (p?.duda && h.etapa === "fuera" && (dec === "alt" || (dec === "ok" && h.wants === "devolver"))) return { ok: false, msg: msgDuda(p.duda) }; // S-95
   let offer: number | null = null, devolver = 0, acordar = 0;
   // A-1 · En camino y con el pago solo retenido no hay nada cobrado que devolver: la salida es cerrarlo, y la retención se suelta entera. La ayuda sigue abierta.
   const en = await entregaDeCompra(db(), numero, h.op), daDinero = dec === "alt" || (dec === "ok" && h.wants === "devolver");
+  // S-72 (1247) · Los boletos que vendió un dueño anterior son su dinero: el de hoy contesta, pero devolver lo decide To'Latino.
+  if (daDinero && (await qAcceso({ negocio }, `select 1 from evt_venta_dueno($1::bigint) v where not v.hoy`, [h.op])).rowCount)
+    return no("Estos boletos los vendió el dueño anterior y el dinero es suyo: contesta «No» con tu mensaje, y si el cliente no está de acuerdo lo decide To'Latino.", "The previous owner sold these tickets and the money is theirs: answer “No” with your message, and if the customer disagrees, To'Latino decides.");
   if (en?.camino && daDinero && (await qAcceso({ negocio }, `select 1 from payments where operation_id = $1::bigint and status = 'held' limit 1`, [h.op])).rowCount)
     return { ...no("Este pedido sigue en camino y su pago está solo retenido: no hay nada cobrado que devolver. Si no llegó, ciérralo con «No pudimos llevarlo» y al cliente no se le cobra nada; después responde aquí.",
       "This order is still on its way and its payment is only on hold: there is no charge to refund. If it did not arrive, close it with “We could not deliver it” and the customer is charged nothing; then reply here."), cerrar: "enc_no_llevado" } as ResC;
   // Ya cerrado sin entregarse: se devuelve hasta lo que queda cobrado; sin nada cobrado, nadie propone ni promete un monto.
   if (en?.cerrado && dec === "alt" && maxi <= 0) return no("De este pedido ya no queda nada cobrado: no hay un monto que proponer.", "Nothing is left charged on this order: there is no amount to propose.");
+  // S-111 · La visita de un plan sin nada que devolver ahora: en disputa o con otra en camino, no (y se dice); sin cobro, no hay monto que proponer; si no es seguro qué cobro fue, un «sí» pasa al equipo.
+  const sinMes = !!mes && maxi <= 0 && daDinero;
+  if (sinMes && mes!.que === "cobrado" && mes!.no && mes!.no !== "revision") return { ok: false, msg: porQueNo(mes!)! };
+  if (sinMes && dec === "alt") return { ok: false, msg: hayDelMes(mes!, "negocio") };
+  const alEquipo = sinMes && (mes!.que === "no_se_sabe" || (mes!.que === "cobrado" && mes!.no === "revision"));
   // 22 dic (S4) · Con la cita abierta nada se devuelve por la Ayuda. «No me atendieron»: aceptar la cancela y devuelve todo; en marcha (Auto y Hogar): lo que se ofrece queda acordado.
   const noAtendio = h.reason === "noatendio" && h.etapa === "sin";
   const siFui = h.reason === "sifui"; // S-104 · darle la razón devuelve todo; si no, decide el equipo con lo que muestren los dos
@@ -541,6 +603,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     offer = acordar;
   } else if (dec === "alt") {
     if (!pedido || pedido <= 0) return no("Escribe cuánto le propones devolver.", "Write how much you propose to refund.");
+    if (mes && maxi > 0 && pedido > maxi) return no(`A su tarjeta puedes devolver hasta ${money(maxi)}: es lo que queda de lo cobrado en la app por esta visita.`, `You can refund up to ${money(maxi)} to their card: that is what is left of what was charged in the app for this visit.`); // S-111
     if (maxi > 0 && pedido > maxi) return no(`A su tarjeta puedes devolver hasta ${money(maxi)} (el depósito). Lo demás, en el local.`, `You can refund up to ${money(maxi)} to their card (the deposit). The rest, at the shop.`);
     if (maxi > 0 && !pagar) return no("Solo el dueño puede devolver dinero.", "Only the owner can refund money.");
     offer = pedido;
@@ -550,7 +613,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     devolver = Math.min(maxi, pedido ?? h.amount ?? maxi);
     if (devolver <= 0) return no("Escribe cuánto le devuelves.", "Write how much you refund.");
     offer = devolver;
-  } else if (dec === "ok" && h.wants === "devolver") offer = en?.cerrado ? null : pedido ?? h.amount ?? null;
+  } else if (dec === "ok" && h.wants === "devolver") offer = en?.cerrado || mes ? null : pedido ?? h.amount ?? null;
   // 21 nov (9t2) · Como Colas › Ayuda (decidirSop), en tres pasos y con la llave DEL CASO (`ayb-h<solicitud>`, no la del toque):
   // (1) en UNA transacción: la solicitud pasa a respondida (con su estado en el where: nadie más responde a la vez), la devolución queda 'pending'
   //     con su llave (anotarDevolucionOperacion) y la auditoría del negocio; si algo no cabe, nada de eso queda;
@@ -560,26 +623,35 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   const fuera = sinDinero && dec === "ok" && h.wants === "devolver" ? "pending" : null;
   const devuelve = devolver > 0 && !!p;
   const cobros = await import("./cobros");
-  let repuso = null as import("./planes").Reposicion | null;
+  let repuso = null as import("./planes").Reposicion | null, vuelve = null as GarantiaPuesta | null;
   const u = await tx(async (c): Promise<{ ids: string[] } | null> => {
     // El candado de las citas primero: el mismo orden que quien cierra una visita (la cita, la solicitud y el plan).
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
     // 22 dic (S4) · La cita, con su candado: si cambió de momento desde que se leyó (se cerró, la empezaron, se canceló), no se escribe nada y se vuelve a mirar.
     if (h.etapa !== "fuera" && (await etapaConCandado(c, negocio, h.op)) !== h.etapa) return null;
+    // S-111 · El cobro del mes, con todo tomado: si algo cambió desde que se leyó (una disputa, otra devolución), no se escribe nada.
+    const ahora = h.dada ? await tomarPagoDeVisita(c, negocio, h.op, h.id) : null;
+    if (devuelve && pagoQueVuelve(mes) !== pagoQueVuelve(ahora)) throw new NoCabe((ahora && porQueNo(ahora)) ?? cambioTxt);
     const u = await c.query(
       `update help_requests set status = 'answered', decision = $3, offer_cents = $4, reply = $5, reply_at = now(), reply_by = $6, outside_refund = $7, updated_at = now()
         where id = $1::bigint and business_id = $2 and status = 'open' and (widened_at is not null) = $8`, [h.id, negocio, dec, offer, t, actorId, fuera, h.ampliada]);
     if (!u.rowCount) return null;
+    if (alEquipo) {
+      await c.query(`update help_requests set status = 'escalated', escalated_at = now(), escalated_by = 'system', updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id]);
+      await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) select ${COLA_AYUDA_SQL}, 'help_request', $1, h.business_id, h.city_id, 'normal' from help_requests h where h.id = $1::text::bigint on conflict do nothing`, [h.id]);
+    }
     // Aceptado a medias («alt») lo acuerda el cliente al decir que sí; aceptado del todo queda acordado ya.
     const mal = acordar && dec === "ok" ? await acordarRebaja(c, { opId: h.op, ayuda: h.id, centavos: acordar, actor: "member", actorId }) : null;
     if (mal) throw new NoCabe(mal);
     if (noAtendio && dec === "ok" && !(await (await import("./citas-no-atendida")).cancelarNoAtendida(c, negocio, h.op, { por: "business", actorId }))) throw new NoCabe({ es: "Esta cita ya cambió. Actualiza la pantalla.", en: "This booking already changed. Refresh the screen." });
     // 24 dic (S-88) · «Que vuelva sin cargo» en una visita de un plan que no se dio: al aceptarlo nace la que la repone (una sola; planes › reponerVisita).
     if (dec === "ok" && h.wants === "reponer" && h.plan) repuso = await (await import("./planes")).reponerVisita(c, h.op, "negocio");
+    // 24 dic (HGR-3) · Y en una que sí se dio: nace la visita de garantía, sin cargo y fuera del plan. Si no se puede ahora, el «sí» queda y la persona la pone después.
+    if (dec === "ok" && h.wants === "reponer" && h.dada) vuelve = await (await import("./garantia-plan")).ponerGarantiaDePlan(c, h.op, h.id);
     let ids: string[] = [];
     if (devuelve) {
-      const a = await cobros.anotarDevolucionOperacion(c, { opId: h.op, centavos: devolver, kinds: KINDS_AYUDA, por: "business", actorId, motivo: `Ayuda con la cita: ${t.slice(0, 200)}`, idem: `ayb-h${h.id}`, ...(h.ampliada ? { idem: `ayb-v${h.id}` } : {}) }); // ampliada: su propia llave
+      const a = await cobros.anotarDevolucionOperacion(c, { opId: h.op, centavos: devolver, kinds: KINDS_AYUDA, por: "business", actorId, motivo: `Ayuda con la cita: ${t.slice(0, 200)}`, idem: `ayb-h${h.id}`, ...(h.ampliada ? { idem: `ayb-v${h.id}` } : {}), mas: pagoQueVuelve(mes) }); // ampliada: su propia llave
       if (!a.ok) throw new NoCabe(a.msg);
       ids = a.ids;
     }
@@ -609,7 +681,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
       `select coalesce(sum(r.amount_cents) filter (where r.status = 'done' or r.manual_at is not null), 0)::int as salio,
               coalesce(sum(r.amount_cents) filter (where r.status = 'pending' and r.manual_at is null), 0)::int as va
          from refunds r join payments p on p.id = r.payment_id
-        where p.operation_id = $1::bigint and r.idem_key like $2`, [h.op, `ayb-h${h.id}-p%`])).rows[0]!;
+        where (p.operation_id = $1::bigint or p.kind = 'plan') and r.idem_key like $2`, [h.op, `ayb-h${h.id}-p%`])).rows[0]!;
     if (L.salio + L.va === 0) {
       // Stripe dijo que no a todo: nada salió. La solicitud vuelve a quedar abierta (la misma llave del caso, libre después del «no»).
       await db().query(`update help_requests set status = 'open', decision = null, offer_cents = null, reply = null, reply_at = null, reply_by = null, updated_at = now() where id = $1::bigint and status = 'answered'`, [h.id]);
@@ -625,6 +697,7 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
   // S-85 · Dijo que sí lo atendieron: al cliente, qué dijo y hasta cuándo pedir la revisión antes de que la cita se cierre.
   if (noAtendio && dec === "no") await (await import("./citas-no-atendida")).avisarSiAtendio(numero); else await avisarAyudaCita(numero, "help_reply");
   if (repuso) await (await import("./planes")).avisarReposicion(numero, repuso, "otro");
+  if (vuelve?.nueva) await (await import("./garantia-plan")).avisarGarantia(vuelve.num!);
   if (noAtendio && dec === "ok") {
     const d = await (await import("./citas-no-atendida")).devolverNoAtendida(h.op), con = !!p && p.status !== "failed";
     return { ok: true, mensaje: { es: `Respondida. La cita quedó cancelada.${con ? d.es : ""}`, en: `Replied. The booking was cancelled.${con ? d.en : ""}` } };
@@ -633,7 +706,10 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
     : { es: `Respondida. Si acepta, se le rebajan ${money(acordar)} al cerrar la cita.`, en: `Replied. If they accept, ${money(acordar)} comes off when the booking closes.` } };
   const dl = repuso?.dia ? (await import("./planes")).diaLargo(repuso.dia) : null;
   if (dl) return { ok: true, mensaje: { es: `Respondida. Quedó puesta la visita que la repone: ${dl.es}.`, en: `Replied. The visit that makes it up is set: ${dl.en}.` } };
+  if (vuelve?.dia) { const d = (await import("./planes")).diaLargo(vuelve.dia); return { ok: true, mensaje: { es: `Respondida. Quedó puesta la visita sin cargo ${vuelve.num}: ${d.es}.`, en: `Replied. The free visit ${vuelve.num} is set: ${d.en}.` } }; }
+  if (vuelve) return { ok: true, mensaje: { es: "Respondida. No se pudo poner la fecha sola: la persona puede ponerla después desde su solicitud, o acuérdenla por mensaje.", en: "Replied. The date could not be set automatically: the person can set it later from their request, or agree on it by message." } };
   if (repuso) return { ok: true, mensaje: { es: "Respondida. No se pudo poner otra fecha sola: acuérdala con la persona.", en: "Replied. A new date could not be set automatically: agree on it with the person." } };
+  if (sinMes) { const t2 = hayDelMes(mes!, "negocio"); return { ok: true, mensaje: { es: `Respondida. ${t2.es}`, en: `Replied. ${t2.en}` } }; }
   if (fuera) return { ok: true, mensaje: { es: "Respondida. Devuélvele lo cobrado directamente (no pasó por la app); cuando lo tenga, lo confirma.", en: "Replied. Refund the charge directly (it did not go through the app); once they have it, they confirm." } };
   return { ok: true, mensaje: devolver ? { es: `Respondida. Le devolvimos ${money(devolver)} a su tarjeta.`, en: `Replied. We refunded ${money(devolver)} to their card.` } : undefined };
 }
@@ -641,10 +717,10 @@ export async function responderAyudaCita(negocio: string, numero: string, x: { d
 /* Hoy · «Ayuda con citas»: las que esperan respuesta (en las horas de Configuración · ayuda_negocio_h). */
 export async function ayudasCitasNegocio(negocio: string) {
   await escalarVencidas();
-  return (await db().query<{ num: string; quien: string; reason: MotivoCita; vence: string; rub: string | null; plazoH: number }>(
-    `select /* pantalla */ o.number as num, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(AYUDA_VENCE("h."))} as vence, ${AYUDA_HORAS("h.")} as "plazoH"
+  return (await db().query<{ num: string; quien: string; reason: MotivoCita; vence: string; rub: string | null; plazoH: number; reservada: boolean }>(
+    `select /* pantalla */ o.number as num, ${OPERACION_DELICADA("o")} as reservada, coalesce(u.first_name, 'Cliente') as quien, h.reason, coalesce(o.details->>'rubro', case o.kind when 'party' then 'fiesta' when 'trip' then 'trans' when 'night' then 'noche' when 'market_order' then 'merc' when 'hold' then 'tienda' end) as rub, ${ISO(AYUDA_VENCE("h."))} as vence, ${AYUDA_HORAS("h.")} as "plazoH"
        from help_requests h join operations o on o.id = h.operation_id join users u on u.id = h.user_id
-      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows.map((x) => (x.rub === "salud" && soloLectura() ? { ...x, reason: "otro" as const } : x));
+      where h.business_id = $1 and h.status = 'open' and o.kind in ('appointment', 'market_order', 'hold', 'party', 'trip', 'night', 'enrollment', 'visit', 'tickets', 'private_event') order by h.created_at limit 10`, [negocio])).rows.map(({ reservada, ...x }) => ((x.rub === "salud" || reservada) && soloLectura() ? { ...x, reason: "otro" as const } : x));
 }
 
 /* Avisos de la ayuda con una cita (enlace a su solicitud o al detalle en el panel). */
@@ -720,12 +796,14 @@ export async function cerrarDevueltosSinRespuesta(): Promise<number> {
    encargo (destino «privado», /api/medios/privada/<id>), unida a su ayuda; una de ese destino que use otra cosa no se toca. Sin almacén no hace nada (no marca borrado lo que sigue ahí). Lo corre el barrido (fotosAyudaPurga),
    de a 50; un error del almacén deja esa foto para la próxima vuelta. Guardián fotosPrivadasConPermiso; prueba fotosf3privadas. */
 const fotoAyudaEnUso = async (id: string, url: string): Promise<boolean> => (await qAcceso<{ x: boolean }>({ sistema: "ayuda-fotos" },
-  `select exists (select 1 from rentals r where r.damage_photo = $1::uuid) or exists (select 1 from operation_line_encargo l where l.media_id = $1::uuid)
+  `select exists (select 1 from rentals r where r.damage_photo = $1::uuid or r.said_photo = $1::uuid) or exists (select 1 from operation_line_encargo l where l.media_id = $1::uuid)
        or exists (select 1 from media o where o.url = $2 and o.id <> $1::uuid and o.purged_at is null) as x`, [id, url])).rows[0]?.x !== false;
 // P-2b · Solo la ayuda de un encargo une una foto de ese destino con este plazo; las de otras categorías (AyudaCita › subirFoto privado) no lo prometen y no se tocan.
 // Mientras el banco tiene abierta una disputa de ese pedido, su foto se queda (decisión DE, 6): sale en la vuelta siguiente a que se cierre.
 const AYUDA_DE_ENCARGO = `exists (select 1 from operation_encargos ec join operations oc on oc.id = ec.operation_id where ec.operation_id = h.operation_id and oc.kind = 'order')
           and not exists (select 1 from disputes d where d.operation_id = h.operation_id and d.status in ('needs_response', 'under_review'))`;
+// S-120 · Y la de cualquier otra categoría, igual: con la disputa del banco abierta sobre esa operación, sus fotos esperan.
+const SIN_DISPUTA = `not exists (select 1 from disputes dp where dp.operation_id = h.operation_id and dp.status in ('needs_response', 'under_review'))`;
 export async function purgarFotosAyuda(): Promise<number> {
   const { mediosListos } = await import("./medios");
   const F = await import("./fotos-privadas"), { borrarConVariantes } = F;
@@ -733,12 +811,12 @@ export async function purgarFotosAyuda(): Promise<number> {
   // 27 nov (9t9, los barridos que no son de dinero) · La ayuda cerrada hace más tiempo primero, por tandas de 50 sin repetir en la corrida lo ya visto, y
   // cada foto por su cuenta (lib/barrido-uno.ts): una que el almacén no deja borrar ya no se salta en silencio (antes try/catch → continue, y con 50 así
   // ninguna otra salía): las de detrás siguen y la tarea sale fallida diciendo cuál (se reintenta en la siguiente vuelta, como antes).
-  const U = await import("./barrido-uno"), B = new U.Fallos("fotosAyudaPurga");
+  const U = await import("./barrido-uno"), B = new U.Fallos("fotosAyudaPurga"), { conFotoLibre } = await import("./foto-libre");
   let n = 0;
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null; hnum: string; city: string }>(
     `select m.id::text, m.url, m.w, m.var_widths, h.number as hnum, h.city_id as city from media m join help_requests h on m.owner_kind = 'help' and m.owner_id ~ '^[0-9]{1,18}$' and h.id = m.owner_id::bigint
       where m.private and m.status = 'visible' and m.purged_at is null and (m.url like 'privado/a/%' or (m.url = '/api/medios/privada/' || m.id::text and ${AYUDA_DE_ENCARGO}))
-        and h.status = 'resolved' and h.resolved_at < now() - make_interval(days => ${cfgSql("sp_fotos_ayuda_dias")}) and not (m.id = any($1::uuid[]))
+        and h.status = 'resolved' and h.resolved_at < now() - make_interval(days => ${cfgSql("sp_fotos_ayuda_dias")}) and ${SIN_DISPUTA} and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))
       order by h.resolved_at, m.id limit 50`, [vistos])).rows, (m) => m.id, async (m) => {
     // P-2b · La foto de un encargo lleva su ruta con permiso: su llave es la del almacén (llaveDeUrl), con el ancho real si la fila no lo sabe (como datos/purgar).
     // Si otra cosa la usa (una renta, lo personalizado de un encargo u otra fila viva), no se toca.
@@ -747,6 +825,7 @@ export async function purgarFotosAyuda(): Promise<number> {
     m.w ??= F.DE_URL_PRIVADA.test(m.url) ? await (await import("./fotos-variantes")).anchoDeMaestra(llave) : null;
     m.url = llave;
     // F3b · Con la maestra salen sus variantes (privado/a/<id>.w<ancho>.webp).
+    if (!(await conFotoLibre(m.id, async () => {
     await borrarConVariantes(m.url, m.w, m.var_widths);
     await tx(async (c) => {
       const u = await c.query(`update media set status = 'removed', removed_reason = 'Borrada a los ' || ${cfgSql("sp_fotos_ayuda_dias")} || ' días (ayuda cerrada)', url = 'privado/borrada', purged_at = now()
@@ -754,6 +833,7 @@ export async function purgarFotosAyuda(): Promise<number> {
       if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('system', null, 'ayuda.fotos.purga', 'media', $1, $2, $3::jsonb, null, $4)`,
         [m.id, m.city, JSON.stringify({ ayuda: m.hnum }), "Foto privada de una ayuda cerrada: pasó el plazo de Configuración (sp_fotos_ayuda_dias)"]);
     });
+    }))) return;
     n++;
   });
   B.fin();

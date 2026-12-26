@@ -186,7 +186,7 @@ const RUN = randomBytes(3).toString('hex'), TXT = 'Quiero saber el horario de mi
       mira('su foto aprobada', k, await foto('user'), 'Un cliente te escribió | Clienta Z te escribió en To’Latino: «Foto · Photo». Contesta en Mensajes.');
       mira('la foto del negocio aprobada', k, await foto('business'), `Mensaje de ${b.name} | ${b.name}: Foto · Photo`);
       t0 = await tope();
-      await A.avisar(dueno, 'compa_te_paso', { cliente: 'Clienta Z', texto: TXT }, { href: `/panel/${b.id}/mensajes`, ref: ['chat', b.hilo], deNegocio: b.id });
+      await A.avisar(dueno, 'compa_te_paso', { cliente: 'Clienta Z', texto: TXT }, { href: `/panel/${b.id}/mensajes`, ref: ['chat', b.hilo], deNegocio: b.id, negocio: b.id }); // con su negocio, como lo manda lib/compa/conversacion.ts
       mira('El Compa te pasó un mensaje', k, await aviso(dueno, b.id, t0), `El Compa te pasó un mensaje de Clienta Z | Clienta Z escribió «${TXT}». Eso lo decides tú: contéstale en Mensajes.`);
       // Seguidores: una novedad, una oferta (una al día) y Hoy en el barrio.
       const [p1, p2] = await sembrar(async () => {

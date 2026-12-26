@@ -1,5 +1,7 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
+import { formaExigir } from "./formas-lugar";
+import { FORMA_CERRADA_PANEL } from "./formas-lugar-comun";
 import { TIPO_SQL } from "./tipo-negocio";
 import { ANUNCIO_EN, ANUNCIO_ES, lenguaDe, motivoNegocioSql } from "./motivo-seguridad";
 import { db, tx } from "./db";
@@ -118,7 +120,7 @@ export async function herramientaAutos(negocio: string, c: Q = db()): Promise<He
             coalesce((select plan = 'pro' from business_stats_cache x where x.business_id = b.id), false) as pro,
             ${cfgSql(TOPE_KEY)} as tope, s.doc_electronic as elec, dealer_regla(b.city_id, 'doc_fee') as regla, dealer_tope(b.city_id, s.doc_electronic) as suyo, dealer_regla(b.city_id, 'max_rate') as tasa,
             (select extract(year from ${HOY_SQL})::int from cities ci where ci.id = b.city_id) as hoy,
-            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
+            (select t.parts_bp from tax_rules t where t.city_id = b.city_id and t.category_id = 'NEG-DEALER' and ciudad_da_tasa(b.id) and t.effective_from <= now() order by t.effective_from desc, t.id desc limit 1) as tax,
             (select l.number from licenses l where l.business_id = b.id and l.kind = 'pa_dealer' and l.status = 'valid' and licencia_vale(l.id) order by l.verified_at desc nulls last limit 1) as lic,
             (select count(*)::int from vehicle_listings v where v.business_id = b.id and v.status = 'sold' and v.status_at > now() - interval '30 days') as v30,
             s.test_pattern as tp, s.test_cupo as tc,
@@ -393,6 +395,9 @@ export async function guardarHerramientaAutos(c: PoolClient, negocio: string, p:
   const carro = (id: unknown) => h.carros.find((x) => x.id === String(id) && x.adm == null);
   const bhph = h.kind === "bhph";
   let r: R = { ok: true };
+  // DI (0787) · Encender o cambiar el financiamiento, solo donde está abierto; apagarlo se puede siempre.
+  const financia = p.fin === true || p.itin === true || p.noCredit === true || p.enganche !== undefined || !!p.pago || p.bhphEng !== undefined || p.bhphSem !== undefined || p.bhphMeses !== undefined;
+  if (financia && !(await formaExigir(c, "auto_financiamiento", negocio))) return err(FORMA_CERRADA_PANEL.es, FORMA_CERRADA_PANEL.en);
   if (p.fin !== undefined) { if (bhph) return err("Compre aquí pague aquí usa enganche y pago a la semana.", "Buy here pay here uses down payment and weekly payment."); await set(p.fin === true ? `fin = true` : `fin = false, itin = false, no_credit = false`, []); }
   else if (p.itin !== undefined) { await set(p.itin === true ? `itin = true, fin = ${bhph ? "fin" : "true"}` : `itin = false`, []); }
   else if (p.noCredit !== undefined) { await set(p.noCredit === true ? `no_credit = true, fin = ${bhph ? "fin" : "true"}` : `no_credit = false`, []); }

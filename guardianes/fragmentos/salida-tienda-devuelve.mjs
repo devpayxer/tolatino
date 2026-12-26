@@ -10,12 +10,12 @@ const TOMA = "await tomarCobros(c, x.op);", DEBE = "await deber(c, {";
 const SALIDAS = [
   [A, "apartadoCliente", [TOMA, "planTomado(c, x.op)", "set status = 'cancelled'", "await deber(c, { opId: x.op, idem, motivo: { es: \"Canceló el apartado", "await saldar(idem)", "await avisarSuDinero(idem, L)", '"biz_apartado"', "conDinero(", "await dicho(idem)"]],
   [A, "apartadoNegocio", ['if (a?.que === "no") {', TOMA, "set status = 'declined'", DEBE, "await saldar(idem)", '"apt_no"', "dineroCliente(L)", "await dicho(idem)", "dinero: dineroNegocio(L)"]],
-  [A, "barrerApartados", [TOMA, "planTomado(c, x.op)", "set status = 'expired'", DEBE, "await saldar(idem)", "dineroCliente(L)", '"apt_vence"', "conDinero(queN, L)", "await dicho(idem)"]],
+  [A, "barrerApartados", [TOMA, "planTomado(c, x.op)", "set status = 'expired'", DEBE, "await saldar(idem)", "dineroCliente(L)", "if (!(await voyADecirlo(idem))) return;", '"apt_vence"', "conDinero(queN, L)", "await dicho(idem)"]],
   [A, "pasarACaja", ["await tomarCobros(c, op);", "set status = 'confirmed'", "await deberCaja(c, op, u.num);", "await saldar(`caja-", "dineroCliente(L)", '"apt_caja"']],
   [A, "cobrarApartado", ["if (monto <= 0) {", "await tomarCobros(c, opId);", "idem: `cero-${p.num}`", "await saldar(`cero-${p.num}`)", "if (hecho && enCaja) {", "await deberCaja(c, opId, p.num);", "await saldar(`caja-${p.num}`)"]],
   [A, "repararApartados", [TOMA, DEBE, "await saldar(idem)"]],
   [LA, "cancelarPlan", [TOMA, "await planTomado(c, x.op)", "for no key update", "await planDe(x.op, c)", "update layaway_plans set status = 'cancelled'", "await deberPlan(c, x, v.siCancela.cargo,", "await soltarCuotas(x.op)", "await saldar(llavePlan(x.numero))", '"lay_cancelado"', '"biz_apartado"', "await dicho(llavePlan(x.numero))"]],
-  [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido(", "await liquidarCuota(", "if (l.cancelado) return l.ok ? no("]],
+  [LA, "pagarCuota", ["await planTomado(c, x.op)", 'if (vivo !== "active" && vivo !== "late") return no(', "cob.retenerPedido(", "await liquidarCuota(", "if (l.cancelado) return { ...(l.ok ? no("]],
   [LA, "liquidarCuota", ["if (!p.vivo) { await soltarCuotas(p.op, p.id); return", "await pasarela.cobrar(", "if (!vivo) return {", "if (hecho?.vivo) await avisarPago("]],
   // Otra talla de algo «Agotado» ni se ofrece ni se acepta; si era lo único, termina con su deuda.
   [A, "apartadoCliente", ["await estaAgotado(c, l.item)", "await cerrarPropuestas(c, x.op, \"expired\")", "await deber(c, { opId: x.op, idem, motivo: { es: \"La otra talla ya no estaba\""]],
@@ -28,7 +28,7 @@ const SALIDAS = [
   [E, "cancelarEncargoNegocio", ["await tomarCobro(c, x.numero);", "set status = 'cancelled'", DEBE, "await devolverEncargo("]],
   [C, "cobrarEncargo", ["await tomarCobros(c, opId);", "for update of o`", "set status = 'cancelled'", "await deber(c, { opId, idem: `ccx-${opId}`"]],
   [C, "terminarAceptar", ["await devolverEncargo(opId, null)", '"enc_tarjeta"', "await decirNegocio(", "await encargoDicho(opId)"]],
-  [C, "avisarEncargoVencido", ["await devolverEncargo(opId, null)", '"enc_exp"', "await decirNegocio(", "await encargoDicho(opId)"]],
+  [C, "avisarEncargoVencido", ["await devolverEncargo(opId, null)", "if (!(await voyADecirlo(`ccx-${opId}`))) return;", '"enc_exp"', "await decirNegocio(", "await encargoDicho(opId)"]],
   [AE, "encargoNegocio", ['if (a.que === "no") await tomarCobros(c, x.op);', "await conCandado(", "update operations set status", 'if (a.que === "no") await deber(c, {']],
   [AE, "soltarSinRespuesta", ["await tomarCobros(c, op);", "set status = 'expired'", "await deber(c, {"]],
   [NE, "noEntregado", ["await cuentaDe(c, o0.id, true)", "set status = 'cancelled'", "if (sola) await deber(c, {", "await trasCerrar(o0.id)"]],

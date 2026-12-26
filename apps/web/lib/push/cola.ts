@@ -56,6 +56,9 @@ export const etiquetaDe = (x: { uid: string; kind: string | null; ref: string | 
 export async function encolar(ids: string[]): Promise<number> {
   const L = ids.filter((x) => /^\d{1,18}$/.test(x));
   if (!L.length) return 0;
+  // E-3 · El aviso de un negocio que ya no es de esa persona (la quitaron, perdió la parte): ni push ni SMS.
+  await db().query(`update notifications set push_status = 'apagado', sms_status = case when sms_status = 'respaldo' then 'apagado' else sms_status end
+                     where id = any($1::bigint[]) and push_status = 'pendiente' and member_id is not null and not aviso_vive(member_id, tpl)`, [L]);
   const N = (await db().query<{ id: string; title: string; body: string; priv: boolean; lang: string; tpl: string; grp: string; ref_kind: string | null; ref_id: string | null; uid: string; clara: boolean }>(
     `select n.id::text, n.title, n.body, t.push_private as priv, u.lang, n.tpl, t.grp, n.ref_kind, n.ref_id, n.user_id::text as uid,
             not t.push_private and exists (select 1 from operations o where o.number = n.ref_id and not negocio_delicado(o.business_id)) as clara
@@ -98,13 +101,14 @@ export function pronto() {
 
 type Fila = {
   id: string; nid: string; token_id: string; priority: string; collapse_key: string | null; payload_enc: Buffer | null; vencido: boolean; tries: number; city_id: string | null; ttl_s: number;
-  tpl: string; grp: string; provider: "apns" | "fcm" | "webpush" | "sim"; app: string; platform: string; token_enc: Buffer; keys_enc: Buffer | null; valido: boolean; is_test: boolean;
+  tpl: string; grp: string; provider: "apns" | "fcm" | "webpush" | "sim"; app: string; platform: string; token_enc: Buffer; keys_enc: Buffer | null; valido: boolean; suyo: boolean; is_test: boolean;
 };
 type Resultado = Omit<ResultadoPush, "result"> & { result: ResultadoPush["result"] | "pruebas" | "apagado" };
 type Hecho = { f: Fila; r: Resultado; ms: number };
 
 async function mandarUno(f: Fila, on: Set<string>): Promise<Hecho["r"]> {
   if (f.vencido) return { result: "error", code: "vencido" };
+  if (!f.suyo) return { result: "apagado", code: "ya_no_es_suyo" }; // E-3 · entre el aviso y el envío la quitaron del equipo o perdió la parte
   if (!f.valido) return { result: "apagado", code: "token_revocado" };
   if (!on.has(f.provider)) return { result: "apagado", code: "canal_apagado" };
   // Los teléfonos de prueba de la semilla (solo fuera de producción: canalesEncendidos nunca enciende «sim» allí): nada sale.
@@ -151,7 +155,7 @@ export async function enviarPendientes(max?: number): Promise<{ tomados: number;
      select c.id::text, c.notification_id::text as nid, c.token_id::text, c.priority, c.collapse_key, c.payload_enc, c.expires_at < now() as vencido, c.tries, c.city_id,
             greatest(0, extract(epoch from c.expires_at - now()))::int as ttl_s, n.tpl, tp.grp, t.provider, t.app, t.platform, t.token_enc, t.webpush_keys_enc as keys_enc, t.is_test,
             (t.revoked_at is null and (t.session_id is null or (s.signed_out_at is null and not s.blocked and s.expires_at > now()))
-              and cuenta_estado(u.status, u.status_until) in ('active', 'muted')) as valido
+              and cuenta_estado(u.status, u.status_until) in ('active', 'muted')) as valido, aviso_vive(n.member_id, n.tpl) as suyo
        from c join notifications n on n.id = c.notification_id join notif_templates tp on tp.key = n.tpl join push_tokens t on t.id = c.token_id
        join users u on u.id = t.user_id left join sessions s on s.id = t.session_id`, [lote])).rows;
   if (!F.length) return { tomados: 0, enviados: 0, fallidos: 0, reintentos: 0 };

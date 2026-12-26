@@ -261,7 +261,8 @@ export async function notaIncidencia(s: Staff, id: string, tipo: "nota_interna" 
 /* ── §7.7 · Revocar el teléfono de un portero (el negocio), con quién y por qué ── */
 export async function revocarSesion(negocio: string, actorId: string, sesion: string, motivo: string, cx?: PoolClient): Promise<{ ok: true } | No> {
   if (!ID.test(String(sesion ?? ""))) return no("Esa puerta no existe.", "That door does not exist.");
-  try { await enTx(cx, (c) => c.query(`select puerta_revocar($1::bigint, $2, $3, $4)`, [sesion, negocio, actorId, limpio(motivo, 200)])); return { ok: true }; }
+  // S-67 · Primero el candado de los aparatos y después la fila, igual que al abrir: ni bloqueo mutuo ni una puerta que nace mientras se revoca.
+  try { await enTx(cx, async (c) => { await c.query(`select pg_advisory_xact_lock(hashtextextended('puerta-aparatos:' || $1, 0))`, [negocio]); return c.query(`select puerta_revocar($1::bigint, $2, $3, $4)`, [sesion, negocio, actorId, limpio(motivo, 200)]); }); return { ok: true }; }
   catch (e) { return errBase(e); }
 }
 

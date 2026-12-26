@@ -2,7 +2,7 @@ import "server-only";
 import { hayAcceso, ponerAcceso } from "./acceso-db";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { ligarCita, usarPre, visitaDeCot } from "./solicitudes";
-import { conVisitaCot, cotEnPausa } from "./solicitudes-comun";
+import { conVisitaCot, cotEnPausa, CASA_COT_FUERA } from "./solicitudes-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { db } from "./db";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
@@ -17,7 +17,7 @@ import { depositoDe, faltaZip, PRECIO_CAMBIO, precioCambio, REVISA_ZIP, totalSin
 import { OPCIONES_CAMBIO, mismosNombres, nombresElegidos } from "./opciones-svc";
 import { atiendeEnDestino, SIN_PERMISO_AHI } from "./estado-cliente";
 import { usd } from "./dinero-comun";
-import { fotosListas } from "./deposito-comun";
+import { fotosListas, anotarEstados } from "./deposito-comun";
 import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, kDeCita, normalizarMedida, paraDeposito, sinContar, porMedida, precioCitaL, puedeNoSaber, seDescuenta, siNoDe, TOTAL_MAX, unidadDe, valeCita, type Cotizado } from "./oficios-texto";
@@ -108,7 +108,7 @@ async function preparar(c: Q, negocio: string, q: PedidoVisita, conPre: boolean)
   if (s.a?.pm && !conPre) return PM;
   const rubro = s.cat === "NEG-AUTO" ? "auto" as const : "hogar" as const;
   const G = (await gente(c, x)).filter((p) => p.recibe);
-  return { x, s, rubro, G, occ: await ocupadas(c, x) };
+  return { x, s, rubro, G, occ: await ocupadas(c, x, null, true) };
 }
 /* Hogar: franjas de 2 h que empiezan en hora par (8–10, 10–12…), como el diseño (nextWin). */
 export const franjas = (L: Hueco[]) => L.filter((h) => h.m % 120 === 0);
@@ -159,7 +159,10 @@ export type VisitaIn = PedidoVisita & { vistoGratis?: boolean; vistoSiNo?: numbe
 };
 export type AccesoIn = Pick<VisitaIn, "acceso" | "accesoNota" | "landlord">;
 /* Cómo se entra a la casa, tal como se guarda en la cita: si la persona va a estar, no se copia. */
-export const accesoDe = (f: AccesoIn, guardada?: string | null) => ({ acceso: f.acceso === "llave" ? "llave" as const : "casa" as const, accesoNota: f.acceso === "llave" ? String(f.accesoNota ?? guardada ?? "").trim().slice(0, 120) || null : null });
+export const accesoDe = (f: AccesoIn, guardada?: string | null) => ({ acceso: f.acceso === "llave" ? "llave" as const : "casa" as const, accesoNota: f.acceso === "llave" ? (String(f.accesoNota ?? "").trim() || String(guardada ?? "")).trim().slice(0, 120) || null : null });
+/* «No: dejo cómo entrar» sin decir cómo no vale: de ese aviso depende si el depósito vuelve. */
+export const FALTA_ENTRAR: Bi = { es: "Escribe cómo entrar, o elige «Sí, estaré en casa».", en: "Write how to get in, or choose “Yes, I will be home”." };
+export const faltaEntrar = (f: AccesoIn, guardada?: string | null): boolean => f.acceso === "llave" && !accesoDe(f, guardada).accesoNota;
 type Res = { ok: true; numero: string; st: "pend" | "ok" } | { ok: false; msg: Bi; tarjeta?: true; hora?: true; precio?: true; verificar?: import("./pagos/pasarela").Verificar };
 const no = (es: string, en: string, extra?: { tarjeta?: true; hora?: true; precio?: true }): Res => ({ ok: false, msg: { es, en }, ...extra });
 const LUCES = ["ce", "bat", "temp", "abs", "oil", "tpms"]; // diseño LIGHTS
@@ -231,16 +234,20 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
       const cls = veh.size === "v" ? "s" : veh.size, V = attrs.at?.veh as string[] | undefined, MK = attrs.at?.mk as string[] | undefined;
       if ((V && !V.includes(cls)) || (MK && veh.make !== "otra" && !MK.includes(veh.make))) { await c.query("rollback"); return no(`${x.name} no trabaja con tu vehículo.`, `${x.name} does not work on your vehicle.`); }
     } else if (rubro === "hogar") {
+      // HGR-60 · Con una cotización, la visita va a la casa que se cotizó, aunque ahora la principal sea otra: su precio es de esa.
+      const casaPre = f.pre ? (await c.query<{ h: string | null }>(`select home_id::text as h from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.h ?? null : null;
       casa = (await c.query<{ id: string; dir: string; tenure: string; access: string | null; enZona: boolean }>(
         `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, h.access_note as access,
                 coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
            from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
-          where h.user_id = $1 and h.removed_at is null and a.removed_at is null order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio])).rows[0] ?? null;
+          where h.user_id = $1 and h.removed_at is null and a.removed_at is null and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio, casaPre])).rows[0] ?? null;
+      if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }
       if (!casa) { await c.query("rollback"); return no("Agrega tu casa.", "Add your home."); }
       if (!casa.enZona) { await c.query("rollback"); return no(`Tu casa queda fuera de la zona de ${x.name}.`, `Your home is outside ${x.name}'s area.`); }
       const fv = attrs.fv ?? [];
       if (casa.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) { await c.query("rollback"); return no(`${x.name} solo trabaja con dueños de casa.`, `${x.name} only works with homeowners.`); }
       if (casa.tenure === "inq" && !f.landlord) { await c.query("rollback"); return no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."); }
+      if (faltaEntrar(f, casa.access)) { await c.query("rollback"); return no(FALTA_ENTRAR.es, FALTA_ENTRAR.en); }
     }
     // Sin vehículo guardado (perfil «opcional» o «no se pide»): el tamaño sale de lo que eligió en la pantalla (z), con el mismo cálculo.
     if (rubro === "auto" && !veh && s.a?.sz && (q.z == null || !s.a.sz[q.z])) { await c.query("rollback"); return no("Elige el tamaño de tu vehículo.", "Choose your vehicle size."); }
@@ -353,6 +360,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
                $26, case when $27::float8 is not null then st_setsrid(st_point($27::float8, $28::float8), 4326)::geography end) returning id::text`,
       [numero, x.city, x.id, userId, quien.id, auto ? "confirmed" : "pending", ymd, m, x.tz, dur, nota, JSON.stringify(det), calc.cents, dep, dep > 0 ? "app" : "local", x.plan === "pro" ? null : x.mes, f.clave, entorno !== "produccion", R.v ? JSON.stringify(R.v) : null, pv.plate, pv.vin,
        lugar?.texto ?? null, lugar?.ref ?? null, lugar?.lng ?? null, lugar?.lat ?? null, lugar?.dest?.texto ?? null, lugar?.dest?.lng ?? null, lugar?.dest?.lat ?? null])).rows[0]!.id;
+    await anotarEstados(c, op); // el tope del estado al aprobar mira los de este momento
     await c.query(`insert into operation_lines (operation_id, item_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2, $3::jsonb, $6::int, $4::int, $4::int * $6::int, 0, $5::jsonb)`,
       [op, s.id, JSON.stringify(s.name), calc.linea.unit, JSON.stringify(calc.ol.map((o) => ({ g: o.g, o: o.o, cents: o.p }))), calc.linea.n]);
     for (const a of calc.al) await c.query(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents, tax_pct, options) values ($1, $2::jsonb, 1, $3, $3, 0, '[]'::jsonb)`, [op, JSON.stringify(a.n), a.cents]);

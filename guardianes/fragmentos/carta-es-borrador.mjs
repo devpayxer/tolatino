@@ -28,7 +28,7 @@ export function cartaEsBorrador({ existsSync, falla, sinComent }) {
 
   // (c) · Un borrador, no una publicación.
   const c = sinComent(C), k = c.indexOf("export async function aplicarCarta("), ap = k < 0 ? "" : c.slice(k, c.indexOf("export async function descartarCarta(", k));
-  const it = [...ap.matchAll(/insert into items \(([^)]*)\) values \(([^`]*)\)(?: returning id::text)?`/g)];
+  const it = [...ap.matchAll(/insert into items \(([^)]*)\) values \(([^`]*?)\)(?: returning id::text)?`/g)];
   if (it.length !== 1 || !/\bsell\b/.test(it[0]?.[1] ?? "") || !/\$5, false, \$6::bigint\[\]/.test(it[0]?.[2] ?? "")) no(C, "agregar al menú crea cada plato sin vender (sell = false)");
   if (!/insert into item_sections \(business_id, name, avail, visible, sort, module\)\s*values \(\$1, \$2::jsonb, 'siempre', false,/.test(ap)) no(C, "agregar al menú crea cada categoría oculta (visible = false)");
   if (/\b(?:dietary|tags|allergens?|alergenos?)\b/i.test(c)) no(C, "la lectura no escribe ni lee dieta, etiquetas ni alérgenos: eso lo dice el dueño en cada plato");

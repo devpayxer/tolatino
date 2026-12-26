@@ -21,6 +21,8 @@ const { comun, ED, comoApp, persona, hace, negocio, mundo } = T;
 
 // ── «./db» de la app, atada a la conexión del mundo ──
 let W = null, NSP = 0, DIFERIDAS = '';
+// Todo corre en una transacción con savepoints: cómo acabó cada «commit» lo dice esta prueba, como pg_xact_status lo diría de una transacción de verdad.
+let ACABO = null;
 const cliente = () => {
   const pila = [];
   return {
@@ -28,10 +30,10 @@ const cliente = () => {
       const k = typeof t === 'string' ? t.trim().toLowerCase() : '';
       if (k === 'begin') { const n = `app_${++NSP}`; await W.query(`savepoint ${n}`); pila.push(n); return { rows: [], rowCount: 0 }; }
       if (k === 'commit') {
-        const n = pila[pila.length - 1];
+        const n = pila[pila.length - 1]; ACABO = 'aborted';
         // Lo que la base deja para el commit (initially deferred) corre aquí, como en un commit de verdad; después vuelve a quedar diferido.
         await W.query(`set constraints ${DIFERIDAS} immediate`); await W.query(`set constraints ${DIFERIDAS} deferred`);
-        await W.query(`release savepoint ${n}`); pila.pop(); return { rows: [], rowCount: 0 };
+        await W.query(`release savepoint ${n}`); pila.pop(); ACABO = 'committed'; return { rows: [], rowCount: 0 };
       }
       if (k === 'rollback') { const n = pila.pop(); if (n) { await W.query(`rollback to savepoint ${n}`); await W.query(`release savepoint ${n}`); } return { rows: [], rowCount: 0 }; }
       return W.query(t, v);
@@ -40,7 +42,7 @@ const cliente = () => {
   };
 };
 const tx = async (fn) => { const c = cliente(); await c.query('begin'); try { const r = await fn(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => undefined); throw e; } };
-const D = { db: () => ({ query: (t, v) => W.query(t, v), connect: async () => cliente() }), tx, enTx: (cx, fn) => (cx ? fn(cx) : tx(fn)),
+const D = { db: () => ({ query: async (t, v) => (/pg_xact_status/.test(t) ? { rows: [{ st: ACABO }], rowCount: 1 } : W.query(t, v)), connect: async () => cliente() }), tx, enTx: (cx, fn) => (cx ? fn(cx) : tx(fn)),
   txAuditada: (al, fn) => tx(async (c) => { const r = await fn(c); if (r.ok && al) await al(c, r); return r; }) };
 
 // Seguridad · S-02 (0471) · El recorrido corre como la app (tolatino_app, con RLS): quién pide se declara DE VERDAD (lib/acceso-db.ts firmado, como
@@ -52,7 +54,7 @@ const PAS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente':
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisos = { avisar: async () => true, avisarMuchos: async () => undefined, avisarNegocio: async () => true, avisarPedido: async () => undefined, avisarEntregado: async () => undefined };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './acceso-db': ACC, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './acceso-db': ACC, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './acceso-db': ACC, './pagos/pasarela': { pasarela: PAS }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const VER = cargar('apps/web/lib/pagos/verificacion.ts', { '../db': D, '../acceso-db': ACC, '@/lib/acceso-db': ACC, './pasarela': { pasarela: PAS } });
 const valores = async (...ks) => { const o = {}; for (const k of ks) o[k] = Number((await W.query(`select cfg_int($1) as v`, [k])).rows[0].v); return o; };
@@ -65,11 +67,11 @@ const AVreal = cargar('apps/web/lib/alcohol-venta.ts', { './db': D, './acceso-db
 // La decisión REAL; `entreDecisionYCommit`, si está, corre justo después de decidir (lo que cambia antes de que la base vuelva a exigirlo al confirmar).
 let entreDecisionYCommit = null;
 const AV = { ...AVreal, decidirAlcohol: async (c, p) => { const d = await AVreal.decidirAlcohol(c, p); if (entreDecisionYCommit) await entreDecisionYCommit(c); return d; } };
-const PEDIR = cargar('apps/web/lib/pedir.ts', { './alergia-pedido': { leerPeticion: () => ({ ok: true, peticion: null }), errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': AV, './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': { platosGuardadosDe: async () => [] }, './config': config, './db': D, './acceso-db': ACC, './menu': MENU,
+const PEDIR = cargar('apps/web/lib/pedir.ts', { './guardia-retencion': cargar('apps/web/lib/guardia-retencion.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './acceso-db': ACC }), './alergia-pedido': { leerPeticion: () => ({ ok: true, peticion: null }), errorAlergia: () => null }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './encargos': { errorEncargo: () => null }, './encargos-comun': {}, './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './punto': cargar('apps/web/lib/punto.ts'), './alcohol-venta': AV, './dias-especiales': DE, './menu-ventas': MV, './visible-publico': VP, './platos-guardados': { platosGuardadosDe: async () => [] }, './config': config, './db': D, './acceso-db': ACC, './menu': MENU,
   './pedidos': { vencer: async () => undefined }, './cobros': cobros, './cupon-seguidores': cargar('apps/web/lib/cupon-seguidores.ts', { './db': D, './acceso-db': ACC }), '@/lib/dos-idiomas': cargar('apps/web/lib/dos-idiomas.ts'), './margenes': MARG,
-  './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
-const MER = cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': AV, './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './acceso-db': ACC, './menu': MENU,
-  './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG, './drive-despacho': DD });
+  './pedido-cancelar-comun': cargar('apps/web/lib/pedido-cancelar-comun.ts', { './apartado-soltar-comun': cargar('apps/web/lib/apartado-soltar-comun.ts'), './pedido-tarde-comun': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/pedido-tarde-comun.ts'), './encargo-no-entregado-comun': cargar('apps/web/lib/encargo-no-entregado-comun.ts') }), './drive-despacho': DD, './pagos/verificacion': VER, './avisos': avisos });
+const MER = require('../lib/merc-visto.cjs')(cargar('apps/web/lib/mercado.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './merc-opciones': cargar('apps/web/lib/merc-opciones.ts'), './nota-linea': cargar('apps/web/lib/nota-linea.ts', { './resenas-filtro': cargar('apps/web/lib/resenas-filtro.ts'), './texto-datos': cargar('apps/web/lib/texto-datos.ts') }), './alcohol-venta': AV, './dias-especiales': DE, './cobros': cobros, './devolucion-cancelar': cargar('apps/web/lib/devolucion-cancelar.ts'), './db': D, './acceso-db': ACC, './menu': MENU,
+  './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': VER, './pedir': PEDIR, './avisos': avisos, './dinero-alertas': alertas, './margenes': MARG, './drive-despacho': DD }));
 const { impuestoConDescuento } = cargar('apps/web/lib/cupon-seguidores.ts', { './db': D, './acceso-db': ACC });
 
 (async () => {

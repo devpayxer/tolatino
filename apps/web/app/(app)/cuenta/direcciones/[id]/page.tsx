@@ -3,6 +3,7 @@ import { yo } from "@/lib/cuenta";
 import { direccionDe, misDirecciones, zonaDe } from "@/lib/direcciones";
 import { idioma } from "@/lib/idioma";
 import { ubicacion } from "@/lib/ubicacion";
+import { rutaPropia } from "@/lib/volver";
 import { yoMarco } from "../../yo";
 import { Editor } from "./Editor";
 import { titulo } from "@/lib/titulo";
@@ -19,6 +20,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (id !== "nueva" && !cur) notFound();
   const [zona, todas, me, loc] = await Promise.all([zonaDe(u.id), misDirecciones(u.id), yoMarco(u, es), ubicacion(u)]);
   // Solo rutas propias: nunca a otro sitio.
-  const volver = typeof sp.volver === "string" && /^\/[a-z0-9/_-]*$/i.test(sp.volver) ? sp.volver : null;
+  const volver = rutaPropia(sp.volver);
   return <Editor es={es} yo={me} cur={cur} primera={!todas.length} zona={zona} volver={volver} centro={[loc.lat, loc.lng]} />;
 }

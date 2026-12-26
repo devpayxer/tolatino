@@ -1,15 +1,17 @@
 import "server-only";
 import { cadaSilla } from "./modelo-precios";
+import { esDuenoHoy, MARCA_VIVA } from "./cita-por-asignar";
 import { frenoPorReclamo } from "./ayuda-etapa";
 import { ponerAcceso, txAcceso } from "./acceso-db";
 import { noCambia, type NoCambia } from "./cambio-cita";
 import { contexto, fecha, gente, hm2m, horaL, huecos, ocupadas, trabaja, DIAS, type Ctx, type Hueco, type Persona, type Q } from "./citas";
-import { AVISOS, citaDelNegocio, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
+import { AVISOS, citaDelNegocio, porAsignar, ev, horaLibre, sigueLibre, vencerCitas, type Op } from "./citas-flujo";
 import { abrirPropuesta, aDom, cambiarPersona, deberDevolucion, LIMITE_SQL, llegadaPuede, LLEGUE_ANTES_MIN, negocioCancela, propuestaAbierta } from "./citas-salidas";
 import { repararEstimados } from "./estimados";
+import { llaveCita } from "./cita-razones";
 import { txAuditada, type AlGuardar } from "./db";
 import { avisar } from "./avisos";
-import { contar, sinDevoluciones, type DevCuenta } from "./devolucion-cancelar";
+import { contar, sinDevoluciones, usdTxt, type DevCuenta } from "./devolucion-cancelar";
 import { dicho, dineroCliente, saldar } from "./devolucion-sola";
 import { enteroONulo, uuidONulo } from "./llave-sql";
 import { primerNombre } from "./nombre";
@@ -18,6 +20,7 @@ import { avisoAusente, llamoAlCliente } from "./no-pude-entrar";
 import { laHora, limiteAviso, type Limite } from "./plazo-txt";
 import { armarDias, franjas, type HorasVisita } from "./visitas";
 import { soloLectura } from "./vista-equipo";
+import { OPERACION_DELICADA } from "./operacion-delicada";
 
 /* 23 dic (Citas · salidas, B4 de docs/diseno/plan/citas-dinero-salidas.md; reglas 8, 9 y 10) · El negocio con una cita CONFIRMADA que no empezó. Vale para Auto, Hogar, Belleza,
    Doctores y Profesionales. El permiso (ord; cancelar con dinero, además pay) lo mira la acción (app/panel/acciones-citas.ts) y llega aquí ya resuelto.
@@ -35,8 +38,9 @@ type No = { ok: false; msg: Bi };
 export type ResN = { ok: true } | No;
 const bi = (es: string, en: string): Bi => ({ es, en });
 const no = (es: string, en: string): No => ({ ok: false, msg: { es, en } });
-const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
+const NUM = /^C-\d{1,10}$/, CATS = ["NEG-BELL", "NEG-TIENDA", "NEG-AUTO", "NEG-HOGAR", "NEG-SALUD", "NEG-PRO"];
 const NO_ES = no("Esa cita no existe.", "That booking does not exist."), YA = no("Esta cita ya cambió. Actualiza la pantalla.", "This booking already changed. Refresh the screen.");
+const ASIGNA = no("Está por asignar: primero ponle a alguien.", "It needs someone: assign it first.");
 const CERRADO = bi("Tu negocio no está activo: no se pueden mover citas.", "Your business is not active: bookings cannot be moved.");
 const HAY_CAMBIO: Record<"business" | "customer", Bi> = {
   business: bi("Hay un cambio de hora sin responder. Espera la respuesta del cliente o retira tu propuesta.", "There is a time change waiting for a reply. Wait for the client’s answer or withdraw your proposal."),
@@ -62,17 +66,19 @@ const diaCorto = (ymd: string): Bi => { const d = Number(ymd.slice(8)), m = Numb
 
 /* ── Pasarla a otra persona ── */
 /* Lo que hace falta saber del equipo, leído una vez: vale para una cita o para toda una lista (CIT-3, sin una consulta por cita). `items` y `dias`: los servicios y los días de esas citas. */
-export type Equipo = { x: Ctx; g: Persona[]; occ: Awaited<ReturnType<typeof ocupadas>>; kinds: Map<string, string>; hacen: { item: string; id: string; si: boolean }[]; lic: { id: string; ymd: string }[] };
-export async function leerEquipo(c: Q, biz: string, items: (string | null)[], dias: string[], sinOp: string | null = null): Promise<Equipo | null> {
+export type Equipo = { x: Ctx; g: Persona[]; occ: Awaited<ReturnType<typeof ocupadas>>; kinds: Map<string, string>; dueno: Persona | null; hacen: { item: string; id: string; si: boolean; va: boolean }[]; lic: { id: string; ymd: string }[] };
+export async function leerEquipo(c: Q, biz: string, items: (string | null)[], dias: string[], sinOp: string | null = null, desde: string | null = null): Promise<Equipo | null> {
   const x = await contexto(c, biz, CATS, { loAceptado: true });
   if (!x) return null;
   const I = [...new Set(items.filter((z): z is string => !!z))];
+  const M = (await c.query<{ id: string; kind: string; nombre: string; foto: string | null; si: boolean }>(`select id::text, kind, display_name as nombre, photo_url as foto, status = 'active' as si from business_members where business_id = $1`, [biz])).rows, d = M.find((m) => m.kind === "owner" && m.si);
   return {
-    x, g: await gente(c, x), occ: await ocupadas(c, x, sinOp),
-    kinds: new Map((await c.query<{ id: string; kind: string }>(`select id::text, kind from business_members where business_id = $1`, [biz])).rows.map((r) => [r.id, r.kind])),
-    hacen: I.length ? (await c.query<{ item: string; id: string; si: boolean }>(
-      `select s.item_id::text as item, s.member_id::text as id, not ($3::boolean and (i.subcategory_id is not null or i.template_id is not null) and s.price_cents is not distinct from 0 and not i.is_free) as si
-         from staff_services s join items i on i.id = s.item_id where s.item_id = any($1::bigint[]) and i.business_id = $2`, [I, biz, cadaSilla(x.model)])).rows : [], // el precio de una silla solo cuenta con sillas rentadas
+    x, g: await gente(c, x), occ: await ocupadas(c, desde && diaDe(x, desde) >= DIAS ? { ...x, hoy: desde } : x, sinOp), // `desde`: el relevo de una cita lejana mira la agenda de ese día
+    kinds: new Map(M.map((r) => [r.id, r.kind])),
+    dueno: d ? { id: d.id, nombre: d.nombre, corto: primerNombre(d.nombre), kind: "owner", silla: null, foto: d.foto, auto: false, resp: x.pol.resp, dep: 0, recibe: false, mismo: true, wk: null, cuenta: null } : null, // aunque no reciba citas ni salga en la página
+    hacen: I.length ? (await c.query<{ item: string; id: string; si: boolean; va: boolean }>(
+      `select s.item_id::text as item, s.member_id::text as id, not ($3::boolean and (i.subcategory_id is not null or i.template_id is not null) and s.price_cents is not distinct from 0 and not i.is_free) as si, m.leaving is not null as va
+         from staff_services s join items i on i.id = s.item_id join business_members m on m.id = s.member_id where ${MARCA_VIVA} and s.item_id = any($1::bigint[]) and i.business_id = $2`, [I, biz, cadaSilla(x.model)])).rows : [], // el precio de una silla solo cuenta con sillas rentadas
     lic: (await c.query<{ id: string; ymd: string }>(
       `select distinct l.member_id::text as id, d.ymd from licenses l cross join unnest($2::text[]) as d(ymd) where l.business_id = $1 and l.member_id is not null and l.status = 'valid' and licencia_vale(l.id, (d.ymd::date + time '12:00') at time zone $3)`, [biz, [...new Set(dias)], x.tz])).rows, // quién tiene su licencia al día ESE día
   };
@@ -80,15 +86,15 @@ export async function leerEquipo(c: Q, biz: string, items: (string | null)[], di
 export const svcDe = (o: Pick<Op, "det">): string | null => { const s = enteroONulo(o.det?.svcId); return s == null ? null : String(s); };
 export type ParaPasar = Pick<Op, "id" | "biz" | "mid" | "ymd" | "hm" | "dur" | "buf" | "fin" | "det" | "pay" | "amount" | "dep" | "refunded">;
 /* Quién puede tomarla, sin mirar la hora: recibe citas, hace ese servicio, su licencia y el depósito. `conElla`: si quien la tiene todavía puede, es ella; si no, las demás. */
-function pueden(E: Equipo, o: ParaPasar, conElla = false): { no: Bi | null; L: Persona[] } {
-  const nadie = (es: string, en: string) => ({ no: { es, en }, L: [] });
-  const svc = svcDe(o), hacen = svc ? E.hacen.filter((h) => h.item === svc) : [];
-  const ella = conElla ? E.g.find((p) => p.id === o.mid && p.recibe && (!hacen.length || hacen.some((h) => h.id === p.id))) : null;
+function pueden(E: Equipo, o: ParaPasar, conElla = false): { no: Bi | null; L: Persona[]; fijo?: true } {
+  const nadie = (es: string, en: string, fijo?: true) => ({ no: { es, en }, L: [], ...(fijo ? { fijo } : {}) }); // fijo: ni el dueño (el dinero está en una silla)
+  const svc = svcDe(o), marcados = svc ? E.hacen.filter((h) => h.item === svc) : [], hacen = marcados.filter((h) => !h.va); // quien ya está saliendo no toma nada nuevo
+  const ella = conElla ? E.g.find((p) => p.id === o.mid && p.recibe && (!marcados.length || marcados.some((h) => h.id === p.id))) : null;
   if (ella) return { no: null, L: [ella] };
   const pagada = conDinero(o), sillas = E.x.model === "chair", de = o.mid ? E.kinds.get(o.mid) : null;
   // El depósito está donde quedó el día que se pidió, aunque hoy trabajen de otra forma; sin ese dato (citas de antes), manda la silla de esa persona.
-  if (sillas && pagada && de === "renter") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
-  if (pagada && (o.det?.cuenta ?? (de === "renter" ? "silla" : "negocio")) === "silla") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.");
+  if (sillas && pagada && de === "renter") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.", true);
+  if (pagada && (o.det?.cuenta ?? (de === "renter" ? "silla" : "negocio")) === "silla") return nadie("El depósito está en la cuenta de esa silla. Cancela la cita: se devuelve completo.", "The deposit is in that chair’s account. Cancel the booking: it is refunded in full.", true);
   let L = E.g.filter((p) => p.recibe && p.id !== o.mid && !(sillas && pagada && p.kind === "renter"));
   // Quién hace ese servicio: los marcados (en lo del catálogo, con su precio); sin nadie marcado, cualquiera que recibe citas.
   if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));
@@ -100,22 +106,29 @@ function pueden(E: Equipo, o: ParaPasar, conElla = false): { no: Bi | null; L: P
   return { no: null, L };
 }
 /* De ellas, quién trabaja a esa hora y la tiene libre con su margen. */
-export function libresPara(E: Equipo, o: ParaPasar): { no: Bi | null; L: Persona[] } {
+/* `relevo` (E-4, citas-relevo): quien la llevaba se va; vale también lejana o ya empezada (esa, para cualquiera que haga el servicio: el trabajo está en curso). */
+export function libresPara(E: Equipo, o: ParaPasar & Partial<Pick<Op, "detail">>, relevo = false): { no: Bi | null; L: Persona[] } {
   const nadie = (es: string, en: string) => ({ no: { es, en }, L: [] });
   const x = E.x, i = diaDe(x, o.ymd), m = hm2m(o.hm);
-  if (i >= DIAS) return nadie(`Podrás pasarla cuando falten menos de ${DIAS} días.`, `You can hand it over once it is less than ${DIAS} days away.`);
+  if (i >= DIAS && !relevo) return nadie(`Podrás pasarla cuando falten menos de ${DIAS} días.`, `You can hand it over once it is less than ${DIAS} days away.`);
   const q = pueden(E, o);
+  // Empezada, o su hora ya pasó: se dice quién la atiende o la atendió. El dueño siempre puede tomarla, aunque no reciba citas ni haga ese servicio: así la termina y la cobra. Dos excepciones: el
+  // dinero que está en la cuenta de una silla (se cancela) y lo que pide licencia (Salud y Profesionales).
+  if (relevo && ((!!o.detail && o.detail !== "seg") || o.fin >= 0)) {
+    const D = E.dueno, vale = D && D.id !== o.mid && !q.fijo && o.det?.rubro !== "salud" && o.det?.rubro !== "pro" && !q.L.some((p) => p.id === D.id);
+    return vale ? { no: null, L: [...q.L, D] } : q;
+  }
   if (q.no) return q;
   const L = q.L.filter((p) => trabaja(x, p, i, m, o.dur) && !E.occ.some((z) => z.m === p.id && z.ymd === o.ymd && m < z.e && z.s < m + o.dur + o.buf));
   return L.length ? { no: null, L } : nadie("Nadie más está libre a esa hora. Propón otra hora o cancélala.", "Nobody else is free at that time. Propose another time or cancel it.");
 }
 /* A quién se le puede pasar. `no`: por qué a nadie. La misma cuenta la usan la lista del panel y la acción, que la repite dentro del candado. */
-async function aQuien(c: Q, o: Op): Promise<{ no: Bi | null; L: Persona[] }> {
-  if (o.fin >= 0) return { no: bi("Esta cita ya pasó.", "This booking is already over."), L: [] };
+export async function aQuien(c: Q, o: Op, relevo = false): Promise<{ no: Bi | null; L: Persona[] }> {
+  if (o.fin >= 0 && !relevo) return { no: bi("Esta cita ya pasó.", "This booking is already over."), L: [] };
   const abierta = await propuestaAbierta(c, o.id);
   if (abierta) return { no: HAY_CAMBIO[abierta], L: [] };
-  const E = await leerEquipo(c, o.biz, [svcDe(o)], [o.ymd], o.id);
-  return E ? libresPara(E, o) : { no: CERRADO, L: [] };
+  const E = await leerEquipo(c, o.biz, [svcDe(o)], [o.ymd], o.id, relevo ? o.ymd : null);
+  return E ? libresPara(E, o, relevo) : { no: CERRADO, L: [] };
 }
 
 export async function pasarCita(negocio: string, numero: string, miembro: string, actorId: string, alGuardar?: AlGuardar<{ ok: true; de: string | null; a: string }>): Promise<ResN> {
@@ -131,6 +144,7 @@ export async function pasarCita(negocio: string, numero: string, miembro: string
     if (!o) return NO_ES;
     if (!(sinEmpezar(o) || porContestar(o)) || o.mid === a) return YA;
     const freno = await frenoPorReclamo(c, o.id, "pasar"); if (freno) return { ok: false, msg: freno }; // S-85
+    if (await porAsignar(c, o)) return ASIGNA; // E-4 · eso es «Asignar» (citas-relevo), que no gasta estos cambios
     if (await yaVarias(c, o.id, "reassigned")) return no(`Ya cambiaste ${VECES} veces a quien atiende esta cita. Llama al cliente o cancélala.`, `You already changed who takes this booking ${VECES} times. Call the client or cancel it.`);
     const q = await aQuien(c, o);
     if (q.no) return { ok: false, msg: q.no };
@@ -210,6 +224,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     const nueva = porContestar(o);
     if (!proponible(o) && !nueva) return YA;
     const freno = await frenoPorReclamo(c, o.id, "cambio"); if (freno) return { ok: false, msg: freno }; // S-85
+    if (await porAsignar(c, o)) return ASIGNA;
     if (await yaVarias(c, o.id, "change_proposed")) return no(`Ya propusiste ${VECES} horas para esta cita. Llama al cliente o cancélala.`, `You already proposed ${VECES} times for this booking. Call the client or cancel it.`);
     const A = await agenda(c, o);
     if (A.no) return { ok: false, msg: A.no };
@@ -222,7 +237,7 @@ export async function proponerHora(negocio: string, numero: string, f: { i: numb
     if (otra && nueva && !(await cambiarPersona(c, { id: o.id, a: otra, conHora: true, por: { evento: "reassigned", actor: "member", id: actorId, nota: { es: `Ahora atiende ${con}`, en: `Now with ${con}` } } }))) return YA;
     hasta = await abrirPropuesta(c, { id: o.id, ymd, m, member: a, tz: o.tz, actorId });
     const d = diaCorto(ymd), hora = `${horaL(m)}${otra ? ` · ${con}` : ""}`;
-    delicada = o.det?.rubro === "salud";
+    delicada = o.det?.rubro === "salud" || (await c.query<{ si: boolean }>(`select ${OPERACION_DELICADA("o")} as si from operations o where o.id = $1::bigint`, [o.id])).rows[0]?.si !== false; // S-99
     if (nueva) await c.query(`update operations set status = 'change_proposed', answered_at = now(), updated_at = now() where id = $1::bigint`, [o.id]);
     solicitud = nueva;
     await ev(c, o.id, "change_proposed", "member", actorId, nueva ? { es: `Propuso el ${d.es} a las ${hora}`, en: `Proposed ${d.en} at ${hora}` } : { es: `Propuso el ${d.es} a las ${hora}; la cita sigue a su hora`, en: `Proposed ${d.en} at ${hora}; the booking keeps its time` });
@@ -289,23 +304,29 @@ export async function retirarHora(negocio: string, numero: string, actorId: stri
 
 /* ── Cancelarla ── */
 /* `pagar`: quien cancela tiene el permiso de Cobros (pay). Sin él, una cita con dinero de por medio no se cancela. */
-export async function cancelarCitaNegocio(negocio: string, numero: string, motivo: string, actorId: string, pagar: boolean, alGuardar?: AlGuardar): Promise<{ ok: true; devolucion: DevCuenta; repuesta: string | null } | No> {
+export async function cancelarCitaNegocio(negocio: string, numero: string, motivo: string, actorId: string | null, pagar: boolean, alGuardar?: AlGuardar): Promise<{ ok: true; devolucion: DevCuenta; repuesta: string | null } | No> {
   const mot = String(motivo ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, 200);
   if (!NUM.test(numero)) return NO_ES;
   if (mot.length < 4) return no("Escribe el motivo: el cliente lo ve.", "Write the reason: the client sees it.");
   const limpio = notaLinea(mot, 200);
   if (!limpio.ok) return limpio;
   await vencerCitas({ negocio, numero });
-  let cita = null as Op | null, deuda = null as string | null, rep = null as import("./planes").Reposicion | null;
+  let suelta = 0, cita = null as Op | null, deuda = null as string | null, rep = null as import("./planes").Reposicion | null;
   const r = await txAuditada(alGuardar, async (c): Promise<ResN> => {
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     await ponerAcceso(c, { negocio });
     const o = await citaDelNegocio(c, negocio, numero, true);
     if (!o) return NO_ES;
-    if (!negocioCancela(o)) return o.status === "confirmed" && ["auto", "hogar"].includes(String(o.det?.rubro)) && o.aprobado ? APROBADA : YA;
+    // E-4 · Lo cancela el sistema porque quien la llevaba se fue: también si ya había empezado (nadie la va a terminar).
+    // Y el dueño, con un trabajo empezado o aprobado que quedó sin nadie: se cancela, vuelve todo lo cobrado y se suelta lo retenido por lo aprobado.
+    const deQuienSeFue = sinTerminar(o) && (await porAsignar(c, o)) && (actorId === null || (await esDuenoHoy(c, negocio, actorId)));
+    if (!negocioCancela(o) && !deQuienSeFue) return o.status === "confirmed" && ["auto", "hogar"].includes(String(o.det?.rubro)) && o.aprobado ? APROBADA : YA;
     if (conDinero(o) && pagar !== true) return SIN_COBROS;
     const puesto = await (await import("./cita-cierre")).mostradorPuesto(c, o.id); if (puesto) return puesto;
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'business', cancelled_at = now(), cancel_reason = 'negocio', details = details || $2::jsonb, updated_at = now() where id = $1::bigint`, [o.id, JSON.stringify({ perdio: false, motivoNeg: mot })]);
+    // Lo aprobado y retenido de un trabajo que no se terminó: va también, con la misma llave que la devolución de abajo (la primera que se escribe vale: nunca dos veces).
+    if (deQuienSeFue && (actorId === null || !negocioCancela(o))) await (await import("./devolucion-sola")).seDebe(c, { opId: o.id, idem: llaveCita("negocio", numero), motivo: { es: "Quien la atendía se fue", en: "Whoever had it left" }, por: "business", actorId, kinds: ["full", "deposit"] });
+    if (deQuienSeFue) suelta = await retenidoTrabajo(c, o.id);
     await c.query(`update change_proposals set status = 'declined', answered_at = now() where operation_id = $1::bigint and status = 'open'`, [o.id]);
     deuda = await deberDevolucion(c, { opId: o.id, razon: "negocio", actorId }); // lo que se debe, en la misma transacción
     // La visita de su plan se repone una semana después.
@@ -313,7 +334,7 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
     await (await import("./citas-no-atendida")).cerrarNoAtendida(c, o.id, "El negocio canceló la cita: se devuelve lo pagado.");
     await (await import("./urgencia-otra")).cayoEm(c, o.id, "cancelled"); // una urgencia sale en el momento a los demás
     await (await import("./solicitudes")).reabrirPresupuesto(c, o.id, negocio); // HGR-20 · y un presupuesto se puede dar a otro
-    await ev(c, o.id, "cancelled", "member", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
+    await ev(c, o.id, "cancelled", actorId ? "member" : "system", actorId, o.det?.rubro === "salud" ? bi("Canceló el consultorio", "Cancelled by the clinic") : o.det?.rubro === "pro" ? bi("Canceló la oficina", "Cancelled by the office") : { es: `Canceló el negocio: ${mot}`, en: `Cancelled by the business: ${mot}` });
     cita = o;
     return { ok: true };
   });
@@ -321,14 +342,24 @@ export async function cancelarCitaNegocio(negocio: string, numero: string, motiv
   // Lo que de verdad pasó con el dinero, en el aviso y en lo que ve el panel; nunca «te devolvimos» sin mirar.
   const o = cita!, D = await saldar(deuda!), t = dineroCliente(D);
   // Nada aprobado, nada que cobrar: si el estimado dejó algo retenido se suelta ya; si no, en el barrido (estimados › repararEstimados).
-  if (o.detail === "in" || o.detail === "est") await repararEstimados(negocio).catch((e) => console.error(`[estimado] ${numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
-  const dinero = D.length ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" as const;
+  if (suelta || o.detail === "in" || o.detail === "est") await repararEstimados(negocio).catch((e) => console.error(`[estimado] ${numero}: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  const reten = suelta ? { es: ` Pedimos soltar la retención de ${usdTxt(suelta)} de tu tarjeta.`, en: ` We asked to release the ${usdTxt(suelta)} hold on your card.` } : { es: "", en: "" };
+  const dinero = D.length || suelta ? { es: `${D.length ? ` ${t.es}` : ""}${reten.es}`, en: `${D.length ? ` ${t.en}` : ""}${reten.en}` } : "" as const;
   if (rep) await (await import("./planes")).avisarReposicion(numero, rep, "negocio", dinero);
   else if (!(await (await import("./urgencia-otra")).avisarCaida(numero, dinero))) await AVISOS.cliente(numero, "cita_biz_cx", { dinero });
   await dicho(deuda!);
   if (o.mins_to > 0) await horaLibre(numero);
-  return { ok: true, devolucion: D.reduce(contar, sinDevoluciones()), repuesta: rep?.dia ?? null };
+  const cuenta = D.reduce(contar, sinDevoluciones());
+  // Lo del trabajo aprobado, como quedó de verdad: soltado, todavía retenido o, si la pasarela ya lo había cobrado, cobrado (lo tiene el equipo de dinero).
+  if (suelta) for (const p of await txAcceso({ negocio }, async (c) => (await c.query<{ st: string }>(`select status as st from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status in ('held', 'released', 'captured')`, [o.id])).rows))
+    if (p.st === "held") cuenta.retenidas++; else if (p.st === "captured") cuenta.cobradas = (cuenta.cobradas ?? 0) + 1; else cuenta.liberadas++;
+  return { ok: true, devolucion: cuenta, repuesta: rep?.dia ?? null };
 }
+/* Lo retenido por el trabajo aprobado (estimado y «algo más»), que se suelta al cancelar. */
+const retenidoTrabajo = async (c: Q, op: string): Promise<number> => (await c.query<{ n: number }>(`select coalesce(sum(coalesce(held_cents, amount_cents)), 0)::int as n from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held'`, [op])).rows[0]!.n;
+/* Confirmada y sin cerrar: lo ya terminado o «no llegó» no se cancela por aquí. */
+const sinTerminar = (o: Pick<Op, "status" | "detail">) => o.status === "confirmed" && !["done", "noshow"].includes(o.detail ?? "");
+const SOLO_DUENO = bi("El trabajo ya empezó y quien lo llevaba no está en tu equipo. Asígnalo a alguien; cancelarlo, solo el dueño.", "The work already started and whoever had it is no longer on your team. Assign it to someone; only the owner can cancel it.");
 const APROBADA = no("El cliente ya aprobó trabajo en esta visita: termínala o acuérdalo con él en la Ayuda.", "The client already approved work on this visit: finish it or settle it with them in Help.");
 const SIN_COBROS = no("Esta cita tiene un depósito que hay que devolver. Pídele a quien tiene el permiso de Cobros que la cancele.", "This booking has a deposit to refund. Ask someone with the Payments permission to cancel it.");
 
@@ -342,12 +373,31 @@ export type SalidasNegocio = {
   llegue: { puede: boolean; min: number } | null; // «Llegué»: solo a domicilio y sin llegar; la misma cuenta que lo acepta en citas-flujo. null: ya no se puede marcar
   nadie: { puede: boolean; no: Bi | null; ausente: { llamo: boolean } | null } | null; // ausente: el cliente avisó que no estaría, y hay que decir por qué no se pudo entrar (no-pude-entrar) · «No había nadie»: solo a domicilio y ya en la casa; por qué todavía no
 };
-/* null: la cita no está confirmada, el cliente ya aprobó el trabajo, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
-export async function salidasNegocio(negocio: string, numero: string, pagar: boolean): Promise<SalidasNegocio | null> {
+/* E-6 · Lo mismo de `nadie`, solo eso, para «Mis citas» (quien la atiende no lee nada más de aquí). null: no se ofrece. */
+export async function nadieAusente(negocio: string, numero: string): Promise<{ puede: boolean; no: Bi | null; llamo: boolean } | null> {
   if (!NUM.test(numero) || soloLectura()) return null;
   return txAcceso({ negocio }, async (c) => {
     const o = await citaDelNegocio(c, negocio, numero, false);
-    if (!o || !negocioCancela(o)) return null;
+    if (!o || !negocioCancela(o) || !aDom(o.det) || sinEmpezar(o) || !avisoAusente(o.det)) return null;
+    const falta = llegadaPuede(o, "nadie");
+    return { puede: !falta, no: falta, llamo: await llamoAlCliente(c, o.id) };
+  });
+}
+/* null: la cita no está confirmada, el cliente ya aprobó el trabajo, o la mira el equipo de To'Latino (solo lectura: no ofrece nada). No escribe. */
+export async function salidasNegocio(negocio: string, numero: string, pagar: boolean, yo: string | null = null): Promise<SalidasNegocio | null> {
+  if (!NUM.test(numero) || soloLectura()) return null;
+  return txAcceso({ negocio }, async (c) => {
+    const o = await citaDelNegocio(c, negocio, numero, false);
+    if (!o) return null;
+    if (!negocioCancela(o)) {
+      // E-4 · Empezada o aprobada y sin nadie: el dueño la cancela con todo devuelto; para terminarla y cobrarla, alguien la toma (citas-relevo).
+      if (!sinTerminar(o) || !(await porAsignar(c, o))) return null;
+      const m = (await c.query<{ vuelve: number; retenido: number; banco: boolean }>(
+        `select coalesce(sum(amount_cents - coalesce(refunded_cents, 0)) filter (where status in ('captured', 'partially_refunded')), 0)::int as vuelve, coalesce(sum(amount_cents) filter (where status = 'held'), 0)::int as retenido,
+                coalesce(bool_or(cobro_en_disputa(id)), false) as banco from payments where operation_id = $1::bigint and kind in ('full', 'deposit')`, [o.id])).rows[0]!, soy = await esDuenoHoy(c, negocio, yo);
+      m.retenido += await retenidoTrabajo(c, o.id);
+      return { pasar: { puede: false, no: ASIGNA.msg, personas: [] }, hora: { puede: false, no: ASIGNA.msg }, propuesta: null, cancelar: { puede: soy, no: soy ? null : SOLO_DUENO, ...m }, camino: null, llegue: null, nadie: null };
+    }
     const quieta = sinEmpezar(o), dom = aDom(o.det), llega = dom && (quieta || o.detail === "road") && o.fin < o.lleg_tope, enCamino = o.detail === "road" ? bi("Ya marcaste que vas en camino.", "You already marked that you are on the way.") : dom ? bi("Ya marcaste «Llegué».", "You already marked “I arrived”.") : bi("Ya recibiste el carro.", "You already received the car.");
     const q = quieta ? await aQuien(c, o) : { no: enCamino, L: [] }, h = proponible(o) ? (await agenda(c, o)).no : enCamino, nadie = dom && !quieta ? llegadaPuede(o, "nadie") : null, dinero = conDinero(o);
     const p = (await c.query<{ side: string; ymd: string; m: number; hasta: Limite | null }>(

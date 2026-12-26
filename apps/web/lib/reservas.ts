@@ -253,7 +253,7 @@ export async function rsvPublica(negocio: string, userId: string | null): Promis
     areas: areasOn(x.s).map((k) => ({ k, l: AREAS[k]! })),
     dias: Array.from({ length: x.s.maxD }, (_, i) => { const d = dia(x, i); return { i, ymd: d.ymd, dow: d.dow, num: Number(d.ymd.slice(8)), off: !d.abierto }; }),
     turnos: Object.keys(TURNOS).filter((k) => x.s.periods[k]?.on).map((k) => ({ k, t: TURNOS[k]!, f: x.s.periods[k]!.f, z: x.s.periods[k]!.t })),
-    mia, evp: !!(await db().query(`select 1 from private_event_settings where business_id = $1 and is_on`, [x.id])).rowCount && await cuentaActiva(x.id),
+    mia, evp: !!(await db().query(`select 1 from private_event_settings where business_id = $1 and is_on and forma_abierta('mesa_deposito', business_id)`, [x.id])).rowCount && await cuentaActiva(x.id),
   };
 }
 
@@ -531,12 +531,12 @@ async function avisarMesaVencida(numero: string, porAlt: boolean) {
 }
 
 /* C-11a · Al restaurante: qué pasó con la otra hora que propuso para una mesa confirmada (la aceptó, prefiere la suya o no contestó). `hora` es la que vale ahora. */
-export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok" | "biz_rsv_prop_no" | "biz_rsv_prop_fin") {
+export async function avisarRespuestaMesa(numero: string, tpl: "biz_rsv_prop_ok" | "biz_rsv_prop_no" | "biz_rsv_prop_fin" | "biz_rsv_cx" | "biz_rsv_tarde", mas: Record<string, string> = {}) {
   const o = (await db().query<{ biz: string; cliente: string | null; dia: string; dia_en: string; hora: string }>(
     `select o.business_id as biz, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia, to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en,
             to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora
        from operations o join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table'`, [numero])).rows[0];
-  if (o) await (await import("./avisos")).avisarNegocio(o.biz, tpl, { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: { es: o.dia, en: o.dia_en }, hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
+  if (o) await (await import("./avisos")).avisarNegocio(o.biz, tpl, { ...mas, cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia: { es: o.dia, en: o.dia_en }, hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] });
 }
 
 /* ── El estado de una reservación (APP-NEG-RESERVA-ESTADO): solo quien la hizo ── */
@@ -697,7 +697,13 @@ export async function rsvCliente(userId: string, numero: string, que: "cancelar"
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1, 'late', 'user', $2, $3::jsonb)`, [o.id, userId, JSON.stringify({ es: `Llega ${n} min tarde`, en: `${n} min late` })]);
     return { ok: true };
   });
-  return r.catch(sinParte("cliente")); // Decisión DE
+  const x = await r.catch(sinParte("cliente")); // Decisión DE
+  // COM-30 · La canceló el cliente (él o El Compa), o dijo «No, gracias» a la otra hora y quedó cancelada: el restaurante recibe su aviso. La pantalla le dice al cliente «ya lo sabe», y así es verdad.
+  // Y todas las demás salidas que le cambian algo: aceptó la otra hora, va tarde («Avisamos a…», y así es verdad). «Sí fuimos» lo avisa su acción; «No estoy de acuerdo» es del equipo; «Entendido» no le cambia nada.
+  if (x.ok && que === "aceptar") await avisarRespuestaMesa(numero, "biz_rsv_prop_ok").catch((e) => console.error(`[mesas] ${numero}: el aviso de la respuesta no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  if (x.ok && que === "tarde") await avisarRespuestaMesa(numero, "biz_rsv_tarde", { min: String(Number(extra)) }).catch((e) => console.error(`[mesas] ${numero}: el aviso de que llega tarde no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  if (x.ok && (que === "cancelar" || que === "nogracias")) await avisarRespuestaMesa(numero, "biz_rsv_cx").catch((e) => console.error(`[mesas] ${numero}: el aviso de que el cliente la canceló no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return x;
 }
 
 /* ── El restaurante (panel): confirmar, proponer otra hora, no hay mesa, llegaron, no llegaron, se fueron ── */

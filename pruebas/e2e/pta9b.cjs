@@ -35,6 +35,7 @@ const ADMID = uid(ADM);
 (async () => {
   const t0 = Date.now();
   const limpiar = () => {
+    sql(`update door_revoked_devices set lifted_at = clock_timestamp(), lifted_kind = 'business' where lifted_at is null and business_id = '${NEG}'`); // S-67 · un teléfono revocado sigue fuera hasta que se permite: la siguiente prueba usa las mismas cuentas
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and user_id = '${uid(TERRAZA)}'`);
     sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9b %')`);
     sql(`update events set status = 'cancelled', cancelled_at = now(), cancelled_by = 'admin', cancel_reason = 'prueba' where title->>'es' like '%[p9b %' and status <> 'cancelled'`);
@@ -305,6 +306,10 @@ const ADMID = uid(ADM);
     ok(sql(`select ended_by from door_sessions where id = ${SA}`) === 'revoked', 'la base dejó la sesión revocada (la quitó el negocio, no el portero)');
     await p.getByText('Volver a tus puertas', { exact: true }).first().click();
     await p.waitForURL(/\/puerta$/, { timeout: 15000 });
+
+    // S-67 · Ese teléfono no vuelve a abrir hasta que el negocio lo permite.
+    ok(await espera(async () => (await texto(p)).includes('La Terraza Night Club revocó este teléfono')), 'sus puertas: este teléfono sigue revocado y no abre otra');
+    sql(`update door_revoked_devices set lifted_at = clock_timestamp(), lifted_kind = 'business' where lifted_at is null and business_id = '${NEG}' and door_session_id = ${SA}`);
 
     // ── 9 · Cierre ──
     const SB = await abrir();

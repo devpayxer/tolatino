@@ -39,7 +39,7 @@ const casos = [
   // La foto de lo que mandas.
   ['mandaoFotoDeSuOperacion', MC, '      if (a.fotoId) await atarFoto(cx, x.id, a.fotoId, userId);\n', '', 'la foto no se ata a su operación'],
   ['mandaoFotoDeSuOperacion', MC, "owner_kind = 'delivery' and owner_id = 'mandao' and uploaded_by = $3::uuid", "owner_kind = 'delivery'", 'se ata la foto de otra persona'],
-  ['mandaoFotoDeSuOperacion', MB, "        and not exists (select 1 from shipments s where s.photo_media_id = m.id) and not (m.id = any($1::uuid[]))", "        and not (m.id = any($1::uuid[]))", 'se purga la foto que un Mandao tomó'],
+  ['mandaoFotoDeSuOperacion', MB, "        and not exists (select 1 from shipments s where s.photo_media_id = m.id) and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))", "        and not foto_se_queda(m.id) and not (m.id = any($1::uuid[]))", 'se purga la foto que un Mandao tomó'],
   ['mandaoFotoDeSuOperacion', 'apps/web/lib/repartidor-barrido.ts', "        and not exists (select 1 from shipments s join mandao_recurrences r on r.source_operation_id = s.operation_id where s.photo_media_id = m.id and r.status in ('active', 'paused'))\n", '', 'se purga la foto de un «cada semana» vivo'],
   // El total con propina y el «cada semana» al precio del servidor.
   ['mandaoPrecioDelServidor', V, '  const visto = c.totalConPropinaCents;', '  const visto = c.totalCents + c.propinaCents;', 'la vista suma el total con propina'],

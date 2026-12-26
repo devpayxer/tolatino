@@ -32,6 +32,9 @@ const casos = [
   [CA, '          retention-days: 14\n        timeout-minutes: 5\n', '          retention-days: 14\n'],
   // la tubería pierde su tope de 15 min
   [CI, '    permissions: { contents: read, actions: read }\n    timeout-minutes: 15\n', '    permissions: { contents: read, actions: read }\n'],
+  // «imágenes» o la señal rápida vuelven al tope que las cortaba, o lo pierden
+  [CI, 'timeout-minutes: 25   # 25 dic: normal', 'timeout-minutes: 15   # 25 dic: normal'],
+  [CI, 'timeout-minutes: 25   # 25 dic: hasta', '# timeout-minutes: 25   # 25 dic: hasta'],
   // … o un paso de informe pierde su `if: always()`
   [CI, '      - name: Inestables de toda la corrida (más de 3 = roja)\n        if: always()\n', '      - name: Inestables de toda la corrida (más de 3 = roja)\n'],
   [CI, '        if: always()\n        with: { pattern: "anchos-*"', '        with: { pattern: "anchos-*"'],

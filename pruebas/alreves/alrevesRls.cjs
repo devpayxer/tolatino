@@ -30,7 +30,7 @@ const J = 'packages/db/rls.json', M1 = 'packages/db/migrations/0391_rls_tablas_d
   CA = 'apps/web/lib/comision-aviso.ts', EL = 'apps/web/lib/evt-liquidacion.ts', PB = 'apps/web/lib/pagos-banco.ts', PE = 'apps/web/lib/pedidos.ts',
   ADI = 'apps/web/lib/admin-dinero.ts', SIM = 'apps/web/app/api/pagos/simulador/alta/route.ts',
   M70 = 'packages/db/migrations/0470_rls_tanda2_mensajes.sql', MJ = 'apps/web/lib/mensajes.ts', SMS = 'apps/web/lib/sms/index.ts',
-  M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
+  MCALC = require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_tramo_calc'), M1333 = 'packages/db/migrations/1333_liquidacion_por_tramo_y_congelado.sql', M71 = 'packages/db/migrations/0471_rls_tanda2_pagos.sql', M74 = 'packages/db/migrations/0474_cuenta_cobro_sin_pausa.sql';
 // 14 dic · La migración sembrada es la MÁS NUEVA (un número después de la última), como lo sería una de verdad: con un número fijo viejo (0399), una
 // función que una migración posterior redefine (driver_papeles_falta en 0449) dejaba de ser la «última definición» y el caso ya no medía nada.
 function nuevaMigracion() {
@@ -78,8 +78,8 @@ const casos = [
   [require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_al_banco'), "  perform acceso_exigir_pago(pid, 'refunds_al_banco');\n", ''],
   [M71, "  perform acceso_exigir_ve_todo('metricas_resumir');\n", ''],
   ['packages/db/migrations/0617_devolver_con_disputa.sql', 'function refunds_tope() returns trigger language plpgsql security definer set search_path = public, pg_temp as', 'function refunds_tope() returns trigger language plpgsql as'], // la 0617 la define entera
-  // La última que la define (hoy 1267) ya la hace correr como su dueño en su cabecera: el caso la rompe ahí (la línea de la 0471 ya no decide).
-  [require('../lib/ultima-fn.cjs').archivoUltimaFn('evt_liq_calc'), 'language sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'language sql stable as $$\n  with p as ('],
+  // La cuenta de la liquidación vive en evt_tramo_calc (hoy la 1372): el caso va sobre la última definición, la que vale
+  [MCALC, 'out vivos_cx int)\nlanguage sql stable security definer set search_path = public, pg_temp as $$\n  with p as (', 'out vivos_cx int)\nlanguage sql stable as $$\n  with p as ('],
   [M71, 'alter view evt_ventas_negocio_dia set (security_invoker = true);\n', ''],
   ['apps/web/lib/barrido.ts', '({ sistema: "barrido" }, ', '('],
   // Seguridad · S-02 (0471) · El nombre se resuelve en su archivo o por su import real: una consulta sin declarar sigue cayendo aunque su función se
@@ -104,7 +104,7 @@ const casos = [
   [M4, 'alter table stripe_accounts force row level security;\n', ''],
   [M69, 'using ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false)) with check', 'using ((select acceso_ve_todo()) or business_id = (select acceso_negocio())) with check'],
   [M69, 'with check ((select acceso_ve_todo()) or coalesce(business_id = (select acceso_negocio()), false));', 'with check (true);'],
-  ['packages/db/migrations/1332_liquidacion_con_dueno_y_congelado.sql', 'function event_settlements_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp\n', 'function event_settlements_antes() returns trigger language plpgsql\n'], // la última definición
+  [M1333, 'event_settlements_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp', 'event_settlements_antes() returns trigger language plpgsql'],
   // 0474 · la última definición de negocio_cuenta_cobro (la que mira el guardián) es la de 0474.
   [M74, 'select a.stripe_account_id, a.charges_enabled, false from stripe_accounts a', 'select a.stripe_account_id, a.charges_enabled, a.payouts_paused from stripe_accounts a'],
   [M74, 'revoke execute on function negocio_cuenta_cobro(text) from public;\n', ''],
@@ -119,7 +119,8 @@ const casos = [
   [M4, 'if coalesce(acceso_es_dueno() or acceso_ve_todo(), false) then return coalesce(new, old); end if;', 'if coalesce(acceso_es_dueno() or acceso_ve_todo() or acceso_negocio() is not null, false) then return coalesce(new, old); end if;'],
   // Cada lectura o escritura de la cuenta de cobro del negocio declara quién pide (el sistema, el negocio o el equipo): sin ella, el guardián la nombra.
   [CA, 'qAcceso<Falta>({ sistema: "comision-aviso" },', 'db().query<Falta>('],
-  [EL, '        await ponerAcceso(c, { sistema: "evt-liquidacion" });\n', ''],
+  // 1247 · dentro de la transacción del martes la cuenta ya se lee por una función que corre como su dueño: el caso va sobre la lectura directa del mismo archivo
+  [EL, 'qAcceso<{ biz: string; dest: string }>({ sistema: "liquidacion" },', 'db().query<{ biz: string; dest: string }>('],
   [PB, 'qAcceso<{ acct: string; biz: string; city: string | null }>({ sistema: "pagos-banco" },', 'db().query<{ acct: string; biz: string; city: string | null }>('],
   [PE, 'qAcceso<FilaAjustesPed>({ negocio },', 'db().query<FilaAjustesPed>('],
   [ADI, 'qAcceso<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>({ equipo: s.id },', 'db().query<{ estado: string; banco: string | null; pide: string[]; pausado: boolean; motivo: string | null; desde: string | null; quien: string | null; sim: boolean; acct: string }>('],
@@ -138,7 +139,7 @@ const casos = [
   [M3, "  perform acceso_exigir_lectura(u, 'driver_indep_requisitos');\n", ''],
   [M3, "  perform acceso_exigir_lectura(u, 'driver_puede_recibir_indep');\n", "  perform acceso_exigir_persona(null, 'driver_puede_recibir_indep');\n"],
   [M3, 'alter function driver_payouts_antes() security definer set search_path = public, pg_temp;\n', ''],
-  [M3, "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
+  ['packages/db/migrations/1005_pagos_repartidor_en_revision.sql', "  perform acceso_exigir_lectura(u, 'driver_cobro_ahora');\n", ''],
   [M3, "  perform acceso_exigir_ve_todo('tarjetas_en_varias_cuentas');\n", ''],
   [M3, 'from payment_methods m where m.stripe_pm_id = p_pm $$;', 'from payment_methods m where m.stripe_pm_id = p_pm or m.card_fingerprint = p_pm $$;'],
   [M3, 'where mp.member_id = p_miembro and mp.charges_enabled $$;', 'where mp.member_id = p_miembro $$;'],
@@ -326,7 +327,7 @@ const finos = [
     /planes\.ts:\d+ — terminarCobroPlan llama pagoDelPlan\(c, …\) .*desde una función que recibe «c» sin declarar quién pide en ella/],
   ['la transacción de la tarjeta de una renta sin declarar cae', 'apps/web/lib/rentas.ts', '      if (!(await hayAcceso(c as PoolClient))) await ponerAcceso(c as PoolClient, { usuario: userId });\n      const r = (await c.query<{ cf: boolean }>(', '      const r = (await c.query<{ cf: boolean }>(',
     /rentas\.ts:\d+ — consulta a una tabla con RLS en rentaCliente con «c» sin declarar quién pide en la función que recibe esa transacción/],
-  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', '}> => {\n    await ponerAcceso(c, { equipo: s.id });', '}> => {\n    await ponerAcceso(c, { usuario: fila.uid });',
+  ['quién pide leído de una fila antes de anotarDevolucionPago cae', 'apps/web/app/admin/acciones-colas.ts', 'nada de la vuelta anterior\n    await ponerAcceso(c, { equipo: s.id });', 'nada de la vuelta anterior\n    await ponerAcceso(c, { usuario: fila.uid });',
     /acciones-colas\.ts:\d+ — anotarDevolucionPago\(c, …\): quién pide \(\{ usuario: fila\.uid \}\) sale de la sesión/],
   // Seguridad · S-36 · la declaración va antes de la consulta y en su misma rama; dos ramas valen si las dos declaran.
   ['S-36 · la declaración después de la consulta cae', 'apps/web/lib/viajes.ts', [[S65, ''], [ANTES_V, INS_V + PON_V]], null, /viajes\.ts:\d+ — consulta a una tabla con RLS en reservarViaje con «c» sin declarar quién pide .*antes de la consulta y en su misma rama/],

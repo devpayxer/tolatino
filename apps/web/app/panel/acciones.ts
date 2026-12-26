@@ -2,6 +2,7 @@
 import { hoyEn } from "@/lib/fecha-local";
 import { ponerCierreDeHoy } from "@/lib/cerrar-hoy";
 import { claveAmenidad } from "@/lib/amenidades";
+import { recalcularFiltrosTrans } from "@/lib/transporte";
 import { nivelValido } from "@/lib/precio-nivel";
 import { quienValido } from "@/lib/quien-belleza";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -11,7 +12,8 @@ import { mismoOrigen } from "@/lib/cuenta";
 import { diaReal, FALTA_FECHA_SQL, quienLaDio, RENUEVA_DIAS } from "@/lib/licencias-comun";
 import { fechaIso } from "@/lib/admin-alcohol-comun";
 import { db, tx } from "@/lib/db";
-import { accesoPanel, type Acceso } from "@/lib/panel";
+import { accesoPanel, puedeParte, type Acceso } from "@/lib/panel";
+import { abreGrupo, GRUPOS_AVISO } from "@/lib/equipo-partes";
 import { aBase, diaValido, type DiaPanel } from "@/lib/panel-reglas";
 import { mirando, type ResHorario } from "./mirando";
 import { type CambioPrecio } from "@/lib/dinero-comun";
@@ -170,26 +172,29 @@ export async function horarioGuardar(id: string, dias: DiaPanel[]): Promise<ResH
         [a.negocio.id, f.weekday, f.open, JSON.stringify(f.ranges)]);
     }
     await c.query(`update businesses set updated_at = now() where id = $1`, [a.negocio.id]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // Transporte: «24/7» sale del horario (TR-2)
     await auditar(c, a, "panel.horario", antes, filas);
     await alDiaFe(c, a);
   });
   return g.res;
 }
 
-/* ── 9n · Panel › Más › Lo que te avisamos (L934, hueco #10): el dueño (o quien tiene todo el panel) apaga o enciende un grupo de avisos del
-   negocio. Lo de dinero, disputas y sanciones no tiene grupo: siempre llega. Queda en la auditoría. ── */
-const GRUPOS_AVISO = ["pedidos", "citas", "reservas", "eventos", "resenas", "mensajes", "equipo", "inventario"] as const;
+/* ── 9n · Panel › Más › Lo que te avisamos (L934, hueco #10). E-3 · Cada persona apaga o enciende LO SUYO (member_notif_prefs), nunca lo de otra, y solo
+   de lo que abren sus partes; «turno» = también fuera de mi turno. Lo de dinero, disputas y sanciones no tiene grupo: siempre le llega a la dueña. Queda en la auditoría. ── */
 export async function avisoNegocio(id: string, pref: string, on: boolean): Promise<Res> {
-  const a = await entrar(id);
+  const a = await entrar(id, ""); // cualquiera del equipo: cada quien lo suyo
   if (!a) return SIN_ACCESO;
-  if (a.kind !== "owner" && !a.partes.includes("all")) return no("Solo el dueño cambia los avisos del negocio.", "Only the owner changes the business notifications.");
-  if (!(GRUPOS_AVISO as readonly string[]).includes(String(pref))) return no("Ese aviso no existe.", "That notification does not exist.");
-  await tx(async (c) => {
-    await c.query(`insert into business_notif_prefs (business_id, pref, off, updated_by) values ($1, $2, $3, $4) on conflict (business_id, pref) do update set off = excluded.off, updated_by = excluded.updated_by, updated_at = now()`,
-      [a.negocio.id, pref, !on, a.yo.id]);
-    await auditar(c, a, "panel.avisos", null, { aviso: pref, encendido: !!on });
+  const parte = pref === "turno" ? null : GRUPOS_AVISO[pref as keyof typeof GRUPOS_AVISO];
+  if (parte === undefined || (pref === "turno" && a.kind === "owner")) return no("Ese aviso no existe.", "That notification does not exist.");
+  if (parte && !abreGrupo(a.partes, pref as keyof typeof GRUPOS_AVISO)) return no("Ese aviso es de una parte del panel que no llevas.", "That notification belongs to a dashboard part you do not have.");
+  const ok = await tx(async (c) => {
+    const r = await c.query(`insert into member_notif_prefs (member_id, pref, off)
+      select e.member_id, $3, $4 from equipo_hoy e where e.business_id = $1 and e.user_id = $2::uuid order by (e.kind = 'owner') desc limit 1
+      on conflict (member_id, pref) do update set off = excluded.off, updated_at = now()`, [a.negocio.id, a.yo.id, pref, !on]);
+    if (r.rowCount) await auditar(c, a, "panel.avisos", null, { aviso: pref, encendido: !!on });
+    return !!r.rowCount;
   });
-  return { ok: true };
+  return ok ? { ok: true } : SIN_ACCESO;
 }
 
 /* ── 9n · Feriados, vacaciones, días propios y «Abro por temporada» (L114) ──
@@ -296,6 +301,7 @@ export async function aboutGuardar(id: string, x: { es: string; en: string; amen
     if (precio !== undefined && precio !== antes?.precio) await c.query(`update businesses set price_level = $2, admin_edits = admin_edits - 'price_level' where id = $1`, [a.negocio.id, precio]);
     if (fundado !== undefined) await c.query(`update businesses set founded_year = $2 where id = $1`, [a.negocio.id, fundado]);
     if (quien !== undefined) await c.query(`update businesses set category_attrs = jsonb_set(coalesce(category_attrs, '{}'::jsonb), '{who}', $2::jsonb, true)${JSON.stringify(quienValido(antes?.quien) ?? []) !== JSON.stringify(quien) ? " , admin_edits = admin_edits - 'quien'" : ""} where id = $1`, [a.negocio.id, JSON.stringify(quien)]);
+    await recalcularFiltrosTrans(c, a.negocio.id); // lo de su herramienta (asiento de niño, 24/7…) no se marca aquí
     await auditar(c, a, "panel.about", antes, { about, amenities: amen, ...(precio !== undefined ? { precio } : {}), ...(fundado !== undefined ? { fundado } : {}), ...(quien !== undefined ? { quien } : {}) });
   });
   return { ok: true };
@@ -369,7 +375,7 @@ export async function licenciaAgregar(id: string, kind: string, miembro?: string
        select $1, $2, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'review', 'panel',
               (select coalesce(max(sort), 0) + 1 from licenses where business_id = $1), $5::uuid, nullif($6, ''),
               coalesce($7, (select nullif(estado_negocio($1), ci.state) from cities ci where ci.id = $2)), $8 -- sin estado escrito es el de su ciudad: si el del negocio es otro, se escribe
-         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4))
+         from license_kinds k where k.key = $3 and not k.alcohol and ($5::uuid is null or exists (select 1 from license_kind_categories kc where kc.kind = k.key and kc.category_id = $4 and k.holder <> 'negocio'))
        on conflict do nothing returning id::text`, [a.negocio.id, a.negocio.city_id, kind, a.negocio.category_id, mid, num, adm.estado, dio])).rows[0];
     if (!ins) return "ya";
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('lic', 'license', $1, $2, $3)`, [ins.id, a.negocio.id, a.negocio.city_id]);

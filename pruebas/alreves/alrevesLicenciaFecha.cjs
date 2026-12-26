@@ -2,7 +2,7 @@
 // Solo textos (sin base). Lo que pasa de verdad: pruebas/e2e/licencia-con-fecha.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, G = 'licenciaConFecha', L = 'apps/web/lib/', A = 'apps/web/app/admin/', M = 'packages/db/migrations/1235_licencia_con_fecha.sql', M9 = 'packages/db/migrations/1239_licencia_una_sola_verdad.sql', AC = 'apps/web/app/panel/acciones.ts';
+const R = ENT.RAIZ, G = 'licenciaConFecha', L = 'apps/web/lib/', A = 'apps/web/app/admin/', M = 'packages/db/migrations/1235_licencia_con_fecha.sql', M9 = 'packages/db/migrations/1379_permiso_guarda_su_plan.sql', AC = 'apps/web/app/panel/acciones.ts';
 // [archivo, texto (una vez), defecto, mensaje que tiene que salir]
 const casos = [
   [M, "if current_user = 'tolatino_app' and new.status = 'valid' and new.expires_on is null", "if false and new.status = 'valid' and new.expires_on is null", 'la base deja a la app dar por buena'],

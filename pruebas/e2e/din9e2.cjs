@@ -41,7 +41,7 @@ const P = completarPasarela({
 }, D);
 const K = {}, DC = {}, DI = {};
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './disputas': DI });
-const cobros = cargar('apps/web/lib/cobros.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './consulta-pasarela': K, './devolucion-consulta': DC, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
@@ -162,11 +162,13 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/boletos-devolucion-equipo': REALES.equipoBoletos(D, cobros), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/visto-colas': cargar('apps/web/lib/visto-colas.ts'), '@/lib/ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), '@/lib/ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/boletos-devolucion-equipo': REALES.equipoBoletos(D, cobros), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
     '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false, exigirCola: async () => null }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
   });
+  // S-141 · la pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+  const decideSop = async (id, m, monto, clave) => AC.decidirSop(id, m, monto, clave, null, null, (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [id]))?.v);
   async function caso() {
     const o = await operacion(X), pi = `pi_fake_e2s_${++NUM}_${RUN}`;
     const p = await cobro(X, o, pi);
@@ -186,14 +188,14 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     const w = await cobros.devolucionFallidaEnStripe(re.re, 'expired_or_canceled_card', 1200);
     ok(w === 'anotada' && (await devDe(k.h)).n === 1500, `Stripe la da por fallida: la solicitud NO pierde lo de la otra devolución (${(await devDe(k.h)).n}; antes quedaba en $3)`);
     // La fallida ya no lleva la llave del caso («~fallida-»): resolver el caso sin monto lo cierra sin sumar nada (su alerta refund_failed sigue abierta).
-    const r = await AC.decidirSop(k.qi, 'Te devolvemos lo que faltó.', '', null);
+    const r = await decideSop(k.qi, 'Te devolvemos lo que faltó.', '', null);
     ok(r.ok && (await devDe(k.h)).n === 1500 && (await devDe(k.h)).status === 'resolved' && await n1(`select count(*)::int as n from help_queue_refunds where help_request_id = $1::bigint`, [k.h]) === 0,
       `resolver el caso después no suma la fallida ni deja marca (${r.ok ? r.mensaje : r.mensaje})`);
   }
   {
     // El camino entero (decidirSop): el paso 3 suma y deja su marca; si Stripe la da por fallida después, se resta lo que sumó, una vez.
     const k = await caso();
-    const r = await AC.decidirSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID());
+    const r = await decideSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID());
     const f = await q1(`select id::text, stripe_refund_id as re from refunds where idem_key = $1`, [`sop-q${k.qi}`]);
     ok(r.ok && (await devDe(k.h)).n === 2700 && await n1(`select count(*)::int as n from help_queue_refunds where refund_id = $1::bigint and help_request_id = $2::bigint and amount_cents = 1200`, [f.id, k.h]) === 1,
       `el paso 3 suma $12 y deja su marca en la misma transacción (${(await devDe(k.h)).n})`);

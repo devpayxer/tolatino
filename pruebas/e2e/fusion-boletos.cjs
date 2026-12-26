@@ -165,7 +165,7 @@ async function leerQR(p, sel) {
         sql(`insert into sensitive_changes (type, target_kind, target_id, payload, requested_by, reason) values ('mergeUser', 'user', '${UZ}', jsonb_build_object('into', '${UQ}'), '${ADMID}', 'Prueba ${TAG}')`);
         sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) select 'cambio', 'sensitive_change', id::text, 'hzl', 'normal' from sensitive_changes where target_id = '${UZ}'`);
         await bt.goto(B + '/admin/colas?cola=cambio'); await bt.locator('text=/Fusionar cuentas · Con Mandao/').first().click();
-        ok(await contiene(bt, 'Tiene un Mandao en camino o programado'), 'la ficha lo avisa antes de aplicar');
+        ok(await contiene(bt, 'La cuenta que se va tiene un Mandao en camino o programado'), 'la ficha lo avisa antes de aplicar');
         await t(bt, 'Aplicar cambio').click(); await confirmar(bt, { motivo: `Prueba ${TAG}`, cta: 'Aplicar' });
         ok(await contiene(bt, 'La cuenta que se va tiene un Mandao en camino o programado') && sql(`select status from users where id = '${UZ}'`) === 'active', 'y no se fusiona');
       } finally { sql(`do $$ begin perform set_config('session_replication_role', 'replica', true); update shipments set requested_by = '${antes}' where operation_id = ${MO}; end $$`); }

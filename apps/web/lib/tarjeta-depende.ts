@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, txAcceso } from "./acceso-db";
 import { tx } from "./db";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 import { pasarela } from "./pagos/pasarela";
 import { ErrorStripe, stripe } from "./pagos/stripe";
 import { PRO_CAMINO_SQL } from "./suscripcion";
@@ -73,7 +74,7 @@ export async function queDependeDe(c: PoolClient, uid: string, pm: string): Prom
   // Una retención que se vuelve a hacer con la misma tarjeta (un estimado o «algo más»: estimados › renovarRetenciones).
   for (const x of (await c.query<{ id: string; num: string; neg: string }>(
     `select distinct o.id::text, o.number as num, g.name as neg from payments p join operations o on o.id = p.operation_id join businesses g on g.id = p.business_id
-      where p.user_id = $1::uuid and p.payment_method = $2 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed'
+      where p.user_id = $1::uuid and p.payment_method = $2 and p.status = 'held' and p.kind in ('estimate', 'extra') and p.capture_target_cents is null and o.status = 'confirmed' and coalesce(p.failure_code, '') not in ${CAPTURA_TERMINAL_SQL}
         and not exists (select 1 from hold_renewals h where h.payment_id = p.id and h.status in ('done', 'failed'))`, v)).rows)
     D.push({ tipo: "retencion", id: x.id, ref: x.num, nombre: b(`Cita ${x.num} · ${x.neg}`, `Appointment ${x.num} · ${x.neg}`), detalle: b("Hay dinero retenido en esta tarjeta: se podrá quitar cuando termine.", "There is money held on this card: you can remove the card once it finishes."), href: `/cita/${x.num}`, modo: "espera", soltar: null });
   // C-11a · Una tarjeta en garantía de una mesa: solo se cobra si no van; hasta entonces no se puede quitar ni cambiar. Se mira por la cuenta que queda, como la mesa.

@@ -306,7 +306,7 @@ export async function corridasYCobros(s: Staff, o: { semana?: string | null; dia
     db().query<CobroDia>(
       `select to_char(x.d, 'YYYY-MM-DD') as dia, x.cobros, x."montoCents", x."cargoCents", x.fallidos from (
          select (p.created_at at time zone 'America/New_York')::date as d, count(*)::int as cobros, coalesce(sum(p.amount_cents), 0)::int as "montoCents",
-                coalesce(sum(p.fee_cents), 0)::int as "cargoCents", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
+                coalesce(sum(p.fee_cents) filter (where p.fee_waived_at is null), 0)::int as "cargoCents", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
            from driver_payouts p where p.kind = 'instant' and ($1::text[] is null or p.city_id = any($1::text[]))
             and ($2::date is null or (p.created_at at time zone 'America/New_York')::date < $2::date)
           group by 1 order by 1 desc limit 15) x order by x.d desc`, [ciudades(s), dia]),
@@ -339,7 +339,7 @@ export async function pagosFallidos(s: Staff, despues: string | null = null): Pr
   const [ct, ci] = despues && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}Z\|\d{1,18}$/.test(despues) ? despues.split("|") : [null, null];
   const [f, c] = await Promise.all([
     db().query<PagoFallido>(
-      `select p.id::text, p.user_id::text as "repartidorId", ${nombre("u.first_name", "u.last_name")} as repartidor, p.kind as clase, p.amount_cents as monto, p.fee_cents as cargo, p.status as estado,
+      `select p.id::text, p.user_id::text as "repartidorId", ${nombre("u.first_name", "u.last_name")} as repartidor, p.kind as clase, p.amount_cents as monto, case when p.fee_waived_at is null then p.fee_cents else 0 end as cargo, p.status as estado,
               p.failure_code as codigo, ${ISO("p.failed_at")} as fallo, ${ISO("p.reversed_at")} as revertido, p.city_id as ciudad,
               to_char(p.failed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || p.id as cursor
          from driver_payouts p join users u on u.id = p.user_id

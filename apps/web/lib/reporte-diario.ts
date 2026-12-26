@@ -64,7 +64,7 @@ export async function armarReporte(): Promise<CuerpoReporte> {
               (select count(*) from app_error_groups g where g.status = 'nuevo')::int as vivos`),
     dbAnalisis().query<{ name: string }>(`select replace(name, 'barrido.', '') as name from system_jobs where name like 'barrido.%' and last_error is not null and last_run_at > now() - interval '1 day' order by name limit 10`),
     dbAnalisis().query<{ queue: Cola; n: number }>(
-      `select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and extract(epoch from now() - q.opened_at) > (${sla}) * 3600 group by 1 order by 2 desc`),
+      `select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and q.subject_kind <> 'retencion_legal' and q.subject_kind <> 'baneo_revision' and extract(epoch from now() - q.opened_at) > (${sla}) * 3600 group by 1 order by 2 desc`),
     dbAnalisis().query<{ n: number }>(`select count(*)::int as n from support_cases c where c.status in ('new', 'in_progress', 'reopened') and c.first_reply_at is null and c.sla_due_at < now()`),
     dbAnalisis().query<{ n: number }>(`select count(*)::int as n from evt_sobreventa`),
     dbAnalisis().query<{ pct: number | null }>(

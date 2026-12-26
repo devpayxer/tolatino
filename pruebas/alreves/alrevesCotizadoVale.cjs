@@ -41,6 +41,13 @@ const casos = [
   ['apps/web/app/admin/Colas.tsx', 'h.desde ? precioCitaL(h.total, h, !en) : usd(h.aprobado ?? h.total)', 'usd(h.total)', 'precioCitaL'],
   ['apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx', 'precioCitaL(c.total, c, es)', 'dinero(c.total)', 'precioCitaL'],
   ['apps/web/app/admin/Transacciones.tsx', 'x.desde ? precioCitaL(x.total, x, !en) : !x.total', '!x.total', 'precioCitaL'],
+  // HGR-60 · la casa que se cotizó
+  [V, 'and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc', 'and ($3::uuid is null or true) order by h.is_default desc', 'va a la casa que se cotizó'],
+  [V, 'select home_id::text as h from service_requests where user_id = $1 and number = $2', 'select home_id::text as h from service_requests where $1::text is not null and number = $2', 'va a la casa que se cotizó'],
+  [V, 'if (!casa && casaPre) {', 'if (false) {', 'va a la casa que se cotizó'],
+  [`${N}visita/page.tsx`, 'if (pre?.casa && op.rubro === "hogar") op.casas = op.casas.filter((x) => x.id === pre.casa).map((x) => ({ ...x, def: true }));', '', 'enseña la casa que se cotizó'],
+  [`${N}Oficios.tsx`, 'bad = !casaCot && (', 'bad = (', 'no enseña ni juzga la casa principal'],
+  [`${N}visita/Visita.tsx`, 'fijo = vehFijo || !!casaPre', 'fijo = vehFijo', 'enseña la casa que se cotizó'],
   [P, 'reservar(z?.svc ?? x.item ?? "", x.negocio.id)', 'reservar(x.item ?? "", x.negocio.id)', 'salen de visitaDe'],
   ['apps/web/lib/mi-casa.ts', 'import "server-only";\n', 'import "server-only";\nimport { valeCita } from "./oficios-texto";\nexport const otra = () => valeCita({ k: "fijo" }, 1, 0, null);\n', 'y nadie más'],
 ];

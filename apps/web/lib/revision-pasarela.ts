@@ -232,7 +232,7 @@ export async function ejecutarDevolucionSobra(id: string): Promise<"done" | "pen
   if (!g || g.st !== "pending") return (g?.st as "done" | "failed" | undefined) ?? "failed";
   if (g.mano) return "pending";
   if (g.enviada && g.vieja) return (await resolverDevolucionSobra(id, { origen: "barrido" })).st;
-  const m = (await db().query<{ gref: string | null }>(`update gateway_refunds set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update gateway_refunds set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
   if (!m) return "pending";
   const meta = { review: g.review ?? "sola", ...(m.gref ? { tl_intencion: m.gref } : {}) };
   const r = await (g.medio === "refund" ? pasarela.devolver(g.stripe, g.monto, g.idem, { plataforma: g.plataforma, meta }) : pasarela.revertirTransferencia(g.stripe, g.monto, g.idem, meta))
@@ -436,7 +436,7 @@ export async function ejecutarReversionVarios(id: string): Promise<"done" | "pen
   if (!r || r.st !== "pending") return r?.st ?? "failed";
   if (r.vieja) return (await resolverReversionVarios(r.id, { origen: "barrido" })).st;
   const m = (await db().query<{ gref: string | null }>(
-    `update driver_payout_extra_reversals set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref`, [r.id, HORAS_LLAVE])).rows[0];
+    `update driver_payout_extra_reversals set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref`, [r.id, HORAS_LLAVE])).rows[0];
   if (!m) return "pending";
   const { llaveDe } = await import("./cobros");
   const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), { tl_intencion: m.gref ?? `driver_payout_extra_reversals:${r.id}`, driver_payout: r.pago })

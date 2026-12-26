@@ -20,7 +20,7 @@ const casos = [
   [G, MAPA, '"si": "kind in (\'change_asked\', \'counter\')" } ], "set"', '"si": "kind in (\'change_asked\', \'counter\', \'quote_sent\')" } ], "set"'], // se pisa la nota de otros eventos
   [G, MAPA, '"si": "sender in (\'client\') and kind in (\'texto\')"', '"si": "kind in (\'texto\')"'], // se vacía también lo que escribió el repartidor
   [G, MAPA, '"persona": "author_user_id", "si": "target_kind in (\'comment\')"', '"persona": "author_user_id", "si": "target_kind in (\'post\')"'], // la versión anterior de un comentario ajeno
-  [G, MAPA, '"set": { "note_enc": "null", "patient_enc": "null", ', '"set": { "patient_enc": "null", '], // la nota privada queda
+  [G, MAPA, '"set": { "note_enc": "null", "answers_enc": "null", "patient_enc": "null", ', '"set": { "patient_enc": "null", '], // la nota privada queda
   [G, MAPA, '"patient_age": "null", "near_enc": "null", "close_code": "null", "interp"', '"patient_age": "null", "close_code": "null", "interp"'], // la fecha cercana de un caso cerrado queda
   [G, MAPA, '"patient_age": "null", "near_enc": "null", "close_code": "null", "interp"', '"patient_age": "null", "near_enc": "null", "interp"'], // el motivo del cierre queda
   [G, MAPA, '"token_enc": "null", "webpush_keys_enc": "null"', '"webpush_keys_enc": "null"'], // el token del aparato queda

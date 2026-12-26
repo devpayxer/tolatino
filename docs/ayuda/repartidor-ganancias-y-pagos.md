@@ -1,7 +1,7 @@
 # To'Latino Repartidor › Ganancias y pagos del repartidor independiente · Independent driver earnings and payouts
 
 _Pantallas: `/repartidor` › Ganancias (tu saldo, lo disponible, tus movimientos y «Cobrar ahora») y › Cuenta › Cobros. Repartidores
-independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
+independientes (los que trabajan por su cuenta, no los del equipo de un negocio). Versión: 25 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 - **Todavía apagado:** se enciende por ciudad cuando abra el reparto independiente.
@@ -43,8 +43,8 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   viaje dice «Por confirmar». Nunca se muestra una cifra que nadie confirmó.
 
 ## Qué pasa en cada caso
-- **Saldo y disponible no son lo mismo.** Lo de un pedido con un **reclamo del banco abierto** (el cliente desconoce el cobro) queda **retenido**: no lo
-  puedes cobrar ni se paga el lunes hasta que el reclamo se resuelve. Si se gana, vuelve a estar disponible.
+- **Saldo y disponible no son lo mismo.** Lo de un pago que tu banco devolvió queda **en espera** hasta que su transferencia regresa a To'Latino. Si un cliente le reclama un cobro a su banco,
+  a ti no te afecta: cobras completo y a tiempo, gane o pierda ese reclamo.
 - **Tocas «Cobrar ahora» dos veces** (o se te va la señal y vuelves a tocar): es el mismo pago. Nunca se cobra ni se paga dos veces.
 - **Pides más de lo disponible:** no sale; la app te dice «Eso es más de lo que tienes disponible para cobrar».
 - **Ya cobraste las veces del día:** no sale; puedes otra vez mañana o esperar el lunes.
@@ -56,6 +56,11 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Le devolvemos dinero al cliente** después de que entregaste: **a ti no se te quita nada**. To'Latino lo absorbe.
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
+- **Revisamos tus pagos:** si tu cuenta tiene un baneo o una suspensión por seguridad o fraude, el equipo tiene **7 días** para decidir tus pagos. Te llega un aviso con la fecha y Cobros
+  dice «En revisión». Mientras tanto no sale ninguno, tampoco uno que estaba **por salir**. **Lo que trabajaste se te paga siempre**: tu saldo sigue ahí y, al terminar, sale. Una suspensión por
+  otra cosa no toca tus pagos.
+- **Un pago por salir espera:** también si tus pagos están en pausa. Si era un «Cobrar ahora», su cargo **vuelve a tu saldo solo** (si el dinero ya había empezado a salir, no vuelve; si no se sabe, se lo preguntamos a Stripe y puede tardar una hora o algo más; si tus pagos se reanudan antes de saberlo, el pago sale y el cargo se queda). Si la revisión pasa de su fecha, Cobros te lo dice y el equipo
+  tiene que decidirlo o escribir por qué sigue, cada día.
 - **Nadie tomó el pedido:** al cliente se le suelta lo retenido y no se cobra nada.
 - **La propina llega unos segundos después de «Entregado»:** el viaje entra a tu saldo en el momento; la propina se le cobra al cliente justo después,
   sin hacerte esperar, y entra en cuanto sale.
@@ -88,7 +93,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 ## English
 
 _Screens: `/repartidor` › Earnings (your balance, what is available, your activity and «Cash out now») and › Account › Payouts. Independent
-drivers (those who work on their own, not a business's team). Version: Dec 5, 2026._
+drivers (those who work on their own, not a business's team). Version: Dec 25, 2026._
 
 ### What it does
 - **Still off:** it turns on by city when independent delivery opens.
@@ -130,8 +135,8 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
   «To confirm». A figure nobody confirmed is never shown.
 
 ### What happens in each case
-- **Balance and available are not the same.** Money from an order with an **open bank dispute** (the customer does not recognize the charge) is **held**:
-  you cannot cash it out and it is not paid on Monday until the dispute is resolved. If it is won, it becomes available again.
+- **Balance and available are not the same.** Money from a payout your bank returned stays **on hold** until its transfer comes back to To'Latino. If a customer disputes a charge with their bank,
+  it does not affect you: you are paid in full and on time, whether that dispute is won or lost.
 - **You tap «Cash out now» twice** (or lose signal and tap again): it is the same payout. Nothing is charged or paid twice.
 - **You ask for more than is available:** it does not go out; the app says «That is more than you have available to cash out».
 - **You already cashed out the times allowed today:** it does not go out; try tomorrow or wait for Monday.
@@ -143,6 +148,11 @@ drivers (those who work on their own, not a business's team). Version: Dec 5, 20
 - **We refund the customer** after you delivered: **nothing is taken from you**. To'Latino absorbs it.
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
+- **We are reviewing your payouts:** if your account has a ban or a suspension for safety or fraud, the team has **7 days** to decide your payouts. You get a notice with the date and Payouts
+  says «Under review». None go out meanwhile, not even one that was **about to leave**. **What you worked is always paid**: your balance is still there and it goes out when the review ends. A
+  suspension for anything else does not touch your payouts.
+- **A payout about to leave waits:** also if your payouts are paused. If it was a «Cash out now», its fee **goes back to your balance by itself** (if the money had already started to go out, it does not; if it is not known, we ask Stripe and it can take an hour or a bit more; if your payouts resume before we know, the payout goes out and the fee stays). If the review runs past its date, Payouts tells you
+  and the team has to decide it, or write why it continues, every day.
 - **Nobody took the order:** the customer's hold is released and nothing is charged.
 - **The tip arrives a few seconds after «Delivered»:** the trip goes to your balance right away; the tip is charged to the customer right after,
   without making you wait, and comes in as soon as it goes through.

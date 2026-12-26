@@ -9,7 +9,7 @@ El consultorio responde en 24 horas (o más si estaba cerrado); si no responde o
 
 ## Cuándo se puede
 - Cuando la cita ya pasó (terminada), hasta 7 días después. Una solicitud por cita.
-- Si la cita no se dio, no hay nada que reclamar aquí: en Doctores nada se cobra en la app (no hay depósito).
+- Si pasaron 30 minutos de tu hora y el consultorio no ha empezado tu cita, puedes decir **No me atendieron**: si el consultorio acepta o no responde en 24 horas, la cita se cancela. En otros casos en que la cita no se dio no hay nada que reclamar aquí: en Doctores nada se cobra en la app (no hay depósito).
 
 ## Los motivos
 Me cobraron algo que no dijeron · Cobraron a mi seguro algo que no pedí · No aceptaron mi seguro después de confirmar ·
@@ -26,7 +26,7 @@ No había intérprete · Esperé mucho más de lo que dijeron · Mal trato · Ot
 - **Que lo revisen y me devuelvan** — lo cobrado de más te lo devuelve el consultorio, como pagaste.
 - **Que corrijan el cobro a mi seguro** — te mandan la factura corregida (en unos 10 días).
 - **Solo quiero avisar.**
-Puedes poner cuánto te cobraron de más (opcional).
+Si eliges «Me cobraron algo que no dijeron», puedes poner cuánto te cobraron de más (opcional).
 
 ## Qué pasa después
 1. El consultorio recibe un aviso **sin tu nombre ni el motivo** («Un paciente pide ayuda con la cita C-…»).
@@ -47,7 +47,7 @@ help**. The office replies within 24 hours (or longer if it was closed); if it d
 
 ### When you can
 - When the appointment has already passed (finished), up to 7 days later. One request per appointment.
-- If the appointment didn't happen, there is nothing to claim here: in Doctors nothing is charged in the app (there is no deposit).
+- If 30 minutes have passed since your time and the office has not started your appointment, you can say **They did not see me**: if the office accepts or does not reply within 24 hours, the booking is cancelled. In other cases where the appointment did not happen there is nothing to claim here: in Doctors nothing is charged in the app (there is no deposit).
 
 ### The reasons
 I was charged something they didn't mention · They billed my insurance for something I didn't ask for · They didn't accept my insurance after
@@ -64,7 +64,7 @@ confirming · There was no interpreter · I waited much longer than they said ·
 - **Have them review it and refund me** — what was overcharged is refunded to you by the office, the way you paid.
 - **Have them correct the charge to my insurance** — they send you the corrected bill (in about 10 days).
 - **I just want to let you know.**
-You can enter how much you were overcharged (optional).
+If you choose "I was charged something they didn't mention", you can enter how much you were overcharged (optional).
 
 ### What happens next
 1. The office gets a notice **without your name or the reason** («A patient is asking for help with appointment C-…»).

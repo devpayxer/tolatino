@@ -9,7 +9,7 @@ const M = 'packages/db/migrations/0124_compa_admin_config.sql', A = 'apps/web/li
 const casos = [
   // retencionQueCorre (nuevo): una retención que se promete y no corre
   ['retencionQueCorre', BA, '        ["compaRetencion", async () => (await import("./compa/purga")).barrerRetencion()],\n', ''],
-  ['retencionQueCorre', M, "declare meses integer := cfg_int('compa_retener_meses');", 'declare meses integer := 12;'],
+  ['retencionQueCorre', 'packages/db/migrations/1357_foto_se_queda.sql', "declare meses integer := cfg_int('compa_retener_meses');", 'declare meses integer := 12;'],
   ['retencionQueCorre', PU, 'select compa_purgar($1) as x', 'select jsonb_build_object($1::int) as x'],
   ['retencionQueCorre', BA, '["compaCanales", async () => (await import("./compa/canales")).barrerCanales()],', '["compaCanales", async () => undefined],'],
   ['retencionQueCorre', BA, '["ninosPurga", () => ninosP.purgarNinos()]', '["ninosPurga", async () => 0]'],
@@ -32,7 +32,7 @@ const casos = [
   ['libroSoloInsercion', M, "    if old.purged_at is null and new.purged_at is not null and new.body is null\n       and (to_jsonb(new) - array['body', 'purged_at']) = (to_jsonb(old) - array['body', 'purged_at']) then", "    if new.body is null then"],
   ['libroSoloInsercion', M, "(to_jsonb(new) - array['summary', 'draft', 'next_step', 'purged_at']) = (to_jsonb(old) - array['summary', 'draft', 'next_step', 'purged_at'])", 'true'],
   ['libroSoloInsercion', M, "  if tg_op = 'UPDATE' and old.purged_at is null and new.purged_at is not null and new.summary is null\n     and (to_jsonb(new) - array['summary', 'purged_at']) = (to_jsonb(old) - array['summary', 'purged_at']) then", "  if tg_op = 'UPDATE' and old.purged_at is null then"],
-  ['libroSoloInsercion', M, '  rk := soporte_purgar_casos(k);', '  rk := 0;'],
+  ['libroSoloInsercion', 'packages/db/migrations/1357_foto_se_queda.sql', '  rk := soporte_purgar_casos(k);', '  rk := 0;'],
   ['libroSoloInsercion', SE, 'export async function barrerSoporte(): Promise<number> {', 'export async function borrarCasoPrueba(id: string) { await db().query(`update support_messages set body = null, purged_at = now() where case_id = $1`, [id]); }\nexport async function barrerSoporte(): Promise<number> {'],
   ['libroSoloInsercion', A, 'export async function quitarMarca(', 'export async function borrarMarca(id: string) { await db().query(`delete from compa_reviews where id = $1`, [id]); }\nexport async function quitarMarca('],
   // compaLecturaAnotada ampliado: ciudades, la pregunta solo para quien lee hilos, permisos de marcar
