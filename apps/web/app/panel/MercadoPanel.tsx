@@ -138,7 +138,7 @@ export function mercadoDetalle(c: Ctx): Sec {
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
   out.push(avisoTarde(c, x.tarde));
-  if (x.sinCobro && !tieneCobros(c)) out.push({ type: "note", tone: "warn", icon: "info", t: E2("El pago no está confirmado: no lo entregues ni lo envíes todavía.", "The payment is not confirmed: do not hand it over or send it yet.") });
+  if (x.sinCobro && !tieneCobros(c)) out.push({ type: "note", tone: "warn", icon: "info", t: E2("El pago no está confirmado: no lo entregues ni lo envíes todavía. Avísale a quien lleva los cobros.", "The payment is not confirmed: do not hand it over or send it yet. Tell whoever handles payments.") });
   else if (x.sinCobro) {
     const AVISA = E2("Si no la pone, avísale a quien lleva los cobros.", "If they do not add one, tell whoever handles payments.");
     const enTienda = tieneCobros(c) && x.sinCobroTienda && x.modo !== "delivery" && (D === "pesado" || D === "listo");

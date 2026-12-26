@@ -37,7 +37,7 @@ export function puertaAparatoFuera({ falla, sinComent, archivos }) {
   if (campos.length < 30 || sueltos.length) falla(G, W + "lib/evt-comun.ts", 0, `campos del evento sin decidir si se cambian desde fuera de la puerta: ${sueltos.join(", ") || "no se pudieron leer"}`);
   // (1b) Toda acción exportada: la comprobación va justo después del acceso, antes de leer o escribir nada.
   const APE = W + "app/panel/acciones-patrocinio-evento.ts", CIERRA = /^.*?if \(!a\) return SIN_ACCESO; const cerrada = await cerradaAqui\(a\); if \(cerrada\) return cerrada; /,
-    LLEGADA = /^.*?if \(!a\) return SIN_ACCESO; const baja = await dadoDeBaja\(a\.negocio\.id, a\.yo\.id\); if \(baja\) return r2\(baja\); /, NIEGA = "se hace desde un aparato que está fuera de la puerta";
+    LLEGADA = /^.*?if \(!a\) return SIN_ACCESO; const baja = await dadoDeBaja\(a\.negocio\.id, a\.yo\.id\); if \(baja\) return respuestaSegunCobros\(a, r2\(baja\)\); /, NIEGA = "se hace desde un aparato que está fuera de la puerta";
   const EXENTAS = {
     evtGuardar: "un evento publicado lo decide guardarEvento (arriba); crear un borrador no toca a nadie", evtEnviar: "manda un evento nuevo, sin clientes todavía; no enciende el módulo (arriba)", evtRepetir: "crea un borrador nuevo",
     evtTraducir: "sugiere un texto, no guarda", evtPasadosMas: "lee la lista de eventos del panel, sin clientes",
@@ -91,7 +91,7 @@ export function puertaAparatoFuera({ falla, sinComent, archivos }) {
   // Toda acción de Noche que llama a marcar, deshacer, adelantar o aclarar una llegada.
   for (const m of an.matchAll(/export async function (\w+)\(/g)) {
     const t = cuerpo(an, m[1]), i = t.search(/\b(marcarNoche|deshacerEntrada|proponerEntrada|aclararNoche)\(/);
-    if (i >= 0 && !/const baja = await dadoDeBaja\(a\.negocio\.id, a\.yo\.id\); if \(baja\) return r2\(baja\);/.test(t.slice(0, i))) falla(G, AN, 0, `${m[1]}: el teléfono dado de baja marca llegadas de Noche`);
+    if (i >= 0 && !/const baja = await dadoDeBaja\(a\.negocio\.id, a\.yo\.id\); if \(baja\) return respuestaSegunCobros\(a, r2\(baja\)\);/.test(t.slice(0, i))) falla(G, AN, 0, `${m[1]}: el teléfono dado de baja marca llegadas de Noche`);
   }
   for (const n of ["nocheMarcar", "nocheAdelantar", "nocheDeshacer", "nocheAclarar"]) if (!cuerpo(an, n)) falla(G, AN, 0, `${n} ya no está: revisar qué acción marca la llegada`);
   const pg = lee(PG);

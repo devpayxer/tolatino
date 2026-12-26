@@ -4,7 +4,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'puertaAparatoFuera', W = 'apps/web/', AP = W + 'lib/puerta-aparatos.ts', EV = W + 'lib/evt.ts', AE = W + 'app/panel/acciones-eventos.ts', AN = W + 'app/panel/acciones-noche.ts',
   PG = W + 'app/panel/[id]/[[...r]]/page.tsx', EP = W + 'app/panel/EventosPanel.tsx', NR = W + 'app/panel/NocheReservas.tsx', PP = W + 'app/panel/EventosPuerta.tsx', PA = W + 'app/admin/PuertaAdmin.tsx', ES = W + 'app/panel/EventosSeries.tsx';
-const ENTRA = 'se cambia un evento publicado', OFRECE = 'la pantalla ofrece lo que no se va a guardar', NIEGA = 'se hace desde un aparato que está fuera', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return r2(baja); // S-147\n';
+const ENTRA = 'se cambia un evento publicado', OFRECE = 'la pantalla ofrece lo que no se va a guardar', NIEGA = 'se hace desde un aparato que está fuera', BAJA = '  const baja = await dadoDeBaja(a.negocio.id, a.yo.id); if (baja) return respuestaSegunCobros(a, r2(baja)); // S-147\n';
 const sinBaja = (n) => { const t = fs.readFileSync(path.join(R, AN), 'utf8'), i = t.indexOf(`export async function ${n}(`), j = t.indexOf(BAJA, i); return [t.slice(i, j + BAJA.length), t.slice(i, j)]; };
 const APE = W + 'app/panel/acciones-patrocinio-evento.ts', EC0 = W + 'lib/evt-comun.ts', LINEA = '  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147\n';
 const trozo = (f, n) => { const t = fs.readFileSync(path.join(R, f), 'utf8'), i = t.indexOf(`async function ${n}(`), j = t.indexOf(LINEA, i); return i < 0 || j < 0 ? ['', ''] : [t.slice(i, j), t.slice(j + LINEA.length).split('\n')[0]]; };
