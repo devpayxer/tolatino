@@ -76,7 +76,7 @@ const casos = [
   // El viaje vuelve a llenar {dev} con lo decidido.
   ['viaje_cx con lo decidido', 'apps/web/lib/viajes.ts', 'await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, ', 'await avisarCliente(numero, "viaje_cx", { dev: " Te devolvemos todo.", x: dineroAlCancelarCliente(d, '],
   // La noche vuelve a devolver con devolverPago tirando el resultado.
-  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = pierde ? null : await devolverAlCancelar(o, { actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}`, por: "policy" });', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
+  ['noche del cliente con devolverPago', 'apps/web/lib/noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'if (!pierde) await devolverPago({ paymentId: o.pid!, centavos: o.amount!, por: "policy", actorId: userId, motivo: "Cancelación antes del corte", idem: `ncx-${numero}` }); const d = null;'],
   // El restaurante cancela el evento privado y el aviso vuelve a «Te devolvemos el depósito completo».
   ['evento privado del restaurante sin {dinero}', 'apps/web/lib/evento-privado.ts', '"evp_cancelado_negocio", { motivo: mot, dinero: dineroAlCancelar(d) }', '"evp_cancelado_negocio", { motivo: mot }'],
   // La plantilla de la fiesta vuelve a {dev}.
@@ -282,6 +282,14 @@ const casos = [
   ['viajes.ts: «la captura no salió» de una captura sin respuesta', 'apps/web/lib/viajes.ts', ': cobra ? (fallo || capturaSinRespuesta(cap) ? "Cancelación tarde (no se sabe si la captura salió)" :', ': cobra ? (fallo ? "Cancelación tarde (no se sabe si la captura salió)" :'],
   ['cancelarEvp: lo soltado por otro sin decirlo', 'apps/web/lib/evento-privado.ts', '      else if (o2?.pst === "released") d = { e: "liberada", monto: P.dep };', ''],
   ['no(…): «held» de otra sentencia', 'apps/web/lib/fiestas-reservas.ts', '      if (d?.ocupada) return o.dep > 0 && o.pay === "held" ? no(', '      const conRetencion = o.pay === "held";\n      if (d?.ocupada) return o.dep > 0 ? no('],
+  // 25 dic · La salida que pasó a la función común de deuda: se salda en la misma función, se mira lo que contestó, y la función común mira a la pasarela.
+  ['viaje: «No me sirve» escribe la deuda y no la salda', 'apps/web/lib/viajes.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L: Awaited<ReturnType<typeof saldar>> = []; soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);'],
+  ['noche: «No me sirve» salda y tira lo que contestó', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'await saldar(llaveSalida(numero)); soltada = undefined;'],
+  ['viaje: la deuda con una llave que nadie salda', 'apps/web/lib/viajes.ts', 'await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida', 'await seDebe(c, { opId: o.id, idem: `otra-${numero}`, motivo: { es: "No le sirvió la otra salida'],
+  ['noche: «No me sirve» guarda lo que contestó y no lo mira', 'apps/web/lib/noche-reservas.ts', 'const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]);', 'const L = await saldar(llaveSalida(numero)); soltada = undefined;'],
+  ['viaje: cancelar a tiempo escribe la deuda y no la salda en su rama', 'apps/web/lib/viajes.ts', 'd: (await saldar(llaveSalida(numero)))[0] ?? {', 'd: ([] as Awaited<ReturnType<typeof saldar>>)[0] ?? {'],
+  ['la función común deja de soltar el depósito', 'apps/web/lib/devolucion-sola.ts', '["full", "deposit"].includes(p.kind)', '["full"].includes(p.kind)'],
+  ['la función común suelta sin mirar a la pasarela', 'apps/web/lib/devolucion-sola.ts', 'const s = await soltarRetencion(d.op, d.reason); if (s.e === "retenida"', 'const s = { e: "liberada" as string }; await soltarRetencion(d.op, d.reason); if (s.e === "retenida"'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

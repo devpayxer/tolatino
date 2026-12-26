@@ -6,10 +6,10 @@
    4y-2: la caja (destinatario descifrado solo aquí; Recogida hecha → Salió del almacén con rastreo → Entregada) y la mudanza (sus
    fotos, recogida y destino; «Mandar el precio cerrado» con monto y qué incluye, vale 48 h; confirmada: Salió · Llegó). */
 import { rotuloPago } from "@/lib/como-se-pago";
-import { notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
+import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { FilaViaje, SalidaPanel, ViajePanelV } from "@/lib/viajes";
-import { notaCobros } from "./cobros-permiso";
+import { notaCobros, tieneCobros } from "./cobros-permiso";
 import { viajeAbordo, viajeCancelarSalida, viajeChofer, viajeEnvio, viajeNegocioCancela, viajePasoPriv, viajePedirCambio, viajePrecio, viajeResponder, viajeSalida } from "./acciones-viajes";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -18,6 +18,7 @@ import { diasTxt } from "@/lib/plazo-txt";
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 type Bi = { es: string; en: string };
 export type ViajesP = { hoy?: { esperan: FilaViaje[]; salidas: SalidaPanel[]; privados: FilaViaje[]; choferes: { id: string; nombre: string }[] }; det?: ViajePanelV | null };
+import { DEVOLVER_CON_COBROS, PRECIO_CON_COBROS } from "@/lib/transporte-comun";
 import { leerDolares, malEscrito, numeroDe, tecleo, usd as money, cajaDinero } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 const horaL = (m: number) => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
@@ -156,12 +157,13 @@ export function viajeDetalle(c: Ctx): Sec {
 /* 23 dic (TR-1, reglas 1 y 9) · Lo confirmado: pedir otra hora o bajar el precio (decide el cliente) y cancelar con motivo (vuelve todo). */
 function cambiarOCancelar(c: Ctx, x: ViajePanelV): (Bloque | null)[] {
   const { E2, es, ui } = c, kQ = `vq:${x.numero}`, kM = `vqm:${x.numero}`, kD = `vqd:${x.numero}`, kP = `vqp:${x.numero}`, que = (ui[kQ] as string | undefined) ?? null, mot = (ui[kM] as string | undefined) ?? "", out: (Bloque | null)[] = [];
-  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "", [`vqe:${x.numero}`]: "" }), cambia = x.puede.cambiar && !x.cambio;
+  const cerrar = () => c.setUi({ [kQ]: null, [kM]: "", [kD]: null, [kP]: "", [`vqe:${x.numero}`]: "" }), cambia = x.puede.cambiar && !x.cambio, precio = cambia && x.tot > 100, cobros = tieneCobros(c), devuelve = x.puede.cancelar && x.tot > 0 && hayQueDevolver({ status: x.st, pay: x.pay });
   if (!cambia && !x.puede.cancelar) return out;
-  if (!que) return [{ type: "acts", items: [
+  const falta: Bloque | null = (precio || devuelve) && !cobros ? { type: "note", tone: "info", icon: "shield", t: devuelve ? E2(DEVOLVER_CON_COBROS.es, DEVOLVER_CON_COBROS.en) : E2(PRECIO_CON_COBROS.es, PRECIO_CON_COBROS.en) } : null; // Seguridad · S-122
+  if (!que) return [falta, { type: "acts", items: [
     ...(cambia ? [{ l: x.k === "asiento" ? E2("Cambiar la salida", "Change the departure") : E2("Cambiar la hora", "Change the time"), v: "secondary" as const, icon: "clock" as const, off: c.pending || (x.k === "asiento" && !x.otras.length), onClick: () => c.setUi({ [kQ]: "hora" }) }] : []),
-    ...(cambia && x.tot > 100 ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
-    ...(x.puede.cancelar ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
+    ...(precio && cobros ? [{ l: E2("Bajar el precio", "Lower the price"), v: "secondary" as const, icon: "dollar" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "precio" }) }] : []),
+    ...(x.puede.cancelar && (cobros || !devuelve) ? [{ l: E2("Cancelar", "Cancel"), v: "ghost" as const, icon: "close" as const, off: c.pending, onClick: () => c.setUi({ [kQ]: "cx" }) }] : [])] }];
   const pedido = E2("Listo: se lo preguntamos a tu cliente.", "Done: we asked your customer."), sinMot = mot.trim().length < 4, volver = { l: E2("No, volver", "No, go back"), v: "ghost" as const, off: c.pending, onClick: cerrar };
   out.push(que === "cx" ? { type: "note", tone: "danger", icon: "warning", t: x.tot ? E2("Pedimos que vuelva a tu cliente todo lo que pagó. Ve el motivo.", "We request that everything your customer paid goes back. They see the reason.") : E2("Tu cliente ve el motivo.", "Your customer sees the reason.") }
     : { type: "note", tone: "info", icon: "users", t: E2("Tu cliente decide. Si no acepta, queda como está.", "Your customer decides. If they do not accept, it stays as it is.") });

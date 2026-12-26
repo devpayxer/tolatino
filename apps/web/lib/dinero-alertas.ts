@@ -119,6 +119,7 @@ export const DISPUTA_SIN_COBRO_DIAS = 30;
 import { usd as money, motivoDinero, MOTIVO_DEVOLUCION_MAX } from "./dinero-comun";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "@/lib/acceso-db";
 import type { PoolClient } from "pg";
+import { CAPTURA_TERMINAL_SQL } from "./deposito-comun";
 
 /* Anota la alerta (una vez) y, si es nueva, avisa al equipo de dinero. */
 export async function alertar(kind: TipoAlerta, sujeto: string, x: { monto: number; detalle: Bi; negocio?: string | null; ciudad?: string | null }): Promise<boolean> {
@@ -672,7 +673,12 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- 25 nov (revisión de 483a3af) · Y lo aceptado que Stripe ya no dejaba cobrar (cobros › cobrarOperacion, sujeto 'cobrar:<cobro>'): igual, cuando el cobro
                      -- deja de estar retenido (se soltó o se cobró). Las demás de hold_stuck con sujeto no: alguien mira en Stripe.
                      -- S-130 · Lo aprobado de una cita que venció sin cobrarse (soltado con su monto por cobrar) no la cierra: ese dinero lo resuelve el equipo.
-                     union all select case when z.status = 'held' or (z.status = 'released' and z.kind in ('estimate', 'extra') and z.capture_target_cents > 0) then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     -- 25 dic · Ni la cuota de un apartado que el banco no dejó cobrar: se suelta para poder pagarla de otra forma, y la alerta sigue mientras se deba. S-150 · Ni lo ya hecho que quedó suelto sin cobrarse.
+                      -- S-150 · Ni lo pagado en línea y ya recogido que se soltó sin cobrarse (con o sin su código: apartados › repararApartados, pasada una hora).
+                     union all select case when z.status = 'held' or (z.status = 'released' and z.kind in ('estimate', 'extra') and z.capture_target_cents > 0)
+                         or (z.status = 'released' and z.kind = 'balance' and z.failure_code in ${CAPTURA_TERMINAL_SQL} and a.subject_id like 'cobrar:%' and exists (select 1 from layaway_plans lp join layaway_payments y on y.plan_id = lp.id and y.seq = z.seq where lp.operation_id = z.operation_id and lp.status in ('active', 'late') and y.status in ('due', 'late')))
+                         or (z.status = 'released' and z.kind = 'full' and a.subject_id like 'cobrar:%' and exists (select 1 from operations y where y.id = z.operation_id and y.kind = 'hold' and y.status = 'done' and y.stage = 'picked_up' and y.pay_mode = 'app' and y.details->>'como' = 'pagado' and coalesce(y.status_detail, '') not in ('devuelto', 'nadie_dijo')))
+                         or (z.status = 'released' and z.kind in ('full', 'deposit', 'extra') and z.failure_code in ${CAPTURA_TERMINAL_SQL} and a.subject_id like 'cobrar:%' and exists (select 1 from operations y where y.id = z.operation_id and y.status = 'done' and y.pay_mode = 'app' and coalesce(y.status_detail, '') not in ('devuelto', 'nadie_dijo') and coalesce(y.details->>'a_favor', '') <> 'cliente')) then 'pending' else 'released' end from payments z where a.kind = 'hold_stuck' and a.subject_id ~ '^(liberar|cobrar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- S-128 · Lo aprobado que no se cobró por una disputa abierta (estimados › cobrarLiquidacion, sujeto 'disputa:<operación>', una por cita): cuando no queda
                      -- nada de eso sin cobrar. La retención que venció (soltada con su monto por cobrar) la deja abierta: ese dinero lo resuelve el equipo.
                      union all select case when exists (select 1 from payments z where z.operation_id = y.id and z.kind in ('estimate', 'extra') and z.status in ('held', 'released') and z.capture_target_cents > 0) then 'pending' else 'released' end

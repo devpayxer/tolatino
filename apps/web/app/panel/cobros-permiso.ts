@@ -5,4 +5,6 @@ import { FALTA_COBROS } from "@/lib/devolucion-cancelar";
 import type { Ctx } from "./Panel";
 
 export const tieneCobros = (c: Ctx) => c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes("pay");
+/* La salida que mueve dinero (cancelar, soltar) la ofrece el texto a quien la tiene; al resto, a quién avisarle. */
+export const oAvisa = (c: Ctx, puede: string): string => (tieneCobros(c) ? puede : c.E2("avísale a quien lleva los cobros", "tell whoever handles payments"));
 export const notaCobros = (c: Ctx, hayDinero: boolean): Bloque | null => (hayDinero && !tieneCobros(c) ? { type: "note", tone: "info", icon: "shield", t: c.E2(FALTA_COBROS.es, FALTA_COBROS.en) } : null);

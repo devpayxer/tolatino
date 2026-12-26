@@ -143,6 +143,9 @@ const ok = (c, t, x) => { n++; if (!c) mal++; console.log(`  ${c ? '✓' : '✗'
       ok(e.vista === 'failed' && e.panel === 'failed' && e.cli.length === 1 && e.neg.length === 1 && !e.recibos.length && (await lista(c.id)) === 'NO SE PUDO COBRAR', 'cancelada la retención de un pedido aceptado: los dos lados lo dicen y a cada quien le llega una vez', e);
       const d = await pedido('0404'); await paso(d.num, 'aceptar'); await paso(d.num, 'listo'); await paso(d.num, 'entregado'); await cancelado(d.pi); await ev('payment_intent.canceled', d.pi); await SC.barrerSinCobro(); e = await est(d.num, d.u);
       ok(e.pago === 'released' && e.vista === 'failed' && e.cli.length === 1 && e.neg.length === 1, 'cancelada la de uno ya entregado: también se dice, una vez', e);
+      // S-150 · Y el equipo de dinero tiene su alerta, que no se cierra sola al quedar suelta.
+      await L('dinero-alertas').cerrarAlertasResueltas(); const ale = (await q(`select (select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1) as ult from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || $1::text`, [d.pid])).rows;
+      ok(ale.length === 1 && !/^resuelta/.test(ale[0].ult ?? ''), 'y el equipo de dinero tiene una alerta abierta', ale);
       const s = await pedido(); await cancelado(s.pi); await ev('payment_intent.canceled', s.pi); await mira(s); e = await est(s.num, s.u); const solto = (await T.avisos(s.u, s.num)).filter((x) => x.tpl === 'cobro_solto').length;
       ok(e.status === 'pending' && !e.cli.length && !e.neg.length && solto === 1, 'la de una solicitud sin aceptar: sigue en pie y se le dice que lo retenido se soltó', { e, solto });
       // Un encargo sin aceptar: al aceptarlo se cancelaría, así que a nadie se le dice que se pongan de acuerdo después.

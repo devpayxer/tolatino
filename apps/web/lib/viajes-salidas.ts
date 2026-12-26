@@ -195,10 +195,12 @@ async function sinMarcar(a: AvisosViaje, x: { id: string; number: string }): Pro
 }
 /* Se canceló devolviendo todo, se guardó, y el proceso se cortó antes de pedir la devolución: se pide, con la misma llave (nunca dos). */
 const LLAVE_SQL = `case o.cancel_reason when 'no_llego' then 'vnx-' when 'negocio' then 'vbx-' when 'salida' then 'vsx-' when 'sin_servicio' then 'vfx-' when 'equipo' then 'vax-' when 'a_tiempo' then 'vcx-' when 'gracia' then 'vcx-' end || o.number`; // las mismas de VUELVE
+// La que tiene su deuda escrita (S-126) la termina lib/devolucion-sola.ts: aquí no se pide otra.
 const porDevolver = async (vistos: string[]) => (await qAcceso<{ id: string; number: string; razon: RazonVuelve; motivo: string | null }>({ sistema: "cobros" },
   `select o.id::text, o.number, o.cancel_reason as razon, o.details->>'motivoNeg' as motivo from operations o join payments p on p.operation_id = o.id and p.kind = 'full'
     where o.kind = 'trip' and o.status = 'cancelled' and o.cancel_reason in ('no_llego', 'negocio', 'salida', 'sin_servicio', 'equipo', 'a_tiempo', 'gracia') and o.cancelled_at between now() - interval '10 days' and now() - interval '5 minutes'
       and p.status in ('captured', 'partially_refunded') and p.amount_cents > coalesce(p.refunded_cents, 0) and not (o.id = any ($1::bigint[]))
+      and not exists (select 1 from refund_dues d where d.operation_id = o.id)
       and not exists (select 1 from refunds r where r.payment_id = p.id and (r.status = 'pending' or split_part(r.idem_key, '~fallida-', 1) = ${LLAVE_SQL}))
     order by o.cancelled_at, o.id limit 50`, [vistos])).rows;
 /* Canceló tarde con otra devolución de ese cobro en camino: la del resto no se pudo ni anotar (su alerta refund_stuck). Terminada la otra, se pide, con la misma llave y

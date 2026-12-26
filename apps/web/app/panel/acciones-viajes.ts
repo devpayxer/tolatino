@@ -46,7 +46,7 @@ export async function viajeNegocioCancela(id: string, numero: string, motivo: st
 /* 23 dic (TR-1, regla 9) · Pedir otra hora (o salida) o bajar el precio de lo confirmado: el cliente decide. */
 export async function viajePedirCambio(id: string, numero: string, x: { run?: string; day?: string; m?: number; cents?: number; motivo?: string }): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;
-  return r2(await proponerCambio(a.negocio.id, String(numero ?? ""), { run: x?.run == null ? undefined : String(x.run), day: x?.day == null ? undefined : String(x.day), m: x?.m == null ? undefined : Number(x.m), cents: x?.cents == null ? undefined : Number(x.cents), motivo: String(x?.motivo ?? "") }, a.yo.id));
+  return r2(await proponerCambio(a.negocio.id, String(numero ?? ""), { run: x?.run == null ? undefined : String(x.run), day: x?.day == null ? undefined : String(x.day), m: x?.m == null ? undefined : Number(x.m), cents: x?.cents == null ? undefined : Number(x.cents), motivo: String(x?.motivo ?? "") }, a.yo.id, !!(await accesoPanel(id, "pay"))));
 }
 export async function viajeAbordo(id: string, numero: string, si: boolean): Promise<Res> {
   const a = await entrar(id); if (!a) return SIN_ACCESO;

@@ -163,7 +163,8 @@ function corrigeFinal(c: Ctx, x: CitaPanel, n: string): Bloque[] {
 }
 /* 22 dic (Citas · dinero, D5) · Cómo le pagaron lo que no pasa por la app: se elige al cerrar o después (si la cerró el cliente, o quedó en «todavía no me pagó»).
    Es un dato: To'Latino no cobra nada con esto. Se puede cerrar sin elegir; la cita terminada lo vuelve a preguntar. */
-const formPago = (c: Ctx, numero: string) => c.form<{ como: ComoPago | "" }>(`pago:${numero}`, { como: "" });
+type Parte = "todo" | "persona" | "tarjeta";
+const formPago = (c: Ctx, numero: string) => c.form<{ como: ComoPago | ""; parte: Parte }>(`pago:${numero}`, { como: "", parte: "todo" });
 function preguntaPago(c: Ctx, numero: string, falta: number, solo: readonly ComoPago[] = COMO_PAGO): Bloque {
   const { E2, es } = c, F = formPago(c, numero), L = comoPagoL(es);
   return { type: "chips", k: E2("¿CÓMO TE PAGÓ?", "HOW DID THEY PAY?"), help: money(falta), items: solo.map((k) => ({ l: L[k], v: F.d.como === k ? "selected" : "filter", onClick: () => F.set({ como: F.d.como === k ? "" : k }) })) };
@@ -175,11 +176,17 @@ function pagoCerrada(c: Ctx, x: CitaPanel, n: string): Bloque[] {
   if (ya?.mostrador && ya.mostradorComo && (!p?.como || p.como === "unpaid")) out.push({ type: "kv", items: [{ k: E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(ya.mostrador) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: comoPagoL(es)[ya.mostradorComo] }] });
   if (!p || p.falta <= 0) return out;
   if (cuentaTxt(es, x.cuenta)) out.push({ type: "note", tone: "info", icon: "card", t: cuentaTxt(es, x.cuenta) }); // HGR-14 · la misma cuenta que lee el cliente
-  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
+  // Le pagaron por partes: cada una con su monto y su forma.
+  const antes = p.como && p.como !== "unpaid" && ya?.mostradorComo ? Math.min(p.falta, ya.mostrador) : 0;
+  if (antes && ya?.mostradorComo) out.push({ type: "kv", items: [{ k: E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(antes) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: comoPagoL(es)[ya.mostradorComo] }] });
+  if (p.como) out.push({ type: "kv", items: [{ k: p.como === "unpaid" ? E2("POR COBRAR EN PERSONA", "TO COLLECT IN PERSON") : E2("COBRADO EN PERSONA", "COLLECTED IN PERSON"), v: money(p.falta - antes) }, { k: E2("CÓMO TE PAGÓ", "HOW THEY PAID"), v: `${comoPagoL(es)[p.como]}${p.cuando ? ` · ${es ? p.cuando : p.cuandoEn}` : ""}` }] });
   if (p.como && p.como !== "unpaid") return out;
   const F = formPago(c, x.numero), k = F.d.como;
-  out.push(preguntaPago(c, x.numero, p.falta, p.como ? COMO_PAGO.filter((z) => z !== "unpaid") : COMO_PAGO),
-    { type: "acts", items: [{ l: E2("Guardar cómo te pagó", "Save how they paid"), v: "primary", icon: "check", off: !k || c.pending, onClick: () => { if (k) c.run(() => citaPagoMarcar(c.d.id, x.numero, k), E2(`Anotado. ${n} lo ve en su recibo.`, `Noted. ${n} sees it on their receipt.`), () => F.set({ como: "" })); } }] },
+  // Falta lo de en persona y también lo que la tarjeta no dejó cobrar: puede haberle pagado solo una parte.
+  const tarj = Math.min(p.falta, ya?.recibo?.sueltoNo ?? 0), M: Record<Parte, number> = { todo: p.falta, persona: p.falta - tarj, tarjeta: tarj }, dos = M.persona > 0 && M.tarjeta > 0, parte: Parte = dos ? F.d.parte : "todo", monto = M[parte];
+  if (dos) out.push({ type: "chips", k: E2("¿QUÉ TE PAGÓ?", "WHAT DID THEY PAY?"), items: ([["todo", E2("Todo", "Everything")], ["persona", E2("Lo de en persona", "The in-person part")], ["tarjeta", E2("Lo de la tarjeta", "The card part")]] as const).map(([v, l]) => ({ l: `${l} · ${money(M[v])}`, v: parte === v ? "selected" : "filter", onClick: () => F.set({ parte: v }) })) });
+  out.push(preguntaPago(c, x.numero, monto, p.como ? COMO_PAGO.filter((z) => z !== "unpaid") : COMO_PAGO),
+    { type: "acts", items: [{ l: E2("Guardar cómo te pagó", "Save how they paid"), v: "primary", icon: "check", off: !k || c.pending, onClick: () => { if (k) c.run(() => citaPagoMarcar(c.d.id, x.numero, k, k === "unpaid" ? "todo" : parte, k === "unpaid" ? p.falta : monto), E2(`Anotado. ${n} lo ve en su recibo.`, `Noted. ${n} sees it on their receipt.`), () => F.set({ como: "", parte: "todo" })); } }] },
     { type: "note", tone: "info", t: E2("Se guarda una vez. To'Latino no cobra nada con esto.", "It is saved once. To'Latino does not charge anything with this.") });
   return out;
 }

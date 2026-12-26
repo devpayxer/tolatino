@@ -68,6 +68,8 @@ negocio revisa y te manda el **estimado** (en Hogar se llama **precio completo**
   a subir, hasta lo aprobado, recibe otro.
 - **Al cerrar:** si hay dinero retenido, el botón dice cuánto se cobra a la tarjeta. Si te pagan en persona, marca **cómo te
   pagó**: efectivo, tarjeta en el local, otra forma o todavía no me pagó. To'Latino no cobra nada con eso.
+- **Si la tarjeta no dejó cobrar una parte:** esa parte queda por cobrar en persona, aunque ya hayas anotado lo demás. Si faltan las dos, eliges **qué te pagó** (todo, lo de en persona o lo de
+  la tarjeta) y cómo. Cada parte se anota una vez. El equipo de To'Latino deja de tenerlo pendiente cuando no falta nada.
 - **Ya me pagó en persona:** si te paga en el mostrador antes de terminar, anótalo en la cita con el monto y cómo pagó. La app no lo cobra
   otra vez y el cliente lo ve. Si te equivocaste, quítalo antes de cerrar.
 - **Trabajos grandes en casa (máximo del estado):** antes de que el cliente apruebe, y después, la cita te dice cuánto se retiene en su tarjeta y cuánto te paga en persona al
@@ -192,6 +194,8 @@ At a shop (diagnosis, «from», quoted) or in a home service (visit, estimate, h
   raise it again, up to what was approved, they get another one.
 - **When closing:** if money is held, the button says how much is charged to the card. If they pay you in person, mark **how they paid**: cash,
   card in person, another way or not paid yet. To'Latino does not charge anything with that.
+- **If the card could not be charged for part of it:** that part is left to collect in person, even if you already noted the rest. If both are missing, you choose **what they paid** (everything, the
+  in-person part or the card part) and how. Each part is noted once. The To'Latino team stops tracking it once nothing is missing.
 - **Already paid me in person:** if they pay at the counter before you finish, note it on the booking with the amount and how they paid. The
   app does not charge it again and the customer sees it. If you made a mistake, remove it before closing.
 - **Large jobs at home (state maximum):** before the customer approves, and after, the booking tells you how much is held on their card and how much they pay you in person when

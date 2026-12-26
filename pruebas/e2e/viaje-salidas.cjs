@@ -104,7 +104,7 @@ const VN = 'van-express-nyc', MU = 'mudanzas-el-primo', CJ = 'envios-quisqueya-c
     await q(`update operations set scheduled_at = now() - interval '1 minute' where number = $1`, [x]); r = await acepta(x, 1); ok(!r.ok && /ya pasó/.test(r.msg.es) && (await E(x)).startsWith('pending'), 'llegó su hora sin aceptarlo: ya no se acepta', r);
 
     console.log('9 · Cambiar la hora o el precio de lo confirmado, con el OK del cliente');
-    const CB = L('viajes-cambios'), pide = (z, o, b = VN) => CB.proponerCambio(b, z, { motivo: 'Hay nieve en la ruta', ...o }, yo), abierto = async (z) => (await VJ.viajeVista(yo, z)).cambio, hora = async (z) => (await q(`select to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as h from operations where number = $1`, [z])).rows[0].h;
+    const CB = L('viajes-cambios'), pide = (z, o, b = VN) => CB.proponerCambio(b, z, { motivo: 'Hay nieve en la ruta', ...o }, yo, true), abierto = async (z) => (await VJ.viajeVista(yo, z)).cambio, hora = async (z) => (await q(`select to_char(scheduled_at at time zone 'America/New_York', 'YYYY-MM-DD HH24:MI') as h from operations where number = $1`, [z])).rows[0].h;
     const vivo = (await q(`select i.id::text from items i where i.business_id = $1 and i.svc_kind = 'priv' and i.sell and i.removed_at is null order by i.id limit 1`, [VN])).rows[0].id, d3 = (await q(`select ((now() at time zone 'America/New_York')::date + 3)::text as d`)).rows[0].d;
     const h9 = (o = {}) => h({ min: 2000, svcId: vivo, ...o });
     x = await h9(); const era = await hora(x); r = await pide(x, { day: d3, m: 840 }); ok(r.ok && (await hora(x)) === era && (await E(x)) === 'confirmed||0|0' && de(x, 'viaje_cambio') === 1, 'pedir otra hora no mueve nada', r);

@@ -269,6 +269,7 @@ export async function liquidarCuota(paymentId: string, quien: Acceso, enPersona 
   });
   // 25 nov (revisión de 621f214) · Otro monto que el pedido (Stripe ya lo había capturado): el equipo de dinero lo sabe (dinero-alertas › alertarOtroMonto).
   if (hecho) await (await import("./dinero-alertas")).alertarOtroMontoPago(p.id, p.monto, r.cobrado);
+  if (hecho?.vivo) await cerrarAlertaCuota(p.id); // si antes no se dejó cobrar, el equipo ya no tiene nada que resolver
   if (hecho?.vivo) await avisarPago(p.op, p.monto, hecho.listo); // cancelado mientras la pasarela cobraba: vuelve entero con la deuda del plan, que sigue abierta
   return { ok: true, listo: !!hecho?.listo, ...(hecho?.vivo ? {} : await seCancelo()) };
 }
@@ -286,7 +287,7 @@ export async function pagoEnTienda(negocio: string, numero: string, cuota: numbe
   if (!cuotaValida(cuota)) return NO_CUOTA;
   const x = NUM.test(String(numero)) ? await opDe("o.number = $1 and o.business_id = $2", [numero, negocio]) : null;
   if (!x) return no("Ese plan no existe.", "That plan does not exist.");
-  let monto = 0;
+  let monto = 0, muerta: string | null = null; // el cobro de esta cuota que el banco no dejó hacer, si lo hubo
   const r = await tx(async (c): Promise<Res<{ listo: boolean; ya?: true }>> => {
     await ponerAcceso(c, { negocio });
     const st = (await c.query<{ st: string }>(`select status as st from layaway_plans where id = $1::bigint for update`, [x.plan])).rows[0]!.st;
@@ -299,12 +300,14 @@ export async function pagoEnTienda(negocio: string, numero: string, cuota: numbe
     await c.query(`update layaway_payments set status = 'waived', paid_at = now(), paid_where = 'store' where plan_id = $1::bigint and seq = $2`, [x.plan, s.seq]);
     await ev(c, x.op, "lay_paid", "business", actorId, { es: `Pagó ${money(s.monto)} del plan en la tienda (pago ${s.seq})`, en: `Paid ${money(s.monto)} of the plan at the store (payment ${s.seq})` });
     monto = s.monto;
+    muerta = (await c.query<{ id: string }>(`select id::text from payments where operation_id = $1::bigint and kind = 'balance' and seq = $2 and status = 'released'`, [x.op, s.seq])).rows[0]?.id ?? null;
     const listo = await recalcular(c, x.plan);
     await alGuardar?.(c);
     return { ok: true, ...listo };
   });
   if (!r.ok) return r;
   if (r.ya) return { ok: true, ya: true };
+  if (muerta) await cerrarAlertaCuota(muerta);
   await avisarPago(x.op, monto, r.listo);
   return { ok: true };
 }
@@ -455,6 +458,16 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
 
 /* Lo que quedó a medias con el plan: abono retenido de un apartado confirmado → cobrar y empezar; pago retenido → cobrar;
    plan cancelado con devolución pendiente → devolver. */
+/* $1: el negocio, o null para todos. $2: tope. La cuota que el banco no dejó cobrar, ya suelta y todavía sin pagar, sin una alerta que la cuide: ninguna, o una que se cerró sola. La que cerró el equipo a mano no se toca. */
+const CUOTA_SIN_ALERTA = `select o.id::text as op, p.id::text as pid, p.business_id as biz, p.amount_cents as monto, p.failure_code as codigo from layaway_plans lp join operations o on o.id = lp.operation_id join layaway_payments y on y.plan_id = lp.id join payments p on p.operation_id = o.id and p.seq = y.seq
+      where lp.status in ('active', 'late') and o.kind = 'hold' and o.status = 'confirmed' and y.status in ('due', 'late') and p.kind = 'balance' and p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL}
+        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') <> 'resuelta_sola')
+        and p.business_id is not null and ($1::text is null or p.business_id = $1) order by p.updated_at, p.id limit $2::int`;
+/* Los negocios que la tienen: el barrido los visita aunque no les quede nada más retenido ni reciente (lib/barrido.ts). */
+export async function negociosConCuotaSinAlerta(): Promise<string[]> {
+  return [...new Set((await qAcceso<{ biz: string }>({ sistema: "barrido" }, CUOTA_SIN_ALERTA, [null, 1000])).rows.map((x) => x.biz))];
+}
+const cerrarAlertaCuota = async (pid: string) => (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `cobrar:${pid}`, { es: "Cerrada sola: ese pago del plan ya se hizo.", en: "Closed by itself: that plan payment was already made." }).catch(() => false); // si no, la cierra el barrido
 export async function repararPlanes(negocio: string) {
   const L = (await qAcceso<{ op: string; num: string; pid: string; kind: string; ost: string; lst: string; debe: boolean }>({ negocio },
     `select o.id::text as op, o.number as num, p.id::text as pid, p.kind, o.status as ost, lp.status as lst, exists (select 1 from refund_dues d where d.operation_id = o.id and d.status <> 'done') as debe from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id
@@ -481,11 +494,8 @@ export async function repararPlanes(negocio: string) {
          or p.kind = 'balance' and lp.status in ('active', 'late') and (p.status = 'captured' and exists (select 1 from layaway_payments y where y.plan_id = lp.id and y.seq = p.seq and y.status in ('due', 'late')) or p.status = 'held' and ${YA_NO_SE_COBRA}))
         and p.updated_at < now() - interval '2 minutes' order by p.id limit 20`, [negocio])).rows;
   await B.cada(Z, (x) => `pago ${x.pid}`, async (x) => { if (x.kind === "deposit") await activarPlan(x.op, { negocio }); else if (x.st === "captured") await liquidarCuota(x.pid, { negocio }); else await cerrarCuotaMuerta({ id: x.pid, pi: x.pi, op: x.op, monto: x.monto, seq: x.seq }, false); });
-  // La cuota que el banco no dejó cobrar, ya suelta y todavía sin pagar, que se quedó sin su alerta: se anota (una vez: el sujeto es su cobro). No se vuelve a llamar a la pasarela.
-  const N = (await qAcceso<{ op: string; pid: string; monto: number; codigo: string }>({ negocio },
-    `select o.id::text as op, p.id::text as pid, p.amount_cents as monto, p.failure_code as codigo from payments p join operations o on o.id = p.operation_id join layaway_plans lp on lp.operation_id = o.id join layaway_payments y on y.plan_id = lp.id and y.seq = p.seq
-      where p.business_id = $1 and o.kind = 'hold' and o.status = 'confirmed' and lp.status in ('active', 'late') and p.kind = 'balance' and p.status = 'released' and p.failure_code in ${CAPTURA_TERMINAL_SQL} and y.status in ('due', 'late')
-        and not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'cobrar:' || p.id::text) order by p.id limit 20`, [negocio])).rows;
+  // La que se quedó sin su alerta: se anota, o se reabre la que se cerró sola (una por cobro). No se vuelve a llamar a la pasarela.
+  const N = (await qAcceso<{ op: string; pid: string; monto: number; codigo: string }>({ negocio }, CUOTA_SIN_ALERTA, [negocio, 20])).rows;
   await B.cada(N, (x) => `alerta ${x.pid}`, async (x) => { await (await import("./cobros")).alertarNoSeCobra(x.op, x.pid, x.monto, x.codigo); });
   const C = (await qAcceso<{ op: string }>({ negocio },
     `select o.id::text as op from layaway_plans lp join operations o on o.id = lp.operation_id where o.business_id = $1 and lp.status = 'cancelled'

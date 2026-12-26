@@ -5,7 +5,7 @@ import type { PoolClient } from "pg";
 import { accesoPanel, type Acceso } from "@/lib/panel";
 import { citaCambio, citaCorrige, citaEta, citaPaso, type PasoCita } from "@/lib/citas-flujo";
 import { responderAyudaCita } from "@/lib/ayuda-cita";
-import { citaPagoLocal, type Cierre } from "@/lib/cita-cierre";
+import { citaPagoLocal, type Cierre, type ParteLocal } from "@/lib/cita-cierre";
 import { cancelarCitaNegocio, horasNegocio, pasarCita, proponerHora, retirarHora, salidasNegocio, type HorasNegocio, type SalidasNegocio } from "@/lib/citas-negocio";
 import { paraAsignar, relevar } from "@/lib/citas-relevo";
 import type { DevCuenta } from "@/lib/devolucion-cancelar";
@@ -52,7 +52,7 @@ export async function citaResponder(id: string, numero: string, paso: PasoCita, 
   const r = await citaPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, async (c) => {
     if (paso === "confirmar") { const f = await frenoPersona(c, a.negocio.id, String(numero)); if (f) throw new Freno(f); } // no se confirma a nombre de quien ya no está
     // La auditoría dice lo que quedó escrito, no lo que mandó la pantalla (un precio que no aplica o un pago sin nada por pagar no se guardan).
-    const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, local_paid as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
+    const q = cierra ? (await c.query<{ total: number; como: ComoPago | null }>(`select total_cents as total, coalesce(nullif(local_paid, 'unpaid'), counter_how, local_paid) as como from operations where business_id = $1 and number = $2 and kind = 'appointment'`, [a.negocio.id, String(numero)])).rows[0] : null;
     // DO-3 · Doctores: la auditoría no se borra nunca y un «No llegó» sí (6 meses): aquí queda «Cerrada», llegara o no.
     if (a.negocio.category_id === "NEG-SALUD" && (paso === "nollego" || paso === "terminada")) return auditar(c, a, "cita.cerrada", { cita: numero, estado: "Cerrada" });
     if (a.negocio.category_id === "NEG-SALUD" && paso === "deshacer") return auditar(c, a, "cita.abierta", { cita: numero, estado: "Abierta otra vez" });
@@ -82,11 +82,12 @@ export async function citaParar(id: string, numero: string, nota: string): Promi
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* 22 dic (D5) · Cómo le pagaron, con la cita ya cerrada. El mismo permiso que la cierra (ord). */
-export async function citaPagoMarcar(id: string, numero: string, como: ComoPago): Promise<Res> {
+export async function citaPagoMarcar(id: string, numero: string, como: ComoPago, parte?: ParteLocal, vio?: number): Promise<Res> {
   const a = await entrar(id);
   if (!a) return SIN_ACCESO;
   if (!esComoPago(como)) return no("Elige cómo te pagó.", "Choose how they paid.");
-  const r = await citaPagoLocal(a.negocio.id, String(numero ?? ""), como, a.yo.id, (c) => auditar(c, a, "cita.pago_en_persona", { cita: numero, pago: comoPagoL(true)[como] }));
+  // `vio`: el monto que decía la pantalla. Si cambió (la tarjeta se cayó mientras tanto), no se anota otro.
+  const r = await citaPagoLocal(a.negocio.id, String(numero ?? ""), como, a.yo.id, (c) => auditar(c, a, "cita.pago_en_persona", { cita: numero, pago: comoPagoL(true)[como] }), parte ?? "todo", vio == null ? undefined : Number(vio));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
 }

@@ -44,11 +44,17 @@ const RUN = String(Date.now()).slice(-7);
       ok(toques.get(quiza.pi) >= 2 && estado(quiza) === 'held|api_error' && alertas([quiza]) === '0', 'un «no» que puede cambiar se sigue intentando, sin alerta');
       dice.delete(quiza.pi); await barre(B); ok(estado(quiza) === 'captured|', 'y cuando la pasarela contesta que sí, queda cobrada');
       // Sin su alerta anotada, se vuelve a intentar: nunca queda retenida en silencio.
+      // Lo de una cita ya hecha se suelta solo con su alerta anotada: sin ella sigue retenido, como aquí.
+      if (que === CASOS[0][0]) sql(`update payments set status = 'held' where id = ${muertas[0].id}`);
       sql(`set session_replication_role = replica; delete from money_alerts where kind = 'hold_stuck' and subject_id = 'cobrar:${muertas[0].id}'`); await barre(B); await barre(B);
       // La cuota del layaway ya está suelta (se puede pagar de otra forma): se repone su alerta sin volver a llamar a la pasarela.
       const cuota = que === CASOS[2][0];
       ok(toques.get(muertas[0].pi) === (cuota ? 1 : 2) && alertas([muertas[0]]) === '1', cuota ? 'si la alerta no quedó anotada, el barrido la repone sin volver a cobrar' : 'si la alerta no quedó anotada, se intenta otra vez y se anota');
       if (cuota) ok(muertas.every((p) => estado(p) === `released|${dice.get(p.pi)}` && toques.get('suelta ' + p.pi) === 1), 'cada cuota que no se dejó cobrar queda suelta, para pagarla con otra tarjeta o en la tienda');
+      // La alerta no se cierra sola porque la cuota quedó suelta: sigue abierta mientras se deba, y se cierra cuando se paga o el plan ya no va.
+      if (cuota) { const [a, b, c] = muertas, pasa = async () => { await DIN.cerrarAlertasResueltas(); await DIN.cerrarAlertasResueltas(); }; await pasa(); const antes = [a, b, c].map(cerradas).join();
+        sql(`update layaway_payments set status = 'paid', paid_at = now(), paid_where = 'store' where seq = 1 and plan_id = (select id from layaway_plans where operation_id = ${a.op})`); sql(`update layaway_plans set status = 'cancelled' where operation_id = ${b.op}`); await pasa();
+        ok(antes === '0,0,0' && [a, b, c].map(cerradas).join() === '1,1,0', `la alerta sigue abierta mientras la cuota se deba, y se cierra al pagarla o al cancelar el plan (${antes} → ${[a, b, c].map(cerradas).join()})`); }
       if (que === CASOS[0][0]) {
         const [a, b] = muertas; sql(`update payments set status = 'released' where id = ${a.id}`); sql(`update payments set status = 'captured' where id = ${b.id}`); await DIN.cerrarAlertasResueltas(); await DIN.cerrarAlertasResueltas();
         ok(cerradas(a) === '0' && cerradas(b) === '1', 'la que vence sin cobrarse deja su alerta abierta para el equipo; la que se cobró se cierra sola');

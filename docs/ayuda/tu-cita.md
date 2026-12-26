@@ -52,6 +52,7 @@ la cita** y **Clientes** (todas las citas con filtros). Versión: 24 dic 2026. A
 | El depósito fue más que el total | Pagaste el total, no el depósito. Ejemplo: $50 de depósito y $31.80 de total: «Pagaste en total $31.80. De tu depósito de $50, volvieron $18.20 a tu tarjeta». Mientras la devolución no sale, dice «vuelven». |
 | El cobro a tu tarjeta todavía no entró | Dice «Se están cobrando» y el monto; se suma cuando entra. Si ya no se puede cobrar, dice «No se pudo cobrar» y queda por pagar. |
 | El negocio no anotó cómo pagaste, o dice que falta | Lo que falta sale en **Por pagar**. Cuando el negocio lo anota, pasa a lo que pagaste, según el negocio. |
+| Tu tarjeta no dejó cobrar una parte | Tu recibo dice cuánto no se pudo cobrar y sale en **Por pagar**. Ponte de acuerdo con el negocio: cuando le pagues, lo anota y tu recibo lo dice. Lo que ya le habías pagado en persona no cambia. |
 | Es una visita de tu plan mensual | Dice «Esta visita va incluida en tu plan». El cobro del mes está en tu plan. Un extra que apruebes se suma aparte. |
 | Ya pasó y nadie marcó cómo terminó | Media hora después les preguntamos a ti y al negocio si se hizo. Al día siguiente, otra vez, con la hora límite. De noche no preguntamos |
 | Nadie contesta | A los dos días la cita queda «sin marcar» y tu depósito vuelve solo a tu tarjeta. Si solo estaba retenido, se suelta. No se cobra nada nuevo |
@@ -160,6 +161,7 @@ Lo que pasó de verdad lo ves en Tu cita y en Avisos.
 | The deposit was more than the total | You paid the total, not the deposit. Example: $50 deposit and a $31.80 total: «You paid in total $31.80. Of your $50 deposit, $18.20 went back to your card». Until the refund goes out, it says «is going back». |
 | The charge to your card has not gone through yet | It says the amount «is being charged»; it is added once it goes through. If it can no longer be charged, it says «could not be charged» and stays left to pay. |
 | The business has not noted how you paid, or says something is owed | What is missing shows under **Left to pay**. Once the business notes it, it moves to what you paid, according to the business. |
+| Your card could not be charged for part of it | Your receipt says how much could not be charged and shows it under **Left to pay**. Agree on it with the business: once you pay, they note it and your receipt says so. What you had already paid in person does not change. |
 | It is a visit from your monthly plan | It says «This visit is included in your plan». The monthly charge is in your plan. An extra you approve is added on its own. |
 | It has passed and nobody marked how it ended | Half an hour later we ask you and the business if it happened. The next day we ask again, with the deadline. We do not ask at night |
 | Nobody answers | Two days later the booking is left «unmarked» and your deposit goes back to your card on its own. If it was only on hold, the hold is released. Nothing new is charged |
