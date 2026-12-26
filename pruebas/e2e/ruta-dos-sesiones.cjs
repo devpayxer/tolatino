@@ -90,7 +90,7 @@ const postRuta = async (req, token, cuerpo) => { for (let i = 0; ; i++) { await 
   const manda = (tk, i) => postRuta(anon, tk, { fuente: 'app', p: [{ t: Date.now(), lat: punto(i).latitude, lng: punto(i).longitude, acc: 6 }] });
   const tokens = async () => (await llamadas(a, 'TLRuta', 'empezar')).map((x) => x.o.token);
   // Lo que contesta el servidor cuando una página pide el token: { sola | tocó, contestó }.
-  const pedidas = (p) => { const L = []; p.on('response', async (r) => { const b = r.request().postData() ?? ''; if (!r.request().headers()['next-action'] || !(b === `["${num}"]` || b.startsWith(`["${num}",true`) || b.startsWith(`["${num}",false`))) return; L.push({ sola: !b.includes(',true'), dio: /"token":/.test(await r.text().catch(() => '')) }); }); return L; };
+  const pedidas = (p) => { const L = []; p.on('response', async (r) => { const b = r.request().postData() ?? ''; if (!r.request().headers()['next-action'] || !(b === `["${num}"]` || b.startsWith(`["${num}",true`) || b.startsWith(`["${num}",false`))) return; L.push({ sola: !b.startsWith(`["${num}",true`), dio: /"token":/.test(await r.text().catch(() => '')) }); }); return L; };
   const deW = pedidas(w), deA = pedidas(a);
 
   console.log('1 · La otra pestaña se abre y se refresca mientras el teléfono comparte');
