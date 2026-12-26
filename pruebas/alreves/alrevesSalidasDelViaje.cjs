@@ -6,7 +6,7 @@ const R = ENT.RAIZ, G = 'salidasDelViaje', L = 'apps/web/lib/', S = L + 'viajes-
 // [archivo, texto a cambiar (una vez) o null, por qué, qué defecto, mensaje que tiene que salir]
 const casos = [
   [C, "if (x.cents != null && pagar !== true) return SIN_COBROS;", "", 'bajar el precio sin «Cobros»', 'bajar el precio pide «Cobros»'],
-  ['apps/web/app/panel/acciones-viajes.ts', 'motivo: String(x?.motivo ?? "") }, a.yo.id, !!(await accesoPanel(id, "pay"))));', 'motivo: String(x?.motivo ?? "") }, a.yo.id, true));', 'la acción no mira el permiso', 'bajar el precio pide «Cobros»'],
+  ['apps/web/app/panel/acciones-viajes.ts', 'motivo: String(x?.motivo ?? "") }, a.yo.id, !!(await accesoPanel(id, "pay")))));', 'motivo: String(x?.motivo ?? "") }, a.yo.id, true)));', 'la acción no mira el permiso', 'bajar el precio pide «Cobros»'],
   [S, "and (not $5::boolean or not ${MARCADO_SQL})`", "`", 'cancela lo que ya salió', 'cancelarEntero: solo lo que sigue confirmado'],
   [S, "JSON.stringify({ cobroMitad: 0,", "JSON.stringify({", 'queda anotada la mitad', 'no se cobra la mitad'],
   [S, "set seats_booked = greatest(0, seats_booked - $2)", "set seats_booked = seats_booked", 'los asientos no vuelven', 'los asientos vuelven'],

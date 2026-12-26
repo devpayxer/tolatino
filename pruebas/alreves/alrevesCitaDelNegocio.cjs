@@ -11,7 +11,7 @@ const casos = [
   [L + 'citas-salidas.ts', 'por: x.razon === "negocio" ? "business" : "policy"', 'por: "policy"', 'se devuelve todo lo pagado'],
   [N, 'if (mot.length < 4) return no(', 'if (mot.length < 0) return no(', 'cancela con un motivo'],
   [N, '  if (hacen.length) L = L.filter((p) => hacen.some((h) => h.id === p.id && h.si));\n', '', 'hace ese servicio'],
-  [N, 'trabaja(x, p, i, m, o.dur) && !E.occ', '!E.occ', 'trabaja a esa hora'],
+  [N, 'trabaja(x, p, i, m, o.dur) /* su licencia ya se miró para ese día, también lejano */ && !E.occ', '!E.occ', 'trabaja a esa hora'],
   [N, 'puede_atender($1, d.svc, m.id, d.at)', 'd.svc is not null', 'licencia verificada'],
   [N, "    L = L.filter((p) => E.lic.some((l) => l.id === p.id && l.ymd === o.ymd && l.svc === svc));", '', 'licencia verificada'],
   [N, 'p.recibe && (p.lic == null || p.lic > 0) && (!marcados', 'p.recibe && (!marcados', 'licencia verificada'],

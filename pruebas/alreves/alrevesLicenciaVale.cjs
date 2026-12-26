@@ -38,7 +38,7 @@ const casos = [
   [G, `${LIB}/citas-pro.ts`, "    const lic = porLicencia(P, i);\n", "    const lic = null as Bi | null;\n", 'no se dice que ese día'],
   [G, `${LIB}/citas-salud.ts`, "quienToma(await gente(c, x, s.id), s.who, cat)", "quienToma(await gente(c, x), s.who, cat)", 'sin el servicio de la cita'],
   [G, `${LIB}/citas-salud.ts`, "lic: d ? d.get(p.id) ?? -1 : null", "lic: null", 'sin mirar la licencia que ese servicio pide'],
-  [G, `${LIB}/citas-negocio.ts`, "(await gente(c, x, enteroONulo(o.det?.svcId))).find", "(await gente(c, x)).find", 'sin el servicio de la cita'],
+  [G, `${LIB}/citas-negocio.ts`, "await gente(c, x, I.length === 1 ? I[0]! : null)", "await gente(c, x)", 'sin el servicio de la cita'],
   [G, `${LIB}/citas-flujo.ts`, ">= p.lic) return SIN_LIC_ESE_DIA;", ">= 99) return SIN_LIC_ESE_DIA;", 'a un día en que su licencia ya no vale'],
   [G, `${LIB}/citas-flujo.ts`, "$3::uuid, o.scheduled_at) as ok", "$3::uuid, now()) as ok", 'a la hora de la cita'],
   [G, `${LIB}/citas-flujo.ts`, "      if (ok && !(await puedeAtenderla(c, o)))", "      if (false as boolean)", 'se confirma una cita'],

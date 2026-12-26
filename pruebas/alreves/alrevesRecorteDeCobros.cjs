@@ -59,7 +59,7 @@ casos.push( // S-151 · Eventos y Envíos
   [SC, '({ ...t, precioCents: null })', '({ ...t })', 'el detalle de un envío viaja sin'],
   [PG, 'ruta.sub === "cobros" && cobraPanel)', 'ruta.sub === "cobros")', 'cobrosIndependientes llega al navegador'],
   [PG, 'fee: sinCob(fee.rows[0] ?? null, () => null)', 'fee: fee.rows[0] ?? null', 'la comisión de los boletos no viaja'],
-  [SC, 'bruto: 0, comision: 0, descuentos: 0,', 'bruto: 0, descuentos: 0,', 'un evento viaja sin lo cobrado'],
+  [SC, 'return { ...x, dinero: null, compradores', 'return { ...x, compradores', 'un evento viaja sin lo cobrado'],
   [SC, 'devoluciones: [], ayudas:', 'ayudas:', 'un evento viaja sin lo cobrado'],
   [SC, 'x.fechas.map((f) => ({ ...f, monto: null }))', 'x.fechas', 'un evento viaja sin lo cobrado'],
   [PN + 'acciones-eventos.ts', 'if (!(await accesoPanel(a.negocio.id, "pay"))) return []; // S-151 · solo se abre para devolver', '', 'para devolverlos, piden Cobros'],
