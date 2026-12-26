@@ -125,11 +125,13 @@ export function mesaSinCobros<G extends { st: string; causa: unknown; razon: unk
 }
 
 /* Lo que se le contesta cuando algo no se pudo y el motivo es del cobro: qué hacer, sin decir qué pasó con la tarjeta. */
-const DEL_COBRO = /stripe|tarjeta|\bbanco\b|disputa|retenid|reembols|cobr|su dinero/i;
+const DEL_COBRO = /stripe|tarjeta|\bbanco\b|disputa|retenid|retenci[oó]n|se (?:liber|solt)ó (?:el depósito|la matrícula)|reembols|cobr|su dinero/i;
 export const SIN_CONFIRMAR: Bi = { es: "Ahora mismo no se puede: el pago no está confirmado. Vuelve a intentarlo en unos minutos; si sigue igual, avísale al dueño o a quien lleva «Cobros».", en: "This cannot be done right now: the payment is not confirmed. Try again in a few minutes; if it stays the same, let the owner or whoever handles “Payouts” know." };
 const hablaDelCobro = (s: string) => DEL_COBRO.test(s.replace(/«Cobros[^»]*»|permiso de Cobros|^Escribe cuánto se cobra/g, "")), primera = (s: string) => s.split(/(?<=\.)\s/)[0]!;
 /* Si la primera frase no habla del cobro («Ya no está apartada: no la entregues.»), queda ella; si el mensaje dice con qué botón seguir, se dice; si no, el texto de siempre. */
-export function mensajeSinCobros(m: Bi): Bi {
+export function mensajeSinCobros(x: Bi): Bi {
+  // «venció y se liberó el depósito.»: lo que pasó (venció) se dice; lo del depósito se corta.
+  const m = { es: x.es.replace(/ y se (?:liber|solt)ó (?:el depósito|la matrícula)(?=\.)/, ""), en: x.en.replace(/ and the (?:deposit|fee) was released(?=\.)/, "") };
   if (!hablaDelCobro(m.es)) return m;
   if (!hablaDelCobro(primera(m.es))) return { es: primera(m.es), en: primera(m.en) };
   const es = m.es.match(/\busa («[^»]+»)/i)?.[1], en = m.en.match(/\buse (“[^”]+”)/i)?.[1];

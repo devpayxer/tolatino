@@ -1085,7 +1085,6 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   let camino: { es: string; en: string } | null = null, rechazo: { es: string; en: string } | null = null;
   for (const rf of a.pend ?? []) {
     const d = (await equipoB.esDeBoletos(rf)) ? await equipoB.mandarBoletos(rf) : await cobros.ejecutarDevolucionPago(rf);
-    if (bol) await equipoB.avisarAnulados(bol);
     if (!d.ok) { if (d.enCamino) camino = d.msg; else rechazo = d.msg; }
   }
   if (bol) await equipoB.avisarAnulados(bol);

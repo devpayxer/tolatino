@@ -41,6 +41,7 @@ const casos = [
   [PN + 'Reservas.tsx', '= !cobros ? ["info"', '= false ? ["info"', 'la garantía dice solo la regla'],
   [PN + 'acciones-rentas.ts', 'if (!r.ok) return respuestaSegunCobros(x, { ok: false, mensaje: r.msg },', 'if (!r.ok) return ((_a, y, _n) => y)(x, { ok: false, mensaje: r.msg },', 'una negativa sale'],
   [PN + 'acciones-evento-privado.ts', '=> respuestaSegunCobros(a, r.ok ? { ok: true, devolucion', '=> ((_a, y) => y)(a, r.ok ? { ok: true, devolucion', 'una negativa sale'],
+  [SC, 'retenci[oó]n|', '', 'la respuesta de una acción'],
   [SC, 'mensajeSinCobros(r.mensaje as Bi) : null)', 'null : null)', 'la respuesta de una acción'],
   [PN + 'acciones-apartados.ts', 'return respuestaSegunCobros(x, {', 'return ((_a, y) => y)(x, {', 'pasa por el recorte'],
   [PG, 'z && !cobraPanel ? { ...z.negocio, dinero: { es: "", en: "" } }', 'false ? null', 'al por mayor cerrado por tarde'],

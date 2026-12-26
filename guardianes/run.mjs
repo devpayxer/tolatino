@@ -38561,7 +38561,7 @@ const guardianes = {
     const CM = "apps/web/app/admin/Colas.tsx", cm = sinComent(CM);
     if (!/objeto\?: string/.test(cm) || !/eyebrow=\{objeto \? `\$\{hojaEt\(E2\)\.eyebrow\} · \$\{objeto\}` : hojaEt\(E2\)\.eyebrow\}/.test(cm)) falla(G, CM, 0, "ConfirmarMotivo no pone el objeto en el rótulo de la hoja («CONFIRMAR · <objeto>»): se confirmaría sin ver a quién afecta");
     const DET = { "N360.tsx": 1, "U360.tsx": 1, "Repartidor360.tsx": 1, "Ciudades.tsx": 1, "Catalogo.tsx": 1, "BoletoAdmin.tsx": 1, "EventosAdmin.tsx": 1, "Reparto9w.tsx": 1, "SoporteAdmin.tsx": 1, "Tarifas.tsx": 2,
-      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 1 };
+      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 2 };
     for (const [f, n] of Object.entries(DET)) {
       const k = (sinComent(`apps/web/app/admin/${f}`).match(/<ConfirmarMotivo objeto=\{/g) ?? []).length;
       if (k < n) falla(G, `apps/web/app/admin/${f}`, 0, `la hoja de confirmar de una vista de detalle no nombra su objeto: ${k} de ${n} llevan \`objeto={…}\` (sin el encabezado del detalle, nadie vería a quién afecta)`);
