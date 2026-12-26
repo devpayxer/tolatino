@@ -202,7 +202,7 @@ async function carreras() {
 
     const hoy = (await v1(`select (now() at time zone 'America/New_York')::date::text as d`)).d;
     // KG, pieza 4 · un plan nuevo se cobra el día de su visita: la suya pasa a hoy.
-    const toca = async (num) => { const p = await plan(num); await q(`update operations set scheduled_at = ($2::date + time '10:00') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [num, hoy]); await q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
+    const toca = async (num) => { const p = await plan(num); await q(`update operations set scheduled_at = ($2::date + time '23:59') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [num, hoy]); await q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
     const cobros = async (num) => (await v1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [num])).n;
     console.log('7 · Una tarjeta que ya no está guardada');
     {
