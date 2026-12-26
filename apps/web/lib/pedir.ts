@@ -35,7 +35,7 @@ import type { MotivoAlcohol } from "./alcohol-comun";
 import { ajustesApertura, apartarApertura, errorApertura, fechasApertura, reservarApertura, type DiaApertura, type PlanApertura } from "./apertura";
 import { errorEncargo, fechasPosibles, guardarEncargo, negocioEncargo, puedeCancelar, reglasCarrito, reservarEncargo, type DiaEncargo, type EntregaPlan, type ModoEncargo, type LineaEncargo, type Personalizado, type PlanEncargo } from "./encargos";
 import { LISTO_AHORA_SQL } from "./pedido-tarde-comun";
-import { diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
+import { diaBoton, diaLargo, diaTexto, FRANJA_MIN, type ClaseEncargo, franjaTexto, horaPared, momentoTexto, type ReglaItem } from "./encargos-comun";
 import { errorAlergia, guardarPeticion, leerPeticion, noAtiendeAlergias } from "./alergia-pedido";
 import { notaLinea } from "./nota-linea";
 import { llegoSql, cargosAppSql, totalPagaSql } from "./reparto-comun";
@@ -357,20 +357,20 @@ async function ponerOtroDia(b: Base, F: Awaited<ReturnType<typeof filas>>, m: Re
   if (!(await ajustesApertura(db(), b.id))?.on) return;
   const r = await fechasOtroDia(b.id, []), d = r.ok ? r.dias.find((x) => !x.lleno) : undefined;
   if (!r.ok || !d) return;
-  const dia = diaLargo(d.fecha), c = diaTexto(d.fecha);
-  est.otroDia = { fecha: d.fecha, dia, corto: { es: c.es.replace(",", ""), en: c.en }, modos: r.modos };
+  const dia = diaLargo(d.fecha);
+  est.otroDia = { fecha: d.fecha, dia, corto: diaBoton(d.fecha), modos: r.modos };
   if (est.canOrd) return;
   est.modes = r.modos; est.closed = true;
   const E2 = (x: string, y: string) => dosIdiomas(es, x, y);
   const prox = (await db().query<{ dia: string; hora: string; en: number }>(
-    `select x.l::date::text as dia, to_char(x.l, 'HH24:MI') as hora, x.l::date - $3::date as en from plazo_negocio($1, now(), 10) p, lateral (select p.abre at time zone $2 as l) x where p.abre is not null`, [b.id, b.tz, b.hoy])).rows[0];
+    `select x.l::date::text as dia, to_char(x.l, 'HH24:MI') as hora, x.l::date - $3::date as en from plazo_negocio($1, now(), ${PEDIDO_MIN}) p, lateral (select p.abre at time zone $2 as l) x where p.abre is not null`, [b.id, b.tz, b.hoy])).rows[0];
   if (prox && prox.en > 0) {
     const L = diaLargo(prox.dia), que = es ? (prox.en === 1 ? "mañana" : `el ${prox.en < 7 ? L.es.split(" ")[0] : L.es}`) : prox.en === 1 ? "tomorrow" : prox.en < 7 ? L.en.split(",")[0]! : L.en;
     est.closedT = E2(`Abre ${que} a las ${horaPared(prox.hora)}`, `Opens ${que} at ${horaPared(prox.hora)}`);
   } else if (!est.closedT) est.closedT = E2("Hoy ya no toma pedidos", "No more orders today");
   est.closedS = prox?.dia === d.fecha ? E2("Pide desde ahora y elige la hora.", "Order now and pick the time.") : E2(`Pide desde ahora para el ${dia.es}.`, `Order now for ${dia.en}.`);
   const ago = F.i.filter((i) => m.items[i.id]?.ago || m.items[i.id]?.hrsOff || m.items[i.id]?.left != null);
-  const nunca = !ago.length ? new Set<string>() : new Set((await db().query<{ id: string }>(`select id::text from items where id = any($1::bigint[]) and sold_out and (sold_out_until = 'manual' or sold_out_at is null)`, [ago.map((i) => i.id)])).rows.map((x) => x.id));
+  const nunca = !ago.length ? new Set<string>() : new Set((await db().query<{ id: string }>(`select i.id::text from items i where i.id = any($1::bigint[]) and ${CONTROL_OK("i")} and i.sold_out and (i.sold_out_until = 'manual' or i.sold_out_at is null)`, [ago.map((i) => i.id)])).rows.map((x) => x.id));
   for (const i of ago) {
     const it = m.items[i.id]!; if (it.encargo) continue;
     it.hrsOff = false; it.hrsC = null; it.hasta = null; if (i.stk === "day") it.left = null;

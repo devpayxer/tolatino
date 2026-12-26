@@ -3,6 +3,7 @@
    - «Recibir pedidos cuando estás cerrado» (?det=apr): para cuándo pueden pedir, hasta cuándo y los topes. Lo abre quien lleva «Hoy y pedidos»;
    - la agenda por fecha (/panel/{negocio}/otro-dia): arriba los días; lo que espera respuesta y lo aceptado.
    Todo con los bloques del panel. Aceptar cobra: lo decide el servidor (pedidos › cambiarPaso). Comparado (BU): DoorDash y Toast (pedidos programados), Square Online (agenda por entrega). */
+import { diaBoton } from "@/lib/encargos-comun";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
 import type { EncargoAgenda } from "@/lib/encargos-panel";
@@ -74,15 +75,15 @@ export function ajusteOtroDia(c: Ctx): Sec {
 const ESTADO = (c: Ctx, x: EncargoAgenda): [string, string] | null => (x.cobroPendiente ? [c.E2("COBRO PENDIENTE", "CHARGE PENDING"), "danger"] : x.estado === "cocina" ? [c.E2("EN PREPARACIÓN", "IN PREPARATION"), "signal"] : x.estado === "listo" ? [c.E2("LISTO", "READY"), "signal"] : x.estado === "camino" ? [c.E2("EN CAMINO", "ON THE WAY"), "action"] : null);
 export function agendaOtroDia(c: Ctx): (Bloque | null)[] {
   const { E2, es, d } = c, a = c.enc!.ape!, A = a.agenda, D = A?.dias ?? [], sel = D.find((x) => x.fecha === c.ui.apD) ?? D[0];
-  const corto = (x: { es: string; en: string }) => { const z = es ? x.es.replace(",", "") : x.en; return z.charAt(0).toUpperCase() + z.slice(1); };
-  const cab: Bloque = { type: "head", eye: E2("PEDIDOS PARA OTRO DÍA", "ORDERS FOR ANOTHER DAY"), t: sel ? `${corto(sel.dia)} · ${cuantos(c, sel.encargos.length)}` : E2("Pedidos para otro día", "Orders for another day"), onBack: () => c.go("hoy") };
+  const corto = (fecha: string) => { const z = diaBoton(fecha)[es ? "es" : "en"]; return z.charAt(0).toUpperCase() + z.slice(1); };
+  const cab: Bloque = { type: "head", eye: E2("PEDIDOS PARA OTRO DÍA", "ORDERS FOR ANOTHER DAY"), t: sel ? `${corto(sel.fecha)} · ${cuantos(c, sel.encargos.length)}` : E2("Pedidos para otro día", "Orders for another day"), onBack: () => c.go("hoy") };
   if (!sel || !A) return [cab, { type: "empty", icon: "calendar", t: E2("Sin pedidos para otro día", "No orders for another day"), s: E2("Cuando te pidan uno, sale aquí con su día.", "When someone places one, it shows here with its day.") }, filaAjusteOtroDia(c)];
   const plat = (n: number) => E2(`${n} ${n === 1 ? "plato" : "platos"}`, `${n} ${n === 1 ? "item" : "items"}`), quien = (x: EncargoAgenda) => nombreVisible(x.quien, es), hora = (x: EncargoAgenda) => (x.modo === "delivery" ? x.franja : x.hora);
   const lleva = (x: EncargoAgenda) => (x.modo === "delivery" ? ` · ${E2("Entrega", "Delivery")}` : ""), abre = (x: EncargoAgenda) => () => c.det(`ped:${x.numero}`);
   const aceptar = (x: EncargoAgenda) => () => (x.alergia ? c.det(`ped:${x.numero}`) : paso(c, { numero: x.numero, who: x.quien, modo: x.modo === "delivery" ? "Delivery" : "Pickup", amt: x.cents,
     encargo: { clase: "apertura", entrega: x.modo === "delivery", fecha: x.fecha, dia: sel.dia, hora: x.hora, responde: x.responde, futuro: true } }, "aceptar"));
   const pend = sel.encargos.filter((x) => x.estado === "pend"), ya = sel.encargos.filter((x) => x.estado !== "pend"), atras = sel.fecha < A.hoy;
-  return [cab, D.length > 1 ? { type: "tabs", items: D.map((x) => ({ l: x.hoy ? E2("Hoy", "Today") : corto(x.dia), n: String(x.encargos.length), on: x === sel, onClick: () => c.setUi({ apD: x.fecha }) })) } : null,
+  return [cab, D.length > 1 ? { type: "tabs", items: D.map((x) => ({ l: x.hoy ? E2("Hoy", "Today") : corto(x.fecha), n: String(x.encargos.length), on: x === sel, onClick: () => c.setUi({ apD: x.fecha }) })) } : null,
     atras ? { type: "note", tone: "warn", icon: "warning", t: E2("Su día ya pasó: márcalos «Entregado» o cancélalos y se devuelve todo.", "Its day has passed: mark them handed over, or cancel them and the client is refunded in full.") } : null,
     ...dos(c, pend.length ? [{ type: "group", k: `${E2("ESPERAN TU RESPUESTA · ", "AWAITING YOUR REPLY · ")}${pend.length}`, first: true }, { type: "rows", items: pend.map((x): Fila => ({ key: x.numero, t: `${hora(x)} · ${quien(x)}`, s: `${plat(x.platos)} · ${usd(x.cents)}${lleva(x)}`,
       m: x.alergia ? E2("PETICIÓN DE ALERGIA · ÁBRELO PARA CONTESTAR", "ALLERGY REQUEST · OPEN IT TO ANSWER") : x.responde ? `${E2("RESPONDE ANTES DEL ", "REPLY BEFORE ")}${(es ? x.responde.es : x.responde.en).toUpperCase()}` : undefined, mFg: "var(--tl-danger)", bd: "1.5px solid var(--tl-ink)", chev: true, onClick: abre(x),

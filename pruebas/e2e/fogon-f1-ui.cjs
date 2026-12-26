@@ -5,6 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const crypto = require('crypto');
+const { detalleOPagina } = require('../lib/detalle.cjs');
 const NN = require('../lib/negocio-nuevo.cjs');
 const OUT = ENT.S + '/cap/', B = ENT.B, RUN = crypto.randomBytes(3).toString('hex'), N = `f1ui-${RUN}`, CALLE = `77 Fogon ${RUN} St`;
 const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q }).toString().trim().split('\n')[0];
@@ -49,15 +50,15 @@ const FL = 'comida.proxima_apertura', EN = /\bencargo/i;
 
     console.log('2 · El negocio lo enciende');
     await t.goto(B + `/panel/${N}/hoy?det=apr`); ok(await espera(t.getByText('Recibir pedidos cuando estás cerrado')) && await espera(t.getByText('PARA CUÁNDO PUEDEN PEDIR')), 'el ajuste abre por su enlace');
-    await clic(t.getByRole('button', { name: '7 días', exact: true })); await clic(t.getByRole('button', { name: 'Guardar', exact: true })); ok(await espera(t.getByText('Guardado.', { exact: false })), 'guardado en el teléfono');
+    await clic(detalleOPagina(t).getByRole('button', { name: '7 días', exact: true })); await clic(detalleOPagina(t).getByRole('button', { name: 'Guardar', exact: true })); ok(await espera(t.getByText('Guardado.', { exact: false })), 'guardado en el teléfono');
     ok(sql(`select dias || '|' || cierre_min || '|' || coalesce(cap_dia, 0) from apertura_settings where business_id = '${N}'`) === '7|0|0', 'y en la base');
     sql(`update apertura_settings set cap_media = 1 where business_id = '${N}'`);
     await h.goto(B + `/panel/${N}/hoy?det=apr`); ok(await espera(h.getByText(/Hoy tus clientes pueden pedir desde el/)) && await espera(h.getByText('SE PIDE HASTA')), 'dice cómo queda hoy'); await foto(h, 'ajuste-d', false);
-    await t.goto(B + `/panel/${N}/hoy?det=apr`); await espera(t.getByText('SE PIDE HASTA')); await foto(t, 'ajuste-m');
+    await t.goto(B + `/panel/${N}/hoy?det=apr`); ok(await espera(t.getByText('SE PIDE HASTA')), 'y en el teléfono'); await foto(t, 'ajuste-m');
 
     console.log('3 · Pedir con el local cerrado');
     await m.goto(B + `/n/${N}?tab=menu`); ok(await espera(m.getByText(/Abre mañana a las 11:00 AM/)), 'su página dice cuándo abre'); await foto(m, 'ficha-m', false);
-    await d.goto(B + `/n/${N}?tab=menu`); await espera(d.getByText(/Abre mañana a las 11:00 AM/)); await foto(d, 'ficha-d', false);
+    await d.goto(B + `/n/${N}?tab=menu`); ok(await espera(d.getByText(/Abre mañana a las 11:00 AM/)), 'en computadora también'); await foto(d, 'ficha-d', false);
     const armar = async (p) => { await p.goto(B + `/n/${N}?tab=menu`); await clic(p.getByText('Mofongo con pernil')); await clic(p.getByRole('dialog', { name: 'Mofongo con pernil' }).getByRole('button', { name: /^Agregar · / })); await p.waitForTimeout(500); await p.goto(B + `/n/${N}/pagar`); return espera(p.locator('[data-para-cuando]').getByRole('radio').first()); };
     const hora = (p, x) => p.locator('[data-para-cuando]').getByRole('radio', { name: x, exact: true });
     ok(await armar(m), 'el pago ofrece los días'); await clic(hora(m, '12:00 PM'));
@@ -76,7 +77,7 @@ const FL = 'comida.proxima_apertura', EN = /\bencargo/i;
     console.log('4 · La agenda del negocio');
     await t.goto(B + `/panel/${N}/hoy`); ok(await espera(t.getByText('Pedidos para otro día', { exact: true })) && await espera(t.getByText('2 esperan tu respuesta')), 'Hoy lleva a la agenda'); await foto(t, 'hoy-m');
     await t.goto(B + `/panel/${N}/otro-dia`); ok(await espera(t.getByText('ESPERAN TU RESPUESTA · 2')) && !EN.test(await dice(t).then((s) => s.replace(/Encargos/g, ''))), 'los dos, por contestar'); await foto(t, 'agenda-m');
-    await h.goto(B + `/panel/${N}/otro-dia`); await espera(h.getByText('ESPERAN TU RESPUESTA · 2')); await foto(h, 'agenda-d', false);
+    await h.goto(B + `/panel/${N}/otro-dia`); ok(await espera(h.getByText('ESPERAN TU RESPUESTA · 2')), 'en computadora, los mismos dos'); await foto(h, 'agenda-d', false);
     await clic(h.getByRole('button', { name: 'Aceptar', exact: true }).nth(1)); ok(await espera(h.getByText('ACEPTADOS · 1')), 'aceptar pasa abajo');
     ok(sql(`select o.status || '|' || o.stage || '|' || p.status from operations o join payments p on p.operation_id = o.id where o.number = '${P2}'`) === 'confirmed|accepted|captured', 'y se cobró al aceptar'); await foto(h, 'agenda-aceptado-d', false);
     await d.goto(B + `/pedido/${P2}`); ok(await espera(d.getByText(CALLE, { exact: false })) && !EN.test(await dice(d)), 'aceptado: ahora sí ve la dirección');

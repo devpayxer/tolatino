@@ -78,10 +78,15 @@ export const diaTexto = (ymd: string): Bi => {
   const d = new Date(`${ymd}T12:00:00Z`), f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "");
   return { es: f("es-US"), en: f("en-US") };
 };
+/* F-1 · «sáb 2 ene» / «Sat, Jan 2»: el corto de un botón, sin coma en español. */
+export const diaBoton = (ymd: string): Bi => {
+  const d = new Date(`${ymd}T12:00:00Z`), f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-US", { timeZone: "UTC", ...o }).format(d).replace(/\./g, "");
+  return { es: `${f({ weekday: "short" })} ${f({ day: "numeric", month: "short" })}`, en: diaTexto(ymd).en };
+};
 /* F-1 · «sábado 2 de enero» / «Saturday, January 2». */
 export const diaLargo = (ymd: string): Bi => {
-  const f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${ymd}T12:00:00Z`));
-  return { es: f("es-US").replace(",", ""), en: f("en-US") };
+  const d = new Date(`${ymd}T12:00:00Z`), f = (l: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(l, { timeZone: "UTC", ...o }).format(d);
+  return { es: `${f("es-US", { weekday: "long" })} ${f("es-US", { day: "numeric", month: "long" })}`, en: f("en-US", { weekday: "long", day: "numeric", month: "long" }) };
 };
 export const horaPared = (h: string): string => { const m = hm(h), H = Math.floor(m / 60) % 24; return `${H % 12 || 12}:${String(m % 60).padStart(2, "0")} ${H < 12 ? "AM" : "PM"}`; };
 /* «10:00» → «10:00 AM–11:00 AM»: la franja de una entrega. */
