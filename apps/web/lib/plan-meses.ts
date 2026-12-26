@@ -132,7 +132,7 @@ async function visitasPorMes(c: PoolClient, p: Plan): Promise<VisitaMes[]> {
 /* Pone los meses del plan al día: cada fila abierta con su visita, el mes que avanza, la visita que falta y el próximo cobro. La llama el barrido y cada cambio del plan, en su transacción
    (toma las citas del negocio y el plan). false: este plan no lleva registro por mes. Llamarla otra vez no cambia nada.
    · Cada fila 'open' sigue a la visita de su mes. Sin ninguna en pie, dada o contada: si se quitó (la persona, o el negocio y no se repuso) o el mes ya quedó atrás, 'skipped'; si pasó y nadie
-     dijo si se dio, 'review'. La parada por seguridad sin marcar (plan-parada) deja el mes abierto y sin día de cobro hasta que se sepa, y si vence, 'skipped'. La que quitó el sistema al parar el plan deja el mes abierto y sin día de cobro: al volver, sigue la próxima visita y lo de atrás no se cobra.
+     dijo si se dio, 'review'. La parada sin marcar (plan-parada) deja el mes abierto y sin día de cobro hasta que se sepa, y si vence, 'skipped'. La que quitó el sistema al parar el plan deja el mes abierto y sin día de cobro: al volver, sigue la próxima visita y lo de atrás no se cobra.
    · El plan activo: su próxima visita nunca queda en el pasado ni en un mes cerrado; se abren los meses que tocan y la visita que falta nace con su fila.
    · poner(fecha): crea la visita de ese día; false si la base todavía no la deja nacer. */
 export async function alDia(c: PoolClient, planId: string, poner: (fecha: string) => Promise<boolean>): Promise<boolean> {
@@ -180,12 +180,12 @@ export async function alDia(c: PoolClient, planId: string, poner: (fecha: string
   await recalcular(c, planId);
   return true;
 }
-/* El plan se para (o vuelve de estar parado) por seguridad: sus visitas con la hora ya pasada que nadie marcó, de un mes abierto y sin ningún cobro en camino ni hecho, quedan «paradas» (plan-parada).
+/* El plan se para (o vuelve de estar parado) porque su servicio o su negocio no está: sus visitas con la hora ya pasada que nadie marcó, de un mes abierto y sin ningún cobro en camino ni hecho, quedan «paradas» (plan-parada).
    En la transacción de quien llama, con las citas del negocio y el plan tomados; después van los meses al día. Llamarla otra vez no cambia nada. */
 export async function pararSinMarcar(c: PoolClient, planId: string): Promise<void> {
   await c.query(`update operations v set details = v.details || jsonb_build_object('parada', extract(epoch from v.scheduled_at)::bigint::text), updated_at = now()
       from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
-     where s.id = $1::bigint and v.kind = 'appointment' and v.details->>'plan' = o.number and v.status in ('pending', 'confirmed', 'change_proposed') and coalesce(v.status_detail, '') = '' and v.scheduled_at <= now()
+     where s.id = $1::bigint and v.kind = 'appointment' and v.details->>'plan' = o.number and v.status in ('pending', 'confirmed', 'change_proposed') and coalesce(v.status_detail, '') in ('', 'road') and v.scheduled_at <= now()
        and v.details->>'parada' is distinct from extract(epoch from v.scheduled_at)::bigint::text
        and exists (select 1 from plan_months m where m.plan_id = s.id and m.state = 'open' and m.month = plan_mes_de_visita(v.details, v.scheduled_at, ci.timezone))
        and not exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status in ('pending', 'done')

@@ -405,7 +405,7 @@ async function sinMarcar(a: Avisos, x: { id: string; number: string; biz: string
     // Lo que se les dijo al preguntar: el depósito vuelve. El que sigue retenido se suelta siempre: esa cita ya no se va a cobrar (lo retenido de un estimado lo suelta estimados › repararEstimados).
     if ((callan && o.v === 1 && o.hay) || o.held) await seDebe(c, { opId: x.id, idem: llaveSalida(x.number), motivo: { es: "Nadie dijo si la cita se hizo", en: "Nobody said if the booking happened" }, por: "policy", actorId: null, kinds: ["deposit"] });
     // La visita de un plan mensual no lleva depósito: se cierra sin haberse dado, así que se repone (una sola; si en la Ayuda ya se repuso, no hace nada: planes › reponerVisita).
-    // Salvo la parada por seguridad que nadie contestó: se le dijo que ese mes no se cobra, y otra visita lo cobraría en su día (lib/plan-parada.ts).
+    // Salvo la de un plan que estuvo parado y que nadie contestó: se le dijo que ese mes no se cobra, y otra visita lo cobraría en su día (lib/plan-parada.ts).
     if (callan && o.parada) o.plan = null;
     if (o.plan) rep = await (await import("./planes")).reponerVisita(c, x.id, "silencio");
     return "vencida";
