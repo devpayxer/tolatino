@@ -46,7 +46,7 @@ const NOTA = [/Aquí hay dinero de por medio\. Pídele al dueño o a quien tiene
       for (const [p, i, puede, cap] of [[sin, 0, 0, 's122-m'], [sinEn, 1, 0, 's122-d-en'], [con, 0, 1, 's122-con-m']]) {
         await p.goto(`${ENT.B}/panel/${T}/hoy?det=viaje:${o.num}`, { waitUntil: 'networkidle' });
         const vis = (l) => l.filter({ visible: true }).count(), b1 = (n) => vis(detalleOPagina(p).getByRole('button', { name: n, exact: true }));
-        const v = { hora: await b1(['Cambiar la hora', 'Change the time'][i]), precio: await b1(['Bajar el precio', 'Lower the price'][i]), cancelar: await b1(['Cancelar', 'Cancel'][i]), nota: await vis(detalleOPagina(p).getByText([/Bajar el precio o cancelar devuelve dinero a tu cliente/, /Lowering the price or cancelling refunds money/][i])) };
+        const v = { hora: await b1(['Cambiar la hora', 'Change the time'][i]), precio: await b1(['Bajar el precio', 'Lower the price'][i]), cancelar: await b1(['Cancelar', 'Cancel'][i]), nota: await vis(detalleOPagina(p).getByText([/Bajar el precio o cancelar lo hace el dueño/, /Lowering the price or cancelling is for the owner/][i])) };
         await p.screenshot({ path: path.join(CAP, `${cap}.png`), fullPage: true });
         ok(v.hora === 1 && v.precio === puede && v.cancelar === puede && v.nota === 1 - puede, `un viaje confirmado, ${puede ? 'con' : 'sin'} «Cobros» (${JSON.stringify(v)})`);
       }

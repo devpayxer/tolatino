@@ -201,7 +201,7 @@ async function carreras() {
     }
 
     const hoy = (await v1(`select (now() at time zone 'America/New_York')::date::text as d`)).d;
-    // KG, pieza 4 · un plan nuevo se cobra el día de su visita: la suya pasa a hoy, a última hora: si ya pasó cuenta como dada y su mes se cobra.
+    // KG, pieza 4 · un plan nuevo se cobra el día de su visita: la suya pasa a hoy.
     const toca = async (num) => { const p = await plan(num); await q(`update operations set scheduled_at = ($2::date + time '23:55') at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [num, hoy]); await q(`update plan_subscriptions set next_charge_on = $2::date, retry_on = null, updated_at = now() where id = $1::bigint`, [p.id, hoy]); await PL.barrerPlanes({ numero: num }); return plan(num); };
     const cobros = async (num) => (await v1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.number = $1 and p.status = 'captured'`, [num])).n;
     console.log('7 · Una tarjeta que ya no está guardada');
@@ -254,6 +254,10 @@ async function carreras() {
       const r = await intento(() => PL.planCliente(yo, x.num, 'reanudar')); ok(!r.ok && (await plan(x.num)).st === 'paused', 'la persona no lo reanuda antes de tiempo', r);
       await oculta(x.it); await PL.barrerPlanes({ numero: x.num }); p = await plan(x.num);
       ok(p.st === 'active' && p.razon === null && (await cobros(x.num)) === 0, 'cuando el servicio vuelve, el plan sigue y no cobra lo que no se dio', p);
+      // La hora de su visita ya pasó sin que nadie la marcara (00:00 de hoy: pasada a cualquier hora en que corra la prueba): al volver no cobra ese mes. Con reloj fijo, plan-meses-cambio, 7b.
+      { const z = await conSuPlan(), pz = await plan(z.num); await q(`update operations set scheduled_at = $2::date::timestamp at time zone 'America/New_York' where kind = 'appointment' and status = 'confirmed' and details->>'plan' = $1`, [z.num, hoy]); await oculta(z.it, 'seguridad'); await PL.frenarPlanYa(pz.id);
+        const parado = await plan(z.num), viva = async () => (await v1(`select count(*)::int as n from operations where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at <= now()`, [z.num])).n, v0 = await viva(); await oculta(z.it); await PL.barrerPlanes({ numero: z.num }); await PL.barrerPlanes({ numero: z.num }); p = await plan(z.num);
+        ok(parado.razon === 'servicio' && v0 === 1 && p.st === 'active' && p.razon === null && (await viva()) === 1 && (await cobros(z.num)) === 0, 'con la hora ya pasada y sin marcar: la visita sigue ahí, el plan vuelve y no cobra ese mes', { parado, v0, p }); }
       // La causa anotada en el negocio: oculto y, después, suspendido.
       const y = await conSuPlan(), neg = (st, causa) => q(`update businesses set status = $2, hidden_cause = $3 where id = $1`, [hog, st, causa]);
       await neg('hidden', 'seguridad'); const para = await PL.frenarPlanYa?.((await plan(y.num)).id); p = await plan(y.num);
