@@ -10,7 +10,7 @@ import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { deClase, FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { type ClaseEncargo, deClase, FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { diaReal } from "./fecha-real";
 import { uuidONulo } from "./llave-sql";
 import { PLAZO_HORAS } from "./plazo-negocio";
@@ -150,7 +150,7 @@ export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: stri
 /* ── Reservar y guardar ──
    En la transacción que crea el pedido: reservarEncargo ANTES de retener la tarjeta (toma el candado del día y lo decide todo) y guardarEncargo después de
    insertar la operación y sus líneas. El candado dura hasta el commit: entre los dos nadie se lleva el lugar. */
-export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][]; clase?: "encargo" | "apertura" /* F-1 (1390) */ };
+export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][]; clase?: ClaseEncargo /* F-1 (1390), F-2 (1400) */ };
 export async function reservarEncargo(c: PoolClient, x: { negocio: string; userId: string; lineas: LineaEncargo[]; fecha: unknown; hora: unknown; modo?: ModoEncargo; entrega?: EntregaPlan | null }): Promise<{ ok: true; plan: PlanEncargo } | No> {
   const modo = x.modo ?? "pickup", ent = modo === "delivery" ? x.entrega ?? null : null;
   if (modo !== "pickup" && !ent) return no("Este encargo es solo para recoger. Elige recoger en el negocio.", "This special order is pickup only. Choose pickup at the business.", { modo: true });

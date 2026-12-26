@@ -10,7 +10,7 @@ import { cajasVuelven, cancelarEncargo, devolverEncargo, encargoDicho } from "./
 import { deber, decirNegocio, tomarCobros } from "./salida-tienda";
 import { NO_ENTREGA_L, type NoEntrega } from "./encargo-no-entregado-comun";
 import { cobrarAntesDeSalir } from "./encargo-salida";
-import { deClase, diaTexto, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
+import { deClase, diaTexto, esPedido, FRANJA_MIN, franjaTexto, horaPared, momentoTexto } from "./encargos-comun";
 
 /* P-2 (DB; plan docs/diseno/plan/productos-p2.md) · La vida de un encargo después de enviarse, sea un pedido o un apartado (lo dice la operación, no la categoría): cobrar al aceptar, cancelar, el paso
    a «En cocina» en su día, el recordatorio al negocio y TODOS sus avisos. Las reglas (fechas, cupo, plazos, devolución) son del motor, lib/encargos.ts.
@@ -33,7 +33,7 @@ const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/
 const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
   biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
 /* F-1 · Un pedido para otro día dice lo mismo con sus palabras (1391): «pedido», nunca «encargo». */
-const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "apertura" ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
@@ -154,13 +154,14 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   if (e === "rechazada") {
     const dev = await devolverEncargo(opId, null);
     await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(dev) });
-    await alNegocio(d, "biz_enc_tarjeta");
+    if (d.clase !== "fogon") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
     await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, ["nada", "liberada", "retenida"].includes(dev.e) ? [] : [dev]); // solo si se había cobrado
     await encargoDicho(opId);
     return e;
   }
-  const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
-  await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
+  const antes = (await db().query(`select 1 from notif_once where key = $1`, [`${d.clase === "fogon" ? "enc_fogon" : "enc_ok"}:${opId}:${d.uid}`])).rowCount;
+  if (d.clase === "fogon") await alNegocio(d, "biz_enc_fogon", { cliente: d.cliente });
+  await alCliente(d, d.clase === "fogon" ? "enc_fogon" : "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
     : e === "pendiente" ? { es: "El cobro de tu tarjeta está pendiente; te avisamos cuando pase.", en: "Your card charge is pending; we will let you know when it goes through." }
     : d.local === "tarjeta" ? { es: `Pagas ${usd(d.total)} con tarjeta en el local al recoger.`, en: `You pay ${usd(d.total)} by card at the store at pickup.` }
     : { es: "Pagas en efectivo al recoger.", en: "You pay cash at pickup." }) });

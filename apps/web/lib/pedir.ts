@@ -427,7 +427,7 @@ export async function fechasOtroDia(negocio: string, lineas: { item: string; q: 
 const SIN_PUNTO: Bi = { es: "Este negocio todavía no puede entregar a domicilio.", en: "This business can't deliver yet." };
 /* P-2b · Por qué este negocio no entrega encargos (null = sí): solo con su propio equipo, cobrando con tarjeta y con al menos un repartidor activo. Con una app
    externa o con «DoorDash siempre» no hay quién lo lleve ese día. */
-async function sinEntregaEncargo(c: Q, b: Base, que: "encargo" | "otroDia" = "encargo"): Promise<Bi | null> {
+export async function sinEntregaEncargo(c: Q, b: Base, que: "encargo" | "otroDia" = "encargo"): Promise<Bi | null> {
   const NO: Bi = que === "otroDia" ? { es: `${b.name} no entrega pedidos para otro día. Elige recoger en el negocio.`, en: `${b.name} does not deliver orders for another day. Choose pickup at the business.` } : { es: `${b.name} no entrega encargos a domicilio. Elige recoger en el negocio.`, en: `${b.name} does not deliver special orders. Choose pickup at the business.` };
   if (b.sin_punto) return SIN_PUNTO;
   if (!b.delivery || !!b.off.delivery || b.who !== "team" || !b.pay_card) return NO;

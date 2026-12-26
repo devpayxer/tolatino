@@ -27,7 +27,7 @@ import { hoyCitas } from "./Citas";
 import { conRed } from "@/lib/con-red";
 import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { filaAjusteOtroDia, filaOtroDia } from "./Apertura";
-import { deClaseT, e2De } from "@/lib/encargos-comun";
+import { deClaseT, e2De, esPedido } from "@/lib/encargos-comun";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { fechaEn } from "@/lib/zona";
@@ -89,7 +89,7 @@ function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null
 export function reqRow(c: Ctx, x: FilaPed, conActs = true): Fila {
   const { E2, es } = c, tg = x.modo === "Delivery" && x.st === "ready" ? ([E2("LISTO PARA LLEVAR", "READY TO GO"), "signal"] as [string, string]) : TG(E2)[x.st];
   return {
-    icon: x.encargo ? "calendar" : x.modo === "Delivery" ? "truck" : "bag", t: x.encargo ? `${x.encargo.clase === "apertura" ? E2("Pedido", "Order") : E2("Encargo", "Special order")} #${x.numero}${x.encargo.entrega ? ` · ${E2("Entrega", "Delivery")}` : ""}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}${x.trae?.platos.es ? ` · ${es ? x.trae.platos.es : x.trae.platos.en}` : ""}`, r: money(x.amt), key: `ped:${x.numero}`,
+    icon: x.encargo ? "calendar" : x.modo === "Delivery" ? "truck" : "bag", t: x.encargo ? `${esPedido(x.encargo.clase) ? E2("Pedido", "Order") : E2("Encargo", "Special order")} #${x.numero}${x.encargo.entrega ? ` · ${E2("Entrega", "Delivery")}` : ""}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: `${nombreVisible(x.who, es)} · ${es ? x.s.es : x.s.en}${x.trae?.platos.es ? ` · ${es ? x.trae.platos.es : x.trae.platos.en}` : ""}`, r: money(x.amt), key: `ped:${x.numero}`,
     ...(x.trae?.alergia ? { m: x.trae.alergia === "negocio" ? E2("PETICIÓN DE ALERGIA · ÁBRELO PARA CONTESTAR", "ALLERGY REQUEST · OPEN IT TO ANSWER") : E2("PROPUSISTE UN CAMBIO · ESPERA AL CLIENTE", "YOU SUGGESTED A CHANGE · WAITING ON THE CLIENT"), mFg: x.trae.alergia === "negocio" ? "var(--tl-danger)" : "var(--tl-pro-ink)" } : x.trae?.peticion || x.trae?.notaTxt ? { m: [x.trae.peticion && alergiaLinea(c, x.trae.peticion), x.trae.notaTxt && `${E2("NOTA DEL CLIENTE", "CLIENT’S NOTE")}: ${es ? x.trae.notaTxt.es : x.trae.notaTxt.en}`].filter(Boolean).join(" · "), mFg: "var(--tl-danger)" } : x.trae?.nota && x.st === "pend" ? { m: E2("TRAE UNA NOTA · ÁBRELO PARA LEERLA", "HAS A NOTE · OPEN IT TO READ"), mFg: "var(--tl-pro-ink)" } : {}),
     tag: x.vaTarde ? E2("VA TARDE", "RUNNING LATE") : x.grande ? E2("PEDIDO GRANDE", "LARGE ORDER") : x.viaDrive ? "DOORDASH" : tg ? tg[0] : null, tone: x.vaTarde ? "danger" : x.grande ? "action" : x.viaDrive ? "signal" : tg ? tg[1] : "neutral", chev: !conActs || !!x.encargo || !!x.trae?.alergia, onClick: () => c.det(`ped:${x.numero}`),
     // P-2 · Aceptar un encargo cobra todo: se hace en su detalle, que lo dice.
@@ -478,7 +478,7 @@ export function pedidoDetalle(c: Ctx): Sec {
       help: ENT.seguimiento ? E2("El cliente ya lo ve en su pedido.", "The client already sees it in their order.") : E2("Pega el enlace de la app externa: el cliente lo ve en su pedido.", "Paste the external app's link: the client sees it in their order.") },
       { type: "acts", items: [{ l: E2("Guardar enlace", "Save link"), v: "secondary", icon: "check", off: c.pending || !val.trim() || val === ENT.seguimiento, onClick: () => c.run(() => pedidoSeguimiento(c.d.id, x.numero, val), E2("Enlace guardado: el cliente ya lo ve.", "Link saved: the client sees it now.")) }] });
   }
-  out.push(...noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: x.encargo && x.encargo.clase !== "apertura" ? "encargo" : "pedido", accion: (m, visto) => (x.encargo ? encargoNoEntregado : pedidoNoEntregado)(c.d.id, x.numero, m, visto) }));
+  out.push(...noEntregaBloques(c, { numero: x.numero, v: x.noEntrega, cosa: x.encargo && !esPedido(x.encargo.clase) ? "encargo" : "pedido", accion: (m, visto) => (x.encargo ? encargoNoEntregado : pedidoNoEntregado)(c.d.id, x.numero, m, visto) }));
   out.push(...cancelarBloques(c, x));
   out.push(...ayudaBloques(c, x.numero));
   return { blocks: out, ed: null };
@@ -520,7 +520,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   if (!puede || !["ok", "ready"].includes(x.st) || x.rep9n?.recogido) return out;
   if (x.drive?.vivo && !dueno) return out;
   const key = `cxp:${x.numero}`, h = c.ui[key] as { m: MotivoCxNeg | typeof SIN_PAGO | null; t: string } | null | undefined;
-  if (!h) { out.push({ type: "acts", pt: "4px", items: [{ l: x.encargo && x.encargo.clase !== "apertura" ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: x.sinCobro?.decide ? SIN_PAGO : null, t: "" } }) }] }); return out; }
+  if (!h) { out.push({ type: "acts", pt: "4px", items: [{ l: x.encargo && !esPedido(x.encargo.clase) ? E2("Cancelar encargo", "Cancel special order") : E2("Cancelar pedido", "Cancel order"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ [key]: { m: x.sinCobro?.decide ? SIN_PAGO : null, t: "" } }) }] }); return out; }
   const pg = x.pago, tarjeta = !!pg && (pg.estado === "held" || pg.estado === "captured" || pg.estado === "partially_refunded"), resta = pg ? money(pg.monto - pg.devuelto) : "";
   const dinero = !tarjeta ? (pg ? pg.estado === "failed" ? E2("La tarjeta no se dejó cobrar: no hay dinero que devolver.", "The card could not be charged: there is no money to refund.") : E2("No queda dinero de la tarjeta por devolver.", "There is no card money left to refund.") : E2("Pagaba en efectivo o en el local: no hay dinero que devolver.", "They were paying cash or at the store: there is no money to refund."))
     : pg!.estado === "held" ? E2(`Soltamos los ${resta} retenidos en su tarjeta: no se le cobra nada.`, `We release the ${resta} held on their card: they are not charged.`)
@@ -532,7 +532,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
     x.encargo ? E2("Libera su lugar de ese día.", "It frees its place on that day.") : "",
     h.m === SIN_PAGO ? E2("No cuenta en tu tasa de cancelaciones.", "It does not count in your cancellation rate.") : E2("Cuenta en tu tasa de cancelaciones, que ve To'Latino.", "It counts in your cancellation rate, which To'Latino sees.")].filter(Boolean).join(" ");
   const tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
-  out.push({ type: "group", k: x.encargo && x.encargo.clase !== "apertura" ? E2("CANCELAR ENCARGO", "CANCEL SPECIAL ORDER") : E2("CANCELAR PEDIDO", "CANCEL ORDER") });
+  out.push({ type: "group", k: x.encargo && !esPedido(x.encargo.clase) ? E2("CANCELAR ENCARGO", "CANCEL SPECIAL ORDER") : E2("CANCELAR PEDIDO", "CANCEL ORDER") });
   out.push({ type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: [...(sinPago ? [{ l: E2(motivoAlNegocio(SIN_PAGO, null, true).es, motivoAlNegocio(SIN_PAGO, null, true).en), v: h.m === SIN_PAGO ? "selected" as const : "filter" as const, onClick: () => c.setUi({ [key]: { ...h, m: SIN_PAGO } }) }] : []), ...MOTIVOS_CX_NEG.map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { ...h, m } }) }))] });
   if (h.m === "otro") out.push({ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [key]: { ...h, t: v.slice(0, OTRO_MAX) } }) });
   out.push({ type: "note", tone: "danger", icon: "warning", t: partes });

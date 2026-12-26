@@ -1,6 +1,6 @@
 # F-2 · El Fogón: ventas con fecha (plan de una página)
 
-Sale de `comida-pedidos-con-fecha.md`, parte 2 (KZ, LA, LB, LD). **No se construye hasta el aviso.** Migraciones: 1400 a 1414 (F-3 usa 1415 a 1429). Aquí va el motor; las pantallas son F-3 y F-4.
+Sale de `comida-pedidos-con-fecha.md`, parte 2 (KZ, LA, LB, LD). **En construcción desde el 26 dic (LG).** Migraciones: 1400 a 1414 (F-3 usa 1415 a 1429). Aquí va el motor; las pantallas son F-3 y F-4.
 
 **Comparado (BU):** Hotplate (apertura a la hora, cantidad apartada en el carrito, topes que se suman, lista de espera, enlace de pago) y Eventbrite (existencia por fecha, compra con reloj, un solo proceso que
 cobra y emite, y cancelar un evento con devolución a todos). De Hotplate se toma qué hace; de Eventbrite, cómo no vender de más.
@@ -77,3 +77,7 @@ De la 8, 9, 17, 18, 21 y 22 aquí se prueba el servidor; la pantalla, en F-3 y F
 **Guardián** `fogonSinSobreventa`, con su «al revés»: la base guarda la regla de cantidad, los candados van en orden, nada se cobra sin pedido, una llave por devolución, el 5 % solo en esta clase y el dinero sale después de entregar.
 **Orden:** base y apartar; cobrar y reparar; cancelar y devolver; pagarle al negocio; lista de espera y enlace. **Revisión del plan (una ronda, otro modelo, 26 dic):** 13 hallazgos, todos dentro de este texto.
 **Costo:** 5 a 6 horas en el plan aprobado; pagarle al negocio después de entregar puede sumar 1 o 2 (estimación).
+
+## Dónde va
+- **Hecho (26 dic):** base y apartar (1400), cobrar y reparar, publicar, cambiar, cerrar y cancelar con devolución (`lib/fogon.ts`, `lib/fogon-panel.ts`, `lib/fogon-recoge.ts`), avisos (1401). Prueba: `pruebas/e2e/fogon-f2.cjs`.
+- **Qué sigue:** pagarle al negocio (1402); lista de espera, enlace y cambiar la hora (1403); guardián `fogonSinSobreventa` con su «al revés»; mapa de datos; la revisión de dos miradas.

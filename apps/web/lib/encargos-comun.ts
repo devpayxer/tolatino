@@ -4,13 +4,15 @@ import { notaLinea } from "./nota-linea";
    pantalla avisa con esto; el servidor lo vuelve a correr y decide (lib/encargos.ts). La base cierra la forma de los campos (encargo_campos_ok, 0543). */
 type Bi = { es: string; en: string };
 /* F-1 · Un pedido para otro día (clase 'apertura') vive en el motor de los encargos, pero nunca se le llama encargo: es un pedido, con su fecha. */
-export type ClaseEncargo = "encargo" | "apertura";
-export const deClase = (x: Bi, clase: string | null | undefined): Bi => (clase !== "apertura" ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido").replace(/ENCARGO/g, "PEDIDO"),
+export type ClaseEncargo = "encargo" | "apertura" | "fogon"; // F-1 · un pedido para otro día · F-2 · el de una venta con fecha (Fogón)
+/* Los dos se dicen «pedido»; solo el que se hace por encargo se dice «encargo». */
+export const esPedido = (clase: string | null | undefined): boolean => clase === "apertura" || clase === "fogon";
+export const deClase = (x: Bi, clase: string | null | undefined): Bi => (!esPedido(clase) ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido").replace(/ENCARGO/g, "PEDIDO"),
   en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order").replace(/SPECIAL ORDER/g, "ORDER") });
 /* Lo mismo para una frase ya en su idioma. */
 /* El E2 de una pantalla (que ya pasa por dosIdiomas), diciendo pedido o encargo según la clase: const { E2 } = e2De(…, clase). */
 export const e2De = (de: (a: string, b: string) => string, clase: string | null | undefined): { E2: (a: string, b: string) => string } => { const f = (a: string, b: string) => deClaseT(de(a, b), clase); return { E2: f }; };
-export const deClaseT = (t: string, clase: string | null | undefined): string => (clase !== "apertura" ? t : deClase({ es: t, en: t }, clase)[/encargo/i.test(t) ? "es" : "en"]);
+export const deClaseT = (t: string, clase: string | null | undefined): string => (!esPedido(clase) ? t : deClase({ es: t, en: t }, clase)[/encargo/i.test(t) ? "es" : "en"]);
 export const PAQUETES = [1, 6, 12, 24] as const;
 export const CAMPOS_MAX = 2;
 export const TOPE_TEXTO_MAX = 200;

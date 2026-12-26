@@ -416,10 +416,11 @@ const DESDE: Record<Paso, { status: string[]; stage?: (string | null)[]; mode?: 
   entregado: { status: ["confirmed"] },
 };
 /* cobro (P-2): al aceptar un encargo, si ya se cobró, quedó pendiente o se paga en efectivo. devolucion: lo que pasó con el dinero al cancelar uno. */
-export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo"; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi };
+export type ResPaso = { ok: true; soltada?: import("./devolucion-cancelar").SoltadaVista; cobro?: "cobrado" | "pendiente" | "efectivo"; devolucion?: import("./devolucion-cancelar").DevCancelar } | { ok: false; msg: Bi; codigo?: "pide" | "agotado" };
+export type Recoge = { codigo?: string | null; identificacion?: boolean };
 /* C-6 · peticion: quien toca «Aceptar» lo hace desde la petición de alergia, que tiene delante. cliente: quien pidió aprueba el cambio que le propuso el negocio (solo vale para aceptar
    y solo si hay un cambio esperándolo). */
-export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, x: { peticion?: boolean; cliente?: boolean; motivo?: { m: string; t: string | null } | null } = {}): Promise<ResPaso> {
+export async function cambiarPaso(negocio: string, numero: string, paso: Paso, actorId: string, alGuardar?: AlGuardar, x: { peticion?: boolean; cliente?: boolean; motivo?: { m: string; t: string | null } | null; recoge?: Recoge /* F-2 · el código o la identificación, al entregar uno del Fogón */ } = {}): Promise<ResPaso> {
   if (!/^\d{1,12}$/.test(numero) || !DESDE[paso]) return { ok: false, msg: { es: "Ese pedido no existe.", en: "That order does not exist." } };
   await vencer({ negocio, numero });
   // P-2 · Un encargo con el cobro pendiente se cobra antes de entregarlo; si no se deja, no se entrega (abajo, con el candado).
@@ -446,6 +447,8 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (o.enc && paso === "listo" && !o.enc.listo) return { ok: false, msg: deClase({ es: "Es un encargo para otro día: su preparación todavía no empieza.", en: "This special order is for another day: its preparation has not started." }, o.enc.clase) };
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: deClase({ es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." }, o.enc.clase) };
     if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El pago no está confirmado: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The payment is not confirmed: do not hand it over yet. Try again in a moment or contact us." } };
+    // F-2 · Lo que se compró en una venta con fecha se entrega con su código o su identificación (la base lo repite: operations_fogon_recoge).
+    if (o.enc?.clase === "fogon" && paso === "entregado" && o.mode === "pickup") { const m = await (await import("./fogon-recoge")).recogerConCodigo(c, o.id, x.recoge); if (m) return m; }
     // P-2b · Un encargo con entrega sale y se entrega en su día, «Listo» y cobrado: lo mismo que contesta la base al repartidor (encargo-salida).
     if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m }; }
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la

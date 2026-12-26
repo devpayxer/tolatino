@@ -6,7 +6,7 @@ import type { Staff } from "./admin";
    (hay que atenderlos a mano: el dinero ya se cobró). Solo las ciudades de quien mira. Nunca el texto ni la foto. Quien llama ya exigió la sección. */
 export type EncargoAdmin = { numero: string; negocio: string; nombre: string; estadoNegocio: string; fecha: string; modo: "pickup" | "delivery"; hora: string; estado: "pend" | "confirmed"; total: number; cobrado: number; retenido: number };
 export type EncargosAdmin = { porEntregar: { n: number; cents: number }; cobroPendiente: { n: number; cents: number }; porContestar: number; atrasados: number; negocioInactivo: { n: number; cents: number; filas: EncargoAdmin[] } };
-export async function encargosAdmin(s: Staff, mayoreo = false /* P-3 · los pedidos al por mayor, aparte */, clase: "encargo" | "apertura" = "encargo" /* F-1 · los pedidos para otro día, aparte */): Promise<EncargosAdmin> {
+export async function encargosAdmin(s: Staff, mayoreo = false /* P-3 · los pedidos al por mayor, aparte */, clase: import("./encargos-comun").ClaseEncargo = "encargo" /* F-1 · los pedidos para otro día, aparte */): Promise<EncargosAdmin> {
   const [k, L] = await Promise.all([
     qAcceso<{ n: number; c: string; pn: number; pc: string; esp: number; atr: number; ina: number; inac: string }>({ equipo: s.id },
       `select count(*) filter (where o.status = 'confirmed' and p.cob > 0)::int as n, coalesce(sum(p.cob) filter (where o.status = 'confirmed'), 0)::text as c,
