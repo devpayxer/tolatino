@@ -54,7 +54,7 @@ export function boletosDineroJusto({ existsSync, falla, sinComent, archivos, rea
   if (!/conservar: plan\.k === "cortesia"/.test(q)) falla(G, Q, 0, "solo la cortesía la paga To'Latino");
   if (!/centavos > plan\.monto/.test(q)) falla(G, Q, 0, "una cortesía no pasa de lo que queda cobrado");
   if (!/if \(!rep \|\| rep\.iguales\)/.test(q)) falla(G, Q, 0, "con un cobro repetido de verdad, lo que se devuelve es el repetido");
-  if (!/'team_refund'/.test(q) || !/que = decirEquipo\(d\.que\)[^]*?dinero = dineroDevolucion\("hecha", d\.monto\);[^]*?que, dinero \}/.test(q) || !/num: o\.num, que \}/.test(q)) falla(G, Q, 0, "la persona y el organizador leen la misma frase que queda anotada");
+  if (!/'team_refund'/.test(q) || !/que = decirEquipo\(d\.que\)[^]*?dinero = dineroDevolucion\("hecha", d\.monto\);[^]*?que, dinero \}/.test(q) || (q.match(/num: o\.num, que \}/g) ?? []).length < 2) falla(G, Q, 0, "la persona y el organizador leen la misma frase que queda anotada");
   if (!/const buenaDe = \(p: Cobro\) => p\.st === "confirmed" && !p\.disp &&/.test(q) || !/if \(mios\.length > 1 && mios\.some\(\(p\) => p\.disp\)\) return/.test(q)) falla(G, Q, 0, "la compra que se queda no puede estar en disputa con el banco");
   const at = dd.slice(dd.indexOf("export async function anotarDevolucionTotal("), dd.indexOf("export async function previoDevolucionTotal("));
   if (!/greatest\(0, \$\{QUEDA_EQUIPO\} - \$\{POR_FUERA\}\)::int as resto/.test(q) || !/for update`, \[o\.pid\]\);\s*const cobro = [\s\S]*?\$\{x\.por === "admin" \? `p\.amount_cents - \$\{QUEDA_EQUIPO\}` : DEVUELTO_COBRO\} as ya/.test(at)) falla(G, Q, 0, "lo que queda de un cobro es la misma cuenta en la hoja y al anotar (la de la base; el equipo, la suya), con el cobro bloqueado");

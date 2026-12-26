@@ -32,6 +32,7 @@ const casos = [
   [L + 'boletos-devolucion-equipo.ts', ' || centavos > plan.monto', '', 'no pasa de lo que queda cobrado'],
   [L + 'boletos-devolucion-equipo.ts', 'if (!rep || rep.iguales) {', 'if (mios.length) {', 'es el repetido'],
   [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que }, { href: `/panel', 'num: o.num, que: "" }, { href: `/panel', 'la misma frase'],
+  [L + 'boletos-devolucion-equipo.ts', 'num: o.num, que }, { href: "/soporte"', 'num: o.num, que: "" }, { href: "/soporte"', 'la misma frase'],
   [A + 'admin/acciones-colas.ts', '    if (q.k === "tickets") {', '    if (q.k === "tickets" && elec) {', 'Colas: una orden de boletos'], // el fallo real (el dinero del organizador, sin mirar)
   [L + 'soporte-equipo.ts', '        if (deBoletos && !elec) return', '        if (deBoletos && cents < 0) return', 'Soporte: una orden de boletos'],
   [L + 'boletos-ventana.ts', 'coalesce(min(z.starts_at), d.starts_at)', 'coalesce(max(z.starts_at), d.starts_at)', 'el primero de SUS días'],

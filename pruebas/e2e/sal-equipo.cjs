@@ -70,10 +70,10 @@ const J = (o) => JSON.stringify(o).replace(/'/g, "''");
     h = await servido(due, `/panel/${S}/hoy?det=cita:${C3}`); ok(h.includes(C3) && /nos\\?"/.test(h), 'el consultorio sí ve que no llegó');
     h = await servido(eq, `/panel/${S}/hoy?det=cita:${C3}&${Q}`); ok(nada(h) && h.includes(C3) && !DICE.test(h), `el equipo, en el panel: ni que no llegó (${(h.match(DICE) ?? [''])[0]})`);
     h = await servido(eq, `/panel/${S}/clientes?f=no&q=${C3}&${Q}`); const FILA = new RegExp(`numero\\\\*":\\\\*"${C3}`); ok(h.startsWith('200') && !FILA.test(h), 'ni por el filtro de las que no se dieron');
-    h = await servido(eq, `/panel/${S}/clientes?f=done&q=${C3}&${Q}`); ok(FILA.test(h) && !DICE.test(h), 'sale con las terminadas, como una más');
+    h = await servido(eq, `/panel/${S}/clientes?f=done&q=${C3}&${Q}`); ok(h.startsWith('200') && nada(h) && !FILA.test(h) && !DICE.test(h) && h.includes('Esta parte es reservada'), 'ni con las terminadas: esa parte es reservada');
     h = await servido(due, `/panel/${S}/clientes?f=no&q=${C3}`); ok(FILA.test(h), 'y al consultorio sí le sale entre las que no se dieron');
     h = await servido(eq, `/admin/transacciones?tab=sal&q=${C3}`); ok(nada(h) && h.includes(C3) && !DICE.test(h), `Transacciones: tampoco (${(h.match(DICE) ?? [''])[0]})`);
-    h = await servido(eq, `/admin/negocios/${S}?tab=oper`); ok(nada(h) && h.includes(C3), 'Negocios 360°: la cita, sin su importe');
+    h = await servido(eq, `/admin/negocios/${S}?tab=oper`); ok(h.startsWith('200') && nada(h) && !h.includes(C3) && h.includes('Reservado'), 'Negocios 360°: la cita sale reservada, sin su número ni su importe');
     ok(!err.length, `sin errores en el navegador${err.length ? ': ' + err[0] : ''}`);
   } finally { limpiar(); await br.close(); }
   console.log(`${n - mal}/${n}`); if (mal) process.exit(1); console.log('OK sal-equipo');
