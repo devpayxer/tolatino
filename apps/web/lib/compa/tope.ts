@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "../db";
-import { disponible, type Donde } from "./interruptores";
+import { disponible } from "./interruptores";
 import type { Canal, UsoTokens, Uso } from "./modelo";
 
 /* 7c · El tope de gasto de El Compa (decisión F; fase7-compa.md §3 «Tope e interruptores»; guardián compaPorElTope y el de Costos de PLAN §5).
@@ -18,8 +18,8 @@ export async function modeloDe(uso: Uso): Promise<string | null> {
   return (await db().query<{ id: string }>(`select id from compa_models where role = $1 and status = 'on'`, [uso === "copilot" ? "copiloto" : "cotidiano"])).rows[0]?.id ?? null;
 }
 
-export async function gastar(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; modelo: string; entradaMax: number; salidaMax: number; donde?: Donde }): Promise<Reserva> {
-  const d = await disponible({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null, donde: x.donde });
+export async function gastar(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; modelo: string; entradaMax: number; salidaMax: number }): Promise<Reserva> {
+  const d = await disponible({ uso: x.uso, canal: x.canal, ciudad: x.ciudad, negocio: x.negocio ?? null });
   if (!d.ok) return { ok: false, por: "off" };
   const r = (await db().query<{ id: string | null }>(`select compa_reservar($1, $2, $3, $4)::text as id`, [x.uso, x.modelo, Math.ceil(x.entradaMax), Math.ceil(x.salidaMax)])).rows[0];
   if (!r?.id) {

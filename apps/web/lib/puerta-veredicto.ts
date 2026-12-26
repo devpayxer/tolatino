@@ -1,6 +1,6 @@
 import type { AccionVeredicto, VeredictoProps } from "@tolatino/ui";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { hora12, puertaNombre, QUE_HACER, RESULTADO, type Pregunta, type VistaEscaneo } from "@/lib/puerta-comun";
+import { hora12, QUE_HACER, RESULTADO, type Pregunta, type VistaEscaneo } from "@/lib/puerta-comun";
 
 /* La app del portero · lo que dice cada veredicto (las pantallas aprobadas 07 a 21 de /diseno-puerta). Función pura: recibe lo que decidió el servidor
    (VistaEscaneo o Pregunta, de lib/puerta.ts) y devuelve las props de la pieza «Veredicto» de @tolatino/ui, con todo texto ES/EN.
@@ -38,7 +38,7 @@ export function horaAhora(tz: string | null | undefined, ahora: number): string 
   try { return new Intl.DateTimeFormat("en-US", { timeZone: tz || undefined, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ahora)); } catch { return ""; }
 }
 
-const pieDe = (c: CtxVeredicto, es: boolean) => [c.puerta ? `${dosIdiomas(es, "PUERTA", "DOOR")} ${puertaNombre(c.puerta, es).toUpperCase()}` : null, horaAhora(c.tz, c.ahora)].filter(Boolean).join(" · ");
+const pieDe = (c: CtxVeredicto, es: boolean) => [c.puerta ? `${dosIdiomas(es, "PUERTA", "DOOR")} ${c.puerta.toUpperCase()}` : null, horaAhora(c.tz, c.ahora)].filter(Boolean).join(" · ");
 
 export function veredictoDe(x: VistaEscaneo, c: CtxVeredicto, es: boolean, a: AccionesVeredicto): VeredictoProps {
   const E2 = (s: string, t: string) => dosIdiomas(es, s, t), R = RESULTADO[x.res], bi = (z: { es: string; en: string }) => (es ? z.es : z.en);
@@ -80,7 +80,7 @@ export function veredictoDe(x: VistaEscaneo, c: CtxVeredicto, es: boolean, a: Ac
     }
     case "already_used": {
       const ya = x.ya;
-      return rojo(ya ? E2(`Entró por Puerta ${puertaNombre(ya.puerta, true)} a las ${ya.hora}.`, `In through the ${puertaNombre(ya.puerta, false)} door at ${ya.hora}.`) : undefined,
+      return rojo(ya ? E2(`Entró por Puerta ${ya.puerta} a las ${ya.hora}.`, `In through the ${ya.puerta} door at ${ya.hora}.`) : undefined,
         `${que("already_used") ?? ""} ${E2("Si insiste en que no entró, repórtalo.", "If they insist they did not get in, report it.")}`.trim(),
         a.reportar ? [{ l: E2("Reportar boleto duplicado", "Report duplicate ticket"), icon: "warning", onClick: () => a.reportar!("duplicado") }] : [],
         ya && (ya.quien || ya.hace != null) ? [...(ya.quien ? [{ k: E2("LO ESCANEÓ", "SCANNED BY"), v: ya.quien }] : []), ...(ya.hace != null ? [{ k: E2("HACE", "AGO"), v: E2(`${ya.hace} min`, `${ya.hace} min`) }] : [])] : undefined);

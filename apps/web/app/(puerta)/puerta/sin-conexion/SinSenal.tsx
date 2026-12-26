@@ -5,7 +5,7 @@
    Cabeza / Hoja de la puerta y PanelBloques (hueco #1 del plan). Sin montos, teléfonos ni correos. */
 import { BottomNav, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useEffect, useState } from "react";
-import { MOTIVOS_MANUAL, puertaNombre, QUE_HACER, RESULTADO } from "@/lib/puerta-comun";
+import { MOTIVOS_MANUAL, QUE_HACER, RESULTADO } from "@/lib/puerta-comun";
 import { Escanear } from "../Escanear";
 import { Cabeza, Hoja, SinAcceso } from "../Marco";
 import { avisoSinSenal, EstadoPuerta, horaLista } from "./Estado";
@@ -47,7 +47,7 @@ export function SinSenal() {
         s={E2("Sin señal se escanea con la lista que bajó este teléfono al abrir la puerta. Lo que escanees se sube al volver la señal.", "Without signal you scan with the list this phone downloaded when the door opened. What you scan uploads when the signal is back.")} />
       <Hoja>
         {cerro ? <PanelBloques bloques={[{ type: "note", tone: "warn", icon: "key", t: E2("Esta puerta ya no está abierta en este teléfono: su lista se borró. Con señal, entra a To’Latino Puerta para ver por qué.", "This door is no longer open on this phone: its list was erased. With signal, go to To’Latino Door to see why.") }]} /> : null}
-        <PanelBloques bloques={G === null ? [] : G.length ? [{ type: "rows", items: G.map((x): Fila => ({ key: x.s, icon: "key", t: x.titulo, s: `${E2("Puerta", "Door")} ${puertaNombre(x.puerta, es)} · ${x.negocio} · ${E2(`lista de las ${horaLista(x.lista, x.tz)}`, `list from ${horaLista(x.lista, x.tz)}`)}`, chev: true, onClick: () => setSel(x.s) })) }]
+        <PanelBloques bloques={G === null ? [] : G.length ? [{ type: "rows", items: G.map((x): Fila => ({ key: x.s, icon: "key", t: x.titulo, s: `${E2("Puerta", "Door")} ${x.puerta} · ${x.negocio} · ${E2(`lista de las ${horaLista(x.lista, x.tz)}`, `list from ${horaLista(x.lista, x.tz)}`)}`, chev: true, onClick: () => setSel(x.s) })) }]
           : [{ type: "empty", icon: "wifi", t: E2("Sin señal y sin puertas guardadas", "No signal and no saved doors"), s: E2("Abre tu puerta con señal: este teléfono baja la lista para seguir sin conexión.", "Open your door with signal: this phone downloads the list to keep going offline.") },
             { type: "acts", items: [{ l: E2("Probar con señal", "Try with signal"), v: "primary", icon: "key", onClick: () => { void irAlServidor("/puerta"); } }] }]} />
       </Hoja>
@@ -97,7 +97,7 @@ function PuertaGuardada({ g, es, onOtra, onCerrada }: { g: Guardada; es: boolean
   if (onOtra) B.push({ type: "acts", items: [{ l: E2("Otra puerta de este teléfono", "Another door on this phone"), v: "secondary", icon: "key", onClick: onOtra }] });
   return (
     <div data-pantalla="CHK-SIN-SENAL" style={{ minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
-      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${puertaNombre(g.puerta, es).toUpperCase()} · ${g.negocio.toUpperCase()}`} t={g.titulo} s={E2("Sin conexión: decide este teléfono con su lista firmada.", "Offline: this phone decides with its signed list.")}>
+      <Cabeza eye={`${E2("PUERTA", "DOOR")} ${g.puerta.toUpperCase()} · ${g.negocio.toUpperCase()}`} t={g.titulo} s={E2("Sin conexión: decide este teléfono con su lista firmada.", "Offline: this phone decides with its signed list.")}>
         <EstadoPuerta x={sc} es={es} />
         {t === "escanear" && !man ? <Escanear sesion={g.s} es={es} reentrada={g.reentrada} libre={g.libre} local={sc} onBuscar={() => setT("buscar")} onCerrada={() => onCerrada(true)} /> : null}
       </Cabeza>

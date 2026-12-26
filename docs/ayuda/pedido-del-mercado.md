@@ -40,7 +40,6 @@ Audiencia: vecino. Tema: pedidos._
 - **Si pesó más de lo retenido**, el mercado te **pide el OK por $X más**: ves cuánto pasa y el total real. **Está bien, cobrar** es tu
   OK: se retienen esos $X más **en la misma tarjeta** (si tu banco pide confirmar, se abre la hoja de tu banco) y se cobra lo real.
   **No, que corten**: el mercado pesa otra vez con menos y te manda el peso de nuevo; nunca se cobra más de lo retenido sin tu OK.
-  Si para entonces **tu tarjeta ya no se deja cobrar**, no te preguntamos nada todavía: primero **elige otra tarjeta** (tu pedido dice hasta qué hora) y ahí empiezan tus 10 minutos. Si no la pones, no se cobra más y el mercado decide si corta menos, espera o cancela.
   Tienes **10 minutos** (a los 5 te llega un recordatorio). **Si no contestas, no se cobra más**: el mercado corta menos o quita algo y te manda el total otra vez.
 - Luego: **Listo para recoger** o **En camino** → **Recogido / Entregado**. Todo sale en Mi cuenta › Pedidos.
 
@@ -49,7 +48,7 @@ Cada producto trae destacado **lo que pidió** (opciones y nota) para preparar y
 **Aceptar** o **No puedo** (10 minutos con tu local abierto; el pedido dice hasta qué hora) → por cada artículo por libra: **peso real + foto de la balanza** (obligatoria; el peso no
 puede pasar de 3 veces lo pedido) → **No hay**: quitarlo (no se cobra) o proponer otro producto (por unidad o **por libra**) →
 **Mandar al cliente**. Si el total real pasa lo retenido, sale **Pedir OK por $X más** (o corta menos): el pedido no se marca listo
-hasta que el cliente diga que está bien; si dice que no, o no contesta en 10 minutos, corta menos o quita algo y manda el peso otra vez. Si **su tarjeta ya no se deja cobrar**, no puedes pedirle más hasta que ponga otra: corta menos, espera o cancela. Si **cambias el peso o quitas algo después de mandarlo**, el pedido dice **Falta mandarlo**: mándalo otra vez para que el cliente vea el nuevo total. Si **no quedó nada** de lo que pidió, el pedido se cierra solo, sin cobro, al mandarlo o cuando se rechaza o vence el último cambio, y se le avisa → **Está listo / Va en camino** →
+hasta que el cliente diga que está bien; si dice que no, o no contesta en 10 minutos, corta menos o quita algo y manda el peso otra vez. Si **cambias el peso o quitas algo después de mandarlo**, el pedido dice **Falta mandarlo**: mándalo otra vez para que el cliente vea el nuevo total. Si **no quedó nada** de lo que pidió, el pedido se cierra solo, sin cobro, al mandarlo o cuando se rechaza o vence el último cambio, y se le avisa → **Está listo / Va en camino** →
 **Lo recogió / Entregado**.
 
 ## FAQ
@@ -156,8 +155,7 @@ estado y el mapa; **«Entregado» es suyo** (con la prueba) y ahí se cobra lo r
 - **If it weighed more than what was held**, the market **asks for your OK for $X more**: you see how much it goes over and the real total.
   **Looks good, charge** is your OK: that $X more is held **on the same card** (if your bank asks to confirm, your bank's sheet opens) and the
   real amount is charged. **No, cut less**: the market weighs again with less and sends you the weight again; nothing more than what was held is
-  ever charged without your OK. If by then **your card can no longer be charged**, we don't ask you yet: first **choose another card** (your order says until what time) and your 10 minutes start there. If you don't add it, nothing more is charged and the market decides whether to cut less, wait or cancel.
-  You have **10 minutes** (you get a reminder at 5). **If you don't answer, nothing more is charged**: the market cuts less or removes something and sends you the total again.
+  ever charged without your OK. You have **10 minutes** (you get a reminder at 5). **If you don't answer, nothing more is charged**: the market cuts less or removes something and sends you the total again.
 - Then: **Ready for pickup** or **On the way** → **Picked up / Delivered**. All of it shows in My account › Orders.
 
 ### For the market (Dashboard › Today › Market orders)
@@ -165,7 +163,7 @@ Each product highlights **what they asked for** (options and note) to prepare an
 **Accept** or **Can't** (10 minutes while you are open; the order says until what time) → for each by-the-pound item: **real weight + scale photo** (required; the weight can't go over 3 times what was
 asked) → **Out of stock**: remove it (not charged) or offer another product (by the unit or **by the pound**) → **Send to the client**. If the
 real total goes over what was held, **Ask OK for $X more** appears (or cut less): the order isn't marked ready until the customer says it's fine;
-if they say no, or don't answer within 10 minutes, cut less or remove something and send the weight again. If their **card can no longer be charged**, you can't ask for more until they add another one: cut less, wait or cancel. If you **change the weight or remove something after sending it**, the order says **Send it again**: send it again so the customer sees the new total. If **nothing is left** of what they ordered, the order closes on its own with no charge, when you send it or when the last swap is declined or expires, and they are told → **It's ready / On the way** → **Picked up / Delivered**.
+if they say no, or don't answer within 10 minutes, cut less or remove something and send the weight again. If you **change the weight or remove something after sending it**, the order says **Send it again**: send it again so the customer sees the new total. If **nothing is left** of what they ordered, the order closes on its own with no charge, when you send it or when the last swap is declined or expires, and they are told → **It's ready / On the way** → **Picked up / Delivered**.
 
 ### FAQ
 - **Why doesn’t this market offer me delivery?** Because it doesn’t deliver, because it doesn’t take cards yet (delivery is paid by card), or because its point on the map is missing. It is not your address.

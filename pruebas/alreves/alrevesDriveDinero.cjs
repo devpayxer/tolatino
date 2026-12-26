@@ -17,7 +17,6 @@ const MP = require('../lib/ultima-fn.cjs').archivoUltimaFn('drive_puede_negocio'
 const M1 = 'packages/db/migrations/0421_drive_reglas.sql', M2 = 'packages/db/migrations/0422_drive_entregas.sql', M3 = 'packages/db/migrations/0423_drive_dinero.sql', M5 = 'packages/db/migrations/0432_drive_parte_devolucion.sql'; // 0432 redefine drive_recoveries_antes, drive_recovery_results_antes y refunds_conserva_drive
 const D = 'apps/web/lib/drive-dinero.ts', K = 'apps/web/lib/drive-dinero-calculo.ts', P = 'apps/web/lib/pedir.ts', C = 'apps/web/lib/cobros.ts';
 const U = 'driveRecobroUnCamino', T = 'drivePropinaIntegra', L = 'driveLibroSoloInsercion', S = 'drivePrecioDelServidor';
-const MFN = require('../lib/ultima-fn.cjs').archivoUltimaFn('refunds_conserva_drive'); // la última definición (23 dic: 0818)
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
   // Doble reverso y un solo camino.
@@ -26,7 +25,7 @@ const casos = [
   [U, 'se recobra más de lo que DoorDash cobró', M5, ' + new.amount_cents > drive_cobrado_entrega(d.id) then', ' + new.amount_cents > drive_cobrado_entrega(d.id) + 100000 then', true],
   [U, 'el recobro por application_fee', D, 'const meta = { tl_drive: r.idem, operation_id: opId },', 'const meta = { tl_drive: r.idem, operation_id: opId, application_fee: String(r.n) },', true],
   [U, 'otro archivo recobra al negocio', C, 'export async function cobrarOperacion(opId: string)', 'export const recobrarDrive = (pi: string, n: number) => pasarela.revertirCobro(pi, n, "x");\nexport async function cobrarOperacion(opId: string)', true],
-  [U, 'keep_transfer sin reverso previo', MFN, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
+  [U, 'keep_transfer sin reverso previo', M5, "  if new.keep_transfer and not exists (select 1 from payments p join drive_recoveries r on r.operation_id = p.operation_id and r.kind = 'reverse' where p.id = new.payment_id) then", '  if false then', true],
   // Dos créditos de DoorDash no devuelven N dos veces (B1).
   [U, 'dos créditos devuelven N cada uno (la cuenta no resta lo ya devuelto)', K, 'cubreNegocio(costo, cliente) - devuelto, tomado - devuelto', 'cubreNegocio(costo, cliente), tomado - devuelto', true],
   [U, 'dos créditos devuelven N cada uno (la base no suma lo ya devuelto)', M5, '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) - devuelto then', '  if new.amount_cents > greatest(0, d.fee_cents + d.tax_cents - s.customer_cents) then', true],

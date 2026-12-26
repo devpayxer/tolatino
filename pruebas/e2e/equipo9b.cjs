@@ -50,7 +50,7 @@ const STUBS = {
   'apps/web/lib/db.ts': D,
   'apps/web/lib/admin.ts': { staff: async () => SESION.staff, auditar: AUDITAR, requerir: async () => SESION.staff },
   'apps/web/lib/idioma.ts': { idioma: async () => SESION.lang },
-  'apps/web/lib/avisos.ts': new Proxy({}, { get: (_, k) => (k === 'then' ? undefined : nada) }), // cualquier aviso, sin mandar nada
+  'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }), // cualquier aviso, sin mandar nada
   'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
 };

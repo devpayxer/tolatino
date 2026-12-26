@@ -2,7 +2,6 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import type { Staff } from "./admin";
-import { llaveOperacion, OPERACION_DELICADA, operacionDeLlave } from "./delicado-equipo";
 import { usd } from "./dinero-comun";
 import { SIN_RECIBIR, SUYA } from "./frenar-negocio";
 import { SEG_VIVAS } from "./inscripciones";
@@ -70,25 +69,23 @@ export async function seguirRevisiones(): Promise<void> {
       where o.id = v.operation_id and v.decided_at is null and ((${RESTO} = 0 and not ${EN_CAMINO}) or ${EN_BANCO})`)));
   await B.uno("avisos", () => avisarRevisiones(null));
   const V = (await txAcceso({ sistema: "frenar" }, async (c) => c.query<{ id: string; numero: string; biz: string; city: string; negocio: string; monto: number }>(
-    `select v.id::text, case when ${OPERACION_DELICADA("o")} then 'cobro ' || coalesce((select max(p.id)::text from payments p where p.operation_id = o.id), '') else o.number end as numero, v.business_id as biz, v.city_id as city, b.name as negocio, ${RESTO}::int as monto from payment_reviews v join operations o on o.id = v.operation_id join businesses b on b.id = v.business_id
+    `select v.id::text, o.number as numero, v.business_id as biz, v.city_id as city, b.name as negocio, ${RESTO}::int as monto from payment_reviews v join operations o on o.id = v.operation_id join businesses b on b.id = v.business_id
       where v.decided_at is null and v.alerted_at is null and v.due_at <= now() and ${RESTO} > 0 order by v.due_at, v.id limit 100`))).rows;
   await B.cada(V, (x) => x.numero, async (x) => {
     await (await import("./dinero-alertas")).alertar("refund_stuck", `seg-plazo:${x.id}`, { monto: x.monto, negocio: x.biz, ciudad: x.city, detalle: {
       es: `Pasaron ${PLAZO_H} horas y nadie decidió el pago de ${x.numero} (${usd(x.monto)}) de ${x.negocio}, frenado por seguridad. Devuélvelo en Transacciones o déjalo como está desde su caso en Colas.`,
-      en: `${PLAZO_H} hours passed and nobody decided the payment for ${x.numero.replace(/^cobro /, "payment ")} (${usd(x.monto)}) at ${x.negocio}, stopped for safety. Refund it in Transactions or leave it as is from its case in Queues.` } });
+      en: `${PLAZO_H} hours passed and nobody decided the payment for ${x.numero} (${usd(x.monto)}) at ${x.negocio}, stopped for safety. Refund it in Transactions or leave it as is from its case in Queues.` } });
     await qAcceso({ sistema: "frenar" }, `update payment_reviews set alerted_at = now() where id = $1::bigint`, [x.id]);
   });
   B.fin();
 }
 
 /* Las abiertas de un negocio, para su caso en Colas: la que vence antes, primero. */
-/* Seguridad · S-99 · `ref`: en lo reservado, la referencia del cobro; `numero` es entonces su llave, que no se enseña. */
-export const sinSuNumero = <T extends { op: string; pago: string | null; numero: string; resv: boolean }>({ op, pago, resv, ...x }: T) => ({ ...x, numero: resv ? llaveOperacion(op) : x.numero, ref: resv ? pago ?? "" : null });
-export type PagoRev = { numero: string; ref: string | null; monto: number; vence: string; vencida: boolean };
+export type PagoRev = { numero: string; monto: number; vence: string; vencida: boolean };
 export async function revisionesDe(negocio: string): Promise<PagoRev[]> {
-  return (await txAcceso({ sistema: "frenar" }, async (c) => c.query<Omit<PagoRev, "ref"> & { op: string; pago: string | null; resv: boolean }>(
-    `select o.id::text as op, (select max(p.id)::text from payments p where p.operation_id = o.id) as pago, ${OPERACION_DELICADA("o")} as resv, o.number as numero, ${RESTO}::int as monto, to_char(v.due_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, v.due_at <= now() as vencida
-       from payment_reviews v join operations o on o.id = v.operation_id where v.business_id = $1 and v.decided_at is null order by v.due_at, v.id limit 200`, [negocio]))).rows.map(sinSuNumero);
+  return (await txAcceso({ sistema: "frenar" }, async (c) => c.query<PagoRev>(
+    `select o.number as numero, ${RESTO}::int as monto, to_char(v.due_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, v.due_at <= now() as vencida
+       from payment_reviews v join operations o on o.id = v.operation_id where v.business_id = $1 and v.decided_at is null order by v.due_at, v.id limit 200`, [negocio]))).rows;
 }
 /* La que tiene abierta la persona sobre algo suyo: para cuándo se le contesta. null = ninguna, o ya se pasó la hora que se le dijo. */
 export async function revisionDeSuPago(persona: string, numero: string): Promise<{ es: string; en: string } | null> {
@@ -105,7 +102,7 @@ export async function dejarPago(s: Staff, negocio: string, numero: string, motiv
   const r = await txAcceso({ equipo: s.id }, async (c): Promise<{ err: { es: string; en: string } | null; x?: Decidida }> => {
     const x = (await c.query<Decidida & { city: string; hecho: boolean; resto: number }>(
       `select v.id::text, o.number as numero, o.kind, o.user_id::text as uid, v.city_id as city, v.decided_at is not null as hecho, ${RESTO}::int as resto from payment_reviews v join operations o on o.id = v.operation_id
-        where v.business_id = $1 and (o.number = $2 or o.id = $4::bigint) and (cardinality($3::text[]) = 0 or v.city_id = any($3::text[])) order by v.decided_at is not null, v.id desc limit 1 for update of v`, [negocio, numero, s.cities, operacionDeLlave(numero)])).rows[0];
+        where v.business_id = $1 and o.number = $2 and (cardinality($3::text[]) = 0 or v.city_id = any($3::text[])) order by v.decided_at is not null, v.id desc limit 1 for update of v`, [negocio, numero, s.cities])).rows[0];
     if (!x) return err("Ese pago no está en revisión.", "That payment is not under review.");
     if (await esSuNegocio(c, s.id, negocio)) return err("Este negocio es tuyo o de una cuenta que se juntó con la tuya: lo decide otra persona del equipo.", "This business is yours, or belongs to an account merged with yours: another team member decides.");
     if (x.hecho || x.resto <= 0) return err("Ese pago ya se decidió.", "That payment was already decided.");

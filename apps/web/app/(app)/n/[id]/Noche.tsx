@@ -18,7 +18,7 @@ const fondo = (u: string | null, w: number) => (u ? { backgroundImage: fotoFondo
 const stop = (e?: MouseEvent) => e?.stopPropagation();
 const DOW = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")]; };
 
-type Acc = { llegar: () => void; escribir: (srv?: string) => void; llamar: () => void; reservar: (svc: string, pax: number) => void; ir: (href: string) => void };
+type Acc = { llegar: () => void; escribir: () => void; llamar: () => void; reservar: (svc: string, pax: number) => void; ir: (href: string) => void };
 export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc: Acc, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [hoja, setHoja] = useState<string | null>(null);
@@ -63,8 +63,8 @@ export function useNoche(np: NochePublica | null, es: boolean, pro: boolean, acc
   // La pestaña (tabL L143): «Esta noche» / «Mañana viernes» / «El sábado» / «Para tu fecha» / «Próximas noches».
   const tabL = np.porFecha ? (np.kind === "promo" ? E2("Próximas noches", "Upcoming nights") : E2("Para tu fecha", "For your date"))
     : !e || e.cuando === "hoy" ? E2("Esta noche", "Tonight") : e.cuando === "manana" ? E2(`Mañana ${diaNoche(e.dow, true)}`, `Tomorrow ${diaNoche(e.dow, false)}`) : E2(`El ${diaNoche(e.dow, true)}`, diaNoche(e.dow, false));
-  const hacer = (k: string, id?: string, ev?: MouseEvent) => { stop(ev); const sv = id ? np.servicios.find((x) => x.id === id) : null; if (sv?.k === "evento" && sv.ev) return acc.ir(sv.ev); if (k === "fecha") return acc.escribir(id); if (k === "cover") return acc.llegar(); if (id && pro) setHoja(id); };
-  const cta = np.porFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "bubble", go: () => acc.escribir() }
+  const hacer = (k: string, id?: string, ev?: MouseEvent) => { stop(ev); const sv = id ? np.servicios.find((x) => x.id === id) : null; if (sv?.k === "evento" && sv.ev) return acc.ir(sv.ev); if (k === "fecha") return acc.escribir(); if (k === "cover") return acc.llegar(); if (id && pro) setHoja(id); };
+  const cta = np.porFecha ? { l: E2("Pedir fecha", "Ask for a date"), icon: "bubble", go: acc.escribir }
     : (np.lista || np.mesas) && pro ? { l: E2("Lista y mesas", "List & tables"), icon: "drink", go: null } : pro ? { l: E2("Cómo llegar", "Directions"), icon: "pin", go: acc.llegar } : { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar };
   return { np, es, E2, nm, pro, secs, notes: notes.slice(0, 4), td, desde, linea, cuando, tabL, hoja, pax, setPax, acc, cta,
     abrir: (id: string, k: string, ev?: MouseEvent) => hacer(k, id, ev), cerrar: () => setHoja(null), top: np.servicios.slice(0, tope).map(item), total: np.servicios.length };

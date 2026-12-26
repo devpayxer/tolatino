@@ -1,5 +1,4 @@
 import "server-only";
-import { COBRO_ABIERTO } from "./reparto-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { EN_DUDA, quedaDe, type Duda } from "./cobro-queda";
@@ -165,9 +164,7 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
         JSON.stringify({ pedido: ref, estado: "cancelado", motivo: m, devuelve: monto, yaDevuelto: p.devuelto, envio: o.envio, propina: o.propina, repartidor: rep, ...(normal ? { retenido: p.retenido, efectivo: !o.pago } : {}), ...(pruebas ? { pruebas: { llego: pruebas.llego, llamadas: pruebas.llamadas, foto: pruebas.foto } } : {}) }), l.es]);
     h.hecho = true;
     return null;
-  }).catch((e: unknown): ResNoEntrega => { if (e instanceof Alto) return { ok: false, msg: e.msg };
-    if ((e as { hint?: string })?.hint === "cobro_abierto") return { ok: false, msg: COBRO_ABIERTO }; // 0829 · un cobro en efectivo por aclarar: primero se decide
-    throw e; });
+  }).catch((e: unknown): ResNoEntrega => { if (e instanceof Alto) return { ok: false, msg: e.msg }; throw e; });
   if (r) return r;
   if (normal) {
     // El segundo toque solo dice cómo quedó: el dinero y los avisos los manda el que cerró (y, si murió, barrerNoEntregados).

@@ -81,20 +81,6 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   sql(`do $f$ begin perform set_config('session_replication_role', 'replica', true); update plan_months set state = 'open' where plan_id = ${SUB} and state = 'review'; perform set_config('session_replication_role', 'origin', true); end $f$`);
   sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
 
-  console.log('3b · Estuvo parado y nadie marcó la visita: antes de contestar se dice qué se cobra');
-  { const V = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' order by scheduled_at limit 1`), t = "date_trunc('minute', now() - interval '3 hours')";
-    // La franja se mueve con la hora, como cuando la app cambia una visita (citas-salidas › WIN_CON): con la de antes (hasta las 9 AM), de madrugada la visita todavía no ha terminado y no se pregunta.
-    const win = sql(`select details->>'win' from operations where number = '${V}'`), ini = `(extract(hour from ${t} at time zone (select timezone from cities where id = 'hzl')) * 60 + extract(minute from ${t} at time zone (select timezone from cities where id = 'hzl')))::int`; ok(/^\d+$/.test(win), 'la visita del plan nace con su franja');
-    sql(`update operations set scheduled_at = ${t}, details = details || jsonb_build_object('parada', extract(epoch from ${t})::bigint::text, 'win', ${ini} + 120) where number = '${V}'`);
-    for (const l of ['es', 'en']) {
-      const no = l === 'es' ? /Si se hizo, se cobra ese mes de tu plan \(\$149(\.00)?\)\. Si nadie contesta .{4,60}, se cierra sola y ese mes no se cobra\./ : /If it happened, that month of your plan \(\$149(\.00)?\) is charged\. If nobody answers .{4,60}, it closes on its own and that month is not charged\./;
-      for (const [p, n] of [[m, 'm'], [md, 'd']]) { await lang(p, l); await p.goto(B + `/cita/${V}`); ok(await espera(p, no), `${l} ${n}: Tu cita dice cuánto se cobra si se hizo y que callar no cobra`); await foto(p, `3b-cita-${l}-${n}`); }
-      const si = l === 'es' ? /Si se hizo, se cobra ese mes del plan\. Si nadie contesta/ : /If it happened, that month of the plan is charged\. If nobody answers/;
-      for (const [p, n] of [[h, 'm'], [hd, 'd']]) { await lang(p, l); await p.goto(B + `/panel/${D}/hoy?det=cita:${V}`); ok(await espera(p, si), `${l} ${n}: el panel también, sin el monto`); await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}3b-panel-${l}-${n}.png` }); }
-    }
-    ok(sql(`select count(*) from offsession_charges where kind = 'plan' and ref_id = ${SUB}::text`) === '0', 'y no se ha cobrado nada');
-    sql(`update operations set details = (details - 'parada' - 'sm') || '{"win":${win}}'::jsonb where number = '${V}'`); for (const p of [m, md, h, hd]) await lang(p, 'es'); }
-
   console.log('4 · El recibo (la visita es hoy)'); // al último segundo del día: a las 23:30, corriendo cerca de medianoche, la visita ya había pasado
   sql(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:59:59') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
   sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);

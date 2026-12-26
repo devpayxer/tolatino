@@ -107,12 +107,12 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
   // Transporte (Fase 4 · 4x): precio cerrado, la próxima salida y la licencia.
   const vi = useViaje(trans ?? null, es, f.pro, tope);
   // Noche (Fase 4 · 4nb): el cover de esta noche, la fila con su hora real, la lista y las mesas.
-  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: (srv?: string) => escribir(srv), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
+  const no = useNoche(noche ?? null, es, f.pro, { llegar: () => llegar(), escribir: () => escribir(), llamar: () => llamar(), reservar: (svc, pax) => router.push(`/n/${f.id}/noche?s=${svc}&p=${pax}`), ir: (href) => router.push(href) }, tope);
   // Educación, Niños y Deporte (Fase 4 · 4ed): cursos, programas o membresías con sus grupos; inscribirse en la app llega con 4ee.
-  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar() }, tope);
+  const ins = useInsc(insc ?? null, es, f.pro, { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar() }, tope);
   // Iglesias, Bienes Raíces y Venta de Autos (Fase 4 · 4id): pestaña por tipo, tarjeta de arriba, lista, hoja; pedir en la app llega con 4ie.
   // 4ie · «Pedir visita», «Prueba de manejo», «Pedir fecha» e «Inscribirme» ya llevan a su solicitud (Free también: 10 al mes, §6 #6).
-  const acc4i = { llamar: () => llamar(), escribir: (srv?: string) => escribir(srv), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
+  const acc4i = { llamar: () => llamar(), escribir: () => escribir(), llegar: () => llegar(), irTab: () => (f.pro ? setTab("svc") : irSvc()), pedir: (href: string) => router.push(href) };
   const fv = useFe(fe ?? null, es, f.pro, acc4i, tope);
   const iv = useInm(inm ?? null, es, f.pro, acc4i, tope);
   const dv = useDealer(dl ?? null, es, f.pro, acc4i, tope);
@@ -175,7 +175,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
       <Icon name="chevronRight" size={16} color="rgba(11,14,18,.35)" />
     </button>
   ) : null;
-  const escribir = (srv?: string) => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}${srv ? `?srv=${encodeURIComponent(srv)}` : ""}`); };
+  const escribir = () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); };
   const llamar = () => { if (!f.telefono) return; contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; };
   const llegar = () => {
     if (f.lat == null || f.lng == null) return;
@@ -430,7 +430,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           <div className="flex flex-none gap-2">
             <Button variant={guardado ? "soft" : "secondary"} size="md" icon="heart" onClick={guardar}>{guardado ? t.saved : t.save}</Button>
             <Button variant="secondary" size="md" icon="share" onClick={compartir}>{copiado ? t.copied : t.share}</Button>
-            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={() => escribir()}>{t.msg}</Button>}
+            {f.mensajes && <Button variant="secondary" size="md" icon="chat" onClick={escribir}>{t.msg}</Button>}
             {f.telefono && <Button variant="secondary" size="md" icon="phone" onClick={llamar}>{t.call}</Button>}
           </div>
         </div>
@@ -484,7 +484,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
           </div>
           <div className="mt-3.5 flex gap-[9px]">
             {f.telefono && <div className="flex min-w-0 flex-1"><Button icon="phone" block onClick={llamar}>{t.call}</Button></div>}
-            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={() => escribir()} />}
+            {f.mensajes && <IconButton icon="chat" label={t.msg} onClick={escribir} />}
             <IconButton icon="heart" label={guardado ? t.saved : t.save} active={guardado} onClick={guardar} />
             <IconButton icon="share" label={t.share} onClick={compartir} />
           </div>

@@ -57,7 +57,7 @@ export const familias = (s: readonly SubAlta[]) => new Set(s.map((x) => x.famili
 
 /* «Lo que sigue» de un taller recién publicado, por familia (cambio 10): lo calcula el servidor (lib/onb/alta-auto.ts loQueSigue) y la pantalla
    solo lo pinta. Cada paso dice si ya está y a qué parte del panel lleva. */
-export type Sigue = { que?: { es: string; en: string }; k: "revision" | "permiso" | "especialidad" | "precio" | "vender" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro" | "destino" | "salidas" | "asientos" | "muestra" | "citas" | "foto" | "menu"; ok: boolean; n?: number; vence?: string | null; rev?: boolean; mod?: "menu" | "shop"; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
+export type Sigue = { que?: { es: string; en: string }; k: "revision" | "permiso" | "precio" | "vender" | "h24" | "pro" | "punto" | "grua" | "cotiza" | "medida" | "cobro" | "destino" | "salidas" | "asientos" | "muestra" | "citas" | "foto"; ok: boolean; n?: number; vence?: string | null; rev?: boolean; mod?: "menu" | "shop"; href: string; dom?: "auto" | "hogar" /* el punto, para quien va a domicilio */ };
 /* 24 dic · Por qué se pide el punto a quien va a domicilio (Auto: sin él no se le reserva; Hogar: con él se sabe quién queda en su zona y le llegan las emergencias). */
 export const SIGUE_PUNTO: Record<"auto" | "hogar", [string, string]> = {
   auto: ["Vas donde está el carro: hasta que lo pongas, tu página no ofrece ese servicio a domicilio.", "You go to the car: until you add it, your page does not offer that home service."],
@@ -74,7 +74,6 @@ export const SIGUE_PRECIO: Record<"menu" | "shop", { uno: [string, string]; n: (
 export const sigueT = (k: Sigue["k"], es: unknown): { t: string; s: string } => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return ({
   revision: { t: E2("Algo tuyo está en revisión", "Something of yours is under review"), s: E2("Lo que escribiste pide una licencia, un permiso o una revisión legal: no sale todavía. Ábrelo para ver cómo seguir.", "What you typed needs a license, a permit or a legal review: it is not showing yet. Open it to see what’s next.") },
   permiso: { t: E2("Manda tu permiso a verificar", "Send your permit for verification"), s: E2("Hasta que esté verificado, lo que lo pide no sale en tu página ni se vende.", "Until it is verified, what needs it does not show on your page or get sold.") },
-  especialidad: { t: E2("Escoge la especialidad de lo que escribiste", "Pick the specialty of what you typed"), s: E2("Una de tus especialidades pide permiso: cada servicio dice de cuál es antes de salir en tu página.", "One of your specialties needs a permit: each service says which one it belongs to before it shows on your page.") },
   precio: { t: E2("Pon el precio a tus servicios", "Set the price of your services"), s: E2("Sin precio no salen en tu página ni se reservan.", "Without a price they do not show on your page or get booked.") },
   vender: { t: E2("Revisa tus servicios y ponlos en tu página", "Check your services and put them on your page"), s: E2("Se guardaron con el precio del alta. No salen hasta que los revises.", "They were saved with the price from sign-up. They do not show until you check them.") },
   h24: { t: E2("Atiende las 24 horas", "Be open 24 hours"), s: E2("Las urgencias llegan a quien atiende las 24 horas.", "Emergencies go to shops open 24 hours.") },
@@ -90,6 +89,5 @@ export const sigueT = (k: Sigue["k"], es: unknown): { t: string; s: string } => 
   muestra: { t: E2("Muestra al menos un servicio", "Show at least one service"), s: E2("Todavía no hay ninguno en tu página.", "There are none on your page yet.") },
   citas: { t: E2("Enciende las reservas", "Turn on bookings"), s: E2("Apagadas, tu página solo dice que te llamen.", "While off, your page only says to call you.") },
   foto: { t: E2("Pon una foto a tus servicios", "Add a photo to your services"), s: E2("Se ve en tu lista, junto al precio.", "It shows in your list, next to the price.") },
-  menu: { t: E2("Agrega tu menú", "Add your menu"), s: E2("Tu página todavía no tiene platos. Sin ellos nadie te puede pedir.", "Your page has no dishes yet. Without them nobody can order from you.") },
   cobro: { t: E2("Conecta tu cuenta de cobro", "Connect your payout account"), s: E2("Para cobrar con tarjeta en la app. Sin ella, los depósitos esperan y tus clientes no los ven.", "To take cards in the app. Without it, deposits wait and your clients don’t see them.") },
 } as Record<Sigue["k"], { t: string; s: string }>)[k]; };

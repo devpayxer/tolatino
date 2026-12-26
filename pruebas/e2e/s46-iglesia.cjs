@@ -41,15 +41,10 @@ const barrido = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}'
     // ── 1 · Un reporte: la iglesia en pausa ──
     const M = pedir(0, 1, 'confirmed'), P = pedir(1, 10, 'pending'), C = pedir(2, 10, 'confirmed', true), R = pedir(3, -3, 'confirmed'), RID = sql(`select id from operations where number = '${R}'`);
     sql(`update operations set status = 'done', done_at = now() where id = ${RID}`);
-    const DICHO = 'Me pidieron dinero por la fecha.'; // lo que escribió la persona
-    const H = sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, body, paused_kind, paused_ref, paused_at, unpaused_at) values ('H-9${base}', ${RID}, '${NEG}', 'hzl', '${U[3]}', 'cobro', 'escalated', '${DICHO}', 'svc', '${NEG}', now(), now()) returning id`);
+    const H = sql(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status, body, paused_kind, paused_ref, paused_at, unpaused_at) values ('H-9${base}', ${RID}, '${NEG}', 'hzl', '${U[3]}', 'cobro', 'escalated', 'Me pidieron dinero por la fecha.', 'svc', '${NEG}', now(), now()) returning id`);
     const Q = sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('estafa', 'help_request', '${H}', '${NEG}', 'hzl', 'alta') returning id`);
     const pa = await pag(ADM, 1360, 900), caso = () => pa.goto(B + `/admin/colas?cola=estafa&caso=${Q}`);
     const pausar = async () => { await caso(); await clic(btn(pa, 'Pausar mientras decides')); await clic(btn(pa, 'Mientras revisamos la solicitud.')); await clic(pa.getByRole('button', { name: 'Pausar', exact: true })); return espera(() => sql(`select modules_off->'svc'->>'reason' like 'Pausa por revisión%' from businesses where id = '${NEG}'`) === 't'); };
-    // S-99 · Una iglesia es reservada: el caso se abre con motivo, y solo entonces se lee y se decide.
-    await caso(); ok(await contiene(pa, 'Ver con motivo') && !(await texto(pa)).includes(DICHO) && !(await vis(btn(pa, 'Pausar mientras decides'))), 'el caso sale reservado: ni lo que escribió ni decidir, hasta abrirlo');
-    await clic(btn(pa, 'Ver con motivo')); await clic(btn(pa, 'La persona pidió ayuda y hay que revisar su caso.')); await clic(pa.getByRole('button', { name: 'Abrir', exact: true }));
-    ok(await contiene(pa, DICHO) && await contiene(pa, 'Pausar mientras decides'), 'con motivo se lee y se puede decidir');
     ok(await pausar(), 'el equipo pone la iglesia en pausa mientras decide');
     barrido();
     ok(await espera(() => avisos(M) === 'insc_fen_espera'), 'quien tiene su fecha mañana: «Espera antes de ir», y no «Es mañana»');

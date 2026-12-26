@@ -21,7 +21,7 @@ const casos = [
   [G, C, 'if (!x.crisis && conv.seguidas >= ', 'if (conv.seguidas >= ', 'de un negocio la crisis no se salta'],
   [G, C, '  if (!crisis && (!d.ok || (await alTope()))) return { ok: false, msg: NO_DISP };', '  if (!d.ok) return { ok: false, msg: NO_DISP };', 'el borrador del negocio no contesta'],
   [G, C, 'if (!crisis && (!d.ok || (await alTope()))) return { ok: false, apagado: true', 'if (!d.ok || (await alTope())) return { ok: false, apagado: true', 'Pruébalo como cliente'],
-  [G, MS, '    if (crisis && lee) await c.query(', '    if (false) await c.query(', 'no llama a El Compa ya'],
+  [G, MS, '    if (crisis) await c.query(', '    if (false) await c.query(', 'no llama a El Compa ya'],
   [G, C, 'l = det?.tipo === "emergencia" ? ', 'l = false ? ', 'pasa primero por la emergencia'],
   [G, K, '  if (hoy > lim && !crisis) {', '  if (hoy > lim) {', 'después de STOP y antes del límite'],
   [G, K, 'if (!(await canalEncendido(canal)) || (!crisis && ', 'if ((!crisis && ', 'un canal apagado sigue apagado'],

@@ -1,6 +1,6 @@
 "use client";
 import { refrescar } from "@/lib/nativo/senal";
-import { puertaNombre, RESULTADO } from "@/lib/puerta-comun";
+import { RESULTADO } from "@/lib/puerta-comun";
 import type { escaneosBoleto } from "@/lib/puerta-admin";
 /* 6c · ADM-EVT › Buscar boleto › el boleto (Super Admin.dc.html secEvt: VÁLIDO · USADO · DEVUELTO · ANULADO · REEMITIDO con Reenviar por SMS ·
    Reemitir · Anular con motivo). «Reenviar» manda un aviso a la cuenta (sin SMS: los boletos viven en la app, fase6 §2 0108). Compuesto con
@@ -15,7 +15,6 @@ import { evtBoleto } from "./acciones-eventos";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { useE2 } from "./idioma-admin";
-import { ABRIR_CON_MOTIVO, hojaAbrir, NOTA_RESERVADO } from "./Reservado";
 import { horaAdmin } from "@/lib/hora-admin";
 
 type EF = (es: string, en: string) => string;
@@ -44,10 +43,8 @@ export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: Boleto
   const ct = (at: string) => cuando(at, b.tz, en);
   const st = ST(E2), lg = LOG(E2), ev = EV(E2), xst = XST(E2), plog = PLOG(E2), ppor = PPOR(E2);
   const [tag, tone] = st[b.estado] ?? [b.estado, "neutral"];
-  const head: Bloque = { type: "head", eye: `${tag} · ${b.ciudad.toUpperCase()}`, t: b.code, s: [tx(b.evento), b.dia ? diaCorto(b.dia, !en) : null, b.quien].filter(Boolean).join(" · "), onBack: () => router.push("/admin/eventos?tab=bol"), h1: desk ? 26 : 22 };
+  const head: Bloque = { type: "head", eye: `${tag} · ${b.ciudad.toUpperCase()}`, t: b.code, s: `${tx(b.evento)} · ${diaCorto(b.dia, !en)} · ${b.quien}`, onBack: () => router.push("/admin/eventos?tab=bol"), h1: desk ? 26 : 22 };
   if (conf) return <><ConfirmarMotivo objeto={b.code} c={conf} desk={desk} onBack={() => setConf(null)} onDone={hecho} /><Toast t={toast} desk={desk} /></>;
-  // Seguridad · S-99 · El boleto de un evento reservado: de quién es y si vale; lo demás viene vacío del servidor hasta abrirlo con motivo.
-  if (b.reservado) return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[head, { type: "note", tone: "warn", icon: "lock", t: NOTA_RESERVADO(E2) }, { type: "acts", items: [{ l: ABRIR_CON_MOTIVO(E2), v: "secondary", icon: "lock", onClick: () => setConf(hojaAbrir(E2, "ticket", b.code)) }] }]} /><Toast t={toast} desk={desk} /></div>;
   const acts = [
     ...(puede.editar ? [{ l: E2("Reenviar", "Resend"), icon: "share", onClick: () => setConf({ titulo: E2(`Reenviar los boletos de ${b.num}`, `Resend the tickets for ${b.num}`), sub: E2("Le llega un aviso en su cuenta con sus boletos. No cambia nada del boleto.", "They get a notification in their account with their tickets. Nothing about the ticket changes."), plantillas: [E2("No encuentra sus boletos", "Can’t find their tickets"), E2("Pidió ayuda por chat", "Asked for help by chat")], nota: "interna", hacer: (m) => evtBoleto(b.code, "reenviar", m) }) }] : []),
     ...(puede.editar && b.estado === "valid" ? [{ l: E2("Reemitir", "Reissue"), icon: "ticket", onClick: () => setConf({ titulo: E2(`Reemitir ${b.code}`, `Reissue ${b.code}`), sub: E2("Sale un QR nuevo y el anterior deja de entrar (en línea y sin conexión). Le avisamos.", "A new QR is issued and the previous one stops working (online and offline). We notify them."), plantillas: [E2("Compartió su QR por error", "Shared their QR by mistake"), E2("Perdió el teléfono", "Lost their phone"), E2("Disputa: QR usado por otra persona", "Dispute: QR used by someone else")], nota: "interna", hacer: (m) => evtBoleto(b.code, "reemitir", m) }) }] : []),
@@ -70,7 +67,7 @@ export function BoletoAdmin({ b, puede, escaneos = [], pases = [] }: { b: Boleto
     { type: "timeline", k: E2("EL BOLETO", "THE TICKET"), items: b.log.map((l) => ({ t: lg[l.kind] ?? l.kind, s: `${l.by === "staff" ? `TO’LATINO${l.quien ? ` · ${l.quien}` : ""}` : l.by === "business" ? E2("EL NEGOCIO", "THE BUSINESS") : l.by === "user" ? E2("LA PERSONA", "THE PERSON") : E2("SISTEMA", "SYSTEM")} · ${ct(l.at)}${l.reason ? ` · ${l.reason}` : ""}` })) },
     // 6g · En la puerta: cada escaneo (resultado, puerta, quién y hora).
     ...(escaneos.length ? [{ type: "timeline", k: E2("ESCANEOS EN LA PUERTA", "DOOR SCANS"), items: escaneos.map((x) => ({ t: `${x.resolucion === "duplicate" ? E2("REPETIDO", "DUPLICATE") : tx(RESULTADO[x.res].t)}${x.k > 1 ? ` · ${x.k}` : ""}${x.dir === "out" ? E2(" · salida", " · exit") : ""}${x.offline ? E2(" · SIN CONEXIÓN", " · OFFLINE") : ""}`,
-      s: `${puertaNombre(x.puerta, !en).toUpperCase()} · ${x.quien.toUpperCase()} · ${x.dia} ${x.hora}${x.motivo ? ` · ${E2("A MANO", "BY HAND")}: ${x.motivo}` : ""}${x.offline ? E2(` · HORA DEL TELÉFONO CORREGIDA · LLEGÓ ${x.llego}`, ` · PHONE TIME CORRECTED · ARRIVED ${x.llego}`) : ""}${x.desviado ? ` · ${E2("RELOJ DESVIADO", "CLOCK OFF")}${x.desfase != null ? ` · ${x.desfase < 0 ? E2("ADELANTADO", "AHEAD") : E2("ATRASADO", "BEHIND")} ${Math.abs(Math.round(x.desfase / 1000))} S` : ""}` : ""}${x.corregido ? E2(" · DECIDIDO OTRA VEZ AL SUBIR OTRA PUERTA", " · RE-DECIDED WHEN ANOTHER DOOR SYNCED") : ""}` })) } as Bloque] : [{ type: "note", tone: "info", icon: "key", t: E2("Este boleto no ha pasado por la puerta.", "This ticket hasn’t been through the door.") } as Bloque]),
+      s: `${x.puerta.toUpperCase()} · ${x.quien.toUpperCase()} · ${x.dia} ${x.hora}${x.motivo ? ` · ${E2("A MANO", "BY HAND")}: ${x.motivo}` : ""}${x.offline ? E2(` · HORA DEL TELÉFONO CORREGIDA · LLEGÓ ${x.llego}`, ` · PHONE TIME CORRECTED · ARRIVED ${x.llego}`) : ""}${x.desviado ? ` · ${E2("RELOJ DESVIADO", "CLOCK OFF")}${x.desfase != null ? ` · ${x.desfase < 0 ? E2("ADELANTADO", "AHEAD") : E2("ATRASADO", "BEHIND")} ${Math.abs(Math.round(x.desfase / 1000))} S` : ""}` : ""}${x.corregido ? E2(" · DECIDIDO OTRA VEZ AL SUBIR OTRA PUERTA", " · RE-DECIDED WHEN ANOTHER DOOR SYNCED") : ""}` })) } as Bloque] : [{ type: "note", tone: "info", icon: "key", t: E2("Este boleto no ha pasado por la puerta.", "This ticket hasn’t been through the door.") } as Bloque]),
     // 8g · WALLET: los pases de este boleto (Apple / Google), si siguen vivos, qué teléfonos los siguen y lo que pasó con cada uno.
     ...(pases.length ? [{ type: "rows", k: `WALLET · ${pases.length} ${pases.length === 1 ? E2("PASE", "PASS") : E2("PASES", "PASSES")}`, items: pases.map((p) => ({ key: p.id, icon: "ticket", t: `${p.plat === "apple" ? "Apple Wallet" : "Google Wallet"} · ${p.serie}`,
         s: [`${E2("versión", "version")} ${p.version}`, p.anulado ? `${E2("anulado", "voided")} ${ct(p.anulado)}${p.por ? ` · ${ppor[p.por] ?? p.por}` : ""}` : `${E2("emitido", "issued")} ${ct(p.emitido)}`,

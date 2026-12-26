@@ -8,7 +8,7 @@ const MENSAJES: Record<string, [number, string, string]> = {
   codigo_incorrecto: [400, "Ese código no es. Revísalo e inténtalo otra vez.", "That code isn't right. Check it and try again."],
   codigo_vencido: [400, "El código venció. Pide uno nuevo.", "The code expired. Ask for a new one."],
   espera: [429, "Espera unos segundos para pedir otro código.", "Wait a few seconds to ask for another code."],
-  demasiados: [429, "Demasiados intentos. Prueba otra vez más tarde.", "Too many tries. Try again later."],
+  demasiados: [429, "Demasiados intentos. Prueba otra vez en una hora.", "Too many tries. Try again in an hour."],
   cuenta_bloqueada: [403, "Esta cuenta no puede entrar. Escríbele a Soporte.", "This account can't sign in. Contact Support."],
   dispositivo_bloqueado: [403, "Desde este dispositivo no se puede entrar. Escríbele a Soporte.", "You can't sign in from this device. Contact Support."],
   numero_revision: [403, "No pudimos usar este número. Si es tuyo, pide que lo revisemos.", "We couldn’t use this number. If it’s yours, ask us to review it."],

@@ -22,7 +22,6 @@ import { EN, PLAZO_CITA } from "./plazo-negocio";
 import { topeSolicitudes } from "./citas-tope";
 import { cantidadPedida, cantidadValida, cobroMinimo, cuantasUnidades, kDeCita, normalizarMedida, paraDeposito, sinContar, porMedida, precioCitaL, puedeNoSaber, seDescuenta, siNoDe, TOTAL_MAX, unidadDe, valeCita, type Cotizado } from "./oficios-texto";
 import { tarjetaParaCobrar } from "./tarjeta-viva";
-import { PUNTO_CASA, ZONA, type Zona } from "./zona-llega";
 
 /* El Booking de un taller (Auto) o un servicio del hogar (Hogar) — Fase 4 · 4b. Diseño: neg-auto-flow.js (TLAutoFlow,
    APP-NEG-AUTO-BOOKING: Tu carro → Día y hora + cómo te lo devuelven → Revisa y envía) y neg-hogar-flow.js (TLHogarFlow,
@@ -222,7 +221,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // 23 dic · Con una cotización o un pre-estimado, el negocio ya vio lo que la persona mandó al pedirlo (usarPre lo confirma más abajo y sus fotos van en la cita): no se piden otra vez.
     if (A?.ask.fotos === "req" && !fotos.length && !f.pre) { await c.query("rollback"); return no("Agrega al menos una foto.", "Add at least one photo."); }
     const attrs = (await c.query<{ at: Record<string, unknown>; fv: string[]; zone: number | null }>(`select category_attrs as at, filter_values as fv, service_radius_mi as zone from businesses where id = $1`, [negocio])).rows[0]!;
-    let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; zona: Zona } | null = null;
+    let veh: { id: string; t: string; y: string; md: string; size: string; make: string; mileage: number | null; plate: string | null; vin: string | null } | null = null, casa: { id: string; dir: string; tenure: string; access: string | null; enZona: boolean } | null = null;
     if (rubro === "auto" && pideVeh !== "no") {
       // AUT-16 · Con una cotización, la cita es del carro que se cotizó, aunque ahora el principal sea otro: su precio es de ese.
       const vehPre = f.pre ? (await c.query<{ v: string | null }>(`select vehicle_id::text as v from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.v ?? null : null;
@@ -237,14 +236,14 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     } else if (rubro === "hogar") {
       // HGR-60 · Con una cotización, la visita va a la casa que se cotizó, aunque ahora la principal sea otra: su precio es de esa.
       const casaPre = f.pre ? (await c.query<{ h: string | null }>(`select home_id::text as h from service_requests where user_id = $1 and number = $2`, [userId, String(f.pre)])).rows[0]?.h ?? null : null;
-      casa = (await c.query<{ id: string; dir: string; tenure: string; access: string | null; zona: Zona }>(
+      casa = (await c.query<{ id: string; dir: string; tenure: string; access: string | null; enZona: boolean }>(
         `select h.id::text, concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as dir, h.tenure, h.access_note as access,
-                ${ZONA("b", PUNTO_CASA("a"))} as zona
+                coalesce(a.geo is null or b.geo_publico is null or ST_DWithin(a.geo, b.geo_publico, coalesce(b.service_radius_mi, 20) * 1609.344), true) as "enZona"
            from user_homes h join user_addresses a on a.id = h.address_id join businesses b on b.id = $2
           where h.user_id = $1 and h.removed_at is null and a.removed_at is null and ($3::uuid is null or h.id = $3::uuid) order by h.is_default desc, h.created_at desc limit 1`, [userId, negocio, casaPre])).rows[0] ?? null;
       if (!casa && casaPre) { await c.query("rollback"); return no(CASA_COT_FUERA.es, CASA_COT_FUERA.en); }
       if (!casa) { await c.query("rollback"); return no("Agrega tu casa.", "Add your home."); }
-      if (casa.zona === "fuera") { await c.query("rollback"); return no(`Tu casa queda fuera de la zona de ${x.name}.`, `Your home is outside ${x.name}'s area.`); }
+      if (!casa.enZona) { await c.query("rollback"); return no(`Tu casa queda fuera de la zona de ${x.name}.`, `Your home is outside ${x.name}'s area.`); }
       const fv = attrs.fv ?? [];
       if (casa.tenure === "inq" && (fv.includes("dueno") || fv.includes("land")) && !fv.includes("inq")) { await c.query("rollback"); return no(`${x.name} solo trabaja con dueños de casa.`, `${x.name} only works with homeowners.`); }
       if (casa.tenure === "inq" && !f.landlord) { await c.query("rollback"); return no("Confirma que tienes el permiso de tu landlord.", "Confirm you have your landlord's permission."); }
@@ -291,8 +290,7 @@ export async function enviarVisita(userId: string, negocio: string, f: VisitaIn,
     // H-2 (pieza 4) · Y lo mismo que eligió, por su nombre: opciones y extras viajan por posición, y otra en ese lugar con el mismo precio no se reserva sin verla. En Hogar, una
     // pantalla que no manda los nombres de sus opciones es vieja.
     if ((visto?.o !== undefined ? !mismosNombres(visto.o, nombresElegidos(calc.ol, calc.al)) : rubro === "hogar" && calc.ol.length > 0)) { await c.query("rollback"); return no(OPCIONES_CAMBIO.es, OPCIONES_CAMBIO.en, { precio: true }); }
-    // Al instante solo si se sabe que llega a esa casa: sin la ubicación del negocio o de la casa, la cita queda como solicitud y la confirma él.
-    const auto = pol.auto && (!casa || casa.zona === "dentro"), ymd = fecha(x.hoy, i);
+    const auto = pol.auto, ymd = fecha(x.hoy, i);
     const numero = `C-${(await c.query<{ n: string }>(`select nextval('operations_appt_seq')::text as n`)).rows[0]!.n}`;
     // Lo que puede rechazar la cita va ANTES de retener la tarjeta (B3): respuestas, fotos obligatorias y el pre-estimado. Si una foto desaparece entre
     // subirla y enviar, se sigue soltando la retención como siempre (más abajo).

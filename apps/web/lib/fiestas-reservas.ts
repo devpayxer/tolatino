@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { pagoDicho } from "./deposito-comun";
 import { formaAbierta, formaExigir } from "./formas-lugar";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
@@ -310,7 +309,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 }
 /* 25 nov (LAUNCH «el dinero dice lo que pasó» e) · Cada valor del aviso al negocio en los dos idiomas: avisos › avisar pone el del dueño que lo recibe
    (antes el servicio, las personas y el día salían en español también en un aviso en inglés). Guardián avisoNegUnIdioma. */
-async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}) {
   const o = await leerFiestaComo({ sistema: "avisos-fiestas" }, "o.number = $1", [numero]);
   if (!o) return;
   const { avisarNegocio } = await import("./avisos");
@@ -466,8 +465,8 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
         soltada = vistaSoltada(d); // 26 nov (LAUNCH (2)) · la pantalla dice la retención que no se soltó o que ya estaba cobrada (notaAlSoltar)
         await avisarCliente(numero, "fiesta_cx", { dinero: dineroAlCancelarCliente(d, pierde ? (queda === o.dep ? { es: `El depósito de ${money(queda)} se queda con ${o.negocio}.`, en: `The ${money(queda)} deposit stays with ${o.negocio}.` }
           : { es: `Lo que quedaba del depósito (${money(queda)}) se queda con ${o.negocio}.`, en: `What was left of the deposit (${money(queda)}) stays with ${o.negocio}.` }) : undefined) });
-        await avisarNeg(numero, "biz_fiesta_cx", { dinero: soloCobros(pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }
-          : { es: ` Lo que quedaba del depósito (${money(queda)}) se queda contigo.`, en: ` What was left of the deposit (${money(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 })) });
+        await avisarNeg(numero, "biz_fiesta_cx", { dinero: pierde ? (queda === o.dep ? { es: ` El depósito de ${money(queda)} se queda contigo.`, en: ` The ${money(queda)} deposit stays with you.` }
+          : { es: ` Lo que quedaba del depósito (${money(queda)}) se queda contigo.`, en: ` What was left of the deposit (${money(queda)}) stays with you.` }) : dineroAlNegocio(d ?? { e: "nada", monto: 0 }) });
         await recalcularFiltrosFiesta(db(), o.biz);
       };
       return { ok: true };
@@ -481,7 +480,7 @@ export async function fiestaCliente(userId: string, numero: string, que: QueFies
       await ev(c, o.id, "alt_declined", "user", userId);
       despues = async () => {
         const s = await soltarRetencion(o.id, { es: "No le sirvió la otra hora (el cliente)", en: "The other time did not work (the client)" }); soltada = vistaSoltada(s);
-        await avisarNeg(numero, "biz_fiesta_alt_no", { dinero: soloCobros(o.dep ? soltadaO(s, { es: " Se le liberó el depósito.", en: " The deposit was released." }, "negocio") : "") });
+        await avisarNeg(numero, "biz_fiesta_alt_no", { dinero: o.dep ? soltadaO(s, { es: " Se le liberó el depósito.", en: " The deposit was released." }, "negocio") : "" });
       };
       return { ok: true };
     }
@@ -597,7 +596,7 @@ export async function barrerFiestas(f: { negocio?: string; userId?: string; nume
     // Se avisa a los dos, una vez: solo la pasada que cancela la reserva llega aquí (la siguiente ya no la ve).
     const s = await soltarRetencion(v.id, SWEEP);
     await avisarCliente(v.num, "fiesta_alt_fin", { dev: v.dep ? soltadaO(s, { es: ` Se liberó tu depósito de ${money(v.dep)}.`, en: ` Your ${money(v.dep)} deposit was released.` }) : "" });
-    await avisarNeg(v.num, "biz_fiesta_alt_fin", { dinero: soloCobros(v.dep ? soltadaO(s, { es: ` Se liberó su depósito de ${money(v.dep)}.`, en: ` Their ${money(v.dep)} deposit was released.` }, "negocio") : "") });
+    await avisarNeg(v.num, "biz_fiesta_alt_fin", { dinero: v.dep ? soltadaO(s, { es: ` Se liberó su depósito de ${money(v.dep)}.`, en: ` Their ${money(v.dep)} deposit was released.` }, "negocio") : "" });
   }
   // Recordatorio una semana antes (una vez).
   const rec = (await db().query<{ num: string }>(

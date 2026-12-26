@@ -253,7 +253,7 @@ const BLOQUES = [
   }],
   ['9 · Transacciones', async () => {
     const TX = cargarApp('apps/web/lib/admin-tx.ts', S), staff = await persona('Equipo'); await q(`insert into staff_members (user_id, role, status) values ($1::uuid, 'admin', 'active')`, [staff]);
-    const fila = async (m) => (await TX.listaTx({ id: staff, role: 'admin', roles: ['admin'], cities: [], puede: () => true }, { q: m.num, st: [], tab: 'all', pag: 1, dias: null, neg: '', k: '' })).filas.filter((x) => x.num === m.num);
+    const fila = async (m) => (await TX.listaTx({ id: staff, role: 'admin', cities: [] }, { q: m.num, st: [], tab: 'all', pag: 1, dias: null, neg: '', k: '' })).filas.filter((x) => x.num === m.num);
     const cuadra = (d) => d && d.ret === d.cob + d.lib + d.sigue;
     let m = await mandado({ mas: true }, 3); g.alRetener = () => q(`update operations set status_detail = 'preparando', details = details - 'ok_mas' - 'weighed_at' where id = $1::bigint`, [m.op]); await aprueba(m, 3000, 800); let F = await fila(m), d = F[0]?.mDin;
     ok(F.length === 1 && cuadra(d) && d.ret === 3000 && d.lib === 800 && d.sigue === 2200 && !d.cob, 'una soltada y una viva: una sola fila que cuadra', F.map((x) => x.mDin));
@@ -273,7 +273,7 @@ const BLOQUES = [
   }],
   ['12 · Lo que la pasarela no soltó', async () => {
     const TX = cargarApp('apps/web/lib/admin-tx.ts', S), MOV = cargarApp('apps/web/lib/movimientos.ts', S), staff = await persona('Equipo2'); await q(`insert into staff_members (user_id, role, status) values ($1::uuid, 'admin', 'active')`, [staff]);
-    const din = async (m) => (await TX.listaTx({ id: staff, role: 'admin', roles: ['admin'], cities: [], puede: () => true }, { q: m.num, st: [], tab: 'all', pag: 1, dias: null, neg: '', k: '' })).filas.find((x) => x.num === m.num).mDin;
+    const din = async (m) => (await TX.listaTx({ id: staff, role: 'admin', cities: [] }, { q: m.num, st: [], tab: 'all', pag: 1, dias: null, neg: '', k: '' })).filas.find((x) => x.num === m.num).mDin;
     const mov = async (m) => (await MOV.misMovimientos(U, null, 200)).items.filter((x) => x.numero === m.num).map((x) => x.tipo).sort().join();
     const extra = (m) => q1(`select status as st, failure_code as fc, amount_cents::int as amt, stripe_payment_intent as pi from payments where operation_id = $1::bigint and kind = 'extra' order by id desc limit 1`, [m.op]);
     const alerta = async (pi) => Number((await q1(`select count(*)::int as n from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $1 and coalesce((select x.action from money_alert_notes x where x.alert_id = a.id order by x.at desc, x.id desc limit 1), '') <> 'resuelta_sola'`, [`suelta:${pi}`])).n);

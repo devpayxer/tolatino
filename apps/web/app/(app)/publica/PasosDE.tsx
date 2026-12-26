@@ -40,7 +40,7 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
   return (
     <div data-screen-label="ONB-NEG-D1 · lo que vendes" style={{ display: "flex", flexDirection: "column", gap: 12, animation: "oFade .2s ease-out" }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 10, marginTop: 4 }}>
-        <span style={K}>{!R.length ? E2(`${on} ${on === 1 ? "AGREGADO" : "AGREGADOS"} POR TI`, `${on} ADDED BY YOU`) : <>{R.length + (d.cust || []).length}{E2(" EN LA LISTA · ", " ON THE LIST · ")}{on}{E2(on === 1 ? " MARCADO" : " MARCADOS", " CHECKED")}</>}</span>
+        <span style={K}>{R.length + (d.cust || []).length}{E2(" EN LA LISTA · ", " ON THE LIST · ")}{on}{E2(on === 1 ? " MARCADO" : " MARCADOS", " CHECKED")}</span>
         {Object.keys(d.sel || {}).length ? <span role="button" onClick={() => up({ sel: {}, via: "list" })} {...tec(() => up({ sel: {}, via: "list" }))} style={{ font: "700 12.5px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>{E2("Volver a la lista sugerida", "Back to the suggested list")}</span> : null}
       </div>
       <div>
@@ -61,7 +61,7 @@ export function PasoD1({ d, up, es }: { d: Borrador; up: Up; es: boolean }) {
               </div>
             ) : <span style={{ flex: "none", font: "800 13px Sora,sans-serif", color: "var(--tl-open-text)", opacity: op }}>{E2("Gratis", "Free")}</span>}
           </div>{r.on && !free ? <Mal p={r.praw} es={es} /> : null}</div>); })}
-        {hayRetenidas(d) ? <div data-retenidas="1" style={{ padding: "12px 0", borderBottom: "1px solid rgba(11,14,18,.08)", font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{!R.length ? E2("Para lo tuyo todavía no tenemos sugerencias. Lo que pide licencia, permiso o revisión legal se agrega después, desde tu panel.", "We have no suggestions for your type of business yet. Anything that needs a license, a permit or a legal review is added later, from your dashboard.") : E2("Lo que pide licencia, permiso o revisión legal no sale en esta lista. Lo agregas después, desde tu panel.", "Anything that needs a license, a permit or a legal review is not on this list. You add it later, from your dashboard.")}</div> : null}
+        {hayRetenidas(d) ? <div data-retenidas="1" style={{ padding: "12px 0", borderBottom: "1px solid rgba(11,14,18,.08)", font: "500 13px/1.5 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Lo que pide licencia, permiso o revisión legal no sale en esta lista. Lo agregas después, desde tu panel.", "Anything that needs a license, a permit or a legal review is not on this list. You add it later, from your dashboard.")}</div> : null}
         {(d.cust || []).map((x, i) => (
           <div key={"c" + i} style={{ borderBottom: "1px solid rgba(11,14,18,.08)" }}><div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0" }}>
             <div style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 12 }}>

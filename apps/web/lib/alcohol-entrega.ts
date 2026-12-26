@@ -168,7 +168,7 @@ export async function retirarRamp(userId: string, certId: string, alGuardar?: Al
 /* ── Sin ID: el repartidor vuelve con el pedido ──
    Solo después de un «no» de la revisión (sin «ok» después) que registró ESTE repartidor en ESTE pedido. Una vez (un segundo toque no repite). El pedido
    sigue suyo y activo hasta que el negocio confirme que volvió (no toma otro viaje mientras: repartidor_ocupado). */
-export async function volverConAlcohol(userId: string, numero: string, motivo?: ResultadoId): Promise<ResE & { aviso?: { negocio: string; vars: import("./aviso-dinero").VarsNegocio } }> {
+export async function volverConAlcohol(userId: string, numero: string, motivo?: ResultadoId): Promise<ResE & { aviso?: { negocio: string; vars: Record<string, string | Bi> } }> {
   if (!UUID.test(userId) || !NUM_REPARTO.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
   return tx(async (c) => {
     const o = (await c.query<{ id: string; negocio: string; rep: string; alc: boolean; stage: string | null }>(

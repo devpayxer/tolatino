@@ -46,6 +46,4 @@ function leerMotivo<M extends string>(lista: readonly M[], motivo: unknown, text
 }
 /* El motivo como lo lee el cliente (y el Super Admin): el de la lista, o el texto de «otro» tal cual (lo escribió el negocio, en su idioma); o por qué no se
    entregó un encargo (P-2b). */
-/* Lo mismo, leído por el negocio: es la tarjeta del cliente. Sin Cobros, solo que el pago no se confirmó (S-148). */
-export const motivoAlNegocio = (m: string, t: string | null, conCobros: boolean): Bi => (m !== SIN_PAGO ? motivoCxNegTexto(m, t) : conCobros ? { es: "No se pudo cobrar la tarjeta del cliente", en: "The client’s card could not be charged" } : { es: "El pago no se confirmó", en: "The payment was not confirmed" });
 export const motivoCxNegTexto = (m: string, t: string | null): Bi => (esNoEntrega(m) ? NO_ENTREGA_L[m] : m === SIN_PAGO ? SIN_PAGO_L : m === "otro" && t ? { es: t, en: t } : MOTIVO_CX_NEG_L[m as MotivoCxNeg] ?? MOTIVO_CX_EQ_L[m as keyof typeof MOTIVO_CX_EQ_L] ?? MOTIVO_SOLTAR_L[m as MotivoSoltar] ?? MOTIVO_TARDE_L[m as keyof typeof MOTIVO_TARDE_L] ?? MOTIVO_CX_NEG_L.otro);

@@ -17,10 +17,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     if (tab === "canales") {
       const [sms, t] = await Promise.all([
         (await import("@/lib/sms")).entregaSms(s.cities, sp.antes ?? null),
-        db().query<{ tope: number; ahora: number; alertas: { kind: string; at: string; n: number; tope: number }[] }>(
+        db().query<{ tope: number; ahora: number; alertas: { at: string; n: number; tope: number }[] }>(
           `select cfg_int('canal_remitentes_min') as tope,
                   (select count(distinct from_hash)::int from compa_inbound where received_at > now() - interval '1 minute') as ahora,
-                  coalesce((select json_agg(json_build_object('kind', a.kind, 'at', to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'n', a.n, 'tope', a.tope) order by a.at desc)
+                  coalesce((select json_agg(json_build_object('at', to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'n', a.n, 'tope', a.tope) order by a.at desc)
                               from (select * from canal_alertas where at > now() - interval '7 days' order by at desc limit 10) a), '[]') as alertas`),
       ]);
       d.sms = sms; d.tope = t.rows[0] ?? null;

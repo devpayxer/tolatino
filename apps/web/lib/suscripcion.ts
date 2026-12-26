@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
 import { pasarela } from "./pagos/pasarela";
@@ -82,8 +81,7 @@ async function evento(negocio: string, kind: string, extra: { monto?: number; no
   return !!(await (c ?? db()).query(`insert into subscription_events (business_id, kind, amount_cents, note, actor_id, idem_key) values ($1, $2, $3, $4::jsonb, $5, $6) on conflict (idem_key) do nothing`,
     [negocio, kind, extra.monto ?? null, extra.note === undefined ? null : JSON.stringify(extra.note), extra.actor ?? null, extra.idem ?? null])).rowCount;
 }
-const LA_CUOTA = { es: "la cuota", en: "the fee" }, TARJETA = { es: "tarjeta", en: "card" };
-async function avisarDueño(negocio: string, tpl: string, vars: import("./aviso-dinero").VarsNegocio, unaVez?: string): Promise<boolean> {
+async function avisarDueño(negocio: string, tpl: string, vars: Record<string, string | { es: string; en: string }>, unaVez?: string): Promise<boolean> {
   return (await import("./avisos")).avisarNegocio(negocio, tpl, vars, { href: `/panel/${negocio}/cobros/plan`, ...(unaVez ? { unaVez } : {}) });
 }
 const nombre = async (negocio: string) => (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [negocio])).rows[0]?.n ?? "";
@@ -297,7 +295,7 @@ async function terminarCobro(s: Fila, a: Intencion, enSesion = false): Promise<R
     const city = (await db().query<{ c: string | null }>(`select city_id as c from businesses where id = $1`, [s.business_id])).rows[0]?.c ?? null;
     const hoja = await registrarAccion({ pi: r.pi, base: a.idem, idem: a.idem, quien: { id: a.payer, negocio: s.business_id, ciudad: city }, kind: "renovacion", monto: a.monto, pm: a.pm, secreto: r.secreto ?? "", minutos: enSesion ? undefined : (s.failed_attempts === 0 ? 3 : 4) * 1440 });
     const pide = await evento(s.business_id, "action_required", { monto: a.monto, note: { pi: r.pi, ...(enSesion ? { en_sesion: true } : {}) }, idem: `ver-pide-${r.pi}` });
-    if (!enSesion && pide) await (await import("./avisos")).avisarNegocio(s.business_id, "pro_verify", { monto: soloCobros(money(a.monto), LA_CUOTA), negocio: await nombre(s.business_id) }, { href: `/pago/verificar?pi=${encodeURIComponent(r.pi)}` });
+    if (!enSesion && pide) await (await import("./avisos")).avisarNegocio(s.business_id, "pro_verify", { monto: money(a.monto), negocio: await nombre(s.business_id) }, { href: `/pago/verificar?pi=${encodeURIComponent(r.pi)}` });
     return { ok: false, msg: r.mensaje, verificar: true, ...(enSesion ? { hoja } : {}) };
   }
   if (!r.ok) {
@@ -457,7 +455,7 @@ async function registrarPeriodo(s: Fila, a: Intencion, pi: string): Promise<"aje
     return;
   }
   const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1)`, [a.pm])).rows[0];
-  await avisarDueño(s.business_id, "pro_charged", { monto: soloCobros(money(a.monto), LA_CUOTA), negocio: await nombre(s.business_id), tarjeta: soloCobros(t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : TARJETA, TARJETA) });
+  await avisarDueño(s.business_id, "pro_charged", { monto: money(a.monto), negocio: await nombre(s.business_id), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } });
   await (await import("./correo/recibos")).reciboPro(s.business_id, a.payer, a.monto, hasta, t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "—", a.idem); // 2q
 }
 /* Barrido: los cobros de Pro que quedaron en camino (Stripe no contestó, o el proceso murió entre la intención y el cierre; también los de «Volver a
@@ -567,7 +565,7 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
   if (ajena) await devolverDelAnterior(negocio, pi);
   if (!hecho) return true;
   const t = (await db().query<{ marca: string; l4: string }>(`select marca, l4 from tarjeta_resumen($1)`, [hecho.pm])).rows[0];
-  const quedo = await avisarDueño(negocio, "pro_charged", { monto: soloCobros(money(hecho.monto), LA_CUOTA), negocio: await nombre(negocio), tarjeta: soloCobros(t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : TARJETA, TARJETA) },
+  const quedo = await avisarDueño(negocio, "pro_charged", { monto: money(hecho.monto), negocio: await nombre(negocio), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } },
     `pro-cobrado-${hecho.idem}`).catch(() => false);
   await (await import("./correo/recibos")).reciboPro(negocio, hecho.payer, hecho.monto, hecho.hasta, t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "—", hecho.idem);
   return quedo;

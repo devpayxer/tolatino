@@ -1,5 +1,4 @@
 import "server-only";
-import { soloCobros, type VarsNegocio } from "./aviso-dinero";
 import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { VE_LA_CASA } from "./lugar-pedido";
 import { CONTROL_OK, CON_PRECIO_CATALOGO } from "./visible-publico";
@@ -12,8 +11,7 @@ import { alertarCapturaTarde, capturaSinRespuesta, cobrarOperacion, comision, de
 import { cobrarYDecir, porDecir } from "./cobro-dicho";
 import { guardia } from "./guardia-retencion";
 import { alNoRetener, pagoDicho } from "./deposito-comun";
-import { avisarSuDinero, dicho, llaveSalida, saldar, seDebe } from "./devolucion-sola";
-import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaDevuelta, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
+import { contar, dineroAlCancelar, dineroAlCancelarCliente, dineroAlNegocio, faltaCobros, pideSoltarSi, sinDevoluciones, soltadaO, usdTxt, vistaSoltada, type DevCancelar, type DevCuenta, type ReglaTarde, type Soltada, type SoltadaVista } from "./devolucion-cancelar";
 import { cifrar } from "./cifrado";
 import { cargoVisto, montoVisto } from "./monto-visto";
 import { db, tx } from "./db";
@@ -302,7 +300,7 @@ async function avisarCliente(numero: string, tpl: string, extra: Record<string, 
 /* 25 nov (LAUNCH e) · Cada valor en los dos idiomas (el servicio, las personas, el día y lo que se cobró): avisos › avisar pone el del dueño que lo recibe.
    Antes salía en español también en un aviso en inglés. Guardián avisoNegUnIdioma. */
 /* 25 nov (revisión de efe56b9) · unaVez: el aviso que se reintenta no se repite a los dueños que ya lo tienen (avisos › avisarNegocio). */
-async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}, unaVez?: string) {
+async function avisarNeg(numero: string, tpl: string, extra: Record<string, string | Bi> = {}, unaVez?: string) {
   const o = await leerViajeComo({ sistema: "avisos-viajes" }, "o.number = $1", [numero]);
   if (!o) return false;
   const { avisarNegocio } = await import("./avisos");
@@ -429,7 +427,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       despues = async () => {
         const d = await devolverEntero(o.id, numero, razon, userId), con = o.tot > 0;
         await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, undefined) });
-        await avisarNeg(numero, "biz_viaje_nollego", { dinero: soloCobros(con ? dineroAlNegocio(d) : "") });
+        await avisarNeg(numero, "biz_viaje_nollego", { dinero: con ? dineroAlNegocio(d) : "" });
       };
       return ok1;
     }
@@ -450,8 +448,6 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       // 25 nov (regla 13, revisión) · La nota del historial dice solo la regla (neutra), antes de actuar: lo que se cobró de verdad lo dicen cobroMitad (lo
       // que quedaba cobrado), la pantalla y el aviso, después.
       await ev(c, o.id, "cancelled", "user", userId, cobra ? { es: "Canceló a menos de 24 h", en: "Cancelled less than 24 h before" } : undefined);
-      // Seguridad · S-126 · Sin costo: todo vuelve, y queda escrito aquí mismo (lib/devolucion-sola.ts lo termina aunque ahora no se pueda).
-      if (!cobra) await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "Cancelación a tiempo", en: "Cancelled in time" }, por: "policy", actorId: userId });
       // 9v (cuarta tanda) · Lo que de verdad pasó con el dinero (devolverAlCancelar: hecha · en camino · fallida, que alerta al equipo · liberada · retenida ·
       // nada), en el aviso ({dinero}); nunca «Te devolvemos todo» sin mirar. Tarde: se cobra la mitad (si la captura no sale, no se dice «Se cobró la mitad»:
       // la retención se suelta, como haría el barrido con un viaje cancelado) y se devuelve el resto.
@@ -477,7 +473,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
               idem: `vcx-${numero}`, por: "policy", seQueda: mitad });
           return { p, mitad, d };
         };
-        const x: Awaited<ReturnType<typeof cerrar>> = cobra ? await cerrar(await leerP()) : { p: undefined as never, mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 } };
+        const x = await cerrar(await leerP());
         if (fallo) await alertarCapturaTarde(numero, x.p?.id ?? null, { err }, x.d);
         else if (capturaSinRespuesta(cap)) await alertarCapturaTarde(numero, x.p?.id ?? null, { codigo: cap.codigo }, x.d);
         // 25 nov (LAUNCH g) · La captura tarde SÍ había salido (al soltar, Stripe la encontró cobrada y la base ya la dice cobrada, con su alerta cobrada:): la
@@ -489,8 +485,7 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
         if ((mitad > 0 || x.d.e === "cobrada") && !(await reclamarAvisoCobro(o.id))) return;
         const seCobro =mitad === cobra ? { es: `Se cobró la mitad: ${money(mitad)}.`, en: `Half was charged: ${money(mitad)}.` } : { es: `Se cobró lo que quedaba: ${money(mitad)}.`, en: `What was left was charged: ${money(mitad)}.` };
         await avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, mitad ? seCobro : undefined) });
-        await avisarNeg(numero, "biz_viaje_cx", { dep: soloCobros(mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "") });
-        if (!cobra) await dicho(llaveSalida(numero));
+        await avisarNeg(numero, "biz_viaje_cx", { dep: mitad ? { es: ` ${seCobro.es}`, en: ` ${seCobro.en}` } : "" });
       };
       return ok1;
     }
@@ -502,9 +497,8 @@ export async function viajeCliente(userId: string, numero: string, que: "cancela
       await c.query(`update change_proposals set status = 'declined', answered_at = now() where id = $1`, [p.id]);
       await c.query(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now(), cancel_reason = 'alt_no', updated_at = now() where id = $1::bigint`, [o.id]);
       await ev(c, o.id, "alt_declined", "user", userId);
-      // Sin aviso al negocio sobre el dinero; a quien pagó se le dice lo que pasó, y la pantalla también. Seguridad · S-126: la deuda, en la transacción.
-      await seDebe(c, { opId: o.id, idem: llaveSalida(numero), motivo: { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" }, por: "policy", actorId: userId });
-      despues = async () => { const L = await saldar(llaveSalida(numero)); soltada = vistaSoltada(L[0]) ?? vistaDevuelta(L[0]); if (await avisarSuDinero(llaveSalida(numero), L)) await dicho(llaveSalida(numero)); };
+      // Sin aviso al negocio sobre el dinero; la retención se mira igual (la que no se soltó alerta hold_stuck) y la pantalla lo dice.
+      despues = async () => { soltada = vistaSoltada(await soltarRetencion(o.id, { es: "No le sirvió la otra salida (el cliente)", en: "The other departure did not work (the client)" })); };
       return ok1;
     }
     if (!vivo) return no("Este servicio ya no se ofrece. Elige «No me sirve»: no se cobra.", "This service is no longer offered. Choose “Doesn’t work”: nothing is charged.");
@@ -545,7 +539,7 @@ export async function avisarViajeTardeCobrado(numero: string, regla: ReglaTarde,
   const ya = { es: "La retención sí se había cobrado.", en: "The hold had in fact been charged." }, { avisoParte } = await import("./avisos");
   const seCobro = mitad === cobra ? { es: `${ya.es} Se cobró la mitad: ${money(mitad)}.`, en: `${ya.en} Half was charged: ${money(mitad)}.` } : { es: `${ya.es} Se cobró lo que quedaba: ${money(mitad)}.`, en: `${ya.en} What was left was charged: ${money(mitad)}.` };
   const cli = !partes.cli || (await avisoParte(numero, "viaje_cx", () => avisarCliente(numero, "viaje_cx", { dinero: dineroAlCancelarCliente(d, mitad ? seCobro : ya) }, `cobrada:viaje_cx:${numero}`)));
-  const neg = !partes.neg || (await avisoParte(numero, "biz_viaje_cx", () => avisarNeg(numero, "biz_viaje_cx", { dep: soloCobros({ es: ` ${mitad ? seCobro.es : ya.es}`, en: ` ${mitad ? seCobro.en : ya.en}` }) }, `cobrada:biz_viaje_cx:${numero}`)));
+  const neg = !partes.neg || (await avisoParte(numero, "biz_viaje_cx", () => avisarNeg(numero, "biz_viaje_cx", { dep: { es: ` ${mitad ? seCobro.es : ya.es}`, en: ` ${mitad ? seCobro.en : ya.en}` } }, `cobrada:biz_viaje_cx:${numero}`)));
   return { cli, neg };
 }
 
@@ -702,7 +696,7 @@ export async function barrerViajes(f: { negocio?: string; userId?: string; numer
     // «Otra salida» que el cliente no contestó: se cancela y se avisa a los dos, una vez (solo quien la cancela avisa; otra pasada ya no la ve). Con lo que pasó con la retención.
     else {
       await avisarCliente(v.num, "viaje_alt_fin", { dinero: dineroSoltado(s) });
-      await avisarNeg(v.num, "biz_viaje_alt_fin", { dinero: soloCobros(soltadaO(s, s.e === "liberada" ? { es: " Se liberó lo retenido.", en: " The hold was released." } : { es: " No se cobró nada.", en: " Nothing was charged." }, "negocio")) });
+      await avisarNeg(v.num, "biz_viaje_alt_fin", { dinero: soltadaO(s, s.e === "liberada" ? { es: " Se liberó lo retenido.", en: " The hold was released." } : { es: " No se cobró nada.", en: " Nothing was charged." }, "negocio") });
     }
   }
 }

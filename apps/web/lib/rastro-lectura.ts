@@ -18,7 +18,5 @@ export async function rastroLectura(staffId: string, x: Leida): Promise<void> {
    últimos 10 minutos. ¿Esta persona del equipo dio uno? */
 export async function motivoVigente(staffId: string, caso: string): Promise<boolean> {
   return (await db().query(`select 1 from audit_entries where target_kind = 'support_case' and target_id = $2 and at > now() - interval '10 minutes' and action = 'soporte.releer' and actor_kind = 'staff' and actor_id = $1 and reason is not null limit 1`,
-    [staffId, caso])).rowCount === 1
-    // S-99 · Uno reservado que ya abrió con su motivo (break_glass, 10 minutos) no pide otro.
-    || (await db().query(`select 1 from break_glass g join support_cases k on k.id = entero_o_nulo(g.target_id) where g.staff_id = $1 and g.target_kind = 'support_case' and g.expires_at > now() and k.number = $2 limit 1`, [staffId, caso])).rowCount === 1;
+    [staffId, caso])).rowCount === 1;
 }

@@ -9,7 +9,6 @@ import { leerDecimal, leerDinero, leerEntero, pideConfirmar } from "@/lib/dinero
 import { CAJAS_MAX, DESDE_CAJAS, EMPAQUES, leerEscalones, PRECIO_CAJA, TRAE_CAJA, type Escalon } from "@/lib/mayoreo-comun";
 import { cancelarMayoreoNegocio, errorMayoreo, faltoMayoreo, pasoMayoreo, proponerMenos, reglasMayoreo, type AjustesMayoreo, type PasoMayoreo } from "@/lib/mayoreo";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { llevaCobros } from "@/lib/sin-cobros";
 import type { Res } from "./acciones";
 
 const no = (es: string, en: string): Res => ({ ok: false, mensaje: { es, en } });
@@ -93,7 +92,6 @@ export async function mayoreoPaso(negocio: string, numero: string, paso: PasoMay
   if (!a) return SIN_ACCESO;
   if (!["aceptar", "rechazar", "armar", "listo", "salio", "entregado"].includes(paso)) return no("Ese paso no existe.", "That step does not exist.");
   const r = await pasoMayoreo(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, `mayoreo.${paso}`, null, { numero, ...(sabe === true ? { sabia_sin_recoger: true } : {}) }), sabe === true);
-  if (r.ok && r.cobro === "rechazada" && !llevaCobros(a)) return no("El pago no se confirmó: el pedido no quedó en pie. No lo armes.", "The payment was not confirmed: the order did not go through. Do not pack it.");
   if (r.ok && r.cobro === "rechazada") return no("La tarjeta del cliente no se dejó cobrar: el pedido no quedó en pie. No lo armes.", "The client’s card could not be charged: the order did not go through. Do not pack it.");
   return r2(r);
 }
