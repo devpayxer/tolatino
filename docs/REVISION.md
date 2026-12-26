@@ -22,6 +22,10 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Equipo.** Si al salir alguien un servicio se queda sin nadie marcado, el panel lo dice en Hoy, Servicios y Citas, con «Marcar» para elegir a otra persona (Belleza, Tiendas y Profesionales). En «¿Quién la atiende?» las filas se apagan mientras la pantalla se pone al día, para que ningún toque se pierda.
 - **El aviso del equipo dice lo mismo que el panel.** Once avisos tienen su plantilla para quien no lleva Cobros («El pago no está confirmado. Avísale a quien lleva los cobros.» y qué hacer, o solo qué hacer en los cuatro de envíos y mercado), o no le llegan si no tiene nada que hacer (1386).
 - **Seguridad · S-58, S-61, S-63, S-69, S-78, S-80, S-91, S-117, S-122, S-123, S-126, S-147, S-148, S-149, S-150 y S-151.** Hechas, con sus pruebas. El dinero de la entrega entera lo leyó otro modelo, ya unida (`f0ab552a4`).
+- **Las reglas de publicar una novedad** (permiso, especialidad, carro y propiedad) quedan juntas en la 1388: al unir ramas, una borraba la condición de otra.
+- **Al devolver boletos desde Colas,** a quien se los pasaron le llega un solo aviso.
+- **A quien no tiene «Cobros»,** una solicitud vencida se le dice solo como vencida, sin hablar del depósito.
+- La prueba `aviso-fijo-canales` fallaba detrás de `avi9l` por el tope de números por minuto: no era la app.
 - **El guardián `cobroComoFue`** exige ahora las dos lecturas de lo retenido en el tope del depósito; antes se conformaba con una.
 
 ## 25 dic · Paquete 9: Hogar (servido el 26 dic, 03:04 UTC)
