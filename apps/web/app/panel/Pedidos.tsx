@@ -10,6 +10,7 @@ import { menuAjustes } from "./acciones-menu";
 import { horaLocal } from "./Menu";
 import type { Ayuda } from "@/lib/ayuda";
 import { repAsignar, repOfertaCancelar, repOfrecer, repRecogido } from "./acciones-repartidores";
+import { cobroDelPedido, cobrosPorDecidir } from "./CobroTardePanel";
 import { paseBloques } from "./PasePanel";
 import { rutaBloque, type RutaUi } from "./RutaPanel";
 import { driveCancelar } from "./acciones-drive";
@@ -49,7 +50,7 @@ import { tardeBloques } from "./PedidoTarde";
 import { alergiaBloques, alergiaLinea, type AlergiaVista } from "./AlergiaPanel";
 import { avisoTarde, noEntregaBloques } from "./NoEntrega";
 import { dineroAlNegocio, notaAlSoltar, textoPanelCancelar, type DevCancelar, type DevCuenta } from "@/lib/devolucion-cancelar";
-import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoCxNegTexto, SIN_PAGO, SIN_PAGO_L, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
+import { MOTIVOS_CX_NEG, MOTIVO_CX_NEG_L, OTRO_MAX, OTRO_MIN, motivoAlNegocio, motivoCxNegTexto, SIN_PAGO, type MotivoCxNeg } from "@/lib/pedido-cancelar-comun";
 import { verBloque } from "./ver-bloque";
 const PAGO_L = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { held: E2("retenido", "held"), captured: E2("cobrado", "charged"), released: E2("liberado", "released"), refunded: E2("devuelto", "refunded"), partially_refunded: E2("devuelto en parte", "partly refunded"), failed: E2("no se pudo cobrar", "could not be charged") }; };
 const TG = (E2: Ctx["E2"]): Record<string, [string, string] | undefined> => ({
@@ -72,7 +73,7 @@ function paso(c: Ctx, x: FilaPed, p: "aceptar" | "rechazar" | "listo" | "encamin
 /* 24 dic · Rechazar se confirma en el pedido: dice qué pasa con el dinero y con el cliente, y se puede volver. dueno-7 · Con el motivo, que el cliente lee: la misma lista que al
    cancelar uno aceptado (DoorDash Merchant y Uber Eats Manager lo piden al rechazar). Lo de la entrega sale solo en un delivery. */
 function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null }): Bloque[] {
-  const { E2, es } = c, k = `noPed:${x.numero}`, km = `noPedM:${x.numero}`, tarjeta = x.pago?.estado === "held", h = (c.ui[km] ?? { m: null, t: "" }) as { m: MotivoCxNeg | null; t: string };
+  const { E2, es } = c, k = `noPed:${x.numero}`, km = `noPedM:${x.numero}`, tarjeta = x.pago?.estado === "held" && tieneCobros(c), h = (c.ui[km] ?? { m: null, t: "" }) as { m: MotivoCxNeg | null; t: string };
   const cerrar = () => c.setUi({ [k]: null, [km]: null }), tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
   return [{ type: "chips", ancla: k, k: E2("¿POR QUÉ NO PUEDES? · LO VE EL CLIENTE", "WHY CAN’T YOU? · THE CLIENT SEES IT"), items: MOTIVOS_CX_NEG.filter((m) => x.modo === "Delivery" || (m !== "sin_reparto" && m !== "fuera_zona"))
       .map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [km]: { ...h, m } }) })) },
@@ -119,6 +120,7 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
     c.vendido === null ? { k: E2("VENDIDO HOY", "SOLD TODAY"), v: "—", s: E2("Lo ve quien lleva los cobros", "Whoever handles payouts can see it") } : { k: E2("VENDIDO HOY", "SOLD TODAY"), v: `$${((c.vendido ?? 0) / 100).toFixed(0)}` },
     { k: E2("VISTAS HOY", "VIEWS TODAY"), v: String(d.kpis.viewsToday) },
   ] }];
+  out.push(...cobrosPorDecidir(c)); // REP-1 · cobros en efectivo que subieron tarde
   // Con los pedidos en pausa, Hoy lo dice y deja reanudar (antes solo se veía dentro de Menú).
   if (c.ped?.pausa) out.push({ type: "note", tone: "ink", icon: "clock", t: E2(`Pedidos en línea en pausa hasta ${horaLocal(c, c.ped.pausa)}.`, `Online orders paused until ${horaLocal(c, c.ped.pausa)}.`),
     ...(c.ped.puedePausa ? { cta: E2("Reanudar", "Resume"), onCta: () => { c.run(() => menuAjustes(d.id, { pause: null }), E2("Recibes pedidos otra vez.", "Taking orders again.")); } } : {}) });
@@ -247,9 +249,9 @@ export function driveDetalle(c: Ctx, numero: string, DR: DriveVista): (Bloque | 
     { type: "kv", items: [
       ...(DR.llegaLocal ? [{ k: E2("LLEGA A TU LOCAL", "ARRIVES AT YOUR PLACE"), v: DR.llegaLocal }] : []),
       ...(DR.llegaCliente ? [{ k: E2("LLEGA CON EL CLIENTE", "ARRIVES AT THE CUSTOMER"), v: DR.llegaCliente }] : []),
-      { k: DR.costoReal ? E2("COSTO DEL VIAJE", "TRIP COST") : E2("COSTO ESTIMADO", "ESTIMATED COST"), v: money(DR.costo) },
+      ...(!tieneCobros(c) ? [] : [{ k: DR.costoReal ? E2("COSTO DEL VIAJE", "TRIP COST") : E2("COSTO ESTIMADO", "ESTIMATED COST"), v: money(DR.costo) },
       { k: E2("EL CLIENTE PAGÓ", "THE CUSTOMER PAID"), v: money(DR.cliente) },
-      { k: E2("TÚ CUBRES", "YOU COVER"), v: money(DR.cubres) },
+      { k: E2("TÚ CUBRES", "YOU COVER"), v: money(DR.cubres) }]),
       ...(DR.propina ? [{ k: E2("PROPINA", "TIP"), v: `${money(DR.propina)} · ${E2("100 % para el Dasher", "100 % to the Dasher")}` }] : []),
       ...(DR.porQue && POR[DR.porQue] ? [{ k: E2("POR QUÉ", "WHY"), v: es ? POR[DR.porQue]![0] : POR[DR.porQue]![1] }] : []),
     ] }];
@@ -257,7 +259,7 @@ export function driveDetalle(c: Ctx, numero: string, DR: DriveVista): (Bloque | 
   if (DR.cancelar.soporte && DR.vivo) out.push({ type: "note", tone: "warn", icon: "clock", t: E2("La cancelación está con el equipo de soporte: DoorDash ya tenía un Dasher. Te avisamos cuando se resuelva.", "The cancellation is with the support team: DoorDash already had a Dasher. We will let you know when it is resolved.") });
   if (DR.cancelar.puede) {
     const dueno = c.d.kind === "owner" || c.d.partes.includes("all"), cost = es ? DR.cancelar.costo.es : DR.cancelar.costo.en;
-    out.push({ type: "note", tone: "warn", icon: "warning", t: `${cost} ${E2("El pedido sigue: lo lleva tu equipo.", "The order stays: your team delivers it.")}` });
+    if (cost) out.push({ type: "note", tone: "warn", icon: "warning", t: `${cost} ${E2("El pedido sigue: lo lleva tu equipo.", "The order stays: your team delivers it.")}` });
     if (dueno) out.push({ type: "acts", items: [{ l: E2("Cancelar DoorDash", "Cancel DoorDash"), v: "secondary", icon: "close", off: c.pending,
       onClick: () => { if (window.confirm(`${E2("¿Cancelar DoorDash?", "Cancel DoorDash?")}\n\n${cost}`)) c.run(() => driveCancelar(c.d.id, numero), E2("DoorDash cancelado. El pedido sigue en tu panel: lo lleva tu equipo.", "DoorDash cancelled. The order stays on your dashboard: your team delivers it.")); } }] });
     else out.push({ type: "note", tone: "ink", t: E2("Solo el dueño cancela el viaje: lo que DoorDash cobre lo paga el negocio.", "Only the owner cancels the trip: what DoorDash charges is paid by the business.") });
@@ -272,8 +274,11 @@ export function pedidoDetalle(c: Ctx): Sec {
   const enc = x.encargo, ev = enc ? c.enc?.det ?? null : null, fecha = enc ? `${es ? enc.dia.es : enc.dia.en}, ${enc.hora}` : "";
   const out: (Bloque | null)[] = [
     { type: "head", eye: `${enc ? E2("ENCARGO", "SPECIAL ORDER") : E2("PEDIDO", "ORDER")} · ${nombreVisible(x.who, es).toUpperCase()}`, t: enc ? `${E2("Encargo", "Special order")} #${x.numero}` : `${E2("Pedido", "Order")} #${x.numero} · ${x.modo === "Delivery" ? "Delivery" : E2("Recoger", "Pickup")}`, s: es ? x.s.es : x.s.en, onBack: c.closeDet },
-    { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: nombreVisible(x.who, es) }, enc ? { k: E2("PARA", "FOR"), v: `${fecha} · ${enc.entrega ? E2("entrega", "delivery") : E2("recoge", "pickup")}` } : { k: E2("PROMETIDO", "PROMISED"), v: x.entrega?.llega ?? x.listo }, { k: E2("PAGO", "PAYMENT"), v: x.pago ? `${E2("Tarjeta", "Card")}${x.pago.ultimos4 ? ` ·· ${x.pago.ultimos4}` : ""} · ${!tieneCobros(c) && x.pago.estado === "failed" ? E2("sin confirmar", "not confirmed") : (PAGO_L(es)[x.pago.estado] ?? x.pago.estado)}` : x.entrega ? E2("Efectivo al entregar", "Cash on delivery") : enc ? E2("Efectivo al recoger", "Cash at pickup") : E2("En el local", "At the store") }] },
+    { type: "kv", items: [{ k: E2("CLIENTE", "CLIENT"), v: nombreVisible(x.who, es) }, enc ? { k: E2("PARA", "FOR"), v: `${fecha} · ${enc.entrega ? E2("entrega", "delivery") : E2("recoge", "pickup")}` } : { k: E2("PROMETIDO", "PROMISED"), v: x.entrega?.llega ?? x.listo }, { k: E2("PAGO", "PAYMENT"), v: x.pago && !tieneCobros(c) ? `${E2("En la app", "In the app")}${["held", "failed"].includes(x.pago.estado) ? ` · ${E2("sin confirmar", "not confirmed")}` : ""}` : x.pago ? `${E2("Tarjeta", "Card")}${x.pago.ultimos4 ? ` ·· ${x.pago.ultimos4}` : ""} · ${PAGO_L(es)[x.pago.estado] ?? x.pago.estado}` : x.entrega ? E2("Efectivo al entregar", "Cash on delivery") : enc ? E2("Efectivo al recoger", "Cash at pickup") : E2("En el local", "At the store") }] },
   ];
+  // REP-1 · Un cobro en efectivo que subió tarde: arriba, porque el pedido espera esa decisión.
+  const cobro = cobroDelPedido(c, x.numero);
+  out.push(...cobro.bloques);
   if (c.ped?.alergia) {
     const kA = `alPed:${x.numero}`, n = nombreVisible(x.who, es).split(" ")[0];
     if (c.ui[`noPed:${x.numero}`] && x.st === "pend" && !enc) out.push(...alergiaBloques(c, c.ped.alergia, false, { aceptar: () => undefined, ajustar: () => undefined, rechazar: () => undefined, texto: null, escribir: () => undefined }), ...rechazarBloques(c, x));
@@ -361,24 +366,24 @@ export function pedidoDetalle(c: Ctx): Sec {
     // P-2b · Con entrega y hoy sin quien lo lleve: se advierte antes de aceptar (se puede aceptar: hay tiempo de arreglarlo).
     if (x.sinQuien) out.push({ type: "note", tone: "warn", icon: "truck", t: x.sinQuien === "apagada" ? E2("Este encargo es con entrega y hoy no tienes encendida la entrega con tu equipo. Si lo aceptas, enciéndela antes de su día.", "This special order is for delivery and delivery with your team is off today. If you accept it, turn it on before its date.")
       : E2("Este encargo es con entrega y hoy no tienes un repartidor activo en la app. Si lo aceptas, agrégalo antes de su día.", "This special order is for delivery and you have no active driver in the app today. If you accept it, add one before its date."), cta: E2("Entrega", "Delivery"), onCta: () => c.go("dlv") });
-    out.push({ type: "note", tone: "info", icon: "card", t: (x.pago
+    out.push({ type: "note", tone: "info", icon: "card", t: (!tieneCobros(c) ? x.pago ? E2(`El total es ${money(x.amt)} y se paga en la app.`, `The total is ${money(x.amt)}, paid in the app.`) : E2(`Paga ${money(x.amt)} en efectivo al recoger.`, `They pay ${money(x.amt)} in cash at pickup.`) : x.pago
       ? E2(`Al aceptar se cobran ${money(x.amt)} completos a su tarjeta (hoy están retenidos). Si lo rechazas se suelta y no se le cobra nada.`, `Accepting charges the full ${money(x.amt)} to their card (held today). If you decline, it is released and they are not charged.`)
       : E2(`Paga ${money(x.amt)} en efectivo al recoger: no hay nada retenido.`, `They pay ${money(x.amt)} in cash at pickup: nothing is held.`))
-      + (enc.responde ? E2(` Responde antes del ${enc.responde.es}; si no, se libera solo.`, ` Reply before ${enc.responde.en}; otherwise it is released on its own.`) : "") });
+      + (enc.responde ? E2(` Responde antes del ${enc.responde.es}; si no, se cancela solo.`, ` Reply before ${enc.responde.en}; otherwise it cancels on its own.`) : "") });
     if (c.ui[`noPed:${x.numero}`]) out.push(...rechazarBloques(c, x));
-    else if (!x.trae?.alergia) out.push({ type: "acts", pt: "4px", items: [{ l: x.pago ? E2(`Aceptar y cobrar ${money(x.amt)}`, `Accept and charge ${money(x.amt)}`) : E2("Aceptar encargo", "Accept order"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
+    else if (!x.trae?.alergia) out.push({ type: "acts", pt: "4px", items: [{ l: x.pago && tieneCobros(c) ? E2(`Aceptar y cobrar ${money(x.amt)}`, `Accept and charge ${money(x.amt)}`) : E2("Aceptar encargo", "Accept order"), v: "primary", icon: "check", off: c.pending, onClick: () => paso(c, x, "aceptar") },
       { l: E2("Rechazar", "Decline"), v: "secondary", icon: null, off: c.pending, onClick: () => { c.setUi({ [`noPed:${x.numero}`]: true }); verBloque(`noPed:${x.numero}`); } }] });
   }
   out.push(...minutosBloques(c, x.numero, x.masMin)); // C-4a · aceptado y no listo
   // 9a · Un pedido sin hora de respuesta (respond_by vacío: viejo o de la semilla) decía «antes de las null»: la frase del plazo solo sale con la hora.
   const plazo = x.responde;
   // 9dd-6 · Antes de aceptar: lo que costaría si el pedido cae a DoorDash (la cuenta la hizo el servidor con lo que el cliente ya pagó).
-  if (x.st === "pend" && x.driveAntes) out.push({ type: "note", tone: "info", icon: "truck", t: `${es ? x.driveAntes.nota.es : x.driveAntes.nota.en}${x.driveAntes.siempre ? E2(" Lo lleva DoorDash en cuanto lo aceptes.", " DoorDash delivers it as soon as you accept.") : ""}` });
+  if (x.st === "pend" && x.driveAntes && (tieneCobros(c) || x.driveAntes.siempre)) out.push({ type: "note", tone: "info", icon: "truck", t: `${es ? x.driveAntes.nota.es : x.driveAntes.nota.en}${x.driveAntes.siempre ? E2(" Lo lleva DoorDash en cuanto lo aceptes.", " DoorDash delivers it as soon as you accept.") : ""}`.trim() });
   // 9dd-4 · Por qué este pedido no va con DoorDash (un artículo que no lleva, el valor, la distancia o tu categoría): lo dice el servidor (driveSePuede).
   if (x.driveNo && !x.drive) out.push({ type: "note", tone: "warn", icon: "truck", t: `${es ? x.driveNo.es : x.driveNo.en} ${E2("Si no lo lleva tu equipo, entrégalo tú o cámbialo a recoger.", "If your team can't take it, deliver it yourself or change it to pickup.")}` });
   if (x.st === "pend" && x.pago && !enc) out.push({ type: "note", tone: "info", t: !tieneCobros(c) ? (plazo
-    ? E2(`Pagó con tarjeta. Se cobra cuando aceptas; si no respondes antes de las ${plazo}, el pedido se cancela solo y no se le cobra nada.`, `Paid by card. Charged when you accept; if you do not reply by ${plazo}, the order cancels on its own and they are not charged.`)
-    : E2("Pagó con tarjeta. Se cobra cuando aceptas.", "Paid by card. Charged when you accept.")) : plazo
+    ? E2(`Se paga en la app. Si no respondes antes de las ${plazo}, el pedido se cancela solo.`, `Paid in the app. If you do not reply by ${plazo}, the order cancels on its own.`)
+    : E2("Se paga en la app.", "Paid in the app.")) : plazo
     ? E2(`Pagó con tarjeta: ${money(x.pago.monto)} retenidos. Se cobran cuando aceptas; si no respondes antes de las ${plazo}, se liberan y el pedido se cancela solo.`, `Paid by card: ${money(x.pago.monto)} held. Charged when you accept; if you do not reply by ${plazo}, it is released and the order cancels on its own.`)
     : E2(`Pagó con tarjeta: ${money(x.pago.monto)} retenidos. Se cobran cuando aceptas.`, `Paid by card: ${money(x.pago.monto)} held. Charged when you accept.`) });
   else if (x.st === "pend" && !enc) {
@@ -389,19 +394,24 @@ export function pedidoDetalle(c: Ctx): Sec {
   // P-2b · El repartidor de un encargo se asigna el día de la entrega, con el encargo «Listo» y cobrado (lo mismo que exige el servidor).
   const encEnt = !!enc?.entrega, aunNo = encEnt && !x.repartidor && x.st !== "out" && !(x.st === "ready" && ev?.puedeSalir);
   if (aunNo && (x.st === "ok" || x.st === "ready" || x.st === "out")) out.push({ type: "note", tone: "info", icon: "truck", t: E2("El repartidor se asigna u ofrece el día de la entrega, con el encargo «Listo».", "The driver is assigned or offered on delivery day, once the special order is “Ready”.") });
+  if (cobro.detiene && !x.repartidor) out.push({ type: "note", tone: "warn", icon: "dollar", t: E2("No se puede asignar ni ofrecer hasta que se decida el cobro.", "It can't be assigned or offered until the payment is decided.") });
   if (ENT && !aunNo && x.equipo && !ENT.ext && !x.drive?.vivo && (x.st === "ok" || x.st === "ready" || x.st === "out")) {
     const R = (c.reps ?? []).filter((r) => r.estado === "active").sort((p, q) => Number(q.enLinea) - Number(p.enLinea));
     const k9 = x.rep9n;
     if (x.repartidor) {
       out.push({ type: "rows", k: E2("REPARTIDOR", "DRIVER"), items: [{ icon: "truck", t: x.repartidor.nombre, s: x.st === "out" ? E2("Va en camino", "On the way") : E2("Asignado · lo ve en su app", "Assigned · they see it in their app"), chev: false, compact: true,
-      acts: x.st !== "out" ? [{ l: E2("Cambiar", "Change"), v: "secondary", off: c.pending, onClick: () => c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Asígnalo a otro.", "Removed. Assign someone else.")) }] : undefined }] });
+      acts: x.st !== "out" ? [{ l: E2("Cambiar", "Change"), v: "secondary", off: c.pending, onClick: () => {
+        // REP-1 · En efectivo, quien no tiene señal puede haberlo entregado y cobrado sin que se sepa todavía.
+        if (!x.pago && !window.confirm(E2(`Este pedido se cobra en efectivo. Si ${x.repartidor!.nombre} no tiene señal, puede que ya lo haya entregado y cobrado: llámale antes. ¿Quitarle el pedido?`, `This order is paid in cash. If ${x.repartidor!.nombre} has no signal, they may already have delivered it and collected: call them first. Take the order away?`))) return;
+        c.run(() => repAsignar(c.d.id, x.numero, null), E2("Quitado. Asígnalo a otro.", "Removed. Assign someone else."));
+      } }] : undefined }] });
       if (x.st === "out") out.push(...paseBloques(c, x.numero, x.repartidor)); // repartidor2-6 · ya lo tiene en la mano: cambia cuando la otra persona confirma
     }
     // 9n · Una oferta abierta con su cuenta regresiva (el primero que acepta se la lleva); si vence, te llega el aviso.
     else if (k9?.oferta) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`Ofrecido ${k9.oferta.a ? `a ${k9.oferta.a}` : "a tus repartidores en línea"} · vence en ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} lo rechazaron` : ""}. El primero que acepta va por él.`,
       `Offered ${k9.oferta.a ? `to ${k9.oferta.a}` : "to your online drivers"} · expires in ${k9.oferta.seg} s${k9.oferta.rechazos ? ` · ${k9.oferta.rechazos} declined` : ""}. The first to accept heads there.`),
       cta: E2("Cancelar oferta", "Cancel offer"), onCta: () => c.run(() => repOfertaCancelar(c.d.id, x.numero), E2("Oferta cancelada.", "Offer cancelled.")) });
-    else if (R.length) {
+    else if (R.length && !cobro.detiene) {
       if (R.some((r) => r.enLinea)) out.push({ type: "acts", items: [{ l: E2("Ofrecer a los que están en línea", "Offer to online drivers"), v: "primary", icon: "clock", off: c.pending, onClick: () => c.run(() => repOfrecer(c.d.id, x.numero, null), E2("Ofrecido. Te avisamos cuando alguien lo acepte.", "Offered. We will tell you when someone accepts.")) }] });
       out.push({ type: "rows", k: E2("¿QUIÉN LO LLEVA?", "WHO TAKES IT?"), items: R.map((r) => ({ key: r.id, icon: "truck", t: r.nombre, s: `${r.enLinea ? E2("en línea", "online") : E2("fuera de línea", "offline")}${r.hoy.activos ? ` · ${r.hoy.activos} ${E2("en curso", "active")}` : ""}`, tag: r.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: "signal", chev: false, compact: true,
         acts: [{ l: E2("Asignar", "Assign"), v: "primary", off: c.pending, onClick: () => c.run(() => repAsignar(c.d.id, x.numero, r.id), E2(`Asignado a ${r.nombre}. Ya le llegó el aviso.`, `Assigned to ${r.nombre}. They got the notice.`)) },
@@ -480,7 +490,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
   const { E2, es } = c, out: (Bloque | null)[] = [];
   if (x.st === "no" && x.rechazo) { const m = motivoCxNegTexto(x.rechazo.m, x.rechazo.t); out.push({ type: "note", tone: "ink", icon: "close", t: E2(`Lo rechazaste: ${m.es}. El cliente leyó el motivo.`, `You declined it: ${m.en}. The client read the reason.`) }); return out; }
   if (x.st === "cx" && x.cxNeg) {
-    const m = motivoCxNegTexto(x.cxNeg.m, x.cxNeg.t);
+    const m = motivoAlNegocio(x.cxNeg.m, x.cxNeg.t, tieneCobros(c));
     // M1 · Lo que dice del dinero sale de lo que de verdad pasó (la base), nunca de lo decidido.
     const DIN: Record<string, [string, string]> = {
       efectivo: ["Pagaba en efectivo o en el local: no había dinero que devolver.", "They were paying cash or at the store: there was no money to refund."],
@@ -520,7 +530,7 @@ function cancelarBloques(c: Ctx, x: DetallePed): (Bloque | null)[] {
     h.m === SIN_PAGO ? E2("No cuenta en tu tasa de cancelaciones.", "It does not count in your cancellation rate.") : E2("Cuenta en tu tasa de cancelaciones, que ve To'Latino.", "It counts in your cancellation rate, which To'Latino sees.")].filter(Boolean).join(" ");
   const tOk = h.m !== "otro" || (h.t.trim().length >= OTRO_MIN && h.t.trim().length <= OTRO_MAX);
   out.push({ type: "group", k: x.encargo ? E2("CANCELAR ENCARGO", "CANCEL SPECIAL ORDER") : E2("CANCELAR PEDIDO", "CANCEL ORDER") });
-  out.push({ type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: [...(sinPago ? [{ l: es ? SIN_PAGO_L.es : SIN_PAGO_L.en, v: h.m === SIN_PAGO ? "selected" as const : "filter" as const, onClick: () => c.setUi({ [key]: { ...h, m: SIN_PAGO } }) }] : []), ...MOTIVOS_CX_NEG.map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { ...h, m } }) }))] });
+  out.push({ type: "chips", k: E2("¿POR QUÉ? · LO VE EL CLIENTE", "WHY? · THE CLIENT SEES IT"), items: [...(sinPago ? [{ l: E2(motivoAlNegocio(SIN_PAGO, null, true).es, motivoAlNegocio(SIN_PAGO, null, true).en), v: h.m === SIN_PAGO ? "selected" as const : "filter" as const, onClick: () => c.setUi({ [key]: { ...h, m: SIN_PAGO } }) }] : []), ...MOTIVOS_CX_NEG.map((m) => ({ l: es ? MOTIVO_CX_NEG_L[m].es : MOTIVO_CX_NEG_L[m].en, v: h.m === m ? "selected" : "filter", onClick: () => c.setUi({ [key]: { ...h, m } }) }))] });
   if (h.m === "otro") out.push({ type: "field", k: E2("CUÉNTALE EL MOTIVO", "TELL THEM THE REASON"), val: h.t, max: OTRO_MAX, count: `${h.t.length}/${OTRO_MAX}`, ph: E2("Ej.: se fue la luz en la cocina", "E.g. the kitchen lost power"), onChange: (v: string) => c.setUi({ [key]: { ...h, t: v.slice(0, OTRO_MAX) } }) });
   out.push({ type: "note", tone: "danger", icon: "warning", t: partes });
   out.push({ type: "acts", items: [

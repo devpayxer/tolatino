@@ -34,6 +34,20 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from
     await p.goto(B + '/admin/colas'); await p.getByText(num, { exact: false }).first().waitFor({ timeout: 20000 });
     const fila = await p.getByText(num, { exact: false }).first().locator("xpath=ancestor::*[.//*[contains(normalize-space(.), '" + nombre + "')]][1]").innerText();
     ok(fila.includes(nombre) && fila.includes(num), `${ancho}: la fila de ${num} dice quién la abrió (${nombre})`);
+    // 25 dic · Con el panel en inglés, el renglón de cada caso también (antes el título y lo de abajo salían en español). Un caso por cola, sin nada detrás, y se quitan al final.
+    const CASOS = [['cuidado', 'help_request', 'Childcare', 'straight to To'], ['velorio', 'wake_notice', 'Funeral notice', 'Posted or changed'], ['firmar', 'drive_delivery', 'To sign', 'There is one signature'], ['salir', 'help_request', 'They won’t let them cancel', 'Membership with cancellation'],
+      ['plantones', 'business', 'No-shows', 'look at each one'], ['renta', 'rental', 'Rental to decide', 'nothing is charged'], ['cambio', 'sensitive_change', 'Sensitive change', 'another person approves it'], ['cambio', 'claim', 'Claim', 'a person approves it'], ['sello', 'business', 'Badge', 'The three checks'],
+      ['lic', 'license', 'License', 'to verify'], ['mano', 'listing', 'Typed by hand', 'published, to look at'], ['evtcx', 'business', 'Organizer who cancels', 'refunded in full'], ['chat', 'chat_thread', 'Reported messages', 'Report'], ['rep', 'review', 'Reported review', 'Other reason']];
+    const ID = 990000000 + (Date.now() % 9000000); let puestos = '';
+    try {
+      puestos = sql(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ${CASOS.map(([c, k], i) => `('${c}', '${k}', '${ID + i}', 'hzl', 'normal')`).join(', ')} returning id`).split('\n').filter((x) => /^\d+$/.test(x)).join(',');
+      for (const len of ['en', 'es']) {
+        await ctx.addCookies([{ name: 'tl_lang', value: len, url: B }]);
+        const mal = [];
+        for (const [c, , t, r] of CASOS) { await p.goto(B + `/admin/colas?cola=${c}`); await p.getByText(len === 'en' ? 'Take next' : 'Tomar siguiente').first().waitFor({ timeout: 20000 }); const x = await p.locator('body').innerText(); if ((x.includes(t) && x.includes(r)) !== (len === 'en')) mal.push(`${c}: ${t}`); }
+        ok(!mal.length, len === 'en' ? `los ${CASOS.length} renglones de Colas salen en inglés (${mal.join(' · ') || 'todos'})` : `y en español siguen en español (${mal.join(' · ') || 'todos'})`);
+      }
+    } finally { if (puestos) sql(`delete from queue_items where id in (${puestos})`); }
     await ctx.close();
   }
   ok(!err.length, `sin errores en las páginas (${err.join(' | ').slice(0, 300) || 'ninguno'})`);

@@ -126,7 +126,7 @@ const MSG: Record<string, Bi> = {
   codigo_incorrecto: { es: "Ese código no es. Revísalo e inténtalo otra vez.", en: "That code isn't right. Check it and try again." },
   codigo_vencido: { es: "El código venció. Pide uno nuevo.", en: "The code expired. Ask for a new one." },
   espera: { es: "Espera unos segundos para pedir otro código.", en: "Wait a few seconds to ask for another code." },
-  demasiados: { es: "Demasiados intentos. Prueba otra vez en una hora.", en: "Too many tries. Try again in an hour." },
+  demasiados: { es: "Demasiados intentos. Prueba otra vez más tarde.", en: "Too many tries. Try again later." },
   cuenta_bloqueada: { es: "Esta cuenta no puede entrar. Escríbele a Soporte.", en: "This account can't sign in. Contact Support." },
   dispositivo_bloqueado: { es: "Desde este dispositivo no se puede. Escríbele a Soporte.", en: "You can't do this from this device. Contact Support." },
   sin_proveedor: { es: "No pudimos mandar el código ahora. Inténtalo en un rato.", en: "We couldn't send the code right now. Try again soon." },

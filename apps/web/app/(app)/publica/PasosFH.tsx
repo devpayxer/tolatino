@@ -22,7 +22,7 @@ type N = "Icon" | "Button" | "Chip" | "Tag" | "BusinessPreview";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, BusinessPreview } = UI as unknown as Record<N, ComponentType<any>>;
 type Up = (p: Partial<Borrador> | ((d: Borrador) => Partial<Borrador>)) => void;
-export type Publicado = { id: string; nombre: string; minutos: number; hasta: string; items: number; fotos: number; sigue?: Sigue[] };
+export type Publicado = { id: string; nombre: string; minutos: number; hasta: { es: string; en: string }; items: number; fotos: number; sigue?: Sigue[] };
 
 /* URL pública de una foto subida (nginx /medios → el bucket). */
 export const foto = (id: string, _h?: number) => (/^[0-9a-f-]{36}$/.test(id) ? `/medios/n/${id}.jpg` : id);

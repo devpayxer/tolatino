@@ -6,7 +6,7 @@ import { formaExigir } from "./formas-lugar";
 import { FORMA_CERRADA } from "./formas-lugar-comun";
 import { textoParteFuera } from "./partes-vivas";
 import { fecha, huecos } from "./citas";
-import { DIAS_S, filtroHoy, prepararSP } from "./citas-salud";
+import { DIAS_S, filtroHoy, porLicencia, prepararSP } from "./citas-salud";
 import { db } from "./db";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { soloLectura } from "./vista-equipo";
@@ -64,7 +64,7 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     { const cb = await llaveCambiada(c, userId, f.clave, "cita", negocio); if (cb) { await c.query("rollback"); return no(cb.es, cb.en); } } // Seguridad · S-65
     await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [negocio]);
     const P = await prepararSP(c, negocio, f.svc, f.con, "NEG-PRO");
-    if (!P || !P.cand.length) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
+    if (!P || (!P.cand.length && !P.sinLic)) { await c.query("rollback"); return no("Ese servicio no se pide en línea.", "That service is not booked online."); }
     const { x, s } = P;
     const subio = subioLoVisto(f.visto, { total: s.cents, pct: s.k === "pct" });
     if (subio) { await c.query("rollback"); return no(subio.es, subio.en, { precio: true }); }
@@ -86,6 +86,8 @@ export async function enviarCitaPro(userId: string, negocio: string, f: CitaProI
     if (modo === "video" && !(await formaExigir(c, "cita_video", negocio))) { await c.query("rollback"); return { ok: false, msg: FORMA_CERRADA }; } // DI (0787) · por teléfono y en la oficina, igual
     const H = await herramientaSP(negocio, "pro", c);
     const dur = O.dur;
+    const lic = porLicencia(P, i);
+    if (lic) { await c.query("rollback"); return no(lic.es, lic.en, { hora: true }); }
     const h = huecos(x, P.cand, i, dur, 0, P.occ).filter(filtroHoy(x, i, modo !== "oficina")).find((z) => z.m === m);
     if (!h?.free || !h.who) { await c.query("rollback"); return no("Esa hora ya no está libre. Elige otra.", "That time is no longer open. Pick another.", { hora: true }); }
     // PR-2b H1 · Las preguntas salen del catálogo, aquí dentro y por posición; la pantalla solo manda respuestas. Mismos filtros que la nota.

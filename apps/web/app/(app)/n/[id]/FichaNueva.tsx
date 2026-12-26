@@ -124,7 +124,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   const pr = usePro(prof ?? null, es);
   const fi = useFiesta(fiesta ?? null, es, true);
   const vi = useViaje(trans ?? null, es, true);
-  const accFn = { llamar: () => llamarR.current(), escribir: () => escribirR.current(), llegar: () => llegarR.current() };
+  const accFn = { llamar: () => llamarR.current(), escribir: (srv?: string) => escribirR.current(srv), llegar: () => llegarR.current() };
   const no = useNoche(noche ?? null, es, true, { ...accFn, reservar: (sx, pax) => router.push(`/n/${f.id}/noche?s=${sx}&p=${pax}`), ir: (href) => router.push(href) });
   const ins = useInsc(insc ?? null, es, true, accFn);
   const acc4i = { ...accFn, irTab: () => irCat(), pedir: (href: string) => router.push(href) };
@@ -140,7 +140,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   if (porContrato) f = { ...f, abierto: true, estadoCorto: E2("Por fecha", "By date"), estadoResto: E2("· no hay local", "· no venue"),
     hoy: { eyebrow: E2("CÓMO TRABAJA", "HOW THEY WORK"), title: no!.np.kind === "promo" ? E2("Según la noche", "Depends on the night") : E2("Por contrato", "By contract"), dot: "var(--tl-action)",
       sub: E2("Toca en discotecas y fiestas; no hay local. Pide tu fecha y te mandan el precio por escrito.", "Plays clubs and parties; no venue. Ask for your date and get the price in writing."), cols: [] } };
-  const llamarR = useRef<() => void>(() => undefined), escribirR = useRef<() => void>(() => undefined), llegarR = useRef<() => void>(() => undefined);
+  const llamarR = useRef<() => void>(() => undefined), escribirR = useRef<(srv?: string) => void>(() => undefined), llegarR = useRef<() => void>(() => undefined);
   const irCat = () => (typeof window !== "undefined" && window.innerWidth >= 1024 ? ir("cat") : setTab("cat"));
   const rs = useResenas(resenas, f.id, sesion, es);
   const [guardado, setGuardado] = useState(f.guardado);
@@ -275,7 +275,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   // ── Acciones del encabezado ──
   const avisar = (m: string, ms = 2200) => { setAviso(m); setTimeout(() => setAviso(null), ms); };
   const llamar = f.telefono ? () => { contarToque(f.id, "call", "ficha"); location.href = `tel:${f.telefono}`; } : null;
-  const escribir = f.mensajes ? () => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}`); } : null;
+  const escribir = f.mensajes ? (srv?: string) => { contarToque(f.id, "message", "ficha"); router.push(`/cuenta/mensajes/${f.id}${srv ? `?srv=${encodeURIComponent(srv)}` : ""}`); } : null;
   const llegar = !porContrato && f.direccion && f.lat != null && f.lng != null ? () => { contarToque(f.id, "directions", "ficha"); abrirComoLlegar({ lat: f.lat!, lng: f.lng! }); } : null;
   const compartir = async () => { contarToque(f.id, "share", "ficha"); if ((await compartirNativo({ titulo: f.nombre, url: location.href })) === "copiado") avisar(E2("Enlace copiado", "Link copied")); };
   const guardar = async () => {
@@ -300,7 +300,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
   const [contacto, setContacto] = useState(false);
   const contactos = [
     llamar ? { k: "llamar", icon: "phone", t: E2("Llamar", "Call"), s: telBonito(f.telefono ?? ""), go: llamar } : null,
-    escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: escribir } : null,
+    escribir ? { k: "escribir", icon: "chat", t: E2("Escribir", "Message"), s: E2("Un mensaje por To'Latino", "A message on To'Latino"), go: () => escribir() } : null,
     llegar ? { k: "llegar", icon: "pin", t: E2("Cómo llegar", "Directions"), s: f.direccion ?? f.zona ?? "", go: llegar } : null,
   ].filter(Boolean) as { k: string; icon: string; t: string; s: string; go: () => void }[];
   const sello = f.verificado ? <span role="img" aria-label={E2("Sello To'Latino", "To'Latino seal")} title={E2("Sello To'Latino", "To'Latino seal")} className="ml-2 inline-flex align-middle text-action"><Icon name="verified" size={22} strokeWidth={2.4} /></span> : null;
@@ -714,7 +714,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
             {sv ? <TarjetaCita v={sv} cfg={cfg} es={es} dsk={dsk} setDsk={setDsk} pulso={pulso} staffBook={staffBook} grupos={grupos} onVer={() => ir("cat")} /> : rv && (activa === "rsv" || rv.sel != null || !vende?.riel) ? <RsvRiel v={rv} /> : vende?.riel ?? null}
             {escribir || llegar ? (
               <div className="mt-3 flex gap-2">
-                {escribir ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="chat" block onClick={escribir}>{E2("Escribir", "Message")}</Button></div> : null}
+                {escribir ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="chat" block onClick={() => escribir()}>{E2("Escribir", "Message")}</Button></div> : null}
                 {llegar ? <div className="grid flex-1"><Button variant="secondary" size="md" icon="pin" block onClick={llegar}>{E2("Cómo llegar", "Directions")}</Button></div> : null}
               </div>
             ) : null}

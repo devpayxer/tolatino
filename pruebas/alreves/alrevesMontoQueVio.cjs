@@ -42,6 +42,19 @@ const casos = [
   [L + 'rentas.ts', 'if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };', '', 'sin pasar por montoVisto y el tope es'],
   [L + 'rentas.ts', 'if (!km.vale) return { ok: false, msg: km.msg, cambio: true };', '', 'las millas que la persona vio'],
   [L + 'evento-privado.ts', 'if (d.e === "cobrada") {\n      const otra', 'if (false) {\n      const otra', 'se pide en ese momento'],
+  // S-117
+  [L + 'viajes.ts', 'const v = cargoVisto(visto, cargo);', 'const v = cargoVisto(cargo, cargo);', 'viajeCliente: cancela sin comparar'],
+  [L + 'viajes.ts', 'mitad: 0, d: (await saldar(llaveSalida(numero)))[0] ?? { e: "nada", monto: 0 }', 'mitad: 0, d: { e: "nada", monto: 0 }', 'viajeCliente: gratis y ya cobrado'],
+  [L + 'noche-reservas.ts', 'if (!k.vale) { dice = { cargo: k.cargo }; return no(k.msg.es, k.msg.en); }', '', 'nocheCliente: cancela sin comparar'],
+  [L + 'noche-reservas.ts', 'const d = vuelve ? (await saldar(llaveSalida(numero)))[0] ?? null : null;', 'const d = null as import("./devolucion-cancelar").DevCancelar | null;', 'nocheCliente: gratis y ya cobrado'],
+  [L + 'reservas.ts', 'if (cargo !== null && visto !== cargo) return no(', 'if (false) return no(', 'rsvCliente: dejó de comparar'],
+  [L + 'planes.ts', 'if (que !== "cancelar") await barrerPlanes({ numero });', 'await barrerPlanes({ numero });', 'cancelar no cobra antes el mes'],
+  [L + 'layaway.ts', 'const cargo = v.st === "pending" ? v.cargoAlCobrar : v.siCancela.cargo;', 'const cargo = v.siCancela.cargo;', 'el cargo se compara con el que vio'],
+  [L + 'apartados.ts', 'if (pl === "paid") return "paid";', '', 'un plan que ya empezó o se pagó'],
+  ['apps/web/app/(app)/apartado/[num]/ApartadoEstado.tsx', 'cobrandose ? x.plan.cargoAlCobrar : 0', '0', 'no llega al motor'],
+  [L + 'mercado.ts', 'function cancelarMercado(', 'function cancelarOtro(', 'no está clasificada'],
+  ['apps/web/app/(app)/viaje/[num]/ViajeEstado.tsx', 'que, tarde ? mitad : 0)', 'que)', 'no llega al motor'],
+  ['apps/web/app/(app)/noche/[num]/acciones.ts', 'String(numero ?? ""), que, visto)', 'String(numero ?? ""), que)', 'no llega al motor'],
   [L + 'renovar-retencion.ts', 'function renovarRetencion(', 'function otraRenovacion(', 'cambió de nombre o se fue'],
 ];
 const correr = (dice) => {

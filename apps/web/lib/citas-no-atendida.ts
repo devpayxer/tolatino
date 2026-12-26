@@ -1,4 +1,5 @@
 import "server-only";
+import { soloCobros } from "./aviso-dinero";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso } from "./acceso-db";
 import { CITA_SIN_EMPEZAR } from "./ayuda-etapa";
@@ -59,7 +60,7 @@ export async function devolverNoAtendida(opId: string): Promise<Bi> {
   const { avisar, avisarNegocio } = await import("./avisos");
   const sal = o.rubro === "salud", con = L.length > 0, dia = { es: o.dia, en: o.dia_en }, t = dineroCliente(L), alNegocio = dineroNegocio(L);
   await avisar(o.uid, sal ? "sal_cita_noatendio" : "cita_noatendio", { negocio: o.negocio, dia, hora: o.hora, dinero: con ? { es: ` ${t.es}`, en: ` ${t.en}` } : "" }, { href: `/cita/${o.num}`, ref: ["appointment", o.num] });
-  await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: con ? alNegocio : "" }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
+  await avisarNegocio(o.biz, sal ? "biz_sal_noatendio" : "biz_cita_noatendio", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: o.num, dia, hora: o.hora, dinero: soloCobros(con ? alNegocio : "") }, { href: `/panel/${o.biz}/hoy?det=cita:${o.num}`, ref: ["appointment", o.num] });
   await dicho(deuda);
   return alNegocio;
 }

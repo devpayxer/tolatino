@@ -67,6 +67,8 @@ export function salidasDelViaje({ existsSync, falla, sinComent, archivos }) {
   const pc = fn(C, "proponerCambio"), rc = fn(C, "responderCambio"), dd = fn(C, "devolverDiferencia"), ca = fn(R, "cambioAbierto");
   if (!pc.includes("cents >= o.tot) return no(") || !rc.includes("if (p.cents >= o.tot ||")) no(C, "un precio mayor no entra por un cambio: se cobra aparte");
   if (!pc.includes('if (o.status !== "confirmed" || o.marcado || o.past) return CAMBIO;')) no(C, "proponerCambio: solo lo confirmado que no ha salido");
+  // Seguridad · S-122
+  if (!orden(pc, "if (x.cents != null && pagar !== true) return SIN_COBROS;", "await tx(") || !u(sinComent("apps/web/app/panel/acciones-viajes.ts")).includes('motivo: String(x?.motivo ?? "") }, a.yo.id, !!(await accesoPanel(id, "pay"))))')) no(C, "proponerCambio: bajar el precio pide «Cobros», y la acción le pasa el permiso de verdad");
   if (/update operations/.test(pc)) no(C, "proponerCambio: hasta que el cliente acepta, manda lo acordado");
   if (!pc.includes('permisoDelGuardado(c, o, { ymd: p.ymd, m: p.m! })) !== "ok"') || !rc.includes('permisoDelGuardado(c, o, { ymd: p.ymd!, m: p.m! })) !== "ok"')) no(C, "la hora nueva pide su permiso, al proponer y al aceptar");
   if (!orden(rc, "cambioAbierto(c, o.id, true)", "if (!p || p.id !== String(id)) return CAMBIO;", "if (o.marcado) return CAMBIO;", "update operations")) no(C, "responderCambio: se acepta el cambio que se vio, con su fila tomada y sin haber salido");

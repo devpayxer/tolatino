@@ -41,19 +41,59 @@ export async function desdeFuera(negocio: string, userId: string, c: Q = db()): 
   return e === "ok" ? null : NO_ESTE(e);
 }
 
+/* S-147 · La puerta de Noche (la lista y las llegadas del panel, sin boletos). La pierde el teléfono dado de baja, y quien tiene uno de baja y entra desde otro que nadie
+   aprobó («espera»): podría ser el mismo. No aplica al dueño en su aparato nuevo, ni a quien nunca tuvo uno de baja: un local que no usa boletos no registra nada. */
+export async function dadoDeBaja(negocio: string, userId: string, c: Q = db()): Promise<{ ok: false; msg: Bi; pide: boolean } | null> {
+  const e = await estadoAparato(negocio, userId, await aparatoDeAhora(), c);
+  if (e === "ok") return null;
+  if (e === "revocado") return { ...no("Este teléfono está dado de baja en la puerta de este negocio: desde aquí no se ve quién va esta noche ni se marcan llegadas, y no se cambia nada de la noche ni de una mesa. Hazlo desde otro aparato tuyo.", "This phone was removed from this business’s door: from here you cannot see who is coming tonight or mark arrivals, or change anything about the night or a table. Do it from another device of yours."), pide: false };
+  if ((await c.query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) return null;
+  return { ...no("Tienes otro teléfono dado de baja en la puerta de este negocio y este todavía no está aprobado: desde aquí no se ve quién va esta noche ni se marcan llegadas, y no se cambia nada de la noche ni de una mesa.", "You have another phone removed from this business’s door and this one is not approved yet: from here you cannot see who is coming tonight or mark arrivals, or change anything about the night or a table."), pide: true };
+}
+
+/* S-147 · Lo que toca a un cliente o dinero en Eventos y en Noche no se hace desde un aparato que está fuera de la puerta: se hace desde otro de esa persona. El dado de baja, nunca,
+   sea de quien sea. El que espera permiso: en Noche, la regla de dadoDeBaja; en Eventos, quien es del equipo. El dueño no se queda fuera de su negocio: si tiene una llave de acceso que
+   vale aquí, la usa ahí mismo (`llave`); si no la tiene, sigue. La lista de acciones la exige el guardián puertaAparatoFuera. */
+export async function noDesdeFuera(negocio: string, userId: string, noche = false): Promise<{ ok: false; msg: Bi; llave: boolean } | null> {
+  const ap = await aparatoDeAhora(), e = await estadoAparato(negocio, userId, ap);
+  if (e === "ok") return null;
+  if (e === "revocado") return { ...no("Este aparato está dado de baja en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta.",
+    "This device was removed at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door."), llave: false };
+  if (noche && !(await dadoDeBaja(negocio, userId))) return null;
+  if ((await db().query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) {
+    if (noche || !(await llaveVale(userId, negocio, true))) return null;
+    return { ...no("Este aparato es nuevo en la puerta de tu negocio. Para hacer esto, confirma que eres tú con tu llave de acceso: entra aquí mismo a To’Latino Puerta y permítelo. También puedes hacerlo desde otro aparato tuyo que sí abra la puerta.",
+      "This device is new at your business’s door. To do this, confirm it is you with your passkey: open To’Latino Puerta right here and allow it. You can also do it from another device of yours that can open the door."), llave: true };
+  }
+  return { ...no("Este aparato todavía no está aprobado en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta, o pide permiso para este en To’Latino Puerta.",
+    "This device is not approved yet at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door, or ask for permission for this one in To’Latino Puerta."), llave: false };
+}
+/* S-147 · Nadie da de baja el aparato que tiene en la mano si se quedaría sin ninguno: del dado de baja no se vuelve sin otro aparato. Se mira después de dar de baja, en la misma transacción
+   (si no vale, quien llama deshace todo). Al dueño le sirve cualquier otro aparato suyo con la sesión abierta que no esté de baja; a los demás, uno que abra la puerta. */
+export async function seQuedaSinNinguno(negocio: string, userId: string, c: Q): Promise<{ ok: false; msg: Bi } | null> {
+  if ((await estadoAparato(negocio, userId, await aparatoDeAhora(), c)) !== "revocado") return null;
+  const otro = (await c.query(`select 1 from sessions s, lateral (select puerta_aparato($1, $2::uuid, s.token_hash, s.device) as e) x
+    where s.user_id = $2::uuid and s.device is not null and s.signed_out_at is null and not s.blocked and s.expires_at > now()
+      and (x.e = 'ok' or x.e = 'espera' and exists (select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid)) limit 1`, [negocio, userId])).rowCount;
+  return otro ? null : no("Es el teléfono que tienes en la mano y no tienes otro: si lo das de baja, te quedas fuera. Para dejar de usar la puerta aquí, ciérrala. Si lo vas a cambiar o lo perdiste, entra primero en tu otro aparato y dalo de baja desde ahí.",
+    "This is the phone in your hand and you have no other: if you revoke it, you are locked out. To stop using the door here, close it. If you are replacing it or lost it, sign in on your other device first and revoke it from there.");
+}
+
 /* ── Lo que ve la persona en To'Latino Puerta: los negocios donde este aparato no abre ── */
 export type MiAparato = { negocio: string; nombre: string; estado: "revocado" | "espera"; pedido: "waiting" | "refused" | null; dueno: boolean };
 export async function misAparatos(userId: string, ap: Aparato): Promise<MiAparato[]> {
   return (await db().query<MiAparato>(
-    `with n as (select f.business_id as id from door_staff f where f.user_id = $1::uuid and f.status = 'active' union select m.business_id from equipo_hoy m where m.user_id = $1::uuid and m.partes && array['all', 'evt']::text[]),
+    `with n as (select f.business_id as id from door_staff f where f.user_id = $1::uuid and f.status = 'active' union select m.business_id from equipo_hoy m where m.user_id = $1::uuid and m.partes && array['all', 'evt']::text[]
+              union select m.business_id from equipo_hoy m join businesses b on b.id = m.business_id where m.user_id = $1::uuid and b.category_id = 'NEG-NOCHE' and 'ord' = any(m.partes)),
           e as (select n.id, puerta_aparato(n.id, $1::uuid, $2, $3::uuid) as estado from n where exists (select 1 from door_revoked_devices r where r.business_id = n.id and r.lifted_at is null))
      select b.id as negocio, b.name as nombre, e.estado, b.owner_user_id = $1::uuid as dueno,
             (select case when q.status = 'waiting' or q.status = 'refused' and q.decided_at > now() - interval '1 day' then q.status end from door_device_requests q where q.business_id = b.id and q.user_id = $1::uuid
                and q.device = coalesce((select x.device from sessions x where x.token_hash = $2 and x.user_id = $1::uuid), $3::uuid) order by q.id desc limit 1) as pedido
        from e join businesses b on b.id = e.id where e.estado <> 'ok' order by b.name limit 20`, [userId, ap.huella, ap.device])).rows;
 }
-/* ¿Sigue teniendo algo que hacer en la puerta de ese negocio? (portero activo, o del equipo con «evt»). */
-const TIENE_PUERTA = `(exists (select 1 from door_staff f where f.business_id = $1 and f.user_id = $2::uuid and f.status = 'active') or equipo_hoy_puede($1, $2::uuid, '{evt}'))`;
+/* ¿Sigue teniendo algo que hacer en la puerta de ese negocio? (portero activo, o del equipo con «evt»; en Noche también quien atiende Hoy: ahí se marcan las llegadas, S-147). */
+const TIENE_PUERTA = `(exists (select 1 from door_staff f where f.business_id = $1 and f.user_id = $2::uuid and f.status = 'active') or equipo_hoy_puede($1, $2::uuid, '{evt}')
+  or (equipo_hoy_puede($1, $2::uuid, '{ord}') and exists (select 1 from businesses b where b.id = $1 and b.category_id = 'NEG-NOCHE')))`;
 
 /* «Pedir permiso»: una petición viva por aparato (un «no» vale un día), hasta 5 al día por persona y negocio (borrar los datos cambia la marca, no abre otra cuenta de peticiones). */
 export async function pedirPermiso(u: Yo, negocio: string, ap: Aparato): Promise<ResAparato> {
@@ -83,9 +123,12 @@ export async function pedirPermiso(u: Yo, negocio: string, ap: Aparato): Promise
 
 /* ── El dueño que perdió su único teléfono: con su llave de acceso, si la guardó ANTES de abrir la puerta revocada. El SMS no basta: quien tiene el teléfono recibe el SMS. ── */
 export async function puedeConLlave(u: Yo, negocio: string, ap: Aparato): Promise<boolean> {
-  if ((await estadoAparato(negocio, u.id, ap)) !== "espera") return false;
-  if (!(await (await import("./llaves/llaves")).hayLlaveParaConfirmar(u.id))) return false;
-  return !!(await db().query(`select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid and exists (select 1 from passkeys k where k.user_id = $2::uuid and k.revoked_at is null and k.created_at < ${DESDE})`, [negocio, u.id])).rowCount;
+  return (await estadoAparato(negocio, u.id, ap)) === "espera" && llaveVale(u.id, negocio);
+}
+/* `viaja`: solo la que se guarda en su cuenta (iCloud, Google) y por eso está también en el teléfono nuevo; la que vive en el teléfono perdido no sirve para exigirla aquí. */
+async function llaveVale(userId: string, negocio: string, viaja = false): Promise<boolean> {
+  if (!(viaja ? await (await import("./llaves/config")).llavesEncendidas() : await (await import("./llaves/llaves")).hayLlaveParaConfirmar(userId))) return false;
+  return !!(await db().query(`select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid and exists (select 1 from passkeys k where k.user_id = $2::uuid and k.revoked_at is null and ($3::boolean is false or k.backed_up) and k.created_at < ${DESDE})`, [negocio, userId, viaja])).rowCount;
 }
 const DESDE = `(select min(r.since) - interval '24 hours' from door_revoked_devices r where r.business_id = $1 and r.user_id = $2::uuid and r.lifted_at is null)`;
 class YaDecidido extends Error { constructor() { super("ya decidido"); } }
@@ -111,14 +154,16 @@ export async function permitirConLlave(u: Yo, negocio: string, ap: Aparato, prue
 }
 
 /* ── Lo que ven el negocio y el Super Admin: los teléfonos revocados y los que esperan. Sin la marca del aparato ni el teléfono de nadie. ── */
-export type TelefonoPuerta = { id: string; que: "revocado" | "espera"; nombre: string; aparato: string; cuando: string; motivo: string | null; miembro: boolean; negocio: string; negocioNombre: string; ciudad: string; dueno: boolean };
+export type TelefonoPuerta = { id: string; que: "revocado" | "espera"; nombre: string; aparato: string; cuando: string; motivo: string | null; miembro: boolean; negocio: string; negocioNombre: string; ciudad: string; dueno: boolean; otroDeBaja: string | null };
+/* S-147 · A quien decide una petición se le dice que esa persona tiene otro aparato de baja, y cuál (el último). */
+const OTRO_DE_BAJA = `case when t.que = 'espera' then (select o.aparato from puerta_telefonos o where o.negocio = t.negocio and o.user_id = t.user_id and o.que = 'revocado' order by o.at desc limit 1) end as "otroDeBaja"`;
 /* La vista puerta_telefonos (1369) junta los dos; el tope es de pantalla: lo que espera va primero. */
 export async function telefonosDe(negocio: string): Promise<TelefonoPuerta[]> {
-  return (await db().query<TelefonoPuerta>(`select t.id::text, t.que, t.nombre, t.aparato, t.cuando, t.motivo, t.miembro, t.negocio, t."negocioNombre", t.ciudad, t.dueno from puerta_telefonos t where t.negocio = $1 order by t.que, t.at desc limit 60`, [negocio])).rows;
+  return (await db().query<TelefonoPuerta>(`select t.id::text, t.que, t.nombre, t.aparato, t.cuando, t.motivo, t.miembro, t.negocio, t."negocioNombre", t.ciudad, t.dueno, ${OTRO_DE_BAJA} from puerta_telefonos t where t.negocio = $1 order by t.que, t.at desc limit 60`, [negocio])).rows;
 }
 export async function telefonosAdmin(s: Staff): Promise<TelefonoPuerta[]> {
   if (!s.puede("evt", "ver")) return [];
-  return (await db().query<TelefonoPuerta>(`select t.id::text, t.que, t.nombre, t.aparato, t.cuando, t.motivo, t.miembro, t.negocio, t."negocioNombre", t.ciudad, t.dueno from puerta_telefonos t
+  return (await db().query<TelefonoPuerta>(`select t.id::text, t.que, t.nombre, t.aparato, t.cuando, t.motivo, t.miembro, t.negocio, t."negocioNombre", t.ciudad, t.dueno, ${OTRO_DE_BAJA} from puerta_telefonos t
     where cardinality($1::text[]) = 0 or t.city_id = any($1::text[]) order by t.que, t.at desc limit 60`, [s.cities])).rows;
 }
 

@@ -10,7 +10,7 @@ import { hayQueDevolver, notaAlSoltar, textoPanelCancelar, type DevCuenta } from
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { diaFiesta, EVT } from "@/lib/fiestas-comun";
 import type { FiestaPanelV, FilaFiesta } from "@/lib/fiestas-reservas";
-import { notaCobros } from "./cobros-permiso";
+import { notaCobros, segunCobros, tieneCobros } from "./cobros-permiso";
 import { fiestaCancelarNeg, fiestaContestar, fiestaLlamar, fiestaLlegue, fiestaNoEstaba, fiestaResponder, fiestaTerminar } from "./acciones-fiesta";
 import { ayudaCita } from "./Citas";
 import type { Ctx, Editor } from "./Panel";
@@ -83,7 +83,7 @@ export function fiestaDetalle(c: Ctx): Sec {
       ...(x.visita ? [] : [{ k: E2("CELEBRAN", "CELEBRATING"), v: ev ? (es ? ev[1] : ev[2]) : "—" }, { k: E2("INVITADOS", "GUESTS"), v: x.g ? String(x.g) : "—" }]),
       { k: E2("DÓNDE", "WHERE"), v: !x.donde || x.donde.k === "local" ? E2("En tu local", "At your place") : x.donde.t ? `${x.donde.t}${x.donde.mi != null ? ` · ${x.donde.mi} mi` : ""}` : x.donde.borrada ? E2("Dirección borrada", "Address erased") : x.donde.mi != null ? `${E2("Zona aproximada", "Approximate area")} · ${x.donde.mi} mi` : ["pending", "change_proposed"].includes(x.st) ? E2("La dirección se ve al confirmar", "The address shows once you confirm") : "—" },
       { k: E2("TOTAL", "TOTAL"), v: x.k === "cotiza" ? `${E2("Desde ", "From ")}${money(x.tot)}` : x.tot ? money(x.tot) : E2("Gratis", "Free") },
-      { k: E2("DEPÓSITO", "DEPOSIT"), v: x.dep ? `${money(x.dep)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}` : E2("Sin depósito", "No deposit") },
+      { k: E2("DEPÓSITO", "DEPOSIT"), v: x.dep ? segunCobros(c, `${money(x.dep)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}`, money(x.dep)) : E2("Sin depósito", "No deposit") },
     ] },
     x.nota ? { type: "note", tone: "ink", icon: "bubble", t: `«${x.nota}»` } : null,
   ];
@@ -91,26 +91,26 @@ export function fiestaDetalle(c: Ctx): Sec {
   if (x.st === "pending") {
     const otra = ui.fOtra === x.numero;
     out.push({ type: "acts", items: [
-      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.ocupadoManual, onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "confirmar"), x.visita ? E2("Visita confirmada.", "Tour confirmed.") : E2("Confirmada: la fecha es suya, se cobró el depósito y se mandó el acuerdo.", "Confirmed: the date is theirs, the deposit was charged and the agreement sent.")) },
+      { l: E2("Confirmar", "Confirm"), v: "primary", icon: "check", off: c.pending || x.ocupadoManual, onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "confirmar"), x.visita ? E2("Visita confirmada.", "Tour confirmed.") : segunCobros(c, E2("Confirmada: la fecha es suya, se cobró el depósito y se mandó el acuerdo.", "Confirmed: the date is theirs, the deposit was charged and the agreement sent."), E2("Confirmada: la fecha es suya y se mandó el acuerdo.", "Confirmed: the date is theirs and the agreement was sent."))) },
       { l: E2("Otra hora", "Another time"), v: "secondary", icon: "clock", off: c.pending || !x.libreHoras.length, onClick: () => c.setUi({ fOtra: otra ? null : x.numero }) },
-      { l: E2("No puedo", "I can’t"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "nopuedo"), (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su depósito.", "Done: the client knows and the deposit was released."))) }] });
+      { l: E2("No puedo", "I can’t"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "nopuedo"), tieneCobros(c) ? (r) => (r?.soltada ? notaAlSoltar(r.soltada, "negocio", E2) : E2("Listo: el cliente sabe y se liberó su depósito.", "Done: the client knows and the deposit was released.")) : E2("Listo: el cliente ya lo sabe.", "Done: the client knows.")) }] });
     if (x.ocupadoManual) out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Marcaste ese día como ocupado en tu calendario. Libéralo en Calendario y depósito para confirmar, o usa «No puedo».", "You marked that day as booked in your calendar. Free it in Calendar and deposit to confirm, or use “Can’t”.") });
     if (otra) out.push({ type: "chips", k: E2("¿A QUÉ HORA SÍ PUEDES ESE DÍA?", "WHAT TIME CAN YOU DO THAT DAY?"), help: E2("EL CLIENTE TIENE 24 H PARA ACEPTAR", "THE CLIENT HAS 24 H TO ACCEPT"),
       items: x.libreHoras.map((m) => ({ l: horaL(m), v: "filter", onClick: () => c.run(() => fiestaResponder(c.d.id, x.numero, "otra", m), E2(`Propusiste las ${horaL(m)}.`, `You proposed ${horaL(m)}.`), () => c.setUi({ fOtra: null })) })) });
   }
   if (x.st === "change_proposed" && x.alt != null) out.push({ type: "note", tone: "info", icon: "clock", t: x.dep && x.pay === "held" ? E2(`Propusiste las ${horaL(x.alt)}. Si no le sirve o no contesta en 24 h, pedimos que se suelte la retención del depósito de su tarjeta.`, `You proposed ${horaL(x.alt)}. If it does not work or they do not reply within 24 h, we ask for the deposit hold to come off their card.`) : E2(`Propusiste las ${horaL(x.alt)}. Si no le sirve o no contesta en 24 h, no hay fiesta.`, `You proposed ${horaL(x.alt)}. If it does not work or they do not reply within 24 h, there is no party.`) });
-  if (x.st === "confirmed" && !x.visita && x.acuerdo) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Acuerdo por escrito · versión ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, depósito ${money(x.acuerdo.credit)} (${rotuloPago(x.st, x.dicho, E2) ?? "—"}), resto ${money(resto)} que te paga directo. Cancela gratis hasta ${x.cancel} días antes.`, `Written agreement · version ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, deposit ${money(x.acuerdo.credit)} (${rotuloPago(x.st, x.dicho, E2) ?? "—"}), rest ${money(resto)} paid to you directly. Free cancellation up to ${x.cancel} days before.`) });
+  if (x.st === "confirmed" && !x.visita && x.acuerdo) out.push({ type: "note", tone: "ok", icon: "check", t: E2(`Acuerdo por escrito · versión ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, depósito ${money(x.acuerdo.credit)}${segunCobros(c, ` (${rotuloPago(x.st, x.dicho, E2) ?? "—"})`, "")}, resto ${money(resto)} que te paga directo. Cancela gratis hasta ${x.cancel} días antes.`, `Written agreement · version ${x.acuerdo.v}: total ${money(x.acuerdo.fee)}, deposit ${money(x.acuerdo.credit)}${segunCobros(c, ` (${rotuloPago(x.st, x.dicho, E2) ?? "—"})`, "")}, rest ${money(resto)} paid to you directly. Free cancellation up to ${x.cancel} days before.`) });
   if (x.hoy) out.push(...elDia(c, x.numero, x.hoy));
   if (x.hoy?.terminar) out.push({ type: "acts", items: [{ l: E2("Terminó", "It’s done"), v: "primary", icon: "check", off: c.pending, onClick: () => c.run(() => fiestaTerminar(c.d.id, x.numero), E2("Listo: le pedimos su reseña.", "Done: we asked for their review.")) }] });
   if (x.st === "confirmed" && !x.pasada) {
-    const k = `fcx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, hayQueDevolver({ status: x.st, pay: x.pay }));
+    const k = `fcx:${x.numero}`, mot = (ui[k] as string | undefined) ?? null, falta = notaCobros(c, (x as { pideCobros?: boolean }).pideCobros ?? hayQueDevolver({ status: x.st, pay: x.pay }));
     if (falta) out.push(falta);
     else if (mot == null) out.push({ type: "acts", items: [{ l: x.visita ? E2("Cancelar la visita", "Cancel the tour") : E2("Cancelar la fecha", "Cancel the date"), v: "ghost", icon: "close", off: c.pending, onClick: () => c.setUi({ [k]: "" }) }] });
     else {
-      out.push({ type: "note", tone: "danger", icon: "warning", t: E2("Si cancelas, le mandamos al cliente la devolución completa de su depósito y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.", "If you cancel, we send the client the full refund of their deposit and tell you whether it went through. It stays on your record. Write the reason: the client sees it.") });
+      out.push({ type: "note", tone: "danger", icon: "warning", t: !tieneCobros(c) ? E2("Queda en tu historial. Escribe el motivo: el cliente lo ve.", "It stays on your record. Write the reason: the client sees it.") : E2("Si cancelas, le mandamos al cliente la devolución completa de su depósito y te decimos si salió. Queda en tu historial. Escribe el motivo: el cliente lo ve.", "If you cancel, we send the client the full refund of their deposit and tell you whether it went through. It stays on your record. Write the reason: the client sees it.") });
       out.push({ type: "field", k: E2("MOTIVO", "REASON"), val: mot, max: 200, ph: E2("Ej.: se nos dañó el aire del salón", "E.g. the venue A/C broke down"), onChange: (v) => c.setUi({ [k]: v.slice(0, 200) }) });
       out.push({ type: "acts", items: [
-        { l: E2("Sí, cancelar y devolver", "Yes, cancel and refund"), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => fiestaCancelarNeg(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelada.", "Cancelled.")} ${E2(t.es, t.en)}`; }, () => c.setUi({ [k]: null })) },
+        { l: segunCobros(c, E2("Sí, cancelar y devolver", "Yes, cancel and refund"), E2("Sí, cancelar", "Yes, cancel")), v: "primary", icon: "close", off: c.pending || mot.trim().length < 4, onClick: () => c.run(() => fiestaCancelarNeg(c.d.id, x.numero, mot), (r: { devolucion?: DevCuenta }) => { const t = textoPanelCancelar(r?.devolucion); return `${E2("Cancelada.", "Cancelled.")} ${segunCobros(c, E2(t.es, t.en), "")}`.trim(); }, () => c.setUi({ [k]: null })) },
         { l: E2("No, volver", "No, go back"), v: "ghost", off: c.pending, onClick: () => c.setUi({ [k]: null }) }] });
     }
   }

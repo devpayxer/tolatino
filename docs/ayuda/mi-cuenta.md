@@ -121,6 +121,8 @@ quedan cifras; si borras tu cuenta, a los 30 días se vacían tus conversaciones
 - **Cambiar tu número:** cuando cambias el teléfono de tu cuenta, al número **viejo** le llega un mensaje «Tu número de To'Latino cambió…» con los
   últimos 4 del nuevo, por si no fuiste tú.
 - **Borrar tu cuenta:** el día que se borra (a los 30 días) te llega un último mensaje «Tu cuenta se borró» a tu número.
+- **Si el número nuevo pidió STOP,** no le mandamos el código: responde START desde ese teléfono y pídelo otra vez. Si el que lo pidió es el **viejo**, el
+  aviso del cambio queda en tu campana.
 - **El código para entrar** llega por mensaje de texto; si tu teléfono lo reconoce, se llena solo. Si no llega, el sistema lo reintenta; si ya venció,
   pide otro.
 - **Correo › Resumen semanal del barrio** (apagado de fábrica): los lunes, los negocios nuevos y los eventos de los próximos 7 días en tu ciudad.
@@ -262,6 +264,8 @@ Support cases are emptied (charges stay in Stripe).
 - **Changing your number:** when you change your account's phone, the **old** number receives a message «Your To'Latino number changed…» with
   the last 4 digits of the new one, in case it was not you.
 - **Deleting your account:** on the day it is deleted (after 30 days) you receive a last message «Your account was deleted» at your number.
+- **If the new number asked for STOP,** we don't send it the code: reply START from that phone and ask again. If it was the **old** one, the change
+  notice stays in your bell.
 - **The sign-in code** arrives by text message; if your phone recognizes it, it fills in by itself. If it does not arrive, the system tries
   again; if it has already expired, ask for another.
 - **Email › Weekly neighborhood digest** (off by default): on Mondays, the new businesses and the events of the next 7 days in your city.

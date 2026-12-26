@@ -7,6 +7,7 @@ import { accesoPanel, puedeParte } from "@/lib/panel";
 import { formaExigir } from "@/lib/formas-lugar";
 import { FORMA_CERRADA_PANEL } from "@/lib/formas-lugar-comun";
 import { rentaNegocio, type QueNegocio } from "@/lib/rentas";
+import { llevaCobros, mensajeSinCobros, respuestaSegunCobros } from "@/lib/sin-cobros";
 import type { Res } from "./acciones";
 import { pideConfirmar, type CambioPrecio } from "@/lib/dinero-comun";
 import { revisarEscritos } from "@/lib/escrito-a-mano";
@@ -26,8 +27,8 @@ export async function rentaAccionPanel(id: string, numero: string, a: QueNegocio
   const r = await rentaNegocio(x.negocio.id, String(numero ?? ""), a, x.yo.id, (c) => c.query(
     `insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('user', $1, $2, 'business', $3, $4, null, $5::jsonb)`,
     [x.yo.id, `renta.${a.que}`, x.negocio.id, x.negocio.city_id, JSON.stringify({ renta: numero, ...((a.que === "devolvio" || a.que === "dano") && a.dia ? { recibida: String(a.dia).slice(0, 10) } : {}), ...(a.que === "dano" ? { dano_cents: a.cents, nota: a.nota } : {}) })]));
-  if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true, ...(r.aviso ? { aviso: r.aviso } : {}) };
+  if (!r.ok) return respuestaSegunCobros(x, { ok: false, mensaje: r.msg }, "neutro" in r ? (r.neutro as { es: string; en: string }) : undefined); // S-148
+  return { ok: true, ...(r.aviso && (llevaCobros(x) || mensajeSinCobros(r.aviso) === r.aviso) ? { aviso: r.aviso } : {}) };
 }
 
 /* ── 9n-16 · Editor de lo que se renta (LAUNCH «Editor de artículos de Tienda/Renta»): nombre, descripción, precio por día, depósito,

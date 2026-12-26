@@ -83,7 +83,7 @@ export function catalogoVivo(c: SubsVivas) {
    plantilla de horario y los ejemplos (placeholders) de cada categoría, y los límites del plan (Configuración). Son iguales en todas las
    ciudades; las categorías apagadas en la ciudad viajan aparte (prop catsOff), porque cambian con la ciudad de quien publica. */
 export type PlantillaCat = { horario?: { on: boolean; a: number; b: number }[] | null; ph_nombre?: { es: string; en: string }; ph_item?: { es: string; en: string } };
-export type CatalogoPublica = { plantillas: Record<string, PlantillaCat>; limites: { items: number; fotos: number; ops: number }; control: Record<string, ControlAlta> /* lo que el alta no sugiere (lib/onb/sugerencias.ts) */ };
+export type CatalogoPublica = { plantillas: Record<string, PlantillaCat>; limites: { items: number; fotos: number; ops: number }; control: Record<string, ControlAlta> /* lo que el alta no sugiere (lib/onb/sugerencias.ts) */; casaPide?: boolean /* COM-42 · hoy se pide el permiso a quien cocina en casa (cocina_de_casa_control) */ };
 let VIVO: CatalogoPublica = { plantillas: {}, limites: { items: 0, fotos: 0, ops: 0 }, control: {} };
 export function plantillasVivas(c: CatalogoPublica) { VIVO = c; }
 export const limites = () => VIVO.limites;
@@ -180,6 +180,8 @@ export function descEs(it: Fila) {
 }
 /* 9dd-6 (BP) · ¿Cocina en casa? (Comida con «Cocino en mi casa»: lo que luego guarda businesses.works_from_home.) Esa persona acepta la línea de las leyes de comida. */
 export const cocinaCasa = (d: Borrador) => d.cat === "NEG-FOOD" && opOf(d) === "home";
+/* COM-42 · Quien se da de alta cocinando en casa todavía no tiene su permiso verificado: su página no recibirá pedidos hasta tenerlo, y la vista previa lo dice igual. */
+export const casaSinPermiso = (d: Borrador) => cocinaCasa(d) && !!VIVO.casaPide;
 /* H-3 · Quien va a domicilio en Auto o en Hogar pone su punto base (casi siempre, su casa): se guarda solo como punto, nunca como dirección. */
 export const puntoBase = (d: Borrador) => (d.cat === "NEG-AUTO" || d.cat === "NEG-HOGAR") && opOf(d) === "casa";
 /* HGR-53 · El de Hogar no se publica sin que su punto base se encuentre (el servidor lo exige: sin punto no hay zona). */

@@ -563,7 +563,9 @@ export async function vencerMayoreo(f: { numero?: string } = {}): Promise<number
 }
 
 /* Los avisos que solo tiene el mayoreo; los demás los manda el ciclo de los encargos con su texto de mayoreo. */
-async function avisar(opId: string, tpl: string, x: Record<string, string | Bi>, llave = `${tpl}:${opId}`): Promise<void> {
+async function avisar(opId: string, tpl: `biz_${string}`, x: import("./aviso-dinero").VarsNegocio, llave?: string): Promise<void>;
+async function avisar(opId: string, tpl: `may_${string}`, x: Record<string, string | Bi>, llave?: string): Promise<void>;
+async function avisar(opId: string, tpl: string, x: import("./aviso-dinero").VarsNegocio | Record<string, string | Bi>, llave = `${tpl}:${opId}`): Promise<void> {
   const o = (await db().query<{ num: string; uid: string; biz: string; negocio: string; cliente: string; fecha: string; hora: string; responde: string | null; modo: string }>(
     `select o.number as num, o.user_id::text as uid, o.business_id as biz, b.name as negocio, coalesce(u.first_name, '') as cliente, e.fecha::text as fecha, to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') as hora,
             to_char(o.respond_by at time zone ci.timezone, 'YYYY-MM-DD HH24:MI') as responde, o.mode as modo
@@ -577,10 +579,10 @@ async function avisar(opId: string, tpl: string, x: Record<string, string | Bi>,
 /* ── Ver ── */
 export type QuienVe = { userId: string } | { negocio: string; equipo?: boolean /* el equipo mirando el panel: sin el nombre, la dirección ni los datos de quien compra, ni las notas */ };
 export type LineaMayoreo = { id: string; nombre: Bi; opciones: OpcionLinea[]; nota: string | null; empaque: string; trae: number; unidad: Bi; pedidas: number; propuestas: number | null; faltaron: number; cajas: number; unidades: number; precio: number; lista: number; escalon: number | null; porUnidad: number; total: number; impuesto: number; tax: number };
-export type PagoMayoreo = { forma: "tarjeta" | "local"; local: FormaLocal | null; estado: "retenido" | "cobrado" | "suelto" | "en_local"; tarjeta: string | null; cobrado: number; devuelto: number; porDevolver: number; aparte: number /* lo devuelto o en camino que no es una falta anotada */ };
+export type PagoMayoreo = { forma: "tarjeta" | "local"; local: FormaLocal | null; estado: "retenido" | "cobrado" | "suelto" | "en_local" | "nodicho" /* sin Cobros (sin-cobros) */; tarjeta: string | null; cobrado: number; devuelto: number; porDevolver: number; aparte: number /* lo devuelto o en camino que no es una falta anotada */ };
 export type MayoreoVista = {
   numero: string; estado: EstadoMayoreo; modo: string; fecha: string; hora: string; responde: string | null; cancelable: { puede: boolean; hasta: string } | null; negocio: { id: string; nombre: string; dir: string; tel: string | null }; cliente: string | null; dir: { street: string; apt: string | null; zip: string } | null;
-  comprador: (Partial<Comprador> & { ordenCompra: string | null }) | null; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; servicio: number; pequeno: number; total: number; totalPedido: number; totalMenos: number | null; pago: PagoMayoreo; sinRecoger: SinRecogerAntes | null /* solo mientras espera respuesta */; nota: string | null; eventos: { k: string; at: string; t: Bi }[] };
+  comprador: (Partial<Comprador> & { ordenCompra: string | null }) | null; lineas: LineaMayoreo[]; subtotal: number; impuesto: number; envio: number; servicio: number; pequeno: number; total: number; totalPedido: number; totalMenos: number | null; pago: PagoMayoreo; sinRecoger: SinRecogerAntes | null /* solo mientras espera respuesta */; nota: string | null; eventos: { k: string; at: string; t: Bi }[]; sinConfirmar?: boolean /* sin Cobros: aceptado y el pago sin confirmar (sin-cobros) */ };
 /* La calle de la entrega: a quien pidió, siempre; al mayorista, solo cuando toca (lib/lugar-pedido.ts); al equipo mirando el panel, nunca. */
 const VE_LA_ENTREGA = `($2::uuid is not null or (not $4::boolean and ${VE_AL_CLIENTE("o")}))`;
 /* El pedido, para la persona que lo hizo o para ESE mayorista. Los datos del comprador pasan por la regla de la base (operation_comprador): nadie más los lee. */

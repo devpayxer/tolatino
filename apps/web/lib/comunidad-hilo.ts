@@ -432,7 +432,7 @@ export async function meSirvio(userId: string, postId: string, commentId: string
     const ya = (await db().query(`select 1 from notifications where user_id = $1 and tpl = 'com_best' and ref_kind = 'com_comment' and ref_id = $2`, [r.autor, r.mejor])).rowCount;
     if (!ya) {
       const yo = (await autores([userId]))(userId);
-      await avisar(r.autor, "com_best", { nombre: nombreConMarca(yo.nombre, yo.anfitrion), texto: r.body.slice(0, 60) }, { href: `/comunidad/p/${postId}#c${r.mejor}`, ref: ["com_comment", r.mejor], actor: userId });
+      await avisarCom(r.autor, "com_best", userId, { nombre: nombreConMarca(yo.nombre, yo.anfitrion), grupo: null, texto: r.body.slice(0, 60), href: `/comunidad/p/${postId}#c${r.mejor}`, ref: ["com_comment", r.mejor] });
     }
   }
   return { ok: true, mejor: r.mejor };

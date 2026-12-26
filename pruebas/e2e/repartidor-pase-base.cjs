@@ -64,6 +64,9 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     igual([await avis(n, 'drv_cambio', cli), await avis(n, 'drv_pasado', r1), await avis(n, 'biz_pasar_ok', dueno)], [1, 1, 1], 'lo saben el cliente, el primero y el negocio');
     ok((await OF.mensajesDelPedido((await op(n)).id, { usuario: cli })).every((m) => m.de === 'Beto'), 'lo que escribió el primero sigue firmado por el primero');
     await como(r1); noMsg(await Rp.repPaso(n, 'entregado', 1000), 'el primero ya no lo puede cerrar');
+    // 0829 · Lo que dijo que cobró queda por decidir: hasta entonces el pedido espera; decidido que no, sigue con la persona nueva.
+    await como(dueno); const co = (await Pz.repCobros(B, { numero: n })).filas; ok(co.length === 1 && co[0].loLleva === 'Carla Dos' && (await op(n)).driver === d2, 'su cobro queda por decidir y el pedido sigue con la persona nueva');
+    ok((await Pz.repCobroDecidir(B, co[0].id, 'no_cobro', 'Lo cobra la persona nueva')).ok, 'el negocio dice que no cobró');
     await como(r2); ok((await Rp.repPaso(n, 'llegue')).ok && (await Rp.repPaso(n, 'entregado', 1000)).ok && (await op(n)).status === 'done', 'la persona nueva lo termina');
     await PASE.vencerPases(); igual(await avis(n, 'drv_pasar_no'), 0, 'y una que se hizo no avisa que no se hizo');
 

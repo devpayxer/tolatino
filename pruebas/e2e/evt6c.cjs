@@ -169,6 +169,11 @@ const firmaBuena = (t) => { const m = /^TL1\.([a-f0-9]{8})\.(\d+)\.(\d+)\.(\d+)\
     // ── 7 · Tarjeta 0002: no se cobra y siguen guardados; luego 4242 ──
     await clic(p3.locator('button, [role="button"]', { hasText: /^Pagar \$15$/ }));
     ok(await contiene(p3, 'No se cobró nada y tus boletos siguen guardados.'), 'tarjeta rechazada (0002): «No se cobró nada y tus boletos siguen guardados.»');
+    // 24 dic (EVT-34) · El aviso se ve sin buscarlo, en teléfono y en computadora: dentro de lo visible, debajo de la cabecera y encima de la barra de pagar.
+    const seVe = (p) => espera(() => p.evaluate(() => { const a = [...document.querySelectorAll('[role="alert"]')].find((x) => x.offsetParent && x.textContent.trim()); if (!a) return false; const r = a.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && !!e && a.contains(e); }));
+    ok(await seVe(p3), 'el aviso de la tarjeta rechazada queda a la vista en el teléfono (390)'); await p3.screenshot({ path: OUT + 'e6c-pago-aviso-390.png' });
+    await p3.setViewportSize({ width: 1280, height: 800 }); await p3.reload(); await p3.evaluate(() => window.scrollTo(0, 400)); await clic(p3.locator('button, [role="button"]', { hasText: /^Pagar \$15$/ }));
+    ok(await contiene(p3, 'No se cobró nada y tus boletos siguen guardados.') && await seVe(p3), 'y en computadora (1280)'); await p3.screenshot({ path: OUT + 'e6c-pago-aviso-1280.png' }); await p3.setViewportSize({ width: 390, height: 844 });
     ok(sql(`select status from ticket_holds where id = '${H3}'`) === 'held' && sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.client_key = '${H3}'`) === '0', 'el apartado sigue vivo y no hay cobro ni orden');
     await p3.screenshot({ path: OUT + 'e6c-pago-rechazada-m.png', fullPage: true });
     tarjeta(C3, '4242'); await p3.reload();

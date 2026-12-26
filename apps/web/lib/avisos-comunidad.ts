@@ -11,11 +11,12 @@ import { db } from "./db";
      base al momento de avisar, y la bandeja vuelve a esconder lo que se ocultó después (lib/avisos.ts › VISIBLE_AVISO).
    - Push (Instagram): los Me gusta nunca dan un push por cada uno, solo el primero de cada grupo; y la Comunidad tiene un tope por persona y hora
      (Configuración › com_push_hora). Pasado, el aviso queda en la campana. «Al teléfono» se apaga en Mi cuenta (compush, lib/avisos.ts).
-   - Lo llama quien ya guardó la acción, fuera de su transacción (pushFueraDeTx): el aviso nunca frena comentar ni votar. Nunca lanza. */
-export type TplCom = "com_comment" | "com_reply" | "com_mention" | "com_react";
+   - Lo llama quien ya guardó la acción, fuera de su transacción (pushFueraDeTx): el aviso nunca frena comentar ni votar. Nunca lanza.
+   - S-78 · También «Me sirvió» (com_best) y el seguidor nuevo (com_follow): todo aviso que provoca otra persona de la Comunidad sale por aquí. */
+export type TplCom = "com_comment" | "com_reply" | "com_mention" | "com_react" | "com_best" | "com_follow";
 type Bi = { es: string; en: string };
 const COM_PUSH = ["com_comment", "com_reply", "com_mention", "com_react", "com_best", "com_votes_10", "com_poll_closed", "com_follow"];
-const ACCION: Record<TplCom, [Bi, Bi]> = {
+const ACCION: Partial<Record<TplCom, [Bi, Bi]>> = {
   com_comment: [{ es: "comentó", en: "commented on" }, { es: "comentaron", en: "commented on" }],
   com_reply: [{ es: "respondió", en: "replied to" }, { es: "respondieron", en: "replied to" }],
   com_mention: [{ es: "te mencionó", en: "mentioned you" }, { es: "te mencionaron", en: "mentioned you" }],
@@ -25,6 +26,7 @@ const MAX_ACTORES = 50;
 
 /* ¿Sigue visible lo que provocó el aviso? (un comentario y su publicación, o la publicación). */
 async function visible(ref: [string, string]): Promise<boolean> {
+  if (ref[0] === "user") return true;   // el aviso de seguidor no trae ningún contenido
   if (!/^\d{1,18}$/.test(ref[1])) return false;
   const q = ref[0] === "com_comment"
     ? `select 1 from com_comments c join com_posts p on p.id = c.post_id where c.id = $1::bigint and c.status = 'visible' and p.status = 'visible'`
@@ -74,7 +76,7 @@ export async function avisarCom(para: string | null, tpl: TplCom, actor: string,
             and n.id > coalesce((select d.id from notifications d where d.created_at <= now() - interval '1 hour' order by d.created_at desc limit 1), 0)`, [para, COM_PUSH])).rows[0]?.n ?? 0;
       sinPush = hechos >= tope;
     }
-    const r = await avisar(para, tpl, { quien, nombre: quien, accion: ACCION[tpl][n > 1 ? 1 : 0], texto: x.texto || "—", que: x.que ?? { es: "publicación", en: "post" } },
+    const r = await avisar(para, tpl, { quien, nombre: quien, accion: ACCION[tpl]?.[n > 1 ? 1 : 0] ?? "", texto: x.texto || "—", que: x.que ?? { es: "publicación", en: "post" } },
       { href: x.href, ref: x.ref, actor, sinSms: true, sinPush, grupo: x.grupo ? { key: x.grupo, actores } : undefined });
     // El grupo: el último queda vivo; los anteriores sin leer quedan unidos a él (leídos y vistos, merged_into; nada se borra). Con dos a la vez, gana el
     // último id y los dos anteriores se unen a él. Si falla, el aviso nuevo ya quedó (solo se vería el anterior también).

@@ -37,6 +37,7 @@ const casos = [
   ["apps/web/lib/fe-publico.ts", "await hayVelorios(b.id)", "(await veloriosDe(b.id)) as never", "la ficha recibe solo si hay"],
   ["apps/web/lib/velorio.ts", "if ((await db().query<{ v: boolean }>(`select velorio_visible($1::uuid) as v`, [x.n])).rows[0]?.v !== true) { await devolver(); return; }", "", "justo antes de avisar"],
   ["apps/web/lib/admin-colas.ts", "title: `Aviso de velorio · ${b}`", "title: `Aviso de velorio · ${b} · ${x.uname}`", "no dice de quién es"],
+  ["apps/web/lib/admin-colas.ts", "title: `Funeral notice · ${b}`", "title: `Funeral notice · ${b} · ${x.uname}`", "no dice de quién es"],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

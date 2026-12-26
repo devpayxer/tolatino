@@ -1,5 +1,6 @@
 import "server-only";
 import { qAcceso, txAcceso } from "../acceso-db";
+import type { PoolClient } from "pg";
 import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
@@ -27,41 +28,62 @@ export const candadoProduccion = () => ENTORNO === "produccion" && process.env.T
    negocio ni el equipo, y vale aunque el negocio tuviera las respuestas encendidas (no se toca su fila). Guardián compaFueraDeSalud.
    - SIN_COMPA_EN_MENSAJES: Doctores y Medicina (la categoría) y los abogados y la ayuda con documentos de inmigración (subcategorías: basta con que
      CUALQUIERA de las del negocio esté; y uno de Profesionales que todavía no dice a qué se dedica cuenta como ellos). Ni contesta solo ni redacta un borrador: ese texto no va al proveedor de IA.
-   - «reservado»: los demás negocios donde la base dice que El Compa no puede leer (negocio_compa_lee, 0805: Iglesias y cualquiera con una subcategoría delicada). Igual que los
-     anteriores: ni contesta, ni borrador, ni prueba, ni se guarda nada para él. Es también la respuesta cuando no se sabe (la base falla o el negocio no aparece).
+   - «reservado» y «chat»: donde la base dice que El Compa no puede leer. Lo decide el SERVICIO (1261): si lo delicado es la categoría o la especialidad principal, no entra en ningún
+     mensaje del negocio («reservado»); si es una secundaria, solo entra en las conversaciones que se sabe que nacen de otro servicio y no pasaron a tratar de ese («chat» = en esta no;
+     queda anotado en el hilo y no se vuelve a encender). Igual que los anteriores: ni contesta, ni borrador, ni se guarda nada para él. «reservado» es también la respuesta cuando
+     no se sabe (la base falla, el negocio no aparece, o no se dice de qué conversación se habla: WhatsApp y SMS).
    - COMPA_SOLO_BORRADOR: el resto de Profesionales. No contesta solo por ningún canal; sí propone un borrador que manda una persona.
    El asistente del panel (que no lee esos mensajes) sigue en todos. */
 export const SIN_COMPA_EN_MENSAJES = ["NEG-SALUD", "NEG-PRO-01", "NEG-PRO-02", "NEG-PRO-04", "NEG-PRO-05", "NEG-PRO-06", "NEG-PRO-07", "NEG-PRO-08", "NEG-PRO-09", "NEG-PRO-10", "NEG-PRO-11", "NEG-PRO-12", "NEG-PRO-13"];
 export const COMPA_SOLO_BORRADOR = ["NEG-PRO"];
-export type CasoMensajes = "salud" | "abogados" | "reservado" | "profesionales";
-/* El caso de un negocio, en SQL: `b` es el alias de businesses; `sin` y `solo`, los parámetros con las dos listas de arriba. */
-export const casoSql = (b: string, sin: string, solo: string) =>
-  `case when ${b}.category_id = any (${sin}::text[]) then 'salud' when ${b}.subcategory_ids && ${sin}::text[] or (${b}.category_id = any (${solo}::text[]) and cardinality(${b}.subcategory_ids) = 0) then 'abogados' when negocio_compa_lee(${b}.id) is not true then 'reservado' when ${b}.category_id = any (${solo}::text[]) then 'profesionales' end`;
-/* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). `m` es el alias de los mensajes y `neg`, el parámetro con el negocio. */
-export const DESDE_COMPA_SQL = (m: string, neg: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity')`;
-/* ¿Qué frena a El Compa en los mensajes de este negocio? null = nada. `borrador`: lo que se pide es un borrador que manda una persona. */
-export async function frenoMensajes(negocio: string, borrador = false): Promise<CasoMensajes | null> {
+export type CasoMensajes = "salud" | "abogados" | "reservado" | "chat" | "profesionales";
+/* De qué se pregunta: una conversación (su id), los ajustes del negocio («ajustes»: ¿entra en alguna?) o nada. Sin decirlo vale lo más reservado: cualquier especialidad delicada frena. */
+export type Donde = string | "ajustes" | null;
+/* El caso de un negocio, en SQL: `b` es el alias de businesses; `sin` y `solo`, los parámetros con las dos listas de arriba. Tres preguntas: casoSql, sin decir de qué conversación (basta
+   una especialidad delicada); casoAjustesSql, ¿entra en alguna?; casoHiloSql, ¿entra en esta? (`hilo`: el parámetro con su id). */
+const casoDe = (b: string, sin: string, solo: string, lee: string) =>
+  `case when ${b}.category_id = any (${sin}::text[]) then 'salud' when ${b}.subcategory_ids && ${sin}::text[] or (${b}.category_id = any (${solo}::text[]) and cardinality(${b}.subcategory_ids) = 0) then 'abogados' ${lee} when ${b}.category_id = any (${solo}::text[]) then 'profesionales' end`;
+export const casoSql = (b: string, sin: string, solo: string) => casoDe(b, sin, solo, `when negocio_compa_lee(${b}.id) is not true then 'reservado'`);
+export const casoAjustesSql = (b: string, sin: string, solo: string) => casoDe(b, sin, solo, `when negocio_compa_principal(${b}.id) is not true then 'reservado'`);
+export const casoHiloSql = (b: string, sin: string, solo: string, hilo: string) => casoDe(b, sin, solo, `when negocio_compa_principal(${b}.id) is not true then 'reservado' when hilo_compa_lee(${hilo}::bigint, ${b}.id) is not true then 'chat'`);
+/* Lo escrito antes de que el negocio cambiara a qué se dedica no se le manda al modelo: pudo escribirse con la protección de arriba (1225). Tampoco lo de antes de saberse de qué servicio
+   nace la conversación (compa_origen_at, 1261). `m` es el alias de los mensajes y `neg`, el parámetro con el negocio. */
+export const DESDE_COMPA_SQL = (m: string, neg: string) => `${m}.created_at >= coalesce((select b.compa_mensajes_desde from businesses b where b.id = ${neg}), '-infinity') and ${m}.created_at >= compa_hilo_desde(${m}.thread_id)`;
+/* ¿Qué frena a El Compa en los mensajes de este negocio? null = nada. `borrador`: lo que se pide es un borrador que manda una persona. `donde`: la conversación, o los ajustes (Donde).
+   `c`: la transacción de quien pregunta. */
+export async function frenoMensajes(negocio: string, borrador = false, donde: Donde = null, c?: PoolClient): Promise<CasoMensajes | null> {
   // Ante la duda (la base falla o el negocio no aparece), El Compa no entra.
   let caso: CasoMensajes | null = "reservado";
   try {
-    const r = (await db().query<{ caso: CasoMensajes | null }>(`select ${casoSql("b", "$2", "$3")} as caso from businesses b where b.id = $1`, [String(negocio ?? ""), SIN_COMPA_EN_MENSAJES, COMPA_SOLO_BORRADOR])).rows[0];
+    const args: unknown[] = [String(negocio ?? ""), SIN_COMPA_EN_MENSAJES, COMPA_SOLO_BORRADOR];
+    if (donde !== null && donde !== "ajustes") args.push(/^\d{1,18}$/.test(donde) ? donde : "0");
+    const r = (await (c ?? db()).query<{ caso: CasoMensajes | null }>(
+      donde === null ? `select ${casoSql("b", "$2", "$3")} as caso from businesses b where b.id = $1`
+        : donde === "ajustes" ? `select ${casoAjustesSql("b", "$2", "$3")} as caso from businesses b where b.id = $1`
+          : `select ${casoHiloSql("b", "$2", "$3", "$4")} as caso from businesses b where b.id = $1`, args)).rows[0];
     if (r) caso = r.caso;
   } catch { /* se queda en «reservado» */ }
   return borrador && caso === "profesionales" ? null : caso;
+}
+/* La misma pregunta con la conversación tomada: nadie la cambia de puerta mientras se guarda la respuesta. Las operaciones de la persona se miran en el momento (hilo_compa_lee). Dentro de una transacción con quién pide. */
+export async function frenoConCandado(c: PoolClient, negocio: string, borrador: boolean, hilo: string): Promise<CasoMensajes | null> {
+  if (!(await c.query(`select 1 from chat_threads where id = $1::bigint for update`, [/^\d{1,18}$/.test(hilo) ? hilo : "0"])).rowCount) return "reservado";
+  return frenoMensajes(negocio, borrador, hilo, c);
 }
 /* Lo que se le dice al negocio cuando pide algo que ahí no se hace (encender, probar o un borrador). */
 export const TXT_FRENO: Record<CasoMensajes, { es: string; en: string }> = {
   salud: { es: "En Doctores y Medicina, El Compa no entra en los mensajes con tus pacientes: contestas tú.", en: "In Doctors and Medicine, El Compa stays out of the messages with your patients: you reply yourself." },
   abogados: { es: "En abogados e inmigración, y mientras no elijas a qué te dedicas, El Compa no entra en los mensajes con tus clientes: contestas tú.", en: "In legal and immigration services, and until you choose what you do, El Compa stays out of the messages with your clients: you reply yourself." },
   reservado: { es: "En tu tipo de negocio El Compa no lee ni contesta mensajes: lo que te escriben es confidencial. Contestas tú o tu equipo, y tu respuesta fuera de horario sigue igual.", en: "For your type of business, El Compa does not read or answer messages: what people write to you is confidential. You or your team reply, and your closed-hours reply stays the same." },
+  chat: { es: "En este chat El Compa no lee ni contesta: trata de algo confidencial, o no sabemos de qué servicio viene. Contestas tú o tu equipo.", en: "El Compa does not read or answer in this chat: it is about something confidential, or we can’t tell which service it came from. You or your team reply." },
   profesionales: { es: "En Profesionales, El Compa no contesta solo a tus clientes. En Mensajes puedes pedirle un borrador: lo revisas y lo mandas tú.", en: "In Professionals, El Compa does not reply to your clients on its own. In Messages you can ask it for a draft: you review it and send it yourself." },
 };
 
 export type Disponible = { ok: true } | { ok: false; por: "produccion" | "nivel" | "canal" | "ciudad" | "negocio" | CasoMensajes };
 /* `mensajes`: lo que se pide lee los mensajes del negocio con su cliente (el borrador de «Sugerir respuesta»); auto_reply siempre los lee. */
-export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; mensajes?: boolean }): Promise<Disponible> {
+export async function disponible(x: { uso: Uso; canal: Canal; ciudad: string | null; negocio?: string | null; mensajes?: boolean; donde?: Donde }): Promise<Disponible> {
   if (candadoProduccion()) return { ok: false, por: "produccion" };
-  const freno = (x.uso === "auto_reply" || x.mensajes) && x.negocio ? await frenoMensajes(x.negocio, x.uso !== "auto_reply") : null;
+  const freno = (x.uso === "auto_reply" || x.mensajes) && x.negocio ? await frenoMensajes(x.negocio, x.uso !== "auto_reply", x.donde ?? null) : null;
   if (freno) return { ok: false, por: freno };
   const r = (await db().query<{ nivel: boolean | null; canal: boolean | null; ciudad: boolean; negocio: boolean }>(
     `select (select enabled from feature_flags where key = $1) as nivel, (select enabled from feature_flags where key = $2) as canal,

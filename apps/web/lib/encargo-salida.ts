@@ -12,7 +12,8 @@ const NO_ES_SU_DIA: Bi = { es: "Es un encargo para otro día: sale en su fecha, 
 const MOTIVO: Record<string, Bi> = {
   dia: NO_ES_SU_DIA,
   listo: { es: "Este encargo todavía no está marcado «Listo».", en: "This special order is not marked “Ready” yet." },
-  cobro: { es: "El cobro de la tarjeta sigue pendiente: este encargo todavía no puede salir ni entregarse. Prueba de nuevo en un momento.", en: "The card charge is still pending: this special order cannot leave or be handed over yet. Try again in a moment." },
+  /* S-148 · Lo leen también el repartidor y quien no lleva Cobros: nunca nombra la tarjeta. */
+  cobro: { es: "El pago no está confirmado: este encargo todavía no puede salir ni entregarse. Prueba de nuevo en un momento.", en: "The payment is not confirmed: this special order cannot leave or be handed over yet. Try again in a moment." },
 };
 /* Lo que se le contesta a quien quiere ofrecerlo, tomarlo o asignarlo (null = puede). futuro: la misma regla de reparto-comun (encargoEnSuDiaSql). */
 export const noSaleAun = async (c: Pick<PoolClient, "query">, opId: string, futuro: boolean): Promise<Bi | null> => (await motivoSalida(c, opId)) ?? (futuro ? NO_ES_SU_DIA : null);

@@ -124,7 +124,7 @@ function conVisibles(f) {
 const _sinComent = (f) => readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
 const sinComent = (f) => { if (SIN_CACHE) return _sinComent(f); let v = _SC.get(f); if (v === undefined) { v = _sinComent(f); _SC.set(f, v); } return v; };
 /* La última definición de una función de la base en las migraciones (una migración nueva puede reemplazarla). */
-const ultimaFn = (nombre) => { let b = ""; for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+const UF = createRequire(import.meta.url)("../pruebas/lib/ultima-fn.cjs"), ultimaFn = (nombre) => UF.ultimaFn(nombre, readFileSync);
 /* Las filas del catálogo config_keys en todas las migraciones que lo amplían (0105 Comunidad, 0106 Eventos…). */
 const catalogoConfig = () => { const out = []; for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = readFileSync(`packages/db/migrations/${x}`, "utf8"); if (!/insert into config_keys/.test(t)) continue; for (const m of t.matchAll(/^\s*\('([a-z0-9_]+)', (-?\d+), (-?\d+), (-?\d+), '\{/gm)) out.push({ k: m[1], a: +m[2], b: +m[3], d: +m[4], f: `packages/db/migrations/${x}` }); } return out; };
 /* El cuerpo de un método de Java (desde su firma hasta la llave que lo cierra, contando llaves). */
@@ -812,7 +812,7 @@ const guardianes = {
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/\(\s*'([a-z0-9_]+)',\s*'(?:crit|tx|mod|biz|mkt|community|events|support)',\s*(?:'\w+'|null),\s*(true|false)(?:,\s*'(siempre|sin_push|nunca)')?/g)) sms.set(m[1], m[2] === "true" && m[3] !== "nunca");
     const enviadas = new Set();
     for (const f of codigo) if (/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) for (const l of sinComent(f).split("\n").filter((x) => /\bavisar\w*\(|tpl: "/.test(x))) for (const m of l.matchAll(/"([a-z]+_[a-z0-9_]+)"/g)) enviadas.add(m[1]);
-    if (existsSync("apps/web/lib/sms/codigo.ts") && /tpl: "cuenta_codigo"/.test(sinComent("apps/web/lib/sms/codigo.ts"))) enviadas.add("cuenta_codigo");
+    if (existsSync("apps/web/lib/sms/codigo.ts") && /tpl: negocio \? "traspaso_codigo" : "cuenta_codigo"/.test(sinComent("apps/web/lib/sms/codigo.ts"))) enviadas.add("cuenta_codigo");
     for (const [f, L] of Object.entries(CUMPLIDAS)) for (const k of L) {
       if (!sms.has(k)) falla(G, f, 0, `la plantilla «${k}» que cumple la promesa no existe`);
       else if (!sms.get(k)) falla(G, f, 0, `la plantilla «${k}» no lleva SMS: la promesa no se cumple`);
@@ -2121,7 +2121,7 @@ const guardianes = {
       if (/cobrarOperacion\(/.test(cuerpo) && !/set status = 'confirmed'/.test(cuerpo)) falla("depositoNoche", L, 0, `«${m[1]}» cobra el depósito sin confirmar la mesa`);
     }
     // 25 nov (9v, cuarta tanda) · Cancelar (el cliente o el local) va por devolverAlCancelar (cobros.ts), que suelta lo retenido y dice si se soltó.
-    if (!/if \(o\.pay === "held"\) await liberarOperacion/.test(t) && !/= pierde \? null : await devolverAlCancelar\(o, /.test(sinComent(L))) falla("depositoNoche", L, 0, "cancelar libera lo retenido");
+    if (!/if \(o\.pay === "held"\) await liberarOperacion/.test(t) && !/const vuelve = !pierde && !lista;\s*if \(vuelve\) await seDebe\(c, \{ opId: o\.id, idem: llaveSalida\(numero\)[\s\S]*?const d = vuelve \? \(await saldar\(llaveSalida\(numero\)\)\)\[0\] \?\? null : null;/.test(sinComent(L))) falla("depositoNoche", L, 0, "cancelar libera lo retenido");
     if (!/aTiempo = lista \|\| !conf \|\| o\.nowN < Number\(o\.det\.cut \?\? 360\)/.test(t)) falla("depositoNoche", L, 0, "el corte para cancelar se mide con la hora real de esa noche (det.cut)");
   },
   /* 25 nov (revisión de Fable de ae089df) · El depósito o la matrícula que la regla deja al negocio se pierde también si ya hubo una devolución
@@ -2715,7 +2715,7 @@ const guardianes = {
     if (existsSync(AP)) for (const l of sinComent(AP).split("\n").filter((x) => /const tpl = |avisar\(/.test(x))) for (const m of l.matchAll(/"([a-z]+_[a-z0-9_]+)"/g)) if (!/^(com_post|com_comment|dm_message)$/.test(m[1]) && !tpl.has(m[1])) falla("avisoConPlantilla", AP, 0, `el aviso «${m[1]}» no existe en notif_templates`);
     // 9l · Ampliado: (1) el SMS del único camino (enviarSms({ … tpl: "…" })) usa una plantilla que existe; (2) cada plantilla de CORREO que el código
     // puede encolar (type Tpl de lib/correo) la acepta la base (email_outbox_tpl_check: las listas de las migraciones, también las que se amplían).
-    for (const f of codigo) if (/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) for (const l of sinComent(f).split("\n").filter((x) => /enviarSms\(\{/.test(x))) for (const m of l.matchAll(/tpl: "([a-z]+_[a-z0-9_]+)"/g)) if (!tpl.has(m[1])) falla("avisoConPlantilla", f, 0, `el SMS «${m[1]}» no existe en notif_templates`);
+    for (const f of codigo) if (/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f)) for (const l of sinComent(f).split("\n").filter((x) => /enviarSms\(\{/.test(x))) for (const v of l.matchAll(/\btpl: ([^,}]*)/g)) for (const m of v[1].matchAll(/"([a-z]+_[a-z0-9_]+)"/g)) if (!tpl.has(m[1])) falla("avisoConPlantilla", f, 0, `el SMS «${m[1]}» no existe en notif_templates`);
     const CI = "apps/web/lib/correo/index.ts";
     if (existsSync(CI)) {
       const ok = new Set();
@@ -3802,7 +3802,7 @@ const guardianes = {
     const la = sinComent(LA), v = sinComent(V), sol = sinComent(S), cf = sinComent(CF), o = sinComent(O), op = sinComent(OP), fi = sinComent(FI);
     // (1) Una puerta, con lo suyo, dentro de la zona y antes de la tarjeta.
     if (!/from user_addresses a where a\.id = \$1::uuid and a\.user_id = \$2::uuid and a\.removed_at is null/.test(la)) falla(G, LA, 0, "lugarDe acepta una dirección guardada que no es de esa persona o ya quitada");
-    if (!/\(b\.geo is not null and st_dwithin\(st_setsrid\(st_point\(\$2::float8, \$3::float8\), 4326\)::geography, b\.geo_publico, coalesce\(b\.service_radius_mi, \$\{RADIO_DEF_MI\}\) \* \$\{MILLA_M\}\)\) as dentro/.test(la) || !/if \(!b\.dentro\) return \{ ok: false, msg: fuera\(b\.name\) \};/.test(la))
+    if (!la.includes('${ZONA("b", "st_setsrid(st_point($2::float8, $3::float8), 4326)::geography")} as zona') || !la.includes('if (b.zona === "sin_punto_negocio") return { ok: false, msg: sinPunto(b.name), fuera: false };') || !la.includes('if (b.zona !== "dentro") return { ok: false, msg: fuera(b.name) };'))
       falla(G, LA, 0, "lugarDe con negocio debe exigir que el punto quede dentro de su zona (sin punto del negocio, no atiende ahí)");
     const iRet = v.indexOf("pasarela.retener("), iLug = v.indexOf("const l = await lugarDe(c, userId, f.lugar, negocio);");
     if (iLug < 0) falla(G, V, 0, "la cita a domicilio no pasa el lugar por lugarDe con el negocio");
@@ -4133,7 +4133,7 @@ const guardianes = {
       "apps/web/lib/reparto-envios.ts": ["if (!b.geo)"], // una propiedad del código, en el panel de envíos del negocio
       "apps/web/lib/oficios-publico.ts": ["b.geo is not null as ubic"], "apps/web/app/(app)/publica/acciones.ts": ["and b.geo is not null and not b.works_from_home"], // solo si tiene punto
       "apps/web/lib/fiestas-dia.ts": ["(select b.geo from businesses b where b.id = $3"], // FI-1a: «Ya llegué» de una fiesta confirmada; mide en la base y solo sale cerca o lejos, nunca el punto
-      "apps/web/lib/lugar-auto.ts": ["(b.geo is not null and st_dwithin(", "b.geo as bgeo"], // solo si tiene punto; y el propio negocio en su panel
+      "apps/web/lib/lugar-auto.ts": ["b.geo as bgeo"], // el propio negocio en su panel
       "apps/web/lib/solicitudes.ts": ["and b.geo is not null and b.city_id = $5", "case when p.g is not null and b.geo is not null then round((ST_Distance(case when x.ok then p.g else ${ZONA_PG_GEO} end, b.geo) / 1609.344)"], // el propio negocio en su panel
       "apps/web/lib/pedir.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], "apps/web/lib/reservas.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`.replaceAll("VE_LA_CASA", "VE_LA_CASA_MESA")], "apps/web/lib/evento-privado.ts": [`st_y(${CONF_GEO}) as lat, st_x(${CONF_GEO}) as lng`], // exacto solo con la operación confirmada
     };
@@ -4432,7 +4432,7 @@ const guardianes = {
   },
 
   /* 20 dic (el fundador en el sandbox: «Queda fuera de la zona» salía al tocar «Enviar solicitud», después de poner la tarjeta) · zonaAlElegir (datos personales): la zona del
-     negocio se comprueba al ELEGIR el lugar del carro, por la misma puerta del lugar. (1) UNA regla de zona en lib/lugar-auto.ts (un solo st_dwithin, en zonaNegocio): la usan
+     negocio se comprueba al ELEGIR el lugar del carro, por la misma puerta del lugar. (1) UNA regla de zona en lib/lugar-auto.ts (zonaNegocio, que pregunta una vez a lib/zona-llega.ts y no mide nada): la usan
      lugarDe al enviar y zonaLugar al elegir. (2) zonaLugar contesta solo «dentro» o el mensaje, nunca el punto ni la dirección; y solo de un negocio público con servicios a
      la venta: de cualquier otro, lo mismo que si no existiera. (3) Las acciones zonaCarro (cita y pre-estimado) piden mismo origen y sesión, pasan el tope por persona y por
      conexión (Seguridad · S-36) y la entrada por su forma cerrada. (4) La pantalla no deja seguir con un lugar sin comprobar o fuera de la zona, la última respuesta manda y, si la comprobación no llega, se puede reintentar.
@@ -4442,7 +4442,7 @@ const guardianes = {
     const G = "zonaAlElegir", LA = "apps/web/lib/lugar-auto.ts", LC = "apps/web/app/_dir/LugarCarro.tsx", V = "apps/web/app/(app)/n/[id]/visita", P = "apps/web/app/(app)/n/[id]/preestimado";
     for (const f of [LA, LC, `${V}/Visita.tsx`, `${V}/acciones.ts`, `${V}/page.tsx`, `${P}/PreEstimado.tsx`, `${P}/acciones.ts`, `${P}/page.tsx`]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de la zona al elegir");
     const la = sinComent(LA);
-    if ((la.match(/st_dwithin\(/g) ?? []).length !== 1) falla(G, LA, 0, "la zona del negocio se compara en UN solo sitio (zonaNegocio): dos reglas acaban diciendo cosas distintas al elegir y al enviar");
+    if (/st_dwithin\s*\(/i.test(la) || (la.match(/\$\{(?:ZONA|LLEGA)\(/g) ?? []).length !== 1) falla(G, LA, 0, "la zona del negocio se compara en UN solo sitio (zonaNegocio): dos reglas acaban diciendo cosas distintas al elegir y al enviar");
     if (!la.includes("const z = await zonaNegocio(c, negocio, lat, lng); if (!z.ok) return { ok: false, msg: z.msg };")) falla(G, LA, 0, "lugarDe (el envío) usa la regla de zona zonaNegocio");
     if (!la.includes("export type ResZona = { ok: true } | { ok: false; msg: Bi; fuera: boolean };") || !la.includes("return z.ok ? { ok: true } : { ok: false, msg: z.msg, fuera: z.fuera !== false };"))
       falla(G, LA, 0, "zonaLugar contesta solo { ok } o { ok: false, msg, fuera }: nunca el punto, la dirección ni la distancia");
@@ -7248,7 +7248,8 @@ const guardianes = {
       falla(G, M, 0, "soporte_tope_devolver: Transacciones › aprobar = sin tope del rol; Soporte › editar = soporte_devolver_max_cents; los demás 0");
     if (!/select role into rol from staff_members where user_id = new\.staff_id and status = 'active'/.test(antes) || !/tope := soporte_tope_devolver\(rol\)/.test(antes)) falla(G, M, 0, "el rol y su tope los lee la base al decidir (no los manda la app)");
     if (!/for update;\s*-- una decisión a la vez por caso/.test(antes) || !/if ya \+ new\.amount_cents > tope then raise exception 'devolucion_sobre_tope/.test(antes)) falla(G, M, 0, "el tope suma lo ya devuelto en el caso, con candado");
-    if (!/p\.operation_id <> c\.operation_id or p\.user_id <> c\.user_id/.test(antes)) falla(G, M, 0, "solo se devuelve el cobro de la operación de ese caso y de esa persona");
+    // 0819 · O, con boletos, el cobro repetido que quedó en otra orden de la MISMA persona para la MISMA fecha: esa es la única otra orden que vale, escrita entera.
+    if (!/or p\.user_id <> c\.user_id or \(p\.operation_id <> c\.operation_id and not exists \(\s*select 1 from operations a join operations b on b\.id = p\.operation_id\s+where a\.id = c\.operation_id and a\.kind = 'tickets' and b\.kind = 'tickets' and a\.user_id = b\.user_id and a\.details->>'event_date_id' = b\.details->>'event_date_id'\)\) then\s+raise exception 'devolucion_otro_cobro/.test(antes)) falla(G, M, 0, "solo se devuelve el cobro de la operación de ese caso y de esa persona");
     if (!/idem_key\s+text not null unique check \(idem_key ~ '\^tk-/.test(readFileSync(M, "utf8"))) falla(G, M, 0, "support_refunds.idem_key único (tk-…)");
     const f = cuerpoFn(sinComent(E), "resolverYDevolver");
     // 9t2 · La fila (tope de la base) y la devolución pendiente con la misma llave y el monto de la fila, en la misma transacción; la pasarela después.
@@ -8637,8 +8638,8 @@ const guardianes = {
     const pr = /const PROMETE = \/([^\n]*)\/;/.exec(v)?.[1] ?? "";
     for (const w of ["descuent", "confirmad", "disponib", "reembols", "refund", "discount", "gratis", "garantiz"]) if (!pr.includes(w)) falla(G, V, 0, `verificarAuto no frena «${w}»`);
     const ec = cuerpoFn(ms, "enviarCliente");
-    if (!/const compa = await \(await import\("\.\/compa\/respuesta-auto"\)\)\.compaCuando\(b\.id, previo\.rows\[0\]\?\.id \?\? null, userId\)\.catch\(\(\) => null\);/.test(ec)) falla(G, MS, 0, "Mensajes pregunta a El Compa (y su CUÁNDO) con .catch (si falla, lo de siempre)");
-    if (!/if \(compa === "ahora"\) await c\.query\(`update chat_threads set compa_pending_until = coalesce\(compa_pending_until, now\(\)\) where id = \$1`, \[t\.id\]\);[\s\S]{0,200}?else if \(compa === "espera"\) await c\.query\(`update chat_threads set compa_wait_until = coalesce\(compa_wait_until, now\(\) \+ make_interval\(mins => cfg_int\('compa_auto_espera_min'\)\)\) where id = \$1`, \[t\.id\]\);\s*else if \(b\.auto && !b\.abierto && !t\.auto_reciente\) \{ await ponerRespuestaFija\(/.test(ec)) falla(G, MS, 0, "con El Compa no sale la fija (ahora o después de la espera); sin El Compa, la fija de siempre");
+    if (!/const compa = await \(await import\("\.\/compa\/respuesta-auto"\)\)\.compaCuando\(b\.id, previo\.rows\[0\]\?\.id \?\? null, userId, "ajustes"\)\.catch\(\(\) => null\);/.test(ec)) falla(G, MS, 0, "Mensajes pregunta a El Compa (y su CUÁNDO) con .catch (si falla, lo de siempre)");
+    if (!/if \(lee && compa === "ahora"\) await c\.query\(`update chat_threads set compa_pending_until = coalesce\(compa_pending_until, now\(\)\) where id = \$1`, \[t\.id\]\);[\s\S]{0,200}?else if \(lee && compa === "espera"\) await c\.query\(`update chat_threads set compa_wait_until = coalesce\(compa_wait_until, now\(\) \+ make_interval\(mins => cfg_int\('compa_auto_espera_min'\)\)\) where id = \$1`, \[t\.id\]\);\s*else if \(b\.auto && !b\.abierto && !t\.auto_reciente\) \{ await ponerRespuestaFija\(/.test(ec)) falla(G, MS, 0, "con El Compa no sale la fija (ahora o después de la espera); sin El Compa, la fija de siempre");
     if (!/m\.sender = 'auto' and not m\.compa and m\.created_at > now\(\) - interval '12 hours'/.test(ec)) falla(G, MS, 0, "la fija sigue saliendo una vez cada 12 horas (sin contar las de El Compa)");
     if (!/export const textoFijo = \(nombre: string, lang: "es" \| "en"\) => \(lang === "en" \? `Thanks for writing to \$\{nombre\}\. We are closed now; we will reply when we open\.` : `Gracias por escribir a \$\{nombre\}\. Ahora estamos cerrados; te contestamos cuando abramos\.`\);/.test(ms)) falla(G, MS, 0, "la respuesta fija es la de siempre (texto a texto)");
     if (!/if \(x && t\.fija && !t\.abierto && !x\.reciente\) await ponerRespuestaFija\(/.test(cuerpoFn(c, "comoAntes"))) falla(G, C, 0, "sin El Compa entre el mensaje y la respuesta: la fija de siempre");
@@ -10791,7 +10792,7 @@ const guardianes = {
      Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
   dobleDeCadaImport() {
     const G = "dobleDeCadaImport";
-    const AUTO = /(^|\/)(repartidor-freno|cita-precio|cobro-revisado|pesar|monto-visto|unidad-venta|recibe-citas|deposito-comun|salida-tienda|dinero-silla|operacion-delicada|cobro-freno|aceptar-solo|estimado-silencio|no-pude-entrar-texto|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro-dicho|guardia-retencion|cobro\/[a-z]+)$/; // deposito-comun (24 dic): la carga ts-servidor.cjs (pura, sin importaciones) · llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
+    const AUTO = /(^|\/)(aviso-dinero|delicado-equipo|plan-parada|repartidor-freno|cita-precio|cobro-revisado|pesar|monto-visto|unidad-venta|recibe-citas|deposito-comun|salida-tienda|dinero-silla|operacion-delicada|cobro-freno|aceptar-solo|estimado-silencio|no-pude-entrar-texto|reparto-comun|pedido-tarde-comun|pedido-cancelar-comun|barrido-uno|retencion-papel|archivo-publico|foto-se-ve|cuenta-activa|intento-tarjeta|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores|borde|formato-imagen|entorno|acceso-db|margenes-calculo|drive-dinero-calculo|drive-dinero|drive-clases|destino-eeuu|cuerpo-con-tope|lugar-pedido|foto-nueva|fecha-real|numero-escrito|llave-servidor|nota-linea|plazo-negocio|citas-tope|tope-persona|solicitudes-comun|zona-llega|zona-texto|opciones-svc|cita-recibo|tarjeta-viva|cuenta-cobro-dueno|codigos-textos|retencion-legal|cobro-queda|devolucion-sola|cobro-dicho|guardia-retencion|cobro\/[a-z]+)$/; // deposito-comun (24 dic): la carga ts-servidor.cjs (pura, sin importaciones) · llave-servidor (S-65): su doble «no es de aquí» en ts-servidor.cjs · codigos-textos (24 dic, S-94): lo carga ts-servidor.cjs, solo textos · tarjeta-viva (TAR-1): su doble «sigue guardada» en ts-servidor.cjs · retencion-legal (S-47): la carga ts-servidor.cjs · cobro/<categoría> (22 dic, contrato de formas de cobro): los carga ts-servidor.cjs, datos puros · destino-eeuu (S-11): la carga ts-servidor.cjs (pura, sin importaciones) · drive-clases (9dd-4): la carga ts-servidor.cjs (pura, sin importaciones) · margenes-calculo y drive-dinero-calculo: las carga ts-servidor.cjs (puras, sin importaciones); drive-dinero: su doble «Drive apagado» (9dd-2)
     const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
     andar("pruebas");
     let vistos = 0;
@@ -15909,7 +15910,7 @@ const guardianes = {
       const iQ = pt.indexOf("if (falta.length) {"), iCu = pt.indexOf("set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end, card_ask_biz_told = card_ask_biz_told or $4::boolean");
       if (!pt.includes("const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err, k.dep) : o.neg!;") || iQ < 0 || iCu < iQ
         || !pt.includes("where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult, lee]") || (pt.match(/card_ask_biz_told =/g) ?? []).length !== 1
-        || !/av\.avisarNegocio\(x\.biz, "biz_renta", \{ cliente: [^\n]*que: neg, /.test(pt) || !pt.includes("neg = que ? negocioDice(que, k.cambiada) : null"))
+        || !/av\.avisarNegocio\(x\.biz, "biz_renta", \{ cliente: [^\n]*que: soloCobros\(neg, /.test(pt) || !pt.includes("neg = que ? negocioDice(que, k.cambiada) : null"))
         falla(G, RE, 0, "(c) el negocio que tocó «La recogió» lo lee en la respuesta: si un aviso no quedó, que ya lo sabe (card_ask_biz_told) se anota en la MISMA sentencia que cuenta el intento (nunca sola ni antes), y el reintento del barrido no le manda el suyo (lo lee con la intención tomada)");
       if (!md.includes("if tg_op = 'INSERT' then new.card_ask_changed := null; new.card_ask_biz_told := false; return new; end if;")
         || !md.includes("and not (old.card_ask_changed is null and new.card_ask_changed is not null and old.card_ask = 'owed' and new.card_ask = 'marked') then")
@@ -16486,7 +16487,7 @@ const guardianes = {
     if (!/smsCodigo\(tel, codigo, CODIGO_MIN/.test(pc) || /^\s*throw new ErrorCuenta\("sin_proveedor"\);/m.test(pc)) falla(G, CU, 0, "el código para entrar sale por el único camino (smsCodigo); ya no «sin proveedor» siempre");
     // 23 dic · CADA SMS que lleva un código (el de entrar y el de pasar un negocio), no solo uno del archivo.
     const conCodigo = sinComent(CO).split("enviarSms({").slice(1).map((x) => x.slice(0, x.indexOf("});"))).filter((x) => /kind: "codigo"/.test(x));
-    if (!/tpl: "cuenta_codigo"/.test(sinComent(CO)) || !conCodigo.length || !conCodigo.every((x) => /venceSeg: minutos \* 60/.test(x))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
+    if (!/tpl: negocio \? "traspaso_codigo" : "cuenta_codigo"/.test(sinComent(CO)) || !conCodigo.length || !conCodigo.every((x) => /venceSeg: minutos \* 60/.test(x))) falla(G, CO, 0, "el SMS del código usa su plantilla editable y no se reintenta vencido");
     if (existsSync(M)) {
       const m = readFileSync(M, "utf8");
       if (!/raise exception 'ese SMS ya se decidió/.test(m) || !/raise exception 'sms_attempts es solo de inserción/.test(m) || !/raise exception 'sms_outbox no se borra \(estados\)'/.test(m)) falla(G, M, 0, "la base impone que el SMS solo avanza y que sus intentos son de solo inserción");
@@ -21378,7 +21379,7 @@ const guardianes = {
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"], evtPagosCongelados: ["soltarPagosEvt", "mantenerPagosEvt"], pagoRevisionDejar: ["dejarPago"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
-      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
+      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"], dlvCobroDecidir: ["resolverCobro"], dlvCobroDevuelto: ["marcarDevuelto"], dlvCobroRecibido: ["marcarRecibido"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"], repDevolucionDecidir: ["decidirDevolucionFirma"] },
       [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"], cadaSemanaCambiar: ["cambiarCadaSemanaEquipo"], tramoCodigoAbrir: ["abrirCodigoEquipo"] },
       // 9al-13 (revisión de seguridad, M1/M2) · La constancia RAMP: ver el archivo, aprobar, rechazar y revocar preguntan antes si es lo suyo (rampEsSuya: su negocio o su persona).
@@ -21398,6 +21399,7 @@ const guardianes = {
     };
     const SIN_NEGOCIO = [
       [ACF, ["decidirNumero"], "KR · si un número reconocido puede abrir cuenta: es de una persona, no de un negocio (la base no deja decidir a quien puso el baneo ni a la persona de la cuenta: guardián huellaDeBaneo)"],
+      ["apps/web/app/admin/acciones-repartidores.ts", ["dlvCobros", "dlvCobrosDevolver"], "0829: las listas de cobros por aclarar y por devolver (lectura): no cambian nada; quién puede decidir cada uno lo dice puedeDecidir"],
       ["apps/web/app/admin/acciones-retirar.ts", ["retirarCambio"], "ADM-20 · quien pidió un cambio sensible retira SU pedido (cuenta_que_queda de quien lo pidió): no aplica, decide ni cambia nada del negocio (guardián deshacerAntesDeQuePase)"],
       [A + "acciones-derechos.ts", ["altaDerechos"], "anota en la cola un aviso de derechos de autor que llegó por carta o correo: no oculta ni decide nada (lo decide decidirDmca, que pregunta de quién es)"],
       [AEV, ["evtPrevioOcultar"], "solo lee cuántas personas y cuánto dinero se devolvería al ocultar un evento: no cambia nada"],
@@ -21414,6 +21416,7 @@ const guardianes = {
       [PL, ["comisionProgramar", "comisionAnular", "impuestoProgramar", "impuestoClaseProgramar", "ingresosCsv", "margenGuardar", "margenAnular", "margenSimular"], "reglas de toda la ciudad (comisiones, impuestos y Márgenes, con su simulador) o un CSV: no son de un negocio"],
       [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
+      ["apps/web/app/admin/acciones-reservado.ts", ["abrirReservado"], "Seguridad · S-99 · abre un caso reservado para leerlo, con motivo y auditoría: no cambia ni decide nada (decidirlo pregunta de quién es)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
       [ATX, ["exportarTx", "verRutaTx", "verLlamadasTx", "disputaSimular", "disputaSimularResultado"], "lectura (con motivo, o las llamadas de un pedido sin números ni PIN), o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
       [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado", "sopGuardia"], "la guardia de quien la toca (solo la suya) y las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
@@ -25813,6 +25816,9 @@ const guardianes = {
     const m = /if \(!a\.ok\) \{([\s\S]{0,500}?)return a\.msg\.es;/.exec(t);
     if (!/await c\.query\("savepoint anota"\);\s*const a = await cobros\.anotarDevolucionPago\(/.test(t)) falla(G, F, 0, "resolverYDevolver: la devolución se anota después de un savepoint (para deshacer solo eso si no cabe)");
     if (!m || !/rollback to savepoint anota/.test(m[1]) || !/update support_refunds set status = 'failed', fail_reason = left\(\$2, 200\)/.test(m[1])) falla(G, F, 0, "resolverYDevolver: si la devolución no cabe, se deshace hasta el savepoint y el intento queda 'failed' con su motivo (no se tira la transacción entera)");
+    // La otra vía (con lo que el equipo eligió): el mismo savepoint y el mismo intento anotado.
+    const e = /if \(!b\.ok\) \{([\s\S]{0,500}?)return E2\(b\.msg\.es, b\.msg\.en\);/.exec(t);
+    if (!/await c\.query\("savepoint anota"\);\s*const b = await equipoB\.anotarEquipo\(/.test(t) || !e || !/rollback to savepoint anota/.test(e[1]) || !/update support_refunds set status = 'failed', fail_reason = left\(\$2, 200\)/.test(e[1])) falla(G, F, 0, "resolverYDevolver, con elección: si la devolución no cabe, se deshace hasta el savepoint y el intento queda 'failed' con su motivo");
   },
 
   /* 9t2 (21 nov) · llaveSoloUnDia (LAUNCH «Dinero por clase, 21 nov» (2)): Stripe recuerda una llave de idempotencia 24 h; preguntar otra vez con
@@ -26159,7 +26165,7 @@ const guardianes = {
     // Lo que ven la persona y el negocio: «tu banco no dejó» solo cuando fue el banco.
     const es = cuerpoFn(sinComent(ES), "renovacionRetencion"), re = cuerpoFn(sinComent(RE), "renovacionDeposito");
     const rq = cuerpoFn(sinComent(RE), "renovQue");
-    if (!/m === "banco" \? "hold_fallo" : "hold_no_renovada"/.test(es) || !/que: renovQue\(m, s, p\.held\)/.test(re) || !/m === "banco" \? \{ es: `el banco ya no deja retener/.test(rq)) falla(G, ES, 0, "el aviso de una renovación que no salió dice el motivo verdadero (el banco solo si fue el banco)");
+    if (!/m === "banco" \? "hold_fallo" : "hold_no_renovada"/.test(es) || !/que: soloCobros\(renovQue\(m, s, p\.held\), /.test(re) || !/m === "banco" \? \{ es: `el banco ya no deja retener/.test(rq)) falla(G, ES, 0, "el aviso de una renovación que no salió dice el motivo verdadero (el banco solo si fue el banco)");
     // 26 nov (LAUNCH (i)) · «ya no hay depósito retenido» / «Pagas eso en el negocio» solo si Stripe soltó la vieja; si no, lo que pasó (ES/EN).
     if (!/if \(s\.e === "liberada"\) return m === "banco" \? base : \{ es: `\$\{base\.es\}: ya no hay depósito retenido`/.test(rq) || (rq.match(/ya no hay depósito retenido/g) ?? []).length !== 1
       || !/if \(s\.e === "retenida"\) return \{ es: `[^`]*todavía no se soltó de su tarjeta/.test(rq) || !/Stripe ya la había cobrado\$\{c\.es\}/.test(rq) || !/Stripe had already charged it\$\{c\.en\}/.test(rq))
@@ -28096,7 +28102,7 @@ const guardianes = {
       ["alertas", "barrerVacantes", "vacantes"], ["repartidor-ofertas", "vencerOfertas", "ofertas"], ["repartidor-barrido", "purgarFotosEntrega", "fotosEntrega"],
       ["repartidor-barrido", "soltarTomados", "colasTomado", true], ["mensajes-purga", "purgarFotosSinEnviar", "fotosSinEnviar"], ["fotos-variantes", "barrerVariantes", "fotosVariantes"],
       ["fotos-revision", "barrerRevision", "fotosRevision"], ["fotos-privadas", "barrerPrivadas", "fotosPrivadas"], ["ayuda-cita", "cerrarDevueltosSinRespuesta", "ayudaDevuelto"],
-      ["repartidor-auto", "asignarSolos", "repartoSolo"]];
+      ["repartidor-auto", "asignarSolos", "repartoSolo"], ["cobro-tardio", "barrerCobrosTarde", "cobroTardio"]];
     const EXC_ND = {
       "sistema/salud.avisarLlavesQueVencen": { "for (const u of equipo) {": "un aviso a cada persona del equipo, cada uno con su .catch (no es un barrido por elemento)" },
       "sistema/despliegues.vigilarRespaldos": { "for (const u of equipo) { await avisar(": "un aviso a cada persona del equipo, cada uno con su .catch (no es un barrido por elemento)" },
@@ -30099,7 +30105,28 @@ const guardianes = {
             falla(G, f, i + 1, "se tira lo que dijo la pasarela al soltar la retención («liberada» · «nada» · «retenida»): guárdalo y míralo (const s = await soltarRetencion(…)) antes de decir «se liberó»");
         });
       }
-      if (llamadas < 19) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 19 llamadas que sueltan una retención (soltarRetencion) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
+      // 25 dic · La salida de una reserva que pasó a la función común de deuda (lib/devolucion-sola.ts: seDebe en la transacción, saldar después) cuenta como la
+      // llamada directa que era, y solo si (h) quien escribe la deuda la salda en su misma función, con su misma llave; (i) mira lo que contestó: nunca lo tira;
+      // (j) la función común suelta por soltarRetencion y mira lo que dijo la pasarela.
+      for (const f of ["viajes", "noche-reservas", "fiestas-reservas", "inscripciones"].map((x) => `apps/web/lib/${x}.ts`)) {
+        if (!existsSync(f)) continue; // que falte lo dice SUELTAN, abajo
+        const t = sinComent(f), linea = (i) => t.slice(0, i).split("\n").length;
+        for (const m of t.matchAll(/\bseDebe\(/g)) {
+          const k = /^seDebe\(c, \{ opId: [\w.!]+, idem: (llaveSalida\([\w.]+\))/.exec(t.slice(m.index, m.index + 200)), fin = t.indexOf("\n}", m.index), resto = t.slice(m.index, fin < 0 ? undefined : fin);
+          if (!k) { falla(G, f, linea(m.index), "la deuda de una reserva se escribe con la llave de su salida (seDebe(c, { opId, idem: llaveSalida(número) …)): con otra, nadie comprueba que se salde"); continue; }
+          // Después del commit (despues = async …) y antes de la siguiente deuda: la de otra rama no cuenta por esta.
+          const otra = resto.indexOf("seDebe(", 1), suya = otra < 0 ? resto : resto.slice(0, otra), dp = suya.indexOf("despues = async");
+          if (dp < 0 || !suya.slice(dp).includes(`await saldar(${k[1]})`)) falla(G, f, linea(m.index), "escribe la deuda (seDebe) y no la salda después del commit en su misma rama (despues = async … saldar con la misma llave): la retención esperaría al barrido y la pantalla no sabría qué pasó");
+        }
+        for (const m of t.matchAll(/\bsaldar\(/g)) {
+          const l0 = t.lastIndexOf("\n", m.index) + 1, antes = t.slice(l0, m.index), tras = t.slice(m.index, t.indexOf("\n", m.index));
+          if (/(^|[;{}]|=>|\belse\b|\)\s)\s*(?:void\s+)?await\s+(?:\w+\.)?$/.test(antes) || /\bvoid\s+(?:\w+\.)?$/.test(antes) || /^saldar\([^\n]*?\)\.then\(/.test(tras)) falla(G, f, linea(m.index), "se tira lo que contestó saldar (qué se soltó, qué vuelve): guárdalo y míralo antes de decir «se liberó»");
+          else if (/const L = await $/.test(antes) && /^saldar\(llaveSalida\([\w.]+\)\); soltada = vistaSoltada\(L\[0\]\) \?\? vistaDevuelta\(L\[0\]\);/.test(tras)) llamadas++;
+          else if (!/\(await $/.test(antes) || !/^saldar\(llaveSalida\([\w.]+\)\)\)\[0\] \?\? /.test(tras)) falla(G, f, linea(m.index), "guarda lo que contestó saldar y no lo mira (vistaSoltada(L[0]) ?? vistaDevuelta(L[0])): la pantalla no sabría qué pasó");
+        }
+      }
+      if (!/if \(P\.some\(\(p\) => p\.st === "held" && \["full", "deposit"\]\.includes\(p\.kind\)\)\) \{ const s = await soltarRetencion\(d\.op, d\.reason\); if \(s\.e === "retenida"/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "mover")) || !/await mover\(d\)/.test(cuerpoFn(sinComent("apps/web/lib/devolucion-sola.ts"), "saldar"))) falla(G, "apps/web/lib/devolucion-sola.ts", 0, "saldar no suelta por soltarRetencion o no mira lo que dijo la pasarela: lo que no se soltó se diría soltado");
+      if (llamadas < 19) falla(G, "apps/web/lib/cobros.ts", 0, `esperaba al menos 19 llamadas que sueltan una retención (soltarRetencion, o la función común de deuda) en apps/web; hallé ${llamadas} (¿cambió la forma? actualiza este guardián)`);
       const SUELTAN = ["apps/web/lib/noche-reservas.ts", "apps/web/lib/fiestas-reservas.ts", "apps/web/lib/inscripciones.ts", "apps/web/lib/viajes.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/apartados.ts", "apps/web/lib/mercado.ts", "apps/web/lib/pedidos.ts", "apps/web/lib/layaway.ts"];
       for (const f of SUELTAN) {
         if (!existsSync(f)) { falla(G, f, 0, "falta el archivo (suelta retenciones)"); continue; }
@@ -30112,7 +30139,7 @@ const guardianes = {
       const mig = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n");
       for (const k of ["biz_noche_cx", "biz_fiesta_cx", "biz_insc_cx", "biz_noche_alt_no", "biz_fiesta_alt_no", "viaje_no", "viaje_exp", "merc_no", "merc_exp", "apt_no", "biz_cita_cx", "ord_no"])
         if (!new RegExp(`update notif_templates set body = '\\{"es":"[^']*\\{dinero\\}[^']*","en":"[^']*\\{dinero\\}[^']*"\\}'::jsonb[^\\n]*\\n\\s*where key = '${k}'\\n`).test(mig)) falla(G, "packages/db/migrations", 0, `la plantilla «${k}» no usa {dinero} (lo que pasó con la retención o la devolución) en español e inglés: seguiría diciendo lo decidido`);
-      const MANDA = { "apps/web/lib/noche-reservas.ts": [["biz_noche_cx", "dineroAlNegocio(d"], ["biz_noche_alt_no", "soltadaO(s, "]], "apps/web/lib/fiestas-reservas.ts": [["biz_fiesta_cx", "dineroAlNegocio(d"], ["biz_fiesta_alt_no", "soltadaO(s, "]],
+      const MANDA = { "apps/web/lib/noche-reservas.ts": [["biz_noche_cx", "dineroAlNegocio(d"], ["biz_noche_alt_no", "dineroNegocio(L)"]], "apps/web/lib/fiestas-reservas.ts": [["biz_fiesta_cx", "dineroAlNegocio(d"], ["biz_fiesta_alt_no", "soltadaO(s, "]],
         "apps/web/lib/inscripciones.ts": [["biz_insc_cx", "dineroAlNegocio(d"]], "apps/web/lib/viajes.ts": [["viaje_no", "dineroSoltado(s)"], ["viaje_exp", "dineroSoltado(s)"]], "apps/web/lib/mercado.ts": [["merc_no", "dineroCliente(L)"], ["merc_exp", "dineroSinNada(L)"]],
         "apps/web/lib/apartados.ts": [["apt_no", "dineroCliente(L)"]], "apps/web/lib/citas-flujo.ts": [["biz_cita_cx", "dineroNegocio(L"]] };
       let mandados = 0;
@@ -30490,7 +30517,7 @@ const guardianes = {
       || !/where \$14::text is null or exists \(select 1 from k\) returning id::text`/.test(avs) || !/const llave = o\.unaVez \? `\$\{o\.unaVez\}:\$\{userId\}`/.test(avs))
       falla(G, AV, 0, "avisar con unaVez no anota la marca <unaVez>:<persona> con la fila en la misma sentencia (o no salta a quien ya la tiene): el reintento le repetiría el aviso");
     const avn = cuerpoFn(av, "avisarNegocio");
-    if (!/const \{ asignada, tambien, \.\.\.resto \} = o;/.test(avn) || !/const mas = \{ \.\.\.resto, \.\.\.\(sinSms \? \{ sinSms \} : \{\}\), negocio, deNegocio: negocio \};/.test(avn) || !/\(await avisar\(tambien, tpl, sinCobros\(v\), mas\)\) === false\) todos = false;/.test(avn) || !/if \(\(await avisar\(u\.id, tpl, u\.cobros \? v : sinCobros\(v\), \{ \.\.\.mas, equipo: \{ member: u\.member, sms: u\.sms, fuera: u\.fuera \} \}\)\) === false\) todos = false;/.test(avn) || !/return todos;/.test(avn) || !/o: \{ href\?: string; ref\?: \[string, string\]; unaVez\?: string; actor\?: string \| null; asignada\?: string \| null; tambien\?: string \}/.test(avn))
+    if (!/const \{ asignada, tambien, \.\.\.resto \} = o;/.test(avn) || !/const mas = \{ \.\.\.resto, \.\.\.\(sinSms \? \{ sinSms \} : \{\}\), negocio, deNegocio: negocio \};/.test(avn) || !/\(await avisar\(tambien, tpl, sinCobros\(v\), mas\)\) === false\) todos = false;/.test(avn) || !/if \(laDe\(u\.id, u\.cobros\) && \(await avisar\(u\.id, laDe\(u\.id, u\.cobros\), u\.cobros \? v : sinCobros\(v\), \{ \.\.\.mas, equipo: \{ member: u\.member, sms: u\.sms, fuera: u\.fuera \} \}\)\) === false\) todos = false;/.test(avn) || !/return todos;/.test(avn) || !/o: \{ href\?: string; ref\?: \[string, string\]; unaVez\?: string; actor\?: string \| null; asignada\?: string \| null; tambien\?: string \}/.test(avn))
       falla(G, AV, 0, "avisarNegocio no dice si el aviso de cada dueño quedó, o no le pasa su llave (unaVez) a avisar: el reintento de «neg» se lo repetiría a los dueños que ya lo tienen");
     if (!/\{\n  try \{ return \(await f\(\)\) !== false; \} catch \(e\) \{ console\.error\([^\n]*return false; \}\n\}/.test(cuerpoFn(av, "avisoParte")))
       falla(G, AV, 0, "avisoParte no dice si la parte quedó o deja que tire: si el aviso del negocio tira, se pierde que el de quien pagó ya quedó (y el reintento se lo repite)");
@@ -30983,7 +31010,7 @@ const guardianes = {
         if (!d) continue;
         defs[nom]++;
         const ln = t.slice(0, d.index).split("\n").length + 1;
-        if (!/extra: Record<string, [^>]*\bBi\b[^>]*>/.test(d[1])) falla(G, f, ln, `${nom}: extra no admite Bi: quien llama solo puede pasar texto en un idioma`);
+        if (!(nom === "avisarNeg" ? /extra: (?:VarsNegocio\b|Record<string, [^>]*\bBi\b[^>]*>)/ : /extra: Record<string, [^>]*\bBi\b[^>]*>/).test(d[1])) falla(G, f, ln, `${nom}: extra no admite Bi: quien llama solo puede pasar texto en un idioma`);
         const cu = cuerpoFn(t, nom), a = cu.indexOf(interna);
         const o = a < 0 ? "" : objeto(cu, cu.indexOf("{", cu.indexOf(",", cu.indexOf(",", a) + 1)));
         if (!o) { falla(G, f, ln, `${nom}: no encuentro el objeto de ${interna}…, tpl, { … }): el guardián no lo puede mirar`); continue; }
@@ -31417,6 +31444,13 @@ const guardianes = {
       ["apps/web/lib/nadie-abre.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep, o.stage, o.alcohol from operations o join delivery_drivers d", "A-1 · avisa «nadie abre» quien lleva ESE pedido (d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/pedido-tarde.ts", "nullif(trim(d.display_name), '') as rep, 'biz_rep_no_llega:'", "S-89 · al negocio, que quien lleva ESE pedido (d.id = o.driver_id) no pasa por él, fijo o independiente; el negocio sale del pedido"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
+      ["apps/web/lib/cobro-tardio.ts", "from delivery_drivers dm where dm.id = o.driver_id and cuenta_que_queda(dm.user_id)", "¿el que figura en el pedido es la misma persona que declaró el cobro? (0829): por persona, sea su fila fija o independiente"],
+      ["apps/web/lib/reparto-comun.ts", "from delivery_drivers dm where dm.id = ${o}.driver_id and cuenta_que_queda(dm.user_id)", "¿el que figura en el pedido es la misma persona que declaró el cobro? (0829): por persona, sea su fila fija o independiente"],
+      ["fn:operations_asignaciones", "from delivery_drivers d where d.id = new.driver_id", "quién tuvo cada pedido (0829): la fila del que se acaba de asignar, la que sea; el negocio y la ciudad salen del pedido"],
+      ["apps/web/lib/cobro-tardio.ts", "join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "d.display_name as rep, d.status = 'active' as activo", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "and l.warned_at is null", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
+      ["apps/web/lib/cobro-tardio.ts", "and l.alert_at is null", "el repartidor que tuvo ese pedido, por su fila (l.driver_id): el negocio y la ciudad salen del cobro, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],
       ["apps/web/lib/repartidor-admin.ts", "update trip_runs r set driver_id = null", "las salidas son de negocios (solo fijos); el join por persona no supone negocio"],
@@ -38530,7 +38564,7 @@ const guardianes = {
     const CM = "apps/web/app/admin/Colas.tsx", cm = sinComent(CM);
     if (!/objeto\?: string/.test(cm) || !/eyebrow=\{objeto \? `\$\{hojaEt\(E2\)\.eyebrow\} · \$\{objeto\}` : hojaEt\(E2\)\.eyebrow\}/.test(cm)) falla(G, CM, 0, "ConfirmarMotivo no pone el objeto en el rótulo de la hoja («CONFIRMAR · <objeto>»): se confirmaría sin ver a quién afecta");
     const DET = { "N360.tsx": 1, "U360.tsx": 1, "Repartidor360.tsx": 1, "Ciudades.tsx": 1, "Catalogo.tsx": 1, "BoletoAdmin.tsx": 1, "EventosAdmin.tsx": 1, "Reparto9w.tsx": 1, "SoporteAdmin.tsx": 1, "Tarifas.tsx": 2,
-      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 1 };
+      "TextosAyudaEditar.tsx": 1, "TextosCadenas.tsx": 1, "TextosHome.tsx": 1, "TextosRotulos.tsx": 1, "ElCompaAdmin.tsx": 1, "DriveAdmin.tsx": 5, "AnfitrionesAdmin.tsx": 1, "Colas.tsx": 2 };
     for (const [f, n] of Object.entries(DET)) {
       const k = (sinComent(`apps/web/app/admin/${f}`).match(/<ConfirmarMotivo objeto=\{/g) ?? []).length;
       if (k < n) falla(G, `apps/web/app/admin/${f}`, 0, `la hoja de confirmar de una vista de detalle no nombra su objeto: ${k} de ${n} llevan \`objeto={…}\` (sin el encabezado del detalle, nadie vería a quién afecta)`);
@@ -40047,7 +40081,8 @@ const guardianes = {
       if (f === "apps/web/lib/cobros.ts") continue;
       const t = sinComent(f);
       for (const m of t.matchAll(/\banotarDevolucionPago\(c\b/g)) {
-        const i = t.lastIndexOf("tx(async (c", m.index), j = t.lastIndexOf("\n}", m.index);
+        // S-117 · O la función que recibe la transacción de quien llama: la declaración va en ella misma, antes de la llamada.
+        const j = t.lastIndexOf("\n}", m.index), i0 = t.lastIndexOf("tx(async (c", m.index), i = i0 > j ? i0 : t.lastIndexOf("(c: PoolClient", m.index);
         if (!(i > j && /\bponerAcceso\(c\b/.test(t.slice(i, m.index)))) { falla(G, f, t.slice(0, m.index).split("\n").length, "anotarDevolucionPago(c, …) en una transacción que no declaró antes quién pide (ponerAcceso(c, …) al abrirla)"); continue; }
         // Revisión de cobros (B2-1) · Quién pide no es cualquier identificador: el sistema con su etiqueta literal, o un id que sale de la sesión (const x =
         // await staff()/quien()/yo()/requerir()/entrar()/accesoPanel()/conCuenta() en la misma función) o de la declaración de la función (su parámetro,

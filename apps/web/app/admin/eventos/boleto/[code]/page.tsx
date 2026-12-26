@@ -11,6 +11,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const code = decodeURIComponent((await params).code).toUpperCase();
   const [b, esc, pases] = await Promise.all([boletoAdmin(s, code), escaneosBoleto(s, code), (await import("@/lib/pases/admin")).pasesDeBoleto(s, code)]);
   if (!b) notFound();
+  if (b.reservado) return <BoletoAdmin b={b} puede={{ editar: false, retirar: false }} />; // S-99 · hasta abrirlo con motivo
   // 6g · ESCANEOS: cada vez que pasó por la puerta (auditoría de check-ins: quién, en qué puerta y a qué hora).
   // 8g · WALLET: los pases de Apple y Google de este boleto y su estado.
   return <BoletoAdmin b={b} escaneos={esc} pases={pases} puede={{ editar: s.puede("evt", "editar"), retirar: s.puede("evt", "retirar") }} />;

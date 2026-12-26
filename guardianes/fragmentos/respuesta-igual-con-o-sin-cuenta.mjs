@@ -11,7 +11,7 @@
 export const NOMBRE = "respuestaIgualConOSinCuenta";
 
 export function respuestaIgualConOSinCuenta({ falla, sinComent, archivos, existsSync }) {
-  const G = NOMBRE, W = "apps/web/", P = `${W}lib/perfil.ts`, AV = `${W}lib/avisos.ts`, EQ = `${W}app/panel/acciones-equipo.ts`, R = `${W}lib/admin-busqueda-rastro.ts`;
+  const G = NOMBRE, W = "apps/web/", P = `${W}lib/perfil.ts`, AV = `${W}lib/avisos.ts`, EQ = `${W}app/panel/acciones-equipo.ts`, R = `${W}lib/admin-busqueda-rastro.ts`, BJ = `${W}lib/sms/baja.ts`;
   const lee = (f) => { if (existsSync(f)) return sinComent(f); falla(G, f, 0, "falta (respuesta igual con o sin cuenta)"); return ""; };
   const fn = (f, s, n) => { const i = s.search(new RegExp(`(?:^|\\n)(?:export )?async function ${n}\\(`)); if (i < 0) { if (s) falla(G, f, 0, `no encuentro ${n}(): el guardián no está mirando donde debe`); return null; } return s.slice(i, s.indexOf("\n}", i)); };
 
@@ -21,7 +21,10 @@ export function respuestaIgualConOSinCuenta({ falla, sinComent, archivos, exists
 
   // 1 y 2 · Mi cuenta
   const p = lee(P), cod = fn(P, p, "codigoTelNuevo"), cam = fn(P, p, "cambiarTelefono"), gua = fn(P, p, "guardarPerfilTodo");
-  if (cod !== null && !igual(sies(cod), ["!tel", "tel === u.phone"])) falla(G, P, 0, "codigoTelNuevo solo revisa la forma del número y que no sea el de la persona");
+  // 24 dic (S-78) · y si el número pidió STOP: igual tenga o no cuenta, porque lib/sms/baja.ts no sabe de cuentas y cuenta sus intentos por persona.
+  if (cod !== null && !igual(sies(cod), ["!tel", "tel === u.phone", 'b !== "no"'])) falla(G, P, 0, "codigoTelNuevo solo revisa la forma del número y que no sea el de la persona");
+  if (cod !== null && !/const b = await \(await import\("\.\/sms\/baja"\)\)\.mirarBaja\("baja_tel", u\.id, tel, NUMEROS_DIA\);\s*if \(b !== "no"\)/.test(cod)) falla(G, P, 0, "codigoTelNuevo: lo único que mira además es si el número pidió STOP, con el tope por persona");
+  if (/\busers\b|phone_verified|sessions/.test(lee(BJ))) falla(G, BJ, 0, "mirar si un número pidió STOP no mira cuentas (responde igual tenga o no)");
   if (cod !== null && (/\bquery\b|\bdb\(|\btx\(/.test(cod) || !/pedirCodigo\(tel, "phone_change"\)/.test(cod))) falla(G, P, 0, "codigoTelNuevo solo pide el código: no consulta la base (responde igual tenga o no cuenta)");
   if (cam !== null) {
     const a = cam.search(/await consumirCodigo\(/), b = cam.search(/if \(v !== "ok"\) return v;/), c = cam.search(/from users where phone/);

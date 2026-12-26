@@ -19,7 +19,7 @@ import { Barra, Caja, Datos, Hoja, Icon, Lista, Nota, Renglon, Resumen, Riel, To
 import { ReportarContenido } from "./ReportarContenido";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
-type Acc = { llamar: () => void; escribir: () => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
+type Acc = { llamar: () => void; escribir: (srv?: string) => void; llegar: () => void; irTab: () => void; pedir: (href: string) => void };
 const bi = (t: Bi, es: boolean) => (es ? t.es : t.en || t.es);
 const MES = (es: unknown): string[] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("ene", "Jan"), E2("feb", "Feb"), E2("mar", "Mar"), E2("abr", "Apr"), E2("may", "May"), E2("jun", "Jun"), E2("jul", "Jul"), E2("ago", "Aug"), E2("sep", "Sep"), E2("oct", "Oct"), E2("nov", "Nov"), E2("dic", "Dec")]; };
 const fecha = (iso: string, hoy: string, es: boolean) => { if (iso <= hoy) return es ? "Ya" : "Now"; const [, m, d] = iso.split("-").map(Number) as [number, number, number]; return es ? `${d} ${MES(es)[m - 1]!}` : `${MES(es)[m - 1]!} ${d}`; };
@@ -91,7 +91,7 @@ export function useInm(ip: InmPublica | null, es: boolean, pro: boolean, acc: Ac
       : k === "venta" ? (vMin != null ? `${E2("Desde", "From")} ${usd(vMin)}` : E2("Asesoría gratis", "Free advice")) : k === "hipo" ? E2("Precalificación gratis", "Free pre-qualification")
       : sMin ? `${E2("Desde", "From")} ${usd(sMin)}` : gratisTodo ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price"))
     : k === "derechos" ? (gratisTodo ? E2("Gratis · llama o pasa", "Free · call or stop by") : E2("Llama o pasa", "Call or stop by")) : k === "alm" ? E2("Llama o pasa", "Call or stop by") : k === "comercial" ? E2("Llama para ver el local", "Call to see the space") : E2("Llama", "Call");
-  const llamarC: Cta = ip.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: acc.escribir };
+  const llamarC: Cta = ip.negocio.telefono ? { l: E2("Llamar", "Call"), icon: "phone", go: acc.llamar } : { l: E2("Escribir", "Message"), icon: "bubble", go: () => acc.escribir() };
   const cta: Cta = !pro || k === "derechos" ? llamarC : k === "hipo" ? { l: E2("Pedir precalificación", "Get pre-qualified"), icon: "calendar", go: acc.irTab }
     : k === "venta" ? { l: E2("Ver casas", "See homes"), icon: "home", go: acc.irTab } : k === "serv" ? { l: efectivo ? E2("Pedir oferta", "Get an offer") : E2("Pedir cotización", "Get a quote"), icon: "calendar", go: acc.irTab }
     : k === "alm" ? { l: E2("Ver bodegas", "See units"), icon: "key", go: acc.irTab } : { l: E2("Pedir visita", "Request visit"), icon: "key", go: acc.irTab };
@@ -125,7 +125,7 @@ export function InmHoja({ v, sesion }: { v: InmV; sesion: boolean }) {
   const p = ip.props.find((x) => x.id === v.hoja), s = p ? null : ip.servicios.find((x) => x.id === v.hoja);
   if (!p && !s) return null;
   const cta: Cta = p ? { l: E2("Pedir visita", "Request visit"), icon: "key", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref(p.id)); } }
-    : s && v.pideS(s) ? { l: v.itemS(s).btn, icon: "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref(s.id)); } } : { l: v.llamarC.l, icon: v.llamarC.icon, go: () => { v.cerrar(); v.llamarC.go(); } };
+    : s && v.pideS(s) ? { l: v.itemS(s).btn, icon: "calendar", go: () => { v.cerrar(); v.acc.pedir(v.pedirHref(s.id)); } } : { l: v.llamarC.l, icon: v.llamarC.icon, go: () => { v.cerrar(); if (ip.negocio.telefono) v.acc.llamar(); else v.acc.escribir(s?.id); } };
   if (s) {
     const it = v.itemS(s);
     return (

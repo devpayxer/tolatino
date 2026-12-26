@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
-import { CAPTURA_TERMINAL, depositoCobrado, pagoDicho } from "./deposito-comun";
+import { CAPTURA_TERMINAL, CAPTURA_TERMINAL_SQL, depositoCobrado, pagoDicho } from "./deposito-comun";
 import { usd } from "./dinero-comun";
 
 /* 25 dic (dinero) · Lo que se dice de un cobro sale de la base DESPUÉS de intentarlo, nunca de lo que se pidió. Lo usan los que cobran al confirmar (viajes, mudanzas, eventos privados,
@@ -37,8 +37,8 @@ export const CON_CARGOS_SQL = `(coalesce(o.service_fee_cents, 0) + coalesce(o.sm
 const leer = async (opId: string): Promise<Leido | null> => (await qAcceso<Leido>({ sistema: "cobros" },
   `select o.id::text, o.number as num, o.kind, o.status as st, o.status_detail as detail, o.mode, o.user_id::text as uid, o.business_id as biz, o.details->>'cobroPorDecir' as marca,
           p.id::text as pid, p.stripe_payment_intent as pi, p.status as pago, case when o.kind = 'market_order' and p.status = 'held' then least(h.monto, coalesce((o.details->>'approved_total')::int, h.monto)) else p.amount_cents end as monto, p.failure_code as codigo, p.kind as pk, ${OTRA_TARJETA_SQL} as otra, o.kind = 'appointment' and o.details ? 'depPorDecir' as cita, (o.kind = 'market_order' and o.details ? 'settled_at' or exists (select 1 from layaway_plans pl where pl.operation_id = o.id and pl.status <> 'pending')) as dicho, o.mode = 'pickup' and (o.kind = 'market_order' and not ${CON_CARGOS_SQL} and not exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) or o.details->>'como' = 'pagado') as tienda, exists (select 1 from payments where payments.operation_id = o.id and ${YA_COBRADO_SQL}) as parte, (o.details->>'rubro' in ('salud', 'fe') or o.details->>'neutro' = 'true' or (select b.category_id in ('NEG-SALUD', 'NEG-NINOS') from businesses b where b.id = o.business_id)) is true as reservado, o.kind = 'order' and o.status = 'confirmed' and not exists (select 1 from operation_encargos en where en.operation_id = o.id) as comida, exists (select 1 from operation_encargos en where en.operation_id = o.id) as encargo, to_char(o.scheduled_at at time zone (select ci.timezone from cities ci where ci.id = o.city_id), 'YYYY-MM-DD') as dia, coalesce(o.details->>'sms', '') = 'false' as sinsms
-     from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, z.id desc limit 1) p on true
-       left join lateral (select sum(coalesce(z.held_cents, z.amount_cents))::int as monto from payments z where z.operation_id = o.id and z.kind in ('full', 'extra') and z.status = 'held') h on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
+     from operations o left join lateral (select * from payments z where z.operation_id = o.id and z.kind in ('full', 'deposit', 'extra') order by (z.status = 'held') desc, (o.kind = 'market_order' and z.failure_code in ${CAPTURA_TERMINAL_SQL}) is true desc, z.id desc limit 1) p on true
+       left join lateral (select sum(coalesce(z.held_cents, z.amount_cents))::int as monto from payments z where z.operation_id = o.id and z.kind in ('full', 'extra') and z.status = 'held' and (z.failure_code in ${CAPTURA_TERMINAL_SQL}) is true = (p.failure_code in ${CAPTURA_TERMINAL_SQL}) is true) h on true where o.id = $1::bigint`, [opId])).rows[0] ?? null;
 const estado = (o: Leido): EstadoCobro => { const p = pagoDicho(o.st, o.pago, o.codigo); return !p ? "sin" : depositoCobrado(p) ? "cobrado" : p === "held" ? "despues" : "nunca"; };
 const frase = (o: Leido): Dicho => {
   const e = estado(o), m = usd(o.monto ?? 0);
@@ -183,7 +183,7 @@ export async function vigilarRetenciones(): Promise<void> {
 export async function avisarSinCobro(opId: string, de: Partial<Pick<Leido, "pid" | "pi" | "monto">> = {}): Promise<void> { const o = await leer(opId); if (o) await avisarSinRetencion({ ...o, ...de }); }
 /* Lo que lee el negocio cuando quiere entregar o enviar algo que ya no se puede cobrar, y qué puede hacer. */
 export const NO_SALGA = (como: "apartado" | "recoge" | "envio" | "camino"): Bi => {
-  const fin = { apartado: ["; si no la pone, suelta el apartado", "; if they do not add one, release the hold"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo", "; you can also charge them at the store or cancel it"],
-    envio: ["; si no la pone, cancélalo", "; if they do not add one, cancel it"], camino: ["; si no la pone, ciérralo con «No se pudo entregar»", "; if they do not add one, close it with “Could not deliver”"] }[como];
+  const fin = { apartado: ["; si no la pone, suelta el apartado o avísale a quien lleva los cobros", "; if they do not add one, release the hold or tell whoever handles payments"], recoge: ["; también puedes cobrarle en la tienda o cancelarlo, o avísale a quien lleva los cobros", "; you can also charge them at the store or cancel it, or tell whoever handles payments"],
+    envio: ["; si no la pone, cancélalo o avísale a quien lleva los cobros", "; if they do not add one, cancel it or tell whoever handles payments"], camino: ["; si no la pone, ciérralo con «No se pudo entregar» o avísale a quien lleva los cobros", "; if they do not add one, close it with “Could not deliver” or tell whoever handles payments"] }[como];
   return { es: `El cobro no está confirmado: no lo entregues ni lo envíes todavía. Ya le pedimos otra tarjeta${fin[0]}.`, en: `The payment is not confirmed: do not hand it over or ship it yet. We already asked for another card${fin[1]}.` };
 };

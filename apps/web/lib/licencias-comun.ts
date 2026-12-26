@@ -1,9 +1,9 @@
 /* CA-7a, porción P (P5) · Lo común de las licencias entre el servidor y las pantallas (sin server-only). Por qué no se pudo verificar una: lista cerrada (la del check de
    licenses.biz_reason, 0537) que el equipo elige y el negocio lee en su idioma. La nota libre del equipo (status_reason) es interna y no llega al panel. */
 type Bi = { es: string; en: string };
-/* 23 dic · Lo que miró quien decide: tipo, número, quién la dio, estado, la fecha que escribió el negocio, su plazo, y el nombre y la dirección del negocio (lo que la cola pide comparar). La pantalla lo devuelve en toda decisión: si
+/* 23 dic · Lo que miró quien decide: tipo, número, quién la dio, estado, la fecha que escribió el negocio, su plazo, el trámite de su renovación, y el nombre y la dirección del negocio (lo que la cola pide comparar). La pantalla lo devuelve en toda decisión: si
    no es lo que hay, no se decide. Va como lista (jsonb): lo que escribe el negocio no puede pasar de un campo a otro sin que cambie. */
-export const VISTO_LIC_SQL = (l: string) => `md5(jsonb_build_array(${l}.kind, ${l}.number, ${l}.issued_by, ${l}.state, ${l}.fecha_dicha, ${l}.sin_fecha_hasta, (select jsonb_build_array(vn.name, vn.address) from businesses vn where vn.id = ${l}.business_id))::text)`;
+export const VISTO_LIC_SQL = (l: string) => `md5(jsonb_build_array(${l}.kind, ${l}.number, ${l}.issued_by, ${l}.state, ${l}.fecha_dicha, ${l}.sin_fecha_hasta, ${l}.renovacion_num, (select jsonb_build_array(vn.name, vn.address) from businesses vn where vn.id = ${l}.business_id))::text)`;
 /* 1235 · Le falta la fecha: su tipo vence y nadie la ha puesto (la de licor con ficha tiene la suya ahí). «Sin fecha» = además ya no cuenta: verificada y con su plazo pasado (licencia_vale).
    Las tres van escritas enteras: así consultas-sitios.cjs las enumera y sql9u las prepara. */
 export const FALTA_FECHA_SQL = (l: string, k: string) => `(${l}.expires_on is null and not ${k}.no_vence and not exists (select 1 from alcohol_licenses alf where alf.license_id = ${l}.id))`;

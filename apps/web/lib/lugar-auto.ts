@@ -4,6 +4,7 @@ import { puntoFinal, PIN_MAX_M } from "./direcciones";
 import { ZONA_GRADOS } from "./punto";
 import { soloLectura } from "./vista-equipo";
 import { CON_PRECIO_CATALOGO, CONTROL_OK } from "./visible-publico";
+import { ZONA, type Zona } from "./zona-llega";
 
 /* Servicios de Auto a domicilio y urgencias en carretera (mandato C, migración 0488): el lugar donde está el carro. ÚNICA puerta que lee
    operations.address_text / address_ref / address_geom y sus hermanas de service_requests (además de quien escribe la cita o la solicitud).
@@ -24,7 +25,7 @@ export type LugarDestino = { texto: string; lat: number; lng: number };
 export type DirGuardada = { id: string; label: "casa" | "trabajo" | "otra"; street: string; apt: string | null; zip: string; conPunto: boolean; enZona?: boolean };
 export type ResLugar = { ok: true; lugar: Lugar } | { ok: false; msg: Bi };
 
-const MAX_TEXTO = 160, MAX_REF = 80, MILLA_M = 1609.344, RADIO_DEF_MI = 20;
+const MAX_TEXTO = 160, MAX_REF = 80, MILLA_M = 1609.344;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ID = /^\d{1,18}$/;
 /* La zona aproximada (~500 m, el mismo redondeo que ZONA_PUNTO de lib/punto.ts) del lugar guardado, escrita fija para que la consulta se pueda
@@ -120,15 +121,15 @@ export async function guardarLugar(c: Q, opId: string, l: Lugar): Promise<void> 
   await c.query(`update operations set address_text = $2, address_ref = $3, address_geom = st_setsrid(st_point($4::float8, $5::float8), 4326)::geography where id = $1::bigint`, [opId, l.texto, l.ref, l.lng, l.lat]);
 }
 
-/* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla. */
+/* LA regla de la zona del negocio (estricta: sin punto del negocio, no atiende ahí). La usan lugarDe al enviar y zonaLugar al elegir: una sola regla, la de lib/zona-llega.ts. */
 export async function zonaNegocio(c: Q, negocio: string, lat: number, lng: number): Promise<{ ok: true } | { ok: false; msg: Bi; fuera?: false }> {
   // Sin «fuera: false» = el negocio existe, tiene su punto y la dirección queda fuera de su zona.
-    const b = (await c.query<{ name: string; punto: boolean; dentro: boolean }>(
-      `select b.name, b.geo is not null as punto, (b.geo is not null and st_dwithin(st_setsrid(st_point($2::float8, $3::float8), 4326)::geography, b.geo_publico, coalesce(b.service_radius_mi, ${RADIO_DEF_MI}) * ${MILLA_M})) as dentro
+    const b = (await c.query<{ name: string; zona: Zona }>(
+      `select b.name, ${ZONA("b", "st_setsrid(st_point($2::float8, $3::float8), 4326)::geography")} as zona
          from businesses b where b.id = $1`, [negocio, lng, lat])).rows[0];
     if (!b) return { ok: false, msg: NO_NEGOCIO, fuera: false };
-    if (!b.punto) return { ok: false, msg: sinPunto(b.name), fuera: false };
-    if (!b.dentro) return { ok: false, msg: fuera(b.name) };
+    if (b.zona === "sin_punto_negocio") return { ok: false, msg: sinPunto(b.name), fuera: false };
+    if (b.zona !== "dentro") return { ok: false, msg: fuera(b.name) };
     return { ok: true };
 }
 
