@@ -98,7 +98,7 @@ export function puertaAparatoFuera({ falla, sinComent, archivos }) {
   if (!/const baja = equipo \|\| !enNoche \? null : await \(await import\("@\/lib\/puerta-aparatos"\)\)\.dadoDeBaja\(d\.id, acc\.yo\.id\);/.test(pg) || !/hoy: baja && hoyN \? \{ \.\.\.hoyN, dudas: \[\], mesas: \[\], lista: \[\] \} : hoyN, det: baja && detN && detN\.st !== "pending" && detN\.st !== "change_proposed" \? null : detN \}/.test(pg))
     falla(G, PG, 0, "al teléfono dado de baja le llega quién va esta noche");
   const nr = lee(NR);
-  if (!/if \(c\.noc\?\.baja\) out\.push\(notaBaja\(c, c\.noc\.baja\)\);/.test(nr) || !/if \(!x && c\.noc\?\.baja\) return \{/.test(nr) || !/if \(x\.st === "pending" && !c\.noc\?\.baja\) \{/.test(nr) || !/!lista && !x\.llego && !c\.noc\?\.baja\) \{/.test(nr)) falla(G, NR, 0, "el teléfono dado de baja no sabe por qué no ve la noche");
+  if (!/if \(c\.noc\?\.baja\) out\.push\(notaBaja\(c, c\.noc\.baja\)\); const fila = /.test(nr) || !/if \(c\.noc\?\.baja\) out\.push\(notaBaja\(c, c\.noc\.baja\)\); if \(x\.st === \"pending\"/.test(nr) || !/if \(!x && c\.noc\?\.baja\) return \{/.test(nr) || !/if \(x\.st === "pending" && !c\.noc\?\.baja\) \{/.test(nr) || !/!lista && !x\.llego && !c\.noc\?\.baja\) \{/.test(nr)) falla(G, NR, 0, "el teléfono dado de baja no sabe por qué no ve la noche");
   pide(NR, nr, /notaBaja\(c, c\.noc\.baja\), \.\.\.ayudaCita\(c,/, "la ayuda que espera respuesta no se contesta desde el teléfono dado de baja");
   // Nadie más los llama: otra pantalla que marque llegadas o guarde un evento ya creado pasa por aquí.
   for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.*\.tsx?$/.test(x) && x !== AN && x !== AE && x !== EV && x !== W + "lib/noche-reservas.ts")) {
