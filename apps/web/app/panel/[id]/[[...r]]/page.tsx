@@ -65,20 +65,20 @@ import { ENTORNO } from "@/lib/entorno";
    solo aquí), con el aviso arriba y cada sección que abre en la auditoría. Las acciones siguen con accesoPanel: lo que se intente guardar, el
    servidor lo rechaza. Nada de lo que se lee aquí marca, cobra ni abre lo privado (lib/vista-equipo.ts). */
 const SUBS = new Set(["hor", "fotos", "about", "equipo", "ver", "lic", "conf", "resenas", "nov", "cup", "dir"]);   // 9m · «dir»: Dirección y mapa
-const DET = /^(stf:(new|[0-9a-f-]{36})|per:[0-9a-f-]{36}|lcp:[0-9a-f-]{36}|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|esp:(lista|\d{1,18})|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|mia:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu|pais):new|fin|video|vel:(new|[0-9a-f-]{36}(:(datos|permiso|cancelar|fecha:(new|\d{1,18})))?))|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
+const DET = /^(stf:(new|[0-9a-f-]{36})|per:[0-9a-f-]{36}|lcp:[0-9a-f-]{36}|(item|mcat|mgrp):(new|\d{1,18})|combo:[1-9]\d{0,17}|carta|ped:\d{1,12}|enc:\d{1,18}|apr|rsv:R-\d{1,10}|rev:\d{1,18}|nov:(new|(edit|dup):\d{1,18}|\d{1,18})|cup:(new|edit:\d{1,18})|vac:(new|(edit|dup):\d{1,18}|\d{1,18})|vap:\d{1,18}|msg:\d{1,18}|svc:(new|new:extra|\d{1,18})|svm|esp:(lista|\d{1,18})|of:(new|new:\d{1,18}|sug:\d{1,18}|\d{1,18})|cita:C-\d{1,10}|mia:C-\d{1,10}|noche:N-\d{1,10}|insc:I-\d{1,10}|vis:D-\d{1,10}|grp:(new|list):\d{1,18}|fe:((hor|fecha|ayu|pais):new|fin|video|vel:(new|[0-9a-f-]{36}(:(datos|permiso|cancelar|fecha:(new|\d{1,18})))?))|inm:(new|\d{1,18})|auto:(new|\d{1,18})|sol:[PQEZ]-\d{1,10}|renta:T-\d{1,10}|art:(new|\d{1,18})|apt:A-\d{1,10}|merc:M-\d{1,10}|fiesta:F-\d{1,10}|evp:(aj|EP-\d{1,10})|env:E-\d{1,12}|envsr|rep:\d{1,18}|viaje:V-\d{1,10}|salida:\d{1,18}|evt:(new(:[a-z]{2,12})?|(edit|pat):\d{1,18}|\d{1,18}(@\d{1,18})?)|door:\d{1,18}@\d{1,18}(\.(reglas|vivo|historial|mesas|cierre))?)$/;
 const FILTROS = new Set(["all", "pend", "cur", "done", "no"]);
 /* PERM · Cada detalle (?det=) es de UNA parte del panel: sin ella no se abre ni se lee nada para él, venga de la sección que venga (guardián
    panelPartesSinFuga: cada prefijo de DET está aquí). «evp:aj» (los ajustes del evento privado) es de Lo que vendes; «evp:EP-…», de Hoy y pedidos. */
 const DET_PARTE: Record<string, string> = {
   stf: "team", per: "team", lcp: "page", rev: "page", nov: "page", cup: "page",
   item: "cat", combo: "cat", carta: "cat", enc: "cat", mcat: "cat", mgrp: "cat", svc: "cat", svm: "cat", esp: "cat", grp: "cat", fe: "cat", inm: "cat", auto: "cat", of: "cat", art: "cat", vac: "cat", vap: "cat", "evp:aj": "cat",
-  ped: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
+  ped: "ord", apr: "ord", rsv: "ord", cita: "ord", noche: "ord", insc: "ord", vis: "ord", sol: "ord", renta: "ord", apt: "ord", merc: "ord", fiesta: "ord", viaje: "ord", salida: "ord", evp: "ord",
   msg: "msg", mia: "own", rep: "dlv", env: "dlv", envsr: "dlv", evt: "evt", door: "evt",
 };
 
 /* S-99 · Las partes que abre el equipo en un negocio reservado, y las pantallas de «Lo que vendes» que traen personas. */
 const PARTES_RESERVADO = ["page", "cat"] as const;
-const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "puestos"]);
+const SUB_CON_PERSONAS = new Set(["pedidos", "reservaciones", "jobs", "inscripciones", "visitas", "encargos", "otrodia", "puestos"]);
 
 /* AUT-60 · Direcciones que llevaban avisos ya mandados y que el panel nunca tuvo: siguen abriendo lo suyo. */
 const VIEJAS: Readonly<Record<string, string>> = { resenas: "pagina/resenas", equipo: "pagina/equipo", menu: "vendes/menu", dlv: "entrega" };
@@ -91,6 +91,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (r.length === 0) ruta = { sec: "pag", sub: null, det: null };
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
   else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
+  else if (r.length === 1 && r[0] === "otro-dia") ruta = { sec: "hoy", sub: "otrodia", det: null }; // F-1 · los pedidos para otro día, por fecha
   else if (r.length === 1 && r[0] === "puestos") ruta = { sec: "mod", sub: "puestos", det: null }; // P-3 · puestos del mercado de agricultores (?puesto=)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "citas") ruta = { sec: "citas", sub: null, det: null }; // E-6 · Mis citas
@@ -199,6 +200,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const food = d.cat === "NEG-FOOD", ord = acc.partes.includes("all") || acc.partes.includes("ord");
   if ((ruta.det?.startsWith("ped:") || ruta.det?.startsWith("rsv:")) && !(food && ord)) ruta.det = null;
   if (ruta.det?.startsWith("enc:") && !(food && ruta.sec === "mod")) ruta.det = null;
+  if (ruta.det === "apr" && !(food && ord && (ruta.sec === "hoy" || ruta.sec === "mod"))) ruta.det = null;
+  if (ruta.sub === "otrodia" && !food) redirect(`/panel/${d.id}/hoy`);
   if (ruta.sub === "encargos" && !food) redirect(`/panel/${d.id}${ruta.sec === "hoy" ? "/hoy" : "/vendes"}`);
   const f = (FILTROS.has(sp.f ?? "") ? sp.f : "all") as FiltroPed, q = typeof sp.q === "string" ? sp.q.slice(0, 40) : "";
   const ped: PedPanel | undefined = food ? {
@@ -218,12 +221,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Reservaciones (Comida): las vivas para Hoy y el módulo, la lista de Clientes (?t=rsv), el detalle y los ajustes.
   // P-2 · Encargos (Comida): la entrada desde Hoy y Lo que vendes, la agenda (con «Hoy y pedidos»), lo que se puede marcar en el detalle y la
   // configuración (con «Lo que vendes»). Lo personalizado lo recorta el servidor para el equipo (lib/encargos.ts, vista de solo lectura).
-  const enc = food && (ruta.sec === "hoy" || ruta.sec === "mod" || ped?.det?.encargo) ? await (async () => {
+  const enc = food && (ruta.sec === "hoy" || ruta.sec === "mod" || ruta.sub === "hor" || ped?.det?.encargo) ? await (async () => {
     const E = await import("@/lib/encargos-panel"), cat = puedeParte(acc.partes, "cat");
     const aj = await E.ajustesEncargo(d.id);
-    const agenda = ord && ruta.sub === "encargos" && ruta.sec === "hoy" ? await E.agendaEncargos(d.id) : undefined;
+    const agenda = ord && ruta.sub === "encargos" && ruta.sec === "hoy" ? await E.agendaEncargos(d.id, null, "encargo") : undefined;
+    // F-1 · Los pedidos para otro día: aparte. En el horario solo se dice cuántos siguen en pie.
+    const ape = ord ? await (await import("@/lib/apertura-panel")).aperturaPanel(d.id, { agenda: ruta.sub === "otrodia", ajuste: ruta.det === "apr" || ruta.sub === "pedidos" }) : null;
     const ev = ped?.det?.encargo ? (await E.agendaEncargos(d.id, ped.det.encargo.fecha)).dias.flatMap((x) => x.encargos).find((x) => x.numero === ped.det!.numero) ?? null : null;
-    return { on: aj.on, pend: ord ? agenda?.pendientes ?? await E.encargosPendientes(d.id) : 0, futuros: ord ? ped?.hoy?.nEncFuturos ?? 0 : 0, agenda, det: ev, aj: cat && ruta.sec === "mod" ? aj : undefined };
+    return { on: aj.on, pend: ord ? Math.max(0, (agenda?.pendientes ?? await E.encargosPendientes(d.id)) - (ape?.pend ?? 0)) : 0, futuros: ord ? Math.max(0, (ped?.hoy?.nEncFuturos ?? 0) - (ape?.futuros ?? 0)) : 0, ape, agenda, det: ev, aj: cat && ruta.sec === "mod" ? aj : undefined };
   })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {

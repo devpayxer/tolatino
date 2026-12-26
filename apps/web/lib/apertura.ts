@@ -22,21 +22,21 @@ type No = { ok: false; msg: Bi; item?: string; fecha?: true };
 const no = (es: string, en: string, x: Partial<Omit<No, "ok" | "msg">> = {}): No => ({ ok: false, msg: { es, en }, ...x });
 const HM = /^([01]\d|2[0-3]):[03]0$/, ID = /^\d{1,18}$/;
 
-export type AjustesApertura = { on: boolean; ciudad: boolean; dias: number; cierreMin: number; capDia: number | null; capMedia: number | null; tz: string; hoy: string };
+export type AjustesApertura = { on: boolean; ciudad: boolean; pausado: string | null /* el equipo lo pausó en este negocio: su motivo */; dias: number; cierreMin: number; capDia: number | null; capMedia: number | null; tz: string; hoy: string };
 export async function ajustesApertura(c: Q, negocio: string): Promise<AjustesApertura | null> {
   const r = (await c.query<Omit<AjustesApertura, "on">>(
-    `select flag_en_ciudad('comida.proxima_apertura', b.city_id) as ciudad, coalesce(s.dias, 0)::int as dias, coalesce(s.cierre_min, 0)::int as "cierreMin", s.cap_dia::int as "capDia", s.cap_media::int as "capMedia",
+    `select flag_en_ciudad('comida.proxima_apertura', b.city_id) as ciudad, b.modules_off->'otrodia'->>'reason' as pausado, coalesce(s.dias, 0)::int as dias, coalesce(s.cierre_min, 0)::int as "cierreMin", s.cap_dia::int as "capDia", s.cap_media::int as "capMedia",
             ci.timezone as tz, (now() at time zone ci.timezone)::date::text as hoy
        from businesses b join cities ci on ci.id = b.city_id left join apertura_settings s on s.business_id = b.id where b.id = $1 and b.status = 'active' and b.category_id = 'NEG-FOOD'`, [negocio])).rows[0];
-  return r ? { ...r, on: r.ciudad && r.dias > 0 } : null;
+  return r ? { ...r, on: r.ciudad && r.pausado == null && r.dias > 0 } : null;
 }
 
 export type LineaApertura = { item: string; q: number };
 /* prep: minutos de preparación (los del negocio más los del plato que más tarda). entrega: null = recoger. */
 export type PideApertura = { negocio: string; lineas: LineaApertura[]; prep: number; entrega: EntregaPlan | null; hoyPuede: boolean };
-export type HoraApertura = { h: string; llena: boolean };
+export type HoraApertura = { h: string; llena: boolean; cancela: string /* pared: hasta cuándo se cancela gratis */ };
 export type DiaApertura = { fecha: string; abre: string; cierra: string /* pared: hasta cuándo se pide */; horas: HoraApertura[]; lleno: boolean };
-type Hora = { d: string; m: number; cancela: Date; prep: Date; para: Date; cierra: string; abre: string };
+type Hora = { d: string; m: number; cancela: Date; prep: Date; para: Date; cierra: string; abre: string; hasta: string };
 
 /* Las horas en pie de cada día, sin topes. Se calculan todas en una consulta: la hora que ese día no existe (cambio de hora) no sale. */
 async function horas(c: Q, a: AjustesApertura, x: PideApertura, avs: { d: number[]; f: number; t: number }[], desdeDia: string | null, solo: string | null): Promise<Hora[]> {
@@ -60,7 +60,7 @@ async function horas(c: Q, a: AjustesApertura, x: PideApertura, avs: { d: number
   if (!D.length) return [];
   return (await c.query<Hora>(
     `with z as materialized (select vence as contesta from plazo_negocio($4, now(), ${PEDIDO_MIN}))
-     select x.d::text as d, x.m, t.para, t.prep, least(t.cierra, t.prep) as cancela, to_char(t.cierra at time zone $5, 'YYYY-MM-DD HH24:MI') as cierra, to_char(t.abre at time zone $5, 'YYYY-MM-DD HH24:MI') as abre
+     select x.d::text as d, x.m, t.para, t.prep, least(t.cierra, t.prep) as cancela, to_char(t.cierra at time zone $5, 'YYYY-MM-DD HH24:MI') as cierra, to_char(t.abre at time zone $5, 'YYYY-MM-DD HH24:MI') as abre, to_char(least(t.cierra, t.prep) at time zone $5, 'YYYY-MM-DD HH24:MI') as hasta
        from z, unnest($1::date[], $2::int[], $3::int[]) x(d, m, a), lateral (select x.d + make_interval(mins => x.m) as loc) l,
             lateral (select l.loc at time zone $5 as para, (l.loc at time zone $5) - make_interval(mins => $6::int + $7::int) as prep, (x.d + make_interval(mins => x.a)) at time zone $5 as abre,
                             (x.d + make_interval(mins => x.a - $8::int)) at time zone $5 as cierra) t
@@ -78,7 +78,7 @@ async function conTopes(c: Q, a: AjustesApertura, negocio: string, L: Hora[]): P
         and (o.status in ('change_proposed', 'confirmed', 'done') or o.status = 'pending' and (o.respond_by is null or o.respond_by > clock_timestamp())) group by 1`, [negocio, dias])).rows.map((x) => [x.t.getTime(), x.n]));
   return dias.map((d) => {
     const h = L.filter((x) => x.d === d), lleno = a.capDia != null && (usadosD.get(d) ?? 0) >= a.capDia;
-    const horas = h.map((x) => ({ h: horaTexto(x.m), llena: lleno || (a.capMedia != null && (usadosH.get(x.para.getTime()) ?? 0) >= a.capMedia) }));
+    const horas = h.map((x) => ({ h: horaTexto(x.m), cancela: x.hasta, llena: lleno || (a.capMedia != null && (usadosH.get(x.para.getTime()) ?? 0) >= a.capMedia) }));
     return { fecha: d, abre: h[0]!.abre, cierra: h.reduce((z, x) => (x.cierra > z ? x.cierra : z), h[0]!.cierra), horas, lleno: horas.every((x) => x.llena) };
   });
 }

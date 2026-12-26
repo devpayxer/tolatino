@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const llamadas = [...(await conLlamadas(s, abiertas.filter((x) => (x.k === "order" || x.k === "market_order") && x.mode === "delivery").map((x) => x.num)))]; // 10 dic (W4) · y las llamadas del pedido
   const lineas = await lineasMercTx(s, abiertas.filter((x) => x.k === "market_order").map((x) => x.num)); // P-1 · opciones y centavos por línea (sin la nota)
   const subs = f.tab === "auto" ? await subcategoriasAuto() : [];
-  const encargos = f.tab === "enc" || f.tab === "may" ? await encargosAdmin(s, f.tab === "may") : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
+  const encargos = f.tab === "enc" || f.tab === "dia" || f.tab === "may" ? await encargosAdmin(s, f.tab === "may", f.tab === "dia" ? "apertura" : "encargo") : null; // P-2 · cobrado por entregar y vivos de un negocio suspendido
   const atascados = await pedidosSinCerrar(s); // A-1 · los pedidos sin cerrar (alerta entrega_stuck)
   const sinRecoger = await sinRecogerAdmin(s); // TIE-0 · S8 · ya pagado y nadie lo recogió
   const viajesP = f.tab === "all" || f.tab === "viaje" ? await viajesPasados(s) : []; // TR-1 · pasó su fecha y nadie los marcó

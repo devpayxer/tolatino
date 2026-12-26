@@ -5,8 +5,10 @@ import { notaLinea } from "./nota-linea";
 type Bi = { es: string; en: string };
 /* F-1 · Un pedido para otro día (clase 'apertura') vive en el motor de los encargos, pero nunca se le llama encargo: es un pedido, con su fecha. */
 export type ClaseEncargo = "encargo" | "apertura";
-export const deClase = (x: Bi, clase: string | null | undefined): Bi => (clase !== "apertura" ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido"),
-  en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order") });
+export const deClase = (x: Bi, clase: string | null | undefined): Bi => (clase !== "apertura" ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido").replace(/ENCARGO/g, "PEDIDO"),
+  en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order").replace(/SPECIAL ORDER/g, "ORDER") });
+/* Lo mismo para una frase ya en su idioma. */
+export const deClaseT = (t: string, clase: string | null | undefined): string => (clase !== "apertura" ? t : deClase({ es: t, en: t }, clase)[/encargo/i.test(t) ? "es" : "en"]);
 export const PAQUETES = [1, 6, 12, 24] as const;
 export const CAMPOS_MAX = 2;
 export const TOPE_TEXTO_MAX = 200;
@@ -73,6 +75,11 @@ export const masDias = (ymd: string, n: number) => { const d = new Date(`${ymd}T
 export const diaTexto = (ymd: string): Bi => {
   const d = new Date(`${ymd}T12:00:00Z`), f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).format(d).replace(/\./g, "");
   return { es: f("es-US"), en: f("en-US") };
+};
+/* F-1 · «sábado 2 de enero» / «Saturday, January 2». */
+export const diaLargo = (ymd: string): Bi => {
+  const f = (l: string) => new Intl.DateTimeFormat(l, { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${ymd}T12:00:00Z`));
+  return { es: f("es-US").replace(",", ""), en: f("en-US") };
 };
 export const horaPared = (h: string): string => { const m = hm(h), H = Math.floor(m / 60) % 24; return `${H % 12 || 12}:${String(m % 60).padStart(2, "0")} ${H < 12 ? "AM" : "PM"}`; };
 /* «10:00» → «10:00 AM–11:00 AM»: la franja de una entrega. */

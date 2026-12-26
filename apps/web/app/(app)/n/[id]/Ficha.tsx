@@ -739,7 +739,7 @@ export function Ficha({ fila, puestos, f, t, menu, rsv, svc, ofi, salud, prof, m
                   <div className="mt-2.5 text-pretty text-[13px] font-medium leading-[1.6] text-ink/60">
                     {sePide ? (mn.m.tarjeta ? (es ? "Pide aquí. Al pagar viene puesta la tarjeta." : "Order here. At checkout your card comes selected.") : mn.est.modes.includes("delivery") ? (es ? "Pide aquí: te lo llevan o pasas a recoger. Pagas en efectivo." : "Order here: delivered or picked up. You pay cash.") : es ? "Pide aquí y pasa a recoger. Pagas en el local." : "Order here and pick it up. You pay at the store.") : (es ? "Llama para pedir o pasa por el local. Pago en el local." : "Call to order or stop by. Pay in store.")}
                   </div>
-                  {(f.pro || freeOn) && mn.canOrd && (
+                  {(f.pro || freeOn) && mn.est.canOrd && (
                     // Panel v2 · svc: «Pickup 25 min» y «Delivery $3».
                     <div className="mt-3.5 flex flex-wrap gap-1.5">
                       {mn.est.modes.includes("pickup") && <Chip variant="slot">{`${es ? "Recoger" : "Pickup"} ${mn.est.readyMin} min`}</Chip>}

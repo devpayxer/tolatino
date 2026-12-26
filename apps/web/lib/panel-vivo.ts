@@ -76,18 +76,18 @@ export async function esperanRespuesta(negocio: string, partes: ParteViva[], hac
     `with h as (select (now() at time zone c.timezone)::date as hoy, c.timezone as tz, negocio_abierto(b.id, (now() at time zone c.timezone)::timestamp) as abierto
                   from businesses b join cities c on c.id = b.city_id where b.id = $1)
      select x.parte, count(*) filter (where not x.solo)::int as n, count(*) filter (where not x.solo and x.calla)::int as calla, count(*) filter (where x.solo and not x.calla)::int as solos from (
-       select case when e.operation_id is not null then 'encargos' else panel_parte(o.kind) end as parte, false as solo,
+       select case when e.clase = 'encargo' then 'encargos' else panel_parte(o.kind) end as parte, false as solo,
               coalesce(not h.abierto and coalesce(e.fecha, (o.scheduled_at at time zone h.tz)::date) > h.hoy, false) as calla
          from operations o join h on true left join operation_encargos e on e.operation_id = o.id
         where o.business_id = $1 and o.status = 'pending' and (o.respond_by is null or o.respond_by > now()) and o.kind not in ('tickets', 'plan', 'mandao', 'rental', 'shipment')
        union all -- lo que entró ya aceptado mientras esta pantalla escuchaba
-       select case when e.operation_id is not null then 'encargos' else panel_parte(o.kind) end, true,
+       select case when e.clase = 'encargo' then 'encargos' else panel_parte(o.kind) end, true,
               coalesce(not h.abierto and coalesce(e.fecha, (o.scheduled_at at time zone h.tz)::date) > h.hoy, false)
          from operations o join h on true left join operation_encargos e on e.operation_id = o.id
         where o.business_id = $1 and o.sent_at > now() - make_interval(secs => $3::float8) and o.status not in ('pending', 'cancelled', 'declined', 'expired')
           and exists (select 1 from operation_events v where v.operation_id = o.id and v.kind = 'accepted' and v.actor = 'system')
        union all -- S-89 · un pedido aceptado que pasó su hora sin estar listo (suena una vez, cuando se le avisa)
-       select case when e.operation_id is not null then 'encargos' else 'pedidos' end, true, false
+       select case when e.clase = 'encargo' then 'encargos' else 'pedidos' end, true, false
          from operation_delays d join operations o on o.id = d.operation_id left join operation_encargos e on e.operation_id = o.id
         where d.business_id = $1 and d.warned_at > now() - make_interval(secs => $3::float8) and o.status = 'confirmed'
        union all -- el cliente pidió cambiar una mesa o una cita ya confirmada

@@ -13,8 +13,9 @@ import { nombreVisible } from "@/lib/textos-cuenta";
 import { usd as money } from "@/lib/dinero-comun";
 import { encargoGuardarAjustes, encargoGuardarItem, type EncargoItemIn } from "./acciones-encargos";
 import type { Ctx, Editor } from "./Panel";
+import { deClaseT } from "@/lib/encargos-comun";
 
-export type EncPanel = { on: boolean; pend: number; futuros: number; agenda?: AgendaEncargos; aj?: AjustesEncargo; det?: EncargoAgenda | null };
+export type EncPanel = { on: boolean; pend: number; futuros: number; agenda?: AgendaEncargos; aj?: AjustesEncargo; det?: EncargoAgenda | null; ape?: import("@/lib/apertura-panel").ApePanel | null /* F-1 · los pedidos para otro día: aparte (pend y futuros de aquí no los cuentan) */ };
 type Sec = { blocks: (Bloque | null)[]; ed: Editor | null };
 
 const puede = (c: Ctx, p: string) => c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes(p);
@@ -162,8 +163,8 @@ export function productoEncargo(c: Ctx, id: string): Sec {
 }
 
 /* Lo que dice el aviso de «Aceptar» según lo que pasó con el dinero (lo decide el servidor: pedidos › cambiarPaso). */
-export function avisoAceptado(c: Ctx, cobro: string | undefined, total: string, fecha: string): string {
-  const { E2 } = c;
+export function avisoAceptado(c: Ctx, cobro: string | undefined, total: string, fecha: string, clase: string = "encargo"): string {
+  const E2 = (a: string, b: string) => deClaseT(c.E2(a, b), clase); // F-1 · un pedido para otro día no se llama encargo
   if (cobro === "nodicho") return E2(`Encargo aceptado para el ${fecha}.`, `Special order accepted for ${fecha}.`); // sin Cobros
   if (cobro === "cobrado") return E2(`Encargo aceptado para el ${fecha}. Se cobraron ${total}.`, `Special order accepted for ${fecha}. ${total} was charged.`);
   if (cobro === "pendiente") return E2(`Encargo aceptado para el ${fecha}. El cobro quedó pendiente: se vuelve a intentar solo.`, `Special order accepted for ${fecha}. The charge is pending: it is retried automatically.`);

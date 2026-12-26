@@ -25,7 +25,7 @@ const FOTO = FOTO_NEG("b");
 /* ── Pedidos ── */
 export type FiltroPed = "todo" | "curso" | "hechos" | "cx";
 export type EstPed = "curso" | "camino" | "hecho" | "dev" | "cx" | "no" | "exp";
-export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean; may: boolean /* al por mayor */; real: number | null /* mercado: el total ya pesado */ };
+export type MiPedido = { num: string; biz: string; bname: string; foto: string | null; mode: "pickup" | "delivery"; st: EstPed; total: number; at: string; tz: string; mes: string; items: string[]; nItems: number; rev: boolean; merc: boolean; para: string | null /* P-2 · la fecha de un encargo (AAAA-MM-DD) */; otro: boolean /* F-1 · esa fecha es de un pedido para otro día, no de un encargo */; pm: string /* pay_mode */; cobro: Cobro; aceptado: boolean; may: boolean /* al por mayor */; real: number | null /* mercado: el total ya pesado */ };
 const EST_PED = `case when o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up') then (case when o.stage = 'on_the_way' then 'camino' else 'curso' end)
   when o.status = 'done' and o.status_detail = 'devuelto' then 'dev' when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'hecho' when o.status = 'declined' then 'no' when o.status = 'expired' then 'exp' else 'cx' end`;
 const F_PED: Record<FiltroPed, string> = {
@@ -42,7 +42,7 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
               coalesce((select array_agg(case when l.qty > 1 then l.qty || ' × ' else '' end || coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>$4, linea_nombre(l.item_id, l.name, l.operation_id)->>'es') order by l.id) from operation_lines l where l.operation_id = o.id), '{}') as items,
               (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id) as "nItems",
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, o.id::text as k, o.kind = 'market_order' as merc,
-              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as para, exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase = 'apertura') as otro,
               o.pay_mode as pm, ${COBRO_SQL} as cobro, o.status = 'confirmed' as aceptado, o.mayoreo as may, ${MERC_REAL_SQL} as real
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
         where o.user_id = $1 and o.kind in ('order', 'market_order') and ${F_PED[f]} and ($2::bigint is null or o.id < $2::bigint)
@@ -101,7 +101,7 @@ export async function resumen(userId: string) {
     // Tu semana: pedidos en curso, reservaciones y citas de los próximos 7 días y entrevistas. Las citas, con los mismos estados de /cuenta/citas (EST_MESA y
     // UP_MESA); su título lleva el servicio (t en español, ten en inglés).
     q.query<Agenda>(
-      `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case o.kind when 'market_order' then '/mercado/' when 'hold' then '/apartado/' else '/pedido/' end || o.number as href, 0 as extra
+      `(select 'ped' as kind, case when e.fecha is null then ${ISO("o.sent_at")} else ${ISO("o.scheduled_at + make_interval(mins => o.extra_min)")} end as at, c.timezone as tz, coalesce(e.fecha - (now() at time zone c.timezone)::date, 0)::int as dia, b.name as t, null::text as ten, o.business_id as biz, ${EST_PED} as st, case o.kind when 'market_order' then '/mercado/' when 'hold' then '/apartado/' else '/pedido/' end || o.number as href, case when e.clase = 'apertura' then 1 else 0 end as extra
           from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id left join operation_encargos e on e.operation_id = o.id
          where o.user_id = $1 and not ${OCULTO} and (o.kind in ('order', 'market_order') or o.kind = 'hold' and e.fecha is not null) and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')
            and (e.fecha is null or e.fecha < (now() at time zone c.timezone)::date + 8) order by o.id desc limit 3)
