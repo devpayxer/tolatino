@@ -7,6 +7,7 @@
 // Corre el guardián integrado (node guardianes/run.mjs --solo alcoholRamp) si ya está en run.mjs; si no, el fragmento
 // (guardianes/fragmentos/alcohol-ramp.mjs), que imprime con el mismo formato.
 const ENT = require('../lib/entorno.cjs');
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // S-78 · 0826 redefine topes_purgar
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'alcoholRamp';
 const SUB = 'apps/web/app/api/alcohol/ramp/route.ts', VER = 'apps/web/app/api/alcohol/ramp/[id]/route.ts', L = 'apps/web/lib/alcohol-ramp.ts', E = 'apps/web/lib/alcohol-ramp-estado.ts';
@@ -83,10 +84,9 @@ const casos = [
   [L, '      await borrarObjeto(x.object_key);\n      return', '      return', 'la purga marca la fila y deja el archivo', 'purgarRamp borra del almacén'],
   [L, 'user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint and purged_at is null`', 'user_id::text as repartidor from driver_alcohol_certs where id = $1::bigint`', 'el enlace entrega una purgada', 'no entrega una constancia purgada'],
   ['apps/web/lib/barrido.ts', '        ["rampPurga", async () => (await import("./alcohol-ramp")).purgarRamp()],\n', '', 'el barrido sin la purga de las constancias', 'el barrido corre la purga'],
-  ['apps/web/lib/topes.ts', '  | "ramp_subir";', '  | "ramp_subir_x";', 'el tope sin su ventana compartida', 'su ventana compartida en lib/topes.ts'],
+  ['apps/web/lib/topes.ts', '  | "ramp_subir";\n', '  | "ramp_subir_x";\n', 'el tope sin su ventana compartida', 'su ventana compartida en lib/topes.ts'],
   ['packages/db/migrations/0451_ramp_retencion_y_tope.sql', "select interval '30 days'", "select interval '3650 days'", 'la foto que ya no vale se guarda diez años', 'se guarda 30 días'],
-  // La que manda es la última topes_purgar: desde la 1229 el defecto va ahí (en la 0451 ya no cambia nada).
-  ['packages/db/migrations/1229_derechos_correo.sql', "\n                                                            when scope = 'ramp_subir' then interval '70 minutes'", '', 'el barrido vacía la ventana de la hora', 'topes_purgar guarda la ventana de una hora'],
+  [archivoUltimaFn('topes_purgar'), "\n                                                            when scope = 'ramp_subir' then interval '70 minutes'", '', 'el barrido vacía la ventana de la hora', 'topes_purgar guarda la ventana de una hora'],
   // 0464 · alcohol_ramp_purgada y alcohol_ramp_por_purgar se redefinieron allí (el plazo de la aprobada y retirada): los casos apuntan a la última definición.
   ['packages/db/migrations/0464_ramp_retirada_aprobada_un_ano.sql', "     or alcohol_ramp_purga_desde(r.status, r.reviewed_by, r.ended_at, r.reviewed_at, r.created_at) >= now() then", "     then", 'se purga antes del plazo', 'solo pasado su plazo'],
   ['packages/db/migrations/0464_ramp_retirada_aprobada_un_ano.sql', "       and alcohol_ramp_purga_desde(r.status, r.reviewed_by, r.ended_at, r.reviewed_at, r.created_at) < now()\n", "", 'el barrido busca sin mirar el plazo', 'solo pasado su plazo'],

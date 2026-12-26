@@ -4,7 +4,7 @@ import type { Staff } from "./admin";
 import { csv } from "./csv";
 import { db, enTx, tx } from "./db";
 import type { CtxPuerta } from "./puerta";
-import { hora12, hora12s, MOTIVOS_DESHACER, nombreCorto, type Bi, type Resultado } from "./puerta-comun";
+import { hora12, hora12s, MOTIVOS_DESHACER, nombreCorto, puertaClave, type Bi, type Resultado } from "./puerta-comun";
 
 /* 9 dic · La Puerta, flujo completo: lo del servidor que usarán la app del portero, el panel del negocio y el Super Admin (docs/diseno/plan/
    puerta-flujo-completo.md §1–§5, §7; migración 0319). Las pantallas se conectan en otros encargos; aquí solo funciones del servidor.
@@ -391,12 +391,12 @@ export async function historial(q: Quien, fecha: string, eventoId: string, f: Fi
   const qt = limpio(f.q, 60), c4 = /([2-9]{4})$/.exec(qt.replace(/[\s-]/g, ""))?.[1] ?? null;
   const like = qt.length >= 2 ? `%${qt.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   // Lo común de la consulta y de las cifras: la fecha de ESTE negocio, la puerta, el portero y la búsqueda (no el filtro de resultado: las cifras son por chip).
-  const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ($4::text is null or x.door_name = $4) and ($5::text is null or ${quienEscaneo} = $5)
+  const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ($4::text is null or puerta_clave(x.door_name) = $4) and ($5::text is null or ${quienEscaneo} = $5)
         and ($6::text is null or t.holder_name ilike $6 or h.first_name ilike $6 or h.last_name ilike $6 or t.comp_name ilike $6 or f.display_name ilike $6 or u.first_name ilike $6
              or ($7::text is not null and right(t.code, 4) = $7))`;
   const DE = `from ticket_scans_ef x join events ev on ev.id = x.event_id join cities c on c.id = x.city_id join door_sessions s on s.id = x.session_id left join door_staff f on f.id = s.door_staff_id
        left join users u on u.id = x.user_id left join tickets t on t.id = x.ticket_id left join users h on h.id = t.holder_user_id`;
-  const P = [eventoId, neg, fecha, f.puerta ? limpio(f.puerta, 30) : null, portero, like, c4];
+  const P = [eventoId, neg, fecha, f.puerta ? puertaClave(limpio(f.puerta, 30)) : null, portero, like, c4];
   const [r, K, PO] = await Promise.all([
     db().query<Omit<FilaHistorial, "nombre" | "tipo" | "cursor" | "hora" | "seg" | "llego" | "primeroHora" | "como"> & { hora: string; seg: string; llego: string; fn: string | null; ln: string | null; hn: string | null; cn: string | null; comp: boolean | null;
       tipoB: Bi | null; mesaB: Bi | null; asked: number | null; offline: boolean; us: string; ph: string | null }>(

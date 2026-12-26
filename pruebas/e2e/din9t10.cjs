@@ -93,7 +93,7 @@ Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './
   './revision-pasarela': RV, './patrocinio': PA, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 const evtComun = { bi: (x) => x?.es ?? '', diaCorto: () => '', dinero: (c) => `$${(c / 100).toFixed(2)}`, hora: () => '', cuandoBi: () => ({ es: '', en: '' }) };
-Object.assign(BO, cargar('apps/web/lib/boletos-despues.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D, './evt-comun': evtComun,
+Object.assign(BO, cargar('apps/web/lib/boletos-despues.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './config': { cfgSql: () => '0', valores: async () => ({}) }, './cuenta': { normalizarTelefono: (x) => x }, './db': D, './evt-comun': evtComun,
   './pagos/pasarela': { pasarela: P }, './pases/pronto': { pasesPronto: () => undefined }, './cobros': cobros, './devolucion-consulta': DC, './consulta-pasarela': K, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BO, './evt-liquidacion': {}, './revision-pasarela': RV,
   './admin': { auditar: auditarStaff }, './patrocinio': PA }));

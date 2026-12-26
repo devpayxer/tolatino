@@ -11,9 +11,11 @@ import { puedeCobrarNuevo, textoParte, textoParteFuera } from "./partes-vivas";
 import { DEL_BANCO, EN_DISPUTA, quedaDe } from "./cobro-queda";
 import { pasarela } from "./pagos/pasarela";
 import { pasesPronto } from "./pases/pronto";
+import { DEVUELTO_COBRO, DEVUELTO_EN_DUDA, INICIO_BOLETO } from "./boletos-ventana";
 
 /* 6d · Después de comprar (fase6-eventos.md §3 «Devoluciones» y §4 6d): transferir, recibir, cancelar con devolución, cambiar el nombre,
    cortesías del organizador y «Devolver» desde el panel. El servidor decide TODO: quién, hasta cuándo y cuánto.
+   (23 dic, S-61: «inicio» es siempre el primer día de ESE boleto, no la fecha de la orden.)
    - Transferir: solo quien tiene el boleto; hasta inicio − bol_transferir_h; a un teléfono que no es el suyo; con tope al día. El QR sube de
      versión al mandarlo (el anterior queda anulado) y mientras está pendiente nadie tiene un QR vigente (no se firma). Lo recibe SOLO la
      cuenta con ese teléfono (la huella del teléfono de quien entra = la guardada), nunca quien lo mandó (también lo dice la base); al
@@ -34,6 +36,9 @@ const TOKEN = /^[A-Za-z0-9_-]{32}$/;
 type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
 class NoD extends Error { constructor(public msg: Bi) { super(msg.es); } }
 const no = (es: string, en: string) => new NoD({ es, en });
+export const EN_DUDA: Bi = { es: "Hay una devolución de esta orden en camino y Stripe todavía no la confirma. Prueba en unos minutos: así vuelve exactamente lo que falta.", en: "There is a refund on this order on its way that Stripe has not confirmed yet. Try again in a few minutes: that way exactly what is left is refunded." };
+/* El «no» de este motor dicho a quien llama desde fuera (la devolución del equipo): su mensaje; null si es otro fallo. */
+export const mensajeDe = (e: unknown): Bi | null => e instanceof NoD ? e.msg : null;
 const falla = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const atrapa = <T>(e: unknown): Res<T> => {
   if (e instanceof NoD) return { ok: false, msg: e.msg };
@@ -55,6 +60,10 @@ const cuantosL = (n: number, mesa: boolean, admits: number): Bi => mesa ? { es: 
 const limpiarNombre = (x: unknown) => String(x ?? "").replace(/[\u0000-\u001F\u007F]/g, "").replace(/\d{3,}/g, "").replace(/\s+/g, " ").trim().slice(0, 40);
 async function base() { return (await import("./correo")).BASE_URL(); }
 
+/* 23 dic (S-61) · Hasta cuándo se cancela y se transfiere CADA boleto: su primer día menos las horas de Configuración. */
+const CANCELAR_HASTA = `${INICIO_BOLETO} - make_interval(hours => ${cfgSql("bol_cancelar_h")})`;
+const TRANSFERIR_HASTA = `${INICIO_BOLETO} - make_interval(hours => ${cfgSql("bol_transferir_h")})`;
+
 /* ── Transferir ── */
 export async function transferir(userId: string, code: string, telRaw: unknown): Promise<Res<{ a: string }>> {
   if (!CODIGO_BOL.test(String(code))) return falla("Ese boleto no existe.", "That ticket does not exist.");
@@ -71,8 +80,8 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
       if (yo.phone === tel) throw no("Ese es tu teléfono. Escribe el de la persona que va a usar el boleto.", "That is your phone. Enter the phone of the person who will use the ticket.");
       const b = (await c.query<{ id: string; st: string; op: string; fid: string; city: string; admits: number; mesa: boolean; title: Bi; dia: string; h0: number; vivo: boolean; abierto: boolean; hasta: string; pend: boolean }>(
         `select t.id::text, t.status as st, t.operation_id::text as op, t.event_date_id::text as fid, t.city_id as city, t.admits, t.table_id is not null as mesa, e.title, d.local_date::text as dia, ${H0("d")} as h0,
-                (${EN_PIE}) as vivo, d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")}) > now() as abierto,
-                ${ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`)} as hasta,
+                (${EN_PIE}) as vivo, ${TRANSFERIR_HASTA} > now() as abierto,
+                ${ISO(TRANSFERIR_HASTA)} as hasta,
                 exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending') as pend
            from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id join cities ci on ci.id = d.city_id
           where t.code = $1 and t.holder_user_id = $2 for update of t`, [code, userId])).rows[0];
@@ -80,7 +89,7 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
       if (!b) throw no("Ese boleto no existe.", "That ticket does not exist.");
       if (b.st !== "valid") throw no("Este boleto ya no se puede transferir.", "This ticket can no longer be transferred.");
       if (!b.vivo) throw no("Esta fecha ya no está en pie: el boleto no se transfiere.", "This date is no longer on: the ticket cannot be transferred.");
-      if (!b.abierto) throw no(`Se transfiere hasta ${cfg.bol_transferir_h} h antes del evento. Ya pasó.`, `Transfers close ${cfg.bol_transferir_h} h before the event. That has passed.`);
+      if (!b.abierto) throw no(`Se transfiere hasta ${cfg.bol_transferir_h} h antes del día de tu boleto. Ya pasó.`, `Transfers close ${cfg.bol_transferir_h} h before your ticket's day. That has passed.`);
       // Seguridad · S-65
       if (b.pend && (await c.query(`select 1 from ticket_transfers where ticket_id = $1::bigint and status = 'pending' and kind = 'transfer' and from_user_id = $2 and to_phone_hash = $3`, [b.id, userId, huella(tel)])).rowCount) return { ya: true as const };
       if (b.pend) throw no("Este boleto ya va en camino a otra persona. Deshazlo primero.", "This ticket is already on its way to someone. Undo that first.");
@@ -89,7 +98,7 @@ export async function transferir(userId: string, code: string, telRaw: unknown):
       if (t0.n >= t0.max) throw no(`Hasta ${t0.max} transferencias al día. Prueba mañana.`, `Up to ${t0.max} transfers a day. Try tomorrow.`);
       const x = (await c.query<{ id: string }>(
         `insert into ticket_transfers (kind, ticket_id, operation_id, event_date_id, city_id, from_user_id, to_phone_enc, to_phone_hash, to_last2, claim_hash, expires_at)
-         select 'transfer', $1::bigint, $2::bigint, $3::bigint, $4, $5, $6, $7, $8, $9, d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")}) from event_dates d where d.id = $3::bigint returning id::text`,
+         select 'transfer', $1::bigint, $2::bigint, $3::bigint, $4, $5, $6, $7, $8, $9, ${TRANSFERIR_HASTA} from tickets t join event_dates d on d.id = t.event_date_id where t.id = $1::bigint returning id::text`,
         [b.id, b.op, b.fid, b.city, userId, cifrar(tel), huella(tel), tel.slice(-2), sha(token)])).rows[0]!;
       // EL QR ANTERIOR QUEDA ANULADO: la versión sube ya; mientras está pendiente no se firma ningún QR de este boleto.
       await c.query(`update tickets set qr_ver = qr_ver + 1 where id = $1::bigint`, [b.id]);
@@ -240,12 +249,12 @@ export async function cambiarNombre(userId: string, code: string, nombreRaw: unk
   try {
     await tx(async (c) => {
       const t = (await c.query<{ id: string; op: string; city: string; st: string; abierto: boolean; pend: boolean }>(
-        `select t.id::text, t.operation_id::text as op, t.city_id as city, t.status as st, (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")}) > now() as abierto,
+        `select t.id::text, t.operation_id::text as op, t.city_id as city, t.status as st, (${EN_PIE}) and ${TRANSFERIR_HASTA} > now() as abierto,
                 exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending') as pend
            from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = t.event_id where t.code = $1 and t.holder_user_id = $2 for update of t`, [code, userId])).rows[0];
       if (!t) throw no("Ese boleto no existe.", "That ticket does not exist.");
       if (t.st !== "valid" || t.pend) throw no("A este boleto ya no se le cambia el nombre.", "This ticket's name can no longer be changed.");
-      if (!t.abierto) { const h = (await valores("bol_transferir_h")).bol_transferir_h; throw no(`El nombre se cambia hasta ${h} h antes del evento.`, `The name can be changed up to ${h} h before the event.`); }
+      if (!t.abierto) { const h = (await valores("bol_transferir_h")).bol_transferir_h; throw no(`El nombre se cambia hasta ${h} h antes del día de tu boleto.`, `The name can be changed up to ${h} h before your ticket's day.`); }
       await c.query(`update tickets set holder_name = $2 where id = $1::bigint`, [t.id, nombre || null]);
       await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind) values ($1::bigint, $2::bigint, $3, 'nombre', $4, 'user')`, [t.id, t.op, t.city, userId]);
     });
@@ -255,7 +264,7 @@ export async function cambiarNombre(userId: string, code: string, nombreRaw: unk
 }
 
 /* ── Lo que se devuelve (un solo cálculo para la hoja, el comprador y el panel) ── */
-type FilaDev = { id: string; code: string; st: string; kind: string; precio: number; cargo: number; mesa: boolean; tipo: Bi | null; pend: boolean; holder: string | null };
+type FilaDev = { id: string; code: string; st: string; kind: string; precio: number; cargo: number; mesa: boolean; tipo: Bi | null; pend: boolean; holder: string | null; abierto: boolean; hasta: string; traspasa: boolean; th: string };
 type Calc = { boletos: (FilaDev & { devuelve: number; queda: number; cede: number })[]; extras: { ids: string[]; monto: number; cargo: number; devuelve: number } | null; total: number };
 /* El comprador: se le devuelve cada boleto menos su cargo (que se queda To'Latino). El organizador: el 100 % y To'Latino cede su comisión. */
 async function calcular(c: Q, op: string, pagoFee: number, sel: FilaDev[], quien: "buyer" | "business"): Promise<Calc> {
@@ -277,38 +286,39 @@ async function calcular(c: Q, op: string, pagoFee: number, sel: FilaDev[], quien
   return { boletos, extras, total: boletos.reduce((s, b) => s + b.devuelve, 0) + (extras?.devuelve ?? 0) };
 }
 const SEL_DEV = `select t.id::text, t.code, t.status as st, t.kind, t.price_cents as precio, t.fee_cents as cargo, t.table_id is not null as mesa, coalesce(tt.name, et.zone) as tipo,
-                        exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending') as pend, t.holder_user_id::text as holder
-                   from tickets t left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id`;
+                        exists (select 1 from ticket_transfers x where x.ticket_id = t.id and x.status = 'pending') as pend, t.holder_user_id::text as holder,
+                        ${CANCELAR_HASTA} > now() as abierto, ${ISO(CANCELAR_HASTA)} as hasta, ${TRANSFERIR_HASTA} > now() as traspasa, ${ISO(TRANSFERIR_HASTA)} as th
+                   from tickets t join event_dates d on d.id = t.event_date_id left join ticket_types tt on tt.id = t.ticket_type_id left join event_tables et on et.id = t.table_id`;
 
 /* La hoja «Cancelar mis boletos»: qué se devuelve y hasta cuándo (lo que la persona puede cancelar de esta orden). */
 export type PrevioCancelar = {
-  abierto: boolean; hasta: string; horas: number; transferirHasta: string; total: number;
-  boletos: { code: string; tipo: string; mesa: boolean; precio: number; cargo: number; devuelve: number }[]; extras: { monto: number; cargo: number; devuelve: number } | null;
+  abierto: boolean; horas: number; total: number;
+  // 23 dic (S-61) · Cada boleto con su plazo; los que ya no están a tiempo van aparte (transferirHasta = null: tampoco se transfiere ya).
+  tarde: { code: string; tipo: string; hasta: string; transferirHasta: string | null }[];
+  boletos: { code: string; tipo: string; mesa: boolean; precio: number; cargo: number; devuelve: number; hasta: string }[]; extras: { monto: number; cargo: number; devuelve: number } | null;
 };
-/* Hasta cuándo se cancela y se transfiere (texto fijo de la consulta de previoCancelar). */
-const HASTA_CANCELAR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")})`);
-const HASTA_TRANSFERIR = ISO(`d.starts_at - make_interval(hours => ${cfgSql("bol_transferir_h")})`);
 export async function previoCancelar(userId: string, numero: string, es: boolean): Promise<PrevioCancelar | null> {
   if (!NUM_B.test(String(numero))) return null;
   const c = db();
-  const o = (await qAcceso<{ id: string; fee: number; abierto: boolean; hasta: string; th: string; pago: string | null }>({ usuario: userId }, 
-    `select o.id::text, coalesce(p.fee_cents, 0) as fee, (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")}) > now() as abierto,
-            ${HASTA_CANCELAR} as hasta, ${HASTA_TRANSFERIR} as th, p.status as pago
+  const o = (await qAcceso<{ id: string; fee: number; abierto: boolean; pago: string | null }>({ usuario: userId }, 
+    `select o.id::text, coalesce(p.fee_cents, 0) as fee, (${EN_PIE}) as abierto, p.status as pago
        from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id
        left join payments p on p.operation_id = o.id and p.kind = 'full'
       where o.number = $1 and o.kind = 'tickets' and o.user_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed'`, [numero, userId])).rows[0];
   if (!o) return null;
-  const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.holder_user_id = $2 and t.status = 'valid' and t.kind = 'paid' order by t.table_id nulls first, t.id`, [o.id, userId])).rows.filter((b) => !b.pend);
+  const mios = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.holder_user_id = $2 and t.status = 'valid' and t.kind = 'paid' order by t.table_id nulls first, t.id`, [o.id, userId])).rows.filter((b) => !b.pend);
+  const sel = mios.filter((b) => b.abierto);
   const k = await calcular(c, o.id, o.fee, sel, "buyer");
   const horas = (await valores("bol_cancelar_h")).bol_cancelar_h;
-  return { abierto: o.abierto && ["captured", "partially_refunded"].includes(o.pago ?? ""), hasta: o.hasta, horas, transferirHasta: o.th, total: k.total,
-    boletos: k.boletos.map((b) => ({ code: b.code, tipo: b.tipo ? bi(b.tipo, es) : "", mesa: b.mesa, precio: b.precio, cargo: b.queda, devuelve: b.devuelve })),
+  return { abierto: o.abierto && sel.length > 0 && ["captured", "partially_refunded"].includes(o.pago ?? ""), horas, total: k.total,
+    tarde: mios.filter((b) => !b.abierto).map((b) => ({ code: b.code, tipo: b.tipo ? bi(b.tipo, es) : "", hasta: b.hasta, transferirHasta: b.traspasa ? b.th : null })),
+    boletos: k.boletos.map((b) => ({ code: b.code, tipo: b.tipo ? bi(b.tipo, es) : "", mesa: b.mesa, precio: b.precio, cargo: b.queda, devuelve: b.devuelve, hasta: b.hasta })),
     extras: k.extras ? { monto: k.extras.monto, cargo: k.extras.cargo, devuelve: k.extras.devuelve } : null };
 }
 
 /* Paso 1 de toda devolución de boletos (dentro de la transacción): boletos → 'refunded' (la base suelta su lugar), la devolución 'pending'
    (la base no deja pasar de lo cobrado) y sus líneas (únicas por boleto y por extra). Devuelve el id de la devolución. */
-async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string; k: Calc; por: "buyer" | "business" | "event_cancelled" | "event_moved"; actor: string | null; idem: string; motivo: string; logKind: "cancelado" | "devuelto"; byKind: "user" | "business" | "staff" | "system";
+async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string; k: Calc; por: "buyer" | "business" | "event_cancelled" | "event_moved" | "admin"; actor: string | null; idem: string; motivo: string; logKind: "cancelado" | "devuelto"; byKind: "user" | "business" | "staff" | "system";
   estados?: "valid" | "vivos" }): Promise<string> {
   const ids = x.k.boletos.map((b) => b.id);
   // S-98 · Con el cobro tomado: con una disputa abierta no sale nada, y lo que ya devolvió el banco no vuelve a salir. (Cancelar el evento entero lo mira antes: anula los boletos.)
@@ -322,13 +332,15 @@ async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string
   for (const b of x.k.boletos) await c.query(`insert into ticket_refund_lines (refund_id, operation_id, ticket_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, $4, $5, $6, $7)`, [rf, x.op, b.id, x.city, b.devuelve, b.queda, b.cede]);
   if (x.k.extras) {
     const L = (await c.query<{ id: string; t: number }>(`select id::text, line_total_cents as t from operation_lines where id = any($1::bigint[]) order by operation_lines.id`, [x.k.extras.ids])).rows;
-    let cargo = x.k.extras.cargo;
+    let cargo = x.k.extras.cargo, vuelve = x.k.extras.devuelve;
     for (const l of L) {
       const q = Math.min(cargo, l.t); cargo -= q;
+      // La línea guarda lo que de verdad vuelve: si el cobro ya no alcanza (To'Latino había devuelto algo), la suma de las líneas es la de la devolución.
+      const da = Math.min(vuelve, x.por === "buyer" ? l.t - q : l.t); vuelve -= da;
       // El comprador: el extra vuelve menos su parte del cargo (se queda). El organizador: vuelve completo y To'Latino cede esa parte.
       const comprador = x.por === "buyer";
       await c.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, $4, $5, $6, $7)`,
-        [rf, x.op, l.id, x.city, comprador ? l.t - q : l.t, comprador ? q : 0, comprador ? 0 : q]);
+        [rf, x.op, l.id, x.city, da, comprador ? q : 0, comprador ? 0 : q]);
     }
   }
   // 6e · Al cancelar el organizador también vuelve un boleto ya usado (se devuelve todo); en el resto, solo los válidos.
@@ -348,7 +360,7 @@ async function anotarDevolucion(c: Q, x: { op: string; pid: string; city: string
    21 nov (9t2) · Lo devuelto del cobro sale del libro (devueltoDelLibro de lib/cobros, como cerrarDevolucionPago), nunca de sumar otra vez: si el
    webhook charge.refunded llegó antes que el cierre, no se cuenta dos veces ni choca con el check. Y pasadas HORAS_LLAVE desde que se anotó,
    Stripe ya no recuerda la llave: no se pregunta más (podría devolver dos veces); el barrido alerta al equipo de dinero. */
-export async function ejecutarDevolucion(refundId: string): Promise<boolean> {
+export async function ejecutarDevolucion(refundId: string, alCerrar?: import("./cobros").AlCerrar): Promise<boolean> {
   const { HORAS_LLAVE_STRIPE, llaveDe } = await import("./cobros");
   const r = (await qAcceso<{ id: string; amt: number; idem: string; kn: number; st: string; pi: string; pg: boolean; mano: boolean; vieja: boolean }>({ sistema: "devolucion-boletos" }, 
     `select r.id::text, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, r.status as st, p.stripe_payment_intent as pi, p.transfer_group is not null as pg,
@@ -370,6 +382,7 @@ export async function ejecutarDevolucion(refundId: string): Promise<boolean> {
     await db().query(`update refunds set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [r.id, ("codigo" in x && x.codigo) || "error"]);
     return false;
   }
+  if (alCerrar) return cerrarDevolucionBoletos(r.id, x.id ?? null, false, alCerrar);
   return cerrarDevolucionBoletos(r.id, x.id ?? null);
 }
 /* 9v (25 nov) · Lo que la pasarela HIZO con una devolución de boletos, leído de la base después de mandarla (nunca lo decidido): «hecha» (Stripe la aceptó),
@@ -397,23 +410,32 @@ export function dineroDevolucion(e: EstadoDev, monto: number): Bi {
 }
 /* El «sí» (de la pasarela al mandarla o de la consulta pasada la llave: 9t7), una vez: 'done', lo devuelto del libro, la operación y su evento; con la
    auditoría del cierre por la consulta en la misma transacción. */
-export async function cerrarDevolucionBoletos(refundId: string, stripeId: string | null, porConsulta = false): Promise<boolean> {
-  const { devueltoDelLibro } = await import("./cobros");
+export async function cerrarDevolucionBoletos(refundId: string, stripeId: string | null, porConsulta = false, alCerrar?: import("./cobros").AlCerrar): Promise<boolean> {
+  const { devueltoDelLibro, bloquearCaso, cerrarDelCaso, deEquipo } = await import("./cobros");
+  let caso: string | null = null, cerro = false;
   await tx(async (c) => {
     // Seguridad · S-02 · La devolución ya decidida la cierra el sistema (webhook, consulta a Stripe o el envío): el cobro tiene RLS.
     await ponerAcceso(c, { sistema: "devolucion-boletos" });
     // (Revisión de Fable de c6b39c6, b) El cobro PRIMERO, como fallarDevolucionBoletos y refunds_al_banco: sin él, la devolución y después el cobro
     // (devueltoDelLibro) contra el cobro y después la devolución. Guardián martesMiraFallidas.
+    // 23 dic · La que hizo el equipo desde un caso (`tk-`, `sop-q`) cierra ese caso como cualquier otra (cobros › cerrarDelCaso): el caso, después el cobro.
+    const llave = (await c.query<{ idem: string }>(`select idem_key as idem from refunds where id = $1::bigint`, [refundId])).rows[0];
+    if (llave) await bloquearCaso(c, llave.idem);
     await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
     const u = (await c.query<{ pid: string; amt: number; op: string; city: string | null }>(
       `update refunds r set status = 'done', stripe_refund_id = coalesce(r.stripe_refund_id, $2), done_at = now(), last_error = null from payments p
         where r.id = $1::bigint and r.status = 'pending' and p.id = r.payment_id returning r.payment_id::text as pid, r.amount_cents as amt, p.operation_id::text as op, p.city_id as city`, [refundId, stripeId])).rows[0];
     if (!u) return;
+    cerro = true;
+    await alCerrar?.(c);
+    caso = llave ? await cerrarDelCaso(c, { idem: llave.idem, amt: u.amt }, !!alCerrar) : null;
     if (porConsulta) await (await import("./consulta-pasarela")).auditarCierre(c, "refunds", refundId, u.city, { estado: "hecha", devolucion: stripeId, monto: dinero(u.amt), boletos: true });
     const p = await devueltoDelLibro(c, u.pid);
     await c.query(`update operations set pay_status = $2 where id = $1::bigint`, [u.op, p.st]);
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'refunded', 'system', $2::jsonb)`, [u.op, JSON.stringify({ es: `Devolución de ${dinero(u.amt)} a la tarjeta`, en: `${dinero(u.amt)} refunded to the card` })]);
   });
+  if (cerro && await deEquipo(refundId)) await (await import("./boletos-devolucion-equipo")).avisarHecha(refundId, caso);
+  else if (caso) await (await import("./soporte")).avisarCaso(caso, "sop_resuelto").catch(() => undefined);
   return (await db().query(`select 1 from refunds where id = $1::bigint and status = 'done'`, [refundId])).rowCount === 1;
 }
 /* 9t7 · La consulta pasada la llave dijo que Stripe la tiene como fallida (o que nunca llegó y el cobro cambió): una vez y en UNA transacción, como cuando
@@ -432,6 +454,8 @@ export async function fallarDevolucionBoletos(refundId: string, codigo: string, 
         where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and (not $3::boolean or r.sent_at is null) and p.id = r.payment_id
        returning r.id::text, r.amount_cents as amt, split_part(r.idem_key, '~fallida-', 1) as idem, p.business_id as biz, p.city_id as city, p.operation_id::text as op`, [refundId, codigo.slice(0, 60), sinMandar])).rows[0];
     if (!r) return null;
+    // 23 dic · La fila del caso de Soporte con la misma llave queda fallida con ella (como cobros › fallarDevolucionPago).
+    await c.query(`update support_refunds set status = 'failed', fail_reason = 'Stripe no hizo la devolución.', done_at = now() where idem_key = $1 and status = 'pending'`, [r.idem]);
     const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(r.idem);
     if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2) where id = $1::bigint`, [cx[1], r.amt]);
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'refund_failed', 'system', $2::jsonb)`,
@@ -476,24 +500,30 @@ export async function barrerDevolucionesBoletos(): Promise<number> {
    misma devolución) y por boleto (ticket_refund_lines única); nunca más de lo que queda del cobro (se recorta y la base lo vuelve a
    impedir). Un cobro con disputa abierta o perdida no se devuelve aquí (el dinero ya va por el banco): sus boletos se anulan. */
 export type DevTotal = { rf: string | null; total: number; n: number; holders: string[]; uid: string | null; ya?: true; disputa?: true };
-export async function anotarDevolucionTotal(c: Q, x: { op: string; por: "event_cancelled" | "event_moved"; actor: string | null; byKind: "business" | "staff" | "system" | "user"; idem: string; motivo: string; usados: boolean; codes?: string[] }): Promise<DevTotal> {
+export async function anotarDevolucionTotal(c: Q, x: { op: string; por: "event_cancelled" | "event_moved" | "admin"; actor: string | null; byKind: "business" | "staff" | "system" | "user"; idem: string; motivo: string; usados: boolean; codes?: string[] }): Promise<DevTotal> {
   const o = (await c.query<{ id: string; city: string; uid: string; pid: string | null; pst: string | null; fee: number; amt: number; ya: number; disp: boolean }>(
-    `select o.id::text, o.city_id as city, o.user_id::text as uid, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee, coalesce(p.amount_cents, 0) as amt,
-            coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status in ('pending', 'done')), 0)::int as ya,
-            exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp
+    `select o.id::text, o.city_id as city, o.user_id::text as uid, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee, coalesce(p.amount_cents, 0) as amt, 0 as ya, false as disp
        from operations o left join payments p on p.operation_id = o.id and p.kind = 'full'
-      where o.id = $1::bigint and o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' for update of o`, [x.op])).rows[0];
+      where o.id = $1::bigint and o.kind = 'tickets' and o.pay_mode = 'app' and o.status = 'confirmed' order by p.status in ('captured', 'partially_refunded') desc nulls last, p.id limit 1 for update of o`, [x.op])).rows[0];
   const nada: DevTotal = { rf: null, total: 0, n: 0, holders: [], uid: o?.uid ?? null };
   if (!o) return nada;
   const ya = (await c.query<{ amt: number }>(`select amount_cents as amt from refunds where idem_key = $1`, [x.idem])).rows[0];
   if (ya) return { ...nada, total: ya.amt, ya: true };
   if (o.pid) await c.query(`select 1 from payments where id = $1::bigint for update`, [o.pid]);
+  // Con el cobro ya bloqueado (en otra sentencia: lo que otra devolución acaba de anotar ya se ve), lo que ya volvió de él y si el banco lo tiene en disputa.
+  const cobro = o.pid ? (await c.query<{ ya: number; duda: boolean; pst: string; disp: boolean }>(
+    `select ${DEVUELTO_COBRO} as ya, ${DEVUELTO_EN_DUDA} as duda, p.status as pst, exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp from payments p where p.id = $1::bigint`, [o.pid])).rows[0] : null;
+  if (cobro) { o.ya = cobro.ya; o.pst = cobro.pst; o.disp = cobro.disp; }
   const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.kind = 'paid' and t.status in (${x.usados ? "'valid', 'used'" : "'valid'"})
                                        ${x.codes ? "and t.code = any($2::text[])" : ""} order by t.id for update of t`, x.codes ? [x.op, x.codes] : [x.op])).rows;
   if (!sel.length) return nada;
+  // 24 dic · No se sabe cuánto volvió ya: la orden se queda como está para otra vuelta (la cancelación la repite sola cada minuto y, si dura, alerta al equipo).
+  if (cobro?.duda && !cobro.disp && ["captured", "partially_refunded"].includes(cobro.pst)) throw new NoD(EN_DUDA);
   const holders = [...new Set(sel.map((b) => b.holder).filter((h): h is string => !!h))];
   // Una transferencia pendiente se cae: el boleto se devuelve a quien pagó.
   await c.query(`update ticket_transfers set status = 'cancelled', ended_at = now() where ticket_id = any($1::bigint[]) and status = 'pending'`, [sel.map((b) => b.id)]);
+  const k = await calcular(c, o.id, o.fee, sel, "business");
+  // Nunca más de lo que queda del cobro (p. ej. To'Latino ya devolvió algo desde Ayuda): se recorta de lo último.
   const resto = Math.max(0, o.amt - o.ya);
   if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "") || o.disp || resto <= 0) {
     // Sin cobro que devolver (o el banco ya lo lleva): los boletos dejan de entrar, sin dinero.
@@ -501,16 +531,25 @@ export async function anotarDevolucionTotal(c: Q, x: { op: string; por: "event_c
       [sel.map((b) => b.id), o.disp ? "Evento cancelado · el cobro está en disputa con el banco" : x.motivo.slice(0, 300)]);
     await c.query(`insert into ticket_log (ticket_id, operation_id, city_id, kind, by_user, by_kind, reason) select id, operation_id, city_id, 'anulado', $2, $3, $4 from tickets where id = any($1::bigint[])`,
       [sel.map((b) => b.id), x.actor, x.byKind, x.motivo.slice(0, 300)]);
+    // Con cobro, la constancia de que esa venta se deshizo (línea sin devolución, en $0: 0818): el dinero ya volvió por otro lado y el organizador no cobra por ellos.
+    if (o.pid) await c.query(
+      `insert into ticket_refund_lines (refund_id, operation_id, ticket_id, line_id, city_id, amount_cents, fee_waived_cents)
+       select null::bigint, $1::bigint, q.t, null::bigint, $2, 0, q.f from unnest($3::bigint[], $4::int[]) q(t, f)
+       union all select null, $1::bigint, null, l.id, $2, 0, 0 from operation_lines l where l.id = any($5::bigint[])
+       on conflict do nothing`, [o.id, o.city, sel.map((b) => b.id), sel.map((b) => b.cargo), k.extras?.ids ?? []]);
     return { ...nada, n: sel.length, holders, ...(o.disp ? { disputa: true as const } : {}) };
   }
-  const k = await calcular(c, o.id, o.fee, sel, "business");
-  // Nunca más de lo que queda del cobro (p. ej. To'Latino ya devolvió algo desde Ayuda): se recorta de lo último.
   let sobra = k.total - resto;
   if (sobra > 0 && k.extras) { const q = Math.min(sobra, k.extras.devuelve); k.extras.devuelve -= q; sobra -= q; }
   for (let i = k.boletos.length - 1; sobra > 0 && i >= 0; i--) { const b = k.boletos[i]!, q = Math.min(sobra, b.devuelve); b.devuelve -= q; sobra -= q; }
   k.total = Math.min(k.total, resto);
   const rf = await anotarDevolucion(c, { op: o.id, pid: o.pid, city: o.city, k, por: x.por, actor: x.actor, idem: x.idem, motivo: x.motivo, logKind: "devuelto", byKind: x.byKind, estados: x.usados ? "vivos" : "valid" });
   return { rf, total: k.total, n: sel.length, holders, uid: o.uid };
+}
+/* 23 dic · Lo que devolvería anotarDevolucionTotal ahora (los boletos válidos de la orden), sin tocar nada: lo que el equipo ve antes de confirmar (lib/boletos-devolucion-equipo). */
+export async function previoDevolucionTotal(c: Q, op: string, fee: number, resto: number): Promise<{ n: number; total: number }> {
+  const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.kind = 'paid' and t.status = 'valid' order by t.id`, [op])).rows;
+  return sel.length ? { n: sel.length, total: Math.min(resto, (await calcular(c, op, fee, sel, "business")).total) } : { n: 0, total: 0 };
 }
 
 /* ── Cancelar mis boletos (el comprador) ── */
@@ -526,7 +565,7 @@ export async function cancelarBoletos(userId: string, numero: string, codesRaw: 
       await ponerAcceso(c, { usuario: userId });
       const o = (await c.query<{ id: string; city: string; fid: string; biz: string; title: Bi; abierto: boolean; pid: string | null; pst: string | null; fee: number }>(
         `select o.id::text, o.city_id as city, o.details->>'event_date_id' as fid, o.business_id as biz, e.title,
-                (${EN_PIE}) and d.starts_at - make_interval(hours => ${cfgSql("bol_cancelar_h")}) > now() as abierto, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
+                (${EN_PIE}) as abierto, p.id::text as pid, p.status as pst, coalesce(p.fee_cents, 0) as fee
            from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint join events e on e.id = d.event_id left join payments p on p.operation_id = o.id and p.kind = 'full'
           where o.number = $1 and o.kind = 'tickets' and o.user_id = $2 and o.pay_mode = 'app' and o.status = 'confirmed' for update of o`, [numero, userId])).rows[0];
       if (!o) throw no("Esa orden no existe.", "That order does not exist.");
@@ -538,12 +577,15 @@ export async function cancelarBoletos(userId: string, numero: string, codesRaw: 
       const est = (await c.query<{ st: string }>(`select t.status as st from tickets t where t.operation_id = $1::bigint and t.code = any($2::text[]) and t.holder_user_id = $3 for update of t`, [o.id, codes, userId])).rows;
       if (est.length === codes.length && est.every((b) => b.st === "refunded" || b.st === "void")) throw no(YA_CANCELADO.es, YA_CANCELADO.en);
       if (!o.pid || !["captured", "partially_refunded"].includes(o.pst ?? "")) throw no("Esta orden no tiene un cobro que devolver.", "This order has no charge to refund.");
-      if (!o.abierto) throw no("Ya no se puede cancelar con devolución: faltan menos horas de las que dice la política. Todavía puedes transferirlo.", "You can no longer cancel with a refund: it is past the policy window. You can still transfer it.");
+      if (!o.abierto) throw no("Esta fecha ya no está en pie: no se cancela desde aquí.", "This date is no longer on: it cannot be cancelled from here.");
       const sel = (await c.query<FilaDev>(`${SEL_DEV} where t.operation_id = $1::bigint and t.code = any($2::text[]) and t.holder_user_id = $3 order by t.id for update of t`, [o.id, codes, userId])).rows;
       if (sel.length !== codes.length) throw no("Uno de esos boletos ya no es tuyo o no es de esta orden.", "One of those tickets is no longer yours or is not in this order.");
       if (sel.some((b) => b.st === "used")) throw no("Un boleto usado no se devuelve.", "A used ticket is not refunded.");
       if (sel.some((b) => b.st !== "valid" || b.kind !== "paid")) throw no("Uno de esos boletos ya se canceló, se devolvió o se transfirió.", "One of those tickets was already cancelled, refunded or transferred.");
       if (sel.some((b) => b.pend)) throw no("Uno de esos boletos va en camino a otra persona. Deshaz la transferencia primero.", "One of those tickets is on its way to someone. Undo the transfer first.");
+      // 23 dic (S-61) · Cada boleto, hasta N h antes de SU día (no del último del evento). Con uno fuera de plazo no se devuelve nada de este toque: la hoja solo ofrece los que están a tiempo.
+      const tarde = (await c.query<{ code: string }>(`select t.code from tickets t join event_dates d on d.id = t.event_date_id where t.id = any($1::bigint[]) and ${INICIO_BOLETO} - make_interval(hours => ${cfgSql("bol_cancelar_h")}) <= now() order by t.id`, [sel.map((b) => b.id)])).rows.map((b) => b.code).join(", ");
+      if (tarde) throw no(`Ya no se puede cancelar con devolución: pasó el plazo de ${tarde}, que se cuenta desde el día del boleto. No se devolvió nada: vuelve a abrir la hoja.`, `You can no longer cancel with a refund: the deadline has passed for ${tarde}; it counts from the ticket's day. Nothing was refunded: open the sheet again.`);
       const k = await calcular(c, o.id, o.fee, sel, "buyer");
       if (!(k.total > 0)) throw no("Ese boleto no tiene nada que devolver (su precio es el cargo de servicio). Puedes transferirlo.", "That ticket has nothing to refund (its price is the service fee). You can transfer it.");
       const rf = await anotarDevolucion(c, { op: o.id, pid: o.pid, city: o.city, k, por: "buyer", actor: userId, idem, motivo: "Cancelado por el comprador", logKind: "cancelado", byKind: "user" });
@@ -709,7 +751,7 @@ export async function quitarCortesia(negocio: string, actorId: string, numero: s
 export type DespuesPanel = {
   cortesias: { num: string; nombre: string; q: number; vivas: number; usadas: number; sms: "pendiente" | "recibida" | "vencida" | null; at: string }[];
   cortesiasTope: number; cortesiasDadas: number;
-  devoluciones: { num: string; quien: string; monto: number; boletos: number; por: "buyer" | "business"; estado: string; at: string }[];
+  devoluciones: { num: string; quien: string; monto: number; boletos: number; por: string; estado: string; at: string; que: Bi | null }[];
   transferidos: number; pendientes: number;
   ayudas: { num: string; orden: string; quien: string; motivo: string; estado: string; at: string }[];
 };
@@ -724,9 +766,10 @@ export async function despuesPanel(negocio: string, eventoId: string): Promise<D
               ${ISO("o.sent_at")} as at
          from operations o join tickets t on t.operation_id = o.id where o.kind = 'tickets' and o.pay_mode = 'none' and o.business_id = $2 and (o.details->>'event_id')::bigint = $1::bigint
         group by o.id order by o.id desc limit 60`, [eventoId, negocio]),
-    qAcceso<{ num: string; quien: string; monto: number; boletos: number; por: "buyer" | "business"; estado: string; at: string }>({ negocio }, 
+    qAcceso<{ num: string; quien: string; monto: number; boletos: number; por: string; estado: string; at: string; que: Bi | null }>({ negocio }, 
       `select /* pantalla */ o.number as num, ${QUIEN("u")} as quien, r.amount_cents as monto, (select count(*)::int from ticket_refund_lines l where l.refund_id = r.id and l.ticket_id is not null) as boletos,
-              r.initiated_by as por, r.status as estado, ${ISO("r.created_at")} as at
+              r.initiated_by as por, r.status as estado, ${ISO("r.created_at")} as at,
+              (select v.note from operation_events v where v.operation_id = p.operation_id and v.kind = 'team_refund' and v.note->>'devolucion' = coalesce(r.retry_of, r.id)::text order by v.id limit 1) as que
          from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id join users u on u.id = o.user_id
         where o.kind = 'tickets' and o.business_id = $2 and evt_tramo_de_hoy(o.business_id, evt_tramo(o.business_id, o.sent_at)) and (o.details->>'event_id')::bigint = $1::bigint order by r.id desc limit 60`, [eventoId, negocio]),
     db().query<{ hechas: number; pend: number }>(

@@ -69,7 +69,7 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
             <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir este boleto", "Transfer this ticket")}</Button>
             <Button variant="secondary" icon="edit" onClick={() => setHoja("nombre")}>{E2("Cambiar el nombre", "Change the name")}</Button>
           </div>
-        ) : <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Ya no se transfiere ni cambia de nombre: era hasta ${V.horasTransferir} h antes del evento.`, `It can no longer be transferred or renamed: that was up to ${V.horasTransferir} h before the event.`)}</div>)}
+        ) : <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2(`Ya no se transfiere ni cambia de nombre: era hasta ${V.horasTransferir} h antes del día de tu boleto.`, `It can no longer be transferred or renamed: that was up to ${V.horasTransferir} h before your ticket's day.`)}</div>)}
         {/* 8g · El boleto en Apple Wallet / Google Wallet (el mismo QR; se actualiza solo). */}
         {guardable && <WalletBotones code={b.code} es={es} d={wallet} avisar={toast} />}
         {walletNo && <div role="status" className="rounded-[18px] bg-ink/[.06] p-4 text-[12.5px] font-semibold leading-[1.5] text-ink/70">{E2("Este boleto no se puede guardar en Wallet ahora: ya no vale, se está transfiriendo o ya pasó.", "This ticket cannot be saved to Wallet right now: it is no longer valid, it is being transferred or it is past.")}</div>}
@@ -81,7 +81,7 @@ export function Boleto({ x, es, wallet = { apple: false, google: false }, wallet
         </div>
         <Button variant="secondary" onClick={() => router.push("/cuenta/boletos")}>{E2("Mis boletos", "My tickets")}</Button>
       </div>
-      {hoja === "tr" && <HojaTransferir es={es} boletos={[{ code: b.code, tipo: b.tipo }]} horas={V.horasTransferir} hasta={V.transferirHasta} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "tr" && <HojaTransferir es={es} boletos={[{ code: b.code, tipo: b.tipo, hasta: V.transferirHasta }]} horas={V.horasTransferir} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "nombre" && <HojaNombre es={es} horas={V.horasTransferir} boletos={[{ code: b.code, tipo: b.tipo, nombre: b.nombre }]} onClose={() => setHoja(null)} onDone={listo} />}
       {el}
       {grande && b.matriz && (

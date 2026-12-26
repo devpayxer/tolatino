@@ -309,6 +309,7 @@ export async function negocio360(s: Staff, id: string) {
       const esp = await (await import("./visitas-inm")).enEspera(id);
       const C = await import("./autos-comun");
       return { titulo: C.conInventario(h.kind) ? C.tituloAutos(h, true) : "Por servicios", resumen: C.resumenAutos(h, true), kind: h.kind, forzado: h.forzado, linea: C.lineaAutos(h.kind, h.pro).es,
+        anuncio: h.anuncio, // S-58
         cargo: `Cargo del dealer ${C.usd(h.fee)} · tope del estado ${C.usd(h.tope)} · placas y título ${h.tags == null ? "aparte" : C.usd(h.tags)}${h.taxBp != null ? ` · impuesto ${C.pctBp(h.taxBp)}` : " · falta el impuesto de la ciudad"}`,
         carros: h.carros.map((x) => ({ id: x.id, name: x.name.es, adm: x.adm, espera: esp[x.id] ?? 0, sub: [C.BODY[x.body].es, x.vin ? `VIN ${x.vin}` : "sin VIN", C.TITULO(ES)[x.title], x.miles != null ? `${x.miles.toLocaleString("en-US")} millas` : "",
           C.puertaTexto(x.puerta, true), x.est ? C.pagoTexto(x.est, true) : "", x.bhph ? C.bhphTexto(x.bhph, true) : "", x.title === "salvage" ? C.SALVAGE.es : "", C.ESTADO_CARRO(ES)[x.status]].filter(Boolean).join(" · ") })) }; })() : null,

@@ -13,7 +13,7 @@ const casos = [
   [V, "interval '2 hours' and not ${EN_PAUSA}", "interval '2 hours'", 'recordatorio en espera'],
   [V, 'if (!o?.pausa) return 0;\n      await retirarUna(c, o.id, grupoVivo(o), "equipo");', 'if (!o?.pausa) return 0;', 'en espera y sin tiempo no se cancela', 'e2e'],
   [V, 'if (o.pausa) return enPausaMsg(); // S-40', '// S-40', 'aceptar otra hora en espera', 'e2e'],
-  [V, '    if (o.pausa) return enPausaMsg();\n    if (paso', '    if (paso', 'el negocio confirma en espera', 'e2e'],
+  [V, '    if (o.pausa) return enPausaMsg();\n    if (o.sinLic) return sinLicMsg(true);', '    if (o.sinLic) return sinLicMsg(true);', 'el negocio confirma en espera', 'e2e'],
   [V, '    await candadoAnuncio(c, o0.biz, o0.det.item_id);\n    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);\n    if (!o || !["change_proposed", "confirmed"]', '    const o = await leer(c, "o.user_id = $1 and o.number = $2", [userId, numero], true);\n    if (!o || !["change_proposed", "confirmed"]', 'aceptar sin esperar el candado'], // «Cambiar la hora» toma el mismo candado: la vigila visitasLoQueVio
   [V, 'async function candadoAnuncio(c: PoolClient, negocio: string, itemId: unknown) {\n  await candadoNegocio(c, negocio);', 'async function candadoAnuncio(c: PoolClient, negocio: string, itemId: unknown) {', 'el artículo antes que el negocio', 'e2e'],
   ['apps/web/lib/autos.ts', '  await cerrarAnuncio(c, negocio, itemId); // S-40', '  // S-40', 'vender un carro sin esperar a quien pide la prueba'],

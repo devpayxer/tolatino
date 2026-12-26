@@ -6,7 +6,7 @@ import { cfgSql } from "./config";
 import { verificarFirma } from "./boletos-qr";
 import { diaCorto } from "./evt-comun";
 import { aparatoDeAhora, estadoAparato, misAparatos, NO_ESTE, type Aparato, type MiAparato } from "./puerta-aparatos";
-import { hora12, nombreCorto, RESULTADO, type Bi, type FilaPuerta, type Pregunta, type ResEscaneo, type Resultado, type Resumen, type VistaEscaneo } from "./puerta-comun";
+import { hora12, nombreCorto, puertaClave, RESULTADO, type Bi, type FilaPuerta, type Pregunta, type ResEscaneo, type Resultado, type Resumen, type VistaEscaneo } from "./puerta-comun";
 
 /* 6g · To'Latino Puerta en línea (fase6-eventos.md §3 «La puerta» y «Porteros», §4 6g; apps-delivery-checkin.md §2 CHK-*; D1).
    - La puerta SOLO escanea: nada aquí cobra, crea órdenes, emite boletos ni lee montos, teléfonos o correos (guardianes
@@ -96,7 +96,7 @@ export async function misPuertas(userId: string): Promise<{ puertas: PuertaAsign
 
 /* Abrir la puerta de una fecha (nombre de la puerta). Una persona tiene una puerta abierta por fecha: cambiarla cierra la anterior. */
 export async function abrirPuerta(userId: string, fecha: string, nombrePuerta: string, staff: string | null, device: string | null): Promise<{ ok: true; sesion: string } | { ok: false; msg: Bi }> {
-  const p = String(nombrePuerta ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
+  const p = puertaClave(nombrePuerta); // EVT-12 · la misma puerta en los dos idiomas
   if (!ID.test(String(fecha ?? "")) || (staff !== null && !ID.test(String(staff)))) return no("Esa puerta no existe.", "That door does not exist.");
   if (!p) return no("Ponle nombre a tu puerta (Principal, VIP…).", "Name your door (Main, VIP…).");
   const ap = await aparatoDeAhora();

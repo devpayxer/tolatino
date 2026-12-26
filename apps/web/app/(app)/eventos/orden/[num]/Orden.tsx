@@ -68,7 +68,8 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([txt], { type: "text/calendar" })); a.download = `boletos-${o.numero}.ics`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   const vivos = o.boletos.filter((b) => b.estado === "valid" && !b.envio).length;
-  const V = o.ventanas, libres = o.boletos.filter((b) => b.estado === "valid" && !b.envio), enviando = o.boletos.filter((b) => b.envio);
+  // 23 dic (S-61) · Los plazos son de cada boleto (su primer día), no de la orden.
+  const V = o.boletos[0]?.v, libres = o.boletos.filter((b) => b.estado === "valid" && !b.envio), pasables = libres.filter((b) => b.v.transferir), enviando = o.boletos.filter((b) => b.envio);
   // 9v · Una devolución que no salió (fallida) no se cuenta como devuelta ni «en camino»: se dice aparte.
   const vivas = o.devoluciones.filter((d) => d.estado !== "failed"), devuelto = vivas.reduce((s, d) => s + d.monto, 0), enCamino = vivas.some((d) => d.estado === "pending");
   const fallidas = o.devoluciones.filter((d) => d.estado === "failed").reduce((s, d) => s + d.monto, 0);
@@ -94,10 +95,10 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
       <h1 className="m-0 mt-1.5 font-display font-extrabold leading-[1.05] tracking-[-0.045em]" style={{ fontSize: d ? 32 : 26 }}>{cancelada ? E2("No se completó", "Not completed") : cx ? E2("Evento cancelado", "Event cancelled") : sinBoletos ? E2("Orden pagada", "Order paid") : noVas ? E2("Transferiste tus boletos", "You transferred your tickets") : E2("¡Listo, vas!", "You are going!")}</h1>
       <div className="mt-2 text-[13.5px] font-semibold text-ink/70">{`${ev.title} · ${cuando} · ${ev.venue}`}</div>
       {(devuelto > 0 || fallidas > 0) && <div role="status" data-screen-label="Orden · devolución" className="mt-3 rounded-[14px] bg-signal/[.14] px-3.5 py-3 text-[12.5px] font-semibold leading-[1.5] text-open-text">
-        {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), ot = devuelto - cx - bz - ec - em;
+        {(() => { const de = (k: string) => vivas.filter((d) => d.por === k).reduce((x, d) => x + d.monto, 0), cx = de("buyer"), bz = de("business"), ec = de("event_cancelled"), em = de("event_moved"), eq = vivas.filter((d) => d.que), ot = devuelto - cx - bz - ec - em - eq.reduce((s, d) => s + d.monto, 0);
           return [cx ? E2(`Cancelaste boletos: te devolvemos ${dinero(cx)}.`, `You cancelled tickets: we refund ${dinero(cx)}.`) : "", bz ? E2(`${ev.org} te devolvió ${dinero(bz)}.`, `${ev.org} refunded you ${dinero(bz)}.`) : "",
             ec ? E2(`El evento se canceló: te devolvemos ${dinero(ec)}, cargos incluidos.`, `The event was cancelled: we refund ${dinero(ec)}, fees included.`) : "", em ? E2(`Pediste la devolución total por el cambio de fecha: ${dinero(em)}.`, `You asked for a full refund for the date change: ${dinero(em)}.`) : "",
-            ot ? E2(`To'Latino te devolvió ${dinero(ot)}.`, `To'Latino refunded you ${dinero(ot)}.`) : ""].filter(Boolean).join(" "); })()}
+            ...eq.map((d) => d.que!), ot ? E2(`To'Latino te devolvió ${dinero(ot)}.`, `To'Latino refunded you ${dinero(ot)}.`) : ""].filter(Boolean).join(" "); })()}
         {devuelto > 0 && ` ${enCamino ? E2("Va en camino a tu tarjeta (3–5 días hábiles).", "It is on its way to your card (3–5 business days).") : E2("Ya salió a tu tarjeta (3–5 días hábiles en verse).", "It went out to your card (3–5 business days to show).")}`}
         {fallidas > 0 && ` ${E2(`La devolución de ${dinero(fallidas)} no salió: el equipo de To'Latino ya tiene el aviso para resolverlo contigo.`, `The ${dinero(fallidas)} refund did not go through: the To'Latino team already has the alert to sort it out with you.`)}`}</div>}
       {cambio?.cancelada && <div role="alert" data-screen-label="Orden · cancelado por el organizador" className="mt-3 rounded-[14px] border border-danger/30 bg-danger/[.06] px-3.5 py-3">
@@ -151,7 +152,7 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   ));
   const acciones = (
     <div className="flex flex-wrap gap-2">
-      {!cancelada && !ev.pasado && V.transferir && libres.length > 0 && <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir boletos", "Transfer tickets")}</Button>}
+      {!cancelada && !ev.pasado && pasables.length > 0 && <Button variant="secondary" icon="share" onClick={() => setHoja("tr")}>{E2("Transferir boletos", "Transfer tickets")}</Button>}
       {!cancelada && <Button variant="secondary" icon="help" onClick={() => setHoja("ayuda")}>{E2("Ayuda con esta orden", "Help with this order")}</Button>}
       {!cx && <Button variant="secondary" onClick={calendario}>{E2("Calendario", "Calendar")}</Button>}
       {llegar && !cx && <Button variant="secondary" onClick={() => abrirComoLlegar(llegar)}>{E2("Cómo llegar", "Directions")}</Button>}
@@ -160,11 +161,15 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
   );
   // 6d · Hasta cuándo (Configuración): transferir y cancelar con devolución. 9v · Con el evento ya cancelado no va: lo que pasa con su dinero lo dice el aviso
   // de arriba (cambio.cancelada.dinero); «Si el evento se cancela, te devolvemos todo» lo prometería aunque no saliera o el cobro esté en disputa.
-  const plazos = cancelada || ev.pasado || cambio?.cancelada ? null : (
+  const plazosV = o.boletos.filter((b, i, L) => L.findIndex((x) => x.v.cancelarHasta === b.v.cancelarHasta) === i);
+  const plazos = cancelada || ev.pasado || cambio?.cancelada ? null : !V ? null : (
     <div data-screen-label="Orden · política" className="text-[11.5px] font-medium leading-[1.55] text-ink/60">
       <span className="block font-mono text-[9.5px] font-bold tracking-[0.14em] text-ink/60">{E2("POLÍTICA DE ESTE EVENTO", "THIS EVENT’S POLICY")}</span>
-      {E2(`Transfieres hasta ${fechaHora(V.transferirHasta, ev.tz, true)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(V.cancelarHasta, ev.tz, true)} (${V.horasCancelar} h antes). Si el evento se cancela, te devolvemos todo.`,
-        `You can transfer until ${fechaHora(V.transferirHasta, ev.tz, false)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(V.cancelarHasta, ev.tz, false)} (${V.horasCancelar} h before). If the event is cancelled, you get everything back.`)}
+      {plazosV.length > 1 && <span className="block">{E2("Cada boleto tiene su plazo, contado desde su primer día.", "Each ticket has its own deadline, counted from its first day.")}</span>}
+      {plazosV.map((b) => <span key={b.v.cancelarHasta} className="block">{`${plazosV.length > 1 ? `${b.tipo}: ` : ""}${E2(`Transfieres hasta ${fechaHora(b.v.transferirHasta, ev.tz, true)} (${V.horasTransferir} h antes). Cancelas con devolución, menos el cargo de servicio, hasta ${fechaHora(b.v.cancelarHasta, ev.tz, true)} (${V.horasCancelar} h antes).`,
+        `You can transfer until ${fechaHora(b.v.transferirHasta, ev.tz, false)} (${V.horasTransferir} h before). You can cancel with a refund, minus the service fee, until ${fechaHora(b.v.cancelarHasta, ev.tz, false)} (${V.horasCancelar} h before).`)}`}</span>)}
+      {E2("Si el evento se cancela, te devolvemos todo.",
+        "If the event is cancelled, you get everything back.")}
     </div>
   );
   const reciboB = (
@@ -194,11 +199,11 @@ export function Orden({ o, es, cambio = null, franja = null }: { franja?: ReactN
           <aside className={`sticky top-[96px] flex flex-col gap-3 p-4 ${caja}`}>{!cancelada && !cx && !noVas && <OrderTracker steps={pasos} />}{acciones}{!sinBoletos && plazos}{reciboB}</aside>
         </div>
       </div>
-      {hoja === "tr" && <HojaTransferir es={es} boletos={libres.map((b) => ({ code: b.code, tipo: b.tipo }))} horas={V.horasTransferir} hasta={V.transferirHasta} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "tr" && <HojaTransferir es={es} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, hasta: b.v.transferirHasta }))} horas={V?.horasTransferir ?? 0} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
       {hoja === "cx" && <HojaCancelar es={es} numero={o.numero} tz={ev.tz} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "nombre" && <HojaNombre es={es} horas={V.horasTransferir} boletos={libres.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
-      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V.horasTransferir} puedeCancelar={V.cancelar && !sinBoletos} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
-        onNombre={V.transferir && libres.length ? () => setHoja("nombre") : null} toast={toast} />}
+      {hoja === "nombre" && <HojaNombre es={es} horas={V?.horasTransferir ?? 0} boletos={pasables.map((b) => ({ code: b.code, tipo: b.tipo, nombre: b.nombre }))} onClose={() => setHoja(null)} onDone={listo} />}
+      {hoja === "ayuda" && <HojaAyuda es={es} numero={o.numero} horas={V?.horasTransferir ?? 0} puedeCancelar={libres.some((b) => b.v.cancelar)} devuelto={devuelto > 0 && !libres.length} onClose={() => setHoja(null)} onCancelar={() => setHoja("cx")}
+        onNombre={pasables.length ? () => setHoja("nombre") : null} toast={toast} />}
       {el}
     </div>
   );

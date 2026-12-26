@@ -28,10 +28,11 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
   **Me gusta nunca te mandan un push por cada uno**: solo el primero de cada publicación o comentario; los demás se suman en la campana. Y hay
   un **tope por hora** de avisos de la Comunidad al teléfono (hoy 8): pasado, llegan solo a la campana.
 - **Nunca** te avisamos de algo tuyo, de alguien con quien hay un bloqueo o un silencio (en cualquier sentido) ni de algo oculto o borrado.
-  Si algo se oculta después, su aviso deja de verse y de contar.
+  Si algo se oculta después, su aviso deja de verse y de contar. Los **mensajes de vecinos** y el resultado de una encuesta no te llegan si hay un
+  bloqueo o si **tú** silenciaste a esa persona; si fue ella quien te silenció, sí.
 - En **Mi cuenta › Avisos › Comunidad** apagas cada tipo: **Comentarios en lo que publicas**, **Respuestas y menciones**, **Me gusta y
   votos**, **Lo demás de la Comunidad** («Me sirvió», seguidores nuevos, encuestas cerradas y tu rango) y **Mensajes de vecinos**: apagados,
-  **no llegan** a la campana. **Avisos de la Comunidad al teléfono** apagado: siguen llegando a la campana, nunca al teléfono. **Un resumen al día en vez
+  **no llegan** a la campana. **Avisos de la Comunidad al teléfono** apagado: siguen llegando a la campana, nunca al teléfono (tampoco el resumen del día, las encuestas cerradas ni la tabla del mes). **Un resumen al día en vez
   de cada aviso**: lo de la Comunidad se guarda y llega **uno** a la hora fijada (7 PM de tu ciudad de fábrica), p. ej. «Hoy en la
   Comunidad: 3 respuestas y 1 seguidor nuevo.» Una vez al día. Lo de alguien con quien hay un bloqueo no se cuenta.
 - Lo de moderación (ocultamos, sanción, apelación) y las monedas **siempre llegan**. Nada de la Comunidad va con SMS.
@@ -99,8 +100,8 @@ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM�
 - **Cómo llega el SMS:** todos los mensajes de texto de To'Latino (avisos, el código para entrar y El Compa) salen por el mismo camino. Si el operador no
   lo entrega, se vuelve a intentar solo, con una espera que crece; si tu número es inválido o pediste STOP, no se insiste. Un código para entrar no se
   reintenta si ya venció: pide otro.
-- **STOP:** respondes STOP al número de To'Latino y no te llegan más SMS de avisos ni de El Compa (la campana sigue). Te llega UNA confirmación. Para
-  volver, responde START.
+- **STOP:** respondes STOP a un SMS nuestro y no te llega ninguno más, de ningún número de To'Latino (la campana y el push siguen). Solo sale el código
+  que tú mismo pides para entrar o para tu cuenta (hasta 5 al día) y una sola confirmación de tu STOP. Para volver, responde START a ese mismo número.
 - **Correo:** «Resumen semanal del barrio» (Mi cuenta › Avisos › Correo, apagado de fábrica): los lunes, los negocios nuevos y lo que viene en tu
   ciudad. Las campañas por correo traen «Darme de baja» al pie y el botón de baja de tu correo (Gmail, Yahoo) funciona con un toque.
 
@@ -149,10 +150,11 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
   **Likes never send one push each**: only the first one for each post or comment; the rest add up in the bell. There is also an **hourly
   limit** on Community phone notifications (8 by default): past it, they reach the bell only.
 - We **never** notify you about something of your own, from someone you have a block or a mute with (either way) or about something hidden or
-  deleted. If something is hidden later, its notice stops showing and counting.
+  deleted. If something is hidden later, its notice stops showing and counting. **Messages from neighbors** and a poll's result don't reach you if there is a
+  block or if **you** muted that person; if they muted you, they do.
 - In **My account › Notifications › Community** you turn each type off: **Comments on your posts**, **Replies and mentions**, **Likes and
   votes**, **Everything else in the Community** ("Helped me," new followers, closed polls and your rank) and **Messages from neighbors**: when
-  off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone. **One summary a day
+  off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone (nor the daily summary, closed polls or the monthly board). **One summary a day
   instead of each notice**: Community items are saved and **one** arrives at the set hour (7 PM your city's time by default), e.g.
   "Today in Community: 3 replies and 1 new follower." Once a day. Anything from someone you have a block with is not counted.
 - Moderation items (we hid, sanction, appeal) and coins **always arrive**. Nothing from Community goes by SMS.
@@ -214,8 +216,8 @@ Right there it states the team's hours ("The team is available Monday to Friday,
 - **How the SMS arrives:** all To'Latino text messages (notices, the sign-in code and El Compa) go out the same way. If the carrier does not
   deliver it, it is retried by itself, with a wait that grows; if your number is invalid or you asked STOP, it is not pushed. A sign-in code is
   not retried if it already expired: ask for another one.
-- **STOP:** you reply STOP to To'Latino's number and you get no more SMS notices or El Compa messages (the bell keeps working). You get ONE
-  confirmation. To come back, reply START.
+- **STOP:** you reply STOP to one of our texts and you get no more, from any To'Latino number (the bell and push keep working). Only the code you ask for
+  yourself, to sign in or for your account, goes out (up to 5 a day), plus a single confirmation of your STOP. To come back, reply START to that same number.
 - **Email:** "Weekly neighborhood digest" (My account › Notifications › Email, off by default): on Mondays, the new businesses and what is coming in
   your city. Email campaigns carry "Unsubscribe" at the bottom and your mail app's unsubscribe button (Gmail, Yahoo) works with one tap.
 

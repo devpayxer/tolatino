@@ -24,7 +24,7 @@ import { sopDevolver, sopEscalar, sopGuardia, sopLigar, sopMacroEstado, sopMacro
 import { copilotoSugerir } from "./acciones-copiloto";
 import type { BorradorCopiloto } from "@/lib/compa/copiloto";
 import type { CorreoEntrante } from "@/lib/correo/entrante";
-import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { ConfirmarMotivo, hojaDevolverBoletos, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { abrirLlave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { useAhora } from "@/lib/ahora";
 import { useE2 } from "./idioma-admin";
@@ -271,7 +271,13 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
     // 30 nov (0260) · Un caso de un negocio suyo: sin «Resolver y devolver» (puedeDevolver en falso) y lo dice. Guardián equipoNoActuaSobreSuNegocio.
     if (abierto && puede.devolver && k.suyoNeg && pago && queda > 0) out.push(<A.AdminNote key="dev-suyo-neg" tone="warn" icon="lock">{E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.")}</A.AdminNote>);
     if (abierto && puede.devolver && k.puedeDevolver && k.suya && pago && queda > 0) out.push(<A.AdminNote key="dev-suya" tone="warn" icon="lock">{E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.")}</A.AdminNote>);
-    if (abierto && !suyo && puede.devolver && k.puedeDevolver && !k.suya && pago && queda > 0) {
+    // 23 dic · Boletos: la misma hoja de Colas; qué se puede devolver, quién lo paga y qué pasa con el boleto lo dice el servidor (lib/boletos-devolucion-equipo).
+    if (abierto && !suyo && puede.devolver && k.puedeDevolver && !k.suya && k.op && k.devBoletos) {
+      const D = k.devBoletos.opciones;
+      out.push(D.length ? <PanelBloques key="dev3" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const llave = abrirLlave("devolucion_caso", k.num); setConf({ ...hojaDevolverBoletos(E2, D, k.op!.num, borrador && resp.trim() ? [resp.trim().slice(0, 300)] : []), nota: "persona",
+        hacer: (m, e, v) => { const o = D.find((x) => x.k === e); return llave.mandar((clave) => conRedAdm(() => sopDevolver(k.num, e === "cortesia" ? v : "", clave, m, borrador, o ? { modo: o.k, huella: o.huella } : null), E2("", "x") === "x", { repetible: true }), (t) => ({ ok: false as const, mensaje: E2(t.es, t.en) })).then((r) => { if (r.ok) { setBorrador(null); setCop(null); } return r; }); } }); } }] }]} />
+        : <A.AdminNote key="dev3" tone="info" icon="card">{k.devBoletos.aviso ? E2(k.devBoletos.aviso.es, k.devBoletos.aviso.en) : ""}</A.AdminNote>);
+    } else if (abierto && !suyo && puede.devolver && k.puedeDevolver && !k.suya && pago && queda > 0) {
       out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const llave = abrirLlave("devolucion_caso", k.num); setConf({
         titulo: E2("Resolver y devolver", "Resolve and refund"), sub: E2(`A su ${pago.tarjeta ?? "tarjeta"}. Cobrado ${money(pago.amount)}, ya devuelto ${money(pago.devuelto)}. ${k.tope == null ? "Tu rol devuelve hasta lo cobrado." : `Tu rol devuelve hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya ${money(k.devueltoCaso)})` : ""}; más, Finanzas o un Admin.`} El mensaje lo lee la persona.`,
           `To their ${pago.tarjeta ?? "card"}. Charged ${money(pago.amount)}, already refunded ${money(pago.devuelto)}. ${k.tope == null ? "Your role refunds up to the amount charged." : `Your role refunds up to ${money(k.tope)} per case${k.devueltoCaso ? ` (already ${money(k.devueltoCaso)})` : ""}; more needs Finance or an Admin.`} The person reads the message.`),
