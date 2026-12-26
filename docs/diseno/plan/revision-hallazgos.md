@@ -1091,7 +1091,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 
 | Categoría | ¿Pasa? | Frena abrir | Se nota | Menor | Informe |
 |---|---|---|---|---|---|
-| Comida | Vistos arreglados los que frenaban. **Repetida sobre lo servido, c7d9df4d3 (mismo commit, en copia): sí**. **La 6b, 07dfc41a8 (mismo commit, en copia): sí a COM-27…36**; nuevos menores COM-37…39 (`comida-cierre.md`, sección 10); falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
+| Comida | Vistos arreglados los que frenaban. **Repetida sobre lo servido, c7d9df4d3 (mismo commit, en copia): sí**. **La 6b, 07dfc41a8 (mismo commit, en copia): sí a COM-27…36**; **La 8, f1d61d168 (mismo commit, en copia): el recorrido entero, nada frena** (`comida-cierre.md`, sección 11); COM-37 y 38 no pasan en el sandbox; menores COM-39 a COM-43; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
 | Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | Vistos arreglados los que frenaban; falta el vistazo del fundador | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
 | Hogar | Todavía no: lo que frenaba está arreglado y visto en copia sobre 4a9ea0b19, sin servir | HGR-3, HGR-42, HGR-59 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6; recorrido en `hogar-cierre-revision.md` |
@@ -1556,5 +1556,7 @@ Mismo commit que el sandbox, en copia con base nueva: no se abrió el sandbox. T
 - **FIE-1 y REN-1 a REN-10:** ya vistos en pantalla antes; aquí, sus pruebas (`fi1a-*`, `renta4f`, `renta-devuelve`, `s70-renta`), sin rojas.
 
 **Sigue sin servir: SOP-1.** Se escribe $2,000, dice el tope, y al corregir a $20 contesta que «ya se devolvieron $2,000» y no sale nada, en ES y EN. Su arreglo (`8896f236d`) está en `19a8acf86`, la 8. Mientras tanto, la cola de ayuda sí acepta el monto corregido.
+
+**SOP-1, arreglado en lo servido (la 8, `f1d61d168`, mismo commit, en copia; 26 dic).** ES y EN: con $2,000 dice «Puedes devolver hasta $30»; al corregir a $20 salen $20 y así queda escrito.
 
 GUA-2, HOG-6 y HOG-7 van con Hogar 2.

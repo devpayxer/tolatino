@@ -1,6 +1,6 @@
 # Comida · Cierre
 
-**Lo último: sección 10. Los diez puntos, arreglados en lo servido (`07dfc41a8`, mismo commit, en copia).**
+**Lo último: sección 11. El recorrido entero, repetido sobre lo servido (la 8, `f1d61d168`, mismo commit, en copia): nada frena.** Falta el vistazo del fundador.
 
 _Carril de revisión, 25 dic 2026. Recorrido hecho a mano, como una persona, en una copia local limpia de `claude/integracion` 0c3b54ade (A3), con la base recién sembrada y cobros simulados. **No es lo servido:** cuando A3 se sirva hay que decir «mismo commit, en copia» y falta el vistazo del fundador._
 
@@ -178,7 +178,66 @@ _25 dic, 13:20 UTC. **Mismo commit, en copia:** copia local limpia del commit se
 
 Lo nuevo que se vio por el camino. Nada de esto frena:
 
+- _Corregido en la sección 11: COM-37 y COM-38 no pasan en el sandbox._
 - **COM-37 · El menú vacío del alta promete una lista.** Paso 3 de un restaurante: «Lo más común en los restaurantes. Marca lo que haces y pon tu precio», y debajo «0 en la lista · 0 marcados» (`comida-42-alta-menu-vacio`). Sin platos sugeridos debería decir que escriba los suyos.
 - **COM-38 · Se publica sin ningún plato y no se le dice que sin platos no hay pedidos.** «Para empezar a recibir clientes» solo pide la cuenta de cobro; «Agrega 3 o más platos» queda abajo, como mejora.
 - **COM-39 · Al terminar el alta, cambiar de idioma deja el mes en el anterior:** «PRO FREE UNTIL 24 ENE», o «HASTA EL JAN 24» al revés. Quien publica en inglés lee bien «JAN 24»; al recargar pasa a «24 JAN». La fecha llega ya escrita del servidor (`publica/acciones.ts:176` y `241`); buscado en el resto, solo pasa ahí.
 - En Transacciones, el «cargo de servicio» sigue siendo el del pedido entero: $1.12 en el devuelto en parte (Cobros dice $0.74) y $2.99 en el liberado, que no se cobró. Es el detalle que ya estaba en la sección 8.
+
+## 11. Repetido entero sobre lo servido: la 8, `f1d61d168`
+
+26 dic (UTC). **Mismo commit que el servido, en copia limpia:** 883 migraciones, base recién sembrada y, además, el contenido que carga el sandbox (`infra/pruebas/contenido.sql` y `vivo.sql`). Teléfono y computadora, ES y EN. **Nada frena el cierre.** C-11b (QR en la mesa) no entra. Falta el vistazo del fundador en su teléfono.
+
+**Lo que cambia respecto a las secciones anteriores.** Mis copias de antes no tenían ese contenido, así que la lista de Comida estaba apagada. En el sandbox está encendida. Por eso **COM-37 y COM-38 no pasan en lo servido**: el alta ofrece platos para marcar y no deja seguir sin uno (`comida-51`).
+
+«Visto» = hecho a mano en pantalla. «Solo con prueba» = la prueba del repo pasa sobre esta misma copia, sin repetirlo a mano aquí.
+
+| Punto | Resultado | Cómo |
+|---|---|---|
+| Alta de un restaurante | Visto | Computadora EN, con platos marcados de la lista |
+| Alta de una cocina en casa | Visto | Teléfono ES: dice qué permiso falta y quién lo da; su página dice «Todavía no recibe pedidos» (`comida-47`, `comida-48`) |
+| Opciones obligatorias y extras | Visto | Computadora: no deja agregar hasta elegir las 2; $10 + $6 + $2.50 = $18.50, y la cocina lee las tres |
+| Alergias | Visto | La nota sale en rojo en la tarjeta de cocina, sin abrirla, ES y EN |
+| Recoger y pagar en el local | Visto | El ciclo entero, con sus avisos |
+| Domicilio con tarjeta | Visto | Retenido al pedir, cobrado al aceptar |
+| Domicilio en efectivo | Visto | $20.36; el repartidor anota que le dieron $20 y lo que falta sale de su propina, no del negocio |
+| Propina y pedido pequeño | Visto | En los totales de todos los pedidos |
+| Tarjeta rechazada | Visto | «Tu banco la rechazó. Prueba con otra tarjeta.» No se crea el pedido |
+| Tarjeta que pide confirmar con el banco | Visto | Se confirma y el pedido entra |
+| **Nuevo: la tarjeta que después no se deja cobrar** | Visto | El cliente pone otra y sigue. Pasados los 10 min el negocio espera, cobra en persona ($9.20 en vez de $12.19, sin los cargos de To'Latino) o cancela sin que cuente en su tasa (`comida-43` a `46`) |
+| Mesa: pedir, confirmar, cancelar | Visto | Y al restaurante le llega «Cancelaron una mesa» |
+| El cliente cancela antes de aceptar | Visto | Se suelta todo |
+| El negocio rechaza | Visto | Con su motivo; se suelta todo |
+| El negocio cancela uno aceptado | Visto | Devuelve todo |
+| Parte devuelta y después cancelado | Visto | $5.30 + $16.18 = $21.48; el cliente lee el total |
+| Nadie contesta | Visto | Se vence solo y se suelta |
+| Va tarde | Visto | El cliente lo cancela y recibe todo; al negocio se le dice que no lo prepare |
+| Listo y nadie lo recoge | Solo con prueba | `c4a-plazo`, `pedido-salida-ui` |
+| Ayuda: falta un plato | Visto | Pide, el negocio devuelve $5.30 y contesta, el cliente pide revisión y el equipo devuelve los $2.99 que quedaban; con $5 dice el tope |
+| Panel: Hoy, cocina, cerrar por hoy | Visto | Cerrar y abrir de nuevo; la página lo dice |
+| Agotado | Solo con prueba | `c6-vendido-base`, `prd2-comida-ui`; en pantalla solo se vio la lista |
+| Cobros | Visto | Lo cobrado, la comisión, lo devuelto y lo que llega, teléfono ES y computadora EN |
+| Cambiar banco | Visto | Con código; en el sandbox no hay panel de Stripe que abrir |
+| Conectar banco por primera vez | Solo con prueba | `cobros-para-todos` |
+| Super Admin: Transacciones y cola de ayuda | Visto | El caso se toma y se resuelve en computadora EN |
+| Repartidor: invitar y entrar con código | Visto | |
+| Repartidor: recoger y entregar con código | Visto | Un código equivocado no pasa, ni al recoger ni al entregar |
+| Repartidor: entregar con foto | Visto | El cliente la abre desde su pedido |
+| No pudimos llevarlo | Visto | El repartidor avisa, el negocio lo cierra, se devuelven $27.42 (`comida-49`) |
+| Nadie abre | En parte | Se ven los tres requisitos; las llamadas no se pueden hacer en la copia. Cerrarlo: `c4a-cerrar` |
+| Pasarlo a otro repartidor | Solo con prueba | `repartidor-pase-ui`, `repartidor-pase-base` |
+| Encargo: poner el plato, pedirlo y aceptarlo | Visto | Para recoger |
+| Encargo: cancelar a tiempo | Visto | Devuelve todo; sin aceptar, se suelta |
+| Encargo: cancelar tarde | Visto | El cliente ya no puede y se le dice que hable con el negocio; si cancela el negocio, devuelve todo |
+| Encargo a domicilio y encargo rechazado | No repetido | Vistos en la sección 7; no se repitieron sobre este commit |
+| COM-27 a COM-36 | Arreglados | COM-28, 29, 30 y 31, a mano; COM-29 deja un resto (COM-40). Los demás, con `comida-cierre-ui` |
+| SOP-1 | **Visto, arreglado** | ES y EN: con $2,000 dice «Puedes devolver hasta $30»; al corregir a $20 salen $20 |
+
+**Pruebas.** 39 de Comida, cobros y repartidor, en verde. Otras dos salieron rojas primero por mi copia y no por la app: `qa5-repartidor` (mi navegador abierto movía la base; con él cerrado, verde) y `alta-delivery` (supone la lista de Comida apagada; con ella apagada, verde). Conviene que esa última valga con la lista encendida, que es como está el sandbox. `s86-tarde` es de rentas, no de Comida: aquí falla 1 de 146 (no encuentra en «Hoy» la renta que acaba de crear) y en el CI de este mismo commit pasa; no averigüé por qué.
+
+**Menores nuevos. Ninguno frena:**
+
+- **COM-40 · El paso del menú todavía dice «servicios».** Alta, paso 3: «Servicios comunes en tu especialidad», y en inglés «Common services in your specialty». Debería decir platos. Es un resto de COM-29. `publica/Publica.tsx:213`.
+- **COM-41 · «Lo que falta» del panel no nombra el permiso.** Una cocina en casa recién publicada ve en Hoy solo «Conecta tu cuenta de cobro». Lo que de verdad la detiene, el permiso y el precio, sale en la última pantalla del alta y en «Tus licencias», pero no ahí.
+- **COM-42 · La vista previa del alta promete pedidos.** A esa misma cocina le dice «Pides en la app», y su página dice «Todavía no recibe pedidos». `publica/vista.ts:28`.
+- **COM-43 · «Listo a las» en un domicilio.** El aviso de aceptado dice «Listo a las 7:21 PM» y la comida llega entre 7:36 y 7:51. El pedido sí dice las dos cosas bien; el aviso, solo, se puede leer como la hora de llegada. Es de gusto: decidir si se cambia.
