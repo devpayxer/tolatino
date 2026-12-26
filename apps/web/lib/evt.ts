@@ -168,9 +168,6 @@ export function aBorrador(e: Fila, x: { lu: Linea[]; fotos: { id: string; url: s
 const conPendiente = (d: BorradorEvt, p: Partial<BorradorEvt> | null): BorradorEvt => (p ? { ...d, ...Object.fromEntries(IMPORTA.filter((k) => k in p).map((k) => [k, p[k]])) } as BorradorEvt : d);
 const soloImporta = (d: BorradorEvt) => Object.fromEntries(IMPORTA.map((k) => [k, d[k]]));
 
-/* S-147 · Cuánta gente cabe con boletos: cuáles hay, cuántos de cada uno, para qué día y si se venden; las mesas, con sus personas. Sin nombres ni precios. */
-const cuantos = (b: Boleto[], m: Mesa[]): string => JSON.stringify([(b ?? []).map((x) => [x.id, x.cap, x.dy ?? null, !!x.off]), (m ?? []).map((x) => [x.id, x.cap, x.seats])].map((l) => l.map(String).sort()));
-
 /* S-147 · Cuántas fechas abre: cada fecha trae el cupo completo. En una serie o en varios días cuenta también desde cuándo (correrla abre fechas nuevas detrás de las que ya pasaron);
    un evento de un día se mueve entero. Lo saltado que ya pasó no cuenta: el editor no lo devuelve. */
 const cuantasFechas = (d: BorradorEvt, hoy: string): string => JSON.stringify(d.span > 1 ? ["dias", d.span, d.dia]
@@ -259,12 +256,11 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     const espera = e && e.pending_status === "review" && !org.verificado ? e.pending : null;
     if (e && vivo && o.puertaFija) {
       const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), espera);
-      if (d.edad !== (espera?.edad ?? e.min_age) || d.entrada !== (espera?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
-          || d.dcap !== (espera?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(espera?.boletos ?? e.tickets_cfg, espera?.mesas ?? e.tables_cfg)
-          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
-        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo, las cantidades de boletos, la duración ni cuántas fechas tiene: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
-        "From this device you cannot change the age (which asks for ID), the entry, the spots, the ticket quantities, the duration or how many dates it has: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
-      d.pideId = e.id_required; d.cupo = e.rsvp_capacity;
+      if (cambiosQueImportan(antes, d).length || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity) || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
+        "Este aparato está fuera de la puerta de este negocio: desde aquí solo se cambian los textos, las fotos y quién se presenta. El día, la hora, el lugar, la entrada, los precios, el cupo, las cantidades de boletos, la duración, cuántas fechas tiene y la edad se cambian desde otro aparato tuyo que sí abra la puerta. No se guardó nada.",
+        "This device is off this business’s door: from here you can only change the texts, the photos and who performs. Change the day, the time, the place, the entry, the prices, the spots, the ticket quantities, the duration, how many dates it has and the age from another device of yours that can open the door. Nothing was saved.");
+      // Lo que se aplica sin revisión y no es texto se queda como está (el editor de ese aparato no lo ofrece).
+      Object.assign(d, { pideId: e.id_required, cupo: e.rsvp_capacity, personas: e.party_max, contar: e.door_count, hasta: e.sales_until, maxP: e.max_per_person ?? 0 });
     }
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.
     if (e) { const v = await chequeoVenta(c, e, d, sumarDias(x.b.hoy, x.cfg.evt_dias_adelante)); if (v) return v; }
@@ -274,6 +270,10 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     const enviar = o.enviar || (vivo);
     const falta = faltaEvt(d, F, { enviar });
     if (falta.length) return no(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`);
+    // S-147 · Mandar un evento enciende el módulo si estaba apagado: desde un aparato fuera de la puerta, eso no.
+    if (o.puertaFija && o.enviar && !vivo && !(await c.query(`select 1 from businesses where id = $1 and 'eventos' = any(modules_on)`, [a.negocio])).rowCount) return no(
+      "Eventos está apagado y este aparato está fuera de la puerta de este negocio: no lo enciende. Enciéndelo desde otro aparato tuyo que sí abra la puerta. Puedes guardar el evento como borrador.",
+      "Events is off and this device is off this business’s door: it cannot turn it on. Turn it on from another device of yours that can open the door. You can save the event as a draft.");
     if (o.enviar && org.bloqueado) return no(`No puedes publicar eventos: ${org.bloqueado}. Puedes apelar.`, `You cannot publish events: ${org.bloqueado}. You can appeal.`);
     if (!e) {
       // Seguridad · S-65
@@ -380,12 +380,12 @@ function errorDeLaBase(err: unknown): { ok: false; msg: Bi } | null {
 }
 
 /* Enviar lo guardado (desde la ficha del panel: «Enviar a revisión»). */
-export async function enviarEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ envio: Envio }>> {
+export async function enviarEvento(a: { userId: string; negocio: string }, id: string, puertaFija: boolean, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ envio: Envio }>> {
   if (!ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const e = await filaEvento(db(), id, a.negocio);
   if (!e) return no("Ese evento no existe.", "That event does not exist.");
   if (e.status !== "draft" && e.status !== "changes") return no("Este evento ya se envió.", "This event was already sent.");
-  return guardarEvento(a, id, aBorrador(e, await lineasYFotos(db(), id)), { enviar: true }, alGuardar);
+  return guardarEvento(a, id, aBorrador(e, await lineasYFotos(db(), id)), { enviar: true, puertaFija }, alGuardar);
 }
 
 /* Revisión o, para un organizador verificado, publicado al instante (aprobado por el sistema: approved_by null). */

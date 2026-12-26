@@ -4,7 +4,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
 import { enviarEvento, guardarEvento, repetirEvento, type Envio } from "@/lib/evt";
 import { accesoPanel, type Acceso } from "@/lib/panel";
-import { desdeFuera } from "@/lib/puerta-aparatos";
+import { desdeFuera, noDesdeFuera } from "@/lib/puerta-aparatos";
 import { SinTraductor, traducirTexto } from "@/lib/traductor";
 import type { Res } from "./acciones";
 import { type CambioPrecio } from "@/lib/dinero-comun";
@@ -19,6 +19,8 @@ async function entrar(id: unknown): Promise<Acceso | null> {
   if (typeof id !== "string") return null;
   return accesoPanel(id, "evt");
 }
+/* S-147 · Toda acción que toque a un cliente o dinero empieza por aquí: desde un aparato que está fuera de la puerta no se hace, y se dice. */
+async function cerradaAqui(a: Acceso): Promise<(Res & { ok: false }) | null> { const f = await noDesdeFuera(a.negocio.id, a.yo.id); return f && { ok: false, mensaje: f.msg }; }
 async function esPro(negocio: string) {
   return (await db().query<{ pro: boolean }>(`select coalesce(s.plan, 'free') = 'pro' as pro from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1`, [negocio])).rows[0]?.pro ?? false;
 }
@@ -42,7 +44,7 @@ export async function evtEnviar(negocio: string, id: string): Promise<Res & { en
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
-  const r = await enviarEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), (c, g) => auditar(c, a, "evento.enviar", { evento: String(id), envio: g.envio }));
+  const r = await enviarEvento({ userId: a.yo.id, negocio: a.negocio.id }, String(id), !!(await desdeFuera(a.negocio.id, a.yo.id)), (c, g) => auditar(c, a, "evento.enviar", { evento: String(id), envio: g.envio }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, envio: r.envio };
 }
@@ -84,6 +86,7 @@ export async function evtPasadosMas(negocio: string, antes: string): Promise<Res
 export async function evtModulo(negocio: string, on: boolean): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   await tx(async (c) => {
     const r = await c.query(
       `update businesses set modules_on = case when $2 then array(select distinct x from unnest(modules_on || array['eventos']) x) else array_remove(modules_on, 'eventos') end, updated_at = now()
@@ -98,6 +101,7 @@ export async function evtModulo(negocio: string, on: boolean): Promise<Res> {
 export async function evtCodigoCrear(negocio: string, eventoId: string, x: { code: string; kind: "pct" | "amount"; value: number; usos: number }): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   if (!(await esPro(a.negocio.id))) return no("Eventos no está en tu plan.", "Events is not in your plan.");
   const r = await (await import("@/lib/codigos-evt")).crearCodigo(a.negocio.id, a.yo.id, String(eventoId), x ?? {},
     (c) => auditar(c, a, "eventos.codigo.crear", { codigo: String(x?.code ?? "").toUpperCase().slice(0, 16), usos: Number(x?.usos) || 0 }));
@@ -107,6 +111,7 @@ export async function evtCodigoCrear(negocio: string, eventoId: string, x: { cod
 export async function evtCodigoCambiar(negocio: string, id: string, on: boolean): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/codigos-evt")).cambiarCodigo(a.negocio.id, String(id), !!on, (c) => auditar(c, a, on ? "eventos.codigo.encender" : "eventos.codigo.apagar", { codigo: String(id), estado: on ? "Encendido" : "Apagado" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
@@ -115,6 +120,7 @@ export async function evtCodigoCambiar(negocio: string, id: string, on: boolean)
 export async function evtReenviar(negocio: string, numero: string): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const ok = await (await import("@/lib/boletos")).reenviarDesdePanel(a.negocio.id, String(numero));
   return ok ? { ok: true } : no("Esa orden no existe.", "That order does not exist.");
 }
@@ -136,6 +142,7 @@ export async function evtCortesia(negocio: string, eventoId: string, x: { nombre
 export async function evtQuitarCortesia(negocio: string, numero: string): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/boletos-despues")).quitarCortesia(a.negocio.id, a.yo.id, String(numero), (c) => auditar(c, a, "eventos.cortesia.quitar", { orden: String(numero) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
@@ -148,6 +155,7 @@ export async function evtBoletosOrden(negocio: string, numero: string) {
 export async function evtDevolver(negocio: string, numero: string, codes: string[], clave: string): Promise<Res & { monto?: number; devolucion?: "hecha" | "en_camino" | "fallida" }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   // Devolver dinero pide la parte de Cobros (el dueño siempre), como devolver un pedido.
   if (!(await accesoPanel(a.negocio.id, "pay"))) return no("Solo quien maneja Cobros puede devolver dinero.", "Only someone who manages Payouts can refund money.");
   const r = await (await import("@/lib/boletos-despues")).devolverDesdePanel(a.negocio.id, a.yo.id, String(numero), Array.isArray(codes) ? codes : [], String(clave),
@@ -159,6 +167,7 @@ export async function evtDevolver(negocio: string, numero: string, codes: string
 export async function evtAvisarLista(negocio: string, eventoId: string): Promise<Res & { n?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/espera")).avisarLista(a.negocio.id, String(eventoId), (c, n) => auditar(c, a, "eventos.espera.avisar", { evento: String(eventoId), ofertas: n }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, n: r.n };
@@ -171,6 +180,7 @@ const yoNegocio = (a: Acceso) => ({ tipo: "business" as const, negocio: a.negoci
 export async function evtPausar(negocio: string, eventoId: string, pausar: boolean): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/evt-cambios")).pausarVenta(yoNegocio(a), String(eventoId), !!pausar, (c) => auditar(c, a, pausar ? "eventos.venta.pausar" : "eventos.venta.reanudar", { evento: String(eventoId), venta: pausar ? "Pausada" : "Vendiendo" }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
@@ -178,6 +188,7 @@ export async function evtPausar(negocio: string, eventoId: string, pausar: boole
 export async function evtMover(negocio: string, fechaId: string, x: { dia: string; h0: number; h1: number }): Promise<Res & { avisados?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/evt-cambios")).moverFecha(yoNegocio(a), String(fechaId), x ?? { dia: "", h0: -1, h1: -1 }, (c, g) => auditar(c, a, "eventos.fecha.mover", { fecha: String(fechaId), dia: String(x?.dia ?? ""), avisados: g.avisados }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, avisados: r.avisados };
@@ -185,6 +196,7 @@ export async function evtMover(negocio: string, fechaId: string, x: { dia: strin
 export async function evtCancelar(negocio: string, eventoId: string, alcance: "date" | "event", fechaId: string | null, motivo: string, nota: string): Promise<Res & { devueltas?: number; pendientes?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   // Cancelar devuelve el dinero de todos: pide la parte de Cobros (el dueño siempre), como «Devolver».
   if (!(await accesoPanel(a.negocio.id, "pay"))) return no("Solo quien maneja Cobros puede cancelar con devolución.", "Only someone who manages Payouts can cancel with refunds.");
   const M = ["clima", "artista", "local", "planes"] as const;
@@ -199,6 +211,7 @@ export async function evtCancelar(negocio: string, eventoId: string, alcance: "d
 export async function evtAvisar(negocio: string, eventoId: string, texto: string): Promise<Res & { n?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/evt-cambios")).avisarAsistentes(a.negocio.id, a.yo.id, String(eventoId), texto, (c, g) => auditar(c, a, "eventos.aviso", { evento: String(eventoId), personas: g.n }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, n: r.n };
@@ -209,9 +222,7 @@ export async function evtAvisar(negocio: string, eventoId: string, texto: string
 export async function evtSaltar(negocio: string, eventoId: string, fechaId: string, saltar: boolean): Promise<Res> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
-  // S-147 · Volver a poner una fecha la abre con todo su cupo: desde un aparato fuera de la puerta, no. Saltarla, sí.
-  const fuera = saltar ? null : await desdeFuera(a.negocio.id, a.yo.id);
-  if (fuera) return { ok: false, mensaje: fuera.msg };
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/evt-series")).saltarFecha(a.negocio.id, a.yo.id, String(eventoId), String(fechaId), !!saltar, (c) => auditar(c, a, saltar ? "eventos.fecha.saltar" : "eventos.fecha.volver", { evento: String(eventoId), fecha: String(fechaId) }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true };
@@ -219,6 +230,7 @@ export async function evtSaltar(negocio: string, eventoId: string, fechaId: stri
 export async function evtArtista(negocio: string, fechaId: string, quien: string | null): Promise<Res & { avisados?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  const cerrada = await cerradaAqui(a); if (cerrada) return cerrada; // S-147
   const r = await (await import("@/lib/evt-series")).artistaDeFecha(a.negocio.id, a.yo.id, String(fechaId), quien == null ? null : String(quien), (c, g) => auditar(c, a, "eventos.fecha.artista", { fecha: String(fechaId), artista: quien ?? "el de siempre", avisados: g.avisados }));
   if (!r.ok) return { ok: false, mensaje: r.msg };
   return { ok: true, avisados: r.avisados };

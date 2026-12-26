@@ -405,14 +405,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // Noche (4nc): mesas que esperan, mesas de esta noche, la lista para la puerta y el detalle. Responder pide «Hoy y pedidos».
   const nocOk = d.cat === "NEG-NOCHE" && ord;
   if (ruta.det?.startsWith("noche:") && !nocOk) ruta.det = null;
+  // S-147 · Al teléfono dado de baja en la puerta no le llega quién va: solo lo que espera respuesta. Tampoco cambia la noche: su herramienta lo dice.
+  const enNoche = d.cat === "NEG-NOCHE" && (ruta.sec === "hoy" || ruta.sec === "mod" || !!ruta.det?.startsWith("noche:"));
+  const baja = equipo || !enNoche ? null : await (await import("@/lib/puerta-aparatos")).dadoDeBaja(d.id, acc.yo.id);
   const noc = nocOk && (ruta.sec === "hoy" || ruta.det?.startsWith("noche:")) ? await (async () => {
     const N = await import("@/lib/noche-reservas");
     if (ruta.sec === "hoy") await (await import("@/lib/cobros")).repararPagos(d.id).catch(() => undefined);
-    // S-147 · Al teléfono dado de baja en la puerta no le llega quién va: solo lo que espera respuesta.
-    const baja = equipo ? null : await (await import("@/lib/puerta-aparatos")).dadoDeBaja(d.id, acc.yo.id);
     const hoyN = ruta.sec === "hoy" ? await N.nocheHoy(d.id) : undefined, detN = ruta.det?.startsWith("noche:") ? await N.nochePanel(d.id, ruta.det.slice(6)) : undefined;
     return { baja: baja ? { ...baja.msg, pide: baja.pide } : null, hoy: baja && hoyN ? { ...hoyN, dudas: [], mesas: [], lista: [] } : hoyN, det: baja && detN && detN.st !== "pending" && detN.st !== "change_proposed" ? null : detN };
-  })() : undefined;
+  })() : baja ? { baja: { ...baja.msg, pide: baja.pide } } : undefined;
   // Inscripciones (4ee): esperan, bajas pedidas, grupos, lista de espera y el detalle (datos del niño solo aquí, auditados). Pide «Hoy y pedidos».
   const insOk = ["NEG-EDU", "NEG-NINOS", "NEG-DEPORTE", "NEG-FE"].includes(d.cat) && ord;
   if (ruta.det?.startsWith("insc:") && !insOk) ruta.det = null;

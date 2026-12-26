@@ -46,9 +46,20 @@ export async function desdeFuera(negocio: string, userId: string, c: Q = db()): 
 export async function dadoDeBaja(negocio: string, userId: string, c: Q = db()): Promise<{ ok: false; msg: Bi; pide: boolean } | null> {
   const e = await estadoAparato(negocio, userId, await aparatoDeAhora(), c);
   if (e === "ok") return null;
-  if (e === "revocado") return { ...no("Este teléfono está dado de baja en la puerta de este negocio: desde aquí no se ve quién va esta noche ni se marcan llegadas.", "This phone was removed from this business’s door: from here you cannot see who is coming tonight or mark arrivals."), pide: false };
+  if (e === "revocado") return { ...no("Este teléfono está dado de baja en la puerta de este negocio: desde aquí no se ve quién va esta noche ni se marcan llegadas, y no se cambia nada de la noche ni de una mesa. Hazlo desde otro aparato tuyo.", "This phone was removed from this business’s door: from here you cannot see who is coming tonight or mark arrivals, or change anything about the night or a table. Do it from another device of yours."), pide: false };
   if ((await c.query(`select 1 from businesses where id = $1 and owner_user_id = $2::uuid`, [negocio, userId])).rowCount) return null;
-  return { ...no("Tienes otro teléfono dado de baja en la puerta de este negocio y este todavía no está aprobado: desde aquí no se ve quién va esta noche ni se marcan llegadas.", "You have another phone removed from this business’s door and this one is not approved yet: from here you cannot see who is coming tonight or mark arrivals."), pide: true };
+  return { ...no("Tienes otro teléfono dado de baja en la puerta de este negocio y este todavía no está aprobado: desde aquí no se ve quién va esta noche ni se marcan llegadas, y no se cambia nada de la noche ni de una mesa.", "You have another phone removed from this business’s door and this one is not approved yet: from here you cannot see who is coming tonight or mark arrivals, or change anything about the night or a table."), pide: true };
+}
+
+/* S-147 · Lo que toca a un cliente o dinero en Eventos y en Noche no se hace desde un aparato que está fuera de la puerta: se hace desde otro de esa persona. Eventos usa la regla
+   de Eventos (también el que espera permiso, sea de quien sea) y Noche la suya (dadoDeBaja). La lista de acciones la exige el guardián puertaAparatoFuera. */
+export async function noDesdeFuera(negocio: string, userId: string, noche = false): Promise<{ ok: false; msg: Bi } | null> {
+  if (!(noche ? await dadoDeBaja(negocio, userId) : await desdeFuera(negocio, userId))) return null;
+  return (await estadoAparato(negocio, userId, await aparatoDeAhora())) === "revocado"
+    ? no("Este aparato está dado de baja en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta.",
+      "This device was removed at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door.")
+    : no("Este aparato todavía no está aprobado en la puerta de este negocio: desde aquí no se hace nada que toque a los clientes o al dinero. Hazlo desde otro aparato tuyo que sí abra la puerta, o pide permiso para este en To’Latino Puerta.",
+      "This device is not approved yet at this business’s door: from here you cannot do anything that affects customers or money. Do it from another device of yours that can open the door, or ask for permission for this one in To’Latino Puerta.");
 }
 
 /* ── Lo que ve la persona en To'Latino Puerta: los negocios donde este aparato no abre ── */
