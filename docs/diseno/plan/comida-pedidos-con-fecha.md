@@ -25,7 +25,7 @@ En el plan aprobado (EA), «otro día» era de C-7a y el menú de la semana con 
 
 ## Hotplate es el modelo (LA)
 El fundador, 26 dic: «Una copia de hotplate es lo que necesitamos». Se copia **cómo funciona**, función por función; las pantallas, los textos y la marca son los nuestros (sistema de diseño, ES/EN).
-Fuentes: su página, su ayuda y su lista de cambios hasta junio de 2026, leídas por buscador (la red de la sesión no abre sus páginas): lo marcado «sin confirmar» se comprueba antes de construir.
+Fuentes: su página, sus precios, 51 artículos de su ayuda y su lista de cambios hasta octubre de 2026, leídos el 26 dic. Sus tiendas no dejan entrar a un navegador automático y no se fuerza: las pantallas del cliente se miran con capturas del fundador.
 
 | Hotplate | Nosotros |
 |---|---|
@@ -46,7 +46,37 @@ Fuentes: su página, su ayuda y su lista de cambios hasta junio de 2026, leídas
 | Entrega con otra empresa | DoorDash, cuando haya acceso. Mientras, su repartidor |
 | Venta en persona con toque en el teléfono, tarjetas de regalo, puntos, programa de recomendados, Zelle y Venmo | **Fuera de esta parte.** Cobrar tocando el teléfono pide la app de iPhone; lo pagado por Zelle no se puede devolver ni comprobar desde aquí |
 
-Sin confirmar en lo leído: preguntas propias al pagar, mínimo de pedido, venta privada con clave, cómo cuenta los paquetes de varios productos y qué pasa con quien no recoge.
+### Cómo lo hace, confirmado en su ayuda
+| Tema | Regla de Hotplate | Qué hacemos |
+|---|---|---|
+| Crear | Tres pasos: datos (título, texto, dónde y cuándo se recoge, cuándo abre y cierra), menú y resumen | Igual, en tres pasos |
+| Repetir | «Duplicar» o «duplicar una semana después» | Igual |
+| Cantidad | Por producto (10 de fábrica), por pedido, por día u hora de recogida, por sección (100 masas entre 5 pizzas) y pedidos por hora. Manda siempre el tope más estricto | Igual; sin 10 de fábrica: la escribe el negocio |
+| Carrito | 5 minutos de fábrica; 3, 5, 10, 20, 30 o 60. El reloj se ve siempre abajo | Igual |
+| Anticipación | Con varios días de recogida, cada hora cierra tantas horas antes | Igual |
+| Antes de abrir | El negocio elige si se ven la hora, el menú y cuántos quedan | Igual |
+| Venta privada | No sale en la página ni avisa; solo con el enlace | **Se suma** |
+| Avisos al cliente | Al abrir; antes de cerrar, solo a quien no ha pedido; al pagar; dos recordatorios (24 h, 2 h o 15 min antes); reseña a las 24 h | Igual, en la app y la campana; por texto con Telnyx |
+| Avisos al negocio | 30 minutos antes de abrir, cada pedido y cada mensaje | Igual |
+| Qué cocinar | Total, por semana, por día o por hora; se anota cuánto va hecho y sale una barra de avance; se imprime | Igual |
+| Entregar | Cada pedido pasa por empacado y entregado; código QR del cliente | Igual, con nuestro código |
+| Tiquetes | Hoja carta o etiqueta de 4x6, 4x5, 3x5, 3x4 y 3x2 pulgadas | Carta y 4x6 primero |
+| Editar un pedido | El cliente no puede; el negocio cambia notas, productos u hora, y la diferencia se cobra por fuera | El negocio cambia la hora; si cambia el precio, se cobra o se devuelve en la app |
+| Pedido a mano | Suelto o dentro de una venta (aparta cantidad y hora); enlace de pago por mensaje; aviso rojo mientras debe | Igual, y el enlace también se copia para WhatsApp |
+| Devolver | Todo, todo menos cargos, una cantidad o por producto; con o sin reponer la cantidad | Igual, con nuestra regla: si cancela el negocio, vuelve todo |
+| Cancelar | Cada cocinero escribe su política | Una sola regla para todos (la 3) |
+| Entregar en casa | Por código postal, y solo con 50 suscriptores y 5 pedidos hechos; con mensajeros, cerrado | Desde el primer día, con su repartidor |
+
+### Donde podemos ser mejores
+- **Cajas surtidas:** en Hotplate la lista no suma los sabores de una caja; hay que pedírselo a soporte. Aquí 6 de pollo y 6 de cerdo se suman solos.
+- **Suscripción semanal:** no la tienen. Aquí es C-10.
+- **Bloquear a un cliente:** no lo tienen.
+- **Todo en español,** y el cliente encuentra la venta por ciudad, sin tener que seguir antes al vendedor.
+
+### Precio, corregido
+Hotplate cobra **5 % + 55¢ al cliente y además 2.9 % + 30¢ al cocinero** (el banco). En una docena de $45 son unos **$4.49, no $2.80**. Con el 5 % de LB, lo nuestro son $5.85, banco incluido: el negocio pone
+$2.25 (allá $1.69) y el cliente $3.60 (allá $2.80).
+
 Con esto la parte 1 pasa de 20 a 24 horas a **26 a 32, cerca del 65 % de los tokens de una semana** (estimación).
 
 ### Se suma a la lista de comprobaciones
@@ -138,3 +168,5 @@ con lo que ya exista confirmado antes de construir. Los % son del plan de EA; lo
 
 **Total: cerca del 205 % de los tokens de una semana.** Fuera de la lista: C-13 (alcohol), que espera al abogado, y DoorDash, que espera su acceso. C-9 y C-8a comparten contratar el camión para un evento: esa
 parte va en la 3. C-10 usa el motor de planes de Hogar (H-5) y por eso va después de cerrarlo.
+
+_Lo que falta por ver de Hotplate: la página de una tienda, la venta abierta con el reloj, elegir la hora y el pago. Con capturas del fundador, antes de dibujar F-4._
