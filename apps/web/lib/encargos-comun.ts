@@ -8,6 +8,8 @@ export type ClaseEncargo = "encargo" | "apertura";
 export const deClase = (x: Bi, clase: string | null | undefined): Bi => (clase !== "apertura" ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido").replace(/ENCARGO/g, "PEDIDO"),
   en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order").replace(/SPECIAL ORDER/g, "ORDER") });
 /* Lo mismo para una frase ya en su idioma. */
+/* El E2 de una pantalla (que ya pasa por dosIdiomas), diciendo pedido o encargo según la clase: const { E2 } = e2De(…, clase). */
+export const e2De = (de: (a: string, b: string) => string, clase: string | null | undefined): { E2: (a: string, b: string) => string } => { const f = (a: string, b: string) => deClaseT(de(a, b), clase); return { E2: f }; };
 export const deClaseT = (t: string, clase: string | null | undefined): string => (clase !== "apertura" ? t : deClase({ es: t, en: t }, clase)[/encargo/i.test(t) ? "es" : "en"]);
 export const PAQUETES = [1, 6, 12, 24] as const;
 export const CAMPOS_MAX = 2;

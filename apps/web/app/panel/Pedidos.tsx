@@ -27,7 +27,7 @@ import { hoyCitas } from "./Citas";
 import { conRed } from "@/lib/con-red";
 import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
 import { filaAjusteOtroDia, filaOtroDia } from "./Apertura";
-import { deClaseT } from "@/lib/encargos-comun";
+import { deClaseT, e2De } from "@/lib/encargos-comun";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { fechaEn } from "@/lib/zona";
@@ -271,7 +271,7 @@ export function driveDetalle(c: Ctx, numero: string, DR: DriveVista): (Bloque | 
 }
 
 export function pedidoDetalle(c: Ctx): Sec {
-  const { es } = c, x = c.ped?.det, E2 = (a: string, b: string) => deClaseT(c.E2(a, b), x?.encargo?.clase); // F-1 · un pedido para otro día se dice pedido
+  const { es } = c, x = c.ped?.det, { E2 } = e2De(c.E2, x?.encargo?.clase); // F-1 · un pedido para otro día se dice pedido
   if (!x) return { blocks: [{ type: "head", t: E2("Pedido no encontrado", "Order not found"), onBack: c.closeDet }, { type: "empty", icon: "bag", t: E2("Ese pedido no existe", "That order does not exist"), s: E2("Puede ser de otro negocio.", "It may belong to another business.") }], ed: null };
   // P-2 · Un encargo: la fecha manda. Lo que se puede marcar lo dice el servidor (c.enc.det: la agenda de su día).
   const enc = x.encargo, ev = enc ? c.enc?.det ?? null : null, fecha = enc ? `${es ? enc.dia.es : enc.dia.en}, ${enc.hora}` : "";

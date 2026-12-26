@@ -74,7 +74,7 @@ export function ajusteOtroDia(c: Ctx): Sec {
 const ESTADO = (c: Ctx, x: EncargoAgenda): [string, string] | null => (x.cobroPendiente ? [c.E2("COBRO PENDIENTE", "CHARGE PENDING"), "danger"] : x.estado === "cocina" ? [c.E2("EN PREPARACIÓN", "IN PREPARATION"), "signal"] : x.estado === "listo" ? [c.E2("LISTO", "READY"), "signal"] : x.estado === "camino" ? [c.E2("EN CAMINO", "ON THE WAY"), "action"] : null);
 export function agendaOtroDia(c: Ctx): (Bloque | null)[] {
   const { E2, es, d } = c, a = c.enc!.ape!, A = a.agenda, D = A?.dias ?? [], sel = D.find((x) => x.fecha === c.ui.apD) ?? D[0];
-  const corto = (x: { es: string; en: string }) => (es ? x.es.replace(",", "") : x.en);
+  const corto = (x: { es: string; en: string }) => { const z = es ? x.es.replace(",", "") : x.en; return z.charAt(0).toUpperCase() + z.slice(1); };
   const cab: Bloque = { type: "head", eye: E2("PEDIDOS PARA OTRO DÍA", "ORDERS FOR ANOTHER DAY"), t: sel ? `${corto(sel.dia)} · ${cuantos(c, sel.encargos.length)}` : E2("Pedidos para otro día", "Orders for another day"), onBack: () => c.go("hoy") };
   if (!sel || !A) return [cab, { type: "empty", icon: "calendar", t: E2("Sin pedidos para otro día", "No orders for another day"), s: E2("Cuando te pidan uno, sale aquí con su día.", "When someone places one, it shows here with its day.") }, filaAjusteOtroDia(c)];
   const plat = (n: number) => E2(`${n} ${n === 1 ? "plato" : "platos"}`, `${n} ${n === 1 ? "item" : "items"}`), quien = (x: EncargoAgenda) => nombreVisible(x.quien, es), hora = (x: EncargoAgenda) => (x.modo === "delivery" ? x.franja : x.hora);
