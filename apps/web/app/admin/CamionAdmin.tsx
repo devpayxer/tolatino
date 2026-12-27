@@ -3,6 +3,7 @@
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import type { ParadaAdmin } from "@/lib/camion-equipo";
 import { usd } from "@/lib/dinero-comun";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { diaLargo, diaTexto, horaPared } from "@/lib/encargos-comun";
 
 type EF = (es: string, en: string) => string;
@@ -11,7 +12,8 @@ const dia = (p: ParadaAdmin, E2: EF, largo = false) => (p.hoy ? E2("Hoy", "Today
 const estado = (p: ParadaAdmin, E2: EF): [string, string, string] => p.estado === "aqui" ? [E2("Está ahí", "It’s there"), E2("ESTÁ AHÍ", "IT’S THERE"), "signal"]
   : p.estado === "publicada" ? (p.tarde ? [E2("Va tarde", "Running late"), E2("VA TARDE", "RUNNING LATE"), "pro"] : p.hoy ? [E2("No ha llegado", "Not there yet"), E2("NO HA LLEGADO", "NOT THERE YET"), "pro"] : [E2("Publicada", "Published"), E2("PUBLICADA", "PUBLISHED"), "neutral"])
     : p.estado === "no_llego" ? [E2("Nunca llegó", "It never came"), E2("NO LLEGÓ", "NEVER CAME"), "danger"] : p.estado === "cancelada" ? [E2("Cancelada", "Canceled"), E2("CANCELADA", "CANCELED"), "danger"] : [E2("Terminada", "Finished"), E2("TERMINADA", "FINISHED"), "neutral"];
-export function CamionAdmin({ negocio, L, sel, onSel, onCancelar, puede, desk, E2 }: { negocio: string; L: ParadaAdmin[]; sel: string | null; onSel: (id: string | null) => void; onCancelar: (p: ParadaAdmin) => void; puede: boolean; desk: boolean; E2: EF }) {
+export function CamionAdmin({ negocio, L, sel, onSel, onCancelar, puede, desk, es }: { negocio: string; L: ParadaAdmin[]; sel: string | null; onSel: (id: string | null) => void; onCancelar: (p: ParadaAdmin) => void; puede: boolean; desk: boolean; es: boolean }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const p = sel ? L.find((x) => x.id === sel) : null;
   if (!p) return L.length ? <PanelBloques bloques={[{ type: "group", k: E2("PARADAS", "STOPS") }, { type: "rows", items: L.map((x) => { const [, tag, tone] = estado(x, E2); return { key: x.id, icon: "pin", t: x.lugar, s: `${dia(x, E2)}, ${horas(x)} · ${E2(`${x.pedidos} ${x.pedidos === 1 ? "pedido" : "pedidos"}`, `${x.pedidos} ${x.pedidos === 1 ? "order" : "orders"}`)}${x.devueltos ? E2(` · ${x.devueltos} devueltos`, ` · ${x.devueltos} refunded`) : ""}`, tag, tone, chev: true, onClick: () => onSel(x.id) }; }) }]} /> : null;
   const viva = p.estado === "publicada" || p.estado === "aqui", H = p.hitos;

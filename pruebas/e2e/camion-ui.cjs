@@ -24,7 +24,7 @@ X.correr(async () => {
   const poner = async (id, desde, hasta) => { await quieta(`update camion_paradas set desde = now() + $2::interval, hasta = now() + $3::interval, dia = (now() at time zone 'America/New_York')::date where id = $1::bigint`, [id, desde, hasta]);
     await quieta(`update camion_pedidos set hora = now() + interval '40 minutes' where parada_id = $1::bigint`, [id]); await quieta(`update operations o set scheduled_at = q.hora from camion_pedidos q where q.operation_id = o.id and q.parada_id = $1::bigint`, [id]);
     await quieta(`update operation_encargos e set fecha = (now() at time zone 'America/New_York')::date, prep_from = now() + interval '20 minutes', cancel_until = now() + interval '20 minutes' from camion_pedidos q where q.operation_id = e.operation_id and q.parada_id = $1::bigint`, [id]); };
-  const limpio = async (k) => { for (const x of (await db.query(`select id::text from camion_paradas where business_id = $1 and estado in ('publicada', 'aqui')`, [k.id])).rows) await P.cancelarParada(k.id, x.id, 'Fin de la prueba').catch(() => undefined); };
+  const limpio = async (k) => { for (const x of (await db.query(`select id::text from camion_paradas where business_id = $1 and estado in ('publicada', 'aqui')`, [k.id])).rows) await P.cancelarParada(k.id, x.id, 'Fin de la prueba', true).catch(() => undefined); };
   try {
     await db.query(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = $1`, [FL]);
     for (const [k, sub] of [[N, 'NEG-FOOD-06'], [V, 'NEG-FOOD-07']]) {
@@ -61,7 +61,7 @@ X.correr(async () => {
     // Se cerró mientras armaba: se dice y se ofrece la próxima; no se cobra.
     const px = await publica(N, 5, { lugar: 'Main St y Broad St', desde: '11:00', hasta: '14:00' }); await ir(m, `/n/${N.id}`); await clic(m.locator('[data-camion]').getByRole('button', { name: 'Pedir para Main St y Broad St' })); await foto(m, 'ficha-elegida-m', false);
     ok(await armar(m) && await vis(m.locator('[data-para-cuando]').getByText('Main St y Broad St')), 'la parada que eligió en la página llega al pago'); await clic(hora(m, '11:30 AM')); const cobros = async () => (await q1(`select count(*)::int as n from payments p join operations o on o.id = p.operation_id where o.business_id = $1`, [N.id])).n, c0 = await cobros();
-    await P.cancelarParada(N.id, px, 'No hay parqueo'); await clic(m.getByRole('button', { name: /^Pagar · \$/ })); ok(await vis(m.getByText('Esta parada ya no recibe pedidos.')) || await vis(m.locator('[data-parada-cerrada]')), 'la parada se canceló: se dice'); await foto(m, 'cerrada-m'); ok(await cobros() === c0, 'y no se cobra');
+    await P.cancelarParada(N.id, px, 'No hay parqueo', true); await clic(m.getByRole('button', { name: /^Pagar · \$/ })); ok(await vis(m.getByText('Esta parada ya no recibe pedidos.')) || await vis(m.locator('[data-parada-cerrada]')), 'la parada se canceló: se dice'); await foto(m, 'cerrada-m'); ok(await cobros() === c0, 'y no se cobra');
 
     console.log('3 · No llega, cambia de lugar, llega');
     await poner(p1.id, '-35 minutes', '160 minutes'); await quieta(`update camion_paradas set pregunta_at = now() where id = $1::bigint`, [p1.id]); await ir(du, url); ok(await vis(du.getByText(/^¿Ya llegaste\? Tenías que estar/)), 'el panel le pregunta si llegó'); await foto(du, 'panel-pregunta-d'); await ir(dm, url); await foto(dm, 'panel-pregunta-m');
