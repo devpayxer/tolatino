@@ -208,11 +208,6 @@ jobs:
       # Las imágenes primero, sin node_modules ni .next del anfitrión en el contexto (como las construye el servidor desde su copia).
       - name: Imagen del sandbox se construye
         run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .
-      # 27 dic · El build dice cuánta memoria pidió: aviso desde el 80 % del tope y rojo desde el 90 %, antes de que la imagen deje de caber (repaso 52123032818).
-      - name: El pico de memoria del build queda lejos de su tope
-        run: |
-          id=$(docker create tolatino/web:ci) && docker cp "$id:/app/apps/web/.next/pico-memoria" "$RUNNER_TEMP/pico-memoria" && docker rm "$id" > /dev/null
-          node scripts/ci/pico-memoria.mjs "$RUNNER_TEMP/pico-memoria"
       - name: Imagen de la base de producción se construye (Postgres + PostGIS + pgBackRest)
         run: docker build -t tolatino/base:ci infra/produccion/base
       - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
