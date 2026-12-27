@@ -9,7 +9,7 @@ Mientras tu carro está en el taller, ves cada paso con su hora y no tienes que 
 - **Se actualiza sola.** Mientras el carro está en el taller, la pantalla se refresca cada 15 segundos. No hace falta recargarla.
 - **Listo aprox.** Si el taller calcula una hora de entrega, la ves arriba del camino («Listo aprox. 3:30 PM»). Si la cambia, te llega un aviso.
 - **Avisos, uno por etapa.** «Empezaron con tu carro» (cuando empiezan a trabajar), «Listo aprox.» (cuando cambia la hora), «Te espera tu OK» (si el estimado lleva 4 horas sin tu respuesta) y «Terminaron con tu carro» (con lo que se cobró). Cada uno llega una sola vez por cita.
-- **Mis citas y el Resumen.** Tu cita dice **EN EL TALLER**, **ESPERA TU OK** o **LISTO PARA RECOGER**, aunque la hora original ya haya pasado: sigue en «Próximas» hasta que entregues. El Resumen de tu cuenta muestra **Tu carro en el taller** mientras dure.
+- **Mis citas y el Resumen.** (Si el servicio es a domicilio, dice **EN CURSO** y **TERMINADO · REVÍSALO**: el carro no está en el taller.) Tu cita dice **EN EL TALLER**, **ESPERA TU OK** o **LISTO PARA RECOGER**, aunque la hora original ya haya pasado: sigue en «Próximas» hasta que entregues. El Resumen de tu cuenta muestra **Tu carro en el taller** mientras dure.
 
 ## Cómo se usa
 **Si eres el cliente:** abre tu cita desde el aviso, **Mis citas** o el Resumen. Si pide tu OK, revisa el estimado y apruébalo línea por línea. Cuando dice **Listo para recoger**, pasa por tu carro y toca **Ya lo recogí**.
@@ -49,7 +49,7 @@ While your car is at the shop you see each step with its time.
 - **It updates by itself.** While the car is at the shop, the screen refreshes every 15 seconds.
 - **Ready about.** If the shop estimates a pickup time you see it above the steps (“Ready about 3:30 PM”). If it changes, you get a notice.
 - **One notice per stage.** “Work on your car started”, “Ready about” (when the time changes), “Waiting for your OK” (if the estimate has gone 4 hours without your reply) and “Your car is done” (with what was charged). Each arrives once per booking.
-- **My bookings and Home.** Your booking says **AT THE SHOP**, **WAITING FOR YOUR OK** or **READY FOR PICKUP**, even if the original time has passed: it stays in “Upcoming” until it is handed back. Home shows **Your car at the shop** while it lasts.
+- **My bookings and Home.** (If the service is where your car is, it says **IN PROGRESS** and **DONE · CHECK IT**: the car is not at the shop.) Your booking says **AT THE SHOP**, **WAITING FOR YOUR OK** or **READY FOR PICKUP**, even if the original time has passed: it stays in “Upcoming” until it is handed back. Home shows **Your car at the shop** while it lasts.
 
 ### How to use it
 **Customer:** open your booking from the notice, **My bookings** or Home. If it asks for your OK, review the estimate and approve line by line. When it says **Ready for pickup**, pick up your car and tap **I picked it up**.

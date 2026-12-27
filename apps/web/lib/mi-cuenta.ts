@@ -14,6 +14,7 @@ import { vencerMesas } from "./reservas";
 import { EN_PAUSA } from "./visitas-inm";
 import { NOVEDAD_CONTROL_OK, SUBS_A_LA_VISTA } from "./visible-publico";
 import { ESTADO_SOL } from "./solicitante";
+import { A_DOMICILIO } from "./ayuda-etapa";
 import { cargosQuitadosSql, totalPagaSql } from "./reparto-comun";
 
 /* Mi cuenta (diseño «To'Latino Mi cuenta»: homeV, ordersV, citasV): lo de la persona, del servidor. Fechas al navegador en
@@ -57,11 +58,12 @@ export async function misPedidos(userId: string, f: FiltroPed, antes: string | n
 export type MisPedidos = Awaited<ReturnType<typeof misPedidos>>;
 
 /* ── Citas y reservas (hoy: mesas; las citas de belleza, salud y autos llegan con sus fases) ── */
-export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "sm" | "cx"; // sm (22 dic): una cita que se cerró sin que nadie la marcara · 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
+export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "rev" | "done" | "nadie" | "nos" | "no" | "exp" | "sm" | "cx"; // sm (22 dic): una cita que se cerró sin que nadie la marcara · 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller · 27 dic: rev = terminaron en tu casa (o donde está tu carro) y falta que lo confirmes; nadie = fueron y no había nadie. «En el taller» y «Pasa por tu carro» son solo del carro que está en el local
 export type MiReserva = { num: string; biz: string; bname: string; foto: string | null; st: EstMesa; at: string; tz: string; dia: number; p: number; area: string; rev: boolean; up: boolean;
   cita: boolean; plan: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
-const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then 'taller' when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then 'listo' else 'ok' end)
-  when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
+const EN_LOCAL = `(coalesce(o.details->>'rubro', '') = 'auto' and coalesce(o.details->>'dom', '') <> 'true')`;
+const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then (case when ${EN_LOCAL} then 'taller' else 'in' end) when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then (case when ${EN_LOCAL} then 'listo' else 'rev' end) else 'ok' end)
+  when o.status = 'done' then (case when o.status_detail = 'noshow' then (case when o.kind = 'appointment' and ${A_DOMICILIO} then 'nadie' else 'nos' end) else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
 /* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
 const UP_MESA = `(o.status in ('pending', 'change_proposed', 'confirmed') and ((o.scheduled_at at time zone c.timezone)::date >= (now() at time zone c.timezone)::date
   or (o.kind = 'appointment' and o.status = 'change_proposed') -- espera su respuesta a otra hora, aunque el día pedido ya pasó
@@ -191,7 +193,7 @@ export async function resumen(userId: string) {
       `select o.number as num, o.business_id as biz, b.name as t, o.status_detail as st, ${ISO("o.ready_at")} as eta, c.timezone as tz,
               ((o.ready_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id
-        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and o.details->>'rubro' = 'auto' order by o.id desc limit 3`, [userId]),
+        where o.user_id = $1 and o.kind = 'appointment' and o.status = 'confirmed' and o.status_detail in ('in', 'est', 'work', 'xtra', 'ready') and ${EN_LOCAL} order by o.id desc limit 3`, [userId]),
   ]);
   const agenda = ag.rows.sort((a, b) => (a.kind === "ped" ? -1 : 0) - (b.kind === "ped" ? -1 : 0) || a.at.localeCompare(b.at));
   return { agenda, pend: pend.rows, mes: mes.rows[0]!, cnt: cnt.rows[0]!, taller: taller.rows };
