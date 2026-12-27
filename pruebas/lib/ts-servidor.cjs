@@ -24,9 +24,10 @@ const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDel
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
 // TOLATINO_ENTORNO. Así lo que solo ejercen ellas (cobros, suscripcion, revision-pasarela…) salía «sin ejecutar». Al cargar ESA db.ts con
 // PRUEBAS_ANOTAR_SQL puesta, se le da el entorno de pruebas mientras se evalúa, y nada más: el resto del proceso sigue con el suyo.
-// 27 dic · La db.ts REAL entra con el rol de la APP (tolatino_app), como el servidor (servir.sh) y el sandbox, no con el dueño de la base: con el dueño, una
-// función del servidor a la que le falta un permiso sale verde aquí y falla servida. Solo cambia lo que db.ts lee; process.env.DATABASE_URL (la que usan las
-// pruebas para preparar y mirar) sigue siendo la del dueño, y una dirección que la prueba haya puesto a propósito se respeta.
+// 27 dic · Dos conexiones, cada una con su rol. Lo que hace la PRUEBA (cargar la db.ts ella misma: sembrar, mirar, limpiar) va con el dueño de la base. Lo que hace
+// el CÓDIGO DEL SERVIDOR que carga (su «./db», venga de sus importaciones o de los stubs) va con el rol de la app (tolatino_app), como en el servidor (servir.sh)
+// y el sandbox: con el dueño, una función a la que le falta un permiso sale verde aquí y falla servida. Una dirección que la prueba haya puesto se respeta.
+// Límite: el cliente de una transacción que la prueba abre y le pasa al código (tx(c => fn(c))) es de la prueba, y va con el dueño.
 function urlDeLaApp() {
   const ENT = require('./entorno.cjs'), url = process.env.DATABASE_URL;
   if (!url || url !== ENT.DBURL) return url;
@@ -38,18 +39,31 @@ function urlDeLaApp() {
 }
 const envDeLaApp = new Proxy(process.env, { get: (t, k) => (k === 'DATABASE_URL' ? urlDeLaApp() : t[k]) });
 const procesoDeLaApp = new Proxy(process, { get: (t, k) => { if (k === 'env') return envDeLaApp; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
-function evaluar(rel, js, mod, req) {
+const esDb = (rel) => rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts');
+// La gemela de una db.ts cargada por la prueba: el mismo archivo, con el rol de la app. Lo que la prueba le cambie a la suya (D.db = …) vale también para el código.
+const GEMELAS = new WeakMap();
+function conGemela(mod, hacer) {
+  const D = mod.exports, de0 = { ...D }; let G = null;
+  const gemela = () => { if (!G) { G = hacer(); const fin = D.db; if (typeof fin === 'function') try { const p = fin(), e = p.end.bind(p); p.end = async (...a) => { try { await G.db().end(); } catch { /* sin abrir o ya cerrada */ } return e(...a); }; } catch { /* sin base: lo dirá quien la use */ } } return G; };
+  GEMELAS.set(D, new Proxy(D, { get: (t, k) => (k in de0 && t[k] === de0[k] ? gemela()[k] : t[k]) }));
+}
+const paraElCodigo = (stubs) => new Proxy(stubs, { get: (t, k) => { const v = t[k]; return v && typeof v === 'object' && GEMELAS.has(v) ? GEMELAS.get(v) : v; } }); // sin copiar: lo que la prueba cambie después en sus dobles se ve
+function evaluar(rel, js, mod, req, deLaPrueba = false) {
+  if (deLaPrueba && esDb(rel)) { evaluarUno(rel, js, mod, req, process); return conGemela(mod, () => { const g = { exports: {} }; evaluarUno(rel, js, g, req, procesoDeLaApp); return g.exports; }); }
+  return evaluarUno(rel, js, mod, req, esDb(rel) ? procesoDeLaApp : process);
+}
+function evaluarUno(rel, js, mod, req, proceso) {
   // 4 dic (9w-7b) · La db.ts REAL lee la DATABASE_URL del proceso; antes de evaluarla, la regla de la base de pruebas/lib/entorno.cjs (en un worktree, solo la
   // de SU base, la de su salida; si no, se quita del proceso y db() dice «Falta DATABASE_URL»). Guardián pruebaConfirmaSoloEnSuBase.
   if (rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts')) require('./entorno.cjs');
-  const esDb = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts') && !!process.env.PRUEBAS_ANOTAR_SQL;
+  const anota = esDb(rel) && !!process.env.PRUEBAS_ANOTAR_SQL;
   const antes = process.env.TOLATINO_ENTORNO;
-  if (esDb) process.env.TOLATINO_ENTORNO = 'pruebas';
-  const deBase = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts');
-  try { new Function('module', 'exports', 'require', 'process', js)(mod, mod.exports, req, deBase ? procesoDeLaApp : process); }
-  finally { if (esDb) { if (antes === undefined) delete process.env.TOLATINO_ENTORNO; else process.env.TOLATINO_ENTORNO = antes; } }
+  if (anota) process.env.TOLATINO_ENTORNO = 'pruebas';
+  try { new Function('module', 'exports', 'require', 'process', js)(mod, mod.exports, req, proceso); }
+  finally { if (anota) { if (antes === undefined) delete process.env.TOLATINO_ENTORNO; else process.env.TOLATINO_ENTORNO = antes; } }
 }
 function cargar(rel, stubs = {}) {
+  stubs = paraElCodigo(stubs);
   const archivo = path.join(RAIZ, rel);
   const fuente = fs.readFileSync(archivo, 'utf8').replace(/^import "server-only";\n/m, '');
   const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
@@ -223,7 +237,7 @@ function cargar(rel, stubs = {}) {
     return require(require.resolve(m, { paths: [WEB] }));
   };
   const mod = { exports: {} };
-  evaluar(archivo, js, mod, req);
+  evaluar(archivo, js, mod, req, true);
   return mod.exports;
 }
 /* 9t · Medios en flujo · Cargar una RUTA (o un archivo de lib) con sus importaciones de la app resueltas de verdad: «@/lib/x» y «./x» se cargan
@@ -231,6 +245,7 @@ function cargar(rel, stubs = {}) {
    node:*) sale de apps/web/node_modules. Con `ref` (un commit) se carga el código de ESE commit (git show), para medir «antes» y «después»
    con el mismo script (scripts/carga/memoria-medios.mjs). Cada llamada tiene su propio caché de módulos. */
 function cargarApp(rel, stubs = {}, o = {}) {
+  stubs = paraElCodigo(stubs);
   const { execFileSync } = require('child_process');
   const cache = new Map();
   const existe = (r) => {
@@ -259,7 +274,7 @@ function cargarApp(rel, stubs = {}, o = {}) {
       if (m.startsWith('@/') || m.startsWith('.')) { const x = resolver(r, m); return x in stubs ? stubs[x] : uno(x); }
       return require(require.resolve(m, { paths: [WEB] }));
     };
-    evaluar(r, js, mod, req);
+    evaluar(r, js, mod, req, r === rel);
     return mod.exports;
   };
   return uno(rel);
