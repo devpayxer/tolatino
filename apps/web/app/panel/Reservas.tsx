@@ -305,7 +305,7 @@ export function reservasModBloques(c: Ctx): Sec {
       { k: E2("MESAS", "TABLES"), v: String(allT), s: v.walk ? `${v.walk}${E2(" sin reservar", " kept free")}` : E2("todas se reservan", "all bookable") },
     ],
     tools: [
-      { icon: "search", l: E2("Ver página", "View page"), onClick: () => window.open(`/n/${d.id}?tab=rsv`, "_blank", "noopener") },
+      { icon: "search", l: E2("Ver mi página", "View my page"), onClick: () => c.verPagina("rsv") },
       { icon: "ban", l: E2("Cerrar un día", "Close a day"), onClick: () => { c.setUi({ rsvBk: c.ui.rsvBk ?? { d: 1, sv: "all", ar: "all" } }); verBloque("rsv-blk"); } },
       { icon: "home", l: E2("Ver en Hoy", "See in Today"), onClick: () => c.go("hoy") },
     ] });

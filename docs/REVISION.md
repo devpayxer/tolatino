@@ -7,6 +7,13 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## 27 dic · Del panel a tu página y a To'Latino, y de vuelta (sin servir todavía)
+- **En el panel, arriba y en todas las secciones:** To'Latino a la izquierda (sale al Inicio) y «Ver mi página» a la derecha (abre la pestaña de lo que estás cambiando).
+- **En tu página:** «Volver al panel» te regresa a la misma sección. Solo lo ven el dueño y su equipo.
+- **Al guardar:** el aviso «Guardado · ya se ve en tu página» trae «Ver». Con algo sin guardar no se sale: lo dice.
+- Mira en: teléfono y computadora, como Pedro (Sabor Dominicano), en Menú y en Horario.
+- Comparado con (BU): Shopify («Ver tu tienda» siempre a la vista en su panel) y WordPress (la barra que el dueño ve sobre su propia página para volver).
+
 ## 27 dic · Entrar al panel del negocio sin enlace (sin servir todavía)
 - **Al entrar:** Pedro (dueño de Sabor Dominicano) escribe su teléfono y su código y cae directo en su panel. Marisol (sin negocio) llega a Mi cuenta, como siempre.
 - **El avatar:** quien tiene negocio ve un menú con sus negocios, Mi cuenta y Cerrar sesión. En computadora, además, la barra dice «Mi negocio» donde decía «Publicar mi negocio».
