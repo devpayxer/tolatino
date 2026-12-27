@@ -3,6 +3,7 @@
 // Uso: node pruebas/e2e/recorte-de-cobros.cjs (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …». El pedido de comida: pedido-cobros-lo-que-llega.cjs.
 const crypto = require('crypto');
 const { chromium } = require('playwright');
+const { numeroLibre, sinAzar } = require('../lib/sin-azar.cjs');
 const ENT = require('../lib/entorno.cjs');
 const { arnes } = require('../lib/sq2-comun.cjs');
 
@@ -13,7 +14,11 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     const nuevo = async (cat, mods) => { const B = (await H.negocio(cat, dueno, null, 'pro')).id; if (mods) await db.query(`update businesses set modules_on = $2 where id = $1`, [B, mods]); await P.equipoCon(B, empleado, ['ord'], 'Solo pedidos'); await P.equipoCon(B, cobra, ['ord', 'pay'], 'Con cobros'); return B; };
     const como = async (u, lang) => { const c = await b.newContext({ viewport: { width: 390, height: 844 } }); await c.addCookies([{ name: 'tl_s', value: await P.sesion(u), url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]); const p = await c.newPage(); p.setDefaultTimeout(12000); return p; };
     const sin = await como(empleado, 'es'), sinEn = await como(empleado, 'en'), con = await como(cobra, 'es');
-    const lee = async (p, B, det, espera) => { const url = `${ENT.B}/panel/${B}/hoy?det=${det}`, html = (await (await p.request.get(url)).text()).replace(/\\/g, '').replace(/"vendido":\d+|"siguiente":\{[^}]*\}/g, ''); await p.goto(url); await p.getByText(espera).filter({ visible: true }).first().waitFor(); return { html, ve: (await p.locator('body').innerText()).replace(/\s+/g, ' ') }; };
+    // 27 dic · La respuesta de la acción se guarda ANTES de dársela a la página: si la página navega con ella, el navegador ya no la tiene («No data found for resource»).
+    const cuerpoDe = async (p, n) => { let da, cae; const q = new Promise((r, x) => { da = r; cae = x; }), suya = (r) => r.method() === 'POST' && !!r.headers()['next-action'] && (r.postData() ?? '').includes(n);
+      const mira = async (ruta) => { if (!suya(ruta.request())) return ruta.fallback(); await p.unroute('**/*', mira); try { const r = await ruta.fetch(), t = await r.text(); await ruta.fulfill({ response: r, body: t }); da(t); } catch (e) { cae(e); } };
+      const t = setTimeout(() => cae(new Error('la acción no salió en 12 s')), 12000); await p.route('**/*', mira); return q.finally(() => clearTimeout(t)); };
+    const lee = async (p, B, det, espera) => { const url = `${ENT.B}/panel/${B}/hoy?det=${det}`, html = sinAzar((await (await p.request.get(url)).text()).replace(/\\/g, '')).replace(/"vendido":\d+|"siguiente":\{[^}]*\}/g, ''); await p.goto(url); await p.getByText(espera).filter({ visible: true }).first().waitFor(); return { html, ve: (await p.locator('body').innerText()).replace(/\s+/g, ' ') }; };
     // Montos que no se repiten en nada más: el cobro 43.21, lo devuelto 12.34, la comisión 789 y la tarjeta 7391. Lo que diga la base del cobro no viaja, ni en un campo ni en una frase.
     const SUYO = /4321\b|43\.21|\b1234\b|12\.34|(?<!555-|555)7391|"(?:pago|dicho)":"(?:held|captured|released|refunded|partially_refunded|failed)|"devuelto":[1-9]|"monto":[1-9]/, NOMBRES = /WHAT THEY HELD|Cancelling it refunds money|Releasing it moves money/gi, DINERO = /retenid|cobrad|devuelt|devolvi|se cobró|se liberó|\bheld\b|charged|refund|released/i;
     const cobro = async (op, B, st, kind) => { const pi = `pi_sim_rec_${op}`;
@@ -23,7 +28,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     // ── Una inscripción, con su matrícula ──
     { const B = await nuevo('NEG-EDU'), it = (await q1(`insert into items (business_id, name, price_cents, sell, status) values ($1, '{"es":"Clase rec","en":"Class rec"}'::jsonb, 2500, true, 'live') returning id::text`, [B])).id;
       const g = (await q1(`insert into class_groups (business_id, city_id, item_id, label, starts_on, seats_total, seats_booked, status, purpose) values ($1, 'hzl', $2::bigint, '{"es":"Grupo rec","en":"Group rec"}'::jsonb, current_date + 10, 10, 3, 'open', 'insc') returning id::text`, [B, it])).id;
-      const insc = async (status, st) => { const n = `I-${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`, op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, deposit_cents, pay_mode, pay_status, client_key, is_test, respond_by, confirmed_at)
+      const insc = async (status, st) => { const n = numeroLibre(() => `I-${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`), op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, details, subtotal_cents, total_cents, deposit_cents, pay_mode, pay_status, client_key, is_test, respond_by, confirmed_at)
           values ($1, 'enrollment', 'hzl', $2, $3, $4::text, $5::jsonb, 0, 0, 3000, 'app', $6, gen_random_uuid(), true, now() + interval '9 hours', case when $4::text = 'confirmed' then now() end) returning id::text`, [n, B, cli, status, JSON.stringify({ k: 'clase', rubro: 'edu', svc: { es: 'Clase rec', en: 'Class rec' }, item_id: it, group_id: g }), st])).id;
         await cobro(op, B, st, 'deposit'); await db.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'insc_sent', 'user', null), ($1::bigint, 'payment_captured', 'system', '{"es":"Se cobraron $43.21","en":"$43.21 charged"}')`, [op]); return n; };
       for (const [que, status, st] of [['por responder', 'pending', 'held'], ['confirmada y cobrada', 'confirmed', 'captured'], ['confirmada, devuelta en parte', 'confirmed', 'partially_refunded']]) {
@@ -36,15 +41,15 @@ const { arnes } = require('../lib/sq2-comun.cjs');
       // Responder: la tarjeta ya se había cobrado, así que quien lleva Cobros lee cuánto vuelve; quien no, solo que la persona ya lo sabe.
       for (const [quien, p, lleva] of [['sin Cobros', sin, false], ['con Cobros', con, true]]) {
         const n = await insc('pending', 'held'); await db.query(`update sim_intents set status = 'succeeded', captured_cents = 4321 where id = (select stripe_payment_intent from payments p join operations o on o.id = p.operation_id where o.number = $1)`, [n]);
-        await lee(p, B, `insc:${n}`, n); const resp = p.waitForResponse((r) => r.request().method() === 'POST' && !!r.request().headers()['next-action'] && (r.request().postData() ?? '').includes(n)); await p.getByRole('button', { name: 'No hay cupo' }).filter({ visible: true }).first().click();
-        const cuerpo = await (await resp).text(), linea = cuerpo.split('\n').find((l) => /^\d+:\{"ok"/.test(l)) ?? '', aviso = lleva ? p.getByText(/43\.21|se liberó/).first() : p.getByText('Listo: la persona ya lo sabe.').first();
+        await lee(p, B, `insc:${n}`, n); const resp = cuerpoDe(p, n); await p.getByRole('button', { name: 'No hay cupo' }).filter({ visible: true }).first().click();
+        const cuerpo = await resp, linea = cuerpo.split('\n').find((l) => /^\d+:\{"ok"/.test(l)) ?? '', aviso = lleva ? p.getByText(/43\.21|se liberó/).first() : p.getByText('Listo: la persona ya lo sabe.').first();
         const sale = await aviso.waitFor({ timeout: 8000 }).then(() => true, () => false);
         ok(sale && (lleva ? true : linea.includes('"ok":true') && !/soltada|4321|cobro|devol/.test(linea)), `responder «No hay cupo», ${quien}: ${lleva ? 'lee qué pasó con el dinero' : 'la respuesta solo dice que se hizo'} (${linea.slice(0, 120)})`);
       } }
 
     // ── Mercado, mayoreo y Tienda: el mismo recorrido con cada forma de pagar ──
     // casos: [qué, detalle (merc: o apt:), lo que quien lleva Cobros sí lee, lo que sin Cobros tiene que leer (es, en), lo que no puede salir]
-    { const M = await nuevo('NEG-MERC'), T = await nuevo('NEG-TIENDA'), W = await nuevo('NEG-MERC'), J = JSON.stringify, num = (l) => `${l}-${String(Date.now()).slice(-6)}${crypto.randomInt(100, 999)}`;
+    { const M = await nuevo('NEG-MERC'), T = await nuevo('NEG-TIENDA'), W = await nuevo('NEG-MERC'), J = JSON.stringify, num = (l) => numeroLibre(() => `${l}-${String(Date.now()).slice(-6)}${crypto.randomInt(100, 999)}`);
       await db.query(`update businesses set subcategory_ids = array['NEG-MERC-17'] where id = $1`, [W]);
       const caja = (await q1(`insert into items (business_id, module, name, price_cents, shop_kind, unit, stock_mode, stock_left, sell, status) values ($1, 'shop', '{"es":"Cosa rec","en":"Thing rec"}', 1500, 'unid', 'u', 'qty', 500, true, 'live') returning id::text`, [W])).id;
       await db.query(`insert into item_mayoreo (item_id, business_id, city_id, enabled, empaque, trae, unidad, min_cajas, escalones) values ($1::bigint, $2, 'hzl', true, 'caja', 24, '{"es":"latas","en":"cans"}', 1, '[]'::jsonb)`, [caja, W]);
@@ -83,10 +88,10 @@ const { arnes } = require('../lib/sq2-comun.cjs');
         ok(es.test(ab) && en.test(eb), `${que}, sin Cobros: lee qué hacer (ES/EN)${es.test(ab) && en.test(eb) ? '' : ` · ${ab.slice(0, 500)} · ${eb.slice(0, 500)}`}`);
         if ('noEntrega' in o) { const boton = /Está listo|Entregar\b/.test(ab.replace(/no lo prepares ni lo entregues/, ''));
           ok(boton === !o.noEntrega, `${que}, sin Cobros: ${o.noEntrega ? 'no se ofrece marcarlo listo ni entregarlo' : 'se puede marcar listo o entregar'}`); }
-        if (o.factura) { const u = `${ENT.B}/mercado/${o.factura}/factura?negocio=${B}`, [x, y] = await Promise.all([con, sin].map(async (p) => (await (await p.request.get(u)).text()).replace(/\\/g, ''))); ok(SUYO.test(x) || /tarjeta pendiente/.test(x), `${que}: la factura de quien lleva Cobros dice el cobro`); ok(!SUYO.test(y) && /Con tarjeta, en la app/.test(y), `${que}, sin Cobros: la factura solo dice que se paga en la app`); }
+        if (o.factura) { const u = `${ENT.B}/mercado/${o.factura}/factura?negocio=${B}`, [x, y] = await Promise.all([con, sin].map(async (p) => sinAzar((await (await p.request.get(u)).text()).replace(/\\/g, '')))); ok(SUYO.test(x) || /tarjeta pendiente/.test(x), `${que}: la factura de quien lleva Cobros dice el cobro`); ok(!SUYO.test(y) && /Con tarjeta, en la app/.test(y), `${que}, sin Cobros: la factura solo dice que se paga en la app`); }
       }
       // Hoy, con todo eso a la vista: la lista tampoco lo manda.
-      for (const B of [M, W, T]) { const html = async (p) => (await (await p.request.get(`${ENT.B}/panel/${B}/hoy`)).text()).replace(/\\/g, ''), y = (await html(sin)).replace(/"vendido":\d+/g, ''), m = y.match(new RegExp(`.{0,70}(?:${SUYO.source}).{0,40}`))?.[0] ?? ''; ok(/M-\d|A-\d/.test(y) && !m && !/"(?:ret|cob|dev)":[1-9]/.test(y), `Hoy de ${B === M ? 'un mercado' : B === W ? 'un mayorista' : 'una tienda'}, sin Cobros: la lista no manda nada del cobro ${m}`); }
+      for (const B of [M, W, T]) { const html = async (p) => sinAzar((await (await p.request.get(`${ENT.B}/panel/${B}/hoy`)).text()).replace(/\\/g, '')), y = (await html(sin)).replace(/"vendido":\d+/g, ''), m = y.match(new RegExp(`.{0,70}(?:${SUYO.source}).{0,40}`))?.[0] ?? ''; ok(/M-\d|A-\d/.test(y) && !m && !/"(?:ret|cob|dev)":[1-9]/.test(y), `Hoy de ${B === M ? 'un mercado' : B === W ? 'un mayorista' : 'una tienda'}, sin Cobros: la lista no manda nada del cobro ${m}`); }
       // Ejecutar: lo que no se ofrece tampoco se puede, aunque se llame a la acción a mano con la sesión del empleado.
       const acc = P.accion('app/panel/acciones-apartados'), numeroDe = (q) => casos.find((c) => c[0] === q)[2].slice(4), estado = async (n) => (await q1(`select status || ':' || coalesce(stage, '') as s from operations where number = $1`, [n])).s;
       await P.sesion(empleado);
@@ -95,7 +100,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
       const cx = await acc.apartadoAccionPanel(T, numeroDe('encargo pagado'), { que: 'cancelarEncargo', motivo: 'agotado', texto: '' }); ok(cx.ok === false && /Cobros/.test(cx.mensaje.es), 'cancelar un encargo pagado, sin Cobros: el servidor dice quién lo hace'); }
 
     // ── La nota con que To'Latino cierra un caso de un pedido ──
-    { const B = await nuevo('NEG-FOOD', '{menu,pedidos}'), n = `9${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`, op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, subtotal_cents, total_cents, is_test, confirmed_at, done_at, promised_at) values ($1, 'order', 'hzl', $2, $3, 'done', 'picked_up', 'pickup', 'local', gen_random_uuid(), 5000, 5000, true, now(), now(), now()) returning id::text`, [n, B, cli])).id;
+    { const B = await nuevo('NEG-FOOD', '{menu,pedidos}'), n = numeroLibre(() => `9${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`), op = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, client_key, subtotal_cents, total_cents, is_test, confirmed_at, done_at, promised_at) values ($1, 'order', 'hzl', $2, $3, 'done', 'picked_up', 'pickup', 'local', gen_random_uuid(), 5000, 5000, true, now(), now(), now()) returning id::text`, [n, B, cli])).id;
       await db.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, items, wants, body, status, resolution, resolved_at, closed_by) values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3, 'otro', '[]'::jsonb, 'devolver', 'Faltó un plato', 'resolved', 'Le devolvimos $12.34 a su tarjeta', now(), 'admin')`, [op, B, cli]);
       const d = await lee(con, B, `ped:${n}`, `#${n}`), a = await lee(sin, B, `ped:${n}`, `#${n}`), e = await lee(sinEn, B, `ped:${n}`, `#${n}`);
       ok(/To’Latino lo resolvió: Le devolvimos \$12\.34/.test(d.ve), 'la ayuda resuelta: quien lleva Cobros lee la nota entera');
