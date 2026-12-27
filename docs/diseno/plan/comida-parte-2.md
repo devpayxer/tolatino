@@ -1,6 +1,6 @@
 # Comida, parte 2: tres piezas, una página cada una
 
-27 dic · Orden KZ. Solo plan y dibujos: nada de esto está construido. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
+27 dic · Orden KZ. C-7c, construido y probado (27 dic), apagado de fábrica; C-10 y C-9, solo plan. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
 Los costos salen de `comida-completa.md`. **Decidido**: ya está en sus reglas o en las de encargos. **Técnica**: cómo se protege el dinero. **Propuesta**: sale de aplicar una regla que ya existe; se construye así salvo aviso. **Por decidir**: lleva la recomendación y espera al fundador.
 
 ## C-7c · Pastel a la medida
