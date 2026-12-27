@@ -15,6 +15,8 @@ import { medidaGuardar, medidaNoPuedo, medidaPrecio, medidaPreguntar, medidaQuit
 import { diaChip, dos, grupo, mayus, type Lista } from "./Fogon";
 import type { Ctx, Sec } from "./Panel";
 
+const puede = (c: Ctx, p: string) => c.d.kind === "owner" || c.d.partes.includes("all") || c.d.partes.includes(p);
+
 export type MedData = { vista: "entrada" | "lista" | "ajustes" | "pastel" | "ver" | "no"; panel: MedidasPanel; id: string | null; m?: MedidaPanel | null; comNormal?: number };
 const ruta = (c: Ctx, x = "") => `/panel/${c.d.id}/pasteles${x}`;
 const nm = (c: Ctx, b: { es: string; en: string } | null) => (b ? (c.es ? b.es : b.en || b.es) : "");
@@ -29,7 +31,7 @@ export function filaPasteles(c: Ctx): Bloque | null {
   if (!p || (!p.ciudad && !p.pasteles.length)) return null;
   const n = p.esperan.length, hay = p.pasteles.filter((x) => x.activo).length;
   return { type: "rows", items: [{ icon: "calendar", t: E2("Pasteles a la medida", "Custom cakes"), s: n ? E2(`${n} ${n === 1 ? "espera" : "esperan"} tu precio`, `${n} awaiting your price`) : hay ? E2(`${hay} en tu menú`, `${hay} on your menu`) : E2("Te piden precio y pagan al aprobarlo.", "Customers ask for a price and pay on approval."),
-    tag: n ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: n ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.nav(ruta(c, hay || n ? "" : "/ajustes")) }] };
+    tag: n ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: n ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.nav(ruta(c, hay || n || !puede(c, "cat") ? "" : "/ajustes")) }] };
 }
 const avisoDe = (c: Ctx, P: MedidasPanel): Bloque | null => {
   const { E2 } = c, t = P.pausado ? E2(`To’Latino lo pausó en tu negocio. Motivo: ${P.pausado}`, `To’Latino paused this for your business. Reason: ${P.pausado}`) : !P.ciudad ? E2("No está disponible en tu ciudad ahora.", "It is not available in your city right now.") : P.falta ? nm(c, P.falta) : null;
@@ -43,8 +45,8 @@ function lista(c: Ctx, P: MedidasPanel): Bloque[] {
   const por: Fila[] = P.esperan.map((x, i) => ({ key: x.id, ...foto(x), t: titulo(c, x), s: sub(x), m: `${E2("RESPONDE ANTES DEL ", "REPLY BY ")}${largo(c, x.responde).toUpperCase()}`, mFg: "var(--tl-danger)", chev: false, acts: [{ l: c.d.soloVer ? E2("Ver", "View") : E2("Ver y poner precio", "View and set price"), v: i ? "secondary" : "primary", onClick: () => c.nav(ruta(c, `/${x.id}`)) }] }));
   const espera: Fila[] = P.mandados.map((x) => ({ key: x.id, ...foto(x), t: titulo(c, x), s: sub(x), m: x.vence ? `${E2("VALE HASTA EL ", "GOOD UNTIL ")}${diaChip(c, x.vence.slice(0, 10)).toUpperCase()}` : undefined, r: x.cents != null ? usd(x.cents) : undefined, chev: true, onClick: () => c.nav(ruta(c, `/${x.id}`)) }));
   const pagados: Fila[] = P.pagados.map((x) => ({ key: x.id, t: `${diaChip(c, x.fecha)} · ${nm(c, x.nombre)}`, s: `${quien(c, x)} · ${E2(`${x.porciones} porciones`, `${x.porciones} servings`)} · ${horaPared(x.para.slice(11))}`, r: x.cents != null ? usd(x.cents) : undefined, compact: true, chev: true, onClick: () => c.nav(`/panel/${c.d.id}/hoy?det=ped:${x.numero}`) }));
-  const arriba: Lista = [{ type: "head", eye: E2("PEDIDOS", "ORDERS"), t: E2("Pasteles a la medida", "Custom cakes"), act: { l: E2("Ajustes", "Settings"), v: "secondary", onClick: () => c.nav(ruta(c, "/ajustes")) } }, avisoDe(c, P)];
-  if (!por.length && !espera.length && !pagados.length) return dos(c, [...arriba, { type: "empty", icon: "calendar", t: E2("Nadie espera un precio", "No one is waiting for a price"), s: P.pasteles.length ? E2("Cuando te pidan uno, sale aquí y te avisamos.", "When someone asks, it shows here and we let you know.") : E2("Agrega un pastel en Ajustes para que te lo puedan pedir.", "Add a cake in Settings so people can ask for one."), ...(P.pasteles.length || c.d.soloVer ? {} : { cta: E2("Agregar un pastel", "Add a cake"), onCta: () => c.nav(ruta(c, "/ajustes/nuevo")) }) }], [], []);
+  const arriba: Lista = [{ type: "head", eye: E2("PEDIDOS", "ORDERS"), t: E2("Pasteles a la medida", "Custom cakes"), ...(puede(c, "cat") ? { act: { l: E2("Ajustes", "Settings"), v: "secondary" as const, onClick: () => c.nav(ruta(c, "/ajustes")) } } : {}) }, avisoDe(c, P)];
+  if (!por.length && !espera.length && !pagados.length) return dos(c, [...arriba, { type: "empty", icon: "calendar", t: E2("Nadie espera un precio", "No one is waiting for a price"), s: P.pasteles.length ? E2("Cuando te pidan uno, sale aquí y te avisamos.", "When someone asks, it shows here and we let you know.") : E2("Agrega un pastel en Ajustes para que te lo puedan pedir.", "Add a cake in Settings so people can ask for one."), ...(P.pasteles.length || c.d.soloVer || !puede(c, "cat") ? {} : { cta: E2("Agregar un pastel", "Add a cake"), onCta: () => c.nav(ruta(c, "/ajustes/nuevo")) }) }], [], []);
   return dos(c, arriba, [grupo(E2(`ESPERAN TU PRECIO · ${por.length}`, `AWAITING YOUR PRICE · ${por.length}`)), por.length ? { type: "rows", items: por } : { type: "note", tone: "info", icon: "check", t: E2("Ya respondiste a todos.", "You’ve replied to everyone.") }],
     [espera.length ? grupo(E2(`ESPERAN AL CLIENTE · ${espera.length}`, `AWAITING THE CUSTOMER · ${espera.length}`)) : null, espera.length ? { type: "rows", items: espera } : null, pagados.length ? grupo(E2(`PAGADOS · ${pagados.length}`, `PAID · ${pagados.length}`)) : null, pagados.length ? { type: "rows", items: pagados } : null]);
 }
@@ -130,9 +132,9 @@ function pastel(c: Ctx, p: PastelPanel | null): Bloque[] {
 }
 
 export function pastelesBloques(c: Ctx): Sec {
-  const { E2 } = c, x = c.med!, P = x.panel, noEsta = (t: string): Bloque[] => [{ type: "head", onBack: () => c.nav(ruta(c)), t: E2("Pasteles a la medida", "Custom cakes") }, { type: "empty", icon: "calendar", t, s: E2("Puede ser de otro negocio o ya no está.", "It may belong to another business or be gone.") }];
+  const { E2 } = c, x = c.med!, P = x.panel, noEsta = (t: string, s = E2("Puede ser de otro negocio o ya no está.", "It may belong to another business or be gone.")): Bloque[] => [{ type: "head", onBack: () => c.nav(ruta(c)), t: E2("Pasteles a la medida", "Custom cakes") }, { type: "empty", icon: "calendar", t, s }];
   const p = x.vista === "pastel" && x.id !== "nuevo" ? P.pasteles.find((y) => y.id === x.id) : null;
-  const blocks = x.vista === "ajustes" ? ajustes(c, P) : x.vista === "pastel" ? (x.id === "nuevo" ? (c.d.soloVer ? ajustes(c, P) : pastel(c, null)) : p ? pastel(c, p) : noEsta(E2("Ese pastel no existe", "That cake does not exist")))
+  const blocks = (x.vista === "ajustes" || x.vista === "pastel") && !puede(c, "cat") ? noEsta(E2("Los ajustes los cambia quien lleva el menú", "Whoever manages the menu changes the settings"), E2("Pídele acceso al dueño.", "Ask the owner for access.")) : x.vista === "ajustes" ? ajustes(c, P) : x.vista === "pastel" ? (x.id === "nuevo" ? (c.d.soloVer ? ajustes(c, P) : pastel(c, null)) : p ? pastel(c, p) : noEsta(E2("Ese pastel no existe", "That cake does not exist")))
     : x.vista === "ver" || x.vista === "no" ? (!x.m ? noEsta(E2("Ese pedido de precio no existe", "That price request does not exist")) : x.vista === "no" && abierta(x.m) && !c.d.soloVer ? noPuedo(c, x.m) : ver(c, x.m)) : lista(c, P);
   return { blocks, ed: null };
 }

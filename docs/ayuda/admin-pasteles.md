@@ -21,5 +21,5 @@ Versión: 27 dic 2026. Audiencia: equipo. Tema: equipo._
 - **Per-city switch:** `comida.pastel_medida`. Off: not offered, no prices, no payments; paid orders continue.
 - **Business 360° › What it sells:** cakes offered, price requests this month and how each one is going. It can be paused for that business.
 - **Close a price request:** needs a reason. Both sides are told and it is logged. No money moves: nothing was charged yet. A paid one is an order and is cancelled like any other.
-- **Settings:** time to reply, how long a price is good, open requests per person, and when personal details of unpaid requests are deleted.
+- **Settings:** time to reply, how long a price is good, open requests per person, requests per person per day, and when personal details of unpaid requests are deleted.
 - The team never sees the idea, photos or allergies. Requests from your own business or account are closed by someone else.

@@ -105,11 +105,11 @@ export async function fechasPosibles(c: Q, negocio: string, lineas: LineaEncargo
 }
 /* 1431 · Los días y las horas de algo que se hace con anticipación y no está en el menú (un pastel a la medida): el mismo reloj, horario, días especiales, plazo para contestar y cupo del negocio.
    null = ese negocio no existe o no está activo. */
-export async function diasConAnticipacion(c: Q, x: { negocio: string; lead: number; entrega?: EntregaPlan | null; solo?: string; gracia?: boolean }): Promise<{ negocio: NegocioEncargo; dias: DiaEncargo[] } | null> {
+export async function diasConAnticipacion(c: Q, x: { negocio: string; lead: number; entrega?: EntregaPlan | null; solo?: string; gracia?: boolean; contestado?: boolean }): Promise<{ negocio: NegocioEncargo; dias: DiaEncargo[] } | null> {
   const n = await negocioEncargo(c, x.negocio);
   if (!n) return null;
   const negocio = { ...n, diasMax: Math.max(n.diasMax, x.lead + 30) }; // con un pastel que pide 25 días, 30 no dejan casi ninguno
-  return { negocio, dias: await dias(c, { ok: true, hay: true, lead: x.lead, negocio, articulos: new Map(), entrega: x.entrega ?? null }, x.solo ?? null, x.gracia ? GRACIA_MIN : 0) };
+  return { negocio, dias: await dias(c, { ok: true, hay: true, lead: x.lead, negocio, articulos: new Map(), entrega: x.entrega ?? null }, x.solo ?? null, x.contestado ? 200 * 60 : x.gracia ? GRACIA_MIN : 0) }; // contestado: el negocio ya respondió; su plazo (144 horas como mucho) no quita días
 }
 async function dias(c: Q, r: Extract<Carrito, { hay: true }>, solo: string | null, gracia: number): Promise<DiaEncargo[]> {
   const n = r.negocio, ent = r.entrega, H = (await c.query<Semana[number]>(`select weekday, open, ranges from business_hours where business_id = $1 and module = ''`, [n.id])).rows;

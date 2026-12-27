@@ -69,6 +69,7 @@ create table if not exists medidas (
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
   cerrada_at    timestamptz,
+  pedida_at     timestamptz[] not null default '{}', -- cada vez que pidió precio en las últimas 24 horas (el tope del día)
   constraint medidas_corte_ok check (corte < para),
   constraint medidas_pagada_ok check ((estado = 'pagada') = (operation_id is not null)),
   constraint medidas_no_puede_ok check ((estado = 'no_puede') = (motivo is not null)),
@@ -120,6 +121,10 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('medida_abiertas_max', 1, 20, 5, '{"es":"pedidos","en":"requests"}', 'negocios', '{"es":"Pastel a la medida: precios que se piden a la vez","en":"Custom cake: open price requests"}',
     '{"es":"Cuántos pedidos de precio sin terminar puede tener una persona, entre todos los negocios.","en":"How many unfinished price requests a person can have, across all businesses."}', true, null, null, 2421)
 on conflict (key) do nothing;
+insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
+  ('medida_dia_max', 3, 100, 15, '{"es":"envíos","en":"requests"}', 'negocios', '{"es":"Pastel a la medida: veces que se pide precio al día","en":"Custom cake: price requests per day"}',
+    '{"es":"Cuántas veces puede una persona pedir precio en 24 horas, contando las que cambia o repite. Cada una le avisa a un negocio.","en":"How many times a person can ask for a price in 24 hours, counting changes and repeats. Each one notifies a business."}', true, null, null, 2422)
+on conflict (key) do nothing;
 insert into feature_flags (key, enabled, scopable, note) values
   ('comida.pastel_medida', false, true, 'C-7c · Pasteles a la medida: la persona pide precio, el negocio lo pone y se paga al aprobarlo. Por ciudad. Apagarlo deja de ofrecerlo y de cobrar precios; lo ya pagado sigue su curso.')
 on conflict (key) do nothing;
@@ -155,6 +160,17 @@ create trigger medida_pasteles_antes before insert or update or delete on medida
 -- Hasta cuándo contesta el negocio: la regla de todos los plazos (0596). Desde 24 horas, de reloj y con al menos plazo_min_abierto_h con el local abierto; menos de 24, solo con el local abierto. Nunca después del corte.
 create or replace function medida_plazo(p_biz text, p_corte timestamptz) returns timestamptz language sql stable as $$
   select (select vence from plazo_negocio(p_biz, now(), (case when h >= 24 then cfg_int('plazo_min_abierto_h') else h end) * 60, p_corte, case when h >= 24 then now() + make_interval(hours => h) end)) from (select cfg_int('medida_responder_h') as h) x $$;
+-- Los topes de una persona, con su candado: cuántos pedidos de precio abiertos a la vez y cuántas veces lo pide en 24 horas. También al volver a pedir uno que ya se cerró.
+create or replace function medida_tope(p_persona uuid, p_medida uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended('medida:' || p_persona, 0));
+  if (select count(*) from medidas m where m.user_id = p_persona and m.id <> p_medida and m.estado in ('pidiendo', 'precio')) >= cfg_int('medida_abiertas_max') then
+    raise exception 'medida: demasiados pedidos de precio abiertos' using hint = 'medida_abiertas', detail = cfg_int('medida_abiertas_max')::text;
+  end if;
+  if (select count(*) from medidas m cross join lateral unnest(m.pedida_at) t where m.user_id = p_persona and m.updated_at > now() - interval '1 day' and t > now() - interval '1 day') >= cfg_int('medida_dia_max') then
+    raise exception 'medida: demasiadas veces hoy' using hint = 'medida_dia';
+  end if;
+end $$;
 create or replace function medidas_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare p medida_pasteles;
 begin
@@ -163,11 +179,8 @@ begin
     select * into p from medida_pasteles where id = new.pastel_id;
     if not found or not p.activo or p.retirado_at is not null then raise exception 'medida: ese pastel ya no se ofrece' using hint = 'medida_pastel'; end if;
     if new.estado <> 'pidiendo' or new.version <> 1 then raise exception 'medida: nace pidiendo precio' using hint = 'medida_paso'; end if;
-    perform pg_advisory_xact_lock(hashtextextended('medida:' || new.user_id, 0));
-    if (select count(*) from medidas m where m.user_id = new.user_id and m.estado in ('pidiendo', 'precio')) >= cfg_int('medida_abiertas_max') then
-      raise exception 'medida: demasiados pedidos de precio abiertos' using hint = 'medida_abiertas', detail = cfg_int('medida_abiertas_max')::text;
-    end if;
-    new.business_id := p.business_id; new.city_id := p.city_id; new.nombre := p.nombre; new.operation_id := null; new.created_at := now();
+    perform medida_tope(new.user_id, new.id);
+    new.business_id := p.business_id; new.city_id := p.city_id; new.nombre := p.nombre; new.operation_id := null; new.created_at := now(); new.pedida_at := array[clock_timestamp()];
     new.respond_by := medida_plazo(new.business_id, new.corte);
     if new.respond_by <= clock_timestamp() then raise exception 'medida: ya no hay tiempo para hacerlo' using hint = 'medida_tarde'; end if;
   else
@@ -192,7 +205,8 @@ begin
       raise exception 'medida: cambiar lo que se pide sube la versión' using hint = 'medida_paso';
     end if;
     if new.estado = 'pidiendo' and new.version > old.version then
-      new.motivo := null;
+      perform medida_tope(new.user_id, new.id);
+      new.motivo := null; new.pedida_at := array(select t from unnest(old.pedida_at) t where t > now() - interval '1 day') || clock_timestamp();
       new.respond_by := medida_plazo(new.business_id, new.corte);
       if new.respond_by <= clock_timestamp() then raise exception 'medida: ya no hay tiempo para hacerlo' using hint = 'medida_tarde'; end if;
     elsif new.respond_by is distinct from old.respond_by then raise exception 'medida: el plazo lo pone la base'; end if;
@@ -411,7 +425,7 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
-revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes() from public;
+revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), medida_tope(uuid, uuid), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes() from public;
 grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz) to tolatino_app;
 select tolatino_privilegios();
 

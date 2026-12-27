@@ -30,14 +30,15 @@ Le cuentas tu idea a una repostería, te pone un precio y pagas solo si te gusta
 ## Preguntas frecuentes
 - **¿Quién ve mi idea y mis fotos?** Tú y ese negocio mientras el pedido de precio está abierto. Si no lo pagas, se borran 30 días después de cerrarse.
 - **¿Puede asegurarme que no lleva un alérgeno?** To'Latino no lo promete. Pregúntale al negocio antes de aprobar.
-- **¿Puedo pedir precio en varios sitios?** Sí, uno por uno, desde la página de cada negocio. Hay un máximo de pedidos de precio abiertos a la vez.
+- **¿Puedo pedir precio en varios sitios?** Sí, uno por uno, desde la página de cada negocio. Hay un máximo de pedidos de precio abiertos a la vez y de veces que se pide en un día.
+- **¿Y si el negocio cambia su horario después de darme el precio?** Al pagar lo comprobamos: si ese día u hora ya no se puede, no se cobra nada y puedes pedir un cambio de fecha.
 - **¿Se paga una parte antes?** No: se paga completo al aprobar.
 
 ## English
 Tell a bakery your idea, they set a price, and you pay only if you like it. Asking is free and does not hold the date.
 1. On the business page, under **Custom cakes**, pick one and tap **Ask for a price**. 2. Say how many servings, flavor, filling, your idea and up to 3 example photos; choose pickup or delivery, day and time.
 3. If there is an allergy, mark it: the business reads it before pricing. 4. You get a notice when the price is in; check what's included and tap **Approve and pay**. 5. At pickup, show your **4-digit code** or an ID.
-- **No reply:** the request closes on its own (usually after 24 hours) and you are told. Nothing is charged.
+- **No reply:** the request closes on its own (usually after 24 hours) and you are told. Nothing is charged. **The business changes its hours after pricing:** we check when you pay; if that day or time is gone, nothing is charged and you can ask for a change.
 - **They can't make it:** you see why, and can change something, pick another date or see other bakeries.
 - **The price expired:** it is good for the days shown (usually 3), never past the day they start making it.
 - **That day filled up:** nothing is charged; pick another date and keep the same price.

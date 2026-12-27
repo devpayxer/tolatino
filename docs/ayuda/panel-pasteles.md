@@ -14,6 +14,8 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 | Caso | Qué pasa |
 |---|---|
 | No contestas a tiempo | El pedido de precio se cierra solo (normalmente a las 24 horas) y se le avisa. |
+| Es a domicilio y el precio no llega a tu mínimo | No se manda: pon tu mínimo o más, o cámbialo en Entrega. |
+| Alguien de tu equipo no ve «Ajustes» | Los cambia quien tiene acceso al menú; contestar precios pide «Hoy y pedidos». |
 | Te equivocaste de precio | Mientras no haya pagado, pon otro: vale el último. Ya pagado no se cambia; si cambia mucho, cancela y que pida otro. |
 | La persona cambió lo que pidió | Tu precio de antes deja de valer y te llega un aviso para poner uno nuevo. |
 | Se llena tu día | Nadie más puede pagar para ese día. Preguntar no aparta: solo cuentan los pagados. |
@@ -32,7 +34,7 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 Offer custom cakes with a starting price. The customer tells you their idea, you set the price, and they pay in full when they approve it.
 - **What you offer:** name, starting price, flavors, fillings, servings, days ahead, cakes per day, tax and up to 6 photos.
 - **Waiting for a price:** see the idea, photos, date and allergies in red. Set the price and what's included, or say you can't and why.
-- **You don't reply in time:** it closes on its own (usually after 24 hours) and they are told. **Wrong price:** set another before they pay; the last one counts. A paid price can't change.
+- **You don't reply in time:** it closes on its own (usually after 24 hours) and they are told. **Wrong price:** set another before they pay; the last one counts. A paid price can't change. **Delivery below your minimum:** the price isn't sent; set your minimum or more. **Settings** are for people with menu access; answering prices needs “Today and orders”.
 - **They changed the request:** your old price stops counting and you are asked for a new one. **Your day fills up:** only paid cakes count.
 - **Cancellations:** full refund until your days ahead begin, or any time you cancel. **Handing it over:** ask for the 4-digit code or, from their time, an ID.
 - **Fees:** the commission of your online orders, on the price; you see it before sending. It counts toward the free plan limit when paid, not when asked.

@@ -6,6 +6,7 @@ import { MOTIVOS, type EstadoMedida, type MotivoMedida, type OpcionMedida } from
 import { comision } from "./cobros";
 import { valor } from "./config";
 import { db, tx } from "./db";
+import { usd } from "./dinero-comun";
 import { FOTO_PASTEL } from "./foto-pastel";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender } from "./fogon";
@@ -67,8 +68,8 @@ export async function entregaMedida(op: string): Promise<EntregaMedidaP | null> 
 async function enNegocio<R>(negocio: string, fn: (c: PoolClient) => Promise<R>): Promise<R | NoMedida> {
   try { return await txAcceso({ negocio }, fn); } catch (e) { const m = errorMedida(e); if (m) return m; throw e; }
 }
-type Tomada = { estado: EstadoMedida; version: number; biz: string };
-const tomar = async (c: PoolClient, negocio: string, id: string) => (await c.query<Tomada>(`select estado, version, business_id as biz from medidas where id = $1::uuid and business_id = $2 for update`, [id, negocio])).rows[0];
+type Tomada = { estado: EstadoMedida; version: number; biz: string; modo: string };
+const tomar = async (c: PoolClient, negocio: string, id: string) => (await c.query<Tomada>(`select estado, version, business_id as biz, modo from medidas where id = $1::uuid and business_id = $2 for update`, [id, negocio])).rows[0];
 const NO_ES = no("Ese pedido de precio no existe.", "That price request does not exist.");
 const CAMBIO = no("Este pedido de precio ya cambió. Actualiza la pantalla.", "This price request already changed. Refresh the screen.");
 export async function ponerPrecio(negocio: string, por: string, id: string, x: { version: number; cents: number; incluye?: string }): Promise<{ ok: true } | NoMedida> {
@@ -82,6 +83,8 @@ export async function ponerPrecio(negocio: string, por: string, id: string, x: {
     const m = await tomar(c, negocio, id);
     if (!m) return NO_ES;
     if (m.version !== x.version || (m.estado !== "pidiendo" && m.estado !== "precio")) return CAMBIO;
+    const min = m.modo === "delivery" ? pv.b.min_order_cents : 0;
+    if (min && x.cents < min) return no(`Tú llevas a domicilio desde ${usd(min)}. Pon ese precio o más, o cambia tu mínimo en Entrega.`, `You deliver from ${usd(min)}. Set that price or more, or change your minimum in Delivery.`);
     // El mismo precio que ya está puesto (dos toques): no se repite ni se avisa otra vez.
     const ya = (await c.query<{ id: string }>(`select v.id::text from medida_precio_vigente($1::uuid) v join medida_datos d on d.medida_id = $1::uuid where v.cents = $2 and coalesce(d.incluye, '') = $3`, [id, x.cents, t.nota ?? ""])).rows[0];
     if (ya) return { ok: true, precio: ya.id };

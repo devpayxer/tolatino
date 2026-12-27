@@ -42,6 +42,7 @@ export function errorMedida(e: unknown): NoMedida | null {
   const x = e as { hint?: string; detail?: string } | null, h = x?.hint;
   if (h === "encargo_lleno") return no("Ese día ya no tiene cupo. Elige otro.", "That day is full. Pick another.", { fecha: true, lleno: true });
   if (h === "medida_tarde") return no("Para esa fecha ya no hay tiempo. Elige otra.", "There is no time left for that date. Pick another.", { fecha: true });
+  if (h === "medida_dia") return no("Ya pediste precio muchas veces hoy. Prueba mañana.", "You’ve asked for a price many times today. Try again tomorrow.");
   if (h === "medida_abiertas") return no(`Ya tienes ${x!.detail} pedidos de precio abiertos. Espera una respuesta o cierra uno.`, `You already have ${x!.detail} open price requests. Wait for a reply or close one.`);
   if (h === "medida_pastel") return no("Ese pastel ya no se ofrece.", "That cake is no longer offered.");
   if (h === "medida_fotos") return no("Puedes poner hasta 3 fotos.", "You can add up to 3 photos.");
@@ -322,7 +323,6 @@ export async function pagarMedida(userId: string, p: PagarMedidaIn, entorno: str
   const fin = await (await import("./encargos-ciclo")).terminarAceptar(r.op).catch((e) => { console.error(`[medida] pedido ${r.op}: el cobro queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return "pendiente" as const; });
   if (fin === "rechazada") return no("Tu banco no completó el cobro. No se cobró nada y tu pedido no quedó. Pídelo de nuevo desde el menú del negocio para intentarlo con otra tarjeta.", "Your bank did not complete the charge. Nothing was charged and your order did not go through. Request it again from the business’s menu to try another card.", { tarjeta: true, cambio: true });
   if (fin === "cancelado") return no("Ese pedido se canceló. Lo cobrado vuelve completo a tu tarjeta.", "That order was cancelled. Everything charged goes back to your card.", { cambio: true });
-  await alNegocio(p.id, "biz_med_pago", `biz_med_pago:${p.id}`);
   return { ok: true, numero: r.numero, cobro: fin === "cobrado" ? "cobrado" : "pendiente" };
 
   async function guardar(): Promise<{ ok: true; op: string; numero: string } | NoMedida> {
@@ -347,6 +347,9 @@ export async function pagarMedida(userId: string, p: PagarMedidaIn, entorno: str
       // El día, antes de tocar la tarjeta y con su candado: si se llenó, no se retiene nada y el precio sigue para otra fecha.
       await c.query(`select encargo_candado($1, $2::date)`, [b.id, m.fecha]);
       if ((await c.query<{ x: boolean }>(`select medida_lleno($1::bigint, $2::date) as x`, [m.pastel, m.fecha])).rows[0]!.x) { await gd.deshacer(); return no("Ese día se llenó. No se cobró nada: escoge otra fecha y el precio sigue siendo el mismo.", "That day filled up. Nothing was charged: pick another date and the price stays the same.", { fecha: true, lleno: true }); }
+      // Lo que cambió el negocio desde que puso el precio: si ese día u hora ya no abre, o ya no lo entrega así, no se cobra. El plazo para contestar ya no cuenta (contestó); un pastel que ya no ofrece sí se paga: el precio lo compromete.
+      const D0 = m.modo === "pickup" && !b.pickup ? null : await diasConAnticipacion(c, { negocio: b.id, lead: m.lead, entrega: m.modo === "delivery" ? entregaPlan(b) : null, solo: m.fecha, contestado: true });
+      if (!D0?.dias[0]?.horas.includes(m.hora)) { await gd.deshacer(); return no("El negocio cambió su horario y ese día u hora ya no se puede. No se cobró nada: toca «Pedir un cambio» y escoge otra fecha.", "The business changed its schedule and that day or time is no longer available. Nothing was charged: tap “Ask for a change” and pick another date."); }
       const q = await cuentaDe(c, b, m.pastel, v.cents, m.modo, userId, p);
       if (!q.ok) { await gd.deshacer(); return q; }
       const K = q.K, precio: PrecioVisto = { envio: K.envio, propina: K.propina, total: K.total };
@@ -392,6 +395,9 @@ export async function pagarMedida(userId: string, p: PagarMedidaIn, entorno: str
 }
 const ISO = (x: string) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
+/* El pedido de precio del que salió este pedido, o null si es otro encargo. */
+export const medidaDe = async (op: string): Promise<string | null> => (await qAcceso<{ id: string }>({ sistema: "medida" }, `select id::text from medidas where operation_id = $1::bigint and estado = 'pagada'`, [op])).rows[0]?.id ?? null;
+
 /* ── Los avisos ── Nunca llevan la idea, la alergia ni lo que se escribieron. */
 type DatoAviso = { uid: string; biz: string; negocio: string; cliente: string; nombre: Bi; porciones: number; fecha: string; hora: string; responde: string; cents: number | null; vence: string | null; motivo: string | null; num: string | null };
 const datoDe = async (id: string): Promise<DatoAviso | null> => (await qAcceso<DatoAviso>({ sistema: "medida" },
@@ -433,9 +439,10 @@ export async function barrerMedidas(): Promise<number> {
 export async function vaciarMedidas(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("medidasVaciar"), { mediosListos } = await import("./medios");
   const viejos = (await qAcceso<{ id: string }>({ sistema: "medida" },
-    `update medida_datos d set idea = null, alergenos = null, alergia_nota = null, incluye = null, mensaje = null, vaciado_at = now() from medidas m
-      where m.id = d.medida_id and d.vaciado_at is null and m.estado not in ('pidiendo', 'precio', 'pagada') and m.cerrada_at < now() - make_interval(days => cfg_int('retener_medida_dias')) returning m.id::text as id`)).rows;
-  if (viejos.length) await qAcceso({ sistema: "medida" }, `update medida_fotos set quitada_at = now() where medida_id = any($1::uuid[]) and quitada_at is null`, [viejos.map((x) => x.id)]);
+    // Todo o nada: si la idea se vacía, sus fotos salen con ella.
+    `with v as (update medida_datos d set idea = null, alergenos = null, alergia_nota = null, incluye = null, mensaje = null, vaciado_at = now() from medidas m
+      where m.id = d.medida_id and d.vaciado_at is null and m.estado not in ('pidiendo', 'precio', 'pagada') and m.cerrada_at < now() - make_interval(days => cfg_int('retener_medida_dias')) returning m.id),
+     f as (update medida_fotos x set quitada_at = now() from v where x.medida_id = v.id and x.quitada_at is null returning 1) select v.id::text as id from v`)).rows;
   if (mediosListos()) {
     const { borrarConVariantes } = await import("./fotos-privadas"), { conFotoLibre } = await import("./foto-libre");
     // Las fotos que ya no están en ningún pedido de precio (las quitó, o se vació): el archivo sale del almacén.

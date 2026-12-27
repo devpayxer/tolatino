@@ -57,7 +57,7 @@ export function PagarPastel({ v, pago0, es, tarjeta: T, acepta }: Props) {
     if (V.pide(r, () => void pagar())) return;
     if (r.tarjeta) setDeclinada(tarjeta.pm);
     setError(tx(r.msg, es));
-    if (r.lleno || r.cambio) { router.replace(ruta); refrescar(router); } else if (r.cargos || r.precio) void releer();
+    if (r.lleno || (r.cambio && !r.tarjeta)) { router.replace(ruta); refrescar(router); } else if (r.cargos || r.precio) void releer();
   };
   const ops = [v.sabor && v.relleno ? E2(`${tx(v.sabor, true)} con ${tx(v.relleno, true).toLowerCase()}.`, `${tx(v.sabor, false)} with ${tx(v.relleno, false).toLowerCase()}.`) : v.sabor || v.relleno ? `${tx(v.sabor ?? v.relleno, es)}.` : "", alergiaTexto(v, es) ? E2(`Alergia: ${alergiaTexto(v, es).toLowerCase()}.`, `Allergy: ${alergiaTexto(v, es).toLowerCase()}.`) : ""].filter(Boolean).join(" ");
   const dir = P?.dir ?? null, aqui = encodeURIComponent(`${ruta}/pagar`), nombre = tx(v.nombre, es);

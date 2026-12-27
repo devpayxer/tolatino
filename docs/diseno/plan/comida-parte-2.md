@@ -12,7 +12,7 @@ De Etsy se toma pedir y contestar en un solo lugar; de Square, un único botón 
 
 **Se reutiliza.** Encargos: fecha, horas, anticipación, cupo por día, hasta cuándo se cancela, agenda, avisos y devoluciones. La foto privada. El enlace de pago y sus pruebas (pedido a mano del Fogón). El chat del pedido.
 **Falta.** El estado «pidiendo precio» antes de que haya dinero, el precio con su vigencia, porciones con mínimo y máximo, hasta 3 fotos, «Precio desde» en la carta de comida, la lista del panel y su espejo en Super Admin.
-**Cómo.** Clase nueva dentro de encargos (`medida`), con su propia tabla para lo pedido y cada precio. El pedido con dinero nace al pagar, así ningún cálculo de ventas ve una pregunta. No se usa el motor de solicitudes de Hogar: es de visitas y manda a varios negocios.
+**Cómo.** Tablas propias para lo pedido y cada precio (1431; motor en `lib/medida.ts`). El pedido pagado es un encargo como los demás (clase `encargo`, no una clase nueva): hereda su agenda, su cancelación y sus barridos. El pedido con dinero nace al pagar, así ningún cálculo de ventas ve una pregunta. No se usa el motor de solicitudes de Hogar: es de visitas y manda a varios negocios.
 
 | Regla | Caso | Qué pasa | Estado |
 |---|---|---|---|
@@ -24,19 +24,21 @@ De Etsy se toma pedir y contestar en un solo lugar; de Square, un único botón 
 | M6 | Cancela antes del corte | Todo de vuelta. El corte son los días de anticipación del pastel | decidido |
 | M7 | Cancela después del corte | No se devuelve; se dijo antes de pagar | decidido |
 | M8 | Cancela el negocio | Todo de vuelta, siempre | decidido |
-| M9 | El negocio no contesta | Se cierra solo a las 24 horas y se avisa (la espera que ya usan los encargos) | decidido |
+| M9 | El negocio no contesta | Se cierra solo a las 24 horas y se avisa. Como los demás plazos (0596): con un mínimo de horas con el local abierto, así que un pedido de sábado por la noche puede esperar al lunes | decidido |
 | M10 | Teléfono o enlace en la idea o el precio | No se deja mandar, como en los encargos | decidido |
 | M11 | Alergias | Se le muestran en rojo al negocio; la app nunca promete «sin» nada | propuesta |
 | M12 | Cocina de casa sin su permiso al día | No recibe pedidos de precio | decidido |
-| M13 | Cuánto vale el precio | 3 días, y nunca después del corte | **por decidir** |
-| M14 | A cuántos negocios se pide | A uno, desde su página. Para comparar, lo pide en otro | **por decidir** |
-| M15 | Cuándo cuenta para el tope del plan gratis | Al pagar, no al preguntar | **por decidir** |
-| M16 | Cambiar el precio ya pagado | No se puede; si cambia mucho, se cancela y se pide otro | **por decidir** |
+| M13 | Cuánto vale el precio | 3 días, y nunca después del corte | por decidir; construido así |
+| M14 | A cuántos negocios se pide | A uno, desde su página. Para comparar, lo pide en otro | por decidir; construido así |
+| M15 | Cuándo cuenta para el tope del plan gratis | Al pagar, no al preguntar | por decidir; construido así |
+| M16 | Cambiar el precio ya pagado | No se puede; si cambia mucho, se cancela y se pide otro | por decidir; construido así |
 
 **Ajustes al construir** (ya en los dibujos):
 - «Te responde en menos de 24 horas» pasa a: si no responde en 24 horas, se cierra solo y no pagas nada.
 - El ejemplo del precio no dice «sin nueces». Con una alergia marcada sale antes de aprobar el texto de alergias que la app ya usa al pagar (`AlergiaPedido`): «Ninguna cocina puede garantizar cero contacto con un alérgeno…». Si el negocio no atiende alergias por la app, no salen las opciones y se le pide llamar.
 - Recoger o a domicilio: lo mismo que un encargo. A domicilio solo si el negocio entrega con su propio repartidor.
+- Dónde se cambia cada una sin rehacer: M13 `medida_precio_dias` y M9 `medida_responder_h`, topes por persona `medida_abiertas_max` y `medida_dia_max` (Configuración); M14 `pedirPrecio`; M15 el tope que mira `pagarMedida`; M16 `medida_precios_antes`.
+- Para recoger uno pagado hace falta su código o su identificación, como en una venta con fecha.
 - Dibujados después: esperando el precio, precio vencido, «no puedo hacerlo» (los dos lados) y Super Admin.
 
 **Costo.** 5 a 6 horas (un día) y 12 % de los tokens de la semana. **Dibujos:** hechos, 13 pantallas (`/diseno-fogon`, las que empiezan por `pastel-`).

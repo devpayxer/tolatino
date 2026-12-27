@@ -15,7 +15,9 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   const m = sinComent(M);
   pide(M, fn("medidas_antes"), [["coalesce(current_setting('tl.medida_paga', true), '') <> new.id::text then raise", "un pedido de precio pasa a pagado sin medida_pagar"], ["if old.estado = 'pagada' then raise", "lo ya pagado puede cambiar"],
     ["and new.version <> old.version + 1 then", "cambiar lo que se pide no anula el precio de antes"], ["medida_lleno(old.pastel_id, old.fecha)", "la fecha cambia con el mismo precio aunque su día no esté lleno"],
-    [">= cfg_int('medida_abiertas_max')", "los pedidos de precio abiertos no tienen tope"], ["pg_advisory_xact_lock(hashtextextended('medida:' || new.user_id", "dos pedidos a la vez pasan del tope"], ["if not fusion_en_curso(old.user_id, new.user_id) or", "un pedido de precio puede cambiar de persona"]]);
+    ["if not fusion_en_curso(old.user_id, new.user_id) or", "un pedido de precio puede cambiar de persona"]]);
+  if ((fn("medidas_antes").match(/perform medida_tope\(new\.user_id, new\.id\);/g) ?? []).length !== 2) falla(G, M, 0, "pedir precio, o volver a pedirlo, no mira los topes de esa persona");
+  orden(M, fn("medida_tope"), ["pg_advisory_xact_lock(hashtextextended('medida:' || p_persona", ">= cfg_int('medida_abiertas_max')", ">= cfg_int('medida_dia_max')"], "los topes de una persona no se miran con su candado");
   pide(M, fn("medida_precios_antes"), [["if tg_op <> 'INSERT' then raise", "un precio se puede editar o borrar"], ["new.version <> m.version then raise", "un precio entra para lo que se pidió antes"], ["m.respond_by <= clock_timestamp()", "se pone precio después del plazo"]]);
   pide(M, fn("medida_precio_vigente"), [["order by p.id desc limit 1", "vale un precio que no es el último"], ["x.version = m.version", "vale el precio de otra versión"], ["> clock_timestamp()", "vale un precio vencido"]]);
   const pg = fn("medida_pagar");
@@ -26,7 +28,7 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   const per = m.slice(m.indexOf("foreach t in array array['medida_datos', 'medida_fotos']"));
   if (!per.startsWith("foreach") || /acceso_ve_todo/.test(per.slice(0, per.indexOf("end loop"))) || !per.includes("force row level security")) falla(G, M, 0, "la idea, las alergias o las fotos las lee alguien más que esa persona y ese negocio");
   const t = sinComent(F), pag = trozo(t, "export async function pagarMedida(");
-  orden(F, pag, ["ponerAcceso(c, { usuario: userId })", "'pedido:'", "m.user_id = $2::uuid for update of m", 'if (m.estado === "pagada"', "v.clave !== p.clave", 'puedeVender(c, biz, "medida")', "select encargo_candado(", "select medida_lleno(", "precioVistoVale(p.visto, precio)", "retenerPedido(", "clave: v.clave", "gd.tomar(retenido)", "registrarRetencion(c,", "guardarEncargo(c,", "select medida_pagar(", "gd.guardar()"],
+  orden(F, pag, ["ponerAcceso(c, { usuario: userId })", "'pedido:'", "m.user_id = $2::uuid for update of m", 'if (m.estado === "pagada"', "v.clave !== p.clave", 'puedeVender(c, biz, "medida")', "select encargo_candado(", "select medida_lleno(", "D0?.dias[0]?.horas.includes(m.hora)", "precioVistoVale(p.visto, precio)", "retenerPedido(", "clave: v.clave", "gd.tomar(retenido)", "registrarRetencion(c,", "guardarEncargo(c,", "select medida_pagar(", "gd.guardar()"],
     "el cobro no mira antes la fila, el precio, el día y el total que la persona vio, o no nace entero en una transacción");
   pide(F, pag, [["total: K.total, subtotal: K.sub", "se retiene un monto que no es el de la cuenta"], ["terminarAceptar(r.op)", "el cobro no lo termina el ciclo de los encargos"]]);
   // Un solo sitio que mueve dinero en todo el motor.
@@ -34,12 +36,15 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   for (const n of ["pedirOtraVez", "otraFecha", "retirar"]) if (!trozo(t, `export async function ${n}(`).includes("await tomar(c, id, userId)")) falla(G, F, 0, `${n} no toma la fila de esa persona`);
   pide(F, trozo(t, "async function guardarDatos("), [["await tomarFotoNueva(c, f, userId)", "se pone la foto de otra persona"]]);
   pide(F, trozo(t, "export async function codigoMedida("), [["o.user_id = $2::uuid", "otra persona ve el código"], ["medida_de(o.id)`", "el código sale en un pedido que no es de un pastel"]]);
+  if (!/`with v as \(update medida_datos d set idea = null[\s\S]*?f as \(update medida_fotos x set quitada_at = now\(\) from v/.test(trozo(t, "export async function vaciarMedidas("))) falla(G, F, 0, "la idea se vacía en una orden y sus fotos en otra: si la segunda falla, quedan");
+  pide(`${L}encargos-ciclo.ts`, sinComent(`${L}encargos-ciclo.ts`), [["await P.alNegocio(id, \"biz_med_pago\"", "si el proceso muere al pagar, el negocio no se entera"]]);
   const p = sinComent(P);
+  pide(P, trozo(p, "export async function ponerPrecio("), [["if (min && x.cents < min) return no(", "se pone un precio por debajo del mínimo a domicilio del negocio"]]);
   if (/k\.cliente/.test(p)) falla(G, P, 0, "el código para recoger llega al panel");
   for (const n of ["ponerPrecio", "noPuedo", "preguntar"]) if (!/enNegocio\(negocio,|\}>\(\{ negocio \},/.test(trozo(p, `export async function ${n}(`))) falla(G, P, 0, `${n} no declara de qué negocio es`);
   const a = sinComent(A), c = sinComent(C);
-  pide(A, a, [["await mismoOrigen()", "una acción del panel no mira de dónde viene"], ['accesoPanel(id, "ord")', "se contesta un precio sin «Hoy y pedidos»"]]);
-  if ((a.match(/export async function /g) ?? []).length !== (a.match(/await entrar\(negocio\)/g) ?? []).length) falla(G, A, 0, "una acción del panel no pide su permiso");
+  pide(A, a, [["await mismoOrigen()", "una acción del panel no mira de dónde viene"], ['accesoPanel(id, "ord")', "se contesta un precio sin «Hoy y pedidos»"], ['accesoPanel(id, "cat")', "se cambia lo que se ofrece sin el permiso del menú"]]);
+  if ((a.match(/export async function /g) ?? []).length !== (a.match(/await (?:entrar|menu)\(negocio\)/g) ?? []).length || (a.match(/export async function medida(?:Guardar|Quitar)\([^\n]*\n\s+const a = await menu\(negocio\);/g) ?? []).length !== 2) falla(G, A, 0, "una acción del panel no pide su permiso");
   if (!/mismoOrigen\(\)/.test(c) || !/\byo\(\)/.test(c)) falla(G, C, 0, "una acción de la persona no mira su sesión");
   pide(O, sinComent(O), [["select medida_de($1::bigint) as si", "un pastel pagado se marca entregado sin pedir el código"]]);
   pide(V, sinComent(V), [["medida_foto_de(m.id) f where m.owner_kind = 'medida'", "las fotos de la idea no pasan por su permiso"]]);
