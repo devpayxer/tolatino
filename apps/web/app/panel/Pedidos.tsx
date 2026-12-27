@@ -73,6 +73,16 @@ export function paso(c: Ctx, x: Pick<FilaPed, "numero" | "who" | "modo" | "amt" 
     : p === "aceptar" && x.encargo ? (r) => avisoAceptado(c, r?.cobro, money(x.amt), es ? x.encargo!.dia.es : x.encargo!.dia.en, x.encargo!.clase) : t);
 }
 
+/* C-7c · Un pastel a la medida ya pagado se entrega con el código de quien lo pidió (o, desde su hora, con su identificación): los mismos campos que un apartado pagado. */
+function entregarMedida(c: Ctx, x: FilaPed, R: { agotado: boolean; quedan: number; idYa: boolean }): Bloque[] {
+  const { E2 } = c, key = `medC:${x.numero}`, val = (c.ui[key] as string | undefined) ?? "";
+  const dar = (a: { codigo?: string; identificacion?: boolean }) => void c.run(() => pedidoPaso(c.d.id, x.numero, "entregado", false, null, a), E2("Listo: entrégaselo.", "Done: hand it over."), () => c.setUi({ [key]: "" }));
+  return [...(R.agotado ? [{ type: "note", tone: "warn", icon: "warning", t: E2("El código ya no sirve. Entrégalo solo con su identificación.", "The code no longer works. Hand it over only with their ID.") } as Bloque]
+    : [{ type: "field", k: E2("CÓDIGO DE RECOGIDA (4 CIFRAS)", "PICKUP CODE (4 DIGITS)"), val, ph: "0000", im: "numeric", max: 4, onChange: (v: string) => c.setUi({ [key]: v.replace(/\D/g, "").slice(0, 4) }), help: E2(`Pídeselo: lo ve en su pedido. Intentos que quedan: ${R.quedan}.`, `Ask for it: they see it in their order. Tries left: ${R.quedan}.`) } as Bloque,
+      { type: "acts", items: [{ l: E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || val.length !== 4, onClick: () => dar({ codigo: val }) }] } as Bloque]),
+    ...(R.idYa ? [{ type: "acts", items: [{ l: E2("No tiene el código: revisé su identificación", "No code: I checked their ID"), v: "secondary", icon: "shield", off: c.pending, onClick: () => dar({ identificacion: true }) }] } as Bloque] : [])];
+}
+
 /* 24 dic · Rechazar se confirma en el pedido: dice qué pasa con el dinero y con el cliente, y se puede volver. dueno-7 · Con el motivo, que el cliente lee: la misma lista que al
    cancelar uno aceptado (DoorDash Merchant y Uber Eats Manager lo piden al rechazar). Lo de la entrega sale solo en un delivery. */
 function rechazarBloques(c: Ctx, x: FilaPed & { pago?: { estado: string } | null }): Bloque[] {
@@ -474,6 +484,7 @@ export function pedidoDetalle(c: Ctx): Sec {
   }
   if (x.st === "ready" && ev && !ev.puedeEntregar) { if (!encEnt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«Entregado» aparece el día de su fecha (${fecha}).`, `“Handed over” shows on its date (${fecha}).`) }); }
   else if (x.fogon && x.st === "ready") out.push({ type: "acts", items: [{ l: E2("Entregar con su código", "Hand over with their code"), v: "primary", icon: "check", off: c.pending, onClick: () => c.nav(`/panel/${c.d.id}/fogon/${x.fogon!.venta}/recoge?dia=${x.fogon!.dia}`) }] });
+  else if (x.medida && x.st === "ready") out.push(...entregarMedida(c, x, x.medida));
   else if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: alc && alc.modo !== "delivery" ? E2("Lo recogió", "Picked up") : E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || sinCobro || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => paso(c, x, "entregado") }] });
   // Con una app externa: el enlace de seguimiento que ve el cliente.
   if (ENT?.ext && (x.st === "ok" || x.st === "out")) {

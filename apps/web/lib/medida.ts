@@ -202,6 +202,16 @@ async function tomar(c: Q, id: string, userId: string): Promise<Fila> {
   if (!m) throw new Alto(NO_ES);
   return m;
 }
+/* «Pedir precio otra vez», sin cambiar nada: lo mismo que ya pidió, con las opciones que el pastel tiene hoy. Si algo ya no está o la fecha no se puede, contesta con `cambio` y la pantalla abre el formulario. */
+export async function repetir(userId: string, id: string): Promise<{ ok: true; id: string } | NoMedida> {
+  const v = await medidaVista(userId, id);
+  if (!v) return NO_ES;
+  const p = (await db().query<Pastel>(`select ${PASTEL} from medida_pasteles p where p.id = $1::bigint`, [v.pastel])).rows[0], n = (L: OpcionMedida[], x: Bi | null) => { const i = x ? L.findIndex((o) => o.es === x.es) : -1; return i < 0 ? null : i; };
+  if (!p || !v.idea) return no("Revisa lo que pides antes de mandarlo.", "Check your request before sending it.", { cambio: true });
+  const r = await pedirOtraVez(userId, id, { pastel: v.pastel, clave: hoyClave(), porciones: v.porciones, sabor: n(p.sabores, v.sabor), relleno: n(p.rellenos, v.relleno), idea: v.idea, fotos: v.fotoIds, alergia: v.alergenos.length || v.alergiaNota ? { alergenos: v.alergenos, nota: v.alergiaNota ?? "" } : undefined, modo: v.modo, fecha: v.fecha, hora: v.hora });
+  return r.ok ? r : { ...r, cambio: true };
+}
+
 /* M5 · El día se llenó mientras lo pensaba: escoge otro y el precio sigue siendo el mismo, dentro de su plazo. Si el día no está lleno, cambiar la fecha es pedir precio otra vez (la base lo exige). */
 export async function otraFecha(userId: string, id: string, fecha: string, hora: string): Promise<{ ok: true } | NoMedida> {
   if (!UUID.test(String(id))) return NO_ES;
@@ -237,9 +247,9 @@ const PARED = "'YYYY-MM-DD HH24:MI'";
 /* Quien pregunta va en el acceso: la base solo le da lo suyo a esa persona. Las horas, en la pared del negocio. */
 export async function medidaVista(userId: string, id: string): Promise<MedidaVista | null> {
   if (!UUID.test(String(id))) return null;
-  const m = (await qAcceso<Omit<MedidaVista, "precio" | "ultimo" | "negocio"> & { biz: string; bname: string; zona: string; vc: number | null; vk: string | null; vv: string | null; uc: number | null; uv: string | null }>({ usuario: userId },
+  const m = (await qAcceso<Omit<MedidaVista, "precio" | "ultimo" | "negocio"> & { biz: string; bname: string; zona: string; tarde: boolean; vc: number | null; vk: string | null; vv: string | null; uc: number | null; uv: string | null }>({ usuario: userId },
     `select m.id::text, m.estado, m.business_id as biz, b.name as bname, c.name as zona, m.pastel_id::text as pastel, m.nombre, m.porciones, m.sabor, m.relleno, m.modo, m.fecha::text as fecha, to_char(m.para at time zone c.timezone, ${PARED}) as para, to_char(m.para at time zone c.timezone, 'HH24:MI') as hora,
-            to_char(m.corte at time zone c.timezone, ${PARED}) as corte, c.timezone as tz, to_char(m.respond_by at time zone c.timezone, ${PARED}) as responde, to_char(m.updated_at at time zone c.timezone, ${PARED}) as pidio, m.estado = 'precio' and medida_lleno(m.pastel_id, m.fecha) as lleno, m.motivo,
+            to_char(m.corte at time zone c.timezone, ${PARED}) as corte, c.timezone as tz, to_char(m.respond_by at time zone c.timezone, ${PARED}) as responde, to_char(m.updated_at at time zone c.timezone, ${PARED}) as pidio, m.estado = 'precio' and medida_lleno(m.pastel_id, m.fecha) as lleno, m.respond_by <= now() as tarde, m.motivo,
             d.idea, coalesce(d.alergenos, '{}'::text[]) as alergenos, d.alergia_nota as "alergiaNota", d.incluye, d.mensaje, m.cerrada_motivo as cerrada, o.number as numero, v.cents as vc, v.clave::text as vk, to_char(v.vale_hasta at time zone c.timezone, ${PARED}) as vv, u.cents as uc, to_char(u.vale_hasta at time zone c.timezone, ${PARED}) as uv,
             coalesce(f.urls, '{}'::text[]) as fotos, coalesce(f.ids, '{}'::text[]) as "fotoIds"
        from medidas m join businesses b on b.id = m.business_id join cities c on c.id = m.city_id left join medida_datos d on d.medida_id = m.id left join operations o on o.id = m.operation_id
@@ -247,9 +257,9 @@ export async function medidaVista(userId: string, id: string): Promise<MedidaVis
        left join lateral (select array_agg(q.url order by x.sort, q.id) as urls, array_agg(q.id::text order by x.sort, q.id) as ids from medida_fotos x join media q on q.id = x.media_id where x.medida_id = m.id and x.quitada_at is null and q.status = 'visible' and q.purged_at is null) f on true
       where m.id = $1::uuid and m.user_id = $2::uuid`, [id, userId])).rows[0];
   if (!m) return null;
-  const { biz, bname, zona, vc, vk, vv, uc, uv, ...x } = m;
-  // El precio que ya venció se dice vencido aunque el barrido todavía no haya pasado.
-  const estado = x.estado === "precio" && !vk ? "vencida" : x.estado;
+  const { biz, bname, zona, tarde, vc, vk, vv, uc, uv, ...x } = m;
+  // Lo que ya venció se dice vencido aunque el barrido todavía no haya pasado.
+  const estado = x.estado === "precio" && !vk ? "vencida" : x.estado === "pidiendo" && tarde ? "sin_respuesta" : x.estado;
   return { ...x, estado, negocio: { id: biz, nombre: bname, zona }, precio: vc != null && vk && vv ? { cents: vc, clave: vk, vence: vv } : null, ultimo: uc != null && uv ? { cents: uc, vence: uv } : null };
 }
 /* Los pedidos de precio que la persona tiene sin terminar (Mi cuenta › Pedidos): sin la idea ni las fotos. */
@@ -258,6 +268,12 @@ export async function misMedidas(userId: string): Promise<MedidaMia[]> {
   return (await qAcceso<MedidaMia>({ usuario: userId },
     `select m.id::text, m.estado, b.name as negocio, m.nombre, m.porciones, m.fecha::text as fecha, v.cents, to_char(v.vale_hasta at time zone c.timezone, ${PARED}) as vence from medidas m join businesses b on b.id = m.business_id join cities c on c.id = m.city_id left join lateral medida_precio_vigente(m.id) v on true
       where m.user_id = $1::uuid and (m.estado = 'pidiendo' or m.estado = 'precio' and v.id is not null) order by m.para, m.id limit 20`, [userId])).rows;
+}
+
+/* Ya pagado y para recoger: su código, solo mientras el pedido está en pie. Lo ve quien lo pidió; al entregarlo se pide (lib/pedidos.ts). */
+export async function codigoMedida(userId: string, numero: string): Promise<string | null> {
+  if (!/^\d{1,12}$/.test(numero)) return null;
+  return (await qAcceso<{ k: string }>({ usuario: userId }, `select k.cliente as k from operations o join delivery_codes k on k.operation_id = o.id where o.number = $1 and o.user_id = $2::uuid and o.status = 'confirmed' and o.mode = 'pickup' and medida_de(o.id) is not null`, [numero, userId])).rows[0]?.k ?? null;
 }
 
 /* ── La cuenta y pagar ── */
@@ -306,7 +322,7 @@ export async function pagarMedida(userId: string, p: PagarMedidaIn, entorno: str
   if (!r.ok) return r;
   // Guardado: se cobra y se dice. Si el proceso muere aquí, lo termina el barrido de los pedidos con fecha.
   const fin = await (await import("./encargos-ciclo")).terminarAceptar(r.op).catch((e) => { console.error(`[medida] pedido ${r.op}: el cobro queda para el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return "pendiente" as const; });
-  if (fin === "rechazada") return no("Tu banco no completó el cobro. No se cobró nada y tu pedido no quedó. Pide precio otra vez para intentarlo con otra tarjeta.", "Your bank did not complete the charge. Nothing was charged and your order did not go through. Ask for a price again to try another card.", { tarjeta: true, cambio: true });
+  if (fin === "rechazada") return no("Tu banco no completó el cobro. No se cobró nada y tu pedido no quedó. Pídelo de nuevo desde el menú del negocio para intentarlo con otra tarjeta.", "Your bank did not complete the charge. Nothing was charged and your order did not go through. Request it again from the business’s menu to try another card.", { tarjeta: true, cambio: true });
   if (fin === "cancelado") return no("Ese pedido se canceló. Lo cobrado vuelve completo a tu tarjeta.", "That order was cancelled. Everything charged goes back to your card.", { cambio: true });
   await alNegocio(p.id, "biz_med_pago", `biz_med_pago:${p.id}`);
   return { ok: true, numero: r.numero, cobro: fin === "cobrado" ? "cobrado" : "pendiente" };

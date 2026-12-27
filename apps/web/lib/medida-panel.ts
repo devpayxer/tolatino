@@ -4,6 +4,7 @@ import { qAcceso, txAcceso } from "./acceso-db";
 import { alCliente, errorMedida, type NoMedida } from "./medida";
 import { MOTIVOS, type EstadoMedida, type MotivoMedida, type OpcionMedida } from "./medida-comun";
 import { comision } from "./cobros";
+import { valor } from "./config";
 import { db, tx } from "./db";
 import { FOTO_PASTEL } from "./foto-pastel";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
@@ -50,6 +51,15 @@ export async function medidaPanel(negocio: string, id: string): Promise<MedidaPa
             case when $2::boolean then '{}'::text[] else array(select q.url from medida_fotos x join media q on q.id = x.media_id where x.medida_id = m.id and x.quitada_at is null and q.status = 'visible' and q.purged_at is null order by x.sort, q.id) end as fotos
        from (${FILA} and m.id = $3::uuid) f join medidas m on m.id::text = f.id join cities c on c.id = m.city_id join medida_pasteles p on p.id = m.pastel_id left join medida_datos d on d.medida_id = m.id`, [negocio, ver, id])).rows[0];
   return m ? { ...m, comision: await comision(db(), "ped", 10000) } : null;
+}
+
+/* Un pastel a la medida pagado, para recoger: se entrega con el código de quien lo pidió o, desde su hora, con su identificación. El código nunca llega al panel. */
+export type EntregaMedidaP = { agotado: boolean; quedan: number; idYa: boolean };
+export async function entregaMedida(op: string): Promise<EntregaMedidaP | null> {
+  const k = (await db().query<{ n: number | null; ya: boolean }>(`select k.intentos as n, o.scheduled_at <= now() as ya from operations o left join delivery_codes k on k.operation_id = o.id where o.id = $1::bigint and o.mode = 'pickup' and o.status = 'confirmed' and medida_de(o.id) is not null`, [op])).rows[0];
+  if (!k) return null;
+  const q = Math.max(0, (await valor("entrega_codigo_intentos")) - (k.n ?? 99));
+  return { agotado: q === 0, quedan: q, idYa: k.ya };
 }
 
 /* ── Ponerle precio ── version: la que vio el negocio; si la persona cambió lo que pide mientras tanto, no entra (la base lo repite). */

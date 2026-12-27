@@ -290,6 +290,7 @@ export type DetallePed = Fila & {
   cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "" /* sin Cobros: no se dice (sinLoDeCobros) */; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
   noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b y A-1 · en camino: cuánto vuelve si no se pudo entregar
   fogon: { venta: string; dia: string; pasado: boolean; total: number } | null; // F-3 · de una venta con fecha, para recoger y sin marcar: pasado = su día ya pasó y se dice qué pasó con él
+  medida: import("./medida-panel").EntregaMedidaP | null; // C-7c · un pastel a la medida para recoger: se entrega con su código
   otraHora: TardePanel | null; sinRecoger: SinRecoger | null; cierreTarde: CierreTarde | null; // S-89
   tarde: boolean; // A-1 · lleva en camino más que su plazo
   sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
@@ -398,6 +399,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
     tarde: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./entrega-tarde")).vaTarde(negocio, o.id) : false,
     fogon: o.enc?.c === "fogon" && o.mode !== "delivery" && o.status === "confirmed" ? await (await import("./fogon-panel-lee")).fogonDelPedido(negocio, o.id) : null,
+    medida: o.enc?.c === "encargo" && o.mode === "pickup" && o.status === "confirmed" ? await (await import("./medida-panel")).entregaMedida(o.id) : null,
     ...(await (async () => { const T = await import("./pedido-tarde"); // S-89
       return { otraHora: o.status === "confirmed" ? await T.tardeDelPanel(negocio, numero) : null, sinRecoger: o.status === "confirmed" && o.stage === "ready" ? await T.sinRecogerDelPanel(negocio, numero) : null,
         cierreTarde: o.status === "cancelled" ? (await T.cierreTarde({ negocio }, numero))?.negocio ?? null : null }; })()),
@@ -450,7 +452,7 @@ export async function cambiarPaso(negocio: string, numero: string, paso: Paso, a
     if (o.enc && paso === "entregado" && !o.enc.dia) return { ok: false, msg: deClase({ es: "Es un encargo para otro día: se entrega en su fecha.", en: "This special order is for another day: hand it over on its date." }, o.enc.clase) };
     if (o.enc && paso === "entregado" && await (await import("./encargos-ciclo")).sigueSinCobrar(c, o.id)) return { ok: false, msg: { es: "El pago no está confirmado: todavía no lo entregues. Prueba de nuevo en un momento o escríbenos.", en: "The payment is not confirmed: do not hand it over yet. Try again in a moment or contact us." } };
     // F-2 · Lo que se compró en una venta con fecha se entrega con su código o su identificación (la base lo repite: operations_fogon_recoge).
-    if (o.enc?.clase === "fogon" && paso === "entregado" && o.mode === "pickup") { const m = await (await import("./fogon-recoge")).recogerConCodigo(c, o.id, x.recoge); if (m) return m; }
+    if (o.enc && paso === "entregado" && o.mode === "pickup" && (o.enc.clase === "fogon" || (await c.query<{ si: boolean }>(`select medida_de($1::bigint) is not null as si`, [o.id])).rows[0]?.si)) { const m = await (await import("./fogon-recoge")).recogerConCodigo(c, o.id, x.recoge); if (m) return m; }
     // P-2b · Un encargo con entrega sale y se entrega en su día, «Listo» y cobrado: lo mismo que contesta la base al repartidor (encargo-salida).
     if (o.enc && o.mode === "delivery" && (paso === "encamino" || paso === "entregado")) { const m = await (await import("./encargo-salida")).motivoSalida(c, o.id); if (m) return { ok: false, msg: m }; }
     // 9al-6 · «Lo recogió» / «Entregado» de un pedido con alcohol: con la identificación revisada «ok» (en el mostrador, con el pedido listo; a domicilio, la

@@ -136,6 +136,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // Boletos (6c): el apartado vence a evt_apartado_min (la existencia vuelve y la autorización sin orden se libera); una compra
         // cortada entre la orden y la captura se captura o se anula (nada se cobra sin boleto).
         ["evtApartados", () => bol.vencerApartados()], ["boletosReparar", () => bol.repararBoletos()],
+        // C-7c · El pastel a la medida: el pedido de precio sin respuesta en 24 h y el precio que venció se cierran con aviso; lo personal de los que no se pagaron se vacía a su plazo.
+        ["medidas", async () => (await import("./medida")).barrerMedidas()], ["medidasVaciar", async () => (await import("./medida")).vaciarMedidas()],
         // F-2 · El Fogón: los carritos vencidos vuelven a su venta y su autorización sin pedido se suelta; lo que quedó a medias al cancelar una venta se termina.
         ["fogonApartados", async () => (await import("./fogon")).vencerFogon()], ["fogonEspera", async () => (await import("./fogon-espera")).barrerEsperaFogon()], ["fogonAbre", async () => (await import("./fogon-cliente")).avisarFogonAbierto()], ["fogonEnlaces", async () => (await import("./fogon-enlace")).purgarEnlaces()], ["fogonAvisos", async () => (await import("./fogon-avisar")).barrerAvisosFogon()], ["fogonCancelar", async () => (await import("./fogon-panel")).terminarVentasCanceladas()], ["fogonLiquidar", async () => (await import("./fogon-liquidacion")).barrerLiquidacionesFogon()],
         // Después de comprar (6d): lo que nadie recibió a tiempo vuelve a quien lo mandó (QR nuevo); las ofertas de la lista de espera
