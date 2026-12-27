@@ -43,8 +43,8 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   if (/k\.cliente/.test(p)) falla(G, P, 0, "el código para recoger llega al panel");
   for (const n of ["ponerPrecio", "noPuedo", "preguntar"]) if (!/enNegocio\(negocio,|\}>\(\{ negocio \},/.test(trozo(p, `export async function ${n}(`))) falla(G, P, 0, `${n} no declara de qué negocio es`);
   const a = sinComent(A), c = sinComent(C);
-  pide(A, a, [["await mismoOrigen()", "una acción del panel no mira de dónde viene"], ['accesoPanel(id, "ord")', "se contesta un precio sin «Hoy y pedidos»"], ['accesoPanel(id, "cat")', "se cambia lo que se ofrece sin el permiso del menú"]]);
-  if ((a.match(/export async function /g) ?? []).length !== (a.match(/await (?:entrar|menu)\(negocio\)/g) ?? []).length || (a.match(/export async function medida(?:Guardar|Quitar)\([^\n]*\n\s+const a = await menu\(negocio\);/g) ?? []).length !== 2) falla(G, A, 0, "una acción del panel no pide su permiso");
+  pide(A, a, [["await mismoOrigen()", "una acción del panel no mira de dónde viene"], ['parte: "ord" | "cat" = "ord") => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, parte) : null)', "se contesta un precio sin «Hoy y pedidos»"]]);
+  if ((a.match(/export async function /g) ?? []).length !== (a.match(/await entrar\(negocio(?:, "cat")?\)/g) ?? []).length || (a.match(/export async function medida(?:Guardar|Quitar)\([^\n]*\n\s+const a = await entrar\(negocio, "cat"\);/g) ?? []).length !== 2) falla(G, A, 0, "una acción del panel no pide su permiso (lo que se ofrece, el del menú)");
   if (!/mismoOrigen\(\)/.test(c) || !/\byo\(\)/.test(c)) falla(G, C, 0, "una acción de la persona no mira su sesión");
   pide(O, sinComent(O), [["select medida_de($1::bigint) as si", "un pastel pagado se marca entregado sin pedir el código"]]);
   pide(V, sinComent(V), [["medida_foto_de(m.id) f where m.owner_kind = 'medida'", "las fotos de la idea no pasan por su permiso"]]);

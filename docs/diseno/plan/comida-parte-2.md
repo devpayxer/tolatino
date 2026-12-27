@@ -28,10 +28,10 @@ De Etsy se toma pedir y contestar en un solo lugar; de Square, un único botón 
 | M10 | Teléfono o enlace en la idea o el precio | No se deja mandar, como en los encargos | decidido |
 | M11 | Alergias | Se le muestran en rojo al negocio; la app nunca promete «sin» nada | propuesta |
 | M12 | Cocina de casa sin su permiso al día | No recibe pedidos de precio | decidido |
-| M13 | Cuánto vale el precio | 3 días, y nunca después del corte | por decidir; construido así |
-| M14 | A cuántos negocios se pide | A uno, desde su página. Para comparar, lo pide en otro | por decidir; construido así |
-| M15 | Cuándo cuenta para el tope del plan gratis | Al pagar, no al preguntar | por decidir; construido así |
-| M16 | Cambiar el precio ya pagado | No se puede; si cambia mucho, se cancela y se pide otro | por decidir; construido así |
+| M13 | Cuánto vale el precio | 3 días, y nunca después del corte | decidido |
+| M14 | A cuántos negocios se pide | A uno, desde su página. Para comparar, lo pide en otro | decidido |
+| M15 | Cuándo cuenta para el tope del plan gratis | Al pagar, no al preguntar | decidido |
+| M16 | Cambiar el precio ya pagado | No se puede; si cambia mucho, se cancela y se pide otro | decidido |
 
 **Ajustes al construir** (ya en los dibujos):
 - «Te responde en menos de 24 horas» pasa a: si no responde en 24 horas, se cierra solo y no pagas nada.

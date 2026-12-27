@@ -17,7 +17,7 @@ const casos = [
   [F, 'f as (update medida_fotos x set quitada_at = now() from v', 'f as (update medida_fotos x set quitada_at = now() from w'],
   [P, 'if (min && x.cents < min) return no(', 'if (false) return no('],
   [A, 'accesoPanel(id, "cat")', 'accesoPanel(id, "ord")'],
-  [A, 'const a = await menu(negocio);', 'const a = await entrar(negocio);'],
+  [A, 'const a = await entrar(negocio, "cat");', 'const a = await entrar(negocio);'],
   ['apps/web/lib/encargos-ciclo.ts', 'await P.alNegocio(id, "biz_med_pago"', 'void (id, "biz_med_pago"'],
   [U('medida_precios_antes'), 'new.version <> m.version then raise', 'false then raise'],
   [U('medida_precio_vigente'), 'and x.version = m.version', ''],

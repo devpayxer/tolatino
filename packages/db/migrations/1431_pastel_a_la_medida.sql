@@ -425,7 +425,7 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
-revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), medida_tope(uuid, uuid), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes() from public;
+revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), medida_tope(uuid, uuid), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes(), archivo_se_ve(text, text), operations_fogon_recoge() from public;
 grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz) to tolatino_app;
 select tolatino_privilegios();
 

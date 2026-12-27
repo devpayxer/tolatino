@@ -6,7 +6,7 @@ import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
 
 const SIN_ACCESO: Res = { ok: false, mensaje: { es: "No tienes acceso a esta parte del panel.", en: "You don’t have access to this part of the dashboard." } };
-const entrar = async (id: unknown) => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, "ord") : null), menu = async (id: unknown) => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, "cat") : null);
+const entrar = async (id: unknown, parte: "ord" | "cat" = "ord") => ((await mismoOrigen()) && typeof id === "string" ? accesoPanel(id, parte) : null);
 
 export async function medidaPrecio(negocio: string, id: string, x: { version: number; cents: number; incluye?: string }): Promise<Res> {
   const a = await entrar(negocio);
@@ -28,13 +28,13 @@ export async function medidaPreguntar(negocio: string, id: string): Promise<Res 
   return r.ok ? { ok: true, hilo: r.hilo } : { ok: false, mensaje: r.msg };
 }
 export async function medidaGuardar(negocio: string, id: string | null, x: PastelIn): Promise<Res & { id?: string }> {
-  const a = await menu(negocio);
+  const a = await entrar(negocio, "cat");
   if (!a) return SIN_ACCESO;
   const r = await guardarPastel(a.negocio.id, a.yo.id, typeof id === "string" ? id : null, x);
   return r.ok ? { ok: true, id: r.id } : { ok: false, mensaje: r.msg };
 }
 export async function medidaQuitar(negocio: string, id: string): Promise<Res> {
-  const a = await menu(negocio);
+  const a = await entrar(negocio, "cat");
   if (!a) return SIN_ACCESO;
   const r = await quitarPastel(a.negocio.id, a.yo.id, String(id ?? ""));
   return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
