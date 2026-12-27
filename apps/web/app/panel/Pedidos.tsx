@@ -27,6 +27,7 @@ import { filaHoyBloques } from "./FilaHoy";
 import { hoyCitas } from "./Citas";
 import { conRed } from "@/lib/con-red";
 import { abrirLlave, type Llave } from "@/lib/llave-pantalla"; // Seguridad · S-65
+import { filaFogonHoy } from "./Fogon";
 import { filaAjusteOtroDia, filaOtroDia } from "./Apertura";
 import { deClaseT, e2De, esPedido } from "@/lib/encargos-comun";
 import { avisoAceptado, avisoSinPersonal, filaEncargos, fotosPersonal, textosPersonal } from "./Encargos";
@@ -139,6 +140,7 @@ export function hoyPedidos(c: Ctx): (Bloque | null)[] {
       cta: E2("Cómo funciona", "How it works"), onCta: () => window.open("/ayuda/panel-cancelar-pedido-aceptado", "_blank", "noopener") }); }
   out.push(filaOtroDia(c));
   out.push(filaEncargos(c, "hoy")); // P-2 · los encargos se cuentan aparte de los del día
+  out.push(filaFogonHoy(c));
   if (nPst) out.push({ type: "rows", k: E2("PUESTOS DEL MERCADO", "MARKET STALLS"), items: [{ icon: "store", t: E2("Apartados en tus puestos", "Reservations at your stalls"), s: E2(`${nPst} ${nPst === 1 ? "espera" : "esperan"} tu respuesta`, `${nPst} waiting for your reply`), tag: E2("POR RESPONDER", "TO ANSWER"), tone: "action", chev: true, bd: "1.5px solid var(--tl-ink)", onClick: () => c.nav(`/panel/${d.id}/hoy/puestos`) }] });
   if (pend.length || (!otros && !H?.nPend && !c.enc?.pend && !c.enc?.ape?.pend && !nMay && !nPst)) out.push({ type: "rows", k: E2("ESPERAN TU RESPUESTA", "AWAITING YOUR REPLY"), cols: cols2, items: pend });
   if (!nPend) out.push({ type: "empty", icon: "check", t: E2("Nada pendiente", "Nothing pending"), s: E2("Te avisamos al instante cuando llegue algo.", "We alert you the moment something arrives.") });
@@ -454,7 +456,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     out.push({ type: "group", k: E2("DEVOLVER DINERO", "REFUND MONEY") });
     out.push(cajaDinero(E2, { k: E2(`MONTO · HASTA ${money(max)}`, `AMOUNT · UP TO ${money(max)}`), val: dv.n, cero: false, max: max / 100, onChange: (v: string) => c.setUi({ dev: { ...dv, n: v } }) }));
     out.push({ type: "field", k: E2("MOTIVO · LO VE EL CLIENTE", "REASON · THE CLIENT SEES IT"), val: dv.m, area: true, rows: 2, max: 200, count: `${dv.m.length}/200`, onChange: (v: string) => c.setUi({ dev: { ...dv, m: v.slice(0, 200) } }) });
-    out.push({ type: "note", tone: "ink", icon: "info", t: E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
+    out.push({ type: "note", tone: "ink", icon: "info", t: x.fogon ? E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te lo pagamos, se descuenta de tu próximo pago.", "It goes back to their card in 3 to 5 business days. If we already paid you, it comes off your next payout.") : E2("Vuelve a su tarjeta en 3 a 5 días hábiles. Si ya te pagamos esta semana, se descuenta del próximo martes.", "It goes back to their card in 3 to 5 business days. If we already paid you this week, it comes off next Tuesday.") });
     out.push({ type: "acts", items: [
       { l: cents > 0 && cents <= max ? `${E2("Devolver", "Refund")} ${money(cents)}` : E2("Revisa el monto", "Check the amount"), v: "primary", icon: "check", off: c.pending || !(cents > 0 && cents <= max) || dv.m.trim().length < 3,
         onClick: () => c.run(() => dv.k.mandar((k) => conRed(() => pedidoDevolver(c.d.id, x.numero, cents, dv.m, k, dv.visto), { repetible: true }), (t) => ({ ok: false as const, mensaje: t })), E2("Devuelto. El cliente ya lo sabe.", "Refunded. The client already knows."), () => c.setUi({ dev: null })) },

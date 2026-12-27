@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
-import { apartarFogon, carritoFogon, cuentaAlRecoger, horasDe, leerLineas, productosDe, puedeVender, soltarFogon, ventaDe, type EntregaIn, type HoraF, type LineaF, type LineaIn, type NoFogon, type ProductoF, type VentaFila } from "./fogon";
+import { apartarFogon, carritoFogon, cuentaAlRecoger, horasDe, leerLineas, productosDe, puedeVender, soltarFogon, vencerFogon, ventaDe, type EntregaIn, type HoraF, type LineaF, type LineaIn, type NoFogon, type ProductoF, type VentaFila } from "./fogon";
 import { cambiarHoraFogon, misEsperas } from "./fogon-espera";
 import { CONTROL_OK, SECCION_MENU_VISIBLE } from "./visible-publico";
 
@@ -13,7 +13,7 @@ const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } })
 const ID = /^\d{1,18}$/;
 
 /* ── La pieza de la ficha ── La venta abierta y pública que cierra primero. Sin ella, la ficha no cambia. */
-export type FogonFicha = { enlace: string; titulo: Bi; foto: string | null; quedan: number; cierra: string; tz: string; dias: string[]; recoge: boolean };
+export type FogonFicha = { enlace: string; titulo: Bi; foto: string | null; quedan: number; cierra: string; tz: string; dias: string[]; recoge: boolean; lleva: boolean };
 export async function fogonDeFicha(negocio: string): Promise<FogonFicha | null> {
   const f = (await db().query<{ id: string }>(
     `select f.id::text from fogones f where f.business_id = $1 and f.estado = 'programada' and not f.privada and f.abre_at <= now() and f.cierra_at > now() and flag_en_ciudad('comida.fogon', f.city_id)
@@ -22,7 +22,7 @@ export async function fogonDeFicha(negocio: string): Promise<FogonFicha | null> 
   const v = await ventaDe(db(), { id: f.id });
   if (v?.estado !== "abierta") return null;
   const [H, q] = [await horasDe(db(), f.id), (await db().query<{ q: number }>(`select fogon_quedan_total($1::bigint) as q`, [f.id])).rows[0]!.q];
-  return { enlace: v.enlace, titulo: v.titulo, foto: v.foto, quedan: q, cierra: new Date(v.cierra).toISOString(), tz: v.tz, dias: diasDe(H), recoge: v.recoge };
+  return { enlace: v.enlace, titulo: v.titulo, foto: v.foto, quedan: q, cierra: new Date(v.cierra).toISOString(), tz: v.tz, dias: diasDe(H), recoge: v.recoge, lleva: v.lleva };
 }
 /* Solo los días que todavía se pueden pedir: nunca uno pasado. */
 const diasDe = (H: HoraF[]) => [...new Set(H.filter((h) => h.puede).map((h) => h.fecha))];
@@ -89,6 +89,8 @@ export async function vencidoFogon(userId: string, enlace: string): Promise<Venc
   const a = (await db().query<Vivo & { st: string }>(`select a.id::text, a.status as st, a.lineas, a.notas, a.subtotal_cents as sub, a.hora_id::text as hora, a.modo, a.hora_puesta as puesta, 0 as s, false as pagando from fogon_apartados a
       where a.fogon_id = $1::bigint and a.user_id = $2::uuid and a.expires_at > now() - interval '1 day' order by a.created_at desc, a.id desc limit 1`, [v.id, userId])).rows[0];
   if (!a || a.st !== "expired" && a.st !== "held") return null;
+  // Lo suyo vuelve antes de contar: el barrido pasa cada minuto y, hasta entonces, sus propias piezas saldrían como de otra persona.
+  await vencerFogon({ venta: v.id });
   const P = await productosDe(db(), v.id), L = cestaDe(a, P).lineas, E = entraDe(a.lineas, a.notas, P), usado = new Map<string, number>();
   const caben = L.map((l) => { const p = P.find((x) => x.id === l.p), n = Math.min(l.q, Math.max(0, (p && !p.off ? p.quedan : 0) - (usado.get(l.p) ?? 0))); usado.set(l.p, (usado.get(l.p) ?? 0) + n); return n; });
   const entra = E.flatMap((e, i) => (caben[i] ? [{ ...e, q: caben[i]! }] : [])), l = entra.length ? leerLineas(P, entra) : null;

@@ -1,7 +1,7 @@
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
-import { comision } from "./cobros";
+import { comision, tarjetaDe } from "./cobros";
 import { valor } from "./config";
 import { db } from "./db";
 import { CONTROL_OK } from "./visible-publico";
@@ -22,7 +22,7 @@ const ID = /^\d{1,18}$/;
 const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } });
 
 export type VentaPanel = { id: string; enlace: string; titulo: Bi; foto: string | null; estado: "borrador" | "programada" | "abierta" | "cerrada" | "cancelada"; abre: string | null; cierra: string | null; tz: string; dias: string[]; van: number; hay: number; quedan: number; pedidos: number; ventas: number; desde: number | null; porEntregar: number };
-export type FogonPanel = { ciudad: boolean; pausado: string | null /* el motivo del equipo */; falta: Bi | null /* por qué no se puede prender ahora */; ventas: VentaPanel[]; comision: { fogon: number; normal: number } /* centésimas de % */; entrega: { puede: boolean; por: Bi | null; envio: number }; libres: number | null /* los pedidos que le quedan este mes con el plan gratis; null = Pro */ };
+export type FogonPanel = { ciudad: boolean; pausado: string | null /* el motivo del equipo */; falta: Bi | null /* por qué no se puede prender ahora */; arreglar?: Arreglo | null /* dónde se arregla */; ventas: VentaPanel[]; comision: { fogon: number; normal: number } /* centésimas de % */; entrega: { puede: boolean; por: Bi | null; envio: number }; libres: number | null /* los pedidos que le quedan este mes con el plan gratis; null = Pro */ };
 const LISTA = (donde: string) => `select f.id::text, f.enlace, f.titulo, (select m.url from media m where m.id = f.foto_media and m.status = 'visible' and m.purged_at is null and not m.private) as foto, f.abre_at as abre, f.cierra_at as cierra, c.timezone as tz,
             case when f.estado = 'programada' and now() >= f.cierra_at then 'cerrada' when f.estado = 'programada' and now() >= f.abre_at then 'abierta' else f.estado end as estado,
             array(select d.fecha::text from fogon_dias d where d.fogon_id = f.id order by d.fecha) as dias, v.van, v.pedidos, v.ventas, v.falta as "porEntregar", v.van + v.cesta + fogon_quedan_total(f.id) as hay, fogon_quedan_total(f.id) as quedan,
@@ -33,6 +33,26 @@ const DE_NEGOCIO = LISTA(`f.business_id = $1 order by (f.estado in ('borrador', 
 const iso = <T extends { abre: string | null; cierra: string | null }>(v: T): T => ({ ...v, abre: v.abre && new Date(v.abre).toISOString(), cierra: v.cierra && new Date(v.cierra).toISOString() });
 export const ventasDeNegocio = async (negocio: string): Promise<VentaPanel[]> => (await qAcceso<VentaPanel>({ sistema: "fogon" }, DE_NEGOCIO, [negocio])).rows.map(iso);
 
+/* Por qué no puede vender, dicho al negocio y con el sitio donde se arregla. Quien decide es puedeVender (lib/fogon.ts): esto solo lo explica, en el mismo orden; sin explicación, lo que él diga. */
+export type Arreglo = { l: Bi; a: string; parte: string };
+export async function faltaFogon(negocio: string, dicho: Bi): Promise<{ falta: Bi; arreglar: Arreglo | null }> {
+  const f = (await db().query<{ activo: boolean; menu: boolean; ped: boolean; pausa: string | null; casa: boolean }>(
+    `select negocio_recibe(b.id) as activo, 'menu' = any (b.modules_on) as menu, 'pedidos' = any (b.modules_on) as ped, coalesce(b.modules_off->'menu', b.modules_off->'pedidos')->>'reason' as pausa,
+            b.works_from_home and b.id = any (cocinas_de_casa()) and not permiso_vigente(b.id, 'licencia_alimentos_casa') as casa from businesses b where b.id = $1`, [negocio])).rows[0];
+  const di = (es: string, en: string, l?: Bi, a = "", parte = "cat") => ({ falta: { es, en }, arreglar: l ? { l, a, parte } : null });
+  if (!f || !f.activo) return di("Tu página no está publicada. Publícala para prender un Fogón.", "Your page is not live. Publish it to start a Fogón.", { es: "Ver tu página", en: "See your page" }, "", "page");
+  if (f.pausa) return di(`To’Latino pausó tus pedidos en línea. Motivo: ${f.pausa}`, `To’Latino paused your online orders. Reason: ${f.pausa}`);
+  if (!f.menu) return di("Tu menú está apagado. Enciéndelo para prender un Fogón.", "Your menu is off. Turn it on to start a Fogón.", { es: "Encender el menú", en: "Turn on the menu" }, "/vendes");
+  if (!f.ped) return di("Tus pedidos en línea están apagados. Enciéndelos para prender un Fogón.", "Your online orders are off. Turn them on to start a Fogón.", { es: "Encender pedidos", en: "Turn on orders" }, "/vendes");
+  if (f.casa) return di("Falta tu licencia de alimentos caseros al día. Súbela para prender un Fogón.", "Your cottage food license is missing or expired. Upload it to start a Fogón.", { es: "Subir la licencia", en: "Upload the license" }, "/pagina/lic", "page");
+  const T = await tarjetaDe(negocio), cobra = T.on ? true : (await db().query<{ cobra: boolean }>(`select cobra from negocio_cuenta_cobro($1)`, [negocio])).rows[0]?.cobra === true;
+  if (!cobra) return di("Un Fogón se cobra con tarjeta y tu cuenta de cobro no está lista.", "A Fogón is paid by card and your payout account is not ready.", { es: "Ver mis cobros", en: "See my payouts" }, "/cobros", "pay");
+  if (!T.on) return di("Un Fogón se cobra con tarjeta. Enciende «Tarjeta en la app» en Pedidos en línea.", "A Fogón is paid by card. Turn on “Card in the app” in Online orders.", { es: "Encenderla", en: "Turn it on" }, "/vendes/pedidos");
+  const b = await base(db(), negocio), t = b && b.plan !== "pro" ? await topeFree(db(), b.id, b.mes) : null;
+  if (t && t.usados >= t.cap) return di(`Llegaste a los ${t.cap} pedidos del plan gratis este mes. Con Pro no hay límite.`, `You reached the free plan’s ${t.cap} orders this month. Pro has no limit.`, { es: "Ver tu plan", en: "See your plan" }, "/cobros/plan", "pay");
+  return { falta: dicho, arreglar: null };
+}
+
 export async function fogonPanel(negocio: string): Promise<FogonPanel | null> {
   const n = (await db().query<{ ciudad: boolean; pausado: string | null; envio: number }>(
     `select flag_en_ciudad('comida.fogon', b.city_id) as ciudad, b.modules_off->'fogon'->>'reason' as pausado, coalesce(d.fee_cents, 0)::int as envio from businesses b left join delivery_settings d on d.business_id = b.id where b.id = $1 and b.category_id = 'NEG-FOOD'`, [negocio])).rows[0];
@@ -42,7 +62,7 @@ export async function fogonPanel(negocio: string): Promise<FogonPanel | null> {
   const [pv, b, fog, ped] = [await puedeVender(db(), negocio), await base(db(), negocio), await comision(db(), "fog", 10000), await comision(db(), "ped", 10000)];
   const por = b ? await sinEntregaEncargo(db(), b, "otroDia") : null;
   const t = b && b.plan !== "pro" ? await topeFree(db(), b.id, b.mes) : null;
-  return { ciudad: n.ciudad, pausado: n.pausado, falta: pv.ok ? null : pv.msg, ventas, comision: { fogon: fog, normal: ped }, entrega: { puede: !!b && !por, por, envio: n.envio }, libres: t ? Math.max(0, t.cap - t.usados) : null };
+  return { ciudad: n.ciudad, pausado: n.pausado, ...(pv.ok ? { falta: null } : await faltaFogon(negocio, pv.msg)), ventas, comision: { fogon: fog, normal: ped }, entrega: { puede: !!b && !por, por, envio: n.envio }, libres: t ? Math.max(0, t.cap - t.usados) : null };
 }
 
 /* ── Prender un Fogón ── Lo del menú que puede ir y, si es un borrador o se repite otro, lo guardado. */
