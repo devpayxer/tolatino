@@ -37,8 +37,8 @@ Quien es del equipo entra igual, a las partes que el dueño le abrió; sin ningu
 
 ## Ver tu página y volver a To'Latino
 Arriba de todo, en todas las secciones del panel, hay una barra negra:
-- **Ver mi página** (derecha): abre tu página como la ve un cliente, en la pestaña de lo que estabas cambiando (el menú, el horario, las reseñas…). Ahí la barra dice
-  **Volver al panel** y te regresa a la misma sección. Esa barra la ves solo tú y tu equipo; tus clientes no.
+- **Ver mi página** (derecha): abre tu página como la ve un cliente, en la pestaña de lo que estabas cambiando (el menú, el horario, las reseñas…). Ahí,
+  arriba, **Volver al panel** te regresa a la misma sección. Ese botón lo ven solo tú y tu equipo; tus clientes no.
 - **To'Latino** (izquierda): te lleva a To'Latino, como vecino. En la app Negocios no sale: esa app es solo del panel.
 
 Al guardar un cambio, el aviso «Guardado · ya se ve en tu página» trae **Ver**. Si tienes algo sin guardar, te pide guardarlo o descartarlo antes de salir.
@@ -122,8 +122,8 @@ Someone on the team gets in the same way, to the parts the owner opened for them
 
 ### See your page and go back to To'Latino
 At the very top, in every section of the dashboard, there is a black bar:
-- **View my page** (right): opens your page as a customer sees it, on the tab of what you were changing (the menu, the hours, the reviews…). There the bar says
-  **Back to dashboard** and returns you to the same section. Only you and your team see that bar; your customers do not.
+- **View my page** (right): opens your page as a customer sees it, on the tab of what you were changing (the menu, the hours, the reviews…). There,
+  at the top, **Back to dashboard** returns you to the same section. Only you and your team see that button; your customers do not.
 - **To'Latino** (left): takes you to To'Latino, as a neighbor. It does not show in the Negocios app: that app is only the dashboard.
 
 When you save a change, the notice «Saved · it shows on your page now» comes with **View**. If something is not saved, it asks you to save or discard it before leaving.

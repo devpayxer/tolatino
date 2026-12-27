@@ -741,7 +741,7 @@ function pagina(c: Ctx): (Bloque | null)[] {
       { v: String(f.sc), k: E2("FUERZA DEL PERFIL", "PROFILE STRENGTH"), s: f.tasks.length ? E2(`faltan ${f.tasks.length} cosas`, `${f.tasks.length} things left`) : E2("completo", "complete"), sFg: f.tasks.length ? "var(--tl-pro)" : "var(--tl-signal)" },
     ],
     acts: [
-      { l: E2("Ver mi página", "View my page"), icon: "store", onClick: () => c.verPagina() },
+      ...(d.soloVer ? [{ l: E2("Ver mi página", "View my page"), icon: "store", onClick: () => c.verPagina() }] : []), // el dueño lo tiene arriba, en la barra
       { l: E2("Compartir", "Share"), icon: "share", onClick: () => {
         const u = `${location.origin}/n/${d.id}`;
         void compartirNativo({ titulo: d.name, url: u }).then((r) => { if (r === "copiado") c.toast(`${u.replace(/^https?:\/\//, "")}${E2(" · link copiado", " · link copied")}`); });

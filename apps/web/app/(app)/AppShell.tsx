@@ -16,7 +16,7 @@ import { abrirTeclado } from "./buscar/teclado";
 import { useAvisosVivo } from "@/lib/avisos-vivo-cliente";
 import { useAvisoFallo } from "./AvisoFallo";
 import type { NegocioMenu } from "@/lib/panel";
-import { BarraDeMiPagina } from "@/app/_negocio/BarraNegocio";
+import { BarraDeMiPagina, vueltaDe } from "@/app/_negocio/BarraNegocio";
 
 // 27 dic · El menú del avatar (tus negocios, Mi cuenta y Cerrar sesión) solo se baja cuando quien tiene negocio lo toca.
 const MenuCuenta = dynamic(() => import("./MenuCuenta").then((m) => m.MenuCuenta));
@@ -95,8 +95,9 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   return (
     // 9t · «Letra más grande» (Mi cuenta › Ajustes): toda la app un poco más grande (globals.css [data-letra]); el servidor lo decide por persona.
     <div className="min-h-dvh bg-white" data-letra={letra ? "grande" : undefined}>
-      {/* 27 dic · En su propia página, quien puede abrir ese panel tiene el camino de vuelta arriba (sus clientes no lo ven). */}
-      {miPagina ? <BarraDeMiPagina es={lang === "es"} desk={desk} negocio={miPagina.id} /> : null}
+      {/* 27 dic · En su propia página, quien puede abrir ese panel tiene el camino de vuelta arriba (sus clientes no lo ven): en el teléfono, la barra; en la computadora,
+          el botón negro de la cabecera, que no se va al bajar («Ver mi página» abre la página ya en el menú). */}
+      {miPagina && !desk ? <BarraDeMiPagina es={lang === "es"} negocio={miPagina.id} /> : null}
       <div data-encabezado-app className={`sticky top-0 z-40 ${pantallaCompleta ? "hidden" : ""}`}
         onClickCapture={(e) => { let el = e.target as HTMLElement | null; while (el && !(el.tagName === "SPAN" && el.style.padding === "7px 11px")) el = el.parentElement; clic.current = el ? el.getBoundingClientRect() : null;
           // 9t · El campo de búsqueda del encabezado (escritorio): el desplegable se pone encima, con su mismo borde izquierdo.
@@ -112,7 +113,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           initials={yo?.iniciales}
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
-          publishLabel={mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
+          publishLabel={miPagina ? (lang === "es" ? "Volver al panel" : "Back to dashboard") : mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
           // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo W con los colores de To'Latino).
           tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i] ?? "home"; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
@@ -129,7 +130,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           onAvatar={() => (negocios.length ? setMenu(true) : router.push("/cuenta"))}
           unread={yo && ruta !== "/avisos" ? avisos : 0}
           onBell={() => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos")}
-          onPublish={() => (mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"))}
+          onPublish={() => (miPagina ? router.push(vueltaDe(miPagina.id)) : mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"))}
           assetBase="/assets/"
         />
       </div>
