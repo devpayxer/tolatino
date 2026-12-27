@@ -24,9 +24,8 @@ const llega = (p, re) => p.waitForURL((u) => re.test(new URL(u).pathname), { tim
     // El camino real: teléfono, código y a su sitio.
     const entra = async (u, extra = '', o = {}) => {
       const cx = await br.newContext({ viewport: TEL, isMobile: true, hasTouch: true, ...o }), p = await cx.newPage(); await p.goto(`${B}/entrar${extra}`);
-      await (await hidratado(p.locator('input').first())).fill(await tel(u)); await p.getByText('Enviarme el código', { exact: true }).click();
-      await p.waitForFunction(() => /código es\s*\d{6}/i.test(document.body.innerText), undefined, { timeout: 15000 });
-      await p.locator('input').last().fill((await p.locator('body').innerText()).match(/código es\s*(\d{6})/i)[1]); await p.getByRole('button', { name: 'Verificar', exact: true }).click({ timeout: 4000 }).catch(() => undefined);
+      await (await hidratado(p.getByLabel('Tu teléfono'))).fill(await tel(u)); await p.getByText('Enviarme el código', { exact: true }).click();
+      await p.getByLabel('Código').fill(await p.locator('[data-modo-pruebas] b').innerText()); await p.getByRole('button', { name: 'Verificar', exact: true }).click({ timeout: 4000 }).catch(() => undefined);
       return { cx, p };
     };
     const como = async (u, vp, ruta, lang) => {
