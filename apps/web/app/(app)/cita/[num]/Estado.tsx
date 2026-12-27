@@ -92,7 +92,7 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
   const pendT = [camino ? E2(`La devolución de ${dinero(camino)} va en camino a tu tarjeta.`, `The ${dinero(camino)} refund is on its way to your card.`) : "",
     fallida ? E2(`La devolución de ${dinero(fallida)} no salió: escríbenos en Soporte y lo resolvemos.`, `The ${dinero(fallida)} refund did not go through: write to us in Support and we will sort it out.`) : ""].filter(Boolean).join(" ");
   // HGR-6 · La visita de un plan: lo que pasó con el dinero sale de lo cobrado de su mes, nunca «No se cobró nada» sin mirar.
-  const repL = c.repuestaDia ? diaCorto(es, c.repuestaDia) : "", finMes = !!vp && !vp.pagada && (vp.estado === "refunded" || vp.estado === "review"), devPlan = !vp || c.dep ? null // lo devuelto o en revisión manda sobre «se repone» y «cuenta»
+  const repL = c.repuestaDia ? diaCorto(es, c.repuestaDia) : "", fijoQueda = vp?.fijo ? vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino : 0, volvioFijo = !!vp?.fijo && fijoQueda <= 0 /* meses fijos: todo volvió o va en camino, aunque el cobro siga «cobrado» hasta que la devolución termine */, finMes = !!vp && (volvioFijo || (!vp.pagada && (vp.estado === "refunded" || vp.estado === "review"))), devPlan = !vp || c.dep ? null // lo devuelto o en revisión manda sobre «se repone» y «cuenta»
     : c.repuesta && !finMes ? (vp.pagada ? E2(`Tu plan ya la pagó; se repone el ${repL}.`, `Your plan already paid for it; it is made up on ${repL}.`) : E2(`Se repone el ${repL}. Todavía no se ha cobrado.`, `It is made up on ${repL}. It has not been charged yet.`))
     : c.planCuenta && !finMes ? (vp.pagada ? E2(`Cuenta como hecha. Ya pagaste ${dinero(vp.monto)}.`, `It counts as done. You already paid ${dinero(vp.monto)}.`) : E2(`Cuenta como hecha: ese mes (${dinero(vp.monto)}) se cobra.`, `It counts as done: that month (${dinero(vp.monto)}) is charged.`))
     : vp.estado === "moved" ? (vp.pasoA ? E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a tu visita del ${diaCorto(es, vp.pasoA)}.`, `What you paid (${dinero(vp.monto)}) moved to your visit on ${diaCorto(es, vp.pasoA)}.`) : E2(`Lo que pagaste (${dinero(vp.monto)}) pasó a otra visita de tu plan.`, `What you paid (${dinero(vp.monto)}) moved to another plan visit.`))
@@ -104,10 +104,9 @@ export function Estado({ c, cuenta: q, yo, es, cambio, pago = null, franja = nul
     : vp.estado === "open" ? E2(`Ese mes de tu plan (${dinero(vp.monto)}) todavía no se ha cobrado.`, `That month of your plan (${dinero(vp.monto)}) has not been charged yet.`)
     : null;
   // HGR-61 · «Tu dinero» de una visita de plan que no se dio: [icono, qué pasó, cuánto]; la frase es devPlan. null: ese mes no se cobró nada.
-  const fijoQueda = vp?.fijo ? vp.fijo.cobrado - vp.fijo.devuelto - vp.fijo.camino : 0;
   const plataPlan: [string, string, string, string] | null = !vp || !devPlan ? null
     : vp.estado === "review" && !vp.pagada ? ["clock", E2("En revisión", "Under review"), dinero(vp.monto), "var(--tl-pro-ink)"]
-    : vp.estado === "refunded" || (vp.fijo && !vp.pagada && fijoQueda <= 0) ? ["check", vp.fijo?.camino ? E2("Va en camino a tu tarjeta", "On its way to your card") : E2("Volvió a tu tarjeta", "Back on your card"), dinero(vp.fijo ? vp.fijo.devuelto + vp.fijo.camino : vp.monto), "var(--tl-open-text)"]
+    : vp.estado === "refunded" || volvioFijo ? ["check", vp.fijo?.camino ? E2("Va en camino a tu tarjeta", "On its way to your card") : E2("Volvió a tu tarjeta", "Back on your card"), dinero(vp.fijo ? vp.fijo.devuelto + vp.fijo.camino : vp.monto), "var(--tl-open-text)"]
     : vp.pagada || vp.estado === "moved" || fijoQueda > 0 ? ["check", E2("Lo pagaste con tu plan", "Paid with your plan"), dinero(vp.fijo && fijoQueda > 0 ? fijoQueda : vp.monto), "var(--tl-ink)"]
     : c.planCuenta ? ["clock", E2("Se cobra con tu plan", "Charged with your plan"), dinero(vp.monto), "var(--tl-ink)"]
     : ["clock", E2("Todavía no se ha cobrado", "Not charged yet"), dinero(0), "var(--tl-ink)"];
