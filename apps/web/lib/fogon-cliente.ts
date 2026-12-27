@@ -168,7 +168,7 @@ async function avisarTanda(tras: string, B: InstanceType<typeof import("./barrid
     if (!(await puedeVender(db(), v.biz)).ok) return;
     const L = (await db().query<{ uid: string }>(`select s.user_id::text as uid from fogon_avisame s join fogones f on f.id = $2::bigint where s.business_id = $1 and s.ended_at is null and s.created_at < f.abre_at
         and not exists (select 1 from notifications n where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.ref_id = $2::text)
-        and not exists (select 1 from notifications n join fogones o on o.id::text = n.ref_id and o.business_id = $1 where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.created_at > now() - interval '24 hours') order by s.user_id limit 201`, [v.biz, v.id])).rows;
+        and not exists (select 1 from notifications n join fogones o on o.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and o.business_id = $1 where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.created_at > now() - interval '24 hours') order by s.user_id limit 201`, [v.biz, v.id])).rows;
     for (const u of L.slice(0, 200)) await avisar(u.uid, "fog_abre", { negocio: v.negocio, titulo: v.titulo, cierra: momentoTexto(v.cierra) }, { href: `/venta/${v.enlace}`, ref: ["fogon", v.id], unaVez: `fog_abre:${v.id}` });
     if (L.length <= 200) await db().query(`update fogones set avisada_at = now() where id = $1::bigint and avisada_at is null`, [v.id]);
   });

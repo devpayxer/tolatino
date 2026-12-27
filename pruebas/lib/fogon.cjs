@@ -9,8 +9,7 @@ module.exports = function fogon(extra = {}) {
   const D = cargarApp('apps/web/lib/db.ts'), db = D.db(), q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
   // Las funciones de la app entran a la base como el servidor (tolatino_app: con sus permisos y su RLS); la prueba prepara y mira como dueña. Con la dueña en los dos lados, cancelar una venta
   // con mensaje pasaba aquí y fallaba en el servidor (27 dic).
-  const APP = process.env.DATABASE_URL_APP; if (!APP) { console.error('✗ falta DATABASE_URL_APP (la pone pruebas/servir/base.sh)'); process.exit(1); }
-  const DA = cargarApp('apps/web/lib/db.ts'), suya = process.env.DATABASE_URL; process.env.DATABASE_URL = APP; DA.db(); process.env.DATABASE_URL = suya;
+  const DA = cargarApp('apps/web/lib/db.ts'); process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db(); process.env.DATABASE_URL = ENT.DBURL;
   const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DA });
   const S = { 'apps/web/lib/db.ts': DA, 'apps/web/lib/pagos/pasarela.ts': PAS, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null },
     'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => X.yo ?? null }, 'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (X.panel && X.panel.negocio.id === id && X.panel.partes.includes(parte) ? X.panel : null) }, ...extra };

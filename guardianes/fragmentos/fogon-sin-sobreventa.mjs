@@ -53,9 +53,9 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   // 27 dic · Tres fallos que solo se ven con el usuario de la base del servidor (con RLS): la prueba entraba como dueña y pasaba.
   pide(P, p, [["const r = await txAcceso({ negocio }, async (c)", "cancelar con mensaje no dice de qué negocio es y la base lo rechaza"], ["!notaLinea(t, 500).ok", "el nombre de la venta lleva teléfonos o enlaces a los avisos"]]);
   const cp = "apps/web/lib/consulta-pasarela.ts", cl = "apps/web/lib/fogon-cliente.ts", lib = "pruebas/lib/fogon.cjs";
-  pide(cp, sinComent(cp), [['tabla === "fogon_reversas") ? qAcceso<R>({ sistema: "fogon" }', "un pago cortado de ventas con fecha no se cierra nunca: no lee su fila"]]);
+  pide(cp, sinComent(cp), [['tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', "un pago cortado de ventas con fecha no se cierra nunca: no lee su fila"]]);
   pide(cl, sinComent(cl), [["n.created_at > now() - interval '24 hours'", "un negocio le avisa a la misma gente cuantas veces quiera"], ["and negocio_recibe(b.id) as ciudad", "se ve la venta de un negocio que ya no está"]]);
-  pide(lib, sinComent(lib), [["process.env.DATABASE_URL = APP; DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
+  pide(lib, sinComent(lib), [["process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));

@@ -1,4 +1,5 @@
 // F-3 (LG) · El Fogón en el Super Admin, en el navegador: se ve y se cancela una venta con pedidos (cada persona recibe todo), se pausa en un negocio con motivo y se cambia quién le paga el impuesto al estado.
+// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Datos propios; el dato del impuesto vuelve a como estaba con otra regla. Uso: node pruebas/e2e/fogon-f3-admin.cjs
 const ENT = require('../lib/entorno.cjs'), NN = require('../lib/negocio-nuevo.cjs'), X = require('../lib/fogon.cjs')();
 const { chromium, devices } = require('playwright'); const { ok, db, q1, L } = X, B = ENT.B, OUT = ENT.S + '/cap/';

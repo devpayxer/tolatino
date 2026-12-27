@@ -1,6 +1,6 @@
 import "server-only";
-import type { PoolClient, QueryResultRow } from "pg";
-import { qAcceso } from "./acceso-db";
+import type { PoolClient } from "pg";
+import { txAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE } from "./cobros";
 import { pasarela, type Consulta, type Hallado } from "./pagos/pasarela";
@@ -155,13 +155,13 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
   // «Ninguno» no es un «no» del banco ni un «no llegó»: un cierre que no lo conoce (revisado) lo deja en camino; los que lo conocen fallan con 'devuelto'.
   if (rv) return { resultado: rv.d === "vale" ? "hecho" : "no_hallado", stripe: rv.stripe, centavos: rv.centavos, at: rv.at, noLlego: false, marca: null, l4: null, revisado: rv.d };
   // 27 dic · Lo de las ventas con fecha tiene RLS: sin decir quién pide, la base no enseña la fila y un pago cortado no se cerraba nunca.
-  const preguntaDe = <R extends QueryResultRow>(t: string, x: unknown[]) => (!c && (tabla === "fogon_liquidaciones" || tabla === "fogon_reversas") ? qAcceso<R>({ sistema: "fogon" }, t, x) : (c ?? db()).query<R>(t, x));
-  const v = (await preguntaDe<Veredicto>(
+  const leer = (q: Pick<PoolClient, "query">) => q.query<Veredicto>(
     `select g.result as resultado, g.stripe_id as stripe, g.amount_cents as centavos, to_char(g.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             ${noLlego} as "noLlego",
             null::text as marca, null::text as l4, null::text as revisado
        from gateway_checks g join ${tabla} z on z.id = g.subject_id
-      where g.subject_kind = $1 and g.subject_id = $2::bigint order by g.at desc, g.id desc limit 1`, [tabla, id, HORAS_LLAVE + MARGEN_NO_LLEGO_H])).rows[0];
+      where g.subject_kind = $1 and g.subject_id = $2::bigint order by g.at desc, g.id desc limit 1`, [tabla, id, HORAS_LLAVE + MARGEN_NO_LLEGO_H]);
+  const v = (!c && (tabla === "fogon_liquidaciones" || tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer) : await leer(c ?? db())).rows[0];
   return v ?? null;
 }
 /* 23 dic (plan cta2) · Un cobro que YA salió hacia la pasarela y cuyo pagador ya no puede pagar ese negocio: nunca se vuelve a mandar con su llave (podría cobrar ahora); solo se

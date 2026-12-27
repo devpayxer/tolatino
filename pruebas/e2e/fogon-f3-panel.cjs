@@ -1,4 +1,5 @@
 // F-3 (plan docs/diseno/plan/fogon-f3.md) · El Fogón en el panel del negocio, en el navegador (teléfono 390 y escritorio): prender uno entero y que quede publicado con sus días, cantidades y topes; seguir un
+// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // borrador; repetir uno; qué cocinar con dos personas marcando a la vez; quién recoge con código malo, código bueno e identificación; quien no lleva «Hoy y pedidos» no entra.
 // Los pedidos se hacen con el motor real (lib/fogon.cjs). Datos propios; al terminar suspende el negocio y deja el interruptor como estaba. Uso: node pruebas/e2e/fogon-f3-panel.cjs
 const X = require('../lib/fogon.cjs')();

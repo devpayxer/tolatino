@@ -47,10 +47,10 @@ const casos = [
   [P, 'if (msj && !msj.ok) return msj;', ''],
   [P, 'const r = await txAcceso({ negocio }, async (c)', 'const r = await tx(async (c)'],
   [P, '!notaLinea(t, 500).ok', 'false'],
-  ['apps/web/lib/consulta-pasarela.ts', '|| tabla === "fogon_reversas") ? qAcceso<R>({ sistema: "fogon" }, t, x)', '|| tabla === "fogon_reversas") ? db().query<R>(t, x)'],
+  ['apps/web/lib/consulta-pasarela.ts', '|| tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', '|| tabla === "fogon_reversas") ? await leer(db())'],
   ['apps/web/lib/fogon-cliente.ts', "and n.created_at > now() - interval '24 hours'", ''],
   ['apps/web/lib/fogon-cliente.ts', 'and negocio_recibe(b.id) as ciudad', 'as ciudad'],
-  ['pruebas/lib/fogon.cjs', 'process.env.DATABASE_URL = APP; DA.db()', 'DA.db()'],
+  ['pruebas/lib/fogon.cjs', "process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", 'DA.db()'],
   [B, '["fogonLiquidar"', '["otraCosa"'],
 ];
 let bien = 0, total = 0;

@@ -55,5 +55,6 @@ on conflict (key) do nothing;
 -- Los disparadores de las tablas con RLS corren como su dueño: miran la tabla entera, no solo lo de quien escribe.
 alter function fogon_avisos_antes() security definer set search_path = public, pg_temp;
 alter function fogon_enlaces_antes() security definer set search_path = public, pg_temp;
+revoke execute on function fogon_avisos_antes(), fogon_enlaces_antes() from public;
 select tolatino_privilegios();
 commit;

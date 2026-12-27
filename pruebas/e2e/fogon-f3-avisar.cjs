@@ -1,4 +1,5 @@
 // F-3 (LG) · Lo de los casos con pedidos dentro (1417): antes de abrir, el reloj vencido, avisar a quienes pidieron, cancelar con mensaje y el pedido a mano con su total. Contra la base y el simulador de pagos. Corre dos veces seguidas.
+// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f3-avisar.cjs
 const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, L } = X;

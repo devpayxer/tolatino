@@ -11,8 +11,7 @@ const RUN = crypto.randomBytes(4).toString('hex'), B = `fogon-${RUN}`, TZ = 'Ame
 const D = cargarApp('apps/web/lib/db.ts'), db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 // Las funciones de la app entran a la base como el servidor (tolatino_app, con su RLS); la prueba prepara y mira como dueña.
-if (!process.env.DATABASE_URL_APP) { console.error('✗ falta DATABASE_URL_APP (la pone pruebas/servir/base.sh)'); process.exit(1); }
-const DA = cargarApp('apps/web/lib/db.ts'), suya = process.env.DATABASE_URL; process.env.DATABASE_URL = process.env.DATABASE_URL_APP; DA.db(); process.env.DATABASE_URL = suya;
+const DA = cargarApp('apps/web/lib/db.ts'); process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db(); process.env.DATABASE_URL = ENT.DBURL;
 const PAS = cargarApp('apps/web/lib/pagos/pasarela.ts', { 'apps/web/lib/db.ts': DA });
 const cobrarReal = PAS.pasarela.cobrar.bind(PAS.pasarela);
 let decir = null, panel = null;
