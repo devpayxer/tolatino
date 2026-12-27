@@ -13,6 +13,7 @@ import type { PedidoVista } from "@/lib/pedir";
 import type { DriveVista } from "@/lib/drive-cliente";
 import type { Ayuda } from "@/lib/ayuda";
 import { AyudaEstado } from "./AyudaEstado";
+import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 import { AvisoAyuda } from "../AvisoAyuda";
 import type { CierreCliente } from "@/lib/cierre-cliente";
 import type { TardeCliente } from "@/lib/pedido-tarde-comun";
@@ -40,7 +41,7 @@ const ETAPAS = ["sent", "accepted", "preparing", "ready", "picked_up"];
 // Delivery (prototipo ordVals · dl): enviado → preparando → en camino → entregado.
 const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 
-export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null }: { guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
+export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
   const FR = p.encargo?.clase === "fogon" && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
@@ -289,6 +290,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
       {/* Prototipo ord.lbl.review: al terminar, «Escribir una reseña» (sale verificada por este pedido). */}
       {p.status === "done" && <div className="flex"><Button variant="primary" icon="star" block onClick={() => router.push(`/n/${p.negocio.id}/resena?pedido=${encodeURIComponent(p.numero)}`)}>{E2("Escribir una reseña", "Write a review")}</Button></div>}
       {ayuda && <AyudaEstado numero={p.numero} negocio={p.negocio.nombre} a={ayuda.a} puede={ayuda.puede} es={es} />}
+      {luego && !fin && !ayuda?.puede && !ayuda?.a && <SiAlgoSaleMal es={es} entrega={p.delivery} />}
       {(fin || cerrado) && <div className="flex"><Button variant="secondary" icon="bag" block onClick={otraVez}>{E2("Volver a pedir", "Order again")}</Button></div>}
       {sinCopiar && <div role="alert" className="text-[13px] font-semibold leading-[1.45] text-danger">{sinCopiar}</div>}
       {puedeCancelar && (

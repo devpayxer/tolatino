@@ -1,5 +1,6 @@
 import { DEV_NEGOCIO } from "./cobros";
 import "server-only";
+import { FOGON_SIN_MARCAR_SQL } from "./pedido-tarde-comun";
 import { ABIERTO, alDia, llaveOperacion, OPERACION_DELICADA, puedeAbrirCaso, rotuloReservado } from "./delicado-equipo";
 import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import { TOTAL_VIGENTE_SQL } from "./total-sql";
@@ -55,7 +56,7 @@ export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx
 export const EST_TX = `case when o.status in ('pending', 'change_proposed') then 'pend'
   when o.status = 'confirmed' and (o.kind <> 'order' or coalesce(o.stage, '') not in ('delivered', 'picked_up')) then 'curso'
   when o.status = 'done' or o.stage in ('delivered', 'picked_up') then 'done' when o.status = 'cancelled' then 'cx' else 'no' end`;
-export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-107 · una cita con el precio abierto: desde cuánto y hasta cuánto */ desde: boolean; hasta: number | null; /* S-89 · se preparó y nadie lo recogió: el cobro se queda */ sinRecoger: boolean; sinRecogerVuelve: boolean; rechazo: { m: string; t: string | null } | null /* C-4a · por qué el negocio no lo aceptó (Comida y Mercados) */; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
+export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin salir */ cxPuede: boolean; /* Fogón · su día ya pasó y nadie lo marcó: el equipo lo cierra sin devolver (lib/fogon-cerrar.ts) */ sinMarcar: boolean; /* 0536 · el negocio marcó el servicio «Gratis» */ gratis: boolean; /* S-107 · una cita con el precio abierto: desde cuánto y hasta cuánto */ desde: boolean; hasta: number | null; /* S-89 · se preparó y nadie lo recogió: el cobro se queda */ sinRecoger: boolean; sinRecogerVuelve: boolean; rechazo: { m: string; t: string | null } | null /* C-4a · por qué el negocio no lo aceptó (Comida y Mercados) */; noEnt: NoEntrega | null /* P-2b · un encargo que salió y no se entregó */; num: string; k: "order" | "table" | "appointment" | "plan" | "rental" | "hold" | "market_order" | "party" | "trip" | "night" | "enrollment" | "visit" | "tickets" | "private_event"; svc: string | null; dep: number; biz: string; bname: string; uid: string; suya?: boolean; suyoNeg?: boolean; quien: string; at: string; tz: string; total: number; p: number | null; mode: string | null; st: EstTx; detalle: string | null;
   pago: string | null; devuelto: number; devTot: number; comision: number; tarjeta: string | null; pid: string | null; disputa: string | null;
   servicio: number; // BO · cargo de servicio + pedido pequeño del cliente (congelado al pedir; de To'Latino; no es comisión del negocio)
   alc: boolean; alcId: string | null; // 9al-7 · lleva alcohol y el resultado de la última revisión de identificación (nunca la foto ni la fecha de nacimiento)
@@ -140,7 +141,7 @@ type FilaPintada = Omit<FilaTx, "cierre"> & { cierre: CierreTx | null; suya: boo
 const VACIA: Omit<FilaPintada, "num" | "k" | "uid" | "quien" | "at" | "tz" | "st" | "bname" | "biz"> = {
   desde: false, hasta: null, espEst: null, espFalto: null, total: 0, p: null, mode: null, alc: false, alcId: null, detalle: null, noEnt: null, pago: null, devuelto: 0, devTot: 0, comision: 0, servicio: 0, tarjeta: null, pid: null, disputa: null, rep: null,
   otroDia: false, enc: null, mayoreo: false, encH: null, esp: null, banco: null, subEs: null, subEn: null, cup: null, svc: null, dep: 0, gratis: false, rub: null, proTot: null, proPaso: null, mEst: null, mRet: null,
-  tallas: null, fi: null, vi: null, no: null, ins: null, vis: null, ep: null, apt: null, lay: null, enPersona: null, cxPuede: false, noLlego: false, para: null, cierre: null, sobra: 0, volvio: 0,
+  tallas: null, fi: null, vi: null, no: null, ins: null, vis: null, ep: null, apt: null, lay: null, enPersona: null, cxPuede: false, sinMarcar: false, noLlego: false, para: null, cierre: null, sobra: 0, volvio: 0,
   estV: 0, estAp: 0, estCob: 0, estFallo: 0, cant: null, cob: 0, reten: 0, recibo: null, suya: false, suyoNeg: false, sinRecoger: false, sinRecogerVuelve: false, rechazo: null, dev: null, anotado: null, desh: false, proUna: false, mDin: null,
 };
 function filaReservada(x: FilaPintada, porNegocio: boolean, rot: string, id: string | null, bruto: number): FilaPintada & Vista {
@@ -228,7 +229,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               case when o.kind = 'appointment' and o.status = 'done' and coalesce(o.details->>'rubro', '') in ('', 'auto', 'hogar') and cita_por_pagar(o.id) > 0 then jsonb_build_object('falta', cita_por_pagar(o.id) - case when o.local_paid in ('cash', 'card', 'other') and cita_por_pagar(o.id) > o.counter_cents then o.counter_cents else 0 end, 'como', o.local_paid) end as "enPersona",
               o.mayoreo and o.status = 'confirmed' or coalesce(o.kind in ('order', 'market_order') and not o.mayoreo and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (o.kind <> 'market_order' or coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado', 'listo'))
                 and not exists (select 1 from delivery_codes k where k.operation_id = o.id and k.recogido_at is not null)
-                or (o.kind = 'hold' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)), false) as "cxPuede",
+                or (o.kind = 'hold' and o.status = 'confirmed' and o.stage is distinct from 'on_the_way' and not exists (select 1 from operation_encargos e where e.operation_id = o.id)), false) as "cxPuede", ${FOGON_SIN_MARCAR_SQL} as "sinMarcar",
               coalesce(o.status = 'cancelled' and o.cancel_reason = 'no_llego', false) as "noLlego",
               case when o.kind = 'appointment' then (select to_char(o.scheduled_at at time zone ci.timezone, 'YYYY-MM-DD"T"HH24:MI') from cities ci where ci.id = o.city_id) end as para,
               case when o.kind in ('appointment', 'visit') and o.status = 'cancelled' then jsonb_build_object('por', o.cancelled_by, 'razon', o.cancel_reason, 'motivo', o.details->>'motivoNeg',

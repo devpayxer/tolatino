@@ -3,6 +3,7 @@
 Todo lo que se decide «después / al lanzar / cuando esté listo» se anota aquí
 en el momento. Se marca solo cuando está hecho de verdad.
 
+- [ ] **→ 9q** · (Fogón, con Stripe de verdad, 27 dic) Dos casos de los pagos por día que el simulador no enseña enteros: la cuenta de Stripe de un negocio se cierra con un pago ya en camino, y Stripe rechaza más tarde una devolución que ya se le había descontado al negocio. Ver qué hace cada uno y que el equipo pueda terminarlo.
 - [ ] **→ 9b** · (mejora, C-b, 23 dic) Super Admin › Planes › Impuestos lista las tasas que faltan, pero no cuántos artículos espera cada una. Añadir la cuenta para saber cuál urge.
 - [ ] **→ 9b** · (herramienta, 23 dic) `sinRetornoTrasEscribir` mira los bucles en toda transacción, pero fuera de los bucles no ve las de `txAuditada` ni las que llevan escrito el tipo de lo que devuelven: unas 50 funciones con «return no(…)» después de una escritura. Casi todas salen de un «no tocó ninguna fila». Mirarlas una por una y ampliar el guardián con su lista. Aparte, `otraTalla` (Tiendas) está en `BUCLE_PENDIENTE`.
 - [ ] **→ 9b** · (condición para encender Doctores, 24 dic) Super Admin › Transacciones dice «nada se cobra en la app» aunque Salud tenga depósito: que diga lo que pasa de verdad.

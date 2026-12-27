@@ -233,6 +233,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     return { on: aj.on, pend: ord ? Math.max(0, (agenda?.pendientes ?? await E.encargosPendientes(d.id)) - (ape?.pend ?? 0)) : 0, futuros: ord ? Math.max(0, (ped?.hoy?.nEncFuturos ?? 0) - (ape?.futuros ?? 0)) : 0, ape, agenda, det: ev, aj: cat && ruta.sec === "mod" ? aj : undefined };
   })() : undefined;
   // F-3 · El Fogón: la entrada en «Lo que vendes» y sus pantallas. Todo pide «Hoy y pedidos».
+  // REP-1 · Los cobros en efectivo que subieron tarde llegan con la pantalla: si llegan después, empujan los botones y un toque cae en otro. Verlos pide «Hoy y pedidos», como repCobros.
+  const cobros0 = ord && !acc.soloVer && (ruta.sec === "hoy" || ruta.sec === "dlv" || ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:")) ? await (async () => {
+    const T = await import("@/lib/cobro-tardio"), q = { negocio: d.id, userId: acc.yo.id, cobros: acc.kind === "owner" || puedeParte(acc.partes, "pay") }, n = ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? ruta.det.slice(ruta.det.indexOf(":") + 1) : null;
+    const [a, r, p, z] = await Promise.all([T.listarCobros(q), T.listarPorDevolver(q), n ? T.listarCobros(q, { numero: n }) : null, n ? T.listarCobros(q, { numero: n, decididos: true }) : null]);
+    return { abiertos: a.filas, devolver: r.filas, n, delPedido: p?.filas ?? [], decididos: z?.filas ?? [] };
+  })() : null;
   const fog = food && ord && (ruta.sub === "fogon" || (ruta.sec === "mod" && !ruta.sub)) ? await (async () => {
     const F = await import("@/lib/fogon-panel-lee"), panel = await F.fogonPanel(d.id);
     if (!panel) return undefined;
@@ -594,5 +600,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ve = <T,>(x: T): T => (acc.soloVer ? sinTextoDePersonas(x) : x);
   // S-93 · Y la nota que el cliente dejó al negocio: solo si la hay (se lee con motivo; lib/nota-negocio.ts).
   const notaEq = acc.soloVer ? await (await import("@/lib/nota-negocio")).hayNotaParaNegocio(d.id, ruta.det) : null;
-  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel vendido={vendido} porCerrar={porCerrar} porOtra={porOtra} trasp={trasp} notaEq={notaEq} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} corte={corte} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ve(ped)} enc={ve(enc)} fog={ve(fog)} rsv={ve(rsv)} res={res} nov={nov} cup={cup} jobs={ve(jobs)} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={ve(citas)} mias={mias ? ve(mias) : mias} ofi={ofi} ret={ret} mped={ve(mped)} fies={ve(fies)} via={ve(via)} noc={ve(noc)} ins={ve(ins)} vis={ve(vis)} evt={evt} evp={ve(evp)} arts={arts} env={ve(env)} enVivo={await panelEnVivo().catch(() => true)} /></>;
+  return <>{faltan.length ? <HojaTerminos es={lang === "es"} faltan={faltan} /> : null}<Panel vendido={vendido} porCerrar={porCerrar} porOtra={porOtra} trasp={trasp} notaEq={notaEq} pst={pst} act={act} alc={alc} cpa={cpa} cpaAuto={cpaAuto} corte={corte} d={d} lang={lang} ruta={ruta} modoPruebas={ENTORNO !== "produccion"} compraPro={await (await import("@/lib/tiendas/reglas")).compraDigitalAqui()} menu={menu} ped={ve(ped)} enc={ve(enc)} fog={ve(fog)} cobros0={ve(cobros0)} rsv={ve(rsv)} res={res} nov={nov} cup={cup} jobs={ve(jobs)} cob={cob} reps={reps} plan={plan} pat={pat} patRes={patRes} msj={msj} svc={svcVis} citas={ve(citas)} mias={mias ? ve(mias) : mias} ofi={ofi} ret={ret} mped={ve(mped)} fies={ve(fies)} via={ve(via)} noc={ve(noc)} ins={ve(ins)} vis={ve(vis)} evt={evt} evp={ve(evp)} arts={arts} env={ve(env)} enVivo={await panelEnVivo().catch(() => true)} /></>;
 }

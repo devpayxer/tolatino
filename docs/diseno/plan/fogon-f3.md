@@ -16,6 +16,8 @@ agenda y preparación por fecha). De Hotplate, qué hace cada pantalla; nunca c�
 | Qué cocinar | `/panel/[id]/fogon/[venta]/cocinar` | `cocinarFogon` | `fogonHechas` |
 | Quién recoge | `/panel/[id]/fogon/[venta]/recoge` | `recogeFogon` | `pedidoPaso` «entregado», con código o identificación |
 | Cambiar la venta | `/panel/[id]/fogon/[venta]/cambiar` | `cambiarDatos` | `fogonCantidades`, `fogonAbierta` |
+| Qué pasó (su día ya pasó) | `/recoge`, `/cancelar` y el detalle en Hoy | `recogeFogon`, `cancelarDatos`, `fogonDelPedido` | `fogonEntregado`, `pedidoNoRecogido`, `pedidoCancelar` |
+| Super Admin · Transacciones | «Cerrar pedido» | `admin-tx` | `cerrarPedidoEquipo` |
 | Super Admin | Negocios 360° › Lo que vende; Configuración; Planes › Impuestos | `ventasFogonAdmin`, `impuestoQuien` | `cancelarVentaEquipo`, pausar «fogon», `ponerImpuestoQuien` |
 
 ## Reglas
@@ -31,6 +33,9 @@ agenda y preparación por fecha). De Hotplate, qué hace cada pantalla; nunca c�
 10. **Cambiar una venta prendida** (27 dic): se cambia la cantidad total, nunca por debajo de lo vendido y apartado (lo impide la base); al subir, la lista de espera recibe su oferta en la misma transacción. «Agotado» no toca la cantidad. «Cerrar los pedidos ya» se confirma y se puede deshacer hasta la fecha de cierre. Comparado con Shopify (lo comprometido, aparte de lo disponible), Square y Toast (agotado de un toque).
 11. **Lo ya decidido no detiene el pago** (1418): una ayuda contestada lo detiene 24 horas; una devolución que el equipo resolvió a mano, no.
 12. **Cancelar una venta avisa siempre:** si el proceso se corta entre cancelar y avisar, el barrido lo termina con la misma marca, una vez.
+13. **Pasó su día y nadie lo marcó** (1419): desde el día siguiente, quien tiene «Hoy y pedidos» y «Cobros» dice qué pasó: «Se lo entregué», «No lo recogió» o devolver. Las dos primeras no devuelven nada; quien pidió recibe el aviso y tiene 7 días para pedir ayuda. En su día sigue haciendo falta el código. Con una ayuda abierta o una disputa del banco no se cierra. El equipo hace lo mismo desde Transacciones, con el permiso de dinero, su ciudad y motivo; nunca lo suyo. Comparado con Uber Eats y DoorDash (el negocio o soporte cierran lo que nadie recogió y el cliente puede reclamar) y Square (marcar cumplido un pedido atrasado). Los de a domicilio los marca el negocio en Hoy, como siempre. Uno de una venta cancelada que todavía se está devolviendo no se puede cerrar: vuelve.
+14. **Cancelar una venta de varios días** no devuelve solo lo de días que ya pasaron: primero se dice qué pasó con cada uno (también los de a domicilio; lo que está en disputa no detiene). La pantalla dice cuánto vuelve y de qué días. Si cancela el equipo, vuelve todo lo que siga sin marcar.
+15. **Hablar y pedir ayuda:** el pedido confirmado y el día de recoger traen «Escribir al negocio» y dicen dónde sale la ayuda si algo va mal.
 
 ## Segunda tanda (visto bueno del fundador, 26 dic)
 Venta programada, cerrada y carrito vencido; el código para recoger; cancelar la venta, avisar a quienes pidieron, pedido a mano y el cuadro del código. Conectadas.

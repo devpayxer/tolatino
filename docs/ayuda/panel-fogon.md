@@ -29,7 +29,9 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 | Cierras los pedidos antes de tiempo | Nadie más pide. Lo pagado se entrega igual y quien está pagando en ese momento puede terminar. |
 | Un cliente cancela | Puede hasta que cierran los pedidos. Se le devuelve todo y la cantidad vuelve. |
 | Nadie recoge | Ábrelo en **Hoy** y márcalo **Listo**: se le recuerda al cliente y, pasada la hora que le dijimos, tocas **Nadie lo recogió**. Cobras ese pedido. |
-| No marcas un pedido | Te avisamos al día siguiente. Sin marcar, no se paga. |
+| No marcas un pedido | Te avisamos al día siguiente. Sin marcar, no se paga. Desde ese día, en **Quién recoge** o en **Hoy**, tocas **Qué pasó**: **Se lo entregué**, **No lo recogió** o **Devolver**. Pide **Cobros**. Las dos primeras no devuelven nada; tu cliente recibe el aviso y tiene 7 días para pedir ayuda. |
+| To'Latino lo cierra por ti | Te avisamos cómo quedó: entregado o no recogido. No se devuelve nada y cobras ese pedido. |
+| Cancelas y hay días que ya pasaron sin marcar | Primero dices qué pasó con cada uno: esos no se devuelven solos. Después ves cuánto se devuelve y de qué días. |
 | Cancelas la venta | Vuelve todo, completo, a cada quien. No se puede deshacer. Tú no cobras ni pagas nada por esos pedidos. |
 | No pagan tu enlace a tiempo | Vence y la cantidad vuelve a la venta. También lo puedes quitar tú. |
 | Tu aviso no se envía | No van teléfonos, correos ni enlaces, ni nada que las reglas no permitan. Reescríbelo. |
@@ -72,7 +74,9 @@ Anyone with **Today and orders**. Cancelling a sale refunds money, so it also ne
 | You close orders early | Nobody else can order. Paid orders are still handed over, and anyone paying at that moment can finish. |
 | A customer cancels | They can until orders close. They get everything back and the quantity returns. |
 | Nobody picks up | Open it in **Today** and mark it **Ready**: the customer gets a reminder and, once the time we told them has passed, you tap **Nobody picked it up**. You are paid for that order. |
-| You don't mark an order | We remind you the next day. Unmarked orders are not paid out. |
+| You don't mark an order | We remind you the next day. Unmarked orders are not paid out. From that day, in **Pickups** or **Today**, tap **What happened**: **I handed it over**, **They didn’t pick it up** or **Refund**. It needs **Payments**. The first two refund nothing; your customer gets the notice and has 7 days to ask for help. |
+| To'Latino closes it for you | We tell you how it was closed: handed over or not picked up. Nothing is refunded and you are paid for that order. |
+| You cancel and past days are still open | First you say what happened to each one: they are not refunded automatically. Then you see how much is refunded and for which days. |
 | You cancel the sale | Everyone gets everything back, in full. It can't be undone. You don't collect or pay anything for those orders. |
 | Your link isn't paid in time | It expires and the quantity goes back to the sale. You can also remove it yourself. |
 | Your message isn't sent | No phone numbers, emails or links, or anything the rules don't allow. Rewrite it. |
