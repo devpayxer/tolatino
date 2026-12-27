@@ -15,7 +15,7 @@ Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
 - **Hacer otro igual:** copia uno anterior; solo pones las fechas.
 
 ## Quién puede
-Quien tiene **Hoy y pedidos**. Hace falta una cuenta de cobro lista y poder cobrar con tarjeta.
+Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide **Cobros**. Hace falta una cuenta de cobro lista y poder cobrar con tarjeta.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -53,7 +53,7 @@ Quien tiene **Hoy y pedidos**. Hace falta una cuenta de cobro lista y poder cobr
 - **Do another like this:** copies a past one; you only set the dates.
 
 ### Who can
-Anyone with **Today and orders**. You need a payout account that is ready and card payments on.
+Anyone with **Today and orders**. Cancelling a sale refunds money, so it also needs **Payments**. You need a payout account that is ready and card payments on.
 
 ### What happens in each case
 | Case | What happens |
