@@ -35,10 +35,10 @@ function Lista(c: Ctx) {
 function Menu(c: Ctx) {
   const { E2 } = c;
   return <Dos c={c} arriba={[{ type: "head", onBack: nada, eye: E2("RECOGEN EL DOMINGO 31 DE ENERO", "PICKUP SUNDAY, JANUARY 31"), t: E2("El menú de la semana", "The week’s menu") }]}
-    izq={[grupo(E2("PLATOS · 5", "MEALS · 5")), { type: "rows", items: PLATOS.map((p) => ({ key: p.k, ...foto(p.foto), t: E2(p.es, p.en), s: p.nuez ? E2("Lleva nueces", "Contains tree nuts") : E2(p.des, p.den), tag: E2(`COCINA · ${p.coc}`, `KITCHEN · ${p.coc}`), tone: "neutral", chev: true, onClick: nada })) },
+    izq={[grupo(E2("PLATOS · 5", "MEALS · 5")), { type: "rows", items: PLATOS.map((p) => ({ key: p.k, ...foto(p.foto), t: E2(p.es, p.en), s: p.nuez ? E2("Lleva nueces", "Contains tree nuts") : E2(p.des, p.den), m: E2(`SI NO ESCOGEN: ${p.coc}`, `IF THEY DON’T CHOOSE: ${p.coc}`), chev: true, onClick: nada })) },
       { type: "acts", items: [{ l: E2("Agregar un plato", "Add a meal"), v: "secondary", icon: "plus", onClick: nada }, { l: E2("Copiar la semana pasada", "Copy last week"), v: "secondary", onClick: nada }] }]}
     der={[grupo(E2("SI ALGUIEN NO ESCOGE", "IF SOMEONE DOESN’T CHOOSE")),
-      { type: "note", tone: "info", icon: "info", t: E2("Va el menú de la cocina: los platos marcados, en este orden, hasta completar su plan. A quien tenga una alergia que choque no se le pone: tiene que escoger.", "They get the kitchen’s menu: the tagged meals, in this order, up to their plan. Anyone with a clashing allergy doesn’t get it: they have to choose.") },
+      { type: "note", tone: "info", icon: "info", t: E2("Va el menú de la cocina: esas cantidades, en este orden, hasta completar su plan. A quien tenga una alergia que choque no se le pone: tiene que escoger.", "They get the kitchen’s menu: those amounts, in this order, up to their plan. Anyone with a clashing allergy doesn’t get it: they have to choose.") },
       { type: "kv", cols: 2, items: [{ k: E2("SE COBRA", "CHARGED"), v: E2("Jue 28, 8 PM", "Thu 28, 8 PM") }, { k: E2("LES AVISAMOS", "WE REMIND THEM"), v: E2("Mié 27, 8 PM", "Wed 27, 8 PM") }] },
       { type: "acts", items: [{ l: E2("Publicar el menú", "Publish the menu"), v: "primary", icon: "check", onClick: nada }] }]} />;
 }

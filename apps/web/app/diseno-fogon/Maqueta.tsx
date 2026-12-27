@@ -13,18 +13,20 @@ import { CLIENTE_PASTEL } from "./ClientePastel";
 import { PANEL_PASTEL } from "./PanelPastel";
 import { CLIENTE_SEMANA } from "./ClienteSemana";
 import { PANEL_SEMANA } from "./PanelSemana";
+import { CLIENTE_CAMION } from "./ClienteCamion";
+import { PANEL_CAMION } from "./PanelCamion";
 import type { Ctx, Pantalla } from "./tipos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, AdminBar, AdminNav } = UI as unknown as Record<"Icon" | "AdminBar" | "AdminNav", ComponentType<any>>;
 const MONO = "'JetBrains Mono',ui-monospace,monospace";
-const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2, ...CLIENTE_PASTEL, ...PANEL_PASTEL, ...CLIENTE_SEMANA, ...PANEL_SEMANA];
+const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2, ...CLIENTE_PASTEL, ...PANEL_PASTEL, ...CLIENTE_SEMANA, ...PANEL_SEMANA, ...CLIENTE_CAMION, ...PANEL_CAMION];
 const nada = () => undefined;
 
-function Panel({ c, grupo, children }: { c: Ctx; grupo: string; children: ReactNode }) {
+function Panel({ c, grupo, neg = "Cocina Doña Lila", children }: { c: Ctx; grupo: string; neg?: string; children: ReactNode }) {
   const activo = grupo;
   const nav: [string, string, string][] = [["hoy", c.E2("Hoy", "Today"), "home"], ["ped", c.E2("Pedidos", "Orders"), "bag"], ["ven", c.E2("Lo que vendes", "What you sell"), "store"], ["eq", c.E2("Equipo", "Team"), "users"], ["cob", c.E2("Cobros", "Payouts"), "wallet"], ["pag", c.E2("Tu página", "Your page"), "globe"]];
-  const marca = <><span style={{ width: 34, height: 34, borderRadius: 12, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "800 13px Manrope,sans-serif", flex: "none" }}>DL</span><span style={{ font: "800 14px Manrope,sans-serif" }}>Cocina Doña Lila</span></>;
+  const marca = <><span style={{ width: 34, height: 34, borderRadius: 12, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "800 13px Manrope,sans-serif", flex: "none" }}>DL</span><span style={{ font: "800 14px Manrope,sans-serif" }}>{neg}</span></>;
   return (
     <div className="min-h-dvh bg-paper" style={{ display: "flex" }}>
       {c.desk ? (
@@ -77,5 +79,5 @@ export function Maqueta({ id, es }: { id: string | null; es: boolean }) {
   if (!p) return <div style={{ padding: 24 }}>?</div>;
   if (p.donde === "cliente") return <div data-maqueta={p.id}>{p.v(c)}</div>;
   if (p.donde === "admin") return <div data-maqueta={p.id}><Admin c={c}>{p.v(c)}</Admin></div>;
-  return <div data-maqueta={p.id}><Panel c={c} grupo={p.grupo}>{p.v(c)}</Panel></div>;
+  return <div data-maqueta={p.id}><Panel c={c} grupo={p.grupo} neg={p.neg}>{p.v(c)}</Panel></div>;
 }

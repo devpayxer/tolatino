@@ -1,6 +1,6 @@
 # Comida, parte 2: tres piezas, una página cada una
 
-27 dic · Orden KZ. C-7c, construido y probado (27 dic), apagado de fábrica; C-10, plan y dibujos; C-9, solo plan. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
+27 dic · Orden KZ. C-7c, construido y probado (27 dic), apagado de fábrica; C-10, plan y dibujos; C-9, plan y dibujos. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
 Los costos salen de `comida-completa.md`. **Decidido**: ya está en sus reglas o en las de encargos. **Técnica**: cómo se protege el dinero. **Propuesta**: sale de aplicar una regla que ya existe; se construye así salvo aviso. **Por decidir**: lleva la recomendación y espera al fundador.
 
 ## C-7c · Pastel a la medida
@@ -109,9 +109,16 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 | T10 | Avisos a seguidores | Uno por camión al día, aunque haga tres paradas | **por decidir** |
 | T11 | Quién toca «Estoy aquí» | El dueño y quien del equipo maneja pedidos | **por decidir** |
 
+**Propuestas nuevas de los dibujos.**
+- T8: a los 30 minutos se le pregunta al negocio; si en 10 más no responde, se avisa a quien pidió.
+- T3: quien no responde al cambio de lugar antes de la hora de la parada recibe todo de vuelta.
+- «Voy tarde» avisa enseguida a quien pidió, que puede cancelar gratis.
+- La parada deja de recibir pedidos 30 minutos antes de terminar, y cada 15 minutos hay un tope de pedidos.
+- Una parada se puede repetir cada semana; se publica sola mientras el permiso esté al día.
+
 **Costo.** 5 a 7 horas (un día) y 13 % de los tokens de la semana.
 
 ## Lo que hay que saber antes de construir
 - Las tres nacen apagadas, con su interruptor por ciudad, y cada una trae Super Admin, ayuda ES/EN y avisos.
 - Total: 18 a 23 horas y 45 % de una semana de tokens. Con lo que queda hasta el 30 dic no caben las tres.
-- C-9 no lleva dibujos todavía.
+- C-9 ya tiene sus dibujos (27 dic): 25 pantallas en `/diseno-fogon?p=camion-…`, con T8 a T11 como están recomendadas. Sin conectar.
