@@ -124,7 +124,7 @@ async function sinMarcar(B: import("./barrido-uno").Fallos): Promise<void> {
               not exists (select 1 from notif_once n where n.key = 'fog_sin_marcar:' || o.id) as aviso,
               e.fecha <= (now() at time zone zona_ciudad(o.city_id))::date - 3 and not exists (select 1 from money_alerts a where a.kind = 'encargo_stuck' and a.subject_id = 'encargo:' || o.id) as cola
          from operation_encargos e join operations o on o.id = e.operation_id join businesses b on b.id = o.business_id
-        where e.clase = 'fogon' and e.fecha between (now() - interval '60 days')::date and (now() at time zone zona_ciudad(e.city_id))::date - 1 and o.status = 'confirmed' and extract(hour from now() at time zone zona_ciudad(o.city_id)) >= 9) x
+        where e.clase in ('fogon', 'semana') and e.fecha between (now() - interval '60 days')::date and (now() at time zone zona_ciudad(e.city_id))::date - 1 and o.status = 'confirmed' and extract(hour from now() at time zone zona_ciudad(o.city_id)) >= 9) x
       where x.aviso or x.cola order by x.fecha, x.id limit 200`)).rows;
   await B.cada(L, (x) => `sin marcar ${x.id}`, async (x) => {
     if (x.aviso && (await (await import("./avisos")).avisarNegocio(x.biz, "biz_ape_sin_marcar", { num: x.num, dia: diaTexto(x.fecha) }, { href: `/panel/${x.biz}/hoy?det=ped:${x.num}`, ref: ["order", x.num], unaVez: `biz_ape_sin_marcar:${x.id}` })) !== false)

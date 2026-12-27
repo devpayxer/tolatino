@@ -44,7 +44,7 @@ const ETAPAS_D = ["sent", "preparing", "on_the_way", "delivered"];
 export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta = false, llamarRep = false, chatRep = null, drive = null, alc = null, cierre = null, franja = null, tarde = null, guarda = null, luego = false }: { luego?: boolean /* F-3 · de una venta con fecha: dónde pedir ayuda, antes de que se pueda */; guarda?: { es: string; en: string } | null; tarde?: TardeCliente | null; alergia?: Peticion | null; sinAlergia?: boolean; franja?: ReactNode; cierre?: CierreCliente | null; alc?: AlcoholDelPedido | null; p: PedidoVista; es: boolean; ayuda: { a: Ayuda | null; puede: boolean; soloNoLlego: boolean; soloNoListo: boolean } | null; ruta?: boolean; llamarRep?: boolean; chatRep?: string | null; drive?: DriveVista | null }) {
   const AP = p.encargo?.clase === "apertura"; // F-1 · un pedido para otro día: lo mismo que un encargo por dentro, pero se le dice pedido
   const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase);
-  const FR = p.encargo?.clase === "fogon" && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
+  const FR = (p.encargo?.clase === "fogon" || p.encargo?.clase === "semana") && !p.delivery; // F-3 · en una venta con fecha nadie marca «Listo»: se recoge a su hora con el código
   const router = useRouter();
   const pendiente = (p.status === "pending" && !p.sinRespuesta) || p.status === "confirmed"; // en curso: se actualiza sola
   // C-6 · El cambio que propuso el negocio por la petición de alergia: aprobarlo acepta (y cobra) el pedido; no aprobarlo es cancelar.
@@ -270,6 +270,7 @@ export function Pedido({ alergia = null, sinAlergia = false, p, es, ayuda, ruta 
   // Volver a pedir: las mismas líneas al carrito de ese negocio (las que ya no existen se caen al abrir el menú).
   const [sinCopiar, setSinCopiar] = useState<string | null>(null);
   const otraVez = async () => {
+    if (p.encargo?.clase === "semana") return router.push(`/semana/${p.negocio.id}`);
     if (p.encargo?.clase === "fogon") return router.push(`/n/${p.negocio.id}?tab=menu`); // aquella venta ya pasó: su página, sin llenar el carrito con el menú de hoy
     const ls = await conRed(() => lineasDelPedido(p.numero));
     if (esFallo(ls)) { setSinCopiar(E2(ls.msg.es, ls.msg.en)); return; }

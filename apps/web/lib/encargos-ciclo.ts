@@ -33,7 +33,7 @@ const sitio = (d: D) => d.mayoreo ? { cliente: `/mercado/${d.numero}`, panel: `/
 const MAYOREO: Record<string, string> = { enc_ok: "may_ok", enc_no: "may_no", enc_exp: "may_exp", enc_cx: "may_cx", enc_cx_neg: "may_cx_neg", enc_tarjeta: "may_tarjeta", enc_cobro: "may_cobro", enc_listo: "may_listo", enc_camino: "may_camino",
   biz_enc_req: "biz_may_req", biz_enc_cx: "biz_may_cx", biz_enc_tarjeta: "biz_may_tarjeta", biz_enc_prep: "biz_may_prep", biz_enc_tarde: "biz_may_tarde", biz_enc_camino: "biz_may_camino" };
 /* F-1 · Un pedido para otro día dice lo mismo con sus palabras (1391): «pedido», nunca «encargo». */
-const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
+const plantilla = (d: D, tpl: string) => (d.mayoreo ? MAYOREO[tpl] ?? tpl : d.clase === "fogon" && tpl === "enc_ok" ? "ape_fogon" /* nadie lo aceptó: quedó hecho al pagar (1401); su llave es la de siempre */ : d.clase === "semana" && tpl === "enc_ok" ? "sem_cobrada" /* 1432 · la comida de una semana */ : esPedido(d.clase) ? tpl.replace(/^(biz_)?enc_/, "$1ape_") : tpl);
 async function alCliente(d: D, tpl: string, x: Record<string, string | Bi> = {}) {
   return (await import("./avisos")).avisar(d.uid, plantilla(d, tpl), { ...base(d), ...x }, { href: sitio(d).cliente, ref: sitio(d).ref, sinSms: !d.sms, unaVez: `${tpl}:${d.id}` });
 }
@@ -154,7 +154,7 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   if (e === "rechazada") {
     const dev = await devolverEncargo(opId, null);
     await alCliente(d, "enc_tarjeta", { dinero: dineroAlCancelar(dev) });
-    if (d.clase !== "fogon") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
+    if (d.clase !== "fogon" && d.clase !== "semana") await alNegocio(d, "biz_enc_tarjeta"); // F-2 · en una venta con fecha el negocio no llegó a saber de él
     await decirNegocio({ biz: d.biz, kind: d.mayoreo ? "market_order" : d.apartado ? "hold" : "order", num: d.numero }, `ccx-${opId}`, ["nada", "liberada", "retenida"].includes(dev.e) ? [] : [dev]); // solo si se había cobrado
     await encargoDicho(opId);
     return e;

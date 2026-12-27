@@ -4,9 +4,9 @@ import { notaLinea } from "./nota-linea";
    pantalla avisa con esto; el servidor lo vuelve a correr y decide (lib/encargos.ts). La base cierra la forma de los campos (encargo_campos_ok, 0543). */
 type Bi = { es: string; en: string };
 /* F-1 · Un pedido para otro día (clase 'apertura') vive en el motor de los encargos, pero nunca se le llama encargo: es un pedido, con su fecha. */
-export type ClaseEncargo = "encargo" | "apertura" | "fogon"; // F-1 · un pedido para otro día · F-2 · el de una venta con fecha (Fogón)
+export type ClaseEncargo = "encargo" | "apertura" | "fogon" | "semana"; // F-1 · un pedido para otro día · F-2 · el de una venta con fecha (Fogón) · C-10 · la comida de una semana
 /* Los dos se dicen «pedido»; solo el que se hace por encargo se dice «encargo». */
-export const esPedido = (clase: string | null | undefined): boolean => clase === "apertura" || clase === "fogon";
+export const esPedido = (clase: string | null | undefined): boolean => clase === "apertura" || clase === "fogon" || clase === "semana";
 export const deClase = (x: Bi, clase: string | null | undefined): Bi => (!esPedido(clase) ? x : { es: x.es.replace(/Encargo/g, "Pedido").replace(/encargo/g, "pedido").replace(/ENCARGO/g, "PEDIDO"),
   en: x.en.replace(/\bA special order/g, "An order").replace(/\ba special order/g, "an order").replace(/Special order/g, "Order").replace(/special order/g, "order").replace(/SPECIAL ORDER/g, "ORDER") });
 /* Lo mismo para una frase ya en su idioma. */
