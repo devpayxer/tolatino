@@ -47,5 +47,7 @@ begin
   returning 1) select count(*)::int into n from x;
   return n;
 end $$;
+revoke execute on function fogon_por_pagar(text), fogon_anotar_reversas() from public;
+grant execute on function fogon_por_pagar(text), fogon_anotar_reversas() to tolatino_app;
 select tolatino_privilegios();
 commit;
