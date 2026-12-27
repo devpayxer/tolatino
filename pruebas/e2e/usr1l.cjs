@@ -31,7 +31,7 @@ const confirmar = async (a, { elegir, plantilla, motivo, cta = 'Confirmar' }) =>
   const ca = await b.newContext({ viewport: { width: 1440, height: 900 } }); const a = await ca.newPage(); watch(a, 'admin'); await entrar(a, '5705550199');
   await a.goto(B + '/admin/usuarios'); await a.locator('text=TODAS LAS CUENTAS').waitFor(); await shot(a, 'l1-lista-d.png');
   // 9a · Por su teléfono (la base local tiene otras «Marisol» de otras pruebas: por nombre se abría la que no era).
-  await a.locator('input[aria-label="Buscar usuario"]').fill('5705550122'); await a.keyboard.press('Enter'); await a.locator('text=Marisol Prueba').first().waitFor();
+  await a.locator('input[aria-label="Buscar usuario"]').fill('5705550122'); await a.keyboard.press('Enter'); await a.waitForURL(/[?&]b=/); /* 25 dic · Marisol ya sale en la lista sin buscar: tocarla con la búsqueda en camino acababa en la búsqueda (iPad y SE) */ await a.locator('text=Marisol Prueba').first().waitFor();
   await a.locator('text=Marisol Prueba').first().click(); await a.waitForURL(new RegExp(`/admin/usuarios/${X}`)); await a.locator('text=USUARIO 360°').waitFor(); await shot(a, 'l2-resumen-d.png');
   if (!(await a.getByText(/Comparte dispositivo con \d+ cuentas? más/).count())) // 9a · «\d» dentro de comillas era «d»: ahora una expresión de verdad
     throw new Error('no detectó el dispositivo compartido');
