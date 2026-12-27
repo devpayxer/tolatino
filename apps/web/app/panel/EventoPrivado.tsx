@@ -161,7 +161,7 @@ export function evpDetalle(c: Ctx): Sec {
   // Lo acordado y el dinero
   if (x.acuerdo && ["confirmed", "done", "cancelled"].includes(x.st)) out.push({ type: "kv", items: [
     { k: E2("ACORDADO", "AGREED"), v: `${dinero(x.acuerdo.tot)} · v${x.acuerdo.v}` }, { k: E2("DEPÓSITO", "DEPOSIT"), v: segunCobros(c, `${dinero(x.pago.monto)} · ${rotuloPago(x.st, x.dicho, E2) ?? "—"}`, dinero(x.acuerdo.dep)) },
-    ...(tieneCobros(c) ? [{ k: E2("TE LLEGA", "YOU GET"), v: dinero(Math.max(0, x.pago.monto - x.pago.devuelto - Math.round((x.pago.comision * (x.pago.monto - x.pago.devuelto)) / Math.max(1, x.pago.monto)))) }] : []), { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, x.acuerdo.tot - x.acuerdo.dep)) },
+    ...(tieneCobros(c) ? [{ k: E2("TE LLEGA", "YOU GET"), v: dinero(Math.max(0, x.pago.neto)) }] : []), { k: E2("TE PAGA EN EL LOCAL", "PAYS YOU THERE"), v: dinero(Math.max(0, x.acuerdo.tot - x.acuerdo.dep)) },
     { k: E2("CANCELA GRATIS", "FREE CANCEL"), v: E2(`hasta ${x.cancelH} h antes`, `up to ${x.cancelH} h before`) } ] });
   if (x.motivoNo) out.push({ type: "note", tone: "ink", icon: "close", t: E2(`No pudiste: «${x.motivoNo}».`, `You declined: “${x.motivoNo}”.`) });
   // 25 nov (regla 13 del guardián devueltoSoloSiSalio) · Lo que pasó con el depósito, leído de la base (el cobro y devolucionesDe), nunca «se le devolvió el

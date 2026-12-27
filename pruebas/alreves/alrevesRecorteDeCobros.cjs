@@ -32,7 +32,7 @@ const casos = [
   [PG, 'sinCob(await V.viajePanel(d.id, ruta.det.slice(6)), SC.reservaSinCobros)', 'await V.viajePanel(d.id, ruta.det.slice(6))', 'V.viajePanel llega al navegador'],
   [PG, 'await V.viajesHoy(d.id)', 'await V.cobroNuevoPanel(d.id)', 'una lectura nueva del panel'],
   [SC, 'cardFailed: false, vuelta: null, tarjeta: null', 'cardFailed: false, vuelta: null', 'una renta viaja sin lo del cobro'],
-  [SC, 'pago: { st: null, monto: 0, devuelto: 0, comision: 0 }, ', '', 'un evento privado viaja sin'],
+  [SC, 'pago: { st: null, monto: 0, devuelto: 0, neto: 0 }, ', '', 'un evento privado viaja sin'],
   [SC, 'dicho: null, pay: null, linea: historialSinCobros(x.linea)', 'dicho: null, pay: null', 'una noche viajan sin'],
   [SC, 'cuentaNoche(x.mesa, x.pay === "captured" ? x.dep : 0).resta', 'x.dep', 'la misma cuenta que lee el cliente'],
   [SC, 'st: "nodicho", quita:', 'quita:', 'garantía de una mesa viaja sin'],

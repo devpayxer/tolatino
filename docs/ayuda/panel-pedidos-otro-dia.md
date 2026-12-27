@@ -1,7 +1,7 @@
 # Panel: Recibir pedidos cuando estás cerrado · Dashboard: Take orders while you're closed
 
 _Pantallas: `/panel/{negocio}/otro-dia` (agenda), el ajuste (Pedidos en línea › Recibir pedidos cuando estás cerrado) y el detalle del pedido. Teléfono y computadora.
-Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
+Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - Tus clientes piden con el local cerrado y eligen el día y la hora en que abres. Viene **apagado**: lo enciendes tú.
@@ -17,6 +17,7 @@ Quien tiene **Hoy y pedidos** ve la agenda, contesta y cambia el ajuste.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Eliges «Próxima apertura» y todavía te pueden pedir para hoy | Se ofrece al cerrar, no antes; la página del ajuste te lo dice. Si quieres que también elijan otro día mientras estás abierto, usa 7 o 14 días. |
 | Llega uno | Espera tu respuesta y dice hasta cuándo. Nunca se acepta solo, aunque aceptes solos los de hoy. |
 | Aceptas | Se cobra a su tarjeta en ese momento. En efectivo, paga al recoger. |
 | Rechazas o no contestas a tiempo | Se suelta la tarjeta; no se cobra. |
@@ -47,6 +48,7 @@ Anyone with **Today and orders** sees the calendar, answers and changes the sett
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You pick “Next opening” and today can still be ordered | It is offered once you close, not before; the setting page tells you. If you also want them to pick another day while you are open, use 7 or 14 days. |
 | One comes in | It waits for your reply and says until when. It is never accepted by itself, even if today's orders are. |
 | You accept | Their card is charged at that moment. With cash, they pay at pickup. |
 | You decline or do not answer in time | The card hold is released; nothing is charged. |
