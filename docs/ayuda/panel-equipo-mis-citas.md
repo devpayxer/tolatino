@@ -4,7 +4,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 
 ## Qué hace
 - Quien atiende ve **solo las citas que lleva**: hoy, mañana y después. No ve las de los demás, ni un precio, ni el depósito.
-- De cada una ve la hora, cuánto dura, el servicio, el nombre corto del cliente, lo que pidió, su nota y su vehículo.
+- De cada una ve la hora, cuánto dura, el servicio, el nombre corto del cliente, lo que pidió, su nota y su vehículo. En Hogar y Auto, también **el trabajo que el cliente aprobó**, sin precios, mientras la cita está abierta.
 - **El teléfono, la dirección y cómo entrar salen solo mientras la cita está abierta.** Se quitan cuando se cierra, no al tocar Terminé.
 - Marca lo que pasa: Ya llegó; a domicilio, Voy en camino, Llegué, Empezar, Terminé o No había nadie. En el taller, Empezar y Terminé.
 - **No acepta, no mueve, no pasa, no cancela y no cobra.** Eso es de quien lleva Hoy y pedidos.
@@ -37,7 +37,7 @@ _Pantallas: Panel del negocio › Mis citas (`/panel/{negocio}/citas`), en telé
 
 ### What it does
 - Whoever takes bookings sees **only the ones they take**: today, tomorrow and later. Not anyone else’s, no price, no deposit.
-- For each one: time, length, service, the client’s short name, what they asked for, their note and their vehicle.
+- For each one: time, length, service, the client’s short name, what they asked for, their note and their vehicle. In Home and Auto, also **the work the client approved**, without prices, while the booking is open.
 - **The phone, address and access show only while the booking is open.** They go away when it closes, not when they tap Done.
 - They mark what happens: They are here; for home visits, I am on my way, I arrived, Start, Done or Nobody home. At the shop, Start and Done.
 - **They do not accept, move, pass, cancel or charge.** That belongs to whoever has Today and orders.

@@ -44,7 +44,7 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       ok(!!c && c.x >= 0 && c.x + c.width <= await p.evaluate(() => innerWidth), /* el de verdad: en la tableta del CI no es el que se pidió */ `el aviso se lee entero (${k})`, c);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no se desborda (${k})`);
       const d = await decide(x); if (!d.ok) throw new Error('no se decidió: ' + JSON.stringify(d));
-      await p.reload(); await (await hidratado(B)).click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
+      await p.reload(); await V(p.getByText(/COBRO DECIDIDO|PAYMENT DECIDED/)).waitFor({ timeout: 15000 }); await (await hidratado(B)).click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
       ok(f.rastro === 1 && f.stage !== 'on_the_way', `decidido el cobro, el mismo botón lo entrega una vez (${k})`, f); ok(!err.length, `sin errores en la página (${k})`, err); await cx.close();
     }
     console.log(`✓ cobro-tardio-panel-ui: ${n}/${n}`);

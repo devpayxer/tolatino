@@ -28,7 +28,7 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   const pag = async (tel, escritorio) => { const c = await b.newContext(escritorio ? { viewport: { width: 1360, height: 900 } } : { ...devices['iPhone 13'] }), p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message)); await entrar(p, tel); return p; };
   const lang = (p, l) => p.context().addCookies([{ name: 'tl_lang', value: l, url: B }]);
   const m = await pag('5705550122'), md = await pag('5705550122', true), h = await pag('5705550233'), hd = await pag('5705550233', true);
-  const foto = async (p, n) => p.screenshot({ path: OUT + n + '.png', fullPage: true });
+  const foto = async (p, n) => p.screenshot({ path: OUT + n.replaceAll(':', '') + '.png', fullPage: true });
 
   console.log('1 · Antes de contratar');
   await m.goto(B + `/n/${D}?tab=svc`); await clic(m.getByText('Mantenimiento de la casa', { exact: true }));
@@ -99,12 +99,46 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
   sql(`update operations set scheduled_at = ((now() at time zone 'America/New_York')::date + time '23:59:59') at time zone 'America/New_York' where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`);
   sql(`update plan_subscriptions set updated_at = now() where id = ${SUB}`);
   for (let i = 0; i < 20 && sql(`select count(*) from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`) === '0'; i++) { await m.goto(B + `/plan/${P}`); await m.waitForTimeout(500); }
+  // El próximo cobro el día del cobro: el del mes que sigue, el mismo día de la semana del mes (la cuenta de la prueba, aparte de la del servidor).
+  const sigue = () => { const [dow, nth, u] = sql(`select dow || '|' || nth || '|' || (select max(month) from plan_months where plan_id = ${SUB}) from plan_subscriptions where id = ${SUB}`).split('|'), [y, m1] = u.split('-').map(Number), d = new Date(Date.UTC(y, m1, 1, 12)); while (d.getUTCDay() !== Number(dow)) d.setUTCDate(d.getUTCDate() + 1); d.setUTCDate(d.getUTCDate() + (Number(nth) - 1) * 7); return d.toISOString().slice(0, 10); };
   const recibo = sql(`select body from notifications where tpl = 'plan_recibo' and ref_id = '${P}'`);
-  ok(recibo.includes(`${SE.es}. `) && (prox() ? recibo.includes(`${PROX.es}: ${fecha(prox(), 'es')}.`) : /ya está pagada: hoy no hay próximo cobro\./.test(recibo)) && !recibo.includes('{'), `recibo: «${recibo}»`);
+  ok(recibo.includes(`${SE.es}. `) && (prox() ? recibo.includes(`${PROX.es}: ${fecha(prox(), 'es')}.`) : recibo.includes(`ya está pagada. ${PROX.es}: ${fecha(sigue(), 'es')}.`)) && !recibo.includes('{') && !/hoy no hay/i.test(recibo), `recibo: «${recibo}»`);
   ok(/\{sigue\}/.test(sql(`select body->>'en' from notif_templates where key = 'plan_recibo'`)), 'la plantilla del recibo lleva la frase también en inglés');
   await m.goto(B + '/avisos'); ok(await espera(m, re(SE.es)), 'la pantalla dice lo que toca'); await foto(m, '4-recibo-es-m'); await md.goto(B + '/avisos'); ok(await espera(md, re(SE.es)), 'la pantalla dice lo que toca'); await foto(md, '4-recibo-es-d');
-  if (!prox()) await cuatro('4', { es: 'Tu próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Your next visit is already paid for: there is no next charge today.' },
-    { es: 'Su próxima visita ya está pagada: hoy no hay próximo cobro.', en: 'Their next visit is already paid for: there is no next charge today.' });
+  if (!prox()) await cuatro('4', { es: `Tu próxima visita ya está pagada. ${PROX.es}: ${fecha(sigue(), 'es')}.`, en: `Your next visit is already paid for. ${PROX.en}: ${fecha(sigue(), 'en')}.` },
+    { es: `Su próxima visita ya está pagada. ${PROX.es}: ${fecha(sigue(), 'es')}.`, en: `Their next visit is already paid for. ${PROX.en}: ${fecha(sigue(), 'en')}.` });
+
+  console.log('4a · HGR-61 y HGR-62 · Cada final de la visita del plan dice lo que pasó con el dinero');
+  { const V = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' order by scheduled_at limit 1`), mesV = sql(`select plan_mes_de_visita(details, scheduled_at, 'America/New_York') from operations where number = '${V}'`);
+    const quieto = (q) => sql(`do $f$ begin perform set_config('session_replication_role', 'replica', true); ${q}; perform set_config('session_replication_role', 'origin', true); end $f$`);
+    const antes = sql(`select md5(row(status, status_detail, done_at, details)::text) from operations where number = '${V}'`), F0 = sql(`select state || '|' || coalesce(payment_id::text, '') from plan_months where plan_id = ${SUB} and month = '${mesV}'`).split('|');
+    ok(F0[0] === 'paid' && !!F0[1], 'su mes está cobrado');
+    const mes = (st, pago = F0[1]) => quieto(`update plan_months set state = '${st}', payment_id = ${pago || 'null'} where plan_id = ${SUB} and month = '${mesV}'`);
+    const mira = async (caso, si, no) => { for (const l of ['es', 'en']) for (const [p, n] of [[m, 'm'], [md, 'd']]) { await lang(p, l); await p.goto(B + `/cita/${V}`); const T = await espera(p, si[l]); ok(![].concat(no[l]).some((x) => x.test(T)), `${l} ${n}: ${caso}`); await foto(p, `4a-${caso.split(' ')[0]}-${l}-${n}`); } };
+    const NADA = { es: /No se cobró nada/, en: /Nothing was charged/ };
+    quieto(`update operations set status_detail = 'ready' where number = '${V}'`);
+    await mira('lista: la cubre el plan', { es: /Esta visita la cubre tu plan: no le pagas nada al negocio.*La cubre tu plan\./i, en: /Your plan covers this visit: you pay the business nothing.*Your plan covers it\./i }, { es: [/antes de pagar/i, /LE PAGAS AL NEGOCIO/], en: [/before (you )?pay/i, /YOU PAY THE BUSINESS \$/] });
+    quieto(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), details = details || '{"cuenta":true}' where number = '${V}'`);
+    await mira('cuenta como hecha, cobrada', { es: /Lo pagaste con tu plan Cuenta como hecha\. Ya pagaste \$149\. \$149/, en: /Paid with your plan It counts as done\. You already paid \$149\. \$149/ }, NADA);
+    mes('review'); await mira('revision del mes', { es: /To'Latino está revisando ese mes/, en: /To'Latino is reviewing that month/ }, { es: [NADA.es, /ese mes .{0,12} se cobra/], en: [NADA.en, /that month .{0,12} is charged/] });
+    mes('refunded'); await mira('devuelto', { es: /Volvió a tu tarjeta.*Te devolvimos \$149/, en: /Back on your card.*We refunded \$149/ }, { es: [NADA.es, /ese mes .{0,12} se cobra/], en: [NADA.en, /that month .{0,12} is charged/] });
+    mes('open', ''); await mira('sincobrar y cuenta: se cobra', { es: /Se cobra con tu plan.*Cuenta como hecha: ese mes/, en: /Charged with your plan.*It counts as done: that month/ }, NADA);
+    quieto(`update operations set details = details - 'cuenta' where number = '${V}'`); await mira('abierto y sin decidir', { es: /Todavía no se ha cobrado.*todavía no se ha cobrado\./, en: /Not charged yet.*has not been charged yet\./ }, NADA);
+    mes('paid'); await mira('pagada y sin reponer', { es: /Lo pagaste con tu plan.*no se pierde/, en: /Paid with your plan.*is not lost/ }, NADA);
+    const R = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and number <> '${V}' order by id desc limit 1`);
+    if (R) { quieto(`update operations set details = details || '{"repuesta":"${R}"}' where number = '${V}'`); await mira('repuesta y cobrada', { es: /Lo pagaste con tu plan.*Tu plan ya la pagó; se repone el/, en: /Paid with your plan.*Your plan already paid for it; it is made up on/ }, NADA); quieto(`update operations set details = details - 'repuesta' where number = '${V}'`); }
+    quieto(`update operations set details = details || '{"ausencia":{"motivo":"llave","nota":"La llave no abre"}}' where number = '${V}'`); await mira('ausente: no pudieron entrar', { es: /No pudieron entrar.*no se pierde/, en: /They could not get in.*is not lost/ }, NADA); quieto(`update operations set details = details - 'ausencia' where number = '${V}'`);
+    quieto(`update operations set status = 'expired', status_detail = 'sinmarcar' where number = '${V}'`); await mira('sinmarcar', { es: /Nadie dijo cómo terminó\. Lo que pagaste/, en: /Nobody said how it ended\. What you paid/ }, NADA);
+    for (const [p, n] of [[m, 'm'], [md, 'd']]) { await lang(p, 'es'); await p.goto(B + '/cuenta/citas?f=past'); ok(!/No se cobró nada nuevo/.test(await espera(p, /Ábrela para ver qué pasa con lo de tu plan/)), `${n}: Citas y reservas tampoco dice que no se cobró`); await foto(p, `4a-lista-es-${n}`); }
+    // Meses fijos con toda la devolución en camino: el cobro sigue «cobrado» hasta que termina, y la visita no dice que está pagada.
+    const PAGO = F0[1], VM = sql(`select coalesce(visit_months::text, '') from plan_subscriptions where id = ${SUB}`), llave = `prueba-camino-${P}`;
+    quieto(`update plan_months set plan_id = -plan_id where plan_id = ${SUB}; update plan_subscriptions set visit_months = '{1,2,3,4,5,6,7,8,9,10,11,12}' where id = ${SUB}; insert into refunds (payment_id, amount_cents, initiated_by, status, idem_key, manual_at) select id, amount_cents, 'policy', 'pending', '${llave}', now() from payments where id = ${PAGO}`);
+    ok(sql(`select status || '|' || cobro_queda(id) from payments where id = ${PAGO}`) === 'captured|0', 'el cobro sigue «cobrado» y no queda nada por devolver');
+    const CAM = { es: /Va en camino a tu tarjeta \$149 van en camino a tu tarjeta\. \$149/, en: /On its way to your card \$149 is on its way to your card\. \$149/ }, PAGADA = { es: [NADA.es, /Lo pagaste con tu plan/, /Ya pagaste/, /ya la pagó/], en: [NADA.en, /Paid with your plan/, /already paid/] };
+    await mira('caminosinmarcar', { es: /Nadie dijo cómo terminó\. \$149 van en camino a tu tarjeta/, en: /Nobody said how it ended\. \$149 is on its way to your card/ }, PAGADA);
+    quieto(`update operations set status = 'done', status_detail = 'noshow', details = details || '{"cuenta":true}' where number = '${V}'`); await mira('caminocuenta: contaba como hecha', CAM, PAGADA); quieto(`update operations set details = details - 'cuenta' where number = '${V}'`);
+    quieto(`delete from refunds where idem_key = '${llave}'; update plan_subscriptions set visit_months = nullif('${VM}', '')::smallint[] where id = ${SUB}; update plan_months set plan_id = -plan_id where plan_id = -${SUB}`);
+    quieto(`update operations set status = 'confirmed', status_detail = null, done_at = null where number = '${V}'`); ok(sql(`select md5(row(status, status_detail, done_at, details)::text) from operations where number = '${V}'`) === antes, 'la visita vuelve a como estaba'); for (const p of [m, md]) await lang(p, 'es'); }
 
   console.log('4b · KG · La visita ya pagada que se cancela a tiempo');
   const V1 = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' order by scheduled_at limit 1`), sale = sql(`select ((now() at time zone 'America/New_York')::date + 4)::text`), esteMes = sql(`select (now() at time zone 'America/New_York')::date::text`).slice(0, 7);

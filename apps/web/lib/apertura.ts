@@ -18,7 +18,7 @@ import { CONTROL_OK } from "./visible-publico";
    - los topes y el inventario los cierra la base, con candado. Guardián pedidoParaOtroDia. */
 type Q = Pick<PoolClient, "query">;
 type Bi = { es: string; en: string };
-type No = { ok: false; msg: Bi; item?: string; fecha?: true };
+type No = { ok: false; msg: Bi; item?: string; fecha?: true; paraHoy?: true /* «Próxima apertura» y todavía se puede pedir para hoy: se ofrece al cerrar */ };
 const no = (es: string, en: string, x: Partial<Omit<No, "ok" | "msg">> = {}): No => ({ ok: false, msg: { es, en }, ...x });
 const HM = /^([01]\d|2[0-3]):[03]0$/, ID = /^\d{1,18}$/;
 
@@ -116,7 +116,8 @@ const APAGADO = no("Este negocio no recibe pedidos para otro día.", "This busin
 /* Los días y las horas para ESTE carrito (vacío: los del negocio, para la ficha). */
 export async function fechasApertura(c: Q, x: PideApertura, solo: string | null = null): Promise<FechasApertura> {
   const a = await ajustesApertura(c, x.negocio);
-  if (!a?.on || (a.dias === 1 && x.hoyPuede)) return APAGADO;
+  if (!a?.on) return APAGADO;
+  if (a.dias === 1 && x.hoyPuede) return { ...APAGADO, paraHoy: true };
   const r = await platos(c, x.negocio, x.lineas, !!x.entrega);
   if (!r.ok) return r;
   const vuelve = r.P.reduce<string | null>((z, p) => (p.vuelve && (!z || p.vuelve > z) ? p.vuelve : z), null);

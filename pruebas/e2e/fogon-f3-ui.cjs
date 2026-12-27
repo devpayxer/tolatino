@@ -123,6 +123,16 @@ X.correr(async () => {
     ok(h4.ok, 'el negocio crea el enlace'); await ir(m, `/venta/p/${h4.enlace}`); ok(await espera(m.getByRole('button', { name: 'Pagar', exact: true })) && await espera(m.getByRole('timer')), 'se ve qué es y cuánto falta'); await foto(m, 'mano-m');
     await clic(m.getByRole('button', { name: 'Pagar', exact: true })); await m.waitForURL(/\/pagar/, { timeout: 90000 }); ok(await espera(m.getByRole('button', { name: 'Continuar al pago' })), 'lo toma y va al pago');
     await clic(m.getByRole('button', { name: 'Continuar al pago' })); await m.waitForURL(/paso=2/, { timeout: 90000 }); ok(await espera(pagarBtn(m)), 'y llega a pagar aunque pase del tope');
+    console.log('10 · A domicilio, el paso 1 no enseña un total que después sube');
+    await db.query(`update delivery_settings set delivery = true, fee_cents = 400, min_order_cents = 500, zone_mi = 3 where business_id = $1`, [biz]);
+    await db.query(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) select $1, id, 'Luis', phone, 'auto', 'active', true, now(), now() from users where id = $2::uuid`, [biz, await X.persona('Luis')]);
+    const V5 = await X.venta(biz, { Pan: { hay: 1, cents: 2400 }, Flan: { hay: 9, cents: 900 } }, { lleva: true }), r5 = await en(V5.v);
+    for (const [p, s] of [[m, 'm'], [d, 'd']]) {
+      await p.evaluate((x) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: 'pickup' })), biz); await ir(p, r5); if (s === 'm') ok(await espera(tile(p, 'Pan').getByText('QUEDA 1', { exact: true })), 'una sola: «QUEDA 1»');
+      await clic(tile(p, 'Flan').getByRole('button', { name: 'Agregar' })); await p.waitForTimeout(2500); await ir(p, `${r5}/pagar`); await clic(p.getByRole('button', { name: 'Entrega', exact: true }).or(p.getByRole('radio', { name: 'Entrega', exact: true })).or(p.getByRole('tab', { name: 'Entrega', exact: true })));
+      ok(await espera(p.getByText('La confirmas en el siguiente paso, con el envío y el total.')), `dice que el envío va en el siguiente paso (${s})`); await foto(p, `domicilio-paso1-${s}`, s === 'm');
+      if (s === 'd') { ok(await espera(p.getByText('Envío, impuesto y cargos')) && !(await vis(p.getByText('Total', { exact: true }))), 'el resumen no pinta un total'); await clic(p.getByRole('button', { name: 'Recoger', exact: true }).or(p.getByRole('radio', { name: 'Recoger', exact: true })).or(p.getByRole('tab', { name: 'Recoger', exact: true }))); ok(await espera(p.getByText('Total', { exact: true })), 'al recoger, sí'); }
+    }
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
   } finally {
     if (b) await b.close();
