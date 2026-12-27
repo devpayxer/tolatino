@@ -12,7 +12,7 @@ import type { Ctx, Pantalla } from "./tipos";
 
 export const CAMION = "Camión Doña Lila";
 export const FC = { camion: "/paginas/food-formato-camion-de-comida.c8d8bf17.webp", tacos: "/paginas/food-platos-tacos.83eecb46.webp", torta: "/paginas/food-platos-sandwiches-y-tortas.b96e08a1.webp", agua: "/paginas/food-bebidas-aguas-frescas-y-raspados.7942b9b5.webp" };
-export const PUNTO: LL = [40.9584, -75.9746];
+const PUNTO: LL = [40.9584, -75.9746];
 const NEG = "CAMIÓN DOÑA LILA";
 export const SUB = 2800, IMPUESTO = 168, SERVICIO = 224, TOTAL_CAMION = SUB + IMPUESTO + SERVICIO;
 /* Las paradas de la semana. Hoy es viernes 15 de enero. */
@@ -25,7 +25,7 @@ export const PARADAS: Parada[] = [
 
 const parque = (c: Ctx) => c.E2("Estacionamiento del parque", "The park’s parking lot");
 const Suelto = ({ children }: { children: ReactNode }) => <button type="button" className="min-h-11 text-[13.5px] font-bold text-ink/70">{children}</button>;
-const Mapa = ({ c, etiqueta, lugar, pie, puntos }: { c: Ctx; etiqueta: string; lugar?: string; pie?: string; puntos?: { ll: LL; pro?: boolean }[] }) =>
+export const Mapa = ({ c, etiqueta, lugar, pie, puntos }: { c: Ctx; etiqueta: string; lugar?: string; pie?: string; puntos?: { ll: LL; pro?: boolean }[] }) =>
   <div className={caja}><MiniMapa centro={PUNTO} z={puntos ? 14 : 16} etiqueta={etiqueta} lugar={lugar} pie={pie} puntos={puntos} desk={c.desk} /></div>;
 const Cuenta = ({ c }: { c: Ctx }) => <Resumen c={c} lineas={[[2, c.E2("Tacos de carne asada (3)", "Carne asada tacos (3)"), usd(2400)], [1, c.E2("Agua de jamaica", "Hibiscus drink"), usd(400)]]} cargos={[["Subtotal", usd(SUB)], [c.E2("Impuesto", "Tax"), usd(IMPUESTO)], [c.E2("Cargo de servicio", "Service fee"), usd(SERVICIO)]]} total={usd(TOTAL_CAMION)} />;
 const Escribir = ({ c }: { c: Ctx }) => <div className="flex"><Button variant="secondary" icon="chat" block onClick={nada}>{c.E2("Escribir al negocio", "Message the business")}</Button></div>;

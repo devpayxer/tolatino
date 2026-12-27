@@ -314,7 +314,7 @@ begin
     end if;
 $v$ || viejo);
   execute $c$create or replace function medida_de(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $q$ select exists (select 1 from medidas m where m.operation_id = p_op and m.estado = 'pagada') $q$ $c$;
-  execute $c$create or replace function medida_pagando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $q$ select exists (select 1 from medidas m where m.operation_id = p_op and m.id::text = coalesce(current_setting('tl.medida_paga', true), '')) $q$ $c$;
+  execute $c$create or replace function medida_pagando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $q$ select exists (select 1 from medidas m where m.operation_id = p_op and m.id = nullif(current_setting('tl.medida_paga', true), '')::uuid) $q$ $c$;
   execute f;
 end $$;
 

@@ -27,7 +27,7 @@ const casos = [
   [U('medida_pagar'), 'o.user_id is distinct from m.user_id or', ''],
   [U('medida_pagar'), 'perform encargo_candado(m.business_id, m.fecha);', ''],
   [M, 'new.answered_by is not null and medida_pagando(new.operation_id) then', 'new.answered_by is not null and medida_de(new.operation_id) then'],
-  [M, "m.id::text = coalesce(current_setting('tl.medida_paga', true), ''))", 'true)'],
+  [M, "m.id = nullif(current_setting('tl.medida_paga', true), '')::uuid)", 'true)'],
   [M, "'aceptada', v.de, now());\n  end if;\n  perform set_config('tl.medida_paga', '', true);", "'aceptada', v.de, now());\n  end if;"],
   [M, 'before delete on medida_pastel_fotos for each row', 'before truncate on medida_pastel_fotos for each statement'],
   ['apps/web/app/panel/[id]/[[...r]]/page.tsx', '.test(r[2]!)))) ruta = { sec: "mod", sub: "pasteles"', '.test(r[2]!)))) ruta = { sec: "hoy", sub: "pasteles"'],

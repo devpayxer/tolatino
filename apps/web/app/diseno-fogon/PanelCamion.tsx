@@ -3,12 +3,12 @@
    como PanelSemana.tsx. Comparado (BU): StreetFoodFinder (el camión publica su semana y la repite) y Square (los pedidos por lugar). Reglas: comida-parte-2.md, T1 a T11. */
 import type { PanelFila as Fila } from "@tolatino/ui";
 import { usd } from "@/lib/dinero-comun";
-import { mapaDe } from "./mapa-camion";
-import { CAMION, PARADAS, TOTAL_CAMION } from "./ClienteCamion";
+import { CAMION, Mapa, PARADAS, TOTAL_CAMION } from "./ClienteCamion";
 import { Bq, chips, Dos, grupo, type Lista } from "./PanelFogon";
 import type { Ctx, Pantalla } from "./tipos";
 
 const nada = () => undefined;
+const mapaDe = (c: Ctx, k: string, pie?: string): Lista[number] => ({ type: "pieza", el: <Mapa c={c} etiqueta={k} pie={pie} /> });
 const PEDIDOS = 9, titulo = (c: Ctx) => c.E2("Tus paradas", "Your stops"), parque = (c: Ctx) => c.E2("Estacionamiento del parque", "The park’s parking lot");
 const cab = (c: Ctx, eye: string, t: string): Lista => [{ type: "head", onBack: nada, eye, t }];
 const siguen = (c: Ctx): Fila[] => PARADAS.slice(2).map((p, i) => ({ key: p.k, t: c.E2(...p.lugar), s: `${c.E2(...p.dow)} ${p.d} · ${p.hora}`, r: i ? undefined : c.E2("4 pedidos", "4 orders"), chev: true, onClick: nada }));
@@ -29,7 +29,7 @@ function Nueva({ c, no }: { c: Ctx; no?: "lejos" | "permiso" }) {
   const { E2 } = c;
   return <Dos c={c} ancho="minmax(0,1fr) minmax(0,1fr)" arriba={cab(c, E2("TUS PARADAS", "YOUR STOPS"), E2("Nueva parada", "New stop"))}
     izq={[{ type: "field", k: E2("LUGAR", "PLACE"), val: no === "lejos" ? E2("Feria de Filadelfia", "Philadelphia fair") : parque(c), onChange: nada, help: E2("Así lo ve la gente. Abajo, el punto exacto.", "This is what people see. The exact point is below.") },
-      mapaDe(E2("EL PUNTO", "THE POINT"), E2("Mueve el mapa hasta que el pin quede donde te estacionas.", "Move the map until the pin is where you park."))]}
+      mapaDe(c, E2("EL PUNTO", "THE POINT"), E2("Mueve el mapa hasta que el pin quede donde te estacionas.", "Move the map until the pin is where you park."))]}
     der={[no === "lejos" ? { type: "note", tone: "danger", icon: "warning", t: E2("Ese lugar está fuera de tu ciudad. Solo se publican paradas en Hazleton y sus alrededores.", "That place is outside your city. Stops can only be published in and around Hazleton.") }
       : no === "permiso" ? { type: "note", tone: "danger", icon: "shield", t: E2("Tu permiso de comida móvil venció el 10 de enero. Sube el nuevo para publicar paradas.", "Your mobile food permit expired on January 10. Upload the new one to publish stops."), cta: E2("Subir permiso", "Upload permit"), onCta: nada } : null,
       chips(E2("DÍA", "DAY"), [[E2("Hoy", "Today"), true], [E2("Sáb 16", "Sat 16"), false], [E2("Dom 17", "Sun 17"), false], [E2("Otro", "Other"), false]]),
@@ -48,7 +48,7 @@ function Pregunta(c: Ctx) {
 function Mover(c: Ctx) {
   const { E2 } = c;
   return <Dos c={c} ancho="minmax(0,1fr) minmax(0,1fr)" arriba={cab(c, E2("HOY · 5:00 A 8:00 PM", "TODAY · 5:00 TO 8:00 PM"), E2("Cambiar de lugar", "Change the place"))}
-    izq={[{ type: "field", k: E2("LUGAR NUEVO", "NEW PLACE"), val: E2("Frente a la biblioteca", "In front of the library"), onChange: nada }, mapaDe(E2("EL PUNTO", "THE POINT"))]}
+    izq={[{ type: "field", k: E2("LUGAR NUEVO", "NEW PLACE"), val: E2("Frente a la biblioteca", "In front of the library"), onChange: nada }, mapaDe(c, E2("EL PUNTO", "THE POINT"))]}
     der={[{ type: "note", tone: "warn", icon: "warning", t: E2(`Hay ${PEDIDOS} pedidos. Les preguntamos si les sirve; a quien diga que no, o no responda antes de las 5:00 PM, se le devuelve todo.`, `There are ${PEDIDOS} orders. We’ll ask if it works for them; anyone who says no, or doesn’t reply by 5:00 PM, is fully refunded.`) },
       { type: "acts", items: [{ l: E2("Cambiar y avisar", "Change and notify"), v: "primary", onClick: nada }, { l: E2("Volver", "Back"), v: "secondary", onClick: nada }] }]} />;
 }
