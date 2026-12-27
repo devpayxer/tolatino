@@ -4,9 +4,11 @@
 // 25 dic · Se busca el elemento en cada vuelta: si React rehace ese trozo, el primero queda suelto y nunca se conecta aunque el nuevo ya lo esté
 // (c6-combos-ui en iPad: «sin hidratar en 15000 ms»; fi1a-visto: «not attached»).
 const hidratado = async (loc, ms = 15000) => {
-  const t0 = Date.now(); await loc.waitFor({ timeout: ms });
-  while (!(await loc.evaluate((el) => Object.keys(el).some((y) => y.startsWith('__reactProps')), undefined, { timeout: 1000 }).catch(() => false))) {
-    if (Date.now() - t0 > ms) throw new Error('sin hidratar en ' + ms + ' ms');
+  await loc.waitFor({ timeout: ms });
+  // Cada vuelta tiene lo que queda del plazo, no 1 s: un buscador con muchos «has» tarda casi 1 s con la máquina libre (avisos2j, 27 dic) y se cortaba siempre, callando el motivo.
+  const t0 = Date.now(); let ultimo = '';
+  while (!(await loc.evaluate((el) => Object.keys(el).some((y) => y.startsWith('__reactProps')), undefined, { timeout: Math.max(1000, ms - (Date.now() - t0)) }).catch((e) => { ultimo = String(e.message).split('\n')[0]; return false; }))) {
+    if (Date.now() - t0 > ms) throw new Error('sin hidratar en ' + ms + ' ms' + (ultimo ? ' · ' + ultimo : ''));
     await new Promise((r) => setTimeout(r, 100));
   }
   return loc;
