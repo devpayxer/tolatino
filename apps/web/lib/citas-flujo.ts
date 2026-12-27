@@ -123,6 +123,8 @@ async function avisarNeg(numero: string, tpl: string, extra: VarsNegocio = {}, o
   const { avisarNegocio } = await import("./avisos");
   await avisarNegocio(d.biz, tpl, { cliente: d.cliente, servicio: d.neutro ? SIN_SERVICIO : d.servicio ? svcDom({ es: d.servicio, en: d.servicio_en || d.servicio }, d.dom) : "", dia: diaBi(d.dia, d.dia_en), hora: d.hora, dep: "", dinero: "", alt: altBi(d), ...extra }, { href: `/panel/${d.biz}/hoy?det=cita:${numero}`, ref: ["appointment", numero], ...(o.unaVez ? { unaVez: o.unaVez } : {}), ...(silla ? { tambien: silla } : {}) });
 }
+/* HGR-62 · «Listo» en Hogar: la visita de un plan sin nada más aprobado la cubre el plan; el aviso no manda «antes de pagar». */
+const avisoListo = async (opId: string): Promise<string> => (await db().query(`select 1 from operations o where o.id = $1::bigint and o.details ? 'plan' and coalesce(o.deposit_cents, 0) = 0 and not exists (select 1 from estimate_lines l where l.operation_id = o.id and l.decision = 'ok')`, [opId])).rowCount ? "cita_listo_plan" : "cita_listo";
 /* Los avisos de una cita, para lib/citas-salidas.ts. */
 export const AVISOS = { cliente: (n: string, tpl: string, x?: Record<string, string | Bi>, o?: { unaVez?: string }) => avisarCliente(n, tpl, x, o), negocio: avisarNeg };
 /* 9v (quinta tanda) · {dev} con lo que de verdad pasó con la retención (soltarRetencion): se soltó, o la pasarela no la soltó todavía o ya la cobró; nunca «Te devolvemos» de lo que no se cobró. Si otro la movió antes («nada»), no se afirma. */
@@ -468,7 +470,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         const falta = sinPrecio(o.det) && !(await c.query(`select 1 from estimates where operation_id = $1::bigint and status = 'answered'`, [o.id])).rowCount;
         await c.query(`update operations set status_detail = $2, updated_at = now() where id = $1::bigint`, [o.id, falta ? "in" : "ready"]); await cerrarCambio(c, o.id);
         await ev(c, o.id, falta ? "arrived" : "ready", "member", actorId, { es: "Dijiste que sí se hizo", en: "You said it happened" });
-        if (!falta) despues = async () => { await avisarCliente(numero, rubro === "auto" ? "cita_listo_dom" : "cita_listo"); };
+        if (!falta) despues = async () => { await avisarCliente(numero, rubro === "auto" ? "cita_listo_dom" : await avisoListo(o.id)); };
         return { ok: true };
       }
       if (rubro === "pro") { await c.query(`update operations set status_detail = 'consulted', updated_at = now() where id = $1::bigint`, [o.id]); await cerrarCambio(c, o.id); await ev(c, o.id, "consulted", "member", actorId, { es: "Pasó la consulta", en: "Consultation done" }); return { ok: true }; }
@@ -534,7 +536,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
         // 24 dic · Había pedido parar y al final lo terminó: deja de tenerla el equipo. Lo que esperaba al cliente cuenta como que no: se cierra solo con lo aprobado.
         if (parado) { await c.query(`update estimate_lines set decision = 'no', decided_at = now() where operation_id = $1::bigint and is_extra and decision is null`, [o.id]);
           await c.query(`update operations set details = (details - 'ee') #- '{sm,pide}' where id = $1::bigint`, [o.id]); }
-        await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : "cita_listo"); }; return { ok: true }; }
+        await pasa("ready", "ready"); despues = async () => { await avisarCliente(numero, autoDom ? "cita_listo_dom" : rubro === "auto" ? "cita_listo_auto" : await avisoListo(o.id)); }; return { ok: true }; }
       if (paso === "entregado") {
         const falta = d === "ready" ? await depositoPendiente(c, o.id) : null;
         if (falta) return { ok: false, msg: falta };

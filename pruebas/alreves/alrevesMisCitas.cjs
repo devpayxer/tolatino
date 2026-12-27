@@ -2,7 +2,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const RZ = ENT.RAIZ, G = 'misCitasSoloLoMio';
-const M = 'packages/db/migrations/1250_mis_citas.sql', R = 'apps/web/lib/citas-quien-regla.ts', L = 'apps/web/lib/citas-quien.ts', F = 'apps/web/lib/citas-flujo.ts', A = 'apps/web/app/panel/acciones-mias.ts', PE = 'apps/web/lib/equipo-permisos.ts', EP = 'apps/web/lib/equipo-partes.ts';
+const TA = 'apps/web/lib/trabajo-aprobado.ts', M = 'packages/db/migrations/1250_mis_citas.sql', R = 'apps/web/lib/citas-quien-regla.ts', L = 'apps/web/lib/citas-quien.ts', F = 'apps/web/lib/citas-flujo.ts', A = 'apps/web/app/panel/acciones-mias.ts', PE = 'apps/web/lib/equipo-permisos.ts', EP = 'apps/web/lib/equipo-partes.ts';
 const casos = [
   [R, " and 'own' = any(e.partes)", '', 'la regla de quién decide una cita'],
   [R, "'{ord}') then 'todo'", "'{ord,own}') then 'todo'", 'la regla de quién decide una cita'],
@@ -18,6 +18,9 @@ const casos = [
   [L, 'casa = r.viva && r.dom ?', 'casa = r.dom ?', 'la dirección sale solo'],
   [L, 'nota: reservado ? null : r.nota', 'nota: r.nota', 'sale lo que el cliente escribió'],
   [L, " and o.done_at > now() - interval '${DIAS_TERMINADA} days'", '', 'se quedan para siempre'],
+  [TA, "select l.title->>'es' as es,", "select l.title->>'es' as es, l.line_total_cents as tot,", 'algo más que su nombre'],
+  [TA, "and l.decision = 'ok' ", '', 'que el cliente no aprobó'],
+  [L, 'r.viva && !reservado ? await trabajoAprobado(r.id) : []', 'await trabajoAprobado(r.id)', 'solo con la cita viva'],
   [A, 'accesoPanel(id, "own")', 'accesoPanel(id, "")', 'pide la parte'],
   [A, 'insert into audit_entries', 'insert into otra_cosa', 'no queda en la auditoría'],
   [A, /accesoPanel\(id, "own"\)(?![\s\S]*accesoPanel)/, 'accesoPanel(id, "")', 'miCitaLlamar: marcar una cita suya pide la parte'],

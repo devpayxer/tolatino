@@ -59,7 +59,7 @@ export type MisPedidos = Awaited<ReturnType<typeof misPedidos>>;
 /* ── Citas y reservas (hoy: mesas; las citas de belleza, salud y autos llegan con sus fases) ── */
 export type EstMesa = "pend" | "alt" | "ok" | "in" | "taller" | "espera" | "listo" | "done" | "nos" | "no" | "exp" | "sm" | "cx"; // sm (22 dic): una cita que se cerró sin que nadie la marcara · 21 dic (Auto D-3, cambio 23): taller · espera · listo = el carro en el taller
 export type MiReserva = { num: string; biz: string; bname: string; foto: string | null; st: EstMesa; at: string; tz: string; dia: number; p: number; area: string; rev: boolean; up: boolean;
-  cita: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
+  cita: boolean; plan: boolean; svc: { es: string; en: string } | null; con: string | null; fiesta: boolean; viaje: boolean; noche: boolean; privado: boolean }; // noche (4nc): N-… · cita (Belleza): el servicio y con quién · fiesta (4v): F-… · viaje (4y): V-…
 const EST_MESA = `case when o.status = 'pending' then 'pend' when o.status = 'change_proposed' then 'alt' when o.status = 'confirmed' then (case when o.status_detail in ('seated', 'live') then 'in' when o.kind = 'appointment' and o.status_detail in ('in', 'work') then 'taller' when o.kind = 'appointment' and o.status_detail in ('est', 'xtra') then 'espera' when o.kind = 'appointment' and o.status_detail = 'ready' then 'listo' else 'ok' end)
   when o.status = 'done' then (case when o.status_detail = 'noshow' then 'nos' else 'done' end) when o.status = 'declined' then 'no' when o.status = 'expired' and o.status_detail = 'sinmarcar' then 'sm' when o.status = 'expired' then 'exp' else 'cx' end`;
 /* 21 dic (Auto D-3, cambio 23) · Un carro que duerme en el taller (cita de ayer, hoy en trabajo) sigue en «próximas» mientras esté en el taller, no cae a «pasadas». */
@@ -72,7 +72,7 @@ export async function misReservas(userId: string, f: "up" | "past", antes: strin
   const [L, n] = await Promise.all([
     db().query<MiReserva & { k: string }>(
       `select o.number as num, o.business_id as biz, b.name as bname, ${FOTO} as foto, ${EST_MESA} as st, ${ISO("o.scheduled_at")} as at, c.timezone as tz,
-              ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia, o.party_size as p, coalesce(o.details->>'area', 'salon') as area,
+              ((o.scheduled_at at time zone c.timezone)::date - (now() at time zone c.timezone)::date)::int as dia, o.party_size as p, o.details ? 'plan' as plan, coalesce(o.details->>'area', 'salon') as area,
               exists (select 1 from reviews r where r.business_id = o.business_id and r.user_id = o.user_id and r.status <> 'removed') as rev, ${UP_MESA} as up, o.id::text as k,
               o.kind in ('appointment', 'party', 'trip', 'night', 'private_event') as cita, o.kind = 'party' as fiesta, o.kind = 'trip' as viaje, o.kind = 'night' as noche, o.kind = 'private_event' as privado, case when o.kind = 'private_event' then jsonb_build_object('es', 'Evento privado', 'en', 'Private event') else o.details->'svc' end as svc, (select split_part(m.display_name, ' ', 1) from business_members m where m.id = o.member_id) as con
          from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id

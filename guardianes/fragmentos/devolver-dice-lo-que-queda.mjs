@@ -3,6 +3,7 @@
 //   (2) la pantalla la lee de porDevolverTx, con esa misma cuenta, los mismos cobros por tipo que devolverTx (COBROS_TX) y la misma pregunta por la disputa;
 //   (3) «Devolver» sale solo si queda algo y ninguna disputa lo frena, y el monto propuesto y el «Hasta» salen de ahí, nunca del depósito o del total de la operación;
 //   (5) Colas › Ayuda y Soporte devuelven de TODOS los cobros de una cita por anotarDevolucionOperacion, con la cuenta única en la ficha, y cada parte cierra su caso por su llave; la puerta toma los cobros por id antes de leer lo que queda;
+//   (2b) HGR-63: la comisión de la fila es la que queda tras lo devuelto, cobro por cobro, con la misma cuenta que el panel del negocio;
 //   (4) todo tipo que la pantalla deja devolver tiene sus cobros en COBROS_TX.
 //   (6) tras una devolución rechazada, el intento siguiente manda a la pasarela otra llave (LLAVES_GASTADAS), siempre la misma para esa fila;
 //   (7) la hoja de Colas, con una parte ya hecha, propone el total del caso; y el mensaje de Soporte a la persona cuenta todo lo que volvió desde el anterior.
@@ -26,6 +27,10 @@ export function devolverDiceLoQueQueda({ existsSync, readFileSync, falla, sinCom
   if (!p.includes("($2::jsonb -> o.kind) ? p.kind") || !p.includes("JSON.stringify(COBROS_TX)") || !/import \{ COBROS_TX as KINDS \} from "@\/lib\/devolver-equipo";/.test(tx) || /const KINDS\b/.test(tx) || !/devolverOperacion\(\{[^}]*kinds: KINDS\[o\.kind\]!/.test(tx)) falla(G, TX, 0, "la pantalla y la acción devuelven de los mismos cobros (COBROS_TX)");
   if (!p.includes("exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena") || !/from payments p where p\.operation_id = \$1::bigint and cobro_en_disputa\(p\.id\)`/.test(tx)) falla(G, L, 0, "la disputa que frena es la misma en la pantalla y en la acción: de cualquiera de sus cobros");
   if (!/dev: devs\.get\(x\.num\) \?\? null/.test(l)) falla(G, L, 0, "cada fila lleva lo que se puede devolver (dev)");
+  // (2b) HGR-63 (27 dic)
+  { const COM = '(p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - ', RES = 'p.service_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))';
+    if (!p.includes(`sum(coalesce(${COM}${RES.replace("p.service_cents", "coalesce(p.service_cents, 0)")}, 0)), 0)::int as comision`) || !c.includes(`${COM}${RES}::int as comision`) || !/import \{ DEV_NEGOCIO \} from "\.\/cobros";/.test(l)) falla(G, L, 0, "la comisión de la fila no baja con lo devuelto, o no es la misma cuenta que el panel del negocio");
+    const AD = `${W}/lib/admin-dinero.ts`; if (!existsSync(AD) || !sinComent(AD).includes(`coalesce(${COM.slice(0, -3)})::int, 0) as comision, p.refunded_cents as devuelto`)) falla(G, AD, 0, "la comisión de los últimos cobros del negocio no baja con lo devuelto"); }
   // (3)
   const b = ui.split("\n").find((x) => x.includes("DEVUELVE.has(x.k) &&")) ?? "";
   if (!/&& !!x\.dev && x\.dev\.queda > 0 && !x\.dev\.frena && !x\.dev\.camino \? \[/.test(b)) falla(G, UI, 0, "«Devolver» sale si queda algo por devolver, ninguna disputa lo frena y no hay otra en camino");
