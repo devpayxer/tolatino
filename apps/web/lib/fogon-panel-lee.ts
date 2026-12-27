@@ -2,7 +2,9 @@ import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { comision } from "./cobros";
+import { valor } from "./config";
 import { db } from "./db";
+import { CONTROL_OK } from "./visible-publico";
 import { FOTO_ITEM } from "./foto-se-ve";
 import { horasDe, productosDe, puedeVender, ventaDe, type HoraF, type NoFogon, type ProductoF } from "./fogon";
 import { enlacesDeVenta } from "./fogon-enlace";
@@ -116,18 +118,19 @@ export async function sumarHechas(negocio: string, producto: string, dia: string
 }
 
 /* ── Quién recoge ── Por hora: quién, qué lleva, lo pagado y si ya se entregó. Lo que va con el repartidor se cuenta aparte. */
-export type RecogeF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; horas: { hora: string; pedidos: { numero: string; quien: string; total: number; unidades: number; estado: "por_entregar" | "entregado" | "no_recogido"; puedeId: boolean /* ya es su hora: vale su identificación */; lineas: { q: number; n: Bi }[] }[] }[]; recogen: number; unidades: number; reparto: { pedidos: number; unidades: number } };
+export type RecogeF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; horas: { hora: string; pedidos: { numero: string; quien: string; total: number; unidades: number; estado: "por_entregar" | "entregado" | "no_recogido"; puedeId: boolean /* ya es su hora: vale su identificación */; quedan: number /* intentos del código */; lineas: { q: number; n: Bi }[] }[] }[]; recogen: number; unidades: number; reparto: { pedidos: number; unidades: number } };
 export async function recogeFogon(negocio: string, venta: string, dia: string | null): Promise<RecogeF | null> {
   const v = await titulo(negocio, venta);
   if (!v) return null;
   const D = await diasDe(negocio, venta, "recoge"), d = elDia(D, dia);
   if (!d) return null;
-  const R = (await qAcceso<{ numero: string; quien: string; total: number; unidades: number; hora: string; modo: string; st: string; det: string | null; ya: boolean; lineas: { q: number; n: Bi }[] }>({ negocio },
-    `select o.number as numero, ${quien} as quien, o.total_cents as total, a.unidades::int as unidades, to_char(h.inicio at time zone zona_ciudad(h.city_id), 'HH24:MI') as hora, a.modo, o.status as st, o.status_detail as det, o.scheduled_at <= now() as ya,
+  const max = await valor("entrega_codigo_intentos");
+  const R = (await qAcceso<{ numero: string; quien: string; total: number; unidades: number; hora: string; modo: string; st: string; det: string | null; ya: boolean; n: number; lineas: { q: number; n: Bi }[] }>({ negocio },
+    `select o.number as numero, ${quien} as quien, o.total_cents as total, a.unidades::int as unidades, to_char(h.inicio at time zone zona_ciudad(h.city_id), 'HH24:MI') as hora, a.modo, o.status as st, o.status_detail as det, o.scheduled_at <= now() as ya, coalesce((select k.intentos from delivery_codes k where k.operation_id = o.id), 0)::int as n,
             (select jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) from operation_lines l where l.operation_id = o.id and l.sub_of is null) as lineas
        from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join users u on u.id = o.user_id where h.dia_id = $1::bigint order by h.inicio, o.id limit 600`, [d.id])).rows;
   const H = new Map<string, RecogeF["horas"][number]>(), A = R.filter((x) => x.modo === "pickup"), B = R.filter((x) => x.modo !== "pickup"), suma = (L: typeof R) => L.reduce((n, x) => n + x.unidades, 0);
-  for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, lineas: x.lineas ?? [] });
+  for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, quedan: Math.max(0, max - x.n), lineas: x.lineas ?? [] });
   return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };
 }
 
@@ -137,6 +140,23 @@ export async function cancelarDatos(negocio: string, venta: string): Promise<Can
   if (!ID.test(venta)) return null;
   return (await qAcceso<CancelarF>({ negocio }, `select jsonb_build_object('id', f.id::text, 'titulo', f.titulo) as venta, count(o.id)::int as pedidos, coalesce(sum(o.total_cents), 0)::int as devuelve from fogones f left join fogon_apartados a on a.fogon_id = f.id and a.status = 'converted' and a.vuelto_at is null
       left join operations o on o.id = a.operation_id and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') where f.id = $1::bigint and f.business_id = $2 and f.estado in ('programada', 'cerrada') group by f.id`, [venta, negocio])).rows[0] ?? null;
+}
+/* ── Cambiar una venta prendida ── Cuánto hay de cada cosa, lo que ya está pedido o en un carrito (de ahí no baja) y cuántos esperan. */
+export type CambiarF = { venta: { id: string; titulo: Bi; tz: string; cierra: string }; estado: "programada" | "abierta" | "cerrada"; reabre: boolean /* la cerró a mano y todavía no llega su cierre */; pedidos: number;
+  productos: { id: string; n: Bi; foto: string | null; precio: number; hay: number; vendido: number; apartado: number; off: boolean; menu: boolean /* sigue en su menú */; suelto: boolean; grupo: Bi | null; esperan: number }[]; grupos: { id: string; n: Bi; hay: number; vendido: number; apartado: number }[] };
+export async function cambiarDatos(negocio: string, venta: string): Promise<CambiarF | null> {
+  if (!ID.test(venta)) return null;
+  const f = (await qAcceso<{ venta: CambiarF["venta"]; estado: CambiarF["estado"]; reabre: boolean; pedidos: number; grupos: CambiarF["grupos"] | null }>({ negocio },
+    `select jsonb_build_object('id', f.id::text, 'titulo', f.titulo, 'tz', c.timezone, 'cierra', f.cierra_at) as venta, case when f.estado = 'cerrada' or now() >= f.cierra_at then 'cerrada' when now() >= f.abre_at then 'abierta' else 'programada' end as estado, f.estado = 'cerrada' and now() < f.cierra_at as reabre,
+            (select count(*)::int from fogon_apartados a where a.fogon_id = f.id and a.status = 'converted' and a.vuelto_at is null) as pedidos,
+            (select jsonb_agg(jsonb_build_object('id', g.id::text, 'n', g.nombre, 'hay', g.hay, 'vendido', g.vendido, 'apartado', g.apartado) order by g.id) from fogon_grupos g where g.fogon_id = f.id) as grupos
+       from fogones f join cities c on c.id = f.city_id where f.id = $1::bigint and f.business_id = $2 and f.estado in ('programada', 'cerrada')`, [venta, negocio])).rows[0];
+  if (!f) return null;
+  const P = (await db().query<Omit<CambiarF["productos"][number], "menu"> & { item: string | null; vive: boolean }>(
+    `select p.id::text, p.nombre as n, ${FOTO_ITEM("i")} as foto, p.precio_cents as precio, p.hay, p.vendido, p.apartado, p.off, p.item_id::text as item, i.id is not null as vive, p.suelto, g.nombre as grupo,
+            (select count(*)::int from fogon_espera e where e.producto_id = p.id and e.status = 'waiting') as esperan
+       from fogon_productos p left join fogon_grupos g on g.id = p.grupo_id left join items i on i.id = p.item_id and i.removed_at is null and ${CONTROL_OK("i")} where p.fogon_id = $1::bigint order by p.sort, p.id`, [venta])).rows;
+  return { ...f, grupos: f.grupos ?? [], productos: P.map(({ item, vive, ...p }) => ({ ...p, menu: !item || vive })) };
 }
 /* ── Pedido a mano ── Lo que se puede vender, las horas (también las llenas) y los enlaces que siguen sin pagarse. */
 export type ManoF = { venta: { id: string; titulo: Bi; tz: string }; modo: "pickup" | "delivery"; productos: Pick<ProductoF, "id" | "nombre" | "foto" | "precio" | "opciones" | "piezas" | "sabores" | "suelto" | "quedan">[]; horas: HoraF[]; enlaces: Awaited<ReturnType<typeof enlacesDeVenta>> };

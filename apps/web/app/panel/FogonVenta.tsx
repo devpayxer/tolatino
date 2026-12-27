@@ -5,12 +5,12 @@ import { useEffect, useRef, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import * as UI from "@tolatino/ui";
 import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
-import { usd } from "@/lib/dinero-comun";
+import { leerEntero, usd } from "@/lib/dinero-comun";
 import { horaPared } from "@/lib/encargos-comun";
 import type { LineaIn } from "@/lib/fogon";
-import type { ManoF } from "@/lib/fogon-panel-lee";
+import type { CambiarF, ManoF } from "@/lib/fogon-panel-lee";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
-import { fogonAvisar, fogonCancelar, fogonMano, fogonQuitarEnlace } from "./acciones-fogon";
+import { fogonAbierta, fogonAvisar, fogonCancelar, fogonCantidades, fogonMano, fogonQuitarEnlace } from "./acciones-fogon";
 import { diaChip, dos, enZona, grupo, momento, puedeCancelar, type FogData, type Lista } from "./Fogon";
 import type { Ctx } from "./Panel";
 
@@ -37,6 +37,48 @@ export function cancelarBloques(c: Ctx, f: FogData): Bloque[] {
       { type: "field", k: otro ? E2("MENSAJE PARA TUS CLIENTES", "MESSAGE TO YOUR CUSTOMERS") : E2("MENSAJE PARA TUS CLIENTES (OPCIONAL)", "MESSAGE TO YOUR CUSTOMERS (OPTIONAL)"), area: true, rows: 3, val: texto, count: `${texto.length}/${OTRO_MAX}`, max: OTRO_MAX, onChange: (t) => poner({ t }) }],
     [{ type: "note", tone: "warn", icon: "warning", t: E2("No se puede deshacer. Tú no cobras ni pagas nada por estos pedidos.", "This can’t be undone. You don’t collect or pay anything for these orders.") },
       { type: "acts", items: [{ l: E2("Cancelar la venta y devolver", "Cancel the sale and refund"), v: "danger", icon: "close", off: c.pending || !v.m || (otro && largo < 3), onClick: cancelar }, { l: E2("Volver", "Back"), v: "secondary", onClick: () => alaLista(c) }] }]);
+}
+
+/* ── Cambiar una venta prendida ── Cuánto hay (nunca menos de lo pedido o apartado), qué se agotó y cerrar los pedidos antes de tiempo.
+   Comparado (BU): Shopify (lo comprometido aparte de lo disponible) y Square y Toast (marcar agotado de un toque, sin tocar la cantidad). */
+export function cambiarBloques(c: Ctx, f: FogData): Bloque[] {
+  const { E2 } = c, D = f.cambiar;
+  if (!D) return noEsta(c, E2("Cambiar la venta", "Edit the sale"));
+  const id = D.venta.id, k = `fgB:${id}`, q = (c.ui[k] as Record<string, number> | undefined) ?? {}, ed = c.ui.fgBE as string | null | undefined;
+  type Con = { id: string; hay: number; vendido: number; apartado: number };
+  const llave = (t: "p" | "g", x: Con) => `${t}${x.id}`, min = (x: Con) => x.vendido + x.apartado, hay = (t: "p" | "g", x: Con) => q[llave(t, x)] ?? x.hay;
+  const poner = (t: "p" | "g", x: Con, n: number) => c.setUi((u) => ({ [k]: { ...(u[k] as object | undefined), [llave(t, x)]: Math.max(0, Math.min(100000, n)) } }));
+  const dentro = (x: Con) => [E2(`${x.vendido} ${x.vendido === 1 ? "vendida" : "vendidas"}`, `${x.vendido} sold`), x.apartado ? E2(`${x.apartado} en carritos`, `${x.apartado} in carts`) : ""].filter(Boolean).join(" · ");
+  const campo = (t: "p" | "g", x: Con, n: string): Bloque => ({ type: "field", k: `${E2("CUÁNTAS HAY EN TOTAL", "HOW MANY IN TOTAL")} · ${n.toUpperCase()}`, val: String(hay(t, x)), im: "numeric", max: 6, help: min(x) ? E2(`De ${min(x)} no baja: ya están pedidas o en un carrito.`, `It can’t go below ${min(x)}: they are ordered or in a cart.`) : undefined,
+    onChange: (v) => { const r = leerEntero(v, { cero: true }); if (r.ok) poner(t, x, r.v); else if (!v.trim()) poner(t, x, 0); } });
+  const cant = (t: "p" | "g", x: Con) => ({ qv: hay(t, x), onQm: () => poner(t, x, Math.max(min(x), hay(t, x) - 1)), onQp: () => poner(t, x, hay(t, x) + 1), onClick: () => c.setUi({ fgBE: ed === llave(t, x) ? null : llave(t, x) }) });
+  const agotar = (p: CambiarF["productos"][number]) => void c.run(() => fogonCantidades(c.d.id, id, { productos: [{ id: p.id, off: !p.off }] }), p.off ? E2("Se vende otra vez.", "On sale again.") : E2("Agotado: nadie más lo puede pedir.", "Sold out: nobody else can order it."));
+  const fila = (p: CambiarF["productos"][number]): Fila => ({ key: p.id, ...(p.foto ? { img: fotoFondo(p.foto, 360), imgW: "64px" } : { icon: "restaurant" }), t: bi(c, p.n), dim: p.off || !p.menu, chev: false,
+    s: [dentro(p), p.esperan ? E2(`${p.esperan} en espera`, `${p.esperan} waiting`) : ""].filter(Boolean).join(" · "), m: !p.menu ? E2("YA NO ESTÁ EN TU MENÚ", "NO LONGER ON YOUR MENU") : p.grupo ? E2(`COMPARTE «${bi(c, p.grupo).toUpperCase()}»`, `SHARES “${bi(c, p.grupo).toUpperCase()}”`) : undefined,
+    ...(p.off && p.menu ? { tag: E2("AGOTADO", "SOLD OUT"), tone: "neutral" } : {}), ...(p.off || !p.menu ? {} : cant("p", p)),
+    ...(p.menu ? { acts: [{ l: p.off ? E2("Volver a vender", "Sell again") : E2("Marcar agotado", "Mark sold out"), v: "secondary", icon: p.off ? "check" : "close", off: c.pending, onClick: () => agotar(p) }] } : {}) });
+  const conCampo = <X extends Con>(t: "p" | "g", L: X[], f2: (x: X) => Fila, n: (x: X) => string): Lista => { const i = L.findIndex((x) => ed === llave(t, x)); if (!L.length) return []; if (i < 0) return [{ type: "rows", items: L.map(f2) }];
+    return [{ type: "rows", items: L.slice(0, i + 1).map(f2) }, campo(t, L[i]!, n(L[i]!)), i + 1 < L.length ? { type: "rows", items: L.slice(i + 1).map(f2) } : null]; };
+  const cambio = <X extends Con>(t: "p" | "g", L: X[]) => L.filter((x) => q[llave(t, x)] !== undefined && q[llave(t, x)] !== x.hay).map((x) => ({ id: x.id, hay: q[llave(t, x)]! }));
+  const P = cambio("p", D.productos.filter((p) => p.menu && !p.off)), G = cambio("g", D.grupos), esperan = D.productos.reduce((n, p) => n + p.esperan, 0);
+  const guardar = () => void c.run(() => fogonCantidades(c.d.id, id, { productos: P, grupos: G }), E2("Cantidades guardadas.", "Quantities saved."), () => c.setUi({ [k]: undefined, fgBE: null }));
+  const cierre = momento(c, enZona(D.venta.cierra, D.venta.tz)), abrir = (si: boolean) => void c.run(() => fogonAbierta(c.d.id, id, si), si ? E2("Abierta otra vez.", "Open again.") : E2("Pedidos cerrados.", "Orders closed."), () => c.setUi({ fgBC: null }));
+  const vende = D.productos.filter((p) => p.suelto), suma = (g: (x: Con) => number) => vende.reduce((n, p) => n + g(p), 0);
+  const izq: Lista = [
+    ...(D.grupos.length ? [grupo(E2("CANTIDAD COMPARTIDA", "SHARED QUANTITY")), ...conCampo("g", D.grupos, (g): Fila => ({ key: g.id, icon: "restaurant", t: bi(c, g.n), s: dentro(g), chev: false, ...cant("g", g) }), (g) => bi(c, g.n))] : []),
+    grupo(E2("PRODUCTOS · CUÁNTAS HAY EN TOTAL", "ITEMS · HOW MANY IN TOTAL")), ...conCampo("p", D.productos, fila, (p) => bi(c, p.n)),
+    esperan ? { type: "note", tone: "info", icon: "clock", t: E2("Si subes la cantidad, se le ofrece primero a quien está en la lista de espera.", "If you raise the quantity, it is offered first to those on the waiting list.") } : null,
+    { type: "acts", items: [{ l: E2("Guardar cantidades", "Save quantities"), v: "primary", icon: "check", off: c.pending || !(P.length + G.length), onClick: guardar }] }];
+  const der: Lista = [
+    { type: "kv", cols: 2, items: [{ k: E2("PEDIDOS", "ORDERS"), v: String(D.pedidos) }, { k: E2("VENDIDAS", "SOLD"), v: String(suma((x) => x.vendido)) }] },
+    grupo(E2("CUÁNDO SE PUEDE PEDIR", "WHEN ORDERS ARE TAKEN")),
+    ...(D.estado === "programada" ? [{ type: "note", tone: "info", icon: "clock", t: E2(`Todavía no abre. Los pedidos cierran el ${cierre}.`, `Not open yet. Orders close ${cierre}.`) } as Bloque]
+      : D.reabre ? [{ type: "note", tone: "info", icon: "clock", t: E2(`Cerraste los pedidos antes de tiempo. Puedes volver a abrirlos hasta el ${cierre}.`, `You closed orders early. You can open them again until ${cierre}.`) } as Bloque, { type: "acts", items: [{ l: E2("Volver a abrir los pedidos", "Open orders again"), v: "secondary", icon: "check", off: c.pending, onClick: () => abrir(true) }] } as Bloque]
+      : D.estado === "cerrada" ? [{ type: "note", tone: "info", icon: "clock", t: E2("Los pedidos ya cerraron.", "Orders are closed.") } as Bloque]
+      : c.ui.fgBC === id ? [{ type: "note", tone: "warn", icon: "warning", t: E2("Nadie más podrá pedir. Los pedidos que ya tienes siguen igual, y quien está pagando ahora mismo puede terminar.", "Nobody else will be able to order. The orders you already have stay the same, and anyone paying right now can finish.") } as Bloque,
+        { type: "acts", items: [{ l: E2("Sí, cerrar los pedidos", "Yes, close orders"), v: "primary", icon: "check", off: c.pending, onClick: () => abrir(false) }, { l: E2("Todavía no", "Not yet"), v: "secondary", off: c.pending, onClick: () => c.setUi({ fgBC: null }) }] } as Bloque]
+      : [{ type: "note", tone: "info", icon: "clock", t: E2(`Se puede pedir hasta el ${cierre}.`, `Orders are open until ${cierre}.`) } as Bloque, { type: "acts", items: [{ l: E2("Cerrar los pedidos ya", "Close orders now"), v: "secondary", icon: "close", off: c.pending, onClick: () => c.setUi({ fgBC: id }) }] } as Bloque])];
+  return dos(c, [{ type: "head", onBack: () => alaLista(c), eye: E2("CAMBIAR LA VENTA", "EDIT THE SALE"), t: bi(c, D.venta.titulo) }], izq, der);
 }
 
 /* ── Avisar a quienes pidieron ── Los números son personas distintas de cada grupo. */

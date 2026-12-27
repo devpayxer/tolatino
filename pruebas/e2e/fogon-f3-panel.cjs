@@ -90,7 +90,7 @@ X.correr(async () => {
     const pan = await venta(`Pan ${RUN}`); ok(pan.estado === 'borrador' && JSON.stringify(pan.hay) === '[2]' && pan.dias === 2 && (await q1(`select count(*)::int as n from fogones where business_id = $1`, [N])).n === 2, 'la misma venta, cambiada');
 
     console.log('4 · Hacer otro igual');
-    await db.query(`update fogones set estado = 'cerrada', cerrada_at = now() where id = $1::bigint`, [v.id]);
+    await db.query(`update fogones set estado = 'cerrada', cerrada_at = now() - interval '1 hour', abre_at = now() - interval '1 day', cierra_at = now() - interval '1 hour' where id = $1::bigint`, [v.id]);
     await ir(d, `${base}/fogon`); ok(await espera(d.getByText('ANTERIORES')), 'la cerrada sin pedidos va a «Anteriores»');
     await clic(boton(d, 'Hacer otro igual')); ok(await espera(d.getByText('Cuándo y dónde')) && await hasta(async () => (await d.getByRole('textbox', { name: 'TÍTULO' }).inputValue()) === `Tamales ${RUN}`), 'trae lo guardado');
     ok(/Elige el día y la hora/.test(await dice(d)), 'sin fechas');
@@ -125,6 +125,7 @@ X.correr(async () => {
     await m.screenshot({ path: `${OUT}hoja-m.png` });
     await m.keyboard.press('Escape'); ok(await hasta(async () => (await m.getByRole('dialog').count()) === 0), 'Escape la cierra'); await toca(ped[0]); await m.getByRole('button', { name: 'Cerrar' }).click(); ok(await hasta(async () => (await m.getByRole('dialog').count()) === 0), 'y la X'); await toca(ped[0]);
     ok(/Sin el código, con su identificación desde/.test(await dice(m)), 'antes de su hora no hay identificación');
+    const quedanAntes = L('config'); ok(new RegExp(`Intentos que quedan: ${(await quedanAntes.valores('entrega_codigo_intentos')).entrega_codigo_intentos}`).test(await dice(m)), 'dice cuántos intentos quedan');
     const campo = m.getByRole('textbox', { name: 'CÓDIGO DE RECOGIDA (4 CIFRAS)' });
     await campo.fill(malo); await clic(boton(m, 'Entregar')); ok(await espera(m.getByText(/quedan/i)) && (await est(ped[0])).status === 'confirmed', 'código malo: lo dice y deja repetir'); await m.screenshot({ path: `${OUT}codigo-m.png`, fullPage: true });
     await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
@@ -148,6 +149,20 @@ X.correr(async () => {
     await m.getByRole('textbox', { name: 'TU AVISO' }).fill('Toca el timbre de la puerta de atrás.'); await m.screenshot({ path: `${OUT}avisar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/avisar`); ok(await espera(d.getByText('TU AVISO')), 'avisar en computadora'); await d.screenshot({ path: `${OUT}avisar-d.png`, fullPage: true });
     await clic(boton(m, 'Enviar a 1 persona')); // los dos ya entregados no cuentan
     ok(await hasta(async () => (await q1(`select count(*)::int as n from fogon_avisos where fogon_id = $1::bigint and enviado_at is not null`, [V.v])).n === 1), 'sale a quien sigue esperando');
+
+    console.log('8 · Cambiar la venta con pedidos dentro');
+    const W = L('fogon-espera'), cambiar = `${base}/fogon/${V.v}/cambiar`, prod = async () => q1(`select hay, vendido, apartado, off from fogon_productos where id = $1::bigint`, [V.p.Docena]), est2 = async () => (await q1(`select estado from fogones where id = $1::bigint`, [V.v])).estado;
+    await ir(m, `${base}/fogon`); await clic(boton(m, 'Cambiar la venta')); ok(await espera(m.getByText('PRODUCTOS · CUÁNTAS HAY EN TOTAL')) && /6 vendidas/.test(await dice(m)), 'dice cuántas hay y cuántas van'); await ir(d, cambiar); ok(await espera(d.getByText('PRODUCTOS · CUÁNTAS HAY EN TOTAL')), 'en computadora'); await foto('cambiar');
+    const cuantas = m.getByRole('textbox', { name: /^CUÁNTAS HAY EN TOTAL/ }); await fila(m, 'Docena').getByText('Docena', { exact: true }).click(); await cuantas.fill('3'); await clic(boton(m, 'Guardar cantidades'));
+    ok(await espera(m.getByText(/No se puede poner menos/)) && (await prod()).hay === 30, 'menos de lo pedido: no deja y lo dice'); await cuantas.fill('6'); await clic(boton(m, 'Guardar cantidades')); ok(await hasta(async () => (await prod()).hay === 6), 'justo lo pedido, sí');
+    const esp = await X.persona('Espera'); await W.anotarseEnEspera(esp, { venta: V.v, linea: { p: V.p.Docena, q: 2 } });
+    await ir(m, cambiar); ok(await espera(m.getByText(/1 en espera/)) && /se le ofrece primero/.test(await dice(m)), 'dice quién espera'); await m.screenshot({ path: `${OUT}cambiar-espera-m.png`, fullPage: true });
+    for (let i = 0; i < 2; i++) await clic(fila(m, 'Docena').getByRole('button', { name: 'Uno más' })); await clic(boton(m, 'Guardar cantidades')); ok(await hasta(async () => (await prod()).hay === 8) && (await prod()).apartado === 2 && (await W.misEsperas(esp, V.v))[0]?.estado === 'offered', 'al subir, primero a quien esperaba');
+    await clic(boton(m, 'Marcar agotado')); ok(await espera(m.getByText('AGOTADO', { exact: true })) && (await prod()).off && (await prod()).hay === 8, 'agotado de un toque, sin tocar la cantidad'); await m.screenshot({ path: `${OUT}cambiar-agotado-m.png`, fullPage: true });
+    await clic(boton(m, 'Volver a vender')); ok(await hasta(async () => !(await prod()).off), 'y se vuelve a vender');
+    await clic(boton(m, 'Cerrar los pedidos ya')); ok(await espera(m.getByText(/Nadie más podrá pedir/)) && await est2() === 'programada', 'cerrar pide confirmar'); await m.screenshot({ path: `${OUT}cambiar-cerrar-m.png`, fullPage: true });
+    await clic(boton(m, 'Sí, cerrar los pedidos')); ok(await espera(boton(m, 'Volver a abrir los pedidos')) && await est2() === 'cerrada', 'cerrada antes de tiempo'); await ir(m, `${base}/fogon`); ok(await espera(boton(m, 'Cambiar la venta')), 'sigue en la lista para volver a abrirla'); await m.screenshot({ path: `${OUT}cambiar-cerrada-m.png`, fullPage: true });
+    await clic(boton(m, 'Cambiar la venta')); await clic(boton(m, 'Volver a abrir los pedidos')); ok(await espera(boton(m, 'Cerrar los pedidos ya')) && await est2() === 'programada', 'y se vuelve a abrir');
 
     await ir(m, `${base}/fogon/${V.v}/cancelar`); ok(await espera(m.getByText('SE DEVUELVE COMPLETO')), 'cancelar dice cuánto vuelve');
     await m.getByText('Otro motivo').click(); ok(await boton(m, 'Cancelar la venta y devolver').isDisabled(), 'con «otro» el texto es obligatorio');

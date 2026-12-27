@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { valores } from "./config";
 import { db, tx } from "./db";
@@ -58,15 +59,17 @@ export async function ofrecerFogon(venta: string): Promise<number> {
   const v = await ventaDe(db(), { id: venta });
   if (!v || !(await puedeVender(db(), v.biz)).ok) return 0;
   const min = (await valores("espera_oferta_min")).espera_oferta_min;
-  const L = await tx(async (c) => {
-    const r = (await c.query<{ id: string; ap: string }>(`select espera_id::text as id, apartado::text as ap from fogon_ofrecer($1::bigint, $2::int)`, [venta, min])).rows;
-    if (r.length) await c.query(`update fogon_apartados set hora_puesta = true where id = any($1::uuid[])`, [r.map((x) => x.ap)]); // la hora la puso el sistema: se elige antes de pagar
-    return r;
-  });
-  await avisarOfertas(L.map((x) => x.id));
+  const L = await tx((c) => ofrecerEn(c, venta, min));
+  await avisarOfertas(L);
   return L.length;
 }
-async function avisarOfertas(ids: string[]): Promise<void> {
+/* Dentro de la transacción de quien libera o sube la cantidad: así nadie se la lleva antes que quien esperaba. Quien llama avisa después (avisarOfertas); si se corta, lo repite el barrido. */
+export async function ofrecerEn(c: PoolClient, venta: string, min: number): Promise<string[]> {
+  const r = (await c.query<{ id: string; ap: string }>(`select espera_id::text as id, apartado::text as ap from fogon_ofrecer($1::bigint, $2::int)`, [venta, min])).rows;
+  if (r.length) await c.query(`update fogon_apartados set hora_puesta = true where id = any($1::uuid[])`, [r.map((x) => x.ap)]); // la hora la puso el sistema: se elige antes de pagar
+  return r.map((x) => x.id);
+}
+export async function avisarOfertas(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const L = (await db().query<{ id: string; uid: string; enlace: string; l: LineaF; negocio: string; min: number }>(
     `select e.id::text, e.user_id::text as uid, f.enlace, e.lineas->0 as l, b.name as negocio, greatest(1, round(extract(epoch from a.expires_at - e.offered_at) / 60))::int as min
@@ -121,7 +124,7 @@ export async function cambiarHoraFogon(quien: { negocio: string; por: string } |
   if (r.cambio) {
     const A = await import("./avisos"), ref: [string, string] = ["order", numero];
     if (deNegocio) await A.avisar(o.uid, "ape_hora", { negocio: o.negocio, num: numero, hora: bi }, { href: `/pedido/${numero}`, ref });
-    else await A.avisarNegocio(o.biz, "biz_ape_hora", { num: numero, hora: bi }, { href: `/panel/${o.biz}/hoy?det=ord:${numero}`, ref });
+    else await A.avisarNegocio(o.biz, "biz_ape_hora", { num: numero, hora: bi }, { href: `/panel/${o.biz}/hoy?det=ped:${numero}`, ref });
   }
   return { ok: true, hora: bi };
 }

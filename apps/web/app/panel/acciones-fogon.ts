@@ -4,7 +4,7 @@ import { mismoOrigen } from "@/lib/cuenta";
 import type { LineaIn } from "@/lib/fogon";
 import { avisarVenta, type AvisoIn } from "@/lib/fogon-avisar";
 import { crearPedidoAMano, quitarEnlace } from "@/lib/fogon-enlace";
-import { cancelarVenta, guardarBorrador, publicarVenta, type VentaIn } from "@/lib/fogon-panel";
+import { cambiarVenta, cancelarVenta, cerrarVenta, guardarBorrador, publicarVenta, type VentaIn } from "@/lib/fogon-panel";
 import { sumarHechas } from "@/lib/fogon-panel-lee";
 import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -39,6 +39,19 @@ export async function fogonCancelar(negocio: string, venta: string, x: { motivo:
   if (!(await accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: { es: "Cancelar una venta devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling a sale refunds money: the owner or someone with “Payments” does it." } };
   const r = await cancelarVenta(a.negocio.id, a.yo.id, String(venta ?? ""), { motivo: x?.motivo, texto: x?.texto, mensaje: x?.mensaje });
   return r.ok ? { ok: true, pedidos: r.pedidos, faltan: r.faltan } : { ok: false, mensaje: r.msg };
+}
+/* Una venta prendida: cuánto hay, qué se agotó, cerrar los pedidos antes de tiempo y volver a abrirlos. La base no deja bajar de lo pedido o apartado. */
+export async function fogonCantidades(negocio: string, venta: string, x: { productos?: { id: string; hay?: number; off?: boolean }[]; grupos?: { id: string; hay: number }[] }): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await cambiarVenta(a.negocio.id, a.yo.id, String(venta ?? ""), { productos: x?.productos, grupos: x?.grupos }); // solo esto: lo demás de la venta no entra por aquí
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
+}
+export async function fogonAbierta(negocio: string, venta: string, abierta: boolean): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = abierta === true ? await publicarVenta(a.negocio.id, a.yo.id, String(venta ?? "")) : await cerrarVenta(a.negocio.id, a.yo.id, String(venta ?? ""));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 export async function fogonAvisar(negocio: string, x: AvisoIn): Promise<Res & { personas?: number }> {
   const a = await entrar(negocio);

@@ -405,7 +405,7 @@ export async function pasoRepartidor(userId: string, numero: string, paso: PasoR
     // Seguridad · S-10 · Con señales de ubicación de esta entrega (lib/ubicacion-senales.ts), la prueba es obligatoria aunque el negocio no la pida; la base
     // lo vuelve a exigir (operations_prueba, 0463).
     if (o.senales && !probada) return no("Para cerrar esta entrega, toma la foto de la entrega o escribe el código que te dice el cliente.", "To close this delivery, take the delivery photo or type the code the customer gives you.");
-    if (o.enc && !probada) return { ok: false, msg: { es: "Un encargo se entrega en la mano: escribe el código que te dice el cliente o toma la foto de la entrega.", en: "A special order is handed over in person: type the code the customer gives you or take the delivery photo." } } as const;
+    if (o.enc && !probada) return { ok: false, msg: { es: "Este pedido se entrega en la mano: escribe el código que te dice el cliente o toma la foto de la entrega.", en: "This order is handed over in person: type the code the customer gives you or take the delivery photo." } } as const;
     if (o.pide_prueba && !probada) return no("El negocio pide prueba: toma la foto de la entrega o escribe el código que te dice el cliente.", "The business asks for proof: take the delivery photo or type the code the customer gives you.");
     await cerrarEntrega(c, o, dado, ef, (nota) => ev("delivered", nota));
     return { ok: true, op: o.id, merc: o.merc, ...(ef?.falta ? { falto: { negocio: o.negocio, falta: ef.falta } } : {}) } as const;
