@@ -23,6 +23,12 @@ export function pastelSoloConSuPrecio({ existsSync, falla, sinComent, ultimaFn }
   const pg = fn("medida_pagar");
   orden(M, pg, ["from medidas where id = p_medida for update", "v.clave <> p_clave then raise", "o.user_id is distinct from m.user_id", "o.business_id is distinct from m.business_id", "o.subtotal_cents <> v.cents", "o.pay_mode <> 'app'", "perform encargo_candado(m.business_id, m.fecha)", "medidas_del_dia(m.pastel_id, m.fecha) >=", "set estado = 'pagada'", "set idea = null", "insert into delivery_codes"],
     "pagar no comprueba el precio, la persona, el negocio, el monto o el cupo, o no vacía lo personal");
+  orden(M, pg, ["perform set_config('tl.medida_paga', m.id::text, true)", "insert into operation_allergies", "perform set_config('tl.medida_paga', '', true)"], "la marca de medida_pagar no acompaña a la alergia");
+  pide(M, m, [["new.answered_by is not null and medida_pagando(new.operation_id) then", "una alergia nace contestada fuera de medida_pagar"], ["m.id::text = coalesce(current_setting('tl.medida_paga', true), ''))", "medida_pagando no mira la marca de medida_pagar"],
+    ["before delete on medida_pastel_fotos for each row", "una foto de un pastel se puede borrar"]]);
+  { const pn = "apps/web/app/panel/[id]/[[...r]]/page.tsx", x = sinComent(pn), mp = trozo(sinComent(P), "export async function medidasPanel("), y = mp.indexOf('if (que === "ajustes" || que === "sin") return'), z = mp.indexOf("qAcceso<FilaMedida>(");
+    pide(pn, x, [['r[1] === "ajustes" && (r.length === 2 || (r.length === 3 && /^(nuevo|\\d{1,18})$/.test(r[2]!)))) ruta = { sec: "mod", sub: "pasteles"', "los ajustes de un pastel no piden el menú"], ['vista === "ajustes" || vista === "pastel" ? "ajustes" : ord ? "entrada" : "sin")', "quien lleva el menú sin «Hoy y pedidos» recibe los pedidos de precio"]]);
+    if (y < 0 || z < y) falla(G, P, 0, "los ajustes leen los pedidos de precio de las personas"); }
   pide(M, fn("medida_foto_de"), [["case when m.estado in ('pidiendo', 'precio') then m.business_id end", "el negocio sigue viendo la foto de un pedido cerrado"], ["x.quitada_at is null", "se ve una foto que la persona quitó"]]);
   pide(M, fn("operations_fogon_recoge"), [["med := medida_de(new.id)", "un pastel pagado se entrega sin su código"]]);
   const per = m.slice(m.indexOf("foreach t in array array['medida_datos', 'medida_fotos']"));

@@ -31,7 +31,7 @@ export function filaPasteles(c: Ctx): Bloque | null {
   if (!p || (!p.ciudad && !p.pasteles.length)) return null;
   const n = p.esperan.length, hay = p.pasteles.filter((x) => x.activo).length;
   return { type: "rows", items: [{ icon: "calendar", t: E2("Pasteles a la medida", "Custom cakes"), s: n ? E2(`${n} ${n === 1 ? "espera" : "esperan"} tu precio`, `${n} awaiting your price`) : hay ? E2(`${hay} en tu menú`, `${hay} on your menu`) : E2("Te piden precio y pagan al aprobarlo.", "Customers ask for a price and pay on approval."),
-    tag: n ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: n ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.nav(ruta(c, hay || n || !puede(c, "cat") ? "" : "/ajustes")) }] };
+    tag: n ? E2("POR RESPONDER", "TO ANSWER") : null, tone: "action", chev: true, bd: n ? "1.5px solid var(--tl-ink)" : undefined, onClick: () => c.nav(ruta(c, puede(c, "ord") && (hay || n || !puede(c, "cat")) ? "" : "/ajustes")) }] };
 }
 const avisoDe = (c: Ctx, P: MedidasPanel): Bloque | null => {
   const { E2 } = c, t = P.pausado ? E2(`To’Latino lo pausó en tu negocio. Motivo: ${P.pausado}`, `To’Latino paused this for your business. Reason: ${P.pausado}`) : !P.ciudad ? E2("No está disponible en tu ciudad ahora.", "It is not available in your city right now.") : P.falta ? nm(c, P.falta) : null;
@@ -90,7 +90,7 @@ function noPuedo(c: Ctx, m: MedidaPanel): Bloque[] {
 /* ── Los ajustes ── */
 function ajustes(c: Ctx, P: MedidasPanel): Bloque[] {
   const { E2, d } = c, add = { l: E2("Agregar un pastel", "Add a cake"), icon: "plus", onClick: () => c.nav(ruta(c, "/ajustes/nuevo")) };
-  return dos(c, [{ type: "head", onBack: () => c.nav(ruta(c)), eye: E2("PASTELES A LA MEDIDA", "CUSTOM CAKES"), t: E2("Ajustes", "Settings"), s: E2("El cliente ve «Desde» y te pide precio; tú decides cuánto cuesta cada uno.", "Customers see “From” and ask you for a price; you decide what each one costs."), act: d.soloVer || !P.ciudad || !P.pasteles.length ? undefined : add }, avisoDe(c, P)],
+  return dos(c, [{ type: "head", onBack: () => c.nav(puede(c, "ord") ? ruta(c) : `/panel/${d.id}/vendes`), eye: E2("PASTELES A LA MEDIDA", "CUSTOM CAKES"), t: E2("Ajustes", "Settings"), s: E2("El cliente ve «Desde» y te pide precio; tú decides cuánto cuesta cada uno.", "Customers see “From” and ask you for a price; you decide what each one costs."), act: d.soloVer || !P.ciudad || !P.pasteles.length ? undefined : add }, avisoDe(c, P)],
     [P.pasteles.length ? { type: "rows", items: P.pasteles.map((p) => ({ key: p.id, ...(p.fotos[0] ? { img: fotoFondo(p.fotos[0], 360), imgW: "64px" } : { icon: "calendar" }), t: nm(c, p.nombre), s: E2(`De ${p.min} a ${p.max} porciones · pide con ${p.lead} ${p.lead === 1 ? "día" : "días"}`, `${p.min} to ${p.max} servings · ${p.lead} ${p.lead === 1 ? "day" : "days"} ahead`), r: E2(`Desde ${usd(p.desde)}`, `From ${usd(p.desde)}`), tag: p.activo ? (p.tasa ? null : E2("SIN TASA", "NO RATE")) : E2("APAGADO", "OFF"), tone: "neutral", chev: true, onClick: () => c.nav(ruta(c, `/ajustes/${p.id}`)) })) }
       : { type: "empty", icon: "calendar", t: E2("Todavía no ofreces ninguno", "You don’t offer any yet"), s: E2("Agrega el primero: sus porciones, sus sabores y con cuántos días te lo piden.", "Add the first one: its servings, its flavors and how many days ahead."), ...(d.soloVer || !P.ciudad ? {} : { cta: add.l, onCta: add.onClick }) }], []);
 }

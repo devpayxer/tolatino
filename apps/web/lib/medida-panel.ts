@@ -32,15 +32,18 @@ export type MedidasPanel = { ciudad: boolean; pausado: string | null; falta: Bi 
 const FILA = `select m.id::text, m.estado, coalesce(nullif(btrim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '') as cliente, m.nombre, m.porciones, m.fecha::text as fecha, to_char(m.para at time zone c.timezone, ${PARED}) as para, to_char(m.respond_by at time zone c.timezone, ${PARED}) as responde,
        coalesce(v.cents, (select p.cents from medida_precios p where p.medida_id = m.id order by p.id desc limit 1)) as cents, to_char(v.vale_hasta at time zone c.timezone, ${PARED}) as vence, o.number as numero, case when $2::boolean then null else (select q.url from medida_fotos x join media q on q.id = x.media_id where x.medida_id = m.id and x.quitada_at is null and q.status = 'visible' and q.purged_at is null order by x.sort, q.id limit 1) end as foto
   from medidas m join users u on u.id = m.user_id join cities c on c.id = m.city_id left join operations o on o.id = m.operation_id left join lateral medida_precio_vigente(m.id) v on true where m.business_id = $1`;
-export async function medidasPanel(negocio: string, lista: boolean): Promise<MedidasPanel | null> {
+/* que: «lista», los pedidos; «entrada», cuántos esperan; «ajustes» y «sin», lo que se ofrece y ningún pedido (quien lleva el menú sin «Hoy y pedidos» no lee los de nadie). */
+export async function medidasPanel(negocio: string, que: "lista" | "entrada" | "ajustes" | "sin"): Promise<MedidasPanel | null> {
   const n = (await db().query<{ ciudad: boolean; pausado: string | null }>(`select flag_en_ciudad('comida.pastel_medida', city_id) as ciudad, modules_off->'medida'->>'reason' as pausado from businesses where id = $1 and category_id = 'NEG-FOOD'`, [negocio])).rows[0];
   if (!n) return null;
   const pasteles = await pastelesPanel(negocio), v = [negocio, soloLectura()], filas = (r: { rows: FilaMedida[] }) => r.rows;
+  const falta = async () => { const pv = n.ciudad && pasteles.length ? await puedeVender(db(), negocio, "medida", true) : null; return pv && !pv.ok ? pv.msg : null; };
+  if (que === "ajustes" || que === "sin") return { ...n, falta: que === "ajustes" ? await falta() : null, pasteles, esperan: [], mandados: [], pagados: [] };
   // La entrada en «Lo que vendes» solo cuenta los que esperan; la pantalla, las tres listas.
   const esperan = filas(await qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'pidiendo' and m.respond_by > now() order by m.respond_by, m.id limit 60`, v));
-  if (!lista) return { ...n, falta: null, pasteles, esperan, mandados: [], pagados: [] };
-  const [mandados, pagados, pv] = await Promise.all([qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'precio' and v.id is not null order by v.vale_hasta, m.id limit 60`, v).then(filas), qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'pagada' and o.status = 'confirmed' order by m.para, m.id limit 60`, v).then(filas), n.ciudad && pasteles.length ? puedeVender(db(), negocio, "medida", true) : null]);
-  return { ...n, falta: pv && !pv.ok ? pv.msg : null, pasteles, esperan, mandados, pagados };
+  if (que === "entrada") return { ...n, falta: null, pasteles, esperan, mandados: [], pagados: [] };
+  const [mandados, pagados, f] = await Promise.all([qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'precio' and v.id is not null order by v.vale_hasta, m.id limit 60`, v).then(filas), qAcceso<FilaMedida>({ negocio }, `${FILA} and m.estado = 'pagada' and o.status = 'confirmed' order by m.para, m.id limit 60`, v).then(filas), falta()]);
+  return { ...n, falta: f, pasteles, esperan, mandados, pagados };
 }
 
 export type MedidaPanel = FilaMedida & { hora: string; sabor: Bi | null; relleno: Bi | null; modo: "pickup" | "delivery"; version: number; idea: string | null; alergenos: string[]; alergiaNota: string | null; incluye: string | null; fotos: string[]; nPagados: number; cap: number; comision: number /* centésimas de % */; vencida: boolean; motivo: MotivoMedida | null; hilo: string | null; desde: number };

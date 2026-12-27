@@ -279,7 +279,6 @@ begin
   if medidas_del_dia(m.pastel_id, m.fecha) >= (select cap_dia from medida_pasteles where id = m.pastel_id) then raise exception 'medida: ese día ya no tiene cupo' using hint = 'encargo_lleno'; end if;
   perform set_config('tl.medida_paga', m.id::text, true);
   update medidas set estado = 'pagada', operation_id = p_op where id = m.id;
-  perform set_config('tl.medida_paga', '', true);
   -- Lo personal pasa a su encargo, y aquí se vacía.
   select * into d from medida_datos where medida_id = m.id for update;
   if d.idea is not null then insert into operation_line_encargo (operation_id, line_id, campo, etiqueta, texto) values (p_op, linea, 'idea', '{"es":"Su idea","en":"The idea"}', d.idea); end if;
@@ -294,6 +293,7 @@ begin
   if num_nonnulls(d.alergenos, d.alergia_nota) > 0 then
     insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, m.city_id, m.user_id, d.alergenos, d.alergia_nota, 'aceptada', v.de, now());
   end if;
+  perform set_config('tl.medida_paga', '', true);
   update medida_datos set idea = null, alergenos = null, alergia_nota = null, incluye = null, mensaje = null, vaciado_at = now() where medida_id = m.id;
   update medida_fotos set quitada_at = now() where medida_id = m.id and quitada_at is null;
   -- Se recoge o se entrega con su código, como lo demás que ya está pagado.
@@ -305,15 +305,16 @@ do $$
 declare f text; viejo text := $v$    if o.status is distinct from 'pending' then raise exception 'alergia: un pedido con petición no nace aceptado'$v$;
 begin
   select pg_get_functiondef('operation_allergies_antes()'::regprocedure) into f;
-  if position('medida_de' in f) > 0 then return; end if;
+  if position('medida_pagando' in f) > 0 then return; end if;
   if position(viejo in f) = 0 then raise exception '1431: operation_allergies_antes cambió; revisar'; end if;
-  f := replace(f, viejo, $v$    if new.respuesta = 'aceptada' and new.answered_by is not null and medida_de(new.operation_id) then -- 1431 · pastel a la medida
+  f := replace(f, viejo, $v$    if new.respuesta = 'aceptada' and new.answered_by is not null and medida_pagando(new.operation_id) then -- 1431 · pastel a la medida
       if not alergenos_ok(new.alergenos) or num_nonnulls(new.alergenos, new.nota) = 0 then raise exception 'alergia: la petición no tiene su forma' using hint = 'alergia_forma'; end if;
       new.user_id := o.user_id; new.city_id := o.city_id; new.created_at := now(); new.ajuste := null; new.answered_at := now(); new.purged_at := null;
       return new;
     end if;
 $v$ || viejo);
   execute $c$create or replace function medida_de(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $q$ select exists (select 1 from medidas m where m.operation_id = p_op and m.estado = 'pagada') $q$ $c$;
+  execute $c$create or replace function medida_pagando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $q$ select exists (select 1 from medidas m where m.operation_id = p_op and m.id::text = coalesce(current_setting('tl.medida_paga', true), '')) $q$ $c$;
   execute f;
 end $$;
 
@@ -380,6 +381,9 @@ begin
 end $$;
 drop trigger if exists medida_fotos_antes on medida_fotos;
 create trigger medida_fotos_antes before insert or update or delete on medida_fotos for each row execute function medida_fotos_antes();
+create or replace function medida_pastel_fotos_antes() returns trigger language plpgsql as $$ begin raise exception 'medida_pastel_fotos: nada se borra (se quita)'; end $$;
+drop trigger if exists medida_pastel_fotos_antes on medida_pastel_fotos;
+create trigger medida_pastel_fotos_antes before delete on medida_pastel_fotos for each row execute function medida_pastel_fotos_antes();
 -- ── Quién ve qué ──
 alter table medida_pasteles enable row level security; alter table medida_pasteles force row level security;
 alter table medida_pastel_fotos enable row level security; alter table medida_pastel_fotos force row level security;
@@ -425,8 +429,8 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
-revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), medida_tope(uuid, uuid), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes(), archivo_se_ve(text, text), operations_fogon_recoge() from public;
-grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz) to tolatino_app;
+revoke execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_pagando(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz), medida_tope(uuid, uuid), media_foto_puesta(), medidas_antes(), medida_precios_antes(), medida_precios_pone(), medida_fotos_antes(), medida_pasteles_antes(), archivo_se_ve(text, text), operations_fogon_recoge() from public;
+grant execute on function medida_pagar(uuid, uuid, bigint), medida_precio_vigente(uuid), medidas_del_dia(bigint, date), medida_foto_de(uuid), medida_de(bigint), medida_pagando(bigint), medida_lleno(bigint, date), medida_plazo(text, timestamptz) to tolatino_app;
 select tolatino_privilegios();
 
 -- El tipo de foto nuevo. Al final: el candado de media dura lo mínimo.

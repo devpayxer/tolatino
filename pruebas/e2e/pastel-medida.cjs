@@ -26,6 +26,9 @@ X.correr(async () => {
     await P.guardarPastel(B2, DU2, null, base); ok(await M.hayOtras(B), 'con otra en la ciudad, sí');
     await flag(false); ok((await M.pastelesDe(B)).length === 0 && !(await M.hojaPastel(PA)).ok && !(await P.guardarPastel(B, DU, null, base)).ok, 'apagado: no se ve, no se pide y no se arma'); await flag(true, 'city', ['sct']); ok((await M.pastelesDe(B)).length === 0, 'encendido solo en otra ciudad: tampoco'); await flag(true);
 
+    await db.query(`with f as (insert into media (owner_kind, owner_id, url) values ('item', 'pastel:' || $1::text, '/paginas/x.webp') returning id) insert into medida_pastel_fotos (pastel_id, media_id, quitada_at) select $1::bigint, id, now() from f`, [PA]);
+    ok(/nada se borra/.test(await db.query(`delete from medida_pastel_fotos where pastel_id = $1::bigint`, [PA]).then(() => '', (e) => e.message)), 'una foto de un pastel se quita, no se borra');
+
     console.log('2 · Pedir precio');
     const H = (await M.hojaPastel(PA)).h, dias = H.dias.pickup.filter((d) => !d.lleno && d.horas.length); ok(dias.length > 5, `hay días para escoger (${dias.length})`);
     ok(dias[0].fecha >= (await q1(`select ((now() at time zone 'America/New_York')::date + 2)::text as d`)).d, 'el primero respeta los días de anticipación');
@@ -58,6 +61,7 @@ X.correr(async () => {
     ok(await pista(`update media set owner_kind = 'user', owner_id = $2 where id = $1::uuid`, [f2, Z]) === 'foto_puesta', 'no se le puede cambiar el dueño');
     await M.retirar(A, rf.id); ok(await ver() === '1000', `retirado el pedido, el negocio deja de verla (${await ver()})`);
 
+    { const [li, en, aj, si] = await Promise.all(['lista', 'entrada', 'ajustes', 'sin'].map((k) => P.medidasPanel(B, k))); ok(li.esperan.length > 0 && en.esperan.length === li.esperan.length && [aj, si].every((x) => x.pasteles.length > 0 && !x.esperan.length && !x.mandados.length && !x.pagados.length), 'los ajustes no traen ningún pedido de precio'); }
     console.log('5 · El precio');
     ok(!(await P.ponerPrecio(B, DU, m1, { version: 1, cents: 50 })).ok && !(await P.ponerPrecio(B, DU, m1, { version: 9, cents: 5000 })).ok, 'un precio de 50 centavos, o para otra versión: no');
     const p1 = await P.ponerPrecio(B, DU, m1, { version: 1, cents: 8500, incluye: 'Dos pisos, relleno de fresa' }); ok(p1.ok, `se pone (${J(p1)})`);
@@ -75,6 +79,8 @@ X.correr(async () => {
     const o = await X.op(pg.numero); ok(o.status === 'confirmed' && o.clase === 'encargo' && o.cobrado === K.total && o.subtotal_cents === 9000 && o.pst === 'captured', `queda pedido y cobrado por lo que vio (${o.status} ${o.pst} ${o.cobrado})`);
     const com = await L('cobros').comision(db, 'ped', 9000); ok(com > 0 && o.fee === com + o.serv && o.serv === K.cargos.servicio + K.cargos.pequeno, `la comisión es la de cualquier pedido, sobre el precio, y aparte el cargo de la app (${o.fee} = ${com} + ${o.serv})`);
     const cam = (await db.query(`select campo, texto from operation_line_encargo where operation_id = $1::bigint order by campo`, [o.id])).rows, al = await q1(`select alergenos, respuesta from operation_allergies where operation_id = $1::bigint`, [o.id]); ok(cam.map((c) => c.campo).join() === 'idea,incluye' && al?.respuesta === 'aceptada' && al.alergenos.join() === 'nueces', `la idea, qué incluye y la alergia pasan al pedido (${J(cam)}, ${J(al)})`);
+    { const e = await DA.txAcceso({ usuario: A }, (c) => c.query(`insert into operation_allergies (operation_id, city_id, user_id, nota, respuesta, answered_by, answered_at) values ($1::bigint, 'hzl', $2::uuid, 'otra', 'aceptada', $3::uuid, now())`, [o.id, A, DU])).then(() => '', (x) => x.message);
+      ok(/no nace aceptado/.test(e), `fuera de pagar, una petición de alergia no nace contestada (${e})`); }
     ok((await q1(`select idea, alergenos, incluye, vaciado_at is not null as si from medida_datos where medida_id = $1::uuid`, [m1])).si, 'y se vacían de donde estaban');
     ok(!(await M.retirar(A, m1)).ok && !(await P.ponerPrecio(B, DU, m1, { version: 1, cents: 100000 })).ok, 'pagado: ni se retira ni cambia de precio');
 

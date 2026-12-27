@@ -564,7 +564,7 @@ function seccionesDe(c: Ctx): Sec {
   if (c.ruta.sub === "puestos" && c.pst) return puestosBloques(c);
   if (c.ruta.sec === "hoy" && c.ruta.sub === "otrodia" && c.enc?.ape) return { blocks: agendaOtroDia(c), ed: null }; // F-1
   if (c.ruta.sec === "hoy" && c.ruta.sub === "fogon" && c.fog) return fogonBloques(c); // F-3
-  if (c.ruta.sec === "hoy" && c.ruta.sub === "pasteles" && c.med) return pastelesBloques(c); // C-7c
+  if (c.ruta.sub === "pasteles" && c.med) return pastelesBloques(c); // C-7c
   if (c.ruta.sec === "hoy") return c.ruta.sub === "encargos" && c.enc ? agendaBloques(c) : { blocks: hoy(c), ed: null };
   if (c.ruta.sec === "mod" && c.ruta.sub === "encargos" && c.enc) return confBloques(c);
   if (c.ruta.sec === "citas") return misCitasBloques(c); // E-6
