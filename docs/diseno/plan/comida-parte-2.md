@@ -39,6 +39,9 @@ De Etsy se toma pedir y contestar en un solo lugar; de Square, un único botón 
 - Recoger o a domicilio: lo mismo que un encargo. A domicilio solo si el negocio entrega con su propio repartidor.
 - Dónde se cambia cada una sin rehacer: M13 `medida_precio_dias` y M9 `medida_responder_h`, topes por persona `medida_abiertas_max` y `medida_dia_max` (Configuración); M14 `pedirPrecio`; M15 el tope que mira `pagarMedida`; M16 `medida_precios_antes`.
 - Para recoger uno pagado hace falta su código o su identificación, como en una venta con fecha.
+- Recomendado, construido (27 dic): un tope de 15 pedidos de precio al día por persona, ajustable (`medida_dia_max`).
+- Recomendado, construido (27 dic): en los ajustes del negocio, además de lo dibujado, el nombre, el nombre en inglés, qué es para el impuesto, «Se puede pedir» y quitar el pastel.
+- Recomendado, construido (27 dic): los pasteles salen en la página del negocio aunque todavía no tenga menú.
 - Dibujados después: esperando el precio, precio vencido, «no puedo hacerlo» (los dos lados) y Super Admin.
 
 **Costo.** 5 a 6 horas (un día) y 12 % de los tokens de la semana. **Dibujos:** hechos, 13 pantallas (`/diseno-fogon`, las que empiezan por `pastel-`).
