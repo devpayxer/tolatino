@@ -2,7 +2,7 @@
    La fecha es SIEMPRE el dato (next_charge_on; con un cobro que no pasó, su retry_on; con el mes ya cobrado, `sigue`, el día del que viene: planes.ts › SIGUE_SQL): aquí no se calcula ninguna. Sin próximo cobro, se dice lo que pasa. Sin servidor: lo usan las pantallas.
    Los planes de meses fijos no pasan por aquí: dicen lo de siempre. «Se cobra el día de cada visita» solo con registro por mes (conFilas); los vendidos antes cobran en su día del mes. */
 import { fechaEn } from "./zona";
-export type CobroPlan = { st: string; fijos: boolean; conFilas: boolean; prox: string | null; fallos: number; reintento: string | null; revisa: boolean; pagada: boolean; sigue: string | null; espera: boolean; parado: boolean };
+export type CobroPlan = { st: string; fijos: boolean; conFilas: boolean; prox: string | null; fallos: number; reintento: string | null; revisa: boolean; pagada: boolean; sigue?: string | null; espera: boolean; parado: boolean };
 type Bi = { es: string; en: string };
 export const SE_COBRA: Bi = { es: "Se cobra el día de cada visita", en: "Charged on the day of each visit" };
 export function fechaCobro(ymd: string): Bi {

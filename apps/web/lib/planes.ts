@@ -1832,10 +1832,10 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
 }
 
 /* 27 dic · Con el mes ya cobrado, el que sigue todavía no abrió su fila (plan-meses › abrirMes la abre pasado su día): no hay next_charge_on, pero el próximo cobro sí tiene día. Es el de la visita
-   del primer mes sin fila: la que ya esté puesta o, si no, su día del calendario (la misma cuenta que nthDow). Solo un plan activo de cada mes, sin nada abierto. `s` = plan_subscriptions. */
+   del primer mes sin fila: la que ya esté puesta o, si no, su día del calendario (la misma cuenta que nthDow); z.u es un día 1 y 31·k días después cae siempre dentro del mes k. Solo un plan activo de cada mes, sin nada abierto. `s` = plan_subscriptions. */
 const SIGUE_SQL = `case when s.status = 'active' and s.visit_months is null and s.next_charge_on is null and not exists (select 1 from plan_months m where m.plan_id = s.id and m.state = 'open') then (
     select coalesce(pv.dia, nd.dia)::text from (select max(m.month) as u from plan_months m where m.plan_id = s.id) z join cities zc on zc.id = s.city_id cross join generate_series(1, 13) k
-      cross join lateral (select (z.u + make_interval(months => k))::date as mes) x cross join lateral (select x.mes + ((s.dow - extract(dow from x.mes)::int + 7) % 7) + (s.nth - 1) * 7 as dia) nd
+      cross join lateral (select date_trunc('month', (z.u + 31 * k)::timestamp)::date as mes) x cross join lateral (select x.mes + ((s.dow - extract(dow from x.mes)::int + 7) % 7) + (s.nth - 1) * 7 as dia) nd
       left join lateral (select min((v.scheduled_at at time zone zc.timezone)::date) as dia from operations v join operations po on po.id = s.operation_id where v.kind = 'appointment' and v.details->>'plan' = po.number and v.status = 'confirmed' and plan_mes_de_visita(v.details, v.scheduled_at, zc.timezone) = x.mes) pv on true
      where coalesce(pv.dia, nd.dia) >= (now() at time zone zc.timezone)::date order by k limit 1) end`;
 /* KG + JP, pieza 6 · Lo que las pantallas necesitan para decir el cobro (lib/plan-cobro-texto). Sobre `s` = plan_subscriptions. Solo lee. */

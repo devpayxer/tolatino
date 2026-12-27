@@ -33,7 +33,7 @@ export function citaSinCobros<T extends CitaCob>(x: T): T {
 export const pasoDelCobro = (kind: string, note: Bi | null): boolean => PASO_COBRO.test(kind) || NOTA_CITA.test(note?.es ?? "");
 const NOTA_CITA = /stripe|tarjeta|banco|depósito|devolvi|devoluci|devuelt|reembols|retenci|retenid/i;
 /* Los planes de Hoy: activo o en pausa, y su precio; ni cuántos cobros lleva, ni si la tarjeta o la cuenta fallan, ni cuándo es el próximo cobro. */
-const PLAN_SIN_COBRO = { fijos: true, conFilas: false, prox: null, fallos: 0, reintento: null, revisa: false, pagada: false, sigue: null, espera: false, parado: false };
+const PLAN_SIN_COBRO = { fijos: true, conFilas: false, prox: null, fallos: 0, reintento: null, revisa: false, pagada: false, espera: false, parado: false };
 export const planesSinCobros = <P extends { st: string; cobros: number; fallos: number; banco: boolean; espera: boolean; parado: boolean; cobro: CobroPlan }>(L: P[]): P[] => L.map((p) => ({ ...p, cobro: { ...PLAN_SIN_COBRO, st: p.st }, cobros: 0, fallos: 0, banco: false, espera: false, parado: p.parado || p.espera }));
 
 /* Una inscripción. pideCobros: cancelarla devuelve dinero, así que la cancela quien lleva Cobros; se decide aquí y la pantalla solo lo lee. */
