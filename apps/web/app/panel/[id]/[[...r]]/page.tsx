@@ -264,12 +264,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // C-10 · Comida por semana. Quién está apuntado es de «Hoy y pedidos»; la alergia que choca no la recibe el equipo que mira el panel.
   const sem = food && (ord || ruta.sec === "mod") && (ruta.sub === "semana" || (ruta.sec !== "cli" && !ruta.sub && (ruta.sec === "mod" || ruta.sec === "hoy"))) ? await (async () => {
     const S = await import("@/lib/semana-panel"), vista = ruta.sub !== "semana" ? "entrada" as const : r.length === 1 ? "lista" as const : r[1] === "ajustes" ? (r.length === 3 ? "semana" as const : "ajustes" as const) : r.length === 3 ? "no" as const : "semana" as const;
-    const panel = await S.semanaPanel(d.id);
+    const panel = sinCob(await S.semanaPanel(d.id), SC.semanasSinCobros);
     if (!panel) return undefined;
     // Quien lleva solo el menú abre el de cada semana por los ajustes: los platos, sin nadie, y solo antes del corte.
-    const una = async (lee: typeof S.unaSemana) => { const s = await lee(d.id, r[1] === "ajustes" ? r[2]! : r[1]!); return !s || ord ? s : s.cerrada ? null : { ...s, quien: [] }; };
+    const una = async () => { const s = sinCob(await S.unaSemana(d.id, r[1] === "ajustes" ? r[2]! : r[1]!, acc.soloVer ? null : acc.yo.id), SC.semanaSinCobros); return !s || ord ? s : s.cerrada ? null : { ...s, quien: [] }; };
     const gente = !ord ? [] : acc.soloVer ? panel.gente.map((g) => ({ ...g, falta: null })) : panel.gente;
-    return { vista, panel: { ...panel, gente }, s: vista === "semana" || vista === "no" ? await una(S.unaSemana) : undefined };
+    return { vista, panel: { ...panel, gente }, s: vista === "semana" || vista === "no" ? await una() : undefined };
   })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {

@@ -24,7 +24,7 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 | Cambias el día o las horas | Solo sin gente apuntada: es lo que aceptaron. |
 | Subes el precio | Le avisamos a tu gente. Rige desde la primera semana con 14 días o más por delante. Tú decides si a quien no lo acepta le dejas el de antes o su plan termina. |
 | Bajas el precio | Todos pagan menos desde la próxima semana. |
-| No puedes cocinar | Antes del corte se salta y nadie paga. Después se cancela y vuelve todo el dinero. |
+| No puedes cocinar | Antes del corte se salta y nadie paga. Después se cancela y vuelve todo el dinero: eso lo hace el dueño o quien tiene **Cobros**. |
 | Una tarjeta no pasa | Se prueba otra vez al día siguiente. No cocinas para quien no pagó: no sale en tu lista. |
 | Dejas de ofrecerlo | Los planes terminan. Lo ya cobrado se cocina y se entrega. |
 
@@ -39,5 +39,5 @@ Your people sign up for 3, 5 or 7 meals a week and are charged automatically bef
 - **Menu not published:** we warn you 3 days before the cutoff; with a day left and no menu, that week is skipped and nobody pays.
 - **Published dishes** someone is counting on can't change; you can add more. **Day and hours** only change with nobody signed up.
 - **Raising the price:** people are told, and it starts with the first week at least 14 days away. You choose whether those who don't accept keep the old price or their plan ends. **Lowering it** applies to everyone from next week.
-- **You can't cook:** before the cutoff nobody pays; after it, everyone gets a full refund. **Declined card:** tried again the next day; unpaid people aren't on your list.
+- **You can't cook:** before the cutoff nobody pays; after it, everyone gets a full refund (only the owner or someone with **Payments** can do it). **Declined card:** tried again the next day; unpaid people aren't on your list.
 - **Commission** is the same as your orders. On the free plan each person counts as one order a month. **Stop offering it:** plans end; what is paid is still cooked and handed over.

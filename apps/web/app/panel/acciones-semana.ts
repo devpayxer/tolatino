@@ -25,8 +25,8 @@ export async function semanaMenu(negocio: string, semana: string, platos: PlatoI
 export async function semanaCopiar(negocio: string, semana: string): Promise<Res> {
   const a = await entrar(negocio, "cat");
   if (!a) return SIN_ACCESO;
-  const s = await unaSemana(a.negocio.id, String(semana ?? ""));
-  const de = s?.anterior ? await unaSemana(a.negocio.id, s.anterior) : null;
+  const s = await unaSemana(a.negocio.id, String(semana ?? ""), null);
+  const de = s?.anterior ? await unaSemana(a.negocio.id, s.anterior, null) : null;
   if (!s || !de) return { ok: false, mensaje: { es: "No hay una semana anterior con menú.", en: "There is no earlier week with a menu." } };
   const ya = new Set(s.lista.map((p) => p.nombre.es.toLowerCase()));
   const pasa = (p: (typeof s.lista)[number], id: string | null): PlatoIn => ({ id, nombre: p.nombre, descr: p.descr, foto: p.foto, alergenos: p.alergenos, coc: p.coc });
@@ -40,6 +40,7 @@ export async function semanaPublicar(negocio: string, semana: string): Promise<R
 export async function semanaNoCocina(negocio: string, semana: string, mensaje: string): Promise<Res & { cobrada?: boolean }> {
   const a = await entrar(negocio, "ord");
   if (!a) return SIN_ACCESO;
-  const r = await noCocina(a.negocio.id, a.yo.id, String(semana ?? ""), String(mensaje ?? ""));
+  // Pasado el corte devuelve dinero ya cobrado: pide además «Cobros», como todo lo que cancela con dinero.
+  const r = await noCocina(a.negocio.id, a.yo.id, String(semana ?? ""), String(mensaje ?? ""), !!(await accesoPanel(a.negocio.id, "pay")));
   return r.ok ? { ok: true, cobrada: r.cobrada } : { ok: false, mensaje: r.msg };
 }

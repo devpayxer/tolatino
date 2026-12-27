@@ -17,6 +17,8 @@ Una cocina te prepara 3, 5 o 7 platos cada semana y los recoges el mismo día. S
 | Caso | Qué pasa |
 |---|---|
 | No escoges tus platos | Te va el menú de la cocina. Si choca con tu alergia, tienes que escoger tú; si no, esa semana no se cobra. |
+| Cambia tu alergia | Cámbiala desde tu plan, en **Cambiar mis platos**, hasta el corte. Si el negocio no atiende alergias por la app, llámale antes. |
+| Se cobró y el pedido no se pudo crear | Ese cobro vuelve entero a tu tarjeta, sin que pidas nada. Si todavía hay tiempo, se cobra otra vez, una sola vez. |
 | Saltas una semana | Antes del corte, gratis. Después del corte la cocina ya compró: no se puede saltar ni se devuelve. |
 | Pausas | De 1 a 8 semanas. Al terminar la pausa te preguntamos: no vuelve a cobrar si no dices que sí. |
 | Terminas | Un toque, desde tu plan. No se cobra más. Lo que ya pagaste lo recoges igual. |
@@ -29,7 +31,7 @@ Una cocina te prepara 3, 5 o 7 platos cada semana y los recoges el mismo día. S
 | Está llena | Toca **Avísame** y te avisamos cuando haya lugar. |
 
 ## Preguntas frecuentes
-- **¿Cuándo se cobra?** El día y la hora que dice tu plan, antes de cada semana. Nunca sin el aviso de un día antes.
+- **¿Cuándo se cobra?** El día y la hora que dice tu plan, antes de cada semana. Nunca sin aviso: te llega un día antes, o en el momento si te apuntas con menos de un día.
 - **¿Me pueden cobrar más de lo que acepté?** No. Si algo sube, primero te preguntamos.
 - **¿Y si no recojo?** La comida ya se hizo: no se devuelve. Escríbele a la cocina si vas tarde.
 - **¿Me lo llevan a la casa?** Por ahora se recoge en el negocio.
@@ -46,4 +48,5 @@ A kitchen makes you 3, 5 or 7 meals each week and you pick them up on the same d
 - **Price goes up:** at least 14 days' notice, and you never pay it unless you accept. **Price goes down:** you pay less, nothing to do. **Tax or fees go up:** you're asked to accept the new amount; if not, that week is skipped.
 - **The kitchen can't cook:** before the cutoff nobody pays; after it, you get everything back. **Full:** tap **Notify me**.
 - **Pickup only** for now. **Changing size:** end your plan and join again. **Deleting your account** ends the plan.
+- **If your allergy changes:** update it from your plan until the cutoff. **Charged but the order could not be created:** that charge is refunded in full on its own.
 - **Allergies:** To'Latino never promises a meal is free of something. Ask the kitchen.

@@ -590,14 +590,14 @@ export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
 }
 /* 23 dic (plan cta2) · Lo que Stripe cobró con la verificación de quien ya no manda en el negocio: no se aplica y se devuelve solo. Primero la devolución anotada (una por
    cobro), después la intención y la verificación cerradas, y al final la pasarela: cortado donde sea, la siguiente vuelta llega a lo mismo. El equipo de dinero lo sabe. */
-export async function devolverSinAplicar(a: Intencion, pi: string): Promise<void> {
+export async function devolverSinAplicar(a: Intencion, pi: string, porque: Bi = { es: "a quien pagaba antes de cambiar el dueño", en: "to whoever paid before the owner changed" }): Promise<void> {
   const RS = await import("./revision-pasarela");
-  const dev = await tx((c) => RS.anotarDevolucionSinAplicar(c, { t: "offsession_charges", id: a.id, pi, monto: a.monto, negocio: a.negocio, ciudad: a.ciudad ?? null }));
+  const dev = await tx((c) => RS.anotarDevolucionSinAplicar(c, { t: "offsession_charges", id: a.id, pi, monto: a.monto, negocio: a.negocio, ciudad: a.ciudad ?? null, conDestino: !!a.destino }));
   await rechazarSinCobro(a.id, "devuelto");
   await cerrarVerif(pi, true);
   await (await import("./dinero-alertas")).alertar("offsession_unapplied", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
-    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}, ${pi}) a quien pagaba antes de cambiar el dueño: no se aplicó y su devolución sale sola. Mira en Stripe que haya salido.`,
-    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) to whoever paid before the owner changed: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
+    es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}, ${pi}) ${porque.es}: no se aplicó y su devolución sale sola. Mira en Stripe que haya salido.`,
+    en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}, ${pi}) ${porque.en}: it was not applied and its refund goes out by itself. Check in Stripe that it went out.` } }).catch(() => undefined);
   if (dev) await RS.ejecutarDevolucionSobra(dev);
 }
 /* 23 dic (plan cta2) · La renovación que ya salió hacia Stripe y es de quien ya no puede pagar: no se vuelve a mandar; se pregunta (consulta-pasarela › preguntarDelAnterior) y, si

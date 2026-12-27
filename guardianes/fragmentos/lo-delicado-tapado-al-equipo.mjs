@@ -113,6 +113,7 @@ const NADIE = "no lo lee el equipo: es del cliente, del negocio o de un trabajo 
 export const FUERA = {
   "fogon-cerrar.ts": "cierra UN pedido de comida por su número, tras operacionCerrada; no devuelve nada de la persona", "pedido-tarde.ts": "los pedidos y encargos que van tarde: el equipo solo cierra uno por su número (fogon-cerrar.ts pasó por operacionCerrada); no enseña ninguno",
   "medida-equipo.ts": "los pedidos de precio de un pastel: el pastel, la fecha, el precio y el número de pedido; nunca quién, la idea ni las alergias (guardián pastelSoloConSuPrecio)",
+  "semana-cobro.ts": "el barrido y el cobro de la comida por semana: sus números y estados; no le enseña nada a nadie (guardián semanaUnSoloCobro)", "semana-equipo.ts": "un plan de comida para el equipo: tamaño, estado, fechas y montos; nunca quién, los platos ni las alergias (guardián semanaUnSoloCobro)",
   "fogon-panel.ts": "el motor de una venta de comida con fecha: cancela sus pedidos por número (el equipo pasó por fogon-equipo.ts); no enseña ninguno",
   "admin-alcohol.ts": "la edad y la licencia de alcohol: solo negocios que lo venden", "admin-analitica.ts": CIFRAS, "admin-confianza.ts": "tarjetas compartidas entre cuentas, sin negocio", "admin-devoluciones.ts": PEDIDO,
   "alergia-pedido.ts": "la petición de alergia de un pedido: la pide el caso de Soporte, que ya sale cerrado", "citas-salidas.ts": NADIE, "mesa-garantia.ts": "mesas de restaurante: su reservación no es de un rubro reservado",

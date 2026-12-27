@@ -4,6 +4,7 @@
 import * as UI from "@tolatino/ui";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
+import { conRed } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { diaTexto, horaPared } from "@/lib/encargos-comun";
@@ -43,14 +44,14 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
       <div className="mt-0.5 text-[12.5px] font-medium text-ink/60">{E2(`${usd(p.cents)} a la semana`, `${usd(p.cents)} a week`)}</div></div></div></div>);
   const pagoCaja = filaTarjeta ? <div className={caja}><div className={K}>{E2("PAGO", "PAYMENT")}</div><div className="mt-[11px]">{filaTarjeta}</div></div> : null;
   const hojaT = hoja && pago ? <HojaTarjeta es={es} pago={pago} sel={p.pm} total={total} onClose={() => setHoja(null)}
-    onUsar={(t) => { const q = hoja; setHoja(null); void hacer(() => (q === "seguir" ? seguirPlan(p.id, t.pm) : otraTarjeta(p.id, t.pm))); }} /> : null;
+    onUsar={(t) => { const q = hoja; setHoja(null); void hacer(() => conRed(() => (q === "seguir" ? seguirPlan(p.id, t.pm) : otraTarjeta(p.id, t.pm)), { repetible: true })); }} /> : null;
   const yaPagadas = pagadas.length ? E2(` ${pagadas.map((s) => `La semana del ${fecha(s.dia, true)}`).join(" y ")} ya ${pagadas.length > 1 ? "están pagadas" : "está pagada"}: la recoges igual.`,
     ` ${pagadas.map((s) => `The week of ${fecha(s.dia, false)}`).join(" and ")} ${pagadas.length > 1 ? "are" : "is"} already paid: you still pick it up.`) : "";
   const confirmar = seguro ? (
     <div role="alertdialog" aria-label={E2("Terminar mi plan", "End my plan")} className={caja}>
       <div className="text-[14px] font-bold">{E2("¿Terminar tu plan?", "End your plan?")}</div>
       <p className="m-0 mt-1.5 text-[12.5px] font-medium leading-[1.5] text-ink/75">{E2("No se te cobra más.", "You won’t be charged again.")}{yaPagadas}</p>
-      <div className="mt-1 flex items-center justify-center gap-5"><Suelto rojo off={ocupado} on={() => void hacer(() => terminar(p.id)).then((r) => { if (r) setSeguro(false); })}>{E2("Sí, terminar", "Yes, end it")}</Suelto><Suelto on={() => setSeguro(false)}>{E2("Dejarlo", "Keep it")}</Suelto></div>
+      <div className="mt-1 flex items-center justify-center gap-5"><Suelto rojo off={ocupado} on={() => void hacer(() => conRed(() => terminar(p.id), { repetible: true })).then((r) => { if (r) setSeguro(false); })}>{E2("Sí, terminar", "Yes, end it")}</Suelto><Suelto on={() => setSeguro(false)}>{E2("Dejarlo", "Keep it")}</Suelto></div>
     </div>) : null;
   const pintar = (izq: ReactNode, der: ReactNode, principal: ReactNode, pantalla: string) => (
     <>
@@ -60,7 +61,7 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
 
   if (pausando && activo) {
     const ini = siguiente?.dia ?? null, fin = ini ? new Date(Date.parse(`${ini}T12:00:00Z`) + 7 * 86_400_000 * (cuantas - 1)).toISOString().slice(0, 10) : null;
-    const b = boton(E2(cuantas === 1 ? "Pausar 1 semana" : `Pausar ${cuantas} semanas`, cuantas === 1 ? "Pause for 1 week" : `Pause for ${cuantas} weeks`), () => void hacer(() => pausarPlan(p.id, cuantas)).then((r) => { if (r) setPausando(false); }));
+    const b = boton(E2(cuantas === 1 ? "Pausar 1 semana" : `Pausar ${cuantas} semanas`, cuantas === 1 ? "Pause for 1 week" : `Pause for ${cuantas} weeks`), () => void hacer(() => conRed(() => pausarPlan(p.id, cuantas), { repetible: true })).then((r) => { if (r) setPausando(false); }));
     return (
       <>
         <Marco es={es} pantalla="SEMANA-PAUSAR" titulo={E2("Pausar", "Pause")} sub={n} volver={() => setPausando(false)} atras={nombreSemana(es)}
@@ -84,7 +85,7 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
   if (p.estado === "detenido" || p.estado === "pausa") {
     const det = p.estado === "detenido", s = p.sigue;
     const primera = s ? E2(`La primera es para el ${fecha(s.dia, true)} y se cobra el ${momento(s.corte, true)}. `, `The first one is for ${fecha(s.dia, false)}, charged ${momento(s.corte, false)}. `) : "";
-    const b = det ? (pago ? boton(E2("Seguir con otra tarjeta", "Continue with another card"), () => setHoja("seguir")) : null) : boton(p.pregunta ? E2("Sí, seguir", "Yes, continue") : E2("Seguir ahora", "Continue now"), () => void hacer(() => seguirPlan(p.id, null)), p.pregunta ? "action" : "secondary");
+    const b = det ? (pago ? boton(E2("Seguir con otra tarjeta", "Continue with another card"), () => setHoja("seguir")) : null) : boton(p.pregunta ? E2("Sí, seguir", "Yes, continue") : E2("Seguir ahora", "Continue now"), () => void hacer(() => conRed(() => seguirPlan(p.id, null), { repetible: true })), p.pregunta ? "action" : "secondary");
     const cab = det
       ? <Encabezado k={E2("EN PAUSA", "ON HOLD")} t={E2("Pausamos tu plan", "We put your plan on hold")} s={E2("Tu tarjeta no pasó dos semanas seguidas. No debes nada y no se cobra más hasta que pongas una que funcione.", "Your card was declined two weeks in a row. You owe nothing, and nothing else is charged until you add one that works.")} />
       : p.pregunta
@@ -100,22 +101,22 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
   const precio = p.precio ? (
     <Encabezado k={E2("CAMBIO DE PRECIO", "PRICE CHANGE")} t={E2(`De ${usd(p.precio.antes)} a ${usd(p.precio.ahora)} desde el ${fecha(p.precio.dia, true)}`, `From ${usd(p.precio.antes)} to ${usd(p.precio.ahora)} starting ${fecha(p.precio.dia, false)}`)}
       s={`${p.precio.termina ? E2("Solo cambia si lo aceptas. Si no, tu plan termina antes de esa fecha y no pagas más.", "It only changes if you accept. If not, your plan ends before that date and you pay nothing more.") : E2("Solo cambia si lo aceptas. Si no, sigues con el precio de antes.", "It only changes if you accept. If not, you keep the old price.")} ${tx(textoAcepto(p.precio.total), es)}`}>
-      <div className="mt-4 grid">{boton(E2(`Aceptar ${usd(p.precio.ahora)}`, `Accept ${usd(p.precio.ahora)}`), () => void hacer(() => aceptarNuevo(p.id, "precio", p.precio!.total)))}</div></Encabezado>) : null;
+      <div className="mt-4 grid">{boton(E2(`Aceptar ${usd(p.precio.ahora)}`, `Accept ${usd(p.precio.ahora)}`), () => void hacer(() => conRed(() => aceptarNuevo(p.id, "precio", p.precio!.total), { repetible: true })))}</div></Encabezado>) : null;
   const sube = p.sube ? (
     <Encabezado k={E2("EL TOTAL SUBIÓ", "THE TOTAL WENT UP")} t={E2(`Ahora son ${usd(p.sube.total)} a la semana`, `It’s now ${usd(p.sube.total)} a week`)}
       s={`${E2(`Aceptaste hasta ${usd(p.sube.tope)}. No se cobra más si no lo aceptas.`, `You agreed to up to ${usd(p.sube.tope)}. We won’t charge more unless you accept.`)} ${tx(textoAcepto(p.sube.total), es)}`}>
-      <div className="mt-4 grid">{boton(E2(`Aceptar ${usd(p.sube.total)}`, `Accept ${usd(p.sube.total)}`), () => void hacer(() => aceptarNuevo(p.id, "total", p.sube!.total)))}</div></Encabezado>) : null;
+      <div className="mt-4 grid">{boton(E2(`Aceptar ${usd(p.sube.total)}`, `Accept ${usd(p.sube.total)}`), () => void hacer(() => conRed(() => aceptarNuevo(p.id, "total", p.sube!.total), { repetible: true })))}</div></Encabezado>) : null;
   const devolvio = devuelta ? <Encabezado k={devuelta.porCocina ? E2("SEMANA CANCELADA", "WEEK CANCELED") : E2("SEMANA DEVUELTA", "WEEK REFUNDED")} t={E2(`Te devolvimos ${usd(devuelta.total)}`, `We refunded ${usd(devuelta.total)}`)}
     s={`${devuelta.porCocina ? E2(`${n} no puede cocinar la semana del ${fecha(devuelta.dia, true)}.`, `${n} can’t cook the week of ${fecha(devuelta.dia, false)}.`) : E2(`Es la semana del ${fecha(devuelta.dia, true)}: ese pedido quedó cancelado.`, `It’s the week of ${fecha(devuelta.dia, false)}: that order was canceled.`)} ${E2("El dinero llega a tu tarjeta en 5 a 10 días.", "The money reaches your card in 5 to 10 days.")}`} /> : null;
 
-  const saltar = puede ? boton(E2("Saltar esta semana", "Skip this week"), () => void hacer(() => saltarSemana(sem.caja!)), "secondary") : null;
+  const saltar = puede ? boton(E2("Saltar esta semana", "Skip this week"), () => void hacer(() => conRed(() => saltarSemana(sem.caja!), { repetible: true })), "secondary") : null;
   const cambiar = puede && sem.menu ? boton(falta ? E2("Escoger mis platos", "Choose my meals") : E2("Cambiar mis platos", "Change my meals"), mi, pronto && !falta ? "secondary" : "action") : null;
   const dos = puede ? <div className={`mt-4 grid gap-2 ${cambiar ? "grid-cols-2" : ""}`}>{saltar}{cambiar}</div> : null;
   let cab: ReactNode;
   if (!sem) cab = <Encabezado k={E2("TU PLAN", "YOUR PLAN")} t={E2("No hay una semana por cobrar", "No week is coming up to be charged")} s={E2("Cuando la cocina abra la próxima, la ves aquí.", "When the kitchen opens the next one, you’ll see it here.")} />;
   else if (rechazada) cab = (
     <Encabezado k={E2("NO SE PUDO COBRAR", "PAYMENT DIDN’T GO THROUGH")} t={E2("Tu tarjeta no pasó", "Your card was declined")} s={E2(`Probamos otra vez el ${momento(sem.otra!, true)}. Si no pasa, la semana del ${fecha(sem.dia, true)} se salta sola y no pagas nada.`, `We’ll try again ${momento(sem.otra!, false)}. If it doesn’t go through, the week of ${fecha(sem.dia, false)} is skipped and you pay nothing.`)}>
-      <div className="mt-4 grid gap-2">{boton(E2(`Pagar ${usd(total)}`, `Pay ${usd(total)}`), () => void hacer(() => pagarSemana(sem.caja!)))}<Suelto off={ocupado} on={() => void hacer(() => saltarSemana(sem.caja!))}>{E2("Saltar esta semana", "Skip this week")}</Suelto></div></Encabezado>);
+      <div className="mt-4 grid gap-2">{boton(E2(`Pagar ${usd(total)}`, `Pay ${usd(total)}`), () => void hacer(() => conRed(() => pagarSemana(sem.caja!), { repetible: true })))}<Suelto off={ocupado} on={() => void hacer(() => conRed(() => saltarSemana(sem.caja!), { repetible: true }))}>{E2("Saltar esta semana", "Skip this week")}</Suelto></div></Encabezado>);
   else if (sem.estado === "por_cobrar") cab = <Encabezado k={E2("COBRANDO", "CHARGING")} t={E2("Estamos cobrando tu semana", "We’re charging your week")} s={E2("En un momento sabrás en qué quedó.", "You’ll know the result in a moment.")} />;
   else if (sem.estado === "cobrada") cab = (
     <Encabezado k={E2("PAGADA", "PAID")} t={E2(`Recoges el ${fecha(sem.dia, true)}`, `Pick up on ${fecha(sem.dia, false)}`)} s={E2("Te avisamos cuando esté listo.", "We’ll let you know when it’s ready.")}>
@@ -139,11 +140,11 @@ export function MiPlan({ p, pago, es, hoy, manana }: { p: Plan; pago: Pago; es: 
     const x: X = s.estado === "cocina" ? { t: E2("La cocina descansa", "The kitchen is off"), s: E2("No se cobra a nadie", "No one is charged"), tag: [E2("SIN COMIDA", "NO MEALS"), "neutral"] }
       : s.devuelta ? { t: E2("Te devolvimos el dinero", "You were refunded"), s: usd(s.total), tag: [E2("DEVUELTA", "REFUNDED"), "neutral"] }
       : s.estado === "cobrada" ? { t: E2("Pagada", "Paid"), s: usd(s.total), ...(s.numero ? { der: [E2("Ver pedido", "See order"), () => router.push(`/pedido/${s.numero}`)] } : { tag: [E2("PAGADA", "PAID"), "signal"] }) }
-      : s.estado === "saltada" && s.motivo === "persona" ? { t: E2("La saltaste", "You skipped it"), s: nada, ...(!s.cerrada && s.caja ? { der: [E2("Volver a ponerla", "Put it back"), () => void hacer(() => ponerSemana(s.caja!))] } : { tag: [E2("SALTADA", "SKIPPED"), "neutral"] }) }
+      : s.estado === "saltada" && s.motivo === "persona" ? { t: E2("La saltaste", "You skipped it"), s: nada, ...(!s.cerrada && s.caja ? { der: [E2("Volver a ponerla", "Put it back"), () => void hacer(() => conRed(() => ponerSemana(s.caja!), { repetible: true }))] } : { tag: [E2("SALTADA", "SKIPPED"), "neutral"] }) }
       : s.estado === "saltada" || s.estado === "no_paso" ? { t: tx(PORQUE[s.motivo ?? "tarjeta"], es), s: nada, tag: [E2("SALTADA", "SKIPPED"), "neutral"] }
       : s.estado === "por_cobrar" ? { t: E2("Se está cobrando", "Being charged"), s: usd(s.total) }
       : s.cerrada ? { t: E2("Ya cerró", "Closed"), s: nada }
-      : !s.menu ? { t: E2("El menú todavía no sale", "The menu isn’t out yet"), s: hasta, ...(s.caja ? { der: [E2("Saltar", "Skip"), () => void hacer(() => saltarSemana(s.caja!))] } : {}) }
+      : !s.menu ? { t: E2("El menú todavía no sale", "The menu isn’t out yet"), s: hasta, ...(s.caja ? { der: [E2("Saltar", "Skip"), () => void hacer(() => conRed(() => saltarSemana(s.caja!), { repetible: true }))] } : {}) }
       : { t: s.falta ? E2("Faltan tus platos", "Your meals are missing") : s.escogio ? E2("Tus platos", "Your meals") : E2("Menú de la cocina", "Kitchen’s menu"), s: hasta, ...(s.caja ? { der: [s.escogio ? E2("Cambiar", "Change") : E2("Escoger", "Choose"), () => menuDe(s)] } : {}) };
     return x;
   };

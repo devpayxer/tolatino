@@ -1,13 +1,13 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso, txAcceso } from "./acceso-db";
+import { ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
 import { alergiaValida } from "./alergia-comun";
 import { db } from "./db";
 import { usd } from "./dinero-comun";
 import { diaTexto, momentoTexto } from "./encargos-comun";
 import { puedeVender } from "./fogon";
 import type { Cargos } from "./margenes-calculo";
-import { avisarCorte, cobrarCaja, cuentaSemana, decir, decirCocina, soltarRechazadas } from "./semana-cobro";
+import { ALGUIEN, avisarCorte, cobrarCaja, cuentaSemana, decir, decirCocina, soltarRechazadas } from "./semana-cobro";
 import { PAUSA_MAX, TAMANOS, textoAcepto, type EstadoCaja, type MotivoCaja } from "./semana-comun";
 import { fijarTarjeta, TARJETA_QUITADA } from "./tarjeta-viva";
 import { topePersona } from "./tope-persona";
@@ -19,7 +19,8 @@ type Q = Pick<PoolClient, "query">;
 export type NoSemana = { ok: false; msg: Bi; entrar?: true; perfil?: true; cambio?: true; llena?: true; tarde?: true; tarjeta?: true; total?: number };
 type R = { ok: true } | NoSemana;
 const no = (es: string, en: string, x: Omit<NoSemana, "ok" | "msg"> = {}): NoSemana => ({ ok: false, msg: { es, en }, ...x });
-const ID = /^\d{1,18}$/, PARED = "'YYYY-MM-DD HH24:MI'";
+const ID = /^\d{1,18}$/;
+const PARED = "'YYYY-MM-DD HH24:MI'";
 const NO_ES = no("Ese plan no existe.", "That plan does not exist."), CAMBIO = no("Esto ya cambió. Actualiza la pantalla.", "This already changed. Refresh the screen.", { cambio: true });
 const TARDE = no("Ya pasó la hora de corte de esa semana: no se guardó.", "That week’s cutoff has passed: it wasn’t saved.", { tarde: true });
 
@@ -84,6 +85,12 @@ async function ponerPlatos(c: Q, caja: string, dias: number, platos: Cuantos | n
   for (const [k, n] of L) await c.query(`insert into semana_caja_platos (caja_id, plato_id, cantidad) values ($1::bigint, $2::bigint, $3) on conflict (caja_id, plato_id) do update set cantidad = excluded.cantidad`, [caja, k, n]);
   return null;
 }
+/* Se cobra cada semana: la tarjeta tiene que ser una de las suyas guardadas. */
+const guardada = async (c: PoolClient, uid: string, pm: string) => { await ponerAcceso(c, { usuario: uid }); return !!(await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [uid, pm])).rowCount; };
+/* Quitarla siempre se puede; ponerla, solo si el negocio atiende alergias por aquí. */
+const NO_ATIENDE = no("Este negocio no atiende alergias por aquí. Llámale antes.", "This business doesn’t handle allergies here. Call them first.");
+const alergiaPone = (x: unknown) => { const a = alergiaValida(x); return !a.ok || !!a.peticion; };
+const SIN_GUARDAR: NoSemana = { ok: false, msg: TARJETA_QUITADA, tarjeta: true };
 async function ponerAlergias(c: Q, cliente: string, x: unknown): Promise<NoSemana | null> {
   const a = alergiaValida(x);
   if (!a.ok) return a;
@@ -112,14 +119,13 @@ export async function apuntarse(uid: string, i: ApuntarIn): Promise<{ ok: true; 
     const p = (await c.query<{ id: string; cents: number | null; viva: boolean }>(`select p.id::text, semana_precio_de(p, $3) as cents, exists (select 1 from semanas s where s.id = $2::bigint and s.plan_id = p.id and s.estado = 'publicada' and s.corte > now()) as viva from semana_planes p where p.business_id = $1 and p.activo and p.retirado_at is null`, [i.negocio, i.semana, i.dias])).rows[0];
     if (!p || p.cents == null) return no("Este negocio ya no ofrece ese plan.", "This business no longer offers that plan.", { cambio: true });
     if (!p.viva) return TARDE;
-    if (i.alergia && !(await atiende(c, i.negocio))) return no("Este negocio no atiende alergias por aquí. Llámale antes.", "This business doesn’t handle allergies here. Call them first.");
+    if (i.alergia && !(await atiende(c, i.negocio))) return NO_ATIENDE;
     const K = await cuentaSemana(c, p.id, v.b.city, p.cents);
     if (!K) return no("Este negocio no está ofreciendo comida por semana ahora.", "This business is not offering weekly meals right now.");
     if (K.total !== i.total) return no(`El total cambió: son ${usd(K.total)}.`, `The total changed: it’s ${usd(K.total)}.`, { cambio: true, total: K.total });
     const fj = await fijarTarjeta(c, uid, i.pm);
     if (!fj.ok) return { ok: false, msg: fj.mensaje, tarjeta: true };
-    // Se cobra cada semana: tiene que ser una de las suyas guardadas.
-    if (!(await c.query(`select 1 from payment_methods where user_id = $1::uuid and stripe_pm_id = $2 and status = 'active'`, [uid, i.pm])).rowCount) return { ok: false, msg: TARJETA_QUITADA, tarjeta: true };
+    if (!(await guardada(c, uid, i.pm))) return SIN_GUARDAR;
     const id = (await c.query<{ id: string }>(`insert into semana_clientes (plan_id, business_id, city_id, user_id, dias, pm) values ($1::bigint, $2, $3, $4::uuid, $5, $6) returning id::text`, [p.id, i.negocio, v.b.city, uid, i.dias, i.pm])).rows[0]!.id;
     await aceptar(c, id, v.b.city, p.cents, K.total);
     if (i.alergia) { const a = await ponerAlergias(c, id, i.alergia); if (a) throw new Corta(a); }
@@ -134,13 +140,13 @@ export async function apuntarse(uid: string, i: ApuntarIn): Promise<{ ok: true; 
   const d = (await qAcceso<{ negocio: string; biz: string; nombre: string; corte: string; dia: string }>({ sistema: "semana" }, `select b.name as negocio, b.id as biz, coalesce(nullif(u.first_name, ''), 'Alguien') as nombre, to_char(s.corte at time zone c.timezone, ${PARED}) as corte, s.recoge_on::text as dia from semana_clientes k join businesses b on b.id = k.business_id join users u on u.id = k.user_id join cities c on c.id = k.city_id join semanas s on s.id = $2::bigint where k.id = $1::bigint`, [r.id, i.semana])).rows[0]!;
   const corte = momentoTexto(d.corte);
   await decir(uid, r.id, "sem_apuntado", { negocio: d.negocio, platos: String(i.dias), monto: usd(i.total), corte }, `sem_apuntado:${r.id}`);
-  await decirCocina(d.biz, "biz_sem_nuevo", { cliente: d.nombre, platos: String(i.dias), dia: diaTexto(d.dia) }, `biz_sem_nuevo:${r.id}`);
+  await decirCocina(d.biz, "biz_sem_nuevo", { cliente: d.nombre ?? ALGUIEN, platos: String(i.dias), dia: diaTexto(d.dia) }, `biz_sem_nuevo:${r.id}`);
   await siFaltaPoco(r.id);
   return { ok: true, id: r.id };
 }
 class Corta extends Error { constructor(readonly no: NoSemana) { super(no.msg.es); } }
 /* Lo que aceptó, con sus palabras, su monto y su fecha. desde lo pone la base. */
-const aceptar = (c: Q, cliente: string, ciudad: string, cents: number, total: number) => c.query(`insert into semana_aceptos (cliente_id, city_id, cents, total_cents, desde, texto) values ($1::bigint, $2, $3, $4, current_date, $5::jsonb)`, [cliente, ciudad, cents, total, JSON.stringify(textoAcepto(total))]);
+const aceptar = (c: Q, cliente: string, ciudad: string, cents: number, total: number) => c.query(`insert into semana_aceptos (cliente_id, city_id, cents, total_cents, desde, texto) values ($1::bigint, $2, $3, $4, (now() at time zone zona_ciudad($2))::date, $5::jsonb)`, [cliente, ciudad, cents, total, JSON.stringify(textoAcepto(total))]);
 
 /* ── Mi plan ── */
 export type SemanaMia = { caja: string | null; semana: string; dia: string; corte: string; cerrada: boolean; menu: boolean; estado: EstadoCaja | "cocina"; motivo: MotivoCaja | null; falta: "alergia" | "menu" | null; escogio: boolean; platos: { nombre: Bi; foto: string | null; n: number }[]; total: number; numero: string | null; otra: string | null; devuelta: boolean; porCocina: boolean /* la cocina canceló esa semana (no el equipo) */ };
@@ -163,7 +169,7 @@ export async function miPlan(uid: string, id: string): Promise<MiPlan | null> {
                join semana_platos q on q.id = y.plato_id left join media m on m.id = q.foto and m.status = 'visible' and m.purged_at is null), '[]'::jsonb) as platos
        from semanas s join cities c on c.id = s.city_id left join semana_cajas x on x.semana_id = s.id and x.cliente_id = $1::bigint left join operations o on o.id = x.operation_id
       where s.plan_id = $2::bigint and s.recoge_a > now() - interval '3 days' and (x.id is not null or s.estado = 'saltada' and s.corte > now()) order by s.recoge_on limit 8`, [id, k.plan])).rows;
-  const K = await cuentaSemana(db(), k.plan, k.ciudad, k.cents), sube = K && K.total > k.tope && k.estado !== "terminado" ? { total: K.total, tope: k.tope } : null;
+  const K = await cuentaSemana(db(), k.plan, k.ciudad, k.cents), sube = k.estado !== "terminado" ? await txAcceso({ usuario: uid }, (c) => subeDe(c, id, k.plan, k.ciudad)) : null;
   const N = k.nuevo != null && k.pdesde && k.nuevo > k.acepto_ultimo ? await cuentaSemana(db(), k.plan, k.ciudad, k.nuevo) : null;
   const sigue = k.estado === "pausa" || k.estado === "detenido" ? (await db().query<{ dia: string; corte: string }>(`select s.recoge_on::text as dia, to_char(s.corte at time zone c.timezone, ${PARED}) as corte from semanas s join cities c on c.id = s.city_id where s.plan_id = $1::bigint and s.estado in ('borrador', 'publicada') and s.corte > now() and ($2::date is null or s.recoge_on >= $2::date) order by s.recoge_on limit 1`, [k.plan, k.pregunta ? k.pausa : null])).rows[0] ?? null : null;
   const { biz, nombre, zona, marca, l4 } = k;
@@ -171,13 +177,13 @@ export async function miPlan(uid: string, id: string): Promise<MiPlan | null> {
     semanas: S.map(({ cents: _c, ...x }) => ({ ...x, total: x.total || K?.total || 0 })), sube, sigue, precio: N && k.pdesde ? { antes: k.cents, ahora: k.nuevo!, dia: k.pdesde, termina: k.no_acepta === "termina", total: N.total } : null };
 }
 /* Lo que se puede escoger de una semana suya, con lo que ya escogió. */
-export async function miMenu(uid: string, caja: string): Promise<{ id: string; dias: number; dia: string; corte: string; abierta: boolean; falta: "alergia" | "menu" | null; platos: (PlatoSemana & { mio: number })[]; alergenos: string[]; nota: string | null; negocio: { id: string; nombre: string }; plan: string } | null> {
+export async function miMenu(uid: string, caja: string): Promise<{ id: string; dias: number; dia: string; corte: string; abierta: boolean; falta: "alergia" | "menu" | null; platos: (PlatoSemana & { mio: number })[]; alergenos: string[]; nota: string | null; alergias: boolean; negocio: { id: string; nombre: string }; plan: string } | null> {
   if (!ID.test(caja)) return null;
   const x = (await qAcceso<{ dias: number; dia: string; corte: string; abierta: boolean; falta: "alergia" | "menu" | null; semana: string; alergenos: string[]; nota: string | null; biz: string; nombre: string; plan: string }>({ usuario: uid }, `select x.dias, s.recoge_on::text as dia, to_char(s.corte at time zone c.timezone, ${PARED}) as corte, x.estado = 'abierta' and s.estado = 'publicada' and s.corte > now() as abierta, semana_falta(x.id) as falta, s.id::text as semana, coalesce(d.alergenos, '{}'::text[]) as alergenos, d.alergia_nota as nota, b.id as biz, b.name as nombre, k.id::text as plan
       from semana_cajas x join semanas s on s.id = x.semana_id join cities c on c.id = s.city_id join semana_clientes k on k.id = x.cliente_id join businesses b on b.id = k.business_id left join semana_datos d on d.cliente_id = k.id where x.id = $1::bigint and k.user_id = $2::uuid`, [caja, uid])).rows[0];
   if (!x) return null;
   const M = new Map((await qAcceso<{ p: string; n: number }>({ usuario: uid }, `select plato_id::text as p, cantidad as n from semana_caja_platos where caja_id = $1::bigint and cantidad > 0`, [caja])).rows.map((y) => [y.p, y.n]));
-  return { id: caja, dias: x.dias, dia: x.dia, corte: x.corte, abierta: x.abierta, falta: x.abierta ? x.falta : null, platos: (await platosDe(db(), x.semana)).map((p) => ({ ...p, mio: M.get(p.id) ?? 0 })), alergenos: x.alergenos, nota: x.nota, negocio: { id: x.biz, nombre: x.nombre }, plan: x.plan };
+  return { id: caja, dias: x.dias, dia: x.dia, corte: x.corte, abierta: x.abierta, falta: x.abierta ? x.falta : null, platos: (await platosDe(db(), x.semana)).map((p) => ({ ...p, mio: M.get(p.id) ?? 0 })), alergenos: x.alergenos, nota: x.nota, alergias: await atiende(db(), x.biz), negocio: { id: x.biz, nombre: x.nombre }, plan: x.plan };
 }
 /* Para Mis pedidos: los planes que siguen, con lo próximo de cada uno. */
 export async function misSemanas(uid: string): Promise<{ id: string; negocio: string; dias: number; estado: "activo" | "pausa" | "detenido"; dia: string | null; corte: string | null; pide: boolean }[]> {
@@ -188,7 +194,7 @@ export async function misSemanas(uid: string): Promise<{ id: string; negocio: st
 }
 
 /* ── Lo que hace la persona ── */
-const suya = async (c: Q, uid: string, caja: string) => (ID.test(String(caja)) ? (await c.query<{ cliente: string; dias: number; estado: EstadoCaja }>(`select k.id::text as cliente, x.dias, x.estado from semana_cajas x join semana_clientes k on k.id = x.cliente_id where x.id = $1::bigint and k.user_id = $2::uuid`, [caja, uid])).rows[0] : undefined);
+const suya = async (c: Q, uid: string, caja: string) => (ID.test(String(caja)) ? (await c.query<{ cliente: string; biz: string; dias: number; estado: EstadoCaja }>(`select k.id::text as cliente, k.business_id as biz, x.dias, x.estado from semana_cajas x join semana_clientes k on k.id = x.cliente_id where x.id = $1::bigint and k.user_id = $2::uuid`, [caja, uid])).rows[0] : undefined);
 export async function escoger(uid: string, caja: string, platos: Cuantos | null, alergia?: unknown): Promise<R> {
   let cliente = "";
   const r = await hacer(uid, async (c): Promise<R> => {
@@ -196,6 +202,7 @@ export async function escoger(uid: string, caja: string, platos: Cuantos | null,
     if (!x) return NO_ES;
     if (x.estado !== "abierta") return TARDE;
     cliente = x.cliente;
+    if (alergia !== undefined && alergiaPone(alergia) && !(await atiende(c, x.biz))) return NO_ATIENDE;
     if (alergia !== undefined) { const a = await ponerAlergias(c, x.cliente, alergia); if (a) throw new Corta(a); }
     const m = await ponerPlatos(c, caja, x.dias, platos);
     if (m) throw new Corta(m);
@@ -261,6 +268,7 @@ export async function seguir(uid: string, id: string, pm: string | null): Promis
     plan = k.plan;
     const t = pm ?? (await c.query<{ pm: string }>(`select pm from semana_clientes where id = $1::bigint`, [id])).rows[0]!.pm, fj = await fijarTarjeta(c, uid, t);
     if (!fj.ok) return { ok: false, msg: fj.mensaje, tarjeta: true };
+    if (!(await guardada(c, uid, t))) return SIN_GUARDAR;
     await c.query(`update semana_clientes set estado = 'activo', fallos = 0, pm = $2 where id = $1::bigint`, [id, t]);
     for (const x of (await c.query<{ id: string }>(`select x.id::text from semana_cajas x join semanas s on s.id = x.semana_id where x.cliente_id = $1::bigint and x.estado = 'saltada' and x.motivo in ('pausa', 'detenido') and s.estado in ('borrador', 'publicada') and s.corte > now() and ($2::date is null or s.recoge_on >= $2::date) order by s.recoge_on, x.id`, [id, k.pregunta ? k.pausa : null])).rows) {
       await c.query(`savepoint una`);
@@ -283,13 +291,21 @@ export async function terminarPlan(uid: string, id: string): Promise<{ ok: true;
   if (r.ok) await soltarRechazadas(id);
   return r;
 }
+/* W7 · El total que pasó de lo aceptado porque subieron el impuesto o los cargos: el de hoy o, si ese alcanza, el del precio nuevo que ya aceptó para más adelante. */
+async function subeDe(c: Q, id: string, plan: string, ciudad: string): Promise<{ cents: number; total: number; tope: number } | null> {
+  for (const a of (await c.query<{ cents: number; tope: number }>(`select a.cents, a.total_cents as tope from semana_clientes k cross join lateral (select h.*, 0 as o from semana_acepto(k.id, (now() at time zone zona_ciudad(k.city_id))::date) h union all select u.*, 1 from semana_acepto(k.id, 'infinity') u) a where k.id = $1::bigint order by a.o`, [id])).rows) {
+    const K = await cuentaSemana(c, plan, ciudad, a.cents);
+    if (K && K.total > a.tope) return { cents: a.cents, total: K.total, tope: a.tope };
+  }
+  return null;
+}
 /* W7 · Acepta un precio nuevo de la cocina (que), o el total de hoy si subieron el impuesto o los cargos. total: el que vio. */
 export async function aceptarMonto(uid: string, id: string, que: "precio" | "total", total: number): Promise<R> {
   const r = await hacer(uid, async (c): Promise<R> => {
     const k = await elPlan(c, uid, id);
     if (!k) return NO_ES;
     if (k.estado === "terminado") return CAMBIO;
-    const cents = (await c.query<{ c: number | null }>(que === "precio" ? `select semana_precio_de(p, k.dias) as c from semana_clientes k join semana_planes p on p.id = k.plan_id where k.id = $1::bigint` : `select a.cents as c from semana_clientes k cross join lateral semana_acepto(k.id, (now() at time zone zona_ciudad(k.city_id))::date) a where k.id = $1::bigint`, [id])).rows[0]?.c;
+    const cents = que === "total" ? (await subeDe(c, id, k.plan, k.ciudad))?.cents : (await c.query<{ c: number | null }>(`select semana_precio_de(p, k.dias) as c from semana_clientes k join semana_planes p on p.id = k.plan_id where k.id = $1::bigint`, [id])).rows[0]?.c;
     const K = cents == null ? null : await cuentaSemana(c, k.plan, k.ciudad, cents);
     if (!K) return CAMBIO;
     if (K.total !== total) return no(`El total cambió: son ${usd(K.total)}.`, `The total changed: it’s ${usd(K.total)}.`, { cambio: true, total: K.total });
@@ -307,6 +323,7 @@ export async function cambiarTarjeta(uid: string, id: string, a: string, de: str
     if (k.estado === "terminado") return CAMBIO;
     const fj = await fijarTarjeta(c, uid, a);
     if (!fj.ok) return { ok: false, msg: fj.mensaje, tarjeta: true };
+    if (!(await guardada(c, uid, a))) return SIN_GUARDAR;
     await c.query(`update semana_clientes set pm = $2 where id = $1::bigint and ($3::text is null or pm = $3)`, [id, a, de]);
     return { ok: true };
   });

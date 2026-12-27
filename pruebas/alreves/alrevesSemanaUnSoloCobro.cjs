@@ -40,6 +40,14 @@ const casos = [
   [C, '(u.delete_at is not null or', '('],
   [S, 'if (i.acepto !== true) return no(', 'if (false) return no('],
   [S, 'if (K.total !== i.total) return no(', 'if (false) return no('],
+  [C, 'await CF.devolverSinAplicar(a, pi,', 'await nada(a, pi,'],
+  [C, ' and negocio_recibe(viva.id)', ''],
+  [C, "interval '12 hours'", "interval '1 minute'"],
+  [C, ' and ${VIVA("s.business_id", "s.city_id")}', ''],
+  [S, 'if (!(await guardada(c, uid, a))) return SIN_GUARDAR;', ''],
+  [M, 'execute function semana_planes_retira();', 'execute function semana_nada();'],
+  ['apps/web/lib/semana-panel.ts', 'if (tarde && !cobros) return no(', 'if (false) return no('],
+  ['apps/web/lib/semana-panel.ts', 'await alergiasEnCocina(negocio, persona,', 'await todas(negocio, persona,'],
   [E, 'export async function semana360(', 'const quien = "u.first_name";\nexport async function semana360('],
 ];
 let bien = 0, total = 0;

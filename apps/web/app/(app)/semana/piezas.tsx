@@ -3,17 +3,19 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
-import { conRed, esFallo } from "@/lib/con-red";
-import { NOMBRES, type Clave } from "@/lib/dieta";
+import { esFallo, type Fallo } from "@/lib/con-red";
+import { alergiaValida, NOTA_ALERGIA_MAX } from "@/lib/alergia-comun";
+import { NOMBRES, NUEVE, type Clave } from "@/lib/dieta";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { usd } from "@/lib/dinero-comun";
 import { diaLargo, horaPared } from "@/lib/encargos-comun";
 import { refrescar } from "@/lib/nativo/senal";
+import { AlergiaPedido, type AlergiaEscrita } from "../n/[id]/pagar/AlergiaPedido";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../pago/MetodoPago";
 import { caja, Foto, tx } from "../venta/[enlace]/piezas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { MenuItemRow } = UI as unknown as Record<"MenuItemRow", ComponentType<any>>;
+const { MenuItemRow, Chip } = UI as unknown as Record<"MenuItemRow" | "Chip", ComponentType<any>>;
 export const FOTO_SEMANA = "/paginas/food-formato-comida-preparada-por-semana.10000e1c.webp";
 export type Pago = { modo: ModoTarjeta; pk: string | null; tarjetas: Tarjeta[] } | null;
 type Bi = { es: string; en: string };
@@ -74,6 +76,22 @@ export const AvisoAlergia = ({ es, alergenos, nota }: { es: boolean; alergenos: 
       <div className="min-w-0"><div className="break-words text-[13.5px] font-bold">{dosIdiomas(es, `Marcaste una alergia: ${a}`, `You marked an allergy: ${a}`)}</div><p className="m-0 mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/75">{dosIdiomas(es, "Ninguna cocina puede garantizar cero contacto con un alérgeno. Si tu alergia es grave, llama antes de pedir.", "No kitchen can guarantee zero contact with an allergen. If your allergy is severe, call before ordering.")}</p></div></div>);
 };
 
+/* Las alergias del plan: al apuntarse y al cambiar los platos de una semana. */
+const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;
+export function CajaAlergias({ es, negocio, atiende, al, onCambio }: { es: boolean; negocio: string; atiende: boolean; al: AlergiaEscrita; onCambio: (x: AlergiaEscrita) => void }) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), av = alergiaValida(al), [otra, setOtra] = useState(() => !!al.nota || al.alergenos.some((k) => !(DE_FRENTE as readonly string[]).includes(k)));
+  const marcar = (k: (typeof NUEVE)[number]) => onCambio({ ...al, alergenos: al.alergenos.includes(k) ? al.alergenos.filter((y) => y !== k) : NUEVE.filter((y) => y === k || al.alergenos.includes(y)) });
+  if (!atiende) return <AlergiaPedido es={es} negocio={negocio} atiende={false} valor={al} onCambio={onCambio} />;
+  return (
+    <div className={caja}><div className="flex items-baseline justify-between gap-2.5"><span className="text-[14px] font-bold">{E2("Alergias", "Allergies")}</span><span className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("OPCIONAL", "OPTIONAL")}</span></div>
+      <div className="mt-2.5 flex flex-wrap gap-2">{(otra ? NUEVE : DE_FRENTE).map((k) => <Chip key={k} variant={al.alergenos.includes(k) ? "selected" : "filter"} onClick={() => marcar(k)}>{tx(NOMBRES[k].n, es)}</Chip>)}
+        {otra ? null : <Chip variant="filter" onClick={() => setOtra(true)}>{E2("Otra", "Other")}</Chip>}</div>
+      {otra ? <textarea rows={2} value={al.nota} autoComplete="off" onChange={(e) => onCambio({ ...al, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} placeholder={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")}
+        className={`mt-2.5 block w-full resize-none rounded-[14px] border bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.45] text-ink outline-none focus:border-action ${av.ok ? "border-ink/[.12]" : "border-danger/40"}`} /> : null}
+      {otra && !av.ok ? <div role="alert" className="mt-2 text-[12.5px] font-semibold leading-[1.45] text-danger">{tx(av.msg, es)}</div> : null}
+    </div>);
+}
+
 /* Un botón que cobra o cambia algo: uno a la vez, con el motivo del servidor a la vista. */
 type Resp = { ok: boolean; msg?: Bi; entrar?: true; perfil?: true; cambio?: true; llena?: true; tarde?: true; tarjeta?: true };
 export function useHacer(es: boolean, volver: string) {
@@ -81,10 +99,10 @@ export function useHacer(es: boolean, volver: string) {
   const [ocupado, setOcupado] = useState(false), [aviso, setAviso] = useState<string | null>(null);
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 5000); return () => clearTimeout(t); }, [aviso]);
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(volver)}`);
-  const hacer = async <T extends Resp>(f: () => Promise<T>): Promise<Extract<T, { ok: true }> | null> => {
+  const hacer = async <T extends Resp>(f: () => Promise<T | Fallo>): Promise<Extract<T, { ok: true }> | null> => {
     if (enCurso.current) return null;
     enCurso.current = true; setOcupado(true);
-    const r = await conRed(f, { repetible: true });
+    const r = await f(); // cada pantalla lo llama con conRed
     enCurso.current = false; setOcupado(false);
     if (esFallo(r)) { setAviso(tx(r.msg, es)); return null; }
     const x = r as Resp;

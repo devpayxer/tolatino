@@ -10,6 +10,7 @@ import { horaPared } from "@/lib/encargos-comun";
 import type { GentePanel, PlatoIn, PlatoPanel, SemanaFila, SemanaPanel, UnaSemana } from "@/lib/semana-panel";
 import { TAMANOS } from "@/lib/semana-comun";
 import { fotoDe, subirFoto } from "@/lib/subir-foto";
+import { notaCobros, tieneCobros } from "./cobros-permiso";
 import { semanaCopiar, semanaDejar, semanaGuardarPlan, semanaMenu, semanaNoCocina, semanaPublicar } from "./acciones-semana";
 import { diaChip, dos, grupo, mayus, type Lista } from "./Fogon";
 import type { Ctx, Sec } from "./Panel";
@@ -73,7 +74,7 @@ function lista(c: Ctx, P: SemanaPanel): Bloque[] {
   if (!P.apuntados) return dos(c, [...arriba, { type: "empty", icon: "calendar", t: E2("Nadie se ha apuntado todavía", "No one has signed up yet"), s: prox?.estado === "publicada" ? E2("Tu menú ya sale en tu página. Cocinas solo lo que ya te pagaron.", "Your menu is on your page. You only cook what’s already paid.") : E2("Publica el menú de la semana y sale en tu página. Cocinas solo lo que ya te pagaron.", "Publish the week’s menu and it shows on your page. You only cook what’s already paid."), ...(prox?.estado === "borrador" && !c.d.soloVer && puede(c, "cat") ? { cta: E2("Publicar un menú", "Publish a menu"), onCta: () => c.nav(ruta(c, `/${prox.id}`)) } : {}) },
     ...(prox ? [{ type: "rows" as const, items: [filaDe(c, prox)] }] : []), ...siguen], [], []);
   const todos = !!c.ui.smTodos, gente = todos ? P.gente : P.gente.slice(0, 3);
-  const faltan = prox?.faltan ?? 0, soloAlergia = faltan > 0 && P.gente.every((g) => g.falta == null || g.falta === "alergia");
+  const faltan = prox?.faltan ?? 0, soloAlergia = faltan > 0 && P.gente.some((g) => g.falta === "alergia") && P.gente.every((g) => g.falta == null || g.falta === "alergia");
   const pct = P.tasa / 100, pctT = Number.isInteger(pct) ? String(pct) : pct.toFixed(1);
   const izq: Lista = prox ? [
     grupo(E2(`SEMANA DEL ${fecha(c, prox.dia)} · SE COBRA ${cuando(c, prox.corte)}`, `WEEK OF ${fecha(c, prox.dia)} · CHARGED ${cuando(c, prox.corte)}`).toUpperCase()),
@@ -150,13 +151,14 @@ function cocinar(c: Ctx, s: UnaSemana): Bloque[] {
 
 /* ── No cocino ── */
 function saltar(c: Ctx, s: UnaSemana): Bloque[] {
-  const { E2, d } = c, F = c.form<{ msg: string }>(`semno:${s.id}`, { msg: "" }), v = F.d, cobrada = s.cerrada && s.estado === "publicada", n = cobrada ? s.cobradas : s.van;
+  const { E2, d } = c, F = c.form<{ msg: string }>(`semno:${s.id}`, { msg: "" }), v = F.d, cobrada = s.cerrada && s.estado === "publicada", n = cobrada ? s.cobradas : s.van, sinPago = cobrada && !tieneCobros(c);
   const volver = () => c.nav(ruta(c, `/${s.id}`));
   return dos(c, [{ type: "head", onBack: volver, eye: titulo(c).toUpperCase(), t: E2(`Saltar la semana del ${fecha(c, s.dia)}`, `Skip the week of ${fecha(c, s.dia)}`) }],
     [!n ? { type: "note", tone: "ok", icon: "check", t: E2("Nadie está apuntado a esa semana.", "No one is signed up for that week.") } : cobrada ? { type: "note", tone: "warn", icon: "warning", t: E2(`Ya se cobró: se les devuelve todo a los ${n}.`, `Already charged: all ${n} are fully refunded.`) }
       : { type: "note", tone: "ok", icon: "check", t: E2(`Todavía no se cobra: nadie paga. Les avisamos a los ${n}.`, `Not charged yet: no one pays. We’ll let all ${n} know.`) },
       { type: "field", k: E2("MENSAJE (OPCIONAL)", "MESSAGE (OPTIONAL)"), area: true, rows: 3, val: v.msg, count: `${v.msg.length}/300`, max: 300, ph: E2("Esta semana descansamos.", "We’re off this week."), onChange: (msg) => F.set({ msg }) },
-      { type: "acts", items: [{ l: cobrada ? E2("Devolver y avisar", "Refund and notify") : E2("Saltar y avisar", "Skip and notify"), v: "primary", off: c.pending, onClick: () => void c.run(() => semanaNoCocina(d.id, s.id, v.msg), (r: { cobrada?: boolean }) => (r.cobrada ? E2("Devolvemos lo cobrado y les avisamos.", "We’re refunding the charges and letting them know.") : E2("Semana saltada. Les avisamos.", "Week skipped. We’ll let them know.")), () => c.nav(ruta(c))) }, { l: E2("Volver", "Back"), v: "secondary", onClick: volver }] }],
+      ...(sinPago ? [notaCobros(c, true)!] : []),
+      { type: "acts", items: [{ l: cobrada ? E2("Devolver y avisar", "Refund and notify") : E2("Saltar y avisar", "Skip and notify"), v: "primary", off: c.pending || sinPago, onClick: () => void c.run(() => semanaNoCocina(d.id, s.id, v.msg), (r: { cobrada?: boolean }) => (r.cobrada ? E2("Devolvemos lo cobrado y les avisamos.", "We’re refunding the charges and letting them know.") : E2("Semana saltada. Les avisamos.", "Week skipped. We’ll let them know.")), () => c.nav(ruta(c))) }, { l: E2("Volver", "Back"), v: "secondary", onClick: volver }] }],
     cobrada || !n ? [] : [{ type: "note", tone: "warn", icon: "warning", t: E2(`Si la saltas después del ${cuando(c, s.corte)}, ya se cobró: se les devuelve todo a los ${n}.`, `If you skip after ${cuando(c, s.corte)}, it’s already charged: all ${n} are fully refunded.`) }], MITAD);
 }
 

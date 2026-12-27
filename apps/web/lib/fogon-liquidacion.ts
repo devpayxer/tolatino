@@ -119,8 +119,8 @@ export async function revertir(id: string): Promise<void> {
 
 /* 4) Pasó su día y nadie lo cerró: al día siguiente se le dice al negocio; a los 3 días lo mira el equipo. Su dinero espera; aquí nada se cierra solo. */
 async function sinMarcar(B: import("./barrido-uno").Fallos): Promise<void> {
-  const L = (await qAcceso<{ id: string; num: string; biz: string; negocio: string; city: string; fecha: string; total: number; aviso: boolean; cola: boolean }>(ACCESO,
-    `select * from (select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.city_id as city, e.fecha::text as fecha, coalesce(o.total_cents, 0) as total,
+  const L = (await qAcceso<{ id: string; num: string; biz: string; negocio: string; city: string; fecha: string; clase: string; total: number; aviso: boolean; cola: boolean }>(ACCESO,
+    `select * from (select o.id::text, o.number as num, o.business_id as biz, b.name as negocio, o.city_id as city, e.fecha::text as fecha, e.clase, coalesce(o.total_cents, 0) as total,
               not exists (select 1 from notif_once n where n.key = 'fog_sin_marcar:' || o.id) as aviso,
               e.fecha <= (now() at time zone zona_ciudad(o.city_id))::date - 3 and not exists (select 1 from money_alerts a where a.kind = 'encargo_stuck' and a.subject_id = 'encargo:' || o.id) as cola
          from operation_encargos e join operations o on o.id = e.operation_id join businesses b on b.id = o.business_id
@@ -130,8 +130,8 @@ async function sinMarcar(B: import("./barrido-uno").Fallos): Promise<void> {
     if (x.aviso && (await (await import("./avisos")).avisarNegocio(x.biz, "biz_ape_sin_marcar", { num: x.num, dia: diaTexto(x.fecha) }, { href: `/panel/${x.biz}/hoy?det=ped:${x.num}`, ref: ["order", x.num], unaVez: `biz_ape_sin_marcar:${x.id}` })) !== false)
       await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [`fog_sin_marcar:${x.id}`]);
     if (x.cola) await (await import("./dinero-alertas")).alertar("encargo_stuck", `encargo:${x.id}`, { monto: x.total, negocio: x.biz, ciudad: x.city, detalle: {
-      es: `El pedido #${x.num} de ${x.negocio} era para el ${diaTexto(x.fecha).es} y sigue sin cerrar. Habla con el negocio: que lo marque entregado o diga qué pasó. Su dinero espera`,
-      en: `${x.negocio}'s order #${x.num} was for ${diaTexto(x.fecha).en}. It is still open. Contact the business: it should mark it handed over; if not, say what happened. Its money is waiting` } });
+      es: `El pedido #${x.num} de ${x.negocio} era para el ${diaTexto(x.fecha).es} y sigue sin cerrar. Habla con el negocio: que lo marque entregado o diga qué pasó. ${x.clase === "semana" ? "Ya se le pagó al negocio" : "Su dinero espera"}`,
+      en: `${x.negocio}'s order #${x.num} was for ${diaTexto(x.fecha).en}. It is still open. Contact the business: it should mark it handed over; if not, say what happened. ${x.clase === "semana" ? "The business was already paid" : "Its money is waiting"}` } });
   });
 }
 export async function barrerLiquidacionesFogon(): Promise<void> {

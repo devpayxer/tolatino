@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAncho } from "@/app/_ancho/Ancho";
+import { conRed } from "@/lib/con-red";
 import { alergiaValida, NOTA_ALERGIA_MAX } from "@/lib/alergia-comun";
 import { NOMBRES, NUEVE } from "@/lib/dieta";
 import { usd } from "@/lib/dinero-comun";
@@ -15,10 +16,9 @@ import { Encabezado } from "../../pastel/piezas";
 import { Marco } from "../../venta/[enlace]/Marco";
 import { Aviso, Button, caja, Chip, Donde, H2, Icon, K, Resumen, tx } from "../../venta/[enlace]/piezas";
 import { apuntar, avisame } from "../acciones";
-import { AvisoAlergia, Escogidos, fecha, FilaTarjeta, HojaTarjeta, Lleva, momento, nombreSemana, platosSemana, useHacer, type Pago } from "../piezas";
+import { AvisoAlergia, CajaAlergias, Escogidos, fecha, FilaTarjeta, HojaTarjeta, Lleva, momento, nombreSemana, platosSemana, useHacer, type Pago } from "../piezas";
 
-const DE_FRENTE = ["leche", "huevo", "nueces", "trigo"] as const;
-const DIAS = { es: ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"], en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"] };
+const DIAS = (es: boolean) => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [E2("domingo", "Sunday"), E2("lunes", "Monday"), E2("martes", "Tuesday"), E2("miércoles", "Wednesday"), E2("jueves", "Thursday"), E2("viernes", "Friday"), E2("sábado", "Saturday")]; };
 type Borrador = { semana: string; dias: number; cuantos: Record<string, number> };
 
 export function NoSeOfrece({ msg, negocio, es }: { msg: { es: string; en: string }; negocio: string; es: boolean }) {
@@ -34,7 +34,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
   const [paso, setPaso] = useState<"plan" | "pago">("plan");
   const [dias, setDias] = useState((o.tamanos.find((t) => t.dias === 5) ?? o.tamanos[0]!).dias);
   const [cuantos, setCuantos] = useState<Record<string, number>>({});
-  const [al, setAl] = useState<AlergiaEscrita>(ALERGIA_VACIA), [otra, setOtra] = useState(false);
+  const [al, setAl] = useState<AlergiaEscrita>(ALERGIA_VACIA);
   const [pm, setPm] = useState<string | null>(pago?.tarjetas[0]?.pm ?? null), [hoja, setHoja] = useState(false), [acepto, setAcepto] = useState(false);
   const [espero, setEspero] = useState(h.espero);
   // La que agregue aquí se suma a las guardadas sin esperar a recargar.
@@ -56,7 +56,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
 
   const alNegocio = () => router.push(`/n/${o.negocio}`);
   if (!a) {
-    const pedirAviso = async () => { if (!sesion) return entrar(); if (await hacer(() => avisame(o.negocio))) setEspero(true); };
+    const pedirAviso = async () => { if (!sesion) return entrar(); if (await hacer(() => conRed(() => avisame(o.negocio), { repetible: true }))) setEspero(true); };
     const b = <Button variant="action" block disabled={ocupado || espero} onClick={() => void pedirAviso()}>{espero ? E2("Te avisaremos", "We’ll let you know") : E2("Avísame cuando abra", "Tell me when it opens")}</Button>;
     return (<>
       <Marco es={es} pantalla="SEMANA-LLENA" titulo={nombreSemana(es)} sub={o.nombre} volver={alNegocio} atras={o.nombre}
@@ -67,7 +67,6 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
     </>);
   }
 
-  const marcar = (k: (typeof NUEVE)[number]) => setAl((x) => ({ ...x, alergenos: x.alergenos.includes(k) ? x.alergenos.filter((y) => y !== k) : NUEVE.filter((y) => y === k || x.alergenos.includes(y)) }));
   const av = alergiaValida(al);
   const escogidos = a.platos.filter((p) => cuantos[p.id]).map((p) => ({ nombre: p.nombre, foto: p.foto, n: cuantos[p.id]! }));
   const elegirTam = (d: number) => { setDias(d); if (suma > d) setCuantos({}); };
@@ -83,7 +82,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
   const apuntarme = async () => {
     if (!pm) return setHoja(true);
     if (!acepto) return setAviso(E2("Marca que aceptas el cobro de cada semana.", "Check that you agree to the weekly charge."));
-    const r = await hacer(() => apuntar({ negocio: o.negocio, semana: a.id, dias, platos: suma ? cuantos : null, alergia: h.alergias && (al.alergenos.length || al.nota.trim()) ? al : undefined, pm, total: T.total, acepto }));
+    const r = await hacer(() => conRed(() => apuntar({ negocio: o.negocio, semana: a.id, dias, platos: suma ? cuantos : null, alergia: h.alergias && (al.alergenos.length || al.nota.trim()) ? al : undefined, pm, total: T.total, acepto }), { repetible: true }));
     if (r) router.replace(`/semana/p/${r.id}`);
   };
 
@@ -94,11 +93,11 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
     const izq = (
       <>
         <Encabezado k={E2("HOY NO PAGAS NADA", "YOU PAY NOTHING TODAY")} t={E2(`${usd(T.total)} el ${momento(a.corte, true)}`, `${usd(T.total)} on ${momento(a.corte, false)}`)}
-          s={E2(`Después, lo mismo cada ${DIAS.es[dow]}, solo por las semanas que no saltes. Te avisamos un día antes de cada cobro.`, `Then the same every ${DIAS.en[dow]}, only for the weeks you don’t skip. We remind you a day before each charge.`)} />
-        <div className={caja}><div className={K}>{E2("RECOGES", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2(`Los ${DIAS.es[o.dow]}${o.dow === 0 || o.dow === 6 ? "s" : ""}, ${horaPared(o.desde)} a ${horaPared(o.hasta)}`, `${DIAS.en[o.dow]}s, ${horaPared(o.desde)} to ${horaPared(o.hasta)}`)} s={E2(`Zona de ${o.zona}. La dirección se ve con el primer cobro.`, `${o.zona} area. The address shows with the first charge.`)} /></div></div>
+          s={E2(`Después, lo mismo cada ${DIAS(true)[dow]}, solo por las semanas que no saltes. Te avisamos un día antes de cada cobro.`, `Then the same every ${DIAS(false)[dow]}, only for the weeks you don’t skip. We remind you a day before each charge.`)} />
+        <div className={caja}><div className={K}>{E2("RECOGES", "PICKUP")}</div><div className="mt-[11px]"><Donde t={E2(`Los ${DIAS(true)[o.dow]}${o.dow === 0 || o.dow === 6 ? "s" : ""}, ${horaPared(o.desde)} a ${horaPared(o.hasta)}`, `${DIAS(false)[o.dow]}s, ${horaPared(o.desde)} to ${horaPared(o.hasta)}`)} s={E2(`Zona de ${o.zona}. La dirección se ve con el primer cobro.`, `${o.zona} area. The address shows with the first charge.`)} /></div></div>
         <div className={caja}><div className={K}>{E2("PAGO", "PAYMENT")}</div>
           <div className="mt-[11px]">{pago ? <FilaTarjeta es={es} t={t} off={ocupado} on={() => setHoja(true)} /> : <p className="m-0 text-[13px] font-semibold text-danger">{E2("El pago con tarjeta no está disponible ahora.", "Card payment is not available right now.")}</p>}</div>
-          <ul className="m-0 mt-3 flex list-none flex-col gap-2.5 border-t border-ink/[.07] p-0 pt-3.5">{[E2(`Saltas, pausas o terminas con un toque, hasta el ${DIAS.es[dow]} a las ${horaPared(a.corte.slice(11))}.`, `Skip, pause or end with one tap, until ${DIAS.en[dow]} at ${horaPared(a.corte.slice(11))}.`), E2("Después de cobrar, o si no recoges, esa semana no se devuelve.", "Once charged, or if you don’t pick up, that week isn’t refunded."), E2("Si la cocina no puede, no pagas o se te devuelve todo.", "If the kitchen can’t make it, you don’t pay or you get it all back.")].map((x) => (
+          <ul className="m-0 mt-3 flex list-none flex-col gap-2.5 border-t border-ink/[.07] p-0 pt-3.5">{[E2(`Saltas, pausas o terminas con un toque, hasta el ${DIAS(true)[dow]} a las ${horaPared(a.corte.slice(11))}.`, `Skip, pause or end with one tap, until ${DIAS(false)[dow]} at ${horaPared(a.corte.slice(11))}.`), E2("Después de cobrar, o si no recoges, esa semana no se devuelve.", "Once charged, or if you don’t pick up, that week isn’t refunded."), E2("Si la cocina no puede, no pagas o se te devuelve todo.", "If the kitchen can’t make it, you don’t pay or you get it all back.")].map((x) => (
             <li key={x} className="flex items-start gap-2.5 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="mt-0.5 grid flex-none"><Icon name="check" size={14} strokeWidth={2.2} /></span>{x}</li>))}</ul></div>
       </>);
     const der = (
@@ -131,14 +130,7 @@ export function Oferta({ h, es, sesion, pago, acepta }: { h: HojaSemana; es: boo
         <Escogidos es={es} desk={desk} platos={a.platos} dias={dias} cuantos={cuantos} alergenos={al.alergenos} onCambio={setCuantos} onLleno={() => setAviso(E2(`Ya tienes ${dias} platos.`, `You already have ${dias} meals.`))} />
         <p className="m-0 px-1 pt-3 text-[12.5px] font-medium leading-[1.5] text-ink/70">{E2("Si una semana no escoges, va el menú de la cocina. Si ese menú lleva algo que marcaste como alergia, no se cobra hasta que escojas.", "If you don’t choose one week, you get the kitchen’s menu. If that menu has something you marked as an allergy, you aren’t charged until you choose.")}</p>
       </div>
-      {h.alergias ? (
-        <div className={caja}><div className="flex items-baseline justify-between gap-2.5"><span className="text-[14px] font-bold">{E2("Alergias", "Allergies")}</span><span className="font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{E2("OPCIONAL", "OPTIONAL")}</span></div>
-          <div className="mt-2.5 flex flex-wrap gap-2">{(otra ? NUEVE : DE_FRENTE).map((k) => <Chip key={k} variant={al.alergenos.includes(k) ? "selected" : "filter"} onClick={() => marcar(k)}>{tx(NOMBRES[k].n, es)}</Chip>)}
-            {otra ? null : <Chip variant="filter" onClick={() => setOtra(true)}>{E2("Otra", "Other")}</Chip>}</div>
-          {otra ? <textarea rows={2} value={al.nota} autoComplete="off" onChange={(e) => setAl({ ...al, nota: e.target.value.slice(0, NOTA_ALERGIA_MAX) })} placeholder={E2("Otra alergia o un detalle para la cocina", "Another allergy or a detail for the kitchen")} aria-label={E2("Nota de alergia para la cocina", "Allergy note for the kitchen")}
-            className={`mt-2.5 block w-full resize-none rounded-[14px] border bg-white px-3.5 py-3 text-[13.5px] font-medium leading-[1.45] text-ink outline-none focus:border-action ${av.ok ? "border-ink/[.12]" : "border-danger/40"}`} /> : null}
-          {otra && !av.ok ? <div role="alert" className="mt-2 text-[12.5px] font-semibold leading-[1.45] text-danger">{tx(av.msg, es)}</div> : null}
-        </div>) : <AlergiaPedido es={es} negocio={o.nombre} atiende={false} valor={al} onCambio={setAl} />}
+      <CajaAlergias es={es} negocio={o.nombre} atiende={h.alergias} al={al} onCambio={setAl} />
       <AvisoAlergia es={es} alergenos={al.alergenos} nota={al.nota.trim()} />
     </>);
   return (<>

@@ -36,7 +36,7 @@ X.correr(async () => {
     let V; for (let i = 0; i < 40 && !(V = await P.semanaPanel(N.id))?.plan; i++) await pausa(250); ok(V?.plan?.dias5 === 6000 && V.semanas.length === 4, 'pone sus tres precios y quedan las 4 semanas'); const sem = V.semanas.map((s) => s.id);
     // El menú: el primer plato por la pantalla, los demás por el motor (la misma puerta que usa la pantalla).
     await ir(dm, `/panel/${N.id}/semana/${sem[0]}`); await clic(boton(dm, 'Agregar un plato')); await (await vis(dm.getByRole('textbox', { name: 'NOMBRE', exact: true }))).fill('Pollo guisado'); await foto(dm, 'plato-m'); await clic(boton(dm, 'Guardar'));
-    let l1; for (let i = 0; i < 40 && !(l1 = (await P.unaSemana(N.id, sem[0])).lista).length; i++) await pausa(250); ok(l1.length === 1, 'agrega un plato desde el teléfono');
+    let l1; for (let i = 0; i < 40 && !(l1 = (await P.unaSemana(N.id, sem[0], null)).lista).length; i++) await pausa(250); ok(l1.length === 1, 'agrega un plato desde el teléfono');
     const plato = (n, coc, al = []) => ({ id: null, nombre: { es: n, en: n }, descr: { es: 'Con arroz y habichuelas', en: 'With rice and beans' }, foto: null, alergenos: al, coc });
     const lista = [{ ...plato('Pollo guisado', 2), id: l1[0].id }, plato('Pernil con moro', 2, ['trigo']), plato('Bowl de camarones', 2, ['mariscos']), plato('Pastelón de plátano', 1, ['leche', 'huevo'])];
     { const g = await P.guardarMenu(N.id, N.du, sem[0], lista); if (!g.ok) throw new Error(JSON.stringify(g)); }
@@ -59,7 +59,7 @@ X.correr(async () => {
     console.log('3 · Saltar, pausar y el día antes');
     await ir(m, `/semana/p/${km}`); await clic(boton(m, 'Saltar esta semana')); ok(await vis(m.getByText('La saltaste')), 'salta con un toque'); await foto(m, 'saltada-m'); await clic(boton(m, 'Volver a ponerla')); await m.getByText('La saltaste').waitFor({ state: 'hidden', timeout: 20000 }); ok(true, 'y la vuelve a poner');
     await clic(boton(m, 'Pausar')); await foto(m, 'pausar-m'); await clic(boton(m, 'Pausar 3 semanas')); ok(await vis(m.getByText('Seguir ahora')), 'pausa'); await foto(m, 'pausa-m'); await clic(boton(m, 'Seguir ahora')); ok(await vis(m.getByText('ESTA SEMANA')), 'y sigue cuando quiere');
-    const cm = (await q1(`select id::text from semana_cajas where cliente_id = $1::bigint and semana_id = $2::bigint`, [km, sem[0]])).id; { const l = await P.unaSemana(N.id, sem[0]); const r = await S.escoger(m.uid, cm, { [l.lista[0].id]: 3, [l.lista[1].id]: 2 }); if (!r.ok) throw new Error(JSON.stringify(r)); }
+    const cm = (await q1(`select id::text from semana_cajas where cliente_id = $1::bigint and semana_id = $2::bigint`, [km, sem[0]])).id; { const l = await P.unaSemana(N.id, sem[0], null); const r = await S.escoger(m.uid, cm, { [l.lista[0].id]: 3, [l.lista[1].id]: 2 }); if (!r.ok) throw new Error(JSON.stringify(r)); }
     await corte(sem[0], '20 hours'); await C.barrerSemanas(); await ir(m, `/semana/p/${km}`); ok(await vis(m.getByText(/^(HOY|MAÑANA) SE COBRA$/)), 'un día antes se lo dice con el monto'); await foto(m, 'aviso-m');
     await ir(du, `/panel/${N.id}/semana`); ok(await vis(du.getByText('SE COBRAN')) && await vis(du.getByText(/^Zoraida/)), 'la cocina ve cuántos van y quién está apuntado'); await foto(du, 'panel-d'); await ir(dm, `/panel/${N.id}/semana`); await foto(dm, 'panel-m');
     await ir(dm, `/panel/${N.id}/semana/${sem[0]}/no`); await foto(dm, 'nococina-m');

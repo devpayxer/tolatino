@@ -29,5 +29,12 @@ export function semanaUnSoloCobro({ existsSync, falla, sinComent, ultimaFn }) {
   orden(c, ["if (t.falta) return cerrar(t.falta);", "if (!k.on || !T.on || !T.cuenta || !(await puedeCobrarNuevo({ negocio: k.biz, persona: k.uid }, c)).ok) return cerrar(\"apagada\");", "if (K.total > t.tope) return cerrar(\"monto\");", "select semana_mandada(", "CF.anotarCobro({ kind: \"semana\"", "idem: (i) => `semana-${t.clave}-${i}`"], "se cobra sin mirar el interruptor, la cuenta de cobro, el tope aceptado o la clave de la semana", C);
   pide(c, [["throw new YaCerrada(", "dos cierres a la vez dejan dos pedidos"], ["cancelarEncargoNegocio({", "una semana cancelada devuelve por un camino propio"], ["(u.delete_at is not null or", "el plan de una cuenta que se borra sigue cobrando"]], C);
   pide(s, [["if (i.acepto !== true) return no(", "se apunta sin aceptar el cobro de cada semana"], ["if (K.total !== i.total) return no(", "se apunta con un total que no vio"]], S);
+  // (6) Lo que hallaron las dos miradas (27 dic): cobrado y sin pedido, vuelve solo; la tarjeta, guardada; dejar de ofrecer cierra a todos de una vez; apagada u oculta, ni avisa ni cobra; el aviso, con tiempo.
+  orden(c, ["if (!pi || !(parteFuera(e) ||", "throw e;", "await CF.devolverSinAplicar(a, pi,"], "un cobro sin su pedido no se devuelve solo", C);
+  pide(c, [["negocio_recibe(viva.id) and not (viva.works_from_home and", "se cobra a un negocio oculto o sin su permiso"], ["interval '12 hours'", "se avisa de un cobro con el corte encima"]], C);
+  if ((c.match(/\$\{VIVA\(/g) ?? []).length < 8) falla(G, C, 0, "un paso avisa o cobra con la comida por semana apagada o el negocio oculto (VIVA)");
+  if ((s.match(/if \(!\(await guardada\(c, uid, [\w.]+\)\)\) return SIN_GUARDAR;/g) ?? []).length !== 3) falla(G, S, 0, "un plan se queda con una tarjeta que no está guardada (apuntarse, seguir y cambiarla)");
+  pide(m, [["after update of retirado_at on semana_planes for each row when (new.retirado_at is not null and old.retirado_at is null) execute function semana_planes_retira()", "dejar de ofrecer deja planes cobrando"]]);
+  pide(sinComent("apps/web/lib/semana-panel.ts"), [["if (tarde && !cobros) return no(", "quien no lleva Cobros devuelve una semana entera"], ["await alergiasEnCocina(negocio, persona,", "las alergias salen sin pasar por su única lectura"]], "apps/web/lib/semana-panel.ts");
   if (/alerg|first_name|last_name|semana_caja_platos/.test(e)) falla(G, E, 0, "el equipo lee quién es, qué escogió o sus alergias");
 }

@@ -13,7 +13,8 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 type Bi = { es: string; en: string };
 type R = { ok: true } | NoSemana;
 const no = (es: string, en: string): NoSemana => ({ ok: false, msg: { es, en } });
-const SIS = { sistema: "semana" } as const, ID = /^\d{1,18}$/, PARED = "'YYYY-MM-DD HH24:MI'";
+const SIS = { sistema: "semana" } as const, ID = /^\d{1,18}$/;
+const PARED = "'YYYY-MM-DD HH24:MI'";
 const SUYO = no("Es de un negocio o de una cuenta tuya: lo hace otra persona del equipo.", "It belongs to a business or account of yours: another team member does it.");
 export type SemanaAdmin = { id: string; dia: string; corte: string; estado: "borrador" | "publicada" | "saltada" | "cancelada"; porque: string | null; cerrada: boolean; abiertas: number; porCobrar: number; cobradas: number; devueltas: number; noPaso: number; platos: number; total: number };
 export type PlanAdmin = { id: string; dias: number; estado: "activo" | "pausa" | "detenido"; fallos: number };
@@ -52,7 +53,9 @@ const NO_PLAN = no("Ese plan no existe o no es de tus ciudades.", "That plan doe
 async function tomado(c: PoolClient, s: Staff, id: string): Promise<{ ok: true; k: { estado: string; biz: string; uid: string; city: string; negocio: string } } | NoSemana> {
   const k = ID.test(String(id)) ? (await c.query<{ estado: string; biz: string; uid: string; city: string; negocio: string }>(`select k.estado, k.business_id as biz, k.user_id::text as uid, k.city_id as city, (select b.name from businesses b where b.id = k.business_id) as negocio from semana_clientes k where k.id = $1::bigint and (cardinality($2::text[]) = 0 or k.city_id = any($2::text[])) for update of k`, [id, s.ciudadesRol])).rows[0] : undefined;
   if (!k) return NO_PLAN;
-  return (await esSuNegocio(c, s.id, k.biz)) || (await esSuPersona(c, s.id, k.uid)) ? SUYO : { ok: true, k };
+  if (await esSuNegocio(c, s.id, k.biz)) return SUYO;
+  if (await esSuPersona(c, s.id, k.uid)) return SUYO;
+  return { ok: true, k };
 }
 async function correr<T extends { ok: true }>(f: (c: PoolClient) => Promise<T | NoSemana>): Promise<T | NoSemana> { try { return await txAcceso(SIS, f); } catch (e) { const x = errorSemana(e); if (x) return x; throw e; } }
 const avisarCocina = (biz: string, que: Bi, motivo: string, llave: string) => decirCocina(biz, "biz_sem_equipo", { que, motivo }, llave);
@@ -97,7 +100,7 @@ export async function devolverUna(s: Staff, x: { caja: string; motivo: unknown }
     if (!o) return no("Esa semana no se ha cobrado.", "That week has not been charged.");
     const t = await tomado(c, s, o.plan); if (!t.ok) return t;
     if (o.st !== "confirmed") return no("Ese pedido ya se cerró. Si hay que devolver algo, hazlo en Transacciones.", "That order is already closed. If anything needs refunding, do it in Transactions.");
-    await auditar(c, { actor: s.id, action: "semana.devolver_una", targetKind: "semana_cliente", targetId: o.plan, city: t.k.city, before: { pedido: `#${o.numero}`, estado: "cobrada" }, after: { pedido: `#${o.numero}`, estado: "devuelta" }, reason: mo.m });
+    await auditar(c, { actor: s.id, action: "semana.devolver_una", targetKind: "semana_cliente", targetId: o.plan, city: t.k.city, before: { pedido: `#${o.numero}`, estado: "cobrada" }, after: { pedido: `#${o.numero}`, estado: "se pidió devolverla" }, reason: mo.m });
     return { ok: true, biz: t.k.biz, numero: o.numero, dia: o.dia };
   });
   if (!r.ok) return r;

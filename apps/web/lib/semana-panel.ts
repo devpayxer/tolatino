@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
+import { alergiasEnCocina } from "./alergia-pedido";
 import { comision } from "./cobros";
 import { db } from "./db";
 import { NUEVE } from "./dieta";
@@ -9,14 +10,14 @@ import { notaLinea } from "./nota-linea";
 import type { NoSemana } from "./semana";
 import { devolverSemana } from "./semana-cobro";
 import type { EstadoCaja, MotivoCaja } from "./semana-comun";
-import { soloLectura } from "./vista-equipo";
 
 /* C-10 (LM; base 1432) · Comida por semana, del lado de la cocina: su oferta, el menú de cada semana, quién está apuntado y qué cocinar. Comparado con Shef (la cocina publica su menú con fecha y tope) y
    Square (los planes con su estado de cobro). Lo personal de cada quien (su alergia) lo lee solo ese negocio, con su acceso; el equipo mirando el panel no lo recibe. */
 type Bi = { es: string; en: string };
 type R = { ok: true } | NoSemana;
 const no = (es: string, en: string): NoSemana => ({ ok: false, msg: { es, en } });
-const ID = /^\d{1,18}$/, PARED = "'YYYY-MM-DD HH24:MI'";
+const ID = /^\d{1,18}$/;
+const PARED = "'YYYY-MM-DD HH24:MI'";
 const T = (x: unknown, max: number) => String(x ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim().slice(0, max);
 const ent = (x: unknown, a: number, z: number): x is number => Number.isInteger(x) && (x as number) >= a && (x as number) <= z;
 const NO_ES = no("Esa semana no existe.", "That week does not exist.");
@@ -73,10 +74,11 @@ export async function semanaPanel(negocio: string): Promise<SemanaPanel | null> 
 export type PlatoPanel = { id: string; nombre: Bi; descr: Bi; foto: string | null; fotoId: string | null; alergenos: string[]; coc: number; van: number; fijo: boolean };
 export type QuienRecoge = { caja: string; quien: string; dias: number; numero: string; estado: "por_recoger" | "recogido" | "no_recogido" | "devuelto"; alergenos: string[]; nota: string | null; platos: { nombre: Bi; n: number }[] };
 export type UnaSemana = SemanaFila & { mensaje: string | null; lista: PlatoPanel[]; quien: QuienRecoge[]; anterior: string | null; necesita: number; desde: string; hasta: string };
-export async function unaSemana(negocio: string, id: string): Promise<UnaSemana | null> {
+/* persona: quien mira. Las alergias salen solo para quien atiende pedidos ahí (alergia-pedido › alergiasEnCocina); null = sin ellas. */
+export async function unaSemana(negocio: string, id: string, persona: string | null): Promise<UnaSemana | null> {
   if (!ID.test(id)) return null;
-  const mira = await soloLectura(), com = await tasaDe();
-  return txAcceso({ negocio }, async (c) => {
+  const com = await tasaDe();
+  const r = await txAcceso({ negocio }, async (c) => {
     const s = (await c.query<Omit<SemanaFila, "recibe">>(`${FILA} where s.id = $1::bigint and s.business_id = $2 group by s.id, c.timezone`, [id, negocio])).rows[0];
     if (!s) return null;
     const x = (await c.query<{ mensaje: string | null; anterior: string | null; necesita: number; desde: string; hasta: string }>(
@@ -90,11 +92,14 @@ export async function unaSemana(negocio: string, id: string): Promise<UnaSemana 
         where p.semana_id = $1::bigint and p.quitado_at is null order by p.sort, p.id`, [id])).rows;
     const quien = s.cerrada ? (await c.query<QuienRecoge>(
       `select x.id::text as caja, ${QUIEN} as quien, x.dias, o.number as numero, case when o.status = 'done' then 'recogido' when o.cancel_reason = 'no_recogido' then 'no_recogido' when o.status = 'cancelled' then 'devuelto' else 'por_recoger' end as estado,
-              case when $2::boolean then '{}'::text[] else coalesce(d.alergenos, '{}'::text[]) end as alergenos, case when not $2::boolean then d.nota end as nota,
+              '{}'::text[] as alergenos, null::text as nota,
               coalesce((select jsonb_agg(jsonb_build_object('nombre', p.nombre, 'n', z.cantidad) order by p.sort, p.id) from semana_caja_platos z join semana_platos p on p.id = z.plato_id where z.caja_id = x.id and z.cantidad > 0), '[]'::jsonb) as platos
-         from semana_cajas x join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join operations o on o.id = x.operation_id left join lateral (select a.alergenos, a.nota from operation_allergies a where a.operation_id = o.id order by a.created_at desc limit 1) d on true where x.semana_id = $1::bigint order by (o.status = 'confirmed') desc, 2, x.id limit 500`, [id, mira])).rows : [];
+         from semana_cajas x join semana_clientes k on k.id = x.cliente_id join users u on u.id = k.user_id join operations o on o.id = x.operation_id where x.semana_id = $1::bigint order by (o.status = 'confirmed') desc, 2, x.id limit 500`, [id])).rows : [];
     return { ...s, ...x, recibe: s.venta - com(s.venta), lista, quien };
   });
+  if (!r?.quien.length || !persona) return r;
+  const A = await alergiasEnCocina(negocio, persona, r.quien.map((q) => q.numero));
+  return { ...r, quien: r.quien.map((q) => { const a = A.get(q.numero); return a ? { ...q, alergenos: a.alergenos, nota: a.nota } : q; }) };
 }
 
 /* ── Los ajustes ── */
@@ -128,14 +133,12 @@ export async function guardarPlan(negocio: string, por: string, x: PlanIn): Prom
 }
 /* «Dejar de ofrecer»: el plan de todos termina, con su aviso; lo ya cobrado se cocina igual. */
 export async function dejarDeOfrecer(negocio: string, por: string): Promise<R> {
-  const r = await hacer(negocio, async (c): Promise<{ ok: true; id: string | null } | NoSemana> => {
+  return hacer(negocio, async (c): Promise<{ ok: true } | NoSemana> => {
+    // La base termina el plan de todos en la misma transacción (semana_planes_retira).
     const p = (await c.query<{ id: string; city: string }>(`update semana_planes set retirado_at = now(), activo = false where business_id = $1 and retirado_at is null returning id::text, city_id as city`, [negocio])).rows[0];
     if (p) await rastro(c, por, "semana.plan_quitar", "semana_plan", p.id, p.city, null, null);
-    return { ok: true, id: p?.id ?? null };
+    return { ok: true };
   });
-  if (!r.ok) return r;
-  if (r.id) await qAcceso({ sistema: "semana" }, `update semana_clientes set estado = 'terminado', terminado_por = 'negocio' where plan_id = $1::bigint and estado <> 'terminado'`, [r.id]);
-  return { ok: true };
 }
 
 /* ── El menú de una semana ── Se guarda entero: lo que no viene, se quita. */
@@ -187,7 +190,7 @@ export async function publicarMenu(negocio: string, por: string, semana: string)
   });
 }
 /* W4 y W5 · Saltarla antes del corte (nadie paga) o cancelarla después (vuelve todo). La base decide cuál es, con la hora de ese momento. */
-export async function noCocina(negocio: string, por: string, semana: string, mensaje: string): Promise<{ ok: true; cobrada: boolean } | NoSemana> {
+export async function noCocina(negocio: string, por: string, semana: string, mensaje: string, cobros = false /* quien lo pide lleva «Cobros» */): Promise<{ ok: true; cobrada: boolean } | NoSemana> {
   if (!ID.test(semana)) return NO_ES;
   const m = T(mensaje, 300);
   if (m && m.length < 3) return no("Escribe un poco más o déjalo vacío.", "Write a little more or leave it empty.");
@@ -198,6 +201,7 @@ export async function noCocina(negocio: string, por: string, semana: string, men
     if (s.estado === "saltada" || s.estado === "cancelada") return { ok: true, cobrada: s.estado === "cancelada" };
     if (s.fin) return no("Esa semana ya pasó.", "That week has passed.");
     const tarde = s.cerrada && s.estado === "publicada";
+    if (tarde && !cobros) return no("Esa semana ya se cobró: cancelarla devuelve el dinero. Lo hace el dueño o quien tiene «Cobros».", "That week was already charged: cancelling it refunds the money. The owner or someone with “Payments” does it.");
     await c.query(`update semanas set estado = $2, porque = 'cocina', mensaje = $3 where id = $1::bigint`, [semana, tarde ? "cancelada" : "saltada", m || null]);
     await rastro(c, por, tarde ? "semana.cancelar" : "semana.saltar", "semana", semana, s.city, { estado: s.estado }, { estado: tarde ? "cancelada" : "saltada" });
     return { ok: true, cobrada: tarde };

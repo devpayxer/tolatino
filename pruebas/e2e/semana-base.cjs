@@ -1,5 +1,5 @@
 // C-10 (LM) · Comida por semana, la base sola (1432), saltándose la app: quién ve y quién escribe qué, lo que no se mueve después del corte, la clave de un solo cobro y las horas con el cambio de hora. Datos propios; corre dos veces seguidas.
-// Uso: node pruebas/e2e/semana-base.cjs · Lo que pasa con la app encima: semana-motor.cjs
+// Escribe ✓ o ✗ por comprobación (_fogon.cjs). Uso: node pruebas/e2e/semana-base.cjs · Lo que pasa con la app encima: semana-motor.cjs
 const X = require('./_fogon.cjs')();
 const { ok, db, q1, L } = X, J = JSON.stringify;
 X.correr(async () => {

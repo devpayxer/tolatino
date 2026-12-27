@@ -14,7 +14,6 @@ const esPm = (x: unknown): x is string => typeof x === "string" && /^pm_[A-Za-z0
 const esMapa = (x: unknown) => x === null || (typeof x === "object" && !Array.isArray(x));
 /* La persona, con su nombre: la cocina la llama así al entregar. */
 async function quien(): Promise<{ id: string } | No> {
-  if (!(await mismoOrigen())) return ORIGEN;
   const u = await yo();
   if (!u) return no("Entra para seguir.", "Sign in to continue.", { entrar: true });
   return u.first_name ? { id: u.id } : no("Dinos tu nombre para el pedido.", "Tell us your name for the order.", { perfil: true });
@@ -27,6 +26,7 @@ async function hacer<T extends { ok: boolean }>(vale: boolean, f: (uid: string) 
 }
 
 export async function apuntar(i: S.ApuntarIn): Promise<{ ok: true; id: string } | No> {
+  if (!(await mismoOrigen())) return ORIGEN;
   const u = await quien();
   if ("ok" in u) return u;
   if (!i || typeof i !== "object" || typeof i.negocio !== "string" || !esId(i.semana) || !esPm(i.pm) || !Number.isInteger(i.total) || !esMapa(i.platos)) return MAL;
@@ -37,13 +37,14 @@ export async function apuntar(i: S.ApuntarIn): Promise<{ ok: true; id: string } 
   await aceptar(u.id, ACEPTABLES, { via: "primer_pedido", app: a.app, ipHash: a.ipHash }).catch(() => 0);
   return r;
 }
-export async function escogerPlatos(caja: string, platos: Record<string, number>) { return hacer(esId(caja) && esMapa(platos), (u) => S.escoger(u, caja, platos)); }
-export async function saltarSemana(caja: string) { return hacer(esId(caja), (u) => S.saltar(u, caja)); }
-export async function ponerSemana(caja: string) { return hacer(esId(caja), (u) => S.volverAPoner(u, caja)); }
-export async function pausarPlan(id: string, semanas: number) { return hacer(esId(id) && Number.isInteger(semanas), (u) => S.pausar(u, id, semanas)); }
-export async function seguirPlan(id: string, pm: string | null) { return hacer(esId(id) && (pm === null || esPm(pm)), (u) => S.seguir(u, id, pm)); }
-export async function terminar(id: string) { return hacer(esId(id), (u) => S.terminarPlan(u, id)); }
-export async function aceptarNuevo(id: string, que: "precio" | "total", total: number) { return hacer(esId(id) && (que === "precio" || que === "total") && Number.isInteger(total), (u) => S.aceptarMonto(u, id, que, total)); }
-export async function otraTarjeta(id: string, pm: string) { return hacer(esId(id) && esPm(pm), (u) => S.cambiarTarjeta(u, id, pm)); }
-export async function pagarSemana(caja: string) { return hacer(esId(caja), (u) => S.pagarAhora(u, caja, null)); }
-export async function avisame(negocio: string) { return hacer(typeof negocio === "string" && negocio.length < 80, (u) => S.esperar(u, negocio)); }
+/* alergia: solo si la cambió ahí mismo (S.escoger la valida). */
+export async function escogerPlatos(caja: string, platos: Record<string, number> | null, alergia?: S.ApuntarIn["alergia"]) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(caja) && esMapa(platos), (u) => S.escoger(u, caja, platos, alergia)); }
+export async function saltarSemana(caja: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(caja), (u) => S.saltar(u, caja)); }
+export async function ponerSemana(caja: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(caja), (u) => S.volverAPoner(u, caja)); }
+export async function pausarPlan(id: string, semanas: number) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(id) && Number.isInteger(semanas), (u) => S.pausar(u, id, semanas)); }
+export async function seguirPlan(id: string, pm: string | null) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(id) && (pm === null || esPm(pm)), (u) => S.seguir(u, id, pm)); }
+export async function terminar(id: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(id), (u) => S.terminarPlan(u, id)); }
+export async function aceptarNuevo(id: string, que: "precio" | "total", total: number) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(id) && (que === "precio" || que === "total") && Number.isInteger(total), (u) => S.aceptarMonto(u, id, que, total)); }
+export async function otraTarjeta(id: string, pm: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(id) && esPm(pm), (u) => S.cambiarTarjeta(u, id, pm)); }
+export async function pagarSemana(caja: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(esId(caja), (u) => S.pagarAhora(u, caja, null)); }
+export async function avisame(negocio: string) { if (!(await mismoOrigen())) return ORIGEN; return hacer(typeof negocio === "string" && negocio.length < 80, (u) => S.esperar(u, negocio)); }

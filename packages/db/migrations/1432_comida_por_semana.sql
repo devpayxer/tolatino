@@ -239,6 +239,15 @@ end $$;
 drop trigger if exists semana_planes_baja on semana_planes;
 create trigger semana_planes_baja after update of dias3_cents, dias5_cents, dias7_cents on semana_planes for each row when ((new.dias3_cents, new.dias5_cents, new.dias7_cents) is distinct from (old.dias3_cents, old.dias5_cents, old.dias7_cents)) execute function semana_planes_baja();
 
+-- «Dejar de ofrecer»: el plan de todos termina en la misma transacción que lo retira. Nadie queda pagando una oferta que ya no existe.
+create or replace function semana_planes_retira() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  update semana_clientes set estado = 'terminado', terminado_por = 'negocio' where plan_id = new.id and estado <> 'terminado';
+  return null;
+end $$;
+drop trigger if exists semana_planes_retira on semana_planes;
+create trigger semana_planes_retira after update of retirado_at on semana_planes for each row when (new.retirado_at is not null and old.retirado_at is null) execute function semana_planes_retira();
+
 -- Una semana: se salta antes del corte (W4) y se cancela después (W5). Con alguien adentro, o publicada, su corte y su recogida no se mueven.
 create or replace function semanas_antes() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 declare p semana_planes; h record;
@@ -564,7 +573,7 @@ begin
   return true;
 end $$;
 -- El pedido de una caja que se está cerrando ahora mismo (para su petición de alergia).
-create or replace function semana_cerrando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select exists (select 1 from semana_cajas x where x.operation_id = p_op and x.id::text = nullif(current_setting('tl.semana_caja', true), '')) $$;
+create or replace function semana_cerrando(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select exists (select 1 from semana_cajas x where x.operation_id = p_op and x.id = entero_o_nulo(current_setting('tl.semana_caja', true))) $$;
 
 -- ── Con lo que ya había ──
 -- Un cobro más con la tarjeta guardada (como la 1281).
@@ -636,13 +645,16 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
     ('sem_sigue', 'enc_cx', '{"es":"Terminó tu pausa. ¿Sigues?","en":"Your pause ended. Continue?"}', '{"es":"Tu comida de {negocio} te espera. Si no respondes, no se cobra nada.","en":"Your meals from {negocio} are waiting. If you don’t reply, nothing is charged."}'),
     ('sem_precio', 'enc_cx', '{"es":"{negocio} cambia su precio","en":"{negocio} is changing its price"}', '{"es":"De {antes} a {ahora} desde el {dia}. Solo cambia si lo aceptas. {si_no}","en":"From {antes} to {ahora} starting {dia}. It only changes if you accept. {si_no}"}'),
     ('sem_fin', 'enc_cx', '{"es":"Tu plan terminó","en":"Your plan ended"}', '{"es":"{negocio}: {porque} Ya no se te cobra más.","en":"{negocio}: {porque} You won’t be charged again."}'),
-    ('sem_lugar', 'enc_cx', '{"es":"Ya hay lugar","en":"There’s room now"}', '{"es":"{negocio} puede tomarte desde el {dia}. Escoge tu plan antes de que se llene.","en":"{negocio} can take you from {dia}. Choose your plan before it fills up."}'),
     ('biz_sem_nuevo', 'biz_enc_cx', '{"es":"Alguien se apuntó a tu comida","en":"Someone signed up for your meals"}', '{"es":"{cliente}, {platos} platos a la semana. Empieza el {dia}.","en":"{cliente}, {platos} meals a week. Starting {dia}."}'),
     ('biz_sem_menu', 'biz_enc_cx', '{"es":"Falta tu menú del {dia}","en":"Your menu for {dia} is missing"}', '{"es":"Publícalo antes del {limite}. Sin menú, esa semana se salta y no se le cobra a nadie.","en":"Publish it before {limite}. With no menu, that week is skipped and no one is charged."}'),
     ('biz_sem_lista', 'biz_enc_cx', '{"es":"Ya sabes qué cocinar","en":"You know what to cook"}', '{"es":"Para el {dia}: {platos} platos, de {personas} que ya pagaron.","en":"For {dia}: {platos} meals, from {personas} who already paid."}'),
     ('biz_sem_detenido', 'biz_enc_cx', '{"es":"Un plan quedó en pausa","en":"A plan is on hold"}', '{"es":"La tarjeta de {cliente} no pasó dos semanas seguidas. Ya se lo dijimos.","en":"{cliente}’s card was declined two weeks in a row. We’ve told them."}'),
     ('biz_sem_equipo', 'biz_enc_cx', '{"es":"To’Latino cambió algo de tu comida por semana","en":"To’Latino changed something in your weekly meals"}', '{"es":"{que} Motivo: {motivo}.","en":"{que} Reason: {motivo}."}')
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
+on conflict (key) do nothing;
+
+insert into notif_templates (key, grp, title, body, sms, sms_mode, push, push_private, app) values
+    ('sem_lugar', 'tx', '{"es":"Ya hay lugar","en":"There’s room now"}', '{"es":"{negocio} puede tomarte desde el {dia}. Escoge tu plan antes de que se llene.","en":"{negocio} can take you from {dia}. Choose your plan before it fills up."}', false, 'nunca', true, false, 'cliente')
 on conflict (key) do nothing;
 
 -- ── Quién ve qué ── La oferta y su menú son públicos, como cualquier menú. Quién se apuntó, qué escogió, sus alergias y lo que paga: esa persona, ese negocio y el sistema; el equipo, sin las alergias.
@@ -679,7 +691,7 @@ drop trigger if exists semana_datos_antes on semana_datos;
 create trigger semana_datos_antes before delete on semana_datos for each row execute function semana_datos_antes();
 
 revoke execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(bigint), semana_ocupadas(bigint), semana_de(bigint),
-  semana_planes_antes(), semana_planes_baja(), semanas_antes(), semana_platos_antes(), semana_clientes_antes(), semana_aceptos_antes(), semana_aceptos_cajas(), semana_cajas_siguen(), semana_cajas_antes(), semana_caja_platos_antes(), semana_datos_antes(), operations_fogon_recoge() from public;
+  semana_planes_antes(), semana_planes_baja(), semana_planes_retira(), semanas_antes(), semana_platos_antes(), semana_clientes_antes(), semana_aceptos_antes(), semana_aceptos_cajas(), semana_cajas_siguen(), semana_cajas_antes(), semana_caja_platos_antes(), semana_datos_antes(), operations_fogon_recoge() from public;
 grant execute on function semana_abrir(bigint), semana_mover(bigint), semana_avisada(bigint), semana_tomar(bigint), semana_mandada(bigint, uuid, integer), semana_cobrada(bigint, uuid, bigint), semana_fallo(bigint, bigint, timestamptz), semana_cerrar(bigint, text), semana_cerrando(bigint), semana_ocupadas(bigint), semana_de(bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;
