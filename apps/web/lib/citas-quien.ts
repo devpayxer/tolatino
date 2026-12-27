@@ -6,7 +6,6 @@ import { clienteReservado } from "./equipo-partes";
 import { nadieAusente } from "./citas-negocio";
 import { avisoAusente, type Ausencia } from "./no-pude-entrar";
 import { direccionCita, lugarCita } from "./lugar-auto";
-import { trabajoAprobado } from "./trabajo-aprobado";
 import { quienCita, PASOS_SUYOS } from "./citas-quien-regla";
 
 /* Equipo E-6 · «Mis citas» (docs/diseno/plan/carril-equipo.md): lo que ve de sus citas quien solo abre las suyas (parte «own»). ÚNICO lector para esa persona: nunca usa el detalle
@@ -18,7 +17,7 @@ const DIAS_TERMINADA = 7;
 
 export type MiFila = { numero: string; who: string; svc: Bi; ymd: string; dia: number; m: number; dur: number; st: "ok" | "road" | "in" | "work" | "est" | "ready" | "done" | "nos" };
 export type MiCita = MiFila & {
-  viva: boolean; reservado: boolean; pide: Bi[]; aprobado: Bi[] /* HGR-64 · lo que el cliente aprobó, sin precio */; nota: string | null; veh: string | null; tel: string | null; dir: string | null; entrada: string | null;
+  viva: boolean; reservado: boolean; pide: Bi[]; nota: string | null; veh: string | null; tel: string | null; dir: string | null; entrada: string | null;
   pasos: PasoCita[]; desde: number | null; // desde: el minuto del día en que ya se puede marcar (null = ya)
   ausente: { puede: boolean; no: Bi | null; llamo: boolean } | null; // el cliente avisó que no estaría: «No pude entrar» pide la llamada, el motivo y la foto (lib/no-pude-entrar.ts)
 };
@@ -65,7 +64,7 @@ export async function miCita(negocio: string, persona: string, numero: string): 
   const pasos = avisado && !ausente ? toca.filter((p) => p !== "nadie") : toca;
   return {
     numero: r.numero, who: r.who, svc: r.svc, ymd: r.ymd, dia: r.dia, m: r.m, dur: r.dur, st: r.st, viva: r.viva, reservado, veh: r.veh, tel: r.tel,
-    pide: reservado ? [] : (r.pide ?? []).map((x) => ({ es: String(x.es ?? ""), en: String(x.en || x.es || "") })).filter((x) => x.es), aprobado: r.viva && !reservado ? await trabajoAprobado(r.id) : [], nota: reservado ? null : r.nota,
+    pide: reservado ? [] : (r.pide ?? []).map((x) => ({ es: String(x.es ?? ""), en: String(x.en || x.es || "") })).filter((x) => x.es), nota: reservado ? null : r.nota,
     dir: carro?.exacto ? [carro.texto, carro.ref].filter(Boolean).join(" · ") : casa?.exacto ? casa.dir : null, entrada: casa?.exacto && casa.llave ? casa.entrada : null,
     pasos, ausente, desde: r.st === "ok" && pasos.length ? Math.max(0, r.m - 60) : null,
   };

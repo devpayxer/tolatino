@@ -9,7 +9,6 @@ import { cobrosActualizar, cobrosBancoCodigo, cobrosConectar, cobrosStripe, cobr
 import type { Ctx } from "./Panel";
 import { cuentaCobroConfirmar } from "../(app)/cuenta/ajustes/negocio/acciones";
 import { pagosEventosBloques } from "./EventosCambios";
-import { pagosFogonBloques } from "./FogonCobros";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -141,9 +140,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
     // Disputas (2r): el cliente reclamó el cobro con su banco. To'Latino responde con la evidencia del pedido.
     const enDisputa = x.cobros.filter((p) => p.disputa === "needs_response" || p.disputa === "under_review");
     if (enDisputa.length) out.push({ type: "note", tone: "warn", icon: "warning", t: E2(`${enDisputa.length === 1 ? `El cobro ${numL(enDisputa[0]!)} está` : `${enDisputa.length} cobros están`} en disputa con el banco del cliente. To’Latino responde con la evidencia; no tienes que hacer nada. Te avisamos el resultado.`, `${enDisputa.length === 1 ? `Charge ${numL(enDisputa[0]!)} is` : `${enDisputa.length} charges are`} disputed with the customer’s bank. To’Latino responds with the evidence; you don’t need to do anything. We will tell you the result.`) });
-    // Lo del Fogón va antes: con ventas suyas y ningún otro cobro, «Todavía no hay cobros» no se dice.
-    const fog = pagosFogonBloques(c, x.fogon); out.push(...fog);
-    if (x.cobros.length || !fog.length) out.push(x.cobros.length ? { type: "rows", k: E2("ÚLTIMOS COBROS CON TARJETA", "LATEST CARD CHARGES"), items: x.cobros.map((p, i): Fila => p.tapada ? { key: `r${i}`, icon: "lock", t: E2("Cobro reservado", "Private charge"), s: `${soloDia(c, p.at)} · ${E2("solo lo ve el negocio", "only the business sees it")}`, tag: TG[p.estado]?.[0] ?? p.estado, tone: TG[p.estado]?.[1] ?? "neutral" } : ({
+    out.push(x.cobros.length ? { type: "rows", k: E2("ÚLTIMOS COBROS CON TARJETA", "LATEST CARD CHARGES"), items: x.cobros.map((p, i): Fila => p.tapada ? { key: `r${i}`, icon: "lock", t: E2("Cobro reservado", "Private charge"), s: `${soloDia(c, p.at)} · ${E2("solo lo ve el negocio", "only the business sees it")}`, tag: TG[p.estado]?.[0] ?? p.estado, tone: TG[p.estado]?.[1] ?? "neutral" } : ({
       key: p.num, icon: "card", t: `${E2(...queEs(p.tipo).t)} ${numL(p)} · ${p.quien}`, s: p.silla && !p.silla.mia ? `${cuando(c, p.at)} · ${E2(`el depósito es de ${p.silla.nombre}, que renta la silla`, `the deposit belongs to ${p.silla.nombre}, who rents the chair`)}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(p.devuelto)}` : ""}`
         : `${cuando(c, p.at)}${p.silla ? ` · ${E2("tu depósito: va a tu cuenta de cobro", "your deposit: it goes to your payout account")}` : ""}${p.tarjeta ? ` · ${p.tarjeta}` : ""}${p.estado === "captured" || p.estado === "partially_refunded" ? ` · ${E2("comisión", "fee")} ${money(p.comision) /* COM-27 · ya sin lo devuelto (lib/cobros.ts), la misma cuenta que la semana */}${p.servicio ? ` · ${E2("cargo de servicio del cliente (de To’Latino)", "customer service fee (To’Latino’s)")} ${money(p.servicio)}` : ""}` : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(p.devuelto)}` : ""}`,
       r: money(p.monto), tag: p.disputa ? DSP(E2)[p.disputa]?.[0] ?? p.disputa : TG[p.estado]?.[0] ?? p.estado, tone: p.disputa ? DSP(E2)[p.disputa]?.[1] ?? "danger" : TG[p.estado]?.[1] ?? "neutral", chev: !!queEs(p.tipo).det, ...(queEs(p.tipo).det ? { onClick: () => c.nav(`/panel/${d.id}/hoy?det=${queEs(p.tipo).det}:${p.num}`) } : {}) })) }

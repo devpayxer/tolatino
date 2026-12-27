@@ -109,13 +109,6 @@ const CASOS = {
   },
   'search_alerts.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into search_alerts (user_id, city_id, query) values ($1, 'hzl', $2) returning id`, [x.D, `mangu ${RUN}`])).id}` }],
   'appointment_alerts.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into appointment_alerts (user_id, business_id, day) values ($1, $2, current_date + 3) returning id`, [x.D, x.biz])).id}` }],
-  // F-3 (1416) · «Avísame de sus próximas ventas»: pasa a la cuenta que queda, también si el negocio es suyo. Si las dos lo pidieron, vale lo de la que queda: aquí H ya
-  // había dicho que no, y el «sí» de D no se lo vuelve a encender (la fila se queda en la fusionada, y a una cuenta fusionada no se le avisa).
-  'fogon_avisame.user_id': async (x) => {
-    await x.q(`insert into fogon_avisame (business_id, user_id, city_id, ended_at) values ($2, $1, 'hzl', null), ($3, $1, 'hzl', null), ($5, $1, 'hzl', null), ($3, $4, 'hzl', now())`, [x.D, x.biz, x.biz2, x.H, x.bizH]);
-    return [{ donde: `business_id = '${x.biz}' and user_id in ('${x.D}', '${x.H}')` }, { donde: `business_id = '${x.bizH}' and user_id in ('${x.D}', '${x.H}')`, que: 'el negocio es de la cuenta que queda' },
-      { donde: `user_id = '${x.D}' and business_id = '${x.biz2}'`, choque: true }];
-  },
   'job_saves.user_id': async (x) => { await x.q(`insert into job_saves (job_id, user_id) values ($1, $2)`, [x.job, x.D]); return [{ donde: `job_id = ${x.job} and user_id = '${x.H}'` }]; },
   'post_saves.user_id': async (x) => { await x.q(`insert into post_saves (post_id, user_id) values ($1, $2)`, [x.bpost, x.D]); return [{ donde: `post_id = ${x.bpost} and user_id = '${x.H}'` }]; },
   'item_saves.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into item_saves (user_id, item_id, city_id) values ($1, $2, 'hzl') returning id`, [x.D, x.item])).id}` }],

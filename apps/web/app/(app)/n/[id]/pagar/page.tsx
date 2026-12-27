@@ -27,7 +27,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const pago = T.on && modo !== "apagado" ? { modo, pk: await llave("STRIPE_PUBLISHABLE_KEY"), tarjetas: await misTarjetas(u.id, modo) } : null;
   // 9e · Si todavía no aceptó la versión vigente de Términos y Privacidad (su primer pedido), la pantalla lo dice y al enviar queda anotado.
   // P-2 · El reloj del negocio: los plazos de un encargo se dicen en su hora.
-  const { tz, zona } = (await db().query<{ tz: string; zona: string }>(`select c.timezone as tz, c.name as zona from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!;
+  const tz = (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [id])).rows[0]!.tz;
   const al = await alergiasDe(id); // C-6 · la petición de alergia (interruptor «menu_completo» de la ciudad y lo que eligió el negocio)
-  return <Pagar alergias={al.on ? { atiende: al.atiende } : null} tz={tz} zona={zona} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
+  return <Pagar alergias={al.on ? { atiende: al.atiende } : null} tz={tz} m={m} es={lang === "es"} pago={pago} acepta={await sinAceptarVigente(u.id).catch(() => false)} />;
 }

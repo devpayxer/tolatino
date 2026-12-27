@@ -1,8 +1,8 @@
 /* KG + JP, pieza 6 (24 dic; HGR-18) · Lo que leen la persona y el negocio sobre el cobro de un plan con visita cada mes: «Se cobra el día de cada visita» y la fecha del próximo cobro.
-   La fecha es SIEMPRE el dato (next_charge_on; con un cobro que no pasó, su retry_on; con el mes ya cobrado, `sigue`, el día del que viene: planes.ts › SIGUE_SQL): aquí no se calcula ninguna. Sin próximo cobro, se dice lo que pasa. Sin servidor: lo usan las pantallas.
+   La fecha es SIEMPRE el dato (next_charge_on; con un cobro que no pasó, su retry_on): aquí no se calcula ninguna. Sin próximo cobro, se dice lo que pasa. Sin servidor: lo usan las pantallas.
    Los planes de meses fijos no pasan por aquí: dicen lo de siempre. «Se cobra el día de cada visita» solo con registro por mes (conFilas); los vendidos antes cobran en su día del mes. */
 import { fechaEn } from "./zona";
-export type CobroPlan = { st: string; fijos: boolean; conFilas: boolean; prox: string | null; fallos: number; reintento: string | null; revisa: boolean; pagada: boolean; sigue?: string | null; espera: boolean; parado: boolean };
+export type CobroPlan = { st: string; fijos: boolean; conFilas: boolean; prox: string | null; fallos: number; reintento: string | null; revisa: boolean; pagada: boolean; espera: boolean; parado: boolean };
 type Bi = { es: string; en: string };
 export const SE_COBRA: Bi = { es: "Se cobra el día de cada visita", en: "Charged on the day of each visit" };
 export function fechaCobro(ymd: string): Bi {
@@ -27,8 +27,6 @@ export function proximoCobro(x: CobroPlan, negocio = false): Bi {
   }
   if (f) return con(x.fallos ? b(`Próximo intento de cobro: ${f.es}.`, `Next charge attempt: ${f.en}.`) : b(`Próximo cobro: ${f.es}.`, `Next charge: ${f.en}.`));
   if (x.revisa) return b("Hoy no hay próximo cobro: un mes está en revisión.", "There is no next charge today: one month is in review.");
-  if (x.sigue) { const g = fechaCobro(x.sigue), y = x.pagada ? negocio ? b("Su próxima visita ya está pagada. ", "Their next visit is already paid for. ") : b("Tu próxima visita ya está pagada. ", "Your next visit is already paid for. ") : b("", "");
-    return b(`${y.es}Próximo cobro: ${g.es}.`, `${y.en}Next charge: ${g.en}.`); }
   if (x.pagada) return negocio ? b("Su próxima visita ya está pagada: hoy no hay próximo cobro.", "Their next visit is already paid for: there is no next charge today.")
     : b("Tu próxima visita ya está pagada: hoy no hay próximo cobro.", "Your next visit is already paid for: there is no next charge today.");
   return b("Hoy no hay próximo cobro.", "There is no next charge today.");

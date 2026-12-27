@@ -43,7 +43,7 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     let L = await Q.misCitas(S, u.ana);
     ok(L.vivas.map((x) => x.numero).join() === mia && L.hechas.map((x) => x.numero).join() === hecha, 've la suya confirmada y la terminada hace un día; ni la de Luis, ni la pendiente, ni la cancelada, ni la de hace nueve días', L);
     const f = await Q.miCita(S, u.ana, mia);
-    ok(Object.keys(f).sort().join() === 'aprobado,ausente,desde,dia,dir,dur,entrada,m,nota,numero,pasos,pide,reservado,st,svc,tel,veh,viva,who,ymd' && f.ausente === null && !/7777|1234|deposit|total|cents/.test(JSON.stringify(f)), 'del servidor salen solo las llaves de la lista, sin un precio', f);
+    ok(Object.keys(f).sort().join() === 'ausente,desde,dia,dir,dur,entrada,m,nota,numero,pasos,pide,reservado,st,svc,tel,veh,viva,who,ymd' && f.ausente === null && !/7777|1234|deposit|total|cents/.test(JSON.stringify(f)), 'del servidor salen solo las llaves de la lista, sin un precio', f);
     ok(f.who === 'Marta S.' && f.tel && f.nota === 'Soy alérgica al látex' && f.pide[0].es === 'Corto', 'nombre corto, teléfono, nota y lo que pidió', f);
     const h = await Q.miCita(S, u.ana, hecha); ok(!h.tel && !h.nota && !h.dir && !h.pide.length && !h.pasos.length, 'terminada: ya sin teléfono, nota ni dirección', h);
     for (const n of [deLuis, pendiente, vieja, cancelada, 'C-1', "C-1' or 1=1"]) ok((await Q.miCita(S, u.ana, n)) === null, `la que no es suya o no toca no existe (${n === deLuis ? 'de Luis' : n === pendiente ? 'pendiente' : n === vieja ? 'vieja' : n === cancelada ? 'cancelada' : 'inventada'})`);
@@ -52,17 +52,6 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     ok(fs1.reservado && !fs1.nota && !fs1.pide.length && !/pecho/.test(JSON.stringify(fs1)), 'en Doctores no sale lo que el paciente escribió', fs1);
     const H = await nuevo('NEG-HOGAR', 'Plomería Paz'), hl = await P.equipoCon(H, u.luis, ['own'], 'Luis Paz'), casa = await cita(H, hl, 20, { det: { rubro: 'hogar', win: 999, casa: { dir: '112 W Oak St, 18201', tenure: 'dueno' }, acceso: 'llave', accesoNota: 'Llave bajo la maceta' } });
     let fc = await Q.miCita(H, u.luis, casa); ok(/112 W Oak/.test(fc.dir ?? '') && /maceta/.test(fc.entrada ?? '') && fc.pasos.join() === 'camino,llegue', 'a domicilio y confirmada: la dirección y cómo entrar', fc);
-
-    // HGR-64 · Qué aprobó el cliente: los nombres, sin un precio; ni lo rechazado, ni lo que espera, ni lo de una versión anterior, ni al terminar.
-    ok(Array.isArray(fc.aprobado) && !fc.aprobado.length && !f.aprobado.length, 'sin nada aprobado, no dice nada');
-    const aprueba = async (num) => { const o = await q1(`select id::text, city_id from operations where number = $1`, [num]), est = async (v, st) => (await q1(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, answered_at) values ($1::bigint, $2, $3, $4, 8800, 0, 0, 0, now()) returning id::text`, [o.id, o.city_id, v, st])).id;
-      const li = (e, t, en, dec, x = false) => q1(`insert into estimate_lines (estimate_id, operation_id, urgency, title, why, parts_cents, labor_hours, line_total_cents, is_extra, decision, decided_at) values ($1::bigint, $2::bigint, 'soon', $3::jsonb, '{"es":"Porque gotea","en":"It drips"}', 4321, 1, 7654, $4, $5, case when $5::text is not null then now() end) returning id`, [e, o.id, JSON.stringify({ es: t, en }), x, dec]);
-      const v1 = await est(1, 'superseded'), v2 = await est(2, 'answered'); await li(v1, 'Versión vieja', 'Old version', 'ok'); await li(v2, 'Cambiar la llave', 'Replace the faucet', 'ok'); await li(v2, 'Pintar el techo', 'Paint the ceiling', 'no'); await li(v2, 'Tubo nuevo', 'New pipe', 'ok', true); await li(v2, 'Algo sin contestar', 'Unanswered', null, true); };
-    const casaVer = await cita(H, hl, 25, { paso: 'work', det: { rubro: 'hogar' } }); await aprueba(casaVer); const fv = await Q.miCita(H, u.luis, casaVer);
-    ok(JSON.stringify(fv.aprobado) === JSON.stringify([{ es: 'Cambiar la llave', en: 'Replace the faucet' }, { es: 'Tubo nuevo', en: 'New pipe' }]) && !/4321|7654|8800|cents|gotea/.test(JSON.stringify(fv)), 'quien va a la casa ve lo que el cliente aprobó, solo el nombre', fv);
-    ok((await Q.miCita(H, u.ana, casaVer)) === null, 'y quien no la lleva, nada');
-    const casaFin = await cita(H, hl, -1500, { st: 'done', dias: 1, det: { rubro: 'hogar' } }); await aprueba(casaFin); ok(!(await Q.miCita(H, u.luis, casaFin)).aprobado.length, 'terminada, ya no sale');
-    await aprueba(sal); ok(!(await Q.miCita(D, u.ana, sal)).aprobado.length, 'en Doctores, tampoco');
 
     // Qué mueve
     r = await marca('ana', S, deLuis, 'llego'); ok(!r.ok && /no existe/.test(r.mensaje.es) && (await est(deLuis)).d === null, 'la de Luis no la mueve: para ella no existe', r);
@@ -157,10 +146,6 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
       await p.goto(`${B}/panel/${S}`); await p.waitForURL(/\/citas$/, { timeout: 20000 });
       ok(await vis(p.getByText('Solo las que atiendes tú.')), `abre su negocio y cae en Mis citas (${k})`); const t = await p.locator('body').innerText(); ok(!/\$\s?\d/.test(t) && !/Clientes\n/.test(t), `sin un precio en toda la pantalla (${k})`, (t.match(/.{20}\$\s?\d.{10}/) ?? [])[0]); await foto('lista');
       await p.goto(`${B}/panel/${S}/citas?det=mia:${c2}`); ok((await vis(p.getByRole('button', { name: 'Ya llegó' }))) && (await vis(p.getByText('Soy alérgica al látex', { exact: false }))), `la cita con su botón (${k})`); await foto('cita');
-      { const cl = await br.newContext({ ...vp, deviceScaleFactor: CAP ? 2 : 1 }); await cl.addCookies([{ name: 'tl_s', value: await P.sesion(u.luis), url: B }]); const pl = await cl.newPage();
-        for (const [l, k1, a1] of [['es', 'TRABAJO APROBADO', 'Cambiar la llave · Tubo nuevo'], ['en', 'APPROVED WORK', 'Replace the faucet · New pipe']]) { await cl.addCookies([{ name: 'tl_lang', value: l, url: B }]); await pl.goto(`${B}/panel/${H}/citas?det=mia:${casaVer}`);
-          ok(await vis(pl.getByText(a1, { exact: false })), `quien va a la casa lee qué aprobó el cliente (${l}, ${k})`); const tl = await pl.locator('body').innerText(); ok(new RegExp(k1).test(tl) && !/\$\s?\d/.test(tl), `con su rótulo y sin un precio (${l}, ${k})`); if (CAP) { await pl.waitForTimeout(500); await pl.screenshot({ path: path.join(CAP, `mis-citas-aprobado-${l}-${k}.png`), fullPage: true }); } }
-        await cl.close(); }
       for (const x of [`hoy`, `clientes`]) { await p.goto(`${B}/panel/${S}/${x}`); ok(!(await p.locator('body').innerText()).includes('Luis Paz') && !/\/(clientes)$/.test(p.url()) === (x === 'hoy') , `/${x} no le enseña las de los demás (${k})`, p.url()); }
       await p.goto(`${B}/panel/${S}/hoy?det=cita:${deLuis}`); await p.waitForTimeout(800); const tb = await p.locator('body').innerText(); ok(!tb.includes(deLuis) && !/\$77/.test(tb), `un enlace viejo al detalle del negocio no abre nada (${k})`);
       await p.goto(`${B}/panel/${S}/citas?det=mia:${deLuis}`); ok(await vis(p.getByText('Esta cita ya no está en tu agenda')), `ni la de Luis escrita a mano (${k})`);

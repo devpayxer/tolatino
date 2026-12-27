@@ -181,8 +181,7 @@ const mirar = (p, ve) => p.evaluate((v) => { Object.defineProperty(document, 'vi
     await tc.route('**/api/panel/vivo**', (r) => r.abort());
     const sc = await pantalla(tc, `/panel/${N}/hoy`, 'cortada');
     const perdido = await op('order'); await dormir(1000);
-    // EnVivo.tsx pregunta cada 15 s más hasta 3 al azar (para que no vuelvan todos los paneles a la vez): 18 s y lo que tarde en pintarse.
-    ok(await espera(() => seVe(sc, perdido.num), 22000), 'sin la conexión, pregunta cada 15 s y lo nuevo aparece');
+    ok(await espera(() => seVe(sc, perdido.num), 17000), 'sin la conexión, pregunta cada 15 s y lo nuevo aparece');
     ok(await tonos(sc) === 0 && await enFranja(sc, /Sin conexión en vivo\. El panel se actualiza cada 15 segundos y no suena/), 'lo dice, y no suena a ciegas');
     // Safari no deja sonar hasta que la persona toca algo (cualquier cosa): aquí toca el aire de la pantalla, sin activar nada.
     await sc.locator('body').click({ position: { x: 3, y: 3 } });

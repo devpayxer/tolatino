@@ -27,10 +27,10 @@ const no = (es: string, en: string): ResA => ({ ok: false, msg: { es, en } });
 const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 export type Ayuda = { id: string; number: string; reason: Motivo; items: ItemAyuda[]; wants: Quiere; body: string | null; status: "open" | "answered" | "escalated" | "resolved"; reply: string | null; replyAt: string | null; resolution: string | null; resolvedAt: string | null; at: string; vence: string; porUsuario: boolean; plazoH: number;
   foto?: string | null; // P-2b · la foto privada de lo que llegó mal en un encargo (la ruta con permiso decide otra vez quién la abre)
-  encargo: boolean }; // P-2b · de un encargo con fecha (F-1: nunca un pedido para otro día): se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
+  encargo: boolean }; // P-2b · de un encargo con fecha: se devuelve o se acuerda, nunca «Reponer sin costo» (la pantalla no lo ofrece y el servidor lo niega)
 const COLS = `h.id::text, h.number, h.reason, h.items, h.wants, h.body, h.status, h.reply, ${ISO("h.reply_at")} as "replyAt", h.resolution, ${ISO("h.resolved_at")} as "resolvedAt", ${ISO("h.created_at")} as at,
   ${ISO(AYUDA_VENCE("h."))} as vence, coalesce(h.escalated_by = 'user', false) as "porUsuario", ${AYUDA_HORAS("h.")} as "plazoH",
-  exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id and ee.clase = 'encargo') as encargo`;
+  exists (select 1 from operation_encargos ee where ee.operation_id = h.operation_id) as encargo`;
 // Una función: ayuda-cita también importa este archivo, y su constante se lee al consultar, no al cargar.
 const FOTO = () => `(select ${FOTO_AYUDA_SQL} from media m where m.owner_kind = 'help' and m.owner_id = h.id::text and m.private and m.status = 'visible' and m.purged_at is null order by m.sort, m.id limit 1)`;
 /* P-2b · Los motivos de un encargo que admiten una foto: llegó dañado, equivocado o incompleto. */
@@ -68,7 +68,7 @@ export async function ayudaDePedido(userId: string, numero: string) {
   const r = (await db().query<{ negocio: string; puede: boolean; hecho: boolean; delivery: boolean; encargo: boolean; nollego: boolean; noent: boolean; nolisto: boolean; norec: boolean; lineas: ItemAyuda[] }>(
     `select o.business_id as negocio, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as puede,
             (o.status = 'done' or o.stage in ('delivered', 'picked_up')) as hecho, o.mode = 'delivery' as delivery,
-            exists (select 1 from operation_encargos ee where ee.operation_id = o.id and ee.clase = 'encargo') as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec,
+            exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec,
             coalesce((select jsonb_agg(jsonb_build_object('n', coalesce(linea_nombre(l.item_id, l.name, l.operation_id)->>'es', ''), 'q', l.qty) order by l.id) from operation_lines l where l.operation_id = o.id), '[]') as lineas
        from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
@@ -93,7 +93,7 @@ export async function pedirAyuda(userId: string, numero: string, p: AyudaIn): Pr
   if (foto && !UUID.test(foto)) return sinFoto();
   return tx(async (c) => {
     const o = (await c.query<{ id: string; business_id: string; city_id: string; ok: boolean; encargo: boolean; nollego: boolean; noent: boolean; nolisto: boolean; norec: boolean }>(
-      `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id and ee.clase = 'encargo') as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
+      `select o.id::text, o.business_id, o.city_id, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as encargo, ${NO_LLEGO} as nollego, ${NO_ENTREGADO} as noent, ${NO_ESTABA_LISTO_SQL} as nolisto, ${NO_RECOGIDO_SQL} as norec, (o.status = 'done' or o.stage in ('delivered', 'picked_up')) and coalesce(o.done_at, o.updated_at) > now() - interval '7 days' as ok
          from operations o where o.number = $1 and o.user_id = $2 and o.kind = 'order' for update`, [numero, userId])).rows[0];
     if (!o) return no("Ese pedido no existe.", "That order does not exist.");
     if (o.noent && !MOTIVOS_NO_ENTREGADO.includes(reason)) return o.encargo ? no("Este encargo no se entregó: elige «No me llegó», el pago u otro problema.", "This special order was not delivered: choose “It never arrived”, the payment or another issue.")
@@ -186,7 +186,7 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   if (t.length < 5) return no("Escribe tu respuesta.", "Write your reply.") as NoA;
   if (t.length > 500) return no("Máximo 500 letras.", "Up to 500 characters.") as NoA;
   const h = (await c.query<{ hid: string; status: string; reason: string; items: ItemAyuda[]; rep: string | null; op: string; enc: boolean; sinEntregar: boolean; biz: string; city: string; uid: string; mode: string; det: Record<string, unknown>; prep: number; test: boolean }>(
-    `select h.id::text as hid, h.status, h.reason, h.items, h.replacement_op_id::text as rep, o.id::text as op, exists (select 1 from operation_encargos ee where ee.operation_id = o.id and ee.clase = 'encargo') as enc, /* F-1 · un pedido para otro día, ya entregado, es un pedido normal */
+    `select h.id::text as hid, h.status, h.reason, h.items, h.replacement_op_id::text as rep, o.id::text as op, exists (select 1 from operation_encargos ee where ee.operation_id = o.id) as enc,
             o.status = 'cancelled' or o.status = 'confirmed' and coalesce(o.stage, '') not in ('delivered', 'picked_up') as "sinEntregar", o.business_id as biz, o.city_id as city, o.user_id::text as uid,
             coalesce(o.mode, 'pickup') as mode, o.details as det, coalesce(d.prep_min, 20) as prep, o.is_test as test
        from help_requests h join operations o on o.id = h.operation_id left join delivery_settings d on d.business_id = o.business_id

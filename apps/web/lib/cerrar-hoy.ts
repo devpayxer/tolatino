@@ -24,7 +24,7 @@ export async function vivosDeHoy(negocio: string): Promise<VivoHoy[]> {
             case when o.status = 'pending' then 'pend' when o.stage = 'on_the_way' then 'camino' when o.stage = 'ready' then 'listo' else 'cocina' end as paso, count(*) over ()::int as de
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
       where o.business_id = $1 and o.kind in ('order', 'market_order') and not o.mayoreo and (o.status = 'confirmed' or o.status = 'pending' and o.respond_by > now())
-        and not exists (select 1 from operation_encargos e where e.operation_id = o.id and (e.clase = 'encargo' or e.fecha <> (now() at time zone c.timezone)::date))
+        and not exists (select 1 from operation_encargos e where e.operation_id = o.id)
         and ((coalesce(o.scheduled_at, o.ready_at, o.sent_at) at time zone c.timezone)::date = (now() at time zone c.timezone)::date
              or o.kind = 'order' and (o.sent_at at time zone c.timezone)::date = (now() at time zone c.timezone)::date)
       order by o.status = 'pending' desc, coalesce(o.scheduled_at, o.ready_at), o.id limit 100`, [negocio])).rows;

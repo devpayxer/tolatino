@@ -15,7 +15,7 @@ type Bi = { es: string; en: string };
 export type ResMin = { ok: true; extra: number; hora: string } | { ok: false; msg: Bi };
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
 const SIN_LISTO = `(o.kind = 'order' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing') or o.kind = 'market_order' and coalesce(o.status_detail, 'preparando') in ('preparando', 'pesado'))`;
-const NO_ENCARGO = `not exists (select 1 from operation_encargos e where e.operation_id = o.id and (e.clase = 'encargo' or e.prep_from > now()))`; // F-1 · un pedido para otro día, ya en preparación, pide minutos como cualquiera
+const NO_ENCARGO = `not exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
 /* Lo último que se le prometió (pedido-tarde-comun › VIGENTE_SQL): el mismo reloj que abre «Proponer otra hora», para que nunca salgan los dos botones. */
 const PROMETE = VIGENTE_SQL;
 /* Solo ANTES de la hora prometida vigente: pasada esa hora ya no se suman minutos (se propone otra hora). La misma en el servidor y en lo que enseña el panel. */

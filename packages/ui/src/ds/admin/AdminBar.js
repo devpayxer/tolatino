@@ -153,7 +153,7 @@ function AdminBar({
   }, badge)), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
-      minWidth: desk ? 120 : 0,
+      minWidth: 0,
       display: 'flex',
       alignItems: 'center'
     }
@@ -200,9 +200,7 @@ function AdminBar({
       padding: 0,
       borderRadius: 10,
       background: 'rgba(11,14,18,.06)',
-      flex: desk ? '0 1 auto' : '1 0 100%',
-      overflowX: desk ? 'auto' : undefined,
-      scrollbarWidth: 'none',
+      flex: desk ? 'none' : '1 0 100%',
       order: desk ? undefined : 1,
       minWidth: 0
     }

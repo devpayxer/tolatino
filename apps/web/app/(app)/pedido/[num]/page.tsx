@@ -12,10 +12,6 @@ import { hiloDelCliente } from "@/lib/chat-cliente";
 import { driveDelPedido } from "@/lib/drive-cliente";
 import { alcoholDelPedido } from "@/lib/alcohol-pedido";
 import { Pedido } from "./Pedido";
-import { fogonDePedido } from "@/lib/fogon-cliente";
-import { FogonListo } from "./FogonListo";
-import { CodigoRecoger } from "./CodigoRecoger";
-import { db } from "@/lib/db";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cierreDelCliente } from "@/lib/cierre-cliente";
@@ -50,13 +46,6 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 25 dic (dinero) · Aceptado y la tarjeta ya no se deja cobrar: se paga con otra desde aquí (lib/otra-tarjeta.ts decide).
   const falta = p.pago?.estado === "failed" && p.status === "confirmed" ? await faltaTarjeta({ usuario: u.id }, num) : 0, modo = falta ? await modoDeOperacion(num) : "apagado";
   const otra = falta && modo !== "apagado" ? <OtraTarjeta numero={num} monto={falta} es={lang === "es"} modo={modo} pk={await llave("STRIPE_PUBLISHABLE_KEY")} tarjetas={await misTarjetas(u.id, modo)} /> : null;
-  // F-3 · Un pedido de una venta con fecha: confirmado y para recoger, su pantalla; en cualquier otro caso la de siempre, con su código encima si lo tiene.
-  const fog = await fogonDePedido(u.id, num);
-  // El día de recoger, en la zona de la ciudad del negocio.
-  const tz = fog ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
-  const hoy = !!tz && p.encargo?.fecha === new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
-  if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a && !a?.puede)
-    return <><FogonListo p={p} f={fog} es={lang === "es"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
-  return <><Pedido franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}{fog?.codigo ? <CodigoRecoger codigo={fog.codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} luego={!!fog} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
+  return <><Pedido franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;
 }

@@ -63,8 +63,6 @@ export function dicePago(q: Quedo, E2: Dos, como: "pagaste" | "cobraron" = "paga
   if (q.e === "parte") return `${si(q.cobrado)} ${q.muerta ? E2(`Los otros ${usd(q.falta)} no se pudieron cobrar.`, `The other ${usd(q.falta)} could not be charged.`) : E2(`Tu banco todavía no confirma los otros ${usd(q.falta)}.`, `Your bank has not confirmed the other ${usd(q.falta)} yet.`)}`;
   return q.devuelto >= q.cobrado ? E2(`Te devolvimos ${usd(q.devuelto)}.`, `We refunded ${usd(q.devuelto)}.`) : si(q.cobrado - q.devuelto);
 }
-/* Un carrito que venció sin llegar a pedido: nunca hubo cobro (el cobro solo nace con el pedido). */
-export const diceSinCobro = (E2: Dos): string => E2("No se te cobró nada.", "You weren’t charged.");
 /* Lo que ya se cobró y ya volvió, en algo que no se dio. */
 export const diceVuelta = (cobrado: number, devuelto: number, E2: Dos): string => devuelto > 0 ? E2(`Se cobraron ${usd(cobrado)}; te devolvimos ${usd(devuelto)} a tu tarjeta.`, `${usd(cobrado)} was charged; we refunded ${usd(devuelto)} to your card.`) : E2(`Se cobraron ${usd(cobrado)}.`, `${usd(cobrado)} was charged.`);
 /* «Elige otra tarjeta»: qué pasó con la de antes. Con una parte ya cobrada no se dice que no se cobró nada. */

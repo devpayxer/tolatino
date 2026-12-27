@@ -10,7 +10,7 @@ const CAP = process.env.CAPTURAS, H = RUBROS.hogar;
   // Mira una dirección en los dos tamaños con la sesión de esa página; devuelve lo que se lee en cada uno.
   const mirar = async (p, ruta, nombre) => { const L = [], cookies = await p.context().storageState();
     for (const [t, viewport] of TAM) { const c = await X.br.newContext({ viewport, deviceScaleFactor: 2, storageState: cookies, locale: 'es-US' }), q = await c.newPage(), err = []; q.on('pageerror', (e) => err.push(e.message));
-      await q.goto(B + ruta, { waitUntil: 'load' }); await q.waitForFunction((n) => document.body.innerText.includes(n), nombre.startsWith('panel') ? ruta.split('sol:')[1] : ruta.split('/').pop(), { timeout: 20000 }).catch(() => undefined); await q.waitForTimeout(600); if (CAP) await q.screenshot({ path: `${CAP}/${nombre}-${t}.png` });
+      await q.goto(B + ruta, { waitUntil: 'networkidle' }); await q.waitForTimeout(600); if (CAP) await q.screenshot({ path: `${CAP}/${nombre}-${t}.png` });
       ok(!err.length, `${nombre} · ${t}: sin errores en la página`); L.push({ t, x: await q.locator('body').innerText(), html: await q.content() }); await c.close(); } return L; };
   try {
     const e = await X.pedir('hogar'), vista = X.viva(e); ok(vista.includes(H.a) && vista.includes(H.b), 'la urgencia les llega a los dos');

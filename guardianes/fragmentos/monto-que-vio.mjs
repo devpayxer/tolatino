@@ -11,7 +11,6 @@ const L = "apps/web/lib/", M = L + "monto-visto.ts", YO = "guardianes/fragmentos
 const PIDE = /\bretener(?:Pedido|Plataforma|Mas|Falta|Tramo|OtraVez)?\(|\banotarCobro\(|\bcobrarPeriodo\(|\bcobrarYAbrir\(|\bcobrarAlRepartidor\(|\bpasarela\.cobrar(?:Fuera|Directo)\(|insert into plan_subscriptions\b|values \(\$1, 'rental'|const \w+: Cobro = \{/;
 const OTRA = {
   "pedir.ts:crearPedido": /if \(!precioVistoVale\(p\.visto, precio\)\) \{/,
-  "fogon.ts:pagarFogon": /if \(!reglaVistaVale\(p\.regla, K\.regla\) \|\| !precioVistoVale\(p\.visto, precio\)\) return no\(/,
   "apartados-encargo.ts:encargar": /if \(f\.visto !== cta\.total\) return no\(/,
   "mayoreo.ts:crearPedidoMayoreo": /if \(p\.total !== est\) alto\(/,
   "envios.ts:aceptarPrecio": /if \(t\.v !== Math\.round\(Number\(version\)\)\) \{/,

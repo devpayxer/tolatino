@@ -8,7 +8,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import type { PedidoVista } from "@/lib/pedir";
 import { cancelarPedido } from "../acciones";
-import { e2De } from "@/lib/encargos-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { verAviso } from "@/lib/ver-aviso";
 
@@ -19,7 +18,7 @@ const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white p-[15px]";
 
 export function Cancelar({ p, es }: { p: PedidoVista; es: boolean }) {
-  const { E2 } = e2De((a: string, b: string) => dosIdiomas(es, a, b), p.encargo?.clase); // F-1 · un pedido para otro día no se llama encargo
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [motivo, setMotivo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

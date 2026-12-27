@@ -503,13 +503,6 @@ export function Analitica({ d }: { d: DatosAnalitica }) {
             { k: E2("NO SE DIERON", "DIDN’T HAPPEN"), v: String(D.encargos.nodados), s: E2("cancelados, rechazados o sin respuesta", "cancelled, declined or unanswered") },
             { k: E2("ANTICIPACIÓN PROMEDIO", "AVERAGE NOTICE"), v: E2(`${D.encargos.anticipacion} días`, `${D.encargos.anticipacion} days`) },
           ])] : []),
-          // F-1 · Los pedidos para otro día (ya van dentro de «Pedido» arriba).
-          ...(D.otroDia.n ? [{ type: "group", k: E2("PEDIDOS PARA OTRO DÍA · YA CONTADOS EN PEDIDOS", "ORDERS FOR ANOTHER DAY · ALREADY IN ORDERS") } as Bloque, kpis([
-            { k: E2("PEDIDOS ENVIADOS", "ORDERS SENT"), v: String(D.otroDia.n), s: E2(`${D.otroDia.aceptados} aceptados · ${D.otroDia.entregados} entregados`, `${D.otroDia.aceptados} accepted · ${D.otroDia.entregados} handed over`), onClick: () => router.push("/admin/transacciones?tab=dia") },
-            { k: E2("MONTO ACEPTADO", "ACCEPTED AMOUNT"), v: usd(D.otroDia.bruto) },
-            { k: E2("NO SE DIERON", "DIDN’T HAPPEN"), v: String(D.otroDia.nodados), s: E2("cancelados, rechazados o sin respuesta", "cancelled, declined or unanswered") },
-            { k: E2("ANTICIPACIÓN PROMEDIO", "AVERAGE NOTICE"), v: E2(`${D.otroDia.anticipacion} días`, `${D.otroDia.anticipacion} days`) },
-          ])] : []),
           { type: "group", k: "PRO" }, kpis([
             { k: "MRR", v: usd(D.foto.mrr), s: E2(`${D.foto.pagando} Pro pagando`, `${D.foto.pagando} paying Pro`), dark: true, onClick: () => router.push("/admin/planes") },
             { k: E2("CONVERSIÓN A PRO", "PRO CONVERSION"), v: pct(D.pro.primeros, D.pro.terminadas), s: E2(`${D.pro.primeros} de ${D.pro.terminadas} pruebas que terminaron`, `${D.pro.primeros} of ${D.pro.terminadas} trials that ended`) },
