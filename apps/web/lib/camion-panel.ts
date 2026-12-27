@@ -59,7 +59,8 @@ export async function publicarParada(negocio: string, userId: string, x: NuevaPa
 /* Un cambio de estado de SU parada; después, lo que toca (avisos y devoluciones). */
 async function cambiar(negocio: string, id: string, set: string, cuando: string, v: unknown[] = [], si: NoCamion = no("Esta parada ya cambió. Actualiza la pantalla.", "This stop already changed. Refresh the screen.")): Promise<R> {
   if (!ID.test(String(id))) return no("Esa parada no existe.", "That stop does not exist.");
-  const r = await correr(() => qAcceso<{ id: string }>({ negocio }, `update camion_paradas set ${set} where id = $1::bigint and business_id = $2 and ${cuando} returning id::text`, [id, negocio, ...v]));
+  // La parada tomada en su propia sentencia: un pedido que entra a la vez ya se ve al decidir.
+  const r = await correr(() => txAcceso({ negocio }, async (c) => { await c.query(`select 1 from camion_paradas where id = $1::bigint and business_id = $2 for update`, [id, negocio]); return c.query<{ id: string }>(`update camion_paradas set ${set} where id = $1::bigint and business_id = $2 and ${cuando} returning id::text`, [id, negocio, ...v]); }));
   if ("ok" in r) return r;
   if (!r.rowCount) return si;
   await seguir(id); return { ok: true };

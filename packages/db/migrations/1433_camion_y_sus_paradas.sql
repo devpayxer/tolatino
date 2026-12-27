@@ -93,6 +93,10 @@ create or replace function camion_vivo(p_estado text) returns boolean language s
 -- Los pedidos de una parada a los que todavía se les debe la comida.
 create or replace function camion_faltan(p_parada bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
   select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p_parada and camion_vivo(o.status) $$;
+-- ¿Se puede pedir para ella? Hasta media hora antes de irse, con el permiso vigente ese día (si se lo quitan, deja de recibir) y, si es la de hoy, sin los pedidos en pausa. Lo que enseña la página y lo que exige el pedido salen de aquí.
+create or replace function camion_recibe(p_parada bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce((select p.estado in ('publicada', 'aqui') and p.hasta - interval '30 minutes' > now() and camion_permiso(p.business_id, greatest(p.desde, now())) and camion_encendido(p.business_id)
+     and not (p.dia <= (now() at time zone zona_ciudad(p.city_id))::date and exists (select 1 from menu_settings s where s.business_id = p.business_id and s.pause_until > now())) from camion_paradas p where p.id = p_parada), false) $$;
 -- El lugar que la persona aceptó y hasta cuándo está el camión: para los avisos y los relojes, que leen el pedido sin ser de nadie. Solo el sitio publicado, nunca de quién es.
 create or replace function camion_lugar(p_op bigint) returns text language sql stable security definer set search_path = public, pg_temp as $$ select q.lugar from camion_pedidos q where q.operation_id = p_op $$;
 create or replace function camion_hasta(p_op bigint) returns timestamptz language sql stable security definer set search_path = public, pg_temp as $$ select p.hasta from camion_pedidos q join camion_paradas p on p.id = q.parada_id where q.operation_id = p_op $$;
@@ -179,6 +183,7 @@ create or replace function camion_acepta(p_op bigint) returns boolean language p
 declare q camion_pedidos; p camion_paradas;
 begin
   perform acceso_exigir_persona((select o.user_id from operations o where o.id = p_op), 'camion_acepta');
+  perform 1 from operations where id = p_op for update; -- quien acepta y el barrido que devuelve, uno tras otro
   select * into q from camion_pedidos where operation_id = p_op;
   if q.operation_id is null then return false; end if;
   select * into p from camion_paradas where id = q.parada_id for update; -- el mismo orden que camion_mover: la parada y después sus pedidos
@@ -203,7 +208,7 @@ begin
   -- T1 · Para recoger, pagado en la app, de ese negocio y en una parada que todavía recibe.
   if p.id is null or o.id is null or o.kind <> 'order' or o.business_id <> p.business_id or coalesce(o.mode, 'pickup') <> 'pickup' or o.pay_mode is distinct from 'app' or o.status not in ('pending', 'confirmed') or o.scheduled_at is distinct from new.hora
      or not exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase = 'parada' and e.fecha = p.dia) then raise exception 'camion: el pedido no tiene su forma' using hint = 'encargo_forma'; end if;
-  if p.estado not in ('publicada', 'aqui') or clock_timestamp() >= p.hasta - interval '30 minutes' or not flag_en_ciudad('comida.camion', p.city_id) or exists (select 1 from businesses b where b.id = p.business_id and (b.status <> 'active' or b.modules_off ? 'camion'))
+  if p.estado not in ('publicada', 'aqui') or clock_timestamp() >= p.hasta - interval '30 minutes' or not camion_recibe(p.id)
     then raise exception 'camion: esa parada ya no recibe pedidos' using hint = 'camion_cerrada'; end if;
   -- La última hora deja los 30 minutos de gracia antes de irse.
   if new.hora < p.desde or new.hora > p.hasta - interval '30 minutes' or new.hora <= clock_timestamp() or extract(epoch from new.hora - p.desde)::bigint % 900 <> 0 then raise exception 'camion: esa hora no es de la parada' using hint = 'camion_hora'; end if;
@@ -224,6 +229,21 @@ begin
 end $$;
 drop trigger if exists operation_encargos_camion on operation_encargos;
 create constraint trigger operation_encargos_camion after insert on operation_encargos deferrable initially deferred for each row when (new.clase = 'parada') execute function camion_con_su_parada();
+
+-- Lo de hoy se descontó al pedir; si el pedido no sigue, vuelve al inventario (lo de otro día va por su apartado). «Hoy» es el día del local: hasta las 6 AM.
+create or replace function camion_inventario_vuelve() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if coalesce(new.cancel_reason, '') = 'no_recogido' then return null; end if; -- ya se cocinó
+  if not exists (select 1 from camion_pedidos q join camion_paradas p on p.id = q.parada_id where q.operation_id = new.id and p.dia = (new.sent_at at time zone zona_ciudad(p.city_id) - interval '6 hours')::date) then return null; end if;
+  perform 1 from items where id in (select item_id from operation_lines where operation_id = new.id) order by id for no key update;
+  update items i set stock_left = least(9999, i.stock_left + l.cant), updated_at = now()
+    from (select item_id, sum(qty)::int as cant from operation_lines where operation_id = new.id and item_id is not null group by item_id) l
+   where i.id = l.item_id and i.business_id = new.business_id and (i.stock_mode = 'qty' or i.stock_mode = 'day' and i.stock_day = (new.sent_at at time zone zona_ciudad(new.city_id) - interval '6 hours')::date);
+  return null;
+end $$;
+drop trigger if exists operations_camion_vuelve on operations;
+create trigger operations_camion_vuelve after update of status on operations for each row
+  when (new.kind = 'order' and new.status in ('cancelled', 'declined', 'expired') and old.status is distinct from new.status) execute function camion_inventario_vuelve();
 
 -- A quién se le devuelve todo, y por qué. Lo decide la base; el que devuelve es el camino de siempre (una llave por pedido), que se puede repetir.
 create or replace function camion_por_devolver(p_lim integer default 200, p_op bigint default null) returns table (operation_id bigint, numero text, business_id text, parada_id bigint, por text) language plpgsql stable security definer set search_path = public, pg_temp as $$
@@ -269,7 +289,7 @@ begin
     if position(viejo in f) = 0 then raise exception '1433: operation_encargos_antes cambió; revisar'; end if;
     execute replace(f, viejo, $v$  if new.clase = 'parada' then -- 1433 · camión: el pedido de su parada. Lo demás (el cupo, la hora, que reciba) lo mira camion_pedidos_antes.
     if o.kind <> 'order' or o.status not in ('pending', 'confirmed') or o.scheduled_at is null or o.pay_mode is distinct from 'app' or new.modo <> 'pickup' or new.cobro_pct <> 100
-       or (o.scheduled_at at time zone zona_ciudad(new.city_id))::date <> new.fecha or o.status = 'pending' and (o.respond_by is null or o.respond_by > new.prep_from) then
+       or (o.scheduled_at at time zone zona_ciudad(new.city_id))::date - new.fecha not in (0, 1) /* la parada de noche pasa de las doce */ or o.status = 'pending' and (o.respond_by is null or o.respond_by > new.prep_from) then
       raise exception 'operation_encargos: el pedido de su parada no tiene su forma' using hint = 'encargo_forma';
     end if;
     return new;
@@ -334,7 +354,7 @@ begin
   -- Solo nace con el pedido de la persona. Cambia por camion_mover y camion_acepta: nadie lo escribe a mano.
   create policy pone on camion_pedidos for insert to tolatino_app with check (exists (select 1 from operations o where o.id = operation_id and o.user_id = (select acceso_usuario())));
 end $$;
-revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_paradas_despues(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
-grant execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint) to tolatino_app;
+revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_recibe(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_paradas_despues(), camion_inventario_vuelve(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
+grant execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_recibe(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

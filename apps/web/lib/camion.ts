@@ -25,7 +25,7 @@ export const errorCamion = (e: unknown): Bi | null => negado((e as { hint?: stri
 
 /* ── Las paradas ── */
 export const VISTA = `p.id::text, p.lugar, st_y(p.punto::geometry) as lat, st_x(p.punto::geometry) as lng, p.dia::text as dia, to_char(p.desde at time zone c.timezone, 'HH24:MI') as desde, to_char(p.hasta at time zone c.timezone, 'HH24:MI') as hasta, p.estado,
-  p.dia = (now() at time zone c.timezone)::date as hoy, p.estado in ('publicada', 'aqui') and p.hasta - interval '30 minutes' > now() as recibe, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, p.tarde_at is not null and p.estado = 'publicada' as tarde`;
+  p.dia = (now() at time zone c.timezone)::date as hoy, camion_recibe(p.id) as recibe, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, p.tarde_at is not null and p.estado = 'publicada' as tarde`;
 export async function paradasDe(negocio: string, dias = 7): Promise<ParadaVista[]> {
   if (!NEGOCIO.test(negocio)) return [];
   return (await db().query<ParadaVista>(`select ${VISTA} from camion_paradas p join cities c on c.id = p.city_id
@@ -47,9 +47,9 @@ export async function camionesHoy(ciudad: string): Promise<CamionHoy[]> {
     order by x.estado <> 'aqui', x.orden, x.negocio limit 60`, [ciudad])).rows;
 }
 /* Las horas de una parada para un pedido que tarda `prep` minutos: cada cuarto de hora, con las llenas dichas. */
-type Hora = { h: string; at: Date; prep: Date; llena: boolean; fecha: string };
+type Hora = { h: string; at: Date; prep: Date; llena: boolean; fecha: string; cruza: boolean };
 async function horas(c: Q, parada: string, prep: number): Promise<Hora[]> {
-  return (await c.query<Hora>(`select to_char(t.at at time zone c.timezone, 'HH24:MI') as h, t.at, t.at - make_interval(mins => $2::int) as prep, camion_en_hora(p.id, t.at) >= p.cupo as llena, p.dia::text as fecha
+  return (await c.query<Hora>(`select to_char(t.at at time zone c.timezone, 'HH24:MI') as h, t.at, t.at - make_interval(mins => $2::int) as prep, camion_en_hora(p.id, t.at) >= p.cupo as llena, p.dia::text as fecha, (t.at at time zone c.timezone)::date > p.dia as cruza
      from camion_paradas p join cities c on c.id = p.city_id cross join lateral generate_series(p.desde, p.hasta - interval '30 minutes', interval '${CADA_MIN} minutes') t(at)
     where p.id = $1::bigint and p.estado in ('publicada', 'aqui') and now() < p.hasta - interval '30 minutes' and t.at - make_interval(mins => $2::int) > now() order by t.at`, [parada, prep])).rows;
 }
@@ -69,11 +69,11 @@ export async function horasParada(negocio: string, parada: string, prep: number)
 
 /* ── Pedir ── En la transacción que crea el pedido (pedir › crearPedido), antes de retener la tarjeta. Los pedidos de un negocio pasan de uno en uno; si mientras tanto
    la parada se llena, se cancela o se mueve, lo dice la base al guardar (con la parada tomada) y la retención se suelta. */
-export type PlanParada = PlanEncargo & { clase: "parada"; answerFrom: null; parada: string; lugar: string; otroDia: boolean };
+export type PlanParada = PlanEncargo & { clase: "parada"; answerFrom: null; parada: string; lugar: string; otroDia: boolean; cruza: boolean /* pasada la medianoche de su día */ };
 export async function reservarParada(c: PoolClient, x: { negocio: string; parada: unknown; hora: unknown; lugar: unknown /* el que vio al pagar */; prep: number; peticion: boolean; lineas: LineaApertura[] }): Promise<{ ok: true; plan: PlanParada } | (NoCamion & { item?: string })> {
   if (typeof x.parada !== "string" || !ID.test(x.parada) || typeof x.hora !== "string" || !/^\d{2}:\d{2}$/.test(x.hora)) return no("Elige la parada y la hora.", "Pick the stop and the time.");
-  const p = (await c.query<{ hoy: boolean; dow: number; lugar: string }>(`select p.lugar, p.dia = (now() at time zone c.timezone)::date as hoy, extract(dow from p.dia)::int as dow from camion_paradas p join cities c on c.id = p.city_id
-    where p.id = $1::bigint and p.business_id = $2 and p.estado in ('publicada', 'aqui') and camion_encendido(p.business_id)`, [x.parada, x.negocio])).rows[0];
+  const p = (await c.query<{ hoy: boolean; dow: number; lugar: string }>(`select p.lugar, p.dia = (now() at time zone c.timezone - interval '6 hours')::date as hoy, extract(dow from p.dia)::int as dow from camion_paradas p join cities c on c.id = p.city_id
+    where p.id = $1::bigint and p.business_id = $2 and camion_recibe(p.id)`, [x.parada, x.negocio])).rows[0];
   if (!p) return no("Esta parada ya no recibe pedidos. Elige otra.", "This stop no longer takes orders. Pick another.");
   if (p.lugar !== x.lugar) return { ok: false, msg: negado("camion_movio")! };
   const h = (await horas(c, x.parada, x.prep)).find((y) => y.h === x.hora);
@@ -81,13 +81,13 @@ export async function reservarParada(c: PoolClient, x: { negocio: string; parada
   if (h.llena) return { ok: false, msg: negado("camion_lleno")! };
   const r = await platos(c, x.negocio, x.lineas, false);
   if (!r.ok) return { ok: false, msg: r.msg, ...(r.item ? { item: r.item } : {}) };
-  const m = Number(x.hora.slice(0, 2)) * 60 + Number(x.hora.slice(3));
+  const cruza = h.cruza, m = Number(x.hora.slice(0, 2)) * 60 + Number(x.hora.slice(3)) + (cruza ? 1440 : 0);
   for (const y of p.hoy ? [] : r.P) if ((y.vuelve && y.vuelve > h.fecha) || (y.av && Array.isArray(y.av.d) && !(y.av.d.includes(p.dow) && m >= y.av.f && m < y.av.t)))
     return { ...no(`«${y.nombre.es}» no se sirve a esa hora. Quítalo o elige otra parada.`, `“${y.nombre.en || y.nombre.es}” isn’t served at that time. Remove it or pick another stop.`), item: y.id };
   // Con una petición de alergia lo contesta una persona, y siempre antes de empezar a prepararlo.
   const v = x.peticion ? (await c.query<{ vence: Date; da: boolean }>(`select z.vence, z.vence > now() + interval '10 minutes' as da from (select least(vence, $2::timestamptz, cita_tope_envio(now())) as vence from plazo_negocio($1, now(), ${PEDIDO_MIN})) z`, [x.negocio, h.prep])).rows[0]! : null;
   if (v && !v.da) return no("Tu petición de alergia la contesta una persona del negocio y a esa hora ya no da tiempo. Elige una hora más tarde.", "Someone at the business has to answer your allergy request, and there isn’t enough time for that slot. Pick a later time.");
-  return { ok: true, plan: { clase: "parada", answerFrom: null, parada: x.parada, lugar: p.lugar, otroDia: !p.hoy, negocio: x.negocio, modo: "pickup", fecha: h.fecha, hora: x.hora, lead: 0, efectivo: false, campos: Array.from({ length: x.lineas.length }, () => []),
+  return { ok: true, plan: { clase: "parada", answerFrom: null, parada: x.parada, lugar: p.lugar, otroDia: !p.hoy, cruza, negocio: x.negocio, modo: "pickup", fecha: h.fecha, hora: x.hora, lead: 0, efectivo: false, campos: Array.from({ length: x.lineas.length }, () => []),
     para: h.at.toISOString(), listo: h.at.toISOString(), prepFrom: h.prep.toISOString(), cancelUntil: h.prep.toISOString(), respondBy: (v?.vence ?? h.prep).toISOString() } };
 }
 /* Después de guardar el encargo: el pedido queda atado a su parada. El lugar que vale lo pone la base; si no es el que la persona vio, no hay pedido. */
@@ -182,7 +182,7 @@ const PASOS: Paso[] = [
   de<Pedido>("decirCambio", `${PEDIDO} where p.estado in ('publicada', 'aqui') and q.vez < p.vez and q.contesta_hasta > now() and ${VIVO} and ${SOLO} and ${sinDecir("'cam_cambio:' || o.id || ':' || p.vez || ':' || o.user_id")} order by q.hora, o.id limit 300`, (x) => decir(x, "cam_cambio", { lugar: x.nuevo, limite: horaPared(x.limite!) }, `cam_cambio:${x.id}:${x.vez}`)),
   de<Pedido>("decirLlego", `${PEDIDO} where p.estado = 'aqui' and q.vez = p.vez and q.created_at < p.llego_at and o.status = 'confirmed' and ${SOLO} and ${sinDecir("'cam_llego:' || o.id || ':' || o.user_id")} order by q.hora, o.id limit 300`, (x) => decir(x, "cam_llego", {})),
   // T10 · A quienes lo siguen, uno al día por camión aunque haga tres paradas. Quien pidió en esta ya tiene el suyo.
-  de<Parada & { llave: string }>("seguidores", `select x.*, 'cam_aqui:' || x.biz || ':' || x.dia as llave from (${PARADA} where p.estado = 'aqui' and p.llego_at > now() - interval '2 hours' and ${SOLO} and ${sinDecir("'cam_aqui:' || p.business_id || ':' || p.dia")} order by p.llego_at limit 50) x`, async (x) => {
+  de<Parada & { llave: string }>("seguidores", `select x.*, 'cam_aqui:' || x.biz || ':' || x.dia as llave from (${PARADA} where p.estado = 'aqui' and p.llego_at > now() - interval '2 hours' and camion_encendido(p.business_id) and ${SOLO} and ${sinDecir("'cam_aqui:' || p.business_id || ':' || p.dia")} order by p.llego_at limit 50) x`, async (x) => {
     if (!(await db().query(`insert into notif_once (key) values ($1) on conflict do nothing`, [x.llave])).rowCount) return;
     const ids = (await qAcceso<{ id: string }>(SIS, `select f.follower_user_id::text as id from follows f join users u on u.id = f.follower_user_id where f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null and coalesce((u.notif_prefs->>'hoy')::boolean, true)
       and cuenta_estado(u.status, u.status_until) in ('active', 'muted') and not exists (select 1 from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = $2::bigint and o.user_id = u.id and ${VIVO})`, [x.biz, x.id])).rows.map((y) => y.id);

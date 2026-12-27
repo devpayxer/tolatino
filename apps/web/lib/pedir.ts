@@ -649,7 +649,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     }
     const deHoy = !E || (!!PCM && !PCM.otroDia); // lo que se prepara hoy: cuenta lo agotado, el horario del plato y lo que queda hoy
     let refMin = est.now, programado: number | null = null;
-    if (E) { programado = hm2m(E.hora); refMin = programado; }
+    if (E) { programado = hm2m(E.hora) + (PCM?.cruza ? 1440 : 0); refMin = programado; }
     else if (cuando === "asap") { if (est.later) { await c.query("rollback"); return no("Elige la hora: el negocio todavía no abre.", "Pick a time: the business is not open yet."); } }
     else {
       const s = (modo === "delivery" ? est.slotsD : est.slots).find((x) => x.v === cuando);

@@ -72,7 +72,7 @@ export const CLIENTE_CANCELA_SQL = `(${SIN_LISTO_SQL} and coalesce((select case 
 /* Se cancela solo: nadie contestó en el plazo o, en un pedido del día, el negocio ya cerró. Nunca sin haberle avisado antes con tiempo (si el barrido estuvo
    parado, primero avisa), ni lo que espera a DoorDash, ni lo que ya está con el equipo porque DoorDash no dejó cancelar su viaje. Un descanso entre turnos no es cerrar: vale si no
    vuelve a abrir en las próximas seis horas. */
-const CERRO_SQL = `(not ${ES_ENCARGO} and now() >= ${EFECTIVA_SQL} + ${PLAZO_CANCELA_SQL}
+const CERRO_SQL = `(not ${ES_ENCARGO} and not camion_de(o.id) and now() >= ${EFECTIVA_SQL} + ${PLAZO_CANCELA_SQL}
   and (select negocio_abierto(o.business_id, (${EFECTIVA_SQL} at time zone tc.timezone)::timestamp) and not exists (select 1 from generate_series(0, 360, 20) tg(m) where negocio_abierto(o.business_id, ((now() + make_interval(mins => tg.m)) at time zone tc.timezone)::timestamp)) from cities tc where tc.id = o.city_id))`;
 export const SE_CANCELA_SOLO_SQL = `(${SIN_LISTO_SQL} and not ${ESPERA_DOORDASH_SQL} and not ${DRIVE_SOPORTE} and (now() >= ${EFECTIVA_SQL} + ${PLAZO_SOLO_SQL} or ${CERRO_SQL}) and not op_cobro_por_aclarar(o.id)
   and exists (select 1 from operation_delays td where td.operation_id = o.id and td.warned_at <= now() - ${PLAZO_CANCELA_SQL}))`;

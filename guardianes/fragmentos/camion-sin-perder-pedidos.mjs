@@ -26,6 +26,11 @@ export function camionSinPerderPedidos({ existsSync, falla, sinComent, ultimaFn 
   // (4) El pedido: con la parada tomada, el cupo, y pagado en la app.
   pide(fn("camion_pedidos_antes"), [["where id = new.parada_id for update", "dos pedidos a la vez pasan del cupo, o entran en una parada que se cancela"], ["new.hora > p.hasta - interval '30 minutes'", "la última hora no deja los 30 minutos de gracia"], ["o.pay_mode is distinct from 'app'", "se pide en una parada sin pagar"], ["clock_timestamp() >= p.hasta - interval '30 minutes'", "se pide cuando el camión ya se va"],
     ["camion_en_hora(p.id, new.hora) >= p.cupo then raise", "una hora llena sigue recibiendo pedidos"], ["new.lugar := p.lugar; new.vez := p.vez", "el pedido guarda el lugar que mandó la pantalla"]]);
+  pide(fn("camion_pedidos_antes"), [["or not camion_recibe(p.id)", "se pide en una parada con el permiso vencido, en pausa o apagada"]]);
+  pide(fn("camion_recibe"), [["camion_permiso(p.business_id, greatest(p.desde, now()))", "se sigue cobrando con el permiso vencido o retirado (T7)"], ["s.pause_until > now()", "se pide para hoy con los pedidos en pausa"], ["camion_encendido(p.business_id)", "se pide con el camión apagado"]]);
+  pide(fn("camion_acepta"), [["perform 1 from operations where id = p_op for update;", "acepta mientras el barrido devuelve, y dice que sí de algo cancelado"]]);
+  pide(fn("camion_inventario_vuelve"), [["p.dia = (new.sent_at at time zone zona_ciudad(p.city_id) - interval '6 hours')::date", "el inventario de otro día vuelve dos veces"], ["i.stock_left + l.cant", "lo de hoy no vuelve al inventario"]]);
+  if (!/create trigger operations_camion_vuelve after update of status on operations for each row\s+when \(new\.kind = 'order' and new\.status in \('cancelled', 'declined', 'expired'\)/.test(m)) falla(G, M, 0, "un pedido de parada que se cancela no devuelve el inventario de hoy");
   if (!m.includes("deferrable initially deferred for each row when (new.clase = 'parada') execute function camion_con_su_parada()")) falla(G, M, 0, "un pedido de camión puede quedar sin su parada");
   // (5) Cambió de lugar: cada quien contesta, con 30 minutos como poco; sin respuesta, vuelve.
   pide(fn("camion_paradas_despues"), [["greatest(new.desde, clock_timestamp() + interval '30 minutes')", "no quedan 30 minutos para contestar el cambio de lugar"]]);
@@ -33,6 +38,7 @@ export function camionSinPerderPedidos({ existsSync, falla, sinComent, ultimaFn 
   // (6) T4 · Cancelar con pedidos dentro devuelve dinero: en el panel, solo quien lleva «Cobros»; en el equipo, nunca lo suyo.
   const PN = "apps/web/lib/camion-panel.ts", AC = "apps/web/app/panel/acciones-camion.ts", EQ = "apps/web/lib/camion-equipo.ts", tr = (f, x, d) => { if (!existsSync(f) || !sinComent(f).includes(x)) falla(G, f, 0, d); };
   tr(PN, "and ($4::boolean or camion_faltan(id) = 0)`, [m, cobros]", "alguien sin «Cobros» cancela una parada con pedidos y devuelve el dinero");
+  tr(PN, "for update`, [id, negocio]); return c.query", "un pedido que entra mientras se cancela no se cuenta");
   tr(AC, '!!(await accesoPanel(a.negocio.id, "pay"))', "la acción no mira de verdad el permiso «Cobros»");
   tr(EQ, "if (await esSuPersona(c, s.id, ...U)) return no(", "alguien del equipo cancela la parada donde pidió y se devuelve a sí mismo");
   pide(fn("camion_acepta"), [["acceso_exigir_persona((select o.user_id from operations", "otro contesta por la persona"], ["q.contesta_hasta <= clock_timestamp()", "se acepta el cambio cuando ya se está devolviendo"]]);
