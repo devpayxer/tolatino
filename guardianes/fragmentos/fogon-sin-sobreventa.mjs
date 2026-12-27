@@ -67,6 +67,11 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   const q = sinComent(Q);
   orden(Q, q, ["export async function pagarLiquidacion", "if (s.vieja && !(await preguntar(s))) return false", "sent_at = coalesce(l.sent_at, now())", "not fogon_frenado(l.business_id)", "pasarela.transferir("], "una transferencia sale sin anotarse antes, con los pagos detenidos o con la llave ya olvidada");
   pide(Q, q, [["idem: `fog-liq-${id}${m.kn ? `-r${m.kn}` : \"\"}`", "la transferencia no lleva su llave"], ["`fog-rev-${id}`", "la reversa no lleva su llave"], ["where id = $1::bigint and status = 'paying'`, [s.id, tr]", "una liquidación se puede cerrar dos veces"]]);
+  // 27 dic (revisión de dinero) · Lo ya decidido no detiene el pago para siempre; sin la llave de la pasarela no se cambia la de la transferencia; quien pagó una venta cancelada se entera.
+  pide(li.f, li.t, [["h.reply_at, h.updated_at) > now() - interval '24 hours'", "una ayuda ya contestada detiene el pago para siempre"], ["(r.status = 'pending' and r.manual_at is null or", "una devolución resuelta a mano detiene el pago para siempre"]]);
+  pide(rv.f, rv.t, [["(r.manual_at is not null or r.outside_at is not null)", "lo devuelto a mano después de pagar no se le descuenta al negocio"]]);
+  pide(Q, q, [["|| NO_ES_RESPUESTA.has(codigo);", "un fallo de configuración cambia la llave de una transferencia que pudo salir"]]);
+  pide(P, p, [["not exists (select 1 from notif_once n where n.key = case when f.cancelada_equipo then 'cx_equipo:' else 'enc_cx_neg:' end || o.id || ':' || o.user_id)", "si el proceso muere al cancelar una venta, quien pagó no se entera"], ["turnos = await W.ofrecerEn(c, id, min)", "al subir la cantidad, otro se la lleva antes que la lista de espera"]]);
   const n = sinComent(N), to = fn("fogon_tomar");
   pide(N, n, [["randomBytes(24)", "el enlace se puede adivinar"], ["huella(t), para, por]", "el enlace se guarda en claro"], ["MAX_VIVOS", "un negocio puede apartar enlaces sin límite"]]);
   pide(to.f, to.t, [["where id = ap for update", "dos cuentas pueden tomar el mismo enlace"], ["if a.user_id is not null then r := 'otro'", "un enlace tomado lo puede usar otra cuenta"]]);

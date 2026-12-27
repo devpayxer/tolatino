@@ -3,6 +3,7 @@ import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { Fallos } from "./barrido-uno";
+import { valores } from "./config";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
@@ -169,7 +170,10 @@ export async function cerrarVenta(negocio: string, por: string, id: string): Pro
 /* ── Con la venta publicada ── */
 export type CambiosVenta = { titulo?: Bi; nota?: Bi; cierra?: { d: string; h: string }; topePersona?: number | null; productos?: { id: string; hay?: number; off?: boolean }[]; grupos?: { id: string; hay: number }[]; horas?: { id: string; tope?: number | null; off?: boolean }[] };
 export async function cambiarVenta(negocio: string, por: string, id: string, x: CambiosVenta): Promise<{ ok: true } | NoFogon> {
+  const W = await import("./fogon-espera"), min = (await valores("espera_oferta_min")).espera_oferta_min;
+  let turnos: string[] = [];
   const r = await tx(async (c): Promise<{ ok: true } | NoFogon> => {
+    turnos = [];
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
     if (f.estado !== "programada" && f.estado !== "cerrada") return no("Esta venta no está publicada.", "This sale is not published.");
@@ -188,10 +192,11 @@ export async function cambiarVenta(negocio: string, por: string, id: string, x: 
       for (const h of orden(x.horas)) { if (h.tope != null && !ent(h.tope, 1, 500)) return deshacer(no("Los pedidos por hora van de 1 a 500, o sin tope.", "Orders per hour go from 1 to 500, or no limit.")); await c.query(`update fogon_horas set tope = case when $3 then $4::smallint else tope end, off = coalesce($5, off) where id = $1::bigint and fogon_id = $2::bigint`, [h.id, id, h.tope !== undefined, h.tope ?? null, h.off ?? null]); }
       await rastro(c, { por, accion: "fogon.cambiar", venta: id, ciudad: f.city, despues: { titulo: t ?? undefined, nota: x.nota ? bi(x.nota, 500) : undefined, cierra: x.cierra ? `${x.cierra.d} ${x.cierra.h}` : undefined, topePersona: x.topePersona,
         grupos: orden(x.grupos).map((g) => ({ id: g.id, hay: g.hay })), productos: orden(x.productos).map((p) => ({ id: p.id, hay: p.hay, off: p.off == null ? undefined : !!p.off })), horas: orden(x.horas).map((h) => ({ id: h.id, tope: h.tope, off: h.off == null ? undefined : !!h.off })) } });
+      if ((await puedeVender(c, negocio)).ok) turnos = await W.ofrecerEn(c, id, min); // subir la cantidad llama primero a la lista de espera, antes de que nadie más la vea
       return { ok: true };
     } catch (e) { return e instanceof Deshacer ? deshacer(e.r) : deshacer(dicho(e)); }
   }).catch(salir);
-  if (r.ok) await (await import("./fogon-espera")).ofrecerFogon(id); // subir la cantidad llama primero a la lista de espera
+  if (r.ok) await W.avisarOfertas(turnos);
   return r;
 }
 /* ── Cancelar la venta ── Marca primero: desde ahí nadie aparta ni paga. Después suelta los carritos y cancela y devuelve pedido por pedido. Repetirla sigue donde iba. */
@@ -223,7 +228,13 @@ export async function cancelarPedidos(B: Fallos, venta: string | null): Promise<
   const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
     `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
       where f.estado = 'cancelada' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ($1::bigint is null or f.id = $1::bigint) order by o.id limit 200`, [venta])).rows;
-  await B.cada(L, (o) => `pedido ${o.num}`, async (o) => {
+  // 27 dic · La cancelación y su devolución quedan juntas en la base; el aviso sale después. Si el proceso murió entre las dos, el pedido ya no está en pie y nadie le decía a quien pagó: la marca del aviso
+  // (notif_once) dice a quién le falta, y cancelar otra vez uno ya cancelado solo termina lo que falte (la devolución y el aviso, con sus mismas llaves).
+  const S = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
+    `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
+      where f.estado = 'cancelada' and f.cancelada_at > now() - interval '3 days' and o.status = 'cancelled' and o.cancelled_at >= f.cancelada_at and o.cancelled_at < now() - interval '1 minute' and o.cancelled_by = case when f.cancelada_equipo then 'admin' else 'business' end
+        and ($1::bigint is null or f.id = $1::bigint) and not exists (select 1 from notif_once n where n.key = case when f.cancelada_equipo then 'cx_equipo:' else 'enc_cx_neg:' end || o.id || ':' || o.user_id) order by o.id limit 100`, [venta])).rows;
+  await B.cada([...L, ...S], (o) => `pedido ${o.num}`, async (o) => {
     const [k, t] = o.motivo.startsWith("otro:") ? ["otro", o.motivo.slice(5)] : [o.motivo, null];
     const q = o.equipo ? await cancelarDeVentaEquipo(o.por, o.num, { m: k!, t: t ?? null }) : await cancelarAceptadoNegocio({ negocio: o.biz, numero: o.num, userId: o.por, motivo: k, texto: t, puedeDrive: false });
     if (!q.ok) throw new Error(`venta cancelada, pedido ${o.num} sigue vivo: ${q.msg.es}`);

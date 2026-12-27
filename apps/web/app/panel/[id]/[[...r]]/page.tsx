@@ -92,7 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r.length === 1 && r[0] === "hoy") ruta = { sec: "hoy", sub: null, det: null };
   else if (r.length === 1 && r[0] === "encargos") ruta = { sec: "hoy", sub: "encargos", det: null }; // P-2 · la agenda (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "otro-dia") ruta = { sec: "hoy", sub: "otrodia", det: null }; // F-1 · los pedidos para otro día, por fecha
-  else if (r[0] === "fogon" && (r.length === 1 || (r.length === 2 && r[1] === "nuevo") || (r.length === 3 && /^\d{1,18}$/.test(r[1]!) && ["cocinar", "recoge", "cancelar", "avisar", "mano"].includes(r[2]!)))) ruta = { sec: "hoy", sub: "fogon", det: null }; // F-3 · el Fogón (Hoy y pedidos)
+  else if (r[0] === "fogon" && (r.length === 1 || (r.length === 2 && r[1] === "nuevo") || (r.length === 3 && /^\d{1,18}$/.test(r[1]!) && ["cocinar", "recoge", "cancelar", "avisar", "mano", "cambiar"].includes(r[2]!)))) ruta = { sec: "hoy", sub: "fogon", det: null }; // F-3 · el Fogón (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "puestos") ruta = { sec: "mod", sub: "puestos", det: null }; // P-3 · puestos del mercado de agricultores (?puesto=)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "citas") ruta = { sec: "citas", sub: null, det: null }; // E-6 · Mis citas
@@ -236,13 +236,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const fog = food && ord && (ruta.sub === "fogon" || (ruta.sec === "mod" && !ruta.sub)) ? await (async () => {
     const F = await import("@/lib/fogon-panel-lee"), panel = await F.fogonPanel(d.id);
     if (!panel) return undefined;
-    const vista = ruta.sub !== "fogon" ? "entrada" as const : r.length === 3 ? r[2] as "cocinar" | "recoge" | "cancelar" | "avisar" | "mano" : r[1] === "nuevo" ? "nuevo" as const : "lista" as const;
+    const vista = ruta.sub !== "fogon" ? "entrada" as const : r.length === 3 ? r[2] as "cocinar" | "recoge" | "cancelar" | "avisar" | "mano" | "cambiar" : r[1] === "nuevo" ? "nuevo" as const : "lista" as const;
     const num = (x: unknown) => (typeof x === "string" && /^\d{1,18}$/.test(x) ? x : null);
     const venta = vista === "nuevo" ? num(sp.venta) : num(r[1]), de = vista === "nuevo" && !venta ? num(sp.de) : null, dia = num(sp.dia), nuevo = vista === "nuevo" && !acc.soloVer;
     return { vista, panel, venta, de, platos: nuevo ? await F.platosParaFogon(d.id) : undefined, guardada: nuevo && (venta ?? de) ? await F.ventaGuardada(d.id, (venta ?? de)!) : null,
       cocinar: vista === "cocinar" ? await F.cocinarFogon(d.id, venta!, dia) : undefined, recoge: vista === "recoge" ? await F.recogeFogon(d.id, venta!, dia) : undefined,
       cancelar: vista === "cancelar" && !acc.soloVer ? await F.cancelarDatos(d.id, venta!) : undefined, avisar: vista === "avisar" && !acc.soloVer ? await (await import("@/lib/fogon-avisar")).avisarDatos(d.id, venta!) : undefined,
-      mano: vista === "mano" && !acc.soloVer ? await F.manoDatos(d.id, venta!) : undefined };
+      cambiar: vista === "cambiar" && !acc.soloVer ? await F.cambiarDatos(d.id, venta!) : undefined, mano: vista === "mano" && !acc.soloVer ? await F.manoDatos(d.id, venta!) : undefined };
   })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {

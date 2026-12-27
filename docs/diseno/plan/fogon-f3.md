@@ -15,6 +15,7 @@ agenda y preparación por fecha). De Hotplate, qué hace cada pantalla; nunca c�
 | Lista y los tres pasos | `/panel/[id]/fogon`, `/fogon/nuevo` | `fogonPanel`, `platosParaFogon`, `ventaGuardada` | `fogonGuardar`, `fogonPrender` |
 | Qué cocinar | `/panel/[id]/fogon/[venta]/cocinar` | `cocinarFogon` | `fogonHechas` |
 | Quién recoge | `/panel/[id]/fogon/[venta]/recoge` | `recogeFogon` | `pedidoPaso` «entregado», con código o identificación |
+| Cambiar la venta | `/panel/[id]/fogon/[venta]/cambiar` | `cambiarDatos` | `fogonCantidades`, `fogonAbierta` |
 | Super Admin | Negocios 360° › Lo que vende; Configuración; Planes › Impuestos | `ventasFogonAdmin`, `impuestoQuien` | `cancelarVentaEquipo`, pausar «fogon», `ponerImpuestoQuien` |
 
 ## Reglas
@@ -27,6 +28,9 @@ agenda y preparación por fecha). De Hotplate, qué hace cada pantalla; nunca c�
 7. **Entregar** pide el código o, desde la hora elegida, la identificación: el cuadro de Tiendas.
 8. **Cancelar desde el Super Admin** pide el permiso de dinero, la ciudad del rol y motivo; nadie cancela una venta de su negocio ni una con un pedido suyo.
 9. **Quién le paga el impuesto al estado** es un dato por estado (1415). El cambio rige desde ese momento y no toca lo ya vendido.
+10. **Cambiar una venta prendida** (27 dic): se cambia la cantidad total, nunca por debajo de lo vendido y apartado (lo impide la base); al subir, la lista de espera recibe su oferta en la misma transacción. «Agotado» no toca la cantidad. «Cerrar los pedidos ya» se confirma y se puede deshacer hasta la fecha de cierre. Comparado con Shopify (lo comprometido, aparte de lo disponible), Square y Toast (agotado de un toque).
+11. **Lo ya decidido no detiene el pago** (1418): una ayuda contestada lo detiene 24 horas; una devolución que el equipo resolvió a mano, no.
+12. **Cancelar una venta avisa siempre:** si el proceso se corta entre cancelar y avisar, el barrido lo termina con la misma marca, una vez.
 
 ## Segunda tanda (visto bueno del fundador, 26 dic)
 Venta programada, cerrada y carrito vencido; el código para recoger; cancelar la venta, avisar a quienes pidieron, pedido a mano y el cuadro del código. Conectadas.

@@ -11,6 +11,7 @@ Comida y Bebidas. Versión: 26 dic 2026. Audiencia: negocio. Tema: panel._
 - **Quién recoge:** por hora, con nombre. Para entregar, pide el código de 4 números o la identificación.
 - **Pedido a mano:** para quien te pide por teléfono o en persona. Eliges qué lleva y la hora, y le mandas un enlace para pagar. La cantidad queda apartada hasta que el enlace vence (2, 12 o 24 horas). El enlace se ve una sola vez, al crearlo: cópialo o compártelo ahí mismo.
 - **Avisar a quienes pidieron:** un mensaje de hasta 160 letras a todos, a un día, a una hora o solo a los de a domicilio. Les llega en la app. Hay un máximo de avisos por venta.
+- **Cambiar la venta:** con pedidos dentro puedes subir o bajar cuánto hay (nunca por debajo de lo pedido o guardado en un carrito), marcar algo agotado y cerrar los pedidos antes de tiempo. Si cerraste antes, puedes volver a abrir hasta la fecha de cierre.
 - **Cancelar la venta:** antes ves cuántos pedidos hay y cuánto se devuelve. Eliges el motivo y, si quieres, escribes un mensaje.
 - **Hacer otro igual:** copia uno anterior; solo pones las fechas.
 
@@ -23,6 +24,9 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 | Llega un pedido | Ya está cobrado y aceptado: no hay que contestar. Baja lo que queda. |
 | Alguien tiene algo en su carrito | Se le guarda unos minutos. Si no paga, vuelve a la venta. |
 | Se acaba | Sale **Agotado** y la gente puede anotarse. Si alguien cancela, se le ofrece al siguiente. |
+| Subes la cantidad y hay lista de espera | Se le ofrece primero a quien esperaba, en orden. Lo que sobra queda para cualquiera. |
+| Marcas algo agotado | Nadie más lo pide. La cantidad no cambia y lo ya pedido sigue igual. |
+| Cierras los pedidos antes de tiempo | Nadie más pide. Lo pagado se entrega igual y quien está pagando en ese momento puede terminar. |
 | Un cliente cancela | Puede hasta que cierran los pedidos. Se le devuelve todo y la cantidad vuelve. |
 | Nadie recoge | Ábrelo en **Hoy** y márcalo **Listo**: se le recuerda al cliente y, pasada la hora que le dijimos, tocas **Nadie lo recogió**. Cobras ese pedido. |
 | No marcas un pedido | Te avisamos al día siguiente. Sin marcar, no se paga. |
@@ -50,6 +54,7 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 - **Who picks up:** by time, with names. To hand over, ask for the 4-digit code or an ID.
 - **Manual order:** for someone who orders by phone or in person. You pick the items and the time and send a link to pay. The quantity is held until the link expires (2, 12 or 24 hours). The link shows only once, when you create it: copy or share it right there.
 - **Message those who ordered:** up to 160 characters to everyone, one day, one time or only delivery orders. They get it in the app. There is a maximum number of messages per sale.
+- **Edit the sale:** with orders already in, you can raise or lower how much there is (never below what is ordered or saved in a cart), mark something sold out and close orders early. If you closed early, you can open again until the closing date.
 - **Cancel the sale:** first you see how many orders are in and how much is refunded. You pick the reason and can add a message.
 - **Do another like this:** copies a past one; you only set the dates.
 
@@ -62,6 +67,9 @@ Anyone with **Today and orders**. Cancelling a sale refunds money, so it also ne
 | An order comes in | It is already charged and accepted: nothing to answer. What's left goes down. |
 | Someone has items in their cart | They are saved for a few minutes. If they don't pay, they go back to the sale. |
 | It runs out | It shows **Sold out** and people can join the list. If someone cancels, the next one gets the offer. |
+| You raise the quantity and people are waiting | They get the offer first, in order. What is left is for anyone. |
+| You mark something sold out | Nobody else can order it. The quantity doesn't change and existing orders stay the same. |
+| You close orders early | Nobody else can order. Paid orders are still handed over, and anyone paying at that moment can finish. |
 | A customer cancels | They can until orders close. They get everything back and the quantity returns. |
 | Nobody picks up | Open it in **Today** and mark it **Ready**: the customer gets a reminder and, once the time we told them has passed, you tap **Nobody picked it up**. You are paid for that order. |
 | You don't mark an order | We remind you the next day. Unmarked orders are not paid out. |

@@ -321,7 +321,7 @@ export async function evidenciaDe(disputa: string, staffId?: string | null): Pro
     ...(L.rows.length ? [`Lo que pidió: ${L.rows.map((x) => `${x.q} × ${x.n}`).join(", ")}`] : []),
     `Hecho por ${o.cliente} desde su cuenta (teléfono verificado) el ${hora(o.enviado)}`,
     // P-2 · Un encargo se cobra al aceptar y se entrega otro día: la fecha prometida, que la persona eligió antes de pagar.
-    ...(o.para ? [`${o.clase === "apertura" ? "Pedido para otro día, con fecha prometida" : "Encargo con fecha prometida"}: ${(await import("./encargos-comun")).momentoTexto(o.para).es} (la eligió el cliente antes de pagar)`] : []),
+    ...(o.para ? [`${o.clase === "apertura" || o.clase === "fogon" ? "Pedido para otro día, con fecha prometida" : "Encargo con fecha prometida"}: ${(await import("./encargos-comun")).momentoTexto(o.para).es} (la eligió el cliente antes de pagar)`] : []),
     ...E.rows.filter((x) => EV[x.kind]).map((x) => `${EV[x.kind]} · ${hora(x.at)}`),
     // P-1 · Pagado en línea y recogido en la tienda: cómo se comprobó quién lo recogió.
     ...(o.con === "codigo" ? ["Prueba de entrega: el cliente dio en la tienda el código de 4 cifras de su cuenta"] : o.con === "identificacion" ? ["Prueba de entrega: la tienda revisó la identificación de quien lo recogió"] : []),

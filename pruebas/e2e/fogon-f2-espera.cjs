@@ -31,6 +31,12 @@ X.correr(async () => {
   ok((await X.cuentas(V.v)).p.Pan === '1/1', 'y las cuentas cuadran');
   const d1 = await F.apartarFogon(D, { venta: V.v, hora: V.h[0], lineas: una(V.p.Pan) }); ok(d1.ok, 'lo que sobra, para cualquiera');
   r = await W.anotarseEnEspera(E1, { venta: V.v, linea: { p: V.p.Pan, q: 1 } }); ok((await PAN.cambiarVenta(B, DU, V.v, { productos: [{ id: V.p.Pan, hay: 4 }] })).ok && (await W.misEsperas(E1, V.v))[0].estado === 'offered', 'subir la cantidad llama primero a la lista');
+  // A la vez que el negocio sube la cantidad, otra persona toca «Agregar»: gana quien esperaba.
+  { const Y = await X.venta(B, { Pan: { hay: 1 } }), c1 = await F.apartarFogon(A, { venta: Y.v, hora: Y.h[0], lineas: una(Y.p.Pan) }); await W.anotarseEnEspera(B1, { venta: Y.v, linea: { p: Y.p.Pan, q: 1 } });
+    const [sube, ...otros] = await Promise.all([PAN.cambiarVenta(B, DU, Y.v, { productos: [{ id: Y.p.Pan, hay: 2 }] }), ...[C, D].flatMap((u) => [0, 1, 2].map(() => F.apartarFogon(u, { venta: Y.v, hora: Y.h[0], lineas: una(Y.p.Pan) })))]);
+    ok(c1.ok && sube.ok && otros.every((x) => !x.ok) && (await W.misEsperas(B1, Y.v))[0]?.estado === 'offered', `nadie se cuela mientras sube (${otros.filter((x) => x.ok).length})`);
+    const z = await PAN.cambiarVenta(B, DU, Y.v, { productos: [{ id: Y.p.Pan, hay: 1 }] }); ok(!z.ok && /menos de lo que ya/.test(z.msg.es), 'lo apartado también cuenta: no baja de ahí');
+    ok((await PAN.cambiarVenta(B, DU, Y.v, { productos: [{ id: Y.p.Pan, hay: 5, off: true }] })).ok && !(await F.apartarFogon(C, { venta: Y.v, hora: Y.h[0], lineas: una(Y.p.Pan) })).ok, 'agotado: nadie más lo pide aunque haya'); }
   r = await W.anotarseEnEspera(E2, { venta: V.v, linea: { p: V.p.Pan, q: 1 } }); ok(r.ok && await W.salirDeEspera(E2, V.p.Pan) && !(await W.salirDeEspera(E2, V.p.Pan)), 'se puede salir de la fila');
   // Tiene otro carrito abierto en la venta: no se le cambia; sigue en su lugar.
   const fl = await F.apartarFogon(E2, { venta: V.v, hora: V.h[1], lineas: una(V.p.Flan) }); await W.anotarseEnEspera(E2, { venta: V.v, linea: { p: V.p.Pan, q: 1 } }); await F.soltarFogon(D, d1.apartado); await barrer();
@@ -72,6 +78,7 @@ X.correr(async () => {
   ok(r.ok && +new Date(o2.scheduled_at) - +new Date(o1.scheduled_at) === 3600e3 && o2.cobrado === o1.cobrado && o2.total_cents === o1.total_cents && await hs() === '0,1,1,0', `una hora después, sin tocar lo cobrado (${r.ok ? r.hora.es : r.msg.es}; ${await hs()})`);
   const en = await q1(`select e.prep_from <= o.scheduled_at as bien, e.cancel_until <= e.prep_from as plazo from operation_encargos e join operations o on o.id = e.operation_id where o.number = $1`, [n1]); ok(en.bien && en.plazo, 'sus plazos van con ella');
   const PT = L('pedido-tarde-comun'), pr = await q1(`select ${PT.PROMETIDA_SQL} = o.scheduled_at as a, ${PT.VIGENTE_SQL} = o.scheduled_at as b from operations o where o.number = $1`, [n1]); ok(pr.a && pr.b, 'la hora prometida es la nueva: no se le cancela por tarde a la hora vieja');
+  { const h = await q1(`select href from notifications where user_id = $1::uuid and tpl = 'biz_ape_hora' order by created_at desc limit 1`, [DU]); ok(h?.href === `/panel/${B}/hoy?det=ped:${n1}`, `el aviso al negocio abre ese pedido (${h?.href})`); }
   r = await W.cambiarHoraFogon({ negocio: B, por: DU }, n2, V.h[3]); ok(r.ok && await avisos(A, 'ape_hora') === 1 && await hs() === '0,0,1,1', 'el negocio también, y se le avisa a la persona'); ok(!(await W.cambiarHoraFogon({ negocio: O.id, por: O.du }, n2, V.h[0])).ok, 'otro negocio, no');
   T = await Promise.all([W.cambiarHoraFogon({ usuario: U }, n1, V.h[0]), W.cambiarHoraFogon({ usuario: A }, n2, V.h[0])]); ok(T.filter((x) => x.ok).length === 1, 'dos a la misma hora con un lugar: uno');
   const otro = (await q1(`insert into fogon_dias (fogon_id, fecha, desde_min, hasta_min, cada_min, city_id) select $1::bigint, fecha + 1, desde_min, hasta_min, cada_min, 'hzl' from fogon_dias where id = $2::bigint returning id::text`, [V.v, V.d]).catch((e) => ({ e: e.hint ?? String(e) })));

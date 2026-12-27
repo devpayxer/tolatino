@@ -126,7 +126,7 @@ export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays
 export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} minutes' from operation_delays td where td.operation_id = o.id and td.accepted_at is not null and o.kind = 'order')`;
 /* Lo que el repartidor tiene que saber de un encargo: a qué hora empieza su franja y, si no es hoy, qué día («HH:MM» o «AAAA-MM-DD HH:MM»; null: no es un encargo). Un encargo que
    pasó a mañana dice su día en la oferta, en el pedido y en el aviso: sin él, quien lo lleva saldría hoy (COM-11). */
-export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end || case when exists (select 1 from operation_encargos ta where ta.operation_id = o.id and ta.clase = 'apertura') then '*' else '' end
+export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end || case when exists (select 1 from operation_encargos ta where ta.operation_id = o.id and ta.clase in ('apertura', 'fogon')) then '*' else '' end
   from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
   where exists (select 1 from operation_encargos te where te.operation_id = o.id))`;
 export type FranjaRep = { hora: string; dia: Bi | null; pedido?: true /* F-1 · un pedido para otro día (el «*» de FRANJA_REP_SQL): se le dice pedido */ };

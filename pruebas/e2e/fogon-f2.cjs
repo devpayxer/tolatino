@@ -151,6 +151,16 @@ X.correr(async () => {
   z = await PAN.cancelarVenta(B, DU, W, { motivo: 'agotado' }).catch((x) => ({ ok: false, x: String(x) })); PAS.pasarela.devolver = dev;
   ok(!(await F.apartarFogon(U, { venta: W, hora: HW[6].id, lineas: una(de('Caja')) })).ok, 'desde que se marca, nadie más entra');
   await PAN.terminarVentasCanceladas(); await PAN.terminarVentasCanceladas(); await L('cobros').barrerDevolucionesPago(); await PAN.cancelarVenta(B, DU, W, { motivo: 'agotado' });
+  // 27 dic · El proceso murió entre cancelar y avisar: el pedido ya no está en pie y a quien pagó nadie le dijo. El barrido lo termina, una vez y sin devolver otra vez.
+  { const x = await q1(`select o.id::text, o.user_id::text as uid, (select count(*)::int from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id) as dev from operations o join fogon_apartados a on a.operation_id = o.id where a.fogon_id = $1::bigint and o.status = 'cancelled' and o.cancelled_by = 'business' order by o.id limit 1`, [W]);
+    const n = async () => (await q1(`select count(*)::int as n from notifications where user_id = $1::uuid and tpl = any(array['enc_cx_neg', 'fog_cx_neg', 'ape_cx_neg'])`, [x.uid])).n, a0 = await n(), k = `enc_cx_neg:${x.id}:${x.uid}`;
+    const teniaMarca = (await q1(`select count(*)::int as n from notif_once where key = $1`, [k])).n;
+    const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(`delete from notif_once where key = $1`, [k]); await c.query(`update operations set cancelled_at = cancelled_at + interval '1 millisecond' where id = $1::bigint`, [x.id]); await c.query('commit'); } finally { c.release(); }
+    await PAN.terminarVentasCanceladas(); const enSeguida = await n(); // recién cancelado: lo está diciendo quien canceló
+    const c2 = await db.connect(); try { await c2.query('begin'); await c2.query('set local session_replication_role = replica'); await c2.query(`update fogones set cancelada_at = cancelada_at - interval '5 minutes' where id = $1::bigint`, [W]); await c2.query(`update operations set cancelled_at = cancelled_at - interval '3 minutes' where id = $1::bigint`, [x.id]); await c2.query('commit'); } finally { c2.release(); }
+    await PAN.terminarVentasCanceladas(); await PAN.terminarVentasCanceladas(); const dev = (await q1(`select count(*)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [x.id])).n;
+    ok(teniaMarca === 1 && enSeguida === a0 && await n() === a0 + 1 && dev === x.dev, `el aviso que se perdió sale una vez, y no se devuelve de nuevo (${JSON.stringify([teniaMarca, a0, enSeguida, await n(), x.dev, dev])})`); }
+
   await db.query(`update refunds set created_at = created_at - interval '10 minutes' where status = 'pending' and payment_id in (select p.id from payments p join operations o on o.id = p.operation_id where o.business_id = $1)`, [B]).catch(() => 0); await L('cobros').barrerDevolucionesPago();
   const fin = []; for (const n of nums) fin.push(await X.op(n));
   ok(fin.every((x) => x.status === 'cancelled' && x.devuelto === x.cobrado), `los ${nums.length}, cancelados y devueltos enteros (${fin.map((x) => `${x.status}:${x.devuelto}/${x.cobrado}`).join(' ')})`);

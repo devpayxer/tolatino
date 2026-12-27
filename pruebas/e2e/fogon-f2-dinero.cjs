@@ -4,9 +4,10 @@ const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
 X.correr(async () => {
   const F = L('fogon'), PED = L('pedidos'), LQ = L('fogon-liquidacion'), una = (p, q = 1) => [{ p, q }], pas = PAS.pasarela;
-  const G = []; for (let i = 0; i < 14; i++) G.push(await X.persona(`D${i}`)); let gi = 0;
+  const G = []; for (let i = 0; i < 15; i++) G.push(await X.persona(`D${i}`)); let gi = 0;
   const { id: B, du: DU } = await X.negocio();
   const V = await X.venta(B, { Pan: { hay: 60, cents: 2000 } }, { lleva: true });
+  const { id: B9, du: DU9 } = await X.negocio(), V9 = await X.venta(B9, { Pan: { hay: 9, cents: 2000 } }, { lleva: true });
   // Un pedido entregado cuyo día fue hace n días. n = 0: hoy.
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } catch (e) { await c.query('rollback'); throw e; } finally { c.release(); } };
   const dia = async (id, n) => { await quieta(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date - $2::int, prep_from = now() - interval '3 hours', cancel_until = now() - interval '4 hours' where operation_id = $1::bigint`, [id, n]); await quieta(`update operations set scheduled_at = now() - interval '10 minutes', done_at = done_at - make_interval(days => $2::int) where id = $1::bigint`, [id, n]); };
@@ -23,7 +24,11 @@ X.correr(async () => {
   const a = await pedido(1), h = await pedido(0), s = await pedido(1, { sinEntregar: true });
   ok(await razon(a.id) === 'ya' && await razon(h.id) === 'manana' && await razon(s.id) === 'sin_entregar', `lo de ayer entregado, ya; lo de hoy, mañana; sin entregar, espera (${await razon(a.id)}, ${await razon(h.id)}, ${await razon(s.id)})`);
   const x1 = await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason) select 'Y-' || $1::text, o.id, o.business_id, o.city_id, o.user_id, 'falta' from operations o where o.id = $1::bigint returning id::text`, [a.id]).catch((e) => ({ e: String(e) }));
-  ok(x1.id && await razon(a.id) === 'reclamo', `con una ayuda abierta espera (${x1.e ?? await razon(a.id)})`); await db.query(`update help_requests set status = 'resolved', resolution = 'nada', resolved_at = now() where id = $1::bigint`, [x1.id]);
+  ok(x1.id && await razon(a.id) === 'reclamo', `con una ayuda abierta espera (${x1.e ?? await razon(a.id)})`);
+  await db.query(`update help_requests set status = 'answered', reply = 'Te lo apunté', reply_at = now() where id = $1::bigint`, [x1.id]); const ct = await razon(a.id); await db.query(`update help_requests set reply_at = now() - interval '25 hours' where id = $1::bigint`, [x1.id]); ok(ct === 'reclamo' && await razon(a.id) !== 'reclamo', `contestada, espera un día y no para siempre (${ct}, ${await razon(a.id)})`);
+  await db.query(`update help_requests set status = 'resolved', resolution = 'nada', resolved_at = now() where id = $1::bigint`, [x1.id]);
+  { const dm = (await q1(`insert into refunds (payment_id, amount_cents, reason, idem_key, initiated_by, status) select id, 500, '{"es":"p","en":"p"}', 'fogm-' || id, 'business', 'pending' from payments where operation_id = $1::bigint returning id::text`, [a.id])).id, r0 = await razon(a.id);
+    await quieta(`update refunds set manual_at = now(), manual_note = 'por fuera' where id = $1::bigint`, [dm]); ok(r0 === 'devolucion' && await razon(a.id) === 'ya', `una devolución en camino espera; la que el equipo resolvió a mano, no (${r0}, ${await razon(a.id)})`); await quieta(`delete from refunds where id = $1::bigint`, [dm]); }
   await db.query(`update stripe_accounts set payouts_enabled = false where business_id = $1`, [B]); ok(await razon(a.id) === 'cuenta', 'sin cuenta que reciba, espera'); await db.query(`update stripe_accounts set payouts_enabled = true where business_id = $1`, [B]);
   await db.query(`update businesses set status = 'suspended' where id = $1`, [B]); ok(await razon(a.id) === 'seguridad', 'suspendido, espera'); await db.query(`update businesses set status = 'active' where id = $1`, [B]);
   const e1 = await db.query(`insert into fogon_liquidaciones (business_id, city_id, dia, pedidos, cobrado_cents, devuelto_cents, perdido_cents, comision_cents, impuesto_cents, cargos_cents, net_cents, destino) values ($1, 'hzl', current_date, 1, 1, 0, 0, 0, 0, 0, 1, 'x') returning id`, [B]);
@@ -41,7 +46,7 @@ X.correr(async () => {
   await db.query(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, online, online_at, accepted_at) select $1, id, 'Luis', phone, 'auto', 'active', true, now(), now() from users where id = $2::uuid`, [B, await X.persona('Luis')]);
   const ud = G[gi++], casa = (await q1(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values ($1::uuid, 'casa', '10 N Wyoming St', '3B', '18201', 'hzl', true, st_geogfromtext($2), 'numero') returning id::text`, [ud, PTO])).id;
   const ad = await F.apartarFogon(ud, { venta: V.v, hora: V.h[2], modo: 'delivery', lineas: una(V.p.Pan) }), bd = ad.ok ? await X.pagar(F, ud, ad.apartado, { direccion: casa, propina: { k: 'otro', texto: '3.00' } }) : ad;
-  ok(bd.ok, `a domicilio también se paga (${bd.ok ? bd.numero : JSON.stringify(bd)})`); const pr = await X.op(bd.numero); await quieta(`update operations set status = 'done', stage = 'delivered', done_at = now() where id = $1::bigint`, [pr.id]); await dia(pr.id, 1);
+  ok(bd.ok, `a domicilio también se paga (${bd.ok ? bd.numero : JSON.stringify(bd)})`); const pr = await X.op(bd.numero); { const TC = L('pedido-tarde-comun'), fr = TC.franjaRep((await q1(`select ${TC.FRANJA_REP_SQL} as x from operations o where o.id = $1::bigint`, [pr.id])).x); ok(fr?.pedido === true, 'a quien lo lleva se le dice pedido, no encargo'); } await quieta(`update operations set status = 'done', stage = 'delivered', done_at = now() where id = $1::bigint`, [pr.id]); await dia(pr.id, 1);
 
   console.log('Se corta a mitad, y la pasarela dice que no');
   const T = pas.transferir.bind(pas); let llaves = [];
@@ -51,6 +56,17 @@ X.correr(async () => {
   pas.transferir = async (x) => { llaves.push(x.idem); return T(x); };
   await db.query(`update fogon_liquidaciones set next_at = now() where id = $1::bigint`, [l.id]); await barrer(); l = (await liqs())[1];
   ok(l.status === 'paid' && llaves.length === 2 && llaves[0] === llaves[1] && (await mandadas()).n === 2, 'con la misma llave: una sola transferencia');
+  // Salió sin respuesta y después falta la llave de la pasarela: sigue con la misma, o saldría dos veces.
+  { const k = await pedido(1, { V: V9, biz: B9, du: DU9 }); let ks = []; pas.transferir = async (x) => { ks.push(x.idem); await T(x); throw new Error('se cortó'); }; await barrer(); pas.transferir = async (x) => { ks.push(x.idem); return { ok: false, codigo: 'apagado' }; };
+    const ya = () => db.query(`update fogon_liquidaciones set next_at = now() where business_id = $1 and status = 'paying'`, [B9]); await ya(); await barrer(); pas.transferir = async (x) => { ks.push(x.idem); return T(x); }; await ya(); await barrer(); const q = (await liqs(B9))[0];
+    ok(q.status === 'paid' && q.ops.join() === k.id && ks.length === 3 && new Set(ks).size === 1 && (await mandadas(B9)).n === 1, `sin la llave de la pasarela no cambia la suya: una transferencia (${JSON.stringify([q.status, ks])})`);
+    // Pagado y después devuelto por fuera de la tarjeta: el cobro sigue entero en la pasarela, y al negocio se le descuenta igual.
+    await quieta(`insert into refunds (payment_id, amount_cents, reason, idem_key, initiated_by, status, manual_at, manual_note) select id, amount_cents, '{"es":"p","en":"p"}', 'fogm9-' || id, 'business', 'pending', now(), 'por fuera' from payments where operation_id = $1::bigint`, [k.id]);
+    const R9 = pas.revertirTransferencia.bind(pas); pas.revertirTransferencia = async () => ({ ok: false, codigo: 'red', http: 0 }); await barrer();
+    const v9 = () => q1(`select r.*, r.id::text as id, (select count(*)::int from money_alerts a where a.kind = 'transfer_reversal_stuck' and a.subject_id = 'fogon_reversas:' || r.id) as al from fogon_reversas r where r.operation_id = $1::bigint`, [k.id]); let v = await v9(); const a1 = v?.al;
+    for (let i = 0; i < 4 && v; i++) { await quieta(`update fogon_reversas set last_sent_at = now() - interval '2 minutes' where id = $1::bigint`, [v.id]); await barrer(); } v = await v9(); const a2 = v?.al; pas.revertirTransferencia = R9;
+    if (v) await quieta(`update fogon_reversas set last_sent_at = now() - interval '2 minutes' where id = $1::bigint`, [v.id]); await barrer(); v = await v9();
+    ok(v?.status === 'done' && v.amount_cents === 1900 && a1 === 0 && a2 === 1, `devuelto a mano después de pagado: se le descuenta, y si no sale lo mira el equipo (${JSON.stringify([v?.status, v?.amount_cents, a1, a2])})`); }
   const c = await pedido(1); pas.transferir = async (x) => { llaves.push(x.idem); return { ok: false, codigo: 'balance_insufficient' }; };
   await barrer(); l = (await liqs())[2]; ok(l.status === 'paying' && l.key_n === 1 && l.next_at > new Date(Date.now() + 3e6), 'si dice que no, la llave avanza y espera una hora');
   pas.transferir = T; await db.query(`update fogon_liquidaciones set next_at = now() where id = $1::bigint`, [l.id]); await barrer(); l = (await liqs())[2]; ok(l.status === 'paid' && l.ops.join() === c.id, 'y después sale');
