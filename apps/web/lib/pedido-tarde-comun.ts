@@ -88,6 +88,14 @@ export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >=
 
 /* ── Listo y nadie lo recoge ── */
 export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
+/* Lo que se devuelve al cancelar una venta (fogones f): si cancela el equipo, todo lo que sigue sin marcar; si cancela el negocio, no lo que era de un día que ya había pasado. */
+export const VUELVE_AL_CANCELAR_SQL = `(f.cancelada_equipo or not exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon' and te.fecha < (f.cancelada_at at time zone zona_ciudad(o.city_id))::date))`;
+/* Fogón · Su día ya pasó y nadie lo marcó, para recoger o a domicilio. Uno de una venta cancelada que todavía se está devolviendo no cuenta: ese vuelve, no se cierra. */
+export const FOGON_PASADO_SQL = `(o.kind = 'order' and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready')
+  and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon' and te.fecha < (now() at time zone zona_ciudad(o.city_id))::date)
+  and not exists (select 1 from fogon_apartados ta join fogones f on f.id = ta.fogon_id where ta.operation_id = o.id and f.estado = 'cancelada' and ${VUELVE_AL_CANCELAR_SQL}))`;
+/* Fogón · Para recoger, sin marcar y con su día ya pasado (en la hora de su ciudad). El negocio o el equipo dicen qué pasó (lib/fogon-cerrar.ts); nada se devuelve solo. */
+export const FOGON_SIN_MARCAR_SQL = `(${FOGON_PASADO_SQL} and coalesce(o.mode, 'pickup') <> 'delivery')`;
 /* Desde cuándo espera: desde que está listo o desde su hora, lo que sea después. */
 export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${VIGENTE_SQL})`;
 export const NADIE_DESDE_SQL = `(${ESPERA_DESDE_SQL} + make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}))`;

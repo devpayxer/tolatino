@@ -8,9 +8,10 @@ import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as
 import { leerEntero, usd } from "@/lib/dinero-comun";
 import { horaPared } from "@/lib/encargos-comun";
 import type { LineaIn } from "@/lib/fogon";
-import type { CambiarF, ManoF } from "@/lib/fogon-panel-lee";
+import type { CambiarF, ManoF, SinMarcarF } from "@/lib/fogon-panel-lee";
 import { compartir as compartirNativo } from "@/lib/nativo/compartir";
-import { fogonAbierta, fogonAvisar, fogonCancelar, fogonCantidades, fogonMano, fogonQuitarEnlace } from "./acciones-fogon";
+import { fogonAbierta, fogonAvisar, fogonCancelar, fogonCantidades, fogonEntregado, fogonMano, fogonQuitarEnlace } from "./acciones-fogon";
+import { pedidoCancelar, pedidoNoRecogido } from "./acciones-pedidos";
 import { diaChip, dos, enZona, grupo, momento, puedeCancelar, type FogData, type Lista } from "./Fogon";
 import type { Ctx } from "./Panel";
 
@@ -19,8 +20,30 @@ const bi = (c: Ctx, b: { es: string; en: string }) => (c.es ? b.es : b.en || b.e
 const alaLista = (c: Ctx) => c.nav(`/panel/${c.d.id}/fogon`);
 const noEsta = (c: Ctx, t: string): Bloque[] => [{ type: "head", onBack: () => alaLista(c), eye: "FOGÓN", t }, { type: "empty", icon: "calendar", t: c.E2("Esa venta ya no permite esto", "That sale no longer allows this"), s: c.E2("Vuelve a la lista para ver cómo está.", "Go back to the list to see how it stands.") }];
 
-/* ── Cancelar la venta ── */
 const OTRO_MAX = 120, MOTIVOS: [string, string, string][] = [["agotado", "Se acabó un producto", "An item ran out"], ["cierre", "Cierre imprevisto", "Unexpected closure"], ["saturado", "La cocina no da abasto", "The kitchen is overwhelmed"], ["otro", "Otro motivo", "Other reason"]];
+/* ── Su día ya pasó y quedó sin marcar ── Se lo entregué, no lo recogió o devolver. Hasta entonces su dinero espera. La misma pieza en «Quién recoge», al cancelar la venta y en el detalle del pedido.
+   Comparado (BU): Uber Eats y DoorDash (lo que nadie recogió se cierra sin devolver y el cliente puede reclamar) y Square (marcar cumplido un pedido atrasado). */
+export function despuesBloques(c: Ctx, p: { numero: string; quien: string; total: number }, alTerminar?: () => void): Bloque[] {
+  const { E2 } = c, k = `fgD:${p.numero}`, v = c.ui[k] as { q: "entregado" | "no_recogido" | "devolver"; m?: string; t?: string } | null | undefined, m = usd(p.total), quien = p.quien || E2("El cliente", "The customer");
+  const por: Bloque = { type: "note", tone: "warn", icon: "clock", t: E2("Su día ya pasó y nadie lo marcó. Di qué pasó: hasta entonces su dinero no sale.", "Its day has passed and nobody marked it. Say what happened: until then its money is not paid out.") };
+  if (!puedeCancelar(c)) return [por, { type: "note", tone: "info", icon: "lock", t: E2("Cerrarlo decide qué pasa con el dinero: lo hace el dueño o quien tiene «Cobros».", "Closing it decides what happens to the money: the owner or someone with “Payments” does it.") }];
+  const elige = (q: "entregado" | "no_recogido" | "devolver") => c.setUi({ [k]: { q } }), fin = () => { c.setUi({ [k]: null }); alTerminar?.(); };
+  const volver = { l: E2("Volver", "Go back"), v: "secondary", off: c.pending, onClick: () => c.setUi({ [k]: null }) };
+  if (!v) return [por, { type: "acts", items: [{ l: E2("Se lo entregué", "I handed it over"), v: "primary", icon: "check", off: c.pending, onClick: () => elige("entregado") }, { l: E2("No lo recogió", "They didn’t pick it up"), v: "secondary", icon: "close", off: c.pending, onClick: () => elige("no_recogido") },
+    ...(p.total > 0 ? [{ l: E2(`Devolver ${m}`, `Refund ${m}`), v: "secondary", icon: "dollar", off: c.pending, onClick: () => elige("devolver") }] : [])] }];
+  const siete = E2("Le avisamos y tiene 7 días para pedir ayuda si no fue así.", "We tell them, and they have 7 days to ask for help if that is not what happened.");
+  if (v.q === "entregado") return [{ type: "note", tone: "info", icon: "info", t: `${E2(`Queda como entregado a ${quien} y su dinero sale con tu siguiente pago.`, `It is marked as handed over to ${quien}, and its money goes out with your next payout.`)} ${siete}` },
+    { type: "acts", items: [{ l: E2("Sí, se lo entregué", "Yes, I handed it over"), v: "primary", icon: "check", off: c.pending, onClick: () => void c.run(() => fogonEntregado(c.d.id, p.numero), E2("Listo: quedó como entregado.", "Done: marked as handed over."), fin) }, volver] }];
+  if (v.q === "no_recogido") return [{ type: "note", tone: "warn", icon: "info", t: `${E2("Se cierra sin devolver nada, porque la comida ya se hizo.", "It closes with no refund, because the food was already made.")} ${siete}` },
+    { type: "acts", items: [{ l: E2("Sí, no lo recogió", "Yes, they didn’t pick it up"), v: "primary", icon: "check", off: c.pending, onClick: () => void c.run(() => pedidoNoRecogido(c.d.id, p.numero), E2("Listo: quedó como no recogido.", "Done: marked as not picked up."), fin) }, volver] }];
+  const texto = v.t ?? "", poner = (x: { m?: string; t?: string }) => c.setUi((u) => ({ [k]: { ...(u[k] as object), ...x } }));
+  return [{ type: "chips", k: E2("¿POR QUÉ? · LO VE TU CLIENTE", "WHY? · YOUR CUSTOMER SEES IT"), items: MOTIVOS.map(([x, es, en]) => ({ l: E2(es, en), v: v.m === x ? "selected" : "filter", onClick: () => poner({ m: x }) })) },
+    ...(v.m === "otro" ? [{ type: "field", k: E2("ESCRIBE EL MOTIVO", "WRITE THE REASON"), val: texto, max: OTRO_MAX, count: `${texto.length}/${OTRO_MAX}`, onChange: (t: string) => poner({ t }) } as Bloque] : []),
+    { type: "note", tone: "warn", icon: "warning", t: E2(`Se le devuelven ${m} completos y cuenta en tu tasa de cancelaciones. No se puede deshacer.`, `${m} is refunded in full, and it counts in your cancellation rate. This can’t be undone.`) },
+    { type: "acts", items: [{ l: E2(`Devolver ${m}`, `Refund ${m}`), v: "danger", icon: "dollar", off: c.pending || !v.m || (v.m === "otro" && texto.trim().length < 3), onClick: () => void c.run(() => pedidoCancelar(c.d.id, p.numero, v.m!, texto.trim()), E2("Listo: cancelado y devuelto.", "Done: cancelled and refunded."), fin) }, volver] }];
+}
+
+/* ── Cancelar la venta ── Dice cuánto vuelve y de qué días. Lo de días ya pasados sin marcar no se devuelve solo: primero se dice qué pasó con cada uno. */
 export function cancelarBloques(c: Ctx, f: FogData): Bloque[] {
   const { E2 } = c, D = f.cancelar;
   if (!D) return noEsta(c, E2("Cancelar la venta", "Cancel the sale"));
@@ -30,9 +53,19 @@ export function cancelarBloques(c: Ctx, f: FogData): Bloque[] {
   const cancelar = () => void c.run(() => fogonCancelar(c.d.id, D.venta.id, { motivo: v.m!, ...(otro ? { texto: texto.trim() } : texto.trim() ? { mensaje: texto.trim() } : {}) }),
     (r: { pedidos?: number; faltan?: number }) => { const n = (r.pedidos ?? 0) - (r.faltan ?? 0); return [E2(`Cancelada: se devolvió a ${n} ${n === 1 ? "pedido" : "pedidos"}`, `Cancelled: ${n} ${n === 1 ? "order" : "orders"} refunded`), r.faltan ? E2(`${r.faltan} siguen devolviéndose`, `${r.faltan} still being refunded`) : ""].filter(Boolean).join(" · "); },
     () => { c.setUi({ [k]: undefined }); alaLista(c); });
+  const cabeza: Bloque = { type: "head", onBack: () => alaLista(c), eye: E2("CANCELAR LA VENTA", "CANCEL THE SALE"), t: bi(c, D.venta.titulo) };
+  if (D.porMarcar.length) {
+    const n = D.porMarcar.length, ab = D.porMarcar.find((x) => x.numero === c.ui.fgE && !x.entrega), que = (x: SinMarcarF) => x.lineas.map((l) => `${l.q} ${bi(c, l.n)}`).join(", ");
+    return [cabeza, { type: "note", tone: "warn", icon: "warning", t: E2(`${n === 1 ? "1 pedido de un día que ya pasó sigue" : `${n} pedidos de días que ya pasaron siguen`} sin marcar. No se ${n === 1 ? "devuelve solo" : "devuelven solos"}: di primero qué pasó con ${n === 1 ? "él" : "cada uno"}.`, `${n === 1 ? "1 order from a past day is" : `${n} orders from past days are`} still open. ${n === 1 ? "It is" : "They are"} not refunded automatically: first say what happened to ${n === 1 ? "it" : "each one"}.`) },
+      { type: "rows", k: E2("SIN MARCAR", "STILL OPEN"), cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: D.porMarcar.map((x): Fila => ({ key: x.numero, icon: "bag", t: `${x.quien} · #${x.numero}`, s: que(x), m: `${diaChip(c, x.fecha)} · ${horaPared(x.hora)}${x.entrega ? E2(" · a domicilio", " · delivery") : ""}`.toUpperCase(), r: usd(x.total), onClick: () => (x.entrega ? c.nav(`/panel/${c.d.id}/hoy?det=ped:${x.numero}`) : c.setUi({ fgE: x.numero })) })) },
+      ...(D.pedidos ? [{ type: "note", tone: "info", icon: "info", t: E2(`Después eliges el motivo y se devuelven ${usd(D.devuelve)} de ${D.pedidos === 1 ? "1 pedido que sigue" : `${D.pedidos} pedidos que siguen`} en pie: ${D.dias.map((d) => diaChip(c, d.fecha)).join(", ")}.`, `Then you choose the reason, and ${usd(D.devuelve)} is refunded for ${D.pedidos === 1 ? "1 order" : `${D.pedidos} orders`} still standing: ${D.dias.map((d) => diaChip(c, d.fecha)).join(", ")}.`) } as Bloque] : []),
+      ...(ab ? [{ type: "pieza", el: <HojaFogon key={ab.numero} c={c} titulo={E2("Qué pasó", "What happened")} onCerrar={() => c.setUi({ fgE: null, [`fgD:${ab.numero}`]: null })} bloques={[{ type: "head", eye: `${E2("QUÉ PASÓ", "WHAT HAPPENED")} · #${ab.numero}`, t: ab.quien, s: `${que(ab)} · ${diaChip(c, ab.fecha)}` }, ...despuesBloques(c, ab, () => c.setUi({ fgE: null }))]} /> } as Bloque] : [])];
+  }
   return dos(c,
-    [{ type: "head", onBack: () => alaLista(c), eye: E2("CANCELAR LA VENTA", "CANCEL THE SALE"), t: bi(c, D.venta.titulo) },
-      { type: "kv", cols: 2, items: [{ k: E2("PEDIDOS DENTRO", "ORDERS IN"), v: String(D.pedidos) }, { k: E2("SE DEVUELVE COMPLETO", "REFUNDED IN FULL"), v: usd(D.devuelve) }] }],
+    [cabeza,
+      { type: "kv", cols: 2, items: [{ k: E2("PEDIDOS DENTRO", "ORDERS IN"), v: String(D.pedidos) }, { k: E2("SE DEVUELVE COMPLETO", "REFUNDED IN FULL"), v: usd(D.devuelve) }] },
+      ...(D.dias.length ? [{ type: "rows", k: E2("DE QUÉ DÍAS", "FROM WHICH DAYS"), items: D.dias.map((d): Fila => ({ key: d.fecha, icon: "calendar", t: diaChip(c, d.fecha), s: E2(`${d.pedidos} ${d.pedidos === 1 ? "pedido" : "pedidos"}`, `${d.pedidos} ${d.pedidos === 1 ? "order" : "orders"}`), r: usd(d.devuelve), compact: true, chev: false })) } as Bloque] : []),
+      ...(D.tarde ? [{ type: "note", tone: "warn", icon: "clock", t: E2(`${D.tarde === 1 ? "1 pedido de hoy ya pasó" : `${D.tarde} pedidos de hoy ya pasaron`} de su hora sin marcar. Si ya se entregó, márcalo en «Quién recoge» antes de cancelar: si no, también se devuelve.`, `${D.tarde === 1 ? "1 order from today is" : `${D.tarde} orders from today are`} past the pickup time and still open. If it was handed over, mark it in “Pickups” before cancelling: otherwise it is refunded too.`) } as Bloque] : [])],
     [{ type: "chips", k: E2("¿POR QUÉ? · LO VEN TUS CLIENTES", "WHY? · YOUR CUSTOMERS SEE IT"), items: MOTIVOS.map(([m, es, en]) => ({ l: E2(es, en), v: v.m === m ? "selected" : "filter", onClick: () => poner({ m }) })) },
       { type: "field", k: otro ? E2("MENSAJE PARA TUS CLIENTES", "MESSAGE TO YOUR CUSTOMERS") : E2("MENSAJE PARA TUS CLIENTES (OPCIONAL)", "MESSAGE TO YOUR CUSTOMERS (OPTIONAL)"), area: true, rows: 3, val: texto, count: `${texto.length}/${OTRO_MAX}`, max: OTRO_MAX, onChange: (t) => poner({ t }) }],
     [{ type: "note", tone: "warn", icon: "warning", t: E2("No se puede deshacer. Tú no cobras ni pagas nada por estos pedidos.", "This can’t be undone. You don’t collect or pay anything for these orders.") },

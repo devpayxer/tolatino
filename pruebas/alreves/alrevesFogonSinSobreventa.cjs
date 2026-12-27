@@ -3,7 +3,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'fogonSinSobreventa';
-const D = 'packages/db/migrations/', M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, F = 'apps/web/lib/fogon.ts', V = 'apps/web/lib/fogon-avisar.ts', P = 'apps/web/lib/fogon-panel.ts', Q = 'apps/web/lib/fogon-liquidacion.ts', N = 'apps/web/lib/fogon-enlace.ts', B = 'apps/web/lib/barrido.ts';
+const D = 'packages/db/migrations/', M = `${D}1400_fogon_venta_y_cantidad.sql`, ML = `${D}1402_fogon_liquidacion.sql`, F = 'apps/web/lib/fogon.ts', V = 'apps/web/lib/fogon-avisar.ts', P = 'apps/web/lib/fogon-panel.ts', Q = 'apps/web/lib/fogon-liquidacion.ts', N = 'apps/web/lib/fogon-enlace.ts', B = 'apps/web/lib/barrido.ts', C = 'apps/web/lib/fogon-cerrar.ts', T = 'apps/web/lib/pedido-tarde-comun.ts';
 const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
 const casos = [
   [M, 'check (apartado + vendido <= hay)', 'check (apartado >= 0)'],
@@ -60,6 +60,19 @@ const casos = [
   ['apps/web/lib/pedido-tarde-comun.ts', ' and not ${RECOGE_FOGON})', ')'],
   ['apps/web/lib/pedido-tarde-comun.ts', "or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", 'or'],
   [B, '["fogonLiquidar"', '["otraCosa"'],
+  [U('operations_fogon_recoge'), 'e.fecha < (now() at time zone zona_ciudad(new.city_id))::date', 'true'],
+  [T, '(f.cancelada_equipo or not exists (select 1 from operation_encargos te', '(true or not exists (select 1 from operation_encargos te'],
+  [T, "f.estado = 'cancelada' and ${VUELVE_AL_CANCELAR_SQL}", 'false'],
+  [C, 'if (r.ya) return no(', 'if (false) return no('],
+  [P, 'if (n) return no(', 'if (false) return no('],
+  [P, 'and ${VUELVE_AL_CANCELAR_SQL} and (', 'and ('],
+  [C, 'if (o.disputa) return no(', 'if (false) return no('],
+  [C, 'if (o.ayuda) return', 'if (false) return'],
+  [C, 'if (r.ok) await avisarEntregadoDespues(o0.id);', ''],
+  [C, 'if (!s.puede("tx", "aprobar"))', 'if (!s.puede("tx", "ver"))'],
+  [C, 'if (await esSuNegocio(db(), s.id, o.biz))', 'if (false)'],
+  ['apps/web/app/panel/acciones-fogon.ts', 'accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: { es: "Cerrar', 'accesoPanel(a.negocio.id, "ord"))) return { ok: false, mensaje: { es: "Cerrar'],
+  ['apps/web/lib/disputas.ts', 'o.con === "negocio" || o.con === "equipo"', 'false'],
 ];
 let bien = 0, total = 0;
 const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; } };

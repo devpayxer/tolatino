@@ -16,7 +16,7 @@ import { compartir as compartirNativo } from "@/lib/nativo/compartir";
 import { fogonHechas } from "./acciones-fogon";
 import { pedidoPaso } from "./acciones-pedidos";
 import { prenderBloques } from "./FogonNuevo";
-import { avisarBloques, cambiarBloques, cancelarBloques, HojaFogon, manoBloques } from "./FogonVenta";
+import { avisarBloques, cambiarBloques, cancelarBloques, despuesBloques, HojaFogon, manoBloques } from "./FogonVenta";
 import type { Ctx, Editor } from "./Panel";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -235,15 +235,15 @@ function recogeBloques(c: Ctx, f: FogData): Bloque[] {
   for (const h of R.horas) {
     const fila = (p: RecogeF["horas"][number]["pedidos"][number]) => <Linea key={p.numero} t={`${p.quien} · #${p.numero}`} s={p.lineas.map((l) => `${l.q} ${nombre(c, l.n)}`).join(", ")} m={E2(`PAGADO ${usd(p.total)}`, `PAID ${usd(p.total)}`)} dim={p.estado !== "por_entregar"}
       der={p.estado === "entregado" ? <Tag tone="signal">{E2("ENTREGADO", "HANDED OVER")}</Tag> : p.estado === "no_recogido" ? <Tag tone="neutral">{E2("NO RECOGIÓ", "NOT PICKED UP")}</Tag>
-        : c.d.soloVer ? null : <Button variant="secondary" size="sm" icon="check" onClick={() => c.setUi({ fgE: p.numero })}>{E2("Entregado", "Handed over")}</Button>} />;
+        : c.d.soloVer ? null : <Button variant="secondary" size="sm" icon={R.pasado ? "clock" : "check"} onClick={() => c.setUi({ fgE: p.numero })}>{R.pasado ? E2("Qué pasó", "What happened") : E2("Entregado", "Handed over")}</Button>} />;
     out.push(grupo(horaPared(h.hora)), lineas(cols, h.pedidos.map(fila)));
     const p = h.pedidos.find((x) => x.numero === c.ui.fgE && x.estado === "por_entregar");
     if (p && !c.d.soloVer) abierto = { p, hora: h.hora };
   }
   if (abierto) {
     const { p, hora } = abierto, cerrar = () => c.setUi({ fgE: null, [`fgK:${p.numero}`]: "", [`fgI:${p.numero}`]: undefined, [`fgX:${p.numero}`]: undefined });
-    out.push({ type: "pieza", el: <HojaFogon key={p.numero} c={c} titulo={E2("Entregar", "Hand over")} onCerrar={cerrar} bloques={[
-      { type: "head", eye: `${E2("ENTREGAR", "HAND OVER")} · #${p.numero}`, t: p.quien, s: `${p.lineas.map((l) => `${l.q} ${nombre(c, l.n)}`).join(", ")} · ${horaPared(hora)}` }, ...codigoBloques(c, p, hora)]} /> });
+    out.push({ type: "pieza", el: <HojaFogon key={p.numero} c={c} titulo={R.pasado ? E2("Qué pasó", "What happened") : E2("Entregar", "Hand over")} onCerrar={cerrar} bloques={[
+      { type: "head", eye: `${R.pasado ? E2("QUÉ PASÓ", "WHAT HAPPENED") : E2("ENTREGAR", "HAND OVER")} · #${p.numero}`, t: p.quien, s: `${p.lineas.map((l) => `${l.q} ${nombre(c, l.n)}`).join(", ")} · ${horaPared(hora)}` }, ...(R.pasado ? despuesBloques(c, p, cerrar) : codigoBloques(c, p, hora))]} /> });
   }
   return limpia(out);
 }

@@ -3,6 +3,7 @@
 import { mismoOrigen } from "@/lib/cuenta";
 import type { LineaIn } from "@/lib/fogon";
 import { avisarVenta, type AvisoIn } from "@/lib/fogon-avisar";
+import { entregadoDespues } from "@/lib/fogon-cerrar";
 import { crearPedidoAMano, quitarEnlace } from "@/lib/fogon-enlace";
 import { cambiarVenta, cancelarVenta, cerrarVenta, guardarBorrador, publicarVenta, type VentaIn } from "@/lib/fogon-panel";
 import { sumarHechas } from "@/lib/fogon-panel-lee";
@@ -39,6 +40,14 @@ export async function fogonCancelar(negocio: string, venta: string, x: { motivo:
   if (!(await accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: { es: "Cancelar una venta devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling a sale refunds money: the owner or someone with “Payments” does it." } };
   const r = await cancelarVenta(a.negocio.id, a.yo.id, String(venta ?? ""), { motivo: x?.motivo, texto: x?.texto, mensaje: x?.mensaje });
   return r.ok ? { ok: true, pedidos: r.pedidos, faltan: r.faltan } : { ok: false, mensaje: r.msg };
+}
+/* Uno que quedó sin marcar y su día ya pasó: «Se lo entregué», sin código. Decide qué pasa con el dinero: el mismo permiso que cerrarlo como no recogido (acciones-pedidos › pedidoNoRecogido) o devolverlo. */
+export async function fogonEntregado(negocio: string, numero: string): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  if (!(await accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: { es: "Cerrar un pedido de un día que ya pasó decide qué pasa con el dinero: lo hace el dueño o quien tiene «Cobros».", en: "Closing an order from a past day decides what happens to the money: the owner or someone with “Payments” does it." } };
+  const r = await entregadoDespues({ negocio: a.negocio.id, userId: a.yo.id }, String(numero ?? ""));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }
 /* Una venta prendida: cuánto hay, qué se agotó, cerrar los pedidos antes de tiempo y volver a abrirlos. La base no deja bajar de lo pedido o apartado. */
 export async function fogonCantidades(negocio: string, venta: string, x: { productos?: { id: string; hay?: number; off?: boolean }[]; grupos?: { id: string; hay: number }[] }): Promise<Res> {

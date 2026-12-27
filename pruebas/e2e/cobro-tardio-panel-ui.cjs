@@ -34,14 +34,16 @@ const op = (x) => q1(`select status, stage, driver_id::text as drv, (select coun
       await entrar(p, DUE.tel); if (k === 'pc') await cx.addCookies([{ name: 'tl_lang', value: 'en', url: URL_ }]);
       const V = (l) => l.filter({ visible: true }).first(), antes = await op(x);
       await p.goto(`${URL_}/panel/${N}/hoy?det=ped:${x}`); const B = V(p.getByRole('button', { name: boton, exact: true })); await B.waitFor();
-      // El recuadro del cobro llega después que el pedido y baja los botones unos 300 px: tocar antes de que esté cae en el de al lado (27 dic: abrió «Mensaje»).
-      const recuadro = (t) => V(p.getByText(t)).waitFor({ timeout: 15000 }); await recuadro(/COBRO EN EFECTIVO POR DECIDIR|CASH PAYMENT TO DECIDE/);
+      // El recuadro del cobro llega con el pedido: desde que se ve el botón no se mueve nada (si llega después, un toque cae en otro).
+      const caja = V(p.getByText(k === 'pc' ? /cash payment to decide/i : /cobro en efectivo por decidir/i)), ya = await caja.isVisible(), donde = async () => { const z = await B.evaluate((e) => { let y = 0, n = e; while (n) { y += n.offsetTop; n = n.offsetParent; } return y; }); return Math.round(z); }, y0 = await donde(), ys = [];
+      for (let i = 0; i < 30; i++) { ys.push(await donde()); await p.waitForTimeout(100); }
+      ok(ya && ys.every((y) => y === y0), `el recuadro del cobro sale con el pedido y los botones no se mueven (${k})`, { ya, y0, ys: [...new Set(ys)] });
       await (await hidratado(B)).click(); const T = V(p.getByText(aviso, { exact: false })); await T.waitFor({ timeout: 10000 }); await p.waitForTimeout(500); const c = await T.boundingBox(); await p.screenshot({ path: `${OUT}cobro-tardio-panel-${k}.png` });
       ok(JSON.stringify(await op(x)) === JSON.stringify(antes) && antes.status === 'confirmed' && antes.rastro === 0, `«${boton}»: el panel dice por qué no y el pedido queda igual (${k})`, await op(x));
       ok(!!c && c.x >= 0 && c.x + c.width <= await p.evaluate(() => innerWidth), /* el de verdad: en la tableta del CI no es el que se pidió */ `el aviso se lee entero (${k})`, c);
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `no se desborda (${k})`);
       const d = await decide(x); if (!d.ok) throw new Error('no se decidió: ' + JSON.stringify(d));
-      await p.reload(); await recuadro(/COBRO DECIDIDO|PAYMENT DECIDED/); await (await hidratado(B)).click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
+      await p.reload(); await V(p.getByText(/COBRO DECIDIDO|PAYMENT DECIDED/)).waitFor({ timeout: 15000 }); await (await hidratado(B)).click(); let f; for (let i = 0; i < 40; i++) { f = await op(x); if (f.status === 'done' || f.rastro) break; await p.waitForTimeout(250); }
       ok(f.rastro === 1 && f.stage !== 'on_the_way', `decidido el cobro, el mismo botón lo entrega una vez (${k})`, f); ok(!err.length, `sin errores en la página (${k})`, err); await cx.close();
     }
     console.log(`✓ cobro-tardio-panel-ui: ${n}/${n}`);

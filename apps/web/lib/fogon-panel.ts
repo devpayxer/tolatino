@@ -7,10 +7,12 @@ import { valores } from "./config";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
+import { EN_DISPUTA_SQL } from "./fogon-panel-lee";
 import { notaLinea } from "./nota-linea";
 import { sinEntregaEncargo } from "./pedir";
 import { cancelarAceptadoNegocio, cancelarDeVentaEquipo } from "./pedido-cancelar";
 import { leerMotivoCxNeg } from "./pedido-cancelar-comun";
+import { FOGON_PASADO_SQL, VUELVE_AL_CANCELAR_SQL } from "./pedido-tarde-comun";
 
 /* F-2 (plan docs/diseno/plan/fogon-f2.md) · El Fogón, del lado del negocio: armar la venta, publicarla, cambiarla con pedidos dentro, cerrarla y cancelarla. Quien llama ya exigió su parte del
    panel («Hoy y pedidos»; cancelar con pedidos cobrados pide también «Cobros»). Comparado con Hotplate (borrador, publicar, cambiar cantidades en vivo) y Eventbrite (cancelar devuelve a todos).
@@ -210,6 +212,9 @@ export async function cancelarVenta(negocio: string, por: string, id: string, x:
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
     if (f.estado === "cancelada") return { ok: true };
+    // Lo de días que ya pasaron, sin marcar, no se devuelve solo: pudo entregarse. El negocio lo dice uno por uno antes de cancelar (lo que está en disputa lo decide el banco y no detiene esto).
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and ${FOGON_PASADO_SQL} and not ${EN_DISPUTA_SQL}`, [id])).rows[0]!.n;
+    if (n) return no(n === 1 ? "Un pedido de un día que ya pasó sigue sin marcar. Di primero qué pasó con él." : `${n} pedidos de días que ya pasaron siguen sin marcar. Di primero qué pasó con cada uno.`, n === 1 ? "One order from a past day is still open. First say what happened to it." : `${n} orders from past days are still open. First say what happened to each one.`);
     await c.query(`update fogones set estado = 'cancelada', cancelada_at = now(), cancelada_por = $2::uuid, motivo = $3 where id = $1::bigint`, [id, por, m.t ? `otro:${m.t}` : m.m]);
     await rastro(c, { por, accion: "fogon.cancelar", venta: id, ciudad: f.city, antes: f.estado, despues: { motivo: m.m } });
     if (msj?.ok) aviso = (await c.query<{ id: string }>(`insert into fogon_avisos (fogon_id, business_id, city_id, al_cancelar, texto, created_by) values ($1::bigint, $2, $3, true, $4, $5::uuid) returning id::text`, [id, negocio, f.city, msj.texto, por])).rows[0]!.id;
@@ -221,18 +226,18 @@ export async function cancelarVenta(negocio: string, por: string, id: string, x:
   await cancelarPedidos(B, id);
   return { ok: true, pedidos, faltan: await vivos(id) };
 }
-export const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready')`, [id])).rows[0]!.n;
+export const vivos = async (id: string): Promise<number> => (await qAcceso<{ n: number }>({ sistema: "fogon" }, `select count(*)::int as n from fogon_apartados a join operations o on o.id = a.operation_id join fogones f on f.id = a.fogon_id where a.fogon_id = $1::bigint and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ${VUELVE_AL_CANCELAR_SQL}`, [id])).rows[0]!.n;
 export async function cancelarPedidos(B: Fallos, venta: string | null): Promise<void> {
   const H = (await db().query<{ id: string }>(`select a.id::text from fogon_apartados a join fogones f on f.id = a.fogon_id where f.estado = 'cancelada' and a.status = 'held' and coalesce(a.pagando_hasta, '-infinity') < clock_timestamp() and ($1::bigint is null or f.id = $1::bigint) order by a.id limit 500`, [venta])).rows;
   await B.cada(H, (h) => `carrito ${h.id}`, (h) => tx((c) => c.query(`select fogon_soltar($1::uuid, 'released')`, [h.id])));
   const L = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
     `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
-      where f.estado = 'cancelada' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ($1::bigint is null or f.id = $1::bigint) order by o.id limit 200`, [venta])).rows;
+      where f.estado = 'cancelada' and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') and ${VUELVE_AL_CANCELAR_SQL} and ($1::bigint is null or f.id = $1::bigint) order by o.id limit 200`, [venta])).rows;
   // 27 dic · La cancelación y su devolución quedan juntas en la base; el aviso sale después. Si el proceso murió entre las dos, el pedido ya no está en pie y nadie le decía a quien pagó: la marca del aviso
   // (notif_once) dice a quién le falta, y cancelar otra vez uno ya cancelado solo termina lo que falte (la devolución y el aviso, con sus mismas llaves).
   const S = (await qAcceso<{ num: string; biz: string; por: string; motivo: string; equipo: boolean }>({ sistema: "fogon" },
     `select o.number as num, f.business_id as biz, f.cancelada_por::text as por, f.motivo, f.cancelada_equipo as equipo from fogones f join fogon_apartados a on a.fogon_id = f.id join operations o on o.id = a.operation_id
-      where f.estado = 'cancelada' and f.cancelada_at > now() - interval '3 days' and o.status = 'cancelled' and o.cancelled_at >= f.cancelada_at and o.cancelled_at < now() - interval '1 minute' and o.cancelled_by = case when f.cancelada_equipo then 'admin' else 'business' end
+      where f.estado = 'cancelada' and f.cancelada_at > now() - interval '3 days' and o.status = 'cancelled' and o.cancel_reason is distinct from 'no_recogido' and o.cancelled_at >= f.cancelada_at and o.cancelled_at < now() - interval '1 minute' and o.cancelled_by = case when f.cancelada_equipo then 'admin' else 'business' end
         and ($1::bigint is null or f.id = $1::bigint) and not exists (select 1 from notif_once n where n.key = case when f.cancelada_equipo then 'cx_equipo:' else 'enc_cx_neg:' end || o.id || ':' || o.user_id) order by o.id limit 100`, [venta])).rows;
   await B.cada([...L, ...S], (o) => `pedido ${o.num}`, async (o) => {
     const [k, t] = o.motivo.startsWith("otro:") ? ["otro", o.motivo.slice(5)] : [o.motivo, null];

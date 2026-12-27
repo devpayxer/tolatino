@@ -10,6 +10,8 @@ import { horasDe, productosDe, puedeVender, ventaDe, type HoraF, type NoFogon, t
 import { enlacesDeVenta } from "./fogon-enlace";
 import type { VentaIn } from "./fogon-panel";
 import { VE_LA_NOTA } from "./lugar-pedido";
+import { DISPUTA_VIVA } from "./mercado";
+import { FOGON_PASADO_SQL, FOGON_SIN_MARCAR_SQL } from "./pedido-tarde-comun";
 import { base, sinEntregaEncargo, topeFree } from "./pedir";
 import { soloLectura } from "./vista-equipo";
 
@@ -118,7 +120,7 @@ export async function sumarHechas(negocio: string, producto: string, dia: string
 }
 
 /* ── Quién recoge ── Por hora: quién, qué lleva, lo pagado y si ya se entregó. Lo que va con el repartidor se cuenta aparte. */
-export type RecogeF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; horas: { hora: string; pedidos: { numero: string; quien: string; total: number; unidades: number; estado: "por_entregar" | "entregado" | "no_recogido"; puedeId: boolean /* ya es su hora: vale su identificación */; quedan: number /* intentos del código */; lineas: { q: number; n: Bi }[] }[] }[]; recogen: number; unidades: number; reparto: { pedidos: number; unidades: number } };
+export type RecogeF = { venta: { id: string; titulo: Bi }; dias: { id: string; fecha: string; n: number }[]; dia: string; pasado: boolean /* su día ya pasó: se dice qué pasó, sin código */; horas: { hora: string; pedidos: { numero: string; quien: string; total: number; unidades: number; estado: "por_entregar" | "entregado" | "no_recogido"; puedeId: boolean /* ya es su hora: vale su identificación */; quedan: number /* intentos del código */; lineas: { q: number; n: Bi }[] }[] }[]; recogen: number; unidades: number; reparto: { pedidos: number; unidades: number } };
 export async function recogeFogon(negocio: string, venta: string, dia: string | null): Promise<RecogeF | null> {
   const v = await titulo(negocio, venta);
   if (!v) return null;
@@ -131,15 +133,28 @@ export async function recogeFogon(negocio: string, venta: string, dia: string | 
        from fogon_horas h join fogon_apartados a on a.hora_id = h.id and a.status = 'converted' and a.vuelto_at is null join operations o on o.id = a.operation_id and ${VIVO} join users u on u.id = o.user_id where h.dia_id = $1::bigint order by h.inicio, o.id limit 600`, [d.id])).rows;
   const H = new Map<string, RecogeF["horas"][number]>(), A = R.filter((x) => x.modo === "pickup"), B = R.filter((x) => x.modo !== "pickup"), suma = (L: typeof R) => L.reduce((n, x) => n + x.unidades, 0);
   for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, quedan: Math.max(0, max - x.n), lineas: x.lineas ?? [] });
-  return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };
+  return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, pasado: d.pasado, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };
 }
 
 /* ── Cancelar la venta ── Lo que se ve antes: cuántos pedidos hay dentro y cuánto vuelve, completo, a quienes pidieron. */
-export type CancelarF = { venta: { id: string; titulo: Bi }; pedidos: number; devuelve: number };
+/* Lo de un día que ya pasó y nadie marcó no se devuelve solo (cancelarVenta lo exige): primero se dice qué pasó con cada uno. «tarde»: de hoy, con su hora ya pasada y sin marcar. */
+export type SinMarcarF = { numero: string; quien: string; total: number; fecha: string; hora: string; entrega: boolean /* a domicilio: se marca en Hoy, como siempre */; lineas: { q: number; n: Bi }[] };
+export type CancelarF = { venta: { id: string; titulo: Bi }; pedidos: number; devuelve: number; dias: { fecha: string; pedidos: number; devuelve: number }[]; tarde: number; porMarcar: SinMarcarF[] };
+/* Con una disputa viva del banco nadie lo cierra ni lo devuelve desde aquí. */
+export const EN_DISPUTA_SQL = `exists (select 1 from payments tp join disputes td on td.payment_id = tp.id where tp.operation_id = o.id and td.status in ${DISPUTA_VIVA})`;
+const QUEDA_SQL = `coalesce((select cobro_queda(p.id) from payments p where p.operation_id = o.id and p.kind = 'full' and p.status in ('captured', 'partially_refunded', 'refunded') order by p.id desc limit 1), o.total_cents, 0)`;
 export async function cancelarDatos(negocio: string, venta: string): Promise<CancelarF | null> {
   if (!ID.test(venta)) return null;
-  return (await qAcceso<CancelarF>({ negocio }, `select jsonb_build_object('id', f.id::text, 'titulo', f.titulo) as venta, count(o.id)::int as pedidos, coalesce(sum(o.total_cents), 0)::int as devuelve from fogones f left join fogon_apartados a on a.fogon_id = f.id and a.status = 'converted' and a.vuelto_at is null
-      left join operations o on o.id = a.operation_id and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') where f.id = $1::bigint and f.business_id = $2 and f.estado in ('programada', 'cerrada') group by f.id`, [venta, negocio])).rows[0] ?? null;
+  const f = (await db().query<{ id: string; titulo: Bi }>(`select id::text, titulo from fogones where id = $1::bigint and business_id = $2 and estado in ('programada', 'cerrada')`, [venta, negocio])).rows[0];
+  if (!f) return null;
+  const P = (await txAcceso({ negocio }, (c) => c.query<SinMarcarF & { pasado: boolean; tarde: boolean; disputa: boolean }>(`select o.number as numero, ${quien} as quien, ${QUEDA_SQL}::int as total, e.fecha::text as fecha, to_char(o.scheduled_at at time zone zona_ciudad(o.city_id), 'HH24:MI') as hora, o.mode = 'delivery' as entrega, ${FOGON_PASADO_SQL} as pasado,
+            coalesce(o.mode, 'pickup') <> 'delivery' and o.scheduled_at <= now() as tarde, ${EN_DISPUTA_SQL} as disputa, (select jsonb_agg(jsonb_build_object('q', l.qty, 'n', l.name) order by l.id) from operation_lines l where l.operation_id = o.id and l.sub_of is null) as lineas
+       from fogon_apartados a join operations o on o.id = a.operation_id join operation_encargos e on e.operation_id = o.id join users u on u.id = o.user_id
+      where a.fogon_id = $1::bigint and a.status = 'converted' and a.vuelto_at is null and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') order by o.scheduled_at, o.id`, [venta]))).rows;
+  const vuelve = P.filter((x) => !x.pasado), D = new Map<string, CancelarF["dias"][number]>();
+  for (const x of vuelve) { const d = D.get(x.fecha) ?? D.set(x.fecha, { fecha: x.fecha, pedidos: 0, devuelve: 0 }).get(x.fecha)!; d.pedidos++; d.devuelve += x.total; }
+  return { venta: f, pedidos: vuelve.length, devuelve: vuelve.reduce((n, x) => n + x.total, 0), dias: [...D.values()], tarde: vuelve.filter((x) => x.tarde).length,
+    porMarcar: P.filter((x) => x.pasado && !x.disputa).map((x) => ({ numero: x.numero, quien: x.quien, total: x.total, fecha: x.fecha, hora: x.hora, entrega: x.entrega, lineas: x.lineas ?? [] })) };
 }
 /* ── Cambiar una venta prendida ── Cuánto hay de cada cosa, lo que ya está pedido o en un carrito (de ahí no baja) y cuántos esperan. */
 export type CambiarF = { venta: { id: string; titulo: Bi; tz: string; cierra: string }; estado: "programada" | "abierta" | "cerrada"; reabre: boolean /* la cerró a mano y todavía no llega su cierre */; pedidos: number;
@@ -166,3 +181,6 @@ export async function manoDatos(negocio: string, venta: string): Promise<ManoF |
   const [P, H, L] = await Promise.all([productosDe(db(), v.id), horasDe(db(), v.id), enlacesDeVenta(negocio, v.id)]);
   return { venta: { id: v.id, titulo: v.titulo, tz: v.tz }, modo: v.recoge ? "pickup" : "delivery", productos: P.filter((p) => !p.off).map(({ id, nombre, foto, precio, opciones, piezas, sabores, suelto, quedan }) => ({ id, nombre, foto, precio, opciones, piezas, sabores, suelto, quedan })), horas: H.filter((h) => h.puede), enlaces: L.filter((x) => x.estado === "por_pagar") };
 }
+/* El de un pedido, para su detalle en Hoy: a dónde ir a entregarlo con su código, o si su día ya pasó. */
+export const fogonDelPedido = async (negocio: string, op: string): Promise<{ venta: string; dia: string; pasado: boolean; total: number } | null> => (await txAcceso({ negocio }, (c) => c.query<{ venta: string; dia: string; pasado: boolean; total: number }>(
+  `select a.fogon_id::text as venta, h.dia_id::text as dia, ${FOGON_SIN_MARCAR_SQL} as pasado, ${QUEDA_SQL}::int as total from fogon_apartados a join operations o on o.id = a.operation_id join fogon_horas h on h.id = a.hora_id where o.id = $1::bigint and o.business_id = $2 and o.status = 'confirmed'`, [op, negocio]))).rows[0] ?? null;

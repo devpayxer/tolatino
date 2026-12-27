@@ -17,6 +17,7 @@ import { driveCancelar } from "./acciones-drive";
 import type { DriveVista } from "@/lib/drive-panel";
 import { ayudaReponer, ayudaResponder, encargoNoEntregado, pedidoCancelar, pedidoEnPersona, pedidoNoEntregado, pedidoDevolver, pedidoAjuste, pedidoPaso, pedidoPedirResena, pedidoSeguimiento, pedidosAjustes, pedidosModulo, pedidosTarjeta } from "./acciones-pedidos";
 import { nombreUnidad } from "@/lib/unidad-venta";
+import { despuesBloques } from "./FogonVenta";
 import type { Ctx, Editor } from "./Panel";
 import { ctaPro, siVendePro } from "./pro-cta";
 import { tieneCobros } from "./cobros-permiso";
@@ -444,6 +445,8 @@ export function pedidoDetalle(c: Ctx): Sec {
   else if (enCobro && pg!.banco) out.push({ type: "note", tone: "info", icon: "info", t: E2(`El banco ya le devolvió ${money(pg!.banco)} de este cobro al cliente.`, `The bank already returned ${money(pg!.banco)} of this charge to the client.`) });
   if (pg && pg.devuelto) out.push({ type: "note", tone: "info", icon: "dollar", t: E2(`Devueltos ${money(pg.devuelto)} de ${money(pg.monto)} a la tarjeta del cliente.`, `${money(pg.devuelto)} of ${money(pg.monto)} refunded to the client's card.`) });
   const encVivo = !!enc && (x.st === "ok" || x.st === "ready" || x.st === "out"); // P-2 · devolver todo un encargo en pie es cancelarlo (acciones-pedidos › pedidoDevolver)
+  // F-3 · De una venta con fecha, para recoger: se entrega en «Quién recoge», con su código. Si su día ya pasó sin marcarlo, se dice aquí qué pasó.
+  if (x.fogon?.pasado) { out.push(...despuesBloques(c, { numero: x.numero, quien: nombreVisible(x.who, es), total: x.fogon.total }), ...ayudaBloques(c, x.numero)); return { blocks: out, ed: null }; }
   if (puedeDev && encVivo && !c.ui.dev) out.push({ type: "note", tone: "info", icon: "info", t: x.st === "out" ? E2("«Devolver dinero» es para una parte. Si no se entregó, usa «No se pudo entregar».", "“Refund money” is for a partial amount. If it was not delivered, use “Could not deliver”.") : E2("«Devolver dinero» es para una parte. Para devolver todo, cancela el encargo.", "“Refund money” is for a partial amount. To refund everything, cancel the special order.") });
   if (puedeDev && !c.ui.dev) out.push({ type: "acts", items: [{ l: E2("Devolver dinero", "Refund money"), v: "secondary", icon: "dollar", onClick: () => c.setUi({ dev: { n: encVivo ? "" : (pgMax / 100).toFixed(2), m: "", k: abrirLlave("devolucion_pedido", x.numero), visto: pg!.devuelto } }) }] });
   if (puedeDev && c.ui.dev) {
@@ -470,6 +473,7 @@ export function pedidoDetalle(c: Ctx): Sec {
     else out.push({ type: "note", tone: "info", icon: "clock", t: ev.cobroPendiente ? E2("No puede salir: el cobro de la tarjeta sigue pendiente.", "It cannot leave: the card charge is still pending.") : E2(`«En camino» aparece el día de su fecha (${fecha}).`, `“On the way” shows on its date (${fecha}).`) });
   }
   if (x.st === "ready" && ev && !ev.puedeEntregar) { if (!encEnt) out.push({ type: "note", tone: "info", icon: "clock", t: E2(`«Entregado» aparece el día de su fecha (${fecha}).`, `“Handed over” shows on its date (${fecha}).`) }); }
+  else if (x.fogon && x.st === "ready") out.push({ type: "acts", items: [{ l: E2("Entregar con su código", "Hand over with their code"), v: "primary", icon: "check", off: c.pending, onClick: () => c.nav(`/panel/${c.d.id}/fogon/${x.fogon!.venta}/recoge?dia=${x.fogon!.dia}`) }] });
   else if (!x.drive?.vivo && (x.st === "ready" || x.st === "out")) out.push({ type: "acts", items: [{ l: alc && alc.modo !== "delivery" ? E2("Lo recogió", "Picked up") : E2("Entregado", "Delivered"), v: "primary", icon: "check", off: c.pending || sinCobro || (!!alc && alc.modo !== "delivery" && !alc.ok), onClick: () => paso(c, x, "entregado") }] });
   // Con una app externa: el enlace de seguimiento que ve el cliente.
   if (ENT?.ext && (x.st === "ok" || x.st === "out")) {

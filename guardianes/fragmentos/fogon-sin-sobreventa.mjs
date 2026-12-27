@@ -24,7 +24,7 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   pide(pa.f, pa.t, [["<> p_llave then return 'otro'", "dos tarjetas pagan el mismo carrito a la vez"]]);
   pide(ve.f, ve.t, [["o.user_id = a.user_id", "un pedido puede vender el carrito de otra persona"], ["perform fogon_mover(p_ap, -1, 1)", "lo apartado no pasa a vendido"], ["insert into delivery_codes", "el pedido nace sin su código"]]);
   pide(vu.f, vu.t, [["vuelto_at is null for update", "lo cancelado puede volver dos veces"], ["('no_recogido', 'enc_nadie', 'enc_no_llevado')", "la comida que ya se hizo vuelve a la venta"]]);
-  pide(re.f, re.t, [["fogon_codigo", "se entrega sin el código de quien recoge"]]);
+  pide(re.f, re.t, [["fogon_codigo", "se entrega sin el código de quien recoge"], ["e.fecha < (now() at time zone zona_ciudad(new.city_id))::date", "se entrega sin código antes de que pase su día"]]);
   pide(en.f, en.t, [["a.operation_id = o.id and h.inicio = o.scheduled_at", "un pedido de una venta puede nacer sin lo que apartó"]]);
   orden(of.f, of.t, ["from fogon_grupos where fogon_id = p_fogon order by id for no key update", "from fogon_productos where fogon_id = p_fogon order by id for no key update", "from fogon_horas where fogon_id = p_fogon order by id for no key update", "order by e.created_at, e.id"], "la lista de espera se ofrece fuera de orden o sin tomar las filas");
   const t = sinComent(F);
@@ -58,6 +58,16 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   pide(lib, sinComent(lib), [["process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
   const pt = "apps/web/lib/pedido-tarde-comun.ts";
   pide(pt, sinComent(pt), [["or ${DRIVE_VIVO}) and not ${RECOGE_FOGON})`", "el reloj de «sin listo» le devuelve todo a quien no pasó a recoger su Fogón"], ["or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", "quien fue a recoger y no estaba no puede pedir ayuda"]]);
+  // 27 dic · Lo que quedó sin marcar y su día ya pasó: se cierra sin devolver, una vez, con aviso y registro; cancelar la venta no lo devuelve solo.
+  const ce = `${L}fogon-cerrar.ts`, c = sinComent(ce), ptc = sinComent(pt);
+  if (!/export const FOGON_PASADO_SQL = `[^`]*te\.fecha < \(now\(\)/.test(ptc) || !ptc.includes("FOGON_SIN_MARCAR_SQL = `(${FOGON_PASADO_SQL} and")) falla(G, pt, 0, "«sin marcar» alcanza a pedidos cuyo día no ha pasado");
+  pide(pt, ptc, [["(f.cancelada_equipo or not exists (select 1 from operation_encargos te", "al cancelar una venta se devuelve solo lo de días que ya pasaron"], ["f.estado = 'cancelada' and ${VUELVE_AL_CANCELAR_SQL}", "un pedido que se está devolviendo por una venta cancelada se puede cerrar y cobrar"]]);
+  orden(P, p, ["export async function cancelarVenta", "${FOGON_PASADO_SQL} and not ${EN_DISPUTA_SQL}", "if (n) return no(", "set estado = 'cancelada'"], "se cancela una venta con pedidos de días pasados sin decir qué pasó con ellos");
+  if (p.split("${VUELVE_AL_CANCELAR_SQL}").length !== 3) falla(G, P, 0, "cancelar o el barrido devuelven lo de días que ya pasaron");
+  orden(ce, c, ["export async function entregadoDespues", "for update`, [o0.id])", "for update of o`, [o0.id])", "if (!o.vivo) return no(", "if (o.disputa) return no(", "if (o.ayuda) return", '["captured", "partially_refunded", "refunded"].includes(o.pago', "set status = 'done'", "'pedido.entregado_despues'", "if (r.ok) await avisarEntregadoDespues(o0.id)"], "«Se lo entregué» no comprueba con la fila tomada, no queda registrado o no avisa a quien pidió");
+  orden(ce, c, ["export async function cerrarPedidoEquipo", 's.puede("tx", "aprobar")', "motivoDinero(", "s.ciudadesRol", "esSuPersona(", "esSuNegocio(", "operacionCerrada(", "entregadoDespues(q, numero)", "if (r.ya) return no("], "el equipo cierra un pedido sin su permiso, su ciudad o su motivo, o uno propio");
+  const ac = "apps/web/app/panel/acciones-fogon.ts"; orden(ac, sinComent(ac), ["export async function fogonEntregado", 'accesoPanel(a.negocio.id, "pay")', "await entregadoDespues({ negocio: a.negocio.id"], "«Se lo entregué» no pide «Cobros»");
+  const di = `${L}disputas.ts`; pide(di, sinComent(di), [['o.con === "negocio" || o.con === "equipo"', "al banco se le dice que recogió con su código uno que se marcó después"]]);
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));

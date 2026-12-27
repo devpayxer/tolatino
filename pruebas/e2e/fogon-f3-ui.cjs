@@ -87,6 +87,7 @@ X.correr(async () => {
     ok((await q1(`select count(*)::int as n from operations o join fogon_apartados a on a.operation_id = o.id where a.fogon_id = $1::bigint and a.user_id = $2::uuid`, [V.v, W.uid])).n === 1, 'dos toques, un solo pedido');
     await clic(L.getByRole('radio', { name: /^\d{1,2}:\d\d (AM|PM)$/ })); await clic(L.getByRole('button', { name: 'Continuar al pago' })); await L.waitForURL(/paso=2/, { timeout: 90000 });
     await comprar(L, L === m ? 'm' : 'd');
+    ok(await espera(W.getByText(/el botón sale desde tu hora/)), 'dice dónde pedir ayuda si algo sale mal'); await foto(W, 'hablar'); await clic(W.getByRole('button', { name: 'Escribir al negocio' })); await W.waitForURL(/\/cuenta\/mensajes\/.*op=/, { timeout: 90000 }); ok(await espera(W.getByRole('textbox')), '«Escribir al negocio» abre el chat con su pedido'); await foto(W, 'chat', false); await W.goBack();
     await clic(W.getByRole('button', { name: 'Cambiar la hora' })); const otra = W.getByRole('dialog').getByRole('radio', { name: /^\d{1,2}:\d\d (AM|PM)$/ }); await otra.last().click();
     const antes = (await q1(`select hora_id::text as h from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'converted'`, [V.v, W.uid])).h;
     await clic(W.getByRole('button', { name: 'Guardar la hora' })); await W.waitForTimeout(4000);
@@ -94,7 +95,7 @@ X.correr(async () => {
     console.log('6 · El día de recoger');
     const cx = await db.connect(); await cx.query('begin'); await cx.query('set local session_replication_role = replica');
     await cx.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date where operation_id = (select operation_id from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'converted')`, [V.v, W.uid]); await cx.query('commit'); cx.release();
-    await f5(W); ok(await espera(W.getByText('HOY RECOGES')) && await espera(W.getByText('Dilo solo cuando te entreguen tu pedido.')), 'hoy recoges, con su código'); await foto(W, 'codigo');
+    await f5(W); ok(await espera(W.getByText('HOY RECOGES')) && await espera(W.getByText('Dilo solo cuando te entreguen tu pedido.')), 'hoy recoges, con su código'); ok(await espera(W.getByRole('button', { name: 'Escribir al negocio' })), 'y también puede escribirle'); await foto(W, 'codigo');
 
     console.log('7 · Se acabó el tiempo');
     await ir(L, ruta); await clic(tile(L, 'Flan').getByRole('button', { name: 'Agregar' })); await L.waitForTimeout(2500);

@@ -27,7 +27,7 @@ import { fechaCorta } from "@/lib/inscripciones-comun";
 import { pagoLocalAdmin } from "@/lib/pago-local";
 import { mapaRuta, zoomQueCabe } from "@/lib/mapa-ruta";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
-import { pedidoCancelarEquipo } from "./acciones-pedidos-equipo";
+import { pedidoCancelarEquipo, pedidoCerrarEquipo } from "./acciones-pedidos-equipo";
 import type { GarantiaPorDecidir } from "@/lib/mesa-garantia";
 import { motivoCxNegTexto } from "@/lib/pedido-cancelar-comun";
 import type { Atascado, CierreTx, sinContestar } from "@/lib/admin-pedidos-cierre";
@@ -315,6 +315,12 @@ export function Transacciones({ garantias = [], cierre = null, atascados = [], s
               titulo: E2(`Deshacer la entrega · renta ${x.num}`, `Undo the handover · rental ${x.num}`), cta: E2("Deshacer y devolver todo", "Undo and refund everything"), peligro: true,
               sub: E2(`Se marcó entregada antes de su día. Vuelven ${money(x.cob)} al cliente${x.reten ? `, se sueltan ${money(x.reten)} de depósito` : ""} y sigue apartada para su día. Los dos reciben el aviso.`, `It was marked as handed over before its day. ${money(x.cob)} goes back to the customer${x.reten ? `, the ${money(x.reten)} deposit is released` : ""} and it stays on hold for its day. Both get the notice.`),
               plantillas: [E2("Se marcó entregada antes de su día.", "It was marked as handed over before its day."), E2("El negocio lo marcó por error.", "The business marked it by mistake.")], nota: "interna", hacer: (m) => deshacerRentaTx(x.num, m) }) }] : []),
+            // Fogón · Pasó su día y el negocio no lo marcó: el equipo lo cierra como entregado o no recogido, sin devolver (lib/fogon-cerrar.ts decide). Con su dinero de vuelta es «Cancelar pedido».
+            ...(devolver && !x.suya && !x.suyoNeg && x.sinMarcar ? [{ label: E2("Cerrar pedido", "Close order"), variant: "secondary", onClick: () => setConf({
+              titulo: E2(`Cerrar pedido · #${x.num}`, `Close order · #${x.num}`), cta: E2("Cerrar pedido", "Close order"),
+              sub: E2(`Su día ya pasó y el negocio no lo marcó. No se devuelve nada: los ${money(x.cob)} quedan cobrados y la parte del negocio sale en su siguiente pago. El cliente recibe el aviso y tiene 7 días para pedir ayuda. Si le toca su dinero, usa «Cancelar pedido». No se puede deshacer.`, `Its day has passed and the business did not mark it. Nothing is refunded: the ${money(x.cob)} stays charged and the business’s part goes out in its next payout. The customer gets the notice and has 7 days to ask for help. If they are owed their money, use “Cancel order”. This cannot be undone.`),
+              elegir: { label: E2("QUÉ PASÓ", "WHAT HAPPENED"), items: [{ k: "entregado", l: E2("Se entregó", "It was handed over") }, { k: "no_recogido", l: E2("Nadie lo recogió", "Nobody picked it up") }] },
+              plantillas: [E2("El negocio confirmó por teléfono qué pasó.", "The business confirmed by phone what happened."), E2("El cliente confirmó qué pasó.", "The customer confirmed what happened.")], nota: "interna", hacer: (m, e) => pedidoCerrarEquipo(x.num, e ?? "", m) }) }] : []),
             // A-1 · El equipo cancela lo aceptado que no ha salido (cancelarAceptadoEquipo decide): se ve antes cuánto vuelve.
             ...(devolver && !x.suya && !x.suyoNeg && x.cxPuede ? [{ label: x.k === "hold" ? E2("Cancelar apartado", "Cancel hold") : E2("Cancelar pedido", "Cancel order"), variant: "secondary", onClick: () => { const n = x.k === "order" ? `#${x.num}` : x.num, vuelve = x.cob + x.reten; setConf({
               titulo: x.k === "hold" ? E2(`Cancelar apartado · ${n}`, `Cancel hold · ${n}`) : E2(`Cancelar pedido · ${n}`, `Cancel order · ${n}`), peligro: true, textoSi: "otro",

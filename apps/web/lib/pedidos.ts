@@ -289,6 +289,7 @@ export type DetallePed = Fila & {
   rechazo: { m: string; t: string | null } | null; // por qué lo rechazó, si lo dijo
   cxNeg: { m: string; t: string | null; dinero: "efectivo" | "hecha" | "en_camino" | "fallida" | "liberada" | "retenida" | "" /* sin Cobros: no se dice (sinLoDeCobros) */; monto?: number } | null; // monto: solo en un encargo que no se entregó (P-2b)
   noEntrega: import("./encargo-no-entregado").VistaNoEntrega | null; // P-2b y A-1 · en camino: cuánto vuelve si no se pudo entregar
+  fogon: { venta: string; dia: string; pasado: boolean; total: number } | null; // F-3 · de una venta con fecha, para recoger y sin marcar: pasado = su día ya pasó y se dice qué pasó con él
   otraHora: TardePanel | null; sinRecoger: SinRecoger | null; cierreTarde: CierreTarde | null; // S-89
   tarde: boolean; // A-1 · lleva en camino más que su plazo
   sinQuien: "apagada" | "sin_repartidor" | null; // P-2b · un encargo con entrega por aceptar y hoy nadie que lo lleve
@@ -396,6 +397,7 @@ export async function pedidoNegocio(negocio: string, numero: string, soloVer = f
     cxNeg: o.status === "cancelled" && o.cancelled_by === "business" && o.details?.cxNeg ? { m: String(o.details.cxNeg.m), t: o.details.cxNeg.t ?? null, ...(esNoEntrega(o.details.cxNeg.m) ? await dineroNoEntrega(o.id) : { dinero: await dineroCxNeg(o.id) }) } : null,
     noEntrega: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./encargo-no-entregado")).vistaNoEntrega(o.id, negocio) : null,
     tarde: o.mode === "delivery" && o.status === "confirmed" && o.stage === "on_the_way" ? await (await import("./entrega-tarde")).vaTarde(negocio, o.id) : false,
+    fogon: o.enc?.c === "fogon" && o.mode !== "delivery" && o.status === "confirmed" ? await (await import("./fogon-panel-lee")).fogonDelPedido(negocio, o.id) : null,
     ...(await (async () => { const T = await import("./pedido-tarde"); // S-89
       return { otraHora: o.status === "confirmed" ? await T.tardeDelPanel(negocio, numero) : null, sinRecoger: o.status === "confirmed" && o.stage === "ready" ? await T.sinRecogerDelPanel(negocio, numero) : null,
         cierreTarde: o.status === "cancelled" ? (await T.cierreTarde({ negocio }, numero))?.negocio ?? null : null }; })()),

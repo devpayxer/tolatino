@@ -13,6 +13,7 @@ import { cancelaPedido } from "@/lib/puede-cancelar";
 import { cambiarHoraPedido } from "../../venta/[enlace]/acciones";
 import { Aviso, Button, caja, Cuando, Donde, Icon, K, Resumen, tx } from "../../venta/[enlace]/piezas";
 import { CodigoRecoger } from "./CodigoRecoger";
+import { SiAlgoSaleMal } from "./SiAlgoSaleMal";
 
 export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null }: { p: PedidoVista; f: FogonPedido; es: boolean; franja?: ReactNode; hoy?: boolean /* es el día de recoger */; guarda?: { es: string; en: string } | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
@@ -71,8 +72,10 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
     <>
       <Resumen es={es} lineas={p.lineas.map((l) => ({ q: l.q, n: l.name, sum: l.sum, p: l.price }))} total={p.total}
         cargos={[["Subtotal", p.sub], [p.taxL, p.tax], ...(p.servicio ? [[p.servicioL, p.servicio]] : []), ...(p.pequeno ? [[p.pequenoL, p.pequeno]] : [])] as [string, string][]} />
+      <div className="flex"><Button variant="secondary" icon="chat" block onClick={() => router.push(`/cuenta/mensajes/${n.id}?op=${encodeURIComponent(p.numero)}`)}>{E2("Escribir al negocio", "Message the business")}</Button></div>
       {f.cambia ? <div className="flex"><Button variant="secondary" icon="clock" block onClick={() => { setSel(null); setHoja(true); }}>{E2("Cambiar la hora", "Change the time")}</Button></div> : null}
       {cancelaPedido(p) ? <div className="flex justify-center"><button type="button" onClick={() => router.push(`/pedido/${p.numero}/cancelar`)} className="min-h-11 text-[13px] font-bold text-danger">{E2("Cancelar", "Cancel")}</button></div> : null}
+      <SiAlgoSaleMal es={es} />
     </>);
   const horas = f.horas.map((h) => (h.id === f.hora ? { ...h, llena: false } : h)), dia = horas[0]?.fecha ?? "";
   return (
