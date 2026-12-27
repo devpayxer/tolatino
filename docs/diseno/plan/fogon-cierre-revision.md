@@ -59,3 +59,48 @@ Además, abrir un pedido para recoger en el panel deja un 404 de `/api/ruta/vivo
 
 - «Nadie lo recogió» el mismo día después de cerrar el local: por regla espera al cierre; no se vio a mano.
 - La traducción al inglés del título y el texto que escribe el negocio: la copia no tiene traductor.
+
+## 5. Repaso sobre 2fa156bd8 (27 dic)
+
+Mismo commit que el servido, en copia limpia recién sembrada. Teléfono en español y computadora en inglés, salvo donde se dice.
+
+| Qué | Cómo se probó | Resultado |
+|---|---|---|
+| FOG-1 | Apartar 3 de 4 flanes y dejar vencer los 5 minutos sin barrido (solo teléfono) | Arreglado: «TODAVÍA HAY», y vuelve a apartar los 3 |
+| FOG-2 | Hoy con 2 pedidos de Fogón pagados | Arreglado: «Pedidos de tu Fogón · 2 pagados para otros días», y abre Fogón |
+| FOG-3 | Una venta programada | Arreglado: «Compartir» copia el enlace; ahí sale «Avísame cuando abra» y se apunta |
+| FOG-4 | Tarjeta en la app apagada | Arreglado: dice la causa y «Encenderla» lleva a Pedidos en línea. Las otras causas no se probaron a mano |
+| FOG-5 | Pedido a domicilio | Arreglado: el paso 1 dice «Envío, impuesto y cargos · En el siguiente paso»; el paso 2, el total que se cobra ($21.48) |
+| «Próxima apertura» | Abierto hoy, y con el domingo cerrado | Arreglado en los dos casos |
+| Los 7 detalles | Uno por uno | Arreglados. El Compa ya no usa la ayuda de repartidores (modelo simulado) |
+
+**El pastel a la medida, de punta a punta**
+
+| Paso | Resultado |
+|---|---|
+| Pedir precio (idea, foto, alergia) | Bien. Un teléfono en la idea se rechaza con su motivo |
+| Poner precio | Bien. El negocio ve la alergia y lo que recibe: $76.95 de $85.50 |
+| Aprobar y pagar | Bien: $95.62 al recoger; $119.59 a domicilio con envío y propina |
+| Cancelar dentro de plazo | Bien: vuelven los $95.62, con aviso a los dos |
+| Cancelar fuera de plazo | El cliente ya no puede cancelar en la app y no vuelve nada; el pago lo dice antes. Con la pantalla de cancelar abierta desde antes, tampoco se devuelve |
+| Recoger con su código | Bien: uno malo se rechaza y quedan 4 intentos; con el bueno queda «Recogido» |
+| «No puedo hacerlo» | Bien: aviso, sin cobro y «Escoger otra fecha» |
+| Cancela el negocio fuera de plazo | Bien: vuelven los $119.59 completos |
+
+Los plazos se adelantaron en la base de la copia. En Cobros, lo cobrado, lo devuelto y lo que llega cuadran al centavo.
+
+**Por arreglar**
+
+- **PAS-1 · Medio.** Un pastel que espera precio no sale en «Hoy»: ni línea ni cuenta. Se vio dos veces, en teléfono. El pedido se cierra solo a las
+  24 horas; el dueño se entera por el aviso o entrando en «Lo que vendes», que sí dice «1 espera tu precio».
+
+**Detalles**
+
+1. Si el plazo pasa con la pantalla de cancelar abierta, sale «la preparación ya empezó», pero sigue escrito que se devuelve todo y el botón sigue ahí.
+2. Al crear un Fogón sin entrega posible, el dueño lee un texto de cliente: «… no entrega pedidos para otro día. Elige recoger en el negocio».
+3. En un pedido ya cancelado, a «voy a llegar tarde a recoger» El Compa contesta que el pedido se está tardando y cómo cancelarlo (modelo simulado).
+
+**Pruebas automáticas en esta copia:** en verde `pastel-medida`, `pastel-medida-ui`, `fogon-f1-ui`, `fogon-f3-ui` y `fogon-f3-panel`. Tres salieron rojas
+primero por los datos de la copia: el control de permiso encendido (`fogon-f1-ui`, `fogon-f3-ui`) y otros pasteles en la misma ciudad (`pastel-medida`).
+
+**Fogón:** nada abierto que impida cerrarlo, por parte de la revisión. Falta el vistazo del fundador en su teléfono.
