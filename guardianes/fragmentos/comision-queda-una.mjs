@@ -11,7 +11,7 @@ export const NOMBRE = "comisionQuedaUna";
 export function comisionQuedaUna({ existsSync, falla, sinComent, codigo }) {
   const G = NOMBRE, W = "apps/web", Q = `${W}/lib/cobros.ts`, junto = (x) => x.replace(/\s+/g, " ");
   if (!existsSync(Q)) return falla(G, Q, 0, "falta la regla única de la comisión que queda");
-  const q = junto(sinComent(Q)), ini = q.indexOf("export const DEV_NEGOCIO = "), fin = q.indexOf("e on true)`;", ini) + 13, regla = q.slice(ini, fin);
+  const q = junto(sinComent(Q)), ini = q.indexOf("export const DEV_NEGOCIO = "), fin = q.indexOf("export async function vendidoHoy(", ini), regla = q.slice(ini, fin);
   if (ini < 0 || fin < ini) return falla(G, Q, 0, "falta la regla única de la comisión que queda");
   // (1)
   const pide = (t, m) => { for (const x of [t].flat()) if (!regla.includes(x)) return falla(G, Q, 0, m); };
