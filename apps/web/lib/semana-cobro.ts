@@ -1,6 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { ponerAcceso, hayAcceso, qAcceso, txAcceso } from "./acceso-db";
+import { soloCobros } from "./aviso-dinero";
 import type { Intencion } from "./cobro-fuera";
 import { anotarCobrado, comisionDeRegla, tarjetaDe } from "./cobros";
 import { db } from "./db";
@@ -99,7 +100,7 @@ async function decirSaltada(d: Dato): Promise<void> {
 async function decirDetenido(cliente: string): Promise<void> {
   const k = (await qAcceso<{ uid: string; biz: string; negocio: string; nombre: string | null; vez: string }>(SIS, `select k.user_id::text as uid, k.business_id as biz, b.name as negocio, nullif(u.first_name, '') as nombre, extract(epoch from k.updated_at)::bigint::text as vez from semana_clientes k join businesses b on b.id = k.business_id join users u on u.id = k.user_id where k.id = $1::bigint and k.estado = 'detenido'`, [cliente])).rows[0];
   if (!k) return;
-  const a = await decir(k.uid, cliente, "sem_detenido", { negocio: k.negocio }, `sem_detenido:${cliente}:${k.vez}`), b = await decirCocina(k.biz, "biz_sem_detenido", { cliente: k.nombre ?? ALGUIEN }, `biz_sem_detenido:${cliente}:${k.vez}`);
+  const a = await decir(k.uid, cliente, "sem_detenido", { negocio: k.negocio }, `sem_detenido:${cliente}:${k.vez}`), b = await decirCocina(k.biz, "biz_sem_detenido", { cliente: k.nombre ?? ALGUIEN, dinero: soloCobros({ es: " Su tarjeta no pasó dos semanas seguidas.", en: " Their card was declined two weeks in a row." }) }, `biz_sem_detenido:${cliente}:${k.vez}`);
   if (a && b) await una(`sem_detenido_dicho:${cliente}:${k.vez}`);
 }
 
@@ -225,7 +226,8 @@ export async function devolverSemana(semana: string): Promise<void> {
       if (a) { if (!a.enviada) await terminar(a); return; } // lo que ya salió hacia el banco lo termina su barrido, y entonces vuelve
       return cerrarCancelada(x.id);
     }
-    await devolverPedido(x.biz, x.numero!, S.actor!, S.porque === "equipo");
+    const r = await devolverPedido(x.biz, x.numero!, S.actor!, S.porque === "equipo");
+    if (!r.ok) throw new Error(`no se pudo devolver el pedido #${x.numero}: ${r.msg.es}`); // queda en el registro y en el barrido; no se calla
   });
   B.fin();
 }

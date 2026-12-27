@@ -18,6 +18,7 @@ Versión: 27 dic 2026. Audiencia: equipo. Tema: equipo._
 | El plan es tuyo o de un negocio tuyo | Lo hace otra persona del equipo. |
 | No tienes el permiso o no es de tu ciudad | No se hace. |
 | Hay un cobro en camino | Primero contesta el banco; después se devuelve. |
+| Un cobro está en disputa | Ese pedido no se devuelve por aquí: lo decide el banco. Los demás sí vuelven. |
 
 ## English
 - **Per-city switch:** `comida.semana`. Off: not offered and nothing charged at the cutoff; paid weeks are handed over.

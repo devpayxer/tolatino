@@ -21,7 +21,7 @@ Comida y Bebidas. Versión: 27 dic 2026. Audiencia: negocio. Tema: panel._
 |---|---|
 | No publicas el menú a tiempo | Te avisamos 3 días antes del corte. Si falta un día y no está, esa semana se salta y nadie paga. |
 | Cambias un plato ya publicado | Si alguien ya cuenta con él, no se puede. Puedes agregar otros. |
-| Cambias el día o las horas | Solo sin gente apuntada: es lo que aceptaron. |
+| Cambias el día o las horas | Solo sin gente apuntada: es lo que aceptaron. Las semanas que vienen pasan al día nuevo. |
 | Subes el precio | Le avisamos a tu gente. Rige desde la primera semana con 14 días o más por delante. Tú decides si a quien no lo acepta le dejas el de antes o su plan termina. |
 | Bajas el precio | Todos pagan menos desde la próxima semana. |
 | No puedes cocinar | Antes del corte se salta y nadie paga. Después se cancela y vuelve todo el dinero: eso lo hace el dueño o quien tiene **Cobros**. |

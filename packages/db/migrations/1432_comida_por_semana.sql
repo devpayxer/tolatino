@@ -262,7 +262,7 @@ begin
     new.corte := h.corte; new.recoge_de := h.recoge_de; new.recoge_a := h.recoge_a; new.business_id := p.business_id; new.city_id := p.city_id; new.publicada_at := null; new.publicada_por := null;
   else
     if (new.id, new.plan_id, new.business_id, new.city_id, new.created_at) is distinct from (old.id, old.plan_id, old.business_id, old.city_id, old.created_at) then raise exception 'semana: el plan no cambia'; end if;
-    if (new.recoge_on, new.corte, new.recoge_de, new.recoge_a) is distinct from (old.recoge_on, old.corte, old.recoge_de, old.recoge_a) and exists (select 1 from semana_cajas x where x.semana_id = new.id) then
+    if (new.recoge_on, new.corte, new.recoge_de, new.recoge_a) is distinct from (old.recoge_on, old.corte, old.recoge_de, old.recoge_a) and exists (select 1 from semana_cajas c join semana_clientes k on k.id = c.cliente_id where c.semana_id = new.id and (c.estado in ('abierta', 'por_cobrar', 'cobrada') or k.estado <> 'terminado')) then
       raise exception 'semana: con gente adentro, su fecha y su corte no cambian' using hint = 'semana_paso'; end if;
     if new.estado is distinct from old.estado and not (
          old.estado = 'borrador' and new.estado = 'publicada' and new.corte > clock_timestamp()
@@ -453,14 +453,14 @@ begin
     end loop;
   end loop;
 end $$;
--- Sin nadie apuntado, cambiar el día o las horas mueve las semanas que vienen. Las que ya no alcanzan su corte se quitan del camino.
+-- Quien ya terminó su plan no detiene el cambio: si no, quedarían a la vez las semanas del día viejo y las del nuevo. Sin nadie apuntado, cambiar el día o las horas mueve las semanas que vienen. Las que ya no alcanzan su corte se quitan del camino.
 create or replace function semana_mover(p_plan bigint) returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare p semana_planes; s record; h record; d date;
 begin
   perform acceso_exigir_sistema('semana_mover');
   select * into p from semana_planes where id = p_plan and retirado_at is null for update;
   if not found then return; end if;
-  for s in select q.* from semanas q where q.plan_id = p.id and q.corte > clock_timestamp() and q.estado in ('borrador', 'publicada') and not exists (select 1 from semana_cajas c where c.semana_id = q.id) order by q.recoge_on desc for update of q loop
+  for s in select q.* from semanas q where q.plan_id = p.id and q.corte > clock_timestamp() and q.estado in ('borrador', 'publicada') and not exists (select 1 from semana_cajas c join semana_clientes k on k.id = c.cliente_id where c.semana_id = q.id and (c.estado in ('abierta', 'por_cobrar', 'cobrada') or k.estado <> 'terminado')) order by q.recoge_on desc for update of q loop
     d := s.recoge_on + ((p.recoge_dow - extract(dow from s.recoge_on)::int + 7) % 7);
     select * into h from semana_horas(p, d);
     if h.corte > clock_timestamp() + interval '24 hours' and not exists (select 1 from semanas z where z.plan_id = p.id and z.recoge_on = d and z.id <> s.id) then update semanas set recoge_on = d, corte = h.corte, recoge_de = h.recoge_de, recoge_a = h.recoge_a where id = s.id;
@@ -549,6 +549,8 @@ begin
   perform acceso_exigir_sistema('semana_fallo');
   select * into x from semana_cajas c where c.id = p_caja for update;
   if x.id is null or x.estado <> 'por_cobrar' or x.fallo_de >= p_intento then return null; end if;
+  -- La persona ya está pagando con otra tarjeta: primero se sabe en qué queda. Ese «no» se cuenta después si hace falta.
+  if exists (select 1 from offsession_charges i where i.kind = 'semana' and i.ref_id = p_caja::text and i.status in ('pending', 'done')) then return null; end if;
   if not exists (select 1 from offsession_charges i where i.id = p_intento and i.kind = 'semana' and i.ref_id = p_caja::text and i.status = 'failed') then raise exception 'semana: ese intento no es suyo o no falló' using hint = 'semana_paso'; end if;
   perform set_config('tl.semana_caja', x.id::text, true);
   if p_otra is not null then update semana_cajas c set fallo_de = p_intento, proximo_at = p_otra where c.id = x.id;
@@ -648,7 +650,7 @@ select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_en
     ('biz_sem_nuevo', 'biz_enc_cx', '{"es":"Alguien se apuntó a tu comida","en":"Someone signed up for your meals"}', '{"es":"{cliente}, {platos} platos a la semana. Empieza el {dia}.","en":"{cliente}, {platos} meals a week. Starting {dia}."}'),
     ('biz_sem_menu', 'biz_enc_cx', '{"es":"Falta tu menú del {dia}","en":"Your menu for {dia} is missing"}', '{"es":"Publícalo antes del {limite}. Sin menú, esa semana se salta y no se le cobra a nadie.","en":"Publish it before {limite}. With no menu, that week is skipped and no one is charged."}'),
     ('biz_sem_lista', 'biz_enc_cx', '{"es":"Ya sabes qué cocinar","en":"You know what to cook"}', '{"es":"Para el {dia}: {platos} platos, de {personas} que ya pagaron.","en":"For {dia}: {platos} meals, from {personas} who already paid."}'),
-    ('biz_sem_detenido', 'biz_enc_cx', '{"es":"Un plan quedó en pausa","en":"A plan is on hold"}', '{"es":"La tarjeta de {cliente} no pasó dos semanas seguidas. Ya se lo dijimos.","en":"{cliente}’s card was declined two weeks in a row. We’ve told them."}'),
+    ('biz_sem_detenido', 'biz_enc_cx', '{"es":"Un plan quedó en pausa","en":"A plan is on hold"}', '{"es":"No cocines para {cliente} hasta que vuelva.{dinero} Ya se lo dijimos.","en":"Don’t cook for {cliente} until they’re back.{dinero} We’ve told them."}'),
     ('biz_sem_equipo', 'biz_enc_cx', '{"es":"To’Latino cambió algo de tu comida por semana","en":"To’Latino changed something in your weekly meals"}', '{"es":"{que} Motivo: {motivo}.","en":"{que} Reason: {motivo}."}')
   ) v (key, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;

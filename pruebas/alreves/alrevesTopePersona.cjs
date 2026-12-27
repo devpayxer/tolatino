@@ -46,6 +46,9 @@ const casos = [
   [L + 'tope-persona.ts', "\n    and (h.warranty_op_id is null or garantia_perdida(h.warranty_op_id))", '', 'ya una visita viva'],
   [L + 'garantia-plan.ts', 'await topePersona(c, v.uid, { id: v.biz, name: v.neg }, "appointment", { garantia: ayuda })', 'null', 'la lista declara 0'],
   [L + 'garantia-plan.ts', 'if (tope) return { num: null, dia: null, nueva: false, motivo: tope };', 'void tope;', 'pregunta al tope con la solicitud tomada'],
+  // C-10 · la comida por semana: el tope, al apuntarse
+  [L + 'semana.ts', 'const t = await topePersona(c, uid, { id: v.b.id, name: v.b.name }, "order");', 'const t = null;', 'pregunta al tope antes de guardar el plan'],
+  [L + 'semana-cobro.ts', '/* ── El barrido ── ', "export const otra = (c: PoolClient) => c.query(`insert into operations (number) values (1)`);\n/* ── El barrido ── ", 'guarda su pedido en un solo lugar'],
 ];
 let bien = 0;
 for (const [f, a, b, msg] of casos) {

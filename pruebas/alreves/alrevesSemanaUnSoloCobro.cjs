@@ -20,6 +20,7 @@ const casos = [
   [U('semana_cobrada'), 'and o.user_id = k.user_id', ''],
   [U('semana_cobrada'), "if x.estado <> 'por_cobrar' then return false; end if;", ''],
   [U('semana_fallo'), 'or x.fallo_de >= p_intento then return null', 'then return null'],
+  [U('semana_fallo'), "i.status in ('pending', 'done')) then return null; end if;", "i.status = 'nada') then return null; end if;"],
   [U('semana_cerrar'), "i.status in ('pending', 'done')", "i.status in ('done')"],
   [U('semana_cajas_antes'), "if old.estado in ('cobrada', 'no_paso') then raise", 'if false then raise'],
   [U('semana_cajas_antes'), "or new.estado not in ('abierta', 'saltada') or old.estado not in ('abierta', 'saltada') then", 'then'],

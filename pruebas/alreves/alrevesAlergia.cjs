@@ -59,6 +59,9 @@ const casos = [
   ['packages/db/migrations/0855_peticion_alergia.sql', 'if alergia_pide_persona(new.id) then raise exception', 'if false then raise exception', 'venga de donde venga'],
   ['packages/db/migrations/0855_peticion_alergia.sql', 'alergia_espera(p_op bigint) returns text language sql stable security definer', 'alergia_espera(p_op bigint) returns text language sql stable', 'dice a quién espera'],
   ['packages/db/migrations/0855_peticion_alergia.sql', 'nota = null, ajuste = null, purged_at', 'nota = null, purged_at', 'se borra con la petición'],
+  // C-10 · la comida por semana: una sola escritura, al nacer el pedido ya cobrado
+  ['packages/db/migrations/1432_comida_por_semana.sql', "d.alergia_nota, 'aceptada', s.publicada_por, now());", "d.alergia_nota, 'aceptada', k.user_id, now());", 'solo copia las alergias de su plan'],
+  ['packages/db/migrations/1432_comida_por_semana.sql', 'and semana_cerrando(new.operation_id) then', 'then', 'solo copia las alergias de su plan'],
 ];
 let bien = 0, total = 0;
 const correr = (dice) => {
