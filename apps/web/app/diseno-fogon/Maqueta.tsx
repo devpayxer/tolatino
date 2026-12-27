@@ -11,12 +11,14 @@ import { PANEL_FOGON2 } from "./PanelFogon2";
 import { CLIENTE_FOGON3 } from "./ClienteFogon3";
 import { CLIENTE_PASTEL } from "./ClientePastel";
 import { PANEL_PASTEL } from "./PanelPastel";
+import { CLIENTE_SEMANA } from "./ClienteSemana";
+import { PANEL_SEMANA } from "./PanelSemana";
 import type { Ctx, Pantalla } from "./tipos";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, AdminBar, AdminNav } = UI as unknown as Record<"Icon" | "AdminBar" | "AdminNav", ComponentType<any>>;
 const MONO = "'JetBrains Mono',ui-monospace,monospace";
-const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2, ...CLIENTE_PASTEL, ...PANEL_PASTEL];
+const TODAS: Pantalla[] = [...CLIENTE_FOGON, ...PANEL_FOGON, ...CLIENTE_FOGON3, ...PANEL_FOGON2, ...CLIENTE_PASTEL, ...PANEL_PASTEL, ...CLIENTE_SEMANA, ...PANEL_SEMANA];
 const nada = () => undefined;
 
 function Panel({ c, grupo, children }: { c: Ctx; grupo: string; children: ReactNode }) {

@@ -1,6 +1,6 @@
 # Comida, parte 2: tres piezas, una página cada una
 
-27 dic · Orden KZ. C-7c, construido y probado (27 dic), apagado de fábrica; C-10 y C-9, solo plan. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
+27 dic · Orden KZ. C-7c, construido y probado (27 dic), apagado de fábrica; C-10, plan y dibujos; C-9, solo plan. El orden es C-7c, C-10 y C-9. Migraciones 1431 a 1459.
 Los costos salen de `comida-completa.md`. **Decidido**: ya está en sus reglas o en las de encargos. **Técnica**: cómo se protege el dinero. **Propuesta**: sale de aplicar una regla que ya existe; se construye así salvo aviso. **Por decidir**: lleva la recomendación y espera al fundador.
 
 ## C-7c · Pastel a la medida
@@ -75,7 +75,14 @@ Se toma el calendario de semanas y el corte siempre a la vista. No se toma lo qu
 | W14 | Dos semanas seguidas sin poder cobrar | El plan queda en pausa y se avisa a los dos | **por decidir** |
 | W15 | Cuánto dura una pausa | Hasta 8 semanas; después pregunta si sigue, no cobra sola | **por decidir** |
 
-**Costo.** 8 a 10 horas (dos días) y 20 % de los tokens de la semana. Es la que más dinero toca: revisión de dos miradas.
+**Propuestas nuevas de los dibujos** (con W12 a W15 en su recomendada):
+- W1: al apuntarse no se paga; el primer cobro también es en el corte, y se pide aceptar el cobro de cada semana.
+- W7: el negocio escoge, en sus ajustes, si quien no acepta el precio nuevo sigue con el de antes o termina.
+- W8: se prueba otra vez a las 8:00 AM del día siguiente; si no pasa, la semana se salta.
+- W15: al terminar cualquier pausa se pregunta si sigue; sin respuesta no se cobra.
+- La cocina pone cuántas personas toma por semana. Solo para recoger, un día a la semana.
+
+**Costo.** 8 a 10 horas (dos días) y 20 % de los tokens de la semana. Es la que más dinero toca: revisión de dos miradas. **Dibujos:** hechos, 24 pantallas (`/diseno-fogon`, las que empiezan por `semana-`).
 
 ## C-9 · Camión y ambulante
 
@@ -107,4 +114,4 @@ Se toma la semana en una lista corta y el mapa. Lo que se agrega: pedir en esa p
 ## Lo que hay que saber antes de construir
 - Las tres nacen apagadas, con su interruptor por ciudad, y cada una trae Super Admin, ayuda ES/EN y avisos.
 - Total: 18 a 23 horas y 45 % de una semana de tokens. Con lo que queda hasta el 30 dic no caben las tres.
-- C-10 y C-9 no llevan dibujos todavía: se componen cuando el pastel tenga su OK.
+- C-9 no lleva dibujos todavía.

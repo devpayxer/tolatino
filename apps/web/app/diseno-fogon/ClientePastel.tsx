@@ -20,7 +20,7 @@ export const PASTEL = { rosa: fRosa.src, flores: fFlores.src, azul: fAzul.src };
 export const PRECIO = 18000, IMPUESTO = 1080, SERVICIO = 499, TOTAL = PRECIO + IMPUESTO + SERVICIO;
 
 export const nombre = (c: Ctx) => c.E2("Pastel de 2 pisos", "2-tier cake");
-const Linea = ({ a, b }: { a: string; b: string }) => (
+export const Linea = ({ a, b }: { a: string; b: string }) => (
   <div className="flex items-baseline justify-between gap-4 border-t border-ink/[.07] py-2.5 first:border-t-0"><span className="flex-none text-[12.5px] font-medium text-ink/60">{a}</span><span className="min-w-0 text-right text-[13px] font-bold">{b}</span></div>);
 const detalles = (c: Ctx): [string, string][] => [
   [c.E2("Para", "For"), c.E2("Sáb 16 de enero, 12:00 PM", "Sat, January 16, 12:00 PM")], [c.E2("Porciones", "Servings"), "30"],
@@ -88,7 +88,7 @@ function Pedir({ c }: { c: Ctx }) {
 }
 
 /* ── 3. Llegó el precio ── */
-const Encabezado = ({ k, t, s, children }: { k: string; t: string; s: string; children?: ReactNode }) => (
+export const Encabezado = ({ k, t, s, children }: { k: string; t: string; s: string; children?: ReactNode }) => (
   <div className="rounded-[22px] border border-line bg-white p-5 lg:p-6"><div className={K}>{k}</div><div className="mt-[7px] text-balance font-display text-[26px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[32px]">{t}</div><div className="mt-[7px] text-pretty text-[13.5px] font-medium leading-[1.5] text-ink/65">{s}</div>{children}</div>);
 const Pedido = ({ c }: { c: Ctx }) => (
   <div className={caja}>
@@ -97,7 +97,7 @@ const Pedido = ({ c }: { c: Ctx }) => (
     <div className="mt-2.5 border-t border-ink/[.07]">{detalles(c).map(([a, b]) => <Linea key={a} a={a} b={b} />)}</div>
   </div>);
 /* Con una alergia marcada, antes de aprobar: el texto que ya usa AlergiaPedido.tsx al pagar. */
-const Alergia = ({ c }: { c: Ctx }) => (
+export const Alergia = ({ c }: { c: Ctx }) => (
   <div className="flex items-start gap-[11px] rounded-2xl bg-pro/[.16] px-4 py-3.5"><span className="grid flex-none pt-px"><Icon name="info" size={17} color="var(--tl-pro-ink)" /></span>
     <div className="min-w-0"><div className="text-[13.5px] font-bold">{c.E2("Marcaste una alergia: nueces", "You marked an allergy: tree nuts")}</div><p className="m-0 mt-1 text-[12.5px] font-medium leading-[1.5] text-ink/75">{c.E2("Ninguna cocina puede garantizar cero contacto con un alérgeno. Si tu alergia es grave, llama antes de pedir.", "No kitchen can guarantee zero contact with an allergen. If your allergy is severe, call before ordering.")}</p></div></div>);
 function Precio({ c }: { c: Ctx }) {
