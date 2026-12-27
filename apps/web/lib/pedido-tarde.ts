@@ -80,7 +80,7 @@ async function horasQuePuede(c: Q, op: string, enc: boolean, visto: Date | null 
        cross join lateral (select y.min, case when $3::timestamptz > now() and extract(epoch from $3::timestamptz)::numeric % 300 = 0 and y.at - $3::timestamptz between interval '0' and interval '${VISTO_MIN} minutes' then $3::timestamptz else y.at end as at from (select m.min, case when m.min = ${MISMA_HORA_MANANA}
            then ((${PROMETIDA_SQL} at time zone c.timezone) + make_interval(days => greatest(1, ceil(extract(epoch from now() + interval '2 hours' - ${PROMETIDA_SQL}) / 86400)::int))) at time zone c.timezone
            else to_timestamp(ceil(extract(epoch from now() + make_interval(mins => m.min)) / 300) * 300) end as at from unnest($2::int[]) m(min)) y) x
-      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and not exists (select 1 from camion_pedidos q join camion_paradas p on p.id = q.parada_id where q.operation_id = o.id and x.at > p.hasta) and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
+      where o.id = $1::bigint and x.at > ${PROMETIDA_SQL} and x.at <= coalesce(camion_hasta(o.id), x.at) and (negocio_abierto(o.business_id, (x.at at time zone c.timezone)::timestamp) or not exists (select 1 from business_hours h where h.business_id = o.business_id and h.module = '' and h.open))
       order by x.at`, [op, [...(enc ? OTRA_HORA_MIN.encargo : OTRA_HORA_MIN.pedido)], visto])).rows;
 }
 /* COM-26 · Se manda la hora que decía el botón (visto): si ya no es una de las que se pueden, no se cambia por otra; se vuelve a mirar la lista.

@@ -17,6 +17,7 @@ const NEGADO: Record<string, Bi> = {
   camion_hora: { es: "Esa hora ya no se puede. Elige otra.", en: "That time is no longer available. Pick another." },
   camion_lleno: { es: "Esa hora se llenó. Elige otra.", en: "That time is full. Pick another." },
   camion_cerrada: { es: "Esta parada ya no recibe pedidos. Elige otra.", en: "This stop no longer takes orders. Pick another." },
+  camion_movio: { es: "La parada cambió de lugar. Míralo antes de pagar.", en: "The stop moved. Check the new place before you pay." },
   camion_faltan: { es: "Todavía hay pedidos por recoger. Quédate hasta la hora que publicaste, o cancela los que no vas a entregar.", en: "There are still orders to pick up. Stay until the time you published, or cancel the ones you won’t hand over." },
   camion_motivo: { es: "Escribe qué pasó: lo ve quien pidió.", en: "Write what happened: people who ordered will see it." },
   camion_paso: { es: "Esta parada ya cambió. Actualiza la pantalla.", en: "This stop already changed. Refresh the screen." },

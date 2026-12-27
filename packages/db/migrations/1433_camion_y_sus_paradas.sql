@@ -93,6 +93,9 @@ create or replace function camion_vivo(p_estado text) returns boolean language s
 -- Los pedidos de una parada a los que todavía se les debe la comida.
 create or replace function camion_faltan(p_parada bigint) returns integer language sql stable security definer set search_path = public, pg_temp as $$
   select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p_parada and camion_vivo(o.status) $$;
+-- El lugar que la persona aceptó y hasta cuándo está el camión: para los avisos y los relojes, que leen el pedido sin ser de nadie. Solo el sitio publicado, nunca de quién es.
+create or replace function camion_lugar(p_op bigint) returns text language sql stable security definer set search_path = public, pg_temp as $$ select q.lugar from camion_pedidos q where q.operation_id = p_op $$;
+create or replace function camion_hasta(p_op bigint) returns timestamptz language sql stable security definer set search_path = public, pg_temp as $$ select p.hasta from camion_pedidos q join camion_paradas p on p.id = q.parada_id where q.operation_id = p_op $$;
 create or replace function camion_de(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$ select exists (select 1 from camion_pedidos q where q.operation_id = p_op) $$;
 -- Todavía no se le puede contar tarde ni no recogido: el camión no ha llegado, o la persona está contestando un cambio de lugar, o su dinero viene de vuelta.
 create or replace function camion_espera(p_op bigint) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
@@ -202,6 +205,7 @@ begin
   if new.hora < p.desde or new.hora > p.hasta - interval '30 minutes' or new.hora <= clock_timestamp() or extract(epoch from new.hora - p.desde)::bigint % 900 <> 0 then raise exception 'camion: esa hora no es de la parada' using hint = 'camion_hora'; end if;
   if camion_en_hora(p.id, new.hora) >= p.cupo then raise exception 'camion: esa hora se llenó' using hint = 'camion_lleno'; end if;
   new.business_id := p.business_id; new.city_id := p.city_id; new.lugar := p.lugar; new.vez := p.vez; new.contesta_hasta := null; new.contesto_at := null; new.created_at := now();
+  insert into delivery_codes (operation_id, city_id, cliente, recogida) values (new.operation_id, new.city_id, codigo4(), codigo4()) on conflict (operation_id) do nothing; -- se recoge con código, como lo del Fogón
   return new;
 end $$;
 create or replace function camion_en_hora(p_parada bigint, p_hora timestamptz) returns integer language sql volatile security definer set search_path = public, pg_temp as $$
@@ -326,7 +330,7 @@ begin
   -- Solo nace con el pedido de la persona. Cambia por camion_mover y camion_acepta: nadie lo escribe a mano.
   create policy pone on camion_pedidos for insert to tolatino_app with check (exists (select 1 from operations o where o.id = operation_id and o.user_id = (select acceso_usuario())));
 end $$;
-revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
-grant execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint) to tolatino_app;
+revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
+grant execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

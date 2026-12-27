@@ -488,7 +488,7 @@ export type PedidoIn = {
   alergia?: { alergenos: string[]; nota: string };         // C-6 · la petición de alergia (lib/alergia-pedido.ts): un dato de salud, solo viaja aquí y nunca se copia a la nota del pedido
   encargo?: { fecha: string; hora: string };                // P-2 · el carrito lleva algo por encargo: el día (AAAA-MM-DD) y la hora (HH:MM) del negocio. Con esto «cuando» no se mira
   apertura?: { fecha: string; hora: string };               // F-1 · un pedido normal para otro día, con el local cerrado (lib/apertura.ts). Si algo va por encargo, manda el encargo
-  parada?: { id: string; hora: string };                    // C-9 · para recoger en una parada de un camión (lib/camion.ts)
+  parada?: { id: string; hora: string; lugar: string };                    // C-9 · para recoger en una parada de un camión (lib/camion.ts)
   negocio: string; lineas: LineaIn[]; cuando: string; nota?: string; clave: string;
   modo?: "pickup" | "delivery"; direccion?: string; propina?: { k: string; texto?: string }; entrega?: DropPref & { guardar?: boolean };
   pago?: { tipo: "tarjeta" | "efectivo"; pm?: string };   // tarjeta: la referencia de Stripe (pm_…), nunca el número
@@ -616,11 +616,11 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, { apertura: { ...(r.fecha ? { fecha: true } : {}), ...(r.item ? { item: r.item } : {}) }, ...(r.item ? { menu: true as const } : {}) }); }
       E = AP = r.plan;
     }
-    // C-9 · Para una parada: la parada queda tomada hasta el commit; la hora, el cupo y lo que se sirve ese día se deciden aquí, ANTES de retener.
+    // C-9 · Para una parada: la hora, el cupo y lo que se sirve ese día se deciden aquí, ANTES de retener.
     if (enParada) {
       const cierra = sinApertura(b, tope, "pickup");
       if (cierra) { await c.query("rollback"); return no(cierra.es, cierra.en, { menu: true }); }
-      const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarParada(c, { negocio: b.id, parada: p.parada?.id, hora: p.parada?.hora, prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), peticion: !!pa.peticion, lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
+      const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarParada(c, { negocio: b.id, parada: p.parada?.id, hora: p.parada?.hora, lugar: p.parada?.lugar, prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), peticion: !!pa.peticion, lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, r.item ? { menu: true } : { parada: true }); }
       E = PA = r.plan;
     }
