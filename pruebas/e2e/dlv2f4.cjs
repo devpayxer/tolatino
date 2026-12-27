@@ -21,7 +21,9 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   sql(`update business_hours set ranges='[["${hh(H - 2)}","${hh(H - 4)}"]]'::jsonb, open=true where business_id='${BIZ}' and module=''`);
   sql(`update menu_settings set pause_until = null where business_id='${BIZ}'`);
   sql(`update items set sold_out = false, stock_left = greatest(stock_left, stock_par), stock_day = null where business_id='${BIZ}' and id in (9,10,7,2)`);
-  sql(`update delivery_settings set delivery=true, pickup=true, pay_cash_delivery=true, ask_tip=true, zone_mi=3, fee_cents=300, free_over_cents=4000, min_order_cents=1500, travel_min=15, last_delivery_min=0, who='team', external_app=null, auto_accept=false where business_id='${BIZ}'`);
+  // Paga en el local o en efectivo: la semilla 0080 deja a este negocio cobrando con tarjeta. Al terminar queda como estaba.
+  const tarjeta0 = sql(`select pay_card from delivery_settings where business_id = 'sabor-dominicano'`) === 't'; 
+  sql(`update delivery_settings set pay_card=false, delivery=true, pickup=true, pay_cash_delivery=true, ask_tip=true, zone_mi=3, fee_cents=300, free_over_cents=4000, min_order_cents=1500, travel_min=15, last_delivery_min=0, who='team', external_app=null, auto_accept=false where business_id='${BIZ}'`);
   sql(`update businesses set modules_off = modules_off - 'delivery' where id='${BIZ}'`);
   sql(`update operations set status='cancelled' where user_id=${MARISOL} and status='pending'`);
   // Calles de prueba (en este contenedor no hay datos del Censo): una junto al negocio y otra a ~12 mi.
@@ -143,7 +145,7 @@ const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
   sql(`update user_addresses set is_default = true where user_id=${MARISOL} and removed_at is null and label = 'casa'`);
   ok(err.length === 0, 'sin errores en consola: ' + err.join(' | '));
   sql(`delete from geo_streets where county = 'prueba'`);
-  sql(`update delivery_settings set delivery=false, pay_cash_delivery=false where business_id='${BIZ}'`);
+  sql(`update delivery_settings set delivery=false, pay_cash_delivery=false, pay_card=${tarjeta0} where business_id='${BIZ}'`);
   sql(`update business_hours set ranges='[["11:00","21:00"]]'::jsonb where business_id='${BIZ}' and module=''`);
   await b.close(); console.log('OK');
 })().catch(e => { console.error(e); try { execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -c "update delivery_settings set delivery=false, pay_cash_delivery=false where business_id='sabor-dominicano'; update business_hours set ranges='[[\\"11:00\\",\\"21:00\\"]]'::jsonb where business_id='sabor-dominicano' and module=''"`); } catch {} process.exit(1); });

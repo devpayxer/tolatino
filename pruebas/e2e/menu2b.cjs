@@ -15,10 +15,13 @@ const MARISOL = "(select id from users where phone='+15705550122')";
 
 // 26 nov · Se guardan tal cual (estado, fin) las ofertas en vivo que se paran, y vuelven esas mismas (no «las paradas sin autor»: podían ser otras).
 const ofertas0 = sql(`select coalesce(string_agg(id || '|' || status || '|' || coalesce(stopped_at::text, '') || '|' || coalesce(ends_at::text, ''), ';'), '') from business_posts where business_id = 'sabor-dominicano' and kind = 'oferta' and status = 'live'`);
-const devolverOfertas = () => { for (const x of ofertas0.split(';').filter(Boolean)) { const [oid, est, st, fin] = x.split('|'); sql(`update business_posts set status = '${est}', stopped_at = ${st ? `'${st}'` : 'null'}, ends_at = ${fin ? `'${fin}'` : 'null'} where id = ${oid}`); } };
+// Esta prueba paga en el local: la semilla de «Comida por semana» (0080) deja a este negocio cobrando con tarjeta. Al terminar queda como estaba.
+const tarjeta0 = sql(`select pay_card from delivery_settings where business_id = 'sabor-dominicano'`) === 't';
+const devolverOfertas = () => { sql(`update delivery_settings set pay_card = ${tarjeta0} where business_id = 'sabor-dominicano'`); for (const x of ofertas0.split(';').filter(Boolean)) { const [oid, est, st, fin] = x.split('|'); sql(`update business_posts set status = '${est}', stopped_at = ${st ? `'${st}'` : 'null'}, ends_at = ${fin ? `'${fin}'` : 'null'} where id = ${oid}`); } };
 (async () => {
   // Las ofertas de Novedades cambian el precio: esta prueba mira el precio del menú.
   sql(`update business_posts set status = 'stopped' where business_id = 'sabor-dominicano' and kind = 'oferta' and status = 'live'`);
+  sql(`update delivery_settings set pay_card = false where business_id = 'sabor-dominicano'`);
   // Preparación (base local): abierto todo el día, nada agotado salvo el chivo, inventario de hoy en su número, sin pausa.
   sql(`update business_hours set ranges='[["00:00","00:00"]]'::jsonb, open=true where business_id='${BIZ}' and module=''`); sql(`update businesses set closed_on = null, temp_closed_until = null where id='${BIZ}'`); sql(`update special_hours set status = 'removed', removed_at = now() where business_id='${BIZ}' and status = 'active' and (kind = 'season' or (now() at time zone 'America/New_York')::date between date_from and date_to)`); /* 9b-3 · abierto AHORA lo decide la prueba: en otro orden (barajada, 14 nov) Sabor salía «Cerrado hoy» */
   sql(`update items set sold_out = (id = 3), stock_day = null where business_id='${BIZ}'`);

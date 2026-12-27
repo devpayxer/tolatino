@@ -15,6 +15,8 @@ begin
     hoy := (now() at time zone zona_ciudad(ciudad))::date;
     insert into semana_planes (business_id, city_id, tax_class, dias3_cents, dias5_cents, dias7_cents, recoge_dow, recoge_desde, recoge_hasta, corte_min, antes_dias, cupo)
       values (b, ciudad, 'comida_preparada', 3900, 6000, 7700, extract(dow from hoy + 3)::int, 720, 1020, 1200, 1, 25);
+    -- Se cobra con tarjeta: sin esto la oferta no sale en su página. Ya tiene su cuenta de cobro simulada. Solo al ponerla: si después el fundador lo apaga, queda apagado.
+    update delivery_settings set pay_card = true where business_id = b and not pay_card;
   end if;
   select id into p from semana_planes where business_id = b and retirado_at is null;
   if p is null then return; end if;

@@ -33,6 +33,8 @@ const enVersion = (p, v, boton) => p.locator('div', { has: p.getByText(new RegEx
   .filter({ has: p.getByText(boton, { exact: true }) }).last().getByText(boton, { exact: true });
 
 (async () => {
+  // Paga en el local o en efectivo: la semilla 0080 deja a este negocio cobrando con tarjeta. Al terminar queda como estaba.
+  const tarjeta0 = sql(`select pay_card from delivery_settings where business_id = 'sabor-dominicano'`) === 't'; sql(`update delivery_settings set pay_card = false where business_id = 'sabor-dominicano'`);
   // ── Precondiciones propias ──
   sql(`insert into platform_config (key, value, note, updated_by) values ('entorno', '"pruebas"'::jsonb, 'Sandbox (leg9e)', 'semilla') on conflict (key) do update set value = excluded.value`);
   if (Number(sql(`select count(distinct key) from legal_pages where jurisdiction = 'us' and status <> 'retirado'`)) < CLAVES.length)
@@ -172,6 +174,7 @@ const enVersion = (p, v, boton) => p.locator('div', { has: p.getByText(new RegEx
     for (const [i, p] of abiertas.entries()) await p.screenshot({ path: OUT + `l9e-fallo-${i}.png`, fullPage: true }).catch(() => {});
     throw e;
   } finally {
+    sql(`update delivery_settings set pay_card = ${tarjeta0} where business_id = 'sabor-dominicano'`);
     try { sql(`update platform_config set value = '"pruebas"' where key = 'entorno'`); } catch {}
     for (const id of nuestras) try { sql(`update legal_pages set status = 'retirado' where id = ${id} and status <> 'retirado'`); } catch {}
     try { for (const h of JSON.parse(horas)) sql(`update business_hours set open = ${h.o}, ranges = '${JSON.stringify(h.r)}'::jsonb where business_id = '${BIZ}' and module = '' and weekday = ${h.w}`); } catch {}
