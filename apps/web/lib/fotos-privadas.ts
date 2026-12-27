@@ -153,6 +153,7 @@ const LADOS = `
     select o.user_id as cliente, o.business_id as negocio, o.id as op from m join operations o on m.owner_kind in ('appointment', 'trip') and o.id = m.nid
     union all select o.user_id, case when encargo_foto_negocio(o.id) then o.business_id end, case when not exists (select 1 from operation_encargos e where e.operation_id = o.id) then o.id end
                 from m join operation_lines l on m.owner_kind = 'line' and l.id = m.nid join operations o on o.id = l.operation_id
+    union all select f.cliente, f.negocio, null::bigint from m cross join lateral medida_foto_de(m.id) f where m.owner_kind = 'medida'
     union all select o.user_id, o.business_id, o.id from m join estimate_lines e on m.owner_kind = 'estimate_line' and e.id = m.nid join operations o on o.id = e.operation_id
     union all select h.user_id, case when ${FOTO_AYUDA_NEGOCIO} then h.business_id end, h.operation_id from m join help_requests h on m.owner_kind = 'help' and h.id = m.nid
     union all select r.user_id, r.business_id, r.operation_id from m join rentals r on m.owner_kind = 'user' and (r.damage_photo = m.id or r.said_photo = m.id)

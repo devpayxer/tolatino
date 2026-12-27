@@ -219,8 +219,10 @@ export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, r
       top: [], n: 1, pick: () => setTab("cat"), hoy: null };
     if (tienda && f.cat === "NEG-TIENDA" && (tienda.L.length || tienda.V.length || tienda.local?.arts.length)) return { tab: () => <TiendaTab local={tienda.local} L={tienda.L} V={tienda.V} mia={tienda.mia} auto={false} tienda horas={tienda.horas} plan={tienda.plan ?? null} negocio={f.id} es={es} c pop={tienda.pop ?? []} guardados={tienda.g} sesion={sesion} abrirInicial={productoInicial} />,
       riel: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} desk es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, barra: tienda.local?.cta ? <BarraTienda cta={tienda.local.cta} es={es} tel={f.telefono} desde={desdeTienda(tienda)} onVer={irCat} onLlamar={accFn.llamar} /> : null, capas: null, top: [], n: tienda.L.length + tienda.V.filter((x) => x.k !== "plan" || !!tienda.plan).length + (tienda.local?.arts.length ?? 0), pick: () => setTab("cat"), hoy: null };
+    // C-7c · Sin platos en el menú, pero con una venta con fecha o pasteles a la medida: la pestaña sale con eso.
+    if (fogon) return { tab: () => null, riel: null, barra: null, capas: null, top: [], n: 1, pick: () => setTab("cat"), hoy: null };
     return null;
-  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ov, sa, pr, fi, vi, no, ins, fv, iv, dv, me, mn, tienda, entrar, es, !!fogon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Pestañas (solo con contenido) ──
   const sinLocal = !f.direccion && !f.zona;

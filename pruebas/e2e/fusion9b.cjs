@@ -116,6 +116,12 @@ const CASOS = {
     return [{ donde: `business_id = '${x.biz}' and user_id in ('${x.D}', '${x.H}')` }, { donde: `business_id = '${x.bizH}' and user_id in ('${x.D}', '${x.H}')`, que: 'el negocio es de la cuenta que queda' },
       { donde: `user_id = '${x.D}' and business_id = '${x.biz2}'`, choque: true }];
   },
+  // C-7c (1431) · Un pedido de precio de un pastel: el de otro negocio y el del negocio de la cuenta que queda.
+  'medidas.user_id': async (x) => {
+    const una = async (biz) => (await x.q1(`with p as (insert into medida_pasteles (business_id, city_id, nombre, desde_cents, tax_class, porc_min, porc_max, lead_days, cap_dia) values ($2, 'hzl', '{"es":"Pastel","en":"Cake"}', 4500, 'comida_preparada', 10, 40, 2, 3) returning id)
+      insert into medidas (pastel_id, business_id, city_id, user_id, nombre, porciones, modo, fecha, para, corte) select id, $2, 'hzl', $1, '{}', 12, 'pickup', current_date + 9, now() + interval '9 days', now() + interval '7 days' from p returning id`, [x.D, biz])).id;
+    return [{ donde: `id = '${await una(x.biz)}'` }, { donde: `id = '${await una(x.bizH)}'`, que: 'el negocio es de la cuenta que queda' }];
+  },
   'job_saves.user_id': async (x) => { await x.q(`insert into job_saves (job_id, user_id) values ($1, $2)`, [x.job, x.D]); return [{ donde: `job_id = ${x.job} and user_id = '${x.H}'` }]; },
   'post_saves.user_id': async (x) => { await x.q(`insert into post_saves (post_id, user_id) values ($1, $2)`, [x.bpost, x.D]); return [{ donde: `post_id = ${x.bpost} and user_id = '${x.H}'` }]; },
   'item_saves.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into item_saves (user_id, item_id, city_id) values ($1, $2, 'hzl') returning id`, [x.D, x.item])).id}` }],

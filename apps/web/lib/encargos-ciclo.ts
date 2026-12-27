@@ -161,6 +161,8 @@ export async function terminarAceptar(opId: string): Promise<CobroEncargo> {
   }
   const antes = (await db().query(`select 1 from notif_once where key = $1`, [`enc_ok:${opId}:${d.uid}`])).rowCount;
   if (d.clase === "fogon") await alNegocio(d, "biz_enc_fogon", { cliente: d.cliente });
+  // C-7c · Un pastel a la medida: aprobaron su precio y pagaron. Aquí, y no al pagar, para que también salga si lo termina el barrido.
+  if (d.clase === "encargo") { const P = await import("./medida"), id = await P.medidaDe(opId); if (id) await P.alNegocio(id, "biz_med_pago", `biz_med_pago:${id}`); }
   await alCliente(d, "enc_ok", { dinero: conEspacio(e === "cobrado" ? { es: `Se cobraron ${usd(d.total)} a tu tarjeta.`, en: `${usd(d.total)} was charged to your card.` }
     : e === "pendiente" ? { es: "El cobro de tu tarjeta está pendiente; te avisamos cuando pase.", en: "Your card charge is pending; we will let you know when it goes through." }
     : d.local === "tarjeta" ? { es: `Pagas ${usd(d.total)} con tarjeta en el local al recoger.`, en: `You pay ${usd(d.total)} by card at the store at pickup.` }
