@@ -58,12 +58,11 @@ const crudo = async (f) => { const k = await db.connect(); try { return await f(
     const aprueba = async (num) => { const o = await q1(`select id::text, city_id from operations where number = $1`, [num]), est = async (v, st) => (await q1(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, answered_at) values ($1::bigint, $2, $3, $4, 8800, 0, 0, 0, now()) returning id::text`, [o.id, o.city_id, v, st])).id;
       const li = (e, t, en, dec, x = false) => q1(`insert into estimate_lines (estimate_id, operation_id, urgency, title, why, parts_cents, labor_hours, line_total_cents, is_extra, decision, decided_at) values ($1::bigint, $2::bigint, 'soon', $3::jsonb, '{"es":"Porque gotea","en":"It drips"}', 4321, 1, 7654, $4, $5, case when $5::text is not null then now() end) returning id`, [e, o.id, JSON.stringify({ es: t, en }), x, dec]);
       const v1 = await est(1, 'superseded'), v2 = await est(2, 'answered'); await li(v1, 'Versión vieja', 'Old version', 'ok'); await li(v2, 'Cambiar la llave', 'Replace the faucet', 'ok'); await li(v2, 'Pintar el techo', 'Paint the ceiling', 'no'); await li(v2, 'Tubo nuevo', 'New pipe', 'ok', true); await li(v2, 'Algo sin contestar', 'Unanswered', null, true); };
-    await aprueba(casa); await crudo((k) => k.query(`update operations set status_detail = 'work' where number = $1`, [casa])); fc = await Q.miCita(H, u.luis, casa);
-    ok(JSON.stringify(fc.aprobado) === JSON.stringify([{ es: 'Cambiar la llave', en: 'Replace the faucet' }, { es: 'Tubo nuevo', en: 'New pipe' }]) && !/4321|7654|8800|cents|gotea/.test(JSON.stringify(fc)), 'quien va a la casa ve lo que el cliente aprobó, solo el nombre', fc);
-    ok((await Q.miCita(H, u.ana, casa)) === null, 'y quien no la lleva, nada');
+    const casaVer = await cita(H, hl, 25, { paso: 'work', det: { rubro: 'hogar' } }); await aprueba(casaVer); const fv = await Q.miCita(H, u.luis, casaVer);
+    ok(JSON.stringify(fv.aprobado) === JSON.stringify([{ es: 'Cambiar la llave', en: 'Replace the faucet' }, { es: 'Tubo nuevo', en: 'New pipe' }]) && !/4321|7654|8800|cents|gotea/.test(JSON.stringify(fv)), 'quien va a la casa ve lo que el cliente aprobó, solo el nombre', fv);
+    ok((await Q.miCita(H, u.ana, casaVer)) === null, 'y quien no la lleva, nada');
     const casaFin = await cita(H, hl, -1500, { st: 'done', dias: 1, det: { rubro: 'hogar' } }); await aprueba(casaFin); ok(!(await Q.miCita(H, u.luis, casaFin)).aprobado.length, 'terminada, ya no sale');
     await aprueba(sal); ok(!(await Q.miCita(D, u.ana, sal)).aprobado.length, 'en Doctores, tampoco');
-    const casaVer = await cita(H, hl, 25, { paso: 'work', det: { rubro: 'hogar' } }); await aprueba(casaVer); // la que se mira en pantalla
 
     // Qué mueve
     r = await marca('ana', S, deLuis, 'llego'); ok(!r.ok && /no existe/.test(r.mensaje.es) && (await est(deLuis)).d === null, 'la de Luis no la mueve: para ella no existe', r);

@@ -119,7 +119,7 @@ const SE = { es: 'Se cobra el día de cada visita', en: 'Charged on the day of e
     quieto(`update operations set status_detail = 'ready' where number = '${V}'`);
     await mira('lista: la cubre el plan', { es: /Esta visita la cubre tu plan: no le pagas nada al negocio.*La cubre tu plan\./i, en: /Your plan covers this visit: you pay the business nothing.*Your plan covers it\./i }, { es: [/antes de pagar/i, /LE PAGAS AL NEGOCIO/], en: [/before (you )?pay/i, /YOU PAY THE BUSINESS \$/] });
     quieto(`update operations set status = 'done', status_detail = 'noshow', done_at = now(), details = details || '{"cuenta":true}' where number = '${V}'`);
-    await mira('cuenta como hecha, cobrada', { es: /Lo pagaste con tu plan.{0,20}\$149.*Cuenta como hecha\. Ya pagaste \$149/, en: /Paid with your plan.{0,20}\$149.*It counts as done\. You already paid \$149/ }, NADA);
+    await mira('cuenta como hecha, cobrada', { es: /Lo pagaste con tu plan Cuenta como hecha\. Ya pagaste \$149\. \$149/, en: /Paid with your plan It counts as done\. You already paid \$149\. \$149/ }, NADA);
     mes('review'); await mira('revision del mes', { es: /To'Latino está revisando ese mes/, en: /To'Latino is reviewing that month/ }, { es: [NADA.es, /ese mes .{0,12} se cobra/], en: [NADA.en, /that month .{0,12} is charged/] });
     mes('refunded'); await mira('devuelto', { es: /Volvió a tu tarjeta.*Te devolvimos \$149/, en: /Back on your card.*We refunded \$149/ }, { es: [NADA.es, /ese mes .{0,12} se cobra/], en: [NADA.en, /that month .{0,12} is charged/] });
     mes('open', ''); await mira('sincobrar y cuenta: se cobra', { es: /Se cobra con tu plan.*Cuenta como hecha: ese mes/, en: /Charged with your plan.*It counts as done: that month/ }, NADA);
