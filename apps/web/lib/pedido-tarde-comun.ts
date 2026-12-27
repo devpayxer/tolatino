@@ -56,7 +56,7 @@ const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operat
 const RECOGE_FOGON = `(coalesce(o.mode, 'pickup') <> 'delivery' and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon'))`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
 export const SIN_LISTO_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
-  and not ${RECOGIDO} and not ${RECOGE_FOGON} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
+  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}) and not ${RECOGE_FOGON})`;
 /* Listo y esperando a DoorDash: el atraso no es del negocio. No se cancela solo (lo ve el equipo) y el viaje lo cancela To'Latino. */
 export const ESPERA_DOORDASH_SQL = `(coalesce(o.stage, '') = 'ready' and ${DRIVE_VIVO})`;
 

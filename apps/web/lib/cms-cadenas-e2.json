@@ -16870,6 +16870,7 @@
   {"id":"APP-PEDIDO.e2-005543732d0b","es":"Preparando tu pedido","en":"Preparing your order","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-009ec18f90f9","es":"Encargo aceptado","en":"Special order accepted","max_len":40,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-116feeb2231c","es":" El envío y la propina no se devuelven: el viaje se hizo.","en":" The delivery fee and the tip are not refunded: the trip was made.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
+  {"id":"APP-PEDIDO.e2-1230f2f45489","es":"Si fuiste a tu hora y no estaba listo, dilo en la ayuda.","en":"If you went at your time and it was not ready, say so in help.","max_len":100,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-13383b9c200f","es":"Encargo enviado","en":"Order sent","max_len":40,"locked":false,"n":2,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-133bca01461f","es":"LIBERADO · NO SE TE COBRÓ","en":"RELEASED · YOU WERE NOT CHARGED","max_len":50,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
   {"id":"APP-PEDIDO.e2-1563a1cbf4ec","es":"No aprobaste el cambio a tiempo. ","en":"You did not approve the change in time. ","max_len":60,"locked":false,"n":1,"donde":["app/(app)/pedido/[num]/Pedido.tsx"]},
