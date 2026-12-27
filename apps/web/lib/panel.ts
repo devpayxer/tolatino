@@ -100,6 +100,15 @@ export async function negocioDeEntrada(userId: string): Promise<string | null> {
     `select m.business_id as id from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
       where m.user_id = $1 order by cardinality(m.partes) > 0 desc, v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 1`, [userId])).rows[0]?.id ?? null;
 }
+/* 27 dic · Los negocios que esta persona puede abrir, para el botón de arriba y el menú del avatar (en cada página: una sola consulta, corta). El primero es al que entra /panel. */
+export type NegocioMenu = { id: string; name: string; foto: string | null; dueno: boolean };
+export async function negociosMenu(userId: string): Promise<NegocioMenu[]> {
+  return (await db().query<NegocioMenu>(
+    `select b.id, b.name, m.kind = 'owner' as dueno,
+            (select x.url from media x where x.owner_kind = 'business' and x.owner_id = b.id and x.status = 'visible' order by x.sort limit 1) as foto
+       from equipo_hoy m join business_members v on v.id = m.member_id join businesses b on b.id = m.business_id
+      where m.user_id = $1 and cardinality(m.partes) > 0 order by v.panel_visto_at desc nulls last, (m.kind = 'owner') desc, b.created_at limit 12`, [userId])).rows;
+}
 /* Apunta que esta persona abrió este panel. Solo escribe si pasó un minuto o si el último que abrió fue otro; si la fila está ocupada, se la salta: nunca hace esperar a la pantalla. */
 export async function panelVisto(userId: string, negocio: string): Promise<void> {
   await db().query(
