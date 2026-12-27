@@ -1,5 +1,5 @@
 // 27 dic · La barra de arriba del Super Admin en computadora con más ciudades que ancho: antes se comía el buscador y la pantalla se salía de lado (8 ciudades a 1024, nocturna
-// 52028636488). Las ciudades se deslizan dentro de su tira y el buscador se sigue viendo. Uso: node pruebas/e2e/admin-barra-ciudades.cjs
+// 52028636488). Las ciudades se deslizan dentro de su tira y el buscador se sigue viendo. Escribe ✓ o ✗ por comprobación (lib/sq2-comun.cjs). Uso: node pruebas/e2e/admin-barra-ciudades.cjs
 const ENT = require('../lib/entorno.cjs'), { anchoPropio } = ENT, { chromium } = require('playwright'), { arnes } = require('../lib/sq2-comun.cjs');
 (async () => {
   const H = arnes(), { P, db, ok } = H, b = await chromium.launch(), ids = ['zz-b1', 'zz-b2', 'zz-b3', 'zz-b4', 'zz-b5'];
