@@ -1,3 +1,4 @@
+import { FALTA_COBROS } from "./devolucion-cancelar";
 import "server-only";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { errorCamion, ID, seguir, VISTA, type NoCamion } from "./camion";
@@ -56,11 +57,11 @@ export async function publicarParada(negocio: string, userId: string, x: NuevaPa
   }));
 }
 /* Un cambio de estado de SU parada; después, lo que toca (avisos y devoluciones). */
-async function cambiar(negocio: string, id: string, set: string, cuando: string, v: unknown[] = []): Promise<R> {
+async function cambiar(negocio: string, id: string, set: string, cuando: string, v: unknown[] = [], si: NoCamion = no("Esta parada ya cambió. Actualiza la pantalla.", "This stop already changed. Refresh the screen.")): Promise<R> {
   if (!ID.test(String(id))) return no("Esa parada no existe.", "That stop does not exist.");
   const r = await correr(() => qAcceso<{ id: string }>({ negocio }, `update camion_paradas set ${set} where id = $1::bigint and business_id = $2 and ${cuando} returning id::text`, [id, negocio, ...v]));
   if ("ok" in r) return r;
-  if (!r.rowCount) return no("Esta parada ya cambió. Actualiza la pantalla.", "This stop already changed. Refresh the screen.");
+  if (!r.rowCount) return si;
   await seguir(id); return { ok: true };
 }
 export const estoyAqui = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `estado = 'aqui'`, `estado = 'publicada'`);
@@ -68,9 +69,10 @@ export const estoyAqui = (negocio: string, id: string): Promise<R> => cambiar(ne
 export const voyTarde = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `tarde_at = now()`, `estado = 'publicada' and tarde_at is null and now() >= desde - interval '60 minutes' and hasta > now()`);
 /* T12 · Con pedidos por recoger la base no deja irse antes de la hora publicada. */
 export const meVoy = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `estado = 'terminada'`, `estado = 'aqui'`);
-export async function cancelarParada(negocio: string, id: string, motivo: unknown): Promise<R> {
+/* T4 · Con pedidos dentro devuelve dinero: lo hace quien lleva «Cobros». Se mira en la misma sentencia que la cancela. */
+export async function cancelarParada(negocio: string, id: string, motivo: unknown, cobros = false): Promise<R> {
   const m = String(motivo ?? "").trim().replace(/\s+/g, " ").slice(0, MOTIVO_MAX);
-  return m.length < 3 ? no("Escribe qué pasó: lo ve quien pidió.", "Write what happened: people who ordered will see it.") : cambiar(negocio, id, `estado = 'cancelada', motivo = $3`, `estado in ('publicada', 'aqui')`, [m]);
+  return m.length < 3 ? no("Escribe qué pasó: lo ve quien pidió.", "Write what happened: people who ordered will see it.") : cambiar(negocio, id, `estado = 'cancelada', motivo = $3`, `estado in ('publicada', 'aqui') and ($4::boolean or camion_faltan(id) = 0)`, [m, cobros], cobros ? undefined : { ok: false, msg: FALTA_COBROS });
 }
 export async function moverParada(negocio: string, id: string, x: Lugar): Promise<{ ok: true; preguntados: number } | NoCamion> {
   const L = leerLugar(x); if (!L.ok) return L;
@@ -82,6 +84,6 @@ export async function moverParada(negocio: string, id: string, x: Lugar): Promis
 }
 export async function dejarDeRepetir(negocio: string, id: string): Promise<R> {
   if (!ID.test(String(id))) return no("Esa parada no existe.", "That stop does not exist.");
-  await qAcceso({ negocio }, `update camion_series s set activa = false from camion_paradas p where p.id = $1::bigint and p.business_id = $2 and s.id = p.serie and s.activa`, [id, negocio]);
+  await qAcceso({ negocio }, `update camion_series s set activa = false from camion_paradas p where s.id = p.serie and s.activa and p.business_id = $2 and p.id = $1::bigint`, [id, negocio]);
   return { ok: true };
 }

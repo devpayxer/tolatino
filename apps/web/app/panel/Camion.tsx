@@ -8,6 +8,7 @@ import { MapaPin } from "@/app/_dir/MapaPin";
 import { CUPO_MAX, LUGAR_MAX, MOTIVO_MAX } from "@/lib/camion-comun";
 import type { PanelCamion, ParadaPanel } from "@/lib/camion-panel";
 import { horaPared } from "@/lib/encargos-comun";
+import { notaCobros, tieneCobros } from "./cobros-permiso";
 import { camionCancelar, camionMarcar, camionMover, camionPublicar } from "./acciones-camion";
 import { diaChip, dos, grupo, type Lista } from "./Fogon";
 import type { Ctx, Sec } from "./Panel";
@@ -111,11 +112,11 @@ function mover(c: Ctx, p: ParadaPanel): Bloque[] {
       { type: "acts", items: [{ l: p.faltan ? E2("Cambiar y avisar", "Change and notify") : E2("Cambiar", "Change"), v: "primary", off: c.pending || !!c.d.soloVer, onClick: cambiar }, { l: E2("Volver", "Back"), v: "secondary", onClick: () => c.nav(ruta(c)) }] }], MITAD);
 }
 function cancelar(c: Ctx, p: ParadaPanel): Bloque[] {
-  const { E2 } = c, F = c.form(`camcancelar:${p.id}`, { motivo: "" }), v = F.d;
+  const { E2 } = c, F = c.form(`camcancelar:${p.id}`, { motivo: "" }), v = F.d, sinPago = p.faltan > 0 && !tieneCobros(c);
   return dos(c, [cab(c, `${dia(c, p)} · ${p.lugar}`.toUpperCase(), E2("Cancelar la parada", "Cancel the stop"), `/${p.id}`)],
     [{ type: "field", k: E2("QUÉ PASÓ (LO VE EL CLIENTE)", "WHAT HAPPENED (CUSTOMERS SEE IT)"), area: true, rows: 3, val: v.motivo, max: MOTIVO_MAX, ph: E2("Se dañó el generador.", "The generator broke down."), onChange: (x) => F.set({ motivo: x.slice(0, MOTIVO_MAX) }) }],
-    [{ type: "note", tone: "warn", icon: "warning", t: p.faltan ? E2(`${p.faltan === 1 ? "Se devuelve el pedido completo y le avisamos" : `Se devuelven los ${p.faltan} pedidos completos y les avisamos`}. No se puede deshacer.`, `${p.faltan === 1 ? "The order is fully refunded and we let them know" : `All ${p.faltan} orders are fully refunded and we let them know`}. This can’t be undone.`) : E2("Deja de salir en tu página. No se puede deshacer.", "It comes off your page. This can’t be undone.") },
-      { type: "acts", items: [{ l: p.faltan ? E2("Cancelar y devolver", "Cancel and refund") : E2("Cancelar la parada", "Cancel the stop"), v: "danger", off: c.pending || !!c.d.soloVer || v.motivo.trim().length < 3, onClick: () => void c.run(() => camionCancelar(c.d.id, p.id, v.motivo), E2("Cancelada.", "Canceled."), () => { c.nav(ruta(c)); }) }, { l: E2("Dejarla", "Keep it"), v: "secondary", onClick: () => c.nav(ruta(c)) }] }], MITAD);
+    [...(sinPago ? [notaCobros(c, true)!] : []), { type: "note", tone: "warn", icon: "warning", t: p.faltan ? E2(`${p.faltan === 1 ? "Se devuelve el pedido completo y le avisamos" : `Se devuelven los ${p.faltan} pedidos completos y les avisamos`}. No se puede deshacer.`, `${p.faltan === 1 ? "The order is fully refunded and we let them know" : `All ${p.faltan} orders are fully refunded and we let them know`}. This can’t be undone.`) : E2("Deja de salir en tu página. No se puede deshacer.", "It comes off your page. This can’t be undone.") },
+      { type: "acts", items: [{ l: p.faltan ? E2("Cancelar y devolver", "Cancel and refund") : E2("Cancelar la parada", "Cancel the stop"), v: "danger", off: c.pending || !!c.d.soloVer || sinPago || v.motivo.trim().length < 3, onClick: () => void c.run(() => camionCancelar(c.d.id, p.id, v.motivo), E2("Cancelada.", "Canceled."), () => { c.nav(ruta(c)); }) }, { l: E2("Dejarla", "Keep it"), v: "secondary", onClick: () => c.nav(ruta(c)) }] }], MITAD);
 }
 export function camionBloques(c: Ctx): Sec {
   const { E2 } = c, x = c.cam!, p = x.p;

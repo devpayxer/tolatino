@@ -12,6 +12,7 @@ const LIB = "apps/web/lib", APP = "apps/web/app", VP = `${LIB}/visible-publico.t
 const PANEL = "la herramienta o el panel del dueño", ALTA = "el alta: lo que el dueño elige", u = (t) => t.replace(/\s+/g, " ");
 // archivo → [lecturas tal cual de businesses.subcategory_ids, por qué]
 export const CRUDO = {
+  "lib/camion-equipo.ts": [1, "C-9: si el negocio es un camión, para enseñarle sus paradas al equipo; no enseña la especialidad"],
   "app/(app)/publica/acciones.ts": [1, ALTA],
   "lib/autos.ts": [2, PANEL],
   "lib/catalogo-sub.ts": [1, "edadMinima: la edad que se exige sale de todas las del negocio"],

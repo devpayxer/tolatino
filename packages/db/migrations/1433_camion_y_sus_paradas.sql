@@ -159,16 +159,20 @@ end $$;
 drop trigger if exists camion_paradas_antes on camion_paradas;
 create trigger camion_paradas_antes before insert or update or delete on camion_paradas for each row execute function camion_paradas_antes();
 
--- T3 · Cambia de lugar y, en la misma transacción, cada pedido de adentro queda esperando respuesta: hasta la hora de la parada, y nunca menos de 30 minutos. Devuelve a cuántos hay que preguntarles.
-create or replace function camion_mover(p_parada bigint, p_lugar text, p_punto geography) returns integer language plpgsql security definer set search_path = public, pg_temp as $$
-declare p camion_paradas; n int;
+-- T3 · Cambia de lugar y, en la misma transacción, cada pedido de adentro queda esperando respuesta: hasta la hora de la parada, y nunca menos de 30 minutos. Lo hace la base, la mueva quien la mueva.
+create or replace function camion_paradas_despues() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  perform acceso_exigir_negocio((select x.business_id from camion_paradas x where x.id = p_parada), 'camion_mover');
-  select * into p from camion_paradas where id = p_parada for update;
-  if p.id is null then raise exception 'camion: esa parada no existe' using hint = 'camion_paso'; end if;
-  update camion_paradas set lugar = p_lugar, punto = p_punto, vez = vez + 1 where id = p.id;
-  with v as (update camion_pedidos q set contesta_hasta = greatest(p.desde, clock_timestamp() + interval '30 minutes'), contesto_at = null from operations o where o.id = q.operation_id and q.parada_id = p.id and camion_vivo(o.status) returning 1) select count(*) into n from v;
-  return n;
+  update camion_pedidos q set contesta_hasta = greatest(new.desde, clock_timestamp() + interval '30 minutes'), contesto_at = null from operations o where o.id = q.operation_id and q.parada_id = new.id and camion_vivo(o.status);
+  return null;
+end $$;
+drop trigger if exists camion_paradas_despues on camion_paradas;
+create trigger camion_paradas_despues after update on camion_paradas for each row when (new.vez > old.vez) execute function camion_paradas_despues();
+-- Con los permisos de quien la llama: la política «cambia» solo deja la de su negocio. Devuelve a cuántos hay que preguntarles.
+create or replace function camion_mover(p_parada bigint, p_lugar text, p_punto geography) returns integer language plpgsql set search_path = public, pg_temp as $$
+begin
+  update camion_paradas set lugar = p_lugar, punto = p_punto, vez = vez + 1 where id = p_parada;
+  if not found then raise exception 'camion: esa parada no existe' using hint = 'camion_paso'; end if;
+  return camion_faltan(p_parada);
 end $$;
 -- «Sí, recojo ahí». Tarde ya no: ese pedido vuelve entero.
 create or replace function camion_acepta(p_op bigint) returns boolean language plpgsql security definer set search_path = public, pg_temp as $$
@@ -234,7 +238,7 @@ end $$;
 create or replace function camion_repetir(p_serie uuid, p_dia date) returns bigint language plpgsql security definer set search_path = public, pg_temp as $$
 declare s camion_series; z text; n bigint;
 begin
-  perform acceso_exigir_negocio((select x.business_id from camion_series x where x.id = p_serie), 'camion_repetir');
+  perform acceso_exigir_sistema('camion_repetir');
   select * into s from camion_series where id = p_serie for update;
   if s.id is null then return null; end if;
   z := zona_ciudad(s.city_id);
@@ -298,20 +302,20 @@ on conflict (key) do nothing;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
 select v.key, t.grp, null, false, 'nunca', true, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
   from (values
-    ('cam_ok', 'enc_cx', '{"es":"Tu pedido está pagado","en":"Your order is paid"}', '{"es":"{negocio}: recoges en {lugar}, el {dia} a las {hora}. Pedido #{num}.{dinero}","en":"{negocio}: pick up at {lugar} on {dia} at {hora}. Order #{num}.{dinero}"}'),
-    ('cam_llego', 'enc_cx', '{"es":"El camión ya llegó","en":"The truck is here"}', '{"es":"{negocio} está en {lugar}. Recoges el #{num} a las {hora} con tu código.","en":"{negocio} is at {lugar}. Pick up #{num} at {hora} with your code."}'),
-    ('cam_tarde', 'enc_cx', '{"es":"El camión va tarde","en":"The truck is running late"}', '{"es":"{negocio} todavía no llega a {lugar}. Puedes esperar o cancelar gratis el #{num}. Si no llega antes de las {hasta}, te devolvemos todo.","en":"{negocio} isn’t at {lugar} yet. You can wait or cancel #{num} for free. If it doesn’t arrive by {hasta}, we refund everything."}'),
-    ('cam_cambio', 'enc_cx', '{"es":"Tu camión cambió de lugar","en":"Your truck changed places"}', '{"es":"{negocio} ahora va a estar en {lugar}. ¿Te sirve para el #{num}? Contesta antes de las {limite}; si no, te devolvemos todo.","en":"{negocio} will now be at {lugar}. Does it work for #{num}? Reply before {limite}; if not, we refund everything."}'),
-    ('cam_devuelto', 'enc_cx', '{"es":"Te devolvemos tu pedido","en":"We’re refunding your order"}', '{"es":"{negocio}, #{num}: {porque} {dinero}","en":"{negocio}, #{num}: {porque} {dinero}"}'),
-    ('cam_aqui', 'hoy_guardado', '{"es":"{negocio} ya llegó","en":"{negocio} is here"}', '{"es":"Está en {lugar} hasta las {hasta}.","en":"It’s at {lugar} until {hasta}."}'),
-    ('biz_cam_pedido', 'biz_ape_fogon', '{"es":"Pedido para tu parada","en":"Order for your stop"}', '{"es":"{cliente}: #{num}, el {dia} a las {hora}.","en":"{cliente}: #{num}, {dia} at {hora}."}'),
-    ('biz_cam_pregunta', 'biz_enc_req', '{"es":"¿Ya llegaste?","en":"Are you there?"}', '{"es":"Tenías que estar en {lugar} desde las {hora} y hay {cuantos}. Si no contestas antes de las {limite}, les avisamos que vas tarde.","en":"You were due at {lugar} from {hora} and have {cuantos}. If you don’t reply by {limite}, we tell them you’re late."}'),
-    ('biz_cam_fin', 'biz_enc_cx', '{"es":"Tu parada se cerró sin que llegaras","en":"Your stop closed and you never arrived"}', '{"es":"{lugar}, el {dia}: se devuelve todo a quien pidió.","en":"{lugar}, {dia}: everyone who ordered is refunded."}'),
-    ('biz_cam_contesto', 'biz_enc_cx', '{"es":"Alguien no contestó el cambio de lugar","en":"Someone didn’t reply about the new place"}', '{"es":"El #{num} se cancela y se devuelve. No lo prepares.","en":"#{num} is canceled and refunded. Don’t prepare it."}'),
-    ('biz_cam_permiso', 'biz_enc_cx', '{"es":"Tus paradas dejaron de publicarse","en":"Your stops stopped publishing"}', '{"es":"Tu permiso de comida móvil no está al día para el {dia}. Sube el nuevo y se publican solas.","en":"Your mobile food permit isn’t valid for {dia}. Upload the new one and they publish by themselves."}'),
-    ('biz_cam_repite', 'biz_enc_cx', '{"es":"Una parada no se repitió","en":"A stop didn’t repeat"}', '{"es":"{lugar}, el {dia}: a esa hora ya tienes otra parada, o ese lugar ya no se puede publicar.","en":"{lugar}, {dia}: you already have another stop at that time, or that place can’t be published anymore."}'),
-    ('biz_cam_equipo', 'biz_enc_cx', '{"es":"To’Latino canceló una de tus paradas","en":"To’Latino canceled one of your stops"}', '{"es":"{lugar}, el {dia}. Motivo: {motivo}. Se devuelve todo a quien pidió.","en":"{lugar}, {dia}. Reason: {motivo}. Everyone who ordered is refunded."}')
-  ) v (key, base, title, body) join notif_templates t on t.key = v.base
+    ('cam_ok', 'tx', 'enc_cx', '{"es":"Tu pedido está pagado","en":"Your order is paid"}', '{"es":"{negocio}: recoges en {lugar}, el {dia} a las {hora}. Pedido #{num}.{dinero}","en":"{negocio}: pick up at {lugar} on {dia} at {hora}. Order #{num}.{dinero}"}'),
+    ('cam_llego', 'tx', 'enc_cx', '{"es":"El camión ya llegó","en":"The truck is here"}', '{"es":"{negocio} está en {lugar}. Recoges el #{num} a las {hora} con tu código.","en":"{negocio} is at {lugar}. Pick up #{num} at {hora} with your code."}'),
+    ('cam_tarde', 'tx', 'enc_cx', '{"es":"El camión va tarde","en":"The truck is running late"}', '{"es":"{negocio} todavía no llega a {lugar}. Puedes esperar o cancelar gratis el #{num}. Si no llega antes de las {hasta}, te devolvemos todo.","en":"{negocio} isn’t at {lugar} yet. You can wait or cancel #{num} for free. If it doesn’t arrive by {hasta}, we refund everything."}'),
+    ('cam_cambio', 'tx', 'enc_cx', '{"es":"Tu camión cambió de lugar","en":"Your truck changed places"}', '{"es":"{negocio} ahora va a estar en {lugar}. ¿Te sirve para el #{num}? Contesta antes de las {limite}; si no, te devolvemos todo.","en":"{negocio} will now be at {lugar}. Does it work for #{num}? Reply before {limite}; if not, we refund everything."}'),
+    ('cam_devuelto', 'tx', 'enc_cx', '{"es":"Te devolvemos tu pedido","en":"We’re refunding your order"}', '{"es":"{negocio}, #{num}: {porque} {dinero}","en":"{negocio}, #{num}: {porque} {dinero}"}'),
+    ('cam_aqui', 'tx', 'hoy_guardado', '{"es":"{negocio} ya llegó","en":"{negocio} is here"}', '{"es":"Está en {lugar} hasta las {hasta}.","en":"It’s at {lugar} until {hasta}."}'),
+    ('biz_cam_pedido', 'biz', 'biz_ape_fogon', '{"es":"Pedido para tu parada","en":"Order for your stop"}', '{"es":"{cliente}: #{num}, el {dia} a las {hora}.","en":"{cliente}: #{num}, {dia} at {hora}."}'),
+    ('biz_cam_pregunta', 'biz', 'biz_enc_req', '{"es":"¿Ya llegaste?","en":"Are you there?"}', '{"es":"Tenías que estar en {lugar} desde las {hora} y hay {cuantos}. Si no contestas antes de las {limite}, les avisamos que vas tarde.","en":"You were due at {lugar} from {hora} and have {cuantos}. If you don’t reply by {limite}, we tell them you’re late."}'),
+    ('biz_cam_fin', 'biz', 'biz_enc_cx', '{"es":"Tu parada se cerró sin que llegaras","en":"Your stop closed and you never arrived"}', '{"es":"{lugar}, el {dia}: se devuelve todo a quien pidió.","en":"{lugar}, {dia}: everyone who ordered is refunded."}'),
+    ('biz_cam_contesto', 'biz', 'biz_enc_cx', '{"es":"Alguien no contestó el cambio de lugar","en":"Someone didn’t reply about the new place"}', '{"es":"El #{num} se cancela y se devuelve. No lo prepares.","en":"#{num} is canceled and refunded. Don’t prepare it."}'),
+    ('biz_cam_permiso', 'biz', 'biz_enc_cx', '{"es":"Tus paradas dejaron de publicarse","en":"Your stops stopped publishing"}', '{"es":"Tu permiso de comida móvil no está al día para el {dia}. Sube el nuevo y se publican solas.","en":"Your mobile food permit isn’t valid for {dia}. Upload the new one and they publish by themselves."}'),
+    ('biz_cam_repite', 'biz', 'biz_enc_cx', '{"es":"Una parada no se repitió","en":"A stop didn’t repeat"}', '{"es":"{lugar}, el {dia}: a esa hora ya tienes otra parada, o ese lugar ya no se puede publicar.","en":"{lugar}, {dia}: you already have another stop at that time, or that place can’t be published anymore."}'),
+    ('biz_cam_equipo', 'biz', 'biz_enc_cx', '{"es":"To’Latino canceló una de tus paradas","en":"To’Latino canceled one of your stops"}', '{"es":"{lugar}, el {dia}. Motivo: {motivo}. Se devuelve todo a quien pidió.","en":"{lugar}, {dia}. Reason: {motivo}. Everyone who ordered is refunded."}')
+  ) v (key, de, base, title, body) join notif_templates t on t.key = v.base
 on conflict (key) do nothing;
 
 -- ── Quién ve qué ── Las paradas son públicas. Quién pidió en cuál: esa persona, ese negocio y el equipo.
@@ -330,7 +334,7 @@ begin
   -- Solo nace con el pedido de la persona. Cambia por camion_mover y camion_acepta: nadie lo escribe a mano.
   create policy pone on camion_pedidos for insert to tolatino_app with check (exists (select 1 from operations o where o.id = operation_id and o.user_id = (select acceso_usuario())));
 end $$;
-revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
+revoke execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint), camion_paradas_antes(), camion_paradas_despues(), camion_series_antes(), camion_pedidos_antes(), camion_con_su_parada() from public;
 grant execute on function camion_en_ciudad(text, geography), camion_permiso(text, timestamptz), camion_faltan(bigint), camion_de(bigint), camion_lugar(bigint), camion_hasta(bigint), camion_espera(bigint), camion_cancela(bigint), camion_encendido(text), camion_solo_paradas(text), camion_repetir(uuid, date), camion_en_hora(bigint, timestamptz), camion_mover(bigint, text, geography), camion_acepta(bigint), camion_por_devolver(integer, bigint) to tolatino_app;
 select tolatino_privilegios();
 commit;

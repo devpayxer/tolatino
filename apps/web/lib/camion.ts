@@ -1,4 +1,5 @@
 import "server-only";
+import { CARA_NEG } from "./foto-se-ve";
 import type { PoolClient } from "pg";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { platos, type LineaApertura } from "./apertura";
@@ -41,7 +42,7 @@ export async function camionEnFicha(negocio: string, yo: string | null): Promise
 /* Los camiones de hoy en una ciudad: los que están y los que llegan. Cursor: el último visto. */
 export type CamionHoy = ParadaVista & { negocio: string; nombre: string; foto: string | null };
 export async function camionesHoy(ciudad: string): Promise<CamionHoy[]> {
-  return (await db().query<CamionHoy>(`select * from (select distinct on (p.business_id) ${VISTA}, p.business_id as negocio, b.name as nombre, b.logo_url as foto, p.desde as orden from camion_paradas p join cities c on c.id = p.city_id join businesses b on b.id = p.business_id
+  return (await db().query<CamionHoy>(`select * from (select distinct on (p.business_id) ${VISTA}, p.business_id as negocio, b.name as nombre, ${CARA_NEG("b")} as foto, p.desde as orden from camion_paradas p join cities c on c.id = p.city_id join businesses b on b.id = p.business_id
     where p.city_id = $1 and p.dia between (now() at time zone c.timezone)::date - 1 and (now() at time zone c.timezone)::date and p.estado in ('publicada', 'aqui') and p.hasta > now() and camion_encendido(p.business_id) order by p.business_id, p.desde) x
     order by x.estado <> 'aqui', x.orden, x.negocio limit 60`, [ciudad])).rows;
 }

@@ -4,7 +4,7 @@ import { auditar, type Staff } from "./admin";
 import { errorCamion, ID, seguir, SIS, VISTA, type NoCamion } from "./camion";
 import { MOTIVO_MAX, type ParadaVista } from "./camion-comun";
 import { diaTexto } from "./encargos-comun";
-import { esSuNegocio } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* C-9 (LM; base 1433) · Los camiones desde el Super Admin (Negocios 360° › Lo que vende): sus paradas, los pedidos de cada una y cancelar una con motivo. Cancelarla devuelve todo a quien pidió, así que es permiso de
    dinero (Transacciones › aprobar); queda en la auditoría y se avisa al negocio. El equipo ve cuántos pedidos hay, nunca de quién. */
@@ -34,9 +34,11 @@ export async function cancelarParadaEquipo(s: Staff, x: { parada: string; motivo
       const p = (await c.query<{ biz: string; city: string; estado: string; lugar: string; dia: string }>(`select business_id as biz, city_id as city, estado, lugar, dia::text as dia from camion_paradas where id = $1::bigint and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [x.parada, s.ciudadesRol])).rows[0];
       if (!p) return no("Esa parada no existe o no es de tus ciudades.", "That stop does not exist or is not in your cities.");
       if (await esSuNegocio(c, s.id, p.biz)) return no("Es de un negocio tuyo: lo hace otra persona del equipo.", "It belongs to a business of yours: another team member does it.");
+      const U = (await c.query<{ u: string }>(`select distinct o.user_id::text as u from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = $1::bigint and o.user_id is not null`, [x.parada])).rows.map((y) => y.u);
+      if (await esSuPersona(c, s.id, ...U)) return no("Hay un pedido de tu cuenta en esa parada: la cancela otra persona del equipo.", "There is an order from your account at that stop: another team member cancels it.");
       if (p.estado !== "publicada" && p.estado !== "aqui") return no("Esa parada ya se cerró.", "That stop is already closed.");
       await c.query(`update camion_paradas set estado = 'cancelada', motivo = $2 where id = $1::bigint`, [x.parada, m]);
-      await auditar(c, { actor: s.id, action: "camion.cancelar_equipo", targetKind: "camion_parada", targetId: x.parada, city: p.city, before: { estado: p.estado, lugar: p.lugar }, after: { estado: "cancelada" }, reason: m });
+      await auditar(c, { actor: s.id, action: "camion.cancelar_equipo", targetKind: "camion_parada", targetId: x.parada, city: p.city, before: { lugar: p.lugar }, after: { cancelada: true }, reason: m });
       return { ok: true as const, biz: p.biz, lugar: p.lugar, dia: p.dia };
     });
   } catch (e) { const y = errorCamion(e); if (y) return { ok: false, msg: y }; throw e; }

@@ -28,7 +28,13 @@ export function camionSinPerderPedidos({ existsSync, falla, sinComent, ultimaFn 
     ["camion_en_hora(p.id, new.hora) >= p.cupo then raise", "una hora llena sigue recibiendo pedidos"], ["new.lugar := p.lugar; new.vez := p.vez", "el pedido guarda el lugar que mandó la pantalla"]]);
   if (!m.includes("deferrable initially deferred for each row when (new.clase = 'parada') execute function camion_con_su_parada()")) falla(G, M, 0, "un pedido de camión puede quedar sin su parada");
   // (5) Cambió de lugar: cada quien contesta, con 30 minutos como poco; sin respuesta, vuelve.
-  pide(fn("camion_mover"), [["acceso_exigir_negocio((select x.business_id from camion_paradas", "cualquiera mueve la parada"], ["greatest(p.desde, clock_timestamp() + interval '30 minutes')", "no quedan 30 minutos para contestar el cambio de lugar"]]);
+  pide(fn("camion_paradas_despues"), [["greatest(new.desde, clock_timestamp() + interval '30 minutes')", "no quedan 30 minutos para contestar el cambio de lugar"]]);
+  pide(m, [["for each row when (new.vez > old.vez) execute function camion_paradas_despues()", "cambia de lugar y a quien pidió no se le pregunta"], ["function camion_mover(p_parada bigint, p_lugar text, p_punto geography) returns integer language plpgsql set search_path", "cualquiera mueve la parada (camion_mover va con los permisos de quien la llama)"]]);
+  // (6) T4 · Cancelar con pedidos dentro devuelve dinero: en el panel, solo quien lleva «Cobros»; en el equipo, nunca lo suyo.
+  const PN = "apps/web/lib/camion-panel.ts", AC = "apps/web/app/panel/acciones-camion.ts", EQ = "apps/web/lib/camion-equipo.ts", tr = (f, x, d) => { if (!existsSync(f) || !sinComent(f).includes(x)) falla(G, f, 0, d); };
+  tr(PN, "and ($4::boolean or camion_faltan(id) = 0)`, [m, cobros]", "alguien sin «Cobros» cancela una parada con pedidos y devuelve el dinero");
+  tr(AC, '!!(await accesoPanel(a.negocio.id, "pay"))', "la acción no mira de verdad el permiso «Cobros»");
+  tr(EQ, "if (await esSuPersona(c, s.id, ...U)) return no(", "alguien del equipo cancela la parada donde pidió y se devuelve a sí mismo");
   pide(fn("camion_acepta"), [["acceso_exigir_persona((select o.user_id from operations", "otro contesta por la persona"], ["q.contesta_hasta <= clock_timestamp()", "se acepta el cambio cuando ya se está devolviendo"]]);
   pide(fn("camion_espera"), [["p.estado not in ('aqui', 'terminada') or q.vez < p.vez", "se le cuenta «no lo recogió» a quien pidió en un camión que no ha llegado"]]);
   pide(fn("camion_cancela"), [["p.tarde_at is not null", "el camión va tarde y no se puede cancelar gratis (T2)"], ["q.vez < p.vez", "cambió de lugar y no se puede decir que no (T3)"]]);

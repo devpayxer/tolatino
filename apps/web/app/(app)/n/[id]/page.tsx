@@ -277,11 +277,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sem = f.cat === "NEG-FOOD" && !vistaEquipo ? await semanaEnFicha(f.id) : null; // C-10 · y su comida por semana
   const cam = f.cat === "NEG-FOOD" && !vistaEquipo ? await camionEnFicha(f.id, u?.id ?? null) : null; // C-9 · y, si es un camión, sus paradas
   if (cam?.solo) { // Su horario es dónde está: lo dice arriba en vez de «Cerrado».
-    const c = cam.L[0], a = c?.estado === "aqui", e2 = (x: string, y: string) => dosIdiomas(lang === "es", x, y);
-    f.abierto = a; f.estadoCorto = a ? e2("Aquí ahora", "Here now") : c ? e2(`Llega ${c.hoy ? "hoy" : `el ${diaTexto(c.dia).es}`}`, `Arrives ${c.hoy ? "today" : diaTexto(c.dia).en}`) : e2("Sin paradas", "No stops");
-    const nota = a ? e2(`hasta las ${horaPared(c!.hasta)}`, `until ${horaPared(c!.hasta)}`) : c ? e2(`a las ${horaPared(c.desde)}`, `at ${horaPared(c.desde)}`) : "";
+    const c = cam.L[0], a = c?.estado === "aqui", va = !a && !!c?.tarde, e2 = (x: string, y: string) => dosIdiomas(lang === "es", x, y);
+    f.abierto = a; f.estadoCorto = a ? e2("Aquí ahora", "Here now") : va ? e2("Va tarde", "Running late") : c ? e2(`Llega ${c.hoy ? "hoy" : `el ${diaTexto(c.dia).es}`}`, `Arrives ${c.hoy ? "today" : diaTexto(c.dia).en}`) : e2("Sin paradas", "No stops");
+    const nota = a ? e2(`hasta las ${horaPared(c!.hasta)}`, `until ${horaPared(c!.hasta)}`) : va ? "" : c ? e2(`a las ${horaPared(c.desde)}`, `at ${horaPared(c.desde)}`) : "";
     f.estadoResto = nota ? `· ${nota}` : ""; f.estadoNota = nota.toUpperCase(); f.estado = `${f.estadoCorto}${nota ? ` ${nota}` : ""}`;
-    f.hoy = { ...f.hoy, cols: [], sub: menu?.estado.camion?.paradas.length ? e2("Pide y paga con tarjeta. Recoges en su parada.", "Order and pay by card. Pick up at its stop.") : e2("Vende en sus paradas.", "It sells at its stops.") };
+    f.hoy = { ...f.hoy, title: f.estado, dot: a ? "var(--tl-open)" : "var(--tl-danger)", cols: [], sub: menu?.estado.camion?.paradas.length ? e2("Pide y paga con tarjeta. Recoges en su parada.", "Order and pay by card. Pick up at its stop.") : e2("Vende en sus paradas.", "It sells at its stops.") };
   }
   const piezaCam = cam ? <CamionPieza negocio={f.id} L={cam.L} sigue={cam.sigue} sesion={!!u} pide={!!menu?.estado.camion?.paradas.length} es={lang === "es"} /> : null;
   const fogon = cam || fv || sem || pm.length ? <div className="flex flex-col gap-6">{piezaCam}{fv ? <FogonPieza f={fv} es={lang === "es"} /> : null}{sem ? <SemanaPieza negocio={f.id} s={sem} es={lang === "es"} /> : null}{pm.length ? <PastelesPieza L={pm} es={lang === "es"} /> : null}</div> : null;

@@ -607,7 +607,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     const est = calcEstado(b, R, tope.usados, tope.cap, true);
     const modo = p.modo === "delivery" ? "delivery" : "pickup";
     // P-2 · El encargo: el motor decide la fecha, el mínimo, lo personalizado y el cupo, con el candado de ese día hasta el commit, ANTES de retener.
-    let E: PlanEncargo | null = null, AP: PlanApertura | null = null, PA: PlanParada | null = null;
+    let E: PlanEncargo | null = null, AP: PlanApertura | null = null, PCM: PlanParada | null = null;
     if (deEncargo) {
       const cierra = sinEncargos(b, tope, modo) ?? (modo === "delivery" ? await sinEntregaEncargo(c, b) : null);
       if (cierra) { await c.query("rollback"); return no(cierra.es, cierra.en, { menu: true }); }
@@ -645,9 +645,9 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
       if (cierra) { await c.query("rollback"); return no(cierra.es, cierra.en, { menu: true }); }
       const nEx = new Map(F.i.map((i) => [i.id, i.extra])), r = await reservarParada(c, { negocio: b.id, parada: p.parada?.id, hora: p.parada?.hora, lugar: p.parada?.lugar, prep: b.prep_min + Math.max(0, ...ids.map((i) => nEx.get(i) ?? 0)), peticion: !!pa.peticion, lineas: lineas.map((l) => ({ item: String(l?.item ?? ""), q: Number(l?.q) })) });
       if (!r.ok) { await c.query("rollback"); return no(r.msg.es, r.msg.en, r.item ? { menu: true } : { parada: true }); }
-      E = PA = r.plan;
+      E = PCM = r.plan;
     }
-    const deHoy = !E || (!!PA && !PA.otroDia); // lo que se prepara hoy: cuenta lo agotado, el horario del plato y lo que queda hoy
+    const deHoy = !E || (!!PCM && !PCM.otroDia); // lo que se prepara hoy: cuenta lo agotado, el horario del plato y lo que queda hoy
     let refMin = est.now, programado: number | null = null;
     if (E) { programado = hm2m(E.hora); refMin = programado; }
     else if (cuando === "asap") { if (est.later) { await c.query("rollback"); return no("Elige la hora: el negocio todavía no abre.", "Pick a time: the business is not open yet."); } }
@@ -803,7 +803,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // C-4a (K1, regla 10) · Lo decide lib/aceptar-solo.ts y nadie más; un pedido grande espera a una persona y queda marcado para el panel.
     const solo = decideAceptarSolo({ enciende: enciendeAuto(b), encargo: !!E, programado: programado != null, cantidades: cuenta.values(), sub, tope: topeAuto(b) }), grande = solo.grande;
     // C-6 · Con petición de alergia tampoco: la contesta una persona.
-    const auto = PA ? !pa.peticion : !E && solo.auto && !pa.peticion; // C-9 · en una parada quedó hecho al pagar
+    const auto = PCM ? !pa.peticion : !E && solo.auto && !pa.peticion; // C-9 · en una parada quedó hecho al pagar
     const op = await c.query<{ id: string }>(
       `with z as materialized (select vence, abre from plazo_negocio($3, now(), ${PEDIDO_MIN}, ${EN("$8", "$36", "$9")}))
        insert into operations (alcohol, alcohol_license_id, alcohol_rule_id, alcohol_ml,
@@ -829,7 +829,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
         // 9al-5 · alcohol EN EL INSERT (un update después choca con operations_alcohol_vendedor y operations_alcohol_edad), con la licencia y la regla con
         // que se vende y lo que suma por clase (congelado: no retroactivo).
         conAlcohol, AL.ok && AL.alcohol ? AL.licencia : null, AL.ok && AL.alcohol ? AL.regla : null, AL.ok && AL.alcohol ? JSON.stringify(AL.ml) : null,
-        E?.listo ?? null, E?.respondBy ?? null, AP?.answerFrom ?? null, !!(AP ?? PA), // P-2 · un encargo trae el suyo, con sus horas y antes de que empiece su preparación (encargos.ts › plazos)
+        E?.listo ?? null, E?.respondBy ?? null, AP?.answerFrom ?? null, !!(AP ?? PCM), // P-2 · un encargo trae el suyo, con sus horas y antes de que empiece su preparación (encargos.ts › plazos)
         topeResponder(b, est, { programado: E ? null : programado, modo, extra })],
     );
     const opId = op.rows[0]!.id;
@@ -852,7 +852,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     // Inventario (Panel · Menú · Inventario): el pedido enviado descuenta lo que se cuenta; en 0 queda agotado solo.
     // P-2 · Un encargo es para otro día: no toca lo de hoy.
     if (AP) await apartarApertura(c, opId, cuenta); // F-1 · el fijo se aparta ya; el del día, contra el de su fecha
-    if (PA) { await guardarParada(c, opId, PA); if (PA.otroDia) await apartarApertura(c, opId, cuenta); } // C-9 · lo de otro día se aparta; lo de hoy se descuenta aquí abajo
+    if (PCM) { await guardarParada(c, opId, PCM); if (PCM.otroDia) await apartarApertura(c, opId, cuenta); } // C-9 · lo de otro día se aparta; lo de hoy se descuenta aquí abajo
     if (deHoy) for (const [id, q] of cuenta) {
       const f = filasPorId.get(id)!;
       if (f.stk === "none") continue;
@@ -868,7 +868,7 @@ export async function crearPedido(userId: string, p: PedidoIn, entorno: string):
     if (auto) await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'accepted', 'system', $2::jsonb)`, [opId, JSON.stringify({ es: "Aceptado al instante", en: "Accepted instantly" })]);
     await cerrarLlave(c, userId, p.clave, "comida", p.negocio, { numero: num }); // Seguridad · S-65
     await dinero.guardar();
-    if (PA && auto) await (await import("./encargos-ciclo")).terminarAceptar(opId).catch((e) => console.error(`[camion] cobrar op ${opId}: lo termina el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+    if (PCM && auto) await (await import("./encargos-ciclo")).terminarAceptar(opId).catch((e) => console.error(`[camion] cobrar op ${opId}: lo termina el barrido: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
     else if (ret?.ok && auto) await cobrarOperacion(opId); // acepta pedidos al instante: se cobra al enviar
     if (pocos.length) await quedanPocos(b.id, b.name, pocos).catch(() => undefined);
     return { ok: true, numero: num };

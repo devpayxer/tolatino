@@ -27,5 +27,5 @@ export async function camionMover(negocio: string, parada: string, x: { lugar: s
 }
 export async function camionCancelar(negocio: string, parada: string, motivo: string): Promise<Res> {
   const a = await entrar(negocio);
-  return a ? res(await cancelarParada(a.negocio.id, String(parada ?? ""), motivo)) : SIN_ACCESO;
+  return a ? res(await cancelarParada(a.negocio.id, String(parada ?? ""), motivo, !!(await accesoPanel(a.negocio.id, "pay")))) : SIN_ACCESO;
 }

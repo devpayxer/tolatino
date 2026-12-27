@@ -15,7 +15,7 @@ Versión: 27 dic 2026. Audiencia: equipo. Tema: equipo._
 | Quieres ver quién pidió | No se enseña aquí. Abre el pedido por su número. |
 | Preguntan por dónde anduvo el camión | No se guarda. Solo la parada publicada y la hora de llegada. |
 | El camión no llegó | La devolución sale sola al terminar la parada. |
-| El negocio es tuyo | Lo hace otra persona del equipo. |
+| El negocio es tuyo, o hay un pedido tuyo en esa parada | Lo hace otra persona del equipo. |
 | Un cobro está en disputa | Ese pedido no se devuelve por aquí: lo decide el banco. |
 
 ## English

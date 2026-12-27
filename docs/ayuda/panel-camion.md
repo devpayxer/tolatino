@@ -21,7 +21,7 @@ Camión de comida y vendedor ambulante. Versión: 27 dic 2026. Audiencia: negoci
 | Pasan 30 minutos y no has llegado | Te preguntamos. Si en 10 minutos no contestas, les avisamos a quienes pidieron y pueden cancelar gratis. |
 | Vas tarde | Toca **Voy tarde**: les avisamos enseguida. |
 | Cambias de lugar | A cada persona le preguntamos si le sirve. Guarda su comida hasta que conteste. Hasta 3 veces por parada, y no si faltan menos de 30 minutos para terminar. |
-| No vas a llegar | Cancela con el motivo. Todos reciben su dinero completo. |
+| No vas a llegar | Cancela con el motivo. Todos reciben su dinero completo. Si ya hay pedidos, lo hace el dueño o quien tiene **Cobros**. |
 | Nunca tocas «Estoy aquí» | Al terminar la parada se devuelve todo. |
 | Alguien no recoge | La parada termina sola a su hora. Ese pedido no se devuelve. |
 | Quieres irte antes | Con todo entregado, toca **Me voy**. Si falta alguien por recoger, espera a la hora que publicaste. |
@@ -40,6 +40,6 @@ Publish where and when you'll be. People order and pay ahead, so you arrive know
 - **Can't publish:** your mobile food or street vendor permit must be current and the place must be in your city.
 - **30 minutes and not there:** we ask you; after 10 more with no answer, people are told and can cancel for free. **Running late** tells them right away.
 - **Changing places:** each person is asked; keep their food until they answer. Up to 3 times per stop, and not in its last 30 minutes.
-- **Not going:** cancel with a reason; everyone gets a full refund. **Never tapped "I'm here":** everything is refunded when the stop ends.
+- **Not going:** cancel with a reason; everyone gets a full refund (with orders in, only the owner or someone with **Payouts** can do it). **Never tapped "I'm here":** everything is refunded when the stop ends.
 - **Not picked up:** the stop ends on time and that order isn't refunded. **Leaving early** is only possible once everything is handed over.
 - We never store your route: only the stop you published and when you arrived.
