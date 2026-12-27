@@ -46,7 +46,8 @@ const CASOS = {
     pagina: [/12 meses/, /\$10/], no: [/Sin contrato/, /\$35/] },
   FE: { cat: 'Iglesias y Religión', sub: 'Parroquia católica', r: { cul: ['Dom 10 AM', 'Dom 12 PM'], ay: ['Despensa de comida'], idi: 'Español e inglés' },
     db: [[`select string_agg(dow || ':' || start_min || ':' || lang, ',' order by start_min) from worship_times where business_id = $N`, '0:600:bil,0:720:bil'], ['select bil from fe_settings where business_id = $N', 't'], [`select filter_values @> '{despensa}' from businesses where id = $N`, 't']],
-    pagina: [/10(:00)? ?AM/i], no: [/Pregunta en la oficina/] },
+    // 27 dic · Se leen los DOS horarios en su pregunta: arriba la página dice solo la próxima misa, y un domingo entre las 10 y las 12 esa ya es la de las 12.
+    abre: '¿Hay misa en español?', pagina: [/10(:00)? ?AM/i, /12(:00)? ?PM/i], no: [/Pregunta en la oficina/] },
   INMUEBLE: { cat: 'Bienes Raíces', sub: 'Apartamentos en renta', r: { acc: ['ITIN, sin seguro social', 'Section 8'], lic: true }, panel: true,
     db: [['select itin, s8, pets from inm_settings where business_id = $N', 't|t|f'], [`select kind, status, member_id is null from licenses where business_id = $N`, 'pa_corredor|review|t'],
       [`select count(*) from queue_items where business_id = $N and queue = 'lic' and status = 'open'`, '1'], ['select count(*) from items where business_id = $N', '0']], no: [/Wyoming St ·|Alter St/] },
