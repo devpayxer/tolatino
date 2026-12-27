@@ -97,8 +97,7 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
-  fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
+export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
   puestos?: MercadoPuestos | null;
   fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
@@ -212,7 +211,7 @@ export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, r
       barra: !mn.has ? (
         <div data-screen-label="Ficha · barra de pedido" className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-ink/[.08] bg-paper/95 px-5 pb-[calc(22px+env(safe-area-inset-bottom))] pt-3 backdrop-blur-[14px] lg:hidden">
           <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-[1.1] tracking-[-0.03em]">{E2("Desde", "From")} {usd(mn.m.desde)}</div><div className="mt-1 truncate font-mono text-[9px] font-bold tracking-[0.08em] text-open-text">{sePide ? mn.etaCaps : f.telefono ? E2("PIDE LLAMANDO", "CALL TO ORDER") : E2("PAGO EN EL LOCAL", "PAY IN STORE")}</div></div>
-          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{mn.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver menú", "View menu")}</Button>
+          {sePide ? <Button variant="primary" size="lg" onClick={() => setTab("cat")}>{mn.est.canOrd || mn.est.encargos.on ? E2("Ordenar", "Order") : E2("Ver menú", "View menu")}</Button>
             : f.telefono ? <Button variant="primary" size="lg" icon="phone" onClick={accFn.llamar}>{E2("Llamar", "Call")}</Button> : null}
         </div>) : null,
       capas: <><MenuCapas mn={mn} nombre={f.nombre} />{entrar ? <HojaEntrar es={es} destino={`/n/${f.id}/pagar`} onClose={() => setEntrar(false)} /> : null}</>,
@@ -575,7 +574,7 @@ export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, r
               {reportar}
             </div>
           )}
-          {tab === "cat" && !sv && vende ? <div className="pb-6">{fogon ? <div className="mx-5 mt-4">{fogon}</div> : null}{vende.tab(false)}</div> : null}
+          {tab === "cat" && !sv && vende ? <div className="pb-6">{vende.tab(false)}</div> : null}
           {tab === "cat" && sv && (
             <div className="flex flex-col gap-3.5 pt-4" data-screen-label="Ficha · servicios">
               {miCita ? <div className="px-5">{miCita}</div> : null}
@@ -672,7 +671,7 @@ export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, r
           <div className="flex min-w-0 flex-col gap-16">
             {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
-            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{fogon ? <div className="mb-6">{fogon}</div> : null}{vende.tab(true)}</div>) : null}
+            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
               <div data-screen-label="Ficha · servicios · desktop" className="flex flex-col gap-[18px]">
                 <div className="hs flex gap-2 overflow-x-auto">{chips.map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.label}</Chip>)}</div>

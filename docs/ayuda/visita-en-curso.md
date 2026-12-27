@@ -13,7 +13,7 @@ panel y el cliente lo ve al momento en Tu cita, con aviso en Avisos.
   - Cuando lo recoge, el cliente toca **Ya lo recogí** y la cita queda terminada (o el taller toca «Lo entregué»).
 - **Hogar:** Voy en camino → Llegué → Empezar → Terminé → Cerrar la visita. También **No había nadie**.
   - El cliente ve «va en camino · llega dentro de tu franja de 12 PM–2 PM», «EN TU CASA», «TRABAJANDO» y
-    «Revisa el trabajo antes de pagar». Si la visita la cubre tu plan, vuelve por garantía o es gratis, dice «Revisa el trabajo» y que no le pagas nada al negocio. Si todo quedó bien, toca **Todo bien** y la visita queda terminada.
+    «Revisa el trabajo antes de pagar». Si todo quedó bien, toca **Todo bien** y la visita queda terminada.
   - En Hogar no aparecen «Cómo llegar» ni «Voy tarde»: es el profesional quien va a la casa.
 - **El detalle en el panel** muestra el vehículo y su millaje, si el cliente lo deja o espera, las luces encendidas y si
   quiere las piezas viejas; en Hogar, la casa, si es inquilino con permiso del landlord, la franja, el cuarto y cómo entrar.
@@ -55,7 +55,7 @@ in Your appointment, with a notice in Notices.
     (the deposit, if there was one, is already deducted).
   - When they pick it up, the client taps **I picked it up** and the appointment is finished (or the shop taps «Handed back»).
 - **Home:** On my way → I arrived → Start → Done → Close the visit. Also **NOBODY HOME**.
-  - The client sees «is on the way · arrives within your window of 12 PM–2 PM», «At your home», «In progress» and «Check the work before paying». If your plan covers the visit, or it is under warranty or free, it says «Check the work» and that you pay the business nothing. If everything
+  - The client sees «is on the way · arrives within your window of 12 PM–2 PM», «At your home», «In progress» and «Check the work before paying». If everything
     turned out fine, they tap **All good** and the visit is finished.
   - In Home, «Directions» and «Running late» do not appear: it is the professional who goes to the home.
 - **The detail in the panel** shows the vehicle and its mileage, whether the client leaves it or waits, the warning lights on and whether they want the old parts;

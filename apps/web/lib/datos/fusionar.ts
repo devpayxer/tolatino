@@ -223,8 +223,6 @@ export const LO_VIVO: readonly Vivo[] = [
   { tabla: "rsvps", columna: "user_id", t: { es: "Lugares apartados (RSVP)", en: "RSVPs" }, vivo: `x.status = 'going' and ${FECHA_VIVA("x")}`, sobra: "status = 'cancelled'",
     choque: `exists (select 1 from rsvps y where y.event_date_id = x.event_date_id and y.user_id = $2::uuid and y.status in ('going', 'attended'))` },
   { tabla: "waitlist", columna: "user_id", t: { es: "Listas de espera de eventos", en: "Event waitlists" }, vivo: `x.status in ('waiting', 'offered') and ${FECHA_VIVA("x")}`, choque: YA_ESPERA("x"), sobra: "status = 'left'" },
-  { tabla: "fogon_espera", columna: "user_id", t: { es: "Listas de espera de ventas con fecha", en: "Dated sale waitlists" }, vivo: `x.status = 'waiting'`, sobra: "status = 'left'",
-    choque: `exists (select 1 from fogon_espera y where y.producto_id = x.producto_id and y.user_id = $2::uuid and y.status in ('waiting', 'offered'))` },
   { tabla: "reservation_holds", columna: "user_id", t: { es: "Mesas ofrecidas", en: "Tables on offer" },
     vivo: `x.expires_at > now() and exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and w.status = 'offered')`,
     choque: `exists (select 1 from reservation_waitlist w where w.hold_id = x.id and w.user_id = $1::uuid and ${YA_ESPERA_MESA("w")})` },

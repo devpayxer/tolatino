@@ -705,7 +705,6 @@ export async function progresoCita(userId: string, numero: string): Promise<Prog
 
 export type CitaVista = {
   gratis: boolean; // 0536 · el negocio marcó el servicio «Gratis»
-  garantiaSinCargo: boolean; // 27 dic · la visita que vuelve sin cargo por garantía (nació a $0): lib/cita-cubierta.ts
   numero: string; st: "pend" | "ok" | "alt" | "no" | "exp" | "cx" | "done"; negocio: { id: string; nombre: string; direccion: string | null; alConfirmar: boolean; telefono: string | null; foto: string | null };
   model: CitasPublica["model"]; con: { nombre: string; corto: string; silla: number | null; foto: string | null } | null; silla: Bi;
   svc: Bi; opts: { g: Bi; o: Bi; p: number }[]; adds: { name: Bi; cents: number }[]; ymd: string; i: number; m: number; dur: number; total: number; desde: boolean; hasta: number | null; precioPuesto: boolean; /* 22 dic (D4) · Belleza: reservó con «desde» y el negocio puso el precio final al cerrar */ dep: number;
@@ -818,7 +817,7 @@ export async function citaVista(userId: string, numero: string): Promise<CitaVis
     negocio: { id: r.biz, nombre: r.nombre, direccion: vaAlCliente(r.det) ? null : r.direccion, alConfirmar: !vaAlCliente(r.det) && r.alConfirmar, telefono: r.telefono, foto: r.foto }, model: r.model,
     con: r.con ? { nombre: r.con, corto: r.con.split(" ")[0] ?? r.con, silla: r.silla, foto: r.cfoto } : null, silla: barberia ? { es: "Silla", en: "Chair" } : { es: "Estación", en: "Station" },
     svc: d.svc ?? { es: "", en: "" }, opts: d.opts ?? [], adds: d.adds ?? [], ymd: r.ymd, i: Math.round((Date.parse(r.ymd) - Date.parse(r.hoy)) / 864e5), m: hm2m(r.hm), dur: r.dur,
-    gratis: (d as { gratis?: boolean }).gratis === true, garantiaSinCargo: !!(r.det as { warr?: string }).warr, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
+    gratis: (d as { gratis?: boolean }).gratis === true, ...precioVivo(r.total, r.det, est, r.status === "done"), precioPuesto: d.desde === false && !(r.det as { rubro?: string }).rubro, dep: r.dep, para: d.para ?? "me", purga: nino ? (await valores("ninos_purga_dias")).ninos_purga_dias : null, nombre: nino?.nombre ?? d.nombre ?? null, edad: nino?.rango ?? d.edad ?? null, nota: nino?.nota ?? r.nota, fotos: r.fotos ?? [], auto: r.auto, resp: r.resp, exp: r.exp,
     enviada: hm2m(r.enviada), contestada: r.contestada ? hm2m(r.contestada) : null, cancelada: r.cancelada ? hm2m(r.cancelada) : null, tarjeta: r.brand && r.l4 ? `${BR[r.brand] ?? r.brand} ·· ${r.l4}` : null, pago: pagoDicho(r.status, r.pago, r.pfallo), cxPor: r.cx,
     cobro: r.cobro ?? r.dep, devuelto: r.devuelto ?? 0, devolucion: r.pago ? await devolucionesDe(r.oid) : { camino: 0, fallida: 0 }, banco: { abierta: r.disputa, devolvio: r.del_banco },
     svcId: d.svcId ?? null, optIdx: await eleccionVigente(r.det), addIds: (d.adds ?? []).map((a) => a.id).filter((x): x is string => !!x), mid: r.mid,

@@ -3,7 +3,6 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { ABIERTO, alDia, llaveOperacion, OPERACION_DELICADA, puedeAbrirCaso, rotuloReservado } from "./delicado-equipo";
 import { qAcceso } from "./acceso-db";
-import { DEV_NEGOCIO } from "./cobros";
 import { EN_SILLA, PAGO_DE_SILLA } from "./dinero-silla";
 import { pasarela } from "./pagos/pasarela";
 import { esSuNegocio } from "./su-persona";
@@ -53,7 +52,7 @@ export async function datosDinero(s: Staff, negocio: string) {
         order by e.at desc, e.id desc limit 12`, [negocio]),
     qAcceso<{ op: string; num: string; quien: string; monto: number; comision: number; devuelto: number; estado: string; at: string; tarjeta: string | null; disputa: string | null; silla: string | null; ref: string; tapado: boolean }>({ equipo: s.id }, 
       `select o.id::text as op, p.id::text as ref, ${OPERACION_DELICADA("o")} and not ${ABIERTO("operation", "$2", "o.id::text")} as tapado, o.number as num, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien,
-              p.amount_cents as monto, coalesce((p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - coalesce(p.service_cents, 0)::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int, 0) as comision, p.refunded_cents as devuelto, p.status as estado,
+              p.amount_cents as monto, p.fee_cents as comision, p.refunded_cents as devuelto, p.status as estado,
               to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
               case when p.card_brand is not null and p.card_last4 is not null then upper(p.card_brand) || ' ·· ' || p.card_last4 end as tarjeta,
               (select d.status from disputes d where d.payment_id = p.id order by d.id desc limit 1) as disputa, case when ${EN_SILLA("o", "m")} then coalesce(m.display_name, '—') end as silla

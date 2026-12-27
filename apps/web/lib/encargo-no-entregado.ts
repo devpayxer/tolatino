@@ -1,5 +1,4 @@
 import "server-only";
-import { esPedido } from "./encargos-comun";
 import { COBRO_ABIERTO } from "./reparto-comun";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
@@ -101,10 +100,10 @@ export async function noEntregado(x: { negocio: string; numero: string; userId: 
   const numero = String(x.numero ?? "");
   if (!esNoEntrega(x.motivo)) return no("Elige qué pasó.", "Choose what happened.");
   const m: NoEntrega = x.motivo;
-  const o0 = NUMERO.test(numero) ? (await qAcceso<{ id: string; kind: string; enc: boolean; clase: string | null; camino: boolean }>({ negocio: x.negocio },
-    `select o.id::text, o.kind, ${ES_ENCARGO} as enc, (select e.clase from operation_encargos e where e.operation_id = o.id) as clase, o.status = 'confirmed' and o.stage = 'on_the_way' as camino from operations o where o.business_id = $1 and o.number = $2 and ${CON_ENVIO}`, [x.negocio, numero])).rows[0] : undefined;
+  const o0 = NUMERO.test(numero) ? (await qAcceso<{ id: string; kind: string; enc: boolean; camino: boolean }>({ negocio: x.negocio },
+    `select o.id::text, o.kind, ${ES_ENCARGO} as enc, o.status = 'confirmed' and o.stage = 'on_the_way' as camino from operations o where o.business_id = $1 and o.number = $2 and ${CON_ENVIO}`, [x.negocio, numero])).rows[0] : undefined;
   if (!o0) return no("Ese pedido no existe.", "That order does not exist.");
-  const S: Bi = o0.enc && !esPedido(o0.clase) ? { es: "encargo", en: "special order" } : { es: "pedido", en: "order" }, normal = !o0.enc, merc = o0.kind === "market_order", nadaVuelve = m === "enc_nadie" && reglaDe(o0) === "normal";
+  const S: Bi = o0.enc ? { es: "encargo", en: "special order" } : { es: "pedido", en: "order" }, normal = !o0.enc, merc = o0.kind === "market_order", nadaVuelve = m === "enc_nadie" && reglaDe(o0) === "normal";
   // «Nadie abre» en Comida deja el cobro como está: si se quedó a medias al aceptar, se termina antes (fuera de la transacción).
   if (normal && o0.kind === "order" && m === "enc_nadie" && o0.camino) await cobrarOperacion(o0.id);
   const h: { hecho: boolean; refs: string[] } = { hecho: false, refs: [] };

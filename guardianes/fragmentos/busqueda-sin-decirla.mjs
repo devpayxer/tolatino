@@ -17,7 +17,7 @@ const SIN_PERSONAS = new Set(["Catalogo.tsx", "TextosAyuda.tsx", "TextosCadenas.
 const ENLACES = new Set(["repartidor", "x.numero", "x.numero!", "z.numero", "x.num", "x.number", "id"]);
 // Arman su dirección con filtros de una lista (pestañas, estados, ciudades, fechas, cursores, ids): nadie escribe en ellos.
 const SIN_CAJA = new Set(["admin/AjustesTx.tsx", "admin/Analitica.tsx", "admin/Colas.tsx", "admin/ColasCotizaciones.tsx", "admin/ColasUrgencias.tsx", "admin/Crecimiento.tsx", "admin/DevolucionesFirmaTx.tsx", "admin/DisputasTx.tsx", "admin/DriveAdmin.tsx", "admin/Gamificacion.tsx", "admin/Planes.tsx", "admin/PuertaAuditoria.tsx", "admin/PuertaIncidencias.tsx", "admin/SistemaAppsBeta.tsx", "admin/TextosPaginas.tsx", "panel/Panel.tsx"].map((x) => `${W}app/${x}`));
-const FILTROS = new Set(["antes", "app", "art", "autor", "c", "caso", "cat", "ciudad", "cola", "cp", "despues", "det", "ed", "fecha", "g", "id", "negocio", "op", "q", "r", "repartidor", "sub", "subir", "tab", "terminos", "v", "venta"]);
+const FILTROS = new Set(["antes", "app", "art", "autor", "c", "caso", "cat", "ciudad", "cola", "cp", "despues", "det", "ed", "fecha", "g", "id", "negocio", "op", "q", "r", "repartidor", "sub", "subir", "tab", "terminos", "v"]);
 const N = `${W}lib/numero-de-algo.ts`, MW = `${W}middleware.ts`;
 const u = (t) => t.replace(/\s+/g, " ");
 

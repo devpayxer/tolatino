@@ -74,9 +74,8 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
       `select ${LIMITE_SQL("o.respond_by", "coalesce(c.timezone, 'America/New_York')")} as t from operations o left join cities c on c.id = o.city_id
         where o.business_id = $1 and o.kind = 'appointment' and o.status = 'pending' and o.respond_by > now() order by o.respond_by limit 1`, [m.id]) : null,
     ve("ord") ? db().query<{ n: number }>(`select count(*)::int as n from operations o where business_id = $1 and kind <> 'tickets' and status in ('pending', 'change_proposed') and not exists (select 1 from operation_encargos e where e.operation_id = o.id and not e.mayoreo)`, [m.id]) : null,
-    ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number; opend: number; oprox: number }>(
-      `select count(*) filter (where e.clase = 'encargo' and o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where e.clase = 'encargo' and o.status = 'confirmed')::int as prox,
-              count(*) filter (where e.clase = 'apertura' and o.status = 'pending' and o.respond_by > now())::int as opend, count(*) filter (where e.clase = 'apertura' and o.status = 'confirmed')::int as oprox
+    ve("ord") && m.cat === "NEG-FOOD" ? db().query<{ pend: number; prox: number }>(
+      `select count(*) filter (where o.status = 'pending' and o.respond_by > now())::int as pend, count(*) filter (where o.status = 'confirmed')::int as prox
          from operation_encargos e join operations o on o.id = e.operation_id where e.business_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed')`, [m.id]) : null,
     ve("msg") ? qAcceso<{ n: number }>({ negocio }, `select count(*)::int as n from chat_threads where business_id = $1 and biz_unread > 0`, [m.id]) : null,
   ]);
@@ -87,7 +86,6 @@ export async function contextoPanel(userId: string, negocio: string, lang: Lang)
   if (ord) cifras.solicitudes_por_aprobar = ord.rows[0]?.n ?? 0;
   const cifras2: Record<string, string> = cit?.rows[0] ? { primera_cita_por_contestar: antesDe(cit.rows[0].t, es) } : {};
   if (enc && (enc.rows[0]!.pend || enc.rows[0]!.prox)) { cifras.encargos_con_fecha_por_aprobar = enc.rows[0]!.pend; cifras.encargos_con_fecha_aceptados_sin_entregar = enc.rows[0]!.prox; }
-  if (enc && (enc.rows[0]!.opend || enc.rows[0]!.oprox)) { cifras.pedidos_para_otro_dia_por_aprobar = enc.rows[0]!.opend; cifras.pedidos_para_otro_dia_aceptados_sin_entregar = enc.rows[0]!.oprox; }
   if (msg) cifras.conversaciones_sin_leer = msg.rows[0]?.n ?? 0;
   const datos: Record<string, unknown> = {
     negocio: tapar(m.name).texto, categoria: m.categoria, tu_rol: rol, abierto_ahora: m.abierto ?? null,

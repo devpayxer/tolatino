@@ -1831,16 +1831,9 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   return r.ok ? { ...r, ...(dinero ? { dinero } : {}), ...(dicho ? { dicho } : {}) } : r;
 }
 
-/* 27 dic · Con el mes ya cobrado, el que sigue todavía no abrió su fila (plan-meses › abrirMes la abre pasado su día): no hay next_charge_on, pero el próximo cobro sí tiene día. Es el de la visita
-   del primer mes sin fila: la que ya esté puesta o, si no, su día del calendario (la misma cuenta que nthDow); z.u es un día 1 y 31·k días después cae siempre dentro del mes k. Solo un plan activo de cada mes, sin nada abierto. `s` = plan_subscriptions. */
-const SIGUE_SQL = `case when s.status = 'active' and s.visit_months is null and s.next_charge_on is null and not exists (select 1 from plan_months m where m.plan_id = s.id and m.state = 'open') then (
-    select coalesce(pv.dia, nd.dia)::text from (select max(m.month) as u from plan_months m where m.plan_id = s.id) z join cities zc on zc.id = s.city_id cross join generate_series(1, 13) k
-      cross join lateral (select date_trunc('month', (z.u + 31 * k)::timestamp)::date as mes) x cross join lateral (select x.mes + ((s.dow - extract(dow from x.mes)::int + 7) % 7) + (s.nth - 1) * 7 as dia) nd
-      left join lateral (select min((v.scheduled_at at time zone zc.timezone)::date) as dia from operations v join operations po on po.id = s.operation_id where v.kind = 'appointment' and v.details->>'plan' = po.number and v.status in ('pending', 'confirmed', 'change_proposed') and plan_mes_de_visita(v.details, v.scheduled_at, zc.timezone) = x.mes) pv on true
-     where coalesce(pv.dia, nd.dia) >= (now() at time zone zc.timezone)::date order by k limit 1) end`;
 /* KG + JP, pieza 6 · Lo que las pantallas necesitan para decir el cobro (lib/plan-cobro-texto). Sobre `s` = plan_subscriptions. Solo lee. */
 export const PLAN_COBRO_SQL = `s.visit_months is not null as fijos, exists (select 1 from plan_months m where m.plan_id = s.id) as "conFilas", exists (select 1 from plan_months m where m.plan_id = s.id and m.state = 'review') as revisa,
-  exists (select 1 from plan_months m join operations v on v.id = m.visit_op where m.plan_id = s.id and plan_mes_pagado(s.id, m.month) and v.status in ('pending', 'confirmed', 'change_proposed') and v.scheduled_at > now()) as pagada, ${SIGUE_SQL} as sigue`;
+  exists (select 1 from plan_months m join operations v on v.id = m.visit_op where m.plan_id = s.id and plan_mes_pagado(s.id, m.month) and v.status in ('pending', 'confirmed', 'change_proposed') and v.scheduled_at > now()) as pagada`;
 export async function cobroDePlan(numero: string): Promise<CobroPlan | null> {
   return (await db().query<CobroPlan>(`select s.status as st, s.next_charge_on::text as prox, s.fail_count::int as fallos, s.retry_on::text as reintento, s.status = 'paused' and s.account_wait_at is not null as espera,
       s.status = 'paused' and s.pause_reason is not null as parado, ${PLAN_COBRO_SQL} from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1 and o.kind = 'plan'`, [numero])).rows[0] ?? null;
@@ -1937,6 +1930,6 @@ export async function planesNegocio(negocio: string): Promise<PlanPanelFila[]> {
        from plan_subscriptions s join operations o on o.id = s.operation_id join users u on u.id = s.user_id join items i on i.id = s.item_id join cities ci on ci.id = s.city_id
        cross join lateral (select min((v.scheduled_at at time zone ci.timezone)::date)::text as puesta from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'confirmed' and v.scheduled_at > now()) p
       where s.business_id = $1 and s.status <> 'cancelled' order by s.next_visit_on nulls last limit 50`, [negocio])).rows;
-  return L.map(({ dada, dow, nth, meses, fijos, conFilas, prox, reintento, revisa, pagada, sigue, ...x }) => ({ ...x, next: dada && x.next ? visitaOtroMes(x.next, dow, nth, meses) : x.next,
-    cobro: { st: x.st, fijos, conFilas, prox, fallos: x.fallos, reintento, revisa, pagada, sigue, espera: x.espera, parado: x.parado } }));
+  return L.map(({ dada, dow, nth, meses, fijos, conFilas, prox, reintento, revisa, pagada, ...x }) => ({ ...x, next: dada && x.next ? visitaOtroMes(x.next, dow, nth, meses) : x.next,
+    cobro: { st: x.st, fijos, conFilas, prox, fallos: x.fallos, reintento, revisa, pagada, espera: x.espera, parado: x.parado } }));
 }

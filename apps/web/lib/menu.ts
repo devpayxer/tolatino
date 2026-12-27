@@ -35,7 +35,7 @@ export type MenuPanel = { completo: boolean /* C-6 · interruptor menu_completo:
 export const AGOTADO_SQL = (i: string, tz: string) => `(${i}.sold_out and (${i}.sold_out_until = 'manual' or ${i}.sold_out_at is null or (now() at time zone ${tz}) < case
     when ${i}.sold_out_until = 'hoy' then date_trunc('day', ${i}.sold_out_at at time zone ${tz}) + interval '30 hours'
     else date_trunc('day', ${i}.sold_out_at at time zone ${tz}) + make_interval(days => coalesce(nullif((12 - extract(dow from ${i}.sold_out_at at time zone ${tz})::int) % 7, 0), 7)) + interval '6 hours' end))`;
-export const QUEDAN_SQL = (i: string, tz: string) => `(case when ${i}.stock_mode = 'day' and (${i}.stock_day is null or ${i}.stock_day < (now() at time zone ${tz} - interval '6 hours')::date) then greatest(0, ${i}.stock_par - apartado_del_dia(${i}.id, (now() at time zone ${tz} - interval '6 hours')::date)) else ${i}.stock_left end)`; // F-1 · el día empieza con lo apartado ya restado
+export const QUEDAN_SQL = (i: string, tz: string) => `(case when ${i}.stock_mode = 'day' and (${i}.stock_day is null or ${i}.stock_day < (now() at time zone ${tz} - interval '6 hours')::date) then ${i}.stock_par else ${i}.stock_left end)`;
 
 export async function menuPanel(negocio: string, mod: "menu" | "shop" = "menu"): Promise<MenuPanel> {
   const lang = await lenguaDe();

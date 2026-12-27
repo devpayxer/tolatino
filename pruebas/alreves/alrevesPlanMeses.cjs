@@ -162,12 +162,6 @@ const casos = [
   [B, 'if (ymd > A.hasta) return no(', 'if (false) return no(', 'más de 60 días'],
   [S5, "if not new.details ? 'dia0' then", 'if true then', 'más de 60 días'],
   [ES, 'const dev = devPlan ? devPlan : ', 'const dev = ', 'sin mirar'],
-  [ES, 'vp.estado === "refunded" || volvioFijo ? [', 'vp.estado === "refunded" || (volvioFijo && !vp.pagada) ? [', 'con su mes cobrado'],
-  [ES, 'if (!plata.length && plataPlan) plata.push([...plataPlan, devPlan!]); else if (!plata.length)', 'if (!plata.length)', 'con su mes cobrado'],
-  [ES, 'det = devPlan ? ` ${devPlan}` : ', 'det = ', 'con su mes cobrado'],
-  [ES, ': devPlan ? det : E2(" No se cobró nada."', ': E2(" No se cobró nada."', 'con su mes cobrado'],
-  [ES, '${devPlan ? "" : E2("No se cobró nada nuevo. "', '${E2("No se cobró nada nuevo. "', 'con su mes cobrado'],
-  [ES, 'c.planCuenta && !finMes ?', 'c.planCuenta ?', 'con su mes cobrado'],
   [PE, 'B?.pagada && B.cita && !B.tarde ? setPagado(que)', 'false ? setPagado(que)', 'sin mirar'],
   // S-111 · la ayuda de una visita de plan ya dada
   [AP, 'm.month = plan_mes_de_visita(o.details, o.scheduled_at, ci.timezone)', "m.month = date_trunc('month', o.scheduled_at)::date", 'no sale del cobro de su mes'],
