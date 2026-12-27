@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { qAcceso } from "./acceso-db";
 import { db } from "./db";
-import { apartarFogon, carritoFogon, horasDe, productosDe, puedeVender, soltarFogon, ventaDe, type EntregaIn, type HoraF, type LineaF, type LineaIn, type NoFogon, type ProductoF, type VentaFila } from "./fogon";
+import { apartarFogon, carritoFogon, cuentaAlRecoger, horasDe, leerLineas, productosDe, puedeVender, soltarFogon, ventaDe, type EntregaIn, type HoraF, type LineaF, type LineaIn, type NoFogon, type ProductoF, type VentaFila } from "./fogon";
 import { cambiarHoraFogon, misEsperas } from "./fogon-espera";
 import { SECCION_MENU_VISIBLE } from "./visible-publico";
 
@@ -33,7 +33,7 @@ export type CestaV = { segundos: number; pagando: boolean; lineas: { p: string; 
 export type VentaV = {
   enlace: string; titulo: Bi; nota: Bi; foto: string | null; estado: VentaFila["estado"]; vende: boolean /* false: el negocio no está vendiendo ahora */; abre: string; cierra: string; tz: string; recoge: boolean; lleva: boolean; topePersona: number | null; relojMin: number;
   negocio: { id: string; nombre: string; zona: string; casa: boolean; direccion: string | null /* null = cocina en casa */ }; horario: { fecha: string; desde: string; hasta: string }[];
-  secciones: { id: string; n: Bi }[]; productos: ProductoV[]; esperas: { producto: string; estado: "waiting" | "offered"; lugar: number }[];
+  privada: boolean; avisame: boolean; previo: { menu: boolean; quedan: boolean; hora: boolean } | null /* todavía no abre: lo que el negocio deja ver */; secciones: { id: string; n: Bi }[]; productos: ProductoV[]; esperas: { producto: string; estado: "waiting" | "offered"; lugar: number }[];
 };
 export async function ventaVista(enlace: string, userId: string | null): Promise<(VentaV & { id: string }) | null> {
   const v = await ventaDe(db(), { enlace });
@@ -41,20 +41,21 @@ export async function ventaVista(enlace: string, userId: string | null): Promise
   const b = (await db().query<{ nombre: string; zona: string; casa: boolean; dir: string | null; ciudad: boolean }>(
     `select b.name as nombre, c.name as zona, b.works_from_home as casa, case when b.works_from_home then null else b.address end as dir, flag_en_ciudad('comida.fogon', b.city_id) as ciudad from businesses b join cities c on c.id = b.city_id where b.id = $1`, [v.biz])).rows[0];
   if (!b?.ciudad) return null;
-  const vende = (await puedeVender(db(), v.biz)).ok, abierta = v.estado === "abierta" && vende;
-  const [P, S, H, E] = await Promise.all([
-    abierta ? productosDe(db(), v.id) : Promise.resolve([] as ProductoF[]),
+  const vende = (await puedeVender(db(), v.biz)).ok, abierta = v.estado === "abierta" && vende, previo = v.estado === "programada" ? { menu: v.antesMenu, quedan: v.antesQuedan, hora: v.antesHora } : null;
+  const [P, S, H, E, av] = await Promise.all([
+    abierta || previo?.menu && vende ? productosDe(db(), v.id) : Promise.resolve([] as ProductoF[]),
     db().query<{ p: string; s: string; n: Bi }>(`select p.id::text as p, s.id::text as s, s.name as n from fogon_productos p join items i on i.id = p.item_id join item_sections s on s.id = i.section_id and ${SECCION_MENU_VISIBLE("s")} where p.fogon_id = $1::bigint order by s.sort, s.id`, [v.id]),
     db().query<{ fecha: string; desde: string; hasta: string }>(`select d.fecha::text as fecha, to_char(min(h.inicio) at time zone $2, 'HH24:MI') as desde, to_char(max(h.inicio + make_interval(mins => d.cada_min)) at time zone $2, 'HH24:MI') as hasta
         from fogon_dias d join fogon_horas h on h.dia_id = d.id and not h.off where d.fogon_id = $1::bigint group by d.id, d.fecha having max(fogon_limite(h.id)) > now() or $3 order by d.fecha`, [v.id, v.tz, v.estado !== "abierta"]),
     userId && abierta ? misEsperas(userId, v.id) : Promise.resolve([]),
+    userId ? avisameDe(userId, v.biz) : Promise.resolve(false),
   ]);
   const sec = new Map(S.rows.map((r) => [r.p, r.s])), vende1 = P.filter((p) => !p.off && p.suelto || P.some((c) => c.piezas && !c.off && c.sabores.includes(p.id)));
   return {
     id: v.id, enlace: v.enlace, titulo: v.titulo, nota: v.nota, foto: v.foto, estado: v.estado, vende, abre: new Date(v.abre).toISOString(), cierra: new Date(v.cierra).toISOString(), tz: v.tz, recoge: v.recoge, lleva: v.lleva, topePersona: v.topePersona, relojMin: v.relojMin,
-    negocio: { id: v.biz, nombre: b.nombre, zona: b.zona, casa: b.casa, direccion: b.dir }, horario: H.rows,
+    negocio: { id: v.biz, nombre: b.nombre, zona: b.zona, casa: b.casa, direccion: b.dir }, horario: previo && !previo.hora ? [] : H.rows, privada: v.privada, avisame: av, previo,
     secciones: [...new Map(S.rows.filter((r) => vende1.some((p) => p.id === r.p && p.suelto)).map((r) => [r.s, { id: r.s, n: r.n }])).values()],
-    productos: vende1.map((p) => ({ id: p.id, nombre: p.nombre, descr: p.descr, foto: p.foto, precio: p.precio, opciones: p.opciones, piezas: p.piezas, sabores: p.sabores, suelto: p.suelto, quedan: p.off ? 0 : p.quedan, sec: sec.get(p.id) ?? "" })),
+    productos: vende1.map((p) => ({ id: p.id, nombre: p.nombre, descr: p.descr, foto: p.foto, precio: p.precio, opciones: p.opciones, piezas: p.piezas, sabores: p.sabores, suelto: p.suelto, quedan: p.off || previo && !previo.quedan ? 0 : p.quedan, sec: sec.get(p.id) ?? "" })),
     esperas: E.map((e) => ({ producto: e.producto, estado: e.estado, lugar: e.lugar })),
   };
 }
@@ -79,6 +80,20 @@ const cestaDe = (a: Vivo, P: ProductoF[]): CestaV => ({ segundos: a.s, pagando: 
 export async function cestaFogon(userId: string, enlace: string): Promise<CestaV | null> {
   const v = await ventaDe(db(), { enlace }), a = v ? await vivoDe(userId, v.id) : undefined;
   return v && a ? cestaDe(a, await productosDe(db(), v.id)) : null;
+}
+/* Se acabó el reloj: lo que tenía, lo que queda ahora de cada cosa y, listo para volver a apartarse, lo que todavía alcanza. Solo el último carrito y solo por un día. */
+export type VencidoV = { lineas: (CestaV["lineas"][number] & { quedan: number; caben: number })[]; entra: LineaIn[]; cuenta: { sub: number; tax: number; servicio: number; total: number } | null /* a domicilio, o sin nada que alcance */; caben: CestaV["lineas"] };
+export async function vencidoFogon(userId: string, enlace: string): Promise<VencidoV | null> {
+  const v = await ventaDe(db(), { enlace });
+  if (!v || v.estado !== "abierta" || (await vivoDe(userId, v.id))) return null;
+  const a = (await db().query<Vivo & { st: string }>(`select a.id::text, a.status as st, a.lineas, a.notas, a.subtotal_cents as sub, a.hora_id::text as hora, a.modo, a.hora_puesta as puesta, 0 as s, false as pagando from fogon_apartados a
+      where a.fogon_id = $1::bigint and a.user_id = $2::uuid and a.expires_at > now() - interval '1 day' order by a.created_at desc, a.id desc limit 1`, [v.id, userId])).rows[0];
+  if (!a || a.st !== "expired" && a.st !== "held") return null;
+  const P = await productosDe(db(), v.id), L = cestaDe(a, P).lineas, E = entraDe(a.lineas, a.notas, P), usado = new Map<string, number>();
+  const caben = L.map((l) => { const p = P.find((x) => x.id === l.p), n = Math.min(l.q, Math.max(0, (p && !p.off ? p.quedan : 0) - (usado.get(l.p) ?? 0))); usado.set(l.p, (usado.get(l.p) ?? 0) + n); return n; });
+  const entra = E.flatMap((e, i) => (caben[i] ? [{ ...e, q: caben[i]! }] : [])), l = entra.length ? leerLineas(P, entra) : null;
+  return { lineas: L.map((x, i) => ({ ...x, quedan: P.find((p) => p.id === x.p && !p.off)?.quedan ?? 0, caben: caben[i]! })), entra, caben: L.flatMap((x, i) => (caben[i] ? [{ ...x, q: caben[i]!, cents: Math.round(x.cents / x.q) * caben[i]! }] : [])),
+    cuenta: l?.ok && a.modo === "pickup" ? await cuentaAlRecoger(db(), v.city, l.L, l.sub) : null };
 }
 /* Poner el carrito entero, cada vez. La primera vez todavía no hay hora: se guarda en la que tenga más lugar, marcada como puesta por el sistema, y la persona elige la suya antes de pagar.
    Con cantidades por día, si en uno no alcanza se prueba el siguiente. */

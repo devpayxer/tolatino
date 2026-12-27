@@ -1,7 +1,10 @@
 "use server";
 /* F-3 (plan docs/diseno/plan/fogon-f3.md) · Las acciones del Fogón en el panel del negocio. Todas piden «Hoy y pedidos» (ord) y la base decide lo demás (lib/fogon-panel.ts deja su auditoría). */
 import { mismoOrigen } from "@/lib/cuenta";
-import { guardarBorrador, publicarVenta, type VentaIn } from "@/lib/fogon-panel";
+import type { LineaIn } from "@/lib/fogon";
+import { avisarVenta, type AvisoIn } from "@/lib/fogon-avisar";
+import { crearPedidoAMano, quitarEnlace } from "@/lib/fogon-enlace";
+import { cancelarVenta, guardarBorrador, publicarVenta, type VentaIn } from "@/lib/fogon-panel";
 import { sumarHechas } from "@/lib/fogon-panel-lee";
 import { accesoPanel } from "@/lib/panel";
 import type { Res } from "./acciones";
@@ -27,4 +30,30 @@ export async function fogonHechas(negocio: string, producto: string, dia: string
   if (!a) return SIN_ACCESO;
   const r = await sumarHechas(a.negocio.id, String(producto ?? ""), String(dia ?? ""), Number(mas));
   return r.ok ? { ok: true, hechas: r.hechas } : { ok: false, mensaje: r.msg };
+}
+/* Cancelar la venta entera: devuelve completo a todos. «faltan» son los pedidos que el barrido termina de cancelar. */
+export async function fogonCancelar(negocio: string, venta: string, x: { motivo: string; texto?: string; mensaje?: string }): Promise<Res & { pedidos?: number; faltan?: number }> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await cancelarVenta(a.negocio.id, a.yo.id, String(venta ?? ""), { motivo: x?.motivo, texto: x?.texto, mensaje: x?.mensaje });
+  return r.ok ? { ok: true, pedidos: r.pedidos, faltan: r.faltan } : { ok: false, mensaje: r.msg };
+}
+export async function fogonAvisar(negocio: string, x: AvisoIn): Promise<Res & { personas?: number }> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await avisarVenta(a.negocio.id, a.yo.id, x);
+  return r.ok ? { ok: true, personas: r.personas } : { ok: false, mensaje: r.msg };
+}
+/* Pedido a mano: el enlace se ve una sola vez, al crearlo. */
+export async function fogonMano(negocio: string, x: { venta: string; hora: string; modo: "pickup" | "delivery"; lineas: LineaIn[]; horas: number; para?: string }): Promise<Res & { enlace?: string; vence?: string; total?: number | null; apartado?: string }> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await crearPedidoAMano(a.negocio.id, a.yo.id, x);
+  return r.ok ? { ok: true, enlace: r.enlace, vence: r.vence, total: r.total, apartado: r.apartado } : { ok: false, mensaje: r.msg };
+}
+export async function fogonQuitarEnlace(negocio: string, apartado: string): Promise<Res> {
+  const a = await entrar(negocio);
+  if (!a) return SIN_ACCESO;
+  const r = await quitarEnlace(a.negocio.id, a.yo.id, String(apartado ?? ""));
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.msg };
 }

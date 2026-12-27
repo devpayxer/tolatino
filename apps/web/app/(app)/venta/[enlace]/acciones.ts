@@ -7,6 +7,7 @@ import { ENTORNO } from "@/lib/entorno";
 import { contexto, evento } from "@/lib/eventos";
 import { pagarFogon, type EntregaIn, type LineaIn, type NoFogon, type PagoIn } from "@/lib/fogon";
 import { cambiarMiHora, elegirHoraFogon, pagoFogon, ponerAvisame, ponerCesta, ventaVista, type CestaV, type PagoV } from "@/lib/fogon-cliente";
+import { tomarEnlace, verEnlace } from "@/lib/fogon-enlace";
 import { anotarseEnEspera, salirDeEspera } from "@/lib/fogon-espera";
 import { ACEPTABLES, aceptar, contextoAceptar } from "@/lib/legal";
 
@@ -64,4 +65,21 @@ export async function cambiarHoraPedido(numero: string, hora: string): Promise<{
   if (!(await mismoOrigen())) return no("Recarga la página.", "Reload the page.");
   const u = await yo();
   return u ? cambiarMiHora(u.id, String(numero ?? ""), String(hora ?? "")) : no("Entra para cambiarlo.", "Sign in to change it.", { entrar: true });
+}
+/* «Avísame cuando abra» y «Seguir»: un aviso cuando este negocio prenda su próximo Fogón. Se quita en el mismo botón. */
+export async function avisameVenta(enlace: string, si: boolean): Promise<{ ok: true; si: boolean } | No> {
+  const u = await quien(enlace);
+  if ("ok" in u) return u;
+  return (await ponerAvisame(u.id, enlace, si === true)) ? { ok: true, si: si === true } : no("Esa venta no existe.", "That sale does not exist.");
+}
+/* El enlace que le mandó el negocio: con su cuenta pasa a ser su carrito y se paga como cualquiera. */
+export async function tomarPedidoAMano(t: string): Promise<{ ok: true; pagado: boolean; enlace: string } | No> {
+  if (!(await mismoOrigen())) return no("Recarga la página.", "Reload the page.");
+  const u = await yo();
+  if (!u) return no("Entra para pagar.", "Sign in to pay.", { entrar: true });
+  if (!u.first_name) return no("Dinos tu nombre para el pedido.", "Tell us your name for the order.", { perfil: true });
+  const r = await tomarEnlace(u.id, String(t ?? ""));
+  if (!r.ok) return r;
+  const v = await verEnlace(t);
+  return v ? { ok: true, pagado: r.pagado, enlace: v.enlace } : no("Ese enlace no existe.", "That link does not exist.");
 }

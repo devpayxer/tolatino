@@ -4,7 +4,8 @@ import { esAlcoholSql } from "./alcohol-comun";
 import { comision } from "./cobros";
 import { db } from "./db";
 import { FOTO_ITEM } from "./foto-se-ve";
-import { puedeVender, type NoFogon } from "./fogon";
+import { horasDe, productosDe, puedeVender, ventaDe, type HoraF, type NoFogon, type ProductoF } from "./fogon";
+import { enlacesDeVenta } from "./fogon-enlace";
 import type { VentaIn } from "./fogon-panel";
 import { VE_LA_NOTA } from "./lugar-pedido";
 import { base, sinEntregaEncargo, topeFree } from "./pedir";
@@ -128,4 +129,20 @@ export async function recogeFogon(negocio: string, venta: string, dia: string | 
   const H = new Map<string, RecogeF["horas"][number]>(), A = R.filter((x) => x.modo === "pickup"), B = R.filter((x) => x.modo !== "pickup"), suma = (L: typeof R) => L.reduce((n, x) => n + x.unidades, 0);
   for (const x of A) (H.get(x.hora) ?? H.set(x.hora, { hora: x.hora, pedidos: [] }).get(x.hora)!).pedidos.push({ numero: x.numero, quien: x.quien, total: x.total, unidades: x.unidades, estado: x.st === "confirmed" ? "por_entregar" : x.det === "no_recogido" ? "no_recogido" : "entregado", puedeId: x.ya, lineas: x.lineas ?? [] });
   return { venta: v, dias: D.map(({ id, fecha, n }) => ({ id, fecha, n })), dia: d.id, horas: [...H.values()], recogen: A.length, unidades: suma(A), reparto: { pedidos: B.length, unidades: suma(B) } };
+}
+
+/* ── Cancelar la venta ── Lo que se ve antes: cuántos pedidos hay dentro y cuánto vuelve, completo, a quienes pidieron. */
+export type CancelarF = { venta: { id: string; titulo: Bi }; pedidos: number; devuelve: number };
+export async function cancelarDatos(negocio: string, venta: string): Promise<CancelarF | null> {
+  if (!ID.test(venta)) return null;
+  return (await qAcceso<CancelarF>({ negocio }, `select jsonb_build_object('id', f.id::text, 'titulo', f.titulo) as venta, count(o.id)::int as pedidos, coalesce(sum(o.total_cents), 0)::int as devuelve from fogones f left join fogon_apartados a on a.fogon_id = f.id and a.status = 'converted' and a.vuelto_at is null
+      left join operations o on o.id = a.operation_id and o.status = 'confirmed' and o.stage in ('accepted', 'preparing', 'ready') where f.id = $1::bigint and f.business_id = $2 and f.estado in ('programada', 'cerrada') group by f.id`, [venta, negocio])).rows[0] ?? null;
+}
+/* ── Pedido a mano ── Lo que se puede vender, las horas (también las llenas) y los enlaces que siguen sin pagarse. */
+export type ManoF = { venta: { id: string; titulo: Bi; tz: string }; modo: "pickup" | "delivery"; productos: Pick<ProductoF, "id" | "nombre" | "foto" | "precio" | "opciones" | "piezas" | "sabores" | "suelto" | "quedan">[]; horas: HoraF[]; enlaces: Awaited<ReturnType<typeof enlacesDeVenta>> };
+export async function manoDatos(negocio: string, venta: string): Promise<ManoF | null> {
+  const v = ID.test(venta) ? await ventaDe(db(), { id: venta }) : null;
+  if (!v || v.biz !== negocio || (v.estado !== "abierta" && v.estado !== "programada" && v.estado !== "cerrada")) return null;
+  const [P, H, L] = await Promise.all([productosDe(db(), v.id), horasDe(db(), v.id), enlacesDeVenta(negocio, v.id)]);
+  return { venta: { id: v.id, titulo: v.titulo, tz: v.tz }, modo: v.recoge ? "pickup" : "delivery", productos: P.filter((p) => !p.off).map(({ id, nombre, foto, precio, opciones, piezas, sabores, suelto, quedan }) => ({ id, nombre, foto, precio, opciones, piezas, sabores, suelto, quedan })), horas: H.filter((h) => h.puede), enlaces: L.filter((x) => x.estado === "por_pagar") };
 }

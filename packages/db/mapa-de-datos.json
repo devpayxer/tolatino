@@ -435,6 +435,7 @@
     "fogon_avisame": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "avisame_de_ventas", "fusion": "mover" } ] },
     "fogones": { "equipo": ["created_by", "cancelada_por"] },
     "fogon_enlaces": { "equipo": ["created_by"] },
+    "fogon_avisos": { "equipo": ["created_by"] },
     "review_account_log": { "equipo": ["by_user"] },
     "role_permissions": { "equipo": ["updated_by"] },
     "sanctions": { "equipo": ["by_staff", "lifted_by"] },

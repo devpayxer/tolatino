@@ -188,18 +188,23 @@ export async function cambiarVenta(negocio: string, por: string, id: string, x: 
   return r;
 }
 /* ── Cancelar la venta ── Marca primero: desde ahí nadie aparta ni paga. Después suelta los carritos y cancela y devuelve pedido por pedido. Repetirla sigue donde iba. */
-export async function cancelarVenta(negocio: string, por: string, id: string, x: { motivo: unknown; texto?: unknown }): Promise<{ ok: true; pedidos: number; faltan: number } | NoFogon> {
+export async function cancelarVenta(negocio: string, por: string, id: string, x: { motivo: unknown; texto?: unknown; mensaje?: unknown /* aparte del motivo: les llega a quienes pidieron antes de la cancelación */ }): Promise<{ ok: true; pedidos: number; faltan: number } | NoFogon> {
   const m = leerMotivoCxNeg(x?.motivo, x?.texto);
   if (!m.ok) return m;
+  const A = await import("./fogon-avisar"), msj = m.m !== "otro" && String(x?.mensaje ?? "").trim() ? await A.leerAviso(negocio, por, id, x.mensaje) : null;
+  if (msj && !msj.ok) return msj;
+  let aviso: string | null = null;
   const r = await tx(async (c): Promise<{ ok: true } | NoFogon> => {
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
     if (f.estado === "cancelada") return { ok: true };
     await c.query(`update fogones set estado = 'cancelada', cancelada_at = now(), cancelada_por = $2::uuid, motivo = $3 where id = $1::bigint`, [id, por, m.t ? `otro:${m.t}` : m.m]);
     await rastro(c, { por, accion: "fogon.cancelar", venta: id, ciudad: f.city, antes: f.estado, despues: { motivo: m.m } });
+    if (msj?.ok) aviso = (await c.query<{ id: string }>(`insert into fogon_avisos (fogon_id, business_id, city_id, al_cancelar, texto, created_by) values ($1::bigint, $2, $3, true, $4, $5::uuid) returning id::text`, [id, negocio, f.city, msj.texto, por])).rows[0]!.id;
     return { ok: true };
   });
   if (!r.ok) return r;
+  if (aviso) await A.enviarAviso(aviso).catch(() => 0); // antes de cancelar: después ya no están en pie. Si no sale, igual reciben la cancelación con su motivo
   const pedidos = await vivos(id), B = new Fallos("fogonCancelar");
   await cancelarPedidos(B, id);
   return { ok: true, pedidos, faltan: await vivos(id) };

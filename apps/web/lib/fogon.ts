@@ -204,6 +204,13 @@ const leerApartado = async (c: Q, id: string, viaje: number): Promise<Apartado |
           least(fogon_limite(h.id), h.inicio - make_interval(mins => x.v + d.prep_min)) as cancela, a.pay_attempts::int as intento, a.hora_puesta as puesta
      from fogon_apartados a join fogones f on f.id = a.fogon_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id join cities ci on ci.id = a.city_id left join operations o on o.id = a.operation_id
      cross join lateral (select case when a.modo = 'delivery' then $2::int else 0 end as v) x where a.id = $1::uuid`, [id, viaje])).rows[0];
+/* La cuenta de lo que se recoge, sin persona ni dirección: la del pedido a mano y la del carrito que venció. La misma suma que cuentaDe. */
+export async function cuentaAlRecoger(c: Q, ciudad: string, L: LineaF[], sub: number): Promise<{ sub: number; tax: number; servicio: number; total: number }> {
+  const tax = impuestoDeGrupo(L.map((l) => ({ c: l.unit * l.q, pct: l.tax })));
+  if (tax === null) throw new Error("fogon: una línea sin tasa llegó a la cuenta");
+  const K = cargosDe(await reglaCargos(c, ciudad), sub, true), servicio = K.servicio + K.pequeno;
+  return { sub, tax, servicio, total: sub + tax + servicio };
+}
 async function cuentaDe(c: Q, b: Base, a: Apartado, userId: string, x: EntregaIn): Promise<{ ok: true; K: CuentaF; dir: DirEntrega | null } | NoFogon> {
   const tax = impuestoDeGrupo(a.lineas.map((l) => ({ c: l.unit * l.q, pct: l.tax })));
   if (tax === null) throw new Error("fogon: una línea sin tasa llegó a la cuenta");

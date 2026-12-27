@@ -2,20 +2,20 @@ import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { qAcceso, txAcceso } from "./acceso-db";
 import { db } from "./db";
-import { errorFogon, leerLineas, productosDe, puedeVender, vencerFogon, ventaDe, type LineaF, type LineaIn, type NoFogon, type ProductoF } from "./fogon";
+import { cuentaAlRecoger, errorFogon, leerLineas, productosDe, puedeVender, vencerFogon, ventaDe, type LineaF, type LineaIn, type NoFogon, type ProductoF } from "./fogon";
 import { sinEntregaEncargo } from "./pedir";
 
 /* F-2 (1404) · Pedido a mano: el negocio lo arma para alguien que se lo pidió por teléfono o en persona; la cantidad queda apartada y el enlace sirve para pagarlo, una vez y con cuenta.
    Comparado con Hotplate (enlace de pago) y Square (enlace de cobro que vence). El enlace no se guarda en claro ni enseña el nombre: solo qué es, para cuándo y cuánto falta para que venza. */
 const TOKEN = /^[A-Za-z0-9_-]{32}$/, ID = /^\d{1,18}$/, UUID = /^[0-9a-f-]{36}$/, MAX_VIVOS = 50;
-export const HORAS_ENLACE = [1, 4, 12, 24, 48] as const;
+export const HORAS_ENLACE = [1, 2, 4, 12, 24, 48] as const;
 const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } });
 const huella = (t: string) => createHash("sha256").update(`fogon-enlace:${t}`).digest("hex");
 const rastro = (c: { query: (q: string, v: unknown[]) => Promise<unknown> }, por: string, accion: string, venta: string, ciudad: string, despues: unknown) =>
   c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, $2, 'fogon', $3, $4, $5::jsonb)`, [por, accion, venta, ciudad, JSON.stringify(despues)]);
 
 /* Quien llama ya exigió «Hoy y pedidos» de ese negocio. El enlace se devuelve una sola vez: después solo queda su huella. */
-export async function crearPedidoAMano(negocio: string, por: string, x: { venta: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[]; horas: number; para?: string }): Promise<{ ok: true; enlace: string; apartado: string; vence: string } | NoFogon> {
+export async function crearPedidoAMano(negocio: string, por: string, x: { venta: string; hora: string; modo?: "pickup" | "delivery"; lineas: LineaIn[]; horas: number; para?: string }): Promise<{ ok: true; enlace: string; apartado: string; vence: string; total: number | null /* a domicilio depende de la dirección */ } | NoFogon> {
   if (!ID.test(String(x?.venta)) || !ID.test(String(x?.hora))) return no("Elige el día y la hora.", "Pick the day and time.");
   if (!HORAS_ENLACE.includes(x.horas as 1)) return no("Elige cuánto dura el enlace.", "Choose how long the link lasts.");
   const v = await ventaDe(db(), { id: x.venta });
@@ -27,7 +27,7 @@ export async function crearPedidoAMano(negocio: string, por: string, x: { venta:
   const t = randomBytes(24).toString("base64url");
   let P: ProductoF[] = [];
   try {
-    return await txAcceso({ negocio }, async (c): Promise<{ ok: true; enlace: string; apartado: string; vence: string } | NoFogon> => {
+    return await txAcceso({ negocio }, async (c): Promise<{ ok: true; enlace: string; apartado: string; vence: string; total: number | null /* a domicilio depende de la dirección */ } | NoFogon> => {
       await c.query(`select pg_advisory_xact_lock(hashtextextended('fogon-enlaces:' || $1, 0))`, [x.venta]);
       await c.query(`select 1 from fogones where id = $1::bigint for share`, [x.venta]);
       if ((await c.query<{ n: number }>(`select count(*)::int as n from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) where l.fogon_id = $1::bigint and a.status = 'held'`, [x.venta])).rows[0]!.n >= MAX_VIVOS) return no(`Hasta ${MAX_VIVOS} enlaces por pagar a la vez en una venta.`, `Up to ${MAX_VIVOS} unpaid links at a time in a sale.`);
@@ -40,7 +40,7 @@ export async function crearPedidoAMano(negocio: string, por: string, x: { venta:
       await c.query(`insert into fogon_enlaces (apartado_id, fogon_id, business_id, city_id, huella, para, created_by) select $1::uuid, f.id, f.business_id, f.city_id, $3, $4, $5::uuid from fogones f where f.id = $2::bigint`, [a.id, x.venta, huella(t), para, por]);
       if (l.notas) await c.query(`update fogon_apartados set notas = $2::jsonb where id = $1::uuid`, [a.id, l.notas]);
       await rastro(c, por, "fogon.enlace.crear", x.venta, pv.b.city, { apartado: a.id, unidades: l.unidades, vence: a.vence });
-      return { ok: true, enlace: t, apartado: a.id, vence: a.vence };
+      return { ok: true, enlace: t, apartado: a.id, vence: a.vence, total: modo === "pickup" ? (await cuentaAlRecoger(c, pv.b.city, l.L, l.sub)).total : null };
     });
   } catch (e) { const m = errorFogon(e, P); if (m) return m; throw e; }
 }
@@ -64,15 +64,15 @@ export async function quitarEnlace(negocio: string, por: string, apartado: strin
   });
 }
 /* Lo que se ve antes de entrar con una cuenta: qué es y cuándo vence. Sin nombres, sin direcciones y sin el número del carrito. */
-export async function verEnlace(t: string): Promise<{ negocio: string; negocioId: string; titulo: { es: string; en: string }; lineas: Pick<LineaF, "n" | "q" | "unit">[]; fecha: string; hora: string; modo: "pickup" | "delivery"; segundos: number; estado: "vivo" | "pagado" | "vencido" } | null> {
+export async function verEnlace(t: string): Promise<{ enlace: string; total: number | null; negocio: string; negocioId: string; titulo: { es: string; en: string }; lineas: Pick<LineaF, "n" | "q" | "unit">[]; fecha: string; hora: string; modo: "pickup" | "delivery"; segundos: number; estado: "vivo" | "pagado" | "vencido" } | null> {
   if (typeof t !== "string" || !TOKEN.test(t)) return null;
-  const x = (await qAcceso<{ negocio: string; negocioId: string; titulo: { es: string; en: string }; l: LineaF[]; fecha: string; hora: string; modo: "pickup" | "delivery"; segundos: number; estado: "vivo" | "pagado" | "vencido" }>({ sistema: "fogon" },
-    `select b.name as negocio, b.id as "negocioId", f.titulo, a.lineas as l, d.fecha::text as fecha, to_char(h.inicio at time zone zona_ciudad(a.city_id), 'HH24:MI') as hora, a.modo, greatest(0, extract(epoch from a.expires_at - clock_timestamp()))::int as segundos,
+  const x = (await qAcceso<{ enlace: string; city: string; sub: number; negocio: string; negocioId: string; titulo: { es: string; en: string }; l: LineaF[]; fecha: string; hora: string; modo: "pickup" | "delivery"; segundos: number; estado: "vivo" | "pagado" | "vencido" }>({ sistema: "fogon" },
+    `select f.enlace, a.city_id as city, a.subtotal_cents as sub, b.name as negocio, b.id as "negocioId", f.titulo, a.lineas as l, d.fecha::text as fecha, to_char(h.inicio at time zone zona_ciudad(a.city_id), 'HH24:MI') as hora, a.modo, greatest(0, extract(epoch from a.expires_at - clock_timestamp()))::int as segundos,
             case when a.status = 'converted' then 'pagado' when a.status = 'held' and a.expires_at > clock_timestamp() and f.estado in ('programada', 'cerrada') then 'vivo' else 'vencido' end as estado
        from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) join fogones f on f.id = a.fogon_id join businesses b on b.id = f.business_id join fogon_horas h on h.id = a.hora_id join fogon_dias d on d.id = h.dia_id where l.huella = $1`, [huella(t)])).rows[0];
   if (!x) return null;
-  const { l, ...r } = x;
-  return { ...r, lineas: l.map((y) => ({ n: y.n, q: y.q, unit: y.unit })) };
+  const { l, city, sub, ...r } = x;
+  return { ...r, total: r.modo === "pickup" ? (await cuentaAlRecoger(db(), city, l, sub)).total : null, lineas: l.map((y) => ({ n: y.n, q: y.q, unit: y.unit })) };
 }
 /* Con su cuenta: desde aquí es su carrito y se paga como cualquiera (lib/fogon › pagarFogon). */
 export async function tomarEnlace(userId: string, t: string): Promise<{ ok: true; apartado: string; pagado: boolean } | NoFogon> {
