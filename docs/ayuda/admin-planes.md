@@ -36,7 +36,7 @@ Todo queda en la auditoría con el motivo.
 
 ## Ingresos
 Pestaña **Ingresos** en Planes y suscripciones: **comisiones de 8 semanas** (lo que To'Latino se queda de cada cobro con
-tarjeta, neto de devoluciones; la semana actual resaltada), **cobros de Pro de 8 semanas** (con el MRR) y **comisión por
+tarjeta después de lo devuelto, con los cargos al cliente; también el cargo de un boleto que canceló el comprador; la semana actual resaltada), **cobros de Pro de 8 semanas** (con el MRR) y **comisión por
 categoría en 90 días**. Semanas de lunes a domingo, hora del Este; solo tus ciudades. **Exportar CSV** (permiso de exportar
 transacciones) queda en el Historial.
 
@@ -126,7 +126,7 @@ Everything is recorded in the audit log with the reason.
 shows the one in force at that moment.
 
 ### Revenue
-**Revenue** tab in Plans and subscriptions: **8-week fees** (what To'Latino keeps from each card charge, net of refunds; the current week
+**Revenue** tab in Plans and subscriptions: **8-week fees** (what To'Latino keeps from each card charge after refunds, customer charges included; also the service fee of a ticket the buyer canceled; the current week
 highlighted), **8-week Pro charges** (with the MRR) and **fee by category over 90 days**. Weeks run Monday to Sunday, Eastern time; your
 cities only. **Export CSV** (export-transactions permission) is recorded in the History.
 

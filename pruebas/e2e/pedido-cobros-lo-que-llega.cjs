@@ -37,7 +37,9 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     for (const [que, status, pago, codigo, l4, es, en] of CASOS) {
       const num = await pedido(status, pago, codigo, l4), d = await lee(con, num), a = await lee(sin, num), e = await lee(sinEn, num);
       // Primero, que lo buscado sí viaje para quien lleva Cobros: si no, un «no está» no diría nada.
-      ok(/"ultimos4":"7391"/.test(d.pago) && /"monto":4321\b/.test(d.pago) && /"comision":789\b/.test(d.pago) && d.ve.includes('7391') && (codigo ? /"enPersona":[1-9]/.test(d.sinCobro) : true), `${que}: quien lleva Cobros recibe la tarjeta y los montos (${d.pago} ${d.sinCobro})`);
+      ok(/"ultimos4":"7391"/.test(d.pago) && /"monto":4321\b/.test(d.pago) && new RegExp(`"devuelto":${pago === 'partially_refunded' ? 123 : 0}\\b`).test(d.pago) && d.ve.includes('7391') && (codigo ? /"enPersona":[1-9]/.test(d.sinCobro) : true), `${que}: quien lleva Cobros recibe la tarjeta y los montos (${d.pago} ${d.sinCobro})`);
+      // HGR-65 (27 dic) · La comisión original (789) ya no viaja en el detalle del pedido: ni a quien lleva Cobros ni a nadie. La que queda se ve en Cobros.
+      ok([d, a, e].every((x) => x.pago && !/"comision"|\b789\b/.test(x.pago) && !/"comision":789\b/.test(x.html)), `${que}: la comisión no viaja a nadie en el detalle del pedido`);
       for (const [quien, x] of [['en español', a], ['en inglés', e]]) ok(x.pago && !/7391|visa|4321|789\b|\b123\b/i.test(x.pago) && !/"(ultimos4|marca)":"/.test(x.pago) && !x.html.includes('7391') && !x.html.includes('43.21') && !/"enPersona":[1-9]/.test(x.html), `${que}, sin Cobros, ${quien}: no le llegan (${x.pago} ${x.sinCobro})`);
       ok(es.test(a.ve) && en.test(e.ve) && !/no se pudo cobrar|el banco no contestó/i.test(a.ve) && !/could not be charged|the bank did not answer/i.test(e.ve), `${que}, sin Cobros: lee qué pasa y qué hacer, sin lo que dijo el banco`);
       ok(a.ve.includes('$45.67') && e.ve.includes('$45.67'), `${que}, sin Cobros: el total del pedido sí lo ve`);

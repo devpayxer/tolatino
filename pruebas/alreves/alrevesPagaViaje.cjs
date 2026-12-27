@@ -60,9 +60,9 @@ const casos = [
   [G, 'el arrastre semanal sin DoorDash', C, ' - coalesce(lv.via, 0) - coalesce(dd.dd, 0))::int as neto', ' - coalesce(lv.via, 0))::int as neto', true],
   // 9dd-6 (revisión de 2186245e, A) · Lo que paga To'Latino (keep_transfer) no sale de la transferencia: ni devuelto ni comisión en proporción lo cuentan.
   [K, 'Cobros cuenta como devuelto lo que pagó To\'Latino (keep_transfer)', C, 'coalesce(sum(kt.dev), 0)::int as devuelto', 'coalesce(sum(p.refunded_cents), 0)::int as devuelto', true],
-  [K, 'la comisión de la semana se prorratea con todo lo devuelto', C, 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - kt.dev) / p.amount_cents), 0)::int as comision', 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision', true],
+  [K, 'la comisión de la semana se prorratea con todo lo devuelto', C, 'coalesce(sum(kt.com + kt.serv), 0)::int as comision', 'coalesce(sum(p.fee_cents::bigint * (p.amount_cents - p.refunded_cents) / p.amount_cents), 0)::int as comision', true],
   [K, 'el arrastre semanal cuenta lo que pagó To\'Latino', C, 'sum(kt.dev)::bigint as dev', 'sum(p.refunded_cents)::bigint as dev', true],
-  [K, 'lo que se descuenta deja de mirar keep_transfer', C, "and k.keep_transfer and k.status = 'done') kt", "and k.status = 'done') kt", true],
+  [K, 'lo que se descuenta deja de mirar keep_transfer', 'apps/web/lib/cobros.ts', "and kt.keep_transfer and kt.status = 'done')", "and kt.status = 'done')", true],
   // (B) Cancelar el viaje y después el pedido: el simulador topa como Stripe y la devolución va partida.
   [K, 'el simulador revierte más de lo que queda de la transferencia', P, "\n                                    and ($3::boolean or transfer_reversed_cents + ((refunded_cents - platform_refunded_cents + $2)::bigint * (captured_cents - fee_cents) / captured_cents) <= captured_cents - fee_cents)`", '`', true],
   // (B, 0432) Una sola devolución por todo: la cancelación ni la parte ni decide quién la paga.

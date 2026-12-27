@@ -2,6 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { auditar, type Staff } from "./admin";
 import { verificarFirma } from "./boletos-qr";
+import { QUEDA } from "./cobros";
 import { db, tx } from "./db";
 import { ABIERTO, alDia, NEGOCIO_DELICADO, OPERACION_DELICADA, RESERVADO } from "./delicado-equipo";
 import { exigirAbierto } from "./sistema/vidrio";
@@ -67,7 +68,7 @@ export async function boletoAdmin(s: Staff, code: string): Promise<BoletoAdm | n
   if (b.reservado) { const { tid: _t, op: _o, ...x } = sinEvento(b); void _t; void _o; return { ...x, eventoId: "", fee: 0, descuento: 0, motivo: null, reemplazo: null, pago: null, log: [], orden: [], hermanos: [], transferencias: [], devolucion: null }; }
   const [P, L, O, H, X, R] = await Promise.all([
     qAcceso<{ estado: string; monto: number; comision: number; devuelto: number; brand: string | null; l4: string | null; simulado: boolean }>({ equipo: s.id }, 
-      `select status as estado, amount_cents as monto, fee_cents as comision, refunded_cents as devuelto, card_brand as brand, card_last4 as l4, simulated as simulado from payments where operation_id = $1::bigint and kind = 'full'`, [b.op]),
+      `select p.status as estado, p.amount_cents as monto, k.com + k.serv as comision, p.refunded_cents as devuelto, p.card_brand as brand, p.card_last4 as l4, p.simulated as simulado from payments p cross join ${QUEDA("p")} k where p.operation_id = $1::bigint and p.kind = 'full'`, [b.op]),
     db().query<{ kind: string; by: string; quien: string | null; reason: string | null; at: string }>(
       `select l.kind, l.by_kind as by, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, l.reason, to_char(l.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
          from ticket_log l left join users u on u.id = l.by_user where l.ticket_id = $1::bigint order by l.at desc, l.id desc limit 30`, [b.tid]),

@@ -164,6 +164,7 @@ export type FilaHoy = Fila & { lleva: "equipo" | "doordash" | "ext" | null };
    y se cuentan aparte (nEncPend, nEncFuturos). Desde que empieza su preparación salen en «En cocina» como los demás. */
 const ENC = `exists (select 1 from operation_encargos e where e.operation_id = o.id)`;
 const ENC_FUTURO = `(o.status = 'confirmed' and o.stage is not distinct from 'accepted' and ${ENC})`;
+const DE_FOGON = `exists (select 1 from operation_encargos ef where ef.operation_id = o.id and ef.clase = 'fogon')`; // los de una venta con fecha se ven en su Fogón, no en la agenda de encargos
 export const TABS_HOY: TabHoy[] = ["pend", "cocina", "listos", "camino", "hechos"];
 export const PAGINA_HOY = 20;
 const esc = (x: string) => x.replace(/[\\%_]/g, (m) => `\\${m}`);
@@ -194,14 +195,14 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   };
   const VENTANA = `(o.status in ('pending', 'confirmed') or o.sent_at > now() - interval '36 hours' or (o.done_at > now() - interval '36 hours' and ${ENC}))`;
   const BASE = `from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id where o.business_id = $1 and o.kind = 'order' and ${VENTANA}`;
-  const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut", number>>(
+  const cu = (await db().query<Record<"pend" | "cocina" | "listos" | "camino" | "hechos" | "todos" | "agenda" | "pend_todo" | "enc_pend" | "enc_fut" | "fog_fut", number>>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — ESTADOS y BASE son fijos; wq y wf solo llevan condiciones fijas con $n (val()): la búsqueda y el modo van como parámetros, «quien» por lista fija
     `select count(*) filter (where ${ESTADOS.pend} and ${wq})::int as pend,
             count(*) filter (where ${ESTADOS.cocina} and ${wq} and ${wf})::int as cocina, count(*) filter (where ${ESTADOS.listos} and ${wq} and ${wf})::int as listos,
             count(*) filter (where ${ESTADOS.camino} and ${wq} and ${wf})::int as camino, count(*) filter (where ${ESTADOS.hechos} and ${wq} and ${wf})::int as hechos,
             count(*) filter (where ${wq} and ${wf})::int as todos,
             count(*) filter (where o.status = 'confirmed' and not ${ENC_FUTURO})::int as agenda, count(*) filter (where o.status = 'pending' and not ${ENC})::int as pend_todo,
-            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO})::int as enc_fut
+            count(*) filter (where o.status = 'pending' and ${ENC})::int as enc_pend, count(*) filter (where ${ENC_FUTURO} and not ${DE_FOGON})::int as enc_fut, count(*) filter (where ${ENC_FUTURO} and ${DE_FOGON})::int as fog_fut
        ${BASE}`, v)).rows[0]!;
   // La pestaña: la pedida si existe (y «todos» solo con búsqueda); si no, Por aceptar si hay, y si no la primera con algo (En cocina si no hay nada).
   const h: TabHoy = typeof op.h === "string" && (TABS_HOY as string[]).includes(op.h) || (op.h === "todos" && busca) ? (op.h as TabHoy) : busca ? "todos" : cu.pend ? "pend" : "cocina";
@@ -235,7 +236,7 @@ export async function pedidosHoy(negocio: string, op: OpcHoy = {}) {
   return {
     h, q: busca, modo, quien, prog, drive, filas, desde: !!antes, mas: h !== "pend" && r.rows.length > PAGINA_HOY ? pag[pag.length - 1]!.clave : null,
     cuentas: { pend: cu.pend, cocina: cu.cocina, listos: cu.listos, camino: cu.camino, hechos: cu.hechos, todos: cu.todos } as Record<TabHoy, number>,
-    nPend: cu.pend_todo, nAgenda: cu.agenda, nEncPend: cu.enc_pend, nEncFuturos: cu.enc_fut, vendido: (await vendidoHoy(negocio)).cents, // lo cerrado hoy, la misma cuenta de Cobros
+    nPend: cu.pend_todo, nAgenda: cu.agenda, nEncPend: cu.enc_pend, nEncFuturos: cu.enc_fut, nFogFuturos: cu.fog_fut, vendido: (await vendidoHoy(negocio)).cents, // lo cerrado hoy, la misma cuenta de Cobros
   };
 }
 
@@ -324,7 +325,7 @@ const COBRO_EN_HISTORIAL = (kind: string, n: Bi | null) => /^(payment|refund|dis
 /* Con el pedido en pie, «sin confirmar» es lo único del pago que le toca a quien lo prepara: no lo entregues todavía. Retenido, devuelto o soltado no se le dice. */
 const porConfirmar = (x: DetallePed) => ["ok", "ready", "out", "done"].includes(x.st) && ["held", "failed"].includes(x.pago?.estado ?? "");
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
+  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
     drive: x.drive && driveSinCobros(x.drive), driveAntes: x.driveAntes && { ...x.driveAntes, nota: { es: "", en: "" } } };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente

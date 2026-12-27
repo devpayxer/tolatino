@@ -101,8 +101,8 @@ export const rentasSinCobros = <F extends { st: string; banco: boolean; cardFail
 
 /* Un evento privado: lo acordado (total, precio del depósito y lo que paga en el local) sí; qué pasó con el cobro, la comisión y lo que le llega al negocio, no. */
 type PasoE = { kind: string; note: Bi | null };
-export function evpSinCobros<T extends { st: string; dicho: string | null; pago: { st: string | null; monto: number; devuelto: number; comision: number }; devolucion: { camino: number; fallida: number }; perdio: boolean; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {
-  return { ...x, pideCobros: hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }), dicho: null, pago: { st: null, monto: 0, devuelto: 0, comision: 0 }, devolucion: { camino: 0, fallida: 0 }, perdio: false, eventos: historialSinCobros(x.eventos) };
+export function evpSinCobros<T extends { st: string; dicho: string | null; pago: { st: string | null; monto: number; devuelto: number; neto: number }; devolucion: { camino: number; fallida: number }; perdio: boolean; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {
+  return { ...x, pideCobros: hayQueDevolver({ status: x.st, pay: x.pago.st, amount: x.pago.monto, refunded: x.pago.devuelto }), dicho: null, pago: { st: null, monto: 0, devuelto: 0, neto: 0 }, devolucion: { camino: 0, fallida: 0 }, perdio: false, eventos: historialSinCobros(x.eventos) };
 }
 /* Una fecha de fiesta y un viaje: el mismo recorte. */
 export function reservaSinCobros<T extends { st: string; dicho: string | null; pay: string | null; eventos: PasoE[] }>(x: T): T & { pideCobros: boolean } {

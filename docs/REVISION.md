@@ -15,7 +15,14 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin (sin servir todavía)
+## 27 dic · Paquete 14: la comisión que queda, y el cierre del Fogón (sin servir todavía)
+- **La comisión que enseña el equipo es la que queda de verdad (HGR-65).** Un boleto de $40 que cancela el comprador deja $3.00 a To'Latino, y Super Admin decía $0.22. Ahora el panel del negocio y Super Admin usan la misma regla. No mueve dinero.
+- **«Te llega» de un evento privado con el depósito soltado** decía el depósito entero: ahora $0.
+- **Fogón, cierre:** sus pedidos salen en Hoy, se puede compartir una venta programada, el panel dice qué falta para prenderlo, y el precio del envío se dice en el primer paso.
+- **«Próxima apertura»** dice que se ofrece al cerrar, en vez de culpar al horario.
+- **Qué mirar:** Super Admin, Transacciones, Boletos, uno cancelado por el comprador; la ficha de un negocio con Fogón, Dinero, con la comisión y los cargos por separado; y el panel de ese negocio en Hoy.
+
+## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin
 - **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
 - **Fogón, lo que quedó sin marcar.** Si nadie marca un pedido en su día, avisamos al negocio; en **Quién recoge** o en **Hoy** toca **Qué pasó**: Se lo entregué, No lo recogió o Devolver. El equipo también puede cerrarlo. El cliente recibe el aviso y tiene 7 días para pedir ayuda.
 - **Cancelar una venta de varios días** pregunta primero por los días que ya pasaron: esos no se devuelven solos.
