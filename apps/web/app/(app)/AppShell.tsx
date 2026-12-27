@@ -73,7 +73,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
   };
   const cerrar = useCallback(() => setSel(null), []);
   // 27 dic · Quien tiene negocio entra a su panel desde arriba: el botón «Mi negocio» (computadora) y el avatar (teléfono y computadora), que abre su menú.
-  const negocios = yo?.negocios ?? [], [menu, setMenu] = useState(false);
+  const negocios = yo?.negocios ?? [], mio = negocios.find((n) => n.dueno), [menu, setMenu] = useState(false);
   const cerrarMenu = useCallback(() => setMenu(false), []);
   useEffect(() => { setMenu(false); }, [ruta]);
   const aplicada = (abierta: boolean) => {
@@ -109,7 +109,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           initials={yo?.iniciales}
           searchPlaceholder={desk ? bp?.ph ?? t.searchDesk : t.searchIn}
           loginLabel={t.login}
-          publishLabel={negocios.length ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
+          publishLabel={mio ? (lang === "es" ? "Mi negocio" : "My business") : t.publish}
           // 15 dic · Cada sección con su ícono ilustrado (IconoSeccion: Creattie estilo W con los colores de To'Latino).
           tabs={t.tabs.map((label, i) => { const id = (["home", "neg", "com", "evt"] as const)[i] ?? "home"; return { id, label, art: <UI.IconoSeccion id={id} size={30} /> }; })}
           activeTab={activo}
@@ -126,7 +126,7 @@ function Marco({ lang, t, yo, ciudad, children, landing = false, letra = false, 
           onAvatar={() => (negocios.length ? setMenu(true) : router.push("/cuenta"))}
           unread={yo && ruta !== "/avisos" ? avisos : 0}
           onBell={() => router.push(yo ? "/avisos" : "/entrar?volver=%2Favisos")}
-          onPublish={() => (negocios.length ? router.push(`/panel/${negocios[0]!.id}`) : router.push("/publica"))}
+          onPublish={() => (mio ? router.push(`/panel/${mio.id}`) : router.push("/publica"))}
           assetBase="/assets/"
         />
       </div>
