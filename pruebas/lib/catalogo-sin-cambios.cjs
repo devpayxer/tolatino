@@ -29,7 +29,7 @@ async function sinCambios(cfg) {
       (select count(*)::int from service_templates where subcategory_id like $1 || '-%') as t, (select count(*)::int from service_templates where subcategory_id like $1 || '-%' and status = 'off' and control = 'permiso') as permiso,
       (select count(*)::int from service_templates where subcategory_id like $1 || '-%' and status = 'off' and control = 'abogado') as abogado,
       (select count(*)::int from subcategory_controls where subcategory_id like $1 || '-%' and control = 'permiso') as subs, (select catalog_on from categories where id = $1) as on`, [CAT]);
-  const X = lectores(C), F = () => foto(X, CAT, buscar, porNegocio, true);
+  const X = lectores(C), F = () => foto(X, CAT, buscar, porNegocio);
   const SUMA = (x) => ['f', 'p', 't', 'permiso', 'abogado', 'subs'].every((k) => x[k] === cfg.cifras[k]);
   try {
     await C.query('begin');
@@ -46,7 +46,7 @@ async function sinCambios(cfg) {
     await F();
     const vacia = await cuenta(), antes = await F();
     ok(vacia.f + vacia.p + vacia.t === 0, 'sin familias, perfiles ni sugeridos');
-    const total = (await v1(`select count(*)::int as n from businesses where category_id = $1 and is_demo`, [CAT])).n, fichas = Object.values(antes.out.servicios).filter((s) => s.items?.length);
+    const total = (await v1(`select count(*)::int as n from businesses where category_id = $1`, [CAT])).n, fichas = Object.values(antes.out.servicios).filter((s) => s.items?.length);
     ok(antes.n === total && total >= 15 && fichas.length >= 15, `la foto trae los ${antes.n} negocios (${fichas.length} con servicios)`);
     ok(antes.out.lista.rel[0].total > 0 && buscar.filter((t) => antes.out.buscar[t].platos.total > 0).length >= 3, `y la lista y Buscar traen resultados (${buscar.filter((t) => antes.out.buscar[t].platos.total > 0).join(', ')})`);
     ok(antes.out.alta === null, 'el alta usa su lista de siempre');

@@ -19,7 +19,7 @@ async function pedir(m, nota) {
   await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByText('Seguimiento', { exact: true }));
   await (await vis(m.getByLabel('Nota para el consultorio'))).fill(nota);
   await clic(m.getByRole('button', { name: 'Continuar' })); await verV(m.getByText('HORA', { exact: true }));
-  await require('../lib/otro-dia.cjs').otroDiaYHora(m);
+  await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ }));
   await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Enviar solicitud' }));
   await m.waitForURL(/\/cita\/C-\d+/); return m.url().match(/C-\d+/)[0];
 }
@@ -58,8 +58,7 @@ async function pedir(m, nota) {
   await m.screenshot({ path: OUT + 'j6-cita-seg-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: /Seguir sin seguro · \$85/ }));
   ok(await espera(() => sql(`select status || '|' || total_cents || '|' || (details->'precio'->>'es') from operations where number = '${N1}'`), 'confirmed|8500|$85 · SIN SEGURO') === 'confirmed|8500|$85 · SIN SEGURO', 'seguir sin seguro → confirmada, en la consulta $85 · SIN SEGURO');
-  /* 25 dic · El aviso sale después de guardar la cita (lib/citas-flujo.ts `despues`): se le espera, y tiene que ser uno. */
-  ok(await espera(() => sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_sal_seg_ok'`), '1') === '1', 'el consultorio recibe que quedó confirmada (neutro)');
+  ok(sql(`select count(*) from notifications where ref_id = '${N1}' and tpl = 'biz_sal_seg_ok'`) === '1', 'el consultorio recibe que quedó confirmada (neutro)');
   ok(!/seguro|insurance/i.test(sql(`select string_agg(title || ' ' || body, ' ') from notifications where ref_id = '${N1}'`)), 'ningún aviso de la cita nombra el seguro');
   ok(!/seguro/i.test(sql(`select coalesce(string_agg(action || ' ' || after::text, ' '), '') from audit_entries where after->>'cita' = '${N1}'`)), 'la auditoría de la cita no nombra el seguro');
   ok(sql(`select count(*) from payments where operation_id = (select id from operations where number = '${N1}')`) === '0', 'nada se cobró en la app');

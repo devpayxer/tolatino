@@ -34,10 +34,8 @@ const fila = (p, t, accion) => p.locator('div').filter({ hasText: t }).filter({ 
 // La lista de duplicados va de 30 en 30 (open primero, luego el resto por id): en una base compartida (el CI corre decenas de pruebas antes, con pares
 // fusionados y decididos) el par de esta prueba puede caer en la página 2 (le pasó al «FUSIÓN EN LA COLA»: pasa de «POR REVISAR» al grupo de los demás).
 // Se pasa de página con «→» hasta que sale el texto, como lo haría quien administra; ninguna comprobación se afloja.
-// 26 dic · Se entra por la página donde le toca (el cursor de la propia lista, justo antes del par): otra prueba (dlv9dd3) deja 56 negocios casi iguales vivos,
-// 1,500 pares, y pasando de una en una no se llegaba. `grupo`: 0 por revisar, 1 los demás.
-const irAlPar = async (p, t, grupo, ids) => {
-  await p.goto(B + '/admin/negocios?vista=dup&cur=' + encodeURIComponent(`${grupo}|${[...ids].sort()[0].slice(0, -1)}|0`));
+const irAlPar = async (p, t) => {
+  await p.goto(B + '/admin/negocios?vista=dup');
   await contiene(p, 'Negocios con nombre casi igual', 25000);
   for (let i = 0; i < 40; i++) {
     if ((await texto(p)).includes(t)) return true;
@@ -84,7 +82,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const [a1, a2] = [F1.id, F2.id].sort();
     ok(sql(`select count(*) from business_dup_pairs where a_id = '${a1}' and b_id = '${a2}'`) === '1', 'la base escribió el par al crear el segundo negocio (business_dup_pairs, derivado)');
     const a = await nueva(D, ADM);
-    await irAlPar(a, F1.nombre, 0, [F1.id, F2.id]);
+    await irAlPar(a, F1.nombre);
     ok(await contiene(a, 'Posibles duplicados') && await contiene(a, F1.nombre) && await contiene(a, F2.nombre), 'la pestaña «Posibles duplicados» lista el par');
     ok(await contiene(a, 'POR REVISAR') && await contiene(a, 'Nombre casi igual'), 'por qué sale y su estado («POR REVISAR»)');
     await a.screenshot({ path: `${OUT}/n8-duplicados-d.png` });
@@ -99,7 +97,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     await clic(boton(a, 'Enviar a la cola').last());
     ok(await contiene(a, 'En la cola de Cambios sensibles'), 'queda en la cola (aviso)');
     ok(sql(`select payload->>'dup' || '|' || requested_by from sensitive_changes where type = 'mergeBiz' and target_id = '${F1.id}' and status = 'pending'`) === `${F2.id}|${AU}`, 'sensitive_changes mergeBiz: queda F1, se cierra F2, lo pidió Ana');
-    await irAlPar(a, F1.nombre, 1, [F1.id, F2.id]);
+    await irAlPar(a, F1.nombre);
     ok(await contiene(a, 'FUSIÓN EN LA COLA'), 'el par dice «FUSIÓN EN LA COLA»');
     const QF = casoDe('mergeBiz', F1.id);
     await a.goto(B + `/admin/colas?cola=cambio&caso=${QF}`);
@@ -123,7 +121,7 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
 
     // ── 3 · No es duplicado ──
     console.log('3 · No es duplicado');
-    await irAlPar(a, N2.nombre, 0, [N1.id, N2.id]);
+    await irAlPar(a, N2.nombre);
     const fN = fila(a, N2.nombre, 'No es duplicado').filter({ hasText: N1.nombre }).last();
     await clic(fN.getByText('No es duplicado', { exact: true }));
     await clic(a.getByText('Son negocios distintos', { exact: true }));

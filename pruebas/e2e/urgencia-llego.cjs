@@ -51,10 +51,7 @@ const { B, sql, ok, llamar, RUBROS, TXT, montar, cuantas } = require('../lib/urg
         ok(sql(`select status || '|' || status_detail from operations where number = '${o}'`) === 'done|noshow' && sql(`select fell_why from request_targets where business_id = '${R.a}' and request_id = ${rid(e)}`) === 'not_there', 'la visita queda como estaba y se anota lo que dijo la persona');
         ok(X.avisosMios('em_otra', e) === 0 && X.avisos('biz_em_cx', o) >= 1, 'al negocio, «No vayas»');
         const otra = await X.cita(o, 'nollego'); ok(otra.ok === true && sql(`select em_round from service_requests where number = '${e}'`) === '2', 'dos toques: una sola salida');
-        const h = await X.ver(X.eq, `/panel/${R.a}/hoy?det=cita:${o}`), tel = sql(`select right(phone, 10) from users where id = '${X.CL}'`);
-        // 26 dic · Las 4 últimas cifras a secas salían por azar en cualquier número del HTML (lleva unas 180 combinaciones): se busca el teléfono entero, el final como se escribe (555-1048) y las 4 solas, sin otra letra o cifra pegada.
-        const fono = [tel, tel.slice(3), `${tel.slice(3, 6)}-${tel.slice(6)}`, `${tel.slice(3, 6)} ${tel.slice(6)}`].some((t) => h.includes(t)) || new RegExp(`(?<![\\w.:/#%&=-])${tel.slice(6)}(?![\\w.:/%=-])`).test(h);
-        ok(h.includes(o.split('-')[1]) && !fono && ![R.calle, R.secreto, ...(R.dest ? [R.dest] : [])].some((t) => h.includes(t)), 'el negocio ya no ve su teléfono ni su dirección');
+        const h = await X.ver(X.eq, `/panel/${R.a}/hoy?det=cita:${o}`), tel = sql(`select right(phone, 4) from users where id = '${X.CL}'`); ok(h.includes(o.split('-')[1]) && ![R.calle, R.secreto, tel, ...(R.dest ? [R.dest] : [])].some((t) => h.includes(t)), 'el negocio ya no ve su teléfono ni su dirección');
         const o2 = await X.tomada(R.b, e); ok(X.citasDe(e) === 1 && o2 !== o, 'otro la toma');
       });
       await parte(`${rubro} · «No había nadie» de hace más de seis horas: se pide otra`, async () => {

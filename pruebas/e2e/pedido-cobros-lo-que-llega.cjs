@@ -3,7 +3,6 @@
 // Se lee el HTML que manda el panel, no solo la pantalla. Uso: node pruebas/e2e/pedido-cobros-lo-que-llega.cjs (la app y la base de pruebas arriba). Cada comprobación escribe «✓ …» o «✗ …».
 const crypto = require('crypto');
 const { chromium } = require('playwright');
-const { numeroLibre, sinAzar } = require('../lib/sin-azar.cjs');
 const ENT = require('../lib/entorno.cjs');
 const { arnes } = require('../lib/sq2-comun.cjs');
 
@@ -15,7 +14,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     await P.equipoCon(B, empleado, ['ord'], 'Solo pedidos'); await P.equipoCon(B, cobra, ['ord', 'pay'], 'Con cobros');
     // Montos que no se repiten en nada más de la página: el cobro (4321) no es el total (4567), y la comisión es 789.
     const pedido = async (status, pago, codigo, l4, sub = 4567, K = { servicio: 0, pequeno: 0, regla: null }) => {
-      const num = numeroLibre(() => `9${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`), id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, pay_status, client_key, subtotal_cents, total_cents, ${sub === 4567 ? '' : 'service_fee_cents, small_order_fee_cents, margin_rule_id, '}is_test, respond_by, confirmed_at, promised_at)
+      const num = `9${String(Date.now()).slice(-7)}${crypto.randomInt(10, 99)}`, id = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, stage, mode, pay_mode, pay_status, client_key, subtotal_cents, total_cents, ${sub === 4567 ? '' : 'service_fee_cents, small_order_fee_cents, margin_rule_id, '}is_test, respond_by, confirmed_at, promised_at)
         values ($1, 'order', 'hzl', $2, $3, $4::text, case when $4::text = 'confirmed' then 'accepted' end, 'pickup', 'app', $5, gen_random_uuid(), $6::int, $6::int + $7::int + $8::int, ${sub === 4567 ? '' : '$7::int, $8::int, $9::bigint, '}true, now() + interval '9 minutes', case when $4::text = 'confirmed' then now() end, now() + interval '30 minutes') returning id::text`, [num, B, cli, status, pago, sub, K.servicio, K.pequeno, ...(sub === 4567 ? [] : [K.regla])])).id;
       // El intento, en el banco de prueba: la 0404 no contesta al cobrar; con otra, la app lo cobra sola al abrir el pedido y lo anota en el historial con su monto.
       await db.query(`insert into sim_intents (id, amount_cents, destination, status, captured_cents, card) values ($1, 4321, 'acct_sim_llega', $2, $3, $4)`, [`pi_sim_llega_${id}`, codigo ? 'canceled' : pago === 'held' ? 'requires_capture' : 'succeeded', pago === 'held' ? 0 : 4321, `pm_sim_visa_${l4}_0a1b2c3d`]);
@@ -25,7 +24,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     };
     const como = async (u, lang) => { const c = await b.newContext({ viewport: { width: 390, height: 844 } }); await c.addCookies([{ name: 'tl_s', value: await P.sesion(u), url: ENT.B }, { name: 'tl_lang', value: lang, url: ENT.B }]); const p = await c.newPage(); p.setDefaultTimeout(12000); return p; };
     const sin = await como(empleado, 'es'), sinEn = await como(empleado, 'en'), con = await como(cobra, 'es');
-    const lee = async (p, num) => { const url = `${ENT.B}/panel/${B}/hoy?det=ped:${num}`, html = sinAzar((await (await p.request.get(url)).text()).replace(/\\/g, '')); await p.goto(url); await p.getByText(`#${num}`).filter({ visible: true }).first().waitFor().catch(async (e) => { console.log('PANTALLA', (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 500)); throw e; });
+    const lee = async (p, num) => { const url = `${ENT.B}/panel/${B}/hoy?det=ped:${num}`, html = (await (await p.request.get(url)).text()).replace(/\\/g, ''); await p.goto(url); await p.getByText(`#${num}`).filter({ visible: true }).first().waitFor().catch(async (e) => { console.log('PANTALLA', (await p.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 500)); throw e; });
       return { html, pago: html.match(/"pago":\{[^}]*\}/)?.[0] ?? '', sinCobro: html.match(/"sinCobro":\{[^}]*\}/)?.[0] ?? '', ve: (await p.locator('body').innerText()).replace(/\s+/g, ' ') }; };
     const CASOS = [
       ['sin contestar', 'pending', 'held', null, '4242', /En la app .*Se paga en la app/, /In the app .*Paid in the app/],

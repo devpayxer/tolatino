@@ -2,7 +2,6 @@
 //   entra a lo suyo, en su barra sale lo suyo y nada que no pueda abrir, ningún camino que se le enseña termina en «Sin acceso», «Ver Pro» solo a quien lleva Cobros y plan,
 //   en computadora también se llega a «Lo que te avisamos» y «Salir de este equipo», «Sin acceso» siempre deja una salida, y se dice quién cerró por hoy.
 // Datos propios (vale dos veces seguidas). Uso: node pruebas/e2e/equipo-un-dia.cjs
-const { hidratado } = require('../lib/hidratado.cjs'); // un clic antes de que React conecte la página se pierde
 const ENT = require('../lib/entorno.cjs');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
 const { chromium } = require('playwright');
@@ -48,7 +47,7 @@ const TODO = ['Hoy', 'Clientes', 'Mensajes', 'Lo que vendes', 'Entrega', 'Cobros
         for (const l of caminos) { await abre(''); await p.locator(BOT).filter({ hasText: new RegExp(`^\\s*${l}( · \\d+)?\\s*$`) }).first().click(); await p.waitForTimeout(700); if (/Sin acceso/.test(await texto())) malos.push(l); if (!partes.includes('pay') && await p.getByText('Ver Pro', { exact: true }).count()) malos.push(`${l}: Ver Pro`); }
         ok(!malos.length, `${puesto} · ${ap}: nada de lo que ve lo deja en «Sin acceso» ni le ofrece un Pro que no puede abrir (${caminos.length} caminos)`, malos);
         // A los avisos y a salir se llega sin escribir la dirección, también en computadora
-        await abre(''); await (await hidratado(p.locator(BOT).filter({ hasText: tel ? /^\s*Más\s*$/ : /^\s*Tus avisos y más\s*$/ }).first())).click(); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }).catch(() => undefined);
+        await abre(''); await p.locator(BOT).filter({ hasText: tel ? /^\s*Más\s*$/ : /^\s*Tus avisos y más\s*$/ }).first().click(); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }).catch(() => undefined);
         // Y los renglones de «Más» que llevan a otra parte del panel
         const enMas = async () => { await abre('/mas'); await p.getByText('Salir de este equipo', { exact: true }).waitFor({ timeout: 15000 }); };
         const dentro = await p.evaluate((L) => { const y = document.querySelector('h1'), T = [...document.querySelectorAll('span, div')].filter((e) => !e.children.length && e.getBoundingClientRect().width > 0 && y && e.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_PRECEDING && !e.closest('[role="link"]')).map((e) => e.innerText.trim()); return L.filter((x) => T.includes(x)); }, ['Lo que vendes', 'Entrega', 'Envíos', 'Cobros y plan', 'Equipo']); const malos2 = [];

@@ -17,9 +17,8 @@ async function deOficios(X, id, cat) {
   return { ficha, panel: { ...plano(await X.OF.oficiosPanel(id, cat)), cuenta: cuenta.n, fuerza: cuenta.f } };
 }
 
-// 27 dic · semilla: solo los negocios de ejemplo. Los que otra prueba da de alta (alta-respuestas) tienen especialidad y al encender su reserva pide lo suyo: es lo esperado.
-async function foto(X, cat, buscar, porNegocio = deOficios, semilla = false) {
-  const N = (await X.q(`select id, city_id from businesses where category_id = $1 and (is_demo or not $2::boolean) order by id`, [cat, semilla])).rows, ciudad = N[0].city_id;
+async function foto(X, cat, buscar, porNegocio = deOficios) {
+  const N = (await X.q(`select id, city_id from businesses where category_id = $1 order by id`, [cat])).rows, ciudad = N[0].city_id;
   const c = (await X.q(`select st_y(center::geometry) as lat, st_x(center::geometry) as lng from cities where id = $1`, [ciudad])).rows[0];
   const punto = { ciudad, lat: Number(c.lat), lng: Number(c.lng), rad: 60 }, out = { ficha: {}, panel: {}, servicios: {}, ask: {}, lista: {}, vista: {}, buscar: {}, alta: null };
   for (const { id } of N) {

@@ -96,9 +96,6 @@ const intento = (q, { app = true, marca = false } = {}) => {
   const TB = telefonoLibre('5705556');
   sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ('+1${TB}', now(), 'Marta', 'Control', 'hzl', 'es', true) on conflict (phone) do nothing`);
   const UA = uno(`select id from users where phone = '+1${TA}'`), UB = uno(`select id from users where phone = '+1${TB}'`);
-  // Las publicaciones nuevas, con un número que ningún comentario tiene todavía: abajo hace falta un comentario de OTRA persona con el número de la publicación de A, y
-  // según lo que dejaron otras pruebas ese número podía tocarle al propio comentario de A.
-  sql(`select setval('com_posts_id_seq', greatest((select last_value from com_posts_id_seq), (select last_value from com_comments_id_seq) + 100))`);
   const A = sembrar(UA, `pha${RUN}`), Bs = sembrar(UB, `phb${RUN}`);
   const TKA = tokens(UA), TKB = tokens(UB);
   // Con el lote de la purga en 2: un pedido de 5 líneas con instrucciones.

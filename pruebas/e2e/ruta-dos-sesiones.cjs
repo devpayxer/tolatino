@@ -147,10 +147,7 @@ process.on('exit', () => {
   await s.context().close(); const k = await pagina('computadora', 1360, { geo: punto(0) }); await entrar(k, JUAN); const deK = pedidas(k);
   await k.goto(B + '/repartidor?p=' + num); ok(await espera(() => deK.length > 1, 40000), 'la computadora, con ubicación, pregunta más de una vez');
   ok(hash() === h5 && deK.every((x) => !x.dio), 'y no la toma sola aunque nadie comparta'); await banda(k, /no estás compartiendo tu ubicación/).waitFor({ timeout: 15000 });
-  // El WebKit del CI no siempre dice que la pantalla se toca con el dedo; un iPhone o un iPad de verdad sí (lo mismo que anota a11y9c). Si no lo dice, se le pone lo que dice el de verdad.
-  const f = await pagina('teléfono nuevo', 390, { geo: punto(1), dedo: true }); await entrar(f, JUAN); const dice = await f.evaluate(() => [navigator.maxTouchPoints ?? null, matchMedia('(pointer: coarse)').matches]);
-  console.log(`  · lo que dice el motor del toque: ${JSON.stringify(dice)}`);
-  if (!(dice[0] > 0 && dice[1])) await f.addInitScript(() => { Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }); const m = window.matchMedia.bind(window); window.matchMedia = (q) => (q === '(pointer: coarse)' ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : m(q)); }); await f.goto(B + '/repartidor?p=' + num);
+  const f = await pagina('teléfono nuevo', 390, { geo: punto(1), dedo: true }); await entrar(f, JUAN); await f.goto(B + '/repartidor?p=' + num);
   ok(await espera(() => hash() !== h5, 20000), 'un teléfono nuevo, sin la app, la toma solo'); await banda(f, /Compartiendo tu ubicación · Entrega #/).waitFor({ timeout: 15000 });
   await banda(k, OTRO).waitFor({ timeout: 25000 }); const h6 = hash(); await clic(k.locator('[data-banda="ubicacion"]').getByText('Compartir', { exact: true })); ok(await espera(() => hash() !== h6), 'tocando «Compartir», la computadora sí');
 

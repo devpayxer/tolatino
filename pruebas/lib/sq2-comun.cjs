@@ -9,8 +9,8 @@ if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/ba
 
 function arnes() {
   const P = panelAcciones(), q1 = P.q1, db = P.db;
-  let fallas = 0, checks = 0; const caidas = [];
-  const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; caidas.push(m); console.log(`  ✗ ${m}`); } };
+  let fallas = 0, checks = 0;
+  const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
   const igual = (a, b, m) => { const s = JSON.stringify(a) === JSON.stringify(b); ok(s, `${m}${s ? '' : ` (salió ${JSON.stringify(a)}, debía ser ${JSON.stringify(b)})`}`); };
   // Un rechazo de una acción del panel: { ok: false, mensaje: { es, en } } (ES y EN).
   const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.mensaje.en, m);
@@ -24,7 +24,7 @@ function arnes() {
   const tel = () => require('./telefono-libre.cjs').telNuevo(q1);
   const persona = async (nombre) => (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Sq2') returning id::text`, [await tel(), nombre])).id;
   const negocio = async (cat, dueno, nombre, plan = null) => {
-    const id = require('./sin-azar.cjs').numeroLibre(() => `sq2-${hex()}`);
+    const id = `sq2-${hex()}`;
     await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', $2, $3, 'active') returning id`, [id, cat, nombre || `Prueba sq2 ${id}`]);
     const miembro = (await q1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'owner', 'Dueña sq2', 'active') returning id::text`, [id, dueno])).id;
     if (plan) await q1(`insert into business_stats_cache (business_id, plan) values ($1, $2) on conflict (business_id) do update set plan = excluded.plan returning 1`, [id, plan]);
@@ -42,7 +42,6 @@ function arnes() {
   const fin = async () => {
     try { await P.cerrarSesiones(); } catch { /* ya cerradas */ }
     await db.end().catch(() => undefined);
-    if (caidas.length) console.log(`\nLo que falló, otra vez (la cola del CI solo enseña el final):\n${caidas.map((m) => `  ✗ ${m}`).join('\n')}`);
     console.log(`\n${checks} comprobaciones, ${fallas} fallas`);
     process.exit(fallas ? 1 : 0);
   };
