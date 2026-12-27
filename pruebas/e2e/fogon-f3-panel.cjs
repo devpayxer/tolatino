@@ -127,7 +127,7 @@ X.correr(async () => {
     ok(/Sin el código, con su identificación desde/.test(await dice(m)), 'antes de su hora no hay identificación');
     const quedanAntes = L('config'); ok(new RegExp(`Intentos que quedan: ${(await quedanAntes.valores('entrega_codigo_intentos')).entrega_codigo_intentos}`).test(await dice(m)), 'dice cuántos intentos quedan');
     const campo = m.getByRole('textbox', { name: 'CÓDIGO DE RECOGIDA (4 CIFRAS)' });
-    await campo.fill(malo); await clic(boton(m, 'Entregar')); ok(await espera(m.getByText(/quedan/i)) && (await est(ped[0])).status === 'confirmed', 'código malo: lo dice y deja repetir'); await m.screenshot({ path: `${OUT}codigo-m.png`, fullPage: true });
+    await campo.fill(malo); await clic(boton(m, 'Entregar')); ok(await espera(m.getByText(/Ese no es su código/)) && (await est(ped[0])).status === 'confirmed', 'código malo: lo dice y deja repetir'); await m.screenshot({ path: `${OUT}codigo-m.png`, fullPage: true });
     await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
     await toca(ped[1]); await clic(boton(m, 'Revisé su identificación')); await clic(boton(m, 'Sí, entregar')); ok(await espera(fila(m, `#${ped[1]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[1])).status === 'done', `con identificación, entregado (${(await est(ped[1])).con})`);
 
