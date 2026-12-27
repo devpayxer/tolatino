@@ -97,7 +97,8 @@ type Grupo = { label: string; name: string; items: Fila[] };
 type Persona = { id: string; name: string; short: string; role: string; spec: string; foto: string | null; owner: boolean; silla: number | null };
 
 type TiendaP = Pick<ComponentProps<typeof TiendaTab>, "L" | "V" | "mia" | "horas" | "plan" | "local">;
-export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+export function FichaNueva({ fogon = null, fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud, prof, merc, fiesta, trans, noche, insc, fe, inm, dl, tienda, resenas, novedades, jobs, eventos = [], sesion, es, tabInicial, platoInicial, productoInicial, rsvInicial }: {
+  fogon?: React.ReactNode /* F-3 · la venta con fecha abierta, encima del menú */;
   puestos?: MercadoPuestos | null;
   fila?: FilaPublica | null; f: F; t: Textos; svc: CitasPublica | null; menu?: MenuPublico | null; rsv?: RsvPublica | null; ofi?: OficiosPublico | null; salud?: SaludPublico | null; prof?: ProPublico | null;
   merc?: MercPublico | null; fiesta?: FiestaPublico | null; trans?: TransPublico | null; noche?: NochePublica | null; insc?: InscPublica | null; fe?: FePublica | null;
@@ -574,7 +575,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
               {reportar}
             </div>
           )}
-          {tab === "cat" && !sv && vende ? <div className="pb-6">{vende.tab(false)}</div> : null}
+          {tab === "cat" && !sv && vende ? <div className="pb-6">{fogon ? <div className="mx-5 mt-4">{fogon}</div> : null}{vende.tab(false)}</div> : null}
           {tab === "cat" && sv && (
             <div className="flex flex-col gap-3.5 pt-4" data-screen-label="Ficha · servicios">
               {miCita ? <div className="px-5">{miCita}</div> : null}
@@ -671,7 +672,7 @@ export function FichaNueva({ fila, puestos, f: f0, t, svc, menu, rsv, ofi, salud
           <div className="flex min-w-0 flex-col gap-16">
             {seccion("res", null, <div className="flex flex-col gap-4">{miCita}{dueno(true)}{hoyVacia ? null : <div className="grid"><TodayCard desktop eyebrow={hoy.eyebrow} title={hoy.title} cols={hoy.cols} /></div>}{oferta}<FilaTarjeta fila={fila} negocio={f.id} es={es} />{rv ? <RsvRapida v={rv} onMas={(p, i, h) => { if (p) { rv.setP(p); if (i != null) rv.setI(i); if (h != null) rv.setSel(h); } ir("rsv"); }} /> : null}{ley}{conf}{puestos ? <PuestosFicha m={puestos} es={es} sesion={sesion} desk /> : null}{vende?.resumen ? vende.resumen(true) : null}{esTuyo}</div>)}
             {novedades?.posts.length ? seccion("nov", E2("Novedades", "Updates"), <div className="max-w-[680px]"><NovTab v={novedades} logo={f.logo ?? null} sesion={sesion} es={es} onHoras={() => ir("hor")} onItem={(id) => { ir("cat"); if (id && me) setTimeout(() => me.abrir(id), 60); }} /></div>) : null}
-            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{vende.tab(true)}</div>) : null}
+            {!sv && vende ? seccion("cat", vende.tabL ?? L(cfg.title), <div>{fogon ? <div className="mb-6">{fogon}</div> : null}{vende.tab(true)}</div>) : null}
             {sv && nItems ? seccion("cat", L(cfg.title), (
               <div data-screen-label="Ficha · servicios · desktop" className="flex flex-col gap-[18px]">
                 <div className="hs flex gap-2 overflow-x-auto">{chips.map((c) => <Chip key={c.id} variant={catF === c.id ? "selected" : "filter"} onClick={() => setCatF(c.id)}>{c.label}</Chip>)}</div>

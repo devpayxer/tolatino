@@ -129,16 +129,16 @@ export async function elegirHoraFogon(userId: string, enlace: string, x: { hora:
 
 /* ── La pantalla de pago ── */
 export type PagoV = {
-  venta: { enlace: string; titulo: Bi; tz: string; recoge: boolean; lleva: boolean }; negocio: VentaV["negocio"]; horas: HoraF[]; elegida: string | null /* null: la hora la puso el sistema */; avisame: boolean;
+  venta: { enlace: string; titulo: Bi; tz: string; recoge: boolean; lleva: boolean }; negocio: VentaV["negocio"]; horas: HoraF[]; elegida: string | null /* null: la hora la puso el sistema */; avisame: boolean; pidePropina: boolean;
   carrito: Awaited<ReturnType<typeof carritoFogon>> /* a domicilio sin dirección: ok false, con lo que falta */; apartado: string; modo: "pickup" | "delivery"; segundos: number; lineas: CestaV["lineas"]; sub: number;
 };
 export async function pagoFogon(userId: string, enlace: string, x: EntregaIn = {}): Promise<PagoV | null> {
   const v = await ventaDe(db(), { enlace }), a = v ? await vivoDe(userId, v.id) : undefined;
   if (!v || !a) return null;
   const [k, H, b, av] = await Promise.all([carritoFogon(userId, a.id, x), horasDe(db(), v.id),
-    db().query<{ nombre: string; zona: string; casa: boolean; dir: string | null }>(`select b.name as nombre, c.name as zona, b.works_from_home as casa, case when b.works_from_home then null else b.address end as dir from businesses b join cities c on c.id = b.city_id where b.id = $1`, [v.biz]), avisameDe(userId, v.biz)]);
+    db().query<{ nombre: string; zona: string; casa: boolean; dir: string | null; propina: boolean }>(`select b.name as nombre, c.name as zona, b.works_from_home as casa, case when b.works_from_home then null else b.address end as dir, coalesce(d.ask_tip, false) as propina from businesses b join cities c on c.id = b.city_id left join delivery_settings d on d.business_id = b.id where b.id = $1`, [v.biz]), avisameDe(userId, v.biz)]);
   const n = b.rows[0]!;
-  return { venta: { enlace: v.enlace, titulo: v.titulo, tz: v.tz, recoge: v.recoge, lleva: v.lleva }, negocio: { id: v.biz, nombre: n.nombre, zona: n.zona, casa: n.casa, direccion: n.dir }, horas: H.filter((h) => h.puede).map((h) => (h.id === a.hora ? { ...h, llena: false } : h)), /* la suya ya la cuenta */ elegida: a.puesta ? null : a.hora, avisame: av,
+  return { venta: { enlace: v.enlace, titulo: v.titulo, tz: v.tz, recoge: v.recoge, lleva: v.lleva }, negocio: { id: v.biz, nombre: n.nombre, zona: n.zona, casa: n.casa, direccion: n.dir }, horas: H.filter((h) => h.puede).map((h) => (h.id === a.hora ? { ...h, llena: false } : h)), /* la suya ya la cuenta */ elegida: a.puesta ? null : a.hora, avisame: av, pidePropina: a.modo === "delivery" && n.propina,
     carrito: k, apartado: a.id, modo: a.modo, segundos: a.s, lineas: cestaDe(a, []).lineas, sub: a.sub };
 }
 
