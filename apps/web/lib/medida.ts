@@ -273,7 +273,7 @@ export async function misMedidas(userId: string): Promise<MedidaMia[]> {
 /* Ya pagado y para recoger: su código, solo mientras el pedido está en pie. Lo ve quien lo pidió; al entregarlo se pide (lib/pedidos.ts). */
 export async function codigoMedida(userId: string, numero: string): Promise<string | null> {
   if (!/^\d{1,12}$/.test(numero)) return null;
-  return (await qAcceso<{ k: string }>({ usuario: userId }, `select k.cliente as k from operations o join delivery_codes k on k.operation_id = o.id where o.number = $1 and o.user_id = $2::uuid and o.status = 'confirmed' and o.mode = 'pickup' and medida_de(o.id) is not null`, [numero, userId])).rows[0]?.k ?? null;
+  return (await qAcceso<{ k: string }>({ usuario: userId }, `select k.cliente as k from operations o join delivery_codes k on k.operation_id = o.id where o.number = $1 and o.user_id = $2::uuid and o.status = 'confirmed' and o.mode = 'pickup' and medida_de(o.id)`, [numero, userId])).rows[0]?.k ?? null;
 }
 
 /* ── La cuenta y pagar ── */

@@ -91,6 +91,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "favorites.user_id": { columnas: { target_id: { pasa: "guardar su propio negocio, plato o evento se puede" } } },
   "appointment_alerts.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
   "fogon_avisame.user_id": { columnas: { business_id: NEGOCIO_PASA } },
+  "medidas.user_id": { columnas: { business_id: NEGOCIO_PASA } },
   "job_saves.user_id": { columnas: { job_id: NEGOCIO_PASA } },
   "post_saves.user_id": { columnas: { post_id: NEGOCIO_PASA } },
   "item_saves.user_id": { columnas: { item_id: NEGOCIO_PASA } },
