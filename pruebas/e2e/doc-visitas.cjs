@@ -40,7 +40,7 @@ const fases = () => sql(`select coalesce(svc_attrs->'fases', '[]')::text from it
     const T = /EN 3 VISITAS · SIN SEGURO 1\. Examen y molde \$200 2\. Corona provisional \$300 3\. Poner la corona \$400 .*sin seguro y puede cambiar.*Se paga allá\. .*estimado por escrito\./;
     await ficha(); ok(T.test(await dice(m)), 'en el servicio, con el precio de cada una y el estimado por escrito'); await foto(m, 'servicio-m');
     await clic(m.getByRole('button', { name: 'Elegir hora' })); await m.waitForURL(/\/consulta\?/); await clic(m.getByText('No tengo seguro', { exact: true })); await clic(m.getByText('Para mí', { exact: true })); await clic(m.getByRole('button', { name: 'Continuar' }));
-    await clic(m.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\s*\d{1,2}:\d{2} (AM|PM)\s*$/ })); await clic(m.getByRole('button', { name: 'Continuar' })); ok(T.test(await dice(m)), 'antes de enviar'); await foto(m, 'enviar-m');
+    await require('../lib/otro-dia.cjs').otroDiaYHora(m); await clic(m.getByRole('button', { name: 'Continuar' })); ok(T.test(await dice(m)), 'antes de enviar'); await foto(m, 'enviar-m');
     const e = await abre(TEL, D); await e.context().addCookies([{ name: 'tl_lang', value: 'en', url: B }]); await e.goto(B + `/n/${S}/consulta?s=${SVC}`); ok(/IN 3 VISITS · UNINSURED 1\. Exam and mold \$200 .*right to ask for the estimate in writing/.test(await dice(e)), 'en inglés y en computadora'); await foto(e, 'enviar-d');
 
     console.log('C · Nunca dos precios que se contradicen');
