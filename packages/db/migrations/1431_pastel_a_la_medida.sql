@@ -299,6 +299,17 @@ $v$ || viejo);
   execute f;
 end $$;
 
+-- Para recoger un pastel pagado hace falta su código o la identificación, como en una venta con fecha (1419). Pasado su día, lo cierran los barridos de siempre.
+create or replace function operations_fogon_recoge() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+declare con text := coalesce(new.details->>'recogido_con', ''); med boolean;
+begin
+  if con in ('codigo', 'identificacion') then return new; end if;
+  med := medida_de(new.id);
+  if not med and not exists (select 1 from fogon_apartados a where a.operation_id = new.id) then return new; end if;
+  if (med or con in ('negocio', 'equipo')) and exists (select 1 from operation_encargos e where e.operation_id = new.id and (med or e.clase = 'fogon') and e.fecha < (now() at time zone zona_ciudad(new.city_id))::date) then return new; end if;
+  raise exception 'fogon: se entrega con su código o su identificación' using hint = 'fogon_codigo';
+end $$;
+
 -- ── Las fotos de la idea ── Privadas. El negocio las ve mientras el pedido de precio está abierto; al pagar pasan a ser la foto de un encargo ('line'), con sus reglas.
 alter table media drop constraint if exists media_owner_kind_check;
 alter table media add constraint media_owner_kind_check check (owner_kind = any (array['papel', 'video', 'wake', 'category', 'dm', 'chat', 'delivery', 'business', 'logo', 'item', 'member', 'review', 'post', 'event', 'user', 'help', 'support', 'claim', 'appointment',

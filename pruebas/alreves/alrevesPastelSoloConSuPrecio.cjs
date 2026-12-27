@@ -1,0 +1,54 @@
+// Prueba al revés del guardián pastelSoloConSuPrecio (27 dic, C-7c: el pastel a la medida).
+// Se inyecta el defecto, el guardián debe fallar con SU mensaje; se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ, G = 'pastelSoloConSuPrecio';
+const { archivoUltimaFn: U } = require('../lib/ultima-fn.cjs');
+const F = 'apps/web/lib/medida.ts', P = 'apps/web/lib/medida-panel.ts', E = 'apps/web/lib/medida-equipo.ts', A = 'apps/web/app/panel/acciones-medida.ts', M = 'packages/db/migrations/1431_pastel_a_la_medida.sql';
+const casos = [
+  [U('medidas_antes'), "coalesce(current_setting('tl.medida_paga', true), '') <> new.id::text then raise", 'false then raise'],
+  [U('medidas_antes'), "if old.estado = 'pagada' then raise", 'if false then raise'],
+  [U('medidas_antes'), 'and new.version <> old.version + 1 then', 'and false then'],
+  [U('medidas_antes'), 'and medida_lleno(old.pastel_id, old.fecha))', ')'],
+  [U('medida_precios_antes'), 'new.version <> m.version then raise', 'false then raise'],
+  [U('medida_precio_vigente'), 'and x.version = m.version', ''],
+  [U('medida_precio_vigente'), 'order by p.id desc limit 1', 'order by p.cents limit 1'],
+  [U('medida_pagar'), 'v.clave <> p_clave then raise', 'false then raise'],
+  [U('medida_pagar'), 'or o.subtotal_cents <> v.cents', ''],
+  [U('medida_pagar'), 'o.user_id is distinct from m.user_id or', ''],
+  [U('medida_pagar'), 'perform encargo_candado(m.business_id, m.fecha);', ''],
+  [U('medida_foto_de'), "case when m.estado in ('pidiendo', 'precio') then m.business_id end", 'm.business_id'],
+  [U('operations_fogon_recoge'), 'med := medida_de(new.id)', 'med := false'],
+  [M, "mia := 'coalesce((select acceso_texto()) like ''sistema:%'', false) or", "mia := '(select acceso_ve_todo()) or"],
+  [F, 'v.clave !== p.clave', 'false'],
+  [F, 'm.user_id = $2::uuid for update of m`', 'true for update of m`'],
+  [F, '|| !precioVistoVale(p.visto, precio)', ''],
+  [F, 'total: K.total, subtotal: K.sub, pm', 'total: p.visto.total, subtotal: K.sub, pm'],
+  [F, 'export async function retirar(', 'export async function cobrarYa(x: never) { return retenerPedido(x, x); }\nexport async function retirar('],
+  [F, 'if ((await c.query<{ x: boolean }>(`select medida_lleno(', 'if ((await c.query<{ x: boolean }>(`select otra_cosa('],
+  [F, '(await tomarFotoNueva(c, f, userId)) &&', 'true &&'],
+  [F, "o.user_id = $2::uuid and o.status = 'confirmed' and o.mode = 'pickup' and medida_de(o.id)`", "o.status = 'confirmed' and medida_de(o.id)`"],
+  [P, 'select k.intentos as n,', 'select k.cliente as c, k.intentos as n,'],
+  [A, 'accesoPanel(id, "ord")', 'accesoPanel(id, "cat")'],
+  [A, 'const a = await entrar(negocio);', 'const a = { negocio: { id: negocio }, yo: { id: "x" } };'],
+  ['apps/web/lib/pedidos.ts', 'select medida_de($1::bigint) as si', 'select false as si'],
+  ['apps/web/lib/fotos-privadas.ts', "medida_foto_de(m.id) f where m.owner_kind = 'medida'", "medida_foto_de(m.id) f where true"],
+  [E, 's.puede("neg", "retirar")', 's.puede("neg", "ver")'],
+  [E, '(await esSuNegocio(c, s.id, v.biz)) ||', ''],
+  [E, 'await auditar(c,', 'await nada(c,'],
+  [E, 'from medidas m join cities c on c.id = m.city_id left join operations', 'from medidas m join medida_datos dd on dd.medida_id = m.id join cities c on c.id = m.city_id left join operations'],
+  ['apps/web/lib/barrido.ts', 'vaciarMedidas', 'nadaMedidas'],
+];
+let bien = 0, total = 0;
+const correr = () => { try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; } catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; } };
+for (const [f, a, b] of casos) {
+  total++;
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replaceAll(a, () => b));
+  let r; try { r = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  if (r[0]) bien++; console.log(`  ${r[0] ? '✓' : '✗'} al revés (${f.split('/').pop()}: ${a.slice(0, 50)})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
+}
+const limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+if (bien !== total || !limpio) process.exit(1);
