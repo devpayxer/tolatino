@@ -9,6 +9,7 @@ export const NOMBRE = G;
 const SIN_MIRAR = {
   "ayuda.ts": "la solicitud de ayuda se bloquea y pasa de estado una vez",
   "boletos.ts": "el apartado de los boletos se bloquea y se convierte una vez",
+  "fogon.ts": "F-2: el carrito de una venta con fecha se bloquea y se convierte en pedido una vez (fogon_vender)",
   "boletos-despues.ts": "una cortesía la da el equipo del evento, sin dinero y con su tope bajo candado; no trae clave de envío",
   "solicitudes.ts": "la respuesta aceptada se bloquea y se usa una vez",
 };

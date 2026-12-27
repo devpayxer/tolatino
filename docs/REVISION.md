@@ -15,6 +15,15 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
+## 27 dic · Paquete 13: el Fogón, los textos del Hogar y la barra del Super Admin (sin servir todavía)
+- **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
+- **Visitas de un plan del Hogar.** Cada final (no había nadie, no pudieron entrar, sin marcar) dice qué pasó con el dinero de ese mes. Al terminar, «La cubre tu plan. No le pagas nada al negocio», con su aviso. Si toda la devolución va en camino, la visita dice solo eso, sin «Lo pagaste con tu plan» al lado.
+- **Cuando el cliente no paga nada** (plan, garantía o gratis), «Listo» ya no dice «antes de pagar» ni «$0».
+- **«En el taller» y «Pasa por él»** salen solo si el carro está en el local; a domicilio, «En curso» y «Terminado · revísalo».
+- **Mis citas** enseña «Trabajo aprobado»: los nombres, sin precios. En **Transacciones** y en **Negocios › Dinero**, la comisión baja con lo devuelto.
+- **Super Admin en computadora:** con muchas ciudades, la barra de arriba ya no tapa el buscador ni se sale; las ciudades se deslizan. El teléfono no cambia.
+- **Qué mirar:** (1) una visita de plan terminada, en Mi cuenta › Citas; (2) una cita de Auto a domicilio, ahí mismo; (3) la barra del Super Admin en una ventana estrecha.
+
 ## 26 dic · Paquete 11: planes del Hogar y la ubicación del repartidor (sin servir todavía)
 - **El Repartidor abierto en dos sitios.** Una pestaña olvidada le quitaba la entrega al teléfono, que dejaba de compartir su ubicación sin decirlo, y el cliente dejaba de verlo. Ahora comparte uno solo y el otro lo dice, con **Compartir** para pasarla ahí. Si el que comparte lleva 3 minutos callado, el que esté abierto la toma solo. Al recargar o reabrir la app vuelve al momento. Una computadora nunca la toma sola: solo con el botón.
 - **Elegido mientras tanto (se puede cambiar): 3 minutos** de espera, para que un túnel no cambie de teléfono.

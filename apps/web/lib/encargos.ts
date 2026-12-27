@@ -10,7 +10,7 @@ import { cfgSql } from "./config";
 import { db, tx, type AlGuardar } from "./db";
 import type { DevCancelar } from "./devolucion-cancelar";
 import { diasEspeciales, rangosDia, type Semana } from "./dias-especiales";
-import { FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
+import { type ClaseEncargo, deClase, FRANJA_MIN, horaTexto, horasDeEntrega, horasDeRecogida, leerCampos, masDias, type CampoEncargo, type CampoLimpio } from "./encargos-comun";
 import { diaReal } from "./fecha-real";
 import { uuidONulo } from "./llave-sql";
 import { PLAZO_HORAS } from "./plazo-negocio";
@@ -150,7 +150,7 @@ export async function plazos(c: Q, x: { negocio: string; tz: string; fecha: stri
 /* ── Reservar y guardar ──
    En la transacción que crea el pedido: reservarEncargo ANTES de retener la tarjeta (toma el candado del día y lo decide todo) y guardarEncargo después de
    insertar la operación y sus líneas. El candado dura hasta el commit: entre los dos nadie se lleva el lugar. */
-export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][] };
+export type PlanEncargo = Plazos & { negocio: string; modo: ModoEncargo; fecha: string; hora: string; lead: number; efectivo: boolean; campos: CampoLimpio[][]; clase?: ClaseEncargo /* F-1 (1390), F-2 (1400) */ };
 export async function reservarEncargo(c: PoolClient, x: { negocio: string; userId: string; lineas: LineaEncargo[]; fecha: unknown; hora: unknown; modo?: ModoEncargo; entrega?: EntregaPlan | null }): Promise<{ ok: true; plan: PlanEncargo } | No> {
   const modo = x.modo ?? "pickup", ent = modo === "delivery" ? x.entrega ?? null : null;
   if (modo !== "pickup" && !ent) return no("Este encargo es solo para recoger. Elige recoger en el negocio.", "This special order is pickup only. Choose pickup at the business.", { modo: true });
@@ -183,9 +183,9 @@ export async function reservarEncargo(c: PoolClient, x: { negocio: string; userI
 export async function guardarEncargo(c: PoolClient, x: { opId: string; userId: string; plan: PlanEncargo; lineas: string[] }): Promise<void> {
   if (!(await hayAcceso(c))) await ponerAcceso(c, { usuario: x.userId });
   if (x.lineas.length !== x.plan.campos.length) throw new Error("encargo: las líneas no son las que se reservaron");
-  const o = await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo)
-    select o.id, o.business_id, o.city_id, $3::date, $4::timestamptz, $5::timestamptz, $7 from operations o where o.id = $1::bigint and o.user_id = $2::uuid and o.business_id = $6`,
-    [x.opId, x.userId, x.plan.fecha, x.plan.prepFrom, x.plan.cancelUntil, x.plan.negocio, x.plan.modo]);
+  const o = await c.query(`insert into operation_encargos (operation_id, business_id, city_id, fecha, prep_from, cancel_until, modo, clase)
+    select o.id, o.business_id, o.city_id, $3::date, $4::timestamptz, $5::timestamptz, $7, $8 from operations o where o.id = $1::bigint and o.user_id = $2::uuid and o.business_id = $6`,
+    [x.opId, x.userId, x.plan.fecha, x.plan.prepFrom, x.plan.cancelUntil, x.plan.negocio, x.plan.modo, x.plan.clase ?? "encargo"]);
   if (!o.rowCount) throw new Error("encargo: la operación no es de quien encarga");
   for (const [i, linea] of x.lineas.entries()) for (const k of x.plan.campos[i]!) {
     if (k.foto) {
@@ -250,8 +250,8 @@ export async function puedeCancelar(c: Q, opId: string, userId: string): Promise
   return r ? { puede: r.puede, aceptado: r.aceptado, hasta: r.hasta.toISOString() } : null;
 }
 
-const MOTIVO = { es: "El cliente canceló su encargo a tiempo", en: "The client cancelled their special order in time" };
-const SOLTAR = { es: "Un encargo que ya no va", en: "A special order that is off" };
+const CANCELO = { es: "El cliente canceló su encargo a tiempo", en: "The client cancelled their special order in time" };
+const YA_NO_VA = { es: "Un encargo que ya no va", en: "A special order that is off" };
 /* El número de la operación: el de un pedido (1051) o con su letra delante (A-12). */
 const NUMERO = /^(?:[A-Z]{1,3}-)?\d{1,12}$/;
 const NO_ES: No = no("Ese encargo no existe.", "That special order does not exist.");
@@ -281,17 +281,18 @@ export async function cancelarEncargo(userId: string, numero: string, motivo: st
     // El candado primero; el estado y el plazo se miran después, con la hora de verdad (clock_timestamp): quien esperó detrás de «aceptar» ve lo aceptado.
     const id = (await c.query<{ id: string }>(`select o.id::text from operations o where o.number = $1 and o.user_id = $2::uuid and exists (select 1 from operation_encargos e where e.operation_id = o.id) for update of o`, [numero, userId])).rows[0]?.id;
     if (!id) return NO_ES;
-    const o = (await c.query<{ status: string; por: string | null; confirmado: boolean; detalle: string | null; motivo: string | null }>(`select status, cancelled_by as por, confirmed_at is not null as confirmado, status_detail as detalle, cancel_reason as motivo from operations where id = $1::bigint`, [id])).rows[0]!;
+    const o = (await c.query<{ status: string; por: string | null; confirmado: boolean; detalle: string | null; motivo: string | null; clase: string }>(`select status, cancelled_by as por, confirmed_at is not null as confirmado, status_detail as detalle, cancel_reason as motivo, (select e.clase from operation_encargos e where e.operation_id = operations.id) as clase from operations where id = $1::bigint`, [id])).rows[0]!;
     // P-3 · «No» a menos cajas: solo mientras esa pregunta sigue abierta, mirado con la fila tomada (o el segundo toque del mismo «no»).
     if (motivo === "menos" && !(o.status === "pending" && o.detalle === "menos") && !(o.status === "cancelled" && o.por === "user" && o.motivo === "menos")) return no("Este pedido ya cambió. Actualiza la pantalla.", "This order already changed. Refresh the screen.");
     if (o.status === "cancelled" && o.por === "user") return { ok: true, ya: true, opId: id, aceptado: o.confirmado };
-    if (o.status !== "pending" && o.status !== "confirmed") return no("Este encargo ya no está activo.", "This special order is no longer active.");
+    if (o.status !== "pending" && o.status !== "confirmed") return { ok: false, msg: deClase({ es: "Este encargo ya no está activo.", en: "This special order is no longer active." }, o.clase) };
     const p = await puedeCancelar(c, id, userId);
-    if (!p?.puede) return p?.aceptado ? no("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has already started: to cancel, talk to the business.") : no("Este encargo ya no se puede cancelar.", "This special order can no longer be cancelled.");
+    if (!p?.puede) return p?.aceptado ? no("La preparación ya empezó: para cancelarlo, habla con el negocio.", "Preparation has already started: to cancel, talk to the business.") : { ok: false, msg: deClase({ es: "Este encargo ya no se puede cancelar.", en: "This special order can no longer be cancelled." }, o.clase) };
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = 'user', cancel_reason = $2, updated_at = now() where id = $1::bigint`, [id, motivo ? motivo.slice(0, 40) : null]);
     await c.query(`insert into operation_events (operation_id, kind, actor, actor_id) values ($1::bigint, 'cancelled', 'user', $2::uuid)`, [id, userId]);
     await cajasVuelven(c, id);
     // Todo vuelve, retenido o cobrado: la deuda queda escrita aquí mismo.
+    const MOTIVO = deClase(CANCELO, o.clase);
     await deber(c, { opId: id, idem: `ccx-${id}`, motivo: MOTIVO, por: "policy", actorId: userId });
     return { ok: true, opId: id, aceptado: o.confirmado };
   });
@@ -336,6 +337,7 @@ export async function devolverEncargo(opId: string, actorId: string | null): Pro
   const llave = `ccx-${opId}`;
   await tx(async (c) => {
     await tomarCobros(c, opId);
+    const SOLTAR = deClase(YA_NO_VA, (await c.query<{ clase: string }>(`select clase from operation_encargos where operation_id = $1::bigint`, [opId])).rows[0]?.clase);
     if (!(await yaLaResolvio(c, llave)) && (await c.query(`select 1 from operations where id = $1::bigint and status in ('cancelled', 'declined', 'expired') for no key update`, [opId])).rowCount) await deber(c, { opId, idem: llave, motivo: SOLTAR, por: "policy", actorId });
   });
   const L = await saldar(llave);

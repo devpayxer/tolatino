@@ -26,7 +26,8 @@ export type DevolverTx = { cobrado: number; devuelto: number; camino: number; ba
 export async function porDevolverTx(s: Pick<Staff, "id">, nums: string[]): Promise<Map<string, DevolverTx>> {
   if (!nums.length) return new Map();
   const r = await qAcceso<DevolverTx & { num: string }>({ equipo: s.id },
-    `select o.number as num, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(cobro_devuelto(p.id)), 0)::int as devuelto, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(coalesce(p.fee_cents, 0) - coalesce(p.service_cents, 0)), 0)::int as comision,
+    `select o.number as num, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(cobro_devuelto(p.id)), 0)::int as devuelto, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(coalesce((p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - coalesce(p.service_cents, 0)::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0)), 0)), 0)::int as comision, -- HGR-63 · la que queda tras devolver una parte: la misma cuenta que el panel (cobros.ts)
+           
             (array_agg(upper(p.card_brand) || ' ·· ' || p.card_last4 order by p.id) filter (where p.card_last4 is not null))[1] as tarjeta,
             coalesce(sum((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null)), 0)::int as camino, coalesce(sum(${QUEDA_COBRO}), 0)::int as queda,
             exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena
@@ -38,7 +39,7 @@ export async function porDevolverTx(s: Pick<Staff, "id">, nums: string[]): Promi
 /* ADM-TX · Transacciones (Super Admin.dc.html secTx / txRow): pedidos, reservaciones y citas (3e: el depósito con
    tarjeta y la comisión de citas sobre el depósito) de los últimos 90 días de tus ciudades. Hoy todo se paga en el local o al recibir: no hay retenido, cobro con tarjeta, devoluciones ni comisión
    (llegan con Stripe, bloque 2d). Estados: pendiente · en curso · terminado · cancelado · no se dio (no lo aceptaron / sin respuesta). */
-export type TabTx = "all" | "auto" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc" | "enc" | "may";
+export type TabTx = "all" | "auto" | "ped" | "merc" | "rsv" | "cita" | "sal" | "pro" | "plan" | "renta" | "apt" | "fiesta" | "viaje" | "noche" | "insc" | "vis" | "bol" | "evp" | "alc" | "enc" | "dia" | "may";
 export type EstTx = "pend" | "curso" | "done" | "cx" | "no";
 /* E-2 · Auto: las citas de los negocios de Auto, filtrables por subcategoría (la de su servicio: details.svcId → item_subcategoria, 0512; «sin» = sin
    subcategoría). El filtro va dentro del corte de 90 días y ciudades, sin unir operation_lines. */
@@ -47,7 +48,7 @@ const SUB_TX = `coalesce(case when o.details->>'svcId' ~ '^\\d{1,18}$' then item
 export const POR_PAGINA_TX = 20;
 const ESTS = new Set<EstTx>(["pend", "curso", "done", "cx", "no"]);
 export function leerFiltrosTx(sp: Record<string, string | undefined>): FiltrosTx {
-  const tab = (["all", "auto", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc", "enc", "may"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
+  const tab = (["all", "auto", "ped", "merc", "rsv", "cita", "sal", "pro", "plan", "renta", "apt", "fiesta", "viaje", "noche", "insc", "vis", "bol", "evp", "alc", "enc", "dia", "may"].includes(sp.tab ?? "") ? sp.tab : "all") as TabTx;
   const st = String(sp.st ?? "").split(",").filter((x): x is EstTx => ESTS.has(x as EstTx));
   const sub = tab === "auto" && (/^NEG-AUTO-\d{2,3}$/.test(String(sp.sub ?? "")) || sp.sub === "sin") ? sp.sub! : null;
   return { tab, q: String(sp.q ?? "").trim().slice(0, 60), st, pag: Math.max(1, Math.min(500, Number(sp.pag) || 1)), sub };
@@ -105,6 +106,7 @@ export type FilaTx = { /* A-1 · el equipo puede cancelarlo: aceptado y sin sali
   // 29 nov (LAUNCH 9q, 0249) · El plan que espera la cuenta de cobro del negocio: «plan:sin_cuenta» (manda sobre la última verificación).
   banco: string | null;
   mayoreo?: boolean; // P-3 · un pedido al por mayor
+  otroDia: boolean; // F-1 · esa fecha es la de un pedido para otro día (no se le llama encargo)
   enc: string | null; // P-2 · la fecha de un encargo (AAAA-MM-DD); null = un pedido de siempre
   encH: string | null; // P-2b · la hora en que empieza su franja (HH:MM), solo con entrega
   subEs: string | null; subEn: string | null; // E-2 · la subcategoría de una cita de Auto (la de su servicio)
@@ -138,7 +140,7 @@ type Vista = { bruto?: number; reservado?: "persona" | "negocio"; llave?: string
 type FilaPintada = Omit<FilaTx, "cierre"> & { cierre: CierreTx | null; suya: boolean; suyoNeg: boolean };
 const VACIA: Omit<FilaPintada, "num" | "k" | "uid" | "quien" | "at" | "tz" | "st" | "bname" | "biz"> = {
   desde: false, hasta: null, espEst: null, espFalto: null, total: 0, p: null, mode: null, alc: false, alcId: null, detalle: null, noEnt: null, pago: null, devuelto: 0, devTot: 0, comision: 0, servicio: 0, tarjeta: null, pid: null, disputa: null, rep: null,
-  enc: null, mayoreo: false, encH: null, esp: null, banco: null, subEs: null, subEn: null, cup: null, svc: null, dep: 0, gratis: false, rub: null, proTot: null, proPaso: null, mEst: null, mRet: null,
+  otroDia: false, enc: null, mayoreo: false, encH: null, esp: null, banco: null, subEs: null, subEn: null, cup: null, svc: null, dep: 0, gratis: false, rub: null, proTot: null, proPaso: null, mEst: null, mRet: null,
   tallas: null, fi: null, vi: null, no: null, ins: null, vis: null, ep: null, apt: null, lay: null, enPersona: null, cxPuede: false, noLlego: false, para: null, cierre: null, sobra: 0, volvio: 0,
   estV: 0, estAp: 0, estCob: 0, estFallo: 0, cant: null, cob: 0, reten: 0, recibo: null, suya: false, suyoNeg: false, sinRecoger: false, sinRecogerVuelve: false, rechazo: null, dev: null, anotado: null, desh: false, proUna: false, mDin: null,
 };
@@ -157,7 +159,8 @@ function donde(s: Staff, f: FiltrosTx) {
     w.push("o.kind = 'appointment' and b.category_id = 'NEG-AUTO'");
     if (f.sub) { v.push(f.sub); w.push(`${SUB_TX} = $${v.length}`); }
   } else if (f.tab === "alc") w.push("o.alcohol"); // 9al-7 · Pedidos con alcohol (cualquier tipo), con la revisión de identificación
-  else if (f.tab === "enc") w.push("exists (select 1 from operation_encargos e where e.operation_id = o.id and not e.mayoreo)"); // P-2 · Encargos con fecha
+  else if (f.tab === "enc") w.push("exists (select 1 from operation_encargos e where e.operation_id = o.id and not e.mayoreo and e.clase = 'encargo')"); // P-2 · Encargos con fecha
+  else if (f.tab === "dia") w.push("exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase = 'apertura')"); // F-1 · Pedidos para otro día
   else if (f.tab === "may") w.push("o.mayoreo"); // P-3 · Pedidos al por mayor
   else if (f.tab !== "all") w.push(`o.kind = '${({ ped: "order", merc: "market_order", cita: "appointment", rsv: "table", plan: "plan", renta: "rental", apt: "hold", fiesta: "party", viaje: "trip", noche: "night", insc: "enrollment", vis: "visit", bol: "tickets", evp: "private_event" } as const)[f.tab]}'`);
   if (f.st.length) { v.push(f.st); w.push(`(${EST_TX}) = any($${v.length}::text[])`); }
@@ -180,7 +183,7 @@ export async function listaTx(s: Staff, f: FiltrosTx) {
               py.status as pago, coalesce(py.refunded_cents, 0) as devuelto, (select coalesce(sum(p4.refunded_cents), 0)::int from payments p4 where p4.operation_id = o.id) as "devTot", case when py.status in ('released', 'failed') then 0 /* COM-32 · no se cobró nada */ else coalesce(py.fee_cents::bigint * (py.amount_cents - ${DEV_NEGOCIO("py")}) / nullif(py.amount_cents, 0) - coalesce(py.service_cents, 0)::bigint * (py.amount_cents - ${DEV_NEGOCIO("py")}) / nullif(py.amount_cents, 0), 0)::int end as comision, case when o.mayoreo then (select x.cargos from mayoreo_cuenta(o.id) x) else coalesce((select sum(p4.service_cents)::int from payments p4 where o.kind = 'market_order' and p4.operation_id = o.id and p4.kind in ('full', 'extra') and p4.status in ('captured', 'partially_refunded', 'refunded')), ${cargosAppSql("o")}) end as servicio, case when py.card_last4 is null then null else upper(py.card_brand) || ' ·· ' || py.card_last4 end as tarjeta,
               py.id::text as pid, (select d.status from disputes d where d.payment_id = py.id order by d.id desc limit 1) as disputa,
               case when o.kind = 'market_order' then (select dd.display_name from delivery_drivers dd where dd.id = o.driver_id) end as rep,
-              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as enc, o.mayoreo,
+              (select e.fecha::text from operation_encargos e where e.operation_id = o.id) as enc, exists (select 1 from operation_encargos e where e.operation_id = o.id and e.clase in ('apertura', 'fogon')) as "otroDia", o.mayoreo,
               (select to_char(o.scheduled_at at time zone ci.timezone, 'HH24:MI') from operation_encargos e join cities ci on ci.id = o.city_id where e.operation_id = o.id and e.modo = 'delivery') as "encH",
               case when o.kind = 'table' then (select w.status from reservation_waitlist w where w.operation_id = o.id order by w.id desc limit 1) end as esp,
               case when o.kind = 'rental' then (select case when pa.base_idem like '%-cobro' then coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':' else '' end
