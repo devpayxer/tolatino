@@ -59,7 +59,7 @@ export function Vencido({ x, v, es }: { x: VencidoV; v: VentaV; es: boolean }) {
               <Foto src={v.productos.find((p) => p.id === l.p)?.foto ?? null} w={96} className="size-14 flex-none rounded-[12px]" />
               <div className="min-w-0 flex-1">
                 <div className="text-[13.5px] font-bold leading-[1.35]">{l.q} × {tx(l.n, es)}</div>
-                {l.caben > 0 ? <div className="mt-1.5 font-mono text-[11px] font-bold tracking-[0.08em] text-open-text">{l.caben >= l.q ? E2("TODAVÍA HAY", "STILL AVAILABLE") : E2(`QUEDAN ${l.caben}`, `${l.caben} LEFT`)}</div> : (
+                {l.caben > 0 ? <div className="mt-1.5 font-mono text-[11px] font-bold tracking-[0.08em] text-open-text">{l.caben >= l.q ? E2("TODAVÍA HAY", "STILL AVAILABLE") : E2(`${l.caben === 1 ? "QUEDA" : "QUEDAN"} ${l.caben}`, `${l.caben} LEFT`)}</div> : (
                   <>
                     <div className="mt-1.5"><Tag tone="ink">{E2("AGOTADO", "SOLD OUT")}</Tag></div>
                     <div className="mt-2.5 flex"><Button variant="secondary" size="md" aria-pressed={espera.includes(l.p)} onClick={() => anotar(l.p, l.q)}>{espera.includes(l.p) ? E2("Te avisamos", "We’ll tell you") : E2("Anotarme en la lista de espera", "Join the waitlist")}</Button></div>
