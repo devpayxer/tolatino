@@ -7,6 +7,7 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { conRed, esFallo } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 import { horaPared } from "@/lib/encargos-comun";
 import type { CestaV, ProductoV, VentaV } from "@/lib/fogon-cliente";
 import type { LineaIn } from "@/lib/fogon";
@@ -37,13 +38,13 @@ export function Venta({ v, cesta: cesta0, es, vencido = false }: { v: VentaV; ce
     if (seVencio.current && !cesta0) se();
     seVencio.current = false; confirmada.current = cesta0; setCesta(cesta0); if (!cesta0) setAbierta(false);
   }, [cesta0]); // eslint-disable-line react-hooks/exhaustive-deps
-  const txtReloj = useReloj(cesta, () => { if (confirmada.current) { seVencio.current = true; router.refresh(); } });
+  const txtReloj = useReloj(cesta, () => { if (confirmada.current) { seVencio.current = true; refrescar(router); } });
   // Si el servidor confirma que sigue vivo, no hubo vencimiento.
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(`/venta/${v.enlace}`)}`);
 
   const enFila = (f: () => Promise<void>) => {
     pendientes.current++;
-    cola.current = cola.current.then(f).catch(() => undefined).then(() => { if (!--pendientes.current) router.refresh(); });
+    cola.current = cola.current.then(f).catch(() => undefined).then(() => { if (!--pendientes.current) refrescar(router); });
   };
   const poner = (op: (l: LineaIn[]) => LineaIn[]) => enFila(async () => {
     const antes = confirmada.current?.entra ?? [], nuevas = op(antes);

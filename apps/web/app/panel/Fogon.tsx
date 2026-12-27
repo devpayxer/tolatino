@@ -7,7 +7,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import * as UI from "@tolatino/ui";
 import { fotoFondo, PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { conRed, esFallo } from "@/lib/con-red";
-import { usd } from "@/lib/dinero-comun";
+import { enteroDe, leerEntero, usd } from "@/lib/dinero-comun";
 import { diaLargo, diaTexto, horaPared } from "@/lib/encargos-comun";
 import type { CancelarF, CocinarF, FogonPanel, ManoF, PlatoFogon, RecogeF, VentaPanel } from "@/lib/fogon-panel-lee";
 import type { AvisarF } from "@/lib/fogon-avisar";
@@ -48,7 +48,7 @@ export const enZona = (iso: string | Date, tz: string): { d: string; h: string }
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
   return { d: `${p.year}-${p.month}-${p.day}`, h: `${p.hour}:${p.minute}` };
 };
-const enDia = (c: Ctx, ymd: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "UTC", ...o }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\./g, "");
+const enDia = (c: Ctx, ymd: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(c.es ? "es-US" : "en-US", { timeZone: "UTC", ...o }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\.(?=[\s,]|$)/g, "");
 export const diaNum = (ymd: string) => String(Number(ymd.slice(8)));
 export const mesCorto = (c: Ctx, ymd: string) => enDia(c, ymd, { month: "short" }).toUpperCase();
 /* «Sáb 2» · «Sat 2». */
@@ -168,8 +168,8 @@ function cocinarBloques(c: Ctx, f: FogData): Bloque[] {
     else {
       const p = C.productos[ed]!, val = String(c.ui.fgHV ?? "");
       out.push(lineas(cols, C.productos.slice(0, ed + 1).map(fila)));
-      out.push({ type: "field", k: `${E2("HECHAS", "MADE")} · ${nombre(c, p.n).toUpperCase()}`, val, im: "numeric", max: 6, onChange: (v) => c.setUi({ fgHV: v.replace(/\D/g, "") }) });
-      out.push({ type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: !val, onClick: () => { sumar(c, C.dia, p.id, p.hechas, Math.min(p.pedidas, Number(val)) - hechas(p)); c.setUi({ fgHE: null }); } }] });
+      out.push({ type: "field", k: `${E2("HECHAS", "MADE")} · ${nombre(c, p.n).toUpperCase()}`, val, im: "numeric", max: 6, onChange: (v) => { if (!v.trim() || leerEntero(v, { cero: true }).ok) c.setUi({ fgHV: v.trim() }); } });
+      out.push({ type: "acts", items: [{ l: E2("Guardar", "Save"), v: "primary", icon: "check", off: !val, onClick: () => { const n = enteroDe(val, 0); if (n > p.pedidas) return c.toast(E2(`Te pidieron ${p.pedidas}: escribe esa cantidad o menos.`, `${p.pedidas} were ordered: enter that or less.`)); sumar(c, C.dia, p.id, p.hechas, n - hechas(p)); c.setUi({ fgHE: null }); } }] });
       if (ed + 1 < C.productos.length) out.push(lineas(cols, C.productos.slice(ed + 1).map(fila)));
     }
   }

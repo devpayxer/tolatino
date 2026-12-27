@@ -27183,7 +27183,7 @@ const guardianes = {
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",
-      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx",
+      "apps/web/app/panel/RentaArticulo.tsx", "apps/web/app/panel/Inmuebles.tsx", "apps/web/app/panel/Panel.tsx", "apps/web/app/(app)/publica/PasosFH.tsx", "apps/web/app/panel/FogonNuevo.tsx", /* F-3 · la portada de la venta */
       "apps/web/app/admin/Catalogo.tsx"]; // 23 nov · la portada de una categoría: foto pública (Super Admin › Catálogo)
     for (const x of codigo) {
       if (!/^apps\/web\/app\/.*\.tsx$/.test(x)) continue;

@@ -10,7 +10,7 @@ const OUT = ENT.S + '/cap/', B = ENT.B;
 const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const espera = async (l, s = 30) => { for (let i = 0; i < s * 4; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const clic = async (l) => { for (let i = 0; i < 80; i++) { const x = await vis(l); if (x && await x.isEnabled()) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 700)); };
-const ir = async (p, ruta) => { for (let i = 0; ; i++) { try { await p.goto(B + ruta, { timeout: 120000 }); return; } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 8000)); } } };
+const ir = async (p, ruta) => { for (let i = 0; ; i++) { try { await p.goto(B + ruta, { timeout: 120000 }); return; } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };
 const foto = async (p, n, full = true) => { await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}f3-${n}.png`, fullPage: full }); };
 const f5 = async (p) => { try { await p.reload({ timeout: 120000 }); } catch { await ir(p, p.url().slice(B.length)); } };
 const reloj = async (p) => { const t = await (await vis(p.getByRole('timer'))).innerText(); const m = /(\d+):(\d\d)/.exec(t); return Number(m[1]) * 60 + Number(m[2]); };
@@ -20,14 +20,14 @@ X.correr(async () => {
   let b;
   try {
     await db.query(`update businesses set geo = st_geogfromtext('POINT(-75.9746 40.9584)'), geo_publico = st_geogfromtext('POINT(-75.9746 40.9584)'), address = '77 Calle de Prueba', works_from_home = true where id = $1`, [biz]);
-    await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","23:59"]]' from generate_series(0, 6) d on conflict do nothing`, [biz]);
+    await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["00:00","00:00"]]' from generate_series(0, 6) d on conflict do nothing`, [biz]);
     const sec = (await q1(`insert into item_sections (business_id, module, name) values ($1, 'menu', '{"es":"De la casa","en":"House"}') returning id`, [biz])).id;
     await db.query(`insert into items (business_id, module, section_id, name, descr, price_cents, tax_pct, channels, stock_mode, stock_left) values ($1, 'menu', $2, '{"es":"Plato del menú","en":"Menu dish"}', '{"es":"","en":""}', 900, 6, '{pick}', 'none', 0)`, [biz, sec]);
     const V = await X.venta(biz, { Pan: { hay: 1, cents: 2400 }, Flan: { hay: 9, cents: 900 }, Rajas: { hay: 0, cents: 2400 } });
     const { enlace } = await q1(`select enlace from fogones where id = $1::bigint`, [V.v]), ruta = `/venta/${enlace}`;
 
     b = await chromium.launch(); const err = [];
-    const mk = async (o, n) => { const tel = NN.telLibre(), c = await b.newContext(o), p = await c.newPage(); for (let i = 0; ; i++) { try { await NN.entrarComo(p, tel, { nombre: n }); break; } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 8000)); } } NN.tarjeta(tel);
+    const mk = async (o, n) => { const tel = NN.telLibre(), c = await b.newContext(o), p = await c.newPage(); for (let i = 0; ; i++) { try { await NN.entrarComo(p, tel, { nombre: n }); break; } catch (e) { if (i > 3) throw e; await new Promise((r) => setTimeout(r, 3000)); } } NN.tarjeta(tel);
       p.on('pageerror', (e) => err.push(`${n}: ${e.message}`)); p.uid = (await q1(`select id::text from users where phone = $1`, [`+1${tel}`])).id; return p; };
     const m = await mk({ ...devices['iPhone 13'], defaultBrowserType: undefined }, 'Zoraida'), d = await mk({ viewport: { width: 1440, height: 900 } }, 'Ramon');
     const tile = (p, n) => p.locator('[data-producto]').filter({ hasText: n });
@@ -65,14 +65,15 @@ X.correr(async () => {
     await f5(m); await abrir(m); const t2 = await reloj(m); ok(t2 <= t1 && t1 - t2 < 30, `F5 conserva el carrito y su tiempo (${t2})`);
 
     console.log('4 · La última plaza de una hora');
-    await db.query(`update fogon_horas set tope = apartado + vendido where id = $1::bigint`, [V.h[0]]); await db.query(`update fogon_horas set tope = 1 + apartado + vendido where id = $1::bigint`, [V.h[2]]);
-    for (const p of [m, d]) await ir(p, `${ruta}/pagar`);
+    await db.query(`update fogon_horas set tope = 1, vendido = 1 where id = $1::bigint`, [V.h[0]]); await db.query(`update fogon_horas set tope = 1 + apartado + vendido where id = $1::bigint`, [V.h[2]]);
+    for (const p of [m, d]) { await p.evaluate((x) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: 'pickup' })), biz); await ir(p, `${ruta}/pagar`); }
     const h = await q1(`select to_char(inicio at time zone 'America/New_York', 'FMHH12:MI AM') as t from fogon_horas where id = $1::bigint`, [V.h[2]]);
     for (const p of [m, d]) { await clic(p.getByRole('radio', { name: h.t, exact: true })); }
     await foto(m, 'pagar-hora-m'); await foto(d, 'pagar-hora-d', false);
-    await Promise.all([m, d].map((p) => clic(p.getByRole('button', { name: 'Continuar al pago' })))); await m.waitForTimeout(6000);
-    const paso2 = [m, d].filter((p) => p.url().includes('paso=2')); ok(paso2.length === 1, 'la última plaza es de uno solo');
-    const W = paso2[0] ?? m, L = W === m ? d : m; ok(await espera(L.getByText(/se llenó/)) && await espera(L.getByRole('radio', { name: /Lleno/ })), 'al otro se le dice y la hora sale llena');
+    await Promise.all([m, d].map((p) => clic(p.getByRole('button', { name: 'Continuar al pago' })))); 
+    const dicho = async (p) => { for (let i = 0; i < 80; i++) { if (p.url().includes('paso=2')) return 'paso2'; if (await vis(p.getByText(/se llenó/))) return 'lleno'; await p.waitForTimeout(150); } return null; };
+    const D2 = await Promise.all([m, d].map(dicho)), paso2 = [m, d].filter((_, i) => D2[i] === 'paso2'); ok(paso2.length === 1, 'la última plaza es de uno solo');
+    const W = paso2[0] ?? m, L = W === m ? d : m; ok(D2.includes('lleno') && await espera(L.getByRole('radio', { name: /Lleno/ })), 'al otro se le dice y la hora sale llena');
 
     console.log('5 · Pagar');
     const pagarBtn = (p) => p.getByRole('button', { name: /^Pagar \$/ });
@@ -90,7 +91,8 @@ X.correr(async () => {
     await clic(W.getByRole('button', { name: 'Guardar la hora' })); await W.waitForTimeout(4000);
     ok((await q1(`select hora_id::text as h from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'converted'`, [V.v, W.uid])).h !== antes, 'cambia la hora');
     console.log('6 · El día de recoger');
-    await db.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date where operation_id = (select operation_id from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'converted')`, [V.v, W.uid]);
+    const cx = await db.connect(); await cx.query('begin'); await cx.query('set local session_replication_role = replica');
+    await cx.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date where operation_id = (select operation_id from fogon_apartados where fogon_id = $1::bigint and user_id = $2::uuid and status = 'converted')`, [V.v, W.uid]); await cx.query('commit'); cx.release();
     await f5(W); ok(await espera(W.getByText('HOY RECOGES')) && await espera(W.getByText('Dilo solo cuando te entreguen tu pedido.')), 'hoy recoges, con su código'); await foto(W, 'codigo');
 
     console.log('7 · Se acabó el tiempo');

@@ -103,6 +103,7 @@ X.correr(async () => {
     const s = await mk(TEL, DOS.t, 'segunda'), cocina = `${base}/fogon/${V.v}/cocinar`;
     await ir(m, cocina); await ir(s, cocina); ok(await espera(m.getByText('0 de 6')) && await espera(s.getByText('0 de 6')), 'las dos ven lo pedido');
     ok(await espera(m.getByText('Sin picante')), 'con la nota de quien pidió');
+    const fila = (p, t) => p.getByRole('listitem').filter({ hasText: t }).first();
     const mas = (p) => fila(p, 'Docena').getByRole('button', { name: 'Uno más' });
     await Promise.all([(async () => { for (let i = 0; i < 2; i++) await mas(m).click(); })(), (async () => { for (let i = 0; i < 2; i++) await mas(s).click(); })()]);
     const hechas = async () => (await q1(`select coalesce(sum(hechas), 0)::int as n from fogon_hechas where producto_id = $1::bigint`, [V.p.Docena])).n;
@@ -112,9 +113,9 @@ X.correr(async () => {
     await clic(m.getByText('Ver por hora')); ok(await espera(m.getByText('3 Docena')), 'por hora');
 
     console.log('6 · Quién recoge');
-    await db.query('begin'); await db.query('set local session_replication_role = replica');
-    await db.query(`update operations set scheduled_at = now() - interval '1 minute' where number = any($1)`, [[ped[1], ped[2]]]);
-    await db.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date, prep_from = now() - interval '1 hour', cancel_until = now() - interval '2 hours' where operation_id in (select id from operations where number = any($1))`, [ped]); await db.query('commit');
+    const cx = await db.connect(); await cx.query('begin'); await cx.query('set local session_replication_role = replica');
+    await cx.query(`update operations set scheduled_at = now() - interval '1 minute' where number = any($1)`, [[ped[1], ped[2]]]);
+    await cx.query(`update operation_encargos set fecha = (now() at time zone 'America/New_York')::date, prep_from = now() - interval '1 hour', cancel_until = now() - interval '2 hours' where operation_id in (select id from operations where number = any($1))`, [ped]); await cx.query('commit'); cx.release();
     const recoge = `${base}/fogon/${V.v}/recoge`, est = async (n) => q1(`select status, details->>'recogido_con' as con from operations where number = $1`, [n]);
     const codigo = (await q1(`select c.cliente from delivery_codes c join operations o on o.id = c.operation_id where o.number = $1`, [ped[0]])).cliente, malo = codigo === '1111' ? '2222' : '1111';
     await ir(m, recoge); await ir(d, recoge); ok(await espera(m.getByText(`#${ped[0]}`)), 'por hora, con su pedido'); await foto('recoge');
@@ -125,28 +126,28 @@ X.correr(async () => {
     ok(/Sin el código, con su identificación desde/.test(await dice(m)), 'antes de su hora no hay identificación');
     const campo = m.getByRole('textbox', { name: 'CÓDIGO DE RECOGIDA (4 CIFRAS)' });
     await campo.fill(malo); await clic(boton(m, 'Entregar')); ok(await espera(m.getByText(/quedan/i)) && (await est(ped[0])).status === 'confirmed', 'código malo: lo dice y deja repetir'); await m.screenshot({ path: `${OUT}codigo-m.png`, fullPage: true });
-    await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO')) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
-    await toca(ped[1]); await clic(boton(m, 'Revisé su identificación')); await clic(boton(m, 'Sí, entregar')); ok(await espera(fila(m, `#${ped[1]}`).getByText('ENTREGADO')) && (await est(ped[1])).status === 'done', `con identificación, entregado (${(await est(ped[1])).con})`);
+    await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
+    await toca(ped[1]); await clic(boton(m, 'Revisé su identificación')); await clic(boton(m, 'Sí, entregar')); ok(await espera(fila(m, `#${ped[1]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[1])).status === 'done', `con identificación, entregado (${(await est(ped[1])).con})`);
 
     console.log('7 · Pedido a mano, avisar y cancelar');
     await ir(m, `${base}/fogon`); ok(await espera(m.getByText('PRENDIDO AHORA')), 'la venta prendida trae sus entradas');
     await m.screenshot({ path: `${OUT}lista2-m.png`, fullPage: true });
     await clic(m.getByRole('button', { name: /Pedido a mano/ })); ok(await espera(m.getByText('QUÉ LLEVA')), 'pedido a mano');
     await clic(fila(m, 'Docena').getByRole('button', { name: 'Uno más' }));
-    await clic(m.getByRole('button', { name: /^\d{1,2}:\d{2} (AM|PM)$/ }).first()); await m.getByRole('textbox', { name: 'NOMBRE PARA RECONOCERLO' }).fill('Doña Carmen'); await clic(boton(m, 'Crear enlace'));
+    await clic(m.getByRole('radio', { name: /^\d{1,2}:\d{2} (AM|PM)$/ }).first()); await m.getByRole('textbox', { name: 'NOMBRE PARA RECONOCERLO' }).fill('Doña Carmen'); await clic(boton(m, 'Crear enlace'));
     ok(await espera(m.getByText('ENLACE LISTO · PARA DOÑA CARMEN')) && await espera(m.getByText(/\/venta\/p\/.{6}…/)), 'el enlace se ve una vez, recortado');
     ok((await q1(`select count(*)::int as n from fogon_enlaces where fogon_id = $1::bigint and para = 'Doña Carmen'`, [V.v])).n === 1, 'y queda en la base');
     await m.screenshot({ path: `${OUT}mano-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/mano`); ok(await espera(d.getByText('ENLACES POR PAGAR')), 'y sale por pagar'); await d.screenshot({ path: `${OUT}mano-d.png`, fullPage: true });
     await clic(boton(d, 'Quitar')); ok(await hasta(async () => (await q1(`select count(*)::int as n from fogon_enlaces l join fogon_apartados a on a.id = fogon_actual(l.apartado_id) where l.fogon_id = $1::bigint and a.status = 'held'`, [V.v])).n === 0), '«Quitar» suelta lo apartado');
 
     await ir(m, `${base}/fogon/${V.v}/avisar`); ok(await espera(m.getByText('TU AVISO')), 'avisar');
-    await m.getByRole('textbox', { name: 'TU AVISO' }).fill('Toca el timbre de la puerta de atrás.'); await m.screenshot({ path: `${OUT}avisar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/avisar`); await espera(d.getByText('TU AVISO')); await d.screenshot({ path: `${OUT}avisar-d.png`, fullPage: true });
+    await m.getByRole('textbox', { name: 'TU AVISO' }).fill('Toca el timbre de la puerta de atrás.'); await m.screenshot({ path: `${OUT}avisar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/avisar`); ok(await espera(d.getByText('TU AVISO')), 'avisar en computadora'); await d.screenshot({ path: `${OUT}avisar-d.png`, fullPage: true });
     await clic(boton(m, 'Enviar a 1 persona')); // los dos ya entregados no cuentan
     ok(await hasta(async () => (await q1(`select count(*)::int as n from fogon_avisos where fogon_id = $1::bigint and enviado_at is not null`, [V.v])).n === 1), 'sale a quien sigue esperando');
 
     await ir(m, `${base}/fogon/${V.v}/cancelar`); ok(await espera(m.getByText('SE DEVUELVE COMPLETO')), 'cancelar dice cuánto vuelve');
     await m.getByText('Otro motivo').click(); ok(await boton(m, 'Cancelar la venta y devolver').isDisabled(), 'con «otro» el texto es obligatorio');
-    await m.getByText('Cierre imprevisto').click(); await m.screenshot({ path: `${OUT}cancelar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/cancelar`); await espera(d.getByText('SE DEVUELVE COMPLETO')); await d.screenshot({ path: `${OUT}cancelar-d.png`, fullPage: true });
+    await m.getByText('Cierre imprevisto').click(); await m.screenshot({ path: `${OUT}cancelar-m.png`, fullPage: true }); await ir(d, `${base}/fogon/${V.v}/cancelar`); ok(await espera(d.getByText('SE DEVUELVE COMPLETO')), 'cancelar en computadora'); await d.screenshot({ path: `${OUT}cancelar-d.png`, fullPage: true });
     await clic(boton(m, 'Cancelar la venta y devolver'));
     ok(await hasta(async () => (await q1(`select estado from fogones where id = $1::bigint`, [V.v])).estado === 'cancelada'), 'cancelada');
 

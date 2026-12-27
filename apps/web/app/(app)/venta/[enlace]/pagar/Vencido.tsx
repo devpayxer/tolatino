@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { conRed, esFallo } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
+import { diceSinCobro } from "@/lib/como-se-pago";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 import type { VencidoV, VentaV } from "@/lib/fogon-cliente";
 import { dejarDeEsperar, esperarProducto, guardarCesta } from "../acciones";
 import { Marco } from "../Marco";
@@ -20,11 +22,11 @@ export function Vencido({ x, v, es }: { x: VencidoV; v: VentaV; es: boolean }) {
     if (ocupado) return;
     setOcupado(true);
     const r = await conRed(() => guardarCesta(v.enlace, x.entra), { repetible: true });
-    if (!esFallo(r) && r.ok) return void router.refresh(); // con carrito vivo, la misma ruta ya es el paso 1
+    if (!esFallo(r) && r.ok) return void refrescar(router); // con carrito vivo, la misma ruta ya es el paso 1
     setOcupado(false);
     if (!esFallo(r) && (r.entrar || r.perfil)) return entrar();
     setMsg(tx(r.msg, es));
-    if (!esFallo(r)) router.refresh();
+    if (!esFallo(r)) refrescar(router);
   };
   const anotar = async (id: string, q: number) => {
     const p = v.productos.find((y) => y.id === id);
@@ -45,7 +47,7 @@ export function Vencido({ x, v, es }: { x: VencidoV; v: VentaV; es: boolean }) {
           <div className="min-w-0 flex-1">
             <div className={K}>{E2("SE ACABÓ EL TIEMPO", "TIME RAN OUT")}</div>
             <div className="mt-[7px] text-balance font-display text-[24px] font-extrabold leading-[1.1] tracking-[-0.04em] lg:text-[28px]">{E2("Soltamos lo que tenías", "We released your items")}</div>
-            <div className="mt-[7px] text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{E2("No se te cobró nada.", "You weren’t charged.")}</div>
+            <div className="mt-[7px] text-[13.5px] font-medium leading-[1.5] text-ink/[.62]">{diceSinCobro(E2)}</div>
           </div>
         </div>
       </div>

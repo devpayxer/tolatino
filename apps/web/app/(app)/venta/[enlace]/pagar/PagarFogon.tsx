@@ -8,6 +8,7 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { conRed, esFallo } from "@/lib/con-red";
 import { cajaDinero, LIM_NUM, usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 import { diaLargo, diaTexto, horaPared } from "@/lib/encargos-comun";
 import type { PagoV } from "@/lib/fogon-cliente";
 import { vibrar } from "@/lib/nativo/haptica";
@@ -41,7 +42,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 4500); return () => clearTimeout(t); }, [aviso]);
 
   const entrega = () => (dl ? { propina: { k: tip, ...(tip === "otro" ? { texto: tipAmt } : {}) } } : {});
-  const fuera = () => { pagado.current = true; router.replace(`${ruta}/pagar?v=1`); router.refresh(); }; // la página enseña lo que tenía
+  const fuera = () => { pagado.current = true; router.replace(`${ruta}/pagar?v=1`); refrescar(router); }; // la página enseña lo que tenía
   const n = useRef(0);
   const releer = async () => {
     if (pagado.current || enCurso.current) return;
@@ -66,7 +67,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     if (r.ok) return router.push(`${ruta}/pagar?paso=2`);
     if (r.entrar || r.perfil) return irEntrar();
     if (r.vencido) return fuera();
-    setAviso(tx(r.msg, es)); setSel(null); router.refresh();
+    setAviso(tx(r.msg, es)); setSel(null); refrescar(router);
   };
 
   const K0 = pago.carrito.ok ? pago.carrito : null;
@@ -87,7 +88,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
     if (r.vencido) return fuera();
     if (r.tarjeta) setDeclinada(tarjeta.pm);
     setError(tx(r.msg, es));
-    if (r.hora) { router.replace(`${ruta}/pagar`); router.refresh(); }
+    if (r.hora) { router.replace(`${ruta}/pagar`); refrescar(router); }
     else if (r.cargos) void releer();
     else if (r.agotado || r.menu) router.push(ruta);
   };

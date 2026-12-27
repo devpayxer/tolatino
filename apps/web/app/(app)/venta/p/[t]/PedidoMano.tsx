@@ -4,6 +4,7 @@ import { useState } from "react";
 import { conRed, esFallo } from "@/lib/con-red";
 import { usd } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 import { diaLargo, horaPared } from "@/lib/encargos-comun";
 import type { verEnlace } from "@/lib/fogon-enlace";
 import { tomarPedidoAMano } from "../../[enlace]/acciones";
@@ -16,7 +17,7 @@ export function PedidoMano({ t, x, es }: { t: string; x: NonNullable<Awaited<Ret
   const router = useRouter();
   const [ocupado, setOcupado] = useState(false), [msg, setMsg] = useState<string | null>(null);
   const vivo = x.estado === "vivo";
-  const txt = useReloj(vivo ? x : null, () => router.refresh());
+  const txt = useReloj(vivo ? x : null, () => refrescar(router));
   const pagar = async () => {
     if (ocupado) return;
     setOcupado(true);

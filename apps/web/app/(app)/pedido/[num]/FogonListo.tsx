@@ -6,6 +6,7 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { conRed, esFallo } from "@/lib/con-red";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { refrescar } from "@/lib/nativo/senal";
 import type { FogonPedido } from "@/lib/fogon-cliente";
 import type { PedidoVista } from "@/lib/pedir";
 import { cancelaPedido } from "@/lib/puede-cancelar";
@@ -25,8 +26,8 @@ export function FogonListo({ p, f, es, franja = null, hoy = false, guarda = null
     setOcupado(true);
     const r = await conRed(() => cambiarHoraPedido(p.numero, sel), { repetible: true });
     setOcupado(false);
-    if (esFallo(r) || !r.ok) { setAviso(tx(r.msg, es)); if (!esFallo(r)) { setSel(null); router.refresh(); } return; }
-    setHoja(false); setSel(null); router.refresh();
+    if (esFallo(r) || !r.ok) { setAviso(tx(r.msg, es)); if (!esFallo(r)) { setSel(null); refrescar(router); } return; }
+    setHoja(false); setSel(null); refrescar(router);
   };
   const llegar = n.lat != null && n.lng != null && n.direccion ? () => abrirComoLlegar({ lat: n.lat, lng: n.lng }) : null;
   /* El día de recoger (dibujo fogon-codigo): la hora grande, el código y a dónde. */

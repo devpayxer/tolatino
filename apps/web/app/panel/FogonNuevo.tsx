@@ -2,7 +2,7 @@
 /* F-3 · Prender un Fogón en tres pasos (dibujos panel-fogon-1, -2 y -3). Un solo formulario (c.form): «Atrás» no pierde nada. Al pasar del 2 al 3 se guarda el borrador y la dirección pasa a ?venta=.
    Lo que el formulario no enseña (cantidades compartidas, cajas, cantidades por día, horas por día) se conserva al guardar. */
 import { fotoFondo, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
-import { usd } from "@/lib/dinero-comun";
+import { leerEntero, usd } from "@/lib/dinero-comun";
 import { diaLargo, horaPared, horaTexto, masDias } from "@/lib/encargos-comun";
 import type { VentaIn } from "@/lib/fogon-panel";
 import type { PlatoFogon } from "@/lib/fogon-panel-lee";
@@ -137,7 +137,7 @@ export function prenderBloques(c: Ctx, f: FogData): Bloque[] {
     else {
       const p = v.prods[ed]!;
       izq.push({ type: "rows", items: v.prods.slice(0, ed + 1).map(fila) },
-        { type: "field", k: `${E2("CUÁNTAS HAY", "HOW MANY")} · ${nom(platos.get(p.item)).toUpperCase()}`, val: String(p.hay), im: "numeric", max: 6, onChange: (x) => poner(p.item, Number(x.replace(/\D/g, ""))) },
+        { type: "field", k: `${E2("CUÁNTAS HAY", "HOW MANY")} · ${nom(platos.get(p.item)).toUpperCase()}`, val: String(p.hay), im: "numeric", max: 6, onChange: (x) => { const r = leerEntero(x, { cero: true }); if (r.ok) poner(p.item, r.v); else if (!x.trim()) poner(p.item, 0); } },
         ed + 1 < v.prods.length ? { type: "rows", items: v.prods.slice(ed + 1).map(fila) } : null);
     }
     const resto = (f.platos ?? []).filter((m) => !v.prods.some((p) => p.item === m.id)), abierto = (c.ui.fgMas as boolean | null | undefined) ?? !v.prods.length;
