@@ -12,11 +12,11 @@ const { RadiusMap } = UI as unknown as Record<"RadiusMap", ComponentType<any>>;
 const W = 720, H = 220;
 
 export function MiniMapa({ centro, z = 16, zona = false, etiqueta, lugar, pie, puntos = [], al, href, desk = false }: {
-  centro: LL; z?: number; zona?: boolean; etiqueta: string; lugar?: string; pie?: string; puntos?: { ll: LL; pro?: boolean }[]; al?: () => void; href?: string; desk?: boolean;
+  centro: LL; z?: number; zona?: boolean; etiqueta: string; lugar?: string; pie?: string; puntos?: { ll: LL; pro?: boolean; color?: string }[]; al?: () => void; href?: string; desk?: boolean;
 }) {
   const router = useRouter();
   const tiles = teselas(centro, z, W, H, 1).map(({ src, left, top }) => ({ src, left: Math.round(left), top: Math.round(top) }));
-  const dots = puntos.map((p) => { const q = punto(centro, p.ll, z, 1); return { x: Math.round(q.left), y: Math.round(q.top), color: p.pro ? "var(--tl-ink)" : "var(--tl-action)" }; })
+  const dots = puntos.map((p) => { const q = punto(centro, p.ll, z, 1); return { x: Math.round(q.left), y: Math.round(q.top), color: p.color ?? (p.pro ? "var(--tl-ink)" : "var(--tl-action)") }; })
     .filter((d) => Math.abs(d.x) < W / 2 && Math.abs(d.y) < H / 2);
   const tocar = al ?? (href ? () => router.push(href) : undefined);
   return (
