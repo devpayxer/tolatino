@@ -9,7 +9,7 @@ update categories set fixed_line = '{"es":"Lo que va por peso se pesa delante de
 update categories set fixed_line = '{"es":"La fecha no es tuya hasta que te la confirmen.","en":"The date is not yours until they confirm it."}'::jsonb, op_kind = 'booking' where id = 'NEG-FIESTA';
 update categories set fixed_line = '{"es":"Si es una emergencia, llama al 911.","en":"If it is an emergency, call 911."}'::jsonb, op_kind = 'booking' where id = 'NEG-SALUD';
 update categories set fixed_line = '{"es":"Nadie te garantiza un resultado.","en":"No one can guarantee you a result."}'::jsonb, op_kind = 'booking' where id = 'NEG-PRO';
-update categories set fixed_line = '{"es":"El precio que ves es el que pagas en la caja.","en":"The price you see is what you pay at the register."}'::jsonb, op_kind = 'order' where id = 'NEG-TIENDA';
+update categories set fixed_line = '{"es":"Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.","en":"Pay at the register. The store adds tax if the item is taxable."}'::jsonb, op_kind = 'order' where id = 'NEG-TIENDA';
 update categories set fixed_line = '{"es":"El precio del viaje es cerrado antes de salir.","en":"The trip price is fixed before you leave."}'::jsonb, op_kind = 'booking' where id = 'NEG-TRANS';
 update categories set fixed_line = '{"es":"El precio del curso es el total: libros y examen incluidos o dichos aparte.","en":"The course price is the total: books and exam included or listed separately."}'::jsonb, op_kind = 'booking' where id = 'NEG-EDU';
 update categories set fixed_line = '{"es":"Toda guardería muestra su licencia del estado; si no la tiene, se dice.","en":"Every daycare shows its state license; if it has none, it says so."}'::jsonb, op_kind = 'booking' where id = 'NEG-NINOS';

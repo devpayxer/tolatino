@@ -97,10 +97,15 @@ export function notaSale(tabla: string, col: string): boolean | string {
   if (typeof n.sale === "string" && !CONDICION_NOTA.test(n.sale)) return false;
   return n.sale;
 }
-/* Las condiciones por fila de una tabla: «, (cond) as "__sale__col"» para la consulta (limpiar las lee y las quita). */
+/* Las columnas que salen como las lee la persona en su cuenta (1132): el estado del repartidor y el de cada documento. Van después de «*», con el mismo nombre: valen estas. */
+const COMO_LO_LEE: Record<string, string> = {
+  driver_profiles: ", driver_indep_visible(user_id) as indep_status",
+  driver_documents: ", driver_documento_visible(user_id, kind, status) as status, case when driver_documento_visible(user_id, kind, status) <> 'pending' then reviewed_at end as reviewed_at",
+};
+/* Las condiciones por fila de una tabla, y lo que sale como la persona lo lee: «, (cond) as "__sale__col"» para la consulta (limpiar las lee y las quita). */
 export function banderasDeNotas(tabla: string): string {
   return Object.entries(NOTAS).filter(([k, v]) => k.startsWith(`${tabla}.`) && typeof v.sale === "string" && CONDICION_NOTA.test(v.sale))
-    .map(([k, v]) => `, (${v.sale as string}) is true as ${ident(`__sale__${k.slice(tabla.length + 1)}`)}`).join("");
+    .map(([k, v]) => `, (${v.sale as string}) is true as ${ident(`__sale__${k.slice(tabla.length + 1)}`)}`).join("") + (COMO_LO_LEE[tabla] ?? "");
 }
 
 /* Los porqués de lo que se guarda (Privacidad, Usuarios 360°). */

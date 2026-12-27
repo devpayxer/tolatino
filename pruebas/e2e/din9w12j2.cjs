@@ -44,7 +44,7 @@ const t0 = Date.now();
     const DA = cargar('apps/web/lib/dinero-alertas.ts', { './db': X.B, './avisos': { avisarMuchos: async (u, tpl, v) => { AVISOS_EQUIPO.push({ u, tpl, v }); return true; }, avisar: async () => true } });
     // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real), con ESTE repartidor-dinero.ts (pruebas/lib/candado-tramo.cjs).
     const CANDADO = candadoCon(X.B, () => RD);
-    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
+    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async (pi) => { PAGOS.push({ que: 'soltar', pi }); return { e: 'liberada' }; }, capturaSinRespuesta: (r) => !!r && !r.ok && ['red', 'api_error'].includes(r.codigo), HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
       './dinero-alertas': DA, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });

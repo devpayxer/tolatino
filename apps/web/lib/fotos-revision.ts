@@ -6,12 +6,15 @@ import { encolarBorde, purgarBordeYa } from "./borde";
 import { db, tx } from "./db";
 import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
-import { conReportes, decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type PersonaGuardada, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
+import { conReportes, decidir, memoriaDe, MOTIVO_TEXTO, motivoVisible, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type PersonaGuardada, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
 import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
 import { candadoCopia, llaveRevision, sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
 import { reglasMod } from "./moderacion";
+import { MOTIVO_VOLVIO } from "./motivos-plantilla";
 import { revisarImagen } from "./moderacion-img";
+import { candadoRetencion, conservar, contenidoRetenido, fotoRetenida } from "./retencion-legal";
+import { COL_DE, valoresDe, type DeDonde } from "./foto-propia";
 
 /* Revisión automática de las fotos públicas (decisión AJ, 20 nov; docs/diseno/plan/fotos-revision-automatica.md). El servidor decide solo, en
    cuatro capas, y al fundador solo le llegan las apelaciones. La decisión es PURA (lib/fotos-decision.ts decidir); aquí se juntan sus entradas
@@ -103,6 +106,8 @@ export function topeQueFrena(t: TopeSubidas, privada: boolean): "general" | "nue
    y cifras en LAUNCH. Guardián purgaYFusionConIndice. ── */
 type FilaMemoria = { decision: "publicar" | "rechazar"; capa: "c1" | "c2" | "persona"; mio: boolean; motivo: string | null };
 export async function memoria(sha: string, userId: string | null, c: Q = db()): Promise<Memoria> {
+  // Seguridad · S-47 · Un contenido retenido por protección de menores se rechaza siempre, diga lo que diga lo demás.
+  if (await contenidoRetenido(sha, c)) return { estado: "rechazada", motivo: "menores" };
   const F = (await c.query<FilaMemoria>(
     `with modelos as (
        select id, decision, capa, coalesce(uploader_id = $2::uuid, false) as mio, motivo from photo_reviews
@@ -145,15 +150,21 @@ export async function confianza(userId: string, R: ReglasFotos): Promise<boolean
   if (!R.c4.on) return false;
   return !!(await db().query<{ v: boolean }>(
     `select exists (
-       select 1 from business_members bm join businesses b on b.id = bm.business_id
-        where bm.user_id = $1 and bm.status = 'active' and bm.kind in ('owner', 'staff') and b.status = 'active'
+       select 1 from equipo_hoy bm join businesses b on b.id = bm.business_id
+        where bm.user_id = $1 and bm.kind in ('owner', 'staff') and b.status = 'active'
           and (exists (select 1 from business_stats_cache s where s.business_id = b.id and s.verified)
                or exists (select 1 from claims cl where cl.business_id = b.id and cl.status = 'approved')
-               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid'))
+               or exists (select 1 from licenses l where l.business_id = b.id and l.status = 'valid' and l.kind <> 'inspeccion_sin_programa' and licencia_vale(l.id)))
           and (select count(*) from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible') >= $2
           and not exists (select 1 from media m where m.owner_kind = 'business' and m.owner_id = b.id
                             and ((m.status = 'removed' and m.removed_at > now() - make_interval(days => $3)) or (m.status = 'review' and m.rev_capa = 'c3'))))
-       and not exists (select 1 from photo_reviews r where r.uploader_id = $1 and r.decision in ('rechazar', 'ocultar') and r.created_at > now() - make_interval(days => $3)) as v`,
+       and not exists (select 1 from photo_reviews r where r.uploader_id = $1 and r.decision in ('rechazar', 'ocultar') and r.created_at > now() - make_interval(days => $3)
+                        -- S-47 · Lo que un Admin levantó no le quita la confianza.
+                        and not (r.motivo is not distinct from 'menores' and retencion_levantada(r.media_id))
+                        -- S-47 · Ni lo de un video (nunca contó para las fotos).
+                        and not exists (select 1 from media m where m.id = r.media_id and m.owner_kind in ('video', 'papel'))
+                        -- S-47 · Ni una callada (guardarNoPublicada).
+                        and not exists (select 1 from media m where m.id = r.media_id and m.owner_kind = 'user' and m.uploaded_by is null)) as v`,
     [userId, R.c4.fotos, R.c4.dias])).rows[0]?.v;
 }
 
@@ -179,7 +190,7 @@ export async function revisarSubida(x: { id: string; datos: Buffer; sha: string;
 
 /* La nota que lee quien subió la foto (y la apelación): en español (el aviso arma la de su idioma con MOTIVO_TEXTO). */
 export function notaDe(d: { estado: string; motivo: Motivo | null }): string | null {
-  if (d.estado === "rechazada" && d.motivo && d.motivo in MOTIVO_TEXTO) return `No se publicó: ${MOTIVO_TEXTO[d.motivo as MotivoRechazo].es}.`;
+  if (d.estado === "rechazada" && d.motivo && d.motivo in MOTIVO_TEXTO) return `No se publicó: ${MOTIVO_TEXTO[motivoVisible(d.motivo as MotivoRechazo)].es}.`;
   if (d.motivo === "reportes") return "Varias personas la reportaron: está oculta mientras se revisa.";
   if (d.estado === "retenida") return "En revisión antes de publicarse.";
   return null;
@@ -214,25 +225,30 @@ export function veredictosDe(r: Revision, base: { mediaId: string; sha: string; 
 }
 
 /* ── Una subida que NO se publica: la maestra solo en la llave privada, la fila retenida o rechazada, el veredicto y el aviso ── */
-export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean }): Promise<void> {
+/* `de`: de dónde es (lib/foto-propia.ts deDonde), la misma en toda foto que no se publica. `callada` (lib/retencion-subida.ts): la foto no queda a nombre de
+   nadie (uploaded_by null: ni aviso, ni pantalla, ni Mis datos, ni topes) y quién la subió va en el libro y en su caso. owner_id sigue siendo su cuenta: su
+   archivo sale con la purga. */
+export async function guardarNoPublicada(x: { r: Revision; datos: Buffer; ancho: number; alto: number; sha: string; userId: string; sinC2: boolean; de: DeDonde; callada?: boolean }): Promise<void> {
   const { r } = x, llave = llaveRevision(r.id), rechazada = r.d.estado === "rechazada";
   await guardarObjeto(llave, x.datos, "image/jpeg");
   await tx(async (c) => {
     await c.query(
       `insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, rev_at, rev_capa, rev_motivo, rev_nota, rev_llave, rev_intentos, rev_siguiente,
-                          removed_reason, removed_note, removed_at, rev_sin_c2, private)
+                          removed_reason, removed_note, ${COL_DE}, removed_at, rev_sin_c2, private)
        values ($1, 'user', $2, $3, $4, $5, $13::uuid, $6, $7, $8, now(), $9, $10, $11, $12, 0, case when $6 = 'review' then now() + interval '2 minutes' end,
-               case when $6 = 'removed' then 'revision' end, case when $6 = 'removed' then $11 end, case when $6 = 'removed' then now() end, $14, $14)`,
+               case when $6 = 'removed' then 'revision' end, case when $6 = 'removed' then $11 end, $15, $16::uuid, $17, $18, case when $6 = 'removed' then now() end, $14, $14)`,
       // F3 · Una de destino «privado» nunca lleva una dirección pública, tampoco retenida: si se aprueba, vuelve a privado/o/ (aVisible).
-      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, r.d.motivo, notaDe(r.d), llave, x.userId, x.sinC2]);
+      [r.id, x.userId, x.sinC2 ? urlPrivada(r.id) : `/medios/n/${r.id}.jpg`, x.ancho, x.alto, rechazada ? "removed" : "review", x.datos.length, x.sha, r.d.capa, motivoVisible(r.d.motivo), notaDe(r.d), llave, x.callada ? null : x.userId, x.sinC2, ...valoresDe(x.de)]);
     for (const v of veredictosDe(r, { mediaId: r.id, sha: x.sha, uploader: x.userId })) await anotarVeredicto(c, v);
+    // S-47 · Retenida por protección de menores: su copia aparte, antes de confirmar.
+    if (rechazada && r.d.motivo === "menores") await conservar(c, r.id, { datos: x.datos });
   });
-  await avisarFoto(x.userId, rechazada ? "foto_rechazada" : "foto_revision", r.id, r.d.motivo);
+  if (!x.callada) await avisarFoto(x.userId, rechazada ? "foto_rechazada" : "foto_revision", r.id, r.d.motivo);
 }
 
 /* El aviso, con el motivo en el idioma de la persona. href: Mi cuenta › Avisos de moderación (ahí está «Pedir revisión»). */
 async function avisarFoto(userId: string, tpl: "foto_rechazada" | "foto_revision" | "foto_aprobada" | "foto_oculta" | "foto_vuelve", mediaId: string, motivo: Motivo | null) {
-  const m: Bi | null = motivo && motivo in MOTIVO_TEXTO ? MOTIVO_TEXTO[motivo as MotivoRechazo] : null;
+  const m: Bi | null = motivo && motivo in MOTIVO_TEXTO ? MOTIVO_TEXTO[motivoVisible(motivo as MotivoRechazo)] : null;
   await avisar(userId, tpl, { motivo: m ?? "" }, { href: `/cuenta/moderacion?k=media&id=${mediaId}`, ref: ["media", mediaId], sinSms: true }).catch(() => undefined);
 }
 
@@ -241,25 +257,37 @@ async function avisarFoto(userId: string, tpl: "foto_rechazada" | "foto_revision
 type Fila = { id: string; url: string; uploaded_by: string | null; rev_llave: string; rev_capa: string | null; rev_motivo: string | null; sha256: string | null; owner_kind: string; owner_id: string; w: number | null; rev_sin_c2: boolean; private?: boolean };
 async function filaRev(c: Q, id: string, bloquear = false): Promise<Fila | null> {
   if (!UUID.test(id)) return null;
+  // S-47 · Lo retenido por protección de menores no se decide ni se publica por aquí (lo decide un Admin en su caso). Al bloquear, primero el candado de su
+  // contenido (el mismo que toma quien retiene) y después la fila.
+  if (bloquear) await candadoRetencion(c, id);
   return (await c.query<Fila>(`select id::text, url, uploaded_by::text, rev_llave, rev_capa, rev_motivo, sha256, owner_kind, owner_id, w, rev_sin_c2, private from media
-                               where id = $1::uuid and rev_llave is not null and purged_at is null and status in ('review', 'removed')${bloquear ? " for update" : ""}`, [id])).rows[0] ?? null;
+                               where id = $1::uuid and rev_llave is not null and purged_at is null and status in ('review', 'removed') and not retencion_de_foto(id)${bloquear ? " for update" : ""}`, [id])).rows[0] ?? null;
 }
 const recontar = (c: Q, negocios: string[]) => negocios.length ? c.query(
   `update business_stats_cache s set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = s.business_id and status = 'visible'), updated_at = now()
     where s.business_id = any($1::text[])`, [negocios]) : Promise.resolve();
+/* 23 dic (ADM-4) · Quien había pedido la revisión de esta foto ya la tiene publicada por otro camino (Medios marcados o la segunda opinión): su pedido abierto se cierra a su favor
+   en la misma transacción. Quien publica avisa (foto_aprobada / foto_vuelve). */
+async function cerrarPedidoDeRevision(c: Q, mediaId: string, staffId: string | null) {
+  await (await import("./apelaciones")).cerrarApelacionesDe(c as PoolClient, "media", [mediaId], staffId, MOTIVO_VOLVIO.es);
+}
 async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">): Promise<void> {
   // F3 · Una de destino «privado» vuelve a SU llave privada (privado/o/), nunca a n/: sigue sin dirección pública.
   const p = f.private ? DE_URL_PRIVADA.exec(f.url) : null;
   const u = p ?? DE_URL.exec(f.url);
   if (!u || (f.private && !p)) throw new Error("revisión: la foto no tiene una dirección nuestra");
+  if (await fotoRetenida(f.id, c)) throw new Error("revisión: esa foto está retenida y no se publica"); // S-47 · bajo el candado de filaRev, antes de escribir
   // La maestra vuelve primero (a n/, o a privado/o/ si es de destino privado; idempotente: mismo nombre, mismo contenido).
   if (p) await guardarObjeto(llavePrivada(p[1]!), await leerObjeto(f.rev_llave), "image/jpeg");
   else await guardarObjeto(`n/${u[1]}.jpg`, await leerObjeto(f.rev_llave), "image/jpeg");
   const filas = (await c.query<{ id: string; owner_kind: string; owner_id: string }>(
     `update media set status = 'visible', rev_at = now(), rev_capa = $3, rev_motivo = null, rev_nota = null, rev_llave = null, rev_siguiente = null,
             removed_reason = null, removed_note = null, removed_by = null, removed_at = null, var_widths = null, var_bytes = null, var_at = null
-      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) returning id::text, owner_kind, owner_id`,
+      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) and derechos_retenido('media', id::text) is null returning id::text, owner_kind, owner_id`,
     [f.id, f.rev_llave, v.capa, f.url])).rows;
+  // Aprobada mientras la retiene un aviso de derechos: queda oculta solo por el aviso y vuelve cuando se suelte.
+  await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = 'Aviso de derechos de autor ' || derechos_retenido('media', id::text), removed_at = coalesce(removed_at, now()), rev_at = now(), rev_capa = $3, rev_motivo = null, rev_nota = null, rev_llave = null, rev_siguiente = null
+      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $4 and status = 'review' and rev_capa = 'c3')) and derechos_retenido('media', id::text) is not null`, [f.id, f.rev_llave, v.capa, f.url]);
   await recontar(c, [...new Set(filas.filter((x) => x.owner_kind === "business").map((x) => x.owner_id))]);
   await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });
   // Los reportes que la ocultaron (de cualquiera de las filas de ese archivo) quedan como «se mantiene» y su caso de «Medios marcados» se cierra con
@@ -271,13 +299,18 @@ async function aVisible(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "u
       [ids, "Revisión automática: la foto está bien", v.staffId ?? null]);
   }
 }
-async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">, nota: string): Promise<void> {
-  const filas = (await c.query<{ id: string }>(
+async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | "uploader">, nota: string, datos?: Buffer): Promise<void> {
+  const filas = (await c.query<{ id: string; uploaded_by: string | null }>(
     `update media set status = 'removed', removed_reason = 'revision', removed_note = $3, removed_by = $4::uuid, removed_at = now(), rev_at = now(), rev_capa = $5, rev_motivo = $6, rev_nota = $3, rev_siguiente = null
-      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $7 and status = 'review' and rev_capa = 'c3')) returning id::text`,
-    [f.id, f.rev_llave, nota.slice(0, 300), v.staffId ?? null, v.capa, v.motivo ?? null, f.url])).rows;
+      where purged_at is null and rev_llave = $2 and (id = $1::uuid or (url = $7 and status = 'review' and rev_capa = 'c3')) returning id::text, uploaded_by::text`,
+    [f.id, f.rev_llave, nota.slice(0, 300), v.staffId ?? null, v.capa, motivoVisible(v.motivo ?? null), f.url])).rows;
   await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });
   if (f.rev_capa === "c3") await c.query(`update photo_reports set status = 'removed', decided_at = now(), decision_reason = $2 where media_id = any($1::uuid[]) and status = 'open'`, [filas.map((x) => x.id), nota.slice(0, 300)]);
+  // S-47 · Por protección de menores: también las que comparten su archivo, cada una con quien la subió, y su copia aparte antes de confirmar.
+  if (v.motivo === "menores") {
+    for (const x of filas) if (x.id !== f.id) await anotarVeredicto(c, { capa: v.capa, decision: "rechazar", motivo: "menores", staffId: v.staffId, mediaId: x.id, sha: f.sha256, uploader: x.uploaded_by });
+    for (const x of filas) await conservar(c as PoolClient, x.id, { datos });
+  }
 }
 /* Después de publicar: se rehacen las variantes, la copia privada sale (el contenido ya está en n/) y se avisa. Nunca lanza.
    30 nov · La copia sale por sacarCopiaRevision: bajo su candado y solo si ninguna fila la volvió a nombrar entretanto (la capa 3 la pudo ocultar otra
@@ -319,6 +352,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
   const dudosa = puntaje !== null && puntaje >= RR.c1.umbrales.duda && puntaje < RR.c1.umbrales.rechazo;
   const e: EntradaDecision = { memoria: mem, c1: { on: reportada ? false : RR.c1.on, puntaje }, umbrales: RR.c1.umbrales,
     confianza: dudosa && f.uploaded_by ? await confianza(f.uploaded_by, RR) : false, privada: f.rev_sin_c2 };
+  if (reportada && (await contenidoRetenido(f.sha256 ?? ""))) e.memoria = { estado: "rechazada", motivo: "menores" }; // S-47 · también la reportada
   let d = decidir(e), c2: ResultadoSegunda | null = null;
   if (d.estado === "pedir_c2") {
     // Una foto de destino «privado» nunca va a la segunda opinión (tampoco desde el barrido ni la capa 3): queda retenida («privada»).
@@ -334,6 +368,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
       for (const v of vs.slice(0, -1)) await anotarVeredicto(c, v);
       const fin = vs[vs.length - 1]!;
       await aVisible(c, g, { capa: fin.capa, decision: "publicar", puntaje: fin.puntaje, motivo: fin.motivo ?? null, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms });
+      await cerrarPedidoDeRevision(c, f.id, null);
       return true;
     });
     if (ok) await despuesDePublicar(f);
@@ -344,10 +379,17 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
     const motivo = r.d.motivo;
     const ok = await tx(async (c) => {
       const g = await filaRev(c, f.id, true);
-      if (!g || g.rev_llave !== f.rev_llave) return false;
+      if (!g || g.rev_llave !== f.rev_llave) {
+        // S-47 · La cuenta se borró mientras se miraba: por protección de menores se conserva igual, con los bytes ya leídos.
+        if (motivo === "menores" && (await c.query(`select 1 from media where id = $1::uuid and purged_at is not null`, [f.id])).rowCount) {
+          for (const v of vs) await anotarVeredicto(c, v);
+          await conservar(c, f.id, { datos });
+        }
+        return false;
+      }
       for (const v of vs.slice(0, -1)) await anotarVeredicto(c, v);
       const fin = vs[vs.length - 1]!;
-      await aRechazada(c, g, { capa: fin.capa, decision: "rechazar", puntaje: fin.puntaje, motivo, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms }, nota);
+      await aRechazada(c, g, { capa: fin.capa, decision: "rechazar", puntaje: fin.puntaje, motivo, modelo: fin.modelo, costo: fin.costo, tokens: fin.tokens, ms: fin.ms }, nota, datos);
       return true;
     });
     if (ok && f.uploaded_by) await avisarFoto(f.uploaded_by, "foto_rechazada", f.id, motivo);
@@ -435,6 +477,7 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
   // siguen visibles, y todas dejan de verse con ella, la cuenta de fotos del negocio y el veredicto. Quien saque la copia después (sacarCopiaRevision)
   // la ve nombrada por sus filas. 3) Después, el archivo y sus variantes salen de n/ (quitarDeLoPublico, bajo el candado de sus filas).
   // 30 nov · Antes la copia se escribía sin candado: un borrado tardío de esa misma llave (despuesDePublicar) se la llevaba (revcopia9b A y B).
+  if (!(await tamanoObjeto(`n/${uuid}.jpg`))) return "nada"; // Seguridad · S-84 · ya no está en su dirección pública: nadie la ve
   const datos = await leerObjeto(`n/${uuid}.jpg`);
   const hecho = await tx(async (c) => {
     await candadoCopia(c, uuid);
@@ -462,6 +505,14 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
   await revisarRetenida(f.id, R).catch(() => undefined);
   return "oculta";
 }
+/* S-47 · Lo que el equipo retiene a mano: su copia de revisión, bajo el candado de la copia y antes de quitarla, para que quede como cualquier rechazada. */
+export async function copiaDeRetenida(c: Q, uuid: string, datos: Buffer): Promise<string> {
+  await candadoCopia(c, uuid);
+  const llave = llaveRevision(uuid);
+  await guardarObjeto(llave, datos, "image/jpeg");
+  return llave;
+}
+export const quitarRetenida = (f: { url: string; w: number | null; var_widths: number[] | null }) => quitarDeLoPublico(f, f.var_widths);
 /* La maestra y todas sus variantes salen de n/ (DELETE es idempotente: lo que ya no está, no falla) SOLO si, bajo el candado de las filas de ese archivo
    (la de su nombre y sus copias; sin esperar ninguna, como sacarOculta del barrido de huérfanas: aVisible puede tener una y querer otra, y esperar sería
    un interbloqueo), ninguna fila viva la necesita (sirveLoPublico: ni visible ni esperando la moderación de la Comunidad), alguna está oculta o rechazada
@@ -503,13 +554,22 @@ async function quitarDeLoPublico(f: Pick<Fila, "url" | "w">, hechos: number[] | 
 /* ── Una persona del equipo decide la apelación de una foto de la revisión (lib/apelaciones.ts decidirApelacion, dentro de su transacción).
    lifted → se publica (memoria de contenido: si la vuelve a subir, entra directo); upheld → queda rechazada (memoria: se rechaza para cualquiera).
    Devuelve false si la foto no es de la revisión automática (la apelación sigue por el camino de antes). ── */
-export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: string, accion: "lifted" | "upheld", motivo: string): Promise<boolean> {
+export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: string, accion: "lifted" | "upheld", motivo: string, enApelacion = false): Promise<boolean> {
   const f = await filaRev(c, mediaId, true);
   if (!f) return false;
   if (accion === "lifted") await aVisible(c, f, { capa: "persona", decision: "publicar", motivo: null, staffId });
-  else await aRechazada(c, f, { capa: "persona", decision: "rechazar", motivo: f.rev_motivo && f.rev_motivo in MOTIVO_TEXTO ? (f.rev_motivo as Motivo) : "reglas", staffId },
-    `Se mantiene: ${motivo}`);
+  else {
+    // S-47 · El motivo de verdad sale del libro (la fila guarda el que se ve).
+    const real = f.rev_motivo === "reglas" ? await motivoDelEquipo(c, f.id) : f.rev_motivo;
+    await aRechazada(c, f, { capa: "persona", decision: "rechazar", motivo: real && real in MOTIVO_TEXTO ? (real as Motivo) : "reglas", staffId }, `Se mantiene: ${motivo}`);
+  }
+  // Decidida desde Medios marcados (no desde su apelación, que la cierra decidirApelacion).
+  if (accion === "lifted" && !enApelacion) await cerrarPedidoDeRevision(c, mediaId, staffId);
   return true;
+}
+/* S-47 · Por qué se rechazó, para el equipo: el último rechazo del libro (los de protección de menores se ven en su caso, no aquí). */
+export async function motivoDelEquipo(c: Q, mediaId: string): Promise<string | null> {
+  return (await c.query<{ motivo: string | null }>(`select motivo from photo_reviews where media_id = $1::uuid and decision = 'rechazar' and motivo is distinct from 'menores' order by id desc limit 1`, [mediaId])).rows[0]?.motivo ?? null;
 }
 /* Después de guardar la decisión de una persona: variantes y la copia privada fuera (si se publicó). Nunca lanza.
    30 nov · La copia sale por sacarCopiaRevision (bajo su candado, mirando otra vez la base): que la fila estuviera visible al leerla aquí no impide que

@@ -45,17 +45,21 @@ const UUID = () => require('crypto').randomUUID();
   const LUGAR = { lugarDe: async () => ({ ok: false, msg: { es: '-', en: '-' } }), lugarMio: async () => null, lugarCita: async () => null, entradaLugar: () => null };
   const OT = cargar('apps/web/lib/oficios-texto.ts');
   const comunSub = cargar('apps/web/lib/catalogo-auto-comun.ts');
-  const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
+  const CIT = cargar('apps/web/lib/citas.ts', { './ayuda-etapa': { frenoPorReclamo: async () => null }, './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts') }),
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
-    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
+    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LUGAR, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
-  const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
-    './solicitudes': { ligarCita: async () => undefined, usarPre: async (_c, _u, num) => ({ num, lo: 10000, hi: 20000, fotos: [], lugar: null, tr: false }) }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
+  // La visita sin cargo sale por su propia puerta (lib/visita-garantia.ts, 24 dic): la real, con esta misma base.
+  const GAR = () => cargar('apps/web/lib/visita-garantia.ts', { './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => {} }, './llave-servidor': { llaveCambiada: async () => null, cerrarLlave: async () => {} }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas': CIT, './db': B, './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'), './visitas': V,
+    './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': OT, './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }),
+    './lugar-auto': cargar('apps/web/lib/lugar-auto.ts', { './direcciones': {}, './punto': cargar('apps/web/lib/punto.ts'), './vista-equipo': { soloLectura: () => false }, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }) });
+  const V = cargar('apps/web/lib/visitas.ts', { get './visita-garantia'() { return GAR(); }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+    './solicitudes': { ligarCita: async () => undefined, visitaDeCot: async () => null, usarPre: async (_c, _u, num) => ({ num, lo: 10000, hi: 20000, fotos: [], visita: null, lugar: null, tr: false }) }, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP,
     './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub }),
     './lugar-auto': LUGAR, './oficios-texto': OT,
   });
@@ -64,10 +68,10 @@ const UUID = () => require('crypto').randomUUID();
     await C.query('begin');
     parte('1. La regla (lib/oficios-texto.ts)');
     const U = (k, a = {}) => OT.unidadDe({ k, a });
-    ok(U('area', { u: 'pie2' }) === 'pie2' && U('area', { u: 'cuarto' }) === 'cuarto' && U('area', { u: 'salida' }) === 'salida' && U('area') === 'pie2' && U('hora') === 'hora', 'por medida y por hora tienen unidad');
+    ok(U('area', { u: 'pie2' }) === 'pie2' && U('area', { u: 'cuarto' }) === 'cuarto' && U('area', { u: 'salida' }) === 'salida' && U('area') === null && U('hora') === 'hora', 'por medida (la que dice el servicio; sin decirla, ninguna) y por hora tienen unidad');
     ok(U('visita') === null && U('fijo', { u: 'pie2' }) === null && U('pres') === null, 'los demás, no');
     const vale = (k, a, n) => OT.cantidadValida({ k, a }, n);
-    ok(vale('area', {}, 20000) && !vale('area', {}, 20001) && vale('area', { u: 'cuarto' }, 20) && !vale('area', { u: 'cuarto' }, 21) && vale('area', { u: 'salida' }, 60) && !vale('area', { u: 'salida' }, 61), 'topes: 20,000 pie², 20 cuartos, 60 salidas');
+    ok(vale('area', { u: 'pie2' }, 20000) && !vale('area', { u: 'pie2' }, 20001) && !vale('area', {}, 1) && vale('area', { u: 'cuarto' }, 20) && !vale('area', { u: 'cuarto' }, 21) && vale('area', { u: 'salida' }, 60) && !vale('area', { u: 'salida' }, 61), 'topes: 20,000 pie², 20 cuartos, 60 salidas');
     ok(!vale('hora', { mh: 2 }, 1) && vale('hora', { mh: 2 }, 2) && vale('hora', {}, 10) && !vale('hora', {}, 11), 'horas: de su mínimo a 10');
 
     for (let d = 0; d < 7; d++) await q(`insert into business_hours (business_id, module, weekday, open, ranges) values ($1, '', $2, true, '[["06:00", "22:00"]]'::jsonb)
@@ -97,7 +101,8 @@ const UUID = () => require('crypto').randomUUID();
     // Cada cita va en su día: la de 10 horas llena el suyo.
     let i = 1;
     const pedir = (id, n, extra = {}) => ({ svc: id, opts: id === pisoId ? { 0: 0 } : {}, adds: [], z: null, w: null, n, ...extra });
-    const enviar = async (id, n, visto, extra = {}) => { const clave = UUID(); const r = await V.enviarVisita(ana, NEG, { ...pedir(id, n, extra), visto, i, m: 480, clave, pm: 'pm_prueba_123' }, 'pruebas'); if (r.ok) i++; return { r, clave }; };
+    // H-2 (pieza 4) · La pantalla manda también los nombres de lo elegido (visto.o): sin ellos, en Hogar no se reserva (prueba hogar-opciones).
+    const enviar = async (id, n, visto, extra = {}) => { const clave = UUID(); const r = await V.enviarVisita(ana, NEG, { ...pedir(id, n, extra), visto: visto && id === pisoId ? { ...visto, o: ['Material|Material|Básico|Basic'] } : visto, i, m: 480, clave, pm: 'pm_prueba_123' }, 'pruebas'); if (r.ok) i++; return { r, clave }; };
     const cita = async (numero) => v1(`select o.id::text, o.total_cents as total, o.deposit_cents as dep, o.details as det, o.duration_min as dur from operations o where o.number = $1`, [numero]);
     const lineas = async (op) => (await q(`select qty, unit_price_cents as unit, line_total_cents as tot from operation_lines where operation_id = $1::bigint order by id`, [op])).rows;
     const horas = (id, n, extra) => V.horasVisita(NEG, pedir(id, n, extra), i, null);

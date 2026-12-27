@@ -1,7 +1,7 @@
 # Comunidad: el muro · Community: the feed
 
 _Pantallas: **Comunidad › Conversación** (`/comunidad`, APP-COM-FEED), **Publicar** (`/comunidad/nuevo`, APP-COM-NUEVO) y **la publicación**
-(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 16 dic 2026. Audiencia:
+(`/comunidad/p/{id}`, APP-COM-POST). Teléfono y escritorio. Solo con cuenta; lo de los vecinos no sale en buscadores. Versión: 23 dic 2026. Audiencia:
 vecino. Tema: comunidad._
 
 ## Qué hace
@@ -14,7 +14,7 @@ vecino. Tema: comunidad._
   - Botón de filtro → **Qué ves primero**: toda la ciudad o **a 5, 10 o 30 millas de ti**; **Más votados** primero o **Lo más
     reciente** primero. Con distancia, cada publicación dice a cuántas millas está (redondeado).
   - Cada publicación: nombre corto, rango desde Sargento (escudo gris; dorado para Coronel y General del Barrio), barrio o
-    «Invitado · de {ciudad}», hace cuánto, «Editada» o «Resuelta», el texto, fotos, el negocio recomendado («RECOMIENDA ·
+    «Invitado · de *tu ciudad*», hace cuánto, «Editada» o «Resuelta», el texto, fotos, el negocio recomendado («RECOMIENDA ·
     PARA …» y **Ver**), la encuesta, y en **Salud** el aviso: «Una recomendación no reemplaza al médico. Si es una emergencia,
     llama al 911.». Abajo: votos **+ / −**, comentarios, **guardar** y **compartir** (el enlace solo lo abren vecinos con cuenta).
 - **En el Inicio: «El barrio está hablando».** Va primero en el Inicio: cuántos vecinos participan hoy (o esta semana), sus caras y hasta
@@ -22,12 +22,12 @@ vecino. Tema: comunidad._
   ahí mismo (hoja en el teléfono, ventana en escritorio). **Sin cuenta** ves la pregunta y la respuesta más votada, «Faltan N respuestas» y
   **Entrar y leer todo**; con «Únete a tus vecinos» te registras y empiezas con tus monedas de bienvenida. **Con cuenta** lees todas las
   respuestas, votas, respondes y ves el negocio recomendado; el botón dice **Preguntar**. Nunca salen publicaciones ocultas, de vecinos
-  que bloqueaste o de cuentas suspendidas. El Super Admin lo prende, lo apaga o lo mueve en **Textos › Inicio**.
+  que bloqueaste o de cuentas suspendidas. El equipo de To'Latino puede encenderlo, apagarlo o moverlo.
 - **Publicar:** eliges qué es:
   - **Pregunta** (tema opcional: Comida, Belleza, Autos, Hogar, Salud, Trámites, Fiestas, Niños, Otro).
   - **Recomendación**: buscas el negocio de tu ciudad, confirmas **«No es mi negocio y no trabajo ahí»**, eliges para qué lo
     recomiendas (de sus categorías) y cuentas qué te hicieron, cuánto pagaste y cómo te trataron.
-  - **Encuesta** (se abre en **Cabo**, rango 3): de 2 a 4 opciones y dura **1, 3 o 7 días** (lo más largo lo fija To'Latino en Configuración; de fábrica 7). Votas una vez y ves los %.
+  - **Encuesta** (se abre en **Cabo**, rango 3): de 2 a 4 opciones y dura **1, 3 o 7 días** (lo más largo lo fija To'Latino; hoy 7). Votas una vez y ves los %.
   - **Publicación**: un aviso, algo que viste, una foto del barrio.
   - Hasta **4 fotos** (no en encuestas); les quitamos la ubicación de la cámara. Texto de 10 a 1,000 letras (el contador dice cuántas llevas de 1,000; lo que no se ve, como espacios invisibles, no cuenta).
   - Ves a quién le sale («Lo ven tus vecinos de Hazleton · sale con tu nombre y tu barrio, nunca tu dirección») y las reglas.
@@ -68,7 +68,7 @@ base de datos: no hay manera de saltárselo.
 | Caso | Qué pasa |
 |---|---|
 | Sin cuenta | Ves el muro de registro: qué es, cifras de la ciudad (vecinos verificados, preguntas de la semana, negocios recomendados) y qué tipo de cosas se publicaron hace poco, **sin nombres ni textos**. «Entrar con mi teléfono». Publicar y abrir una publicación llevan a Entrar y luego de vuelta. |
-| Vives en otra ciudad | Puedes leer, publicar, comentar y votar en la que estás viendo; sales como **«Invitado · de {tu ciudad}»**. |
+| Vives en otra ciudad | Puedes leer, publicar, comentar y votar en la que estás viendo; sales como **«Invitado · de …»**. |
 | Te llega por un enlace una publicación de una tercera ciudad (ni la tuya ni la que estás viendo) | La lees y la compartes; comentar y votar, solo en tu ciudad o en la que estás viendo (los votos se ven, pero no se tocan). |
 | La ciudad todavía no abre | El muro sale vacío y Publicar dice que la Comunidad abre cuando abra la ciudad. |
 | Tu cuenta está silenciada | Lees todo; Publicar dice hasta cuándo y por qué. |
@@ -76,7 +76,7 @@ base de datos: no hay manera de saltárselo.
 | Borrar | Sale del muro al instante; **Deshacer** durante 10 segundos la devuelve a su lugar. Después ya no está para nadie (nada se borra de la base: queda como borrada). |
 | Votar lo tuyo | «Lo tuyo lo votan los demás.» |
 | Votar dos veces | El mismo toque quita tu voto; el otro lo cambia. Un voto por persona. |
-| Encuesta | Un voto, no se cambia; los % se ven después de votar; al cerrar ya no se vota, todos ven el resultado y llega un aviso a quien la publicó y a quienes votaron. |
+| Encuesta | Un voto por persona y por aparato, no se cambia; los % se ven después de votar; al cerrar ya no se vota, todos ven el resultado y llega un aviso a quien la publicó y a quienes votaron. |
 | Bloqueaste o te bloquearon | No ven nada el uno del otro (bloqueo mutuo e invisible). |
 | To'Latino oculta tu publicación | Sale del muro para todos; tú la sigues viendo con el motivo y recibes un aviso (sin SMS). Si se restaura, vuelve y te avisamos. |
 | Ubicación | Tu publicación lleva el **centro de tu barrio** (o de la ciudad si no tienes barrio), nunca tu GPS ni tu dirección. La distancia se mide contra ese centro. |
@@ -95,6 +95,10 @@ precios. Así nadie publica el teléfono de una persona.
 
 **¿Puedo escribir en inglés?** Sí. Quien lee en otro idioma toca «Ver traducción» (ver `ver-traduccion.md`).
 
+## Ajustes del equipo
+<!-- solo-equipo -->
+El Super Admin prende, apaga o mueve el muro del inicio en **Textos › Inicio**.
+
 ## English
 
 ### What it does
@@ -107,7 +111,7 @@ precios. Así nadie publica el teléfono de una persona.
   - Filter button → **What you see first**: the whole city or **within 5, 10 or 30 miles of you**; **Top voted first** or **Newest first**. With
     a distance, each post says how many miles away it is (rounded).
   - Each post: short name, rank from Sergeant up (gray shield; gold for Colonel and Neighborhood General), neighborhood or «Visitor · from
-    {city}», how long ago, «Edited» or «Resolved», the text, photos, the recommended business («RECOMMENDS · FOR …» and **View**), the poll, and
+    *your city*», how long ago, «Edited» or «Resolved», the text, photos, the recommended business («RECOMMENDS · FOR …» and **View**), the poll, and
     in **Health** the notice: «A recommendation does not replace a doctor. If it is an emergency, call 911.». At the bottom: **+ / −** votes,
     comments, **save** and **share** (the link opens only for neighbors with an account).
 - **On Home: "The neighborhood is talking."** It comes first on Home: how many neighbors are taking part today (or this week), their faces
@@ -115,7 +119,7 @@ precios. Así nadie publica el teléfono de una persona.
   there (a sheet on the phone, a window on desktop). **Without an account** you see the question and the top answer, "N more answers" and
   **Sign in and read it all**; with "Join your neighbors" you sign up and start with your welcome coins. **With an account** you read every
   answer, vote, reply and see the recommended business; the button says **Ask**. Hidden posts, posts from neighbors you blocked and from
-  suspended accounts never show. The Super Admin turns it on, off or moves it in **Texts › Home**.
+  suspended accounts never show. The To'Latino team can turn it on, off or move it.
 - **Post:** you choose what it is:
   - **Question** (optional topic: Food, Beauty, Cars, Home, Health, Paperwork, Parties, Kids, Other).
   - **Recommendation**: you search for the business in your city, confirm **«It is not my business and I don't work there»**, choose what you
@@ -164,7 +168,7 @@ no way around it.
 | Case | What happens |
 |---|---|
 | No account | You see the sign-up wall: what it is, the city's numbers (verified neighbors, the week's questions, recommended businesses) and what kind of things were posted recently, **without names or texts**. «Sign in with my phone». Posting and opening a post lead to Sign in and then back. |
-| You live in another city | You can read, post, comment and vote in the one you are viewing; you show as **«Visitor · from {your city}»**. |
+| You live in another city | You can read, post, comment and vote in the one you are viewing; you show as **«Visitor · from …»**. |
 | A post from a third city reaches you by a link (neither yours nor the one you are viewing) | You read it and share it; commenting and voting only in your city or the one you are viewing (the votes show, but cannot be tapped). |
 | The city hasn't opened yet | The feed is empty and Post says the Community opens when the city opens. |
 | Your account is muted | You read everything; Post says until when and why. |
@@ -190,3 +194,7 @@ posts a person's phone number.
 **Who sees what I post?** Only neighbors with an account. Nothing from the Community shows up on Google.
 
 **Can I write in English?** Yes. Whoever reads in another language taps «See translation» (see `ver-traduccion.md`).
+
+### Team settings
+<!-- solo-equipo -->
+The Super Admin turns the home feed on, off or moves it in **Texts › Home**.

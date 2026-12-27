@@ -5,23 +5,26 @@
    con la línea fija, lo que piden y, en Autos, «Trae tu licencia de conducir» con «Sí, tengo licencia vigente»; nota 0/200 con el aviso de
    números; carro a cambio opcional; avisos). Precalificación y oferta: solo día y hora para que llamen, ningún dato de dinero.
    La pantalla solo muestra lo que copió el servidor; lo decide pedirVisita. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, type ComponentType } from "react";
-import { bhphTexto, pagoTexto, puertaTexto, usd as usdA } from "@/lib/autos-comun";
+import { useRef, useState, type ComponentType } from "react";
+import { bhphTexto, pagoTexto, puertaK, puertaTexto, usd as usdA } from "@/lib/autos-comun";
 import { ANIMALES_SERVICIO, EHO, NO_PAGUES, cuotaTexto, mudarteTexto, usd } from "@/lib/inmuebles-comun";
-import { AVISO_NOTA, LICENCIA, QUE, QUIEN, TENGO_LICENCIA, diaVis, horaVis, soloLlamada, type Bi } from "@/lib/visitas-inm-comun";
+import { AVISO_NOTA, LICENCIA, QUE, QUIEN, SIN_MOVERLO, TENGO_LICENCIA, diaVis, vistoDe, horaVis, soloLlamada, type Bi } from "@/lib/visitas-inm-comun";
 import type { BookingVis } from "@/lib/visitas-inm";
 import { pedirVisitaAccion } from "./acciones";
+import { ElegirHora } from "./ElegirHora";
 import { uuid } from "@/lib/uuid";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
 import { ResumenPago } from "../../../pago/ResumenPago";
+import { enteroDe, leerEntero, malEscrito, primerMal, tecleo } from "@/lib/dinero-comun";
 
-type N = "Icon" | "Button" | "Chip" | "StepHeader";
+type N = "Icon" | "Button" | "StepHeader";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { Icon, Button, Chip, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
+const { Icon, Button, StepHeader } = UI as unknown as Record<N, ComponentType<any>>;
 const K = "font-mono text-[10px] font-bold tracking-[0.2em] text-ink/60";
 const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 const campo = "box-border w-full rounded-[13px] border border-ink/[.12] bg-white px-[13px] py-[11px] text-[14px] font-medium outline-none";
@@ -39,8 +42,7 @@ function pie(es: boolean) {
 export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean }) {
   const E2 = (a: string, z: string) => dosIdiomas(es, a, z), nm = (x: Bi | null | undefined) => (x ? (es ? x.es : x.en || x.es) : "");
   const router = useRouter();
-  const it = b.item, Q = QUE[it.que], cp = it.copia, llamada = soloLlamada(it.que), prueba = it.que === "prueba";
-  const dias = useMemo(() => [...new Set(b.horas.map((h) => h.dia))], [b.horas]);
+  const it = b.item, Q = QUE[it.que], cp = it.copia, llamada = soloLlamada(it.que), prueba = it.que === "prueba", carro = prueba || it.que === "lote";
   const libre = (h: BookingVis["horas"][number]) => h.libres == null || h.libres > 0;
   const [paso, setPaso] = useState(0), [dia, setDia] = useState<string | null>(b.horas.find(libre)?.dia ?? null), [hora, setHora] = useState<string | null>(null);
   const [casa, setCasa] = useState(false), [calle, setCalle] = useState(""), [zip, setZip] = useState("");
@@ -51,7 +53,7 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
   const bloqueado = b.tope || b.pausa || !b.horas.length;
   // ── Validación de cada paso (el servidor lo vuelve a revisar todo) ──
   const okCasa = !casa || (calle.trim().length >= 4 && /^\d{5}$/.test(zip));
-  const okTrade = !trade || (/^\d{4}$/.test(tYear) && tMake.trim().length >= 2 && tModel.trim().length >= 1);
+  const okTrade = !trade || (/^\d{4}$/.test(tYear) && tMake.trim().length >= 2 && tModel.trim().length >= 1 && !primerMal([tMiles, leerEntero]));
   const ok0 = !!H && libre(H) && okCasa;
   const listo = ok0 && okTrade && (!prueba || licencia);
   const falta = !H ? E2("Elige el día y la hora", "Pick the day and time") : !okCasa ? E2("Escribe la calle y el código postal", "Write the street and ZIP code")
@@ -65,22 +67,23 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
     if (!yo) return entrar();
     setOcupado(true); setError(null);
     const r = await pedirVisitaAccion(b.negocio.id, {
-      item: it.id, hora: hora!, nota, sms, licencia: prueba ? licencia : undefined, casa: casa ? { calle: calle.trim(), zip } : null,
-      trade: trade ? { year: Number(tYear), make: tMake.trim(), model: tModel.trim(), miles: tMiles === "" ? null : Number(tMiles) } : null, clave: clave.current,
+      item: it.id, que: it.que, visto: vistoDe(cp), hora: hora!, nota, sms, licencia: prueba ? licencia : undefined, casa: casa ? { calle: calle.trim(), zip } : null,
+      trade: trade ? { year: Number(tYear), make: tMake.trim(), model: tModel.trim(), miles: tMiles.trim() === "" ? null : enteroDe(tMiles) } : null, clave: clave.current,
     }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     if (r.ok) { router.push(`/vis/${r.numero}`); return; }
     if ("entrar" in r && r.entrar) return entrar();
     setError(es ? r.msg.es : r.msg.en); setOcupado(false);
+    if ("precio" in r && r.precio) refrescar(router); // lo nuevo se ve aquí mismo, y se vuelve a enviar
     if ("hora" in r && r.hora) { setPaso(0); setHora(null); refrescar(router); }
   };
   const sigue = () => { if (!okPaso) return; if (paso === 1) return void enviar(); setPaso(1); window.scrollTo({ top: 0 }); };
   const TT = [nm(Q.dia), E2("Revisa y envía", "Review and send")];
   // ── Lo copiado: el total que se muestra (Para mudarte · En la puerta · el precio del servicio). Lo calculó el servidor. ──
   const totalL = it.que === "visita" ? (cp.moveIn != null ? usd(cp.moveIn) : cp.price != null ? usd(cp.price) : "—")
-    : prueba ? (cp.puerta ? usdA(cp.puerta.otd) : "—") : llamada ? E2("Gratis", "Free") : cp.svcCents ? usd(cp.svcCents) : E2("Gratis", "Free");
-  const totalK = it.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : prueba ? E2("EN LA PUERTA", "OUT THE DOOR") : E2("COSTO", "COST");
+    : carro ? (cp.puerta ? usdA(cp.puerta.otd) : "—") : cp.svcCents ? usd(cp.svcCents) : it.gratis ? E2("Gratis", "Free") : E2("Pregunta el precio", "Ask for the price");
+  const totalK = it.que === "visita" ? (cp.moveIn != null ? E2("PARA MUDARTE", "TO MOVE IN") : E2("PRECIO", "PRICE")) : carro ? (cp.puerta ? puertaK(cp.puerta, es) : E2("EN LA PUERTA", "OUT THE DOOR")) : E2("PRECIO", "PRICE");
   const totalS = it.que === "visita" ? (cp.moveIn != null ? mudarteTexto({ rent: cp.rent, dep: cp.dep, appFee: cp.appFee, fees: cp.fees, moveIn: cp.moveIn }, es) : cp.cuota != null ? cuotaTexto(cp.cuota, cp.downPct, es) : "")
-    : prueba && cp.puerta ? [puertaTexto(cp.puerta, es), pagoTexto(cp.est, es), bhphTexto(cp.bhph, es)].filter(Boolean).join(". ") : "";
+    : carro && cp.puerta ? [puertaTexto(cp.puerta, es), pagoTexto(cp.est, es), bhphTexto(cp.bhph, es)].filter(Boolean).join(". ") : "";
 
   // ── Bloques ──
   const lineaNota = <div className="flex items-start gap-2.5 rounded-[14px] bg-action/[.07] px-3.5 py-3"><span className="grid flex-none pt-px"><Icon name="check" size={16} color="var(--tl-action)" /></span><span className="text-pretty text-[12.5px] font-bold leading-[1.45] text-action-hover">{nm(b.linea)}</span></div>;
@@ -89,20 +92,11 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
       <span className="h-[54px] w-[54px] flex-none rounded-[15px] bg-photo-bg" style={it.foto ? { backgroundImage: fotoFondo(it.foto, 54), backgroundSize: "cover", backgroundPosition: "center" } : {}} />
       <div className="min-w-0 flex-1">
         <div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{nm(it.name)}</div>
-        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{[nm(it.sub), `${totalK} ${totalL}`].filter(Boolean).join(" · ").toUpperCase()}</div>
+        <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{[it.apartado ? E2("Apartado en persona", "Held in person") : "", nm(it.sub), it.que === "visita" || carro ? `${totalK} ${totalL}` : ""].filter(Boolean).join(" · ").toUpperCase()}</div>
       </div>
       <button type="button" onClick={volver} className="inline-flex min-h-11 flex-none items-center text-[12px] font-bold text-action">{E2("Cambiar", "Change")}</button>
     </div>
   );
-  const opcion = (k: string, sel: boolean, ok: boolean, titulo: string, der: string, on: () => void) => (
-    <button key={k} type="button" role="radio" aria-checked={sel} aria-disabled={!ok} disabled={!ok} onClick={on}
-      className={`flex w-full items-center gap-3 rounded-[15px] px-3.5 py-[13px] text-left ${sel ? "border-[1.5px] border-ink bg-white" : "border border-ink/[.1] bg-white"} ${ok ? "" : "opacity-50"}`}>
-      <span className={`grid h-[20px] w-[20px] flex-none place-items-center rounded-full ${sel ? "bg-ink" : "border-[1.5px] border-ink/30"}`}>{sel && <span className="h-2 w-2 rounded-full bg-white" />}</span>
-      <span className="min-w-0 flex-1 text-[14px] font-bold leading-[1.3]">{titulo}</span>
-      <span className="flex-none font-mono text-[10px] font-bold tracking-[0.08em]" style={{ color: ok ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{der}</span>
-    </button>
-  );
-  const libresL = (h: BookingVis["horas"][number]) => (h.libres == null ? E2("LIBRE", "OPEN") : h.libres ? E2(h.libres === 1 ? "QUEDA 1" : `QUEDAN ${h.libres}`, `${h.libres} LEFT`) : E2("TOMADA", "TAKEN"));
   const toggle = (on: boolean, set: (v: boolean) => void, t: string, s: string, label: string) => (
     <div role="switch" aria-checked={on} aria-label={label} tabIndex={0} onClick={() => set(!on)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); set(!on); } }} className="flex cursor-pointer items-center gap-3">
       <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold">{t}</div>{s && <div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{s}</div>}</div>
@@ -119,11 +113,8 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
           {b.negocio.telefono && <Button variant="secondary" icon="phone" onClick={llamar}>{E2("Llamar", "Call")}</Button>}
         </div>
       ) : <>
-        <div className={K}>{nm(Q.dia).toUpperCase()}</div>
-        <div role="radiogroup" aria-label={nm(Q.dia)} className="flex flex-wrap gap-2">{dias.map((d) => <Chip key={d} variant={dia === d ? "selected" : "filter"} role="radio" aria-checked={dia === d} onClick={() => { setDia(d); setHora(null); }}>{diaVis(d, es)}</Chip>)}</div>
-        <div className={K}>{E2("HORA", "TIME")}</div>
-        <div role="radiogroup" aria-label={E2("Hora", "Time")} className="flex flex-col gap-2">{b.horas.filter((h) => h.dia === dia).map((h) => opcion(h.id, hora === h.id, libre(h), horaVis(h.min), libresL(h), () => setHora(h.id)))}</div>
-        {llamada && <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Es la hora en que te llaman al teléfono de tu cuenta. No se piden ingresos, crédito ni papeles por la app.", "It is the time they call the phone on your account. No income, credit or papers are asked in the app.")}</div>}
+        <ElegirHora horas={b.horas} dia={dia} hora={hora} titulo={nm(Q.dia)} es={es} alDia={(d) => { setDia(d); setHora(null); }} alHora={setHora} />
+        {llamada && <div className="text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Es la hora en que te llaman. El negocio ve el teléfono de tu cuenta solo cuando confirma. No se piden ingresos, crédito ni papeles por la app.", "It is the time they call you. The business sees your account phone only once it confirms. No income, credit or papers are asked in the app.")}</div>}
       </>}
       {b.casa && !bloqueado && (
         <div data-screen-label="Visita · prueba en casa" className="mt-1 flex flex-col gap-3 rounded-[15px] bg-paper px-3.5 py-3">
@@ -136,10 +127,10 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
       {lineaNota}
     </div>
   );
-  const filas: [string, string][] = [[nm(it.que === "visita" ? { es: "PROPIEDAD", en: "PROPERTY" } : prueba ? { es: "CARRO", en: "CAR" } : { es: "SERVICIO", en: "SERVICE" }), nm(it.name)],
+  const filas: [string, string][] = [[nm(it.que === "visita" ? { es: "PROPIEDAD", en: "PROPERTY" } : carro ? { es: "CARRO", en: "CAR" } : { es: "SERVICIO", en: "SERVICE" }), nm(it.name)],
     [llamada ? E2("TE LLAMAN", "THEY CALL YOU") : E2("DÍA", "DAY"), H ? `${diaVis(H.dia, es)} · ${horaVis(H.min)}` : "—"],
     ...(casa ? [[E2("DÓNDE", "WHERE"), E2("En tu casa", "At your home")] as [string, string]] : []),
-    ...(llamada ? [] : [[totalK, totalL] as [string, string]])];
+    ...(llamada ? [[E2("LA LLAMADA", "THE CALL"), E2("Gratis", "Free")] as [string, string]] : []), ...(llamada && !cp.svcCents ? [] : [[totalK, totalL] as [string, string]])];
   const resumen = (
     <div className={`overflow-hidden ${caja}`}>
       <div className="border-b border-ink/[.07] px-[15px] py-3.5"><div className={K}>{E2("RESUMEN", "SUMMARY")}</div><div className="mt-[5px] font-display text-[15px] font-extrabold leading-[1.2] tracking-[-0.02em]">{b.negocio.nombre}</div></div>
@@ -147,19 +138,20 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
     </div>
   );
   const pay = {
-    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: llamada ? E2("Gratis", "Free") : totalL }],
+    screenLabel: "Visita · cómo se paga", priceLabel: E2("PRECIO", "PRICE"), lines: [{ label: nm(it.name), value: totalL /* AUT-50 · «Gratis» solo si el negocio lo marcó gratis; sin precio, «Pregunta el precio» */ }],
     totalLabel: E2("HOY PAGAS", "TODAY YOU PAY"), total: "$0", howLabel: E2("CÓMO SE PAGA", "HOW YOU PAY"), bar: null, card: null,
     rows: [[E2("Hoy", "Today"), `${nm(Q.gratis)} ${E2("No se pide tarjeta.", "No card needed.")}`, "$0"],
-      ...(llamada ? [] : [[it.que === "visita" ? E2("Si la rentas o compras", "If you rent or buy") : prueba ? E2("Si lo compras", "If you buy it") : E2("En el lugar", "At the place"), totalS || E2("Se paga en el lugar, nunca en la app.", "Paid at the place, never in the app."), totalL]])]
+      ...(llamada && !cp.svcCents ? [] : [[it.que === "visita" ? E2("Si la rentas o compras", "If you rent or buy") : carro ? E2("Si lo compras", "If you buy it") : llamada ? E2("Si lo tomas", "If you take it") : E2("En el lugar", "At the place"), totalS || E2("Se paga en el lugar, nunca en la app.", "Paid at the place, never in the app."), totalL]])]
       .map(([label, sub, v], k) => ({ label, sub, value: v, dot: k === 0 ? "var(--tl-ink)" : "rgba(11,14,18,.18)", color: "var(--tl-ink)" })),
   };
   const bueno = (
     <div data-screen-label="Visita · bueno saber" className={`flex flex-col gap-2.5 p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
-      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social: con ITIN, pasaporte o carta del trabajo.", "No SSN required: ITIN, passport or work letter.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
+      {[nm(b.linea), ...(it.que === "visita" ? [it.ssnReq === false ? E2("No piden seguro social.", "They do not ask for a Social Security number.") : "", it.papers ? `${E2("Lo que piden: ", "What they ask for: ")}${nm(it.papers)}` : "", E2("Los papeles se llevan en persona; nunca se mandan por la app.", "Papers are brought in person; never sent through the app."), nm(NO_PAGUES),
         it.soloZona ? E2("La dirección exacta te llega cuando confirman la visita.", "The exact address arrives once the visit is confirmed.") : ""] : []),
         E2("Cancelar es gratis, con un toque.", "Cancelling is free, with one tap.")].filter(Boolean)
         .map((t) => <div key={t} className="flex items-start gap-2 text-[12.5px] font-medium leading-[1.5] text-ink/75"><span className="grid flex-none pt-0.5"><Icon name="check" size={13} color="var(--tl-open-text)" /></span>{t}</div>)}
+      {it.que === "lote" && <div className="mt-1 flex items-start gap-2 text-[12.5px] font-bold leading-[1.5]"><span className="grid flex-none pt-0.5"><Icon name="car" size={13} color="var(--tl-ink)" /></span>{nm(SIN_MOVERLO)}</div>}
       {prueba && <>
         <div className="mt-1 flex items-start gap-2 text-[12.5px] font-bold leading-[1.5]"><span className="grid flex-none pt-0.5"><Icon name="car" size={13} color="var(--tl-ink)" /></span>{nm(LICENCIA)}</div>
         <div role="checkbox" aria-checked={licencia} tabIndex={0} onClick={() => setLicencia(!licencia)} onKeyDown={(e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); setLicencia(!licencia); } }} className="flex cursor-pointer items-start gap-2.5 rounded-[13px] bg-paper px-3.5 py-3">
@@ -176,21 +168,22 @@ export function Visita({ b, es, yo }: { b: BookingVis; es: boolean; yo: boolean 
         {toggle(trade, setTrade, E2("Tengo un carro para dar a cambio", "I have a trade-in"), E2("Opcional. El dealer te dice cuánto vale en persona.", "Optional. The dealer tells you its value in person."), E2("Carro a cambio", "Trade-in"))}
         {trade && <div className="grid grid-cols-2 gap-2.5">
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Año", "Year")}</span><input value={tYear} inputMode="numeric" onChange={(e) => setTYear(e.target.value.replace(/\D/g, "").slice(0, 4))} className={campo} aria-label={E2("Año", "Year")} /></label>
-          <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Millas", "Miles")}</span><input value={tMiles} inputMode="numeric" onChange={(e) => setTMiles(e.target.value.replace(/\D/g, "").slice(0, 6))} className={campo} aria-label={E2("Millas", "Miles")} /></label>
+          <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Millas", "Miles")}</span><input value={tMiles} inputMode="numeric" onChange={(e) => setTMiles(tecleo(e.target.value))} className={campo} aria-label={E2("Millas", "Miles")} />{malEscrito(E2, tMiles, leerEntero) ? <div role="alert" className="mt-1.5 text-[12px] font-semibold text-danger">{malEscrito(E2, tMiles, leerEntero)}</div> : null}</label>
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Marca", "Make")}</span><input value={tMake} onChange={(e) => setTMake(e.target.value.slice(0, 30))} className={campo} aria-label={E2("Marca", "Make")} /></label>
           <label className="flex flex-col gap-1.5"><span className="text-[12.5px] font-bold">{E2("Modelo", "Model")}</span><input value={tModel} onChange={(e) => setTModel(e.target.value.slice(0, 30))} className={campo} aria-label={E2("Modelo", "Model")} /></label>
         </div>}
       </div>}
-      <div>
+      {/* Br-2 · En Bienes Raíces no hay nota libre: ahí caben hijos, país o voucher (vivienda justa). */}
+      {b.rubro !== "inm" && <div>
         <div className="flex justify-between gap-2.5"><span className={K}>{E2("NOTA · OPCIONAL", "NOTE · OPTIONAL")}</span><span className="font-mono text-[9.5px] font-semibold text-ink/60">{nota.length}/200</span></div>
         <textarea value={nota} onChange={(e) => setNota(e.target.value.slice(0, 200))} rows={2} aria-label={E2("Nota", "Note")} placeholder={E2(`Algo que deba saber ${nm(QUIEN[b.rubro])}…`, `Anything ${nm(QUIEN[b.rubro])} should know…`)}
           className="mt-2 box-border w-full resize-none rounded-[13px] border border-ink/[.12] px-[13px] py-[11px] text-[13px] font-medium leading-[1.5] outline-none" />
         <div className="mt-1.5 text-[11.5px] font-medium leading-[1.45] text-ink/60">{nm(AVISO_NOTA)} {E2(`Solo la ve ${b.negocio.nombre}.`, `Only ${b.negocio.nombre} sees it.`)}</div>
-      </div>
-      {toggle(sms, setSms, E2("Avisos", "Alerts"), E2("Te avisamos en Avisos cuando confirmen y 2 horas antes de ir.", "We let you know in Alerts when they confirm and 2 hours before you go."), E2("Avisos", "Alerts"))}
+      </div>}
+      {toggle(sms, setSms, E2("Avisos", "Alerts"), llamada ? E2("Te avisamos en Avisos cuando confirmen y 2 horas antes de la llamada.", "We let you know in Alerts when they confirm and 2 hours before the call.") : E2("Te avisamos en Avisos cuando confirmen y 2 horas antes de ir.", "We let you know in Alerts when they confirm and 2 hours before you go."), E2("Avisos", "Alerts"))}
     </div>
   );
-  const errorBox = error ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const enviarL = E2("Enviar solicitud", "Send request"), payK = E2("HOY PAGAS", "TODAY YOU PAY"), barSub = llamada ? E2("SIN COMPROMISO", "NO COMMITMENT") : `${totalK} ${totalL}`;
 
   return (

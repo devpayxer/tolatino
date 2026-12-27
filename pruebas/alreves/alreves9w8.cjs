@@ -12,6 +12,7 @@ let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
 const GA = 'apps/web/lib/repartidor-ganancias.ts', CB = 'apps/web/app/repartidor/cuenta-bloques.ts', AC = 'apps/web/app/repartidor/acciones.ts', RP = 'apps/web/app/repartidor/Repartidor.tsx';
+const MC = 'packages/db/migrations/1005_pagos_repartidor_en_revision.sql'; // la última definición de driver_cobro_ahora
 const DI = 'apps/web/lib/repartidor-dinero.ts', TB = 'apps/web/app/repartidor/turno-bloques.ts', MG = 'packages/db/migrations/0274_cobrar_ahora_lectura.sql', UI = 'packages/ui/src/panel/Bloques.tsx';
 const G1 = 'gananciasSoloDelLibro', G2 = 'interruptorEsperaSuAccion';
 const VC = 'export async function vistaCobrarAhora(';
@@ -30,15 +31,15 @@ const casos = [
   [G1, 'el cargo se calcula en TypeScript', GA, VC, 'const cargoDe = (m: number) => Math.ceil((m * 150) / 10000) + 0 * 0; // cashout_bp\n' + VC, true],
   [G1, 'el disparador vuelve a tener su propia fórmula del cargo', MG, 'new.fee_cents := driver_cobro_cargo(r, new.amount_cents);', 'new.fee_cents := ceil(new.amount_cents::numeric * r.cashout_bp / 10000)::integer;', true],
   [G1, 'el disparador lee la tarifa otra vez para el cargo', MG, 'new.fee_cents := driver_cobro_cargo(r, new.amount_cents);', 'new.fee_cents := driver_cobro_cargo(reparto_tarifa_vigente(a.city_id), new.amount_cents);', true],
-  [G1, 'driver_cobro_ahora llama a una función que el guardián no conoce (podría escribir)', MG, '  minimo := r.cashout_min_cents;\n', '  minimo := r.cashout_min_cents; perform driver_anotar_vista(u);\n', true],
-  [G1, 'driver_cobro_ahora toma un candado', MG, "select * into a from driver_stripe_accounts x where x.user_id = u;", "select * into a from driver_stripe_accounts x where x.user_id = u for update;", true],
+  [G1, 'driver_cobro_ahora llama a una función que el guardián no conoce (podría escribir)', MC, '  minimo := r.cashout_min_cents;\n', '  minimo := r.cashout_min_cents; perform driver_anotar_vista(u);\n', true],
+  [G1, 'driver_cobro_ahora toma un candado', MC, "select * into a from driver_stripe_accounts x where x.user_id = u;", "select * into a from driver_stripe_accounts x where x.user_id = u for update;", true],
   [G1, 'una consulta de Ganancias que declara a otra identidad (Seguridad · S-02)', GA, 'qAcceso<PagoEnCamino>({ usuario: userId }', 'qAcceso<PagoEnCamino>({ sistema: "ganancias" }', true],
   [G1, 'una consulta de Ganancias con el usuario equivocado como $1', GA, "where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [userId])", "where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [H.z])", true],
   [G1, 'una consulta de Ganancias que nombra $1::uuid sin filtrar por la persona', GA, "from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;", "from driver_profiles where $1::uuid is not null`, [userId])).rows[0] ?? null;", true],
   [G1, 'Ganancias lee con otro cliente', GA, VC, 'const otra = (c: { query: (q: string) => Promise<unknown> }) => c.query("select 1");\n' + VC, true],
   [G1, 'Ganancias toma un candado', GA, "from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;", "from driver_profiles where user_id = $1::uuid for update`, [userId])).rows[0] ?? null;", true],
-  [G1, 'driver_cobro_ahora deja de ser stable', MG, 'language plpgsql stable as $$\ndeclare a driver_stripe_accounts; r delivery_rates; tz text; hoy integer; disp bigint; m bigint; m2 bigint;', 'language plpgsql as $$\ndeclare a driver_stripe_accounts; r delivery_rates; tz text; hoy integer; disp bigint; m bigint; m2 bigint;', true],
-  [G1, 'driver_cobro_ahora escribe', MG, '  minimo := r.cashout_min_cents;\n', '  minimo := r.cashout_min_cents; insert into audit_entries (actor_kind, action) values (\'system\', \'x\');\n', true],
+  [G1, 'driver_cobro_ahora deja de ser stable', MC, 'minimo integer) language plpgsql stable security definer', 'minimo integer) language plpgsql security definer', true],
+  [G1, 'driver_cobro_ahora escribe', MC, '  minimo := r.cashout_min_cents;\n', '  minimo := r.cashout_min_cents; insert into audit_entries (actor_kind, action) values (\'system\', \'x\');\n', true],
   [G1, 'viajesDe sin tope de fechas', GA, " and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days'", '', true],
   // (2) La pantalla no hace cuentas.
   [G1, 'la pantalla suma el saldo', CB, 'v: money(s.saldo)', 'v: money(s.disponible + s.retenido)', true],

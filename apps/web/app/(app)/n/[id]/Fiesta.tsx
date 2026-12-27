@@ -4,6 +4,7 @@
    va en la pestaña, la hoja, el Resumen, el riel y Tu fecha. El calendario es el real (fechas ocupadas derivadas en el
    servidor); el teléfono solo muestra. Guardar tu fecha no aparta nada. Compuesto con el sistema de diseño (Button, Chip,
    Icon). Hueco del diseño: «Otra fecha» con el selector de fecha del teléfono (REVISION). */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -26,7 +27,7 @@ const LLAVE = "tl.tuFecha";
 const leerLocal = (): TuFecha | null => { try { const x = JSON.parse(localStorage.getItem(LLAVE) ?? "null"); return tuFechaValida(x) ? x : null; } catch { return null; } };
 const guardarLocal = (f: TuFecha) => { try { localStorage.setItem(LLAVE, JSON.stringify(f)); } catch { /* sin almacenamiento: solo esta vista */ } };
 
-export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
+export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean, tope = 4) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [hoja, setHoja] = useState<string | null>(null);
@@ -44,14 +45,14 @@ export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
   const dispo = dispoFiesta(fp.cal, fecha, es);
   const diaF = fecha ? diaFiesta(fecha.day, es) : "";
   const item = (s: SvcFiesta) => {
-    const P = precioFiesta(s, es), d = fecha && s.k !== "visita" ? dispoFiesta(fp.cal, fecha, es, s.cap) : null;
+    const P = precioFiesta(s, es), d = fecha && s.k !== "visita" ? dispoFiesta(fp.cal, fecha, es, s.cap, s.dias) : null;
     return { id: s.id, name: nm(s.name), foto: s.foto, price: P.l, visita: s.k === "visita",
       meta: [metaFiesta(s, es), P.s, d ? `${d.short} ${E2("EL", "ON")} ${diaF}`.toUpperCase() : ""].filter(Boolean).join(" · ") };
   };
   const secs = [...fp.secciones.map((sc) => ({ title: nm(sc.name).toUpperCase(), items: fp.servicios.filter((s) => s.sec === sc.id).map(item) })),
     { title: E2("OTROS", "OTHER"), items: fp.servicios.filter((s) => !fp.secciones.some((sc) => sc.id === s.sec)).map(item) }].filter((x) => x.items.length);
   // Notas (máx. 4, listingAdd L232–235). El depósito: se retiene al enviar y se cobra cuando confirman (Preguntas #1, REVISION).
-  const notes: [string, string][] = [["dateFree", `${linea} ${E2("Cada negocio muestra su calendario real; el depósito aparta la fecha solo cuando confirman.", "Each business shows its real calendar; the deposit holds the date only once they confirm.")}`]];
+  const notes: [string, string][] = [["dateFree", `${linea} ${fp.dep ? E2("Cada negocio muestra su calendario real; el depósito aparta la fecha solo cuando confirman.", "Each business shows its real calendar; the deposit holds the date only once they confirm.") : E2("Cada negocio muestra su calendario real; la fecha queda apartada solo cuando confirman.", "Each business shows its real calendar; the date is held only once they confirm.")}`]];
   if (fp.dep) notes.push(["dollar", E2(`Depósito de ${usd(fp.dep)} para apartar: se retiene al enviar y se cobra cuando confirman; se descuenta del total. Si no confirman, se libera completo.`, `${usd(fp.dep)} deposit to hold: held when you send and charged once they confirm; credited to the total. If they do not confirm, it is fully released.`)]);
   if (fp.zone) notes.push(["truck", E2(`Van a tu lugar hasta ${fp.zone} millas de ${fp.negocio.ciudad}.`, `They come to you up to ${fp.zone} miles from ${fp.negocio.ciudad}.`)]);
   if (tg("montaje")) notes.push(["check", E2("Montaje incluido: llegan antes y recogen al terminar.", "Setup included: they arrive early and pick up after.")]);
@@ -71,7 +72,7 @@ export function useFiesta(fp: FiestaPublico | null, es: boolean, pro: boolean) {
     setFecha(r.fecha); refrescar(router); return null;
   };
   return { fp, es, E2, nm, pro, secs, notes, riel, desde, linea, fecha, dispo, diaF, hoja, fechaHoja, setFechaHoja, guardar, llamar, llegar, router,
-    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: fp.servicios.slice(0, pro ? 4 : 5).map(item) };
+    abrir: (id: string, e?: MouseEvent) => { stop(e); if (pro) setHoja(id); }, cerrar: () => setHoja(null), top: fp.servicios.slice(0, tope).map(item), total: fp.servicios.length };
 }
 export type Fi = NonNullable<ReturnType<typeof useFiesta>>;
 
@@ -146,7 +147,7 @@ export function FiHoja({ v }: { v: Fi }) {
   if (!v.hoja) return null;
   const s = fp.servicios.find((x) => x.id === v.hoja);
   if (!s) return null;
-  const P = precioFiesta(s, es), visita = s.k === "visita", d = dispoFiesta(fp.cal, fecha, es, s.cap), meta = metaFiesta(s, es);
+  const P = precioFiesta(s, es), visita = s.k === "visita", d = dispoFiesta(fp.cal, fecha, es, s.cap, s.dias), meta = metaFiesta(s, es);
   const pago = visita ? E2("La visita es gratis y no aparta la fecha.", "The tour is free and does not hold the date.")
     : s.gratis ? E2("Es gratis: no se cobra nada ni se pide depósito.", "It is free: nothing is charged and no deposit is needed.")
     : fp.dep ? E2(`Hoy se retiene el depósito de ${usd(fp.dep)} para apartar la fecha y se cobra cuando confirman; se descuenta del total. Si no confirman, se libera completo.`, `Today the ${usd(fp.dep)} deposit is held to reserve the date and charged once they confirm; credited to the total. If they do not confirm, it is fully released.`)
@@ -217,7 +218,7 @@ export function FiFecha({ v }: { v: Fi }) {
           <button type="button" aria-label={E2("Cerrar", "Close")} onClick={cerrar} className="grid h-9 w-9 flex-none place-items-center rounded-xl bg-ink/5"><Icon name="close" size={15} strokeWidth={2.4} /></button>
         </div>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-5 py-4">
-          {err && <div role="alert" className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
+          {err && <div role="alert" ref={verAviso} className="rounded-[12px] bg-danger/[.08] px-3 py-2.5 text-[12.5px] font-semibold text-danger">{err}</div>}
           {grupo(E2("¿QUÉ CELEBRAS?", "WHAT ARE YOU CELEBRATING?"), EVT.map(([k, a, b]) => ({ id: k, l: es ? a : b, on: f.e === k, go: () => setF({ ...f, e: f.e === k ? "" : k }) })))}
           <div>
             {grupo(E2("¿QUÉ DÍA?", "WHICH DAY?"), dias.map((d) => ({ id: d, l: diaFiesta(d, es), on: f.day === d, go: () => setF({ ...f, day: f.day === d ? "" : d }) })), E2("Te decimos en cada negocio si esa fecha está libre.", "We tell you at each business if that date is free."))}
@@ -231,7 +232,7 @@ export function FiFecha({ v }: { v: Fi }) {
           {!fp.sesion && <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{E2("Sin cuenta, tu fecha se queda en este teléfono. Entra para guardarla en tu cuenta.", "Without an account, your date stays on this phone. Sign in to save it to your account.")}</div>}
           <Nota ic="dateFree" t={`${v.linea} ${E2("Guardar tu fecha no aparta nada: solo te muestra quién está libre.", "Saving your date holds nothing: it only shows who is free.")}`} />
         </div>
-        <div className="flex flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div>
+        <div className="flex-none border-t border-ink/[.08] px-4 pb-[22px] pt-3 lg:pb-4">{!can && <div data-te-falta="" className="mb-2 text-center text-[12px] font-bold text-pro-ink">{E2("Falta: el día", "Still needed: the day")}</div>}<div className="flex"><Button block disabled={!can || busy} onClick={ver}>{busy ? E2("Guardando…", "Saving…") : E2("Ver quién está libre", "See who is free")}</Button></div></div>
       </div>
     </div>
   );
@@ -244,14 +245,14 @@ export function FiResumen({ v, desk, onAll }: { v: Fi; desk: boolean; onAll?: ()
     ["dateFree", E2("FECHAS LIBRES", "FREE DATES"), libres || E2("Pregunta por fechas", "Ask for dates")],
     ["dollar", E2("DEPÓSITO", "DEPOSIT"), fp.dep ? `${usd(fp.dep)}${E2(" · se libera si no confirman", " · released if not confirmed")}` : E2("No pide", "None")],
     ["language", E2("IDIOMAS", "LANGUAGES"), fp.esp ? "Español · English" : "English"],
-    ["card", E2("PAGO", "PAYMENT"), E2("Depósito con tarjeta · el resto como diga el acuerdo", "Deposit by card · the rest per the agreement")],
+    ["card", E2("PAGO", "PAYMENT"), !fp.dep ? E2("Como diga el acuerdo · no pide depósito", "Per the agreement · no deposit") : E2("Depósito con tarjeta · el resto como diga el acuerdo", "Deposit by card · the rest per the agreement")],
   ];
-  const pasos = [E2("Agrega tu fecha: te decimos si está libre.", "Add your date: we tell you if it is free."), E2("Pides la fecha y se retiene el depósito para apartarla.", "Request the date and the deposit is held to reserve it."),
-    E2("El negocio confirma por escrito. Si no puede, el depósito se libera completo.", "The business confirms in writing. If they cannot, the deposit is fully released."), E2("El resto lo pagas como diga el acuerdo, nunca más de lo confirmado.", "You pay the rest per the agreement, never more than confirmed.")];
+  const pasos = [E2("Agrega tu fecha: te decimos si está libre.", "Add your date: we tell you if it is free."), fp.dep ? E2("Pides la fecha y se retiene el depósito para apartarla.", "Request the date and the deposit is held to reserve it.") : E2("Pides la fecha, sin depósito.", "Request the date, with no deposit."),
+    fp.dep ? E2("El negocio confirma por escrito. Si no puede, el depósito se libera completo.", "The business confirms in writing. If they cannot, the deposit is fully released.") : E2("El negocio confirma por escrito.", "The business confirms in writing."), fp.dep ? E2("El resto lo pagas como diga el acuerdo, nunca más de lo confirmado.", "You pay the rest per the agreement, never more than confirmed.") : E2("Pagas como diga el acuerdo, nunca más de lo confirmado.", "You pay per the agreement, never more than confirmed.")];
   return (
     <div>
       {v.pro && <div className="mb-5 flex flex-col gap-3"><TuFechaCard v={v} />
-        <div data-screen-label="Resumen · la línea" className="rounded-[18px] bg-ink px-4 py-4 text-white"><div className="font-display text-[16px] font-extrabold leading-[1.25] tracking-[-0.02em]">{v.linea}</div><div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{E2("Aquí ves el calendario real, el precio del paquete y lo que incluye. El depósito se libera si no te confirman.", "Here you see the real calendar, the package price and what it includes. The deposit is released if they do not confirm.")}</div></div></div>}
+        <div data-screen-label="Resumen · la línea" className="rounded-[18px] bg-ink px-4 py-4 text-white"><div className="font-display text-[16px] font-extrabold leading-[1.25] tracking-[-0.02em]">{v.linea}</div><div className="mt-1.5 text-pretty text-[12.5px] font-medium leading-[1.55] text-white/70">{E2("Aquí ves el calendario real, el precio del paquete y lo que incluye.", "Here you see the real calendar, the package price and what it includes.")}{fp.dep ? E2(" El depósito se libera si no te confirman.", " The deposit is released if they do not confirm.") : ""}</div></div></div>}
       <div className="flex items-baseline justify-between gap-3">
         <div className="font-display text-[18px] font-extrabold leading-[1.1] tracking-[-0.03em] lg:text-[24px] lg:tracking-[-0.035em]">{E2("Servicios", "Services")}</div>
         {onAll && <button type="button" onClick={onAll} className="inline-flex min-h-11 items-center text-[12.5px] font-bold text-action">{E2("Ver todos", "See all")}</button>}

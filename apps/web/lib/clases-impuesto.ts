@@ -13,3 +13,5 @@ export const CLASE_IMPUESTO_NOMBRE: Record<ClaseImpuesto, Bi> = {
   exento: { es: "No paga impuesto", en: "Not taxed" },
 };
 export const esClaseImpuesto = (x: unknown): x is ClaseImpuesto => typeof x === "string" && (CLASES_IMPUESTO as readonly string[]).includes(x);
+/* Lo que puede llevar la marca EBT / SNAP: comida para la casa y bebidas. La base lo repite (0712 · items_ebt_de_su_clase). */
+export const CLASES_EBT: ReadonlySet<string> = new Set(["comida_casa", "bebida_azucarada"]);

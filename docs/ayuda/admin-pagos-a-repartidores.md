@@ -2,17 +2,21 @@
 
 _Pantallas: Super Admin › Repartidores › **Pagos y costos** (lo que espera a Stripe, pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Transacciones › **Ajustes por aprobar** (la cola global), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
-con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
+con «Transacciones: aprobar». Versión: 25 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. El viaje de un Mandao se
+- **Cargos y transferencias separados.** Cada tramo de un Mandao con repartidor independiente se cobra en la cuenta de To'Latino (no en la de un negocio): se **retiene** al pedir y se
+  **suelta** si nadie lo tomó. Los Envíos de negocios todavía no se cobran y, sin dinero retenido, el despacho no los ofrece a repartidores
+  independientes: hoy solo los llevan los repartidores fijos del negocio. Sin repartidor, la base no deja cobrar. El viaje de un Mandao se
   captura al «Recogí»; la vuelta al origen (nadie recibió), al «Devuelto»; la propina, justo después de contestar el «Entregado» (si el banco no contesta,
-  el barrido la reintenta); y el cargo de cancelación de un Mandao con el repartidor en camino, al cancelar. Un viaje sin cobro capturado le dice «Por
+  el barrido la reintenta); y el cargo de cancelación de un Mandao, cuando toca, al cancelar quien lo
+  pidió: con el repartidor en camino, pasados los minutos gratis desde que aceptó (de fábrica 2) y si ya llegó a recoger o se acercó a la recogida (de
+  fábrica 150 m). Un viaje sin cobro capturado le dice «Por
   confirmar» al repartidor, sin cifra. Lo que paga el cliente y lo
   que gana el repartidor salen de la cotización que guardó la base (Tarifas); nadie los escribe.
 - **El libro del repartidor** (solo inserción): cada entrega, propina, vuelta, cancelación, pago, cargo de «Cobrar ahora», pago fallido, ajuste y reclamo
   es un asiento que nunca se edita ni se borra. **El saldo es la suma del libro** (lo calcula la base al escribir cada asiento); nunca baja de cero.
-- **Lo disponible** = el saldo menos lo **retenido**: lo de tramos con una disputa abierta y lo de un pago fallido cuya transferencia todavía no volvió.
+- **Lo disponible** = el saldo menos lo **retenido**: lo de un pago fallido cuya transferencia todavía no volvió. Una disputa del cliente con su banco no retiene nada: el repartidor cobra completo.
 - **El pago del lunes** (Configuración › Dinero, fijo los lunes): a cada repartidor con cuenta lista, sin pausa y con algo disponible, lo disponible.
   Uno por persona y semana, aunque el barrido corra dos veces o dos a la vez. **El monto lo pone la base** en el momento de crearlo, con el saldo tomado:
   un «Cobrar ahora» a la vez no lo hace fallar ni deja pagar de más. Primero la transferencia a su cuenta Express y luego el payout a su banco.
@@ -22,7 +26,16 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Devolver al cliente** (todo o parte) desde la plataforma, con motivo; queda en la auditoría. **Al repartidor no se le quita nada**: To'Latino lo
   absorbe. Si hay que reclamarle algo al repartidor es un **reclamo**, aparte, con nota, de un tramo y nunca por debajo de cero (lo que no alcance se
   gestiona fuera y se anota).
-- **Ajuste** (+ o −) con nota, para corregir; **Pausar pagos** de una cuenta con motivo (lo que va en camino sigue).
+- **Ajuste** (+ o −) con nota, para corregir; **Pausar pagos** de una cuenta con motivo (lo que ya salió al banco sigue).
+- **Cada pago se vuelve a mirar antes de mandarse**, también el que espera un reintento: con sus pagos en pausa o en revisión, espera y sale en las alertas del
+  dinero como «Pagos de un repartidor por revisar» (una por persona). Sale solo cuando eso termina y la alerta se cierra sola.
+- **Revisión por sanción grave:** un baneo o una suspensión por seguridad o fraude, o el baneo de su **cuenta** por fraude o por seguridad, pasa sus pagos a revisión. Decídelos en **7 días como máximo** en su 360°: si algo no le toca, anota un **reclamo**, y
+  luego **Reanudar pagos** con tu nota. Lo que trabajó se le paga siempre. Si ya había un pago apartado que espera, **Devolver a su saldo** lo
+  deshace entero para poder descontar de ahí. Desde el día 8 llega una alerta **urgente** cada día, la primera de la lista, y tienes que elegir: **Reanudar pagos**, o **Seguir revisando** con tu motivo
+  escrito (hasta mañana). Nada se paga ni se pierde solo.
+- **El cargo de un «Cobrar ahora» que hicimos esperar** (pausa o revisión) vuelve a su saldo solo, una vez; el pago sale después sin cargo. Si el dinero ya había empezado a salir (ya se había transferido), el cargo se queda. Si se intentó mandar y no se sabe, el servidor le pregunta a Stripe: si lo tiene, el cargo se queda; si no lo tiene una hora después del último intento, vuelve; si Stripe no contesta, espera y se vuelve a preguntar solo. Si reanudas sus pagos antes de saberlo, el pago sale y el cargo se queda.
+- **Una disputa por fraude:** si un cliente le dice a su banco que no reconoce el cobro de un viaje, te llega una alerta con cuántas lleva ese repartidor en 90 días. Sus pagos no esperan por eso. Si ves
+  fraude suyo, sanciónalo por seguridad o fraude: eso abre la revisión.
 - **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
   (24 horas; Sistema › Configuración › Repartidor › «Ajustes al saldo · tope por persona del equipo al día», de fábrica $200; 0 = todo ajuste positivo
   pide aprobación). Lo que lo pasa **no entra al libro**: queda **por aprobar** en el 360° del repartidor («Ajustes por aprobar») y le llega un aviso al
@@ -78,8 +91,9 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   repartidor) y la alerta «sin respuesta» se cierra sola. Si dos personas deciden a la vez, decide una; la otra lee «Ya lo decidió otra persona del equipo».
   Lo que salió de más en Stripe no se deshace desde aquí: queda en la auditoría y se arregla con quien pagó o con el repartidor. «Resolver a mano» solo si
   TODAS las de Stripe fallaron.
-- **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
-  Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
+- **Un tramo cancelado con su viaje cobrado** (no pasa por el camino normal: lo ya recogido no se cancela y cancelar antes suelta lo retenido): ese
+  dinero no va solo al libro del repartidor. Si pasara, llega la alerta **«Lo que dijo Stripe no se cierra solo»** (tramo cancelado), una vez por cobro:
+  decide si se le paga (ajuste) o se le devuelve al cliente.
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
   se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre. Lo capturado hace **más de
   14 días** que sigue sin asiento ya no lo intenta el barrido: deja una alerta por cobro («Lo que dijo Stripe no se cierra solo», asiento-viejo:<cobro>)
@@ -136,7 +150,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
-- **¿Por qué un repartidor tiene saldo pero poco disponible?** Tiene una disputa abierta o un pago fallido cuya transferencia no ha vuelto.
+- **¿Por qué un repartidor tiene saldo pero poco disponible?** Tiene un pago fallido cuya transferencia no ha vuelto.
 - **¿Qué pasa si devolvemos después de pagarle?** Nada para él: To'Latino absorbe. Un reclamo se hace aparte y nunca deja su saldo bajo cero.
 - **¿Se puede pagar otro día que no sea lunes?** No desde Configuración (fijo los lunes, decisión BA); el repartidor puede «Cobrar ahora».
 - **¿Un pago a un repartidor atascado se resuelve a mano?** Todavía no: el servidor le pregunta a Stripe y lo cierra con lo que diga; si Stripe tiene
@@ -146,18 +160,22 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 
 _Screens: Super Admin › Drivers › **Payouts and costs** (what is waiting on Stripe, failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Transactions › **Adjustments to approve** (the global queue), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
-«Transactions: approve». Version: Dec 5, 2026._
+«Transactions: approve». Version: Dec 25, 2026._
 
 ### What it does
-- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. A Mandao's trip is
+- **Separate charges and transfers.** Each leg of a Mandao with an independent driver is charged on To'Latino's account (not a business's): it is **held** when ordered and
+  **released** if nobody took it. Business deliveries are not charged yet and, with no money held, dispatch does not offer them to independent drivers:
+  today only the business's own drivers carry them. Without a driver the database does not allow a charge. A Mandao's trip is
   captured at «Picked up»; the trip back to the pickup (nobody received it), at «Returned»; the tip, right after answering «Delivered» (if the bank does
-  not answer, the sweep retries it); and the cancellation fee of a Mandao with the driver on the way, on canceling. A trip with no captured charge shows
+  not answer, the sweep retries it); and the cancellation fee of a Mandao, when it applies, when whoever ordered it
+  cancels: with the driver on the way, after the free minutes since accepting (2 by default) and if they already arrived at the pickup or got closer
+  to it (150 m by default). A trip with no captured charge shows
   the driver "To confirm", with no figure. What
   the customer pays and what the driver earns come from the quote the database saved (Rates); nobody types them.
 - **The driver ledger** (insert-only): every delivery, tip, return, cancellation, payout, «Cash out now» fee, failed payout, adjustment and clawback is an
   entry that is never edited or deleted. **The balance is the sum of the ledger** (the database computes it as each entry is written); it never goes
   below zero.
-- **Available** = balance minus what is **held**: money from legs with an open dispute and from a failed payout whose transfer has not come back yet.
+- **Available** = balance minus what is **held**: money from a failed payout whose transfer has not come back yet. A customer’s bank dispute holds nothing: the driver is paid in full.
 - **Monday payout** (Settings › Money, fixed on Mondays): every driver with a ready account, not paused and with something available gets what is
   available. One per person and week, even if the sweep runs twice or two run at once. **The database sets the amount** when it is created, with the
   balance locked: a «Cash out now» at the same time does not make it fail or overpay. First the transfer to their Express account, then the payout to
@@ -168,7 +186,16 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Refund the customer** (all or part) from the platform, with a reason; it goes into the audit log. **Nothing is taken from the driver**: To'Latino
   absorbs it. Claiming money back from the driver is a **clawback**, separate, with a note, tied to a leg and never below zero (what does not fit is
   handled outside and noted).
-- **Adjustment** (+ or −) with a note, to correct; **Pause payouts** of an account with a reason (what is on its way continues).
+- **Adjustment** (+ or −) with a note, to correct; **Pause payouts** of an account with a reason (what already left for the bank continues).
+- **Every payout is checked again before it is sent**, also one waiting for a retry: with their payouts paused or under review, it waits and shows in the money alerts as
+  «Driver payouts to review» (one per person). It goes out by itself when that ends and the alert closes by itself.
+- **Review after a serious sanction:** a ban or a suspension for safety or fraud, or a ban of their **account** for fraud or for safety, puts their payouts under review. Decide them within **7 days** on their 360°: if something is not theirs, add a
+  **clawback**, then **Resume payouts** with your note. What they worked is always paid. If a payout was already set aside and is waiting,
+  **Return to their balance** undoes it in full so you can take from it. From day 8 an **urgent** alert arrives every day, first on the list, and you have to choose: **Resume payouts**, or **Keep reviewing** with your
+  written reason (until tomorrow). Nothing is paid or lost by itself.
+- **The fee of a «Cash out now» we made wait** (pause or review) goes back to their balance by itself, once; the payout then goes out without a fee. If the money had already started to go out (already transferred), the fee stays. If it was attempted and the result is unknown, the server asks Stripe: if Stripe has it, the fee stays; if it does not have it one hour after the last attempt, the fee goes back; if Stripe does not answer, it waits and the server asks again by itself. If you resume their payouts before it is known, the payout goes out and the fee stays.
+- **A fraud dispute:** if a customer tells their bank they do not recognize the charge for a trip, you get an alert with how many that driver has had in 90 days. Their payouts do not wait for it. If you see
+  fraud on their side, sanction them for safety or fraud: that opens the review.
 - **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;
   System › Settings › Driver › «Balance adjustments · cap per team member per day», $200 by default; 0 = every positive adjustment needs approval).
   Anything above it **does not go into the ledger**: it waits **for approval** in the driver's 360° («Adjustments to approve») and the money team of
@@ -226,8 +253,9 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   alert closes by itself. If two people decide at the same time, one decides; the other reads «Another team member already decided it». What went out in
   excess in Stripe is not undone from here: it stays in the audit log and is sorted out with the payer or the driver. «Resolve manually» only if ALL of
   Stripe's failed.
-- **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
-  said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
+- **A canceled leg with its trip charged** (it does not happen on the normal path: a picked-up leg is not canceled and canceling earlier releases the
+  hold): that money does not go to the driver's ledger on its own. If it happened, the **«What Stripe said doesn't close by itself»** alert arrives
+  (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
   closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen. Money captured **more than 14
   days** ago that still has no entry is no longer tried by the sweep: it leaves one alert per charge («What Stripe said doesn't close by itself»,
@@ -284,7 +312,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.
-- **Why does a driver have a balance but little available?** They have an open dispute or a failed payout whose transfer has not come back.
+- **Why does a driver have a balance but little available?** They have a failed payout whose transfer has not come back.
 - **What if we refund after paying the driver?** Nothing for them: To'Latino absorbs it. A clawback is separate and never takes their balance below zero.
 - **Can payouts be on a day other than Monday?** Not from Settings (fixed on Mondays, decision BA); the driver can «Cash out now».
 - **Can a stuck driver payout be resolved manually?** Not yet: the server asks Stripe and closes it with the answer; if Stripe has something odd

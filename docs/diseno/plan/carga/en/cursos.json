@@ -1,0 +1,123 @@
+{
+ "que_es": "El inglés de lo que la lista trae solo en español (motivos de lo apagado, opciones de los grupos y nombres de permiso), para scripts/catalogo/en/<categoría>.json. Lo propuso Sonnet y lo repasó Opus (22 dic).",
+ "motivos": {
+  "Cobrar por ayudar con la FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.": "Charging for FAFSA help involves federal rules and notices that need legal interpretation, and it touches the family's money and data; a permit does not settle it.",
+  "Cobrar por corregir una FAFSA tiene reglas y avisos federales que hay que interpretar, y toca dinero y datos de la familia; no lo resuelve un permiso.": "Charging to correct a FAFSA involves federal rules and notices that need legal interpretation, and it touches the family's money and data; a permit does not settle it.",
+  "El certificado que piden los programas de compra solo lo da una agencia de consejería de vivienda aprobada por HUD; la aprobación es pública y se puede mostrar.": "Only a HUD-approved housing counseling agency can issue the certificate that homebuyer programs require; the approval is public and can be shown.",
+  "La tarjeta del Departamento de Trabajo solo la emite un instructor autorizado de OSHA Outreach; se resuelve mostrando esa autorización.": "Only an authorized OSHA Outreach trainer can issue the Department of Labor card; showing that authorization settles it.",
+  "Usar la marca ServSafe y preparar para su examen exige ser instructor registrado del programa; el estado acepta certificados de gerente acreditados. Se resuelve mostrando el registro.": "Using the ServSafe brand and preparing students for its exam requires being a registered instructor of the program; the state accepts accredited manager certificates. Showing the registration settles it.",
+  "El curso con la marca ServSafe solo es oficial con instructor registrado del programa; se resuelve mostrando ese registro.": "A ServSafe-branded course is only official with a registered instructor of the program; showing that registration settles it.",
+  "El examen solo lo puede supervisar un supervisor registrado del programa; se resuelve mostrando ese registro.": "Only a registered proctor of the program can supervise the exam; showing that registration settles it.",
+  "Un programa de CNA solo prepara para el examen estatal si el estado lo aprobó; es una aprobación concreta que el negocio puede mostrar.": "A CNA program only prepares students for the state exam if the state has approved it; it is a specific approval the business can show.",
+  "Solo una escuela aprobada por la comisión de bienes raíces del estado puede dar horas válidas para la licencia; se resuelve mostrando esa aprobación.": "Only a school approved by the state real estate commission can give hours that count toward the license; showing that approval settles it.",
+  "La prelicencia solo vale si el proveedor está aprobado por el departamento de seguros del estado; se resuelve mostrando esa aprobación.": "Prelicensing only counts if the provider is approved by the state insurance department; showing that approval settles it.",
+  "Donde el estado exige el curso, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.": "Where the state requires the course, it only counts if given by a provider approved by the state notary authority; showing that approval settles it.",
+  "Donde el estado exige el curso de renovación, solo cuenta si lo da un proveedor aprobado por la autoridad estatal de notarios; se resuelve mostrando esa aprobación.": "Where the state requires the renewal course, it only counts if given by a provider approved by the state notary authority; showing that approval settles it.",
+  "Las horas para la licencia de uñas solo cuentan si la escuela está aprobada por la junta de cosmetología del estado; basta con que el negocio muestre esa aprobación.": "Hours toward a nail license only count if the school is approved by the state cosmetology board; the business just needs to show that approval.",
+  "Quién puede dar la formación de asistente de salud en el hogar, con cuántas horas y qué supervisión, depende de una regla federal y de reglas distintas en cada estado; queda apagado hasta revisarlo con un abogado.": "Who may provide home health aide training, and with how many hours and what supervision, depends on a federal rule and on rules that differ by state; it stays off until an attorney reviews it.",
+  "Cobrar por ayudar con la FAFSA puede incumplir reglas y avisos federales, y pone en riesgo el dinero y los datos de la familia. Para encenderlo hace falta la revisión de un abogado; un permiso no basta.": "Charging for help with the FAFSA can break federal rules and notice requirements, and puts the family's money and data at risk. Turning it on requires an attorney's review; a permit is not enough.",
+  "Cobrar por corregir una FAFSA puede incumplir reglas y avisos federales, y pone en riesgo el dinero y los datos de la familia. Para encenderlo hace falta la revisión de un abogado; un permiso no basta.": "Charging to correct a FAFSA can break federal rules and notice requirements, and puts the family's money and data at risk. Turning it on requires an attorney's review; a permit is not enough.",
+  "Sin aprobación de HUD, el certificado del taller no sirve para los programas de compra que lo exigen. Para encenderlo hace falta la aprobación verificada como agencia de consejería de vivienda de HUD.": "Without HUD approval, the workshop certificate does not count for homebuyer programs that require it. Turning it on requires verified approval as a HUD housing counseling agency.",
+  "Sin un instructor autorizado, el alumno paga el curso y no puede recibir la tarjeta del Departamento de Trabajo. Para encenderlo hace falta la autorización verificada de instructor de OSHA Outreach.": "Without an authorized trainer, students pay for the course and cannot receive the Department of Labor card. Turning it on requires verified authorization as an OSHA Outreach trainer.",
+  "Sin instructor registrado del programa, usar la marca ServSafe y preparar para su examen no está autorizado, y el alumno puede pagar una preparación que no es oficial. Para encenderlo hace falta el registro de instructor verificado.": "Without a registered program instructor, using the ServSafe brand and preparing students for its exam is not authorized, and students may pay for preparation that is not official. Turning it on requires verified instructor registration.",
+  "Sin instructor registrado, el curso con la marca ServSafe no es oficial y el alumno puede pagar por algo que no le sirva. Para encenderlo hace falta el registro de instructor verificado.": "Without a registered instructor, a ServSafe-branded course is not official and students may pay for something they cannot use. Turning it on requires verified instructor registration.",
+  "Un examen de certificación de gerente de alimentos sin supervisor registrado del programa no vale, y la persona pierde lo que pagó. Para encenderlo hace falta el registro de supervisor de examen verificado.": "A food manager certification exam without a registered program proctor does not count, and the person loses what they paid. Turning it on requires verified exam proctor registration.",
+  "Si el programa de CNA no está aprobado, el alumno puede pagarlo y no quedar habilitado para el examen estatal. Para encenderlo hace falta la aprobación estatal del programa, verificada.": "If the CNA program is not approved, students may pay for it and still not qualify for the state exam. Turning it on requires verified state approval of the program.",
+  "Un curso de asistente de salud en el hogar que no cumpla las reglas federales y estatales de horas y supervisión puede dejar al alumno sin poder trabajar de eso. Para encenderlo hace falta la revisión de un abogado.": "A home health aide course that does not meet federal and state rules on hours and supervision can leave students unable to work as aides. Turning it on requires an attorney's review.",
+  "Las horas de una escuela sin aprobación no cuentan para la licencia de agente de bienes raíces, y el alumno pierde tiempo y dinero. Para encenderlo hace falta la aprobación verificada de la escuela por la comisión estatal de bienes raíces.": "Hours from an unapproved school do not count toward a real estate agent license, and students lose time and money. Turning it on requires verified approval of the school from the state real estate commission.",
+  "Una prelicencia de un proveedor sin aprobación no vale para la licencia de seguros. Para encenderlo hace falta la aprobación verificada del departamento de seguros del estado.": "Prelicensing from an unapproved provider does not count toward an insurance license. Turning it on requires verified approval from the state insurance department.",
+  "Donde el estado exige el curso de notario, el de un proveedor sin aprobación no cuenta y el alumno paga por un curso que no le sirve. Para encenderlo hace falta la aprobación verificada de la autoridad estatal de notarios.": "Where the state requires the notary course, one from an unapproved provider does not count, and students pay for a course they cannot use. Turning it on requires verified approval from the state notary authority.",
+  "Donde el estado exige el curso de renovación de notario, el de un proveedor sin aprobación no cuenta y puede atrasar la renovación. Para encenderlo hace falta la aprobación verificada de la autoridad estatal de notarios.": "Where the state requires the notary renewal course, one from an unapproved provider does not count and can delay the renewal. Turning it on requires verified approval from the state notary authority.",
+  "Las horas de una escuela sin aprobación no cuentan para la licencia de uñas, y el alumno pierde tiempo y dinero. Para encenderlo hace falta la aprobación verificada de la junta de cosmetología del estado.": "Hours from an unapproved school do not count toward a nail license, and students lose time and money. Turning it on requires verified approval from the state cosmetology board."
+ },
+ "opciones": {
+  "30 min": "30 min",
+  "45 min": "45 min",
+  "60 min": "60 min",
+  "90 min": "90 min",
+  "Principiante": "Beginner",
+  "Intermedio": "Intermediate",
+  "Avanzado": "Advanced",
+  "Presencial": "In person",
+  "En línea": "Online",
+  "Híbrido": "Hybrid",
+  "Mañana": "Morning",
+  "Tarde": "Afternoon",
+  "Noche": "Evening",
+  "Sábado": "Saturday",
+  "4 sesiones": "4 sessions",
+  "8 sesiones": "8 sessions",
+  "12 sesiones": "12 sessions",
+  "Primaria": "Elementary",
+  "Middle school": "Middle school",
+  "High school": "High school",
+  "Universidad o adulto": "College or adult",
+  "Individual": "Private",
+  "En pareja": "Couple",
+  "En grupo": "Group",
+  "Clase A": "Class A",
+  "Clase B": "Class B",
+  "Automática": "Automatic",
+  "Manual": "Manual",
+  "Guitarra": "Guitar",
+  "Piano o teclado": "Piano or keyboard",
+  "Canto": "Voice",
+  "Percusión": "Percussion",
+  "Vida y salud": "Life and health",
+  "Propiedad y accidentes": "Property and casualty",
+  "Electrodo (stick)": "Stick",
+  "MIG": "MIG",
+  "TIG": "TIG",
+  "Alambre con fundente (flux core)": "Flux-cored",
+  "SAT": "SAT",
+  "ACT": "ACT",
+  "Doble o triple remolque": "Doubles and triples",
+  "Tanque": "Tank vehicle",
+  "Materiales peligrosos": "Hazmat",
+  "Pasajeros": "Passenger",
+  "Autobús escolar": "School bus",
+  "Tipo I": "Type I",
+  "Tipo II": "Type II",
+  "Tipo III": "Type III",
+  "Universal": "Universal",
+  "Parte en línea y práctica en persona": "Online class plus in-person skills session"
+ },
+ "permisos": {
+  "agencia_consejeria_vivienda_hud": {
+   "es": "Agencia de consejería de vivienda HUD",
+   "en": "HUD housing counseling agency"
+  },
+  "instructor_osha_outreach": {
+   "es": "Instructor OSHA Outreach",
+   "en": "OSHA Outreach trainer"
+  },
+  "instructor_manejo_alimentos": {
+   "es": "Instructor de manejo de alimentos",
+   "en": "Food safety instructor"
+  },
+  "supervisor_examen_manejo_alimentos": {
+   "es": "Supervisor de examen de alimentos",
+   "en": "Food safety exam proctor"
+  },
+  "programa_cna_aprobado": {
+   "es": "Programa de CNA aprobado",
+   "en": "Approved CNA program"
+  },
+  "escuela_bienes_raices": {
+   "es": "Escuela de bienes raíces aprobada",
+   "en": "Approved real estate school"
+  },
+  "proveedor_prelicencia_seguros": {
+   "es": "Proveedor de prelicencia de seguros",
+   "en": "Insurance prelicensing provider"
+  },
+  "proveedor_curso_notario": {
+   "es": "Proveedor de cursos de notario",
+   "en": "Notary education provider"
+  },
+  "escuela_cosmetologia": {
+   "es": "Escuela de cosmetología aprobada",
+   "en": "Approved cosmetology school"
+  }
+ }
+}

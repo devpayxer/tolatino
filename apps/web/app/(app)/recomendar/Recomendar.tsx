@@ -2,6 +2,8 @@
 /* APP-NEG-RECOMENDAR (diseño «To'Latino Recomendar»): el negocio (nombre, categoría, dónde o sin local), su contacto
    (opcional), tú (cómo lo conoces, por qué, si decirle que fuiste tú) y la recomendación enviada. El borrador se guarda
    en este teléfono hasta enviarla; enviarla pide entrar. */
+import { conRed, esFallo } from "@/lib/con-red";
+import { verAviso, verLista } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ComponentType, type CSSProperties } from "react";
@@ -70,13 +72,14 @@ export function Recomendar({ v }: { v: VistaRec }) {
     if (faltan().length) { setTried(true); return; }
     if (!v.yo) { router.push(`/entrar?volver=${encodeURIComponent(sp.size ? `${ruta}?${sp}` : ruta)}`); return; }
     setEnviando(true); setError(null);
-    const r = await enviarRecomendacion({ ciudad: v.ciudad.id, ...f });
+    const r = await conRed(() => enviarRecomendacion({ ciudad: v.ciudad.id, ...f }));
     setEnviando(false);
     if (r.ok) {
       setSent({ name: r.name, cat: f.cat, where: f.where.trim(), casa: f.casa, con: f.con.trim(), show: f.show, at: r.at, ciudad: r.ciudad });
       setF(F0); setTried(false); try { localStorage.removeItem(DK); } catch { /* sin almacenamiento */ }
       window.scrollTo(0, 0);
-    } else if (r.error === "entrar") router.push(`/entrar?volver=${encodeURIComponent(ruta)}`);
+    } else if (esFallo(r)) setError(E2(r.msg.es, r.msg.en));
+    else if (r.error === "entrar") router.push(`/entrar?volver=${encodeURIComponent(ruta)}`);
     else if (r.error === "silenciado") {
       setError(r.aviso ? E2(r.aviso.es, r.aviso.en) : E2("No puedes publicar por ahora.", "You can’t post for now."));
     } else setError(r.error === "repetida" ? E2("Ya recomendaste este negocio. Te avisamos cuando publique.", "You already recommended this business. We will tell you when it joins.")
@@ -196,12 +199,12 @@ export function Recomendar({ v }: { v: VistaRec }) {
 
               {!D ? comoFunciona : null}
               {miss.length ? (
-                <div role="alert" style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(11,14,18,.04)", display: "flex", flexDirection: "column", gap: 4 }}>
+                <div role="alert" ref={verLista} style={{ padding: "12px 14px", borderRadius: 14, background: "rgba(11,14,18,.04)", display: "flex", flexDirection: "column", gap: 4 }}>
                   <span style={{ font: `700 9.5px ${MONO}`, letterSpacing: ".14em", color: "rgba(11,14,18,.6)" }}>{E2("TE FALTA", "STILL NEEDED")}</span>
                   {miss.map((m) => <span key={m} style={{ font: "600 13px Manrope,sans-serif", color: "rgba(11,14,18,.7)" }}>· {m}</span>)}
                 </div>
               ) : null}
-              {error ? <span role="alert" style={{ font: "700 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{error}</span> : null}
+              {error ? <span role="alert" ref={verAviso} style={{ font: "700 13px/1.5 Manrope,sans-serif", color: "var(--tl-danger)" }}>{error}</span> : null}
               {!D ? <div style={{ display: "flex", paddingBottom: 24 }}>{boton}</div> : null}
             </>
           ) : (

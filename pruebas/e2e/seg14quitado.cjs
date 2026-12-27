@@ -44,7 +44,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok((await v1(`select despacho_lo_dejo($1::bigint, $2::uuid) as x`, [e1.id, uFijo])).x === true && (await v1(`select despacho_lo_dejo($1::bigint, $2::uuid) as x`, [e1.id, uDora])).x === false, 'despacho_lo_dejo: sí para Fito, no para Dora');
     ok((await cand(e1.id, 'directa')).includes(uFijo), 'control: a mano (directa) el negocio sí se lo puede volver a dar');
     console.log('\n2. El fijo sin alta: sin cobros ni saldo de independiente');
-    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
+    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: { cuentaRepartidorCrear: async () => 'acct_sim_x', cuentaEnlace: async () => 'https://ejemplo.test/x' } }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async () => ({ e: 'liberada' }), capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
       './dinero-alertas': {}, './avisos': {}, './repartidor-ofertas': {} });

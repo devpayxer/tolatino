@@ -24,13 +24,14 @@ export const cancelaPedido = (p: Pick<PedidoVista, "status" | "sinRespuesta" | "
 export const cancelaMercado = (v: Pick<MercadoVista, "st">) => v.st === "pending";
 export const cancelaReserva = (r: Pick<RsvVista, "st">) => r.st === "ok" || r.st === "pend";
 export const cancelaInsc = (x: Pick<InscVista, "estado" | "detalle">) => VIVO.includes(x.estado) && x.detalle !== "cancel_req";
-export const cancelaNoche = (x: Pick<NocheVista, "status" | "k" | "inN">) => VIVO.includes(x.status) && !(x.k === "lista" && x.inN);
+export const cancelaNoche = (x: Pick<NocheVista, "status" | "inN">) => VIVO.includes(x.status) && !x.inN;
 export const cancelaFiesta = (x: Pick<FiestaVista, "status" | "pasada">) => VIVO.includes(x.status) && !(x.status === "confirmed" && x.pasada);
-export const cancelaViaje = (x: Pick<ViajeVista, "status" | "detalle">) => VIVO.includes(x.status) && !(x.status === "confirmed" && x.detalle === "camino") && x.detalle !== "recogida";
+/* El viaje: lo dice el servidor (viajes-salidas › alCancelarViaje), la misma cuenta que la acción. */
+export const cancelaViaje = (x: Pick<ViajeVista, "salida">) => x.salida.puede;
 export const cancelaVisita = (x: Pick<VisVista, "estado">) => VIVO.includes(x.estado);
 export const cancelaPrivado = (x: Pick<EvpVista, "status" | "pasada">) => x.status === "pending" || (x.status === "confirmed" && !x.pasada);
 /* Los boletos: a tiempo, y con alguno que todavía sea suyo. */
-export const cancelaBoletos = (o: Pick<OrdenVista, "estado" | "ventanas" | "boletos">) => o.estado !== "cancelled" && o.ventanas.cancelar && o.boletos.some((b) => b.estado === "valid" && !b.envio);
+export const cancelaBoletos = (o: Pick<OrdenVista, "estado" | "boletos">) => o.estado !== "cancelled" && o.boletos.some((b) => b.v.cancelar && b.estado === "valid" && !b.envio);
 /* El apartado: un encargo, según su plazo; un plan de pagos, mientras se paga; un envío, hasta que sale. */
 export const cancelaApartado = (x: Pick<ApartadoCliente, "st" | "encargo" | "plan" | "ship" | "etapa">) =>
   x.encargo && (x.st === "pending" || x.st === "confirmed") ? x.encargo.cancela.puede

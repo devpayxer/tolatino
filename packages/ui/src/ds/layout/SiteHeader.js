@@ -82,7 +82,7 @@ function Bell({
       borderRadius: 99,
       background: 'var(--tl-mod-events)',
       border: '1.5px solid var(--tl-white)',
-      color: 'var(--tl-white)',
+      color: 'var(--tl-ink)',
       display: 'grid',
       placeItems: 'center',
       font: "700 10px/1 'JetBrains Mono',monospace"

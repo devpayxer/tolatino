@@ -62,7 +62,7 @@ function BusinessRow({
     }
   }, meta)), slot ? /*#__PURE__*/React.createElement("div", {
     style: {
-      flex: 'none',
+      flex: '0 1 auto',
       padding: '9px 13px',
       borderRadius: 11,
       background: 'rgba(0,229,196,.16)',

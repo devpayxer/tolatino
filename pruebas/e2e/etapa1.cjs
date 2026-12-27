@@ -13,6 +13,7 @@
 //      llega, cobra y entrega; el cliente ve «Juan llegó con tu pedido».
 // Al terminar, pase lo que pase, la etapa y los siete interruptores vuelven a como estaban. Uso: PRUEBAS_URL=… PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=… node pruebas/e2e/etapa1.cjs  (CAPE1=carpeta de capturas)
 const ENT = require('../lib/entorno.cjs');
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
 const OUT = process.env.CAPE1 || path.join(ENT.S, 'cap', 'etapa1'); fs.mkdirSync(OUT, { recursive: true });

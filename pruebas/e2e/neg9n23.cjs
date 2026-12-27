@@ -108,7 +108,8 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobil
     const U0 = SIN_LEER();
     ok(+U0 >= 1, 'la conversación de la vecina está sin leer');
     await pp.goto(B + `/panel/${neg.id}/mensajes?det=msg:${TH}&equipo=1`);
-    ok(await contiene(pp, `¿Tienen mangú hoy? ${ID}`), 'la conversación se ve');
+    ok(await contiene(pp, 'El equipo no lee las conversaciones desde aquí'), 'la conversación dice cuántos, con quién y la fecha');
+    ok(!(await pp.content()).includes(`¿Tienen mangú hoy? ${ID}`), 'y el texto del mensaje no llega a la página (S-73)');
     await dormir(800);
     ok(SIN_LEER() === U0, 'y sigue sin leer (biz_unread igual): mirar no la marcó');
     ok(AUD('msg') >= 1, 'Mensajes también quedó en la auditoría');

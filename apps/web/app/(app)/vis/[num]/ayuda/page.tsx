@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaVisita } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con la visita · To'Latino" };
+export const generateMetadata = titulo("Ayuda con la visita · To'Latino", "Visit help · To'Latino");
 
 /* APP-NEG-EDU-AYUDA → -ESTADO con visit (4if): el mismo motor y la misma pantalla que la ayuda con la cita y la inscripción (help_requests, el
    negocio responde en 24 h, To'Latino revisa en 48 h comparando con la COPIA del total que la persona vio al pedir). «Me cobraron por ver» y

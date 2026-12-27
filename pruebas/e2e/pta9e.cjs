@@ -43,6 +43,7 @@ const guardado = (p, s) => p.evaluate((ses) => new Promise((ok2) => {
   const U1 = uid(P1), U2 = uid(P2);
   const nom = (tel) => { const [a, b] = sql(`select first_name || '|' || coalesce(last_name, '') from users where phone = '+1${tel}'`).split('|'); return b ? `${a.split(' ')[0]} ${b.slice(0, 1).toUpperCase()}.` : a; };
   const limpiar = () => {
+    sql(`update door_revoked_devices set lifted_at = clock_timestamp(), lifted_kind = 'business' where lifted_at is null and business_id = '${NEG}'`); // S-67 · un teléfono revocado sigue fuera hasta que se permite: la siguiente prueba usa las mismas cuentas
     sql(`update door_staff set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where status <> 'removed' and phone_last4 in ('${P1.slice(-4)}', '${P2.slice(-4)}')`);
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[p9e %')`);
     sql(`update tickets set status = 'void', void_reason = 'prueba' where status in ('valid', 'used') and event_id in (select id from events where title->>'es' like '%[p9e %')`);

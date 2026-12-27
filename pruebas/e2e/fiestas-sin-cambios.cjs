@@ -19,7 +19,7 @@ sinCambios({
   extra: async (h) => {
     const { C, X, ok } = h;
     await cadaUno(h, { visita: 45 }); // P7: la visita queda a $0 a la fuerza hasta que el negocio pueda marcarla «Gratis»
-    const viejos = (await C.query(`select i.id, i.business_id from items i join businesses b on b.id = i.business_id where b.category_id = 'NEG-FIESTA' and b.subcategory_ids <@ $1::text[] and i.module = 'svc' and i.removed_at is null and i.sell`, [SUBS])).rows;
+    const viejos = (await C.query(`select i.id, i.business_id from items i join businesses b on b.id = i.business_id where b.category_id = 'NEG-FIESTA' and b.subcategory_ids <> '{}' and b.subcategory_ids <@ $1::text[] and i.module = 'svc' and i.removed_at is null and i.sell`, [SUBS])).rows;
     const vive = async (ids) => (await C.query(`select count(*)::int as n from items i where i.id = any($1::bigint[]) and ${X.VP.SERVICIO_VIVO('i')}`, [ids])).rows[0].n;
     ok(viejos.length > 0 && await vive(viejos.map((v) => v.id)) === viejos.length, `lo ya publicado de los negocios con todo en permiso sigue a la vista (${viejos.length} servicios de ${new Set(viejos.map((v) => v.business_id)).size} negocios)`);
     await C.query('savepoint nuevo');

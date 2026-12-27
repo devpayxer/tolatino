@@ -36,7 +36,8 @@ const estado = (n) => q1(`select o.id::text, o.status, o.stage, o.total_cents as
 const avisos = (n, tpl) => q(`select title, body, user_id::text as uid from notifications where ref_id = $1 and tpl = $2 order by id`, [n, tpl]);
 // Mover un encargo en el tiempo (la fecha no se cambia: se hace como la base, sin sus disparadores). min: minutos de ahora a que empieza su franja.
 const alDia = async (n, min = 0) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica');
-  await c.query(`update operations set scheduled_at = now() + make_interval(mins => $2::int), ready_at = now() + make_interval(mins => $2::int - 15) where number = $1`, [n, min]);
+  await c.query(`update operations set scheduled_at = now() + make_interval(mins => $2::int), ready_at = now() + make_interval(mins => $2::int - 15),
+      promised_at = promised_at + (now() + make_interval(mins => $2::int) - scheduled_at) where number = $1`, [n, min]); // su primera promesa viaja con la hora: es el reloj el que se mueve
   await c.query(`update operation_encargos set fecha = (now() at time zone '${TZ}')::date, prep_from = now() - interval '1 minute', cancel_until = now() - interval '1 minute' where operation_id = (select id from operations where number = $1)`, [n]); await c.query('commit'); } finally { c.release(); } };
 const lanza = async (f, hint) => { const c = await db.connect(); try { await c.query('begin'); await c.query(`select set_config('tl.acceso', 'sistema:prueba', true)`); await f(c); return false; } catch (e) { return !hint || e.hint === hint ? true : `${e.hint}: ${e.message}`; } finally { await c.query('rollback'); c.release(); } };
 
@@ -83,6 +84,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const pedir = async (u, enc, o = {}) => {
       const it = o.item ?? PASTEL, n = o.q ?? 1, sub = 2000 * n, off = o.off ?? 0, modo = o.modo ?? 'delivery', ef = !!o.efectivo, k = MC.cargosDe(RC, sub - off, !ef);
       const envio = modo === 'delivery' ? 400 : 0, propina = modo === 'delivery' && !o.sinPropina ? Math.round(sub * 0.18) : 0, tax = Math.round(Math.round(sub * TAX / 100) * (sub - off) / sub);
+      await q(`update operations set sent_at = sent_at - interval '1 day' where user_id = $1::uuid and business_id = $2 and sent_at > now() - interval '1 day'`, [u, B]); // el tope de 8 en 24 horas lo prueba c4a-plazo
       return PEDIR.crearPedido(u, { negocio: B, lineas: [{ item: it, ch: {}, q: n, ...(it === PASTEL ? { campos: { msg: SECRETO } } : {}) }], cuando: 'asap', clave: crypto.randomUUID(), modo, direccion: o.dir ?? CASA, propina: propina ? { k: 'p18' } : undefined,
         pago: ef ? { tipo: 'efectivo' } : { tipo: 'tarjeta', pm: 'pm_sim_visa_4242' }, regla: RC.regla, visto: { envio, propina, total: sub - off + tax + envio + propina + k.servicio + k.pequeno }, ...(enc ? { encargo: enc } : {}), ...(o.p ?? {}) }, 'pruebas'); };
     const cuantos = async () => (await q1(`select count(*)::int as n from operations where business_id = $1`, [B])).n;
@@ -139,6 +141,16 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     ok([t1, t2].filter((t) => t.ok).length === 1, 'dos a la vez: lo toma uno', [t1, t2]);
     const me = (await REP.misEntregas(G.u))[0];
     ok(me?.calle === CALLE && me.pidePrueba && me.entrega.drop === 'mano' && me.llega && (await activos(G)) === 1 && !JSON.stringify(me).includes(SECRETO) && (await REP.misEntregas(P.u)).length === 0, 'quien lo lleva ve la dirección, en la mano y con prueba; nunca lo personalizado', me);
+    // COM-11 · Si es para hoy, solo la franja; si el cliente aceptó otra hora de mañana, también el día. 26 horas y no 24: la franja empieza una hora antes de «listo» y recién pasada la medianoche todavía sería hoy.
+    const enc0 = me.encargo, hoyY = (await q1(`select (now() at time zone '${TZ}')::date::text as h, (scheduled_at at time zone '${TZ}')::date::text as d from operations where number = $1`, [a.numero]));
+    ok(enc0 && (hoyY.h === hoyY.d ? enc0.dia === null && mo[0].encargo?.dia === null : !!enc0.dia), 'la oferta y el pedido llevan su franja, y el día solo si no es hoy', [enc0, mo[0].encargo, hoyY]);
+    await q(`insert into operation_delays (operation_id, business_id, city_id, new_at, proposed_at, proposed_by, accepted_at, times) select id, business_id, city_id, now() + interval '1 day 2 hours', now(), $2::uuid, now(), 1 from operations where number = $1`, [a.numero, DU]);
+    const meD = (await REP.misEntregas(G.u))[0]; ok(!!meD.encargo.dia?.es && !!meD.encargo.dia?.en, 'pasó a mañana: el repartidor ve el día en su pedido', meD.encargo);
+    await REP.asignarRepartidor(B, a.numero, null, DU); const asD = await REP.asignarRepartidor(B, a.numero, G.id, DU);
+    ok(asD.ok && asD.aviso.vars.calle.es.includes(meD.encargo.dia.es) && asD.aviso.vars.calle.en.includes(meD.encargo.dia.en), 'y en el aviso', asD.aviso);
+    await REP.asignarRepartidor(B, a.numero, null, DU); const ofD = await OF.ofrecer(B, a.numero, DU, G.id), moD = await OF.misOfertas(G.u);
+    ok(ofD.ok && ofD.avisos[0].vars.calle.es.includes(meD.encargo.dia.es) && moD[0]?.encargo?.dia?.es === meD.encargo.dia.es, 'y en la oferta y su aviso', [ofD, moD[0]?.encargo]);
+    ok((await OF.aceptarOferta(G.u, moD[0].id)).ok, 'la toma otra vez'); await db.query(`delete from operation_delays where operation_id = (select id from operations where number = $1)`, [a.numero]);
     const rc = await REP.pasoRepartidor(G.u, a.numero, 'recogi'); await AV.avisarPedido(a.numero, rc.aviso?.tpl); const ew = await avisos(a.numero, 'enc_camino');
     ok(rc.ok && (await estado(a.numero)).stage === 'on_the_way' && ew.length === 1 && !/[{}]/.test(ew[0].body) && !ew[0].body.includes(CALLE) && (await avisos(a.numero, 'ord_way')).length === 0, `va en camino, con su aviso: «${ew[0]?.body}»`, rc);
     await REP.pasoRepartidor(G.u, a.numero, 'llegue'); const sp = await REP.pasoRepartidor(G.u, a.numero, 'entregado'), malo = await REP.pasoRepartidor(G.u, a.numero, 'entregado', undefined, { codigo: mio.rep9n.codigo === '1111' ? '2222' : '1111' });
@@ -156,10 +168,10 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     const o1 = await OF.ofrecer(B, b, DU, null), o2 = await REP.asignarRepartidor(B, b, R1.id, DU), o3 = await PED.cambiarPaso(B, b, 'encamino', DU), o4 = await PED.cambiarPaso(B, b, 'entregado', DU); await fuerza(b, R1);
     const o5 = await REP.pasoRepartidor(R1.u, b, 'recogi'); await db.query('select 1');
     const o6 = await lanza((c) => c.query(`update operations set stage = 'on_the_way' where number = $1`, [b]), 'encargo_cobro');
-    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /pendiente/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
+    ok([o1, o2, o3, o4, o5].every((o) => !o.ok && /El pago no está confirmado/.test(o.msg.es) && !/tarjeta/.test(o.msg.es)) && o6 === true, 'ni se ofrece, ni se asigna, ni sale, ni se entrega: por las dos puertas y en la base', [o1, o2, o3, o4, o5, o6]);
     const k1 = await db.connect(); await k1.query('begin'); await k1.query('set local session_replication_role = replica'); await k1.query(`update operations set stage = 'on_the_way' where number = $1`, [b]); await k1.query('commit'); k1.release();
     const cod = (await q1(`select cliente from delivery_codes where operation_id = $1::bigint`, [y.id])).cliente, o7 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod });
-    ok(!o7.ok && /pendiente/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
+    ok(!o7.ok && /El pago no está confirmado: este encargo todavía no puede salir ni entregarse/.test(o7.msg.es) && (await estado(b)).status === 'confirmed', 'aunque ya fuera en camino, no lo entrega', o7);
     decir = null; const o8 = await REP.pasoRepartidor(R1.u, b, 'entregado', undefined, { codigo: cod }); y = await estado(b);
     ok(o8.ok && y.status === 'done' && y.pago === 'captured', 'el repartidor lo intenta cobrar otra vez y, cobrado, sí', [o8, y]);
     const sl = await pedir(U, dia(4), { sinPropina: true }); await PED.cambiarPaso(B, sl.numero, 'aceptar', DU); await alDia(sl.numero, 40);
@@ -225,7 +237,9 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
 
     console.log('6 · Cancelar devuelve todo, una vez');
     const c1 = await pedir(U, dia(6)); await PED.cambiarPaso(B, c1.numero, 'aceptar', DU); await Promise.all([1, 2].map(() => PED.cancelarDelCliente(U, c1.numero, 'otra'))); y = await estado(c1.numero); det = await PED.pedidoNegocio(B, c1.numero);
-    ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && det.telCliente === null, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
+    ok(y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && y.envio === 400 && det.entrega.to === null && !!det.telCliente, 'quien encargó: envío y propina incluidos; el panel deja de ver la dirección', y);
+    await q(`update operations set cancelled_at = now() - interval '60 days' where number = $1`, [c1.numero]); det = await PED.pedidoNegocio(B, c1.numero);
+    ok(!!det && det.telCliente === null && det.entrega.to === null, 'pasadas las horas de la regla (S-74), tampoco ve el teléfono de quien canceló', !!det?.telCliente);
     const c2 = await listoHoy(U, 6), as2 = await REP.asignarRepartidor(B, c2, R2.id, DU); await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: c2, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); y = await estado(c2);
     ok(as2.ok && y.status === 'cancelled' && y.ref === y.total && y.devs === 1 && (await avisos(c2, 'drv_ord_cx')).length === 1 && (await avisos(c2, 'enc_cx_neg')).length === 1, 'el negocio no puede entregar: lo mismo, y el repartidor se entera', [as2, y]);
 
@@ -270,7 +284,8 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
 
     const n5 = await salio(6), cuenta5 = async () => [(await avisos(n5, 'biz_enc_camino')).length, (await q1(`select count(*)::int as n from money_alerts where kind = 'encargo_stuck' and subject_id = 'encargo:' || $1`, [(await estado(n5)).id])).n].join();
     await alDia(n5, -175); await CICLO.barrerEncargos(); const c0 = await cuenta5(); await alDia(n5, -181); await Promise.all([CICLO.barrerEncargos(), CICLO.barrerEncargos()]); await CICLO.barrerEncargos(); const c1b = await cuenta5(); await alDia(n5, -25 * 60 - 1); await CICLO.barrerEncargos(); await CICLO.barrerEncargos(); const c2b = await cuenta5(), w5 = await avisos(n5, 'biz_enc_camino');
-    ok(c0 === '0,0' && c1b === '1,0' && c2b === '1,1' && !/[{}]/.test(w5[0].body), `sigue en camino: a las 2 horas el negocio, una vez; a las 24, el equipo: «${w5[0]?.body}»`, [c0, c1b, c2b]);
+    const quien5 = w5.map((x) => x.uid).sort().join(), les5 = (await q(`select user_id::text as u from business_members where business_id = $1 and status = 'active' and (kind = 'owner' or 'ord' = any (panel_access))`, [B])).map((x) => x.u).sort(); // E-3 · a la dueña y a quien lleva Pedidos, uno a cada quien; a quien solo lleva el catálogo, no
+    ok(c0 === '0,0' && les5.length === 2 && c1b === '2,0' && c2b === '2,1' && quien5 === les5.join() && !/[{}]/.test(w5[0].body), `sigue en camino: a las 2 horas el negocio, una vez; a las 24, el equipo: «${w5[0]?.body}»`, [c0, c1b, c2b, quien5]);
     v0 = await ve(n5); await cierra(n5, 'enc_no_llevado', v0.negocio); await CICLO.barrerEncargos(); ok((await q1(`select n.action from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.subject_id = 'encargo:' || $1 order by n.id desc limit 1`, [(await estado(n5)).id]))?.action === 'resuelta_sola', 'al cerrarlo, la alerta se cierra sola');
 
     const p7 = await pedir(U, dia(8), { sinPropina: true }), s0 = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = false where business_id = $1`, [B]); const s1b = (await PED.pedidoNegocio(B, p7.numero)).sinQuien; await q(`update delivery_settings set delivery = true where business_id = $1`, [B]);
@@ -305,7 +320,7 @@ const lanza = async (f, hint) => { const c = await db.connect(); try { await c.q
     try { // El 14 de marzo de 2027 no existen las 2:00: ni la franja que empieza ahí ni la que terminaría ahí.
       const enEl = { query: (t3, p) => c3.query(String(t3).replace(/\bnow\(\)|clock_timestamp\(\)/g, `timestamptz '2027-03-05 12:00Z'`), p) }, fx = await E.fechasPosibles(enEl, B, lin, { viaje: 15, margen: 30 }), mz = fx.dias.find((d) => d.fecha === '2027-03-14')?.horas ?? [];
       ok(mz.includes('00:30') && !mz.includes('01:00') && !mz.includes('02:00') && !mz.includes('02:30') && mz.includes('03:00'), 'el día del cambio de hora', mz.slice(0, 8));
-      const pz = await E.plazos(c3, { tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
+      const pz = await E.plazos(c3, { negocio: B, tz: TZ, fecha: '2027-03-14', hora: '03:00', lead: 1, responderH: 24, viaje: 15 }); ok(new Date(pz.para) - new Date(pz.listo) === 15 * 60e3, 'el viaje se cuenta en minutos de verdad');
     } finally { c3.release(); }
 
     console.log('11 · Lo normal no cambia');

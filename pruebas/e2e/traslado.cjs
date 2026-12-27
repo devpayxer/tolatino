@@ -56,20 +56,20 @@ const UUID = () => require('crypto').randomUUID();
   const CS = cargar('apps/web/lib/catalogo-sub.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './attrs-plantilla': cargar('apps/web/lib/attrs-plantilla.ts'), './db': B, './catalogo-auto-comun': comunSub });
   const DIR = cargar('apps/web/lib/direcciones.ts', { './db': B });
   const LA = cargar('apps/web/lib/lugar-auto.ts', { './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './direcciones': DIR, './punto': { ZONA_GRADOS: 0.005 }, './vista-equipo': { soloLectura: () => SOLO } });
-  const S = cargar('apps/web/lib/solicitudes.ts', { './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
+  const S = cargar('apps/web/lib/solicitudes.ts', { './catalogo-auto-comun': cargar('apps/web/lib/catalogo-auto-comun.ts'), './urgencia-ronda': cargar('apps/web/lib/urgencia-ronda.ts', { './config': CFG }), './directorio': { slugCat: (x) => x.toLowerCase() }, './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './config': CFG, './db': B, './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'), './plazo-txt': cargar('apps/web/lib/plazo-txt.ts'),
     './vista-equipo': { soloLectura: () => SOLO }, './catalogo-sub': CS, './oficios-texto': OT, './solicitudes-comun': SC,
     './fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': {}, './medios': {}, './fotos-variantes': {} }),
     './lugar-auto': LA, './punto': { ZONA_GRADOS: 0.005 }, './avisos': AV,
   });
-  const CIT = cargar('apps/web/lib/citas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
+  const CIT = cargar('apps/web/lib/citas.ts', { './ayuda-etapa': { frenoPorReclamo: async () => null }, './modelo-precios': cargar('apps/web/lib/modelo-precios.ts'), './cita-por-asignar': cargar('apps/web/lib/cita-por-asignar.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './citas-salidas': require('../lib/dobles-salidas.cjs')(), './cambio-cita': cargar('apps/web/lib/cambio-cita.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './catalogo-sub': CS,
     './dias-especiales': cargar('apps/web/lib/dias-especiales.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'),
-    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
+    './estimados': { estadoEstimado: async () => null }, './db': B, './acceso-db': { hayAcceso: async () => true, ponerAcceso: async () => undefined, qAcceso: (_a, t, p) => q(t, p), txAcceso: (_a, f) => f(C) },
     './config': CFG, './lugar-auto': LA, './pagos/pasarela': PAS, './pagos/verificacion': VER, './cobros': COB, './oficios-texto': OT,
   });
   const OP = cargar('apps/web/lib/oficios-publico.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './esp-etiquetas': { etiquetasDeNegocio: async () => [] },
     './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './modulo-pausa': cargar('apps/web/lib/modulo-pausa.ts'),
-    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
+    './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts'), './vehiculos': cargar('apps/web/lib/vehiculos.ts', { './oficios-texto': cargar('apps/web/lib/oficios-texto.ts'), './db': B, './catalogo-auto-comun': comunSub, './autos-comun': cargar('apps/web/lib/autos-comun.ts') }), './solicitudes': { EMER_AUTO: {} }, './config': CFG,
   });
   const V = cargar('apps/web/lib/visitas.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': B }), './total-servicio': cargar('apps/web/lib/total-servicio.ts'), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './estado-cliente': cargar('apps/web/lib/estado-cliente.ts'),
     './solicitudes': S, './db': B, './cobros': COB, './citas': CIT, './oficios-publico': OP, './pagos/pasarela': PAS, './pagos/verificacion': VER, './catalogo-sub': CS, './lugar-auto': LA, './oficios-texto': OT,
@@ -205,7 +205,7 @@ const UUID = () => require('crypto').randomUUID();
 
     parte('4. Reservar con el traslado');
     const sA = (await v1(`select t.item_id::text as i from request_targets t where t.request_id = $1::bigint and t.business_id = $2`, [f1.id, A])).i;
-    const cita = await V.enviarVisita(ana, A, { svc: sA, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: N1, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
+    const cita = await V.enviarVisita(ana, A, { svc: sA, opts: {}, adds: [], z: null, w: null, n: 1, i: 2, m: 600, clave: UUID(), pre: N1, visto: { total: 30000, dep: 0, hasta: null }, lugar: { street: '9 Otra Calle', zip: '18201' } }, 'pruebas');
     ok(cita.ok, `la cita entra con el traslado (${cita.ok ? cita.numero : cita.msg.es})`);
     const op = cita.ok ? await v1(`select id::text, address_text, tow_dest, st_y(dest_geom::geometry) as dlat, duration_min as dur, details->>'dom' as dom, status from operations where number = $1`, [cita.numero]) : null;
     ok(op && op.address_text === '100 Calle de Origen, 18201' && op.tow_dest === '1 Market St, 07102' && Math.abs(op.dlat - NWK.lat) < 1e-6, 'origen y destino salen solo de la solicitud (f.lugar distinto se ignora)');

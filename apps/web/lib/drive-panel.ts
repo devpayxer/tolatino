@@ -60,7 +60,7 @@ export type DriveVista = {
   pasos: { t: Bi; at: string; now?: boolean }[];
 };
 export async function driveDePedido(negocio: string, numero: string): Promise<DriveVista | null> {
-  if (!/^\d{1,12}$/.test(numero)) return null;
+  if (!/^(?:M-)?\d{1,12}$/.test(numero)) return null;
   const d = (await db().query<{ status: string; dasher: string | null; vehiculo: string | null; tracking: string | null; fee: number | null; tax: number | null; tip: number | null; qfee: number | null; qtax: number | null;
     cli: number; tip_split: number; soporte: boolean; razon: string | null; creado: string; aceptada: string | null; dasher_at: string | null; recogida: string | null; entregada: string | null; devuelta: string | null; cancelada: string | null;
     pickup_eta: string | null; dropoff_eta: string | null; cancelled_by: string | null }>(
@@ -96,12 +96,12 @@ export async function driveDePedido(negocio: string, numero: string): Promise<Dr
 
 /* Pedidos › antes de aceptar: lo que costaría si el pedido cae a DoorDash, con lo que el cliente ya pagó (congelado al pedir). null = el pedido no va por Drive. */
 export async function driveAntesDeAceptar(negocio: string, numero: string): Promise<{ nota: Bi; siempre: boolean } | null> {
-  if (!/^\d{1,12}$/.test(numero)) return null;
+  if (!/^(?:M-)?\d{1,12}$/.test(numero)) return null;
   const r = (await db().query<{ cli: number; tope: number; modo: string; mi: number | null; vivo: boolean }>(
     `select s.customer_cents as cli, least(s.business_cap_cents, l.tope_max) as tope, r.drive_mode as modo, nullif(o.details->'to'->>'mi', '')::float8 as mi,
             flag_en_ciudad('reparto.drive', o.city_id) and drive_puede_negocio(o.business_id) as vivo
        from operations o join operation_drive_splits s on s.operation_id = o.id join business_drive_rules r on r.id = s.rule_id, lateral drive_limites(o.city_id) l
-      where o.business_id = $1 and o.number = $2 and o.kind = 'order' and o.status = 'pending' and o.mode = 'delivery'`, [negocio, numero])).rows[0];
+      where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and o.status = 'pending' and o.mode = 'delivery'`, [negocio, numero])).rows[0];
   if (!r || !r.vivo || r.modo === "off") return null;
   return { nota: antesDeAceptar(r.mi, r.cli, r.tope), siempre: r.modo === "always" };
 }
@@ -110,7 +110,7 @@ export async function driveAntesDeAceptar(negocio: string, numero: string): Prom
    con la misma función que el despacho (driveSePuede). Solo si el negocio tiene DoorDash encendido, el pedido es con entrega y todavía no tiene una
    entrega de DoorDash. null = nada que decir. */
 export async function drivePorQueNo(negocio: string, numero: string): Promise<Bi | null> {
-  if (!/^\d{1,12}$/.test(numero)) return null;
+  if (!/^(?:M-)?\d{1,12}$/.test(numero)) return null;
   const o = (await db().query<{ id: string }>(
     `select o.id::text from operations o, lateral drive_regla_negocio(o.business_id) r
       where o.business_id = $1 and o.number = $2 and o.kind in ('order', 'market_order') and o.mode = 'delivery' and o.status in ('pending', 'confirmed')
@@ -127,7 +127,7 @@ export async function driveDeLaSemana(negocio: string): Promise<DriveSemana | nu
   const r = (await db().query<{ on: boolean; n: number; cubierto: number; devuelto: number; propina: number; deuda: number }>(
     `with c as (select timezone as tz, id as ciudad from cities where id = (select city_id from businesses where id = $1)),
           w as (select date_trunc('week', now() at time zone c.tz) as ini from c),
-          x as (select r.delivery_id, r.kind, r.amount_cents from drive_recoveries r, c, w where r.business_id = $1 and r.created_at at time zone c.tz >= w.ini),
+          x as (select r.delivery_id, r.kind, r.amount_cents from drive_recoveries r, c, w where r.business_id = $1 and not cuenta_de_dueno_anterior($1, operacion_cuenta_cobro(r.operation_id)) and r.created_at at time zone c.tz >= w.ini),
           v as (select d.id, greatest(0, d.fee_cents + d.tax_cents - coalesce(s.customer_cents, 0)) as n, coalesce(d.tip_cents, 0) as tip
                   from drive_deliveries d left join operation_drive_splits s on s.operation_id = d.operation_id
                  where d.id in (select delivery_id from x where kind in ('reverse', 'carry')))

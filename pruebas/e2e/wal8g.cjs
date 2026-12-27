@@ -250,6 +250,7 @@ const ws = async (metodo, ruta, token, cuerpo, extra = {}) => {
     ok(L1.serialNumbers.join() === SER, 'el teléfono pregunta qué cambió desde su marca → la serie de este pase');
     const pjT = JSON.parse(leerZip((await ws('GET', `v1/passes/${TIPO}/${SER}`, TOK)).b)['pass.json']);
     ok(!pjT.barcodes && pjT.voided === false && JSON.stringify(pjT).includes('Se está transfiriendo: este código no entra'), 'el pase al día: SIN código y «Se está transfiriendo» (como la pantalla, que no muestra QR)');
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' and ref_id = (select max(id)::text from ticket_transfers where ticket_id = ${T1.id})`) !== '0'), 'el aviso llegó (sale después de responder)');
     const NT = sql(`select href from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' order by id desc limit 1`);
     await py.goto(B + NT); await clic(btn(py, 'Recibir boleto')); await py.waitForURL(/\/cuenta\/boletos\/TL-/, { timeout: 15000 });
     ok(sql(`select status from tickets where id = ${T1.id}`) === 'replaced', 'Yaritza lo recibe (6d): el boleto original queda «transferido»');

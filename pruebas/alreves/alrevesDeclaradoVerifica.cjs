@@ -9,7 +9,7 @@ const casos = [
   [A, VER, VER.replace('"editar"', '"retirar"'), 'no pasa por hacer'],
   [A, 'if (si && r.dec !== true) return', 'if (si && r.dec === false) return', 'lo que el negocio no declara'],
   [A, 'action: si ? "negocio.declarado.verificar" : "negocio.declarado.quitar"', 'action: "negocio.declarado"', 'no deja su auditoría'],
-  [P, "jsonb_build_object($2::text, $3::boolean), true), updated_at = now() where id = $1`, [a.negocio.id, clave, si]);", "jsonb_build_object($2::text, $3::boolean), true), filter_values = array_append(filter_values, $2::text) where id = $1`, [a.negocio.id, clave, si]);", 'toca la etiqueta verificada'],
+  [P, "jsonb_build_object($2::text, $3::boolean), true) || case when $2::text = 'inspector_pa' and $3::boolean then jsonb_build_object('inspector_pide', now()) else '{}'::jsonb end, updated_at = now() where id = $1`, [a.negocio.id, clave, si]);", "jsonb_build_object($2::text, $3::boolean), true) || case when $2::text = 'inspector_pa' and $3::boolean then jsonb_build_object('inspector_pide', now()) else '{}'::jsonb end, filter_values = array_append(filter_values, $2::text) where id = $1`, [a.negocio.id, clave, si]);", 'toca la etiqueta verificada'],
   [A, "await c.query(`update businesses set price_level = $2,", "await c.query(`update businesses set filter_values = '{ase}', price_level = $2,", 'fuera de especialidadVerificar'],
   [O, 'const DERIVADAS = ["walkin",', 'const DERIVADAS = ["ase", "walkin",', 'pone o quita una etiqueta verificada'],
 ];

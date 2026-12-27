@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* 9dd-4 · Con los artículos del carrito: si DoorDash no lo lleva (driveSePuede, lib/drive-despacho.ts) no hay oferta; y si además el negocio no tiene
    ninguna forma propia de entregar (soloPickupDrive), { soloPickup } con el motivo (la pantalla deja solo pickup, como pedir.ts al enviar). */
 export type OfertaDrive = { clave: string; cargo: number } | { soloPickup: { es: string; en: string } };
-export async function ofertaDriveCliente(userId: string, negocio: string, direccion: string | null, sub: number, conTarjeta: boolean, articulos: string[] = []): Promise<OfertaDrive | null> {
+export async function ofertaDriveCliente(userId: string, negocio: string, direccion: string | null, sub: number, conTarjeta: boolean, articulos: string[] = [], libras = 0): Promise<OfertaDrive | null> {
   if (typeof negocio !== "string" || !negocio || !Number.isSafeInteger(sub) || sub <= 0 || !conTarjeta) return null;
   const q = db() as unknown as Q;
   const b = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1`, [negocio])).rows[0];
@@ -29,7 +29,7 @@ export async function ofertaDriveCliente(userId: string, negocio: string, direcc
   // Las millas de SU dirección (la que eligió o la predeterminada), como las cuenta el pedido; la zona del negocio la revisa el pedido aparte.
   const dir = await dirEntrega(q as never, userId, negocio, 0, typeof direccion === "string" && UUID.test(direccion) ? direccion : null);
   if (!dir) return null;
-  const DD = await import("./drive-despacho"), car = { negocio, sub, millas: dir.mi, articulos: Array.isArray(articulos) ? articulos.map(String).slice(0, 200) : [] };
+  const DD = await import("./drive-despacho"), car = { negocio, sub, millas: dir.mi, articulos: Array.isArray(articulos) ? articulos.map(String).slice(0, 200) : [], libras: Number.isFinite(libras) ? Math.max(0, libras) : 0 };
   const pd = await DD.driveSePuede(q as never, car), sp = await DD.soloPickupDrive(q as never, car, pd);
   if (sp) return { soloPickup: sp };
   if (!pd.ok || !pedidoParaDrive(R, sub, dir.mi, true)) return null;
@@ -81,7 +81,7 @@ type Fila = { id: string; ext: string; status: string; aceptada: boolean; recogi
 const HORA = (c: string) => `to_char(${c} at time zone ci.timezone, 'FMHH12:MI AM')`;
 
 export async function driveDelPedido(userId: string, numero: string): Promise<DriveVista | null> {
-  if (!/^\d{1,12}$/.test(numero)) return null;
+  if (!/^(?:M-)?\d{1,12}$/.test(numero)) return null;
   // La última entrega del pedido (un intento por fila). Solo del pedido de esta persona.
   const d = (await db().query<Fila>(
     `select d.id::text, d.external_delivery_id as ext, d.status, d.accepted_at is not null as aceptada, d.picked_up_at is not null as recogida,
@@ -89,7 +89,7 @@ export async function driveDelPedido(userId: string, numero: string): Promise<Dr
             d.dasher_name as dasher, d.dasher_vehicle as vehiculo, d.tracking_url as seguimiento, ${HORA("d.dropoff_eta")} as llega,
             ${HORA("d.dasher_at")} as h_asignado, ${HORA("d.picked_up_at")} as h_recogido, ${HORA("coalesce(d.delivered_at, d.returned_at)")} as h_entregado
        from drive_deliveries d join operations o on o.id = d.operation_id join cities ci on ci.id = o.city_id
-      where o.number = $1 and o.user_id = $2 and o.kind = 'order' order by d.attempt desc limit 1`, [numero, userId])).rows[0];
+      where o.number = $1 and o.user_id = $2 and o.kind in ('order', 'market_order') order by d.attempt desc limit 1`, [numero, userId])).rows[0];
   if (!d) return null;
   // «cancelled» solo es un fallo si ya iba con el pedido en la mano (lo que se perdió); antes de recoger el pedido sigue su camino (otro intento o el panel).
   const fase = d.status === "cancelled" ? (d.aceptada && d.recogida ? "fallo" : null) : FASE[d.status] ?? null;

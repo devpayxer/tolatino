@@ -3,11 +3,13 @@
    Diseño: Panel v2 · dash2-cat.js (TOOLS NEG-MERC / NEG-TIENDA, blocksD); plan fase4-mercados-tiendas.md §6. Cada toque se
    guarda en el servidor (acciones-retail.ts) y la página y Buscar lo dicen al momento. Cupo por franja, «si algo no hay» y los
    números del layaway son huecos del diseño (#3, #6) compuestos con las mismas piezas (REVISION). */
+import { FORMA_NOTA_PANEL } from "@/lib/formas-lugar-comun";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import { resumenRetail, type HerrMerc, type HerrTienda } from "@/lib/retail-comun";
 import { mercAgotado, mercGuardar, mercPrecioLb, tallaExistencia, tiendaGuardar, type MercIn, type TiendaIn } from "./acciones-retail";
 import type { Ctx, Sec } from "./Panel";
+import { mayoreoHerramienta } from "./Mayoreo";
 
 import { usd } from "@/lib/dinero-comun";
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
@@ -24,9 +26,13 @@ export function herramientaRetailBloques(c: Ctx): Sec {
   const h = c.ret!, { E2 } = c;
   const head: Bloque = { type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"),
     t: h.rubro === "merc" ? E2("Balanza y pedidos", "Scale and orders") : E2("Tallas y apartados", "Sizes and holds"),
-    s: h.rubro === "merc" ? E2("Lo que va por peso se pesa delante del cliente y se cobra el peso real. Aquí pones el precio por libra y lo que se acabó hoy.", "What goes by weight is weighed in front of the customer at the real weight. Set the price per pound and what ran out today.")
+    s: h.rubro === "merc" ? E2("Lo que va por peso se cobra por su peso real, con foto de la balanza. Aquí pones el precio por libra y lo que se acabó hoy.", "What goes by weight is charged at its real weight, with a photo of the scale. Set the price per pound and what ran out today.")
       : E2("Cuántas quedan de cada talla y cuánto tiempo guardas un apartado. Una talla en 0 no se puede apartar.", "How many are left in each size and how long you hold an item. A size at 0 cannot be held.") };
-  return { blocks: h.rubro === "merc" ? merc(c, h, head) : tienda(c, h, head), ed: null };
+  // P-3 · Un mayorista ve primero lo suyo: vender por caja.
+  if (h.rubro === "merc") { const may = mayoreoHerramienta(c), [, ...resto] = merc(c, h, head);
+    const hm: Bloque = may.length && head.type === "head" ? { ...head, t: c.E2("Mayoreo y pedidos", "Wholesale and orders"), s: c.E2("Qué vendes por caja, tu pedido mínimo, cómo te pagan y cómo entregas.", "What you sell by the case, your minimum, how you get paid and how you hand off.") } : head;
+    return { blocks: [hm, ...may, ...resto], ed: null }; }
+  return { blocks: tienda(c, h, head), ed: null };
 }
 
 function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
@@ -39,7 +45,7 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
       { icon: "truck", t: E2("Envío a casa", "Home delivery"), tgOn: S.env, onTg: () => { if (S.env && !S.pk) { c.toast(E2("Deja al menos una forma.", "Keep at least one.")); return; } save({ env: !S.env }); } }] },
     S.env ? pasoSrv({ t: E2("Costo del envío", "Delivery fee"), s: E2("Lo que paga el cliente por llevárselo a su casa.", "What the customer pays to have it brought home."),
       n: S.fee, fmt: (n) => n ? usd(n) : E2("Gratis", "Free"), sig: (n, d) => d < 0 ? Math.max(0, n - 50) : Math.min(5000, n + 50), save: (n) => save({ fee: n }) }) : null,
-    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para pickup no hay mínimo.", "No minimum for pickup."),
+    S.env ? pasoSrv({ t: E2("Pedido mínimo para envío", "Delivery minimum"), s: E2("Para recoger no hay mínimo.", "No minimum for pickup."),
       n: S.min, fmt: (n) => n ? usd(n) : E2("Sin mínimo", "No minimum"), sig: (n, d) => d < 0 ? Math.max(0, n - 500) : Math.min(50000, n + 500), save: (n) => save({ min: n }) }) : null,
     // Hueco #3: cuántos pedidos caben por franja (pickup 30 min, envío 1 h).
     pasoSrv({ t: E2("Pedidos por franja", "Orders per time slot"), s: E2("Cuántos pedidos preparas a la vez. Una franja llena no se ofrece.", "How many orders you prepare at once. A full slot is not offered."),
@@ -47,15 +53,15 @@ function merc(c: Ctx, S: HerrMerc, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("SI ALGO NO HAY · LO QUE SALE MARCADO AL PEDIR", "IF SOMETHING IS OUT · THE DEFAULT AT CHECKOUT"), items: ([["call", E2("Llamar al cliente", "Call the customer")], ["similar", E2("Uno parecido, con su OK", "A similar one, with their OK")], ["no", E2("Quitarlo", "Remove it")]] as const)
       .map(([k, l]) => ({ l, v: S.sub === k ? "selected" : "filter", onClick: () => save({ sub: k }) })) },
     { type: "rows", k: E2("CÓMO TE PAGAN EN LA TIENDA", "HOW YOU GET PAID IN STORE"), items: [
-      { icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. No cubre alcohol, tabaco ni el envío.", "Only food that is not hot. Does not cover alcohol, tobacco or delivery."), tgOn: S.ebt, onTg: () => save({ ebt: !S.ebt }) },
+      { icon: "card", t: "EBT / SNAP", s: E2("Solo comida que no está caliente. Se paga en tu caja: la app no cobra EBT. No cubre alcohol, tabaco, limpieza ni mascotas.", "Only food that is not hot. Paid at your register: the app does not take EBT. Does not cover alcohol, tobacco, cleaning items or pet food."), tgOn: S.ebt, onTg: () => save({ ebt: !S.ebt }) },
       { icon: "dollar", t: E2("Efectivo", "Cash"), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
-    { type: "rows", items: [{ icon: "scale", t: E2("Se pesa delante del cliente", "Weighed in front of the customer"), s: E2("Sale «Pesan delante de ti» en tu página y en Buscar.", "Shows “Weighed in front of you” on your page and in Search."), tgOn: S.pesa, onTg: () => save({ pesa: !S.pesa }) }] },
-    ...S.prods.filter((p) => p.peso).map((p): Bloque => pasoSrv({ t: nm(p.name), s: E2("Por libra · se pesa delante", "Per pound · weighed in front"),
+    { type: "rows", items: [{ icon: "scale", t: E2("Balanza de frente al cliente", "Scale facing the customer"), s: E2("Enciéndelo solo si en tu tienda el cliente ve la balanza. Sale «Pesan delante de ti» en tu página y en Buscar.", "Turn it on only if customers can see the scale in your store. Shows “Weighed in front of you” on your page and in Search."), tgOn: S.pesa, onTg: () => save({ pesa: !S.pesa }) }] },
+    ...S.prods.filter((p) => p.peso).map((p): Bloque => pasoSrv({ t: nm(p.name), s: E2("Por libra · se cobra lo que pesa", "Per pound · charged by real weight"),
       n: p.price, fmt: (n) => `${usd(n)}/lb`, sig: (n, d) => d < 0 ? Math.max(10, n - 10) : n + 10, save: (n) => c.run(() => mercPrecioLb(c.d.id, p.id, n), ok) })),
     S.prods.length ? { type: "rows", k: E2("SE ACABÓ HOY · TOCA PARA QUITAR DE LA APP", "RAN OUT TODAY · TAP TO HIDE IN THE APP"), cols: cols2, items: S.prods.map((p): Fila => ({ key: p.id, icon: p.peso ? "scale" : "cart", t: nm(p.name), s: `${usd(p.price)}${p.peso ? "/lb" : ""}`,
       tag: p.ago ? E2("AGOTADO HOY", "SOLD OUT TODAY") : null, tone: "danger", tgOn: !p.ago, onTg: () => c.run(() => mercAgotado(c.d.id, p.id, !p.ago), p.ago ? E2("Vuelve a salir en tu página.", "It shows on your page again.") : E2("Agotado hoy · mañana vuelve solo.", "Sold out today · back tomorrow by itself.")), compact: true })) }
       : { type: "note", tone: "info", t: E2("Cuando agregues productos en Productos, salen aquí para marcar lo que se acabó.", "When you add products under Products, they show here to mark what ran out.") },
-    { type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Se pesa delante y con foto", "Weighed in front, with a photo"), E2("El cliente ve la balanza antes de pagar.", "The customer sees the scale before paying.")),
+    { type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("Se pesa con foto", "Weighed with a photo"), E2("El cliente ve la foto de la balanza antes de pagar.", "The customer sees the scale photo before paying.")),
       lock(E2("Se cobra el peso real", "Real weight is charged"), E2("Se retiene el estimado + 10 % y se libera el resto.", "The estimate + 10% is held and the rest released.")), lock(E2("Sustituir solo con su OK", "Substitute only with their OK"), E2("Sin OK, no se cobra.", "Without OK, it is not charged."))] },
   ];
 }
@@ -68,6 +74,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("GUARDAS UN APARTADO", "YOU HOLD AN ITEM FOR"), items: ([24, 48, 72] as const).map((h) => ({ l: `${h} h`, v: S.hold === h ? "selected" : "filter", onClick: () => save({ hold: h }) })) },
     { type: "rows", items: [{ icon: "calendar", t: E2("Layaway · pagos para apartar", "Layaway · pay over time"), s: E2("El cliente abona y se lo lleva al terminar de pagar.", "The customer pays in parts and takes it when paid off."), tgOn: S.lay, onTg: () => save({ lay: !S.lay }) }] },
   ];
+  if (c.d.cerradas?.includes("apartado_abonos")) out.push({ type: "note", tone: "warn", icon: "info", t: E2(FORMA_NOTA_PANEL.apartado_abonos.es, FORMA_NOTA_PANEL.apartado_abonos.en) });
   // Hueco #6: los números del layaway (salen por escrito en el acuerdo que acepta el cliente).
   if (S.lay) out.push(
     pasoSrv({ t: E2("Abono para apartar", "Down payment"), s: E2("Lo que paga hoy para guardarlo.", "What they pay today to hold it."), n: S.down, fmt: (n) => `${n} %`, sig: (n, d) => d < 0 ? Math.max(10, n - 5) : Math.min(50, n + 5), save: (n) => save({ down: n }) }),
@@ -75,8 +82,11 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
     { type: "chips", k: E2("CADA CUÁNTO", "HOW OFTEN"), items: ([7, 14, 30] as const).map((d) => ({ l: E2(`Cada ${d} días`, `Every ${d} days`), v: S.cada === d ? "selected" : "filter", onClick: () => save({ cada: d }) })) },
     pasoSrv({ t: E2("Cargo si no termina de pagar", "Fee if they do not finish"), s: E2("Se dice por escrito antes de aceptar. Lo demás se devuelve.", "Stated in writing before accepting. The rest is refunded."), n: S.cargo, fmt: (n) => `${n} %`, sig: (n, d) => d < 0 ? Math.max(0, n - 1) : Math.min(10, n + 1), save: (n) => save({ cargo: n }) }));
   out.push(
-    pasoSrv({ t: E2("Cambios con el recibo", "Returns with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no returns. Shows on your page."),
+    pasoSrv({ t: E2("Cambios con el recibo", "Exchanges with receipt"), s: E2("0 = no acepta cambios. Sale en tu página.", "0 = no exchanges. Shows on your page."),
       n: S.dev, fmt: (n) => n ? E2(`${n} días`, `${n} days`) : E2("No", "No"), sig: (n, d) => d < 0 ? Math.max(0, n - 7) : Math.min(90, n + 7), save: (n) => save({ dev: n }) }),
+    // S8 · Un encargo cobrado o un plan terminado que nadie recoge.
+    { type: "chips", k: E2("LO YA PAGADO LO GUARDAS", "YOU KEEP PAID ITEMS FOR"), items: ([15, 30, 60, 90] as const).map((d) => ({ l: E2(`${d} días`, `${d} days`), v: S.guarda === d ? "selected" : "filter", onClick: () => c.run(() => tiendaGuardar(c.d.id, { guarda: d }), E2("Guardado. A quien ya pagó le valen los días de antes.", "Saved. Those who already paid keep the days they had.")) })) },
+    { type: "note", tone: "info", icon: "clock", t: E2("Un encargo cobrado o un plan terminado que nadie recoge. Le avisamos al cliente; si pasan tus días, el equipo de To'Latino lo decide contigo.", "A charged special order or a finished layaway nobody picks up. We remind the customer; after your days, the To'Latino team decides with you.") },
     { type: "rows", k: E2("PAGO", "PAYMENT"), items: [{ icon: "dollar", t: E2("Aceptas efectivo", "You take cash"), s: E2("La tarjeta siempre se acepta.", "Cards are always accepted."), tgOn: S.cash, onTg: () => save({ cash: !S.cash }) }] },
     // P-1 · Pagar en línea lo que se recoge: se retiene al apartar y se cobra al entregar. Si algo falta, se dice qué.
     { type: "rows", k: E2("PAGO EN LÍNEA", "ONLINE PAYMENT"), items: [{ icon: "card", t: E2("Cobrar en línea lo que recogen", "Charge pickup orders online"), s: S.payPickupFalta === "ciudad" ? E2("Todavía no está en tu ciudad.", "Not in your city yet.") : S.payPickupFalta === "tarjeta" ? E2("Primero enciende los pagos con tarjeta en Cobros.", "Turn on card payments in Payments first.") : E2("El cliente puede pagar al apartar. Se cobra cuando lo entregas, con su código.", "Customers can pay when holding. Charged when you hand it over, with their code."), tgOn: S.payPickup, onTg: () => save({ payPickup: !S.payPickup }) }] },
@@ -93,7 +103,7 @@ function tienda(c: Ctx, S: HerrTienda, head: Bloque): (Bloque | null)[] {
       onM: () => (t.stock ? c.run(() => tallaExistencia(c.d.id, t.id, -1), E2("Guardado.", "Saved.")) : undefined), onP: () => c.run(() => tallaExistencia(c.d.id, t.id, 1), E2("Guardado.", "Saved.")) });
   }
   if (!S.inv.length) out.push({ type: "note", tone: "info", t: E2("Cuando un producto tenga tallas en Productos, sale aquí para decir cuántas quedan.", "When a product has sizes under Products, it shows here to say how many are left.") });
-  out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("El precio de la app es el de la caja", "The app price is the register price"), E2("Sin cargos que aparezcan al pagar.", "No fees showing up at checkout.")),
+  out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: [lock(E2("El mismo precio en la app y en la caja", "Same price in the app and at the register"), E2("El impuesto se suma si el artículo lo lleva. Nada más.", "Tax is added if the item is taxable. Nothing else.")),
     S.payPickup && S.payPickupPuede ? lock(E2("Pagado en línea se cobra al entregar", "Paid online is charged at handover"), E2("Pide su código de 4 cifras. En la caja, como siempre.", "Ask for the 4-digit code. At the register, as usual.")) : lock(E2("Hoy no se cobra el apartado", "Holding is free today"), E2("Pagas al recoger, en la caja.", "You pay at pickup, at the register."))] });
   return out;
 }

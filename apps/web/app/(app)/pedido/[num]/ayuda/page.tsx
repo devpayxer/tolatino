@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDePedido } from "@/lib/ayuda";
 import { yo } from "@/lib/cuenta";
@@ -7,9 +6,10 @@ import { pedidoDe } from "@/lib/pedir";
 import { Ayuda } from "./Ayuda";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con el pedido · To'Latino" };
+export const generateMetadata = titulo("Ayuda con el pedido · To'Latino", "Order help · To'Latino");
 
 /* APP-NEG-PEDIDO-AYUDA (prototipo helpVals, pedido entregado): qué pasó, qué platos, qué te gustaría, y la solicitud al
    negocio. Solo quien hizo el pedido; si ya hay solicitud, vuelve al pedido (ahí se ve su estado). */
@@ -22,5 +22,5 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // 7d · El Compa primero: donde hoy se abre la «Ayuda con …», la hoja (2as) va antes, sobre la operación. Si no aplica (apagado, al tope, ya hay solicitud…) o falla: lo de siempre.
   const hoja = await hojaAyuda(u, num, (await searchParams).de, ["order"], () => <Operacion params={params} />);
   if (hoja) return hoja;
-  return <Ayuda p={p} puede={a.puede} delivery={a.delivery} repone={a.repone} conFoto={a.conFoto} soloNoLlego={a.soloNoLlego} noEntregado={a.noEntregado} lineas={a.lineas} plazoH={a.plazoH} es={lang === "es"} />;
+  return <Ayuda p={p} puede={a.puede} delivery={a.delivery} repone={a.repone} conFoto={a.conFoto} soloNoLlego={a.soloNoLlego} soloNoListo={a.soloNoListo} tambienNoLlego={a.tambienNoLlego} noRecogido={a.noRecogido} noEntregado={a.noEntregado} lineas={a.lineas} plazoH={a.plazoH} es={lang === "es"} />;
 }

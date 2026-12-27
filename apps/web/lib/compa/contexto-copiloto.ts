@@ -10,6 +10,7 @@ import { casoEquipo, money } from "../soporte-equipo";
 import type { Lang } from "./modelo";
 import { tapar, TAPADO } from "./tapar";
 import { usd } from "../dinero-comun";
+import { hayDelMes } from "../ayuda-plan-txt";
 
 /* 7g · Lo que El Compa sabe de un caso para el COPILOTO del equipo (fase7-compa.md §3 «Qué datos ve» · Copiloto; guardianes compaSoloSusDatos,
    compaSinDatosSensibles y copilotoSoloBorrador). Recibe a la persona del equipo de la SESIÓN (Staff, con sus permisos de la matriz y sus
@@ -54,7 +55,7 @@ const SISTEMA_PUBLICO: Record<string, (v: Record<string, string>) => string> = {
   devuelto: (v) => `To'Latino le devolvió ${v.monto ?? ""} a su tarjeta`,
 };
 const ORDEN_MOT: Record<string, string> = { falta: "Falta algo", equivocado: "Llegó algo equivocado", frio: "Llegó frío o mal preparado", danado: "Llegó dañado o derramado", tarde: "Llegó tarde",
-  nollego: "No le llegó", pago: "Problema con el pago", otro: "Otro problema" };
+  nollego: "No le llegó", nolisto: "No estaba listo", pago: "Problema con el pago", otro: "Otro problema" };
 const ORDEN_Q: Record<string, string> = { reponer: "Que se lo repongan", devolver: "Que le devuelvan lo de esos platos", avisar: "Solo quiere que lo sepan" };
 const DECISION: Record<string, string> = { ok: "aceptó", alt: "propuso otra solución", no: "dijo que no puede" };
 
@@ -77,6 +78,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (!(s.puede("sop", "ver") && s.puede("sop", "editar"))) return null;
   const k = await casoEquipo(s, numero);   // la misma lectura de la ficha: su permiso y sus ciudades
   if (!k || k.status === "resolved" || k.status === "merged") return null;
+  if (k.delicado) return null; // Seguridad · S-99 · de lo reservado, ni con el caso abierto: al modelo no va nada
   const lang: Lang = k.persona.lang === "en" ? "en" : "es", nombre = paraModelo(k.persona.nombre.split(" ")[0] ?? "", 40);
   const leeNotas = s.puede("sop", "ver");   // la ficha muestra las notas internas a quien ve Soporte
   const priv = k.op ? await sensible(k.op.num, k.persona.id, k.negocio?.id ?? null) : false;
@@ -100,7 +102,7 @@ async function contextoCaso(s: Staff, numero: string): Promise<ContextoCopiloto 
   if (pago) publico.push(`cobrado ${pago.cobrado} ya devuelto ${pago.ya_devuelto}`);
   const resumen = k.summary ? paraModelo(k.summary, 500) : null;
   if (resumen) delCaso.push(resumen);
-  const queda = k.pago ? k.pago.amount - k.pago.devuelto : 0;
+  const queda = k.pago && !k.pago.disputa ? k.pago.queda : 0;
   const puedeDevolver = k.puedeDevolver && !!pago && queda > 0;
   const dev = k.tope == null ? "hasta lo cobrado" : k.tope === 0 ? "no devuelve" : `hasta ${money(k.tope)} por caso${k.devueltoCaso ? ` (ya se devolvieron ${money(k.devueltoCaso)})` : ""}`;
   const macros = k.macros.filter((m) => m.on).sort((a, b) => Number(b.topic === k.tema) - Number(a.topic === k.tema)).slice(0, 12);
@@ -134,15 +136,18 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
   if (!s.puede("colas", "aprobar")) return null;
   const k = await casoCola(s, id);   // la misma lectura de la ficha: la cola es de su rol y de su ciudad
   if (!k || k.queue !== "sop" || k.status !== "open" || !("ayuda" in k) || !k.ayuda) return null;
+  if (k.delicado) return null; // Seguridad · S-99
   const h = k.ayuda;
   if (h.k === "enrollment" || h.rub === "salud" || h.rub === "pro") return null;
+  if (h.salud) return null; // S-73 · un consultorio, aunque la operación no lo diga
+  if (h.reason == null || h.total == null) return null; // S-73 · lo tapado de Salud no llega al modelo
   const u = (await db().query<{ lang: string | null }>(`select lang from users where id = $1::uuid`, [h.uid])).rows[0];
   if (await sensible(h.num, h.uid, null)) return null;
   const lang: Lang = u?.lang === "en" ? "en" : "es", nombre = paraModelo(String(h.quien ?? "").split(" ")[0] ?? "", 40);
   const negocio = k.negocio?.name ? paraModelo(k.negocio.name, 80) : "";
   const tipo = KIND[h.k] ?? { es: "operación", en: "transaction" }, numero = `${/^\d/.test(h.num) ? "#" : ""}${h.num}`;
   const quePaso = h.k === "order" ? ORDEN_MOT[h.reason] ?? h.reason : motivoAyuda(ES, h.reason, h.k === "market_order" ? "merc" : h.k === "hold" ? "tienda" : h.rub);
-  const quiere = h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
+  const quiere = h.k === "order" && h.wants === "devolver" && !h.items.length ? "Que le devuelvan el dinero del pedido" : h.k === "order" ? ORDEN_Q[h.wants] ?? h.wants : quiereAyuda(ES, h.wants);
   // P-2b · Un encargo se hizo para una fecha: no se repone. El borrador lo sabe y no promete otro.
   const encargo = h.k === "order" && !!h.encargo;
   const cuerpo = h.body ? paraModelo(h.body) : "", resp = h.reply ? paraModelo(h.reply) : "";
@@ -157,7 +162,7 @@ async function contextoAyuda(s: Staff, id: string): Promise<ContextoCopiloto | n
     operacion: { numero, tipo: tipo.es, negocio, ...(h.svc ? { servicio: paraModelo(h.svc, 80) } : {}), total: usd(h.total) },
     lo_que_cuenta_la_persona: cuerpo || null,
     respuesta_del_negocio: resp ? { decision: DECISION[h.decision ?? ""] ?? "respondió", texto: resp, ...(h.offer ? { propuso: usd(h.offer) } : {}) } : (h.escalated_by === "system" ? "vino directo a To'Latino" : "el negocio no respondió en 24 horas"),
-    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : "nada: no se pagó en la app",
+    devolvible_a_la_tarjeta: h.pago > 0 ? usd(h.pago) : h.mes ? hayDelMes(h.mes, "equipo").es : "nada: no se pagó en la app",
     fotos: h.fotos.length,
     tu_rol: { resolver_y_devolver: puedeDevolver },
     conversacion: [cuerpo ? `PERSONA: ${cuerpo}` : "", resp ? `NEGOCIO: ${resp}` : ""].filter(Boolean),

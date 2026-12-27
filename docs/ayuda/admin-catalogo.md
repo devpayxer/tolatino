@@ -37,6 +37,9 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
   «Avísame cuando haya» (30 días). Es la lista de reclutamiento; no crea semillas.
 - **Familias de filtros:** por categoría, cada filtro con su interruptor y cuántos negocios lo tienen («RÁPIDO» = sale
   arriba en la página). Lo que apagas deja de salir al instante en la hoja de filtros y en los rápidos. «Encender todos».
+- **Seguros (Doctores), por estado:** las aseguradoras y los planes que un consultorio puede marcar y que el vecino elige en «Tu seguro». Cada estado tiene los
+  suyos: **Agregar Medicaid, CHIP y Medicare** lo abre, **Agregar compañía** y **Agregar plan** lo completan. Ocultar pide el motivo y no borra nada: quien ya
+  lo tenía lo conserva y vuelve si se muestra otra vez. Si hay ciudades en un estado sin seguros, la pantalla lo avisa. Pide el permiso de editar el catálogo.
 - **Módulos y Free/Pro:** qué módulo puede usar cada categoría y qué ve Free y qué ve Pro.
   - **Cada módulo, activo por ciudad:** toca un módulo y apágalo en una ciudad. Todos sus negocios de esa ciudad lo tienen
     en pausa (la misma pausa que el equipo pone a un negocio en Negocios 360°: deja de ofrecerse en su página y el dueño ve
@@ -48,7 +51,8 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
     - **Staff apagado:** su página deja de presentar al equipo (la pestaña, el riel de personas, «Ver equipo» y «Quién está detrás»). **Reservar un servicio
       no cambia**: elegir con quién sigue siendo de Citas (la política «elegir con quién» del negocio) y la hora sale igual.
     - Negocios 360° también pausa **Cotizaciones** (en Lo que vende, de Auto, Hogar, Transporte y Fiestas) y **Staff** (en Equipo) para **un solo negocio**.
-  - **Límites Free y Pro:** ítems que se ven y se piden con Free (Menú, Servicios, Tienda), pedidos o citas en línea al mes
+  - **Límites Free y Pro:** ítems a la vista con Free (en Servicios y Mercados, el resto sale con «Ver todos», y todos los servicios se reservan; en el Menú, solo esos
+    se ven y se piden), pedidos o citas en línea al mes
     con Free, fotos de la galería con Free y con Pro, y personas del equipo con Free. **Solo un Admin** los cambia (con
     motivo); son los mismos valores de Sistema › Configuración › Negocios. La página del negocio, los pedidos, el panel y
     «Publica tu negocio» los usan al momento.
@@ -120,6 +124,9 @@ cada negocio cambia el suyo en su panel.
   recruiting list; it does not create seeds.
 - **Filter families:** per category, each filter with its switch and how many businesses have it («QUICK» = shows at the top of the page). What you turn off
   stops showing at once in the filter sheet and in the quick filters. «Turn all on».
+- **Insurance (Doctors), by state:** the insurers and plans a clinic can check and neighbors pick in «Your insurance». Each state has its own: **Add Medicaid, CHIP
+  and Medicare** opens it, **Add company** and **Add plan** complete it. Hiding asks for the reason and deletes nothing: whoever had it keeps it, and it comes back
+  if shown again. If there are cities in a state with no insurance, the screen says so. It takes the permission to edit the catalog.
 - **Modules and Free/Pro:** which module each category can use and what Free sees and what Pro sees.
   - **Each module, on by city:** tap a module and turn it off in a city. All of that city's businesses have it paused (the same pause the team sets on a
     business in Business 360°: it stops being offered on its page and the owner sees the reason in their panel), and so will anyone who lists later. Turning
@@ -130,7 +137,8 @@ cada negocio cambia el suyo en su panel.
     - **Staff off:** its page stops presenting the team (the tab, the people rail, «See team» and «Who is behind it»). **Booking a service does not change**:
       choosing who with stays part of Bookings (the business's «choose who with» policy) and the time comes out the same.
     - Business 360° also pauses **Quotes** (under What it sells, for Auto, Home, Transport and Parties) and **Staff** (under Team) for **a single business**.
-  - **Free and Pro limits:** items shown and ordered on Free (Menu, Services, Shop), online orders or bookings a month on Free, gallery photos on Free and
+  - **Free and Pro limits:** items in view on Free (in Services and Markets the rest open with “See all”, and every service can be booked; in the Menu, only
+    those show and can be ordered), online orders or bookings a month on Free, gallery photos on Free and
     on Pro, and team members on Free. **Only an Admin** changes them (with a reason); they are the same values as System › Settings › Businesses. The
     business page, orders, the panel and «List your business» use them right away.
 

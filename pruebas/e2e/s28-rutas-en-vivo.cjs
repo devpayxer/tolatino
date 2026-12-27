@@ -12,7 +12,8 @@ const db = cargarApp('apps/web/lib/db.ts').db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 const usuario = async (tel, nombre) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'S28', 'hzl', 'es', true) returning id::text`, [`+1${tel}`, nombre])).id;
 async function entrar(tel) {
-  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', origin: B, host: new URL(B).host }, body: JSON.stringify(b) });
+  const dev = `tl_dev=${crypto.randomUUID()}`; // el código solo vale en el aparato que lo pidió (S-94)
+  const pide = (u, b) => fetch(B + u, { method: 'POST', headers: { 'content-type': 'application/json', cookie: dev, origin: B, host: new URL(B).host }, body: JSON.stringify(b) });
   await db.query('delete from otp_codes where phone = $1', [`+1${tel}`]);
   const a = await (await pide('/api/cuenta/codigo', { telefono: tel })).json(), r = await pide('/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba });
   const c = r.headers.getSetCookie().map((x) => x.split(';')[0]).join('; ');

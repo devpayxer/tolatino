@@ -2,12 +2,16 @@ import "server-only";
 import type { PoolClient } from "pg";
 import { avisarNegocio } from "./avisos";
 import { valores } from "./config";
+import { EVENTO_EN, EVENTO_ES, lenguaDe, motivoNegocioSql, motivoParaNegocio } from "./motivo-seguridad";
 import { db, txAuditada, type AlGuardar } from "./db";
+import { unoPorUno } from "./uno-por-uno";
+import { noSeCopia } from "./derechos-retencion";
 import {
   EXTRA_KINDS, IMPORTA, LIM, cambiosQueImportan, esAlcohol, faltaEvt, fechasSerie, sumarDias,
   type Bi, type BorradorEvt, type Boleto, type Entrada, type EstadoEvt, type Extra, type FormatoEvt, type FormatoKey, type HorarioDia, type Linea, type Mesa, type Repite,
 } from "./evt-comun";
 import { especialesDe, especialesValidos, MAX_ESPECIALES } from "./eventos-especiales";
+import { leerCentavos, leerEntero, LIM_NUM, pideConfirmar, type CambioPrecio, type Leido } from "./dinero-comun";
 
 /* 6a · Eventos del negocio (fase6-eventos.md §4 6a; Panel v2 evtBlocks / evEdit / evDup; Publica tu evento). El servidor decide:
    - formatosDe(categoria): lo que puede publicar cada categoría (event_format_categories) con sus campos y palabras (event_formats).
@@ -19,7 +23,13 @@ import { especialesDe, especialesValidos, MAX_ESPECIALES } from "./eventos-espec
    - Un organizador bloqueado no envía ni publica (lo dice aquí y lo impone la base).
    - repetirEvento(): «Repetir otro día» (evDup): copia como borrador 7 días después.
    Boletos, mesas y extras se guardan pero NO se venden hasta 6c. */
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; confirma?: CambioPrecio[] };
+/* Cada precio de un evento con su nombre: el boleto, la mesa (consumo y depósito) y el extra, por su id. */
+const preciosDe = (d: Pick<BorradorEvt, "boletos" | "mesas" | "extras">) => [
+  ...(d.boletos ?? []).map((b) => ({ campo: `boleto:${b.id}`, nombre: { es: b.n?.es || "Boleto", en: b.n?.en || b.n?.es || "Ticket" }, ahora: b.p })),
+  ...(d.mesas ?? []).flatMap((m) => [{ campo: `mesa:${m.id}:min`, nombre: { es: `${m.z?.es || "Mesa"} · consumo mínimo`, en: `${m.z?.en || m.z?.es || "Table"} · minimum spend` }, ahora: m.min },
+    { campo: `mesa:${m.id}:dep`, nombre: { es: `${m.z?.es || "Mesa"} · depósito`, en: `${m.z?.en || m.z?.es || "Table"} · deposit` }, ahora: m.dep }]),
+  ...(d.extras ?? []).map((a) => ({ campo: `extra:${a.id}`, nombre: { es: a.n?.es || "Extra", en: a.n?.en || a.n?.es || "Extra" }, ahora: a.p }))];
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const txt = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, n);
@@ -75,18 +85,23 @@ function normalizar(raw: unknown, c: Ctx): { ok: true; d: BorradorEvt } | { ok: 
   const puertas = r.puertas === 30 || r.puertas === 60 ? r.puertas : 0;
   const donde = r.donde === "other" ? "other" : "own";
   const tickets = entrada === "tickets";
+  // Los precios llegan ya leídos por la pantalla (centavos enteros). Lo que no es un número o pasa del tope se RECHAZA con su frase: antes un precio de más quedaba en $500
+  // y uno que no se leía quedaba en $0 o en uno de fábrica.
+  let mal: Bi | null = null;
+  const lee = (l: Leido, q: Bi): number => { if (l.ok) return l.v; mal ??= { es: `${q.es}: ${l.msg.es}`, en: `${q.en}: ${l.msg.en}` }; return 0; };
   const boletos: Boleto[] = tickets ? (Array.isArray(r.boletos) ? r.boletos : []).slice(0, span > 1 ? LIM.boletosDias : LIM.boletos).map((b: any, i: number) => ({
-    id: txt(b?.id, 24) || `t${i + 1}`, n: bi(b?.n, LIM.boletoN), s: bi(b?.s, LIM.boletoS), p: ent(b?.p, 0, 50000, 0), cap: ent(b?.cap, 0, 5000, 0), off: !!b?.off,
+    id: txt(b?.id, 24) || `t${i + 1}`, n: bi(b?.n, LIM.boletoN), s: bi(b?.s, LIM.boletoS), p: lee(leerCentavos(b?.p, LIM_NUM.boleto), { es: "Precio del boleto", en: "Ticket price" }), cap: lee(leerEntero(b?.cap, LIM_NUM.boletos), { es: "Cuántos boletos", en: "How many tickets" }), off: !!b?.off,
     ...(span > 1 ? { dy: b?.dy == null || b?.dy === "" ? null : ent(b.dy, 0, span - 1, 0) } : {}) })) : [];
   // Una mesa es de una noche: un evento de varios días no vende mesas (la base lo impide también).
   if (span > 1 && tickets && Array.isArray(r.mesas) && r.mesas.length) return no("Un evento de varios días no vende mesas: hazlo como serie o como eventos aparte.", "A multi-day event does not sell tables: make it a series or separate events.");
   const mesas: Mesa[] = tickets && F.f.mesas && span === 1 ? (Array.isArray(r.mesas) ? r.mesas : []).slice(0, LIM.mesas).map((m: any, i: number) => {
-    const min = ent(m?.min, 2000, 300000, 12000);
-    return { id: txt(m?.id, 24) || `m${i + 1}`, z: bi(m?.z, LIM.mesaZ), seats: ent(m?.seats, 2, 20, 4), min, dep: ent(m?.dep, 500, min, Math.min(4000, min)), cap: ent(m?.cap, 1, 60, 1) };
+    const min = lee(leerCentavos(m?.min, LIM_NUM.mesaMin), { es: "Consumo mínimo de la mesa", en: "Table minimum spend" });
+    return { id: txt(m?.id, 24) || `m${i + 1}`, z: bi(m?.z, LIM.mesaZ), seats: ent(m?.seats, 2, 20, 4), min, dep: lee(leerCentavos(m?.dep, { min: LIM_NUM.mesaDep.min, max: Math.max(LIM_NUM.mesaDep.min, min / 100) }), { es: "Depósito de la mesa", en: "Table deposit" }), cap: ent(m?.cap, 1, 60, 1) };
   }) : [];
   const extras: Extra[] = tickets && F.f.adds ? (Array.isArray(r.extras) ? r.extras : []).slice(0, LIM.extras).map((a: any, i: number) => ({
-    id: txt(a?.id, 24) || `a${i + 1}`, n: bi(a?.n, LIM.extraN), s: bi(a?.s, LIM.extraS), p: ent(a?.p, 100, 100000, 2000),
+    id: txt(a?.id, 24) || `a${i + 1}`, n: bi(a?.n, LIM.extraN), s: bi(a?.s, LIM.extraS), p: lee(leerCentavos(a?.p, LIM_NUM.extraEvt), { es: "Precio del extra", en: "Extra price" }),
     kind: (EXTRA_KINDS as string[]).includes(a?.kind) ? a.kind : "otro", mesa: !!(F.f.mesas && a?.mesa) })) : [];
+  if (mal) return no((mal as Bi).es, (mal as Bi).en);
   if (extras.some(esAlcohol)) return no("To'Latino no vende alcohol, botellas ni hookah. La mesa con consumo mínimo sí: el consumo se paga en el local.", "To'Latino does not sell alcohol, bottles or hookah. Tables with a minimum spend are fine: the spend is paid at the venue.");
   if (tickets && boletos.some((b) => b.p > 0 && b.p < 100)) return no("Cada boleto cuesta al menos $1.", "Each ticket costs at least $1.");
   const lu: Linea[] = (Array.isArray(r.lu) ? r.lu : []).slice(0, span > 1 ? LIM.luDias : LIM.lu).map((l: any) => {
@@ -119,14 +134,14 @@ type Fila = {
   dress_code: Bi | null; kids: "fam" | "care" | null; food_paid_at_venue: boolean; before_you_go: Bi[]; specials: unknown; venue_mode: "own" | "other"; venue_name: string | null; venue_address: string | null; venue_zip: string | null;
   start_date: string; start_min: number; end_min: number; doors_before_min: 0 | 30 | 60; entry: Entrada; rsvp_capacity: number; party_max: number; door_count: boolean;
   sales_until: "start" | "doors" | "day_before"; max_per_person: number | null; tickets_cfg: Boleto[]; tables_cfg: Mesa[]; addons_cfg: Extra[];
-  status: EstadoEvt; hidden_at: string | null; hidden_reason: string | null; review_note: string | null; review_reason_key: string | null; reviewed_at: string | null;
+  status: EstadoEvt; hidden_at: string | null; hidden_reason: string | null; hidden_cause: string | null; review_note: string | null; review_reason_key: string | null; reviewed_at: string | null;
   pending: Partial<BorradorEvt> | null; pending_status: "review" | "changes" | "rejected" | null; pending_note: string | null; pending_at: string | null;
   submitted_at: string | null; approved_at: string | null; version: number; origin: "panel" | "publica"; cancel_reason: string | null; created_at: string;
   kind: "single" | "series" | "span"; rep: Repite | null; span_days: number; day_hours: HorarioDia[] | null; day_cap: number;
 };
 const COLS = `e.id::text, e.slug, e.business_id, e.city_id, e.format, e.title, e.description, e.genres, e.min_age, e.id_required, e.dress_code, e.kids, e.food_paid_at_venue, e.before_you_go, e.specials,
   e.venue_mode, e.venue_name, e.venue_address, e.venue_zip, e.start_date::text, e.start_min, e.end_min, e.doors_before_min, e.entry, e.rsvp_capacity, e.party_max, e.door_count, e.sales_until,
-  e.max_per_person, e.tickets_cfg, e.tables_cfg, e.addons_cfg, e.status, e.hidden_at, e.hidden_reason, e.review_note, e.review_reason_key, e.reviewed_at, e.pending, e.pending_status,
+  e.max_per_person, e.tickets_cfg, e.tables_cfg, e.addons_cfg, e.status, e.hidden_at, e.hidden_reason, e.hidden_cause, e.review_note, e.review_reason_key, e.reviewed_at, e.pending, e.pending_status,
   e.pending_note, e.pending_at, e.submitted_at, e.approved_at, e.version, e.origin, e.cancel_reason, e.created_at, e.kind, e.rep, e.span_days, e.day_hours, e.day_cap`;
 export async function filaEvento(q: Pick<PoolClient, "query">, id: string, negocio: string | null, lock = false) {
   return (await q.query<Fila>(`select ${COLS} from events e where e.id = $1::bigint and ($2::text is null or e.business_id = $2) ${lock ? "for update" : ""}`, [id, negocio])).rows[0] ?? null;
@@ -152,6 +167,14 @@ export function aBorrador(e: Fila, x: { lu: Linea[]; fotos: { id: string; url: s
 }
 const conPendiente = (d: BorradorEvt, p: Partial<BorradorEvt> | null): BorradorEvt => (p ? { ...d, ...Object.fromEntries(IMPORTA.filter((k) => k in p).map((k) => [k, p[k]])) } as BorradorEvt : d);
 const soloImporta = (d: BorradorEvt) => Object.fromEntries(IMPORTA.map((k) => [k, d[k]]));
+
+/* S-147 · Cuánta gente cabe con boletos: cuáles hay, cuántos de cada uno, para qué día y si se venden; las mesas, con sus personas. Sin nombres ni precios. */
+const cuantos = (b: Boleto[], m: Mesa[]): string => JSON.stringify([(b ?? []).map((x) => [x.id, x.cap, x.dy ?? null, !!x.off]), (m ?? []).map((x) => [x.id, x.cap, x.seats])].map((l) => l.map(String).sort()));
+
+/* S-147 · Cuántas fechas abre: cada fecha trae el cupo completo. En una serie o en varios días cuenta también desde cuándo (correrla abre fechas nuevas detrás de las que ya pasaron);
+   un evento de un día se mueve entero. Lo saltado que ya pasó no cuenta: el editor no lo devuelve. */
+const cuantasFechas = (d: BorradorEvt, hoy: string): string => JSON.stringify(d.span > 1 ? ["dias", d.span, d.dia]
+  : d.rep.k === "none" ? ["una"] : ["serie", d.rep.k, [...d.rep.days].map(Number).sort(), d.rep.n, d.dia, d.rep.skip.filter((s) => s >= hoy).sort()]);
 
 /* Escribe en la fila lo que no importa (siempre) y, si `todo`, también lo que importa. */
 async function escribir(c: PoolClient, id: string, d: BorradorEvt, F: FormatoEvt, todo: boolean, geo: string | null) {
@@ -203,9 +226,10 @@ async function contexto(negocio: string, fmt: unknown, nuevo = true) {
   return { b, F, Fs, generos: G.map((g) => g.key), cfg };
 }
 
+class YaNacio extends Error { constructor(readonly id: string, readonly envio: Envio) { super("ya nació"); } } // sale de la transacción sin escribir nada (ni auditoría)
 export type Envio = "borrador" | "guardado" | "revision" | "publicado" | "cambio_revision" | "cambio_publicado";
 /* Guardar desde el panel o desde Publica tu evento. `enviar`: mandarlo a revisión (o publicar si el organizador está verificado). */
-export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica" }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
+export async function guardarEvento(a: { userId: string; negocio: string }, id: string | null, raw: unknown, o: { enviar: boolean; origen?: "panel" | "publica"; confirmado?: unknown; puertaFija?: "todo" | "quien" | null }, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ id: string; envio: Envio }>> {
   if (id !== null && !ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const x = await contexto(a.negocio, (raw as { fmt?: unknown })?.fmt, id === null);
   if (!x) return no("Ese negocio no existe.", "That business does not exist.");
@@ -229,13 +253,45 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     // Lo que se puede tocar: un borrador, en revisión, con cambios pedidos o publicado. Lo cancelado, no aprobado o terminado, no.
     if (e && ["cancelled", "rejected", "done"].includes(e.status)) return no("Este evento ya no se edita. Usa «Repetir otro día» para crear otro.", "This event can no longer be edited. Use «Repeat another day» to create another.");
     if (e && e.format !== d.fmt && vivo) return no("El tipo de un evento publicado no se cambia.", "The kind of a live event cannot change.");
+    // S-147 · Desde un aparato que está fuera de la puerta, lo que decide quién entra a un evento publicado se queda como está. La edad es la que pide ID, y la entrada
+    // la que lleva el cupo: por eso van con ellos. Un cambio que ya esperaba revisión tampoco se retira desde ahí.
+    // Solo vale como punto de partida lo publicado o lo que de verdad espera a To'Latino: un aumento devuelto, no aprobado o que se publicaría solo no sale desde ahí.
+    const espera = e && e.pending_status === "review" && !org.verificado ? e.pending : null;
+    if (e && vivo && o.puertaFija) {
+      const antes = conPendiente(aBorrador(e, { lu: [], fotos: [] }), espera);
+      if (o.puertaFija === "todo" && (cambiosQueImportan(antes, d).length || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity) || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy))) return no(
+        "Este aparato está fuera de la puerta de este negocio: desde aquí solo se cambian los textos, las fotos y quién se presenta. El día, la hora, el lugar, la entrada, los precios, el cupo, las cantidades de boletos, la duración, cuántas fechas tiene y la edad se cambian desde otro aparato tuyo que sí abra la puerta. No se guardó nada.",
+        "This device is off this business’s door: from here you can only change the texts, the photos and who performs. Change the day, the time, the place, the entry, the prices, the spots, the ticket quantities, the duration, how many dates it has and the age from another device of yours that can open the door. Nothing was saved.");
+      if (d.edad !== (espera?.edad ?? e.min_age) || d.entrada !== (espera?.entrada ?? e.entry) || (d.entrada !== "tickets" && d.cupo !== e.rsvp_capacity)
+          || d.dcap !== (espera?.dcap ?? e.day_cap) || cuantos(d.boletos, d.mesas) !== cuantos(espera?.boletos ?? e.tickets_cfg, espera?.mesas ?? e.tables_cfg)
+          || cuantasFechas(d, x.b.hoy) !== cuantasFechas(antes, x.b.hoy)) return no(
+        "Desde este aparato no se cambia la edad (la que pide ID), la entrada, el cupo, las cantidades de boletos, la duración ni cuántas fechas tiene: está fuera de la puerta de este negocio. No se guardó nada. Vuelve a abrir el evento y cambia lo demás.",
+        "From this device you cannot change the age (which asks for ID), the entry, the spots, the ticket quantities, the duration or how many dates it has: it is off this business’s door. Nothing was saved. Open the event again and change the rest.");
+      d.pideId = e.id_required; d.cupo = e.rsvp_capacity;
+      // Lo que se aplica sin revisión y no es texto se queda como está (el editor de ese aparato no lo ofrece).
+      if (o.puertaFija === "todo") Object.assign(d, { personas: e.party_max, contar: e.door_count, hasta: e.sales_until, maxP: e.max_per_person ?? 0 });
+    }
     // 6c · Con boletos vendidos o apartados: la entrada sigue con boletos y la cantidad de cada boleto o mesa no baja de ahí.
     if (e) { const v = await chequeoVenta(c, e, d, sumarDias(x.b.hoy, x.cfg.evt_dias_adelante)); if (v) return v; }
+    // Un boleto, una mesa o un extra ya guardado que cambia diez veces o más se confirma antes de guardar (lib/dinero-comun pideConfirmar).
+    if (e && o.origen) { const g = conPendiente({ boletos: e.tickets_cfg, mesas: e.tables_cfg, extras: e.addons_cfg } as BorradorEvt, e.pending), pide = pideConfirmar(preciosDe(d).map((y) => ({ ...y, antes: preciosDe(g).find((z) => z.campo === y.campo)?.ahora })), o.confirmado);
+      if (pide) return { ok: false, msg: pide.mensaje, confirma: pide.confirma }; }
     const enviar = o.enviar || (vivo);
     const falta = faltaEvt(d, F, { enviar });
     if (falta.length) return no(`Para guardar falta: ${falta.map((m) => m.es).join(" · ")}.`, `To save, add: ${falta.map((m) => m.en).join(" · ")}.`);
+    // S-147 · Mandar un evento enciende el módulo si estaba apagado: desde un aparato fuera de la puerta, eso no.
+    if (o.puertaFija === "todo" && o.enviar && !vivo && !(await c.query(`select 1 from businesses where id = $1 and 'eventos' = any(modules_on)`, [a.negocio])).rowCount) return no(
+      "Eventos está apagado y este aparato está fuera de la puerta de este negocio: no lo enciende. Enciéndelo desde otro aparato tuyo que sí abra la puerta. Puedes guardar el evento como borrador.",
+      "Events is off and this device is off this business’s door: it cannot turn it on. Turn it on from another device of yours that can open the door. You can save the event as a draft.");
     if (o.enviar && org.bloqueado) return no(`No puedes publicar eventos: ${org.bloqueado}. Puedes apelar.`, `You cannot publish events: ${org.bloqueado}. You can appeal.`);
     if (!e) {
+      // Seguridad · S-65
+      await unoPorUno(c, "evento", a.userId);
+      const igual = (await c.query<{ id: string; status: string }>(
+        `select id::text, status from events where business_id = $1 and created_by = $2::uuid and created_at > now() - interval '10 minutes' and format = $3 and title = $4::jsonb and start_date = $5::date
+            and start_min is not distinct from $6::int and end_min is not distinct from $7::int and entry = $8 and origin = $9 and (status = 'draft') = $10::boolean and status in ('draft', 'review', 'live') order by events.id desc limit 1`,
+        [a.negocio, a.userId, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, o.origen ?? "panel", !o.enviar])).rows[0];
+      if (igual) throw new YaNacio(igual.id, igual.status === "draft" ? "borrador" : igual.status === "review" ? "revision" : "publicado");
       const ins = (await c.query<{ id: string }>(
         `insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, created_by, origin) values ('', $1, $2, $3, $4::jsonb, $5::date, $6, $7, $8, $9, $10) returning id::text`,
         [x.b.city, a.negocio, d.fmt, JSON.stringify(d.ti), d.dia, d.h0, d.h1, d.entrada, a.userId, o.origen ?? "panel"])).rows[0]!;
@@ -257,7 +313,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await escribir(c, e.id, d, F, false, x.b.geo);
     await lineupYFotos(c, e.id, d, a.userId);
     if (!cambia.length) {
-      if (e.pending) {
+      if (e.pending && (!o.puertaFija || espera)) { // desde fuera de la puerta, lo devuelto se queda guardado para quien sí puede mandarlo
         await c.query(`update events set pending = null, pending_status = null, pending_at = null, pending_note = null where id = $1::bigint`, [e.id]);
         await c.query(`update queue_items set status = 'decided', decision = 'retirado', reason = 'El negocio volvió a la versión publicada', decided_at = now() where queue = 'evt' and subject_kind = 'event' and subject_id = $1 and status = 'open'`, [e.id]);
       }
@@ -274,7 +330,7 @@ export async function guardarEvento(a: { userId: string; negocio: string }, id: 
     await registrar(c, e.id, "resubmitted", "business", a.userId, null, null);
     await abrirCaso(c, e.id);
     return { ok: true, id: e.id, envio: "cambio_revision", aviso: "evt_revision" };
-  }); } catch (err) { const m = errorDeLaBase(err); if (m) return m; throw err; }
+  }); } catch (err) { if (err instanceof YaNacio) return { ok: true, id: err.id, envio: err.envio }; const m = errorDeLaBase(err); if (m) return m; throw err; }
   if (!r.ok) return r;
   // 8g · Un cambio publicado (nombre, lugar) ya tocó los pases de Wallet en la transacción (trigger de 0129): que salga ya.
   (await import("./pases/pronto")).pasesPronto();
@@ -333,12 +389,12 @@ function errorDeLaBase(err: unknown): { ok: false; msg: Bi } | null {
 }
 
 /* Enviar lo guardado (desde la ficha del panel: «Enviar a revisión»). */
-export async function enviarEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ envio: Envio }>> {
+export async function enviarEvento(a: { userId: string; negocio: string }, id: string, puertaFija: "todo" | "quien" | null, alGuardar?: AlGuardar<{ id: string; envio: Envio }>): Promise<Res<{ envio: Envio }>> {
   if (!ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const e = await filaEvento(db(), id, a.negocio);
   if (!e) return no("Ese evento no existe.", "That event does not exist.");
   if (e.status !== "draft" && e.status !== "changes") return no("Este evento ya se envió.", "This event was already sent.");
-  return guardarEvento(a, id, aBorrador(e, await lineasYFotos(db(), id)), { enviar: true }, alGuardar);
+  return guardarEvento(a, id, aBorrador(e, await lineasYFotos(db(), id)), { enviar: true, puertaFija }, alGuardar);
 }
 
 /* Revisión o, para un organizador verificado, publicado al instante (aprobado por el sistema: approved_by null). */
@@ -376,10 +432,14 @@ async function avisoEnvio(negocio: string, id: string, envio: Envio, horas: numb
 }
 
 /* «Repetir otro día» (evDup): una copia como borrador, 7 días después (o desde mañana si ya pasó). Sin ventas, sin revisión. */
-export async function repetirEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string }>): Promise<Res<{ id: string }>> {
+export async function repetirEvento(a: { userId: string; negocio: string }, id: string, alGuardar?: AlGuardar<{ id: string }>): Promise<Res<{ id: string; aviso?: Bi }>> {
   if (!ID.test(id)) return no("Ese evento no existe.", "That event does not exist.");
   const e = await filaEvento(db(), id, a.negocio);
   if (!e) return no("Ese evento no existe.", "That event does not exist.");
+  // Lo que oculta un aviso de derechos no se copia; una foto suya retenida tampoco (y se dice cuántas).
+  const suyas = (await db().query<{ url: string }>(`select url from media where owner_kind = 'event' and owner_id = $1 and (status = 'visible' or (status = 'removed' and removed_reason = 'admin'))`, [id])).rows.map((f) => f.url);
+  const der = await noSeCopia(db(), { kind: "event", id, fotos: suyas });
+  if (der.cosa) return no(der.cosa.es, der.cosa.en);
   const x = await contexto(a.negocio, e.format);
   if (!x?.F) return no("Ese tipo de evento ya no está en tu categoría.", "That kind of event is no longer in your category.");
   const d = conPendiente(aBorrador(e, await lineasYFotos(db(), id)), e.pending);
@@ -392,8 +452,8 @@ export async function repetirEvento(a: { userId: string; negocio: string }, id: 
   // 30 nov (revisión de Fable de 8f52880, M4) · Las filas del original «for share» y solo las visibles: una que la capa 3 está ocultando se espera y ya no
   // se copia; si la copia llega primero, la capa 3 la ve en su vuelta siguiente (y la oculta con la original).
   await db().query(`insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by, bytes, var_widths, var_bytes, var_at)
-                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and owner_id = $1 and status = 'visible' for share`, [id, r.id, a.userId]).catch(() => undefined);
-  return { ok: true, id: r.id };
+                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and not (url = any ($4::text[])) and owner_id = $1 and status = 'visible' for share`, [id, r.id, a.userId, der.fotos]).catch(() => undefined);
+  return { ok: true, id: r.id, ...(der.faltan ? { aviso: der.faltan } : {}) };
 }
 
 /* ── Lo que ve el panel ── */
@@ -408,24 +468,25 @@ export type FilaPanelEvt = {
 /* 9n-2 · Panel › Eventos con cursor (L972). Lo vivo y próximo (y los borradores) sale completo (hasta 200); lo PASADO o cancelado sale de a 20, lo más
    reciente primero, con «Ver más» (cursor = fecha de inicio + id, sin OFFSET). Un organizador con cientos de eventos ya no baja todos. */
 export const PASADOS_PAGINA = 20;
-const COLS_EVT = `e.id::text, e.title as t, e.format as fmt, e.status as st, e.hidden_at is not null as hidden, e.pending_status as pending,
+const COLS_EVT = (frase: string) => `e.id::text, e.title as t, e.format as fmt, e.status as st, e.hidden_at is not null as hidden, e.pending_status as pending,
             coalesce(case when e.kind = 'series' then (select min(d.local_date) from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) end, e.start_date)::text as dia,
             e.start_date::text as inicio, e.kind, e.rep, e.span_days as span, e.start_min as h0,
             (select count(*)::int from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) as nf,
             e.entry as entrada, e.rsvp_capacity as cupo, coalesce((select sum((x->>'cap')::int) from jsonb_array_elements(e.tickets_cfg) x), 0)::int as cap,
             (select min((x->>'p')::int) from jsonb_array_elements(e.tickets_cfg) x) as desde,
             (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as foto,
-            e.origin as origen, coalesce(e.hidden_reason, case when e.status in ('changes', 'rejected') then e.review_note end, case when e.pending_status in ('changes', 'rejected') then e.pending_note end) as nota,
+            e.origin as origen, coalesce(${motivoNegocioSql("e.hidden_reason", "e.hidden_cause", frase)}, case when e.status in ('changes', 'rejected') then e.review_note end, case when e.pending_status in ('changes', 'rejected') then e.pending_note end) as nota,
             e.start_date + (e.span_days - 1) < (now() at time zone c.timezone)::date
               and not exists (select 1 from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()) as pasado,
             exists (select 1 from featured f where f.event_id = e.id and f.retired_at is null and f.from_at <= now() and f.to_at > now()) as destacado`;
 const ES_PASADO = `(e.status <> 'draft' and ((e.status in ('cancelled', 'rejected', 'done')) or (e.start_date + (e.span_days - 1) < (now() at time zone c.timezone)::date
                 and not exists (select 1 from event_dates d where d.event_id = e.id and d.status = 'scheduled' and d.ends_at > now()))))`;
 export async function eventosDelNegocio(negocio: string): Promise<{ filas: FilaPanelEvt[]; mas: boolean }> {
+  const lang = await lenguaDe();
   const [vivos, pas] = await Promise.all([
-    db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and not ${ES_PASADO}
+    db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and not ${ES_PASADO}
        order by abs(e.start_date - (now() at time zone c.timezone)::date), e.start_min, e.id limit 200`, [negocio]),
-    db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio]),
+    db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio]),
   ]);
   return { filas: [...vivos.rows, ...pas.rows.slice(0, PASADOS_PAGINA)], mas: pas.rows.length > PASADOS_PAGINA };
 }
@@ -433,7 +494,8 @@ export async function eventosDelNegocio(negocio: string): Promise<{ filas: FilaP
 export async function pasadosPagina(negocio: string, antes: string): Promise<{ filas: FilaPanelEvt[]; mas: boolean } | null> {
   const m = /^(\d{4}-\d{2}-\d{2})\|(\d{1,18})$/.exec(String(antes ?? ""));
   if (!m) return null;
-  const r = await db().query<FilaPanelEvt>(`select ${COLS_EVT} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} and (e.start_date, e.id) < ($2::date, $3::bigint)
+  const lang = await lenguaDe();
+  const r = await db().query<FilaPanelEvt>(`select ${COLS_EVT(lang === "en" ? EVENTO_EN : EVENTO_ES)} from events e join cities c on c.id = e.city_id where e.business_id = $1 and ${ES_PASADO} and (e.start_date, e.id) < ($2::date, $3::bigint)
        order by e.start_date desc, e.id desc limit ${PASADOS_PAGINA + 1}`, [negocio, m[1], m[2]]);
   return { filas: r.rows.slice(0, PASADOS_PAGINA), mas: r.rows.length > PASADOS_PAGINA };
 }
@@ -464,7 +526,7 @@ export async function eventoPanel(negocio: string, id: string): Promise<EvtPanel
   ]);
   const vivo = aBorrador(e, x), d = conPendiente(vivo, e.pending);
   return {
-    id: e.id, slug: e.slug, st: e.status, hidden: e.hidden_reason, nota: e.review_note, razon: e.review_reason_key, pending: e.pending_status, pendingNota: e.pending_note,
+    id: e.id, slug: e.slug, st: e.status, hidden: motivoParaNegocio("evento", e.hidden_reason, e.hidden_cause, await lenguaDe()), nota: e.review_note, razon: e.review_reason_key, pending: e.pending_status, pendingNota: e.pending_note,
     cambios: e.pending ? cambiosQueImportan(vivo, d) : [], version: e.version, origen: e.origin, d, vivo, enviado: e.submitted_at, aprobado: e.approved_at, log: log.rows,
     apelacion: ap.rows[0] ?? null, puedeApelar: !ap.rows[0] && (!!e.hidden_at || e.status === "rejected"),
     kind: e.kind, fechas, destacado: fx.rows[0] ?? null,

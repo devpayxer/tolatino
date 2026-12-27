@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, createHmac } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { pipeline } from "node:stream/promises";
@@ -21,6 +21,7 @@ const hmac = (k: Buffer | string, s: string) => createHmac("sha256", k).update(s
 
 /* PUT de un objeto (path-style: <url>/<bucket>/<clave>). */
 export async function guardarObjeto(clave: string, cuerpo: Buffer, tipo: string) {
+  if (esCopiaAparte(clave)) throw new Error("almacenamiento: lo conservado aparte no se escribe por aquí");
   return pedir("PUT", clave, cuerpo, tipo);
 }
 /* GET de un objeto privado (documentos de reclamo): solo el servidor, con permiso revisado por quien llama. */
@@ -28,9 +29,34 @@ export async function leerObjeto(clave: string): Promise<Buffer> {
   return (await pedir("GET", clave)) as Buffer;
 }
 /* DELETE de un objeto: el borrado de fotos privadas que vencen (ayuda de Salud y Pro, 90 días después de cerrarse). */
-export async function borrarObjeto(clave: string) {
+export async function borrarObjeto(clave: string): Promise<"borrado" | "retenida"> {
+  // Seguridad · S-47 · Lo que se conserva aparte no sale por aquí, lo pida quien lo pida: se decide por el nombre, sin consultar nada ni lanzar.
+  if (esCopiaAparte(clave)) { console.error("[almacen] un objeto conservado no se borró"); return "retenida"; }
+  // El original de un video tampoco: es lo que se vuelve a poner cuando el video se ve otra vez (lib/video-archivo.ts).
+  if (esOriginalVideo(clave)) { console.error("[almacen] el original de un video no se borró"); return "retenida"; }
   await pedir("DELETE", clave);
+  return "borrado";
 }
+/* Seguridad · S-47 · La copia aparte de lo retenido por protección de menores: su prefijo, su llave, quien la escribe y quien la saca. Solo lib/retencion-legal.ts
+   llama a guardarCopiaAparte (una vez por retención) y a borrarCopiaAparte (la levantó un Admin). Guardián retenidoSeConserva. */
+export const COPIA_APARTE = "privado/legal/";
+export const esCopiaAparte = (clave: string) => clave.replace(/\/{2,}/g, "/").replace(/^\//, "").toLowerCase().startsWith(COPIA_APARTE);
+/* Seguridad · S-47 · El original de cada video y su portada: su sitio fijo. Nadie lo borra. */
+export const ORIGINAL_VIDEO = "privado/v/";
+export const esOriginalVideo = (clave: string) => clave.replace(/\/{2,}/g, "/").replace(/^\//, "").toLowerCase().startsWith(ORIGINAL_VIDEO);
+export const copiaAparte = (id: string) => {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) throw new Error("almacenamiento: esa copia no tiene su forma");
+  return `${COPIA_APARTE}${id}.jpg`;
+};
+export async function guardarCopiaAparte(id: string, cuerpo: Buffer) { await pedir("PUT", copiaAparte(id), cuerpo, "image/jpeg"); }
+export async function borrarCopiaAparte(id: string) { await pedir("DELETE", copiaAparte(id)); }
+/* Lo mismo desde un archivo del disco (ya cifrado), por partes: la copia aparte de un video. */
+export async function guardarCopiaAparteArchivo(id: string, ruta: string) {
+  const s = await shaArchivo(ruta), { u, headers } = firmar("PUT", copiaAparte(id), s, "image/jpeg"), r = await enviarArchivo(u, { metodo: "PUT", ruta, bytes: (await stat(ruta)).size, headers, ms: 300_000 });
+  const st = r.statusCode ?? 0, texto = await textoConTope(r, 4096);
+  if (st < 200 || st >= 300) throw new Error(`almacenamiento ${st}: ${texto.slice(0, 200)}`);
+}
+async function shaArchivo(ruta: string): Promise<string> { const x = createHash("sha256"); for await (const c of createReadStream(ruta, { highWaterMark: 1 << 20 })) x.update(c as Buffer); return x.digest("hex"); }
 /* HEAD de un objeto: ¿sigue ahí? (Fotos a la medida: después de guardar las variantes se confirma que la maestra no se borró mientras tanto
    —la purga de una cuenta—; si se borró, las variantes recién guardadas también salen). 404 → false; otro error, se lanza. */
 export async function existeObjeto(clave: string): Promise<boolean> {
@@ -59,6 +85,8 @@ export async function infoObjeto(clave: string): Promise<{ bytes: number; etag: 
   const e = (r.headers.get("etag") ?? "").replace(/^W\//, "").replace(/"/g, "").trim().toLowerCase();
   return { bytes: n, etag: e || null };
 }
+/* Un video publicado se guarda poco tiempo fuera (nginx manda lo mismo en /medios/v/): puede dejar de verse. */
+const CACHE_VIDEO = "public, max-age=300";
 /* La petición firmada (SigV4) a <url>/<bucket>/<clave>. `hp` es el sha256 del cuerpo (hex); `extra` son cabeceras que no se firman (If-None-Match).
    29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa») · Con `consulta` (y la clave null) firma
    un pedido al BUCKET con su consulta (ListObjectsV2: listarObjetos): la consulta canónica de SigV4 es cada par codificado como pide RFC 3986 (todo
@@ -67,7 +95,7 @@ const rfc3986 = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (x) => 
 export function consultaCanonica(q: Record<string, string>): string {
   return Object.entries(q).map(([k, v]) => [rfc3986(k), rfc3986(v)] as const).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("&");
 }
-function firmar(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string | null, hp: string, tipo?: string, consulta?: Record<string, string>): { u: URL; headers: Record<string, string> } {
+function firmar(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string | null, hp: string, tipo?: string, consulta?: Record<string, string>, extra?: Record<string, string>): { u: URL; headers: Record<string, string> } {
   const c = C();
   if (!mediosListos()) throw new Error("almacenamiento sin configurar");
   if (clave === null ? !consulta || metodo !== "GET" : !/^[a-z0-9][a-z0-9/._-]{2,120}$/.test(clave)) throw new Error("clave inválida");
@@ -77,7 +105,7 @@ function firmar(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string | null,
   const ahora = new Date(), fecha = ahora.toISOString().replace(/[-:]|\.\d{3}/g, ""), dia = fecha.slice(0, 8);
   const privado = (clave ?? "").startsWith("privado/");
   const cab: Record<string, string> = metodo === "PUT"
-    ? { host: u.host, "content-type": tipo ?? "application/octet-stream", "x-amz-content-sha256": hp, "x-amz-date": fecha, "cache-control": privado ? "private, no-store" : "public, max-age=31536000, immutable" }
+    ? { host: u.host, "content-type": tipo ?? "application/octet-stream", "x-amz-content-sha256": hp, "x-amz-date": fecha, "cache-control": privado ? "private, no-store" : (clave ?? "").startsWith("v/") ? CACHE_VIDEO : "public, max-age=31536000, immutable", ...extra }
     : { host: u.host, "x-amz-content-sha256": hp, "x-amz-date": fecha };
   const nombres = Object.keys(cab).sort();
   const canon = [metodo, u.pathname, q, nombres.map((n) => `${n}:${cab[n]}`).join("\n") + "\n", nombres.join(";"), hp].join("\n");
@@ -145,12 +173,45 @@ async function textoDeRespuesta(r: Response, tope: number): Promise<string> {
   return Buffer.concat(partes).toString("utf8");
 }
 
+/* Seguridad · S-47 · Copiar un objeto dentro del almacén (CopyObject), con los metadatos del destino: los bytes no pasan por la app. El almacén puede
+   contestar 200 con un error en el cuerpo: solo vale un CopyObjectResult. Quien llama comprueba la copia (tamaño y ETag, o sha por partes). */
+export async function copiarObjeto(de: string, a: string, tipo: string): Promise<void> {
+  if (esCopiaAparte(a) || esCopiaAparte(de)) throw new Error("almacenamiento: lo conservado aparte no se copia por aquí");
+  if (!/^[a-z0-9][a-z0-9/._-]{2,120}$/.test(de)) throw new Error("clave inválida");
+  const { u, headers } = firmar("PUT", a, h(""), tipo, undefined, { "x-amz-copy-source": `/${C().bucket}/${de}`, "x-amz-metadata-directive": "REPLACE" });
+  const r = await fetch(u, { method: "PUT", headers, signal: AbortSignal.timeout(300_000) });
+  const texto = await textoDeRespuesta(r, 64 * 1024);
+  if (!r.ok || !/<CopyObjectResult\b/.test(texto)) throw new Error(`almacenamiento ${r.ok ? 500 : r.status}: ${texto.slice(0, 200)}`);
+}
+/* El sha256 de un objeto leyéndolo por partes (nunca entero en memoria); null si no está. */
+export async function shaObjeto(clave: string): Promise<string | null> {
+  const a = await abrirObjeto(clave);
+  if (!a || a.estado !== 200) return null;
+  const x = createHash("sha256"), lector = a.cuerpo.getReader();
+  let n = 0;
+  for (;;) { const { done, value } = await lector.read(); if (done) break; x.update(value); n += value.byteLength; }
+  if (a.largo !== null && n !== a.largo) throw new Error("almacenamiento: el objeto llegó cortado");
+  return x.digest("hex");
+}
+
+/* Un objeto a un archivo del disco, por partes, con su sha256 calculado al pasar; null si no está. Si llegó cortado, se lanza. */
+export async function bajarAArchivo(clave: string, ruta: string): Promise<{ bytes: number; sha256: string } | null> {
+  const a = await abrirObjeto(clave);
+  if (!a || a.estado !== 200) return null;
+  const x = createHash("sha256"), lector = a.cuerpo.getReader(), fh = await open(ruta, "w", 0o600);
+  let n = 0;
+  try { for (;;) { const { done, value } = await lector.read(); if (done) break; x.update(value); await fh.writeFile(value); n += value.byteLength; } }
+  catch (e) { void lector.cancel().catch(() => undefined); throw e; } finally { await fh.close(); }
+  if (a.largo !== null && n !== a.largo) throw new Error("almacenamiento: el objeto llegó cortado");
+  return { bytes: n, sha256: x.digest("hex") };
+}
+
 /* 9t · Medios en flujo · PUT de un ARCHIVO del disco sin cargarlo en memoria (el video procesado: hasta decenas de MB). El sha256 que firma la
    petición sale de una pasada por partes (o del que ya se calculó al escribirlo); el cuerpo va por partes con su content-length. */
 export async function guardarArchivo(clave: string, ruta: string, tipo: string, sha256?: string) {
+  if (esCopiaAparte(clave)) throw new Error("almacenamiento: lo conservado aparte no se escribe por aquí");
   const bytes = (await stat(ruta)).size;
-  let hp = sha256;
-  if (!hp) { const x = createHash("sha256"); for await (const c of createReadStream(ruta, { highWaterMark: 1 << 20 })) x.update(c as Buffer); hp = x.digest("hex"); }
+  const hp = sha256 || (await shaArchivo(ruta));
   const { u, headers } = firmar("PUT", clave, hp, tipo);
   const r = await enviarArchivo(u, { metodo: "PUT", ruta, bytes, headers, ms: 300_000 });
   const st = r.statusCode ?? 0, texto = await textoConTope(r, 4096);
@@ -192,18 +253,20 @@ const ESPERA_CABECERAS_MS = 30_000;
 /* Soltar el cuerpo de una respuesta que no se va a leer, sin esperar a que termine (ver abrirObjeto). */
 function soltar(r: Response) { void r.body?.cancel().catch(() => undefined); }
 export type Abierto = { estado: 200; cuerpo: ReadableStream<Uint8Array>; etag: string | null; largo: number | null } | { estado: 304; etag: string };
-export async function abrirObjeto(clave: string, siNoCoincide?: string | null): Promise<Abierto | null> {
+/* `rango` (S-47, los videos): «bytes=a-b» ya comprobado por quien llama (lib/entrega-privada.ts); el almacén tiene que contestar 206 con ese trozo. */
+export async function abrirObjeto(clave: string, siNoCoincide?: string | null, rango?: { desde: number; hasta: number }): Promise<Abierto | null> {
   const { u, headers } = firmar("GET", clave, h(""));
   const inm = (siNoCoincide ?? "").trim().slice(0, 200);
   const corte = new AbortController(), reloj = setTimeout(() => corte.abort(), ESPERA_CABECERAS_MS);
   let r: Response;
-  try { r = await fetch(u, { method: "GET", headers: inm ? { ...headers, "if-none-match": inm } : headers, signal: corte.signal }); }
+  try { r = await fetch(u, { method: "GET", headers: { ...headers, ...(inm ? { "if-none-match": inm } : {}), ...(rango ? { range: `bytes=${rango.desde}-${rango.hasta}` } : {}) }, signal: corte.signal }); }
   finally { clearTimeout(reloj); }
   const etag = r.headers.get("etag");
   if (r.status === 304) return { estado: 304, etag: etag ?? inm };
   if (r.status === 404) { soltar(r); return null; }
   if (!r.ok || !r.body) throw new Error(`almacenamiento ${r.status}: ${(await r.text().catch(() => "")).slice(0, 200)}`);
   if (etag && inm && coincide(inm, etag)) { soltar(r); return { estado: 304, etag }; }
+  if (rango && (r.status !== 206 || !(r.headers.get("content-range") ?? "").startsWith(`bytes ${rango.desde}-${rango.hasta}/`))) { soltar(r); throw new Error(`almacenamiento ${r.status}: no contestó el trozo pedido`); }
   const largo = Number(r.headers.get("content-length") ?? "");
   return { estado: 200, cuerpo: r.body, etag, largo: Number.isFinite(largo) && largo >= 0 ? largo : null };
 }

@@ -1,5 +1,6 @@
 import "server-only";
 import { hoyEn } from "./fecha-local";
+import { FOTO_EVENTO } from "./foto-se-ve";
 import { valor } from "./config";
 import { db } from "./db";
 import { bi, dinero, diaCorto, hora, mesCorto, repL, spanL, sumarDias, type Bi, type Boleto, type Entrada, type FormatoEvt, type FormatoKey, type HorarioDia, type Mesa, type Repite } from "./evt-comun";
@@ -60,7 +61,7 @@ const COLS_T = (centro: string | null) => `
   (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
   (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1,
   case when e.venue_mode = 'other' then e.venue_name else b.name end as venue,
-  (select m.url from media m where m.owner_kind = 'event' and m.owner_id = e.id::text and m.status = 'visible' order by m.sort, m.created_at limit 1) as img,
+  ${FOTO_EVENTO("e")} as img,
   case when e.entry = 'tickets' then (select min((x->>'p')::int) from jsonb_array_elements(e.tickets_cfg) x where not coalesce((x->>'off')::boolean, false)) end as desde,
   case when e.entry <> 'tickets' and e.rsvp_capacity > 0 then greatest(0, e.rsvp_capacity - d.rsvp_n) end as quedan, d.going_n as van, e.genres,
   coalesce($1::uuid is not null and exists (select 1 from favorites v where v.user_id = $1::uuid and v.kind = 'event' and v.target_id = e.id::text), false) as saved,
@@ -409,7 +410,7 @@ export async function fichaEvento(slug: string, fecha: string | null, viewer: st
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), nm = (x: Bi | null | undefined) => (x ? bi(x, es) : "");
   const [L, G, Fe, gen, rel] = await Promise.all([
     db().query<{ h: number; who: string; role: Bi; dy: number }>(`select at_min as h, who, role, day_index as dy from event_lineup where event_id = $1::bigint and removed_at is null order by day_index, sort, at_min`, [eid]),
-    db().query<{ url: string }>(`select url from media where owner_kind = 'event' and owner_id = $1 and status = 'visible' order by sort, created_at limit 12`, [eid]),
+    db().query<{ url: string }>(`select url from media where owner_kind = 'event' and owner_id = $1::text and status = 'visible' and archivo_se_ve('event', $1::text) order by sort, created_at limit 12`, [eid]),
     db().query<{ id: string; ldate: string; h0: number; h1: number }>(`select d.id::text, d.local_date::text as ldate,
        (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h0,
        (extract(epoch from d.ends_at - d.starts_at) / 60)::int + (extract(hour from d.starts_at at time zone ci.timezone) * 60 + extract(minute from d.starts_at at time zone ci.timezone))::int as h1

@@ -51,6 +51,7 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
   const nom = (tel) => { const [a, b] = sql(`select first_name || '|' || coalesce(last_name, '') from users where phone = '+1${tel}'`).split('|'); return b ? `${a.split(' ')[0]} ${b.slice(0, 1).toUpperCase()}.` : a; };
   const NOM1 = nom(C1), NOM2 = nom(C2);
   const limpiar = () => {
+    sql(`update door_revoked_devices set lifted_at = clock_timestamp(), lifted_kind = 'business' where lifted_at is null and business_id = '${NEG}'`); // S-67 · un teléfono revocado sigue fuera hasta que se permite: la siguiente prueba usa las mismas cuentas
     sql(`update door_staff set status = 'removed', removed_at = now(), removed_reason = 'prueba', invite_code = null where status <> 'removed' and phone_last4 in ('${P1.slice(-4)}', '${P2.slice(-4)}')`);
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and event_id in (select id from events where title->>'es' like '%[e6h %')`);
     sql(`update door_sessions set ended_at = now(), ended_by = 'system' where ended_at is null and user_id in ('${TERID}')`);
@@ -323,6 +324,10 @@ const crudo = (p) => p.evaluate(() => new Promise((ok) => {
     ok(rv.ok === false && rv.revocada === true, 'una cola de un teléfono revocado → 403 «revocado»');
 
     // ── 11 · El paquete vence: el teléfono lo borra; el barrido lo deja revocado ──
+    // S-67 · Revocado, no abre otra puerta hasta que el negocio lo permite en su panel.
+    await a1.goto(B + '/puerta'); ok(await contiene(a1, 'revocó este teléfono', 20000), 'el teléfono revocado no abre otra puerta');
+    await pn.goto(B + `/panel/${NEG}/eventos`); await clic(btn(pn, 'Permitir otra vez'));
+    ok(await espera(async () => sql(`select lifted_kind from door_revoked_devices where door_session_id = ${SA}`) === 'business'), 'el dueño toca «Permitir otra vez» y ese teléfono vuelve a abrir');
     const SC = await abrir(a1, 'Terraza');
     await contiene(a1, 'EN LÍNEA', 20000); ok(await espera(async () => (await crudo(a1)).paquetes.some((x) => x.s === SC)), 'esperaba: (await crudo(a1)).paquetes.some((x) => x.s === SC)');
     await ca1.setOffline(true); await contiene(a1, 'SIN CONEXIÓN', 15000);

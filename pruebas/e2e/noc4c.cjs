@@ -119,12 +119,14 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   // 6 · La puerta esta noche: la lista entra; la mesa «no entró sin identificación»; «pasó la noche» a las 6 AM.
   await require('../lib/negocio-nuevo.cjs').lejosDelCambioDeNoche(); // 9b-1 · todo lo de esta parte en la misma noche (cambia a las 6 AM)
   const hoy = sql(`select ((now() at time zone 'America/New_York') - interval '6 hours')::date`);
-  sql(`update operations set night_date = '${hoy}'::date where number = '${L1}'`);
+  // S-70 · La puerta marca a su hora: la lista, con su llegada hace 5 minutos (minutos desde el mediodía de esa noche).
+  sql(`update operations set night_date = '${hoy}'::date, details = details || jsonb_build_object('arrive', (extract(epoch from (now() at time zone 'America/New_York') - ('${hoy}'::date + time '12:00')) / 60)::int - 5) where number = '${L1}'`);
   const M5 = await reservar(cli, MESA, { pax: 2 });
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M5}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
   await clic(detalleOPagina(neg).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(M5) === 'confirmed'), 'mesa 5 confirmada');
-  sql(`update operations set night_date = '${hoy}'::date where number = '${M5}'`);
+  // La puerta marca desde la hora de llegada: aquí ya llegó la hora (nowN = minutos desde el mediodía de esa noche).
+  sql(`update operations set night_date = '${hoy}'::date, details = details || jsonb_build_object('arrive', (extract(epoch from (now() at time zone 'America/New_York') - ('${hoy}'::date + time '12:00')) / 60)::int - 5) where number = '${M5}'`);
   await neg.goto(`${B}/panel/${NEG}/hoy`); await neg.getByText(/LA LISTA DE ESTA NOCHE/).first().waitFor();
   const codigo = sql(`select door_code from operations where number = '${L1}'`);
   await (await vis(neg.getByPlaceholder('Ej.: Ana o 4821'))).fill(codigo);

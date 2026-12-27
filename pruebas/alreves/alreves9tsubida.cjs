@@ -45,7 +45,7 @@ const casos = [
   [G, 'apps/web/app/api/reclamo/documento/route.ts', 'return conFotoSubida(req, {', 'return sinTurno(req, {'],
   [G, 'apps/web/app/api/repartidor/foto/route.ts', 'return conFotoSubida(req, {', 'await sharp(Buffer.alloc(0)).metadata().catch(() => null);\n  return conFotoSubida(req, {'],
   [G, 'apps/web/app/api/ayuda/foto/route.ts', 'return conFotoSubida(req, {', 'void (await leerFormulario(req, 1));\n  return conFotoSubida(req, {'],
-  [G, 'apps/web/app/api/mensajes/foto/route.ts', 'const r = await ab.img', 'const r = await sharp(await readFile(f.ruta))'],
+  [G, 'apps/web/app/api/mensajes/foto/route.ts', 'const r = await canonica(ab.img)', 'const r = await canonica(sharp(await readFile(f.ruta)))'],
   [G, 'apps/web/app/api/negocio/video/route.ts', 'const turno = await turnoVideo();', 'const turno = async () => undefined;'],
   [G, 'apps/web/lib/tiendas/llavero.ts', 'export const MAX_BYTES = 64 * 1024;', 'export const MAX_BYTES = 64 * 1024 * 1024;'],
   [G, 'apps/web/app/admin/acciones-sistema.ts', '"use server";\n', '"use server";\nexport async function subirAlgo(f: unknown) { return f instanceof File; }\n'],

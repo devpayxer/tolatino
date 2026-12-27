@@ -1,4 +1,5 @@
 import "server-only";
+import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta } from "./cobros";
@@ -210,9 +211,20 @@ export async function decidirRevision(s: Staff, alerta: string, eleccion: string
 const QUEDO_DEV: Record<string, string> = { hecha: "quedó hecha con esa, una vez", sigue: "sigue en camino: el barrido la cierra con la decisión", ya_no_estaba: "ya se había cerrado", reabierta: "sigue en camino" };
 
 /* ── La devolución de lo que sobró (gateway_refunds) ── */
-type Dev = { id: string; st: string; mano: boolean; medio: "refund" | "reversal"; plataforma: boolean; stripe: string; monto: number; idem: string; enviada: boolean; vieja: boolean; n: number; err: string | null; biz: string | null; ciudad: string | null; review: string };
+type Dev = { id: string; st: string; mano: boolean; medio: "refund" | "reversal"; plataforma: boolean; stripe: string; monto: number; idem: string; enviada: boolean; vieja: boolean; n: number; err: string | null; biz: string | null; ciudad: string | null; review: string | null };
 const SEL_DEV = `id::text, status as st, manual_at is not null as mano, medio, plataforma, stripe_id as stripe, amount_cents as monto, idem_key as idem, sent_at is not null as enviada,
                  coalesce(sent_at, created_at) <= now() - make_interval(hours => ${HORAS_LLAVE}) as vieja, attempts as n, last_error as err, business_id as biz, city_id as ciudad, review_id::text as review`;
+/* 23 dic (plan cta2) · La devolución que no necesita que nadie decida: lo que Stripe cobró a quien ya no manda en el negocio (sin review_id; la regla es esa). Una por cobro (la
+   base lo impone: gateway_refunds_uno_por_objeto): null si ya estaba. Se manda después de guardar (ejecutarDevolucionSobra); lo que falte, el barrido. */
+export async function anotarDevolucionSinAplicar(c: PoolClient, x: { t: "subscription_charges" | "offsession_charges"; id: string; pi: string; monto: number; negocio: string | null; ciudad: string | null }): Promise<string | null> {
+  // Si Stripe dijo que no a una anterior (quedó fallida), la siguiente va con otra llave (-r<n>); de a una por cobro, y con otra en camino o hecha no entra ninguna.
+  await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`sin-aplicar:${x.pi}`]);
+  const n = Number((await c.query<{ n: number }>(`select count(*)::int as n from gateway_refunds where stripe_id = $1`, [x.pi])).rows[0]!.n);
+  return (await c.query<{ id: string }>(
+    `insert into gateway_refunds (review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key, business_id, city_id)
+     values (null, $1, $2::bigint, 'refund', true, $3, $4, $5, (select id from businesses where id = $6::text), (select id from cities where id = $7::text))
+     on conflict (stripe_id) where status in ('pending', 'done') do nothing returning id::text`, [x.t, x.id, x.pi, x.monto, `sin-aplicar-${x.pi}`.slice(0, 190) + (n ? `-r${n}` : ""), x.negocio, x.ciudad])).rows[0]?.id ?? null;
+}
 /* A la pasarela con su llave (solo mientras Stripe la recuerda); el «sí» se cierra una vez; sin respuesta sigue en camino; un «no», fallida y alerta.
    9t7 · Una resuelta a mano (el dinero se devolvió fuera de Stripe) nunca se vuelve a mandar ni a preguntar. */
 export async function ejecutarDevolucionSobra(id: string): Promise<"done" | "pending" | "failed"> {
@@ -220,9 +232,9 @@ export async function ejecutarDevolucionSobra(id: string): Promise<"done" | "pen
   if (!g || g.st !== "pending") return (g?.st as "done" | "failed" | undefined) ?? "failed";
   if (g.mano) return "pending";
   if (g.enviada && g.vieja) return (await resolverDevolucionSobra(id, { origen: "barrido" })).st;
-  const m = (await db().query<{ gref: string | null }>(`update gateway_refunds set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
+  const m = (await db().query<{ gref: string | null }>(`update gateway_refunds set gateway_ref = case when sent_at is null then 'gateway_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [id])).rows[0];
   if (!m) return "pending";
-  const meta = { review: g.review, ...(m.gref ? { tl_intencion: m.gref } : {}) };
+  const meta = { review: g.review ?? "sola", ...(m.gref ? { tl_intencion: m.gref } : {}) };
   const r = await (g.medio === "refund" ? pasarela.devolver(g.stripe, g.monto, g.idem, { plataforma: g.plataforma, meta }) : pasarela.revertirTransferencia(g.stripe, g.monto, g.idem, meta))
     .catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
   if (r.ok && r.id) return cerrarDevolucion(g, r.id, false);
@@ -254,8 +266,8 @@ async function fallar(g: Dev, codigo: string, porConsulta: boolean): Promise<"fa
 }
 async function alertaDev(g: Dev, porque: Bi) {
   await (await import("./dinero-alertas")).alertar("extra_refund_stuck", g.id, { monto: g.monto, negocio: g.biz, ciudad: g.ciudad, detalle: {
-    es: `${g.medio === "reversal" ? "Revertir" : "Devolver"} ${money(g.monto)} que Stripe hizo de más (${g.stripe}, decidido en la revisión ${g.review}): ${porque.es}`,
-    en: `${g.medio === "reversal" ? "Reverse" : "Refund"} ${money(g.monto)} that Stripe made in excess (${g.stripe}, decided in review ${g.review}): ${porque.en}` } }).catch(() => undefined);
+    es: `${g.medio === "reversal" ? "Revertir" : "Devolver"} ${money(g.monto)} que Stripe hizo de más (${g.stripe}, ${g.review ? `decidido en la revisión ${g.review}` : "cobrado a quien ya no manda en el negocio"}): ${porque.es}`,
+    en: `${g.medio === "reversal" ? "Reverse" : "Refund"} ${money(g.monto)} that Stripe made in excess (${g.stripe}, ${g.review ? `decided in review ${g.review}` : "charged to someone no longer in charge of the business"}): ${porque.en}` } }).catch(() => undefined);
 }
 /* Pasada la llave: se le pregunta a la pasarela (entre las devoluciones de ese cobro, o las reversiones de esa transferencia, por su dato) y se cierra con eso.
    Nunca llegó (con el dato y pasado el margen) → esta queda fallida «nunca llegó» y sale otra con otra llave, en la misma transacción (lo decidido sigue). */
@@ -275,7 +287,7 @@ export async function resolverDevolucionSobra(id: string, o: import("./consulta-
       const u = await c.query(`update gateway_refunds set status = 'failed', last_error = 'nunca_llego' where id = $1::bigint and status = 'pending' and manual_at is null`, [id]);
       if (!u.rowCount) return null;
       await K.auditarCierre(c, "gateway_refunds", id, g.ciudad, { estado: "nunca llegó a Stripe: sale otra con otra llave", de: g.stripe });
-      const k = Number((await c.query<{ n: number }>(`select count(*)::int as n from gateway_refunds where review_id = $1::bigint and stripe_id = $2`, [g.review, g.stripe])).rows[0]!.n);
+      const k = Number((await c.query<{ n: number }>(`select count(*)::int as n from gateway_refunds where review_id is not distinct from $1::bigint and stripe_id = $2`, [g.review, g.stripe])).rows[0]!.n);
       return (await c.query<{ id: string }>(
         `insert into gateway_refunds (review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key, business_id, city_id)
          select review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, left(regexp_replace(idem_key, '-r[0-9]+$', ''), 190) || '-r' || $2::text, business_id, city_id
@@ -424,7 +436,7 @@ export async function ejecutarReversionVarios(id: string): Promise<"done" | "pen
   if (!r || r.st !== "pending") return r?.st ?? "failed";
   if (r.vieja) return (await resolverReversionVarios(r.id, { origen: "barrido" })).st;
   const m = (await db().query<{ gref: string | null }>(
-    `update driver_payout_extra_reversals set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref`, [r.id, HORAS_LLAVE])).rows[0];
+    `update driver_payout_extra_reversals set gateway_ref = case when sent_at is null then 'driver_payout_extra_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = greatest(last_sent_at, now()) where id = $1::bigint and status = 'pending' and (sent_at is null or coalesce(key_from, sent_at) > now() - make_interval(hours => $2::int)) returning gateway_ref as gref`, [r.id, HORAS_LLAVE])).rows[0];
   if (!m) return "pending";
   const { llaveDe } = await import("./cobros");
   const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), { tl_intencion: m.gref ?? `driver_payout_extra_reversals:${r.id}`, driver_payout: r.pago })

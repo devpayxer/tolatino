@@ -31,8 +31,8 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
   if (!pas.includes('const vendedor = (aNombreDe: string | null | undefined, destino: string): string | null | "malo" => (aNombreDe == null ? null : ACCT.test(aNombreDe) && aNombreDe === destino ? aNombreDe : "malo");'))
     falla(G, PAS, 0, "vendedor: on_behalf_of solo si es la MISMA cuenta que el destino (Stripe lo pide así con tarjeta)");
   for (const [nombre, firma, fin, insert] of [
-    ["retener", "  async retener(x: InRetener): Promise<Retencion> {", "\n  async retenerPlataforma(", "insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb)`,\n        [id, x.centavos, x.comision, x.destino, r ? \"failed\" : pide ? \"requires_action\" : \"requires_capture\", x.pm, JSON.stringify(x.meta), obo]);"],
-    ["cobrarFuera", "  async cobrarFuera(", "\n  async cobrar(", "insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb)`,\n        [id, x.centavos, x.comision, x.destino, r ? \"failed\" : pide ? \"requires_action\" : \"succeeded\", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta), obo]);"],
+    ["retener", "  async retener(x: InRetener): Promise<Retencion> {", "\n  async retenerPlataforma(", "insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $8, $7::jsonb) on conflict (id) do nothing`,\n        [id, x.centavos, x.comision, x.destino, r ? \"failed\" : pide ? \"requires_action\" : \"requires_capture\", x.pm, JSON.stringify(x.meta), obo]);"],
+    ["cobrarFuera", "  async cobrarFuera(", "\n  async cobrar(", "insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, on_behalf_of, metadata) values ($1, $2, $3, $4, $5, $6, $7, 'automatic', $9, $8::jsonb) on conflict (id) do nothing`,\n        [id, x.centavos, x.comision, x.destino, r ? \"failed\" : pide ? \"requires_action\" : \"succeeded\", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta), obo]);"],
   ]) {
     const f = cuerpo(pas, firma, fin);
     if (!f) { falla(G, PAS, 0, `no encontré pasarela.${nombre}`); continue; }
@@ -56,7 +56,7 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
   const rp = cuerpo(cob, "export async function retenerPedido(", "\nexport async function registrarRetencion(") ?? "";
   if (!rp.includes("const aNombreDe = x.alcohol === true ? await vendedorDelNegocio(c, x.negocio) : null;") || !rp.includes("if (x.alcohol === true && aNombreDe !== x.cuenta) return { ok: false, codigo: \"a_nombre_de\""))
     falla(G, COB, 0, "retenerPedido: con alcohol el vendedor es la cuenta de cobro del negocio (stripe_accounts), no la que trae el llamador");
-  if (!rp.includes("...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });") || !rp.includes("return { ...r, comision: fee, servicio };"))
+  if (!rp.includes("...(aNombreDe ? { aNombreDe } : {}), usuario: { id: x.userId, negocio: x.negocio } });") || !rp.includes("return { ...r, comision: fee, servicio, llave: base };"))
     falla(G, COB, 0, "retenerPedido: con alcohol pasa aNombreDe a la pasarela (on_behalf_of) y devuelve lo que ella contestó");
   if (!rp.includes("const llana = `ord-${x.clave}-${x.pm.slice(-24)}`, base = llaveDeVendedor(llana, aNombreDe);")) falla(G, COB, 0, "retenerPedido: la verificación de antes se busca con la llave del vendedor");
   {
@@ -69,7 +69,7 @@ export const alcoholDinero = ({ readFileSync, falla, ultimaFn, readdirSync }) =>
   if (!/from negocio_cuenta_cobro\(\$1\) where cobra`/.test(cob)) falla(G, COB, 0, "vendedorDelNegocio: la cuenta del negocio que puede cobrar");
   if (!cob.includes(LLAVE)) falla(G, COB, 0, "llaveDeVendedor: cobros.ts usa LA MISMA forma de llave que la pasarela");
   const rr = cuerpo(cob, "export async function registrarRetencion(", "\n}") ?? "";
-  if (!rr.includes("service_cents, stripe_on_behalf_of, card_fingerprint)") || !rr.includes("$14, $15, $13)`") || !rr.includes("x.r.aNombreDe ?? null]);")) falla(G, COB, 0, "registrarRetencion: anota payments.stripe_on_behalf_of con lo que contestó la pasarela");
+  if (!rr.includes("service_cents, stripe_on_behalf_of, card_fingerprint)") || !rr.includes("$14, $15, $13)`") || !rr.includes("x.r.aNombreDe ?? null, x.seq ?? 1]);")) falla(G, COB, 0, "registrarRetencion: anota payments.stripe_on_behalf_of con lo que contestó la pasarela");
   // (3) La renovación hereda
   const ren = readFileSync(REN, "utf8");
   const rv = cuerpo(ren, "export async function renovarRetencion(", "\nexport async function resolverRenovacion(") ?? "";

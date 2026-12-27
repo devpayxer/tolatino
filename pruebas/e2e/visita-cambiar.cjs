@@ -174,24 +174,33 @@ const rot = (hm, franja) => (franja ? `${hL(hm)}–${hL(`${Number(hm.split(':')[
   for (const [r, biz, det0] of RUB) {
     const [it, svc] = uno(biz), vistos = new Set(); let n = 0;
     for (const st of ['pending', 'confirmed', 'change_proposed', 'done', 'cancelled', 'expired', 'declined']) {
-      const num = cita({ biz, st, dia: D4, hm: '10:00', item: it, svc, det: det0, dur: 30, ...(r === 'auto' || r === 'hogar' ? {} : { rubro: null }) });
-      if (st === 'change_proposed') sql(`insert into change_proposals (operation_id, kind, proposed, side, respond_by) select id, 'time', '{"ymd":"${D4.ymd}","m":720}', 'business', now() + interval '1 hour' from operations where number = '${num}'`);
-      const base = B + `/cita/${num}`; await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]'));
+      const nueva = () => { const x = cita({ biz, st, dia: D4, hm: '10:00', item: it, svc, det: det0, dur: 30, ...(r === 'auto' || r === 'hogar' ? {} : { rubro: null }) });
+        if (st === 'change_proposed') sql(`insert into change_proposals (operation_id, kind, proposed, side, respond_by) select id, 'time', '{"ymd":"${D4.ymd}","m":720}', 'business', now() + interval '1 hour' from operations where number = '${x}'`); return x; };
+      let num = nueva(), base = B + `/cita/${num}`; await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]'));
       const nombres = await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').evaluateAll((L) => L.map((x) => (x.getAttribute('aria-label') || x.textContent || '').trim()));
       for (let k = 0; k < nombres.length; k++) {
+        if (/^No me siento seguro/.test(nombres[k])) { // abre su hoja aquí mismo (la prueba entera es hogar-confianza)
+          if (m.url() !== base) { await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); }
+          await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').nth(k).click(); if (!await m.locator('[role="dialog"][data-screen-label="Cita · seguridad"]').first().waitFor({ timeout: 4000 }).then(() => true, () => false)) caidos.push(`${r}/${st}/${nombres[k]}: no abre su hoja`);
+          await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); continue;
+        }
         if (/^(Llamar|Cómo llegar|Al calendario|Aceptar|No, gracias|Cancelar)/.test(nombres[k])) continue; // no van a otra página de la app
         if (m.url() !== base) { await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); }
         await m.locator('[data-screen-label="APP-NEG-CITA · móvil"] :is(button, [role="button"])').nth(k).click(); await m.waitForURL((x) => x.href !== base, { timeout: 4000 }).catch(() => undefined);
+        // H-3 · «No me siento seguro» no cambia de página: abre su hoja, y tiene que abrirla.
+        if (m.url() === base && /^No me siento seguro/.test(nombres[k]) && await m.locator('[data-screen-label="Cita · seguridad"]').first().isVisible()) { vistos.add('No me siento seguro'); await m.goto(base); await visE(m.locator('[data-screen-label="Cita · estado"]')); continue; }
         if (m.url() === base) { if (!/Voy tarde/.test(nombres[k])) caidos.push(`${r}/${st}/${nombres[k]}: no lleva a ningún lado`); continue; }
         await m.waitForLoadState('networkidle').catch(() => undefined); n++; vistos.add(nombres[k]);
         const hay = await m.context().request.get(m.url()), txt = await m.locator('body').innerText();
         if (hay.status() >= 400 || /\b404\b|no encontramos esa página|no existe esta página/i.test(txt)) caidos.push(`${r}/${st}/${nombres[k]} → ${m.url().replace(B, '')} (${hay.status()})`);
         if (/^Cambiar/.test(nombres[k]) && !/cambiar=C-/.test(m.url())) caidos.push(`${r}/${st}/${nombres[k]}: no llegó a cambiar la hora (${m.url().replace(B, '')})`);
+        // «Buscar otra» dice que no a la hora propuesta antes de salir: esa cita ya no es la misma, así que los demás botones se miran en otra igual.
+        if (nombres[k] === 'Buscar otra') { sql(`update operations set status = 'cancelled' where number = '${num}'`); num = nueva(); base = B + `/cita/${num}`; }
       }
       sql(`update operations set status = 'cancelled' where number = '${num}'`);
     }
     // Que de verdad se hayan tocado (los botones del sistema no son <button>: sin esto la vuelta salía limpia sin mirar casi nada).
-    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
+    const faltan = ['Mensaje', 'Buscar otra', 'Buscar otra hora', ...(r === 'pro' ? [] : ['Volver a reservar']), ...(['belleza', 'salud', 'auto', 'hogar'].includes(r) ? ['Cambiar', 'Cambiar hora'] : [])].filter((x) => !vistos.has(x));
     ok(!faltan.length, `${r}: se tocaron ${[...vistos].join(', ')}${faltan.length ? ` · FALTAN ${faltan.join(', ')}` : ''}`);
     ok(!caidos.length, `${r}: ${n} botones abren una página que existe${caidos.length ? ' · ' + caidos.join(' · ') : ''}`);
   }

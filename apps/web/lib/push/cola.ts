@@ -1,5 +1,5 @@
 import "server-only";
-import { cifrar, descifrar } from "../cifrado";
+import { cifrar, descifrar, huella } from "../cifrado";
 import { valores } from "../config";
 import { db } from "../db";
 import { defApp, type ClaveApp } from "../app-nativa-comun";
@@ -22,7 +22,7 @@ import { enviarWebPush, temaDe, type ResultadoPush } from "./webpush";
      los tokens sin uso (push_inactivo_dias). */
 
 export const GENERICO = { es: { t: "To'Latino", b: "Tienes un aviso nuevo en To'Latino." }, en: { t: "To'Latino", b: "You have a new notice in To'Latino." } };
-const URGENTE = new Set(["biz_req", "puerta_abre"]);
+const URGENTE = new Set(["biz_req", "biz_tarde", "puerta_abre"]);
 
 /* Los teléfonos a los que va un aviso de la persona `u` para la app `app` (expresiones SQL). */
 export const destino = (u: string, app: string, canales: string) => `t.user_id = ${u} and t.revoked_at is null and t.provider = any(${canales})
@@ -30,11 +30,12 @@ export const destino = (u: string, app: string, canales: string) => `t.user_id =
   and (t.app = ${app} or t.app = 'web' or (t.app = 'cliente' and not exists (select 1 from push_tokens t2 where t2.user_id = ${u} and t2.app = ${app} and t2.revoked_at is null and t2.provider = any(${canales}))))`;
 export const canales = async () => [...(await canalesEncendidos())];
 /* El estado del push de un aviso en SQL, con las MISMAS reglas que avisar() (lib/avisos.ts): la plantilla no lo lleva o es de crecimiento sin
-   «mkt_push» → no; apagado por la persona → apagado; de noche (salvo crit y la solicitud al negocio) → silencio; con teléfono → pendiente. */
+   «mkt_push» → no; apagado por la persona (su grupo, o la Comunidad «al teléfono»: compush) → apagado; de noche (salvo crit y la solicitud al negocio) → silencio; con teléfono → pendiente. */
 export const estadoPushSql = (u: string, tp: string, tz: string, can: string) => `case
   when not ${tp}.push or (${tp}.grp = 'mkt' and coalesce(${u}.notif_prefs->>'mkt_push', '') <> 'true') then 'no'
   when ${tp}.pref is not null and coalesce(${u}.notif_prefs->>${tp}.pref, '') = 'false' then 'apagado'
-  when ${tp}.grp <> 'crit' and ${tp}.key <> 'biz_req' and coalesce(${u}.notif_prefs->>'quiet', '') <> 'false' and extract(hour from now() at time zone ${tz}) not between 7 and 21 then 'silencio'
+  when ${tp}.grp = 'community' and coalesce(${u}.notif_prefs->>'compush', '') = 'false' then 'apagado'
+  when ${tp}.grp <> 'crit' and ${tp}.key not in ('biz_req', 'biz_tarde') and coalesce(${u}.notif_prefs->>'quiet', '') <> 'false' and extract(hour from now() at time zone ${tz}) not between 7 and 21 then 'silencio'
   when exists (select 1 from push_tokens t where ${destino(`${u}.id`, `${tp}.app`, can)}) then 'pendiente'
   else 'sin_app' end`;
 
@@ -42,16 +43,30 @@ export const estadoPushSql = (u: string, tp: string, tz: string, can: string) =>
 export const cargaDe = (x: { title: string; body: string; priv: boolean; lang: string }) =>
   JSON.stringify(x.priv ? GENERICO[x.lang === "en" ? "en" : "es"] : { t: x.title.slice(0, 120), b: x.body.slice(0, 480) });
 
+/* Seguridad · S-78 · La etiqueta con la que el teléfono agrupa los avisos de lo mismo. Sale en claro solo la de una operación de un negocio que no es delicado
+   (negocio_delicado, 0805) con una plantilla que no es privada (push_private); todas las demás, y ante la duda, opaca: una huella con la llave del servidor,
+   la misma para la misma persona y la misma cosa (sigue agrupando) y sin decir de qué es. mandarUno no manda una que no tenga una de las dos formas. */
+const OPACA = /^t[a-f0-9]{40}$/, CLARA = /^(?:order|table):[A-Za-z0-9-]{1,40}$/;
+export const etiquetaDe = (x: { uid: string; kind: string | null; ref: string | null; clara: boolean }): string | null => {
+  if (!x.kind || !x.ref) return null;
+  const c = `${x.kind}:${x.ref}`;
+  return x.clara && CLARA.test(c) ? c : `t${huella(`etiqueta-push:${x.uid}:${c}`).slice(0, 40)}`;
+};
+
 export async function encolar(ids: string[]): Promise<number> {
   const L = ids.filter((x) => /^\d{1,18}$/.test(x));
   if (!L.length) return 0;
-  const N = (await db().query<{ id: string; title: string; body: string; priv: boolean; lang: string; tpl: string; grp: string; ref_kind: string | null; ref_id: string | null }>(
-    `select n.id::text, n.title, n.body, t.push_private as priv, u.lang, n.tpl, t.grp, n.ref_kind, n.ref_id
+  // E-3 · El aviso de un negocio que ya no es de esa persona (la quitaron, perdió la parte): ni push ni SMS.
+  await db().query(`update notifications set push_status = 'apagado', sms_status = case when sms_status = 'respaldo' then 'apagado' else sms_status end
+                     where id = any($1::bigint[]) and push_status = 'pendiente' and member_id is not null and not aviso_vive(member_id, tpl)`, [L]);
+  const N = (await db().query<{ id: string; title: string; body: string; priv: boolean; lang: string; tpl: string; grp: string; ref_kind: string | null; ref_id: string | null; uid: string; clara: boolean }>(
+    `select n.id::text, n.title, n.body, t.push_private as priv, u.lang, n.tpl, t.grp, n.ref_kind, n.ref_id, n.user_id::text as uid,
+            not t.push_private and exists (select 1 from operations o where o.number = n.ref_id and not negocio_delicado(o.business_id)) as clara
        from notifications n join notif_templates t on t.key = n.tpl join users u on u.id = n.user_id
       where n.id = any($1::bigint[]) and n.push_status = 'pendiente'`, [L])).rows;
   if (!N.length) return 0;
   const pl = N.map((x) => cifrar(cargaDe(x))), prio = N.map((x) => (x.grp === "crit" || URGENTE.has(x.tpl) ? "alta" : "normal")),
-    col = N.map((x) => (x.ref_kind && x.ref_id ? `${x.ref_kind}:${x.ref_id}`.slice(0, 64) : null));
+    col = N.map((x) => etiquetaDe({ uid: x.uid, kind: x.ref_kind, ref: x.ref_id, clara: x.clara }));
   const ins = await db().query<{ nid: string }>(
     `insert into push_outbox (notification_id, token_id, city_id, priority, collapse_key, payload_enc, expires_at)
      select x.nid, t.id, n.city_id, x.prio, x.col, x.pl, n.created_at + make_interval(hours => cfg_int('push_ttl_h'))
@@ -86,13 +101,14 @@ export function pronto() {
 
 type Fila = {
   id: string; nid: string; token_id: string; priority: string; collapse_key: string | null; payload_enc: Buffer | null; vencido: boolean; tries: number; city_id: string | null; ttl_s: number;
-  tpl: string; grp: string; provider: "apns" | "fcm" | "webpush" | "sim"; app: string; platform: string; token_enc: Buffer; keys_enc: Buffer | null; valido: boolean; is_test: boolean;
+  tpl: string; grp: string; provider: "apns" | "fcm" | "webpush" | "sim"; app: string; platform: string; token_enc: Buffer; keys_enc: Buffer | null; valido: boolean; suyo: boolean; is_test: boolean;
 };
 type Resultado = Omit<ResultadoPush, "result"> & { result: ResultadoPush["result"] | "pruebas" | "apagado" };
 type Hecho = { f: Fila; r: Resultado; ms: number };
 
 async function mandarUno(f: Fila, on: Set<string>): Promise<Hecho["r"]> {
   if (f.vencido) return { result: "error", code: "vencido" };
+  if (!f.suyo) return { result: "apagado", code: "ya_no_es_suyo" }; // E-3 · entre el aviso y el envío la quitaron del equipo o perdió la parte
   if (!f.valido) return { result: "apagado", code: "token_revocado" };
   if (!on.has(f.provider)) return { result: "apagado", code: "canal_apagado" };
   // Los teléfonos de prueba de la semilla (solo fuera de producción: canalesEncendidos nunca enciende «sim» allí): nada sale.
@@ -100,6 +116,7 @@ async function mandarUno(f: Fila, on: Set<string>): Promise<Hecho["r"]> {
   const carga = descifrar(f.payload_enc), token = descifrar(f.token_enc);
   if (!carga || !token) return { result: "error", code: "descifrar" };
   const c = JSON.parse(carga) as { t: string; b: string }, url = `/app/aviso/${f.nid}?v=push`, urgente = URGENTE.has(f.tpl), alta = f.priority === "alta";
+  if (f.collapse_key && !OPACA.test(f.collapse_key) && !CLARA.test(f.collapse_key)) f.collapse_key = null;
   if (f.provider === "webpush") {
     const k = JSON.parse(descifrar(f.keys_enc) ?? "{}") as { p256dh?: string; auth?: string };
     if (!k.p256dh || !k.auth) return { result: "invalido", code: "llaves_invalidas" };
@@ -138,7 +155,7 @@ export async function enviarPendientes(max?: number): Promise<{ tomados: number;
      select c.id::text, c.notification_id::text as nid, c.token_id::text, c.priority, c.collapse_key, c.payload_enc, c.expires_at < now() as vencido, c.tries, c.city_id,
             greatest(0, extract(epoch from c.expires_at - now()))::int as ttl_s, n.tpl, tp.grp, t.provider, t.app, t.platform, t.token_enc, t.webpush_keys_enc as keys_enc, t.is_test,
             (t.revoked_at is null and (t.session_id is null or (s.signed_out_at is null and not s.blocked and s.expires_at > now()))
-              and cuenta_estado(u.status, u.status_until) in ('active', 'muted')) as valido
+              and cuenta_estado(u.status, u.status_until) in ('active', 'muted')) as valido, aviso_vive(n.member_id, n.tpl) as suyo
        from c join notifications n on n.id = c.notification_id join notif_templates tp on tp.key = n.tpl join push_tokens t on t.id = c.token_id
        join users u on u.id = t.user_id left join sessions s on s.id = t.session_id`, [lote])).rows;
   if (!F.length) return { tomados: 0, enviados: 0, fallidos: 0, reintentos: 0 };

@@ -335,9 +335,10 @@ const TACTIL = {
   "cards/BusinessRow.js": [
     // «Abierto ahora» (Inicio) a 320 con letra grande: la fila medía 303 px en 275 (se salía; a11y9c lo cazó al medir allí). Ahora se encoge
     // y, si no cabe, la etiqueta («Pickup 25 min») baja a otra línea; el texto no se aplasta por debajo de 130 px.
+    // 25 dic · Y una etiqueta larga («Marketing digital para tu negocio…», en el mapa) se encoge y parte línea: sin eso se salía de la fila y movía la página de lado.
     ["      display: 'flex',\n      gap: 12,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,", "      display: 'flex',\n      flexWrap: 'wrap',\n      gap: 12,\n      rowGap: 10,\n      alignItems: 'center',\n      padding: 12,\n      borderRadius: 18,"],
     ["  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 1,\n      minWidth: 0\n    }", "  }), /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '1 1 130px',\n      minWidth: 0\n    }"],
-    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: 'none',\n      padding: '9px 13px',"],
+    ["  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      padding: '9px 13px',", "  }, meta)), slot ? /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      flex: '0 1 auto',\n      padding: '9px 13px',"],
   ],
   "community/PostCard.js": [
     ["  const circ = {\n    width: 36,\n    height: 36,", `  const circ = {\n    width: ${T44},\n    height: ${T44},`],
@@ -367,7 +368,9 @@ const TACTIL = {
     // En el teléfono, con todo a 44, la ciudad no cabía junto al logo y los tres botones (a 390 «Ciudad…» quedaba en 43 px y a 320 en 20):
     // la barra se envuelve y la ciudad va en su propia fila, a lo ancho, con las opciones repartidas.
     ["      padding: desk ? '10px 24px' : '10px 14px',\n      display: 'flex',\n      alignItems: 'center',\n      gap: 10\n    }", "      padding: desk ? '10px 24px' : '10px 14px',\n      display: 'flex',\n      flexWrap: desk ? undefined : 'wrap',\n      alignItems: 'center',\n      gap: 10,\n      rowGap: 8\n    }"],
-    ["      flex: desk ? 'none' : '0 1 auto',\n      minWidth: 0\n    }\n  }, cities.map(", "      flex: desk ? 'none' : '1 0 100%',\n      order: desk ? undefined : 1,\n      minWidth: 0\n    }\n  }, cities.map("],
+    ["      flex: desk ? 'none' : '0 1 auto',\n      minWidth: 0\n    }\n  }, cities.map(", "      flex: desk ? '0 1 auto' : '1 0 100%',\n      overflowX: desk ? 'auto' : undefined,\n      scrollbarWidth: 'none',\n      order: desk ? undefined : 1,\n      minWidth: 0\n    }\n  }, cities.map("],
+    // 27 dic · En escritorio, con más ciudades que ancho, la barra se comía el buscador y se salía de la pantalla (8 ciudades a 1024): las ciudades se deslizan y el buscador guarda su sitio.
+    ["    style: {\n      flex: 1,\n      minWidth: 0,\n      display: 'flex',\n      alignItems: 'center'\n    }\n  }, desk ? ", "    style: {\n      flex: 1,\n      minWidth: desk ? 120 : 0,\n      display: 'flex',\n      alignItems: 'center'\n    }\n  }, desk ? "],
     ["      flex: desk || i < cities.length - 1 ? 'none' : '0 1 auto'\n", "      flex: desk ? 'none' : '1 1 0'\n"],
     ["      display: 'flex',\n      alignItems: 'center',\n      gap: 8,\n      cursor: onHome ? 'pointer' : 'default',\n      flex: 'none'", `      display: 'flex',\n      alignItems: 'center',\n      gap: 8,\n      minHeight: ${T44},\n      cursor: onHome ? 'pointer' : 'default',\n      flex: 'none'`],
     ["      display: 'flex',\n      gap: 3,\n      padding: 3,\n      borderRadius: 10,", "      display: 'flex',\n      gap: 2,\n      padding: 0,\n      borderRadius: 10,"],
@@ -526,6 +529,10 @@ const FOTO = {
     ["borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover url(${t.image})`", "borderRadius: d ? 14 : 13,\n        background: t.image ? `center/cover ${__ds_scope.__fondo(t.image, d ? 112 : 84)}`"],
   ],
   "listing/OwnerCard.js": [
+    // 24 dic · «Hoy» sin datos no deja la línea ni el hueco vacíos debajo de la frase.
+    ["  const Cols = /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'", "  const Cols = !cols.length ? null : /*#__PURE__*/React.createElement(\"div\", {\n    style: {\n      display: 'grid',\n      gridTemplateColumns: 'repeat(3,minmax(0,1fr))'"],
+    // 24 dic · «Hoy» sin datos (una oficina que no dijo nada): sin la raya ni el hueco de una rejilla vacía.
+    ["      gap: desktop ? 12 : 10,\n      ...(desktop ? {} : {\n        marginTop: 14,", "      gap: desktop ? 12 : 10,\n      ...(desktop || !cols.length ? {} : {\n        marginTop: 14,"],
     ["marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover url(' + p + ')'", "marginLeft: -6,\n      borderRadius: 99,\n      border: '2px solid var(--tl-white)',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(p, desktop ? 34 : 30)"],
     ["minHeight: 250,\n      background: 'center 25%/cover url(' + photo + ')'", "minHeight: 250,\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 220)"],
     ["flex: 'none',\n      background: 'center 25%/cover url(' + photo + ')'", "flex: 'none',\n      background: 'center 25%/cover ' + __ds_scope.__fondo(photo, 64)"],
@@ -540,6 +547,9 @@ const FOTO = {
   ],
   "booking/StaffPicker.js": [
     ["background: p.image ? 'center/cover url(' + p.image + ')' :", "background: p.image ? 'center/cover ' + __ds_scope.__fondo(p.image, 66) :"],
+    // 24 dic · Sin foto, sus iniciales (los colores del círculo de la cuenta, SiteHeader › Avatar), no un cuadro vacío.
+    [": 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box'\n      }\n    }), ",
+      ": p.initials ? 'rgba(75,55,245,.12)' : 'var(--tl-desk)',\n        border: on ? '2.5px solid var(--tl-ink)' : 'none',\n        boxSizing: 'border-box',\n        display: 'grid',\n        placeItems: 'center',\n        color: 'var(--tl-action)',\n        font: '800 18px ' + mono\n      }\n    }, p.image ? null : p.initials), "],
   ],
   "account/NeighborCard.js": [
     ["background: photo ? `url(${photo}) center/cover` :", "background: photo ? __ds_scope.__fondo(photo, 66) + ' center/cover' :"],
@@ -722,7 +732,7 @@ for (const src of archivos) {
     // 18 dic · La campana con su número (avisos en vivo, como Facebook e Instagram): con un número, el contador («99+» desde 100) y el nombre
     // «Notificaciones, N sin leer»; con true, el punto de siempre.
     const c0 = t;
-    t = t.replace("  }), unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n", "  }), typeof unread === 'number' && unread > 0 ? /*#__PURE__*/React.createElement(\"span\", {\n    // 18 dic \u00b7 Con un n\u00famero (la campana en vivo de la app): el contador, como Facebook e Instagram; \u00ab99+\u00bb desde 100.\n    \"data-campana-n\": unread,\n    \"aria-hidden\": true,\n    style: {\n      position: 'absolute',\n      top: 4,\n      right: 3,\n      minWidth: 18,\n      height: 18,\n      padding: '0 5px',\n      boxSizing: 'border-box',\n      borderRadius: 99,\n      background: 'var(--tl-mod-events)',\n      border: '1.5px solid var(--tl-white)',\n      color: 'var(--tl-white)',\n      display: 'grid',\n      placeItems: 'center',\n      font: \"700 10px/1 'JetBrains Mono',monospace\"\n    }\n  }, unread > 99 ? '99+' : String(unread)) : unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n");
+    t = t.replace("  }), unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n", "  }), typeof unread === 'number' && unread > 0 ? /*#__PURE__*/React.createElement(\"span\", {\n    // 18 dic \u00b7 Con un n\u00famero (la campana en vivo de la app): el contador, como Facebook e Instagram; \u00ab99+\u00bb desde 100.\n    \"data-campana-n\": unread,\n    \"aria-hidden\": true,\n    style: {\n      position: 'absolute',\n      top: 4,\n      right: 3,\n      minWidth: 18,\n      height: 18,\n      padding: '0 5px',\n      boxSizing: 'border-box',\n      borderRadius: 99,\n      background: 'var(--tl-mod-events)',\n      border: '1.5px solid var(--tl-white)',\n      color: 'var(--tl-ink)',\n      display: 'grid',\n      placeItems: 'center',\n      font: \"700 10px/1 'JetBrains Mono',monospace\"\n    }\n  }, unread > 99 ? '99+' : String(unread)) : unread ? /*#__PURE__*/React.createElement(\"span\", {\n    style: {\n      position: 'absolute',\n");
     t = t.replaceAll("    label: bellLabel || (lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')", "    label: bellLabel || (typeof unread === 'number' && unread > 0 ? (lang === 'EN' ? `Notifications, ${unread} unread` : `Notificaciones, ${unread} sin leer`) : lang === 'EN' ? (unread ? 'Notifications, unread' : 'Notifications') : unread ? 'Notificaciones, sin leer' : 'Notificaciones')");
     if (t === c0 || !t.includes("data-campana-n") || (t.match(/\$\{unread\} sin leer/g) || []).length !== 2) throw new Error("parche SiteHeader (campana con número): el origen cambió, revisar");
   }
@@ -909,6 +919,13 @@ for (const src of archivos) {
     }
   }
 
+  // AdminBar (ADM-9, 23 dic): el monto de ReasonConfirm admite otro teclado (`amount.im`): un monto con signo necesita el «-», que el decimal del iPhone no trae.
+  if (rel === "admin/AdminBar.js") {
+    const de = `    placeholder: amount.placeholder,\n    inputMode: "decimal",`;
+    if (t.split(de).length - 1 !== 1) throw new Error("parche AdminBar (ADM-9, teclado del monto): el origen cambió, revisar");
+    t = t.replace(de, () => `    placeholder: amount.placeholder,\n    inputMode: amount.im || "decimal",`);
+  }
+
   // MenuItemRow «no disponible hoy» (17 nov, axe color-contrast): atenuaba TODA la fila con opacity .45 y el nombre, el precio y las etiquetas
   // quedaban a 1,9–3,1:1. Ahora se atenúa solo la foto; el texto va en el gris AA (ink al 60 %) y las etiquetas conservan su tono. Se ve apagada igual.
   if (rel === "menu/MenuItemRow.js") {
@@ -986,6 +1003,14 @@ import * as React from "react";
 import { __ds_scope } from "${profundidad}/scope.js";
 `;
   mkdirSync(dirname(join(DESTINO, rel)), { recursive: true });
+  // 24 dic · Un plato que no se puede pedir ahora se abre igual (abre): la fila sigue atenuada y sin «+», y dentro dice por qué.
+  if (rel === "menu/MenuItemRow.js") {
+    const i = t.indexOf("function MenuItemRow({"), j = t.indexOf("function MenuTile({"); let r = t.slice(i, j); const antes = r;
+    r = r.replace("  off,\n", "  off,\n  abre,\n").replaceAll("off ? undefined : onOpen", "off && !abre ? undefined : onOpen").replace("cursor: off ? 'default'", "cursor: off && !abre ? 'default'");
+    if (i < 0 || j < i || r.split("off && !abre").length !== 5) throw new Error("parche MenuItemRow (abre): el origen cambió, revisar");
+    t = t.slice(0, i) + r + t.slice(j);
+    t = t.replace("off = no disponible hoy (atenuada, sin botón).", "off = no disponible hoy (atenuada, sin botón); con abre, tocarla abre igual el plato (dice por qué no se puede pedir).");
+  }
   writeFileSync(join(DESTINO, rel), cabecera + "\n" + t);
 }
 

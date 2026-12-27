@@ -37,7 +37,7 @@ let panel = null;
 S['apps/web/lib/cuenta.ts'] = { mismoOrigen: async () => true, yo: async () => null, ipCliente: async () => null };
 S['apps/web/lib/panel.ts'] = { accesoPanel: async (id) => (panel && panel.negocio.id === id ? panel : null) };
 const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-const PEDIR = L('pedir'), MER = L('mercado'), APT = L('apartados'), AE = L('alcohol-entrega'), MENU = L('menu'), DC = L('dinero-comun'), MARG = L('margenes-calculo');
+const PEDIR = L('pedir'), MER = require('../lib/merc-visto.cjs')(L('mercado')), APT = L('apartados'), AE = L('alcohol-entrega'), MENU = L('menu'), DC = L('dinero-comun'), MARG = L('margenes-calculo');
 const ACM = cargarApp('apps/web/app/panel/acciones-menu.ts', S);
 // La cuenta de la pantalla, la de verdad (MenuCliente.tsx › calc), sin sus piezas de dibujo.
 const { calc } = cargarApp('apps/web/app/(app)/n/[id]/MenuCliente.tsx', { '@tolatino/ui': new Proxy({}, { get: () => () => null }), 'next/navigation': {}, './Corazon': {}, './encargo': {}, './Lleva': {} });
@@ -145,8 +145,8 @@ const PAS = S['apps/web/lib/pagos/pasarela.ts'].pasarela;
       ok(r.ok && om.tax === 107 && om.tax === vm.tax && om.tot === vm.visto.total && retenidas.at(-1) === vm.visto.retener, 'por línea: 30 + 30 + 0 + 47 = 107 ¢, igual en la pantalla, en el pedido y en lo retenido', { r, om, vm });
       li = om ? await lineasDe(om.id) : []; ok(de(JABON)?.dos === '8.88' && de(JABON)?.t === 8.875 && de(ARROZ)?.t === 0, 'cada línea con sus dos tasas', li);
       let n = retenidas.length;
-      for (const [que, v] of [['otro total', { ...vm.visto, total: vm.visto.total - 1 }], ['otro envío', { ...vm.visto, envio: 100 }], ['otra retención', { ...vm.visto, retener: vm.visto.retener + 1 }], ['algo que no es un precio', 'x'], ['nulo', null]]) {
-        r = await pedirM(LM, crypto.randomUUID(), { visto: v }); ok(!r.ok && r.cargos === true && /precio cambió/.test(r.msg.es) && /price changed/.test(r.msg.en) && retenidas.length === n, `con ${que} no se envía ni se retiene`, r);
+      for (const [que, v] of [['un total menor', { ...vm.visto, total: vm.visto.total - 1 }], ['una retención menor', { ...vm.visto, retener: vm.visto.retener - 1 }], ['algo que no es un precio', 'x'], ['nulo', null], ['nada', undefined]]) {
+        r = await pedirM(LM, crypto.randomUUID(), { visto: v }); ok(!r.ok && r.cargos === true && (v && v !== 'x' ? /precio cambió/ : /Revisa el precio/).test(r.msg.es) && (v && v !== 'x' ? /price changed/ : /Check the price/).test(r.msg.en) && retenidas.length === n, `con ${que} no se envía ni se retiene`, r);
       }
       const viejoM = veM([[JABON, 3]]); await regla('general', 9.125);
       r = await pedirM([[JABON, 3]], crypto.randomUUID(), { visto: viejoM.visto }); ok(!r.ok && r.cargos === true && retenidas.length === n, 'la tasa cambió entre ver y pagar: no se cobra', r);
@@ -162,8 +162,10 @@ const PAS = S['apps/web/lib/pagos/pasarela.ts'].pasarela;
         ok(r.ok && nueva.item === JABON && nueva.t === 9.125 && nueva.dos === '9.13', 'el sustituto entra con su tasa de hoy (9.125 %)', { r, nueva });
         r = await MER.pasoMercado(M.B, om.number, 'mandar', M.DUENA); const vv = await MER.vistaMercado(om.number, { userId: ANA });
         // 8.875 % de 333 = 29.55 → 30 (dos veces); 9.125 % de 333 = 30.39 → 30; 6 % de 777 → 47
-        const real = li.filter((l) => l.status !== 'out').reduce((a, l) => a + DC.impuestoDeLinea(l.c, l.t), 0); const cob = await MER.aprobarPeso(ANA, om.number), pg = await q1(`select status as st, amount_cents::int as amt from payments where operation_id = $1::bigint order by id limit 1`, [om.id]), KM = om.tot - om.sub - om.tax;
-        ok(r.ok && cob.ok && real === 137 && pg.amt === li.filter((l) => l.status !== 'out').reduce((a, l) => a + l.c, 0) + 137 + KM, 'lo cobrado al final suma el impuesto de cada línea con la tasa que guardó (137 ¢)', { r, real, cob, pg, KM, vv: vv?.numero });
+        const real = li.filter((l) => l.status !== 'out').reduce((a, l) => a + DC.impuestoDeLinea(l.c, l.t), 0); const cob = await MER.aprobarPeso(ANA, om.number), pg = await q1(`select status as st, amount_cents::int as amt from payments where operation_id = $1::bigint order by id limit 1`, [om.id]), KV = om.tot - om.sub - om.tax, SR = li.filter((l) => l.status !== 'out').reduce((a, l) => a + l.c, 0);
+        // Decisión DF · el cargo de servicio baja con lo que de verdad se recibe y nunca sube: el que da la base para lo recibido.
+        const KM = Number((await q1(`select k.servicio + k.pequeno as n from operations o cross join lateral cargos_de_lo_recibido(o.margin_rule_id, o.service_fee_cents, o.small_order_fee_cents, $2::int) k where o.id = $1::bigint`, [om.id, SR])).n);
+        ok(r.ok && cob.ok && real === 137 && KM > 0 && KM <= KV && pg.amt === SR + 137 + KM, 'lo cobrado al final suma el impuesto de cada línea con la tasa que guardó (137 ¢)', { r, real, cob, pg, KM, vv: vv?.numero });
       }
 
       console.log('4 · Tiendas');
@@ -176,8 +178,9 @@ const PAS = S['apps/web/lib/pagos/pasarela.ts'].pasarela;
       n = retenidas.length; r = await aparta(LT, { pago: { pm: PM }, visto: ct.total - 1 }); ok(!r.ok && retenidas.length === n, 'con otro total visto no se retiene', r);
       r = await aparta(LT, { pago: { pm: PM }, visto: ct.total }); let ot = r.ok ? await q1(`select id::text, tax_cents::int as tax, total_cents::int as tot from operations where number = $1`, [r.numero]) : null;
       li = ot ? await lineasDe(ot.id) : []; ok(r.ok && ot.tax === 169 && ot.tot === ct.total && retenidas.at(-1) === ct.total && de(VASO).t === 9.125 && de(VASO).dos === '9.13', 'apartado y pagado: el mismo centavo en la cuenta, el apartado, lo retenido y sus líneas', { r, ot, li });
-      await regla('general', 7.375); n = retenidas.length; r = await aparta(LT, { pago: { pm: PM }, visto: ct.total }); ok(!r.ok && retenidas.length === n, 'la tasa cambió entre ver y pagar: no se cobra', r);
-      await cierra(); r = await aparta(LT); ot = r.ok ? await q1(`select id::text, tax_cents::int as tax from operations where number = $1`, [r.numero]) : null; li = ot ? await lineasDe(ot.id) : [];
+      await regla('general', 7.375); n = retenidas.length; r = await aparta(LT, { pago: { pm: PM }, visto: ct.total }); ok(r.ok && retenidas.length === n + 1 && retenidas.at(-1) < ct.total, 'la tasa bajó entre ver y pagar: se retiene lo menor', r);
+      { const baja = (await cuenta(LT, 'pagado')).total; await regla('general', 9.125); await cierra(); n = retenidas.length; r = await aparta(LT, { pago: { pm: PM }, visto: baja }); ok(!r.ok && retenidas.length === n, 'la tasa subió entre ver y pagar: no se cobra', r); } await regla('general', 7.375);
+      await cierra(); r = await aparta(LT, { visto: 5443 }); ot = r.ok ? await q1(`select id::text, tax_cents::int as tax from operations where number = $1`, [r.numero]) : null; li = ot ? await lineasDe(ot.id) : [];
       ok(r.ok && ot.tax === 0 && li.every((l) => l.t === 0), 'lo que se paga en la caja no lleva impuesto en la app, como siempre', { r, li }); await cierra();
       const conDuda = [{ item: VASO, qty: 1 }, { item: DUDAT, qty: 1 }]; n = retenidas.length;
       for (const [que, f] of [['la cuenta', () => cuenta(conDuda, 'pagado')], ['apartarlo en la caja', () => aparta(conDuda)], ['pagarlo en línea', () => aparta(conDuda, { pago: { pm: PM }, visto: 1 })]]) { r = await f(); ok(!r.ok && r.msg.es.includes('Dudosa') && r.msg.en.includes('Dudosa EN') && retenidas.length === n, `sin tasa, ${que}: no, y dice cuál`, r); }

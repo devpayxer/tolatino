@@ -7,6 +7,7 @@
 // «Escanear cupón» con una cámara de prueba (y4m con el QR real del código) → válido; otra vez → no vale. Puerta: «Fijar la Puerta» (Android →
 // TLPantalla.fijar tras confirmar; iPhone → Acceso guiado; navegador → cómo hacerlo). Configuración › Apps con las claves de la ubicación.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs'); const crypto = require('crypto');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, TOKEN_BARRIDO = ENT.TOK;

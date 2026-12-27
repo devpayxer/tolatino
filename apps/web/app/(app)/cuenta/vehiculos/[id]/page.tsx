@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -7,8 +6,9 @@ import { retirosMios } from "@/lib/vehiculos-retiros";
 import { recordatoriosDe } from "@/lib/recordatorios-veh";
 import { yoMarco } from "../../yo";
 import { Historial } from "./Historial";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Historial del vehículo · To'Latino" };
+export const generateMetadata = titulo("Historial del vehículo · To'Latino", "Vehicle history · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-VEHICULO (Mi cuenta › Mis vehículos › un vehículo; mandato D de Auto, D-2): sus citas por cursor (con millaje de entrada, garantía, lo aprobado

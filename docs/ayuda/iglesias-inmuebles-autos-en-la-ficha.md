@@ -7,8 +7,8 @@ raíces y Venta de autos. Versión: 7 nov 2026. Audiencia: vecino. Tema: explora
 ## Qué hace
 Cada página responde primero la pregunta de su tipo, con datos de verdad:
 - **Iglesias:** «¿HAY QUE INSCRIBIRSE? No: llegas al servicio», la **próxima misa** (o culto, o reunión) que sale del horario de la semana, el
-  idioma y la ayuda gratis. Despensa: «¿PIDEN PAPELES?» y si hay ayuda hoy («Se acabó por hoy»). Funeraria: «¿ME DAN EL PRECIO ANTES? Sí, el
-  total por escrito» y la repatriación. Línea fija: **«La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.»**
+  idioma y la ayuda gratis. Despensa: «¿PIDEN PAPELES?» y si hay ayuda hoy («Se acabó por hoy»). Funeraria: «¿ME DAN EL PRECIO ANTES?» con
+  «Sí, precio claro» y la fecha de su lista, o «Pregunta el precio» si no la puso, y a qué países repatría. Línea fija: **«La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.»**
 - **Bienes Raíces:** «¿PIDEN SEGURO SOCIAL?», **«Para mudarte: renta + depósito = total»** en cada propiedad, cuántas hay disponibles; en
   venta, el precio y la **cuota estimada**; en préstamos, «¿ME GARANTIZAN LA APROBACIÓN? No, nadie puede». Línea fija: **«Lo que pagas para
   mudarte está completo aquí: nadie cobra por ver una propiedad.»**
@@ -48,7 +48,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
   último año («De N visitas y citas por To'Latino en los últimos 12 meses.»). Las funerarias y las tiendas religiosas muestran «Reseñas de
   vecinos», sin conteo de verificadas. Las reseñas de iglesias no llevan fotos.
 - **Ayuda:** ver `resena-y-ayuda-con-tu-visita`. Si una propiedad, un carro o «Pedir fecha» no se ve, puede estar en pausa mientras To'Latino
-  revisa una posible estafa.
+  lo revisa.
 
 **El techo de Free** (los 10 pedidos, citas o solicitudes en línea al mes) es el de hoy: To'Latino lo fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -67,7 +67,7 @@ Cada página responde primero la pregunta de su tipo, con datos de verdad:
 Each page first answers the question for its kind of place, with real data:
 - **Churches:** «DO I NEED TO SIGN UP? No: you just come to the service», the **next Mass** (or service, or meeting) taken from the weekly
   schedule, the language and the free help. Food pantry: «DO THEY ASK FOR PAPERS?» and whether there is help today («Out for today»). Funeral
-  home: «DO THEY GIVE ME THE PRICE FIRST? Yes, the total in writing» and repatriation. Fixed line: **«Church help is free; food, clothing and
+  home: «DO I GET THE PRICE FIRST?» with «Yes, clear price» and the date of its list, or «Ask for the price» if it has not posted it, and to which countries it repatriates. Fixed line: **«Church help is free; food, clothing and
   prayer are never charged.»**
 - **Real Estate:** «DO THEY ASK FOR SOCIAL SECURITY?», **«To move in: rent + deposit = total»** on every property, how many are available; for
   sale, the price and the **estimated payment**; for loans, «DO THEY GUARANTEE MY APPROVAL? No, nobody can». Fixed line: **«What you pay to
@@ -108,7 +108,7 @@ Each page first answers the question for its kind of place, with real data:
   through To'Latino in the last year («From N visits and appointments through To'Latino in the last 12 months.»). Funeral homes and religious
   stores show «Neighbor reviews», without a count of verified ones. Church reviews carry no photos.
 - **Help:** see `resena-y-ayuda-con-tu-visita`. If a property, a car or «Ask for a date» does not show, it may be paused while To'Latino
-  reviews a possible scam.
+  reviews it.
 
 **The Free cap** (the 10 online orders, bookings or requests a month) is today's: To'Latino sets it in its Configuration and the screen always
 shows the one in force at that moment.

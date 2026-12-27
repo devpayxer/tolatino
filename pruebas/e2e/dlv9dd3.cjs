@@ -50,13 +50,13 @@ const pista = async (f) => { try { await f(); return null; } catch (e) { return 
 const enTx = async (f) => { const c = await db.connect(); try { await c.query('begin'); const r = await f(c); await c.query('commit'); return r; } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); } };
 
 class ErrorStripe extends Error {}
-const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
+const P = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, './stripe': { ErrorStripe, stripe: async () => { throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } }).pasarela;
 const avisados = [], muchos = [];
 const avisos = { avisar: async (u, t) => { avisados.push(t); return true; }, avisarMuchos: async (ids, t, v, o) => { muchos.push({ ids, t, v, o }); }, avisarNegocio: async (_b, t, v) => { avisados.push(`${t}:${v?.num ?? ''}`); return true; },
   avisarPedido: async (_n, t) => { avisados.push(t); }, avisarEntregado: async () => { avisados.push('entregado'); } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': { auditarCierre: async () => undefined }, './devolucion-consulta': {} });
 const DR = cargar('apps/web/lib/drive-dinero.ts', { './db': D, './cobros': cobros, './dinero-alertas': alertas, './pagos/pasarela': { pasarela: P }, './admin': { auditar: async () => undefined } });
 const K = cargar('apps/web/lib/drive-dinero-calculo.ts');
@@ -65,11 +65,11 @@ const cargarProv = () => cargar('apps/web/lib/drive-proveedor.ts', { './db': D, 
 const DP = cargarProv();
 const RC = cargar('apps/web/lib/reparto-comun.ts');
 const MERC = { entregadoPorDoorDash: async () => false };
-const depsDD = { './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
+const depsDD = { './pedido-sin-cobro': require('../lib/sin-cobro-real.cjs')(D, P), './db': D, './drive-dinero': DR, './drive-dinero-calculo': K, './drive-proveedor': DP, './reparto-comun': RC, './avisos': avisos,
   './cobros': cobros, './mercado': MERC, './correo/recibos': { reciboPedido: async () => undefined } };
 const DD = cargar('apps/web/lib/drive-despacho.ts', depsDD);
 // El aviso REAL (lib/avisos.ts; sin push ni SMS) para ver la marca del soporte (notifications ref drive_soporte) escrita de verdad.
-const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './silencio': cargar('apps/web/lib/silencio.ts'), './solicitud-cerrada': cargar('apps/web/lib/solicitud-cerrada.ts', { './fotos-privadas': { DESTINO_VIVO: 'true' } }), './delicado': cargar('apps/web/lib/delicado.ts', { './db': D }), './aviso-neutro': { neutroDe: async () => null }, './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
   './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: (_u, _tp, _tz, can) => `(case when ${can} is null then 'no' else 'no' end)` },
   './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const DDn = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './avisos': avisosReal });
@@ -79,7 +79,7 @@ const DPr = { ...DP,
   cotizarDrive: async (p) => { const c = carrera; if (c?.cotizando) { carrera = null; await c.cotizando(p.idEntrega); } return DP.cotizarDrive(p); },
   aceptarDrive: async (id, o) => { const c = carrera; if (!c?.antes) return DP.aceptarDrive(id, o); carrera = null; await c.antes(id); const r = await DP.aceptarDrive(id, o); if (c.despues) await c.despues(id); return r; } };
 const DDr = cargar('apps/web/lib/drive-despacho.ts', { ...depsDD, './drive-proveedor': DPr });
-const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
+const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(D), './config': { valor: async () => 30 }, './db': D, './reparto-comun': RC, './admin': { auditar: async () => undefined }, './ruta': {}, './ruta-servidor': {},
   './drive-despacho': DD });
 const AUTO = cargar('apps/web/lib/repartidor-auto.ts', { './config': { valor: async (k) => (k === 'rep_auto_intentos' ? 2 : 30) }, './db': D, './reparto-comun': RC, './repartidor-ofertas': OF, './avisos': avisos,
   './drive-despacho': DD });
@@ -274,6 +274,25 @@ async function main() {
     ok((await q1(`select count(*)::int as n from drive_recoveries where operation_id = $1::bigint and kind = 'reverse'`, [P2.op])).n === 1, 'el recobro al negocio por el ÚNICO camino (un reverso)');
     const falso = await aviso({ ...base, event_name: 'DASHER_DROPPED_OFF', created_at: '2026-12-11T18:46:00.000Z', delivery_status: 'perdida' });
     ok(falso.status === 200 && (await vivas(P2.op))[0].status === 'delivered', 'un estado inventado dentro del aviso no se usa (manda la lectura de la API)');
+
+    console.log('5b · DoorDash la cancela DESPUÉS de recogerla (doordash-culpas, regla 7): ni otra entrega ni un cierre solo');
+    for (const cae of [false, true]) {
+      const que = cae ? 'el proceso cae antes de pasarla a soporte' : 'todo normal';
+      const Bq = await negocio(cae ? 'q2' : 'q1'); await regla(Bq.id, adm, { modo: 'always' });
+      const Pq = await pedido(Bq, u);
+      ok((await DD.mandarDrive(Pq.op, 'siempre')).ok, `${que}: DoorDash lo toma`);
+      const dq = (await vivas(Pq.op))[0];
+      SIM.avanzarDd(dq.ext, 'picked_up'); await DD.sincronizarDrive(dq.id, 'api');
+      if (cae) await q(`update drive_deliveries set status = 'cancelled', cancelled_by = 'doordash', cancel_reason = 'prueba' where id = $1::bigint`, [dq.id]);
+      else { SIM.avanzarDd(dq.ext, 'cancelled', { motivo: 'dasher_cancelled' }); await DD.sincronizarDrive(dq.id, 'api'); }
+      await DD.barridoDrive(); await DD.barridoDrive();
+      const Vq = await vivas(Pq.op), kq = (await q(`select closing from drive_closures where delivery_id = $1::bigint`, [dq.id])).length;
+      ok(Vq.length === 1 && Vq[0].status === 'cancelled', `${que}: el barrido no la pide otra vez (${Vq.length} entrega)`);
+      ok(kq === 0 && Vq[0].soporte, `${que}: sin cierre y en soporte: la resuelve el equipo (${kq} cierres, soporte ${Vq[0].soporte})`);
+      const m = await DD.mandarDrive(Pq.op, 'a_mano', adm);
+      ok(!m.ok && m.motivo === 'ya_recogida' && /ya recogió/.test(m.msg?.es ?? '') && /already picked up/.test(m.msg?.en ?? '') && (await vivas(Pq.op)).length === 1, `${que}: tampoco a mano, y dice por qué (${m.motivo})`);
+      ok(!nadie(Pq.num), `${que}: no vuelve al panel del negocio como pedido sin repartidor`);
+    }
 
     console.log('6 · Cancelar: antes del Dasher se cancela y se cierra; después, soporte');
     const d3 = (await vivas(P3.op))[0];
@@ -538,6 +557,15 @@ async function main() {
     const fH3 = await fila(H3.d.id);
     ok(H3.listo && fH3.status === 'quote_rejected' && nadie(H3.P.num) && SIM.entregasDd.get(H3.d.ext)?.estado === 'quote',
       `D' · pausado, con el «aceptar» posible pero DoorDash dice «quote» (nunca la aceptó): rechazada y al panel, sin aceptarla (${fH3.status})`);
+    // D'') 25 dic (dinero) · El banco soltó lo retenido entre pedirla y el rescate: el barrido no la cotiza ni la acepta. Pagado con otra tarjeta, sí. Si ya se pudo mandar el «aceptar», sigue su curso.
+    { const suelta = (op, si) => enTx(async (c) => { await c.query('set local session_replication_role = replica'); await c.query(`update payments set status = $2, failure_code = $3 where operation_id = $1::bigint`, [op, si ? 'released' : 'captured', si ? 'canceled' : null]); });
+      const H4 = await negocio('v8d'); await regla(H4.id, adm); const PH4 = await pedido(H4, u), d4 = await q1(`insert into drive_deliveries (operation_id, status, dispatch_reason) values ($1::bigint, 'requesting', 'a_mano') returning id::text, external_delivery_id as ext`, [PH4.op]);
+      await suelta(PH4.op, true); await atrasar(d4.id, 2); await DD.barridoDrive(); const a = await fila(d4.id), pidio = SIM.entregasDd.has(d4.ext);
+      ok(a.status === 'requesting' && !pidio && !nadie(PH4.num), `D'' · sin cobro: el barrido no la cotiza ni la acepta, y todavía no va al panel (${JSON.stringify(a)})`);
+      await suelta(PH4.op, false); await atrasar(d4.id, 2); await DD.barridoDrive(); const b = await fila(d4.id); ok(b.status === 'created' && SIM.entregasDd.has(d4.ext), `D'' · pagado con otra: el barrido la manda (${b.status})`);
+      const H5 = await cotizada('v8e', { aceptada: true }); await q(`insert into drive_events (city_id, delivery_id, external_delivery_id, event_name, idem_key, source, body) values ($1, $2::bigint, $3, 'API_CUENTA', $4, 'api', $5::jsonb)`,
+        [CIU, H5.d.id, H5.d.ext, crypto.randomBytes(32).toString('hex'), JSON.stringify({ cuenta: await DP.cuentaDrive() })]);
+      await suelta(H5.P.op, true); await atrasar(H5.d.id, 2); await DD.barridoDrive(); const e = await fila(H5.d.id); ok(e.status === 'created', `D'' · ya aceptada allá: sigue su curso (${e.status})`); }
     // Las pausas no se borran (solo inserción): se REANUDAN, para no dejar negocios pausados en la ciudad a las pruebas que corren después en esta base.
     for (const b of [H1.id, H2.B.id, H3.B.id]) await q(`insert into drive_business_pauses (business_id, paused, reason, created_by) values ($1, false, 'Fin de la prueba', $2::uuid)`, [b, adm]);
     ok((await q1(`select count(*)::int as n from unnest($1::text[]) b where drive_pausado(b)`, [[H1.id, H2.B.id, H3.B.id]])).n === 0, "D' · al terminar, los tres negocios reanudados");

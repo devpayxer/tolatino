@@ -14,6 +14,7 @@ export { ANCHOS_FOTO, fotoSrc, fotoFondo, fotoCss, fotoSrcSet } from "./foto";
 export * from "./ds/index";
 export { CATALOGO } from "./ds/catalogo";
 export { PanelBloque, PanelBloques, pasoSrv, type PasoSrv, type Bloque as PanelBloqueT, type Fila as PanelFila, type Accion as PanelAccion, type Dia as PanelDia } from "./panel/Bloques";
+export { CampoDinero, CampoDineroFila, CampoCantidad, type CampoDineroProps, type CampoCantidadProps, type CampoLeido } from "./panel/Bloques";
 export { IconoCategoria } from "./core/IconoCategoria";
 export { ICONO_DE_SUBCATEGORIA } from "./core/iconos-categoria-mapa";
 export { TarjetaCategoria, type TarjetaCategoriaProps, type PildoraCategoria, type TonoPildora } from "./core/TarjetaCategoria";

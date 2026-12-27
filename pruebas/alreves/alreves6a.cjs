@@ -29,7 +29,7 @@ const casos = [
   ['colaConVista', AC, 'const e = espera(x.opened_at, x.sla_h);', 'const e = espera(x.opened_at, COLAS[x.queue].sla);'],
   ['colaConVista', CO, 'slaCfg: "evt_revision_h", roles', 'slaCfg: "evt_revision_horas" as "evt_revision_h", roles'],
   // ocultarAvisaYApela (ampliado a eventos y organizadores)
-  ['ocultarAvisaYApela', ER, '  if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);\n', ''],
+  ['ocultarAvisaYApela', ER, '  } else if (ocultar) await avisarEvtOculto(r.neg, id, r.t!, m);\n', '  }\n'],
   ['ocultarAvisaYApela', ER, '  if (paso === "bloquear") await avisarOrgBloqueado(negocio, r.nombre, m);\n', ''],
   ['ocultarAvisaYApela', ER, '{ href: RUTA_AVISO("event", id), ref: ["event", id] }).catch(() => undefined);\n}\nexport async function avisarOrgBloqueado', '{ href: `/panel/${negocio}/eventos`, ref: ["event", id] }).catch(() => undefined);\n}\nexport async function avisarOrgBloqueado'],
   ['ocultarAvisaYApela', MC, '| "sanction" | "event" | "evt_org";', '| "sanction" | "event";'],

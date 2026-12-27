@@ -30,6 +30,7 @@ una iglesia**: lo que te cobraron fuera de la app te lo devuelve el negocio dire
   propiedad y firmar el contrato.
 - **«Me pidieron dinero por la ayuda»** (Iglesias, con foto) también va directo a To'Latino y, mientras revisamos, «Pedir fecha» de ese lugar
   queda en pausa. La ayuda de la iglesia es gratis; nunca se cobra por despensa, ropa ni oración.
+- **Lo que mandas en estos reportes no lo ve el negocio:** ni tus palabras, ni tus fotos, ni que fuiste tú. Lo lee el equipo de To'Latino.
 - **«El precio en la puerta fue más»** (Autos, con foto): el dealer responde en 24 horas. Comparamos con el total en la puerta que viste al
   pedir la prueba (queda guardado aunque cambie después).
 - **Si el negocio acepta devolver**, te lo devuelve directamente (efectivo, Zelle o como te cobró). Cuando lo tengas, toca **«Me lo
@@ -75,6 +76,7 @@ outside the app, the business refunds directly and you confirm «They refunded m
   signing the contract.
 - **«They asked me for money for the help»** (Churches, with a photo) also goes straight to To'Latino and, while we review, «Ask for a date» for that place is
   paused. A church's help is free; nothing is ever charged for groceries, clothing or prayer.
+- **The business does not see what you send in these reports:** not your words, your photos, or that it was you. The To'Latino team reads it.
 - **«The price at the door was more»** (Cars, with a photo): the dealer replies within 24 hours. We compare with the total at the door that you saw when you
   requested the test drive (it is saved even if it changes later).
 - **If the business agrees to refund**, it refunds you directly (cash, Zelle or however it charged you). When you have it, tap **«They refunded me»** and the

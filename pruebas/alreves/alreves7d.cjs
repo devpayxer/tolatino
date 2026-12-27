@@ -22,7 +22,7 @@ const casos = [
   ['compaHojaSinRomper', CITA, '  if (hoja) return hoja;\n', ''],
   ['compaHojaSinRomper', PED, '["order"]', '["order", "appointment"]'],
   ['compaHojaSinRomper', BOL, 'import Operacion from "../page";', 'import Operacion from "../../../../cuenta/page";'],
-  ['compaHojaSinRomper', CITA, '  if (!c || !a) notFound();\n  // 7d', '  // 7d'],
+  ['compaHojaSinRomper', CITA, '  if (!c || !a) notFound();\n  // 24 dic', '  // 24 dic'],
   ['compaHojaSinRomper', H, '  if (de === "compa") return null;\n', ''],
   ['compaHojaSinRomper', H, '  } catch (e) {\n    console.error("[compa] hoja de ayuda: sigue el camino de siempre", e instanceof Error ? e.message : e);\n    return null;\n  }', '  } finally { void 0; }'],
   ['compaHojaSinRomper', L, '  return e.encendido && !e.alTope;', '  return e.encendido;'],

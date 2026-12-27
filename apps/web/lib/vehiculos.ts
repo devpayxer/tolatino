@@ -1,8 +1,10 @@
 import "server-only";
+import { CITA_APROBADO, CITA_DESDE, CITA_HASTA } from "./cita-precio";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
 import { MARCAS } from "./catalogo-auto-comun";
-import { limpiarVin, vinValido } from "./autos-comun";
+import { anioCoincide, limpiarVin, vinValido } from "./autos-comun";
+import { normalizarMedida } from "./oficios-texto";
 
 /* 21 dic · Auto, mandato D (D-1 Base; docs/diseno/plan/auto-d.md y sus 24 cambios) · Los vehículos de la persona, su millaje, sus servicios propios y
    sus recordatorios. Es la ÚNICA puerta de escritura de user_vehicles, vehicle_odometer, vehicle_services y vehicle_reminders (fuera de aquí solo
@@ -35,12 +37,19 @@ export function validarVehiculo(p: VehiculoIn): { ok: true; v: Limpio } | { ok: 
   if (!(TAMANOS as readonly string[]).includes(size)) return { ok: false, msg: { es: "Elige el tipo de vehículo.", en: "Pick the vehicle type." } };
   const mi = p?.mileage == null || p.mileage === ("" as never) ? null : Math.round(Number(p.mileage));
   if (mi != null && !(mi >= 0 && mi <= MILLAS_MAX)) return { ok: false, msg: { es: "Revisa el millaje.", en: "Check the mileage." } };
-  const tire = p?.tire && /^[0-9]{3}\/[0-9]{2}R[0-9]{2}$/.test(String(p.tire)) ? String(p.tire) : null;
+  const tire = normalizarMedida(p?.tire ?? null);
+  if (tire === false) return { ok: false, msg: { es: "Revisa la medida de las gomas: 225/65R17.", en: "Check the tire size: 225/65R17." } };
   // B3 · Placa y VIN opcionales, validados aquí (la base repite los dos límites: 0487). Vacíos = no se guardan.
   const placa = String(p?.placa ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "") || null, vin = limpiarVin(String(p?.vin ?? "")) || null;
   if (placa && !(placa.length >= 2 && placa.length <= 10)) return { ok: false, msg: { es: "Revisa la placa (de 2 a 10 letras y números).", en: "Check the plate (2 to 10 letters and numbers)." } };
   if (vin && !vinValido(vin)) return { ok: false, msg: { es: "Ese VIN no es válido. Revisa los 17 caracteres.", en: "That VIN is not valid. Check the 17 characters." } };
   return { ok: true, v: { year, make, model, mi, size, vt: size === "v" ? "s" : size, tire, placa, vin } };
+}
+/* El VIN dice el año del modelo (letra 10; antes de 1981 no): la misma cuenta que el carro en venta (anioCoincide). No se compara en casa rodante, tráiler ni camión
+   (el VIN es del chasis, a veces de un año antes) ni al editar otra cosa de uno que ya estaba así. No se dice qué año es: la letra se repite cada 30. */
+export function vinDeOtroAnio(v: { year: number; vin: string | null; size: string }, antes?: { year: number; vin: string | null }): { ok: false; msg: Bi } | null {
+  if (!v.vin || (antes && antes.vin === v.vin && antes.year === v.year) || ["r", "t", "d"].includes(v.size) || anioCoincide(v.vin, v.year)) return null;
+  return { ok: false, msg: { es: `Ese VIN no es de un vehículo ${v.year}. Revisa el año o el VIN.`, en: `That VIN is not from a ${v.year} vehicle. Check the year or the VIN.` } };
 }
 
 /* El candado de la persona (cambio 18). Revisión de D (hallazgo 3): TODO camino que escribe el millaje o los recordatorios lo toma ANTES de tocar una fila
@@ -72,10 +81,17 @@ export async function mio(userId: string, id: string): Promise<Vehiculo | null> 
   return (await db().query<Vehiculo>(`select ${COLS} from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId])).rows[0] ?? null;
 }
 
+/* 24 dic · La visita que vuelve sin cargo lleva el mismo vehículo de la cita original, solo si sigue siendo de esta persona. Dentro de la transacción de quien la guarda. */
+export async function mismoVehiculo(c: Pick<PoolClient, "query">, userId: string, de: string, a: string) {
+  await c.query(`update operations o set vehicle_id = v.id from operations x join user_vehicles v on v.id = x.vehicle_id where o.id = $1::bigint and o.user_id = $3 and x.id = $2::bigint and v.user_id = $3 and v.removed_at is null`, [a, de, userId]);
+}
+
 /* Agregar: queda como predeterminado. Con millaje, su primera lectura del odómetro. */
 export async function agregar(userId: string, p: VehiculoIn): Promise<ResVeh> {
   const V = validarVehiculo(p);
   if (!V.ok) return V;
+  const otro = vinDeOtroAnio(V.v);
+  if (otro) return otro;
   const v = V.v;
   return tx(async (c) => {
     await candado(c, userId);
@@ -99,8 +115,10 @@ export async function editar(userId: string, id: string, p: VehiculoIn): Promise
   const v = V.v;
   return tx(async (c) => {
     await candado(c, userId);
-    const a = (await c.query<{ mi: number | null }>(`select mileage as mi from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null for update`, [id, userId])).rows[0];
+    const a = (await c.query<{ mi: number | null; year: number; vin: string | null }>(`select mileage as mi, year, vin from user_vehicles where id = $1::uuid and user_id = $2 and removed_at is null for update`, [id, userId])).rows[0];
     if (!a) return NO_EXISTE;
+    const otro = vinDeOtroAnio(v, a);
+    if (otro) return otro;
     await c.query(`update user_vehicles set year = $3, make = $4, model = $5, mileage = $6, veh_type = $7, size = $8, tire_size = $9, plate = $10, vin = $11, updated_at = now()
                     where id = $1::uuid and user_id = $2 and removed_at is null`, [id, userId, v.year, v.make, v.model, v.mi, v.vt, v.size, v.tire, v.placa, v.vin]);
     if (v.mi != null && v.mi !== a.mi) {
@@ -228,7 +246,7 @@ export async function rellenarVehiculoCitas(tanda = RELLENO_TANDA): Promise<numb
 /* ── D-2 · Mis vehículos y el historial por vehículo (plan auto-d.md, puntos 1 y 2; reglas 1-5; cambios 8, 12) ──────────────────────────────
    Comparado (regla 4): Carfax Car Care (garaje, retiros por modelo y año, «lo hice yo») y Openbay / YourMechanic (historial que se llena solo con
    cada servicio, con su recibo). Todo sale con el user_id de la sesión: el vehículo de otra persona «no existe» (null). Paginado por cursor. */
-export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; millas: number | null;
+export type CitaVeh = { numero: string; negocio: string; svc: Bi; ymd: string; st: "ok" | "done"; paso: string | null; total: number; desde: boolean; hasta: number | null; millas: number | null;
   garantia: { m: number; mi: number | null; hasta: string; vigente: boolean } | null; aprobado: { t: Bi; tot: number }[]; pendiente: { id: string; t: Bi; urg: "now" | "soon" | "later" }[] };
 export type ServicioPropio = { id: string; ymd: string; millas: number | null; que: string; nota: string | null };
 export type SolVeh = { numero: string; mode: string; que: Bi; ymd: string };
@@ -248,7 +266,7 @@ export async function historial(userId: string, vehiculo: string, cursor: string
   const m = CUR_HIST.exec(String(cursor ?? ""));
   const L = (await db().query<CitaVeh & { k: string; iso: string }>(
     `select o.id::text as k, o.number as numero, b.name as negocio, coalesce(o.details->'svc', jsonb_build_object('es', '', 'en', '')) as svc,
-            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(o.total_cents, 0) as total,
+            (o.scheduled_at at time zone c.timezone)::date::text as ymd, case when o.status = 'done' then 'done' else 'ok' end as st, o.status_detail as paso, coalesce(${CITA_APROBADO("o")}, case when o.status = 'done' or ${CITA_DESDE("o")} then o.total_cents else (select t.total from cita_total_final(o.id) t) end, 0) as total, ${CITA_DESDE("o")} as desde, ${CITA_HASTA("o")} as hasta,
             coalesce((select x.miles from vehicle_odometer x where x.operation_id = o.id and x.user_id = $1 and x.vehicle_id = $2::uuid and x.removed_at is null order by (x.source = 'taller') desc, x.id limit 1),
                      case when o.details->'veh'->>'mi' ~ '^[0-9]{1,7}$' then (o.details->'veh'->>'mi')::int end) as millas,
             case when o.status = 'done' and o.done_at is not null and coalesce(t.warranty_months, 0) > 0 then jsonb_build_object('m', t.warranty_months, 'mi', t.warranty_miles,

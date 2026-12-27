@@ -1,4 +1,5 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { hidratado } = require('../lib/hidratado.cjs');
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
@@ -27,7 +28,7 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   await entrar(m, '5705550122');
   // Pedir desde el carrito guardado (el flujo de la ficha ya se probó en el 2b)
   const pedir = async (lines) => {
-    await m.goto(B + '/n/' + BIZ); await m.evaluate((l) => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: l } })), lines); await m.evaluate(() => localStorage.setItem('tl-modo-v1', JSON.stringify({ 'sabor-dominicano': 'pickup' }))); /* 9b-1 · Pickup a propósito: sin elegir, sale el primer modo del negocio (Delivery si otra prueba lo encendió) */
+    await m.goto(B + '/n/' + BIZ); await m.evaluate((l) => localStorage.setItem('tl-carrito-v1', JSON.stringify({ 'sabor-dominicano': { at: Date.now(), lines: l } })), lines); await m.evaluate(() => localStorage.setItem('tl-modo-v1', JSON.stringify({ 'sabor-dominicano': 'pickup' }))); /* 9b-1 · Recoger a propósito: sin elegir, sale el primer modo del negocio (Delivery si otra prueba lo encendió) */
     await m.goto(B + '/n/' + BIZ + '/pagar'); await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click();
     await m.waitForURL(/\/pedido\/\d+$/); return m.url().split('/').pop();
   };
@@ -38,10 +39,10 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   const n1 = await pedir([MOF, FLAN]);
   const d = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); watch(d, 'panel');
   await entrar(d, '5705550133');
-  await d.goto(B + P + '/hoy'); await d.getByText(`Pedido #${n1} · Pickup`).first().waitFor();
+  await d.goto(B + P + '/hoy'); await d.getByText(`Pedido #${n1} · Recoger`).first().waitFor();
   ok(true, `panel › Hoy: llega el pedido #${n1}`);
   await shot(d, 'c1-hoy-pend-d.png');
-  const fila = d.locator('div', { has: d.getByText(`Pedido #${n1} · Pickup`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).last();
+  const fila = d.locator('div', { has: d.getByText(`Pedido #${n1} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).last();
   await fila.getByText('Aceptar', { exact: true }).click();
   await d.getByText('Marisol ya lo ve en su pedido.').waitFor(); ok(st(n1) === 'confirmed|preparing', 'aceptar → confirmado, en la cocina');
   await shot(d, 'c2-hoy-aceptado-d.png');
@@ -77,8 +78,8 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
 
   // 3 · El negocio rechaza
   const n3 = await pedir([FLAN]);
-  await d.goto(B + P + '/hoy'); const f3 = d.locator('div', { has: d.getByText(`Pedido #${n3} · Pickup`, { exact: true }) }).filter({ has: d.getByText('Rechazar', { exact: true }) }).last();
-  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
+  await d.goto(B + P + '/hoy'); const f3 = d.locator('div', { has: d.getByText(`Pedido #${n3} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Rechazar', { exact: true }) }).last();
+  await f3.getByText('Rechazar', { exact: true }).click(); await d.getByText('Cierre imprevisto', { exact: true }).click(); await d.getByText('Rechazar pedido', { exact: true }).click(); await d.getByText('Marisol ya ve que no se pudo.').waitFor();
   ok(st(n3) === 'declined|sent', 'rechazado'); ok(flan0() === antes, 'inventario devuelto al rechazar');
   await m.goto(B + '/pedido/' + n3); await m.getByText('No pudieron tomar tu pedido').waitFor(); ok(true, 'cliente: «No pudieron tomar tu pedido»');
 
@@ -88,7 +89,7 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   // 9a · Desde 6i, Hoy también cuenta las solicitudes de evento privado abiertas (la semilla deja EP-4125 pendiente): ya no se espera
   // «Nada pendiente», sino que ESTE pedido salga de «Esperan tu respuesta».
   await d.goto(B + P + '/hoy'); await d.waitForLoadState('networkidle');
-  ok(await d.locator('div', { has: d.getByText(`Pedido #${n4} · Pickup`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).count() === 0, 'vencido: sale de «Esperan tu respuesta»');
+  ok(await d.locator('div', { has: d.getByText(`Pedido #${n4} · Recoger`, { exact: true }) }).filter({ has: d.getByText('Aceptar', { exact: true }) }).count() === 0, 'vencido: sale de «Esperan tu respuesta»');
   ok(st(n4) === 'expired|sent', 'vencido al abrir el panel'); ok(flan0() === antes, 'inventario devuelto al vencer');
   ok(sql(`select count(*) from operation_events where operation_id=(select id from operations where number='${n4}') and kind='expired'`) === '1', 'historial: «Nadie contestó en 10 minutos»');
   await m.goto(B + '/pedido/' + n4); await m.getByText('No contestaron a tiempo').waitFor(); ok(true, 'cliente: SIN RESPUESTA');
@@ -100,9 +101,9 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   await d.goto(B + P + '/clientes'); await d.getByText('Clientes', { exact: true }).first().waitFor();
   ok(await d.getByText(/^Terminadas · \d+$/).count() === 1, 'chips con su cuenta');
   await shot(d, 'c8-clientes-d.png');
-  await d.goto(B + P + '/clientes?f=no'); await d.getByText(`Pedido #${n3} · Pickup`).first().waitFor(); ok(true, 'filtro «No se pudo» muestra el rechazado');
-  await d.goto(B + P + '/clientes?q=' + n1); await d.getByText(`Pedido #${n1} · Pickup`).first().waitFor();
-  ok(await d.getByText(/^Pedido #\d+ · Pickup$/).count() === 1, 'buscar por número');
+  await d.goto(B + P + '/clientes?f=no'); await d.getByText(`Pedido #${n3} · Recoger`).first().waitFor(); ok(true, 'filtro «No se pudo» muestra el rechazado');
+  await d.goto(B + P + '/clientes?q=' + n1); await d.getByText(`Pedido #${n1} · Recoger`).first().waitFor();
+  ok(await d.getByText(/^Pedido #\d+ · Recoger$/).count() === 1, 'buscar por número');
 
   // 6 · Pedidos en línea: aceptar al instante y tiempo de preparación
   await d.goto(B + P + '/vendes'); await d.getByText('Pedidos en línea', { exact: true }).first().waitFor(); await shot(d, 'c9-vendes-d.png');
@@ -120,8 +121,8 @@ const st = (n) => sql(`select status||'|'||coalesce(stage,'-') from operations w
   const pm = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); watch(pm, 'panel-m');
   sql(`update delivery_settings set auto_accept=false where business_id='${BIZ}'`);
   await entrar(pm, '5705550133'); const n6 = await pedir([MOF]);
-  await pm.goto(B + P + '/hoy'); await pm.getByText(`Pedido #${n6} · Pickup`).first().waitFor(); await shot(pm, 'c12-hoy-m.png', true);
-  await pm.getByText(`Pedido #${n6} · Pickup`).first().click(); await pm.getByText('HISTORIAL').waitFor(); await shot(pm, 'c13-detalle-m.png', true);
+  await pm.goto(B + P + '/hoy'); await pm.getByText(`Pedido #${n6} · Recoger`).first().waitFor(); await shot(pm, 'c12-hoy-m.png', true);
+  await pm.getByText(`Pedido #${n6} · Recoger`).first().click(); await pm.getByText('HISTORIAL').waitFor(); await shot(pm, 'c13-detalle-m.png', true);
   ok(+sql(`select count(*) from audit_entries where action in ('pedido.aceptar','pedido.rechazar','pedido.listo','pedido.entregado') and target_id='${BIZ}'`) >= 4, 'auditoría de cada paso');
   restaurar(); console.log('errores:', err.length ? err : 'ninguno'); await b.close();
 })().catch(e => { console.error('FALLO', e.message.split('\n').slice(0, 6).join(' | ')); restaurar(); process.exit(1); });

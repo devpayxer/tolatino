@@ -128,7 +128,7 @@ const t0 = Date.now();
     ok(pMismo.ok && pMismo.porAprobar && pMismo.ya === 'pending', 'el mismo pedido otra vez: «sigue por aprobar»');
 
     console.log('\n4. La incidencia que ya está en la cola sube a alta (y nunca baja)');
-    const RA = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar: async () => {} }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }),
+    const RA = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar: async () => {} }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }),
       './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './su-persona': {} });
     const m = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
     const [m1] = await tramos(m.id);

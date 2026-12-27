@@ -228,6 +228,7 @@ export async function verificarLicenciaAlcohol(c: PoolClient, x: {
     const k = renovacion ? "renovada" : "verificada";
     await evento(c, x.licencia, k, "equipo", x.staff, null, { tipo: x.tipo, vence: x.vence, vino: p.vino, rtd: p.rtd, domingo: p.domingo, transportista: p.transportista });
     await c.query(`select licencias_refrescar($1)`, [l.negocio]);
+    await (await import("./escrito-a-mano")).revisarAbiertos(c, l.negocio); // 1146 · lo escrito a mano que la esperaba
     await cerrarCaso(c, x.licencia, "valid", "Coincide con el registro del PLCB", x.staff);
     await auditar(c, "staff", x.staff, renovacion ? "licencia_alcohol.renovar" : "licencia_alcohol.verificar", l.negocio, l.ciudad,
       { licencia: "licencia de licor", estado: renovacion ? `verificada hasta ${l.antes}` : "en revisión" },

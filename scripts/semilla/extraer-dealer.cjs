@@ -108,7 +108,7 @@ for (const b of w.TLDealer.B) {
     "  if not exists (select 1 from businesses where id = b and is_demo and category_id = 'NEG-DEALER') or exists (select 1 from dealer_settings where business_id = b) then return; end if;",
     `  insert into dealer_settings (business_id, city_id, kind_override, doc_fee_cents, tags_cents, fin, itin, no_credit, itin_down_cents, apr_bp, term_m, trade, home_test, reports_credit, warranty_default,
      bhph_down_cents, bhph_week_cents, bhph_months, lot_total)
-   select b, x.city_id, ${b.k ? q(b.k) : "null"}, least(${c(fee)}, coalesce((select (value #>> '{}')::int from platform_config where key = 'dealer_doc_fee_cap_cents'), 0)), 15000, ${fin}, ${tg.includes("itin")}, ${tg.includes("sincredito") && k !== "bhph"},
+   select b, x.city_id, ${b.k ? q(b.k) : "null"}, least(${c(fee)}, coalesce(dealer_tope(x.city_id, null), 0)), 15000, ${fin}, ${tg.includes("itin")}, ${tg.includes("sincredito") && k !== "bhph"},
           ${c(Math.max(500, k === "bhph" ? 1500 : b.eng || 1500))}, ${conEjemplo ? 1490 : "null"}, ${conEjemplo ? 48 : "null"}, ${tg.includes("tradein")}, ${tg.includes("casa")}, ${tg.includes("reporta")}, ${gar},
           ${k === "bhph" ? c(b.eng || 999) : 99900}, ${k === "bhph" ? c(b.wk || 95) : 9500}, ${k === "bhph" ? b.mo || 18 : 18}, ${lote}
      from businesses x where x.id = b;`,

@@ -229,8 +229,8 @@ export function Landing({ d }: { d: DatosLanding }) {
           <Titulo>{t.negT}</Titulo>
           <p className="max-w-[640px] text-[15px] font-medium leading-[1.55] text-text-2">{t.negS}</p>
           <div className="grid gap-2.5 lg:grid-cols-3">
-            {[["freeT", "freeS"], ["proT", "proS"], ["fundT", "fundS"]].map(([k, s]) => (
-              <InfoCard key={k}><b className="font-display text-[18px]">{t[k!]}</b><p className="mt-1.5 text-[13.5px] font-medium leading-normal text-text-2">{pon(t[s!]!, { dias: d.dias, precio: d.precio, meta: d.metaNegocios })}</p></InfoCard>))}
+            {[["freeT", "freeS"], ["proT", "proS"], ["fundT", "fundS"]].filter(([k]) => k !== "proT" || d.precio !== null).map(([k, s]) => (
+              <InfoCard key={k}><b className="font-display text-[18px]">{t[k!]}</b><p className="mt-1.5 text-[13.5px] font-medium leading-normal text-text-2">{pon(t[s!]!, { dias: d.dias, precio: d.precio ?? "", meta: d.metaNegocios })}</p></InfoCard>))}
           </div>
           <div className="flex"><Button icon="store" onClick={() => { setNeg(true); irForm(); }}>{t.apartar}</Button></div>
         </section>

@@ -1,0 +1,22 @@
+import { redirect } from "next/navigation";
+import { yo } from "@/lib/cuenta";
+import { idioma } from "@/lib/idioma";
+import { titulo } from "@/lib/titulo";
+import { zonaDePersona } from "@/lib/zona-servidor";
+import { CODIGO_TR, verTraspaso } from "@/lib/traspaso";
+import { Recibir, type Recibe } from "./Recibir";
+
+export const dynamic = "force-dynamic";
+export const generateMetadata = titulo("Recibir un negocio · To'Latino", "Receive a business · To'Latino", { robots: { index: false, follow: false }, referrer: "no-referrer" });
+
+/* CTA-2 · /traspaso/{código}: el enlace del SMS para quien recibe un negocio. Solo con cuenta y con ESE teléfono; el servidor revisa el código, que vence a los
+   7 días y se usa una sola vez. Un código malo, usado, cancelado o de otro teléfono contesta lo mismo y nunca dice de qué negocio es. */
+export default async function Page({ params }: { params: Promise<{ code: string }> }) {
+  const [{ code }, lang, u] = await Promise.all([params, idioma(), yo()]);
+  const k = CODIGO_TR.test(code ?? "") ? code : "x";
+  if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/traspaso/${k}`)}`);
+  const r = await verTraspaso(u.id, k);
+  // Al navegador va solo lo que la pantalla dice: de quienes entran al panel o a la puerta, cuántos son; sus nombres, solo cuando ya aceptó (el servidor los manda vacíos antes).
+  const v: Recibe | null = r.ok ? { estado: r.v.estado, negocio: r.v.negocio.nombre, de: r.v.de, vence: r.v.vence, cobro: r.v.cobro, pro: r.v.pro, cuantos: r.v.cuantos, gente: r.v.estado === "accepted" ? r.v.gente : [] } : null;
+  return <Recibir es={lang === "es"} codigo={k} tz={await zonaDePersona(u.id)} tel={u.phone} v={v} error={r.ok ? null : r.mensaje} />;
+}

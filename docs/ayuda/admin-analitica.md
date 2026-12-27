@@ -109,6 +109,7 @@ La pestaña **Dinero** (7 · 30 · 90 días; días de cada ciudad) sale de las c
 días y toda la historia una vez al día, de madrugada):
 - **Vendido en línea** (lo cobrado con tarjeta en la app), **comisión** de To'Latino, **operaciones cobradas**, **devoluciones** (% y monto) y
   **ticket promedio** (vendido ÷ operaciones), cada uno contra el período anterior.
+- La **comisión** de esta pestaña es la de lo vendido ese día, con los cargos al cliente y **antes** de lo devuelto. La que queda después de devolver está en Ingresos, en Transacciones y en la ficha del negocio: por eso no son la misma cifra.
 - **No llegaron:** de las citas, mesas, noches y visitas cuya hora ya pasó, cuántas terminaron en «no llegó».
 - **Vendido por semana · 8 semanas:** lo cobrado menos lo devuelto; la última barra es la semana en curso.
 - **Ticket promedio por tipo** y **por tipo de operación** (pedido, cita, mesa, boletos, evento privado…).
@@ -142,7 +143,7 @@ persona.
 ## Hogar y Auto
 Pre-estimados y presupuestos **que terminan en cita**, emergencias atendidas y **tiempo de respuesta a una emergencia**, **% que llegó en la franja**
 (Hogar: «Llegué» antes de que termine la franja de 2 horas), clientes que no llegaron, citas de Auto y, de los trabajos terminados con estimado,
-**aprobado contra cobrado** (nunca se cobra más de lo aprobado) y los extras que el cliente aprobó. Nunca la casa, el carro ni quién pidió.
+**aprobado contra cobrado** (nunca se cobra más de lo aprobado; si lo aprobado costó menos que la visita, los dos cuentan la visita, que es lo mínimo) y los extras que el cliente aprobó. Nunca la casa, el carro ni quién pidió.
 
 ## Reportes
 - **Reportes programados:** con permiso de exportar, cada pestaña (Resumen, Dinero, Gente y negocios, Búsquedas sin resultado, Eventos, El Compa y
@@ -261,6 +262,7 @@ The **Money** tab (7 · 30 · 90 days; each city's days) comes from daily figure
 days and the whole history once a day, overnight):
 - **Sold online** (what was charged by card in the app), To'Latino's **commission**, **paid transactions**, **refunds** (% and amount) and **average
   ticket** (sold ÷ transactions), each against the previous period.
+- The **commission** in this tab is the one on what was sold that day, customer charges included and **before** refunds. What remains after refunds is in Revenue, in Transactions and on the business page: that is why the numbers differ.
 - **Did not show:** of the bookings, tables, nights and visits whose time has already passed, how many ended as "no-show".
 - **Sold per week · 8 weeks:** what was charged minus what was refunded; the last bar is the current week.
 - **Average ticket by type** and **by transaction type** (order, booking, table, tickets, private event…).
@@ -296,7 +298,7 @@ count as a single person.
 ### Home and Auto
 Pre-estimates and quotes **that end in a booking**, emergencies handled and **emergency response time**, **% that arrived in the window** (Home:
 "Arrived" before the 2-hour window ends), customers who did not show, Auto bookings and, of finished jobs with an estimate, **approved against
-charged** (more than what was approved is never charged) and the extras the customer approved. Never the house, the car or who asked.
+charged** (more than what was approved is never charged; if what was approved cost less than the visit, both count the visit, which is the minimum) and the extras the customer approved. Never the house, the car or who asked.
 
 ### Reports
 - **Scheduled reports:** with export permission, each tab (Overview, Money, People and businesses, Searches with no results, Events, El Compa and

@@ -2,6 +2,7 @@
    navegador (sin consultas ni cuentas de dinero: «Para mudarte» y la cuota estimada los calcula el servidor en lib/inmuebles.ts).
    Tipos de negocio (neg-inm-kind.js; desde CA-3 salen de la base, subcategories.business_type): rent · cuarto ·
    venta · hipo · serv · derechos · comercial · alm. Cada propiedad tiene su tipo (property_listings.kind) y es de renta o de venta. */
+import type { Prestamo, RefCuota } from "./cuota-casa";
 import { DIA_FE, horaFe } from "./fe-comun";
 import { tipoDe } from "./tipo-negocio-comun";
 import type { Bi } from "./inscripciones-comun";
@@ -38,6 +39,21 @@ export const PROP: Record<KindProp, { es: string; en: string; renta: boolean; ve
 export const KINDS_PROP = Object.keys(PROP) as KindProp[];
 /* Cuartos y vivienda compartida: la dirección exacta solo llega al confirmar la visita (§6 #15); la ficha muestra la zona. */
 export const soloZona = (k: KindProp) => k === "cuarto" || k === "compartida";
+/* Lo que NO es vivienda no tiene los topes ni las reglas de vivienda de su estado. */
+export const esVivienda = (k: KindProp) => !["local", "oficina", "bodega", "cocina", "salon", "almacen", "parqueo"].includes(k);
+/* Hasta 4 pagos obligatorios además del depósito y la solicitud. Los que son un depósito, o el último mes por adelantado, cuentan para el tope del depósito. */
+export const TOPE_PAGOS = 4;
+const DEPOSITO = /\b(?:depo\w*|fianzas?|garanti\w*|security|adelant\w*|anticip\w*|advance|prepa(?:id|go|gad[oa])|reembols\w*|refund\w*|devolu\w*|reservas?|reservations?|apartado|holding|cauci\w*|key money|bond|(?:ultim|segund|terc|otr)\w* (?:mes|pago)\w*|(?:last|second|third|extra) (?:month|payment)s?|(?:dos|tres|\d+) mes(?:es)?|(?:two|three|\d+) months?)\b/;
+export const esDeposito = (l: Bi) => DEPOSITO.test(`${l.es} ${l.en}`.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase());
+export const PAGOS_SUGERIDOS: Bi[] = [{ es: "Último mes", en: "Last month" }, { es: "Depósito de mascota", en: "Pet deposit" }, { es: "Depósito de llaves", en: "Key deposit" }];
+/* Por un animal de servicio o de apoyo no se cobra, aunque el anuncio tenga un pago por mascota. */
+export const sinCobroPorAnimal = (fees: { label: Bi }[]): Bi | null => (fees.some((f) => /mascota|\bpets?\b/i.test(`${f.label.es} ${f.label.en}`)) ? { es: "Por un animal de servicio o de apoyo no se cobra: no es una mascota.", en: "There is no charge for a service or support animal: it is not a pet." } : null);
+/* Lo que dicen los cuartos de verdad; sin cuartos, lo que diga la herramienta. */
+export const CUARTO_UTIL = ["luz", "agua", "internet"] as const;
+export function cuartosDicen(C: { utilities: Util[]; furnished: boolean; disponible: string | null }[], h: { util: boolean; mueble: boolean; libre: string | null }) {
+  if (!C.length) return { util: h.util, mueble: h.mueble, libre: h.libre };
+  return { util: C.every((p) => CUARTO_UTIL.every((u) => p.utilities.includes(u))), mueble: C.every((p) => p.furnished), libre: C.map((p) => p.disponible).filter((x): x is string => !!x).sort()[0] ?? h.libre };
+}
 /* Con «Para mudarte» (renta al mes): todo lo de vivienda y lo comercial al mes; la cocina por hora y el salón por fecha no. */
 export const alMes = (k: KindProp) => !PROP[k].per;
 /* Con cuota estimada (venta de vivienda): no en terrenos ni en lo comercial. */
@@ -63,7 +79,7 @@ export const LINEA_INM: Bi = { es: "Lo que pagas para mudarte está completo aqu
 export const LINEA_INM_SUB: Bi = { es: "Cada anuncio dice renta, depósito, qué incluye y qué papeles piden. Si te cobran por ver o por la solicitud sin decirlo, repórtalo.", en: "Each listing shows rent, deposit, what is included and which papers are required. If someone charges to view or apply without saying so, report it." };
 export const LINEA_HIPO: Bi = { es: "La precalificación es gratis; nadie te garantiza la aprobación antes de revisar tus papeles.", en: "Pre-qualification is free; no one can guarantee approval before reviewing your papers." };
 export const LINEA_VENTA: Bi = { es: "Ver una casa es gratis; el precio, la cuota estimada y lo que pagas al cerrar se dicen antes de firmar.", en: "Viewing a home is free; the price, estimated payment and closing costs are stated before you sign." };
-export const LINEA_DERECHOS: Bi = { es: "La orientación es gratis; no son abogados y nadie te pregunta tu estatus.", en: "Guidance is free; they are not lawyers and nobody asks your status." };
+export const LINEA_DERECHOS: Bi = { es: "Te orientan sobre tu vivienda; no son abogados. No tienes que decir tu estatus migratorio para preguntar.", en: "They guide you on housing; they are not lawyers. You do not have to share your immigration status to ask." };
 export const LINEA_EFECTIVO: Bi = { es: "La oferta es por escrito y sin compromiso; compárala con la de un agente antes de aceptar.", en: "The offer is in writing with no commitment; compare it with an agent’s before accepting." };
 export const LINEA_SERV: Bi = { es: "El precio es el total por escrito antes de empezar.", en: "The price is the written total before work starts." };
 export const LINEA_COMERCIAL: Bi = { es: "Lo que pagas al mes y el contrato completo se ven antes de firmar.", en: "What you pay per month and the full contract are shown before you sign." };
@@ -88,7 +104,7 @@ export function reglasInm(k: KindInm, softPull: boolean, nmls: string | null): [
   if (k === "venta") return [[{ es: "Ver una casa es gratis", en: "Viewing is free" }, { es: "Nadie cobra por enseñarla.", en: "Nobody charges to show it." }],
     [{ es: "La cuota dice «estimada»", en: "Payment says «estimated»" }, { es: "Con impuestos y seguro; nunca como promesa.", en: "With taxes and insurance; never as a promise." }]];
   return [[{ es: "Ver la propiedad es gratis", en: "Viewing is free" }, { es: "Nadie cobra por enseñarla.", en: "Nobody charges to show it." }],
-    [{ es: "Para mudarte: primer mes + depósito", en: "To move in: first month + deposit" }, { es: "Nada fuera de lo publicado.", en: "Nothing beyond what is posted." }]];
+    [{ es: "Para mudarte: primer mes + depósito", en: "To move in: first month + deposit" }, { es: "Pon aquí todo lo que pides: lo que no está, no se cobra.", en: "List everything you ask for: what is not listed is not charged." }]];
 }
 
 export const usd = (c: number) => `$${Math.round(c / 100).toLocaleString("en-US")}`;
@@ -97,7 +113,7 @@ const pctL = (p: number) => `${String(p).replace(/\.0$/, "")} %`;
 export function cuotaTexto(cents: number, pct: number | null, es: boolean) {
   return es ? `Cuota estimada ${usd(cents)} al mes${pct ? ` con ${pctL(pct)} de enganche` : ""}` : `Estimated payment ${usd(cents)} a month${pct ? ` with ${pctL(pct)} down` : ""}`;
 }
-export const CUOTA_NOTA: Bi = { es: "Estimada con impuestos y seguro; la real depende del préstamo.", en: "Estimated with taxes and insurance; the real one depends on the loan." };
+export const CUOTA_NOTA: Bi = { es: "Estimada con la tasa de referencia, el impuesto y el seguro de tu estado; la real depende del préstamo.", en: "Estimated with the reference rate and your state’s tax and insurance; the real one depends on the loan." };
 export function mudarteTexto(p: Pick<PropInm, "rent" | "dep" | "appFee" | "fees" | "moveIn">, es: boolean) {
   if (p.moveIn == null || p.rent == null) return "";
   const partes = [usd(p.rent), `${es ? "depósito" : "deposit"} ${usd(p.dep)}`, ...(p.appFee ? [`${es ? "solicitud" : "application"} ${usd(p.appFee)}`] : []), ...p.fees.map((f) => `${es ? f.label.es : f.label.en || f.label.es} ${usd(f.cents)}`)];
@@ -117,10 +133,11 @@ export const cortoVis = (dow: number, min: number, es: boolean) => `${DIA_FE(es)
 /* Lo que ve el panel (lo arma lib/inmuebles.ts; los montos ya vienen calculados del servidor). addr solo llega al panel del negocio. */
 export type VisitaPat = { dow: number; min: number; on: boolean };
 export type PropInm = {
+  rev: string; // la versión que se vio: confirmar «mayores» vale solo para ella
   id: string; kind: KindProp; deal: Deal; name: Bi; desc: Bi; fotos: string[];
   beds: number | null; baths: number | null; sqft: number | null;
   rent: number | null; price: number | null; dep: number; appFee: number; fees: { label: Bi; cents: number }[];
-  moveIn: number | null; cuota: number | null; downPct: number | null;
+  moveIn: number | null; cuota: number | null; downPct: number | null; hoa: number | null;
   disponible: string | null; furnished: boolean; pets: boolean; s8: boolean; ssnReq: boolean; utilities: Util[]; parking: boolean; laundry: Laundry;
   papers: Bi | null; lease: Bi | null; senior: boolean; seniorSt: "none" | "review" | "ok" | "rejected";
   addr: string | null; zip: string | null; ubicada: boolean; addrPublic: boolean;
@@ -130,6 +147,8 @@ export type HerrInm = {
   kind: KindInm; forzado: boolean; subs: string[]; props: PropInm[]; pro: boolean; hoy: string; fechas: string[];
   itin: boolean; s8: boolean; pets: boolean; minDown: number; prequal: number; softPull: boolean; sinCom: boolean; libre: string | null; util: boolean; mueble: boolean;
   nmls: string | null; gratis: number;
+  refs: Partial<Record<Prestamo, RefCuota>>; // la referencia vigente de la cuota, por tipo de préstamo
+  reglas: { meses: number | null; sabe: boolean; solicitud: boolean; solTope: number | null; solCosto: boolean; voucher: boolean }; // lo que pide su estado a una vivienda
 };
 export const TOPE_PROP_FREE = 5;
 
@@ -144,8 +163,8 @@ export function resumenInm(h: HerrInm, es: boolean) {
   if (h.kind === "hipo") return `${es ? "Enganche desde" : "Down from"} ${pctL(h.minDown)}${h.itin ? (es ? " · con ITIN" : " · ITIN") : ""} · ${es ? "precalifica en" : "pre-qualifies in"} ${h.prequal} ${h.prequal === 1 ? (es ? "día" : "day") : es ? "días" : "days"}`;
   const V = vivas(h);
   if (h.kind === "venta") { const v = V.filter((p) => p.deal === "venta"); return `${v.length} ${es ? "en venta" : "for sale"}${v.length ? ` · ${es ? "desde" : "from"} ${usd(Math.min(...v.map((p) => p.price ?? 0)))}` : ""}${h.sinCom ? (es ? " · comprador sin comisión" : " · no buyer commission") : ""}${h.itin ? " · ITIN" : ""}`; }
-  const R = V.filter((p) => p.deal === "renta"), sinSsn = R.length > 0 && R.every((p) => !p.ssnReq);
-  if (h.kind === "cuarto") return `${R.length} ${R.length === 1 ? (es ? "libre" : "free") : es ? "libres" : "free"}${h.libre ? ` ${es ? "desde el" : "from"} ${fechaInm(h.libre, h.hoy, es)}` : ""}${h.util ? (es ? " · utilidades incluidas" : " · utilities included") : ""}${sinSsn ? (es ? " · sin seguro social" : " · no SSN") : ""}`;
+  const R = V.filter((p) => p.deal === "renta"), sinSsn = R.length > 0 && R.every((p) => !p.ssnReq), cu = cuartosDicen(R, h);
+  if (h.kind === "cuarto") return `${R.length} ${R.length === 1 ? (es ? "libre" : "free") : es ? "libres" : "free"}${cu.libre ? ` ${es ? "desde el" : "from"} ${fechaInm(cu.libre, h.hoy, es)}` : ""}${cu.util ? (es ? " · utilidades incluidas" : " · utilities included") : ""}${sinSsn ? (es ? " · sin seguro social" : " · no SSN") : ""}`;
   const mv = R.map((p) => p.moveIn).filter((x): x is number => x != null);
   return `${R.length} ${h.kind === "rent" ? (es ? "disponibles" : "available") : es ? "en la app" : "in the app"}${mv.length ? ` · ${es ? "para mudarte desde" : "move in from"} ${usd(Math.min(...mv))}` : ""}${sinSsn ? (es ? " · sin seguro social" : " · no SSN") : ""}`;
 }
@@ -153,5 +172,11 @@ export function resumenInm(h: HerrInm, es: boolean) {
 export function resumenAdminInm(h: HerrInm) {
   if (sinPropiedades(h.kind) || h.kind === "hipo" || h.kind === "venta") return resumenInm(h, true);
   const R = vivas(h).filter((p) => p.deal === "renta");
-  return `${R.length} disponibles · ${R.length && R.every((p) => !p.ssnReq) ? "sin seguro social" : "piden seguro social"}`;
+  // Cada propiedad dice lo suyo (Br-1, D11): con unas sí y otras no, se cuentan.
+  const sin = R.filter((p) => !p.ssnReq).length;
+  return `${R.length} disponibles · ${!sin ? "piden seguro social" : sin === R.length ? "sin seguro social" : `${sin} sin seguro social`}`;
 }
+
+/* Los límites de cada campo de una propiedad, en lo que se escribe (dólares enteros; pies²). Los mismos en el panel (cajaDinero) y en el servidor (guardarPropiedad). */
+export const LIM_INM = { renta: { cero: false, min: 5, max: 100000 }, precio: { cero: false, min: 1000, max: 20000000 }, deposito: { cero: true, max: 1200000 }, solicitud: { cero: true, max: 500 },
+  pago: { cero: false, max: 100000 }, asociacion: { cero: true, max: 5000 }, pies: { min: 20, max: 2000000 } } as const;

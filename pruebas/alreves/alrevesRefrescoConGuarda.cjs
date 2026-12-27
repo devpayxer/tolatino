@@ -11,8 +11,8 @@ const DESEST = 'refresh sacado del router por desestructuración', PEND = 'queda
 const DIRECTO = 'router.refresh directo', FUNCION = 'router.refresh directo', GUARDA = 'refrescar(router) refresca solo si hay red', AVISO = 'run() del panel avisa';
 const casos = [
   [PE, 'refrescar(router)', 'router.refresh()', DIRECTO],
-  [AD, 'else refrescar(router);', 'else router.refresh();', DIRECTO],
-  [AD, '() => refrescar(router));', 'router.refresh);', FUNCION],
+  [AD, '    refrescar(router);\n  };', '    router.refresh();\n  };', DIRECTO],
+  [AD, '    refrescar(router);\n  };', '    setTimeout(router.refresh);\n  };', FUNCION],
   [SE, 'if (!sinRed()) { router.refresh(); return; }', 'router.refresh(); return;', GUARDA],
   [SE, 'if (!sinRed()) { router.refresh(); return; }', 'if (sinRed()) return;\n  router.refresh();', GUARDA],
   [PA, 'if (sinRed()) { toast(', 'if (false) { toast(', AVISO],

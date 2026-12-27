@@ -26,10 +26,13 @@ export type ClaseAmbito = { clase: ClaseConTasa; vigente: ReglaClase | null; pro
 export type AmbitoClase = { k: string; tipo: "estado" | "ciudad"; estado: string; ciudad: string | null; clases: ClaseAmbito[] };
 
 export async function reglasPorClase(s: Staff): Promise<AmbitoClase[]> {
-  const [C, R] = await Promise.all([
+  const [C, F, R] = await Promise.all([
     db().query<{ id: string; name: string; state: string; mia: boolean }>(
       `select c.id, c.name, c.state, (cardinality($1::text[]) = 0 or c.id = any($1::text[])) as mia from cities c
         where c.state in (select x.state from cities x where cardinality($1::text[]) = 0 or x.id = any($1::text[])) order by c.state, c.sort, c.name`, [s.cities]),
+    // 0782 · Los estados donde no hay ciudad nuestra y sí un negocio de una de las suyas: sin poder poner su tasa, ese negocio no vendería nunca.
+    db().query<{ state: string }>(`select distinct b.state from businesses b where b.state is not null and b.status = 'active' and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))
+        and not exists (select 1 from cities c where c.state = b.state) order by 1`, [s.cities]),
     db().query<{ id: string; k: string; clase: ClaseConTasa; tasa: number; desde: string; motivo: string; fuente: string | null; vigente: boolean }>(
       `with r as (select t.*, coalesce('e:' || t.state, 'c:' || t.city_id) as k from tax_class_rules t),
             v as (select distinct on (k, tax_class) id from r where effective_from <= now() order by k, tax_class, effective_from desc, id desc)
@@ -42,9 +45,9 @@ export async function reglasPorClase(s: Staff): Promise<AmbitoClase[]> {
   const clases = (k: string, estado: string, ciudades: typeof C.rows): ClaseAmbito[] => CLASES_CON_TASA.map((clase) => {
     const v = vig(k, clase), e = vig(`e:${estado}`, clase);
     return { clase, vigente: v ? regla(v) : null, programadas: de(k, clase).filter((r) => !r.vigente).map(regla), delEstado: e ? e.tasa : null,
-      sinTasa: e ? [] : ciudades.filter((c) => !vig(`c:${c.id}`, clase)).map((c) => c.name) };
+      sinTasa: e ? [] : !ciudades.length ? [estado] : ciudades.filter((c) => !vig(`c:${c.id}`, clase)).map((c) => c.name) };
   });
-  return [...new Set(C.rows.map((c) => c.state))].flatMap((estado) => {
+  return [...new Set([...C.rows, ...F.rows].map((c) => c.state))].flatMap((estado) => {
     const mias = C.rows.filter((c) => c.state === estado && c.mia);
     return [{ k: `e:${estado}`, tipo: "estado" as const, estado, ciudad: null, clases: clases(`e:${estado}`, estado, mias) },
       ...mias.map((c) => ({ k: `c:${c.id}`, tipo: "ciudad" as const, estado, ciudad: c.name, clases: clases(`c:${c.id}`, estado, [c]) }))];
@@ -53,11 +56,23 @@ export async function reglasPorClase(s: Staff): Promise<AmbitoClase[]> {
 
 /* Porción C · Lo que se le enseña al dueño en el editor de un artículo: la tasa de cada clase en su ciudad (la de la ciudad; si no hay, la de su estado; null = sin tasa
    todavía) y la de su ciudad para lo que no tiene clase. Solo para enseñarla: lo que se cobra lo da tasa_articulo (pruebas/e2e/impuesto-cobro.cjs compara las dos). */
-export async function tasasDelLugar(ciudad: string): Promise<{ clases: Record<string, number | null>; ciudad: number }> {
+export async function tasasDelLugar(ciudad: string, negocio: string): Promise<{ clases: Record<string, number | null>; ciudad: number | null; fuera: string | null }> {
   const r = await db().query<{ clase: ClaseConTasa; tasa: number }>(
     `select distinct on (t.tax_class) t.tax_class as clase, t.rate_pct::float8 as tasa
-       from tax_class_rules t join cities c on c.id = $1::text and (t.city_id = c.id or t.state = c.state)
-      where t.effective_from <= now() order by t.tax_class, (t.city_id is not null) desc, t.effective_from desc, t.id desc`, [ciudad]);
-  const c = await db().query<{ pct: number }>(`select round(tax_rate * 100, 3)::float8 as pct from cities where id = $1::text`, [ciudad]);
-  return { clases: { exento: 0, ...Object.fromEntries(CLASES_CON_TASA.map((k) => [k, r.rows.find((x) => x.clase === k)?.tasa ?? null])) }, ciudad: c.rows[0]!.pct };
+       from tax_class_rules t join cities c on c.id = $1::text join (select estado_negocio($2::text) as st) n on (t.city_id = c.id and n.st = c.state) or t.state = n.st
+      where t.effective_from <= now() order by t.tax_class, (t.city_id is not null) desc, t.effective_from desc, t.id desc`, [ciudad, negocio]);
+  const c = await db().query<{ pct: number | null; fuera: string | null }>(`select case when estado_negocio($2::text) = state then round(tax_rate * 100, 3)::float8 end as pct, nullif(estado_negocio($2::text), state) as fuera from cities where id = $1::text`, [ciudad, negocio]);
+  return { clases: { exento: 0, ...Object.fromEntries(CLASES_CON_TASA.map((k) => [k, r.rows.find((x) => x.clase === k)?.tasa ?? null])) }, ciudad: c.rows[0]!.pct, fuera: c.rows[0]!.fuera };
+}
+
+/* 0782 · Los negocios cuya dirección está en otro estado que su ciudad y tienen a la venta algo sin tasa en ese estado: no se les vende hasta ponerla. Los del mismo
+   estado que su ciudad ya salen arriba, por clase. */
+export type SinTasaFuera = { id: string; nombre: string; ciudad: string; estado: string; n: number };
+export async function negociosSinTasa(s: Staff): Promise<SinTasaFuera[]> {
+  return (await db().query<SinTasaFuera>(
+    `select b.id, b.name as nombre, c.name as ciudad, b.state as estado, x.n
+       from businesses b join cities c on c.id = b.city_id
+       cross join lateral (select count(*)::int as n from items i where i.business_id = b.id and i.module in ('menu', 'shop') and i.sell and i.removed_at is null and tasa_articulo_o_nula(i.id, b.city_id) is null) x
+      where b.state is not null and b.state <> c.state and b.status = 'active' and x.n > 0 and (cardinality($1::text[]) = 0 or b.city_id = any($1::text[]))
+      order by x.n desc, b.name limit 50`, [s.cities])).rows;
 }

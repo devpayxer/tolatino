@@ -13,6 +13,7 @@ import type { ResAdm } from "./acciones-colas";
 import { esSuNegocio } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { NO_EXISTE } from "@/lib/fecha-real";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -51,7 +52,7 @@ export async function oficialPublicar(ciudad: string, p: EntradaOficial): Promis
   if (!s) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
   const r = await publicarOficial(s, String(ciudad ?? ""), p ?? { kind: "", body: "" });
   if (r.ok) revalidatePath("/admin/contenido");
-  return { ok: r.ok, mensaje: r.mensaje };
+  return { ok: r.ok, mensaje: r.mensaje === NO_EXISTE.es ? E2(NO_EXISTE.es, NO_EXISTE.en) : r.mensaje };
 }
 
 export async function oficialFijar(id: string, dias: number, motivo: string): Promise<ResAdm> {
@@ -60,5 +61,5 @@ export async function oficialFijar(id: string, dias: number, motivo: string): Pr
   if (!s) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
   const r = await fijarOficial(s, String(id ?? ""), Number(dias), String(motivo ?? ""));
   if (r.ok) revalidatePath("/admin/contenido");
-  return { ok: r.ok, mensaje: r.mensaje };
+  return { ok: r.ok, mensaje: r.mensaje === NO_EXISTE.es ? E2(NO_EXISTE.es, NO_EXISTE.en) : r.mensaje };
 }

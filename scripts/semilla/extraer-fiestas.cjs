@@ -20,6 +20,7 @@ function attrs(it) {
   if (it.inc && it.inc.length) a.inc = it.inc.slice(0, 6).map((z) => bi(z[0], z[1]));
   if (it.cap) a.cap = Number(it.cap);
   if (it.mont) a.mont = true;
+  if (/^Viernes o domingo/.test(it.n)) a.dias = [0, 5]; else if (/^Sábado/.test(it.n)) a.dias = [6]; // los días en que se vende (0904)
   if (it.k === "pack") a.h = Number(it.h || 0);
   if (it.k === "hora") a.min = Number(it.min || 1);
   if (it.k === "unid") { a.u = bi((it.u || ["unidad"])[0], (it.u || [])[1]); if (it.u && /juego|mantel/i.test(it.u[0])) a.per = 8; if (it.min) a.min = Number(it.min); }

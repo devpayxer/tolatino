@@ -2,7 +2,7 @@
 //   (1) una sola regla (PLAN_MENSUAL) y la lista de frecuencias en la base (service_templates.plan_cada, 0592), nunca en el código;
 //   (2) la leen la ficha y Buscar (SERVICIO_VIVO), los días para empezar, la función que contrata (dentro de la transacción), los sugeridos del panel y del alta y «Mostrar»;
 //   (3) perfil_fuerza cuenta lo mismo que la página;  (4) un plan nuevo es de cada mes: otra frecuencia solo si ese plan ya la tenía;
-//   (5) un pre-estimado vencido no se reserva: usarPre y preVigente miran valid_until.
+//   (5) un pre-estimado vencido no se reserva: usarPre y preVigente miran valid_until y (AUT-23) la fecha de ese precio, que se guarda al contestar.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesPlanSoloMensual.cjs. Lo que pasa de verdad: pruebas/e2e/hogar-promesas.cjs.
 const G = "planSoloMensual";
 export const NOMBRE = G;
@@ -31,6 +31,10 @@ export function planSoloMensual({ existsSync, falla, sinComent, readdirSync, rea
   if (!/v\.v\.k === "plan" && v\.v\.a\.fr !== "mes" && v\.v\.a\.fr !== antes\?\.fr\) return no\(/.test(fn(O, "oficioGuardar")) || !/t\.status = 'on' and \$\{PLANTILLA_MENSUAL\("t"\)\} as on/.test(fn(O, "oficioGuardar"))) falla(G, O, 0, "se guarda un plan nuevo que no es de cada mes");
   // (5)
   for (const n of ["usarPre", "preVigente"]) if (!/r\.status = 'answered' and r\.valid_until > now\(\)/.test(fn(S, n))) falla(G, S, 0, `${n} deja reservar con un pre-estimado vencido`);
+  const FP = "apps/web/lib/fotos-privadas.ts", rs = fn(S, "responderSolicitud").replace(/\s+/g, " ");
+  for (const n of ["usarPre", "preVigente", "visitaDeCot", "presupuestoDeCita"]) if (!fn(S, n).includes("${PRECIO_VALE}")) falla(G, S, 0, `${n} no mira la fecha de cada precio (AUT-23)`);
+  if (!sinComent(FP).includes("export const PRECIO_VALE = `coalesce((t.reply->>'hasta')::timestamptz > now(), true)`;")) falla(G, FP, 0, "PRECIO_VALE: un precio deja de valer en su propia fecha (AUT-23)");
+  if (!rs.includes("case when $5::boolean then jsonb_set($3::jsonb, '{hasta}', to_jsonb(now() + interval '7 days'))") || !rs.includes('actorId, que !== "no"]') || !rs.includes("greatest(coalesce(valid_until, now()), now() + interval '7 days')")) falla(G, S, 0, "cada precio guarda sus 7 días al contestarse, y la solicitud dura lo que el más lejano (AUT-23)");
   const re = fn(S, "solicitudCliente"), limpia = re.indexOf("reply = null, answered_at = null"), fuera = re.search(/set status = 'expired' where request_id = \$1::bigint and status in \('sent', 'rng', 'see'\) and business_id <> all\(\$2::text\[\]\)/), guarda = re.search(/insert into audit_entries[^`]*'solicitud\.reenviar'[^`]*'respuesta', t\.reply/);
   if (limpia < 0 || fuera < 0 || guarda < 0 || guarda > limpia || fuera > limpia) falla(G, S, 0, "«Pedirlo otra vez» guarda la respuesta anterior en la auditoría antes de limpiarla y cierra a quien quedó fuera");
 }

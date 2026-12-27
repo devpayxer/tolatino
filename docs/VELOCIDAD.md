@@ -268,8 +268,24 @@ Fable revisó el documento de los 25 pasos, sin leer el repositorio; lo comprob�
 - Antes de lanzar una dirigida, correr aquí las pruebas que más probablemente caen (AU): dos rojas de hoy (9al-6, 9al-7) se cazaron solo en el CI, ~1 h perdida.
 - Si la confirmación pasa de 25 min o `main` queda rojo por el propio CI, se arregla antes que nada (CLAUDE.md).
 
+## Medido el 24 dic (paquete 4)
+
+- **Reparto de «al revés» con los tiempos del 23 dic: no bajó.** Corrida 51481993118: partes de 17 a 31 min, media 24. Antes, corridas completas de
+  main y de las ramas: la más larga, 29–31. Con el mismo reparto, lo que suman las suites va de 13 a 26 min según la parte (en 12 partes iguales
+  serían ~19): los tiempos guardados no predicen los de esa corrida. Causa sin confirmar; sospecha: máquinas del CI de velocidad distinta. No
+  volver a repartir por tiempos esperando ganar minutos sin mirar eso antes.
+- **Una caída de Docker Hub costó una dirigida entera** (51472897643): `contexto-imagen.test.sh` baja `node:22-alpine`, el límite de bajadas (429) lo puso
+  rojo, y una roja sin nombre de prueba no admite repaso (AU). Pieza del CI por hacer, que sube sola: reintentar la bajada con espera, o usar una
+  copia de la imagen que no dependa de ese límite, sin dejar de fallar si de verdad no pudo mirar.
+- **Dos dirigidas rojas por la hora**: `cita-plazo-cliente` (19:30–20:00 de Pensilvania) y `ficha-elegir-escritorio` (desde las 20:45). Una prueba
+  que pide, reserva o abre platos pone su negocio abierto todo el día (`abiertoTodoElDia`).
+
 ## Abierto (pausado el 14 dic)
 
 - Elegir las pruebas locales por pantalla tocada (`scripts/ci/alcance.mjs`) — encargo en curso.
 - Guardián de pruebas frágiles (campos por posición, texto ambiguo) — encargo en curso.
 - Rojas de la corrida nocturna (roja 7 de 8 noches, 57 min dos veces al día compitiendo por el tope) — encargo en curso.
+- **27 dic · El build de la app ya no usa la caché de webpack** (`apps/web/next.config.ts`). La imagen del paquete 14 no salió en el repaso 52123032818: sin caché previa, el proceso
+  que compila el servidor llegaba a su tope de 3072 MB. Medido con el código del 14: de ~3090 a 2296–2324 MB de montón (76 % del tope) y de 5,9 a 3,6 GB en total; lo construido es
+  igual byte a byte y una construcción limpia tarda lo mismo o menos. **Lo que cuesta:** un cambio de pantalla en el servidor compila todo (~110 s en vez de ~50; ver el Dockerfile).
+  Descartado, medido: dejarla solo en disco (2793 MB), quitar el catálogo de textos (−50 MB), quitar las páginas de dibujo (−30 MB), no minificar el servidor (2722 MB).

@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { esDelNegocio, paraEscribir } from "@/lib/resenas";
 import { Escribir } from "./Escribir";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Escribir reseña · To'Latino" };
+export const generateMetadata = titulo("Escribir reseña · To'Latino", "Write a review · To'Latino");
 
 /* APP-NEG-RESENA (prototipo revWVals): escribir o editar la reseña. Sin sesión → Entra y vuelve aquí. Con reseña ya
    publicada y fuera de las 48 h → su estado. ?pedido = el pedido o la mesa que la hace verificada; ?e = estrellas. */
@@ -18,7 +18,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
   if (await esDelNegocio(db(), id, u.id)) redirect(`/n/${id}`); // dueño o equipo activo: no reseña su propio negocio
   const numero = typeof sp.pedido === "string" && /^[A-Z0-9-]{1,20}$/i.test(sp.pedido) ? sp.pedido : null;
-  const d = await paraEscribir(id, u.id, numero);
+  const d = await paraEscribir(id, u.id, numero, lang);
   if (!d) notFound();
   if (d.mia && !d.mia.puede) redirect(`/n/${id}/resena/tuya`);
   const e = Number(sp.e);

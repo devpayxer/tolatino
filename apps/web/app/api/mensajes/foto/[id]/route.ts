@@ -4,10 +4,12 @@ import { auditar, staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
 import { yo } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
+import { casoAbierto } from "@/lib/sistema/vidrio";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { llavesAEntregar } from "@/lib/fotos-privadas";
 import { accesoPanel } from "@/lib/panel";
 import { dmFotoConReporte } from "@/lib/admin-dm";
+import { fotoRetenida } from "@/lib/retencion-legal";
 import { fotoDmVecino } from "@/lib/mensajes-vecinos";
 
 /* 9t · Ver la foto de un mensaje (privada, «privado/m/»). La ven:
@@ -34,6 +36,7 @@ const HILO_FOTO = `select cm.id::text as msg, cm.hidden_at is not null as oculto
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
+  if (await fotoRetenida(id)) return no(); // S-47 · lo retenido no se entrega a nadie por aquí, tampoco a quien la subió
   const f = (await db().query<{ url: string; var_widths: number[] | null; subio: string | null; status: string }>(
     `select x.url, x.var_widths, x.uploaded_by::text as subio, x.status from media x
       where x.id = $1::uuid and x.owner_kind = 'chat' and x.private and x.purged_at is null and x.status in ('visible', 'review') and x.url like 'privado/m/%'`, [id])).rows[0];
@@ -68,7 +71,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
                   and exists (select 1 from content_reports cr where cr.target_kind = 'chat' and cr.target_id = $1 and cr.status = 'open'))
              or (q.queue = 'medios' and q.subject_kind = 'media' and q.subject_id = $2))
           order by (q.queue = 'medios') desc limit 1`, [m.hilo, id])).rows[0];
+      // Seguridad · S-99 · La de una conversación con un negocio reservado: además, con el caso abierto por esta persona (su motivo, 10 minutos).
+      const del = !!caso && (await db().query<{ del: boolean }>(`select hilo_reservado($1::bigint) as del`, [m.hilo])).rows[0]?.del !== false;
       if (caso && colas.includes(caso.q as (typeof colas)[number])) {
+        if (del && !(await casoAbierto(s.id, "chat_thread", m.hilo))) return no();
         ver = () => tx((c) => auditar(c, { actor: s.id, action: "mensajes.foto.ver", targetKind: "chat_message", targetId: m.msg, city: m.city, after: { foto: id, por: caso.q === "medios" ? "foto en revisión" : "conversación reportada" } }));
         ok = true;
       }

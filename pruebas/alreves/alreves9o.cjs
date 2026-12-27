@@ -202,6 +202,7 @@ console.log(JSON.stringify(x));
     const DOCS = /^(web|punta a punta · (al revés|todas las fases)|dispositivo) /;
     const CP = [
       ['una corrida de push entera y en verde', { corridas: [corrida()], trabajos: { 41: trabajos() } }, true],
+      ['entera y en verde, pero la sesión no puede dar el OK (Seguridad · S-49)', { corridas: [corrida()], trabajos: { 41: trabajos() }, quien: 'ejemplo.invalid' }, false],
       ['sin corridas', { corridas: [], trabajos: {} }, false],
       ['la API cae', { cae: true }, false],
       ['solo una corrida de solo documentos (carriles saltados)', { corridas: [corrida()], trabajos: { 41: trabajos().map((x) => (DOCS.test(x.name) ? j(x.name, 'skipped') : x)) } }, false],
@@ -218,7 +219,7 @@ console.log(JSON.stringify(x));
     for (const [que, mundo, ok] of CP) {
       const M = path.join(tmp, 'mundo.json'); fs.writeFileSync(M, JSON.stringify(mundo));
       let sale = 0, out = '';
-      try { out = execSync(`bash ${JSON.stringify(path.join(R, PR))} ${C} "OK de prueba" 2026-11-22`, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, GH_MUNDO: M, REPO: RPO, PROMOVER_SECO: '1', GIT_CONFIG_GLOBAL: '/dev/null' } }); }
+      try { out = execSync(`bash ${JSON.stringify(path.join(R, PR))} ${C} "OK de prueba" 2026-11-22`, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PATH: `${path.join(tmp, 'bin')}:${process.env.PATH}`, GH_MUNDO: M, REPO: RPO, PROMOVER_SECO: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_COMMITTER_NAME: 'p', GIT_COMMITTER_EMAIL: mundo.quien ?? 'p@ejemplo.invalid', OK_IDENTIDADES: 'q@ejemplo.invalid p@ejemplo.invalid' } }); }
       catch (e) { sale = e.status; out = String(e.stdout) + String(e.stderr); }
       const bien1 = ok ? sale === 0 && /✓ \(seco\)/.test(out) : sale !== 0 && !/✓ \(seco\)/.test(out);
       total++; if (bien1) bien++;

@@ -164,10 +164,10 @@ export type CmAdm = { id: string; parent: string | null; who: string; uid: strin
   biz: string | null; rep: number; hiddenBy: string | null };
 export async function hiloAdmin(s: Staff, id: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
-  const p = (await db().query<{ id: string; kind: string; topic: string | null; body: string; at: string; city_id: string; ciudad: string; status: string; why: string | null; hiddenBy: string | null;
+  const p = (await db().query<{ id: string; kind: string; topic: string | null; body: string; at: string; city_id: string; ciudad: string; tz: string; status: string; why: string | null; hiddenBy: string | null;
     oficial: boolean; who: string; uid: string | null; rango: number; anf: "m" | "f" | null; inv: string | null; biz: string | null; opts: string[] | null; conteo: number[] | null; fotos: string[];
     up: number; dn: number; score: number; cms: number; rep: number; fijada: boolean; cerrados: boolean }>(
-    `select p.id::text, p.kind, p.topic, p.body, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.city_id, ci.name as ciudad, p.status, p.hidden_reason as why, p.hidden_by as "hiddenBy",
+    `select p.id::text, p.kind, p.topic, p.body, to_char(p.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.city_id, ci.name as ciudad, ci.timezone as tz, p.status, p.hidden_reason as why, p.hidden_by as "hiddenBy",
             p.author_kind = 'official' as oficial, case when p.author_kind = 'official' then coalesce(oa.name->>'es', 'Cuenta oficial') else ${NOMBRE("u")} end as who, u.id::text as uid,
             coalesce(${RANGO("u.id")}, 1) as rango, (select h.gender from com_hosts h where h.user_id = u.id) as anf, gc.name as inv, b.name as biz, p.poll_options as opts, p.poll_counts as conteo,
             coalesce((select array_agg(m.url order by m.sort) from media m where m.owner_kind = 'com_post' and m.owner_id = p.id::text and m.status = 'visible'), '{}') as fotos,

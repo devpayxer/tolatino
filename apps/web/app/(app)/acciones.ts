@@ -1,4 +1,5 @@
 "use server";
+import { tapar } from "@/lib/compa/tapar";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { mismoOrigen, yo } from "@/lib/cuenta";
@@ -17,18 +18,19 @@ const ID_NEG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export type Respuesta = { ok: true; on?: boolean } | { ok: false; entrar?: true };
 
 /* Guardar / quitar un negocio de Guardados. Sin sesión: la pantalla manda a entrar y vuelve. */
-export async function guardarNegocio(id: string): Promise<Respuesta> {
+/* `poner` (POR-4, al volver de entrar): solo guarda; lo que ya estaba guardado se queda. */
+export async function guardarNegocio(id: string, poner = false): Promise<Respuesta> {
   if (!(await mismoOrigen())) return { ok: false };
   if (typeof id !== "string" || !ID_NEG.test(id) || id.length > 80) return { ok: false };
   const u = await yo();
   if (!u) return { ok: false, entrar: true };
   const r = await db().query<{ on: boolean }>(
     `with existe as (select 1 from businesses where id = $2 and status = 'active'),
-          quita as (delete from favorites where user_id = $1 and kind = 'business' and target_id = $2 returning 1),
+          quita as (delete from favorites where not $3::boolean and user_id = $1 and kind = 'business' and target_id = $2 returning 1),
           pone as (insert into favorites (user_id, kind, target_id)
-                   select $1, 'business', $2 from existe where not exists (select 1 from quita) returning 1)
-     select exists (select 1 from pone) as on`,
-    [u.id, id],
+                   select $1, 'business', $2 from existe where not exists (select 1 from quita) on conflict do nothing returning 1)
+     select exists (select 1 from pone) or ($3::boolean and exists (select 1 from existe)) as on`,
+    [u.id, id, poner === true],
   );
   return { ok: true, on: !!r.rows[0]?.on };
 }
@@ -65,7 +67,7 @@ export async function reportarFoto(mediaId: string, motivo: string, nota: string
   if (typeof mediaId !== "string" || !UUID.test(mediaId) || !MOTIVOS.has(motivo)) return { ok: false };
   const u = await yo();
   if (!u) return { ok: false, entrar: true };
-  const n = typeof nota === "string" ? nota.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+  const n = typeof nota === "string" ? tapar(nota.replace(/\s+/g, " ").trim()).texto.slice(0, 200) : "";
   const rep = await db().query(
     // El reporte y, si es el primero abierto de esa foto, su caso en la cola «Medios marcados» (uno por foto).
     `with ins as (

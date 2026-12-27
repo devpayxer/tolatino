@@ -7,6 +7,7 @@
    · llave: tiene llave de acceso → salir y entrar con ella.
    · bloqueado: 5 intentos malos en 15 minutos.
    El servidor decide todo (lib/equipo/dos-pasos.ts); aquí solo se muestra. ES/EN por la cookie del idioma, sin emoji. */
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import { FIJAS } from "@/lib/textos-fijas";
 import * as UI from "@tolatino/ui";
@@ -49,7 +50,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
     if (!alta) {
       B.push({ type: "note", tone: "info", icon: "info", t: E2("Abre tu app de códigos (Google Authenticator, 1Password, Authy u otra) y prepárate para escanear un código QR. El código se muestra una sola vez.", "Open your code app (Google Authenticator, 1Password, Authy or another) and get ready to scan a QR code. It is shown only once.") },
         { type: "acts", items: [{ l: pend ? E2("Preparando…", "Preparing…") : E2("Mostrar mi código QR", "Show my QR code"), v: "action", off: pend, onClick: () => start(async () => {
-          setErr(null); const r = await accionEmpezarAlta(); if (r.ok) setAlta({ secreto: r.secreto, matriz: r.matriz }); else msg(r.msg); }) }] });
+          setErr(null); const r = await conRed(() => accionEmpezarAlta()); if (r.ok) setAlta({ secreto: r.secreto, matriz: r.matriz }); else msg(r.msg); }) }] });
     } else {
       B.push({ type: "note", tone: "ink", icon: "info", t: E2("1. Escanea el código con tu app. 2. Escribe el código de 6 números que te muestra.", "1. Scan the code with your app. 2. Type the 6-digit code it shows.") });
     }
@@ -58,7 +59,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
   } else if (estado === "llave") {
     B.push(head(E2("Entra con tu llave de acceso", "Sign in with your passkey")),
       { type: "note", tone: "info", icon: "key", t: E2("Tu cuenta del equipo tiene llave de acceso. Sal y vuelve a entrar con ella (Face ID o huella). Si la perdiste, pídele a un Admin que restablezca tus dos pasos.", "Your team account has a passkey. Sign out and sign in again with it (Face ID or fingerprint). If you lost it, ask an Admin to reset your two steps.") },
-      { type: "acts", items: [{ l: E2("Salir y entrar con mi llave", "Sign out and use my passkey"), v: "action", onClick: () => start(async () => { await accionSalirParaLlave(); }) }] });
+      { type: "acts", items: [{ l: E2("Salir y entrar con mi llave", "Sign out and use my passkey"), v: "action", onClick: () => start(async () => { await conRed(() => accionSalirParaLlave()); }) }] });
   } else {
     B.push(head(E2("Espera un momento", "Wait a moment")),
       { type: "note", tone: "danger", icon: "lock", t: E2(`Demasiados intentos. Espera ${espera} min o pídele a un Admin que restablezca tus dos pasos.`, `Too many attempts. Wait ${espera} min or ask an Admin to reset your two steps.`) });
@@ -69,12 +70,12 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
   if (!codigos && estado === "alta" && alta) {
     pie.push({ type: "kv", cols: 1, items: [{ k: E2("SI NO PUEDES ESCANEAR, ESCRIBE ESTE SECRETO", "IF YOU CANNOT SCAN, TYPE THIS SECRET"), v: alta.secreto.replace(/(.{4})(?=.)/g, "$1 ") }] }, campoCodigo,
       { type: "acts", items: [{ l: pend ? E2("Revisando…", "Checking…") : E2("Confirmar", "Confirm"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-        setErr(null); const r = await accionConfirmarAlta(codigo); setCodigo(""); if (r.ok && r.codigos) setCodigos(r.codigos); else if (!r.ok) msg(r.msg); }) }] });
+        setErr(null); const r = await conRed(() => accionConfirmarAlta(codigo)); setCodigo(""); if (r.ok && r.codigos) setCodigos(r.codigos); else if (!r.ok) msg(r.msg); }) }] });
   }
   if (estado === "codigo" && !rec) {
     pie.push(campoCodigo, { type: "acts", items: [
       { l: pend ? E2("Revisando…", "Checking…") : E2("Entrar", "Enter"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-        setErr(null); const r = await accionCodigo(codigo); setCodigo(""); if (r.ok) { router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
+        setErr(null); const r = await conRed(() => accionCodigo(codigo)); setCodigo(""); if (r.ok) { router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
       { l: E2("Usar un código de recuperación", "Use a recovery code"), v: "secondary", onClick: () => { setRec(true); setErr(null); } }] });
   }
   if (estado === "codigo" && rec) {
@@ -82,7 +83,7 @@ export function DosPasos({ estado, espera, quedan, l }: { estado: Exclude<Estado
       help: E2(`Te quedan ${quedanAhora ?? quedan}. Cada uno sirve una vez.`, `You have ${quedanAhora ?? quedan} left. Each one works once.`) },
     { type: "acts", items: [
       { l: pend ? E2("Revisando…", "Checking…") : E2("Entrar con el código de recuperación", "Enter with the recovery code"), v: "action", off: pend || recuperacion.replace(/[^A-Z0-9]/g, "").length !== 8, onClick: () => start(async () => {
-        setErr(null); const r = await accionRecuperacion(recuperacion); setRecuperacion(""); if (r.ok) { setQuedanAhora(r.quedan ?? null); router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
+        setErr(null); const r = await conRed(() => accionRecuperacion(recuperacion)); setRecuperacion(""); if (r.ok) { setQuedanAhora(r.quedan ?? null); router.replace("/admin"); refrescar(router); } else msg(r.msg); }) },
       { l: E2("Volver al código de la app", "Back to the app code"), v: "secondary", onClick: () => { setRec(false); setErr(null); } }] });
   }
   if (err) pie.push({ type: "note", tone: "danger", icon: "warning", t: err });

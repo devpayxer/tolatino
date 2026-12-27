@@ -10,6 +10,16 @@ export type Bi = { es: string; en: string };
 /* 11 dic (OP1 · B) · Lo que contesta cancelar algo que ya está cancelado (el evento, una fecha: evt-cambios.ts; una orden: boletos-despues.ts),
    sin hacer nada más: ni otra cancelación, ni otra devolución, ni otro aviso. */
 export const YA_CANCELADO: Bi = { es: "Ya está cancelado.", en: "Already cancelled." };
+/* 25 dic · Cómo quedó una orden de boletos, por lo que de verdad pasó: qué boletos se devolvieron y cuánto dinero volvió. Una sola función para el panel
+   (Compradores) y el recibo: que no queden boletos por usar no quiere decir que se devolvió (se usaron, o se anularon). null = le queda algo por usar
+   y no se devolvió nada. Devuelta entera = todos sus boletos (el cargo de servicio puede no volver) o todo el dinero. */
+export type EstadoOrden = "devuelta" | "parte" | "usada" | "anulada" | null;
+export function estadoOrden(b: { vivos: number; usados: number; devueltos: number; anulados: number }, devuelto: number, cobrado: number): EstadoOrden {
+  const n = b.vivos + b.usados + b.devueltos + b.anulados;
+  if ((b.devueltos > 0 && b.devueltos === n) || (cobrado > 0 && devuelto >= cobrado)) return "devuelta";
+  if (b.devueltos > 0 || devuelto > 0) return "parte";
+  return b.vivos > 0 ? null : b.usados > 0 ? "usada" : "anulada";
+}
 export type FormatoKey = "noche" | "comida" | "clase" | "fe" | "comunidad";
 export type Entrada = "free" | "rsvp" | "tickets";
 export type EstadoEvt = "draft" | "review" | "changes" | "live" | "paused" | "cancelled" | "rejected" | "done";

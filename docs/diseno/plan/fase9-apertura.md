@@ -287,6 +287,19 @@ cuentas que crean las pruebas (LAUNCH L1239, L1265): se crean en la semilla mism
 - **La rama `produccion`** nace de `pruebas` el día de OK-1 y solo avanza por fast-forward a un commit que ya pasó por `pruebas` con su CI en verde
   (guardián **`produccionSoloAvanza`** en el CI: el commit de `produccion` siempre es ancestro de `pruebas` y tiene una corrida verde). Nadie empuja a
   `produccion` sin el OK anotado en `deploy_releases.founder_ok_ref` (la frase del fundador con su fecha, del chat).
+- **La puerta de apertura (23 dic; guardián `puertaDeApertura`, pruebas `pruebas/infra/sync.test.sh` y `alrevesPuertaApertura`).** Con una sola casilla
+  abierta en `docs/LAUNCH-CHECKLIST.md` nada llega a producción:
+  - **cada máquina** cuenta las casillas del commit exacto que va a desplegar, sin red y sin node (`puerta_apertura` en `infra/produccion/tolatino-sync`).
+    Con una abierta, sin el archivo o sin poder contarlas: RECHAZADO, con el motivo en el registro y en `/estado/`, y sigue lo de antes;
+  - **el CI**, en toda corrida de `ci.yml` para `produccion` (la rama, o un pull request hacia ella), pasa los guardianes con `TOLATINO_FASE=9`
+    (`launchConDestino`, `sinEnConstruccion`, `legalRevisado`) en «señal rápida», que nunca se salta. Un empujón a `produccion` no lanza ninguna corrida
+    (`produccionSoloAvanza` no deja que un flujo corra sobre esa rama): ahí la puerta es la de la máquina;
+  - **sin excepciones:** la vía urgente (AE) tampoco pasa con una casilla abierta; si eso cambia, lo decide el fundador;
+  - **qué es una casilla abierta** está escrito dos veces, igual (`scripts/ci/casillas.mjs` y la máquina), con una tabla común (`pruebas/infra/casillas.json`);
+  - **lo comprobado es lo desplegado:** la máquina resuelve el commit una vez por vuelta y despliega ese;
+  - **Seguridad · S-49:** las máquinas y `promover.sh` llevan `OK_IDENTIDADES` (quién puede dar el OK; se pone al crearlas, nunca en el repo). Sin ella, nada
+    se despliega;
+  - **volver atrás sola** a la versión anterior no pasa por la puerta (la hace `deploy.sh`): una casilla nunca la frena.
 - **`tolatino-sync` de cada máquina se arregla solo (26 nov; `infra/produccion/tolatino-sync`, guardián **`produccionSeArreglaSola`**, prueba
   `pruebas/infra/sync.test.sh`).** Lo mismo que el sandbox aprendió en su incidente (`docs/incidentes/sandbox-no-se-actualiza.md`: el reinicio automático
   de las 04:30 cortó un fetch superficial, dejó `.git/shallow.lock` y desde entonces la vuelta salía sin decir nada), sin perder nada de «solo avanza»:

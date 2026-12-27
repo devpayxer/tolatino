@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { hayAcceso, ponerAcceso, qAcceso, txAcceso } from "./acceso-db";
-import { devolverOperacion } from "./cobros";
+import { CAPTURA_TERMINAL, devolverOperacion } from "./cobros";
 import { COLA_AYUDA_SQL } from "./colas";
 import { tx } from "./db";
 import { usd as money } from "./dinero-comun";
@@ -40,15 +40,47 @@ export async function acordarRebaja(c: PoolClient, x: { opId: string; ayuda: str
 export async function aplicarRebaja(c: PoolClient, opId: string): Promise<void> {
   const h = (await c.query<{ rebaja: number; due: number }>(
     `update help_requests h set agreed_state = 'applied', updated_at = now(),
-            agreed_due_cents = least(h.agreed_cents, greatest(0, cita_deposito(o.id) - o.total_cents
-              + coalesce((select sum(p.amount_cents - p.refunded_cents) from payments p where p.operation_id = o.id and p.kind in ('estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0)
-              - coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and r.status = 'pending'), 0)))::integer
+            agreed_due_cents = least(h.agreed_cents, greatest(0, coalesce((select sum(cobro_queda(p.id)) from payments p
+              where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and p.status in ('captured', 'partially_refunded')), 0) - o.total_cents))::integer
        from operations o where o.id = $1::bigint and h.operation_id = o.id and h.agreed_state = 'agreed' and o.status = 'done' and o.status_detail = 'done'
+        and not exists (select 1 from payments p where p.operation_id = o.id and p.kind in ('deposit', 'estimate', 'extra') and cobro_en_duda(p.id) is not null) -- S-95: la aplica barrerRebajas en cuanto se sepa
       returning h.agreed_cents as rebaja, h.agreed_due_cents as due`, [opId])).rows[0];
   if (!h) return;
   await ev(c, opId, "rebate_applied", "system", null, h.due > 0 ? { es: `Se aplicó la rebaja de ${money(h.rebaja)}: se devuelven ${money(h.due)} de lo ya pagado`, en: `The ${money(h.rebaja)} reduction was applied: ${money(h.due)} of what was paid is refunded` }
     : { es: `Se aplicó la rebaja de ${money(h.rebaja)}`, en: `The ${money(h.rebaja)} reduction was applied` });
 }
+
+/* 23 dic (D-3) · El negocio propuso una rebaja con la cita abierta, la cita se cerró sola y el cliente la acepta después: vale lo mismo que si la hubiera aceptado antes. Primero vuelve a su
+   tarjeta lo que se pueda de lo ya cobrado (ayuda-cita, con su llave); lo que falte, que se paga en persona, se descuenta de lo que debe. Si el negocio ya anotó que le pagaron, el
+   total no cambia y se lo devuelve en persona. Una vez: solo quien pasa la solicitud a resuelta. null = ya no estaba por aceptar. */
+export async function aceptarTarde(x: { opId: string; ayuda: string; llave: string; negocio: string; propuesta: number; userId: string }): Promise<{ salio: number; persona: number; vuelve: number; pagado: boolean } | null> {
+  return tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('cita:' || $1))`, [x.negocio]);
+    await ponerAcceso(c, { usuario: x.userId });
+    // El caso antes que la cita: el orden de quien cierra o da por fallida una devolución (lib/cobros.ts, bloquearCaso). Al revés, si coinciden, una de las dos se cae.
+    await c.query(`select 1 from help_requests where id = $1::bigint for update`, [x.ayuda]);
+    const o = (await c.query<{ debe: number; ya: number; pagado: boolean }>(`select cita_en_persona(o.id) as debe, cita_en_persona(o.id) - cita_por_pagar(o.id) as ya, coalesce(o.local_paid, 'unpaid') <> 'unpaid' as pagado from operations o where o.id = $1::bigint and o.status = 'done' and o.status_detail = 'done' for update`, [x.opId])).rows[0];
+    if (!o) return null;
+    const salio = Number((await c.query<{ n: number }>(`select coalesce(sum(r.amount_cents), 0)::int as n from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint and r.idem_key = $2 || '-p' || p.id::text`, [x.opId, x.llave])).rows[0]?.n ?? 0);
+    // 24 dic (S-108) · Primero se descuenta de lo que falta por pagar; lo que ya le pagaron (al cerrar o antes) lo devuelve el negocio, en persona.
+    const resta = Math.max(0, x.propuesta - salio), debe = o.pagado ? 0 : o.debe - o.ya, persona = Math.min(resta, debe), vuelve = Math.min(resta - persona, o.pagado ? o.debe : o.ya);
+    const h = await c.query(`update help_requests set status = 'resolved', closed_by = 'user', resolved_at = now(), updated_at = now() where id = $1::bigint and operation_id = $2::bigint and status = 'answered' and decision = 'alt' and agreed_state is null`, [x.ayuda, x.opId]);
+    if (!h.rowCount) return null;
+    if (persona > 0) {
+      await c.query(`update help_requests set agreed_cents = $2, agreed_state = 'applied', agreed_at = now(), agreed_due_cents = 0 where id = $1::bigint`, [x.ayuda, persona]);
+      await (await import("./cita-cierre")).totalTrasRebaja(c, x.opId);
+    }
+    const p: Bi[] = [];
+    if (salio > 0) p.push({ es: `${money(salio)} a su tarjeta`, en: `${money(salio)} to their card` });
+    if (vuelve > 0) p.push({ es: `${money(vuelve)} que le devuelve el negocio en persona`, en: `${money(vuelve)} the business gives back in person` });
+    if (persona > 0) p.push({ es: `${money(persona)} menos por pagar en persona`, en: `${money(persona)} less to pay in person` });
+    await ev(c, x.opId, "rebate_applied", "user", x.userId, { es: `Aceptó la rebaja de ${money(x.propuesta)} con la cita ya cerrada${p.length ? `: ${p.map((z) => z.es).join(" y ")}` : ""}`, en: `Accepted the ${money(x.propuesta)} reduction after closing${p.length ? `: ${p.map((z) => z.en).join(" and ")}` : ""}` });
+    return { salio, persona, vuelve, pagado: o.pagado };
+  });
+}
+/* Lo aprobado que se está cobrando ahora mismo: hasta que termine no se sabe cuánto puede volver a la tarjeta. Un cobro que ya no se deja hacer nunca no espera. */
+export const cobroEnMarcha = async (opId: string, userId: string): Promise<boolean> => !!(await qAcceso({ usuario: userId },
+  `select 1 from payments where operation_id = $1::bigint and kind in ('estimate', 'extra') and status = 'held' and capture_target_cents > 0 and not (coalesce(failure_code, '') = any($2::text[])) limit 1`, [opId, [...CAPTURA_TERMINAL]])).rowCount;
 
 /* La cita que nadie marcó en 48 h y vence con una rebaja acordada: no se cobra ni se devuelve nada sola (regla 8 del plan), pero lo que el negocio aceptó no se pierde. El caso pasa al
    equipo de To'Latino, que ya puede devolver sobre lo pagado. Antes de cerrarla, en su transacción. Da si había algo acordado. */
@@ -68,7 +100,7 @@ const FALTA = `h.agreed_state = 'applied' and h.agreed_due_cents > 0
 export async function devolverRebaja(opId: string): Promise<void> {
   const h = (await txAcceso({ sistema: "ayuda-rebaja" }, (c) => c.query<{ id: string; due: number; libre: number; ya: number }>(
     `select h.id::text, h.agreed_due_cents as due,
-            coalesce((select sum(p.amount_cents - p.refunded_cents - coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending'), 0)) from payments p
+            coalesce((select sum(cobro_queda(p.id)) from payments p
                        where p.operation_id = h.operation_id and p.kind = any($2::text[]) and p.status in ('captured', 'partially_refunded')), 0)::int as libre,
             coalesce((select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id where p.operation_id = h.operation_id and r.idem_key = 'ayr-' || h.id::text || '-p' || p.id::text), 0)::int as ya
        from help_requests h where h.operation_id = $1::bigint and ${FALTA}`, [opId, COBRADOS]))).rows[0];

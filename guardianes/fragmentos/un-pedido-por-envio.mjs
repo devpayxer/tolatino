@@ -16,7 +16,7 @@ export function unPedidoPorEnvio({ existsSync, falla, sinComent }) {
       mira = t0.indexOf('const antes = await pedidoDeOtroIntento(c, userId, p.clave, p.anteriores); if (antes) { await c.query("rollback"); return { ok: true, numero: antes }; }'), ret = t0.indexOf("retenerPedido(");
     if (can < 0 || mira < can || (ret >= 0 && ret < mira)) falla(G, f, 0, "no mira, con el candado puesto y antes de retener, si un envío sin respuesta ya es un pedido");
   }
-  for (const [f, limpia] of [[P, "sinRespuesta.current = []; if (r.ok)"], [M, ".then((x) => { sinRespuesta.current = []; return x; })"]]) {
+  for (const [f, limpia] of [[P, "sinRespuesta.current = []; if (r.ok || !r.verificar) olvidarIntento"], [M, ".then((x) => { sinRespuesta.current = []; if (x.ok || "]]) {
     const t = u(sinComent(f));
     if (!t.includes("anteriores = sinRespuesta.current.filter((x) => x !== clave).slice(-5); sinRespuesta.current = [...anteriores, clave];") || !t.includes("...(anteriores.length ? { anteriores } : {})")) falla(G, f, 0, "no manda las claves de los envíos sin respuesta");
     if (!t.includes(limpia) || (t.match(/sinRespuesta\.current = \[\]/g) ?? []).length !== 1) falla(G, f, 0, "olvida una clave antes de que el servidor conteste");

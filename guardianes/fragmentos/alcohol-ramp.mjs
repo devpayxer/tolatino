@@ -188,7 +188,7 @@ export function alcoholRamp({ readFileSync, existsSync, falla, sinComent }) {
   }
   if (ae) {
     const ev = ae.slice(ae.indexOf("export async function estadoVuelta("));
-    if (!/if \(!x \|\| !x\.puede\) return null;/.test(ev) || !/m\.panel_access && array\['all', 'ord'\]::text\[\]\)\) as puede/.test(ev)) falla(G, AE, 0, "(ramp) estadoVuelta solo le dice algo al equipo del negocio con «Hoy y pedidos» (no depende de quién la llama)");
+    if (!/if \(!x \|\| !x\.puede\) return null;/.test(ev) || !/equipo_hoy_puede\(o\.business_id, \$3::uuid, array\['ord'\]\) as puede/.test(ev)) falla(G, AE, 0, "(ramp) estadoVuelta solo le dice algo al equipo del negocio con «Hoy y pedidos» (no depende de quién la llama)");
   }
   if (pa && !/rampDeNegocio\(negocio, \{ negocio \}\)\.then\(\(L\) => L\.filter\(\(x\) => RAMP_VIVAS\.has\(x\.estado\)\)\)/.test(pa)) falla(G, PA, 0, "(ramp) el panel solo cuenta las constancias vivas (alcohol_ramp_de también trae las retiradas)");
   // (8) Sin emoji.

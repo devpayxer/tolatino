@@ -1,3 +1,4 @@
+import { conBusqueda } from "@/lib/busqueda";
 import { requerir } from "@/lib/admin";
 import { datosCompaAdmin, fichaConversacion, resumenCompa } from "@/lib/compa/admin-compa";
 import { autoNegocios } from "@/lib/compa/respuesta-auto";
@@ -22,7 +23,7 @@ import { ElCompaAdmin } from "../ElCompaAdmin";
    tope = compa:aprobar (lo revisa cada acción). */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("compa", "ver");
-  const sp = await searchParams;
+  const sp = conBusqueda("/admin/compa", await searchParams, s.id, "buscar");
   const tab = sp.tab === "conv" || sp.cp ? "conv" : sp.tab === "neg" ? "neg" : sp.tab === "can" ? "can" : sp.tab === "ctl" ? "ctl" : "res";
   const ns = sp.ns === "noted" || sp.ns === "fixed" ? sp.ns : "open";
   const [d, ficha, negocios, canales, resumen] = await Promise.all([

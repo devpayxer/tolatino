@@ -50,7 +50,7 @@ const casos = [
   ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications where ref_kind = 'com_votos' and exists (select 1 from com_posts where user_id = $1 and extract(epoch from (now() - created_at)) > 5)", SOLO, 'el user_id = y el extract están en OTRO nivel (subconsulta de otra tabla)'],
   // Controles: acotada por la persona; un comentario; la columna en la lista de un select.
   ['apps/web/lib/boletos.ts', "from notifications where tpl = 'bol_comprado' and ref_kind = 'tickets' and ref_id = $1", "from notifications where user_id = $2 and tpl = 'bol_comprado' and ref_kind = 'tickets'", null, 'control: por persona (user_id =) y tipo: su índice es el de la persona'],
-  ['apps/web/lib/evt-liquidacion.ts', "from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 limit 1", "from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 /* no: ref_kind = 'x' solo */ limit 1", null, 'control: un comentario que dice el defecto'],
+  ['apps/web/lib/evt-liquidacion.ts', "from notifications where tpl in ('evt_pago_retenido', 'evt_pago_retenido_antes') and ref_kind = 'evt_liq' and ref_id = $1 limit 1", "from notifications where tpl in ('evt_pago_retenido', 'evt_pago_retenido_antes') and ref_kind = 'evt_liq' and ref_id = $1 /* no: ref_kind = 'x' solo */ limit 1", null, 'control: un comentario que dice el defecto'],
 ];
 for (const [f, a, b, msg, que] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');

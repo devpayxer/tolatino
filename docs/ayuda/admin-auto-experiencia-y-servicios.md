@@ -33,9 +33,9 @@ Cada subcategoría de Auto (hay 40) tiene su propia experiencia: qué botón ve 
 **¿Quedan registros?** Sí, el historial de la subcategoría guarda quién, qué y por qué.
 
 ## Lo que el negocio declara
-En **Negocio 360° › Ficha › AUTO · ATENCIÓN Y ZONA** salen la certificación ASE, el inspector autorizado y «trabaja con seguros» que el negocio encendió en su panel. **DECLARADO** = sin verificar: no sale en su página. Declarar no verifica.
+En **Negocio 360° › Ficha › AUTO · ATENCIÓN Y ZONA** salen la certificación ASE, el inspector autorizado y «trabaja con seguros» que el negocio encendió en su panel. **DECLARADO** = sin verificar: no sale en su página. Declarar no verifica. La de **inspector autorizado** decide si se venden su inspección del estado y la de emisiones: cuando un taller que las ofrece la declara, sale en **Colas › Licencias** con **Verificar etiqueta** o **No aparece**; quitarla las oculta en el momento y las citas ya hechas siguen. Vale 12 meses: unos días antes vuelve a la cola para comprobarla otra vez, y si pasa la fecha sin comprobar, la inspección deja de salir y la etiqueta se quita. Qué estados no tienen programa se dice en **Catálogo › Permisos por estado**.
 
-**Verificar:** comprueba antes su certificado o el registro oficial, toca **Verificar** y escribe el motivo. Desde ese momento sale en su página y en los filtros de Auto, y el dueño lo ve en su panel. **Quitar** hace lo contrario: úsalo si el certificado venció o no se pudo comprobar. Hace falta el permiso de editar negocios; nadie puede verificar su propio negocio.
+**Verificar:** comprueba antes su certificado o el registro oficial, toca **Verificar** y escribe el motivo. Desde ese momento sale en su página y en los filtros de Auto, y el dueño recibe un aviso y lo ve en su panel. **Quitar** hace lo contrario: úsalo si el certificado venció o no se pudo comprobar. Hace falta el permiso de editar negocios; nadie puede verificar su propio negocio.
 
 **¿Y si el negocio deja de declararlo?** La fila avisa «hoy el negocio no lo declara» y sigue verificada hasta que alguien del equipo la quite.
 
@@ -72,8 +72,8 @@ Each Auto subcategory (there are 40) has its own experience: which button the cu
 **Are records kept?** Yes, the subcategory history keeps who, what and why.
 
 ### What the business declares
-Under **Business 360 › Listing › AUTO · HOURS AND AREA** you see the ASE certification, authorized inspector and “works with insurance” that the business turned on in its panel. **DECLARED** = not verified: it does not show on its page. Declaring does not verify.
+Under **Business 360 › Listing › AUTO · HOURS AND AREA** you see the ASE certification, authorized inspector and “works with insurance” that the business turned on in its panel. **DECLARED** = not verified: it does not show on its page. Declaring does not verify. The **authorized inspector** one decides whether its state inspection and emissions test are sold: when a shop that offers them declares it, it shows in **Queues › Licenses** with **Verify label** or **Not found**; removing it hides them right away and existing bookings stay. It is good for 12 months: a few days before, it goes back to the queue to be checked again, and if the date passes without a check, the inspection stops showing and the label is removed. Which states have no program is set in **Catalog › Permits by state**.
 
-**Verify:** first check their certificate or the official registry, tap **Verify** and write the reason. From then on it shows on their page and in the Auto filters, and the owner sees it in their dashboard. **Remove** does the opposite: use it if the certificate expired or could not be confirmed. You need the permission to edit businesses; nobody can verify their own business.
+**Verify:** first check their certificate or the official registry, tap **Verify** and write the reason. From then on it shows on their page and in the Auto filters, and the owner gets a notice and sees it in their dashboard. **Remove** does the opposite: use it if the certificate expired or could not be confirmed. You need the permission to edit businesses; nobody can verify their own business.
 
 **What if the business stops declaring it?** The row says “the business does not declare it now” and stays verified until someone on the team removes it.

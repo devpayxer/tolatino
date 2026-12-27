@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misPlanesRentas, misReservas } from "@/lib/mi-cuenta";
 import { yoMarco } from "../yo";
 import { Citas } from "./Citas";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Citas y reservas · To'Latino" };
+export const generateMetadata = titulo("Citas y reservas · To'Latino", "Bookings · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-CITAS (diseño citasV): próximas y pasadas. Hoy, las reservaciones de mesa; las citas de belleza, salud y autos

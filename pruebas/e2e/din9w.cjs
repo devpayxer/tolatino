@@ -3,7 +3,7 @@
 // decían «Te devolvemos los $X» antes de intentar nada (también de una retención que solo se suelta) y «Te propone otra hora» igual; un cobro que no se hizo
 // (failed) salía como «sigue cobrado»; y el panel de citas decía «la solicitud venció y se devolvió el depósito» sin mirar.
 //   1. Pedido pagado con tarjeta (retenido) · la dueña lo rechaza desde el detalle del panel: la base (declined, released), la pantalla del cliente y ord_no
-//      con lo que pasó («se soltó la retención de $15.00»), y «Liberamos» (pay_released).
+//      con lo que pasó («se soltó la retención de $15.00»), y nada más: un solo aviso (S-82).
 //   2. El mismo rechazo con una retención que la pasarela NO suelta (un cobro que no es del simulador): el panel lo dice (retenida), la base sigue held con UNA
 //      alerta hold_stuck, ord_no y la pantalla dicen que no se soltó todavía; nunca «No se te cobró nada» a secas.
 //   2b. «Rechazar» (pedidoPaso) como otro dueño y como el cliente: ok:false y la base no cambia.
@@ -70,7 +70,7 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     const rechazar = async (P) => {
       await pd.goto(B + `/panel/${BF}/hoy?det=ped:${P.num}`);
       const det = pd.locator('aside[data-screen-label="Panel v2 · detalle"]');
-      await det.getByText('Rechazar', { exact: true }).first().click();
+      await det.getByText('Rechazar', { exact: true }).first().click(); await det.getByText('Cierre imprevisto', { exact: true }).click(); await det.getByText('Rechazar pedido', { exact: true }).click();
     };
 
     // ── 1 · Rechazar un pedido pagado con tarjeta: la retención se suelta ──
@@ -83,13 +83,13 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     ok(await espera(() => pago(P1.num) === 'released|0') && holdStuck(P1.num) === '0', `la retención se soltó (${pago(P1.num)}) y sin alerta hold_stuck`);
     ok(sql(`select status from sim_intents where id = 'pi_sim_9w_${RUN}_${P1.op}'`) === 'canceled', 'en la pasarela (simulador), la intención quedó cancelada: la retención salió de la tarjeta');
     const a1 = aviso(P1.num, 'ord_no');
-    ok(a1.includes(`no pudo aceptar tu pedido #${P1.num}. No se te cobró nada: se soltó la retención de $15 de tu tarjeta.`) && !/todavía no se soltó|\{d/.test(a1), `ord_no dice lo que pasó: «se soltó la retención de $15» (${a1})`);
-    ok(sql(`select count(*) from notifications where tpl = 'pay_released' and ref_id = '${P1.num}'`) === '1', '«Liberamos …» (pay_released), una vez');
+    ok(a1.includes(`no pudo aceptar tu pedido #${P1.num}. Motivo: Cierre imprevisto. No se te cobró nada: se soltó la retención de $15 de tu tarjeta.`) && !/todavía no se soltó|\{d/.test(a1), `ord_no dice lo que pasó: «se soltó la retención de $15» (${a1})`);
+    ok(sql(`select count(*) from notifications where tpl in ('pay_released', 'dev_sola') and ref_id = '${P1.num}'`) === '0', 'y no llega otro aviso aparte con lo mismo (S-82)');
     const m1 = await (await telefono(b)).newPage(); m1.on('pageerror', (e) => err.push(e.message));
     await entrarComo(m1, P1.tel); await m1.goto(B + `/pedido/${P1.num}`);
-    await m1.getByText('no pudo aceptarlo.', { exact: false }).first().waitFor();
+    await m1.getByText('no pudo aceptarlo: Cierre imprevisto.', { exact: false }).first().waitFor();
     const t1 = await texto(m1);
-    ok(/no pudo aceptarlo\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo. No se cobró nada.»');
+    ok(/no pudo aceptarlo: Cierre imprevisto\. No se cobró nada\./.test(t1) && !/todavía no se soltó|Se cobraron/.test(t1), 'la pantalla del cliente: «no pudo aceptarlo: Cierre imprevisto. No se cobró nada.»');
     await m1.screenshot({ path: OUT + 'd9w-pedido-rechazado-m.png' });
     await m1.context().close();
 
@@ -128,14 +128,14 @@ const espera = async (f, ms = 15000) => { const t0 = Date.now(); for (;;) { cons
     sql(`insert into business_members (business_id, user_id, kind, display_name) values ('${BO}', '${OTRO.id}', 'owner', 'Otro')`);
     const po = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); po.on('pageerror', (e) => err.push(e.message));
     await entrarComo(po, OTRO.tel); await po.goto(B + `/panel/${BO}/hoy`);
-    const ro = await accion(po, 'pedidoPaso', [BF, P3.num, 'rechazar']);
+    const ro = await accion(po, 'pedidoPaso', [BF, P3.num, 'rechazar', 'agotado']);
     ok(ro.j?.ok === false, `otro dueño: pedidoPaso de un negocio que no es suyo → ok:false (${JSON.stringify(ro.j?.mensaje ?? ro.st)})`);
-    const ro2 = await accion(po, 'pedidoPaso', [BO, P3.num, 'rechazar']);
+    const ro2 = await accion(po, 'pedidoPaso', [BO, P3.num, 'rechazar', 'agotado']);
     ok(ro2.j?.ok === false, `otro dueño: con su propio negocio y un pedido ajeno → ok:false (${JSON.stringify(ro2.j?.mensaje ?? ro2.st)})`);
     await po.context().close();
     const pc = await (await telefono(b)).newPage(); pc.on('pageerror', (e) => err.push(e.message));
     await entrarComo(pc, P3.tel); await pc.goto(B + `/pedido/${P3.num}`);
-    const rc = await accion(pc, 'pedidoPaso', [BF, P3.num, 'rechazar'], `/panel/${BF}/hoy`);
+    const rc = await accion(pc, 'pedidoPaso', [BF, P3.num, 'rechazar', 'agotado'], `/panel/${BF}/hoy`);
     ok(rc.j?.ok === false, `el cliente: pedidoPaso de su propio pedido → ok:false (${JSON.stringify(rc.j?.mensaje ?? rc.st)})`);
     await pc.context().close();
     ok(sql(`select status from operations where number = '${P3.num}'`) === 'pending' && pago(P3.num) === 'held|0' && aviso(P3.num, 'ord_no') === ''

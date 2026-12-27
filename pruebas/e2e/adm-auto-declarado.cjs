@@ -4,7 +4,7 @@
 // Patrón de adm-auto-esp.cjs. Lee el estado inicial y lo restaura (la auditoría es de solo inserción).
 const ENT = require('../lib/entorno.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
-const B = ENT.B, T = 'taller-hermanos-pena', ADM = '5705550199', LECTURA = '5705550693', DUENO = '5705550211', MOT = 'Prueba declarado [adm-auto-declarado]';
+const B = ENT.B, T = 'taller-hermanos-pena', ADM = '5705550199', LECTURA = '5705550693', DUENO = '5705550211', MOT = `Prueba declarado ${Date.now()} [adm-auto-declarado]`;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
@@ -33,6 +33,8 @@ const auds = () => sql(`select string_agg(action, ',' order by id) from audit_en
     let cap = null; ad.on('request', (q) => { if (!cap && q.method() === 'POST' && q.headers()['next-action'] && (q.postData() || '').includes(MOT)) cap = { id: q.headers()['next-action'], body: q.postData(), url: q.url() }; });
     await ad.goto(B + `/admin/negocios/${T}?tab=ficha`);
     ok(await contiene(ad, 'sin verificar. No sale en su página'), 'declarado sin verificar: la ficha del equipo lo dice');
+    ok(await contiene(ad, 'Tipos de vehículo que atiende') && await contiene(ad, 'Marcas que atiende'), 'AUT-32: la ficha del equipo dice los tipos y las marcas que atiende');
+    const avisos = (k) => Number(sql(`select count(*) from notifications n join business_members m on m.user_id = n.user_id where m.business_id = '${T}' and m.kind = 'owner' and m.status = 'active' and n.tpl = '${k}'`)), a0 = [avisos('biz_dato_ok'), avisos('biz_dato_no')];
     const CTA = await (async () => { await ad.getByRole('button', { name: 'Verificar', exact: true }).first().click(); await ad.getByRole('textbox').last().waitFor(); return 'Confirmar'; })();
     await confirmar(ad, 'Verificar', CTA);
     ok(await espera(() => ver()), 'el equipo lo verifica con motivo');
@@ -59,6 +61,9 @@ const auds = () => sql(`select string_agg(action, ',' order by id) from audit_en
     await fila.getByRole('button', { name: 'Quitar', exact: true }).last().click();
     await ad.getByRole('textbox').last().fill(MOT); await ad.getByRole('button', { name: CTA, exact: true }).last().click();
     ok(await espera(() => !ver()) && auds() === 'negocio.declarado.verificar,negocio.declarado.quitar', 'el equipo quita la verificación, con su auditoría');
+    // AUT-70 · El dueño recibe su aviso al verificar y al quitar, sin el motivo interno; las peticiones rechazadas de arriba no avisaron.
+    ok(await espera(() => avisos('biz_dato_ok') === a0[0] + 1 && avisos('biz_dato_no') === a0[1] + 1), 'el dueño recibe un aviso al verificar y otro al quitar');
+    ok(sql(`select count(*) from notifications where tpl in ('biz_dato_ok','biz_dato_no') and (body like '%{%' or body like '%${MOT}%')`) === '0', 'el aviso sale completo y sin el motivo interno');
     // El detalle de un servicio con la descripción vacía.
     sql(`update items set descr = '{}'::jsonb where id = ${IT}`);
     const n = sql(`select name->>'es' from items where id = ${IT}`);

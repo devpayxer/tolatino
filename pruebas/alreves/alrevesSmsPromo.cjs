@@ -35,8 +35,8 @@ const casos = [
   [G, 'sms_promo_cortado puede devolver null', M, '  return coalesce(v, false);', '  return v;', true],
   // (2) El único punto que corta.
   [G, 'enviarSms no pregunta el interruptor', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n', '', true],
-  [G, 'enviarSms pregunta DESPUÉS de encolar', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n    const cfg = await valores("sms_reintentos");',
-    '    const cfg = await valores("sms_reintentos");', true],
+  [G, 'enviarSms pregunta DESPUÉS de encolar', S, '    if (await promoCortada(x.tpl ?? null)) return { id: null, estado: "sin_promo" };\n    const baja = await hashEnBaja(huella(tel), x.origen);',
+    '    const baja = await hashEnBaja(huella(tel), x.origen);', true],
   [G, 'intentar manda lo de promoción que ya estaba en la cola', S, '  if (pr?.tpl && (await promoCortada(pr.tpl))) return cortarPromo(id);\n', '', true],
   [G, 'si la base no contesta, se corta TODO (también el código para entrar)', S, '  } catch { /* la base no contestó: decide la lista fija */ }\n  return promoFija(tpl);', '  } catch { return true; }\n  return true;', true],
   [G, 'si la base devuelve null, se corta todo', S, '    if (v === true || v === false) return v;', '    return v !== false;', true],
@@ -51,11 +51,11 @@ const casos = [
   [G, 'cortarPromo cierra sin su motivo', S, "error_code = 'promo_apagado'", "error_code = null", true],
   // (3) Cada enviarSms con su plantilla.
   [G, 'un SMS del Mandao sin su plantilla', MA, 'const sms = { tel, ciudad, tpl: "mandao_link", texto:', 'const sms = { tel, ciudad, texto:', true],
-  [G, 'el código para entrar sin su plantilla', CO, 'tpl: "cuenta_codigo", origen: { kind: "codigo" }', 'origen: { kind: "codigo" }', true],
+  [G, 'el código para entrar sin su plantilla', CO, 'tpl: negocio ? "traspaso_codigo" : "cuenta_codigo", origen: { kind: "codigo",', 'origen: { kind: "codigo",', true],
   [G, 'un SMS nuevo por fuera, sin plantilla', NV, 'import "server-only";', 'import "server-only";\nexport async function promoPorFuera(tel: string) { await (await import("./sms")).enviarSms({ tel, texto: "Oferta de hoy", origen: { kind: "telefono" } }); }', true],
   // (4) El aviso dice la verdad.
   [G, 'el aviso del SMS cortado dice «en modo pruebas»', A, '  const anotar = () => pruebas && !sinPromo', '  const anotar = () => pruebas', true],
-  [G, 'el estado sin_promo no llega al aviso', A, ', sin_promo: "sin_promo" };', ' };', true],
+  [G, 'el estado sin_promo no llega al aviso', A, ', sin_promo: "sin_promo", baja: "baja" };', ', baja: "baja" };', true],
   // (5) La campaña por SMS con una plantilla de la lista.
   [G, 'la campaña por SMS con otra plantilla', CC, 'sms: "mkt_campana_sms"', 'sms: "mkt_campana_texto"', true],
   // (6) Mi cuenta › Avisos.
@@ -67,8 +67,8 @@ const casos = [
   [G, 'el estado de Pedir reseña supone el SMS', 'apps/web/lib/resena-pedir.ts', "select not sms_promo_cortado('resena_pedir') as sms,", 'select true as sms,', true],
   // Controles: no deben caer.
   [G, 'control: un comentario más en lib/sms', S, 'import { simularEnvio } from "./simulador";', 'import { simularEnvio } from "./simulador"; // control', false],
-  [G, 'control: El Compa sigue sin plantilla (contesta a quien escribió)', 'apps/web/lib/compa/canales.ts', 'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address });',
-    'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id }, ciudad: o.ciudad, de: o.n.address }); // control', false],
+  [G, 'control: El Compa sigue sin plantilla (contesta a quien escribió)', 'apps/web/lib/compa/canales.ts', 'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id: conf ? `${CONFIRMA_STOP}:${o.inboundId}` : id }, ciudad: o.ciudad, de: o.n.address, venceSeg: conf ? 300 : null });',
+    'const s = await enviarSms({ tel: o.tel, texto, origen: { kind: "compa", id: conf ? `${CONFIRMA_STOP}:${o.inboundId}` : id }, ciudad: o.ciudad, de: o.n.address, venceSeg: conf ? 300 : null }); // control', false],
 ];
 const correr = (g) => {
   try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

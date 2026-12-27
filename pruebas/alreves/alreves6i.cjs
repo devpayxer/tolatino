@@ -4,21 +4,22 @@ const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0114_evento_privado.sql', L = 'apps/web/lib/evento-privado.ts', AC = 'apps/web/app/(app)/privado/[num]/acciones.ts', AP = 'apps/web/app/(app)/n/[id]/evento-privado/acciones.ts',
   PA = 'apps/web/app/panel/acciones-evento-privado.ts', PE = 'apps/web/app/panel/EventoPrivado.tsx', CI = 'apps/web/app/panel/Citas.tsx', AY = 'apps/web/lib/ayuda-cita.ts', EC = 'apps/web/app/(app)/privado/[num]/EstadoEvp.tsx';
+const Q = require('../lib/ultima-fn.cjs').archivoUltimaFn('private_event_quotes_antes'); // la definición vigente (0788: pregunta por el estado del negocio)
 const casos = [
   // depositoDeLaPropuesta: la base calcula; el depósito sale de la propuesta guardada; el orden retener → aceptar → commit → cobrar
-  ['depositoDeLaPropuesta', M, "  new.subtotal_cents := sub;\n", "  new.subtotal_cents := coalesce(new.subtotal_cents, sub);\n"],
-  ['depositoDeLaPropuesta', M, "  new.total_cents := new.subtotal_cents + new.tax_cents;", "  new.total_cents := coalesce(nullif(new.total_cents, 0), new.subtotal_cents + new.tax_cents);"],
-  ['depositoDeLaPropuesta', M, "    new.deposit_cents := greatest(100, round(new.total_cents * new.deposit_pct / 100.0));", "    new.deposit_cents := coalesce(nullif(new.deposit_cents, 0), 100);"],
-  ['depositoDeLaPropuesta', M, "    new.deposit_pct := coalesce(pp, 0); new.deposit_cents := paid;", "    new.deposit_pct := coalesce(pp, 0);"],
+  ['depositoDeLaPropuesta', Q, "  new.subtotal_cents := sub;\n", "  new.subtotal_cents := coalesce(new.subtotal_cents, sub);\n"],
+  ['depositoDeLaPropuesta', Q, "  new.total_cents := new.subtotal_cents + new.tax_cents;", "  new.total_cents := coalesce(nullif(new.total_cents, 0), new.subtotal_cents + new.tax_cents);"],
+  ['depositoDeLaPropuesta', Q, "    new.deposit_cents := greatest(100, round(new.total_cents * new.deposit_pct / 100.0));", "    new.deposit_cents := coalesce(nullif(new.deposit_cents, 0), 100);"],
+  ['depositoDeLaPropuesta', Q, "    new.deposit_pct := coalesce(pp, 0); new.deposit_cents := paid;", "    new.deposit_pct := coalesce(pp, 0);"],
   ['depositoDeLaPropuesta', M, "  if q.version <> ultima then raise exception 'evp: esa propuesta ya fue reemplazada'; end if;\n", ''],
   ['depositoDeLaPropuesta', M, "  if q.valid_until <= now() then raise exception 'evp: esa propuesta ya venció'; end if;\n", ''],
   ['depositoDeLaPropuesta', M, "  if o.user_id <> new.user_id then raise exception 'evp: solo acepta quien pidió'; end if;\n", ''],
   ['depositoDeLaPropuesta', M, "create unique index if not exists private_event_acceptances_deposito_uq on private_event_acceptances (operation_id) where kind <> 'change';", "create index if not exists private_event_acceptances_deposito_uq on private_event_acceptances (operation_id);"],
   ['depositoDeLaPropuesta', L, "const dep = q.dep, fee =", "const dep = Math.max(q.dep, Number(version) || 0), fee ="],
-  ['depositoDeLaPropuesta', L, "    await c.query(\"commit\");\n    retenido = null;\n  } catch (err) {\n    await c.query(\"rollback\").catch(() => undefined);\n    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;\n    const x = deLaBase(err);",
-    "    await cobrarOperacion(o.id);\n    await c.query(\"commit\");\n    retenido = null;\n  } catch (err) {\n    await c.query(\"rollback\").catch(() => undefined);\n    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;\n    const x = deLaBase(err);"],
-  ['depositoDeLaPropuesta', L, "  await cobrarOperacion(opId);\n  await avisarEvp(numero, \"cliente\", \"evp_ok\")", "  await avisarEvp(numero, \"cliente\", \"evp_ok\")"],
-  ['depositoDeLaPropuesta', L, "    const s = retenido ? await soltarSuelta(retenido.pi, retenido) : null;\n    const x = deLaBase(err);", "    const s = null as { e: string } | null;\n    const x = deLaBase(err);"],
+  ['depositoDeLaPropuesta', L, "    await gd.guardar();\n", "    await cobrarOperacion(o.id);\n    await gd.guardar();\n"],
+  ['depositoDeLaPropuesta', L, "  await cobrarYDecir(opId, () => cobrarOperacion(opId), async (d) => {", "  await cobrarYDecir(opId, async () => ({ ok: true }) as never, async (d) => {"],
+  ['depositoDeLaPropuesta', L, "    await gd.fallo();\n", "    await c.query(\"rollback\");\n"],
+  ['depositoDeLaPropuesta', L, "    await gd.tomar(suya);\n", ""],
   ['depositoDeLaPropuesta', L, "export type EvpIn = { fecha: string;", "export type EvpIn = { totalCents?: number; fecha: string;"],
   ['depositoDeLaPropuesta', L, "export type CambioIn = { nota: string;", "export type CambioIn = { depositCents?: number; nota: string;"],
   ['depositoDeLaPropuesta', L, "export type PropuestaIn = { tipo: \"quote\" | \"alt\" | \"change\";", "export type PropuestaIn = { total?: number; tipo: \"quote\" | \"alt\" | \"change\";"],
@@ -44,7 +45,7 @@ const casos = [
   ['evpSinTelefonos', L, "  if (TEL.test(nota)) return no(\"Por seguridad, sin teléfonos. Para hablar usa Mensajes.\"", "  if (!nota) return no(\"Por seguridad, sin teléfonos. Para hablar usa Mensajes.\""],
   ['evpSinTelefonos', PE, "  out.push({ type: \"acts\", items: [{ l: E2(\"Escribirle\", \"Message\"), icon: \"chat\",", "  out.push({ type: \"acts\", items: [{ l: \"tel:\", v: \"secondary\" }, { l: E2(\"Escribirle\", \"Message\"), icon: \"chat\","],
   // libroSoloInsercion (ampliado)
-  ['libroSoloInsercion', M, "  if tg_op <> 'INSERT' then raise exception 'private_event_quotes es solo de inserción'; end if;\n", "  if tg_op = 'DELETE' then raise exception 'no'; end if;\n"],
+  ['libroSoloInsercion', Q, "  if tg_op <> 'INSERT' then raise exception 'private_event_quotes es solo de inserción'; end if;\n", "  if tg_op = 'DELETE' then raise exception 'no'; end if;\n"],
   ['libroSoloInsercion', M, "  if tg_op <> 'INSERT' then raise exception 'private_event_acceptances es solo de inserción'; end if;\n", ''],
   ['libroSoloInsercion', require('../lib/ultima-fn.cjs').archivoUltimaFn('private_event_asks_antes'), "  if tg_op <> 'INSERT' then raise exception 'private_event_asks es solo de inserción'; end if;\n", ''], // la definición vigente (la 0490 le añadió la excepción de la purga)
   ['libroSoloInsercion', L, "export const areaEvpL =", "export async function borrarAsks(id: string) { await db().query(`delete from private_event_asks where operation_id = $1`, [id]); }\nexport const areaEvpL ="],

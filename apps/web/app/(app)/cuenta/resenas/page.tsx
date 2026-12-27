@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misResenas } from "@/lib/mi-cuenta";
 import { yoMarco } from "../yo";
 import { Resenas } from "./Resenas";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Reseñas · To'Latino" };
+export const generateMetadata = titulo("Reseñas · To'Latino", "Reviews · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-RESENAS (diseño revV): las que escribiste y las que te faltan. */

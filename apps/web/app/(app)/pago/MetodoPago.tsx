@@ -12,7 +12,7 @@
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
-import { guardarTarjeta, type TarjetaG } from "./acciones";
+import { guardarTarjeta, tarjetasQuitadas, type TarjetaG } from "./acciones";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { refrescar } from "@/lib/nativo/senal";
 
@@ -63,18 +63,30 @@ export function cargarStripe(pk: string, idioma: "es" | "en" = "es"): Promise<St
 type CampoS = { ok: boolean; err: string };
 const SE0 = { n: { ok: false, err: "" }, e: { ok: false, err: "" }, c: { ok: false, err: "" }, brand: "" } as { n: CampoS; e: CampoS; c: CampoS; brand: string };
 
-export function MetodoPago({ es, tarjetas, sel, declinada, nota, modo, pk, onUsar, onClose, guardarSiempre }: {
+export function MetodoPago({ es, tarjetas: todas, sel, declinada, nota, modo, pk, onUsar, onClose, guardarSiempre }: {
   es: boolean; tarjetas: Tarjeta[]; sel: string | null; declinada: string | null; nota: string; modo: ModoTarjeta; pk: string | null;
   onUsar: (t: Tarjeta, nueva?: Tarjeta) => void; onClose: () => void; guardarSiempre?: boolean; // Pro: la tarjeta queda guardada para cobrar cada mes
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
+  // 23 dic (TAR-1) · Al abrirse, la hoja saca las que la persona ya quitó en otra pestaña (el servidor tampoco las cobra: lib/tarjeta-viva.ts).
+  const [quitadas, setQuitadas] = useState<string[]>([]), tarjetas = todas.filter((t) => !quitadas.includes(t.pm));
   const [paso, setPaso] = useState<"list" | "add">(tarjetas.length ? "list" : "add");
   const [elegida, setElegida] = useState(sel ?? tarjetas[0]?.pm ?? null);
   const [f, setF] = useState({ n: "", e: "", c: "", z: "", nm: "", save: true });
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState("");
   const enCurso = useRef(false), vivoM = useRef(true); // doble toque · la hoja ya se cerró
   useEffect(() => { vivoM.current = true; return () => { vivoM.current = false; }; }, []);
+  useEffect(() => {
+    const pms = todas.filter((t) => !t.unaVez).map((t) => t.pm);
+    if (!pms.length) return;
+    void tarjetasQuitadas(pms).then((q) => {
+      if (!vivoM.current || !q.length) return;
+      setQuitadas(q); setElegida((x) => (x && q.includes(x) ? null : x));
+      if (todas.every((t) => q.includes(t.pm))) setPaso("add");
+    }).catch(() => undefined); // sin red, la lista se queda como estaba: el servidor decide al pagar
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, al abrirse la hoja
+  }, []);
   const uf = (o: Partial<typeof f>) => setF((x) => ({ ...x, ...o }));
   useEffect(() => { // Escape cierra (como la X), salvo a media operación.
     const k = (e: KeyboardEvent) => { if (e.key === "Escape" && !enCurso.current) onClose(); };

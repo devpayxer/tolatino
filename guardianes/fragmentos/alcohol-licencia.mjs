@@ -19,6 +19,7 @@
 // (5) lib/alcohol-licencia.ts pregunta a la base (alcohol_licencia_vigente) y ninguna lib de alcohol lee el derivado alcohol_ok; el barrido de la
 //     licencia (lib/licencias.ts › barrerLicenciasAlcohol) tiene su entrada en lib/barrido.ts, deja «vencida» y «aviso», reintenta por dueña (activa y
 //     con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once, y no traga el error de un aviso (Fallos y su fin()).
+import { createRequire } from "node:module";
 export const NOMBRE = "alcoholSoloConLicencia";
 
 export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
@@ -109,10 +110,15 @@ export function alcoholSoloConLicencia({ readFileSync, readdirSync, existsSync, 
       || /notif_once n where n\.key like/.test(cuerpoB))
     falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol reintenta por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once (sin like)");
   // El de las demás licencias (22 dic, permisos por estado): la misma regla.
-  const cuerpoF = li.slice(li.indexOf("export async function barrerLicenciasFecha("), li.indexOf("export async function barrerLicenciasAlcohol("));
+  const desdeF = li.indexOf("export async function barrerLicenciasFecha("), cuerpoF = desdeF < 0 ? "" : li.slice(desdeF, li.indexOf("\n}\n", desdeF)); // solo ella: la de al lado tiene la misma forma y la tapaba
   if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoF)
       || !/where not exists \(select 1 from notif_once n where n\.key = 'lic:' \|\| e\.id \|\| ':' \|\| e\.expires_on \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoF))
     falla(G, LI, 0, "(licencia) barrerLicenciasFecha avisa por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once");
+  // La de al lado (1235, el plazo de la que no tiene fecha) se mira también, sola.
+  const desdeP = li.indexOf("async function avisarPlazos("), cuerpoP = desdeP < 0 ? "" : li.slice(desdeP, li.indexOf("\n}\n", desdeP));
+  if (!/join business_members m on m\.business_id = e\.business_id and m\.status = 'active' and m\.kind = 'owner' and m\.user_id is not null/.test(cuerpoP)
+      || !/where not exists \(select 1 from notif_once n where n\.key = 'lic_fecha:' \|\| e\.id \|\| ':' \|\| e\.plazo \|\| ':' \|\| e\.marca \|\| ':' \|\| m\.user_id\)/.test(cuerpoP))
+    falla(G, LI, 0, "(licencia) avisarPlazos avisa por dueña (activa, con cuenta) lo que no tiene su marca de entregado, por igualdad sobre la clave de notif_once");
   if (!/select id, business_id, city_id, 'aviso', 'sistema', expires_on,/.test(li) || !/select l\.id, l\.business_id, l\.city_id, 'vencida', 'sistema', al\.expires_on,/.test(li)) falla(G, LI, 0, "(licencia) barrerLicenciasAlcohol deja los avisos de vencimiento y el evento «vencida»");
 }
 
@@ -122,7 +128,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
   alcoholSoloConLicencia({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la licencia) — sin fallos`);

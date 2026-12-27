@@ -25,6 +25,7 @@
 //     confirmar (errorAlcohol); aceptar un sustituto de alcohol vuelve a decidir; el extra por peso pasa aNombreDe; decidirAlcohol manda las líneas tal
 //     cual con el candado de la persona; leer() no inventa «sin alcohol» y lo que no se entiende no vende; la fecha entra solo AAAA-MM-DD; la tienda
 //     (ARTICULO_TIENDA_VIVO), las ofertas (novedades) y los apartados excluyen alcohol con EL predicado.
+import { createRequire } from "node:module";
 export const NOMBRE = "alcoholVentaDecidida";
 
 export const MOTIVOS_EN_ORDEN = ["produccion", "apagado", "licencia", "negocio", "articulo", "limite", "hora", "pago", "edad", "modo", "direccion", "activo"];
@@ -268,7 +269,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
   alcoholVentaDecidida({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la venta) — sin fallos`);

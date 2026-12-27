@@ -79,8 +79,7 @@ async function papelDe(quien: Quien, legId: string): Promise<Papel | null> {
     `select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep,
             s.service = 'mandao' and s.requested_by = $2::uuid as pide,
             s.service = 'envio' and $3::text is not null and s.business_id = $3::text
-              and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = $2::uuid and m.status = 'active' and m.panel_off_at is null
-                             and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[])) as neg
+              and equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg
        from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint`, [legId, quien.userId, quien.negocio ?? null])).rows[0];
   return !r ? null : r.rep ? "driver" : r.pide ? "requester" : r.neg ? "business" : null;
 }

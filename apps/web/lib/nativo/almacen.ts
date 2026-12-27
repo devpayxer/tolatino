@@ -164,7 +164,18 @@ export const PUERTA = () => almacen("tl-puerta", 1, { llaves: { clave: "s" }, pa
 export const BOLETOS = () => almacen("tl-boletos", 2, { b: { clave: "code" }, meta: { clave: "k" } });
 export const REPARTIDOR = () => almacen("tl-repartidor", 1, { cola: { clave: "id" }, turno: { clave: "k" } });
 
-/* Salir de la cuenta: nada de boletos, puertas ni entregas queda en el teléfono (web y app). */
+/* Salir de la cuenta: nada de boletos, listas de puertas ni entregas queda en el teléfono (web y app).
+   23 dic · Salvo lo HECHO sin señal que aún no se envió: se queda solo la cola, para subirla cuando la misma persona vuelva a entrar aquí. De la puerta, los escaneos cifrados con
+   la llave de su sesión (sin la lista, y el servidor solo se los acepta a quien los hizo); del Repartidor, los pasos con su dueño (número y paso, sin datos del cliente). */
+async function dejarCola(P: Almacen, R: Almacen) {
+  const vivas = new Set((await P.todos<{ s: string }>("cola")).map((x) => x.s));
+  if (!vivas.size) await P.borrarTodo();
+  else { await P.vaciar("paquetes"); await P.vaciar("meta"); for (const x of await P.todos<{ s: string }>("llaves")) if (!vivas.has(x.s)) await P.quitar("llaves", x.s); }
+  const pasos = await R.todos<Fila>("cola");
+  if (!pasos.length) await R.borrarTodo();
+  else { await R.vaciar("turno"); for (const x of pasos) await R.poner("cola", { ...x, dejada: true }); }
+}
 export async function olvidarTodo() {
-  await Promise.all([PUERTA(), BOLETOS(), REPARTIDOR()].map((x) => x.borrarTodo().catch(() => undefined)));
+  const P = PUERTA(), R = REPARTIDOR();
+  await Promise.all([BOLETOS().borrarTodo().catch(() => undefined), dejarCola(P, R).catch(() => Promise.all([P, R].map((x) => x.borrarTodo().catch(() => undefined))))]);
 }

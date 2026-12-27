@@ -77,7 +77,7 @@ const casos = [
   ['llegueRechazadoNoSePierde', 'la cola reenvía sola lo rechazado (seguiría lejos)', RP, '          if (x.no) { resto.push(x); continue; }\n', '', true],
   ['llegueRechazadoNoSePierde', 'la pantalla del viaje no ofrece reintentar', RP, 'reintentar: reintentarViaje', 'reintentar: () => undefined', true],
   ['llegueRechazadoNoSePierde', 'la pantalla no dice el motivo en palabras', TB, 'Retry «I\'m here» from here', 'Retry', true],
-  ['llegueRechazadoNoSePierde', 'la cola del teléfono pierde el motivo', LO, 'at: number; no?: { es: string; en: string } }[]', 'at: number }[]', true],
+  ['llegueRechazadoNoSePierde', 'la cola del teléfono pierde el motivo', LO, 'at: number; no?: { es: string; en: string }; de?: string }[]', 'at: number; de?: string }[]', true],
   ['llegueRechazadoNoSePierde', 'el servidor deja de contar «sin ubicación» como distancia', TR, 'lejos del lugar|sin tu ubicación', 'lejos del lugar', true],
   ['llegueRechazadoNoSePierde', 'el aviso de otro viaje solo abre ?v= (si ya no es suyo, el aviso queda para siempre)', RP, 'onClick: () => reintentarCola(x.numero) }] }); }', 'onClick: () => ir(`?v=${x.numero}`) }] }); }', true],
   ['llegueRechazadoNoSePierde', 'reintentar desde otro viaje guarda también el «no» que no es de distancia (nunca sale de la cola)', RP, 'else if (r.reintentar) await volver({ ...x, no: r.msg }); setErr(', 'else await volver({ ...x, no: r.msg }); setErr(', true],

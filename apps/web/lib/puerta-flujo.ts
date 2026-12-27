@@ -3,8 +3,9 @@ import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { csv } from "./csv";
 import { db, enTx, tx } from "./db";
+import { NEGOCIO_DELICADO, rotuloReservado } from "./delicado-equipo";
 import type { CtxPuerta } from "./puerta";
-import { hora12, hora12s, MOTIVOS_DESHACER, nombreCorto, type Bi, type Resultado } from "./puerta-comun";
+import { hora12, hora12s, MOTIVOS_DESHACER, nombreCorto, puertaClave, type Bi, type Resultado } from "./puerta-comun";
 
 /* 9 dic · La Puerta, flujo completo: lo del servidor que usarán la app del portero, el panel del negocio y el Super Admin (docs/diseno/plan/
    puerta-flujo-completo.md §1–§5, §7; migración 0319). Las pantallas se conectan en otros encargos; aquí solo funciones del servidor.
@@ -260,7 +261,8 @@ export async function notaIncidencia(s: Staff, id: string, tipo: "nota_interna" 
 /* ── §7.7 · Revocar el teléfono de un portero (el negocio), con quién y por qué ── */
 export async function revocarSesion(negocio: string, actorId: string, sesion: string, motivo: string, cx?: PoolClient): Promise<{ ok: true } | No> {
   if (!ID.test(String(sesion ?? ""))) return no("Esa puerta no existe.", "That door does not exist.");
-  try { await enTx(cx, (c) => c.query(`select puerta_revocar($1::bigint, $2, $3, $4)`, [sesion, negocio, actorId, limpio(motivo, 200)])); return { ok: true }; }
+  // S-67 · Primero el candado de los aparatos y después la fila, igual que al abrir: ni bloqueo mutuo ni una puerta que nace mientras se revoca.
+  try { await enTx(cx, async (c) => { await c.query(`select pg_advisory_xact_lock(hashtextextended('puerta-aparatos:' || $1, 0))`, [negocio]); return c.query(`select puerta_revocar($1::bigint, $2, $3, $4)`, [sesion, negocio, actorId, limpio(motivo, 200)]); }); return { ok: true }; }
   catch (e) { return errBase(e); }
 }
 
@@ -390,12 +392,12 @@ export async function historial(q: Quien, fecha: string, eventoId: string, f: Fi
   const qt = limpio(f.q, 60), c4 = /([2-9]{4})$/.exec(qt.replace(/[\s-]/g, ""))?.[1] ?? null;
   const like = qt.length >= 2 ? `%${qt.replace(/[\\%_]/g, (m) => `\\${m}`)}%` : null;
   // Lo común de la consulta y de las cifras: la fecha de ESTE negocio, la puerta, el portero y la búsqueda (no el filtro de resultado: las cifras son por chip).
-  const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ($4::text is null or x.door_name = $4) and ($5::text is null or ${quienEscaneo} = $5)
+  const DONDE = `x.event_id = $1::bigint and ev.business_id = $2 and x.event_date_id = $3::bigint and ($4::text is null or puerta_clave(x.door_name) = $4) and ($5::text is null or ${quienEscaneo} = $5)
         and ($6::text is null or t.holder_name ilike $6 or h.first_name ilike $6 or h.last_name ilike $6 or t.comp_name ilike $6 or f.display_name ilike $6 or u.first_name ilike $6
              or ($7::text is not null and right(t.code, 4) = $7))`;
   const DE = `from ticket_scans_ef x join events ev on ev.id = x.event_id join cities c on c.id = x.city_id join door_sessions s on s.id = x.session_id left join door_staff f on f.id = s.door_staff_id
        left join users u on u.id = x.user_id left join tickets t on t.id = x.ticket_id left join users h on h.id = t.holder_user_id`;
-  const P = [eventoId, neg, fecha, f.puerta ? limpio(f.puerta, 30) : null, portero, like, c4];
+  const P = [eventoId, neg, fecha, f.puerta ? puertaClave(limpio(f.puerta, 30)) : null, portero, like, c4];
   const [r, K, PO] = await Promise.all([
     db().query<Omit<FilaHistorial, "nombre" | "tipo" | "cursor" | "hora" | "seg" | "llego" | "primeroHora" | "como"> & { hora: string; seg: string; llego: string; fn: string | null; ln: string | null; hn: string | null; cn: string | null; comp: boolean | null;
       tipoB: Bi | null; mesaB: Bi | null; asked: number | null; offline: boolean; us: string; ph: string | null }>(
@@ -432,8 +434,13 @@ export type TipoExport = "asistencia" | "cierre" | "historial" | "auditoria_esca
 const TOPE = 50000;
 const TIPOS: TipoExport[] = ["asistencia", "cierre", "historial", "auditoria_escaneos", "auditoria_sesiones", "auditoria_negocio"];
 /* Cada consulta pide TOPE + 1: si llega, el CSV va con las primeras TOPE, la persona recibe el aviso y door_exports lo dice (capped). Nunca en silencio. */
-async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha: string): Promise<{ cab: string[]; filas: unknown[][]; tope: boolean }> {
+/* Seguridad · S-99 · `tapar`: el archivo que saca el equipo de un evento reservado va sin nombres ni textos escritos a mano; el del negocio no cambia. */
+async function armarCsv(c: PoolClient, tipo: TipoExport, eventoId: string, fecha: string, tapar = false): Promise<{ cab: string[]; filas: unknown[][]; tope: boolean }> {
   const x = await armarCsvTodo(c, tipo, eventoId, fecha);
+  if (tapar) {
+    const con: Record<string, unknown> = { nombre: await rotuloReservado(), motivo_manual: "", motivo: "", antes: "", despues: "" };
+    x.filas = x.filas.map((f) => f.map((v, i) => { const k = x.cab[i]!; return k.startsWith("codigo") ? "" : Object.hasOwn(con, k) ? con[k] : k === "como" && String(v).startsWith("a mano") ? "a mano" : v; }));
+  }
   return { cab: x.cab, filas: x.filas.slice(0, TOPE), tope: x.filas.length > TOPE };
 }
 const AVISO_TOPE: Bi = { es: `El archivo llegó al tope de ${TOPE.toLocaleString("en-US")} filas: filtra por fecha o puerta para ver el resto.`, en: `The file reached the ${TOPE.toLocaleString("en-US")}-row limit: filter by date or door to see the rest.` };
@@ -521,13 +528,13 @@ export async function exportarAdmin(s: Staff, fecha: string, tipo: TipoExport, m
   if (!ID.test(String(fecha ?? ""))) return no("Esa fecha no existe.", "That date does not exist.");
   try {
     return await tx(async (c) => {
-      const d = (await c.query<{ ev: string; city: string; suyo: boolean }>(
-        `select d.event_id::text as ev, d.city_id as city, es_su_negocio($3::uuid, array[e.business_id]) as suyo from event_dates d join events e on e.id = d.event_id
+      const d = (await c.query<{ ev: string; city: string; suyo: boolean; del: boolean }>(
+        `select ${NEGOCIO_DELICADO("e.business_id")} as del, d.event_id::text as ev, d.city_id as city, es_su_negocio($3::uuid, array[e.business_id]) as suyo from event_dates d join events e on e.id = d.event_id
           where d.id = $2::bigint and (cardinality($1::text[]) = 0 or d.city_id = any($1::text[]))`, [s.cities, fecha, s.id])).rows[0];
       if (!d) return no("Esa fecha no existe.", "That date does not exist.");
       // Lo de un negocio de quien exporta (dueño o de su equipo) lo exporta otra persona del equipo (clase de la 0260): ni lista, ni auditoría, ni lo que hizo el negocio.
       if (d.suyo) return no("Esa fecha es de un negocio tuyo: la exporta otra persona del equipo.", "That date belongs to a business of yours: another team member exports it.");
-      const x = await armarCsv(c, tipo, d.ev, fecha);
+      const x = await armarCsv(c, tipo, d.ev, fecha, d.del);
       await c.query(`insert into door_exports (event_id, event_date_id, business_id, city_id, kind, by_user, by_role, reason, rows_n, capped) values ($1::bigint, $2::bigint, '', '', $3, $4, 'admin', $5, $6, $7)`,
         [d.ev, fecha, tipo, s.id, m, x.filas.length, x.tope]);
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, 'puerta.exportar', 'event_date', $2, $3, $4::jsonb, $5)`,

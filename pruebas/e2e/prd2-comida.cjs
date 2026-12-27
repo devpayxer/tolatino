@@ -133,7 +133,7 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     await mover(xs.id, `prep_from = now() - interval '1 second', cancel_until = now() - interval '1 second', fecha = (now() at time zone 'America/New_York')::date`); await db.query(`update operations set stage = 'ready' where id = $1::bigint`, [xs.id]);
     const s1 = await PED.cambiarPaso(B, sc.numero, 'entregado', DU); decir = null; const v1 = await estado(sc.numero);
     const s2 = await PED.cambiarPaso(B, sc.numero, 'entregado', DU), v2 = await estado(sc.numero);
-    ok(!s1.ok && /pendiente/.test(s1.msg.es) && v1.status === 'confirmed' && s2.ok && v2.status === 'done' && v2.pago === 'captured', 'sin cobro no se entrega; al entregar se vuelve a intentar y, cobrado, sí', { s1, v1, s2, v2 });
+    ok(!s1.ok && /no está confirmado: todavía no lo entregues/.test(s1.msg.es) && v1.status === 'confirmed' && s2.ok && v2.status === 'done' && v2.pago === 'captured', 'sin cobro no se entrega; al entregar se vuelve a intentar y, cobrado, sí', { s1, v1, s2, v2 });
     await db.query(`update operations set confirmed_at = now() - interval '2 minutes' where id = $1::bigint`, [x.id]);
     await CICLO.barrerEncargos(); await CICLO.barrerEncargos(); x = await estado(r.numero);
     ok(x.pago === 'captured' && (await avisos(r.numero, 'enc_cobro')).length === 1 && (await avisos(r.numero, 'enc_ok')).length === 1 && (await rec(x.id)).length === 1, 'el barrido lo cobra y lo avisa una sola vez');
@@ -148,7 +148,7 @@ const mover = async (op, set) => { const c = await db.connect(); try { await c.q
     const cn = await Promise.all([1, 2].map(() => CXN.cancelarAceptadoNegocio({ negocio: B, numero: n1.numero, userId: DU, motivo: 'agotado', texto: '', puedeDrive: true }))); x = await estado(n1.numero);
     const an1 = await avisos(n1.numero, 'enc_cx_neg');
     ok(cn.some((c) => c.ok) && x.por === 'business' && x.devs === 1 && x.ref === x.total && an1.length === 1 && (await avisos(n1.numero, 'ord_cx_neg')).length === 0, `lo cancela el negocio: devolución completa, una vez, con su fecha («${an1[0]?.body}»)`);
-    const n2 = await pedir(U, [pastel()], DIA2); const rz = await PED.cambiarPaso(B, n2.numero, 'rechazar', DU); await CICLO.avisarPasoEncargo(n2.numero, 'ord_no'); x = await estado(n2.numero);
+    const n2 = await pedir(U, [pastel()], DIA2); const rz = await PED.cambiarPaso(B, n2.numero, 'rechazar', DU, undefined, { motivo: { m: 'agotado', t: null } }); await CICLO.avisarPasoEncargo(n2.numero, 'ord_no'); x = await estado(n2.numero);
     ok(rz.ok && x.status === 'declined' && x.pago === 'released' && (await avisos(n2.numero, 'enc_no')).length === 1, 'rechazar suelta la tarjeta y avisa con la fecha');
 
     console.log('6 · Aceptar contra cancelar');

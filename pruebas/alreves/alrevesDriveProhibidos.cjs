@@ -5,7 +5,7 @@
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'driveNoLlevaProhibidos';
-const MIG = 'packages/db/migrations/0424_drive_prohibidos.sql', DD = 'apps/web/lib/drive-despacho.ts', CL = 'apps/web/lib/drive-clases.ts';
+const MIG = 'packages/db/migrations/0424_drive_prohibidos.sql', OP = 'packages/db/migrations/0711_drive_peso_mercado.sql' /* la última drive_prohibido_op */, DD = 'apps/web/lib/drive-despacho.ts', CL = 'apps/web/lib/drive-clases.ts';
 const PE = 'apps/web/lib/pedir.ts', ME = 'apps/web/lib/mercado.ts', DC = 'apps/web/lib/drive-cliente.ts';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
@@ -22,8 +22,8 @@ const casos = [
   [MIG, 'select tolatino_privilegios();', 'drop trigger if exists business_drive_rules_categoria on business_drive_rules;\nselect tolatino_privilegios();', 'falta el disparador business_drive_rules_categoria'],
   [MIG, "  if new.drive_mode <> 'off' and not drive_categoria_ok(new.business_id) then", "  if new.drive_mode = 'always' and not drive_categoria_ok(new.business_id) then", 'fuera de la lista de su ciudad no se enciende'],
   [MIG, 'vmax := coalesce(p_pedido_max, l.pedido_max);', 'vmax := l.pedido_max;', 'los límites congelados del pedido'],
-  [MIG, 'select * into sp from operation_drive_splits where operation_id = o.id;', 'sp := null;', 'se mide con los límites congelados de su reparto'],
-  [MIG, "l.item_id is not null), vmax, mmax);", "l.item_id is not null));", 'se mide con los límites congelados de su reparto'],
+  [OP, 'select * into sp from operation_drive_splits where operation_id = o.id;', 'sp := null;', 'se mide con los límites congelados de su reparto'],
+  [OP, "q.ids, vmax, mmax),", "q.ids),", 'se mide con los límites congelados de su reparto'],
   [MIG, '    new.categories := coalesce(new.categories, v.categorias);', "    new.categories := coalesce(new.categories, '{NEG-FOOD,NEG-MERC}');", 'hereda las vigentes de su ciudad'],
   [MIG, 'alter table drive_city_rules add column if not exists categories text[];', "alter table drive_city_rules add column if not exists categories text[] default '{NEG-FOOD,NEG-MERC}';", 'hereda las vigentes de su ciudad'],
   [MIG, 'where r.city_id = p_city and r.categories is not null order by r.id desc limit 1;', 'where r.city_id = p_city order by r.id desc limit 1;', 'hereda las vigentes de su ciudad'],

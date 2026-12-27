@@ -10,6 +10,7 @@ import { PanelBloques } from "@tolatino/ui";
 import type { ComponentType } from "react";
 import { bi, estadoFecha, fechaTecleada, salidaDeMotivo, textoAlcohol, type Bi } from "@/lib/alcohol-pantallas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,7 +21,7 @@ const caja = "rounded-[18px] border border-ink/[.07] bg-white";
 /* Un aviso (rojo o de información) con la forma del resto del pago. */
 export function AvisoAlcohol({ tono = "danger", icon = "warning", t, s, children, id }: { tono?: "danger" | "info"; icon?: string; t: string; s?: string; children?: React.ReactNode; id?: string }) {
   return (
-    <div role={tono === "danger" ? "alert" : "status"} data-alcohol-aviso={id} className={`rounded-2xl border px-[15px] py-3.5 ${tono === "danger" ? "border-danger/25 bg-danger/[.08]" : "border-ink/[.08] bg-white"}`}>
+    <div role={tono === "danger" ? "alert" : "status"} ref={tono === "danger" ? verAviso : undefined} data-alcohol-aviso={id} className={`rounded-2xl border px-[15px] py-3.5 ${tono === "danger" ? "border-danger/25 bg-danger/[.08]" : "border-ink/[.08] bg-white"}`}>
       <div className="flex items-start gap-[11px]">
         <span className="grid flex-none pt-px"><Icon name={icon} size={17} color={tono === "danger" ? "var(--tl-danger)" : "var(--tl-ink)"} /></span>
         <div className="min-w-0">

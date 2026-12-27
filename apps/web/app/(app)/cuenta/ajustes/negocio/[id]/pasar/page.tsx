@@ -1,0 +1,23 @@
+import { redirect } from "next/navigation";
+import { yo } from "@/lib/cuenta";
+import { db } from "@/lib/db";
+import { idioma } from "@/lib/idioma";
+import { titulo } from "@/lib/titulo";
+import { estadoTraspaso } from "@/lib/traspaso";
+import { yoMarco } from "../../../../yo";
+import { Pasar, type Miembro } from "./Pasar";
+
+export const generateMetadata = titulo("Pasar mi negocio · To'Latino", "Hand over my business · To'Latino");
+export const dynamic = "force-dynamic";
+
+/* CTA-2 · Pasar un negocio a otra persona: elegir a quién (de tu equipo o por su teléfono), tu código por SMS y el estado del pedido. Con el negocio de otro,
+   lo mismo que si no existe (lib/traspaso.ts decide todo). Del equipo salen las personas que ya entraron a su cuenta; de un teléfono escrito nunca se dice nada. */
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const [{ id }, u, lang] = await Promise.all([params, yo(), idioma()]);
+  if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(`/cuenta/ajustes/negocio/${encodeURIComponent(id)}/pasar`)}`);
+  const [e, me] = await Promise.all([estadoTraspaso(u.id, id), yoMarco(u, lang === "es")]);
+  const equipo = e.ok && !e.freno ? (await db().query<Miembro>(
+    `select m.id::text, m.display_name as nombre, m.role as rol from business_members m join businesses b on b.id = m.business_id
+      where m.business_id = $1 and b.owner_user_id = $2::uuid and m.status = 'active' and m.kind <> 'owner' and m.user_id is not null order by m.sort, m.id limit 50`, [e.negocio.id, u.id])).rows : [];
+  return <Pasar es={lang === "es"} yo={me} tel={u.phone} pruebas={process.env.TOLATINO_SMS_MODO === "pruebas"} equipo={equipo} e={e.ok ? { negocio: e.negocio, t: e.t, freno: e.freno, terminado: e.terminado } : null} error={e.ok ? null : e.mensaje} />;
+}

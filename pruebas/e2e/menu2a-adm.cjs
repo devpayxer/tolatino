@@ -12,7 +12,7 @@ const t = (p, x) => p.getByText(x, { exact: true }).last();
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); a.on('pageerror', e => err.push(e.message)); await entrar(a, '5705550199');
   await a.goto(B + '/admin/negocios/sabor-dominicano?tab=vende'); await a.getByText('MÓDULOS', { exact: true }).waitFor();
   const row = a.getByText('Chicharrón de cerdo', { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");
-  await row.getByText('Ocultar', { exact: true }).first().click(); await t(a, 'Precios o fotos engañosos').click(); await t(a, 'Confirmar').click(); await a.locator('text=/Plato oculto/').first().waitFor();
+  await row.getByText('Ocultar', { exact: true }).first().click(); await t(a, 'Otra cosa: fotos, datos, repetido').click(); await t(a, 'Precios o fotos engañosos').click(); await t(a, 'Confirmar').click(); await a.locator('text=/Plato oculto/').first().waitFor();
   await a.goto(B + '/admin/negocios/sabor-dominicano?tab=vende'); await a.getByText('Pausar', { exact: true }).nth(1).click(); await t(a, 'Lo pidió el dueño').click(); await t(a, 'Confirmar').click(); await a.locator('text=/pausado/').first().waitFor();
   await a.goto(B + '/admin/negocios/sabor-dominicano?tab=vende'); await a.waitForTimeout(500); await a.screenshot({ path: OUT + 'p13-admin-vende-d.png', fullPage: true });
   const m = await (await b.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true })).newPage(); m.on('pageerror', e => err.push(e.message)); await entrar(m, '5705550133');

@@ -19,7 +19,7 @@ respetaron la mesa · cobraron el mínimo aparte (foto) · me sentí inseguro ·
 (foto del recibo) · otra cosa. Qué quieres: **que me devuelvan** o **solo avisar**.
 - El local responde en 24 horas (tiene razón · propone otra cosa con un monto · no puede). Si no responde o no estás de acuerdo,
   To'Latino lo revisa en 48 horas mirando **el cover que el local publicó esa noche a esa hora** y tu recibo.
-- **«Me sentí inseguro» va directo a To'Latino con prioridad.** Si alguien corre peligro ahora, llama al 911 primero.
+- **«Me sentí inseguro» va directo a To'Latino con prioridad, y el local no lo ve.** Si alguien corre peligro ahora, llama al 911 primero.
 - Lo cobrado en la app (el depósito) vuelve a tu tarjeta; el cover o el mínimo cobrados de más los devuelve el local.
 - Las fotos son del recibo o de la pantalla con el cover publicado; **nunca de una identificación**.
 
@@ -45,7 +45,7 @@ minimum charged separately (photo) · I felt unsafe · bad treatment at the door
 What you want: **a refund** or **just let them know**.
 - The venue replies within 24 hours (you're right · offers something else with an amount · can't). If it doesn't reply or you disagree,
   To'Latino reviews it within 48 hours, looking at **the cover the venue posted that night at that time** and your receipt.
-- **«I felt unsafe» goes straight to To'Latino with priority.** If someone is in danger now, call 911 first.
+- **«I felt unsafe» goes straight to To'Latino with priority, and the venue does not see it.** If someone is in danger now, call 911 first.
 - What was charged in the app (the deposit) goes back to your card; an overcharged cover or minimum is refunded by the venue.
 - Photos are of the receipt or the screen with the posted cover; **never of an ID**.
 

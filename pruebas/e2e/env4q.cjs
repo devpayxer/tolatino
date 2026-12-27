@@ -71,11 +71,11 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
   ok(await espera(h.getByText(/empieza con https/)), 'enlace sin https: no deja');
   ok(PAY(A1).startsWith('held|'), 'y no se cobró nada');
   await (await vis(campo)).fill('https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111'); await clic(h.getByRole('button', { name: 'Enviado', exact: true }));
-  await h.getByText(/Listo: enviado y cobrado/).first().waitFor();
+  await h.getByText(/Listo: enviado\. .+ lo sabe\./).first().waitFor();
   const cobro = Number(PB) + 699;
   ok(PAY(A1) === `captured|${sub + 699}|${cobro}|${Math.round(Number(PB) * 0.06)}`, `enviado: se cobran ${cobro} (no los ${sub + 699} retenidos); comisión solo de la blusa`);
   ok(O(A1, "o.stage || '|' || (o.details->>'tracking')") === 'on_the_way|https://tools.usps.com/go/TrackConfirmAction?tLabels=9400111', 'en camino con su seguimiento');
-  ok(sql(`select count(*) from notifications where tpl = 'apt_enviado' and ref_id = '${A1}'`) === '1', 'aviso: va en camino');
+  ok(sql(`select count(*) from notifications where tpl = 'apt_enviado_din' and ref_id = '${A1}'`) === '1', 'aviso: va en camino');
   await m.goto(B + `/apartado/${A1}`); ok(await espera(m.getByText('VA EN CAMINO')) && await espera(m.getByRole('button', { name: 'Ver el seguimiento' })), 'cliente: va en camino · ver el seguimiento');
   ok(!(await vis(m.getByRole('button', { name: 'Cancelar' }))), 'ya enviado: no se puede cancelar');
   await m.screenshot({ path: OUT + 'e6-en-camino-m.png', fullPage: true });

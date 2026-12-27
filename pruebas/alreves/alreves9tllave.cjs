@@ -9,8 +9,8 @@ const M = 'packages/db/migrations/0184_llave_confirmar.sql', L = 'apps/web/lib/l
   BO = 'apps/web/app/(app)/cuenta/ajustes/borrar/Borrar.tsx', EX = 'apps/web/app/panel/[id]/exportar/Exportar.tsx';
 const casos = [
   // La base: un propósito por cosa que se confirma, siempre con cuenta; el libro anota «confirmo».
-  ['confirmarConLlave', M, "check (purpose not in ('data_export', 'account_delete') or user_id is not null);", 'check (true);'],
-  ['confirmarConLlave', M, "'confirmar', 'data_export', 'account_delete'));", "'confirmar', 'data_export'));"],
+  ['confirmarConLlave', 'packages/db/migrations/1369_puerta_telefono_revocado.sql', "check (purpose not in ('data_export', 'account_delete', 'door_device') or user_id is not null);", 'check (true);'],
+  ['confirmarConLlave', 'packages/db/migrations/1369_puerta_telefono_revocado.sql', "'confirmar', 'data_export', 'account_delete', 'door_device'));", "'confirmar', 'data_export'));"],
   ['confirmarConLlave', M, "'contador', 'confirmo', 'confirmar_fallo'));", "'contador'));"],
   // La prueba es opaca y de un uso; es de esta cuenta y de ESTE propósito.
   ['confirmarConLlave', L, 'const FIRMADAS = new WeakMap<PruebaLlave, Firmada>();', 'export const FIRMADAS = new WeakMap<PruebaLlave, Firmada>();'],
@@ -34,6 +34,8 @@ const casos = [
   // Cada pedido gasta la prueba de SU propósito; el propósito lo fija la acción del servidor.
   ['confirmarConLlave', X, 'usarConfirmacionEn(c, u, codigo, "data_export")', 'usarConfirmacionEn(c, u, codigo, "account_delete")'],
   ['confirmarConLlave', P, 'usarConfirmacionEn(c, u, codigo, "account_delete")', 'usarConfirmacionEn(c, u, codigo, "data_export")'],
+  ['confirmarConLlave', 'apps/web/lib/puerta-aparatos.ts', 'usarConfirmacionEn(c, u, prueba, "door_device", desde)', 'usarConfirmacionEn(c, u, prueba, "data_export", desde)'],
+  ['confirmarConLlave', 'apps/web/app/(puerta)/puerta/acciones.ts', 'retoConfirmar(u, "door_device")', 'retoConfirmar(u, "account_delete")'],
   ['confirmarConLlave', A, 'confirmarConLlave(u, "account_delete", respuesta)', 'confirmarConLlave(u, "data_export", respuesta)'],
   ['confirmarConLlave', A, 'export async function archivoPedirLlave(respuesta: unknown, negocio: string | null): Promise<ResP> {\n  const u = await quien();', 'export async function archivoPedirLlave(respuesta: unknown, negocio: string | null): Promise<ResP> {\n  const u = await yo();'],
   // Las pantallas: la llave solo si la cuenta tiene una y el dispositivo puede; el código sigue ahí.

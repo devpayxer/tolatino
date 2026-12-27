@@ -50,7 +50,7 @@ async function pedir(m) {
     await verV(m.getByText('HORA', { exact: true }));
   }
   const num = m.url().match(/C-\d+/)[0];
-  sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now() where number = '${num}'`); return num;
+  sql(`update operations set status = 'confirmed', confirmed_at = now(), answered_at = now(), scheduled_at = now() - interval '1 hour' where number = '${num}'`); return num; // PR-1: «Pasó la consulta» solo sale desde su hora
 }
 async function mandar(d, num, fee, gov, extra) {
   await d.goto(B + `/panel/${L}/hoy?det=cita:${num}`);
@@ -72,7 +72,7 @@ async function mandar(d, num, fee, gov, extra) {
   const m = await mk({ width: 390, height: 844 }), d = await mk({ width: 1360, height: 900 });
   const MU = sql(`select id from users where phone = '+15705550122'`);
   sql(`update operations set status = 'cancelled', cancelled_by = 'admin' where user_id = '${MU}' and kind = 'appointment' and status in ('pending','confirmed','change_proposed')`);
-  await entrar(m, '5705550122'); await entrar(d, '5705550166');
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122'); await entrar(d, '5705550166');
   // ── Contrata ──
   const N1 = await pedir(m), O1 = sql(`select id from operations where number = '${N1}'`);
   await mandar(d, N1, 350, 465, ['Traducción certificada', 60]);

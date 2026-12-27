@@ -22,7 +22,7 @@ const casos = [
   ['devolucionTotalAlCancelar', C, "usados: true });\n      // El costo", "usados: false });\n      // El costo"],
   ['devolucionTotalAlCancelar', C, "and not exists (select 1 from payments p where p.operation_id = o.id and p.status = 'held')", ""],
   ['devolucionTotalAlCancelar', D, "  const k = await calcular(c, o.id, o.fee, sel, \"business\");\n  // Nunca", "  const k = await calcular(c, o.id, o.fee, sel, \"buyer\");\n  // Nunca"],
-  ['devolucionTotalAlCancelar', D, "  k.total = Math.min(k.total, resto);\n", ""],
+  ['devolucionTotalAlCancelar', D, "  topar(k, resto);\n  k.total = Math.min(k.total, resto);\n", "  topar(k, resto);\n"],
   ['devolucionTotalAlCancelar', D, "d.status in ('needs_response', 'under_review', 'lost', 'accepted')) as disp", "false) as disp"],
   ['devolucionTotalAlCancelar', BA, '["evtCancelaciones", () => cxs.barrerCancelaciones()], ', ""],
   ['devolucionTotalAlCancelar', M, "create unique index if not exists event_cancellations_una_idx", "create index if not exists event_cancellations_una_idx"],
@@ -31,7 +31,11 @@ const casos = [
   ['pagoDespuesDelEvento', MS, "  if (now() at time zone tz)::date < old.pay_on then raise exception", "  if false then raise exception"],
   ['pagoDespuesDelEvento', MS, "  if k.abiertas > 0 then raise exception 'evt_liq_disputa: hay una disputa abierta en esta fecha'; end if;\n", ""],
   ['pagoDespuesDelEvento', MS, "  if k.pendientes > 0 then raise exception 'evt_liq_devolucion: hay devoluciones pendientes en esta fecha'; end if;\n", ""],
-  ['pagoDespuesDelEvento', MS, "  if evt_liq_retener_nuevo(new.event_id, new.business_id) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
+  ['pagoDespuesDelEvento', MS, "  if evt_tramo_retener_nuevo(new.event_id, new.business_id, new.tramo) then raise exception 'evt_liq_nuevo: primer evento de un organizador nuevo sobre el tope: lo revisa Confianza'; end if;\n", ""],
+  // S-72 (1247) · una por fecha y dueño que vendió
+  ['pagoDespuesDelEvento', MS, " || case when new.tramo = 0 then '' else '-' || new.tramo end;", ";"],
+  ['pagoDespuesDelEvento', 'packages/db/migrations/1247_boletos_del_dueno_que_vendio.sql', 'create unique index if not exists event_settlements_fecha_tramo', 'create index if not exists event_settlements_fecha_tramo'],
+  ['pagoDespuesDelEvento', MS, 'if (new.event_date_id, new.tramo, new.event_id,', 'if (new.event_date_id, old.tramo, new.event_id,'],
   ['pagoDespuesDelEvento', MS, " or a.payouts_paused then raise exception 'evt_liq_cuenta", " then raise exception 'evt_liq_cuenta"],
   ['pagoDespuesDelEvento', MS, "new.base_cents := k.base;", "new.base_cents := coalesce(new.base_cents, k.base);"],
   ['pagoDespuesDelEvento', MS, "      raise exception 'evt_liq_fija: lo que se transfiere ya quedó fijo';", "      null;"],
@@ -53,8 +57,8 @@ const casos = [
   // devolverCoincide (ampliado: cancelar con devolución pide la parte de Cobros)
   ['devolverCoincide', AE, '  if (!(await accesoPanel(a.negocio.id, "pay"))) return no("Solo quien maneja Cobros puede cancelar con devolución.",', '  if (false) return no("Solo quien maneja Cobros puede cancelar con devolución.",'],
   // dineroSinDesbordar (centavos × centavos en bigint: la página de Transacciones se caía con un cobro de $2,250)
-  ['dineroSinDesbordar', TX, "fee_cents::bigint * (amount_cents", "fee_cents * (amount_cents"],
-  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "p.fee_cents::bigint * (p.amount_cents", "p.fee_cents * (p.amount_cents"],
+  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "service_cents, 0)::bigint * (", "service_cents, 0) * ("],
+  ['dineroSinDesbordar', 'apps/web/lib/cobros.ts', "fee_cents::bigint * (", "fee_cents * ("],
   // revisionAntesDePublicar (ampliado: reanudar solo un evento pausado y aprobado)
   ['revisionAntesDePublicar', C, "`update events set status = 'live' where id = $1::bigint and status = 'paused' and approved_at is not null`", "`update events set status = 'live' where id = $1::bigint`"],
 ];

@@ -5,7 +5,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const RE = 'apps/web/lib/reparto-envios.ts', EL = 'apps/web/app/envio/[token]/EnvioLink.tsx', LK = 'apps/web/app/envio/[token]/acciones.ts', LL = 'apps/web/lib/llamada.ts',
-  RT = 'apps/web/app/api/llamada/route.ts', RD = 'apps/web/lib/repartidor-dinero.ts', MIG = 'packages/db/migrations/0292_links_y_ajustes_con_tope.sql', MC = 'apps/web/lib/mandao-cliente.ts';
+  RT = 'apps/web/app/api/llamada/route.ts', RD = 'apps/web/lib/repartidor-dinero.ts', MIG = 'packages/db/migrations/0292_links_y_ajustes_con_tope.sql', QES = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_quien_es'), MC = 'apps/web/lib/mandao-cliente.ts';
 // [guardián, archivo, texto, defecto, qué es, debe caer]
 const casos = [
   // B2 · «Compartir» con tope.
@@ -40,9 +40,9 @@ const casos = [
   ['direccionCompletaConAuditoria', MC, 'import { cambiarRepeticion,', 'export const sembrado = () => `${LUGAR("l.pickup_kind", "l.pickup_party_id", "true")}`;\nimport { cambiarRepeticion,', 'otro archivo arma un lugar con la dirección completa', true],
   ['direccionCompletaConAuditoria', RE, '            ${TRAMOS("false", "false", "true")} as tramos,', '            ${TRAMOS("false", "true", "true")} as tramos,', 'control: el código no es la dirección', false],
   // B3 · Del negocio llama quien lleva su panel.
-  ['llamadaNegocioConPanel', LL, "\n                             and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[])) as neg", ') as neg', 'papelDe deja llamar a cualquier miembro activo', true],
-  ['llamadaNegocioConPanel', MIG, "\n                                                   and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[]))", ')', 'la base deja llamar a cualquier miembro activo', true],
-  ['llamadaNegocioConPanel', MIG, "array['all', 'ord', 'dlv']::text[]))\n      when 'counterpart'", "array['all', 'ord', 'dlv', 'msg']::text[]))\n      when 'counterpart'", 'la base deja llamar con solo «Mensajes»', true],
+  ['llamadaNegocioConPanel', LL, "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv']) as neg", "equipo_hoy_puede(s.business_id, $2::uuid, array['ord', 'dlv', 'msg', 'cat', 'page', 'evt', 'pay']) as neg", 'papelDe deja llamar a cualquier miembro activo', true],
+  ['llamadaNegocioConPanel', QES, "equipo_hoy_puede(s.business_id, p_user, array['ord', 'dlv'])", "exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = p_user and m.status = 'active')", 'la base deja llamar a cualquier miembro activo', true],
+  ['llamadaNegocioConPanel', QES, "equipo_hoy_puede(s.business_id, p_user, array['ord', 'dlv'])", "equipo_hoy_puede(s.business_id, p_user, array['ord', 'dlv', 'msg'])", 'la base deja llamar con solo «Mensajes»', true],
   ['llamadaNegocioConPanel', RT, '  const a = (await accesoPanel(negocio, "ord")) ?? (await accesoPanel(negocio, "dlv"));', '  const a = await accesoPanel(negocio);', 'la ruta acepta a cualquier miembro', true],
   ['llamadaNegocioConPanel', RT, '  return a && a.yo.id === yoId ? a.negocio.id : false;', '  return a ? a.negocio.id : false;', 'la ruta no compara la sesión', true],
   ['llamadaNegocioConPanel', RT, '  const r = await pedirLlamada({ userId: me.id, negocio }, ', '  const r = await pedirLlamada({ userId: me.id, negocio: typeof b?.negocio === "string" ? b.negocio : null }, ', 'el POST pasa el negocio que mandó el cliente', true],

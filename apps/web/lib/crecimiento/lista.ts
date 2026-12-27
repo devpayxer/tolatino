@@ -4,6 +4,7 @@ import { ErrorCuenta, pedirCodigo, verificarCodigo } from "../cuenta";
 import { db, tx } from "../db";
 import { ciudades, type Ciudad } from "../ubicacion";
 import { CODIGO, MODOS, mal, type Bi, type Modo, type Res } from "./comun";
+import { REVISION_DONDE } from "@/lib/moderacion-comun";
 
 /* 9h · La lista de acceso anticipado (la landing, fase9-apertura.md §4 9h, §6 #14; memoria Coming Soon v3): código postal + teléfono → el código de entrada
    (el mismo de siempre, con sus topes por teléfono y por dirección: lib/cuenta.ts) → la persona queda con cuenta verificada (decisión E) y en la lista.
@@ -61,7 +62,7 @@ export async function anotarse(p: { zip: string; tel: string; codigo: string; ne
   const neg = p.negocio ? { modo: MODOS.includes(p.negocio.modo as Modo) ? (p.negocio.modo as Modo) : null, nombre: String(p.negocio.nombre ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || null } : null;
   if (neg && neg.nombre && neg.nombre.length < 2) return mal("El nombre del negocio es muy corto.", "The business name is too short.");
   let uid: string;
-  try { uid = (await verificarCodigo(String(p.tel ?? ""), String(p.codigo ?? ""))).id; } catch (e) { return { ok: false, msg: errorCuenta(e) }; }
+  try { uid = (await verificarCodigo(String(p.tel ?? ""), String(p.codigo ?? ""))).id; } catch (e) { return { ok: false, msg: (e as { codigo?: string })?.codigo === "numero_revision" ? REVISION_DONDE : errorCuenta(e) }; }
   return ponerEnLista(uid, z, neg, p.lang === "en" ? "en" : "es");
 }
 
@@ -125,7 +126,7 @@ const MSG: Record<string, Bi> = {
   codigo_incorrecto: { es: "Ese código no es. Revísalo e inténtalo otra vez.", en: "That code isn't right. Check it and try again." },
   codigo_vencido: { es: "El código venció. Pide uno nuevo.", en: "The code expired. Ask for a new one." },
   espera: { es: "Espera unos segundos para pedir otro código.", en: "Wait a few seconds to ask for another code." },
-  demasiados: { es: "Demasiados intentos. Prueba otra vez en una hora.", en: "Too many tries. Try again in an hour." },
+  demasiados: { es: "Demasiados intentos. Prueba otra vez más tarde.", en: "Too many tries. Try again later." },
   cuenta_bloqueada: { es: "Esta cuenta no puede entrar. Escríbele a Soporte.", en: "This account can't sign in. Contact Support." },
   dispositivo_bloqueado: { es: "Desde este dispositivo no se puede. Escríbele a Soporte.", en: "You can't do this from this device. Contact Support." },
   sin_proveedor: { es: "No pudimos mandar el código ahora. Inténtalo en un rato.", en: "We couldn't send the code right now. Try again soon." },

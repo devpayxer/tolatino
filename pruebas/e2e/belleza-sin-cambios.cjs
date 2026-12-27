@@ -25,8 +25,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
   try {
     await C.query('begin');
     const c0 = await cuenta(); ok(c0.on === false && c0.p === 33 && c0.t === 396, `Belleza está cargada (33 perfiles, 396 sugeridos) y apagada (${JSON.stringify(c0)})`);
-    const l = await v1(`select count(*)::int as n, count(*) filter (where i.price_cents <= 0)::int as cero, count(*) filter (where i.subcategory_id is not null or i.template_id is not null)::int as lig from items i join businesses b on b.id = i.business_id where b.category_id = $1 and b.status = 'active' and i.module = 'svc' and i.removed_at is null`, [CAT]);
-    ok(l.n > 0 && l.lig === 0, `ninguno de sus ${l.n} servicios está ligado al catálogo (${l.cero} a $0): la regla «sin precio no sale» no los toca`);
+    const l = await v1(`select count(*)::int as n, count(*) filter (where i.price_cents <= 0)::int as cero, count(*) filter (where i.subcategory_id is not null or i.template_id is not null)::int as lig from items i join businesses b on b.id = i.business_id where b.category_id = $1 and b.status = 'active' and b.is_demo and i.module = 'svc' and i.removed_at is null`, [CAT]);
+    ok(l.n > 0 && l.lig === 0, `ninguno de los ${l.n} servicios de la semilla está ligado al catálogo (${l.cero} a $0): la regla «sin precio no sale» no los toca`);
     // El peor caso, en un salón que ya está: un servicio y un extra propios a $0, y uno con precio que una persona hace a $0.
     const propio = async (n, x, c) => (await v1(`insert into items (business_id, module, section_id, name, price_cents, duration_min, sell, status, is_extra) select $1, 'svc', (select id from item_sections where business_id = $1 and module = 'svc' and removed_at is null order by sort limit 1), jsonb_build_object('es', $2::text, 'en', $2::text), $4, 30, true, 'live', $3 returning id::text`, [NEG, n, x, c])).id;
     const P0 = await propio('Propio a cero', false, 0), X0 = await propio('Extra propio a cero', true, 0), H0 = await propio('Persona a cero', false, 2000);
@@ -44,6 +44,9 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     igual(antes, await F(L), 'cargada y apagada: reserva, servicios, lista, Buscar, panel y alta de todos, idénticos');
     await C.query(`update categories set catalog_on = true where id = $1`, [CAT]);
     const on = await F(L);
+    // S-106: encendida, una especialidad que pide permiso y nadie ha comprobado deja de contar en Buscar. Solo a esos salones les cambia el puntaje; su lugar en la lista se sigue comparando.
+    const tapa = new Set((await C.query(`select b.id from businesses b where b.category_id = $1 and exists (select 1 from unnest(b.subcategory_ids) s where not exists (select 1 from subcategory_profiles p where p.subcategory_id = s and p.control = 'normal'))`, [CAT])).rows.map((x) => x.id));
+    for (const f of [antes, on]) for (const b of Object.values(f.buscar)) for (const x of b.negocios?.items ?? []) if (tapa.has(x.id)) delete x.score;
     igual({ r: antes.reserva, s: antes.servicios, b: antes.buscar }, { r: on.reserva, s: on.servicios, b: on.buscar }, 'encendida: ningún servicio, precio, reserva ni resultado de Buscar de un salón que ya está cambia');
   } catch (e) { fallas++; console.log(`  ✗ error: ${e.stack || e.message}`); } finally { await C.query('rollback').catch(() => {}); await C.end(); }
   console.log(`\n${checks - fallas}/${checks} · ${fallas ? `${fallas} FALLAS` : 'todo en verde'}`);

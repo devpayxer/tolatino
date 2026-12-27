@@ -11,12 +11,12 @@ Guardas tus vehículos en un solo lugar y To'Latino los usa al reservar, al pedi
 
 ## Cómo se usa
 1. Entra a **Mi cuenta › Mis vehículos**.
-2. **Agregar:** toca **Agregar vehículo**, elige el tipo y escribe año, marca y modelo. Placa, VIN, millaje y medida de llantas son opcionales.
-3. **Editar:** toca la tarjeta y cambia lo que quieras. Se valida igual que al agregar.
-4. **Predeterminado:** toca **Usar este por defecto**. Es el que aparece primero al reservar.
-5. **Millaje:** toca **Actualizar millaje** y escribe la lectura del tablero. Es un toque; mantenerlo al día mejora tus recordatorios.
+2. **Agregar:** toca **Agregar vehículo**, elige la marca, el modelo, el año y el tipo. Los años antes de 2000 están en **Más antiguo**. Placa, VIN, millaje y medida de las gomas son opcionales. La medida que sugerimos es la común de ese modelo: mírala en el costado de la goma antes de usarla.
+3. **Editar:** toca **Editar** en la tarjeta y cambia lo que quieras. Se valida igual que al agregar. Tocar la tarjeta abre su historial.
+4. **Predeterminado:** toca **Usar este**. Es el que aparece primero al reservar.
+5. **Millaje:** toca **Millaje** (o **Actualizar millaje**, dentro del vehículo) y escribe la lectura del tablero. Es un toque; mantenerlo al día mejora tus recordatorios.
 6. **Quitar:** toca **Quitar**. Si era el predeterminado, el más reciente pasa a serlo.
-7. **Retiros:** abre **Retiros para tu modelo y año** y toca **Qué hacer**. La acción es llamar a un concesionario de esa marca con tu VIN, que se revisa gratis y la reparación del retiro no tiene costo.
+7. **Retiros:** toca la tarjeta para abrir el vehículo y baja a los retiros para tu modelo y año. Ahí dice qué hacer: llamar a un concesionario de esa marca con tu VIN, que se revisa gratis y la reparación del retiro no tiene costo.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -26,6 +26,8 @@ Guardas tus vehículos en un solo lugar y To'Latino los usa al reservar, al pedi
 | Quitas el predeterminado | El más reciente pasa a ser el predeterminado. |
 | El millaje que escribes es menor que el anterior | Con **Actualizar millaje** se guarda tu lectura y el recordatorio por millas usa solo lecturas que van subiendo. Con **Editar** es una corrección: las lecturas mayores (por ejemplo, un taller que escribió 850,000 en vez de 85,000) se retiran del cálculo y tus recordatorios se vuelven a calcular. |
 | Un taller anota el millaje al recibir tu carro | Se suma a tu historial de lecturas; nunca baja el que tú tienes. |
+| El VIN es de otro año | No se guarda hasta que revises el año o el VIN. En casas rodantes, tráilers y camiones no se compara, porque el VIN es del chasis. |
+| Agregas o editas un vehículo con el millaje en decimales | No se guarda hasta que lo corrijas. «85,000» y «85000» son lo mismo. |
 | No hay retiros listados | La pantalla no dice «sin retiros»: la lista cubre solo marca, modelo y año como están escritos. Revisa con tu VIN en el sitio del fabricante si te importa. |
 | Sale un retiro nuevo para tu modelo y año | Recibes un aviso por vehículo, no uno por campaña, si tienes activo **Recordatorios de tu carro**. |
 | Borras tu cuenta | Tus vehículos, lecturas de millaje, servicios propios y recordatorios se eliminan al cumplirse el plazo de borrado, y puedes pedir antes un archivo con todo. |
@@ -48,12 +50,12 @@ You keep your vehicles in one place, and To'Latino uses them when you book, ask 
 
 ### How to use it
 1. Go to **My account › My vehicles**.
-2. **Add:** tap **Add vehicle**, pick the type and type year, make and model. Plate, VIN, mileage and tire size are optional.
-3. **Edit:** tap the card and change what you want. It is checked the same way as when adding.
-4. **Default:** tap **Use this by default**. It is the one shown first when you book.
-5. **Mileage:** tap **Update mileage** and type the dashboard reading. It is one tap; keeping it current improves your reminders.
+2. **Add:** tap **Add vehicle**, pick the make, model, year and type. Years before 2000 are under **Older**. Plate, VIN, mileage and tire size are optional. The size we suggest is the common one for that model: check the tire sidewall before using it.
+3. **Edit:** tap **Edit** on the card and change what you want. It is checked the same way as when adding. Tapping the card opens its history.
+4. **Default:** tap **Use this one**. It is the one shown first when you book.
+5. **Mileage:** tap **Mileage** (or **Update mileage**, inside the vehicle) and type the dashboard reading. It is one tap; keeping it current improves your reminders.
 6. **Remove:** tap **Remove**. If it was the default, the most recent one becomes the default.
-7. **Recalls:** open **Recalls for your model and year** and tap **What to do**. The action is to call a dealer of that make with your VIN, which is checked for free, and the recall repair costs nothing.
+7. **Recalls:** tap the card to open the vehicle and scroll to the recalls for your model and year. It says what to do: call a dealer of that make with your VIN, which is checked for free, and the recall repair costs nothing.
 
 ### What happens in each case
 | Case | What happens |
@@ -63,6 +65,8 @@ You keep your vehicles in one place, and To'Latino uses them when you book, ask 
 | You remove the default | The most recent vehicle becomes the default. |
 | The mileage you type is lower than the previous one | With **Update mileage** your reading is saved and the mileage reminder uses only readings that keep going up. With **Edit** it is a correction: higher readings (for example, a shop that typed 850,000 instead of 85,000) are taken out of the calculation and your reminders are recalculated. |
 | A shop records the mileage when it receives your car | It is added to your reading history; it never lowers the one you have. |
+| The VIN is from another year | It is not saved until you check the year or the VIN. RVs, trailers and trucks are not compared, because the VIN belongs to the chassis. |
+| You add or edit a vehicle with decimals in the mileage | It is not saved until you fix it. “85,000” and “85000” are the same. |
 | No recalls are listed | The screen does not say «no recalls»: the list covers only make, model and year as written. Check with your VIN on the manufacturer's site if it matters to you. |
 | A new recall comes out for your model and year | You get one notice per vehicle, not one per campaign, if **Reminders for your car** is on. |
 | You delete your account | Your vehicles, mileage readings, your own services and reminders are removed when the deletion period ends, and you can ask for a file with everything beforehand. |

@@ -8,8 +8,12 @@ equipo. Tema: equipo._
 ## Qué hace
 - Guarda las **llaves que Apple y Google entregan solo al dueño de la cuenta**: la llave de la API de App Store Connect, la llave de avisos de
   Apple (APNs), las cuentas de servicio de Firebase, Google Play y Google Wallet, la llave de subida de Android y los certificados de Apple
-  (distribución y Apple Wallet), y el **token de GitHub** con el que se pide un build (un archivo .txt de una línea). Nueve tipos; una viva por
+  (distribución y Apple Wallet), y el **token de GitHub** con el que se pide un build (un archivo .txt de una línea). Diez tipos; una viva por
   tipo.
+- **La llave de subida de Android no hace falta subirla:** la primera la crea el propio build y se guarda sola aquí (la fila dice «la creó el CI»). Con
+  una ya guardada no crea otra; si se retira, la siguiente la decide un Admin.
+- **Firebase lleva dos archivos, del mismo proyecto:** la cuenta de servicio (manda los avisos) y el **google-services.json** (para que las apps de
+  Android los reciban). El segundo es opcional: sin él las apps se compilan igual, sin avisos.
 - **El certificado de Apple Wallet no se sube como .p12:** su llave **nace en el servidor**. En Integraciones › **Wallet** se genera la
   solicitud (CSR), se baja y se sube a developer.apple.com; el .cer que da Apple se sube aquí y el servidor lo junta con su llave y el
   intermedio de Apple (lo comprueba: si el .cer no es de esa solicitud, no entra). Vence cada año: aviso al equipo 30 días antes. Ver
@@ -25,7 +29,7 @@ equipo. Tema: equipo._
 ## Cómo se usa
 1. En la fila del tipo, **Subir archivo** (o **Reemplazar** si ya hay una).
 2. **Mandar el código**: te llega un código de 6 números al teléfono de tu cuenta de Admin (se vuelve a pedir aunque ya hayas entrado).
-3. Escribe el código, los datos que pida ese tipo (Team ID de Apple, Issuer ID de App Store Connect, alias de la llave de Android), si quieres
+3. Escribe el código, los datos que pida ese tipo (Team ID de Apple, Issuer ID de App Store Connect), si quieres
    la fecha de vencimiento, y el **motivo**.
 4. **Elegir el archivo** (desde Archivos o Descargas del teléfono) y **Guardar en el llavero**. Sale «Guardada · SHA-256 …».
 - **Comprobar**: el servidor abre el sobre y compara la huella; dice si está bien (queda anotado como una lectura).
@@ -38,6 +42,9 @@ equipo. Tema: equipo._
 | Código vencido (10 minutos) | «El código venció: pide otro.» |
 | Pedir otro código muy seguido | «Espera 30 s para pedir otro código.» |
 | Un archivo que no es de ese tipo | Por ejemplo «No es una llave .p8 de Apple» o «No es una cuenta de servicio de Google». No se guarda y no se repite su contenido. |
+| Un google-services.json sin una de las cuatro apps | «Falta en Firebase: com.tolatino…»: agrega esa app de Android al proyecto y baja el archivo otra vez. |
+| Los dos archivos de Firebase de proyectos distintos | «Es de otro proyecto de Firebase…» No se guarda. Si cambiaste de proyecto, retira primero el que ya está. |
+| Subir a mano una llave de subida de Android | Solo entra si abre con la contraseña del servidor, con una sola llave de alias «subida»; si no, dice por qué. |
 | Más de 64 KB | «El archivo es demasiado grande (64 KB).» |
 | Ya había una del mismo tipo | La nueva queda viva y la anterior se retira sola con «Reemplazada por la versión N». |
 | Falta la llave del llavero en el servidor | Arriba sale en rojo y no se guarda ninguna llave. |
@@ -142,7 +149,11 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
 ### What it does
 - Keeps the **keys that Apple and Google give only to the account owner**: the App Store Connect API key, the Apple push key (APNs), the service
   accounts for Firebase, Google Play and Google Wallet, the Android upload key and the Apple certificates (distribution and Apple Wallet), and
-  the **GitHub token** used to request a build (a one-line .txt file). Nine kinds; one live per kind.
+  the **GitHub token** used to request a build (a one-line .txt file). Ten kinds; one live per kind.
+- **You do not need to upload the Android upload key:** the build itself creates the first one and it is saved here on its own (the row says «created
+  by CI»). With one already saved it does not create another; if it is withdrawn, an Admin decides on the next one.
+- **Firebase takes two files, from the same project:** the service account (it sends the notifications) and **google-services.json** (so the Android
+  apps receive them). The second is optional: without it the apps still build, without notifications.
 - **The Apple Wallet certificate is not uploaded as a .p12:** its key is **born on the server**. In Integrations › **Wallet** you generate the
   request (CSR), download it and upload it to developer.apple.com; the .cer Apple gives you is uploaded here and the server joins it with its
   key and Apple's intermediate certificate (it checks this: if the .cer is not from that request, it is not accepted). It expires every year:
@@ -158,7 +169,7 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
 ### How to use it
 1. On the row of the kind, **Upload file** (or **Replace** if one already exists).
 2. **Send the code**: a 6-digit code arrives on the phone of your Admin account (it is asked again even if you already signed in).
-3. Type the code, the data that kind asks for (Apple Team ID, App Store Connect Issuer ID, Android key alias), the expiry date if you want, and
+3. Type the code, the data that kind asks for (Apple Team ID, App Store Connect Issuer ID), the expiry date if you want, and
    the **reason**.
 4. **Choose the file** (from Files or Downloads on the phone) and **Save to the keychain**. You see «Saved · SHA-256 …».
 - **Check**: the server opens the envelope and compares the fingerprint; it tells you if it is fine (logged as a read).
@@ -171,6 +182,9 @@ maneje el llavero, o déjala como está. Todo esto se mira antes de gastar el c�
 | Expired code (10 minutes) | «The code expired: ask for another.» |
 | Asking for another code too soon | «Wait 30 s to ask for another code.» |
 | A file that is not that kind | For example «Not an Apple .p8 key» or «Not a Google service account». It is not saved and its content is not echoed. |
+| A google-services.json missing one of the four apps | «Missing in Firebase: com.tolatino…»: add that Android app to the project and download the file again. |
+| The two Firebase files from different projects | «It is from another Firebase project…» It is not saved. If you changed projects, withdraw the one already there first. |
+| Uploading an Android upload key by hand | It only gets in if it opens with the server's password and holds a single key with the alias «subida»; if not, it says why. |
 | Over 64 KB | «The file is too large (64 KB).» |
 | One of the same kind already existed | The new one is live and the old one is retired on its own with «Replaced by version N». |
 | The keychain key is missing on the server | It shows in red at the top and no key is saved. |

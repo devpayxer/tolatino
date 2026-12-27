@@ -27,12 +27,12 @@ Audiencia: vecino. Tema: cuenta._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Tocas «Enviar» | Se sube la captura (privada: solo la ven tú y el equipo de To'Latino) y el registro, y se abre tu caso TK-. |
+| Tocas «Enviar» | Se sube la captura (privada: la ven tú y el equipo de Soporte de To'Latino; si el caso es de tu negocio, también el dueño y quienes tienen acceso completo al panel) y el registro, y se abre tu caso TK-. |
 | Sales sin tocar «Enviar» | No se manda nada: ni la captura, ni el registro, ni tu texto. |
 | No has entrado a tu cuenta | El botón dice «Entrar y enviar»: entras con tu teléfono y vuelves aquí. |
 | Lo reportas desde el panel de tu negocio | El caso es del negocio: lo ves en Panel › Más › Ayuda y Soporte. |
-| Otra persona tiene el número de tu caso | No lo puede abrir: para cualquier otra cuenta, ese caso no existe. |
-| Escribiste un número de tarjeta o una contraseña | Se tapa antes de guardarse. Nunca te los pedimos. |
+| Otra persona tiene el número de tu caso | No lo puede abrir: para ella ese caso no existe. Si el caso es de un negocio, sí lo ven el dueño y quienes tienen acceso completo al panel. |
+| Escribiste un número de tarjeta o una contraseña | Tapamos lo que reconocemos antes de guardarlo; no los escribas. Nunca te los pedimos. |
 | El equipo apagó Reportar un problema | Te lleva al formulario de Ayuda y soporte de siempre, con el tema «La app no funciona bien». |
 | Abriste muchos casos hoy | Escribe en uno de los que ya tienes o prueba mañana. |
 
@@ -40,7 +40,8 @@ Audiencia: vecino. Tema: cuenta._
 **¿El registro lleva lo que escribí en la app?** No. Solo el nombre de las pantallas (como «pedido» o «Mis boletos», sin números), los
 errores de la app y si había señal.
 
-**¿Quién ve la captura?** Tú y el equipo de To'Latino que atiende tu caso. El negocio no la ve.
+**¿Quién ve la captura?** Tú y el equipo de Soporte de To'Latino (cada vez que la abren queda anotado). Si lo reportas desde el panel de tu negocio,
+el caso es del negocio y también la ven el dueño y quienes tienen acceso completo al panel. Si lo reportas como vecino, ningún negocio la ve.
 
 **¿Además de lo que reporto, To'Latino sabe cuándo la app falla?** Sí: la app avisa sola al equipo cuando falla o se cierra, sin tu nombre,
 tu teléfono ni lo que escribiste. Así se arreglan cosas antes de que nadie las reporte.
@@ -72,12 +73,12 @@ tu teléfono ni lo que escribiste. Así se arreglan cosas antes de que nadie las
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You tap «Send» | The capture (private: only you and the To'Latino team see it) and the log are uploaded, and your TK- case opens. |
+| You tap «Send» | The capture (private: you and the To'Latino Support team see it; if the case belongs to your business, also the owner and those with full dashboard access) and the log are uploaded, and your TK- case opens. |
 | You leave without tapping «Send» | Nothing is sent: not the capture, not the log, not your text. |
 | You are not signed in | The button says «Sign in and send»: you sign in with your phone and come back here. |
 | You report it from your business dashboard | The case belongs to the business: you see it in Dashboard › More › Help and Support. |
-| Someone else has your case number | They cannot open it: for any other account, that case does not exist. |
-| You typed a card number or a password | It is covered before it is saved. We never ask for them. |
+| Someone else has your case number | They cannot open it: for them that case does not exist. If the case belongs to a business, the owner and those with full dashboard access do see it. |
+| You typed a card number or a password | We cover what we recognize before saving it; do not type them. We never ask for them. |
 | The team turned Report a problem off | It takes you to the usual Help and support form, with the topic «The app is not working well». |
 | You opened many cases today | Write in one you already have or try tomorrow. |
 
@@ -85,7 +86,8 @@ tu teléfono ni lo que escribiste. Así se arreglan cosas antes de que nadie las
 **Does the log include what I typed in the app?** No. Only the names of the screens (like «order» or «My tickets», without numbers), app
 errors and whether there was signal.
 
-**Who sees the capture?** You and the To'Latino team handling your case. The business does not see it.
+**Who sees the capture?** You and the To'Latino Support team (every time they open it, it is logged). If you report it from your business dashboard,
+the case belongs to the business, so the owner and those with full dashboard access see it too. If you report it as a neighbor, no business sees it.
 
 **Besides what I report, does To'Latino know when the app fails?** Yes: the app tells the team on its own when it fails or closes, without
 your name, your phone or what you typed. That way things get fixed before anyone reports them.

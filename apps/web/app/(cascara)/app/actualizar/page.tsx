@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { compuerta } from "@/lib/app-nativa";
 import { defApp } from "@/lib/app-nativa-comun";
 import { evento } from "@/lib/eventos";
 import { idioma } from "@/lib/idioma";
 import { Actualizar } from "../Estados";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Actualiza la app · To'Latino", robots: { index: false } };
+export const generateMetadata = titulo("Actualiza la app · To'Latino", "Update the app · To'Latino", { robots: { index: false } });
 
 /* 8a · «Actualiza la app» (hueco #3): el build de esta cáscara está por debajo del mínimo de Sistema › Apps. El servidor lo decide en cada
    marco de entrada (compuerta()); aquí solo se muestra. Si ya no hace falta (o es la web), vuelve a la entrada. */

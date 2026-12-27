@@ -19,7 +19,7 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 
 ## Cómo se usa
 1. En la ficha de un negocio con grúa de urgencias, toca **Pedir ahora** en el servicio.
-2. Di dónde está tu carro y elige qué pasa. La pantalla busca quién llega y te dice «Pueden ir {n} negocios Pro 24/7» con la salida.
+2. Di dónde está tu carro y elige qué pasa. La pantalla busca quién llega y te dice «Pueden ir … negocios Pro 24/7» con la salida.
 3. Toca **Pedir ayuda ahora**. Se manda a los negocios que llegan, los más cercanos primero.
 4. En tu estado ves «Buscando quién vaya». Cuando uno acepta, ves su nombre, su precio de salida y cuándo llega, y tu urgencia se vuelve una visita
    «va en camino» que sigues como cualquier cita. El estado muestra **Dónde está tu carro** y, con remolque, **Destino**.
@@ -29,9 +29,11 @@ Pides ayuda para tu carro en el lugar donde está y se la mandamos a los negocio
 |---|---|
 | Ningún Pro 24/7 llega a donde estás | Dice «Ningún negocio Pro 24/7 llega ahora a donde estás.», no deja pedirla y enseña a quién **llamar directo**: hasta 5 que atienden 24/7 y llegan ahí. A ellos no les mandamos nada. Si no hay y la ficha trae teléfono, ves **Llamar al negocio**. |
 | Nadie acepta a tiempo | Pasan los minutos que fija To'Latino y queda «Nadie disponible». No se cobró nada. Puedes mandarla otra vez o llamar a uno de la lista: los que no contestaron y otros que atienden 24/7. |
+| El precio de salida sube mientras pides | No se manda nada. Te enseñamos el precio de ahora y lo más que habías visto, y decides: **Mandarla con este precio** o **Ahora no**. Igual al **mandarla otra vez**. |
+| El negocio cambia su precio después de que la pediste | Si lo subió, pagas la salida que viste. Si lo bajó, pagas la de ahora. |
 | Dos negocios aceptan a la vez | Gana uno solo; al otro se le dice que ya la tomaron. |
 | Ya tienes una urgencia buscando | Se abre esa; no se manda otra. |
-| Llegas al tope del día | Dice «Llegaste a {n} urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.» Los reenvíos también cuentan. Te enseña a quién **llamar directo**. |
+| Llegas al tope del día | Dice «Llegaste a … urgencias de auto hoy. Si es grave, llama al 911 o a un negocio directo.» Los reenvíos también cuentan. Te enseña a quién **llamar directo**. |
 | Tu dirección no existe o el pin quedó lejos | Te lo dice y lo corriges antes de pedir. |
 
 **Quién ve el lugar y cuándo.** Los negocios a los que se manda ven la **zona aproximada** y las **millas**. La dirección exacta, la referencia y el
@@ -64,7 +66,7 @@ You ask for help for your car where it is and we send it to the Pro 24/7 Auto bu
 
 ### How to use it
 1. On the page of a business with an emergency tow service, tap **Request now** on the service.
-2. Say where your car is and pick what is going on. The screen finds who can reach you and says «{n} Pro 24/7 businesses can come» with the call-out.
+2. Say where your car is and pick what is going on. The screen finds who can reach you and says «… Pro 24/7 businesses can come» with the call-out.
 3. Tap **Get help now**. It goes to the businesses that can reach you, the closest first.
 4. Your status says «Finding someone». When one accepts, you see its name, its call-out price and when it arrives, and your request becomes an
    «on the way» visit that you follow like any appointment. The status shows **Where your car is** and, with a tow, **Destination**.
@@ -74,9 +76,11 @@ You ask for help for your car where it is and we send it to the Pro 24/7 Auto bu
 |---|---|
 | No Pro 24/7 business reaches where you are | It says «No Pro 24/7 business can reach you right now.», does not let you send it and shows who to **call directly**: up to 5 on call 24/7 that reach you there. We send them nothing. If there are none and the page has a phone, you see **Call the business**. |
 | Nobody accepts in time | The minutes To'Latino sets pass and it becomes «Nobody available». Nothing was charged. You can send it again or call one on the list: the ones that did not answer and others on call 24/7. |
+| The call-out price goes up while you are asking | Nothing is sent. We show you the price now and the most you had seen, and you decide: **Send it at this price** or **Not now**. The same when you **send it again**. |
+| The business changes its price after you asked | If it went up, you pay the call-out you saw. If it went down, you pay the new one. |
 | Two businesses accept at the same time | Only one wins; the other is told it was already taken. |
 | You already have a request searching | That one opens; another is not sent. |
-| You reach the daily limit | It says «You reached {n} roadside requests today. If it is serious, call 911 or a business directly.» Resends count too. It shows who to **call directly**. |
+| You reach the daily limit | It says «You reached … roadside requests today. If it is serious, call 911 or a business directly.» Resends count too. It shows who to **call directly**. |
 | Your address does not exist or the pin is far | It tells you and you fix it before asking. |
 
 **Who sees the place and when.** The businesses it is sent to see the **approximate area** and the **miles**. The exact address, the reference and the

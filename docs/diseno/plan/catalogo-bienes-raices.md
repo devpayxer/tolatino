@@ -1,6 +1,8 @@
-# Catálogo de Bienes Raíces por subcategoría — propuesta para aprobar (21 dic 2026)
+# Catálogo de Bienes Raíces por subcategoría — aprobada (22 dic 2026)
 
-> **Propuesta, pendiente del OK del fundador.** Nada de esto está cargado en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-INMUEBLE`: el perfil de cada una de sus 45 subcategorías y **315 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+> **Aprobada por el fundador (22 dic: «Apruebo las 9», a la pregunta «¿Apruebas las 9 listas que faltan, dejando apagado lo que necesita abogado?»).** La condición es parte de la aprobación: lo que necesita abogado queda apagado y aparte; desde el mismo día, separado en tres grupos (permiso, abogado, normal): `carga/tres-grupos.md`. Las decisiones del final siguen abiertas y rige lo más conservador. Nada de esto está cargado todavía en la base ni en el código. Es el bloque 3 de `categorias-por-subcategoria.md` (decisión CT) para `NEG-INMUEBLE`: el perfil de cada una de sus 45 subcategorías y **315 servicios sugeridos sin precio** (el negocio activa el que ofrece y le pone su precio). Mismo formato que las listas aprobadas de Comida, Mercados y Tiendas; modelo de servicios: Servicios de Auto (`auto-por-subcategoria.md`). Se carga cuando la base del catálogo esté abierta a cualquier categoría (bloque 2).
+
+> **Al cargar (nota del 23 dic, de la sesión del plan de Bienes Raíces):** agente o corredor (01 a 04, y quien vende o renta casas ajenas), hipoteca (22 a 24), título y avalúo se cargan apagados, con su motivo, hasta Br-2 (`bienes-raices-completa.md`, sección 5). El reparto de DH dejó esta categoría sin «permiso», así que saldrían sin comprobar licencia. No cambia ninguna clave.
 
 ## Qué se aprueba aquí
 
@@ -1100,7 +1102,7 @@ _Inventario de lotes y espacios; sugeridos por plazo y por tamaño del vehículo
 | 4 | Espacio para camión o tráiler | Truck or trailer space | Espacio para estacionar camiones, tráileres o equipo de trabajo en un terreno abierto, cobrado por mes. | Por mes | ¿Cuántos vehículos o equipos son y de qué largo? |
 | 5 | Espacio para RV o bote | RV or boat space | Espacio para guardar un RV, remolque o bote en el lote durante la temporada o por mes. | Por mes | ¿Qué vas a guardar y de qué largo es? |
 
-## Decisiones que pido
+## Decisiones abiertas (la lista ya aplica lo más conservador)
 
 1. ¿Se exige licencia de corredor de PA para entrar a agentes (01 a 04), venta (05 a 13) y locales y bodegas, en vez de marcarla servicio por servicio? Hoy las búsquedas no llevan marca.
 2. ¿Se exige número NMLS verificado para aparecer en 22, 23 y 24 (precalificar es parte de originar un préstamo)?

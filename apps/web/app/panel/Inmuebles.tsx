@@ -10,18 +10,40 @@
 import { ctaPro } from "./pro-cta";
 import { pasoSrv } from "@tolatino/ui";
 import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
+import { conRed } from "@/lib/con-red";
+import { cajaCantidad, cajaDinero, centavosDe, confirmaPrecio, textoDeCentavos, type EstadoConfirma } from "@/lib/dinero-comun";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { DIA_FE, horaFe } from "@/lib/fe-comun";
 import {
-  ANIMALES_SERVICIO, CUOTA_NOTA, DIAS_PRECAL, EHO, ENGANCHES, ENGANCHE_MIN, ESTADO, KINDS_PROP, LAVANDERIA, NO_PAGUES, PROP, SIN_NUMEROS, TOPE_PROP_FREE, UTIL,
+  ANIMALES_SERVICIO, LIM_INM, CUOTA_NOTA, DIAS_PRECAL, EHO, ENGANCHES, ENGANCHE_MIN, ESTADO, KINDS_PROP, LAVANDERIA, NO_PAGUES, PROP, SIN_NUMEROS, TOPE_PAGOS, TOPE_PROP_FREE, UTIL, CUARTO_UTIL, PAGOS_SUGERIDOS, esDeposito, esVivienda, sinCobroPorAnimal,
   alMes, conCuota, cortoVis, cuotaTexto, fechaInm, lineaInm, mudarteTexto, porL, reglasInm, resumenInm, sinPropiedades, soloZona, tituloInm, usd, visible,
   type Deal, type EstadoProp, type HerrInm, type KindProp, type Laundry, type PropInm, type Util, type VisitaPat,
 } from "@/lib/inmuebles-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { prestamoDe } from "@/lib/cuota-casa";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import { inmEstado, inmGuardar, inmHerramienta } from "./acciones-inm";
 import type { Ctx, Sec } from "./Panel";
 
 const lock = (t: string, s: string): Fila => ({ icon: "lock", ibg: "rgba(11,14,18,.06)", ifg: "var(--tl-ink)", t, s, compact: true });
-const VIV = (k: KindProp) => !["local", "oficina", "bodega", "cocina", "salon", "almacen", "parqueo"].includes(k);
+const VIV = esVivienda;
+/* D5 · El tope del depósito de una vivienda lo pone su estado o ciudad (Catálogo › Reglas de vivienda). Lo que no es vivienda no tiene ese tope. */
+const mesesL = (n: number, es: boolean) => `${n} ${n === 1 ? (es ? "mes" : "month") : es ? "meses" : "months"}`;
+function ayudaDeposito(h: HerrInm, k: KindProp, rent: number, es: boolean) {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b), r = h.reglas;
+  if (!VIV(k)) return E2("Lo que acuerden en el contrato.", "What you agree in the lease.");
+  const t = r.meses != null ? `${E2("Donde estás, hasta", "Where you are, up to")} ${mesesL(r.meses, es)} ${E2("de renta", "of rent")}${rent ? `: ${usd(Math.floor(r.meses * rent))}` : ""}. ` : r.sabe ? "" : E2("Revisa el tope de tu estado: todavía no lo tenemos. ", "Check your state’s limit: we do not have it yet. ");
+  return `${t}${E2("Se devuelve al mudarse, menos daños con foto.", "Returned at move-out, minus photo-documented damage.")}`;
+}
+/* Rentada, vendida u oculta cancela las visitas vivas: se confirma antes, en el mismo sitio. */
+const CIERRA = (s: string) => s === "rented" || s === "sold" || s === "hidden";
+function confirmarCierre(c: Ctx, id: string, si: (st: EstadoProp) => void): Bloque[] {
+  const { E2 } = c, q = c.ui.inmCierra as { id: string; st: EstadoProp } | null | undefined;
+  if (!q || q.id !== id) return [];
+  const l = q.st === "rented" ? E2("¿Ya se rentó?", "Is it rented?") : q.st === "sold" ? E2("¿Ya se vendió?", "Is it sold?") : E2("¿La ocultas?", "Hide it?");
+  return [{ type: "note", tone: "warn", icon: "calendar", t: `${l} ${E2("Sale de tu página, y las visitas pedidas o confirmadas se cancelan y se le avisa a cada persona. Las visitas no vuelven si la publicas otra vez.", "It leaves your page, and requested or confirmed visits are cancelled and each person is told. The visits do not come back if you post it again.")}` },
+    { type: "acts", items: [{ l: q.st === "rented" ? E2("Sí, ya se rentó", "Yes, it is rented") : q.st === "sold" ? E2("Sí, ya se vendió", "Yes, it is sold") : E2("Sí, ocultarla", "Yes, hide it"), onClick: () => { c.setUi({ inmCierra: null }); si(q.st); } },
+      { l: E2("No, dejarla", "No, keep it"), v: "secondary", onClick: () => c.setUi({ inmCierra: null }) }] }];
+}
 const bi = (x: { es: string; en: string } | null | undefined, es: boolean) => (x ? (es ? x.es : x.en || x.es) : "");
 const cuartos = (p: PropInm, es: boolean) => [p.beds != null && VIV(p.kind) ? (p.beds === 0 ? (es ? "Estudio" : "Studio") : `${p.beds} ${es ? "rec." : "bd"}`) : "", p.baths != null && p.baths > 0 ? `${String(p.baths)} ${es ? (p.baths === 1 ? "baño" : "baños") : "ba"}` : "", p.sqft ? `${p.sqft.toLocaleString("en-US")} ${es ? "pies²" : "sq ft"}` : ""].filter(Boolean).join(" · ");
 const precioL = (p: Pick<PropInm, "rent" | "price" | "kind">, es: boolean) => (p.rent != null ? `${usd(p.rent)}${porL(p.kind, es)}` : p.price != null ? usd(p.price) : "");
@@ -78,12 +100,12 @@ export function propiedadesBloques(c: Ctx): Sec {
 /* ── Propiedad: el editor (inm:new · inm:{id}) ── */
 type FP = {
   deal: Deal; kind: KindProp; name: string; en: string; desc: string; descEn: string; fotos: string[]; beds: number | null; baths: number | null; sqft: string;
-  rent: string; price: string; dep: string; fee: string; otroL: string; otroC: string; pct: number; disp: string | null; furnished: boolean; pets: boolean; s8: boolean; ssnReq: boolean;
+  rent: string; price: string; dep: string; fee: string; otros: { l: string; en: string; c: string }[]; hoa: string; pct: number; disp: string | null; furnished: boolean; pets: boolean; s8: boolean; ssnReq: boolean;
   utilities: Util[]; parking: boolean; laundry: Laundry; papers: string; papersEn: string; lease: string; leaseEn: string; mayores: boolean; addr: string; zip: string; zona: boolean;
   visitas: VisitaPat[]; cupo: number; vDow: number; vMin: number;
 };
-const dol = (s: string) => Math.round((parseFloat(s.replace(/[^0-9.]/g, "")) || 0)) * 100;
-const num = (v: string) => v.replace(/[^0-9]/g, "").slice(0, 9);
+/* Para la cuenta de la pantalla: lo escrito en centavos, y 0 si está vacío o mal escrito (lo mal escrito lo dice su caja y lo rechaza el servidor). */
+const dol = (s: string) => centavosDe(s, 0) || 0;
 
 export function propiedadDetalle(c: Ctx, id: string): Sec {
   const { E2, es } = c, h = c.svc?.inm, isNew = id === "new", p0 = h?.props.find((x) => x.id === id) ?? null;
@@ -91,23 +113,23 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   const deal0: Deal = p0?.deal ?? (h.kind === "venta" ? "venta" : "renta");
   const base: FP = p0 ? {
     deal: p0.deal, kind: p0.kind, name: p0.name.es, en: p0.name.en === p0.name.es ? "" : p0.name.en, desc: p0.desc.es, descEn: p0.desc.en === p0.desc.es ? "" : p0.desc.en, fotos: p0.fotos,
-    beds: p0.beds, baths: p0.baths, sqft: p0.sqft ? String(p0.sqft) : "", rent: p0.rent != null ? String(p0.rent / 100) : "", price: p0.price != null ? String(p0.price / 100) : "", dep: String(p0.dep / 100), fee: String(p0.appFee / 100),
-    otroL: p0.fees[0]?.label.es ?? "", otroC: p0.fees[0] ? String(p0.fees[0].cents / 100) : "", pct: p0.downPct ?? 10, disp: p0.disponible, furnished: p0.furnished, pets: p0.pets, s8: p0.s8, ssnReq: p0.ssnReq,
+    beds: p0.beds, baths: p0.baths, sqft: p0.sqft ? String(p0.sqft) : "", rent: textoDeCentavos(p0.rent), price: textoDeCentavos(p0.price), dep: textoDeCentavos(p0.dep), fee: textoDeCentavos(p0.appFee),
+    otros: p0.fees.map((f) => ({ l: f.label.es, en: f.label.en === f.label.es ? "" : f.label.en, c: textoDeCentavos(f.cents) })), hoa: textoDeCentavos(p0.hoa), pct: p0.downPct ?? 10, disp: p0.disponible, furnished: p0.furnished, pets: p0.pets, s8: p0.s8, ssnReq: p0.ssnReq,
     utilities: p0.utilities, parking: p0.parking, laundry: p0.laundry, papers: p0.papers?.es ?? "", papersEn: p0.papers && p0.papers.en !== p0.papers.es ? p0.papers.en : "", lease: p0.lease?.es ?? "",
     leaseEn: p0.lease && p0.lease.en !== p0.lease.es ? p0.lease.en : "", mayores: p0.senior, addr: p0.addr ?? "", zip: p0.zip ?? "", zona: !p0.addrPublic, visitas: p0.visitas, cupo: p0.cupo, vDow: 6, vMin: 600,
   } : {
-    deal: deal0, kind: deal0 === "venta" ? "venta_casa" : h.kind === "cuarto" ? "cuarto" : "apto", name: "", en: "", desc: "", descEn: "", fotos: [], beds: 2, baths: 1, sqft: "", rent: "", price: "", dep: "", fee: "0", otroL: "", otroC: "",
-    pct: 10, disp: h.fechas[0] ?? null, furnished: h.kind === "cuarto" && h.mueble, pets: h.pets, s8: h.s8, ssnReq: !h.itin, utilities: h.kind === "cuarto" && h.util ? ["luz", "agua", "internet"] : [], parking: false, laundry: "no",
+    deal: deal0, kind: deal0 === "venta" ? "venta_casa" : h.kind === "cuarto" ? "cuarto" : "apto", name: "", en: "", desc: "", descEn: "", fotos: [], beds: 2, baths: 1, sqft: "", rent: "", price: "", dep: "", fee: "0", otros: [], hoa: "",
+    pct: 10, disp: (h.kind === "cuarto" && h.libre && h.fechas.includes(h.libre) ? h.libre : h.fechas[0]) ?? null, furnished: h.kind === "cuarto" && h.mueble, pets: h.pets, s8: h.s8, ssnReq: !h.itin, utilities: h.kind === "cuarto" && h.util ? [...CUARTO_UTIL] : [], parking: false, laundry: "no",
     papers: "", papersEn: "", lease: "", leaseEn: "", mayores: false, addr: "", zip: "", zona: h.kind === "cuarto", visitas: [], cupo: 1, vDow: 6, vMin: 600,
   };
   const F = c.form<FP>(`det:inm:${id}`, base), d = F.d, set = F.set, P = PROP[d.kind], zonaFija = soloZona(d.kind);
   const out: (Bloque | null)[] = [{ type: "head", eye: isNew ? E2("PROPIEDAD NUEVA", "NEW PROPERTY") : `${E2("PROPIEDAD", "PROPERTY")} · ${d.deal === "renta" ? E2("EN RENTA", "FOR RENT") : E2("EN VENTA", "FOR SALE")}`,
     t: isNew ? E2("Nueva propiedad", "New property") : bi(p0!.name, es), s: isNew ? E2("Con el nombre, lo que pagan, la dirección y una hora de visita ya sale en tu página.", "With the name, what they pay, the address and one viewing time it shows on your page.") : [es ? P.es : P.en, cuartos(p0!, es)].filter(Boolean).join(" · "), onBack: c.closeDet }];
   if (p0?.adm != null) out.push({ type: "note", tone: "danger", icon: "ban", t: E2(`To’Latino ocultó esta propiedad: no sale en tu página. Motivo: ${p0.adm}`, `To’Latino hid this property: it is not on your page. Reason: ${p0.adm}`) });
-  if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores.", "To’Latino is reviewing the senior housing declaration.") });
+  if (p0?.senior && p0.seniorSt === "review") out.push({ type: "note", tone: "info", icon: "clock", t: E2("To’Latino revisa la declaración de vivienda para mayores. Sale en tu página cuando la confirme.", "To’Latino is reviewing the senior housing declaration. It shows on your page once confirmed.") });
   // Fotos (las que ya están en tu galería o nuevas).
   out.push({ type: "photos", k: E2("FOTOS · LA PRIMERA SALE EN LA LISTA", "PHOTOS · THE FIRST ONE SHOWS IN THE LIST"), count: `${d.fotos.length}/8`, cols: 4, items: d.fotos.map((u) => ({ key: u, bg: `url("${u}")`, onClick: () => set({ fotos: d.fotos.filter((x) => x !== u) }) })),
-    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of fs.slice(0, 8 - L.length)) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
+    addL: E2("Subir foto", "Upload photo"), onAdd: d.fotos.length >= 8 ? undefined : () => c.pickFiles(true, async (fs) => { const L = [...d.fotos]; for (const f of juntas("item", fs.slice(0, 8 - L.length))) { const r = await subirFoto(f); if (r.ok && r.url) L.push(r.url); else { c.toast(r.mensaje ? r.mensaje[es ? "es" : "en"] : E2("No se pudo subir la foto.", "Couldn’t upload the photo.")); break; } } set({ fotos: L }); }) });
   if (d.fotos.length) out.push({ type: "note", tone: "info", icon: "image", t: E2("Toca una foto para quitarla. Nada de personas ni papeles en las fotos.", "Tap a photo to remove it. No people or documents in photos.") });
   if (isNew) out.push({ type: "chips", k: E2("¿SE RENTA O SE VENDE?", "FOR RENT OR FOR SALE?"), items: (["renta", "venta"] as Deal[]).map((x) => ({ l: x === "renta" ? E2("En renta", "For rent") : E2("En venta", "For sale"), v: d.deal === x ? "selected" : "filter",
     onClick: () => set({ deal: x, kind: x === "venta" ? "venta_casa" : "apto", zona: false }) })) });
@@ -120,25 +142,37 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   out.push({ type: "group", k: E2("LA PROPIEDAD", "THE PROPERTY") });
   if (VIV(d.kind) && d.kind !== "terreno") out.push({ type: "step", t: E2("Recámaras", "Bedrooms"), v: d.beds == null ? "—" : d.beds === 0 ? E2("Estudio", "Studio") : String(d.beds), onM: () => set({ beds: Math.max(0, (d.beds ?? 1) - 1) }), onP: () => set({ beds: Math.min(12, (d.beds ?? -1) + 1) }) },
     { type: "step", t: E2("Baños", "Baths"), v: d.baths == null ? "—" : String(d.baths), onM: () => set({ baths: Math.max(0, (d.baths ?? 1) - 0.5) }), onP: () => set({ baths: Math.min(12, (d.baths ?? 0) + 0.5) }) });
-  out.push({ type: "field", k: E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL"), val: d.sqft, im: "numeric", suf: E2("pies²", "sq ft"), onChange: (v) => set({ sqft: num(v) }) });
+  out.push(cajaCantidad(E2, { k: E2("PIES² · OPCIONAL", "SQ FT · OPTIONAL"), val: d.sqft, decimales: 0, ...LIM_INM.pies, suf: E2("pies²", "sq ft"), onChange: (v) => set({ sqft: v }) }));
   // Lo que pagan: «Para mudarte» y la cuota estimada salen del servidor (se recalculan al guardar).
   if (d.deal === "renta") {
     out.push({ type: "group", k: E2("LO QUE PAGAN", "WHAT THEY PAY") },
-      { type: "field", k: P.per === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : P.per === "fecha" ? E2("PRECIO POR FECHA", "PRICE PER DATE") : E2("RENTA AL MES", "MONTHLY RENT"), val: d.rent, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ rent: num(v) }) });
+      cajaDinero(E2, { k: P.per === "hora" ? E2("PRECIO POR HORA", "PRICE PER HOUR") : P.per === "fecha" ? E2("PRECIO POR FECHA", "PRICE PER DATE") : E2("RENTA AL MES", "MONTHLY RENT"), val: d.rent, enteros: true, ...LIM_INM.renta, ph: "0", onChange: (v) => set({ rent: v }) }));
     if (alMes(d.kind)) {
       const r = dol(d.rent);
-      out.push({ type: "field", k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, pre: "$", im: "numeric", ph: "0", help: r ? E2(`Hasta 2 meses de renta: ${usd(2 * r)}. Se devuelve al mudarse, menos daños con foto.`, `Up to 2 months of rent: ${usd(2 * r)}. Returned at move-out, minus photo-documented damage.`) : E2("Hasta 2 meses de renta.", "Up to 2 months of rent."), onChange: (v) => set({ dep: num(v) }) },
-        { type: "field", k: E2("CUOTA DE SOLICITUD", "APPLICATION FEE"), val: d.fee, pre: "$", im: "numeric", ph: "0", help: E2("0 si no cobras. Si cobras (hasta $100), entra en «Para mudarte».", "0 if you don’t charge. If you do (up to $100), it goes into “To move in”."), onChange: (v) => set({ fee: num(v) }) },
-        { type: "field", k: E2("OTRO PAGO OBLIGATORIO PARA MUDARSE · OPCIONAL", "OTHER REQUIRED MOVE-IN PAYMENT · OPTIONAL"), val: d.otroL, max: 40, ph: E2("Ej. Último mes", "e.g. Last month"), onChange: (v) => set({ otroL: v.slice(0, 40) }) });
-      if (d.otroL.trim()) out.push({ type: "field", k: E2("CUÁNTO", "HOW MUCH"), val: d.otroC, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ otroC: num(v) }) });
+      out.push(cajaDinero(E2, { k: E2("DEPÓSITO", "DEPOSIT"), val: d.dep, enteros: true, ...LIM_INM.deposito, ph: "0", help: ayudaDeposito(h, d.kind, r, es), onChange: (v) => set({ dep: v }) }),
+        ...(VIV(d.kind) && !h.reglas.solicitud ? [{ type: "rows", items: [{ ...lock(E2("Sin cuota de solicitud", "No application fee"), h.reglas.sabe ? E2("Donde estás no se puede cobrar.", "Charging one is not allowed where you are.") : E2("Todavía no tenemos la regla de tu estado.", "We do not have your state’s rule yet.")),
+          ...(dol(d.fee) ? { acts: [{ l: E2("Ponerla en 0", "Set to 0"), v: "soft", onClick: () => set({ fee: "0" }) }] } : {}) }] } as Bloque]
+          : [cajaDinero(E2, { k: E2("CUOTA DE SOLICITUD", "APPLICATION FEE"), val: d.fee, enteros: true, ...LIM_INM.solicitud, ph: "0", help: `${E2("0 si no cobras. Si cobras, entra en «Para mudarte».", "0 if you don’t charge. If you do, it goes into “To move in”.")}${VIV(d.kind) && h.reglas.solTope != null ? E2(` Donde estás, hasta ${usd(h.reglas.solTope)}.`, ` Where you are, up to ${usd(h.reglas.solTope)}.`)
+            : VIV(d.kind) && h.reglas.solCosto ? E2(" Donde estás, solo lo que te cuesta revisarla.", " Where you are, only what it costs you to check it.") : ""}`, onChange: (v: string) => set({ fee: v }) })]));
+      // D6 · Todo lo demás que piden para mudarse, uno por línea.
+      const otro = (i: number, v: Partial<FP["otros"][number]>) => set({ otros: d.otros.map((x, j) => (j === i ? { ...x, ...v } : x)) });
+      d.otros.forEach((o, i) => out.push({ type: "field", k: `${E2("OTRO PAGO", "OTHER PAYMENT")} ${i + 1} · ${E2("QUÉ ES", "WHAT IT IS")}`, val: o.l, max: 40, ph: E2("Ej. Último mes", "e.g. Last month"), onChange: (v) => otro(i, { l: v.slice(0, 40), en: "" }) },
+        cajaDinero(E2, { k: `${E2("OTRO PAGO", "OTHER PAYMENT")} ${i + 1} · ${E2("CUÁNTO", "HOW MUCH")}`, val: o.c, enteros: true, ...LIM_INM.pago, ph: "0", help: VIV(d.kind) && h.reglas.meses != null && esDeposito({ es: o.l, en: o.en }) ? E2("Cuenta para el tope del depósito.", "Counts toward the deposit limit.") : undefined, onChange: (v) => otro(i, { c: v }) }),
+        { type: "acts", pt: "0", items: [{ l: E2(`Quitar «${o.l.trim() || `pago ${i + 1}`}»`, `Remove “${(es ? o.l : o.en || o.l).trim() || `payment ${i + 1}`}”`), v: "secondary", onClick: () => set({ otros: d.otros.filter((_, j) => j !== i) }) }] }));
+      if (d.otros.length < TOPE_PAGOS) out.push({ type: "chips", k: E2("AGREGAR OTRO PAGO OBLIGATORIO", "ADD ANOTHER REQUIRED PAYMENT"), items: [...PAGOS_SUGERIDOS.filter((x) => !d.otros.some((o) => o.l.trim().toLowerCase() === x.es.toLowerCase())).map((x) => ({ l: es ? x.es : x.en, v: "filter", onClick: () => set({ otros: [...d.otros, { l: x.es, en: x.en, c: "" }] }) })),
+        { l: E2("Otro", "Other"), v: "filter", onClick: () => set({ otros: [...d.otros, { l: "", en: "", c: "" }] }) }] });
+      const an = sinCobroPorAnimal(d.otros.map((o) => ({ label: { es: o.l, en: o.en } }))); if (an) out.push({ type: "note", tone: "info", icon: "heart", t: bi(an, es) });
       out.push({ type: "kv", items: [{ k: E2("PARA MUDARTE · LO CALCULA TO’LATINO", "TO MOVE IN · CALCULATED BY TO’LATINO"), v: p0?.moveIn != null && !F.dirty ? mudarteTexto(p0, es) : E2("Se calcula al guardar", "Calculated when you save") }] });
     }
   } else {
-    out.push({ type: "group", k: E2("PRECIO", "PRICE") }, { type: "field", k: E2("PRECIO DE VENTA", "SALE PRICE"), val: d.price, pre: "$", im: "numeric", ph: "0", onChange: (v) => set({ price: num(v) }) });
+    out.push({ type: "group", k: E2("PRECIO", "PRICE") }, cajaDinero(E2, { k: E2("PRECIO DE VENTA", "SALE PRICE"), val: d.price, enteros: true, ...LIM_INM.precio, ph: "0", onChange: (v) => set({ price: v }) }));
     if (conCuota(d.kind)) {
       out.push({ type: "chips", k: E2("ENGANCHE PARA LA CUOTA ESTIMADA", "DOWN PAYMENT FOR THE ESTIMATED PAYMENT"), items: ENGANCHES.map((n) => ({ l: `${n} %`, v: d.pct === n ? "selected" : "filter", onClick: () => set({ pct: n }) })) });
-      out.push({ type: "kv", items: [{ k: E2("CUOTA ESTIMADA · LA CALCULA TO’LATINO", "ESTIMATED PAYMENT · CALCULATED BY TO’LATINO"), v: p0?.cuota != null && !F.dirty ? cuotaTexto(p0.cuota, p0.downPct, es) : E2("Cuota estimada: se calcula al guardar", "Estimated payment: calculated when you save") }] });
-      out.push({ type: "note", tone: "info", icon: "info", t: bi(CUOTA_NOTA, es) });
+      out.push({ type: "kv", items: [{ k: E2("CUOTA ESTIMADA · LA CALCULA TO’LATINO", "ESTIMATED PAYMENT · CALCULATED BY TO’LATINO"), v: p0 && !F.dirty ? (p0.cuota != null ? cuotaTexto(p0.cuota, p0.downPct, es) : E2("Sin cuota por ahora", "No payment for now")) : E2("Cuota estimada: se calcula al guardar", "Estimated payment: calculated when you save") }] });
+      out.push(cajaDinero(E2, { k: E2("ASOCIACIÓN DE VECINOS AL MES · OPCIONAL", "HOA DUES A MONTH · OPTIONAL"), val: d.hoa, enteros: true, ...LIM_INM.asociacion, ph: "0", help: E2("0 si no hay. Vacío, tu página dice que no se sabe y que se pregunte.", "0 if there is none. If empty, your page says it is unknown and to ask."), onChange: (v) => set({ hoa: v }) }));
+      const pr = prestamoDe(d.kind), rf = pr ? h.refs[pr] : undefined;
+      out.push({ type: "note", tone: "info", icon: "info", t: rf ? `${bi(CUOTA_NOTA, es)} ${E2(`Hoy: ${(rf.tasaBp / 100).toFixed(2)} % a ${rf.meses / 12} años.`, `Today: ${(rf.tasaBp / 100).toFixed(2)}% over ${rf.meses / 12} years.`)}`
+        : E2("Hoy no tenemos la tasa o los costos de tu estado para esta propiedad: sale sin cuota estimada.", "Today we do not have the rate or your state’s costs for this property: it shows without an estimated payment.") });
     }
   }
   if (d.deal === "renta") out.push({ type: "chips", k: E2("DESDE CUÁNDO", "AVAILABLE FROM"), items: [...h.fechas.map((f) => ({ l: fechaInm(f, h.hoy, es), v: d.disp === f ? "selected" : "filter", onClick: () => set({ disp: f }) })),
@@ -152,8 +186,9 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
   }
   if (d.deal === "renta" && VIV(d.kind)) {
     out.push({ type: "rows", k: E2("REQUISITOS · LO QUE ACEPTAS", "REQUIREMENTS · WHAT YOU ACCEPT"), cols: c.desk ? "repeat(2,minmax(0,1fr))" : undefined, items: [
-      { icon: "card", t: E2("Sin seguro social · aceptas ITIN", "No SSN · you take ITIN"), s: d.ssnReq ? E2("Piden seguro social.", "SSN required.") : E2("ITIN, pasaporte o carta del trabajo.", "ITIN, passport or work letter."), tgOn: !d.ssnReq, onTg: () => set({ ssnReq: !d.ssnReq }), compact: true },
-      { icon: "home", t: E2("Aceptas Section 8", "You take Section 8"), tgOn: d.s8, onTg: () => set({ s8: !d.s8 }), compact: true },
+      { icon: "card", t: E2("Sin seguro social · aceptas ITIN", "No SSN · you take ITIN"), s: d.ssnReq ? E2("Piden seguro social.", "SSN required.") : E2("Tu página dice «No piden seguro social». Escribe abajo qué papeles pides.", "Your page says “They do not ask for a Social Security number”. Write below which papers you ask for."), tgOn: !d.ssnReq, onTg: () => set({ ssnReq: !d.ssnReq }), compact: true },
+      h.reglas.voucher ? lock(E2("Aceptas Section 8", "You take Section 8"), E2("Donde estás, rechazarlo está prohibido.", "Refusing it is not allowed where you are."))
+        : { icon: "home", t: E2("Aceptas Section 8", "You take Section 8"), tgOn: d.s8, onTg: () => set({ s8: !d.s8 }), compact: true },
       { icon: "heart", t: E2("Aceptas mascotas", "Pets allowed"), tgOn: d.pets, onTg: () => set({ pets: !d.pets }), compact: true },
       lock(E2("Animales de servicio y de apoyo", "Service and support animals"), bi(ANIMALES_SERVICIO, es))] });
   }
@@ -167,7 +202,7 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
     { type: "field", k: E2("CALLE Y NÚMERO", "STREET AND NUMBER"), val: d.addr, max: 120, ph: E2("Ej. 312 Alter St", "e.g. 312 Alter St"), onChange: (v) => set({ addr: v.slice(0, 120) }) },
     { type: "field", k: E2("CÓDIGO POSTAL", "ZIP CODE"), val: d.zip, im: "numeric", max: 5, ph: "18201", onChange: (v) => set({ zip: v.replace(/\D/g, "").slice(0, 5) }) },
     { type: "rows", items: [zonaFija ? lock(E2("Mostrar solo la zona", "Show the zone only"), E2("En cuartos la dirección exacta llega cuando confirmas la visita.", "For rooms the exact address arrives when you confirm the visit."))
-      : { icon: "pin", t: E2("Mostrar solo la zona", "Show the zone only"), s: d.zona ? E2("Tu página dice la zona; la dirección llega cuando confirmas la visita.", "Your page shows the zone; the address arrives when you confirm the visit.") : E2("Tu página dice la dirección.", "Your page shows the address."), tgOn: d.zona, onTg: () => set({ zona: !d.zona }) }] });
+      : { icon: "pin", t: E2("Mostrar solo la zona", "Show the zone only"), s: d.zona ? E2("Tu página dice la zona; la dirección llega cuando confirmas la visita.", "Your page shows the zone; the address arrives when you confirm the visit.") : E2("Tu página dice la ciudad y el código postal, y puedes nombrar la calle en tus textos. La dirección completa llega cuando confirmas la visita.", "Your page shows the city and ZIP code, and you can name the street in your texts. The full address arrives when you confirm the visit."), tgOn: d.zona, onTg: () => set({ zona: !d.zona }) }] });
   if (p0 && !p0.ubicada) out.push({ type: "note", tone: "warn", icon: "pin", t: E2("No encontramos esta dirección en el mapa. Revisa la calle y el número; mientras, sale la zona de tu negocio.", "We couldn’t find this address on the map. Check the street and number; meanwhile your business area shows.") });
   // Horas de visita (patrón semanal): ver es gratis; se abren 14 días adelante.
   out.push({ type: "group", k: E2("HORAS DE VISITA · CADA SEMANA", "VIEWING TIMES · EVERY WEEK") });
@@ -186,22 +221,26 @@ export function propiedadDetalle(c: Ctx, id: string): Sec {
     tags: [...(prev?.moveIn != null ? [{ label: `${E2("PARA MUDARTE", "TO MOVE IN")} ${usd(prev.moveIn)}`, tone: "ink" }] : []), ...(prev?.cuota != null ? [{ label: cuotaTexto(prev.cuota, prev.downPct, es).toUpperCase(), tone: "ink" }] : []),
       { label: E2("VER ES GRATIS", "VIEWING IS FREE"), tone: "signal" }, ...(d.deal === "renta" && !d.ssnReq ? [{ label: E2("SIN SEGURO SOCIAL", "NO SSN"), tone: "neutral" }] : [])], image: d.fotos[0] ?? "" });
   out.push(...pie(c, d));
+  const guardaEstado = (s: EstadoProp) => c.run(() => inmEstado(c.d.id, id, s), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now."));
   if (!isNew) out.push({ type: "chips", k: E2("ESTADO · SE GUARDA AL TOCAR", "STATUS · SAVED WHEN TAPPED"), items: (["available", "pending", d.deal === "renta" ? "rented" : "sold", "hidden"] as EstadoProp[]).map((s) => ({ l: ESTADO(E2)[s], v: p0!.status === s ? "selected" : "filter",
-    onClick: () => c.run(() => inmEstado(c.d.id, id, s), E2("Guardado · tu página ya lo dice.", "Saved · your page says so now.")) })) });
+    onClick: () => (CIERRA(s) && visible(p0!.status) ? c.setUi({ inmCierra: { id, st: s } }) : guardaEstado(s)) })) }, ...confirmarCierre(c, id, guardaEstado));
   const precio = d.deal === "venta" ? dol(d.price) : 0;
   const miss = [d.name.trim().length < 3 ? E2("nombre", "name") : null, d.deal === "renta" ? (dol(d.rent) ? null : E2("renta", "rent")) : precio ? null : E2("precio", "price"),
     d.addr.trim().length < 4 ? E2("dirección", "address") : null, d.zip.length !== 5 ? E2("código postal", "ZIP") : null,
     d.deal === "renta" && VIV(d.kind) && !d.visitas.some((v) => v.on) ? E2("una hora de visita", "a viewing time") : null, d.kind === "mayores" && !d.mayores ? E2("la declaración de mayores", "the senior declaration") : null].filter(Boolean);
-  if (miss.length && F.dirty) out.push({ type: "note", tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
+  // Un precio que cambia diez veces o más se confirma viendo el antes y el después (la misma regla de toda la app).
+  const conf = confirmaPrecio(E2, { estado: c.ui.inmPrecio as EstadoConfirma, poner: (e) => c.setUi({ inmPrecio: e }), huella: `${id}|${JSON.stringify(d)}` });
+  out.push(...conf.bloques((f) => c.run(f, E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), () => c.closeDet())) as Bloque[]);
+  if (miss.length && F.dirty) out.push({ type: "note", falta: true, tone: "warn", t: E2(`Para guardar falta: ${miss.join(" · ")}.`, `To save, add: ${miss.join(" · ")}.`) });
   return { blocks: out, ed: { F, l: isNew ? E2("Agregar", "Add") : E2("Guardar", "Save"), valid: !miss.length, always: isNew,
     toast: E2("Guardado · ya se ve en tu página", "Saved · it shows on your page now"), onDone: () => c.closeDet(),
-    apply: (x: FP) => inmGuardar(c.d.id, isNew ? "new" : id, {
+    apply: (x: FP) => conf.con((si) => conRed(() => inmGuardar(c.d.id, isNew ? "new" : id, {
       deal: x.deal, kind: x.kind, name: { es: x.name, en: x.en }, desc: { es: x.desc, en: x.descEn }, fotos: x.fotos, beds: VIV(x.kind) && x.kind !== "terreno" ? x.beds : null, baths: VIV(x.kind) && x.kind !== "terreno" ? x.baths : null,
-      sqft: x.sqft ? Number(x.sqft) : null, rent: x.deal === "renta" ? dol(x.rent) : null, price: x.deal === "venta" ? dol(x.price) : null,
-      dep: dol(x.dep), appFee: dol(x.fee), fee: x.otroL.trim() ? { label: { es: x.otroL.trim(), en: x.otroL.trim() }, cents: dol(x.otroC) } : null, downPct: x.deal === "venta" && conCuota(x.kind) ? x.pct : null,
+      sqft: x.sqft.trim() || null, rent: x.deal === "renta" ? x.rent : null, price: x.deal === "venta" ? x.price : null,
+      dep: x.dep.trim() || "0", appFee: x.fee.trim() || "0", fees: x.otros.filter((o) => o.l.trim() || o.c.trim()).map((o) => ({ label: { es: o.l.trim(), en: o.en.trim() || o.l.trim() }, cents: o.c })), hoa: x.deal === "venta" && x.hoa.trim() ? x.hoa : null, downPct: x.deal === "venta" && conCuota(x.kind) ? x.pct : null,
       disponible: x.deal === "renta" ? x.disp : null, furnished: x.furnished, pets: x.pets, s8: x.s8, ssnReq: x.ssnReq, utilities: x.utilities, parking: x.parking, laundry: x.laundry,
       papers: { es: x.papers, en: x.papersEn }, lease: { es: x.lease, en: x.leaseEn }, mayores: x.mayores, addr: x.addr, zip: x.zip, soloZona: x.zona, visitas: x.visitas, cupo: x.cupo,
-    }) } };
+    }, si))) } };
 }
 
 /* ── Tu herramienta: «Propiedades y visitas» y sus variantes (dash2-cat.js L508–533) ── */
@@ -216,7 +255,9 @@ export function herramientaInmBloques(c: Ctx): Sec {
   const out: (Bloque | null)[] = [{ type: "head", eye: E2("LO QUE VENDES · TU HERRAMIENTA", "WHAT YOU SELL · YOUR TOOL"), onBack: () => c.go("mod"), t: tituloInm(h, es), s: HEAD }];
   out.push({ type: "note", tone: "ink", icon: "lock", t: bi(lineaInm(h.kind, h.subs), es) });
   const reglas = () => out.push({ type: "rows", k: E2("REGLAS · NO SE APAGAN", "RULES · ALWAYS ON"), cols: cols2, items: reglasInm(h.kind, h.softPull, h.nmls).map(([t, s]) => lock(bi(t, es), bi(s, es))) });
-  const V = h.props.filter((p) => !p.adm);
+  const V = h.props.filter((p) => !p.adm), cambia = (p: PropInm, status: EstadoProp) => save({ estado: { item: p.id, status } });
+  // D11 · Lo que dice cada propiedad se cambia en ella; lo de «las nuevas» nunca toca las que ya están.
+  const cuantas = (L: PropInm[], n: number) => (L.length ? E2(`${n} de ${L.length} ${L.length === 1 ? "ya puesta" : "ya puestas"} lo tiene${n === 1 ? "" : "n"}. Esas se cambian una por una.`, `${n} of ${L.length} already posted ${n === 1 ? "has" : "have"} it. Those are changed one by one.`) : E2("Con esto empieza cada una que agregues.", "Each one you add starts with this."));
 
   if (h.kind === "hipo") {
     out.push({ type: "rows", k: E2("REQUISITOS", "REQUIREMENTS"), items: [{ icon: "card", t: E2("Aceptas ITIN", "You take ITIN"), s: h.itin ? E2("Tu página dice «Con ITIN».", "Your page says «With ITIN».") : E2("Solo con seguro social.", "SSN only."), tgOn: h.itin, onTg: () => save({ itin: !h.itin }) },
@@ -235,7 +276,7 @@ export function herramientaInmBloques(c: Ctx): Sec {
       const vend = p.status === "sold";
       out.push({ type: "group", k: bi(p.name, es).toUpperCase() });
       out.push({ type: "rows", items: [{ icon: "key", t: vend ? E2("Vendida", "Sold") : E2("En venta", "For sale"), s: vend ? E2("Ya no sale en la app.", "No longer in the app.") : E2("Sale en tu página con el precio y la cuota estimada.", "Shows on your page with the price and estimated payment."), tgOn: !vend,
-        onTg: () => save({ estado: { item: p.id, status: vend ? "available" : "sold" } }), compact: true }] });
+        onTg: () => (vend ? cambia(p, "available") : c.setUi({ inmCierra: { id: p.id, st: "sold" } })), compact: true }] }, ...confirmarCierre(c, p.id, (s) => cambia(p, s)));
       if (!vend && p.price != null) {
         out.push(pasoSrv({ t: E2("Precio", "Price"), s: E2("El precio de venta.", "The sale price."), n: p.price, fmt: usd, sig: (n, d) => d < 0 ? Math.max(100000, n - 100000) : n + 100000, save: (n) => save({ precio: { item: p.id, cents: n } }) }));
         if (p.cuota != null) out.push({ type: "rows", items: [{ icon: "dollar", t: E2("Cuota estimada al mes", "Estimated monthly payment"), s: `${cuotaTexto(p.cuota, p.downPct, es)}. ${bi(CUOTA_NOTA, es)}`, r: usd(p.cuota), compact: true }] });
@@ -248,10 +289,10 @@ export function herramientaInmBloques(c: Ctx): Sec {
   }
 
   if (h.kind === "cuarto") {
-    out.push({ type: "chips", k: E2("LIBRE DESDE", "FREE FROM"), items: h.fechas.map((f) => ({ l: fechaInm(f, h.hoy, es), v: h.libre === f ? "selected" : "filter", onClick: () => save({ libre: f }) })) });
-    const sinSsn = V.filter((p) => p.deal === "renta").every((p) => !p.ssnReq);
-    out.push({ type: "rows", k: E2("LO QUE INCLUYE", "WHAT IS INCLUDED"), cols: cols2, items: [{ icon: "bolt", t: E2("Luz, agua e internet", "Power, water and internet"), tgOn: h.util, onTg: () => save({ util: !h.util }), compact: true },
-      { icon: "home", t: E2("Amueblado", "Furnished"), tgOn: h.mueble, onTg: () => save({ mueble: !h.mueble }), compact: true }, { icon: "card", t: E2("Sin seguro social", "No SSN"), tgOn: sinSsn, onTg: () => save({ sinSsn: !sinSsn }), compact: true }] });
+    const C = V.filter((p) => p.deal === "renta" && VIV(p.kind)), n = (fn: (p: PropInm) => boolean) => cuantas(C, C.filter(fn).length);
+    out.push({ type: "chips", k: E2("LOS CUARTOS NUEVOS · LIBRES DESDE", "NEW ROOMS · FREE FROM"), items: h.fechas.map((f) => ({ l: fechaInm(f, h.hoy, es), v: h.libre === f ? "selected" : "filter", onClick: () => save({ libre: f }) })) });
+    out.push({ type: "rows", k: E2("LOS CUARTOS NUEVOS EMPIEZAN CON", "NEW ROOMS START WITH"), cols: cols2, items: [{ icon: "bolt", t: E2("Luz, agua e internet", "Power, water and internet"), s: n((p) => CUARTO_UTIL.every((u) => p.utilities.includes(u))), tgOn: h.util, onTg: () => save({ util: !h.util }), compact: true },
+      { icon: "home", t: E2("Amueblado", "Furnished"), s: n((p) => p.furnished), tgOn: h.mueble, onTg: () => save({ mueble: !h.mueble }), compact: true }, { icon: "card", t: E2("Sin seguro social", "No SSN"), s: n((p) => !p.ssnReq), tgOn: h.itin, onTg: () => save({ sinSsn: !h.itin }), compact: true }] });
   }
 
   // Renta (también cuartos, locales y bodegas): por propiedad, Disponible / Rentada, la renta, el depósito y las horas de visita.
@@ -259,27 +300,36 @@ export function herramientaInmBloques(c: Ctx): Sec {
   if (h.kind === "rent") out.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [{ k: E2("DISPONIBLES", "AVAILABLE"), v: String(R.filter((p) => p.status === "available").length) },
     { k: E2("EN LA APP", "IN THE APP"), v: String(R.filter((p) => visible(p.status)).length) }, { k: E2("RENTADAS", "RENTED"), v: String(R.filter((p) => p.status === "rented").length) }] });
   if (!R.length) out.push({ type: "note", tone: "info", icon: "key", t: E2("Agrega tus propiedades: renta, depósito y horas de visita.", "Add your properties: rent, deposit and viewing times."), cta: E2("Propiedades", "Properties"), onCta: () => c.go("mod", "propiedades") });
+  const tope = (p: PropInm) => (VIV(p.kind) ? (h.reglas.meses == null ? 6 : h.reglas.meses) * (p.rent ?? 0) - (h.reglas.meses == null ? 0 : p.fees.filter((f) => esDeposito(f.label)).reduce((s, f) => s + f.cents, 0)) : 12 * (p.rent ?? 0));
   for (const p of R) {
     const off = p.status === "rented" || p.status === "hidden";
     out.push({ type: "group", k: bi(p.name, es).toUpperCase(), link: E2("Editar", "Edit"), onLink: () => c.det(`inm:${p.id}`) });
     out.push({ type: "rows", items: [{ icon: "key", t: off ? (p.status === "rented" ? E2("Rentada", "Rented") : E2("Oculta", "Hidden")) : E2("Disponible", "Available"),
       s: off ? E2("Ya no sale en la app.", "No longer in the app.") : p.moveIn != null ? mudarteTexto(p, es) : E2("Sale en tu página.", "Shows on your page."), tag: off ? ESTADO(E2)[p.status].toUpperCase() : null, tone: "neutral",
-      tgOn: !off, onTg: () => save({ estado: { item: p.id, status: off ? "available" : "rented" } }), compact: true }] });
+      tgOn: !off, onTg: () => (off ? cambia(p, "available") : c.setUi({ inmCierra: { id: p.id, st: "rented" } })), compact: true }] }, ...confirmarCierre(c, p.id, (s) => cambia(p, s)));
     if (off || p.rent == null) continue;
     out.push(pasoSrv({ t: alMes(p.kind) ? E2("Renta al mes", "Monthly rent") : E2("Precio", "Price"), s: alMes(p.kind) ? E2("Lo que pagan cada mes.", "What they pay each month.") : E2("El total que sale en tu página.", "The total shown on your page."),
       n: p.rent, fmt: usd, sig: (n, d) => d < 0 ? Math.max(500, n - (alMes(p.kind) ? 2500 : 500)) : n + (alMes(p.kind) ? 2500 : 500), save: (n) => save({ renta: { item: p.id, cents: n } }) }));
-    if (alMes(p.kind)) out.push(pasoSrv({ t: E2("Depósito", "Deposit"), s: E2(`Hasta 2 meses (${usd(2 * p.rent)}). Se devuelve al mudarse, menos daños con foto.`, `Up to 2 months (${usd(2 * p.rent)}). Returned at move-out, minus photo-documented damage.`),
-      n: p.dep, fmt: usd, sig: (n, d) => d < 0 ? Math.max(0, n - 2500) : n + 2500 > 2 * p.rent! ? undefined : n + 2500,
-      tope: () => c.toast(E2("El depósito no puede pasar de 2 meses de renta.", "The deposit cannot be more than 2 months of rent.")), save: (n) => save({ deposito: { item: p.id, cents: n } }) }));
+    if (alMes(p.kind)) out.push(pasoSrv({ t: E2("Depósito", "Deposit"), s: ayudaDeposito(h, p.kind, p.rent, es),
+      n: p.dep, fmt: usd, sig: (n, d) => d < 0 ? Math.max(0, n - 2500) : n + 2500 > tope(p) ? undefined : n + 2500,
+      tope: () => c.toast(E2("Con lo que ya pides, ese es el tope del depósito.", "With what you already ask for, that is the deposit limit.")), save: (n) => save({ deposito: { item: p.id, cents: n } }) }));
+    if (VIV(p.kind) && (h.kind === "rent" || h.kind === "cuarto")) {
+      const u = CUARTO_UTIL.every((x) => p.utilities.includes(x));
+      out.push({ type: "chips", k: E2("ESTA PROPIEDAD", "THIS PROPERTY"), help: E2("toca para prender o apagar", "tap to turn on or off"), items: [{ l: E2("Sin seguro social", "No SSN"), v: p.ssnReq ? "filter" : "selected", onClick: () => save({ req: { item: p.id, sinSsn: p.ssnReq } }) },
+        ...(h.kind === "rent" ? [{ l: E2("Mascotas", "Pets"), v: p.pets ? "selected" : "filter", onClick: () => save({ req: { item: p.id, pets: !p.pets } }) }]
+          : [{ l: E2("Luz, agua e internet", "Power, water and internet"), v: u ? "selected" : "filter", onClick: () => save({ req: { item: p.id, util: !u } }) }, { l: E2("Amueblado", "Furnished"), v: p.furnished ? "selected" : "filter", onClick: () => save({ req: { item: p.id, mueble: !p.furnished } }) }])] });
+      if (h.kind === "cuarto") out.push({ type: "chips", k: E2("LIBRE DESDE", "FREE FROM"), items: [...h.fechas.map((f) => ({ l: fechaInm(f, h.hoy, es), v: p.disponible === f || (f === h.fechas[0] && p.disponible != null && p.disponible < f) ? "selected" : "filter", onClick: () => save({ req: { item: p.id, libre: f } }) })),
+        ...(p.disponible && p.disponible > h.hoy && !h.fechas.includes(p.disponible) ? [{ l: fechaInm(p.disponible, h.hoy, es), v: "selected", onClick: () => undefined }] : [])] });
+    }
     if (p.visitas.length) out.push({ type: "chips", k: E2("HORAS DE VISITA", "VIEWING TIMES"), help: E2("toca para prender o apagar", "tap to turn on or off"), items: p.visitas.map((v, i) => ({ l: cortoVis(v.dow, v.min, es), v: v.on ? "selected" : "filter", onClick: () => {
       if (v.on && VIV(p.kind) && p.visitas.filter((x) => x.on).length <= 1) { c.toast(E2("Deja al menos una hora de visita.", "Keep at least one viewing time.")); return; }
       save({ visita: { item: p.id, i, on: !v.on } }); } })) });
     else out.push({ type: "note", tone: "warn", icon: "calendar", t: E2("Sin horas de visita: agrégalas en la propiedad.", "No viewing times: add them in the property."), cta: E2("Editar", "Edit"), onCta: () => c.det(`inm:${p.id}`) });
   }
   if (h.kind === "rent" && R.length) {
-    const Rv = R.filter((p) => VIV(p.kind)), sinSsn = Rv.length > 0 && Rv.every((p) => !p.ssnReq), pets = Rv.length > 0 && Rv.every((p) => p.pets);
-    out.push({ type: "rows", k: E2("REQUISITOS · EN TODAS TUS PROPIEDADES", "REQUIREMENTS · ON ALL YOUR PROPERTIES"), cols: cols2, items: [{ icon: "card", t: E2("Sin seguro social · aceptas ITIN", "No SSN · you take ITIN"), tgOn: sinSsn, onTg: () => save({ sinSsn: !sinSsn }) },
-      { icon: "heart", t: E2("Aceptas mascotas", "Pets allowed"), tgOn: pets, onTg: () => save({ pets: !pets }) }] });
+    const Rv = R.filter((p) => VIV(p.kind));
+    out.push({ type: "rows", k: E2("LAS PROPIEDADES NUEVAS EMPIEZAN CON", "NEW PROPERTIES START WITH"), cols: cols2, items: [{ icon: "card", t: E2("Sin seguro social · aceptas ITIN", "No SSN · you take ITIN"), s: cuantas(Rv, Rv.filter((p) => !p.ssnReq).length), tgOn: h.itin, onTg: () => save({ sinSsn: !h.itin }) },
+      { icon: "heart", t: E2("Aceptas mascotas", "Pets allowed"), s: cuantas(Rv, Rv.filter((p) => p.pets).length), tgOn: h.pets, onTg: () => save({ pets: !h.pets }) }] });
   }
   reglas();
   out.push({ type: "note", tone: "ink", icon: "home", t: `${bi(EHO, es)}. ${bi(ANIMALES_SERVICIO, es)}` });

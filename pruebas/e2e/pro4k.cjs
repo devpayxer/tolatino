@@ -28,7 +28,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   await m.goto(B + `/n/${F}?tab=svc`); await verV(m.getByText('33 %', { exact: true }));
   ok(!!(await vis(m.getByText(/SOLO SI GANAS · SI NO, \$0/))), 'accidente: «33 % · … · SOLO SI GANAS · SI NO, $0»');
   // No legal (TecnoFix)
-  await d.goto(B + `/n/${T}?tab=svc`); await verV(d.getByText(/Lo revisan y te dicen el precio antes de arreglar/));
+  await d.goto(B + `/n/${T}?tab=svc`); await verV(d.getByText(/Presupuesto antes de empezar\. Nada se cobra sin tu OK/));
   ok(!(await vis(d.getByText(/Nadie te garantiza un resultado/))), 'no legal: sin «Nadie te garantiza»');
   ok(!!(await vis(d.getByText('LISTO EN', { exact: true }))), 'columna: LISTO EN · GARANTÍA · PRESUPUESTO');
   await d.screenshot({ path: OUT + 'k3-tecnofix-d.png', fullPage: true });

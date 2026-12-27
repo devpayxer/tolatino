@@ -15,7 +15,7 @@ export const NOMBRE = G;
 const DM = "packages/db/migrations", M = `${DM}/0535_plantilla_lleva_lo_que_pide_su_motor.sql`, GEN = "scripts/catalogo/generar.mjs", COM = "apps/web/lib/catalogo-sub-comun.ts", M71 = `${DM}/0571_plantillas_de_producto.sql`;
 const u = (t) => t.replace(/\s+/g, " ");
 /* Las categorías cuyo motor YA exige la edad del sugerido → la prueba de punta a punta que lo demuestra. Hoy ninguna: cada carril agrega la suya con su migración. */
-const EXIGEN = { "NEG-BELL": "belleza-catalogo" }; // S-2 (0603) · edadMinima lee service_templates.age_min
+const EXIGEN = { "NEG-BELL": "belleza-catalogo", "NEG-SALUD": "doc-catalogo" }; // S-2 (0603) · edadMinima lee service_templates.age_min
 const DISPARADORES = [
   ["service_templates_marcas", "create trigger service_templates_marcas before insert or update of marks on service_templates for each row execute function service_templates_marcas();"],
   ["catalog_marks_fija", "create trigger catalog_marks_fija before update or delete on catalog_marks for each row execute function catalog_marks_fija();"],

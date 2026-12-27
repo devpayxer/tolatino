@@ -4,6 +4,7 @@
    ajustable sobre el mapa propio (MapaPin). Sin Google, Mapbox ni Here (guardián direccionSinTerceros). La usan Mis direcciones, el pago con
    delivery (por Mis direcciones), Publica tu negocio y el panel (la dirección del negocio). Combobox accesible (WAI-ARIA 1.2): flechas, Enter,
    Escape. Compuesto con los campos de Mi cuenta y SearchResultRow del sistema (REVISION 9m). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useEffect, useId, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import type { LL } from "@/lib/mapa-geo";
@@ -15,6 +16,10 @@ const { Icon } = UI as unknown as Record<"Icon", ComponentType<any>>;
 const MONO = "'JetBrains Mono',monospace";
 export type Sug = { linea: string; sub: string; calle: string; numero: string | null; zip: string; lugar: string | null; estado: string; lat: number; lng: number; calidad: "punto" | "numero" | "calle" };
 export type ValorDir = { calle: string; zip: string; lugar: string | null; estado: string | null; origen: LL | null; pin: LL | null; calidad: Sug["calidad"] | "puerta" | null };
+
+/* Seguridad · S-75 · Lo que se pregunta va en el cuerpo (guardián direccionEnElCuerpo). */
+const preguntar = (cuerpo: { q: string; centro?: LL } | { inversa: LL }, signal?: AbortSignal) =>
+  fetch("/api/direcciones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(cuerpo), signal, cache: "no-store" });
 
 export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true, desk = false, etiqueta, ph, entre, marco, sinZip = false }: {
   es: boolean; v: ValorDir; onV: (v: ValorDir) => void; err?: string; errZip?: string; centro?: LL | null; conMapa?: boolean; desk?: boolean; etiqueta?: string; ph?: string;
@@ -33,9 +38,8 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
     if (q.replace(/[^a-z0-9]/gi, "").length < 3) { setItems([]); return; }
     t.current = window.setTimeout(async () => {
       ctl.current?.abort(); const c = new AbortController(); ctl.current = c; ultima.current = q; setBuscando(true);
-      const p = new URLSearchParams({ q }); if (centro) { p.set("lat", String(centro[0])); p.set("lng", String(centro[1])); }
       try {
-        const r = await fetch(`/api/direcciones?${p}`, { signal: c.signal, cache: "no-store" });
+        const r = await preguntar({ q, ...(centro ? { centro } : {}) }, c.signal);
         const j = (await r.json()) as { items?: Sug[] };
         if (ultima.current === q) { setItems(j.items ?? []); setAct(-1); setAbierta(true); }
       } catch { /* cancelada o sin red: se queda lo que había */ } finally { if (ultima.current === q) setBuscando(false); }
@@ -50,7 +54,7 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
     setGps("buscando");
     navigator.geolocation.getCurrentPosition(async (pos) => {
       try {
-        const r = await fetch(`/api/direcciones?inversa=1&lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`, { cache: "no-store" });
+        const r = await preguntar({ inversa: [pos.coords.latitude, pos.coords.longitude] });
         const j = (await r.json()) as { item?: { calle: string; zip: string | null; lugar: string | null; estado: string | null; lat: number; lng: number; calidad: Sug["calidad"] } | null };
         if (!j.item || !j.item.zip) { setGps("nada"); return; }
         setGps(""); setAbierta(false);
@@ -100,7 +104,7 @@ export function DireccionCampo({ es, v, onV, err, errZip, centro, conMapa = true
         {abierta && !buscando && !items.length && v.calle.replace(/[^a-z0-9]/gi, "").length >= 3 ? (
           <div role="status" style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("No la encontramos así. Revisa el número y la calle, o escríbela completa con el código postal.", "We could not find it like that. Check the number and street, or type it in full with the ZIP code.")}</div>
         ) : null}
-        {err ? <div role="alert" style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
+        {err ? <div role="alert" ref={verAviso} style={{ marginTop: 6, font: "500 12px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
         <button type="button" onClick={miUbicacion} disabled={gps === "buscando"} data-accion="mi-ubicacion"
           style={{ marginTop: 10, display: "inline-flex", alignItems: "center", gap: 8, background: "none", border: 0, padding: "6px 0", font: "700 13px Manrope,sans-serif", color: "var(--tl-action)", cursor: "pointer" }}>
           <Icon name="pin" size={15} color="var(--tl-action)" />{gps === "buscando" ? E2("Buscando dónde estás…", "Finding where you are…") : E2("Usar mi ubicación", "Use my location")}

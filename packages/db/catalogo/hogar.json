@@ -1,6 +1,6 @@
 {
  "categoria": "NEG-HOGAR",
- "version": 1,
+ "version": 2,
  "origen": "docs/diseno/plan/catalogo-hogar.md (aprobada por el fundador); convertida por script, sin redactar de nuevo",
  "familias": [
   {
@@ -1264,6 +1264,9 @@
      },
      "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "punto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántas luces quieres y en qué cuarto?",
@@ -3308,7 +3311,8 @@
    "kinds": [
     "fijo",
     "pres",
-    "visita"
+    "visita",
+    "area"
    ],
    "ask": {
     "fotos": "req"
@@ -3381,8 +3385,11 @@
       "es": "Instalación de zócalos, molduras y marcos decorativos cortados a medida, con clavado y sellado.",
       "en": "Installation of baseboards, moldings and decorative frames cut to size, with nailing and caulking."
      },
-     "kind": "fijo",
+     "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "pie"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos pies lineales son, más o menos?",
@@ -5136,6 +5143,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos pies cuadrados tiene el cuarto, más o menos?",
@@ -5209,6 +5219,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Qué piso hay ahora y de qué año es la casa?",
@@ -5241,6 +5254,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Es piso, pared de ducha o ambos?",
@@ -5294,6 +5310,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [],
      "fuera": {
       "seccion": "Pisos",
@@ -5424,6 +5443,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos pies cuadrados tiene el área, más o menos?",
@@ -5458,6 +5480,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Tu piso tiene barniz, pintura o alfombra encima?",
@@ -5489,6 +5514,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿El piso va sobre madera o sobre concreto?",
@@ -5519,6 +5547,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Qué piso hay ahora y de qué año es la casa?",
@@ -5586,8 +5617,11 @@
       "es": "Instalación de zócalos, molduras y marcos decorativos cortados a medida, con clavado y sellado.",
       "en": "Installation of baseboards, moldings and decorative frames cut to size, with nailing and caulking."
      },
-     "kind": "fijo",
+     "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "pie"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos pies lineales son, más o menos?",
@@ -5613,6 +5647,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [],
      "fuera": {
       "seccion": "Instalación",
@@ -5716,6 +5753,9 @@
      },
      "kind": "area",
      "dur": 360,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos cuartos y quién pone la pintura?",
@@ -5783,6 +5823,9 @@
      },
      "kind": "area",
      "dur": 240,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿El techo tiene manchas de agua o grietas?",
@@ -5814,6 +5857,9 @@
      },
      "kind": "area",
      "dur": 480,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Cuántas capas de papel crees que hay?",
@@ -6064,6 +6110,9 @@
      },
      "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Qué tamaño tiene la terraza, más o menos?",
@@ -6396,6 +6445,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos pies cuadrados tiene la pared, más o menos?",
@@ -6427,6 +6479,9 @@
      },
      "kind": "area",
      "dur": null,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿Es un cuarto nuevo o hay que quitar la pared vieja?",
@@ -7424,6 +7479,9 @@
      },
      "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "punto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántas luces quieres y en qué cuarto?",
@@ -8137,7 +8195,8 @@
     "hora",
     "pres",
     "fijo",
-    "emer"
+    "emer",
+    "area"
    ],
    "ask": {
     "fotos": "req"
@@ -8561,7 +8620,8 @@
    "kinds": [
     "fijo",
     "plan",
-    "pres"
+    "pres",
+    "area"
    ],
    "ask": {
     "fotos": "opt"
@@ -10962,6 +11022,9 @@
      },
      "kind": "area",
      "dur": 120,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿El concreto ya tiene sellador viejo?",
@@ -11415,7 +11478,8 @@
    "kinds": [
     "pres",
     "fijo",
-    "visita"
+    "visita",
+    "area"
    ],
    "ask": {
     "fotos": "opt"
@@ -11935,6 +11999,9 @@
      },
      "kind": "area",
      "dur": 180,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿La terraza ya tiene tinte o sellador?",
@@ -12374,6 +12441,9 @@
      },
      "kind": "area",
      "dur": 120,
+     "attrs": {
+      "u": "pie2"
+     },
      "preguntas": [
       {
        "es": "¿La entrada tiene manchas de aceite?",
@@ -12494,7 +12564,8 @@
     "fijo",
     "plan",
     "pres",
-    "visita"
+    "visita",
+    "area"
    ],
    "ask": {
     "fotos": "opt"
@@ -14492,6 +14563,9 @@
      },
      "kind": "area",
      "dur": 60,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos cuartos y de qué tamaño aproximado?",
@@ -14673,6 +14747,9 @@
      },
      "kind": "area",
      "dur": 20,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿En cuántos cuartos hay manchas de mascotas?",
@@ -17175,6 +17252,9 @@
      },
      "kind": "area",
      "dur": 120,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿Qué cuarto es y cuánto hay guardado?",
@@ -17257,6 +17337,9 @@
      },
      "kind": "area",
      "dur": 120,
+     "attrs": {
+      "u": "cuarto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántos cuartos hay que desempacar?",
@@ -18441,6 +18524,9 @@
      },
      "kind": "area",
      "dur": 90,
+     "attrs": {
+      "u": "punto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántas salidas y en qué cuartos?",
@@ -18598,6 +18684,9 @@
      },
      "kind": "area",
      "dur": 60,
+     "attrs": {
+      "u": "punto"
+     },
      "preguntas": [
       {
        "es": "¿Cuántas salidas y en qué cuartos?",

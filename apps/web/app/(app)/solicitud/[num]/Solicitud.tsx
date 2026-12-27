@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-ESTADO (prototipo «APP-NEG-JOB-ESTADO · móvil / · desktop»): en qué va la solicitud (enviada, vista,
    respuesta), la propuesta de entrevista para confirmar o llamar, lo que mandaste, retirar y, si no se dio, vacantes
    parecidas. Se actualiza sola mientras sigue abierta. */
+import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -35,10 +36,11 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
     interview: ["calendar", "rgba(0,229,196,.16)", "var(--tl-open-text)", E2("ENTREVISTA", "INTERVIEW"), a.ivOk ? E2("Entrevista confirmada", "Interview confirmed") : E2("Te invitan a una entrevista", "You are invited to an interview"),
       ivPaso ? E2(`Fue el ${ivL}. ${a.bname} te dirá cómo les fue.`, `It was ${ivL}. ${a.bname} will let you know.`) : a.ivOk ? E2(`${ivL} en el local. Si no puedes ir, llama al negocio.`, `${ivL} at the business. If you cannot make it, call them.`) : E2(`Te proponen el ${ivL}. Confirma la hora o llama si necesitas otra.`, `They propose ${ivL}. Confirm the time or call if you need another.`)],
     not_selected: ["close", "rgba(192,57,43,.1)", "var(--tl-danger)", E2("NO SELECCIONADO", "NOT SELECTED"), E2(`${a.bname} eligió a otra persona`, `${a.bname} chose someone else`), a.sim.length ? E2("Gracias por aplicar. Abajo tienes vacantes parecidas.", "Thanks for applying. Similar jobs are below.") : E2("Gracias por aplicar.", "Thanks for applying.")],
+    cut: ["close", "rgba(11,14,18,.06)", "rgba(11,14,18,.6)", E2("CERRADA", "CLOSED"), E2("Esta vacante ya no está disponible", "This job is no longer available"), a.sim.length ? E2("No es culpa tuya. Abajo tienes vacantes parecidas.", "It is not your fault. Similar jobs are below.") : E2("No es culpa tuya.", "It is not your fault.")],
     withdrawn: ["close", "rgba(11,14,18,.06)", "rgba(11,14,18,.6)", E2("RETIRADA", "WITHDRAWN"), E2("Retiraste tu solicitud", "You withdrew your application"), E2(`${a.bname} ya no la ve.`, `${a.bname} no longer sees it.`)],
   };
   const h = H[st]!;
-  const endL = ({ contact: E2("Te van a llamar", "They will call you"), interview: E2("Entrevista", "Interview"), not_selected: E2("No seleccionado", "Not selected"), withdrawn: E2("Retirada", "Withdrawn") } as Record<string, string>)[st] ?? E2("Respuesta del negocio", "Business reply");
+  const endL = ({ contact: E2("Te van a llamar", "They will call you"), interview: E2("Entrevista", "Interview"), not_selected: E2("No seleccionado", "Not selected"), withdrawn: E2("Retirada", "Withdrawn"), cut: E2("Cerrada", "Closed") } as Record<string, string>)[st] ?? E2("Respuesta del negocio", "Business reply");
   const lvl = st === "sent" ? 0 : st === "seen" ? 1 : 2;
   const SS: [string, string][] = [[E2("Enviada", "Sent"), hora(a.sent)], [E2("Vista", "Seen"), hora(a.seen)], [endL, hora(a.fin)]];
   const EX = EXP_L(es), DL = DCORTO(es);
@@ -60,7 +62,7 @@ export function Solicitud({ a, es, enviada }: { a: MiSolicitud; es: boolean; env
   const cuerpo = (desk: boolean) => (
     <>
       {flash && <div role="status" className="flex items-center gap-[9px] rounded-[14px] bg-signal/[.16] px-3.5 py-[11px]"><Icon name="check" size={15} color="var(--tl-open-text)" strokeWidth={2.4} /><span className="text-[12.5px] font-bold text-open-text">{flash}</span></div>}
-      {error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
       <div className={`rounded-[22px] border border-ink/[.08] bg-white ${desk ? "p-[26px]" : "p-5"}`}>
         <div className="flex items-start gap-3.5">
           <span className="grid size-[46px] flex-none place-items-center rounded-[15px]" style={{ background: h[1] }}><Icon name={h[0]} size={22} color={h[2]} /></span>

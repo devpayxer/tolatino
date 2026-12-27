@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ayudaDeCita } from "@/lib/ayuda-cita";
 import { cabezaAyudaReserva } from "@/lib/ayuda-compra";
@@ -7,9 +6,10 @@ import { idioma } from "@/lib/idioma";
 import { AyudaCita } from "../../../cita/[num]/ayuda/AyudaCita";
 import { hojaAyuda } from "@/app/(app)/soporte/compa/hoja-ayuda";
 import Operacion from "../page";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ayuda con el evento · To'Latino" };
+export const generateMetadata = titulo("Ayuda con el evento · To'Latino", "Event help · To'Latino");
 
 /* Ayuda con el evento privado (6i, hueco compuesto con la de Fiestas): el mismo motor y la misma pantalla que la ayuda con la cita (help_requests,
    el restaurante responde en 24 h, To'Latino revisa en 48 h en Colas › Soporte), con los motivos de su rubro. Lo que vuelve a la tarjeta sale

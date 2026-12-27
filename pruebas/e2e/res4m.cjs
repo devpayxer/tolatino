@@ -28,9 +28,9 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   // ── Salud: 2 ★ ──
   await m.goto(B + `/n/${S}/resena?pedido=${CS}&e=2`); await verV(m.getByText('TU CITA · DATO DE LA CITA'));
   ok(!!(await vis(m.getByText(new RegExp(`^Cita ${CS} · `)))), 'sobre qué cita: la cita verificada con su servicio');
-  ok(!!(await vis(m.getByText('Aceptado', { exact: true }))) && !!(await vis(m.getByText('$0 · CON TU SEGURO'))), 'dato: SEGURO Aceptado · PAGASTE $0 con tu seguro');
+  ok(!!(await vis(m.getByText('Aceptado', { exact: true }))) && !(await vis(m.getByText('$0 · CON TU SEGURO'))) && !(await vis(m.getByText('PAGASTE', { exact: true }))), 'dato: SEGURO Aceptado; no dice «PAGASTE $0»: la app no sabe cuánto pagó con su seguro (DO-1)');
   ok(!(await vis(m.getByText(/UPMC|4471/))), 'el nombre del plan y los 4 últimos no salen en la reseña');
-  ok(!!(await vis(m.getByText('Nunca se publica el motivo de la consulta.', { exact: false }))), '«Nunca se publica el motivo de la consulta»');
+  ok(!!(await vis(m.getByText(/^Esto lo ves solo tú\. .*ni el motivo de la consulta\.$/))), '«Tu reseña no muestra … ni el motivo de la consulta» (S-36)');
   ok(!!(await vis(m.getByText('LO QUE IMPORTA EN SALUD'))) && !!(await vis(m.getByText('¿TE ENTENDIERON EN TU IDIOMA?'))) && !(await vis(m.getByText('¿ACEPTARON TU SEGURO?'))), 'preguntas de Salud (con cita no pregunta el seguro: sale del dato)');
   ok(!!(await vis(m.getByRole('button', { name: 'Ir a Ayuda con la cita' }))) && !!(await vis(m.getByText(/ni corrige un cobro/))), '≤2 ★: «no devuelve dinero ni corrige un cobro» · Ir a Ayuda con la cita');
   await grupo('¿TE ENTENDIERON EN TU IDIOMA?', 'El médico habló español'); await grupo('¿ESPERASTE LO QUE DIJERON?', 'Más de 30 min');
@@ -45,8 +45,10 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const r1 = sql(`select r.src || '|' || r.answers::text || '|' || r.facts::text from reviews r where r.user_id = ${MARISOL} and r.business_id = '${S}' and r.status <> 'removed'`);
   ok(/^cita\|/.test(r1) && /"lengua": "es"/.test(r1) && /"wait": "c"/.test(r1) && /"explico": 1/.test(r1) && /"cobro": 1/.test(r1) && !/"seguro"/.test(r1.split('|')[1]), `respuestas (${r1.split('|')[1]})`);
   ok(/"seg": true/.test(r1) && /"segOk": true/.test(r1) && !/UPMC|4471|medicaid/i.test(r1), `dato del servidor sin plan ni número (${r1.split('|')[2]})`);
-  await m.goto(B + `/n/${S}?tab=rev`); await verV(m.getByText('Aceptaron su seguro'));
-  ok(!!(await vis(m.getByText('El médico habló español').first())) && !!(await vis(m.getByText('Esperó más de 30 min').first())), 'tarjeta: aceptaron su seguro · el médico habló español · esperó más de 30 min');
+  await m.goto(B + `/n/${S}?tab=rev`); await verV(m.getByText('El médico habló español'));
+  ok(!!(await vis(m.getByText('El médico habló español').first())) && !!(await vis(m.getByText('Esperó más de 30 min').first())), 'tarjeta: el médico habló español · esperó más de 30 min');
+  // S-36 · Junto al nombre no salen el seguro ni lo que pagó.
+  ok(!(await vis(m.getByText('Aceptaron su seguro').first())) && !/segOk|"pago"/.test(await m.content()), 'tarjeta: sin el seguro ni lo que pagó, tampoco en lo que manda el servidor');
   await m.screenshot({ path: OUT + 'm2-tarjeta-salud-m.png', fullPage: true });
   // ── Pro: 4 ★ ──
   await m.goto(B + `/n/${P}/resena?pedido=${CP}&e=4`); await verV(m.getByText('TU CONSULTA · DATO DE LA CONSULTA'));
@@ -63,7 +65,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const r2 = sql(`select r.answers::text || '|' || r.facts::text from reviews r where r.user_id = ${MARISOL} and r.business_id = '${P}' and r.status <> 'removed'`);
   ok(/"ley": 1/.test(r2) && /"fecha": "b"/.test(r2) && /"lengua": "es"/.test(r2) && /"hired": true/.test(r2) && /"tot": \d+/.test(r2), `pro: respuestas y dato (${r2})`);
   await m.goto(B + `/n/${P}?tab=rev`); await verV(m.getByText('Hizo lo que dijo que podía'));
-  ok(!!(await vis(m.getByText(/^Total por escrito: \$/).first())), 'tarjeta pro: total por escrito · hizo lo que podía');
+  ok(!(await vis(m.getByText(/^Total por escrito: \$/).first())), 'tarjeta pro: hizo lo que podía, sin el total');
   const n = Number(sql(`select count(*) from reviews where business_id = '${P}' and status = 'visible'`));
   if (n >= 5) { ok(!!(await vis(m.getByText('LO QUE IMPORTA EN UN TRÁMITE'))) && !!(await vis(m.getByText('HIZO LO QUE PODÍA POR LEY'))), 'ficha: lo que importa en un trámite (barras)'); }
   await m.screenshot({ path: OUT + 'm4-tarjeta-pro-m.png', fullPage: true });

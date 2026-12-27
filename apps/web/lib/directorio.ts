@@ -1,4 +1,5 @@
 import "server-only";
+import { SUBS_A_LA_VISTA } from "./visible-publico";
 import { db } from "./db";
 import type { Lang } from "./idioma";
 import { centroSQL, DENTRO, radioSQL, type Punto } from "./punto";
@@ -46,7 +47,7 @@ export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fil
           ahora as (select (now() at time zone c.timezone) as t from c)
      select b.id, b.name, b.category_id as cat, s.rating_avg::text as r,
             round((st_distance(b.geo_publico, c.center) / 1609.34)::numeric, 1)::float as mi,
-            (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(b.subcategory_ids) order by array_position(b.subcategory_ids, sc.id) limit 1) as sub,
+            (select sc.name->>$2 from subcategorias_vivas sc where sc.id = any(${SUBS_A_LA_VISTA("b")}) order by array_position(${SUBS_A_LA_VISTA("b")}, sc.id) limit 1) as sub,
             s.verified, b.category_attrs->'tarjeta'->'eta'->>$2 as eta,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as url,
             (select g->>1 from jsonb_array_elements(h.ranges) g where (g->>0)::time <= ahora.t::time
@@ -70,7 +71,7 @@ export async function abiertoAhora(p: Punto, lang: Lang, n: number): Promise<Fil
     const sub = (b.sub ?? "").toUpperCase();
     out.push({
       id: b.id, name: b.name, verified: b.verified, image: foto(b.url),
-      meta: `${b.r ? `★ ${b.r} · ` : ""}${b.mi != null ? `${b.mi} MI` : lang === "en" ? "COMES TO YOU" : "A DOMICILIO"} · ${sub.length > 18 ? (sub.split(" ")[0] ?? sub) : sub}`,
+      meta: `${b.r ? `★ ${b.r} · ` : ""}${b.mi != null ? `${b.mi} MI` : lang === "en" ? "COMES TO YOU" : "A DOMICILIO"}${sub ? ` · ${sub.length > 18 ? (sub.split(" ")[0] ?? sub) : sub}` : ""}`,
       slot: ((b.eta ?? "").split(" · ")[0] ?? "").replace(" hasta las ", " hasta ").replace(" until ", " till ") || null,
       linea: [b.r ? `★ ${b.r}` : null, b.mi != null ? `${b.mi} mi` : lang === "en" ? "Comes to you" : "A domicilio", b.sub].filter(Boolean).join(" · "),
       cierra: horaCorta(b.cierra), servicios: servicios(b.eta),

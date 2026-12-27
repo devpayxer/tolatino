@@ -343,9 +343,10 @@ function videoQR(t, file) {
 
     // ── 10 · Lista de la noche (Noche · 4nc) por el código de 4 cifras ──
     await lejosDelCambioDeNoche(); // 9b-1 · la reserva y «Entró» en la misma noche (cambia a las 6 AM)
+    // S-70 · La puerta marca a su hora: dijeron que llegaban hace 5 minutos, sea la hora que sea.
     const NUM = 'N-' + sql(`select nextval('night_seq')`), COD = String(1000 + (parseInt(RUN.slice(-3), 36) % 8999));
     sql(`insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, customer_note, details, party_size, night_date, door_code, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, client_key, is_test)
-         values ('${NUM}', 'night', 'hzl', '${NEG}', '${uid(C1)}', 'confirmed', now(), 60, 0, '${TAG}', '{"k":"lista","svc":{"es":"Lista de la noche","en":"Tonight list"},"arrive":600,"in_n":0}'::jsonb, 4, ((now() at time zone 'America/New_York') - interval '6 hours')::date, '${COD}', 0, 0, 0, 'none', now(), gen_random_uuid(), true)`);
+         values ('${NUM}', 'night', 'hzl', '${NEG}', '${uid(C1)}', 'confirmed', now(), 60, 0, '${TAG}', '{"k":"lista","svc":{"es":"Lista de la noche","en":"Tonight list"},"in_n":0}'::jsonb || jsonb_build_object('arrive', (extract(epoch from (now() at time zone 'America/New_York') - (((now() at time zone 'America/New_York') - interval '6 hours')::date + time '12:00')) / 60)::int - 5), 4, ((now() at time zone 'America/New_York') - interval '6 hours')::date, '${COD}', 0, 0, 0, 'none', now(), gen_random_uuid(), true)`);
     await a1.goto(B + `/puerta/s/${SA}?t=noche`);
     await (await vis(a1.getByLabel('Nombre o código de 4 números'))).fill(COD);
     // 9b-1 · Hasta que la búsqueda deja SOLO esa reserva: antes la lista entera de esta noche (otras de Marisol, de otras pruebas) seguía en

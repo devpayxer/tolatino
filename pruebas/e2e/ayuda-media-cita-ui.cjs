@@ -107,7 +107,7 @@ const CAP = process.env.CAPTURAS || path.join(process.env.PRUEBAS_SALIDA || '/tm
     const ayuda = (n) => `/cita/${n}/ayuda?de=compa`, det = (b, n) => `/panel/${b}/hoy?det=cita:${n}`;
     const llena = async (p, motivo, cuanto, en) => {
       await boton(p, motivo).click(); await p.getByLabel(en ? 'What happened' : 'Qué pasó', { exact: true }).locator('visible=true').fill(CTA);
-      if (cuanto) { await p.getByRole('radio', { name: en ? /Lower the price/ : /Que me rebajen/ }).click(); await p.getByLabel(en ? 'How much' : 'Cuánto', { exact: true }).fill(cuanto); }
+      if (cuanto) { await p.getByRole('radio', { name: en ? /Lower the price/ : /Que me rebajen/ }).click(); await p.getByLabel(en ? 'HOW MUCH OFF DO YOU ASK? · OPTIONAL' : '¿CUÁNTO PIDES DE REBAJA? · OPCIONAL', { exact: true }).fill(cuanto); }
     };
     const responde = async (p, chip, texto) => { await p.getByText(chip, { exact: true }).locator('visible=true').first().click(); await p.locator('textarea:visible').last().fill(texto); };
 

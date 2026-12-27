@@ -14,7 +14,7 @@ export type PuertaAdm = { fecha: string; titulo: Bi; negocio: string; ciudad: st
 export async function puertasAdmin(s: Staff): Promise<{ ahora: PuertaAdm[]; recientes: PuertaAdm[] }> {
   const r = (await db().query<{ fecha: string; titulo: Bi; negocio: string; ciudad: string; dia: string; h0: string; abiertas: number; ahora: boolean }>(
     `select d.id::text as fecha, e.title as titulo, b.name as negocio, c.name as ciudad, d.local_date::text as dia, to_char(d.starts_at at time zone c.timezone, 'HH24:MI') as h0,
-            (select count(*) from door_sessions x where x.event_date_id = d.id and x.ended_at is null)::int as abiertas,
+            (select count(*) from door_sessions x where x.event_date_id = d.id and x.ended_at is null and cuenta_entra(x.user_id))::int as abiertas,
             now() between d.doors_at - make_interval(hours => cfg_int('puerta_ventana_h')) and d.ends_at + make_interval(hours => cfg_int('puerta_ventana_h')) as ahora
        from event_dates d join events e on e.id = d.event_id join businesses b on b.id = e.business_id join cities c on c.id = d.city_id
       where ${CIUDAD} and d.status in ('scheduled', 'done')

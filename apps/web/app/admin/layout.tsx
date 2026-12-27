@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { entrarYVolver, RUTA_ADMIN } from "@/lib/sesion-termino";
 import { hayAdmin, miembroEquipo } from "@/lib/admin";
 import { yo } from "@/lib/cuenta";
 import { Arranque } from "./Arranque";
@@ -19,8 +21,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const u = await yo();
-  if (!u) redirect("/entrar");
-  if (!u.first_name) redirect("/entrar");
+  if (!u?.first_name) redirect(entrarYVolver((await headers()).get(RUTA_ADMIN)));
   const m = await miembroEquipo();
   if (!m) {
     const en = (await idioma()) === "en", E2 = (es: string, eng: string) => dosIdiomas(!en, es, eng);
@@ -41,12 +42,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const grupos = await gruposNav((k) => s.puede(k, "ver"), lang);
   const nombre = [s.first_name, s.last_name].filter(Boolean).join(" ");
   const iniciales = ((s.first_name?.[0] ?? "") + (s.last_name?.[0] ?? "")).toUpperCase();
-  // 9n-3 · Las ciudades que puede elegir en el selector: las de su rol (o todas las abiertas, si su rol es de todas).
+  // 9n-3 · Las ciudades que puede elegir en el selector: las de su rol, o todas si su rol es de todas; también las apagadas, que hay que preparar antes de abrirlas.
   const ciudades = (await db().query<{ id: string; nombre: string }>(
     `select id, name as nombre from cities where (cardinality($1::text[]) = 0 or id = any($1::text[])) order by (status = 'on') desc, sort, name`, [s.ciudadesRol])).rows;
   return (
     <AnchoInicial w={await anchoInicial()}>
-    <Shell yo={{ nombre, rol: s.roleName.toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
+    <Shell yo={{ nombre, rol: ((lang === "en" && s.roleNameEn) || s.roleName).toUpperCase(), iniciales }} grupos={grupos} casos={{ ...(await casosAbiertos(s)), tomar: s.puede("colas", "aprobar") }} ciudades={ciudades} vista={s.ciudadVista} lang={lang}>
       <Pendiente>{children}</Pendiente>
     </Shell>
     </AnchoInicial>

@@ -72,7 +72,7 @@ const VISTAS = [{ k: 'movil', w: 390, h: 844, dsf: 2, mobile: true }, { k: 'desk
       p.on('pageerror', (e) => errores.push('pageerror: ' + e.message + ' ' + String(e.stack || '').split('\n').slice(0, 3).join(' / ')));
       p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR|tiles?\.|favicon|img-src 'self' data: blob: https:\/\/\*\.stripe\.com/i.test(m.text())) errores.push(m.text()); });
       // El buscador de direcciones (sugerencias): una sola, la de la prueba.
-      await p.route(/\/api\/direcciones\?(?!.*inversa)/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, ms: 1, items: [{ linea: calleOtra, sub: 'Hazleton, PA 18201', calle: calleOtra, numero: '4242', zip: '18201', lugar: 'Hazleton', estado: 'PA', lat: latO, lng: lngO, calidad: 'punto' }] }) }));
+      await p.route('**/api/direcciones', (r) => 'inversa' in (r.request().postDataJSON() ?? {}) ? r.fallback() : r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, ms: 1, items: [{ linea: calleOtra, sub: 'Hazleton, PA 18201', calle: calleOtra, numero: '4242', zip: '18201', lugar: 'Hazleton', estado: 'PA', lat: latO, lng: lngO, calidad: 'punto' }] }) }));
       const foto = async (nombre) => { if (FOTOS) { fs.mkdirSync(FOTOS, { recursive: true }); await p.screenshot({ path: `${FOTOS}/${V.k}-${nombre}.png`, fullPage: V.k === 'desk' }); } };
       const bloque = () => p.locator('[data-pieza="lugar-carro"]:visible').first();
       const enBloque = (sel) => bloque().locator(sel);

@@ -1,11 +1,13 @@
 import "server-only";
+import { conciliar } from "./archivo-publico";
 import { valores } from "./config";
+import { qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { encolarBorde, purgarBordeYa } from "./borde";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
-import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
+import { borrarObjeto, esCopiaAparte, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
    El barrido de huérfanas: lee el almacén de fotos por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por sus filas.
@@ -40,12 +42,12 @@ import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medio
 
 /* Los prefijos de las fotos, en el orden en que se recorren (lib/fotos-variantes.ts: n/ y sus variantes; lib/fotos-privadas.ts: privado/o/ de destino
    privado y las rutas privado/a/ ayuda, privado/m/ Mensajes, privado/e/ entrega, privado/r/ reclamo; lib/fotos-revision.ts: privado/rev/ la copia de
-   la revisión). Lo demás del almacén (v/ videos, privado/exportes/, privado/apk/…) tiene su propia vida y no se mira aquí. */
+   la revisión; lib/carta-foto.ts: privado/carta/, C-6, con su fila en menu_reading_photos y no en media). Lo demás del almacén (v/ videos, privado/exportes/, privado/apk/…) tiene su propia vida y no se mira aquí. */
 // La carpeta de destino privado sale de SU llave (lib/fotos-privadas.ts › llavePrivada: nadie más escribe esa carpeta; guardián fotosPrivadasConPermiso).
 const PRIVADA_O = llavePrivada("").replace(/\.jpg$/, "");
-export const PREFIJOS: readonly string[] = ["n/", PRIVADA_O, "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/"];
+export const PREFIJOS: readonly string[] = ["n/", PRIVADA_O, "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/", "privado/carta/"];
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
-const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev)/(${UUID})(?:\\.jpg|\\.w[1-9][0-9]{0,4}\\.webp)$`);
+const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev|privado/carta)/(${UUID})(?:\\.jpg|\\.w[1-9][0-9]{0,4}\\.webp)$`);
 // Una vuelta no pasa de esto aunque le quede tope (el barrido central corre cada minuto con muchas tareas).
 export const PRESUPUESTO_MS = 20_000;
 
@@ -53,7 +55,7 @@ export const PRESUPUESTO_MS = 20_000;
 export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: string | null; status: string };
 export type FilaCola = { media_id: string | null; url: string; rev_llave: string | null; hecha: boolean };
 export type Decision =
-  | { d: "nueva" } | { d: "viva" } | { d: "en_purga" } | { d: "oculta" }
+  | { d: "nueva" } | { d: "viva" } | { d: "sale" } | { d: "en_purga" } | { d: "oculta" }
   | { d: "sacar"; motivo: "purgada" | "cola_hecha" } | { d: "sobra" }
   | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" | "revision_sin_maestra" | "revision_sin_publicar" };
 
@@ -144,7 +146,10 @@ export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; co
   const b = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where url = any ($1::text[]) and url like '/medios/%' and strpos(url, id::text) = 0`, [publicas]);
   const c = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where media_id = any ($1::uuid[]) and media_id is not null`, [uuids]);
   const d = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where url = any ($1::text[])`, [urls]);
-  return { filas: [...a.rows, ...b.rows], cola: [...c.rows, ...d.rows] };
+  // C-6 · Las fotos de una carta no están en media: su fila (menu_reading_photos) dice si el archivo hace falta o ya se borró. Solo si la página trae alguna.
+  const cartas = fs.filter((x) => x.fam === "privado/carta").map((x) => x.uuid);
+  const e = cartas.length ? (await qAcceso<FilaFoto>({ sistema: "barrido-huerfanas" }, `select id::text, object_key as url, purged_at is not null as purgada, null::text as rev_llave, 'visible' as status from menu_reading_photos where id = any ($1::uuid[])`, [cartas])).rows : [];
+  return { filas: [...a.rows, ...b.rows, ...e], cola: [...c.rows, ...d.rows] };
 }
 
 /* Lo que dijo sacarCopiaRevision, en lo que el barrido anota: «ocupada» (otro tiene su candado), «en_uso» (una fila la volvió a nombrar) y «no_esta» son
@@ -179,7 +184,7 @@ export type OpcionesHuerfanas = { prefijos?: readonly string[]; ahora?: number; 
 export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHuerfanas> {
   const out: ResHuerfanas = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, sinExplicar: 0, fallidos: 0, pasada: null, termino: false };
   if (!mediosListos()) return out;
-  const t0 = Date.now(), ahora = o.ahora ?? Date.now(), PRE: readonly string[] = o.prefijos ?? PREFIJOS;
+  const t0 = Date.now(), ahora = o.ahora ?? Date.now(), PRE: readonly string[] = (o.prefijos ?? PREFIJOS).filter((p) => !esCopiaAparte(p)); // S-47 · lo conservado aparte no se recorre
   const cfg = o.tope != null && o.margenMin != null ? null : await valores("huerfanas_tope_vuelta", "huerfanas_margen_min");
   const tope = o.tope ?? cfg!.huerfanas_tope_vuelta, margenMs = (o.margenMin ?? cfg!.huerfanas_margen_min) * 60_000;
   const B = new Fallos("almacenHuerfanas");
@@ -193,6 +198,8 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
     const porUuid = new Map<string, FilaFoto[]>(), porUrl = new Map<string, FilaFoto[]>();
     for (const r of filas) { porUuid.set(r.id, [...(porUuid.get(r.id) ?? []), r]); porUrl.set(r.url, [...(porUrl.get(r.url) ?? []), r]); }
     const yaAnotadas = new Map((await db().query<{ key: string; state: string }>(`select key, state from media_orphans where key = any ($1::text[])`, [L.objetos.map((x) => x.clave)])).rows.map((x) => [x.key, x.state]));
+    const maestras = [...new Set(L.objetos.map((x) => deLaFoto(x.clave)).filter((x) => x?.fam === "n").map((x) => x!.maestra))];
+    const usos = new Map(maestras.length ? (await db().query<{ k: string; u: string }>(`select k, archivo_en_uso(k) as u from unnest ($1::text[]) k`, [maestras])).rows.map((x) => [x.k, x.u]) : []);
     const n = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, bytes: 0, sinExplicar: 0, fallidos: 0 };
     const explicadas: string[] = [], vistasSin: string[] = [], sin: { k: string; r: string; b: number; f: Date }[] = [];
     let ultima: string | null = null, hechos = 0;
@@ -200,7 +207,9 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
       if (Date.now() - t0 > PRESUPUESTO_MS) break;
       const f = deLaFoto(x.clave);
       const suyas = f ? [...new Map([...(porUuid.get(f.uuid) ?? []), ...f.urls.flatMap((u) => porUrl.get(u) ?? [])].map((r) => [r.id, r])).values()] : [];
-      const dec = decidir(x, ahora, margenMs, suyas, f ? cola.filter((d) => d.media_id === f.uuid || f.urls.includes(d.url)) : []);
+      const suya = decidir(x, ahora, margenMs, suyas, f ? cola.filter((d) => d.media_id === f.uuid || f.urls.includes(d.url)) : []);
+      // Seguridad · S-84 · Su fila vive, pero nada visible la usa (archivo_en_uso, 1127): «sale» a su copia privada, por conciliar.
+      const dec: Decision = suya.d === "viva" && f?.fam === "n" && usos.get(f.maestra) === "sobra" ? { d: "sale" } : suya;
       const antes = yaAnotadas.get(x.clave);
       n.vistos++;
       if (dec.d === "nueva") { n.nuevos++; if (antes === "sin_explicar") vistasSin.push(x.clave); }
@@ -211,8 +220,9 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
         // «oculta»: la copia pública de una foto retenida u oculta, por sacarOculta (bajo el candado de sus filas; puede volver «cambio» o «sin_copia»).
         // La copia de revisión (privado/rev/<uuid>.jpg, «sobra» o de una foto purgada), por sacarCopiaRevision (bajo el candado de la copia).
         let codigo = "otro error";
-        const r = await B.uno(x.clave, async () => {
+        let r = await B.uno(x.clave, async () => {
           try {
+            if (dec.d === "sale") { const v = await conciliar(f!.maestra, x.clave); return v === "sale" ? "sacada" as const : v === "sin_copia" ? "sin_copia" as const : "cambio" as const; }
             if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
             if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));
             if (dec.d === "sobra") return "sin_publicar" as const;
@@ -223,6 +233,8 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
             return "sacada" as const;
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
+        // Seguridad · S-84 · La copia de una foto que no está en su dirección: si algo visible la usa, vuelve; si no, es la que se guarda.
+        if (r === "sin_maestra") { const v = await B.uno(x.clave, () => conciliar(`n/${f!.uuid}.jpg`)); if (v === "ya_fuera") r = "sin_publicar"; else if (v === "vuelve") r = "cambio"; }
         if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
         const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "revision_sin_publicar" : null;
         // 30 nov (revisión de Fable de 377d59e, 4) · «revision_sin_publicar» (la copia de una foto que nadie ve ahora, guardada por si se restaura) es un
@@ -236,7 +248,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
            on conflict (key) do update set state = excluded.state, reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
              last_seen_at = now(), removed_at = excluded.removed_at, resolved_at = null, last_error = excluded.last_error`,
           // Del error, solo su código («almacenamiento 503»): el texto del almacén puede traer la llave y más.
-          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" ? "oculta" : dec.d === "sobra" ? "revision_sobra" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
+          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" || dec.d === "sale" ? "oculta" : dec.d === "sobra" ? "revision_sobra" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
       }
       ultima = x.clave; hechos++;
     }

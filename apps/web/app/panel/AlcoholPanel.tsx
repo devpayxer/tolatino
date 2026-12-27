@@ -12,7 +12,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { AlcPanel, PedidoAlc } from "@/lib/panel-alcohol";
 import { CLASES_ALCOHOL, CLASE_ALCOHOL_NOMBRE, ESTADO_LICENCIA_ALCOHOL, EVENTO_LICENCIA_ALCOHOL, horaDeMinuto, mlAOz, vendeConEstado, type ClaseAlcohol } from "@/lib/alcohol-comun";
 import { fechaTecleada, RESULTADO_ID_CORTO, TIPO_ID_NOMBRE } from "@/lib/admin-alcohol-comun";
-import { usd } from "@/lib/dinero-comun";
+import { enteroDe, leerDecimal, leerEntero, malEscrito, noSiMal, tecleo, usd, cajaCantidad } from "@/lib/dinero-comun";
 import { vigenciaDeRevision } from "@/lib/alcohol-pantallas";
 import { alcArticulo, alcLicEnviar, alcLicRenovar, alcRampRetirar, alcRevisar, alcSugerido, alcVolvio } from "./acciones-alcohol";
 import type { SugPanel } from "@/lib/onb/alta-catalogo";
@@ -135,9 +135,9 @@ function rampBloques(c: Ctx): Bloque[] {
 function medida(c: Ctx, v: { mlUnidad: string; unidades: string; abv: string }, set: (p: Partial<{ mlUnidad: string; unidades: string; abv: string }>) => void, ml: number): Bloque[] {
   const { E2 } = c;
   return [
-    { type: "field", k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, onChange: (x) => set({ mlUnidad: x.replace(/\D/g, "").slice(0, 5) }), im: "numeric", suf: "ml", max: 5, help: Number(v.mlUnidad) ? `${mlAOz(Number(v.mlUnidad))} oz` : undefined },
-    { type: "field", k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, onChange: (x) => set({ unidades: x.replace(/\D/g, "").slice(0, 2) }), im: "numeric", max: 2, help: ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined },
-    { type: "field", k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, onChange: (x) => set({ abv: x.replace(/[^0-9.]/g, "").slice(0, 4) }), im: "decimal", suf: "% ALC", max: 4 }];
+    cajaCantidad(E2, { k: E2("CONTENIDO DE CADA UNIDAD", "CONTENT OF EACH UNIT"), val: v.mlUnidad, decimales: 0, cero: false, suf: "ml", help: (enteroDe(v.mlUnidad) > 0 ? `${mlAOz(enteroDe(v.mlUnidad))} oz` : undefined ), onChange: (x) => set({ mlUnidad: x }) }),
+    cajaCantidad(E2, { k: E2("UNIDADES EN EL PAQUETE", "UNITS IN THE PACK"), val: v.unidades, decimales: 0, cero: false, help: (ml >= 30 ? E2(`En total ${ml} ml por cada uno que se vende`, `In total ${ml} ml per one sold`) : undefined ), onChange: (x) => set({ unidades: x }) }),
+    cajaCantidad(E2, { k: E2("GRADO ALCOHÓLICO · OPCIONAL", "ALCOHOL BY VOLUME · OPTIONAL"), val: v.abv, suf: "% ALC", decimales: 1, onChange: (x) => set({ abv: x }) })];
 }
 
 /* ── Lo que vendes › un artículo › Alcohol ── */
@@ -155,11 +155,11 @@ export function alcoholArticulo(c: Ctx, iid: string): (Bloque | null)[] {
     return out;
   }
   const F = c.form<ArtF>(`alc:art:${iid}`, { clase: cur?.clase ?? "", mlUnidad: cur ? String(cur.ml) : "", unidades: "1", abv: cur?.abv != null ? String(cur.abv) : "" }), v = F.d;
-  const ml = Number(v.mlUnidad) * Number(v.unidades || "1"), ok = !!v.clase && Number(v.mlUnidad) >= 30 && Number(v.unidades || "1") >= 1;
+  const ml = enteroDe(v.mlUnidad) * enteroDe(v.unidades, 1), ok = !!v.clase && enteroDe(v.mlUnidad) >= 30 && enteroDe(v.unidades, 1) >= 1;
   out.push({ type: "chips", k: E2("CLASE", "CLASS"), help: E2("DEFINE QUÉ LÍMITE Y QUÉ HORAS LE TOCAN", "SETS ITS LIMIT AND HOURS"), items: CLASES_ALCOHOL.map((k) => ({ l: bi(c, CLASE_ALCOHOL_NOMBRE[k]), v: v.clase === k ? "selected" : "filter", onClick: () => F.set({ clase: k }) })) },
     ...medida(c, v, F.set, ml),
     { type: "note", tone: "info", icon: "shield", t: E2("Se muestra «21+» en este artículo y se pide la identificación de quien recibe. No entra en EBT. Mientras la venta por la app siga apagada, se compra en tu tienda.", "This item shows “21+” and the recipient’s ID is checked. It is never EBT. While app sales stay off, it is bought in your store.") },
-    { type: "acts", items: [{ l: E2("Guardar alcohol", "Save alcohol"), v: "primary", icon: "check", off: c.pending || !ok, onClick: () => c.run(() => alcArticulo(c.d.id, iid, v), E2("Guardado. Este artículo es 21+.", "Saved. This item is 21+.")) },
+    { type: "acts", items: [{ l: E2("Guardar alcohol", "Save alcohol"), v: "primary", icon: "check", off: c.pending || !ok, onClick: () => c.run(() => noSiMal([v.abv, leerDecimal]) ?? alcArticulo(c.d.id, iid, v), E2("Guardado. Este artículo es 21+.", "Saved. This item is 21+.")) },
       ...(cur ? [{ l: E2("Quitar el alcohol", "Remove alcohol"), v: "secondary", off: c.pending, onClick: () => c.run(() => alcArticulo(c.d.id, iid, null), E2("Ya no está marcado como alcohol. Sigue siendo 21+ y solo en la tienda.", "No longer marked as alcohol. It stays 21+ and in store only.")) }] : [])] });
   return out;
 }
@@ -180,11 +180,11 @@ export function alcoholSugeridos(c: Ctx, S: SugPanel | null | undefined): Bloque
     tag: abre === t ? E2("ELEGIDA", "PICKED") : E2("AGREGAR", "ADD"), tone: "action", ...(abre === t ? { bd: "1.5px solid var(--tl-ink)" } : {}), onClick: () => c.setUi({ alcSug: abre === t ? null : t.id }) })) });
   if (P.length > 5) out.push({ type: "acts", items: [{ l: todas ? E2("Ver menos", "Show less") : E2(`Ver las ${P.length} bebidas`, `See all ${P.length} drinks`), v: "secondary", onClick: () => c.setUi({ alcSugTodas: !todas }) }] });
   if (!abre) return out;
-  const F = c.form<SugF>(`alc:sug:${abre.id}`, { mlUnidad: "", unidades: "1", abv: "" }), v = F.d, ml = Number(v.mlUnidad) * Number(v.unidades || "1"), ok = Number(v.mlUnidad) >= 30 && Number(v.unidades || "1") >= 1;
+  const F = c.form<SugF>(`alc:sug:${abre.id}`, { mlUnidad: "", unidades: "1", abv: "" }), v = F.d, ml = enteroDe(v.mlUnidad) * enteroDe(v.unidades, 1), ok = enteroDe(v.mlUnidad) >= 30 && enteroDe(v.unidades, 1) >= 1;
   out.push({ type: "group", k: `${bi(c, abre.name)} · ${clase(abre)}`.toUpperCase() }, ...medida(c, v, F.set, ml),
     { type: "note", tone: "info", icon: "shield", t: E2("Entra como 21+, solo en la tienda y sin EBT. Después le pones tu precio.", "It is added as 21+, in store only and not EBT. Then you set your price.") },
     { type: "acts", items: [{ l: E2("Agregar bebida", "Add drink"), v: "primary", icon: "plus", off: c.pending || !ok,
-      onClick: () => c.run(() => alcSugerido(c.d.id, abre.id, v), E2(`«${abre.name.es}» agregada: ponle tu precio.`, `“${abre.name.en}” added: set your price.`), (r) => { c.setUi({ alcSug: null }); if (r.id) c.det(`item:${r.id}`); }) }] });
+      onClick: () => c.run(() => noSiMal([v.abv, leerDecimal]) ?? alcSugerido(c.d.id, abre.id, v), E2(`«${abre.name.es}» agregada: ponle tu precio.`, `“${abre.name.en}” added: set your price.`), (r) => { c.setUi({ alcSug: null }); if (r.id) c.det(`item:${r.id}`); }) }] });
   return out;
 }
 

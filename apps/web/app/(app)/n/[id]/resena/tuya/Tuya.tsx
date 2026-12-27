@@ -10,6 +10,7 @@ import type { MiResena } from "@/lib/resenas";
 import { quitarMiResena } from "../../acciones-resena";
 import { propsTarjeta } from "../../Resenas";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "ReviewCard";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -120,7 +121,7 @@ export function Tuya({ m, es, nombre, flash }: { m: MiResena; es: boolean; nombr
           </div>
         </div>
       )}
-      {error && <div role="alert" className="mt-2.5 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="mt-2.5 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const ver = <div className="flex"><Button variant="primary" block onClick={ficha}>{E2(`Ver en la página de ${b.name}`, `See it on ${b.name}`)}</Button></div>;

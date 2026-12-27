@@ -153,11 +153,11 @@ export function bloquesDocDetalle(a: { E2: Tr; es: boolean; d: Doc; volver?: Fn;
   if (d.estado === "approved" && d.dias >= 0 && d.dias <= 30) B.push({ type: "note", tone: "warn", icon: "clock", t: E2(`Vence en ${d.dias} ${d.dias === 1 ? "día" : "días"}. Sube el nuevo antes para no quedarte sin recibir pedidos.`, `It expires in ${d.dias} ${d.dias === 1 ? "day" : "days"}. Upload the new one before then so you do not stop receiving orders.`) });
   if (d.estado === "approved" && d.dias > 30) B.push({ type: "note", tone: "ok", icon: "check", t: E2("Aprobado. Te avisamos 30, 7 y 1 día antes de que venza.", "Approved. We warn you 30, 7 and 1 day before it expires.") });
   B.push({ type: "kv", items: [{ k: E2("ESTADO", "STATUS"), v: tag.charAt(0) + tag.slice(1).toLowerCase() }, { k: E2("VENCE", "EXPIRES"), v: d.estado === "rejected" ? "—" : fechaDia(d.vence, es) }] });
-  const acts = [{ l: E2("Ver mi documento", "See my document"), v: "secondary", icon: "image", onClick: a.ver ?? noop }];
+  const acts = d.estado === "rejected" ? [] : [{ l: E2("Ver mi documento", "See my document"), v: "secondary", icon: "image", onClick: a.ver ?? noop }];
   if (d.estado !== "pending" && !(d.estado === "approved" && d.dias > 30)) acts.unshift({ l: E2("Subir uno nuevo", "Upload a new one"), v: "primary", icon: "image", onClick: a.subirNuevo ?? noop });
   else acts.push({ l: E2("Reemplazar", "Replace"), v: "secondary", icon: "edit", onClick: a.subirNuevo ?? noop });
   B.push({ type: "acts", items: acts });
-  B.push({ type: "note", tone: "ink", icon: "lock", t: E2("«Ver mi documento» abre un enlace que dura 5 minutos y solo sirve en tu cuenta. Subir uno nuevo reemplaza al anterior; el anterior se borra del almacén a los 90 días.", "“See my document” opens a link that lasts 5 minutes and only works in your account. Uploading a new one replaces the previous one; the previous one is erased from storage after 90 days.") });
+  B.push({ type: "note", tone: "ink", icon: "lock", t: d.estado === "rejected" ? E2("Subir uno nuevo reemplaza a este; su archivo se borra del almacén a los 90 días.", "Uploading a new one replaces this one; its file is deleted from storage after 90 days.") : E2("«Ver mi documento» abre un enlace que dura 5 minutos y solo sirve en tu cuenta. Subir uno nuevo reemplaza al anterior; el anterior se borra del almacén a los 90 días.", "“See my document” opens a link that lasts 5 minutes and only works in your account. Uploading a new one replaces the previous one; the previous one is erased from storage after 90 days.") });
   return B;
 }
 

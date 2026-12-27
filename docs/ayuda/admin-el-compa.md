@@ -19,6 +19,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   tono · El idioma · Otra cosa) y escribes el motivo. La ficha dice «Marcada por {quién} · {motivo}: {nota}», sale en **RESULTADO › Marcadas** y en
   Resumen. **Quitar la marca** pide motivo. Una marca viva por conversación; no se borra (queda quién la quitó y por qué). Todo sale en el
   **HISTORIAL** de la ficha. Al vecino no le llega nada.
+- **Texto confidencial:** si el negocio ofrece algo delicado (aunque sea una sola de sus especialidades) o el chat pasó a tratar de eso, la ficha
+  dice «El texto no se muestra…» y cada mensaje sale «(confidencial)», también los de antes. Quedan las cifras y las fechas. En **LO QUE EL COMPA NO
+  SUPO** tampoco sale esa pregunta, ni en el archivo de datos que arma el equipo. La persona sí lo recibe entero en el suyo.
 - **Retención:** pasados los meses de Configuración › El Compa (12 de fábrica), el barrido vacía el texto de una conversación cerrada (lo que
   dijo la persona, lo que contestó El Compa, el resumen al pasar a una persona, la pregunta de «no supo», la nota de una marca, los borradores
   del copiloto y el teléfono cifrado) y deja las cifras: resultado, motivo, uso, gasto. La ficha dice «El texto se borró el {día}…» y ya no se
@@ -39,8 +42,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   lista (número, nivel, dónde —Soporte, hoja de ayuda o Panel—, canal, mensajes, ciudad, resultado, motivo y si contestó sin IA), sin el texto.
   **DÓNDE › Panel del negocio** son las conversaciones del asistente del panel (dueños y su equipo). Al tocar una, **la ficha**: QUIÉN · NEGOCIO · CANAL · RESULTADO · MOTIVO · CASO EN SOPORTE · DÓNDE, el hilo tal
   como se guardó (tapado), «Contestó sin IA (reglas fijas)» si pasó, las acciones que preparó y en qué quedaron, y **QUIÉN LA LEYÓ**. La ficha
-  la abren **Admin y Soporte**; **cada apertura queda anotada** (quién y cuándo) antes de mostrar el hilo y esa lista no se borra. Solo lectura
-  ve las cifras, no el hilo.
+  la abren **Admin y Soporte**; **cada apertura queda anotada** (quién y cuándo) antes de mostrar el hilo y esa lista no se borra. **El hilo
+  sale solo con un caso abierto de esa conversación** (su caso de Soporte, la ayuda escalada en que nació o el reporte de la conversación con el
+  negocio); sin él, la ficha dice cuántos mensajes hay y sus cifras. Solo lectura ve las cifras, no el hilo.
 
 - **COPILOTO EN SOPORTE · 30 D** (Conversaciones): cuántos borradores pidió el equipo (en casos y en ayudas escaladas) y qué se hizo con ellos:
   **enviados tal cual**, **editados**, **descartados** (pidieron otro, eligieron una macro o nadie lo envió en un día) y cuántos sin IA (reglas).
@@ -52,7 +56,10 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   Conversaciones (lectura anotada). Y **RESPUESTAS AUTOMÁTICAS** (Pro): si el negocio las encendió, lo que contestó y lo que pasó al negocio en
   30 días, los reportes «Una respuesta de El Compa» y **Apagar El Compa aquí** (con motivo; aviso al dueño, que apela por Soporte) o **Volver a
   permitirlas**.
-- **Pestaña Negocios:** dónde están encendidas las respuestas automáticas y dónde las apagó To'Latino, con sus cifras de 30 días; cada fila lleva
+- **Pestaña Negocios:** dónde están encendidas las respuestas automáticas y dónde las apagó To'Latino, con sus cifras de 30 días. En Doctores y
+  Medicina y en abogados e inmigración están siempre apagadas (El Compa no lee los mensajes con pacientes ni con clientes) y nadie las enciende. Tampoco en
+  Iglesias, las demás oficinas con asuntos confidenciales y los negocios con un servicio delicado (**APAGADAS · CONFIDENCIAL**). En el resto de Profesionales también están apagadas: ahí El Compa solo propone un borrador que manda una persona. La etiqueta de la fila dice cuál es el
+  caso (**APAGADAS · DOCTORES**, **· ABOGADOS E INMIGRACIÓN** o **· PROFESIONALES**), y la ficha del negocio, el porqué. Cada fila lleva
   a la ficha del negocio. **DÓNDE › Respuestas automáticas** en Conversaciones muestra sus conversaciones (la ficha con el hilo, anotada).
 - **Pestaña Canales (WhatsApp y SMS):** cifras (ENTRADAS · 24 H con firma buena, RECHAZADAS · 24 H por firma, hora o tamaño, RESPUESTAS · 24 H,
   STOP · 30 D y los enlaces de un uso de 7 días), el **modo** de cada canal (simulador del sandbox, proveedor real o apagado), los **NÚMEROS QUE
@@ -83,6 +90,7 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Caso | Qué pasa |
 |---|---|
 | Pausar El Compa (o levantar su pausa) en un negocio tuyo, conectar o retirar su número, o apagarlo en una conversación de tu negocio (eres su dueño, estás en su equipo con algo del panel, o lo es una cuenta que se juntó con la tuya) | No se hace: «Este negocio es tuyo (…): lo hace otra persona del equipo.» No se guarda nada. En «Interruptores y tope › POR NEGOCIO» la pausa de tu negocio sale sin «Levantar», y en «Canales» su número sale sin «Retirar»; un aviso con candado lo dice. Lo que escribes a mano («Pausar en un negocio», «Conectar un número» con su negocio) lo rechaza el servidor con ese mensaje. Las pausas de una ciudad y los números de To'Latino, igual que siempre. |
+| Conectar el número real de un negocio | No se puede todavía, en ninguna categoría: «Todavía no se conectan números de negocios…». El dueño no vería en su panel lo que le escriban ahí. El de To'Latino sí se conecta, y los «de prueba» del sandbox también. |
 | El gasto pasa el aviso (80 %) | Aviso al equipo Admin (una vez al mes) y la alerta en Super Admin › Inicio. |
 | Llega al tope | Aviso «llegó al tope» al equipo Admin (una vez) y alerta roja en Inicio. Hasta el mes siguiente (o hasta subir el tope) contestan las reglas fijas. |
 | La IA tarda más que la espera máxima (8 s) o falla | Contestan las reglas fijas; la conversación queda «contestó sin IA». Un tiempo agotado cuenta lo reservado. |
@@ -135,6 +143,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   Language · Something else) and write the reason. The record says «Flagged by {who} · {reason}: {note}», and it shows up in **OUTCOME › Flagged**
   and in Overview. **Remove the flag** asks for a reason. One live flag per conversation; it is never deleted (it keeps who removed it and why).
   Everything shows in the record's **HISTORY**. The neighbor gets nothing.
+- **Confidential text:** if the business offers something sensitive (even just one of its specialties) or the chat turned to it, the record says
+  “The text is not shown…” and each message reads “(confidential)”, earlier ones too. The figures and dates remain. That question is not shown in
+  **WHAT EL COMPA DID NOT KNOW** either, nor in the data file the team prepares. The person still gets everything in their own file.
 - **Retention:** after the months set in Settings › El Compa (12 by default), the sweep empties the text of a closed conversation (what the person
   said, what El Compa answered, the summary when it handed off to a person, the «didn't know» question, a flag's note, the copilot's drafts and
   the encrypted phone) and keeps the numbers: outcome, reason, usage, spend. The record says «The text was deleted on {day}…» and can no longer be
@@ -157,8 +168,9 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   AI), without the text. **WHERE › Business dashboard** are the dashboard assistant's conversations (owners and their team). Tapping one opens
   **the record**: WHO · BUSINESS · CHANNEL · OUTCOME · REASON · SUPPORT CASE · WHERE, the thread as it was stored (covered), «Replied without AI
   (fixed rules)» if that happened, the actions it prepared and how they ended, and **WHO READ IT**. **Admin and Support** open the record;
-  **every opening is logged** (who and when) before the thread is shown, and that list is never deleted. Read-only sees the numbers, not the
-  thread.
+  **every opening is logged** (who and when) before the thread is shown, and that list is never deleted. **The thread only shows with an open
+  case on that conversation** (its Support case, the escalated help request it started in, or the report on the conversation with the business);
+  without one, the record says how many messages there are and its numbers. Read-only sees the numbers, not the thread.
 - **COPILOT IN SUPPORT · 30 D** (Conversations): how many drafts the team asked for (in cases and in escalated help requests) and what was done
   with them: **sent as is**, **edited**, **discarded** (they asked for another, picked a macro, or nobody sent it within a day) and how many
   without AI (rules). No people and no text. In **BY LEVEL**, the **Copilot** row shows what it spent this month (it uses Claude Sonnet) and its
@@ -169,7 +181,10 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
   Conversations (reading logged). And **AUTOMATIC REPLIES** (Pro): whether the business turned them on, what it answered and what was passed to
   the business in 30 days, the «An El Compa reply» reports, and **Turn off El Compa here** (with a reason; the owner is notified and appeals through
   Support) or **Allow them again**.
-- **Businesses tab:** where auto-replies are on and where To'Latino turned them off, with their 30-day numbers; each row leads to the business's
+- **Businesses tab:** where auto-replies are on and where To'Latino turned them off, with their 30-day numbers. In Doctors and
+  Medicine and in legal and immigration services they are always off (El Compa does not read messages with patients or clients) and nobody turns them
+  on. The same goes for Churches, other offices with confidential matters and businesses with a sensitive service (**OFF · CONFIDENTIAL**). In the rest of Professionals they are off too: there El Compa only suggests a draft that a person sends. The row's label says which case it is
+  (**OFF · DOCTORS**, **· LEGAL & IMMIGRATION** or **· PROFESSIONALS**), and the business's record says why. Each row leads to the business's
   record. **WHERE › Auto-replies** in Conversations shows their conversations (the record with the thread, logged).
 - **Channels tab (WhatsApp and SMS):** numbers (ENTRIES · 24 H with a good signature, REJECTED · 24 H for signature, time or size, REPLIES · 24 H,
   STOP · 30 D and the one-use links of 7 days), each channel's **mode** (sandbox simulator, real provider or off), the **NUMBERS THAT RECEIVE**
@@ -200,6 +215,7 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 | Case | What happens |
 |---|---|
 | Pausing El Compa (or lifting its pause) at a business of yours, connecting or retiring its number, or turning it off in a conversation of your business (you're its owner, on its team with part of the dashboard, or an account merged with yours is) | It isn't done: «This business is yours (…): another team member does it.» Nothing is saved. In «Switches and cap › BY BUSINESS» your business's pause shows without «Lift», and in «Channels» its number shows without «Remove»; a lock notice says so. What you type by hand («Pause for a business», «Connect a number» with its business) is rejected by the server with that message. City pauses and To'Latino's numbers, as always. |
+| Connecting a business's real number | Not possible yet, in any category: «Business numbers can’t be connected yet…». The owner would not see in their dashboard what people write there. To'Latino's own number can be connected, and so can the sandbox «test» ones. |
 | Spend passes the warning (80 %) | Notice to the Admin team (once a month) and the alert in Super Admin › Home. |
 | It reaches the cap | «Reached the cap» notice to the Admin team (once) and a red alert in Home. Until next month (or until the cap is raised) the fixed rules answer. |
 | The AI takes longer than the maximum wait (8 s) or fails | The fixed rules answer; the conversation is marked «replied without AI». A timeout counts what was reserved. |

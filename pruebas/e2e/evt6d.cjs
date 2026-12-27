@@ -54,6 +54,7 @@ const accion = (re) => [...acciones].reverse().find((x) => re.test(x.body));
 const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url, { headers: { 'next-action': cap.a, 'content-type': 'text/plain;charset=UTF-8', origin: B, accept: 'text/x-component' }, data: body ?? cap.body })).text());
 
 (async () => {
+  require('../lib/negocio-nuevo.cjs').sinTopeDe('private_event', '5705550122', '5705550299', '5705550444'); // el tope por persona cuenta lo que otras pruebas pidieron hoy
   require('../lib/negocio-nuevo.cjs').sinTopeDeAyuda('5705550122'); // 9b-1 · el tope de 5 ayudas al día de Marisol (ver lib)
   const ADMID = uid(ADM), U1 = uid(C1), U2 = uid(C2), U3 = uid(C3), UY = uid(YESENIA);
   const PREFS = Object.fromEntries([U1, U2, U3, UY].map((u) => [u, sql(`select notif_prefs::text from users where id = '${u}'`)]));
@@ -168,6 +169,8 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     await p1.goto(B + `/eventos/recibir/${TOKEN1}`); ok(await contiene(p1, 'Tú lo mandaste'), 'quien lo manda abre su enlace: «Tú lo mandaste»');
     const cs = await ctx(390, 844, true), ps = await cs.newPage();
     await ps.goto(B + `/eventos/recibir/${TOKEN1}`);
+    const metas = await ps.evaluate(() => [...document.querySelectorAll('meta[name="robots"], meta[name="referrer"]')].map((m) => m.name + '=' + m.content).join(' '));
+    ok(/robots=noindex/.test(metas) && /referrer=no-referrer/.test(metas), `el enlace con llave no se indexa ni sale en el referrer (${metas})`);
     ok(await contiene(ps, 'Entra con tu teléfono para recibirlo') && await contiene(ps, 'TE LO MANDA'), 'sin sesión: qué es, quién lo manda (nombre + inicial) y «Entrar con mi teléfono»');
     await ps.screenshot({ path: OUT + 'e6d-recibir-entrar-m.png', fullPage: true }); await cs.close();
     await p2.goto(B + `/eventos/recibir/${TOKEN1}`);
@@ -199,6 +202,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(await contiene(p1, 'Boleto enviado a ••99'), 'desde el boleto: «Transferir este boleto» (a C2 otra vez)');
     ok(await contiene(p1, 'ENVIADO A ••99 · EL QR ANTERIOR QUEDA ANULADO') && await contiene(p1, 'Deshacer'), 'el boleto: «ENVIADO A ••99», hasta cuándo y «Deshacer»');
     await p1.screenshot({ path: OUT + 'e6d-boleto-enviado-m.png', fullPage: true });
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C2.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const TOKEN2 = sql(`select href from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' order by id desc limit 1`).split('/').pop();
     const capRecibir2 = capRecibir.body.replace(TOKEN1, TOKEN2);
     ok(/otro teléfono/.test(await repetir(c3, capRecibir, capRecibir2)) && sql(`select status from ticket_transfers where claim_hash = encode(sha256('${TOKEN2}'::bytea), 'hex')`) === 'pending', 'IDOR: C3 repite «Recibir» con el enlace de C2 → «se mandó a otro teléfono», nada cambia');
@@ -235,7 +239,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(!/hasta 2 h antes/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 2 h 3 min del inicio todavía se transfiere');
     sql(`update ticket_transfers set status = 'cancelled', ended_at = now() where ticket_id = (select id from tickets where code = '${T1[1]}') and status = 'pending'`);
     mover(F, '1 hour 59 minutes');
-    ok(/Se transfiere hasta 2 h antes del evento/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 1 h 59 min: «Se transfiere hasta 2 h antes del evento. Ya pasó.»');
+    ok(/Se transfiere hasta 2 h antes del día de tu boleto/.test(await repetir(c1, capTransfer, capTransfer.body.replace(T1[0], T1[1]).replace(C2.slice(6), C3.slice(6)))), 'a 1 h 59 min: «Se transfiere hasta 2 h antes del día de tu boleto. Ya pasó.»');
     await p1.goto(B + `/cuenta/boletos/${T1[1]}`); ok(await contiene(p1, 'Ya no se transfiere ni cambia de nombre') && !(await vis(btn(p1, 'Transferir este boleto'))), 'la pantalla ya no ofrece transferir');
 
     // ── 6 · Cancelar con devolución: ventana de 24 h (fecha movida) ──
@@ -244,7 +248,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     ok(await contiene(p1, 'No veo mis boletos') && await contiene(p1, 'Un problema con el pago') && await contiene(p1, 'Ya solo se puede transferir'), 'hoja «¿Qué pasó?» (HelpReasonList): a 23 h dice «Ya solo se puede transferir»');
     await p1.screenshot({ path: OUT + 'e6d-ayuda-hoja-m.png', fullPage: true });
     await clic(p1.getByText('Cancelar mis boletos', { exact: true }));
-    ok(await contiene(p1, 'Ya no se puede cancelar con devolución: era hasta 24 h antes del evento'), 'a 23 h: «Ya no se puede cancelar con devolución» (solo transferir)');
+    ok(await contiene(p1, 'Ya no se puede cancelar con devolución: era hasta 24 h antes del día de cada boleto'), 'a 23 h: «Ya no se puede cancelar con devolución» (solo transferir)');
     await p1.screenshot({ path: OUT + 'e6d-cancelar-cerrado-m.png', fullPage: true });
     await clic(btn(p1, 'Entendido'));
     mover(F, '24 hours 5 minutes');
@@ -340,6 +344,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     const OC = sql(`select number from operations where kind = 'tickets' and pay_mode = 'none' and details->>'comp_name' = 'DJ Prueba' and (details->>'event_id')::bigint = ${EV} order by id desc limit 1`);
     ok(sql(`select count(*) || '|' || sum(price_cents) || '|' || sum(fee_cents) || '|' || bool_and(holder_user_id is null) from tickets where operation_id = (select id from operations where number = '${OC}')`) === '2|0|0|true' && Number(stockGen().split('|')[0]) === s0 + 2,
       `cortesía ${OC}: 2 boletos en $0, sin comisión, sin dueño todavía; toman 2 lugares de la existencia`);
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U3}' and tpl = 'bol_cortesia' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C3.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const NC = sql(`select href from notifications where user_id = '${U3}' and tpl = 'bol_cortesia' order by id desc limit 1`);
     ok(/^\/eventos\/recibir\//.test(NC), 'C3 (con cuenta) recibe «Tienes una cortesía» con el enlace');
     await p3.goto(B + NC); ok(await contiene(p3, 'Tu cortesía te espera') && await contiene(p3, 'CORTESÍA DE LA TERRAZA'), 'recibir la cortesía: «Tu cortesía te espera» del negocio');
@@ -446,7 +451,9 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
       await pa.screenshot({ path: OUT + 'e6d-admin-sop-d.png', fullPage: true });
       const antes = Number(pago(O1).split('|')[2]);
       await clic(pa.getByText('Resolver y devolver', { exact: true }));
-      await (await vis(pa.getByLabel('MONTO EN DÓLARES', { exact: true }))).fill('1.00');
+      // 23 dic · De una orden de boletos se dice qué devolución es y quién la paga (pruebas/e2e/evt-equipo-dinero.cjs, 5); aquí, la cortesía.
+      await clic(pa.getByText("Cortesía de To'Latino", { exact: true })); ok(await contiene(pa, "La paga To'Latino"), 'la hoja dice quién la paga antes de confirmar');
+      await (await vis(pa.getByLabel("CUÁNTO PAGA TO'LATINO (DÓLARES)", { exact: true }))).fill('1.00');
       await (await vis(pa.locator('textarea').last())).fill('Revisamos tu cobro y te devolvemos $1 por la molestia.');
       await clic(pa.getByRole('button', { name: 'Resolver y devolver' }));
       ok(await espera(() => Number(pago(O1).split('|')[2]) === antes + 100), 'To’Latino resolvió y devolvió $1 (cobro de la plataforma, sin revertir transferencia)');
@@ -475,6 +482,7 @@ const repetir = async (ctx, cap, body) => (await (await ctx.request.post(cap.url
     const TB = sql(`select code from tickets where operation_id = (select id from operations where number = '${O1b}')`);
     await pd.goto(B + `/cuenta/boletos/${TB}`); await clic(btn(pd, 'Transferir este boleto')); await pd.fill('input[aria-label="Teléfono de la persona"]', C2); await clic(btn(pd, 'Enviar boleto'));
     await contiene(pd, 'Deshacer'); await pd.screenshot({ path: OUT + 'e6d-boleto-enviado-d.png', fullPage: true });
+    ok(await espera(() => sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' and ref_kind = 'ticket_transfer' and ref_id = (select max(x.id)::text from ticket_transfers x where x.to_last2 = '${C2.slice(-2)}' and x.status = 'pending')`) !== '0'), 'el aviso llegó (sale después de responder)');
     const TOKD = sql(`select href from notifications where user_id = '${U2}' and tpl = 'bol_transfer_in' order by id desc limit 1`);
     const c2d = await ctx(1360, 900), p2d = await c2d.newPage(); await entrar(p2d, C2);
     await p2d.goto(B + TOKD); await p2d.screenshot({ path: OUT + 'e6d-recibir-d.png', fullPage: true });

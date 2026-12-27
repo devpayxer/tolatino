@@ -60,8 +60,14 @@ jobs:
           # El log de Actions es público: solo un resumen (códigos, tiempos, ok o vacío por sección, el filtro en una palabra). El detalle se queda en
           # el sandbox, detrás de Access. Guardián vigiaPorOidc.
           python3 - "$RUNNER_TEMP/vigia.json" <<'PY'
-          import json, sys
+          import json, re, sys
           d = json.load(open(sys.argv[1]))
+          # 24 dic · Cómo terminó el último despliegue: bien, o el TRAMO en que falló y nada más. El nombre sale de esta lista, nunca del texto recibido.
+          TRAMOS = ("preparar", "base", "imagen", "migraciones", "semilla", "aparte", "nginx", "recrear", "salud")
+          fin = re.findall(r"tramos \((ok|fallo en [a-z]+)(?:, con avisos)?, commit [0-9a-f]{7,40}\):", d.get("estado") or "")
+          tramo = next((x for x in TRAMOS if fin and fin[-1] == f"fallo en {x}"), None)
+          print("== Último despliegue")
+          print("terminó bien" if fin and fin[-1] == "ok" else f"falló en: {tramo}" if tramo else "sin datos")
           def rutas(t, l):
               print(f"== {t}")
               for r in l:

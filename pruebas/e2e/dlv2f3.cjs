@@ -21,7 +21,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
   await d.getByText('CÓMO ENTREGAS').waitFor(); ok(true, 'navegación: Entrega');
   const sw = (pg, t) => pg.getByText(t, { exact: true }).first().locator('xpath=ancestor::div[.//*[@role="switch"]][1]').getByRole('switch').first();
   await sw(d, 'Llevas el pedido a la casa').click();
-  await d.getByText('HASTA DÓNDE LLEVAS').waitFor(); await d.getByText('5 mi', { exact: true }).click(); await d.getByText('$4', { exact: true }).first().click();
+  await d.getByText('HASTA DÓNDE LLEVAS').waitFor(); await d.getByText('5 mi', { exact: true }).click(); await d.getByLabel(/LO QUE COBRAS POR LLEVARLO/).fill('4');
   await d.getByText('$40', { exact: true }).click(); await d.getByText('$15', { exact: true }).click();
   await shot(d, 'e1-entrega-d.png', true);
   await d.getByText('Guardar', { exact: true }).last().click(); await d.getByText('Guardado · el cliente ya lo ve así.').waitFor();
@@ -51,7 +51,9 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
   const a = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); await entrar(a, '5705550199');
   await a.goto(B + `/admin/negocios/${BIZ}?tab=vende`);
   const fila = a.locator('div', { has: a.getByText('Delivery', { exact: true }) }).filter({ has: a.getByText('Pausar', { exact: true }) }).last();
-  await fila.getByText('Pausar', { exact: true }).click(); await a.getByText('Reportes de clientes').first().click(); await a.getByText('Confirmar', { exact: true }).last().click(); await a.waitForTimeout(1500);
+  await fila.getByText('Pausar', { exact: true }).click(); await a.getByText('Reportes de clientes').first().click(); await a.getByText('Confirmar', { exact: true }).last().click();
+  // 24 dic · Se mira hasta 10 s: con la máquina cargada la pausa se guardaba después de los 1,5 s fijos, ya limpiada, y dejaba dlv2f4 sin Delivery.
+  for (let i = 0; i < 40 && sql(`select modules_off ? 'delivery' from businesses where id='${BIZ}'`) !== 't'; i++) await a.waitForTimeout(250);
   ok(sql(`select modules_off ? 'delivery' from businesses where id='${BIZ}'`) === 't', 'admin pausa Delivery con motivo');
   await d.goto(B + P + '/entrega'); ok(await d.getByText(/To’Latino pausó tu delivery/).isVisible(), 'el dueño ve el motivo en Entrega');
   sql(`update businesses set modules_off = modules_off - 'delivery' where id='${BIZ}'`);

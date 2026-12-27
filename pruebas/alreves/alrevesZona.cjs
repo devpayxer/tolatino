@@ -15,12 +15,15 @@ const casos = [
   [G, LA, 'async function zonaNegocio(', 'const otraZona = "st_dwithin(a, b, 1)";\nasync function zonaNegocio('], // una segunda regla de zona
   [G, `${V}/acciones.ts`, 'return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);', 'return zonaLugar(db(), u.id, lugar as never, negocio);'], // la entrada sin su forma cerrada
   [G, `${P}/acciones.ts`, 'return zonaLugar(db(), u.id, entradaLugar(lugar), negocio);', 'return zonaLugar(db(), String((lugar as { u?: string })?.u), entradaLugar(lugar), negocio);'], // la persona, la que diga la pantalla
+  [G, `${V}/acciones.ts`, ' || !(await dentroDelTope("zona_ip", (await ipCliente()) ?? "sin-ip", 120, 600))', ''], // S-36 · sin tope por conexión
+  [G, `${P}/acciones.ts`, 'dentroDelTope("zona_usuario", u.id, 30, 600)', 'dentroDelTope("zona_usuario", u.id, 3000, 600)'], // S-36 · un tope que no frena
+  [G, `${P}/acciones.ts`, 'if (!(await dentroDelTope("zona_usuario"', 'if (false && !(await dentroDelTope("zona_usuario"'], // S-36 · el tope que nunca corre
   [G, `${V}/page.tsx`, 'await dirsCarro(db(), u.id, id, await misDirecciones(u.id))', '(await misDirecciones(u.id)) as never'], // las guardadas, sin pasar por la zona
   [G, `${V}/Visita.tsx`, 'okLugar = !dom || !!pre?.lugar || zonaOk', 'okLugar = !dom || !!pre?.lugar || !!lugar'], // el paso 1 deja seguir sin comprobar
   [G, `${P}/PreEstimado.tsx`, 'if (!zona || zona.k !== claveLugar(lugar) || zona.e === "comprobando") return', 'if (zona?.e === "comprobando") return'], // el pre-estimado acepta una respuesta de otro lugar
   [G, LC, 'if (n !== seq.current) return;', ''], // una respuesta vieja pisa a la nueva
   [G, LC, '}, [conZona, sel, kNueva, es, otraVez]);', '}, [conZona, sel, kNueva, es]);'], // «Reintentar» no repite nada
-  [G, LA, 'export async function zonaLugar(', '// zonaLugar: solo dice si queda dentro; st_dwithin( vive en zonaNegocio\nexport async function zonaLugar(', false], // control: un comentario
+  [G, LA, 'export async function zonaLugar(', '// zonaLugar: solo dice si queda dentro; st_dwithin( vive en la base\nexport async function zonaLugar(', false], // control: un comentario
 ];
 let bien = 0;
 for (const [g, f, a, b, debeCaer = true] of casos) {

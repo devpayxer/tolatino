@@ -6,6 +6,7 @@
 #   3. Una etiqueta anotada ok-produccion/<AAAA-MM-DD>-<commit> con la frase del fundador y su fecha (el mensaje va a deploy_releases.founder_ok_ref).
 #   4. Push de la etiqueta y de produccion (sin --force). Las máquinas de producción vuelven a comprobar 1–3 antes de desplegar (tolatino-sync).
 # Uso: promover.sh COMMIT "frase del OK del fundador" "fecha del OK"   (PROMOVER_SECO=1: comprueba todo y no empuja)
+# Variables: OK_IDENTIDADES (los correos que pueden dar el OK, separados por espacio; la misma lista que tienen las máquinas).
 set -euo pipefail
 C="${1:?commit}"; FRASE="${2:?la frase del OK del fundador}"; FECHA="${3:?la fecha del OK}"
 git fetch -q origin pruebas produccion 2>/dev/null || git fetch -q origin pruebas
@@ -20,6 +21,9 @@ fi
 # dispositivos presentes y en verde. PENDIENTE (decisión del fundador): la confirmación completa de AD (dos veces seguidas + barajada) es un
 # nivel más alto que todavía NO se comprueba aquí.
 node "$(dirname "$0")/../ci/corrida.mjs" --produccion "$C" || { echo "✗ $C no tiene una corrida entera del CI en verde: no sube a produccion"; exit 1; }
+# Seguridad · S-49 · La etiqueta la pone una identidad de OK_IDENTIDADES (la misma lista de las máquinas): si no, ellas la rechazarían.
+YO=$(git var GIT_COMMITTER_IDENT | sed -nE 's/^[^<>]*<([^<> ]+)> .*$/\1/p')
+case " ${OK_IDENTIDADES:-} " in *" ${YO:-nadie} "*) ;; *) echo "✗ la identidad de git de esta sesión no está en OK_IDENTIDADES: no puede poner la etiqueta del OK"; exit 1 ;; esac
 [ "${#FRASE}" -ge 2 ] || { echo "✗ falta la frase del OK"; exit 1; }
 T="ok-produccion/$(date -u +%F)-${C:0:12}"
 if [ "${PROMOVER_SECO:-0}" = 1 ]; then echo "✓ (seco) $C se puede subir a produccion con la etiqueta $T"; exit 0; fi

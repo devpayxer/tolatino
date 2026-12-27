@@ -226,7 +226,7 @@ const msg = (r) => (r.ok ? 'ok' : r.msg.es);
 
     parte('8. El teléfono del repartidor: entero con Usuarios › ver, enmascarado sin él');
     {
-      const RA = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
+      const RA = cargar('apps/web/lib/repartidor-admin.ts', { './db': B, './admin': { auditar }, './reclamos': cargar('apps/web/lib/reclamos.ts', { './db': B, './visible-publico': cargar('apps/web/lib/visible-publico.ts') }), './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './avisos': { avisar: async () => true, avisarNegocio: async () => true } });
       const r = await v1(`select d.user_id::text as u, u.phone from delivery_drivers d left join businesses b on b.id = d.business_id join users u on u.id = d.user_id
         where d.user_id is not null and coalesce(b.city_id, d.city_id) = 'hzl' and u.phone ~ '^\\+1[0-9]{10}$' order by d.id limit 1`);
       const sinUsr = { ...rafa, puede: (s, a) => (s === 'usr' ? false : rafa.puede(s, a)) };

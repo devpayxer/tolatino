@@ -34,7 +34,7 @@ async function crearTaller(br, { nombre, subs, op = 'local', ciudad = 'rdg', h24
   const ctx = await br.newContext(TEL); await medios(ctx); const p = await ctx.newPage(); p.setDefaultNavigationTimeout(240000);
   await entrar(p, tel);
   const foto = sql(`insert into media (owner_kind, owner_id, url, uploaded_by, status) values ('user', '${uid}', '/auto-fam-' || gen_random_uuid() || '.jpg', '${uid}', 'visible') returning id`).split('\n')[0];
-  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: {}, sel: {}, cust: [], via: 'list', op,
+  const d = { v: 2, last: 'H1', reach: 6, started: true, t0: Date.now() - 180000, name: nombre, cat: 'NEG-AUTO', subs, own: { work: { local: 'taller', casa: 'casa', ambos: 'ambos', rento: 'rento' }[op], ...(op === 'local' || op === 'ambos' ? { bays: 2 } : {}) }, sel: {}, cust: [], via: 'list', op,
     addr: '412 N Wyoming St', ref: '', zone: 15, join: null, joinName: '', days: null, tpl: null, cita: false, cover: foto, gallery: [], promo: '', promoOk: false, zip: '18201',
     ...(esp ? { esp } : {}), ...(h24 ? { tool: { h24: true, zone: 20 } } : {}) };
   await p.goto(B + '/publica', GO);
@@ -63,6 +63,8 @@ const verEnPanel = async (p, id, texto) => { await p.goto(B + `/panel/${id}/vend
 async function reservar(p, id, svc, { nota = null, dir = null, fotos = false, vin = null } = {}) {
   const bk = p.locator('[data-screen-label="APP-NEG-AUTO-BOOKING · móvil"], [data-screen-label^="APP-NEG-AUTO-BOOKING"]').first(), barra = p.locator('[data-screen-label="Booking · barra"]');
   await p.goto(B + `/n/${id}/visita?s=${svc}`, GO); await bk.getByText(/^TU VEHÍCULO/).first().waitFor({ timeout: 60000 }).catch(async (e) => { throw new Error('«Tu carro» no salió en ' + p.url() + ': ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 700)); });
+  // 25 dic · Se llega con «domcontentloaded»: «Continuar» se tocaba antes de que React conectara la página, el toque no hacía nada y «DÍA» no salía nunca (auto-fam-estetica en el CI).
+  await require('./hidratado.cjs').hidratado(barra.getByRole('button', { name: 'Continuar' }).locator('visible=true').first(), 60000);
   if (nota) await bk.getByLabel('Qué le pasa').fill(nota);
   if (vin) { await bk.getByLabel(/^VIN/).fill(vin).catch(() => {}); }
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.waitForTimeout(2500); }
@@ -92,6 +94,7 @@ const foto = () => { // una imagen propia (la de los recursos no existe en una b
 /* Pre-estimado con fotos (/preestimado): nota, fotos si se pide, enviar. Devuelve el número (Q-/P-…) al llegar a /pre/. */
 async function preEstimar(p, id, svc, { nota = 'Prueba de familia', fotos = true, seguro = false } = {}) {
   await p.goto(B + `/n/${id}/preestimado?s=${svc}`, GO); await p.getByText('Pre-estimado con fotos').first().waitFor({ timeout: 240000 });
+  await require('./hidratado.cjs').hidratado(p.getByRole('button', { name: 'Enviar para pre-estimado' }).locator('visible=true').first(), 60000);
   const n = p.getByLabel('Qué le pasa'); if (await n.count()) await n.first().fill(nota);
   if (seguro) await clic(p.getByRole('button', { name: 'Sí, va por seguro' }));
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.getByText(/1 \/ 6/).first().waitFor({ timeout: 60000 }).catch(() => {}); }
@@ -135,7 +138,9 @@ async function cicloReservar(br, fin, { nombre, subs, op = 'local', ciudad = 'rd
 /* «Pedir a hasta 3» (/presupuestos): lo que necesitas, fotos si se piden, y los datos de flota si es de flota. Devuelve el número (Q-…). */
 async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = false, flota = false, seguro = false, traslado = null } = {}) {
   await p.goto(B + `/n/${id}/presupuestos?s=${svc}`, GO); await p.getByLabel('Qué necesitas').waitFor({ timeout: 90000 }).catch(async () => { throw new Error('«Pedir a hasta 3» no salió en ' + p.url() + ': ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 600)); });
-  await p.getByLabel('Qué necesitas').fill(nota);
+  // 24 dic · Se llega con «domcontentloaded»: lo escrito antes de que React conecte el campo se pinta pero no cuenta («0 / 500») y el botón sigue apagado.
+  await (await require('./hidratado.cjs').hidratado(p.getByLabel('Qué necesitas'), 60000)).fill(nota); // (hidratado.cjs)
+  if (await p.getByLabel('Qué necesitas').inputValue() !== nota) throw new Error('la nota no quedó escrita');
   if (seguro) await clic(p.getByRole('button', { name: 'Sí, va por seguro' }));
   if (flota) {
     await p.getByLabel('Cuántos vehículos').fill('12');
@@ -152,13 +157,14 @@ async function presupuestar(p, id, svc, { nota = 'Prueba de familia', fotos = fa
   if (fotos) { await p.locator('input[type=file]').first().setInputFiles(foto()); await p.getByText(/1 \/ 6/).first().waitFor({ timeout: 60000 }).catch(() => {}); }
   const enviar = p.getByRole('button', { name: /^Pedir \d? ?cotizaci/ }).last();
   for (let i = 0; i < 60 && await enviar.isDisabled(); i++) await p.waitForTimeout(500);
-  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
+  if (await enviar.isDisabled()) throw new Error('el botón de pedir cotizaciones sigue apagado: ' + ((await p.locator('body').innerText()).replace(/\n+/g, ' | ').match(/(?:TE FALTA|STILL NEEDED).{0,400}/) || ['sin «te falta»'])[0] + ' · ' + (await p.locator('body').innerText()).replace(/\n+/g, ' | ').slice(0, 1400));
   await enviar.click(); await p.waitForURL(/\/pre\/[A-Z]-\d+/, { timeout: 120000 });
   return (p.url().match(/[A-Z]-\d+/) || [''])[0];
 }
 /* «Preguntar por una pieza» (/pieza). Devuelve el número (Z-…). */
 async function preguntarPieza(p, id, svc, { pieza = 'Alternador', nota = 'Prueba de familia', llanta = false } = {}) {
   await p.goto(B + `/n/${id}/pieza?s=${svc}`, GO);
+  await require('./hidratado.cjs').hidratado(p.getByRole('button', { name: /^Preguntar por la pieza$|^Preguntar precio/ }).locator('visible=true').last(), 60000);
   if (llanta) { await p.locator('#ll-medida').waitFor({ timeout: 240000 }); await p.locator('#ll-medida').fill('225/65R17'); await clic(p.getByRole('group', { name: 'Nuevas o usadas' }).getByText('Me da igual', { exact: true })); }
   else { await p.getByLabel('Pieza', { exact: true }).first().waitFor({ timeout: 240000 }); await p.getByLabel('Pieza', { exact: true }).first().fill(pieza); } const n = p.getByLabel('Nota', { exact: true }); if (await n.count()) await n.first().fill(nota);
   const enviar = p.getByRole('button', { name: /^Preguntar por la pieza$|^Preguntar precio/ }).last();

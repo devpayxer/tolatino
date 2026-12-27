@@ -8,6 +8,7 @@ import { useState, type ComponentType, type CSSProperties } from "react";
 import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { Bi, Gente } from "./tipos";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,7 +85,8 @@ export function GenteHoja({ es, desk, persona, ocupado, onGuardar, onQuitar, onC
             <input style={input} aria-label={E2("Cómo llegar", "How to get there")} placeholder={E2("Cómo llegar: timbre, portón… (opcional)", "How to get there: bell, gate… (optional)")} value={notas} maxLength={160} onChange={(e) => setNotas(e.target.value)} />
           </>
         ) : null}
-        {err ? <div role="alert" style={{ font: "600 13px/1.4 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
+        {err ? <div role="alert" ref={verAviso} style={{ font: "600 13px/1.4 Manrope,sans-serif", color: "var(--tl-danger)" }}>{err}</div> : null}
+        {!listo ? <div data-te-falta="" style={{ textAlign: "center", font: "700 12.5px Manrope,sans-serif", color: "var(--tl-pro-ink)" }}>{`${E2("Falta: ", "Still needed: ")}${[!edita && nombre.trim().length < 2 ? E2("el nombre", "the name") : "", !edita && telefono.replace(/\D/g, "").length < 10 ? E2("el teléfono (10 números)", "the phone (10 digits)") : "", zipMal ? E2("el código postal (5 números)", "the ZIP code (5 digits)") : ""].filter(Boolean).join(" · ")}`}</div> : null}
         <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={ocupado || !listo} onClick={guardar}>{edita ? E2("Guardar", "Save") : E2("Agregar", "Add")}</Button></div>
         {edita ? <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => { setErr(""); setQuitando(true); }}>{E2("Quitar de tu gente", "Remove from your people")}</Button></div> : null}
         <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={onClose}>{E2("Cancelar", "Cancel")}</Button></div>

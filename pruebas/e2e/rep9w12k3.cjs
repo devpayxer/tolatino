@@ -29,7 +29,7 @@ const t0 = Date.now();
       on conflict (key) do update set value = excluded.value`);
     const { pedir, legs, base, contacto, capturar } = K;
     const AV = [], COLA = [];
-    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
+    const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: K.PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async () => ({ e: 'liberada' }), capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
       './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true, alertarOtroMonto: async () => {}, cerrarAlertaSola: async () => {} }, './avisos': { avisar: async () => true } });

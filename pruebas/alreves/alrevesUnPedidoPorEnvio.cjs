@@ -10,7 +10,7 @@ const casos = [
   [`${L}mercado.ts`, MIRA, 'null as string | null;', 'no mira, con el candado puesto'],
   [P, ' ...(anteriores.length ? { anteriores } : {}),', '', 'no manda las claves'],
   [M, ' ...(anteriores.length ? { anteriores } : {}),', '', 'no manda las claves'],
-  [M, '.then((x) => { sinRespuesta.current = []; return x; })', '.finally(() => { sinRespuesta.current = []; })', 'olvida una clave'],
+  [M, '.then((x) => { sinRespuesta.current = []; if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("mercado", o.negocio.id); return x; })', '.finally(() => { sinRespuesta.current = []; })', 'olvida una clave'],
   [`${L}cobros.ts`, 'where user_id = $1::uuid and client_key = any($2::uuid[])', 'where $1::uuid is not null and client_key = any($2::uuid[])', 'no se limita a los pedidos'],
 ];
 let bien = 0;

@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { deLaApp } from "@/lib/app-nativa";
 import { defApp, duenoDe, enAlcance } from "@/lib/app-nativa-comun";
 import { idioma } from "@/lib/idioma";
 import { Fuera } from "../Estados";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Se abre en otra app · To'Latino", robots: { index: false } };
+export const generateMetadata = titulo("Se abre en otra app · To'Latino", "Opens in another app · To'Latino", { robots: { index: false } });
 
 /* 8a · «Esto se abre en …» (fase8-apps.md §3.1 «Alcance»): la cáscara pidió una ruta que no es suya (el middleware la manda aquí). Se abre
    FUERA de la cáscara: en la otra app si está instalada (enlace universal, 8b) o en el navegador. Una ruta del Super Admin, siempre en el

@@ -1,4 +1,5 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+require('../lib/negocio-nuevo.cjs').sinTopeDePedidos('5705550122'); // lo que Marisol pidió en otras pruebas no cuenta en su tope de hoy (24 dic)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
 const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
@@ -97,7 +98,7 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   const n2 = m.url().split('/').pop(); ok(pago(n2).startsWith('held|'), `pedido #${n2} con la tarjeta guardada: retenido`);
   await clic(m.getByText('Cancelar pedido', { exact: true })); await m.waitForURL(/cancelar$/); await clic(m.getByText('Sí, cancelar el pedido', { exact: true })); await m.waitForURL(/\/pedido\/\d+$/);
   ok(await espera(() => pago(n2).split('|')[0], 'released') === 'released', 'el cliente cancela → liberado completo');
-  ok(sql(`select count(*) from notifications where user_id = ${MARISOL} and tpl = 'pay_released' and created_at >= '${T0}'`) === '1', 'aviso «Liberamos tu dinero»');
+  ok(sql(`select count(*) from notifications where user_id = ${MARISOL} and tpl = 'dev_sola' and ref_id = '${n2}' and body like '%se suelta de tu tarjeta%'`) === '1' && sql(`select count(*) from notifications where user_id = ${MARISOL} and tpl = 'pay_released' and ref_id = '${n2}'`) === '0', 'un solo aviso del dinero: la retención se suelta (S-82)');
   // 8 · Nadie contesta → se libera
   await alCheckout(); await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click(); await m.waitForURL(/\/pedido\/\d+$/);
   const n3 = m.url().split('/').pop(); sql(`update operations set respond_by = now() - interval '1 minute' where number = '${n3}'`);
@@ -105,7 +106,7 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   // 9 · Rechazado → se libera
   await alCheckout(); await m.locator('[data-screen-label="Checkout · barra"]').getByText(/Enviar pedido/).click(); await m.waitForURL(/\/pedido\/\d+$/);
   const n4 = m.url().split('/').pop();
-  await d.goto(B + P + '/hoy?det=ped:' + n4); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar', { exact: true }));
+  await d.goto(B + P + '/hoy?det=ped:' + n4); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Cierre imprevisto', { exact: true })); await clic(d.locator('aside[data-screen-label="Panel v2 · detalle"]').getByText('Rechazar pedido', { exact: true }));
   ok(await espera(() => pago(n4).split('|')[0], 'released') === 'released', 'rechazado → liberado');
   // 10 · Acepta al instante → se cobra al enviar
   sql(`update delivery_settings set auto_accept=true where business_id='${BIZ}'`);

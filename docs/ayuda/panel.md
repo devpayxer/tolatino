@@ -49,7 +49,7 @@ críticas (+6, solo Pro), equipo (+4; quien trabaja a domicilio no lo necesita),
 | Invitar un teléfono que ya está | «Ese teléfono ya está en tu equipo.» | — |
 | Equipo con Free | Sale solo el dueño; los demás «NO SALE CON FREE» | Pro. |
 | Alguien pide unirse (renta espacio) | «PIDEN UNIRSE» con su mensaje | **Aceptar** o **No aceptar**. |
-| Quitar del equipo | Confirmación; sale de la página y del equipo (queda en el historial) | — |
+| Quitar del equipo | Primero eliges qué hacer con sus citas; después sale de la página y del equipo (queda en el historial) | — |
 | Sin acceso (no es del negocio) | «Sin acceso a esta área» | Pedir acceso al dueño. |
 
 ## Preguntas frecuentes

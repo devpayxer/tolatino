@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { avisoDe, misAvisos } from "@/lib/apelaciones";
 import { yo } from "@/lib/cuenta";
+import { misDerechos } from "@/lib/derechos";
 import { idioma } from "@/lib/idioma";
 import { yoMarco } from "../yo";
 import { Moderacion } from "./Moderacion";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Avisos de moderación · To'Latino", robots: { index: false, follow: false } };
+export const generateMetadata = titulo("Avisos de moderación · To'Latino", "Moderation notices · To'Latino", { robots: { index: false, follow: false } });
 export const dynamic = "force-dynamic";
 
 /* 5d · Mi cuenta › Avisos de moderación (hueco #3): lo que To'Latino ocultó de la persona y sus sanciones, con el motivo y «Apelar»
@@ -21,5 +22,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ k
     const a = await avisoDe(u.id, String(sp.k), String(sp.id));
     return <Moderacion es={es} yo={me} uno={a} buscado lista={null} />;
   }
-  return <Moderacion es={es} yo={me} uno={null} buscado={false} lista={await misAvisos(u.id)} />;
+  const [lista, derechos] = await Promise.all([misAvisos(u.id), misDerechos(u.id)]);
+  return <Moderacion es={es} yo={me} uno={null} buscado={false} lista={lista} derechos={derechos} />;
 }

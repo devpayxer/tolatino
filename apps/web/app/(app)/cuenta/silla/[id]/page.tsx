@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { cobroSilla } from "@/lib/sillas";
 import { yoMarco } from "../../yo";
 import { Silla } from "./Silla";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Tu cuenta de cobro · To'Latino" };
+export const generateMetadata = titulo("Tu cuenta de cobro · To'Latino", "Your payout account · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* El barbero que renta una silla conecta su cuenta de cobro (3d): los depósitos de sus citas llegan a su banco. Solo esa

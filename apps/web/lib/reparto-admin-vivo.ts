@@ -1,4 +1,6 @@
 import "server-only";
+import { hayAcceso, ponerAcceso } from "./acceso-db";
+import { cerrarLlave, llaveCambiada } from "./llave-servidor"; // Seguridad · S-65
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
@@ -78,7 +80,7 @@ async function porDevolver(ids: string[]): Promise<number> {
   if (!ids.length) return 0;
   return Number((await db().query<{ n: number }>(
     `select count(*)::int as n from leg_charges c where c.leg_id = any($1::bigint[]) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(r.amount_cents) from leg_charge_refunds r where r.charge_id = c.id and r.status not in ('failed', 'rejected')), 0)`, [ids])).rows[0]?.n ?? 0);
+        and tramo_queda(c.id) > 0`, [ids])).rows[0]?.n ?? 0);
 }
 
 export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: string, devolver: string | null = null): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto | null } | { ok: false; msg: Bi }> {
@@ -93,8 +95,14 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   if (await esSuNegocio(db(), s.id, e.negocio)) return no("Ese envío es de un negocio tuyo: lo decide otra persona del equipo.", "That delivery belongs to a business of yours: another team member decides it.");
   // La misma llave otra vez (doble toque, la red que corta la respuesta): ya se canceló con ella; se contesta lo que pasó, sin cancelar ni devolver otra vez.
   // 9w-12p2 · Las dos a la vez: la segunda espera el candado, ve el envío terminado y contesta igual (yaConLlave, otra vez después de la transacción).
-  const yaConLlave = async (): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto } | null> => {
-    if (!devolver) return null;
+  const yaConLlave = async (): Promise<{ ok: true; cancelados: number; capturados: number; quedan: number; devuelto: Devuelto | null } | null> => {
+    // Seguridad · S-65
+    if (!devolver) {
+      const y = (await db().query<{ ids: string[] | null }>(
+        `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
+          where a.action = 'reparto.cancelar' and a.target_kind = 'operation' and a.target_id = $1 and a.actor_id = $2 and a.reason = $3 and a.after->>'llave' is null and a.at > now() - interval '10 minutes' order by a.id desc limit 1`, [e.op, s.id, m])).rows[0];
+      return y ? { ok: true, cancelados: y.ids?.length ?? 0, capturados: await porDevolver(y.ids ?? []), quedan: 0, devuelto: null } : null;
+    }
     const ya = (await db().query<{ ids: string[] | null }>(
       `select array(select x from jsonb_array_elements_text(a.after->'tramos') x) as ids from audit_entries a
         where a.action = 'reparto.cancelar' and a.target_kind = 'operation' and a.target_id = $1 and a.after->>'llave' = $2 order by a.id desc limit 1`, [e.op, String(devolver)])).rows[0];
@@ -116,6 +124,8 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
     r = await tx(async (c) => {
       const L = (await c.query<{ id: string; s: string }>(`select l.id::text, l.status as s from delivery_legs l where l.operation_id = $1::bigint order by l.id for update`, [e.op])).rows;
       const enPie = L.filter((t) => !TERMINADO.has(t.s));
+      if (!(await hayAcceso(c))) await ponerAcceso(c, { equipo: s.id }); // Seguridad · S-65 · la llave tiene RLS
+      if (devolver) { const cb = await llaveCambiada(c, s.id, String(devolver), "cancelar_envio", String(numero)); if (cb) return no(cb.es, cb.en); } // Seguridad · S-65
       if (!enPie.length) return no("Ese envío ya terminó: no hay nada que cancelar.", "That delivery already ended: there is nothing to cancel.");
       if (enPie.some((t) => PASOS_EN_CAMINO.has(t.s))) return EN_CAMINO;
       if (enPie.some((t) => !PASOS_CANCELABLES.has(t.s))) return RECOGIDO;
@@ -139,6 +149,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
       const antes = enPie.map((t) => PASO_ES[t.s] ?? "—");
       const conLlave = devolver ? { llave: String(devolver), devolver: usd(total) } : {};
       await auditar(c, { actor: s.id, action: "reparto.cancelar", targetKind: "operation", targetId: e.op, city: e.ciudad, before: { envio: String(numero), tramos: antes }, after: { tramos: ids, ...conLlave, cancelados: enPie.length }, reason: m });
+      if (devolver) await cerrarLlave(c, s.id, String(devolver), "cancelar_envio", String(numero), { numero: String(numero) }); // Seguridad · S-65
       return { ok: true as const, ids, antes, devs };
     });
   } catch (x) {
@@ -166,7 +177,7 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   const k = (await db().query<{ n: number; otros: number }>(
     `select count(*) filter (where c.leg_id = any($1::bigint[]))::int as n, count(*) filter (where not (c.leg_id = any($1::bigint[])))::int as otros
        from leg_charges c where c.leg_id in (select l.id from delivery_legs l where l.operation_id = $2::bigint) and c.status in ('captured', 'partially_refunded')
-        and c.amount_cents > coalesce((select sum(x.amount_cents) from leg_charge_refunds x where x.charge_id = c.id and x.status not in ('failed', 'rejected')), 0)`, [r.ids, e.op])).rows[0];
+        and tramo_queda(c.id) > 0`, [r.ids, e.op])).rows[0];
   const capturados = k?.n ?? 0, yaCobrado = capturados + (k?.otros ?? 0) > 0;
   // Un Mandao: quien lo pidió lo sabe, con el mismo aviso de siempre («mandao_cancelado»). Un Envío de negocio: el negocio lo ve en su panel y, desde 9w-12j4, se le avisa (biz_env_cancelado_equipo).
   if (!e.negocio) {

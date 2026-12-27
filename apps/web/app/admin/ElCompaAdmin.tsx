@@ -7,18 +7,23 @@
    ESCRIBEN (HBars), COPILOTO EN SOPORTE, MARCADAS POR EL EQUIPO, PERSONAS DEL EQUIPO y «LO QUE EL COMPA NO SUPO · PARA EL CENTRO DE AYUDA» con
    «Anotado» / «Corregido en {artículo}»), CONVERSACIONES (+ RESULTADO «Marcadas»; la ficha compaDetail con «Marcar respuesta incorrecta» con
    motivo / «Quitar la marca» y su HISTORIAL), NEGOCIOS e INTERRUPTORES Y TOPE (+ Canales de 7h). */
+import { direccionDe } from "@/app/_buscar/ir";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { DatosCompaAdmin, FichaConv, ResumenCompa } from "@/lib/compa/admin-compa";
 import type { DatosCanales, Simulado } from "@/lib/compa/canales";
 import type { AutoNegocio } from "@/lib/compa/respuesta-auto";
 import { compaDesmarcar, compaInterruptor, compaLevantar, compaMarcar, compaNoSupo, compaNumero, compaNumeroRetirar, compaPausarEn, compaSimular, compaTope } from "./acciones-compa";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { ABRIR_CON_MOTIVO, hojaAbrir, NOTA_RESERVADO } from "./Reservado";
 import { useE2 } from "./idioma-admin";
+import { horaAdmin } from "@/lib/hora-admin";
+import { confirmaAlRepetir } from "@/lib/dinero-comun";
+import { conRedAdm } from "@/lib/con-red";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"AdminList" | "HBars", ComponentType<any>>;
@@ -59,7 +64,7 @@ const mapas = (E2: EF) => ({
     "compa.no_supo_corregido": E2("Corrigió", "Fixed"), "compa.modelo": E2("Cambió el modelo", "Changed the model") } as Record<string, string>,
 });
 const plata = (c: number) => `$${(c / 100).toFixed(c > 0 && c < 1 ? 4 : 2)}`;
-const cuandoL = (iso: string | null, en: boolean) => (iso ? new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "") : "—");
+const cuandoL = (iso: string | null, en: boolean) => (iso ? horaAdmin(iso, en) : "—");
 const valores = (o: Record<string, string> | null) => (o ? Object.values(o).join(" · ") : "");
 const pares = (o: Record<string, string> | null) => (o ? Object.entries(o).map(([k, v]) => `${k}: ${v}`).join(" · ") : "");
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -77,14 +82,15 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
   const en = E2("", "x") === "x", cuando = (iso: string | null) => cuandoL(iso, en);
   const { NIVEL, CANAL, RESULTADO, MOTIVO, MARCA, SUP, RES_E, SAL, MODO, ACC_T, ACC_E, MOTOR, ACCION } = mapas(E2);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [q, setQ] = useState(buscar ?? "");
+  useEffect(() => setQ(buscar ?? ""), [buscar]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const [sim, setSim] = useState<{ num: string; tel: string; txt: string; res: Simulado | null; busy: boolean }>({ num: canales?.numeros[0]?.id ?? "", tel: "", txt: "", res: null, busy: false });
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
-  const ir = (p: { tab?: string; uso?: string | null; res?: string | null; canal?: string | null; buscar?: string | null; antes?: string | null; cp?: string | null; ns?: string | null }) => {
+  const ir = async (p: { tab?: string; uso?: string | null; res?: string | null; canal?: string | null; buscar?: string | null; antes?: string | null; cp?: string | null; ns?: string | null }) => {
     const x = new URLSearchParams(), t = p.tab ?? tab, u = p.uso !== undefined ? p.uso : uso, r = p.res !== undefined ? p.res : res;
     const ca = p.canal !== undefined ? p.canal : canal, bq = p.buscar !== undefined ? p.buscar : buscar;
     if (t !== "res" && !(p.cp && t === "conv")) x.set("tab", t); if (t === "res" && p.ns && p.ns !== "open") x.set("ns", p.ns); if (t === "conv" && u) x.set("uso", u); if (t === "conv" && r) x.set("res", r); if (t === "conv" && ca) x.set("canal", ca);
     if (t === "conv" && bq) x.set("buscar", bq); if (p.antes) x.set("antes", p.antes); if (p.cp) x.set("cp", p.cp);
-    router.push(x.size ? `/admin/compa?${x}` : "/admin/compa", { scroll: false });
+    const h = await direccionDe("/admin/compa", x, "buscar", (m) => setToast(E2(m.es, m.en))); if (h) router.push(h, { scroll: false });
   };
   // 7d · La ficha de una conversación (compaDetail): solo con permiso de leer hilos; cada apertura ya quedó anotada en el servidor.
   if (cp && !conf) {
@@ -100,10 +106,13 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
         { k: E2("DÓNDE", "WHERE"), v: `${SUP[f.superficie] ?? f.superficie}${f.operacion ? ` · ${f.operacion}` : ""}` }, { k: E2("CIUDAD", "CITY"), v: f.ciudad }] });
       // 7i · La marca viva («Marcar respuesta incorrecta») y la purga por retención (solo quedan las cifras).
       if (f.marca) FB.push({ type: "note", tone: "danger", icon: "warning", t: `${E2("Marcada por", "Flagged by")} ${f.marca.quien ?? E2("el equipo", "the team")} · ${MARCA[f.marca.motivo] ?? f.marca.motivo}${f.marca.nota ? `: ${f.marca.nota}` : ""} · ${cuando(f.marca.at)}` });
-      if (f.purgada) FB.push({ type: "note", tone: "ink", icon: "lock", t: E2(`El texto se borró el ${cuando(f.purgada)} por la retención (Configuración › El Compa) o porque la cuenta se cerró: quedan las cifras.`, `The text was deleted on ${cuando(f.purgada)} by retention (Settings › El Compa) or because the account was closed: the numbers remain.`) });
+      if (f.reservada && !f.reservado) FB.push({ type: "note", tone: "ink", icon: "lock", t: E2("El texto no se muestra: este negocio o este chat trata algo confidencial. Quedan las cifras y las fechas.", "The text is not shown: this business or this chat deals with something confidential. The figures and dates remain.") });
+      if (f.purgada) FB.push({ type: "note", tone: "ink", icon: "lock", t: E2(`El texto se borró el ${cuando(f.purgada)} por la retención (Configuración › El Compa), porque la cuenta se cerró o porque traía un dato que no se guarda: quedan las cifras.`, `The text was deleted on ${cuando(f.purgada)} by retention (Settings › El Compa) because the account was closed or because it had information we don’t keep: the numbers remain.`) });
       if (!f.ai) FB.push({ type: "note", tone: "warn", t: E2("Contestó sin IA (reglas fijas) al menos una vez: un paso fijo de la hoja, el tope, la IA lenta o una respuesta que no pasó el verificador.", "It replied without AI (fixed rules) at least once: a fixed step in the sheet, the cap, slow AI or a reply that didn’t pass the checker.") });
-      FB.push({ type: "thread", items: f.msjs.map((m) => ({ t: m.t ?? E2("(borrado por la retención)", "(deleted by retention)"), mine: m.de === "compa", m: m.de === "user" ? (f.quien?.nombre ?? E2("Vecino", "Neighbor")) : m.de === "compa" ? `El Compa · ${m.motor === "reglas" ? E2("reglas fijas", "fixed rules") : E2("IA", "AI")}${m.fuente ? ` · ${m.fuente}` : ""} · ${cuando(m.at)}` : E2("Sistema", "System"), soft: m.de === "system" })) });
-      FB.push({ type: "note", tone: "ink", icon: "shield", t: E2("El equipo solo lee lo que el vecino habló con El Compa para revisar la calidad; los chats privados entre vecinos no se leen.", "The team only reads what the neighbor said with El Compa to review quality; private chats between neighbors are never read.") });
+      if (f.reservado) FB.push({ type: "note", tone: "warn", icon: "lock", t: NOTA_RESERVADO(E2) }, { type: "acts", items: [{ l: ABRIR_CON_MOTIVO(E2), v: "secondary", icon: "lock", onClick: () => setConf(hojaAbrir(E2, "compa_conversation", f.num)) }] });
+      else if (!f.conCaso) FB.push({ type: "note", tone: "info", icon: "lock", t: E2(`${f.nMsjs} ${f.nMsjs === 1 ? "mensaje" : "mensajes"}. El hilo se lee solo con un caso abierto de esta conversación (Soporte, una ayuda escalada o un reporte).`, `${f.nMsjs} ${f.nMsjs === 1 ? "message" : "messages"}. The thread is only read with an open case on this conversation (Support, an escalated help request or a report).`) });
+      else FB.push({ type: "thread", items: f.msjs.map((m) => ({ t: m.t ?? (f.reservada ? E2("(confidencial)", "(confidential)") : E2("(borrado)", "(deleted)")), mine: m.de === "compa", m: m.de === "user" ? (f.quien?.nombre ?? E2("Vecino", "Neighbor")) : m.de === "compa" ? `El Compa · ${m.motor === "reglas" ? E2("reglas fijas", "fixed rules") : E2("IA", "AI")}${m.fuente ? ` · ${m.fuente}` : ""} · ${cuando(m.at)}` : E2("Sistema", "System"), soft: m.de === "system" })) });
+      FB.push({ type: "note", tone: "ink", icon: "shield", t: E2("El equipo solo lee lo que el vecino habló con El Compa cuando hay un caso abierto de esa conversación, y cada lectura queda anotada.", "The team only reads what the neighbor said with El Compa when there is an open case on that conversation, and every read is logged.") });
       const marcar = () => setConf({ titulo: E2("¿Qué contestó mal El Compa?", "What did El Compa get wrong?"), peligro: true, cta: E2("Marcar", "Flag"), elegir: { label: E2("QUÉ ESTUVO MAL", "WHAT WENT WRONG"), items: Object.entries(MARCA).map(([k, l]) => ({ k, l })) },
         sub: E2("Sirve para corregir la ayuda y las reglas. No le llega al vecino. Queda en el historial.", "It helps fix the help content and the rules. The neighbor doesn’t see it. It stays in the history."), plantillas: [E2("Dio un dato que no está en la ayuda.", "It gave information that isn’t in the help."), E2("Tenía que pasar a una persona.", "It should have gone to a person."), E2("Contestó en otro idioma.", "It replied in another language.")],
         nota: "interna", hacer: (m, e) => compaMarcar(f.num, e ?? "", m) });
@@ -145,9 +154,9 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
     nota: "persona", hacer: (m, e, v) => compaPausarEn("business", v, e === "todo" ? "" : e ?? "", m) });
   const levantar = (id: string, nombre: string) => !cambiar ? sinPermiso() : setConf({ titulo: E2(`Levantar la pausa · ${nombre}`, `Lift the pause · ${nombre}`), cta: E2("Levantar", "Lift"), sub: E2("El Compa vuelve a contestar ahí.", "El Compa replies there again."),
     plantillas: [E2("Revisado: ya está bien.", "Reviewed: it’s fine now."), E2("Fin del mantenimiento.", "Maintenance done.")], nota: "interna", hacer: (m) => compaLevantar(id, m) });
-  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), ini: (g.tope / 100).toFixed(0), max: 9 },
+  const tope = () => !cambiar ? sinPermiso() : setConf({ titulo: E2("Cambiar el tope del mes", "Change the monthly cap"), cta: E2("Guardar el tope", "Save the cap"), valor: { k: E2("TOPE AL MES (EN DÓLARES)", "MONTHLY CAP (IN DOLLARS)"), dinero: true, ini: (g.tope / 100).toFixed(0), max: 14 },
     sub: E2(`Hoy: ${plata(g.tope)} al mes (gastado ${plata(g.gastado)}). Al tope, El Compa contesta con reglas fijas y ofrece «Con una persona». Entre $0 y $10,000. Queda en la auditoría.`, `Now: ${plata(g.tope)} a month (spent ${plata(g.gastado)}). At the cap, El Compa replies with fixed rules and offers “With a person”. Between $0 and $10,000. It stays in the audit log.`),
-    plantillas: [E2("Más vecinos usan El Compa.", "More neighbors use El Compa."), E2("Bajar el gasto este mes.", "Lower spending this month.")], nota: "interna", hacer: (m, _e, v) => compaTope(v, m) });
+    plantillas: [E2("Más vecinos usan El Compa.", "More neighbors use El Compa."), E2("Bajar el gasto este mes.", "Lower spending this month.")], nota: "interna", hacer: ((dos) => (m, _e, v) => dos((ok) => conRedAdm(() => compaTope(v ?? "", m, ok), E2("", "x") === "x")))(confirmaAlRepetir()) });
 
   const alTope = !!g.topeEn || g.pct >= 100, aviso = g.pct >= g.alertaPct;
   const porNivel = new Map(g.porNivel.map((x) => [x.uso, x]));
@@ -258,7 +267,7 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
   } else if (tab === "neg") {
     // 7f · Respuestas automáticas por negocio (secCompa · Negocios): cifras de 30 días, sin texto ni personas. «Apagar El Compa aquí» está en la
     // ficha del negocio (Negocios 360° › El Compa), con motivo y aviso al dueño.
-    B.push({ type: "note", tone: "info", icon: "help", t: E2("Cada dueño Pro enciende sus respuestas automáticas en su panel; solo contestan fuera de su horario, con lo que dice su página. Aquí ves dónde están encendidas y dónde las apagó To'Latino.", "Each Pro owner turns on their auto-replies in their dashboard; they only reply outside business hours, with what their page says. Here you see where they’re on and where To'Latino turned them off.") });
+    B.push({ type: "note", tone: "info", icon: "help", t: E2("Cada dueño Pro enciende sus respuestas automáticas en su panel; solo contestan fuera de su horario, con lo que dice su página. Aquí ves dónde están encendidas y dónde las apagó To'Latino. En Doctores y Medicina están siempre apagadas: El Compa no lee los mensajes con pacientes.", "Each Pro owner turns on their auto-replies in their dashboard; they only reply outside business hours, with what their page says. Here you see where they’re on and where To'Latino turned them off. In Doctors and Medicine they are always off: El Compa does not read messages with patients.") });
   } else {
     B.push(
       // 7e · Cuántas por nivel en 7 días (vecinos, panel del negocio…): tocar uno filtra DÓNDE. (Las cifras completas y el copiloto: Resumen.)
@@ -286,8 +295,8 @@ export function ElCompaAdmin({ d, tab, uso, res, canal = null, buscar = null, an
       ]} /> : null}
       {tab === "neg" ? (negocios.length
         ? <A.AdminList label={`${negocios.length} ${E2("NEGOCIOS", "BUSINESSES")}`} rows={negocios.map((x) => ({ icon: x.pausa ? "ban" : "store", chevron: true, onClick: () => router.push(`/admin/negocios/${x.id}?tab=compa`),
-            title: `${x.nombre} · ${x.ciudad}`, sub: E2(`30 días: ${x.contesto30} respuestas · ${x.paso30} pasadas al negocio${x.reportes ? ` · ${x.reportes} reportes` : ""}${x.pausa ? ` · apagadas por To'Latino: ${x.pausa.motivo}` : ""}`, `30 days: ${x.contesto30} replies · ${x.paso30} passed to the business${x.reportes ? ` · ${x.reportes} reports` : ""}${x.pausa ? ` · turned off by To'Latino: ${x.pausa.motivo}` : ""}`),
-            tag: x.pausa ? E2("APAGADAS POR TO'LATINO", "OFF BY TO'LATINO") : !x.pro ? E2("SIN PRO", "NO PRO") : x.enabled ? E2("ENCENDIDAS", "ON") : E2("APAGADAS", "OFF"), tone: x.pausa ? "danger" : x.enabled && x.pro ? "signal" : "neutral" }))} />
+            title: `${x.nombre} · ${x.ciudad}`, sub: E2(`30 días: ${x.contesto30} respuestas · ${x.paso30} pasadas al negocio${x.reportes ? ` · ${x.reportes} reportes` : ""}${x.pausa ? ` · apagadas por To'Latino: ${x.pausa.motivo}` : ""}`, `30 days: ${x.contesto30} replies · ${x.paso30} passed to the business${x.reportes ? ` · ${x.reportes} reports` : ""}${x.pausa ? ` · turned off by To'Latino: ${x.pausa.motivo}` : ""}`) + (x.caso ? ` · ${x.caso === "profesionales" ? E2("aquí El Compa no contesta solo: solo propone un borrador", "here El Compa does not reply on its own: it only suggests a draft") : E2("aquí El Compa no lee ni contesta los mensajes", "here El Compa does not read or reply to messages")}` : ""),
+            tag: x.caso === "salud" ? E2("APAGADAS · DOCTORES", "OFF · DOCTORS") : x.caso === "abogados" ? E2("APAGADAS · ABOGADOS E INMIGRACIÓN", "OFF · LEGAL & IMMIGRATION") : x.caso === "reservado" ? E2("APAGADAS · CONFIDENCIAL", "OFF · CONFIDENTIAL") : x.caso ? E2("APAGADAS · PROFESIONALES", "OFF · PROFESSIONALS") : x.pausa ? E2("APAGADAS POR TO'LATINO", "OFF BY TO'LATINO") : !x.pro ? E2("SIN PRO", "NO PRO") : x.enabled ? E2("ENCENDIDAS", "ON") : E2("APAGADAS", "OFF"), tone: x.caso ? "neutral" : x.pausa ? "danger" : x.enabled && x.pro ? "signal" : "neutral" }))} />
         : <PanelBloques bloques={[{ type: "empty", icon: "store", t: E2("Ningún negocio tiene respuestas automáticas", "No business has auto-replies"), s: E2("Cuando un dueño Pro las encienda en su panel, sale aquí.", "When a Pro owner turns them on in their dashboard, it shows here.") }]} />) : null}
       {tab === "conv" ? (d.conv.filas.length
         ? <A.AdminList label={`${d.conv.filas.length}${d.conv.sig ? "+" : ""} ${E2("CONVERSACIONES", "CONVERSATIONS")}`} rows={d.conv.filas.map((x) => ({ icon: x.ai ? "chat" : "lock",
@@ -339,6 +348,7 @@ function Resumen({ R, desk, leer, ns, ir, setConf }: { R: ResumenCompa; desk: bo
     ...(R.marcadas ? [{ type: "note" as const, tone: "danger" as const, icon: "warning", t: E2(`${R.marcadas} ${R.marcadas === 1 ? "conversación marcada" : "conversaciones marcadas"} como respuesta incorrecta.`, `${R.marcadas} ${R.marcadas === 1 ? "conversation" : "conversations"} flagged as a wrong answer.`), cta: E2("Ver", "View"), onCta: () => ir({ tab: "conv", res: "flag" }) }] : []),
     { type: "group", k: E2("LO QUE EL COMPA NO SUPO · PARA EL CENTRO DE AYUDA", "WHAT EL COMPA DIDN’T KNOW · FOR THE HELP CENTER") },
     { type: "chips", items: (["open", "noted", "fixed"] as const).map((k) => ({ l: `${NO_SUPO_E[k]}${k === "open" ? ` · ${R.noSupoAbiertos}` : ""}`, v: ns === k ? "selected" : "filter", onClick: () => ir({ tab: "res", ns: k }) })) },
+    ...(R.noSupoReservadas ? [{ type: "note" as const, tone: "info" as const, icon: "lock", t: E2(`${R.noSupoReservadas} ${R.noSupoReservadas === 1 ? "pregunta reservada: no sale" : "preguntas reservadas: no salen"} en esta lista.`, `${R.noSupoReservadas} private ${R.noSupoReservadas === 1 ? "question: it isn’t" : "questions: they aren’t"} in this list.`) }] : []),
     { type: "rows", items: R.noSupo.length ? R.noSupo.map((x) => ({ key: x.id, icon: x.estado === "fixed" ? "check" : "help", chev: false,
       t: x.q ? `«${x.q}»` : E2(`Pregunta de ${x.audiencia === "negocio" ? "un negocio" : "un vecino"}`, `Question from ${x.audiencia === "negocio" ? "a business" : "a neighbor"}`),
       s: `${x.audiencia === "negocio" ? E2("Ayuda de negocios", "Business help") : E2("Ayuda de vecinos", "Neighbor help")} · ${x.lang === "en" ? E2("inglés", "English") : E2("español", "Spanish")} · ${x.ciudad} · ${x.num} · ${cuando(x.at)}${x.estado !== "open" ? ` · ${x.estado === "fixed" ? `${E2("Corregido en", "Fixed in")} ${x.titulo ?? x.slug}` : E2("Anotado", "Noted")}${x.quien ? ` ${E2("por", "by")} ${x.quien}` : ""}${x.nota ? `: ${x.nota}` : ""}` : ""}`,

@@ -7,6 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { LINEA911 } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
+import { motivoBi } from "@/lib/motivos-plantilla";
 import { useAhora } from "@/lib/ahora";
 import { Avatar, MONO } from "./Marco";
 import type { Tr } from "../Traducir";
@@ -35,7 +36,7 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
   // AO · Una voz de la casa lleva SIEMPRE su marca junto al nombre (en el lugar del rango, que nunca se le pinta).
   const a = p.autor, anf = marcaAnfitrion(a.anfitrion, es), rk = anf ? { label: anf, shield: null } : a.oficial ? { label: E2("Cuenta oficial", "Official account"), shield: null } : a.rango >= 4 ? { label: es ? rango(a.rango).es : rango(a.rango).en, shield: a.rango >= 9 ? "gold" : "gray" } : null;
   const lugar = (es ? p.lugar.es : p.lugar.en) + (p.mi != null ? ` · ${p.mi} mi` : "");
-  const enc = p.encuesta, ver = !!enc && enc.ver;
+  const enc = p.encuesta, ver = !!enc && enc.ver, fija = !!enc && (enc.mio != null || enc.aparato || enc.cerrada);
   // 5h · «Ver traducción» bajo el texto si está en el otro idioma (nunca en lo propio).
   const t = tr ? tr("com_post", p.id, p.lang, p.body, p.mia) : { body: p.body, translate: undefined };
   return (
@@ -52,7 +53,7 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
       onSave={onSave} saveColor={p.guardada ? "var(--tl-action)" : undefined} saveFill={p.guardada ? "var(--tl-action)" : "none"} onShare={onShare}>
       {p.estado === "hidden" && (
         <div role="note" style={{ marginTop: 12, padding: "10px 12px", borderRadius: 12, background: "rgba(192,57,43,.06)", font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>
-          {E2("Ocultamos tu publicación; solo tú la ves.", "We hid your post; only you can see it.")}{p.motivo ? ` ${E2("Motivo", "Reason")}: ${p.motivo}` : ""}
+          {E2("Ocultamos tu publicación; solo tú la ves.", "We hid your post; only you can see it.")}{p.motivo ? ` ${E2("Motivo", "Reason")}: ${motivoBi(p.motivo)[es ? "es" : "en"]}` : ""}
           {p.mia && <a href={`/cuenta/moderacion?k=com_post&id=${p.id}`} style={{ marginLeft: 6, font: "800 12.5px Manrope,sans-serif", color: "var(--tl-action)", textDecoration: "none" }}>{E2("Apelar", "Appeal")}</a>}
         </div>
       )}
@@ -102,8 +103,8 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
           {enc.opts.map((o, i) => {
             const pc = o.pc, mia = enc.mio === i;
             return (
-              <button key={i} type="button" disabled={enc.mio != null || enc.cerrada || !onPoll} onClick={() => onPoll?.(i)} aria-pressed={mia || undefined}
-                style={{ position: "relative", overflow: "hidden", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 12, background: "var(--tl-paper)", display: "flex", alignItems: "center", gap: 10, cursor: enc.mio != null || enc.cerrada || !onPoll ? "default" : "pointer", border: "none", textAlign: "left", color: "var(--tl-ink)" }}>
+              <button key={i} type="button" disabled={fija || !onPoll} onClick={() => onPoll?.(i)} aria-pressed={mia || undefined}
+                style={{ position: "relative", overflow: "hidden", minHeight: 46, boxSizing: "border-box", padding: "0 14px", borderRadius: 12, background: "var(--tl-paper)", display: "flex", alignItems: "center", gap: 10, cursor: fija || !onPoll ? "default" : "pointer", border: "none", textAlign: "left", color: "var(--tl-ink)" }}>
                 <span style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: ver ? `${pc}%` : "0%", background: mia ? "rgba(75,55,245,.14)" : "rgba(11,14,18,.05)", transition: "width .4s" }} />
                 <span style={{ position: "relative", flex: 1, minWidth: 0, padding: "12px 0", font: `${mia ? 800 : 600} 14px/1.3 Manrope,sans-serif` }}>{o.l}</span>
                 {mia && <span style={{ position: "relative", display: "grid" }}><Icon name="check" size={14} color="var(--tl-action)" strokeWidth={2.2} /></span>}
@@ -111,8 +112,9 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
               </button>);
           })}
           <div style={{ marginTop: 4, font: `700 9.5px ${MONO}`, letterSpacing: ".12em", color: "rgba(11,14,18,.6)" }}>
-            {`${ver ? `${enc.total} ${E2("VOTOS", "VOTES")}` : E2("VOTA PARA VER CÓMO VA", "VOTE TO SEE RESULTS")} · ${dias(enc.cierra, es)}${enc.mio != null ? E2(" · TU VOTO NO SE CAMBIA", " · YOUR VOTE IS FINAL") : ""}`}
+            {`${ver ? `${enc.total} ${enc.total === 1 ? E2("VOTO", "VOTE") : E2("VOTOS", "VOTES")}` : enc.aparato ? E2("SE VE AL CERRAR", "RESULTS SHOW WHEN IT CLOSES") : E2("VOTA PARA VER CÓMO VA", "VOTE TO SEE RESULTS")} · ${dias(enc.cierra, es)}${enc.mio != null ? E2(" · TU VOTO NO SE CAMBIA", " · YOUR VOTE IS FINAL") : ""}`}
           </div>
+          {enc.aparato && !enc.cerrada && <div style={{ font: "500 12.5px/1.45 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("Ya se votó desde este teléfono. En una encuesta cuenta un voto por aparato.", "Someone already voted from this phone. A poll counts one vote per device.")}</div>}
         </div>
       )}
       {p.salud && (

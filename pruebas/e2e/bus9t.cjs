@@ -36,6 +36,8 @@ const tel390 = (b, extra = {}) => b.newContext({ ...devices['iPhone 13'], viewpo
 const desk = (b, extra = {}) => b.newContext({ viewport: { width: 1360, height: 900 }, ...extra });
 const api = (p, q, extra = '') => p.evaluate(async (u) => (await fetch(u)).json(), `/api/buscar?q=${encodeURIComponent(q)}${extra}`);
 const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) => x.parts.join(''));
+// Lo que vende UN negocio (otros de la muestra tienen un servicio con el mismo nombre).
+const nombresDe = (r, biz) => nombres({ filas: (r.filas || []).filter((x) => String(x.href).includes(`/n/${biz}`)) });
 
 (async () => {
   // ── Precondiciones propias: el estado de lo que la prueba cambia, para dejarlo igual ──
@@ -114,9 +116,9 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     // Un servicio de Belleza que nadie que recibe citas hace no sale: «Fade» marcado solo para una persona que deja de recibir citas.
     sql(`delete from staff_services where item_id = ${fade}`); sql(`insert into staff_services (item_id, member_id) values (${fade}, '${M1}')`);
     sql(`update business_members set takes_bookings = false where id = '${M1}'`);
-    ok(!nombres(await api(p, 'fade')).includes('Fade'), 'un servicio que nadie que recibe citas hace no sale');
+    ok(!nombresDe(await api(p, 'fade'), BARB).includes('Fade'), 'un servicio que nadie que recibe citas hace no sale');
     sql(`update business_members set takes_bookings = ${tb0} where id = '${M1}'`);
-    ok(nombres(await api(p, 'fade')).includes('Fade'), '«Fade» sale con quien lo hace');
+    ok(nombresDe(await api(p, 'fade'), BARB).includes('Fade'), '«Fade» sale con quien lo hace');
     devolverFade();
     // ── 1b · EN ──
     await c1.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
@@ -201,7 +203,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     const v = await c5.newPage(); mirar(v, 'letra');
     await entrarComo(v, V1, { nombre: 'Letra', apellido: 'Grande' });
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('MÁS FÁCIL DE LEER'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
+    ok((await texto(v)).includes('Idioma y pantalla') && (await texto(v)).includes('SOLO EN LA APP, NO EN TU PANEL'), 'Ajustes: «Idioma y pantalla» con «Letra más grande»');
     ok(!(await v.locator('[data-letra="grande"]').count()), 'empieza con la letra normal');
     await v.locator('[role="switch"][aria-label="Letra más grande"]').click();
     ok(await espera(async () => (await texto(v)).includes('Letra más grande activada.')), 'el aviso «Letra más grande activada.»');
@@ -238,7 +240,7 @@ const nombres = (r) => (r.filas || []).filter((x) => x.kind === 'item').map((x) 
     await w.goto(B + '/buscar?q=mofongo'); await shot(w, '390-letra-buscar');
     await c5.addCookies([{ name: 'tl_lang', value: 'en', url: B }]);
     await v.goto(B + '/cuenta/ajustes'); await v.waitForLoadState('networkidle').catch(() => {});
-    ok((await texto(v)).includes('Language and display') && (await texto(v)).includes('EASIER TO READ'), 'EN: «Language and display» · «Larger text»');
+    ok((await texto(v)).includes('Language and display') && (await texto(v)).includes('ONLY IN THE APP, NOT IN YOUR PANEL'), 'EN: «Language and display» · «Larger text»');
     await v.locator('[role="switch"][aria-label="Larger text"]').click();
     ok(await espera(async () => (await texto(v)).includes('Normal text.')), 'EN: apagarla dice «Normal text.»');
     ok(await espera(async () => !(await v.locator('[data-letra="grande"]').count())), 'apagada, la app vuelve a la letra normal');

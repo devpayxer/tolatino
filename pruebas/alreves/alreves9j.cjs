@@ -59,7 +59,9 @@ const casos = [
   // … cambiar un interruptor sin auditoría
   ['flagPorPersona', FL, '    await auditar(cx, { actor: s.id, action: "sistema.flag",', '    void ({ actor: s.id, action: "sistema.flag",'],
   // vidrioRoto: la foto de Salud se le muestra al equipo sin motivo
-  ['vidrioRoto', FO, 'if (s && !sinMotivo && colasVisibles(s)', 'if (s && colasVisibles(s)'],
+  ['vidrioRoto', FO, 'if (s && !sinMotivo && !cerrada && colasVisibles(s)', 'if (s && !cerrada && colasVisibles(s)'],
+  // … ni la de una ayuda resuelta sin reabrirla
+  ['vidrioRoto', FO, 'if (s && !sinMotivo && !cerrada && colasVisibles(s)', 'if (s && !sinMotivo && colasVisibles(s)'],
   // … un motivo de tres letras basta
   ['vidrioRoto', VI, '  if (m.length < 10) return', '  if (m.length < 3) return'],
   // … break_glass se puede cambiar o borrar

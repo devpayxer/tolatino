@@ -305,18 +305,18 @@ begin
   insert into retail_settings (business_id, ebt, cash, weighs_front) select b, 'ebt' = any(filter_values), 'efectivo' = any(filter_values), true from businesses where id = b on conflict (business_id) do nothing;
   insert into item_sections (business_id, module, name, sort) values (b, 'shop', '{"es":"Para la casa","en":"For the home"}'::jsonb, 0) returning id into s;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Detergente líquido","en":"Liquid detergent"}'::jsonb, '{"es":"40 oz.","en":"40 oz."}'::jsonb, 125, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 0) returning id into i;
+    values (b, 'shop', s, '{"es":"Detergente líquido","en":"Liquid detergent"}'::jsonb, '{"es":"40 oz.","en":"40 oz."}'::jsonb, 125, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 0) returning id into i;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Esponjas (3)","en":"Sponges (3)"}'::jsonb, '{"es":"Para fregar.","en":"For dishes."}'::jsonb, 125, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 1) returning id into i;
+    values (b, 'shop', s, '{"es":"Esponjas (3)","en":"Sponges (3)"}'::jsonb, '{"es":"Para fregar.","en":"For dishes."}'::jsonb, 125, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 1) returning id into i;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Bolsas de basura (10)","en":"Trash bags (10)"}'::jsonb, '{"es":"13 galones.","en":"13 gallons."}'::jsonb, 125, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 2) returning id into i;
+    values (b, 'shop', s, '{"es":"Bolsas de basura (10)","en":"Trash bags (10)"}'::jsonb, '{"es":"13 galones.","en":"13 gallons."}'::jsonb, 125, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 2) returning id into i;
   insert into item_sections (business_id, module, name, sort) values (b, 'shop', '{"es":"Mascotas","en":"Pets"}'::jsonb, 1) returning id into s;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Comida de perro 15 lb","en":"15 lb dog food"}'::jsonb, '{"es":"Adulto, pollo y arroz.","en":"Adult, chicken and rice."}'::jsonb, 1699, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 0) returning id into i;
+    values (b, 'shop', s, '{"es":"Comida de perro 15 lb","en":"15 lb dog food"}'::jsonb, '{"es":"Adulto, pollo y arroz.","en":"Adult, chicken and rice."}'::jsonb, 1699, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 0) returning id into i;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Comida de gato 7 lb","en":"7 lb cat food"}'::jsonb, '{"es":"Adulto.","en":"Adult."}'::jsonb, 999, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 1) returning id into i;
+    values (b, 'shop', s, '{"es":"Comida de gato 7 lb","en":"7 lb cat food"}'::jsonb, '{"es":"Adulto.","en":"Adult."}'::jsonb, 999, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 1) returning id into i;
   insert into items (business_id, module, section_id, name, descr, price_cents, unit, tax_pct, photos, shop_kind, ebt, age_min, in_store_only, size_label, group_ids, price_from, sort)
-    values (b, 'shop', s, '{"es":"Arena para gato 20 lb","en":"20 lb cat litter"}'::jsonb, '{"es":"Sin olor.","en":"Unscented."}'::jsonb, 849, 'u', 0, '{}', 'unid', true, 0, false, null, '{}', false, 2) returning id into i;
+    values (b, 'shop', s, '{"es":"Arena para gato 20 lb","en":"20 lb cat litter"}'::jsonb, '{"es":"Sin olor.","en":"Unscented."}'::jsonb, 849, 'u', 0, '{}', 'unid', false, 0, false, null, '{}', false, 2) returning id into i;
 end $$;
 do $$
 declare b text := 'boutique-yaritza'; s bigint; i bigint; g bigint;

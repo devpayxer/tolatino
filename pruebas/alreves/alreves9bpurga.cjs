@@ -42,7 +42,8 @@ const casos = [
   [P, 'f.fn !== "traducciones" && f.fn !== "compa" && !(f.accion', 'f.fn !== "traducciones" && !(f.accion'],
   [P, 'select ctid from ${T} where ${K} = $1::${tipo} and (${donde}) limit $2::int', 'select ctid from ${T} where (${donde}) and ${K} = $1::${tipo} limit $2::int'],
   [P, 'from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid`, [cuenta])).rows[0]!.n;', 'from ${ident(f.tabla)} where ${ident(f.columna)}::text = $1`, [cuenta])).rows[0]!.n;'],
-  [F, 'x.fusion === "mover" && x.rol === "persona"', 'x.fusion === "mover"'],
+  [F, 'for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")', 'for (const f of (await mapa(c)).filter((x) => x.fusion === "mover")'],
+  [F, 'const M = (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")', 'const M = (await mapa(c)).filter((x) => x.fusion === "mover")'],
   // Las traducciones o las fotos de sus publicaciones otra vez con «in (select …)» dentro del «or» (no entra en el índice).
   [P, "t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid))", "t.target_kind = 'com_post' and t.target_id in (select p.id from com_posts p where p.author_user_id = $1::uuid)"],
   [P, "or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE})))", "or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE}))"],

@@ -1,7 +1,7 @@
 #cloud-config
 # 9o · El nacimiento de una máquina de PRODUCCIÓN o del ENSAYO (fase9-apertura.md §3.2). PLANTILLA: scripts/produccion/proveedor.sh (cloud_init) cambia
 # __ROL__ (base | app | replica | almacen), __ENTORNO__ (produccion | ensayo), __RAMA__, __RECONSTRUIR__ (1 si reemplaza a una máquina perdida),
-# __PROVEEDOR__ (vultr | hetzner) y __DISCO_GB__ (el disco aparte de la base; 0 = sin disco) y la manda por la API del proveedor. SIN llave SSH (como el sandbox): nadie entra a mano; emergencia = reconstruir con este mismo archivo. Después de nacer, la
+# __PROVEEDOR__ (vultr | hetzner), __DISCO_GB__ (el disco aparte de la base; 0 = sin disco) y __OK_IDENTIDADES__ (Seguridad · S-49) y la manda por la API del proveedor. SIN llave SSH (como el sandbox): nadie entra a mano; emergencia = reconstruir con este mismo archivo. Después de nacer, la
 # máquina se sincroniza sola con su rama cada 60 s (tolatino-sync) y corre infra/produccion/deploy.sh.
 package_update: true
 package_upgrade: true
@@ -33,6 +33,7 @@ write_files:
       TOLATINO_RECONSTRUIR=__RECONSTRUIR__
       TOLATINO_PROVEEDOR=__PROVEEDOR__
       TOLATINO_DISCO_GB=__DISCO_GB__
+      TOLATINO_OK_IDENTIDADES="__OK_IDENTIDADES__"
   # Actualizaciones de seguridad solas; si piden reinicio, a las 04:30 (después de los respaldos de las 03:15 y antes de la mañana).
   - path: /etc/apt/apt.conf.d/52tolatino-reinicio
     content: |

@@ -112,7 +112,7 @@ const casos = [
   // m4 · now() (el comienzo de la transacción) en vez de clock_timestamp(): el orden de applied_at deja de ser el de la aplicación.
   [L, "coalesce(applied_at, clock_timestamp())", "coalesce(applied_at, now())", "con su objeto tomado", G2],
   // m5 · «aplicado» escrito a mano (no del resultado de su escritura).
-  [L, "aplicado: n + m > 0,", "aplicado: true,", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: n + m + h > 0,", "aplicado: true,", "n1 · aplicarEstado dice si escribió su estado", G2],
   [L, "aplicado: d.cambio || d.yaEstaba, despues: avisoDeCierre", "aplicado: true, despues: avisoDeCierre", "n1 · aplicarEstado dice si escribió su estado", G2],
   [L, "aplicado: d.escrito, despues: async", "aplicado: true, despues: async", "n1 · aplicarEstado dice si escribió su estado", G2],
   // Quinta revisión (m4) · Las tautologías: `!!d.id` (una fila devuelta siempre tiene id) y el «escrito» o el «cambio» sin el rowCount de su escritura.
@@ -130,6 +130,9 @@ const casos = [
   // el cierre «superado», o sin hacer fallar el evento si no quedó.
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", " }).catch(() => false);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", ", unaVez: `disputa-fin-${d.id}` }).catch(() => undefined);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "/cobros`, unaVez: `disputa-fin-${d.id}` }", "/cobros`, unaVez: `dsp-fin-${d.id}` }", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "href: \"/soporte\", unaVez: `disputa-fin-${d.id}` }", "href: \"/soporte\" }", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "CITA_FIN, { resultado }, `disputa-fin-${d.id}`)", "CITA_FIN, { resultado }, `dsp-fin-${d.id}`)", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [DI, "return { ...x, st: x.antes, cambio: false, yaEstaba };", "return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "if ((await avisarCierreDisputa(d)) === false) await avisoQueNoQuedo(", "if ((await avisarCierreDisputa(d)) === null) await avisoQueNoQuedo(", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "    return avisoDeCierre(ev, x);", "    return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],

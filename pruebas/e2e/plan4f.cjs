@@ -45,6 +45,9 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${P}'`) === '0', 'no hay cobros todavía');
   ok(sql(`select count(*) from notifications where tpl = 'biz_plan_nuevo' and ref_id = '${P}'`) === '1', 'aviso al negocio: plan nuevo');
   await m.screenshot({ path: OUT + 'l2-plan-activo-m.png', fullPage: true });
+  // 24 dic (KG, pieza 4) · Un plan nuevo nace con el registro de su primer mes. De aquí en adelante, la pantalla de un plan vendido ANTES (sin registro), que sigue igual; los nuevos: plan-meses-cambio.
+  ok(sql(`select m.state || '|' || (v.details->>'mes' = m.month::text) || '|' || (v.number = '${v1.split('|')[0]}') from plan_months m join plan_subscriptions s on s.id = m.plan_id join operations o on o.id = s.operation_id join operations v on v.id = m.visit_op where o.number = '${P}'`) === 'open|true|true', 'nace con su primer mes abierto, el de su visita');
+  await require('../lib/plan-sin-meses.cjs')(async (t) => sql(t), P);
   // ── Cobro del período ──
   sql(`update plan_subscriptions set next_charge_on = '${hoy()}' where operation_id = (select id from operations where number = '${P}')`);
   await m.goto(B + `/plan/${P}`); await m.getByText('COBRO 1').waitFor();
@@ -57,11 +60,13 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   await m.goto(B + `/plan/${P}`); await m.waitForTimeout(400);
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${P}'`) === '1', 'mirar otra vez no cobra dos veces');
   ok(sql(`select count(*) from notifications where tpl = 'plan_cobro' and ref_id = '${P}'`) === '1', 'aviso: cobro de tu plan');
-  // ── Saltar la próxima ──
+  // ── Saltar la próxima (24 dic, HOG-6): su primera visita ya está pagada, así que sigue en pie y se salta la del mes siguiente ──
   const next0 = sql(`select s.next_visit_on from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`);
-  await clic(m.getByRole('button', { name: 'Saltar la próxima' })); await m.getByText(/esa visita no va/).waitFor();
-  ok(sql(`select status from operations where number = '${v1.split('|')[0]}'`) === 'cancelled', 'saltar: la visita se quitó');
-  ok(sql(`select s.next_visit_on > '${next0}'::date + 20 from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`) === 't', 'saltar: la próxima pasa al mes siguiente');
+  // La prueba adelanta el cobro a hoy: paga la primera visita solo si cae este mes; si cae el que viene (a fin de mes), saltar la quita, como siempre.
+  const suya = String(next0).slice(0, 7) === hoy().slice(0, 7);
+  await clic(m.getByRole('button', { name: 'Saltar la próxima' })); await m.getByText(suya ? /ya está pagada y sigue en pie\. Se salta la del/ : /esa visita no va/).waitFor();
+  ok(sql(`select status from operations where number = '${v1.split('|')[0]}'`) === (suya ? 'confirmed' : 'cancelled'), suya ? 'saltar: la visita ya pagada sigue en pie' : 'saltar: la visita se quitó');
+  ok(sql(`select s.next_visit_on > '${next0}'::date + ${suya ? 48 : 20} from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`) === 't', `saltar: la próxima pasa ${suya ? 'dos meses' : 'un mes'} adelante`);
   // ── Pausar y reanudar ──
   await clic(m.getByRole('button', { name: 'Pausar un mes' })); await m.getByText('EN PAUSA').first().waitFor(); ok(true, 'pausa un mes: EN PAUSA');
   ok(sql(`select count(*) from notifications where tpl = 'plan_pausa' and ref_id = '${P}'`) === '1', 'aviso: plan en pausa');
@@ -76,6 +81,7 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   for (let k = 0; k < 2; k++) { sql(`update plan_subscriptions set retry_on = '${hoy()}' where operation_id = (select id from operations where number = '${P}')`); await m.goto(B + `/plan/${P}`); await m.waitForTimeout(300); }
   await m.getByText('Tu banco rechazó el cobro').first().waitFor();
   ok(sql(`select s.status || '|' || fail_count from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`) === 'paused|3', 'rechazo 3: plan en pausa');
+  ok(sql(`select count(*) from notifications where tpl = 'biz_plan_no_cobro' and ref_id = '${P}'`) === '1', 'HGR-32 · al tercer rechazo también se avisa al negocio (una vez)');
   // 29 nov (0245) · El aviso de cada «no» del banco dice lo que sigue (plan_rechazo): el día del reintento las dos primeras veces y, al tercero, la pausa
   // y qué hacer (plan_fallo decía «en 2 días» también al tercero).
   ok(sql(`select count(*) from notifications where tpl = 'plan_rechazo' and ref_id = '${P}'`) === '3' && sql(`select count(*) from notifications where tpl = 'plan_fallo' and ref_id = '${P}'`) === '0', 'aviso en cada rechazo (plan_rechazo)');
@@ -136,7 +142,9 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   // 9b-1 · El segundo cobro (el del período pendiente) puede llegar a la pantalla un instante después de «CANCELADO»: se espera el texto (10 s).
   { let T = ''; for (let i = 0; i < 40 && !/Cobrado en total: \$298/.test(T); i++) { T = (await m.innerText('body')).replace(/\s+/g, ' '); if (!/Cobrado en total: \$298/.test(T)) await m.waitForTimeout(250); }
     ok(/Cobrado en total: \$298/.test(T), `cancelado · cobrado en total $298 (${(T.match(/Cobrado en total: \$[\d.,]+/) ?? ['sin el total'])[0]})`); }
-  ok(sql(`select count(*) from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed'`) === '0', 'cancelar: no quedan visitas');
+  // 24 dic (KG) · La de un mes ya pagado sigue en pie; de los meses sin pagar no queda ninguna.
+  ok(sql(`select count(*) from operations v where v.kind = 'appointment' and v.details->>'plan' = '${P}' and v.status = 'confirmed' and to_char(v.scheduled_at at time zone 'America/New_York', 'YYYY-MM') not in
+          (select left(q.detail->>'next', 7) from offsession_charges q join plan_subscriptions s on q.ref_id = s.id::text join operations o on o.id = s.operation_id where q.kind = 'plan' and q.status = 'done' and o.number = '${P}')`) === '0', 'cancelar: no queda ninguna visita sin pagar');
   sql(`update plan_subscriptions set next_charge_on = '${hoy()}' where operation_id = (select id from operations where number = '${P}')`);
   await m.goto(B + `/plan/${P}`); await m.waitForTimeout(300);
   ok(sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${P}'`) === '2', 'cancelado: no se cobra más');

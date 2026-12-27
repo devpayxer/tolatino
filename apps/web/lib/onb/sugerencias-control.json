@@ -1,0 +1,1277 @@
+{
+ "enteras": {
+  "NEG-BELL-22": "abogado",
+  "NEG-BELL-31": "abogado",
+  "NEG-BELL-33": "abogado",
+  "NEG-BELL-35": "permiso",
+  "NEG-BELL-36": "abogado",
+  "NEG-BELL-40": "abogado",
+  "NEG-DEALER-04": "abogado",
+  "NEG-DEALER-05": "abogado",
+  "NEG-DEALER-06": "abogado",
+  "NEG-DEALER-07": "abogado",
+  "NEG-DEALER-33": "abogado",
+  "NEG-DEALER-34": "abogado",
+  "NEG-FIESTA-18": "permiso",
+  "NEG-FIESTA-49": "permiso",
+  "NEG-FIESTA-52": "permiso",
+  "NEG-FOOD-01": "permiso",
+  "NEG-FOOD-02": "permiso",
+  "NEG-FOOD-03": "permiso",
+  "NEG-FOOD-04": "permiso",
+  "NEG-FOOD-05": "permiso",
+  "NEG-FOOD-06": "permiso",
+  "NEG-FOOD-07": "permiso",
+  "NEG-FOOD-08": "permiso",
+  "NEG-FOOD-43": "permiso",
+  "NEG-FOOD-44": "permiso",
+  "NEG-INMUEBLE-30": "abogado",
+  "NEG-INMUEBLE-31": "abogado",
+  "NEG-INMUEBLE-33": "abogado",
+  "NEG-INMUEBLE-34": "abogado",
+  "NEG-MERC-21": "permiso",
+  "NEG-MERC-22": "permiso",
+  "NEG-MERC-23": "abogado",
+  "NEG-MERC-24": "abogado",
+  "NEG-MERC-29": "abogado",
+  "NEG-NINOS-08": "permiso",
+  "NEG-NINOS-09": "permiso",
+  "NEG-NOCHE-12": "abogado",
+  "NEG-NOCHE-20": "abogado",
+  "NEG-NOCHE-21": "abogado",
+  "NEG-NOCHE-24": "abogado",
+  "NEG-PRO-02": "abogado",
+  "NEG-PRO-14": "abogado",
+  "NEG-PRO-15": "abogado",
+  "NEG-PRO-31": "abogado",
+  "NEG-PRO-32": "abogado",
+  "NEG-PRO-33": "abogado",
+  "NEG-PRO-34": "abogado",
+  "NEG-PRO-35": "abogado",
+  "NEG-PRO-36": "abogado",
+  "NEG-PRO-37": "abogado",
+  "NEG-PRO-54": "permiso",
+  "NEG-SALUD-38": "abogado",
+  "NEG-SALUD-40": "abogado",
+  "NEG-SALUD-41": "permiso",
+  "NEG-SALUD-52": "permiso",
+  "NEG-SALUD-53": "permiso",
+  "NEG-SALUD-54": "permiso",
+  "NEG-SALUD-55": "permiso",
+  "NEG-SALUD-56": "permiso",
+  "NEG-SALUD-57": "abogado",
+  "NEG-TIENDA-18": "abogado",
+  "NEG-TIENDA-19": "abogado",
+  "NEG-TIENDA-44": "abogado",
+  "NEG-TRANS-07": "abogado",
+  "NEG-TRANS-10": "abogado"
+ },
+ "propias": {
+  "NEG-FOOD": [
+   "La bandera · arroz, habichuelas y carne",
+   "Pernil con arroz y habichuelas",
+   "Pollo guisado con arroz",
+   "Mangú con los tres golpes",
+   "Sancocho",
+   "Chicharrón de cerdo",
+   "Tostones",
+   "Pastelitos (3)",
+   "Morir soñando",
+   "Bandeja para 20 personas",
+   "Pan de agua (6)",
+   "Bizcocho dominicano",
+   "Pastel decorado · 1 piso",
+   "Tres leches",
+   "Flan",
+   "Pastelitos de pollo · docena",
+   "Café con leche",
+   "Tacos (3)",
+   "Burrito",
+   "Quesadilla",
+   "Torta",
+   "Tamales (3)",
+   "Elote",
+   "Agua fresca"
+  ],
+  "NEG-HOGAR": [
+   "Mano de obra"
+  ]
+ },
+ "sug": {
+  "NEG-BELL": {
+   "Corte clásico": [
+    ["NEG-BELL-01", "corte_clasico", 0],
+    ["NEG-BELL-02", "corte_clasico", 0]
+   ],
+   "Fade": [
+    ["NEG-BELL-01", "fade", 0],
+    ["NEG-BELL-02", "fade", 0]
+   ],
+   "Corte + barba": [
+    ["NEG-BELL-01", "corte_barba", 0],
+    ["NEG-BELL-02", "corte_barba", 0],
+    ["NEG-BELL-04", "corte_barba", 0]
+   ],
+   "Corte de niño": [
+    ["NEG-BELL-01", "corte_de_nino", 0],
+    ["NEG-BELL-02", "corte_de_nino", 0],
+    ["NEG-BELL-03", "corte_de_nino", 0]
+   ],
+   "Arreglo de barba": [
+    ["NEG-BELL-01", "arreglo_de_barba", 0],
+    ["NEG-BELL-02", "arreglo_de_barba", 0],
+    ["NEG-BELL-04", "arreglo_de_barba", 0]
+   ],
+   "Afeitado con toalla caliente": [
+    ["NEG-BELL-01", "afeitado_con_toalla_caliente", 0],
+    ["NEG-BELL-02", "afeitado_con_toalla_caliente", 0],
+    ["NEG-BELL-04", "afeitado_con_toalla_caliente", 0]
+   ],
+   "Diseño": [
+    ["NEG-BELL-15", "diseno_por_una", 0],
+    ["NEG-BELL-16", "diseno_por_una", 0]
+   ],
+   "Cejas": [
+    ["NEG-BELL-19", "cejas_con_cera", 0],
+    ["NEG-BELL-19", "cejas_con_hilo", 0],
+    ["NEG-BELL-19", "cejas_con_navaja", 0],
+    ["NEG-BELL-20", "cejas_con_hilo", 0]
+   ],
+   "Lavado y blower": [
+    ["NEG-BELL-05", "lavado_y_blower", 0],
+    ["NEG-BELL-08", "lavado_y_blower", 0],
+    ["NEG-BELL-40", "lavado_y_blower", 1]
+   ],
+   "Corte de dama": [
+    ["NEG-BELL-05", "corte_de_dama", 0],
+    ["NEG-BELL-40", "corte_de_dama", 1]
+   ],
+   "Tinte completo": [
+    ["NEG-BELL-05", "tinte_completo", 0],
+    ["NEG-BELL-06", "tinte_completo", 0]
+   ],
+   "Mechas o balayage": [],
+   "Keratina": [
+    ["NEG-BELL-05", "keratina", 0],
+    ["NEG-BELL-08", "keratina", 0]
+   ],
+   "Peinado para evento": [],
+   "Trenzas": [],
+   "Hidratación profunda": [
+    ["NEG-BELL-05", "hidratacion_profunda", 0],
+    ["NEG-BELL-08", "hidratacion_profunda", 0],
+    ["NEG-BELL-09", "hidratacion_profunda", 0]
+   ],
+   "Manicura clásica": [],
+   "Pedicura": [],
+   "Uñas acrílicas": [
+    ["NEG-BELL-15", "unas_acrilicas", 0],
+    ["NEG-BELL-40", "unas_acrilicas", 1]
+   ],
+   "Relleno de acrílico": [
+    ["NEG-BELL-15", "relleno_de_acrilico", 0]
+   ],
+   "Gel en manos": [],
+   "Diseño por uña": [
+    ["NEG-BELL-15", "diseno_por_una", 0],
+    ["NEG-BELL-16", "diseno_por_una", 0]
+   ],
+   "Quitar acrílico": [],
+   "Extensiones de pestañas": [],
+   "Relleno de pestañas": [
+    ["NEG-BELL-17", "relleno_de_pestanas", 0]
+   ],
+   "Cejas con hilo": [
+    ["NEG-BELL-19", "cejas_con_hilo", 0],
+    ["NEG-BELL-20", "cejas_con_hilo", 0],
+    ["NEG-BELL-40", "cejas_con_hilo", 1]
+   ],
+   "Facial profundo": [
+    ["NEG-BELL-23", "limpieza_facial_profunda", 0]
+   ],
+   "Masaje relajante": [
+    ["NEG-BELL-25", "masaje_relajante", 1],
+    ["NEG-BELL-26", "masaje_relajante", 1],
+    ["NEG-BELL-29", "masaje_relajante", 1],
+    ["NEG-BELL-40", "masaje_relajante", 1]
+   ],
+   "Depilación con cera · piernas": [],
+   "Microblading": [
+    ["NEG-BELL-19", "microblading", 1],
+    ["NEG-BELL-35", "microblading", 1]
+   ]
+  },
+  "NEG-FOOD": {
+   "La bandera · arroz, habichuelas y carne": [
+    ["NEG-FOOD-10", "la_bandera_arroz_habichuelas_y_carne", 0]
+   ],
+   "Pernil con arroz y habichuelas": [
+    ["NEG-FOOD-01", "pernil_con_arroz_y_habichuelas", 1],
+    ["NEG-FOOD-03", "pernil_con_arroz_y_habichuelas", 1],
+    ["NEG-FOOD-08", "pernil_con_arroz_y_habichuelas", 1],
+    ["NEG-FOOD-10", "pernil_con_arroz_y_habichuelas", 0],
+    ["NEG-FOOD-34", "pernil_con_arroz_y_habichuelas", 0]
+   ],
+   "Pollo guisado con arroz": [
+    ["NEG-FOOD-01", "pollo_guisado_con_arroz", 1],
+    ["NEG-FOOD-03", "pollo_guisado_con_arroz", 1],
+    ["NEG-FOOD-08", "pollo_guisado_con_arroz", 1],
+    ["NEG-FOOD-10", "pollo_guisado_con_arroz", 0]
+   ],
+   "Mangú con los tres golpes": [
+    ["NEG-FOOD-10", "mangu_con_los_tres_golpes", 0],
+    ["NEG-FOOD-39", "mangu_con_los_tres_golpes", 0]
+   ],
+   "Sancocho": [
+    ["NEG-FOOD-01", "sancocho", 1]
+   ],
+   "Chicharrón de cerdo": [
+    ["NEG-FOOD-02", "chicharron_de_cerdo", 1],
+    ["NEG-FOOD-10", "chicharron_de_cerdo", 0],
+    ["NEG-FOOD-34", "chicharron_de_cerdo", 0]
+   ],
+   "Tostones": [
+    ["NEG-FOOD-01", "tostones", 1],
+    ["NEG-FOOD-10", "tostones", 0],
+    ["NEG-FOOD-11", "tostones", 0],
+    ["NEG-FOOD-32", "tostones", 0],
+    ["NEG-FOOD-36", "tostones", 0],
+    ["NEG-FOOD-37", "tostones", 0],
+    ["NEG-FOOD-41", "tostones", 0]
+   ],
+   "Pastelitos (3)": [
+    ["NEG-FOOD-01", "pastelitos_de_pollo_3", 1],
+    ["NEG-FOOD-06", "pastelitos_de_pollo_3", 1],
+    ["NEG-FOOD-10", "pastelitos_de_pollo_3", 0],
+    ["NEG-FOOD-12", "pastelitos_de_guayaba_y_queso_3", 0],
+    ["NEG-FOOD-17", "pastelitos_de_carne_3", 0],
+    ["NEG-FOOD-30", "pastelitos_de_pollo_3", 0],
+    ["NEG-FOOD-42", "pastelitos_de_guayaba_3", 0],
+    ["NEG-FOOD-42", "pastelitos_de_pollo_3", 0]
+   ],
+   "Morir soñando": [
+    ["NEG-FOOD-01", "morir_sonando", 1],
+    ["NEG-FOOD-10", "morir_sonando", 0],
+    ["NEG-FOOD-48", "morir_sonando", 0]
+   ],
+   "Bandeja para 20 personas": [
+    ["NEG-FOOD-01", "bandeja_para_20_personas", 1],
+    ["NEG-FOOD-02", "bandeja_para_20_personas", 1],
+    ["NEG-FOOD-08", "bandeja_para_20_personas", 1],
+    ["NEG-FOOD-10", "bandeja_para_20_personas", 0],
+    ["NEG-FOOD-11", "bandeja_para_20_personas", 0]
+   ],
+   "Pan de agua (6)": [
+    ["NEG-FOOD-42", "pan_de_agua_6", 0]
+   ],
+   "Bizcocho dominicano": [
+    ["NEG-FOOD-43", "bizcocho_dominicano", 1]
+   ],
+   "Pastel decorado · 1 piso": [
+    ["NEG-FOOD-43", "pastel_decorado_1_piso", 1]
+   ],
+   "Tres leches": [
+    ["NEG-FOOD-10", "tres_leches", 0],
+    ["NEG-FOOD-23", "tres_leches", 0],
+    ["NEG-FOOD-43", "tres_leches", 1],
+    ["NEG-FOOD-54", "tres_leches", 0],
+    ["NEG-FOOD-55", "tres_leches", 0],
+    ["NEG-FOOD-56", "tres_leches", 0]
+   ],
+   "Flan": [
+    ["NEG-FOOD-01", "flan", 1],
+    ["NEG-FOOD-12", "flan", 0],
+    ["NEG-FOOD-43", "flan", 1],
+    ["NEG-FOOD-45", "flan", 0]
+   ],
+   "Pastelitos de pollo · docena": [
+    ["NEG-FOOD-01", "pastelitos_de_pollo_3", 1],
+    ["NEG-FOOD-06", "pastelitos_de_pollo_3", 1],
+    ["NEG-FOOD-10", "pastelitos_de_pollo_3", 0],
+    ["NEG-FOOD-30", "pastelitos_de_pollo_3", 0],
+    ["NEG-FOOD-42", "pastelitos_de_pollo_3", 0]
+   ],
+   "Café con leche": [
+    ["NEG-FOOD-39", "cafe_con_leche", 0],
+    ["NEG-FOOD-49", "cafe_con_leche", 0],
+    ["NEG-FOOD-59", "cafe_con_leche", 0]
+   ],
+   "Tacos (3)": [
+    ["NEG-FOOD-06", "tacos_3", 1],
+    ["NEG-FOOD-08", "tacos_3", 1],
+    ["NEG-FOOD-09", "tacos_3", 0]
+   ],
+   "Burrito": [
+    ["NEG-FOOD-06", "burrito", 1],
+    ["NEG-FOOD-09", "burrito", 0],
+    ["NEG-FOOD-27", "burrito", 0]
+   ],
+   "Quesadilla": [
+    ["NEG-FOOD-09", "quesadilla", 0],
+    ["NEG-FOOD-27", "quesadilla", 0]
+   ],
+   "Torta": [
+    ["NEG-FOOD-09", "torta", 0],
+    ["NEG-FOOD-27", "torta", 0],
+    ["NEG-FOOD-37", "torta", 0]
+   ],
+   "Tamales (3)": [
+    ["NEG-FOOD-01", "tamales_3", 1],
+    ["NEG-FOOD-07", "tamales_3", 1],
+    ["NEG-FOOD-09", "tamales_3", 0]
+   ],
+   "Elote": [
+    ["NEG-FOOD-07", "elote", 1],
+    ["NEG-FOOD-27", "elote", 0],
+    ["NEG-FOOD-47", "elote", 0]
+   ],
+   "Agua fresca": [
+    ["NEG-FOOD-06", "agua_fresca", 1],
+    ["NEG-FOOD-07", "agua_fresca", 1],
+    ["NEG-FOOD-09", "agua_fresca", 0],
+    ["NEG-FOOD-27", "agua_fresca", 0]
+   ]
+  },
+  "NEG-HOGAR": {
+   "Visita y diagnóstico": [
+    ["NEG-HOGAR-02", "visita_y_diagnostico_de_plomeria", 1],
+    ["NEG-HOGAR-03", "visita_y_diagnostico_de_drenaje", 1],
+    ["NEG-HOGAR-04", "visita_y_diagnostico_de_calentador", 1],
+    ["NEG-HOGAR-05", "visita_y_diagnostico_electrico", 1],
+    ["NEG-HOGAR-06", "visita_y_diagnostico_de_aire_o_calefacci", 1],
+    ["NEG-HOGAR-07", "visita_y_diagnostico_de_caldera_u_horno", 1],
+    ["NEG-HOGAR-18", "visita_y_diagnostico", 0],
+    ["NEG-HOGAR-38", "visita_y_diagnostico_del_riego", 0],
+    ["NEG-HOGAR-57", "visita_y_diagnostico_de_generador", 1]
+   ],
+   "Destape de fregadero o inodoro": [
+    ["NEG-HOGAR-03", "destape_de_fregadero", 1],
+    ["NEG-HOGAR-03", "destape_de_inodoro", 1]
+   ],
+   "Arreglo de fuga": [
+    ["NEG-HOGAR-02", "reparacion_de_fuga", 1],
+    ["NEG-HOGAR-58", "reparacion_de_fuga", 1]
+   ],
+   "Instalar lámpara o abanico": [
+    ["NEG-HOGAR-01", "instalar_lampara_o_abanico", 1]
+   ],
+   "Cambio de tomacorriente": [
+    ["NEG-HOGAR-05", "tomacorriente_o_gfci", 1],
+    ["NEG-HOGAR-58", "tomacorriente_o_gfci", 1]
+   ],
+   "Mano de obra": [
+    ["NEG-HOGAR-01", "arreglos_por_hora", 0],
+    ["NEG-HOGAR-02", "plomeria_por_hora", 1],
+    ["NEG-HOGAR-05", "electricista_por_hora", 1],
+    ["NEG-HOGAR-14", "retoques_de_pintura_por_hora", 0],
+    ["NEG-HOGAR-16", "tablaroquero_por_hora", 0],
+    ["NEG-HOGAR-30", "soldadura_por_hora", 0],
+    ["NEG-HOGAR-37", "remocion_de_nieve_por_hora", 0],
+    ["NEG-HOGAR-41", "limpieza_por_hora", 0],
+    ["NEG-HOGAR-47", "dos_cargadores_y_camion_por_hora", 0],
+    ["NEG-HOGAR-47", "solo_carga_y_descarga_por_hora", 0],
+    ["NEG-HOGAR-47", "tres_cargadores_y_camion_por_hora", 0],
+    ["NEG-HOGAR-48", "empaque_por_hora", 0],
+    ["NEG-HOGAR-49", "armado_por_hora", 0],
+    ["NEG-HOGAR-57", "reparacion_de_generador_por_hora", 1],
+    ["NEG-HOGAR-58", "reparaciones_de_la_lista_por_hora", 0]
+   ],
+   "Cambio de calentador de agua": [
+    ["NEG-HOGAR-04", "cambio_de_calentador_con_tanque", 1]
+   ],
+   "Pintar un cuarto": [],
+   "Limpieza regular · 2 cuartos": [],
+   "Limpieza profunda": [
+    ["NEG-HOGAR-42", "limpieza_profunda", 0]
+   ],
+   "Limpieza de mudanza": [],
+   "Limpieza de oficina": [
+    ["NEG-HOGAR-43", "limpieza_de_oficina", 0]
+   ],
+   "Dentro del refrigerador y el horno": [],
+   "Lavado de alfombra · por cuarto": [],
+   "Corte de césped": [],
+   "Corte y orilla cada semana": [],
+   "Limpieza de hojas": [
+    ["NEG-HOGAR-34", "limpieza_de_hojas", 0],
+    ["NEG-HOGAR-35", "limpieza_de_hojas", 0]
+   ],
+   "Poda de arbustos": [
+    ["NEG-HOGAR-34", "poda_de_arbustos", 0]
+   ],
+   "Remoción de nieve · entrada": [],
+   "Mulch y canteros": [
+    ["NEG-HOGAR-34", "mulch_y_canteros", 0]
+   ]
+  },
+  "NEG-NOCHE": {
+   "Entrada general": [
+    ["NEG-NOCHE-01", "entrada_general", 0],
+    ["NEG-NOCHE-03", "entrada_general", 0],
+    ["NEG-NOCHE-04", "entrada_general", 0],
+    ["NEG-NOCHE-05", "entrada_general", 0],
+    ["NEG-NOCHE-06", "entrada_general", 0],
+    ["NEG-NOCHE-07", "entrada_general", 0],
+    ["NEG-NOCHE-08", "entrada_general", 0],
+    ["NEG-NOCHE-09", "entrada_general", 0],
+    ["NEG-NOCHE-10", "entrada_general", 0],
+    ["NEG-NOCHE-11", "entrada_general", 0],
+    ["NEG-NOCHE-13", "entrada_general", 0],
+    ["NEG-NOCHE-14", "entrada_general", 0],
+    ["NEG-NOCHE-18", "entrada_general", 0],
+    ["NEG-NOCHE-19", "entrada_general", 0],
+    ["NEG-NOCHE-20", "entrada_general", 1],
+    ["NEG-NOCHE-21", "entrada_general", 1]
+   ],
+   "Lista de invitados": [
+    ["NEG-NOCHE-01", "lista_de_invitados", 0],
+    ["NEG-NOCHE-03", "lista_de_invitados", 0],
+    ["NEG-NOCHE-04", "lista_de_invitados", 0],
+    ["NEG-NOCHE-05", "lista_de_invitados", 0],
+    ["NEG-NOCHE-06", "lista_de_invitados", 0],
+    ["NEG-NOCHE-07", "lista_de_invitados", 0],
+    ["NEG-NOCHE-08", "lista_de_invitados", 0],
+    ["NEG-NOCHE-09", "lista_de_invitados", 0],
+    ["NEG-NOCHE-12", "lista_de_invitados", 1],
+    ["NEG-NOCHE-18", "lista_de_invitados", 0],
+    ["NEG-NOCHE-19", "lista_de_invitados", 0],
+    ["NEG-NOCHE-20", "lista_de_invitados", 1],
+    ["NEG-NOCHE-21", "lista_de_invitados", 1],
+    ["NEG-NOCHE-24", "lista_de_invitados", 1]
+   ],
+   "Mesa para 4": [],
+   "Sección VIP · hasta 8": [
+    ["NEG-NOCHE-01", "seccion_vip", 0],
+    ["NEG-NOCHE-03", "seccion_vip", 0],
+    ["NEG-NOCHE-04", "seccion_vip", 0],
+    ["NEG-NOCHE-05", "seccion_vip", 0],
+    ["NEG-NOCHE-06", "seccion_vip", 0],
+    ["NEG-NOCHE-07", "seccion_vip", 0],
+    ["NEG-NOCHE-08", "seccion_vip", 0],
+    ["NEG-NOCHE-10", "seccion_vip", 0],
+    ["NEG-NOCHE-18", "seccion_vip", 0],
+    ["NEG-NOCHE-24", "seccion_vip", 1]
+   ],
+   "Mesa de cumpleaños": [
+    ["NEG-NOCHE-01", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-02", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-04", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-05", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-06", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-08", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-09", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-11", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-12", "mesa_de_cumpleanos", 1],
+    ["NEG-NOCHE-13", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-14", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-15", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-16", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-17", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-18", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-19", "mesa_de_cumpleanos", 0],
+    ["NEG-NOCHE-24", "mesa_de_cumpleanos", 1]
+   ]
+  },
+  "NEG-MERC": {
+   "Plátanos verdes (3)": [],
+   "Queso de freír Tropical": [],
+   "Salami Induveca": [],
+   "Pernil": [],
+   "Pollo entero": [
+    ["NEG-MERC-02", "pollo_entero", 0],
+    ["NEG-MERC-04", "pollo_entero", 0]
+   ],
+   "Arroz · 5 lb": [],
+   "Habichuelas rojas · lata": [],
+   "Yuca": [
+    ["NEG-MERC-02", "yuca", 0],
+    ["NEG-MERC-06", "yuca", 0],
+    ["NEG-MERC-13", "yuca", 0],
+    ["NEG-MERC-14", "yuca", 0]
+   ],
+   "Malta Morena (6)": []
+  },
+  "NEG-FIESTA": {
+   "Mesa redonda con 8 sillas": [
+    ["NEG-FIESTA-08", "mesa_redonda_con_8_sillas", 0],
+    ["NEG-FIESTA-09", "mesa_redonda_con_8_sillas", 0],
+    ["NEG-FIESTA-10", "mesa_redonda_con_8_sillas", 0]
+   ],
+   "Carpa 20 × 20": [
+    ["NEG-FIESTA-09", "carpa_20_20", 0],
+    ["NEG-FIESTA-11", "carpa_20_20", 0]
+   ],
+   "Brincolín": [
+    ["NEG-FIESTA-05", "fiesta_con_brincolin_y_pinata", 1],
+    ["NEG-FIESTA-18", "brincolin_13_13_4_horas", 1],
+    ["NEG-FIESTA-18", "brincolin_con_alberca_de_pelotas_4_horas", 1],
+    ["NEG-FIESTA-18", "brincolin_con_tobogan_4_horas", 1],
+    ["NEG-FIESTA-18", "brincolin_de_princesas_4_horas", 1],
+    ["NEG-FIESTA-18", "brincolin_para_ninos_pequenos_4_horas", 1],
+    ["NEG-FIESTA-18", "dos_brincolines_4_horas", 1],
+    ["NEG-FIESTA-18", "encargado_del_inflable_por_hora", 1],
+    ["NEG-FIESTA-18", "hora_extra", 1],
+    ["NEG-FIESTA-18", "pista_de_obstaculos_inflable_4_horas", 1],
+    ["NEG-FIESTA-18", "tobogan_de_agua", 1]
+   ],
+   "Mantelería · por mesa": [
+    ["NEG-FIESTA-09", "manteleria_por_mesa", 0],
+    ["NEG-FIESTA-12", "manteleria_por_mesa", 0]
+   ],
+   "Salón · hasta 100 personas": [
+    ["NEG-FIESTA-07", "salon_hasta_100_personas", 0]
+   ],
+   "Salón · hasta 50 personas": [
+    ["NEG-FIESTA-07", "salon_hasta_50_personas", 0]
+   ],
+   "Paquete de quinceañera": [],
+   "Decoración con globos": [
+    ["NEG-FIESTA-14", "decoracion_con_globos", 0]
+   ],
+   "DJ · 4 horas": [
+    ["NEG-FIESTA-33", "dj_4_horas", 0]
+   ],
+   "Fotografía del evento": [
+    ["NEG-FIESTA-47", "fotografia_del_evento", 0]
+   ],
+   "Mesa de dulces": [
+    ["NEG-FIESTA-21", "mesa_de_dulces", 1],
+    ["NEG-FIESTA-23", "mesa_de_dulces", 1]
+   ]
+  },
+  "NEG-SALUD": {
+   "Consulta general": [
+    ["NEG-SALUD-60", "consulta_general", 0]
+   ],
+   "Consulta de pediatría": [
+    ["NEG-SALUD-03", "consulta_pediatrica", 0],
+    ["NEG-SALUD-04", "consulta_pediatrica", 0]
+   ],
+   "Físico escolar o deportivo": [],
+   "Vacuna de la gripe": [
+    ["NEG-SALUD-04", "vacuna_de_la_gripe", 0],
+    ["NEG-SALUD-45", "vacuna_de_la_gripe", 1],
+    ["NEG-SALUD-48", "vacuna_de_la_gripe", 1]
+   ],
+   "Análisis de laboratorio básico": [
+    ["NEG-SALUD-01", "analisis_de_sangre_basicos", 0],
+    ["NEG-SALUD-03", "analisis_de_sangre_basicos", 0],
+    ["NEG-SALUD-42", "analisis_de_sangre_basicos", 0]
+   ],
+   "Telemedicina": [
+    ["NEG-SALUD-01", "consulta_por_video", 1],
+    ["NEG-SALUD-03", "consulta_por_video", 1],
+    ["NEG-SALUD-04", "consulta_por_video", 1],
+    ["NEG-SALUD-05", "consulta_de_ginecologia_por_video", 1],
+    ["NEG-SALUD-06", "consulta_prenatal_por_video", 1],
+    ["NEG-SALUD-08", "consulta_de_fertilidad_por_video", 1],
+    ["NEG-SALUD-17", "consulta_por_video", 1],
+    ["NEG-SALUD-18", "consulta_por_video", 1],
+    ["NEG-SALUD-19", "consulta_por_video", 1],
+    ["NEG-SALUD-20", "consulta_por_video", 1],
+    ["NEG-SALUD-21", "consulta_por_video", 1],
+    ["NEG-SALUD-22", "consulta_por_video", 1],
+    ["NEG-SALUD-23", "consulta_por_video", 1],
+    ["NEG-SALUD-24", "consulta_por_video", 1],
+    ["NEG-SALUD-25", "consulta_por_video", 1],
+    ["NEG-SALUD-30", "consulta_por_video", 1],
+    ["NEG-SALUD-31", "consulta_por_video", 1],
+    ["NEG-SALUD-32", "consulta_por_video", 1],
+    ["NEG-SALUD-34", "sesion_de_ejercicios_por_video", 1],
+    ["NEG-SALUD-36", "sesion_de_ejercicios_por_video", 1],
+    ["NEG-SALUD-37", "sesion_por_video", 1],
+    ["NEG-SALUD-38", "consulta_por_video", 1],
+    ["NEG-SALUD-39", "sesion_por_video_para_pareja_o_familia", 1],
+    ["NEG-SALUD-41", "consulta_por_video", 1],
+    ["NEG-SALUD-42", "consulta_por_video", 1],
+    ["NEG-SALUD-57", "cita_por_video_el_mismo_dia", 1],
+    ["NEG-SALUD-57", "constancia_medica_por_video", 1],
+    ["NEG-SALUD-57", "consulta_de_seguimiento_por_video", 1],
+    ["NEG-SALUD-57", "consulta_por_video", 1],
+    ["NEG-SALUD-57", "consulta_por_video_para_ninos", 1],
+    ["NEG-SALUD-57", "planificacion_familiar_por_video", 1],
+    ["NEG-SALUD-57", "renovacion_de_recetas_por_video", 1],
+    ["NEG-SALUD-57", "revision_de_tus_analisis_por_video", 1],
+    ["NEG-SALUD-57", "sesion_por_video", 1],
+    ["NEG-SALUD-58", "consulta_por_video", 1]
+   ],
+   "Examen y limpieza": [
+    ["NEG-SALUD-10", "limpieza_dental", 0]
+   ],
+   "Radiografías completas": [
+    ["NEG-SALUD-10", "examen_y_radiografias", 1],
+    ["NEG-SALUD-10", "radiografia_panoramica", 1],
+    ["NEG-SALUD-12", "radiografia_panoramica_o_3d", 1]
+   ],
+   "Empaste de resina": [
+    ["NEG-SALUD-10", "empaste", 0]
+   ],
+   "Extracción simple": [
+    ["NEG-SALUD-10", "extraccion_de_una_pieza", 1],
+    ["NEG-SALUD-12", "extraccion_de_muelas_del_juicio", 1],
+    ["NEG-SALUD-12", "extraccion_de_una_pieza", 1],
+    ["NEG-SALUD-12", "extraccion_quirurgica", 1]
+   ],
+   "Blanqueamiento": [
+    ["NEG-SALUD-10", "blanqueamiento", 0]
+   ],
+   "Consulta de ortodoncia": [
+    ["NEG-SALUD-11", "consulta_de_ortodoncia_para_ninos", 0]
+   ],
+   "Evaluación inicial": [
+    ["NEG-SALUD-33", "evaluacion_inicial", 0],
+    ["NEG-SALUD-34", "evaluacion_inicial", 0],
+    ["NEG-SALUD-35", "evaluacion_inicial", 0],
+    ["NEG-SALUD-36", "evaluacion_inicial", 0]
+   ],
+   "Sesión": [
+    ["NEG-SALUD-34", "sesion_de_terapia", 0],
+    ["NEG-SALUD-37", "sesion_individual", 0],
+    ["NEG-SALUD-39", "sesion_de_pareja", 0],
+    ["NEG-SALUD-39", "sesion_familiar", 0]
+   ],
+   "Paquete de 5 sesiones": [
+    ["NEG-SALUD-34", "sesion_de_terapia", 0],
+    ["NEG-SALUD-37", "sesion_individual", 0],
+    ["NEG-SALUD-39", "sesion_de_pareja", 0],
+    ["NEG-SALUD-39", "sesion_familiar", 0]
+   ],
+   "Sesión por video": [
+    ["NEG-SALUD-01", "consulta_por_video", 1],
+    ["NEG-SALUD-03", "consulta_por_video", 1],
+    ["NEG-SALUD-04", "consulta_por_video", 1],
+    ["NEG-SALUD-05", "consulta_de_ginecologia_por_video", 1],
+    ["NEG-SALUD-06", "consulta_prenatal_por_video", 1],
+    ["NEG-SALUD-08", "consulta_de_fertilidad_por_video", 1],
+    ["NEG-SALUD-17", "consulta_por_video", 1],
+    ["NEG-SALUD-18", "consulta_por_video", 1],
+    ["NEG-SALUD-19", "consulta_por_video", 1],
+    ["NEG-SALUD-20", "consulta_por_video", 1],
+    ["NEG-SALUD-21", "consulta_por_video", 1],
+    ["NEG-SALUD-22", "consulta_por_video", 1],
+    ["NEG-SALUD-23", "consulta_por_video", 1],
+    ["NEG-SALUD-24", "consulta_por_video", 1],
+    ["NEG-SALUD-25", "consulta_por_video", 1],
+    ["NEG-SALUD-30", "consulta_por_video", 1],
+    ["NEG-SALUD-31", "consulta_por_video", 1],
+    ["NEG-SALUD-32", "consulta_por_video", 1],
+    ["NEG-SALUD-34", "sesion_de_ejercicios_por_video", 1],
+    ["NEG-SALUD-36", "sesion_de_ejercicios_por_video", 1],
+    ["NEG-SALUD-37", "sesion_por_video", 1],
+    ["NEG-SALUD-38", "consulta_por_video", 1],
+    ["NEG-SALUD-39", "sesion_por_video_para_pareja_o_familia", 1],
+    ["NEG-SALUD-41", "consulta_por_video", 1],
+    ["NEG-SALUD-42", "consulta_por_video", 1],
+    ["NEG-SALUD-57", "cita_por_video_el_mismo_dia", 1],
+    ["NEG-SALUD-57", "constancia_medica_por_video", 1],
+    ["NEG-SALUD-57", "consulta_de_seguimiento_por_video", 1],
+    ["NEG-SALUD-57", "consulta_por_video", 1],
+    ["NEG-SALUD-57", "consulta_por_video_para_ninos", 1],
+    ["NEG-SALUD-57", "planificacion_familiar_por_video", 1],
+    ["NEG-SALUD-57", "renovacion_de_recetas_por_video", 1],
+    ["NEG-SALUD-57", "revision_de_tus_analisis_por_video", 1],
+    ["NEG-SALUD-57", "sesion_por_video", 1],
+    ["NEG-SALUD-58", "consulta_por_video", 1]
+   ]
+  },
+  "NEG-PRO": {
+   "Impuestos personales": [
+    ["NEG-PRO-19", "declaracion_personal_1040", 1],
+    ["NEG-PRO-20", "declaracion_con_dependientes", 1],
+    ["NEG-PRO-20", "declaracion_con_itin", 1],
+    ["NEG-PRO-20", "declaracion_por_cuenta_propia_1099", 1],
+    ["NEG-PRO-20", "declaracion_sencilla_w_2", 1]
+   ],
+   "Impuestos de negocio": [
+    ["NEG-PRO-19", "declaracion_de_corporacion_o_sociedad", 1],
+    ["NEG-PRO-19", "declaracion_de_negocio_propio", 1],
+    ["NEG-PRO-20", "declaracion_de_negocio_propio", 1]
+   ],
+   "Solicitud de ITIN": [
+    ["NEG-PRO-21", "solicitud_de_itin", 1]
+   ],
+   "Contabilidad mensual": [
+    ["NEG-PRO-19", "contabilidad_mensual", 0],
+    ["NEG-PRO-22", "contabilidad_mensual", 0]
+   ],
+   "Formación de LLC": [
+    ["NEG-PRO-24", "formacion_de_llc_en_pensilvania", 0]
+   ],
+   "Traducción certificada · por página": [
+    ["NEG-PRO-18", "traduccion_certificada_por_pagina", 0]
+   ],
+   "Consulta": [
+    ["NEG-PRO-01", "consulta_de_inmigracion", 1],
+    ["NEG-PRO-03", "consulta_de_tramites", 0],
+    ["NEG-PRO-04", "consulta_legal", 1],
+    ["NEG-PRO-05", "consulta_de_derecho_familiar", 1],
+    ["NEG-PRO-06", "consulta_de_divorcio", 1],
+    ["NEG-PRO-07", "consulta_confidencial", 1],
+    ["NEG-PRO-08", "consulta_por_multa_o_dui", 1],
+    ["NEG-PRO-09", "consulta_por_lesion", 1],
+    ["NEG-PRO-10", "consulta_por_accidente_de_trabajo", 1],
+    ["NEG-PRO-11", "consulta_de_bancarrota", 1],
+    ["NEG-PRO-12", "consulta_de_bienes_raices", 1],
+    ["NEG-PRO-13", "consulta_de_testamentos", 1],
+    ["NEG-PRO-19", "consulta_con_el_contador", 0],
+    ["NEG-PRO-20", "consulta_de_impuestos", 0],
+    ["NEG-PRO-21", "consulta_sobre_el_itin", 0],
+    ["NEG-PRO-24", "consulta_para_abrir_tu_negocio", 0],
+    ["NEG-PRO-26", "consulta_para_tu_negocio", 0],
+    ["NEG-PRO-34", "consulta_con_el_asesor_financiero", 1],
+    ["NEG-PRO-50", "consulta_de_recursos_humanos", 0],
+    ["NEG-PRO-52", "consulta_con_investigador", 1],
+    ["NEG-PRO-54", "consulta_de_despacho", 1],
+    ["NEG-PRO-55", "consulta_de_cumplimiento_dot", 0],
+    ["NEG-PRO-56", "consulta_de_arquitectura", 0],
+    ["NEG-PRO-57", "consulta_de_ingenieria", 0],
+    ["NEG-PRO-59", "consulta_de_diseno", 0]
+   ],
+   "Consulta de inmigración": [
+    ["NEG-PRO-01", "consulta_de_inmigracion", 1]
+   ],
+   "Renovación de residencia (I-90)": [
+    ["NEG-PRO-01", "renovacion_de_green_card_i_90", 1],
+    ["NEG-PRO-02", "llenado_del_formulario_i_90_con_tus_dato", 1]
+   ],
+   "Ciudadanía (N-400)": [
+    ["NEG-PRO-01", "ciudadania_n_400", 1],
+    ["NEG-PRO-02", "llenado_del_formulario_n_400_con_tus_dat", 1]
+   ],
+   "Permiso de trabajo (I-765)": [
+    ["NEG-PRO-01", "permiso_de_trabajo_i_765", 1],
+    ["NEG-PRO-02", "llenado_del_formulario_i_765_con_tus_dat", 1]
+   ],
+   "Petición familiar (I-130)": [
+    ["NEG-PRO-01", "peticion_familiar_i_130", 1],
+    ["NEG-PRO-02", "llenado_del_formulario_i_130_con_tus_dat", 1]
+   ],
+   "Defensa en corte": [
+    ["NEG-PRO-01", "defensa_en_corte_de_inmigracion", 1]
+   ],
+   "Cotización de seguro": [
+    ["NEG-PRO-27", "cotizacion_de_seguro_de_auto", 1],
+    ["NEG-PRO-28", "seguro_de_casa", 1],
+    ["NEG-PRO-28", "seguro_de_condominio", 1],
+    ["NEG-PRO-28", "seguro_de_inundacion", 1],
+    ["NEG-PRO-28", "seguro_de_renta_renters", 1],
+    ["NEG-PRO-28", "seguro_para_propiedad_de_renta", 1],
+    ["NEG-PRO-29", "seguro_de_gastos_finales", 1],
+    ["NEG-PRO-29", "seguro_de_vida_a_termino", 1],
+    ["NEG-PRO-29", "seguro_de_vida_permanente", 1],
+    ["NEG-PRO-29", "seguro_dental_y_de_vision", 1],
+    ["NEG-PRO-30", "seguro_de_auto_comercial", 1],
+    ["NEG-PRO-30", "seguro_de_compensacion_laboral", 1],
+    ["NEG-PRO-30", "seguro_de_propiedad_comercial", 1],
+    ["NEG-PRO-30", "seguro_para_contratistas", 1],
+    ["NEG-PRO-30", "seguro_para_restaurante", 1]
+   ],
+   "Seguro de auto": [
+    ["NEG-PRO-27", "cotizacion_de_seguro_de_auto", 1]
+   ],
+   "Seguro de casa o de renta": [
+    ["NEG-PRO-28", "seguro_de_casa", 1],
+    ["NEG-PRO-28", "seguro_de_renta_renters", 1]
+   ],
+   "Seguro de vida": [
+    ["NEG-PRO-29", "seguro_de_vida_a_termino", 1],
+    ["NEG-PRO-29", "seguro_de_vida_permanente", 1]
+   ],
+   "Seguro comercial": [
+    ["NEG-PRO-30", "seguro_de_auto_comercial", 1],
+    ["NEG-PRO-30", "seguro_de_compensacion_laboral", 1],
+    ["NEG-PRO-30", "seguro_de_propiedad_comercial", 1],
+    ["NEG-PRO-30", "seguro_para_contratistas", 1],
+    ["NEG-PRO-30", "seguro_para_restaurante", 1]
+   ],
+   "Cambio de pantalla": [
+    ["NEG-PRO-48", "cambio_de_pantalla", 0]
+   ],
+   "Cambio de batería": [
+    ["NEG-PRO-48", "cambio_de_bateria", 0]
+   ],
+   "Puerto de carga": [
+    ["NEG-PRO-48", "puerto_de_carga", 0]
+   ],
+   "Desbloqueo": [
+    ["NEG-PRO-48", "desbloqueo", 0]
+   ],
+   "Diagnóstico": [],
+   "Limpieza de computadora": []
+  },
+  "NEG-TIENDA": {
+   "Vestido de fiesta": [
+    ["NEG-TIENDA-01", "vestido_de_fiesta", 0],
+    ["NEG-TIENDA-05", "vestido_de_fiesta", 0],
+    ["NEG-TIENDA-18", "vestido_de_fiesta", 1]
+   ],
+   "Jeans de dama": [],
+   "Blusa": [
+    ["NEG-TIENDA-17", "blusa", 0]
+   ],
+   "Camisa de hombre": [],
+   "Tenis": [],
+   "Conjunto de niño": [],
+   "Vestido de quinceañera": [],
+   "Bolso": [],
+   "Celular desbloqueado": [
+    ["NEG-TIENDA-26", "celular_desbloqueado", 0]
+   ],
+   "Plan prepagado": [
+    ["NEG-TIENDA-26", "plan_sin_contrato", 0]
+   ],
+   "Cambio de pantalla": [
+    ["NEG-TIENDA-26", "cambio_de_pantalla", 0]
+   ],
+   "Protector de pantalla": [],
+   "Forro": [],
+   "Cargador rápido": [
+    ["NEG-TIENDA-25", "cargador_rapido", 0],
+    ["NEG-TIENDA-26", "cargador_rapido", 0]
+   ],
+   "Audífonos inalámbricos": [],
+   "Juego de sala": [],
+   "Colchón queen": [
+    ["NEG-TIENDA-21", "colchon_queen", 0]
+   ],
+   "Juego de comedor": [],
+   "Cama con gavetas": [
+    ["NEG-TIENDA-20", "cama_con_gavetas", 0]
+   ],
+   "Lavadora": [
+    ["NEG-TIENDA-24", "lavadora", 0]
+   ],
+   "Entrega e instalación": [
+    ["NEG-TIENDA-24", "entrega_e_instalacion", 0]
+   ],
+   "Pintura · galón": [],
+   "Juego de llaves": [
+    ["NEG-TIENDA-39", "juego_de_llaves", 0]
+   ],
+   "Tubo PVC · 10 pies": [
+    ["NEG-TIENDA-39", "tubo_pvc_10_pies", 0]
+   ],
+   "Copia de llave": [
+    ["NEG-TIENDA-39", "copia_de_llave", 0]
+   ],
+   "Sal para nieve · 50 lb": [
+    ["NEG-TIENDA-39", "sal_para_nieve_50_lb", 0]
+   ],
+   "Renta de herramienta": [
+    ["NEG-TIENDA-44", "andamio", 1],
+    ["NEG-TIENDA-44", "barrena_para_hoyos", 1],
+    ["NEG-TIENDA-44", "carretilla", 1],
+    ["NEG-TIENDA-44", "compactadora_de_plato", 1],
+    ["NEG-TIENDA-44", "cortadora_de_ceramica", 1],
+    ["NEG-TIENDA-44", "deshumidificador", 1],
+    ["NEG-TIENDA-44", "escalera_extensible", 1],
+    ["NEG-TIENDA-44", "generador_portatil", 1],
+    ["NEG-TIENDA-44", "lavadora_a_presion", 1],
+    ["NEG-TIENDA-44", "lijadora_de_pisos", 1],
+    ["NEG-TIENDA-44", "limpiadora_de_alfombras", 1],
+    ["NEG-TIENDA-44", "martillo_demoledor", 1],
+    ["NEG-TIENDA-44", "mezcladora_de_cemento", 1],
+    ["NEG-TIENDA-44", "motosierra", 1]
+   ],
+   "Cadena de oro 14k": [
+    ["NEG-TIENDA-14", "cadena_de_oro_14k", 0]
+   ],
+   "Aretes de plata": [],
+   "Anillo de compromiso": [
+    ["NEG-TIENDA-14", "anillo_de_compromiso", 0]
+   ],
+   "Grabado": [
+    ["NEG-TIENDA-14", "grabado", 0],
+    ["NEG-TIENDA-15", "grabado", 0]
+   ],
+   "Batería de reloj": [],
+   "Arreglo de cadena": [
+    ["NEG-TIENDA-15", "arreglo_de_cadena", 0]
+   ]
+  },
+  "NEG-TRANS": {
+   "Ruta a Nueva York": [
+    ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "van_completa_a_otro_estado", 1],
+    ["NEG-TRANS-04", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
+    ["NEG-TRANS-04", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
+   ],
+   "Ruta a Filadelfia": [
+    ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "van_completa_a_otro_estado", 1],
+    ["NEG-TRANS-04", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
+    ["NEG-TRANS-04", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
+   ],
+   "Ruta a otra ciudad de tu estado": [
+    ["NEG-TRANS-03", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-03", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-03", "van_completa_a_otro_estado", 1],
+    ["NEG-TRANS-04", "ruta_a_otra_ciudad", 1],
+    ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
+    ["NEG-TRANS-04", "van_completa_a_otra_ciudad", 1],
+    ["NEG-TRANS-05", "ruta_a_otro_estado", 1],
+    ["NEG-TRANS-05", "van_completa_a_otro_estado", 1]
+   ],
+   "Aeropuerto más cercano": [
+    ["NEG-TRANS-02", "espera_en_el_aeropuerto", 1],
+    ["NEG-TRANS-02", "recogida_en_el_aeropuerto", 1],
+    ["NEG-TRANS-02", "van_al_aeropuerto_hasta_12", 1],
+    ["NEG-TRANS-02", "viaje_al_aeropuerto", 1],
+    ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
+    ["NEG-TRANS-12", "limosina_al_aeropuerto", 1]
+   ],
+   "Aeropuerto JFK o Newark": [
+    ["NEG-TRANS-02", "espera_en_el_aeropuerto", 1],
+    ["NEG-TRANS-02", "recogida_en_el_aeropuerto", 1],
+    ["NEG-TRANS-02", "van_al_aeropuerto_hasta_12", 1],
+    ["NEG-TRANS-02", "viaje_al_aeropuerto", 1],
+    ["NEG-TRANS-04", "ruta_al_aeropuerto", 1],
+    ["NEG-TRANS-12", "limosina_al_aeropuerto", 1]
+   ],
+   "Viaje dentro de la ciudad": [
+    ["NEG-TRANS-01", "viaje_dentro_de_la_ciudad", 1]
+   ],
+   "Caja a República Dominicana · 18×18×24": [
+    ["NEG-TRANS-17", "caja_a_republica_dominicana", 1]
+   ],
+   "Barril a República Dominicana": [
+    ["NEG-TRANS-17", "barril_a_republica_dominicana", 1]
+   ],
+   "Paquete a otro estado": [
+    ["NEG-TRANS-13", "paquete_a_otro_estado", 0]
+   ],
+   "Mudanza local · camión y 2 ayudantes": [
+    ["NEG-TRANS-24", "ayudante_adicional", 1],
+    ["NEG-TRANS-24", "ayudantes_para_cargar_y_descargar_2_h", 0],
+    ["NEG-TRANS-24", "cajas_y_material_de_empaque", 0],
+    ["NEG-TRANS-24", "camion_con_chofer_2_h", 1],
+    ["NEG-TRANS-24", "camion_con_chofer_y_2_ayudantes_3_h", 1],
+    ["NEG-TRANS-24", "desarmado_y_armado_de_muebles", 1],
+    ["NEG-TRANS-24", "mudanza_a_otra_ciudad", 1],
+    ["NEG-TRANS-24", "mudanza_a_otro_estado", 1],
+    ["NEG-TRANS-24", "mudanza_de_apartamento_con_fotos", 1],
+    ["NEG-TRANS-24", "mudanza_de_casa_con_fotos", 1],
+    ["NEG-TRANS-24", "mudanza_de_oficina_o_local", 1],
+    ["NEG-TRANS-24", "visita_para_estimado_de_mudanza", 1]
+   ],
+   "Mudanza fuera de la ciudad": [
+    ["NEG-TRANS-24", "mudanza_a_otra_ciudad", 1],
+    ["NEG-TRANS-24", "mudanza_a_otro_estado", 1]
+   ]
+  },
+  "NEG-EDU": {
+   "Inglés para principiantes": [
+    ["NEG-EDU-01", "ingles_para_principiantes", 0]
+   ],
+   "Inglés intermedio": [
+    ["NEG-EDU-01", "ingles_intermedio", 0]
+   ],
+   "Conversación en inglés": [
+    ["NEG-EDU-01", "conversacion_en_ingles", 0],
+    ["NEG-EDU-03", "conversacion_en_ingles", 0]
+   ],
+   "Preparación para ciudadanía": [
+    ["NEG-EDU-04", "preparacion_para_ciudadania", 0]
+   ],
+   "Computación básica": [
+    ["NEG-EDU-14", "computacion_basica", 0]
+   ],
+   "Preparación para el GED": [
+    ["NEG-EDU-05", "preparacion_para_el_ged", 0]
+   ],
+   "Clase privada": [
+    ["NEG-EDU-01", "clase_privada_de_ingles", 0],
+    ["NEG-EDU-02", "clase_privada_de_espanol", 0],
+    ["NEG-EDU-03", "clase_privada_de_conversacion", 0],
+    ["NEG-EDU-04", "clase_privada_de_ciudadania", 0],
+    ["NEG-EDU-06", "clase_privada_para_adultos", 0],
+    ["NEG-EDU-14", "clase_privada_de_computacion", 0],
+    ["NEG-EDU-15", "clase_privada_de_programas_de_oficina", 0],
+    ["NEG-EDU-17", "clase_privada_de_marketing_digital", 0],
+    ["NEG-EDU-19", "clase_privada_de_contabilidad", 0],
+    ["NEG-EDU-23", "clase_privada_de_degradados", 0],
+    ["NEG-EDU-24", "clase_privada_de_peinado_y_color", 0],
+    ["NEG-EDU-25", "clase_privada_de_unas", 0],
+    ["NEG-EDU-26", "clase_privada_de_pestanas_y_cejas", 0],
+    ["NEG-EDU-27", "clase_privada_de_maquillaje_profesional", 0],
+    ["NEG-EDU-40", "clase_privada_de_musica", 0],
+    ["NEG-EDU-41", "clase_privada_de_baile", 0],
+    ["NEG-EDU-43", "clase_privada_de_arte", 0],
+    ["NEG-EDU-45", "clase_privada_de_costura", 0],
+    ["NEG-EDU-46", "clase_privada_de_fotografia", 0],
+    ["NEG-EDU-47", "clase_privada_de_oratoria", 0]
+   ],
+   "Clases de manejo · 5 horas": [
+    ["NEG-EDU-22", "practica_de_manejo_por_hora", 0]
+   ],
+   "Curso de barbería": [
+    ["NEG-EDU-23", "barberia_curso_completo", 0]
+   ],
+   "Curso de CDL clase A": [
+    ["NEG-EDU-21", "cdl_clase_a_preparacion_completa", 0]
+   ],
+   "Curso de soldadura": [
+    ["NEG-EDU-28", "curso_de_soldadura", 0]
+   ],
+   "Primeros auxilios y CPR": [
+    ["NEG-EDU-33", "primeros_auxilios_y_cpr", 0]
+   ],
+   "Manejo de alimentos (ServSafe)": [
+    ["NEG-EDU-32", "manejo_de_alimentos_servsafe", 1]
+   ],
+   "Clase de guitarra": [
+    ["NEG-EDU-40", "clase_de_guitarra", 0]
+   ],
+   "Clase de piano": [
+    ["NEG-EDU-40", "clase_de_piano", 0]
+   ],
+   "Salsa y bachata · grupo": [
+    ["NEG-EDU-41", "salsa_y_bachata", 0]
+   ],
+   "Clase de prueba": [],
+   "Clase de arte para adultos": [
+    ["NEG-EDU-43", "clase_de_arte_para_adultos", 0]
+   ]
+  },
+  "NEG-NINOS": {
+   "Tiempo completo · 2 a 5 años": [
+    ["NEG-NINOS-01", "guarderia_tiempo_completo", 1],
+    ["NEG-NINOS-02", "cuidado_en_casa_tiempo_completo", 1],
+    ["NEG-NINOS-03", "extension_de_manana", 1],
+    ["NEG-NINOS-03", "extension_de_tarde", 1],
+    ["NEG-NINOS-03", "preescolar_3_anos", 1],
+    ["NEG-NINOS-03", "preescolar_4_anos", 1],
+    ["NEG-NINOS-03", "preparacion_para_kinder", 1],
+    ["NEG-NINOS-03", "programa_de_verano", 1],
+    ["NEG-NINOS-03", "programa_para_2_anos", 1],
+    ["NEG-NINOS-04", "cuidado_de_tarde_para_pre_k", 1],
+    ["NEG-NINOS-04", "cuidado_en_dias_sin_escuela", 1],
+    ["NEG-NINOS-04", "extension_de_manana", 1],
+    ["NEG-NINOS-04", "pre_k_4_anos", 1],
+    ["NEG-NINOS-04", "pre_k_medio_dia", 1],
+    ["NEG-NINOS-04", "programa_de_verano_para_pre_k", 1],
+    ["NEG-NINOS-05", "tiempo_completo_acepta_ccis", 1],
+    ["NEG-NINOS-07", "nana_de_tiempo_completo", 0]
+   ],
+   "Medio tiempo · 2 a 5 años": [
+    ["NEG-NINOS-01", "guarderia_medio_tiempo", 1],
+    ["NEG-NINOS-02", "cuidado_en_casa_medio_tiempo", 1],
+    ["NEG-NINOS-03", "extension_de_manana", 1],
+    ["NEG-NINOS-03", "extension_de_tarde", 1],
+    ["NEG-NINOS-03", "preescolar_3_anos", 1],
+    ["NEG-NINOS-03", "preescolar_4_anos", 1],
+    ["NEG-NINOS-03", "preparacion_para_kinder", 1],
+    ["NEG-NINOS-03", "programa_de_verano", 1],
+    ["NEG-NINOS-03", "programa_para_2_anos", 1],
+    ["NEG-NINOS-04", "cuidado_de_tarde_para_pre_k", 1],
+    ["NEG-NINOS-04", "cuidado_en_dias_sin_escuela", 1],
+    ["NEG-NINOS-04", "extension_de_manana", 1],
+    ["NEG-NINOS-04", "pre_k_4_anos", 1],
+    ["NEG-NINOS-04", "pre_k_medio_dia", 1],
+    ["NEG-NINOS-04", "programa_de_verano_para_pre_k", 1],
+    ["NEG-NINOS-05", "medio_tiempo_acepta_ccis", 1],
+    ["NEG-NINOS-07", "nana_de_medio_tiempo", 0]
+   ],
+   "Infantes · 6 semanas a 2 años": [
+    ["NEG-NINOS-01", "infantes_6_semanas_a_2_anos", 1],
+    ["NEG-NINOS-02", "infantes_6_semanas_a_2_anos", 1]
+   ],
+   "Después de la escuela · 5 a 12": [
+    ["NEG-NINOS-01", "despues_de_la_escuela", 1],
+    ["NEG-NINOS-02", "despues_de_la_escuela", 1],
+    ["NEG-NINOS-05", "despues_de_la_escuela_acepta_ccis", 1],
+    ["NEG-NINOS-06", "ninera_despues_de_la_escuela", 0],
+    ["NEG-NINOS-09", "antes_y_despues_de_la_escuela", 1],
+    ["NEG-NINOS-09", "despues_de_la_escuela_3_dias", 1],
+    ["NEG-NINOS-09", "despues_de_la_escuela_5_dias", 1],
+    ["NEG-NINOS-09", "despues_de_la_escuela_por_dia", 1]
+   ],
+   "Campamento de verano": [
+    ["NEG-NINOS-10", "campamento_de_verano_medio_dia", 0],
+    ["NEG-NINOS-10", "campamento_de_verano_semana_completa", 0]
+   ],
+   "Por día": [
+    ["NEG-NINOS-01", "antes_de_la_escuela", 1],
+    ["NEG-NINOS-01", "cuidado_de_verano_para_edad_escolar", 1],
+    ["NEG-NINOS-01", "cuidado_en_dias_sin_escuela", 1],
+    ["NEG-NINOS-01", "cuidado_por_dia", 1],
+    ["NEG-NINOS-01", "despues_de_la_escuela", 1],
+    ["NEG-NINOS-01", "extension_de_manana", 1],
+    ["NEG-NINOS-01", "extension_de_tarde", 1],
+    ["NEG-NINOS-01", "guarderia_medio_tiempo", 1],
+    ["NEG-NINOS-01", "guarderia_tiempo_completo", 1],
+    ["NEG-NINOS-01", "hora_extra_de_cuidado", 1],
+    ["NEG-NINOS-01", "infantes_6_semanas_a_2_anos", 1],
+    ["NEG-NINOS-02", "cuidado_de_verano_para_edad_escolar", 1],
+    ["NEG-NINOS-02", "cuidado_en_casa_medio_tiempo", 1],
+    ["NEG-NINOS-02", "cuidado_en_casa_tiempo_completo", 1],
+    ["NEG-NINOS-02", "cuidado_en_dias_sin_escuela", 1],
+    ["NEG-NINOS-02", "cuidado_por_dia", 1],
+    ["NEG-NINOS-02", "despues_de_la_escuela", 1],
+    ["NEG-NINOS-02", "extension_de_manana", 1],
+    ["NEG-NINOS-02", "extension_de_tarde", 1],
+    ["NEG-NINOS-02", "hora_extra_de_cuidado", 1],
+    ["NEG-NINOS-02", "infantes_6_semanas_a_2_anos", 1]
+   ],
+   "Clases · una vez por semana": [],
+   "Clases · dos veces por semana": [],
+   "Clase suelta": [
+    ["NEG-NINOS-15", "clase_suelta", 0],
+    ["NEG-NINOS-19", "clase_suelta", 0],
+    ["NEG-NINOS-21", "clase_suelta", 0],
+    ["NEG-NINOS-23", "clase_suelta", 0]
+   ],
+   "Clase de prueba": [
+    ["NEG-NINOS-22", "clase_de_prueba", 0]
+   ],
+   "Fiesta de cumpleaños": []
+  },
+  "NEG-DEPORTE": {
+   "Membresía": [
+    ["NEG-DEPORTE-08", "membresia_mensual", 1],
+    ["NEG-DEPORTE-09", "membresia_mensual", 1],
+    ["NEG-DEPORTE-10", "membresia_mensual", 1],
+    ["NEG-DEPORTE-12", "membresia_mensual", 1],
+    ["NEG-DEPORTE-37", "membresia_mensual", 1],
+    ["NEG-DEPORTE-40", "membresia_mensual", 1]
+   ],
+   "Pase de un día": [
+    ["NEG-DEPORTE-01", "pase_de_un_dia", 0],
+    ["NEG-DEPORTE-02", "pase_de_un_dia", 0],
+    ["NEG-DEPORTE-08", "pase_de_un_dia", 0],
+    ["NEG-DEPORTE-09", "pase_de_un_dia", 0],
+    ["NEG-DEPORTE-10", "pase_de_un_dia", 0],
+    ["NEG-DEPORTE-12", "pase_de_un_dia", 0]
+   ],
+   "Clase grupal": [
+    ["NEG-DEPORTE-01", "clase_grupal", 0]
+   ],
+   "Paquete de 10 clases": [
+    ["NEG-DEPORTE-04", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-05", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-06", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-07", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-09", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-10", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-12", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-13", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-14", "paquete_de_10_clases", 0],
+    ["NEG-DEPORTE-15", "paquete_de_10_clases", 0]
+   ],
+   "Entrenador personal · sesión": [],
+   "Membresía familiar": [
+    ["NEG-DEPORTE-01", "membresia_familiar", 1],
+    ["NEG-DEPORTE-02", "membresia_familiar", 1],
+    ["NEG-DEPORTE-09", "membresia_familiar", 1],
+    ["NEG-DEPORTE-10", "membresia_familiar", 1],
+    ["NEG-DEPORTE-11", "membresia_familiar", 1],
+    ["NEG-DEPORTE-27", "membresia_familiar", 1],
+    ["NEG-DEPORTE-40", "membresia_familiar", 1]
+   ],
+   "Equipo en la liga · temporada": [
+    ["NEG-DEPORTE-17", "inscripcion_de_equipo_en_la_liga", 0],
+    ["NEG-DEPORTE-18", "inscripcion_de_equipo_en_la_liga", 0],
+    ["NEG-DEPORTE-20", "inscripcion_de_equipo_en_la_liga", 0],
+    ["NEG-DEPORTE-21", "inscripcion_de_equipo_en_la_liga", 0],
+    ["NEG-DEPORTE-22", "inscripcion_de_equipo_en_la_liga", 0],
+    ["NEG-DEPORTE-23", "inscripcion_de_equipo_en_la_liga", 0]
+   ],
+   "Jugador suelto": [
+    ["NEG-DEPORTE-17", "inscripcion_de_jugador", 0],
+    ["NEG-DEPORTE-20", "inscripcion_de_jugador", 0],
+    ["NEG-DEPORTE-22", "inscripcion_de_jugador", 0],
+    ["NEG-DEPORTE-23", "inscripcion_de_jugador", 0]
+   ],
+   "Renta de cancha": [
+    ["NEG-DEPORTE-19", "renta_de_cancha_de_arena", 0]
+   ],
+   "Torneo de un día": []
+  },
+  "NEG-FE": {
+   "Estudio bíblico": [
+    ["NEG-FE-03", "estudio_biblico", 0],
+    ["NEG-FE-04", "estudio_biblico", 0],
+    ["NEG-FE-05", "estudio_biblico", 0],
+    ["NEG-FE-06", "estudio_biblico", 0],
+    ["NEG-FE-08", "estudio_biblico", 0],
+    ["NEG-FE-14", "estudio_biblico", 0],
+    ["NEG-FE-19", "estudio_biblico", 0]
+   ],
+   "Bautizo": [
+    ["NEG-FE-01", "bautizo", 0],
+    ["NEG-FE-02", "bautizo", 0],
+    ["NEG-FE-06", "bautizo", 0],
+    ["NEG-FE-22", "bautizo", 0]
+   ],
+   "Boda": [
+    ["NEG-FE-01", "boda", 0],
+    ["NEG-FE-02", "boda", 0],
+    ["NEG-FE-03", "boda", 0],
+    ["NEG-FE-04", "boda", 0],
+    ["NEG-FE-05", "boda", 0],
+    ["NEG-FE-06", "boda", 0],
+    ["NEG-FE-07", "boda", 0],
+    ["NEG-FE-08", "boda", 0],
+    ["NEG-FE-25", "boda", 0]
+   ],
+   "Misa de quinceañera": [
+    ["NEG-FE-01", "misa_de_quinceanera", 0],
+    ["NEG-FE-02", "misa_de_quinceanera", 0],
+    ["NEG-FE-24", "misa_de_quinceanera", 0]
+   ],
+   "Consejería": [
+    ["NEG-FE-03", "consejeria_pastoral", 0],
+    ["NEG-FE-04", "consejeria_pastoral", 0],
+    ["NEG-FE-05", "consejeria_pastoral", 0],
+    ["NEG-FE-06", "consejeria_pastoral", 0],
+    ["NEG-FE-07", "consejeria_pastoral", 0],
+    ["NEG-FE-08", "consejeria_pastoral", 0],
+    ["NEG-FE-26", "consejeria_de_pareja", 0],
+    ["NEG-FE-26", "consejeria_familiar", 0],
+    ["NEG-FE-26", "consejeria_prematrimonial", 0],
+    ["NEG-FE-27", "consejeria_de_pareja", 0],
+    ["NEG-FE-27", "consejeria_familiar", 0],
+    ["NEG-FE-27", "consejeria_para_jovenes", 0],
+    ["NEG-FE-27", "consejeria_pastoral", 0]
+   ],
+   "Despensa de comida": [
+    ["NEG-FE-36", "despensa_de_comida", 0]
+   ],
+   "Servicio funerario completo": [
+    ["NEG-FE-29", "servicio_funerario_completo", 1],
+    ["NEG-FE-30", "servicio_funerario_completo", 1]
+   ],
+   "Cremación directa": [
+    ["NEG-FE-29", "cremacion_directa", 1],
+    ["NEG-FE-30", "cremacion_directa", 1],
+    ["NEG-FE-31", "cremacion_directa", 1]
+   ],
+   "Repatriación de restos a RD": [
+    ["NEG-FE-29", "repatriacion_de_restos_a_rd", 1],
+    ["NEG-FE-30", "repatriacion_de_restos_a_rd", 1],
+    ["NEG-FE-32", "repatriacion_de_restos_a_rd", 1]
+   ],
+   "Velatorio · 1 día": [
+    ["NEG-FE-29", "velatorio", 1],
+    ["NEG-FE-30", "velatorio", 1],
+    ["NEG-FE-31", "velatorio_antes_de_la_cremacion", 1]
+   ],
+   "Novenario": [
+    ["NEG-FE-33", "novenario_completo", 0]
+   ]
+  },
+  "NEG-INMUEBLE": {},
+  "NEG-DEALER": {}
+ }
+}

@@ -122,6 +122,7 @@ const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t i
 
   console.log('4 · Conversaciones › ficha anotada: «Marcar respuesta incorrecta» con motivo, Historial, filtro «Marcadas», «Quitar la marca»');
   const CP = t1.conversacion, reads = () => +sql(`select count(*) from compa_reads r join compa_conversations c on c.id = r.conversation_id where c.number = '${CP}'`);
+  sql(`insert into support_cases (number, user_id, city_id, topic, origin, sla_due_at, compa_conversation_id) select 'TK-' || (90000000 + floor(random() * 9999999))::bigint, c.user_id, c.city_id, 'tecnico', 'compa', now() + interval '1 day', c.id from compa_conversations c where c.number = '${CP}'`); // S-73 · el hilo se lee con un caso abierto de esa conversación
   const r0 = reads();
   await pa.goto(B + `/admin/compa?cp=${CP}`); await pa.getByText('QUIÉN LA LEYÓ').waitFor();
   ok(reads() === r0 + 1, 'abrir la ficha deja una lectura en compa_reads');
@@ -161,6 +162,7 @@ const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t i
   sql(`update users set home_city_id = 'alw' where id = '${MU}'`);
   const tA = await compa(pm, { op: 'turno', texto: '¿Hay kumquats de Allentown zxq?' });
   sql(`update users set home_city_id = 'hzl' where id = '${MU}'`);
+  sql(`insert into support_cases (number, user_id, city_id, topic, origin, sla_due_at, compa_conversation_id) select 'TK-' || (90000000 + floor(random() * 9999999))::bigint, c.user_id, c.city_id, 'tecnico', 'compa', now() + interval '1 day', c.id from compa_conversations c where c.number = '${tA.conversacion}'`); // S-73
   const lecA = () => +sql(`select count(*) from compa_reads r join compa_conversations c on c.id = r.conversation_id where c.number = '${tA.conversacion}' and r.staff_id = '${uid(SOFIA)}'`);
   ok(sql(`select city_id from compa_conversations where number = '${tA.conversacion}'`) === 'alw' && lecA() === 0, `${tA.conversacion} es de Allentown, sin lecturas de Sofía`);
   await ps.goto(B + `/admin/compa?cp=${tA.conversacion}`); await ps.getByText('QUIÉN LA LEYÓ').waitFor();
@@ -299,7 +301,7 @@ const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t i
   ok(+sql(`select coalesce(sum(conversaciones), 0) from compa_analitica_dia`) === antesView, 'la analítica cuenta lo mismo (solo cifras)');
   await pa.goto(B + `/admin/compa?cp=${viejo}`); await pa.getByText('QUIÉN LA LEYÓ').waitFor();
   T = await texto(pa);
-  ok(/El texto se borró el .* por la retención/.test(T) && T.includes('(borrado por la retención)') && !T.includes('kumquats qwv zzx'), 'la ficha: «El texto se borró… por la retención» y el hilo sin texto');
+  ok(/El texto se borró el .* por la retención/.test(T) && T.includes('El hilo se lee solo con un caso abierto') && !T.includes('kumquats qwv zzx'), 'la ficha: «El texto se borró… por la retención» y, sin un caso abierto, ni el hilo vacío (S-73)');
   ok(!T.includes('Marcar respuesta incorrecta'), 'una purgada no se marca');
   await pa.screenshot({ path: OUT + 'e7i-purgada-1360.png', fullPage: true });
   // Con la retención en 6 meses, la de 11 también.

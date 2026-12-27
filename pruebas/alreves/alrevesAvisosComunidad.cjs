@@ -9,13 +9,13 @@ const casos = [
   [G, AC, '    if (!(await visible(x.ref))) return;', ''], // lo oculto avisa
   [G, AC, '    if (ub) return;', ''], // con un bloqueo avisa
   [G, AC, '    let sinPush = tpl === "com_react" && !!prev;', '    let sinPush = false;'], // un push por cada Me gusta
-  [G, AV, 'n.read_at is null and n.seen_at is null and not n.held_digest and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${VISIBLE_AVISO}', 'n.read_at is null and n.seen_at is null and not n.held_digest and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO}'], // cuenta lo oculto
+  [G, AV, 'n.read_at is null and n.seen_at is null and not n.held_digest and ${AVISO_SUYO} and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${VISIBLE_AVISO}', 'n.read_at is null and n.seen_at is null and not n.held_digest and ${AVISO_SUYO} and ${SIN_BLOQUEO_AVISO} and ${SIN_BLOQUEO_GRUPO}'], // cuenta lo oculto
   [G, AV, ' and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_GRUPO} and ${SIN_BLOQUEO_AVISO}', ' and ${VISIBLE_AVISO} and ${SIN_BLOQUEO_AVISO}'], // la lista nombra a alguien bloqueado del grupo
   [G, AV, 'ub.target_user_id = any(n.actor_ids)) or (ub.target_user_id = n.user_id and ub.user_id = any(n.actor_ids))', 'ub.target_user_id = any(n.actor_ids)))'], // solo en un sentido
   [G, AC, "              when 'c' then exists (select 1 from com_comments c where c.post_id = $5::bigint and c.author_user_id = a and c.status = 'visible')", "              when 'c' then true"], // nombra un comentario moderado
   [G, AC, 'p.status = \'pendiente\'`, [para, x.grupo])', 'p.status = \'pendiente\' and false`, [para, x.grupo])'], // el push del anterior sale igual
   [G, AV, 'not n.held_digest and n.merged_into is null and', 'not n.held_digest and'], // la lista muestra lo unido
-  [G, AV, 'where id = $2::bigint and user_id = $1 returning href', 'where id = $2::bigint returning href'], // abre el de otra persona
+  [G, AV, 'where n.id = $2::bigint and n.user_id = $1 and ${AVISO_SUYO} returning n.href', 'where n.id = $2::bigint and ${AVISO_SUYO} returning n.href'], // abre el de otra persona
   [G, RT, '  if (!u) return NO();\n  if (!(await dentroDelTope(', '  if (!u) return NO();\n  if (!(true || await dentroDelTope('], // sin tope
   [G, RT, 'data: ${JSON.stringify({ n })}', 'data: ${JSON.stringify({ n, u: u.id })}'], // manda de quién
   [G, M, "perform pg_notify('avisos', new.user_id::text);", "perform pg_notify('avisos', new.user_id::text || ':' || new.body);"], // manda el texto

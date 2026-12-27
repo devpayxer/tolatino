@@ -40,7 +40,7 @@ const SIMPROV = require('../../scripts/proveedores-sim/sim.cjs');
 const D = cargar('apps/web/lib/db.ts');
 const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after) values ('staff', $1, $2, $3, $4, $5)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null)]);
-const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': {}, '@/lib/cobros': {}, '@/lib/dinero-alertas': {}, '@/lib/avisos': {} });
+const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/correo/recibos': { reciboPedido: async () => undefined }, '@/lib/pedido-sin-cobro': { decirSinCobro: async () => true }, '@/lib/db': D, '@/lib/disputas': {}, '@/lib/cobros': {}, '@/lib/dinero-alertas': {}, '@/lib/avisos': {} });
 const SEC = {}; // los secretos que «tiene» el servidor de este proceso (el doble del lector)
 const ENVK = new Set(); // los tipos que, para este proceso, vienen del ENTORNO del servidor (revisión: «Conectar» no los toca)
 const LL = { llave: async (k) => SEC[k] ?? null, llaveYa: (k) => SEC[k] ?? null, olvidarLlaves() {}, origenes: async () => [...ENVK].map((tipo) => ({ tipo, origen: 'entorno', sombra: false })) };

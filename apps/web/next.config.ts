@@ -1,12 +1,18 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 import { cspProduccion } from "./lib/csp";
+import { medirPico } from "./lib/pico-memoria";
 
 /* 8a · Content-Security-Policy propia: la receta vive en lib/csp.ts (23 nov: sin fotos de otras empresas; el sandbox suma las de su semilla en middleware.ts). */
 const CSP = cspProduccion(process.env.NODE_ENV !== "production");
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // 27 dic · Construir la app con menos memoria: sin caché previa, la de webpack guardaba en memoria una copia de todo y el proceso que compila el servidor llegaba a su
+  // tope de 3072 MB (la imagen del paquete 14 no salió). Sin ella y con la opción de Next: de ~3090 a ~2310 MB de montón y de 5,9 a 3,6 GB en total, y lo construido es
+  // el mismo byte a byte. «next dev» sigue con su caché. webpackBuildWorker va escrito porque Next lo apaga al ver un «webpack» propio. Guardián imagenAvisaAntesDelTope.
+  experimental: { webpackMemoryOptimizations: true, webpackBuildWorker: true },
+  webpack: (c, { dev }) => { if (!dev) { c.cache = false; medirPico(__dirname); } return c; },
   outputFileTracingRoot: path.join(__dirname, "../../"),
   // 9i · El paso «Comprobar» del asistente de apertura lee las líneas pendientes de la LAUNCH-CHECKLIST que viaja con el build (lib/ciudades/launch.ts).
   outputFileTracingIncludes: { "/admin/ciudades": ["../../docs/LAUNCH-CHECKLIST.md"] },
@@ -28,6 +34,11 @@ const nextConfig: NextConfig = {
     { source: "/puerta/sw.js", headers: [{ key: "Service-Worker-Allowed", value: "/puerta" }, { key: "Cache-Control", value: "no-cache" }] },
     // 23 nov · Las fotos de las páginas de categoría (public/paginas): el nombre lleva la huella del contenido, así que nunca cambian bajo la misma dirección.
     { source: "/paginas/:archivo", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    // Ig-7 · Un aviso de velorio está fuera de buscadores de fábrica, también por cabecera. ?buscar=1 (el que la familia autorizó): la cabecera no va y decide la página
+    // (generateMetadata mira la autorización en la base; sin ella, noindex igual). Nunca se guarda en una caché.
+    { source: "/aviso/:ruta*", missing: [{ type: "query" as const, key: "buscar", value: "1" }], headers: [{ key: "X-Robots-Tag", value: "noindex, noarchive, noimageindex" }] },
+    { source: "/api/aviso/:ruta*", headers: [{ key: "X-Robots-Tag", value: "noindex, noimageindex" }] },
+    { source: "/aviso/:ruta*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
     { source: "/sw-boletos.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },
     // 8c · El service worker de los avisos (alcance «/»): siempre el último.
     { source: "/sw-push.js", headers: [{ key: "Cache-Control", value: "no-cache" }] },

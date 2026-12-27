@@ -5,13 +5,14 @@ const R = ENT.RAIZ;
 const V = 'apps/web/lib/visitas.ts', S = 'apps/web/lib/solicitudes.ts', L = 'apps/web/lib/catalogo-sub.ts', M = 'packages/db/migrations/0487_auto_reserva_por_servicio.sql', MAPA = 'packages/db/mapa-de-datos.json';
 const G = 'reservaPorServicio';
 const casos = [
+  [G, S, 'respuestasDe(f.resp, (await pideEm(f.ek)).preguntas)', 'respuestasDe(f.resp, f.preguntas)'], // H-2 · la urgencia con preguntas que no leyó el servidor
   [G, V, 'const A = await askServicio(negocio, s.id, c)', 'const A = await askServicio(negocio, String(f.svc), c)'], // el servicio que diga el cliente
   [G, S, 'respuestasDe(f.resp, A?.preguntas ?? [])', 'respuestasDe(f.resp, (f as { preguntas?: Bi[] }).preguntas ?? [])'], // las preguntas que mande el cliente
   [G, L, '    const a = txt(L[i], 200);', '    const a = String(L[i] ?? "");'], // respuestas sin recortar
   [G, L, '    if (TEL_R.test(a)) return { ok: false,', '    if (false) return { ok: false,'], // teléfonos en las respuestas
   [G, L, '    out.push({ q: { es: q.es, en: q.en || q.es }, a });', '    out.push({ q: (L[i] as Respuesta).q, a });'], // la pregunta que mande el cliente
   [G, L, 'where i.id = $1::bigint and i.business_id = $2', 'where i.id = $1::bigint'], // el servicio de otro negocio
-  [G, V, 'if (A?.ask.fotos === "req" && !fotos.length) {', 'if (false) {'], // fotos obligatorias sin validar antes de retener
+  [G, V, 'if (A?.ask.fotos === "req" && !fotos.length && !f.pre) {', 'if (false) {'], // fotos obligatorias sin validar antes de retener
   [G, V, '...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage } } : {}),', '...(veh ? { veh: { id: veh.id, t: veh.t, size: veh.size, mi: veh.mileage, vin: veh.vin } } : {}),'], // el VIN dentro de details
   [G, V, 'const pv = veh && pidePlacaVin(A) ? { plate: veh.plate, vin: veh.vin }', 'const pv = veh ? { plate: veh.plate, vin: veh.vin }'], // la copia aunque el perfil no la pida
   [G, S, 'const pv = pidePlacaVin(A) ? u.pv : { placa: null, vin: null };', 'const pv = u.pv;'], // la copia en la solicitud aunque el perfil no la pida

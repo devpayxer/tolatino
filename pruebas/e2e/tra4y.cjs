@@ -32,7 +32,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // Salidas que una corrida anterior movió a la 1:30 PM: se mandan lejos al pasado (no chocan con la de esta corrida).
   sql(`update trip_runs set status = 'cancelled', run_at = run_at - interval '400 days' - make_interval(mins => id::int) where business_id = '${V}' and extract(minute from run_at at time zone 'America/New_York') = 30 and run_at > now() - interval '3 days'`);
   // 9b-3 · Lo retenido sale de SU tarjeta: barajada en una base nueva, Marisol no tenía ninguna (guardián tarjetaPropia).
-  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122');
+  require('../lib/negocio-nuevo.cjs').tarjeta('5705550122'); require('../lib/negocio-nuevo.cjs').tarjeta('5705550288');
   const b = await chromium.launch(); const err = [];
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(m, '5705550122');
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
@@ -84,7 +84,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   // ── 3. La última plaza no se vende dos veces: queda 1 asiento y dos reservas llegan a la vez (dos teléfonos) ──
   sql(`update trip_runs set seats_outside = 11 where id = ${R1}`); // 14 − 11 fuera − 2 en la app = 1 libre
   const y = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(y, '5705550122');
-  const h2 = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(h2, '5705550122');
+  const h2 = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); await entrar(h2, '5705550288'); // S-65 · otra persona: la misma en dos teléfonos lleva una sola llave y le sale «Ya lo pediste» (llave-del-servidor)
   await reservar(y, d2, '1:00 PM', 1, false); await reservar(h2, d2, '1:00 PM', 1, false);
   const [a1, a2] = await Promise.all([clic(y.getByRole('button', { name: 'Reservar', exact: true })), clic(h2.getByRole('button', { name: 'Reservar', exact: true }))]).then(async () => {
     await new Promise((r) => setTimeout(r, 4000)); return [y.url(), h2.url()]; });
@@ -106,7 +106,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2 = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2}'`);
+  sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2}'`); // TR-1: pasada la hora de gracia
   await m.goto(B + `/viaje/${V2}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   await m.getByText(/se cobra la mitad \(\$22\.50\)/).first().waitFor();
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();
@@ -128,7 +128,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2b = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2b}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2b), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  previa(V2b, 3000); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2b}'`);
+  previa(V2b, 3000); sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2b}'`);
   await m.goto(B + `/viaje/${V2b}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/se cobra lo que queda \(\$15(\.00)?\)/)) && !(await vis(m.getByText(/se cobra la mitad/))), 'tarde con $30 ya devueltos: la hoja dice «se cobra lo que queda ($15)», nunca «la mitad»');
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();
@@ -143,7 +143,7 @@ const run = (id) => sql(`select seats_booked || '|' || status from trip_runs whe
   await reservar(m, d2, '7:00 PM', 1, false); const V2c = await enviar(m);
   await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2c}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   ok(await esperaV(() => pay(V2c), 'confirmed|captured|4500|0') === 'confirmed|captured|4500|0', 'esperaba en la base «confirmed|captured|4500|0»');
-  previa(V2c, 4500); sql(`update operations set scheduled_at = now() + interval '5 hours' where number = '${V2c}'`);
+  previa(V2c, 4500); sql(`update operations set scheduled_at = now() + interval '5 hours', confirmed_at = now() - interval '2 hours' where number = '${V2c}'`);
   await m.goto(B + `/viaje/${V2c}`); await clic(m.getByRole('button', { name: 'Cancelar el viaje' }));
   ok(await espera(m.getByText(/Faltan menos de 24 horas\. No se cobra nada\./)) && !(await vis(m.getByText(/se cobra la mitad|se cobra lo que queda/))), 'tarde con todo devuelto: la hoja dice «No se cobra nada.»');
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADO').first().waitFor();

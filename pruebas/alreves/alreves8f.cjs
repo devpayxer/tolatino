@@ -68,7 +68,7 @@ const casos = [
   ['pluginViejoNoRompe', NR, '  try { const r = await p.cierres(); return', '  { const r = await p.cierres(); return'],
   // colaConVista ampliado
   ['colaConVista', SA, 'reporte_app: E2("App · Reportar un problema", "App · Report a problem"), correo: E2("Correo a Soporte", "Email to Support")', 'correo: E2("Correo a Soporte", "Email to Support")'], // 9b-3 · la lista de hoy (9: correo)
-  ['colaConVista', SE, '  const registro = c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;', '  const registro = null as RegistroEquipo;'],
+  ['colaConVista', SE, '  const registro = !tapado && c.origin === "reporte_app" ? await registroDelCaso(c.id) : null;', '  const registro = null as RegistroEquipo;'],
 ];
 const crear = [
   ['erroresTapados', 'apps/web/lib/errores/otro.ts', 'import "server-only";\nimport { db } from "../db";\nexport async function x(m: string) { await db().query(`insert into app_error_events (group_id, message, session_hash) values (1, $1, $2)`, [m, "a"]); }\n'],

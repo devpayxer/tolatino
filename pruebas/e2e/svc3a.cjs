@@ -27,7 +27,7 @@ const restaurar = () => { try {
   await entrar(p, '5705550166');
   await p.goto(B + `/panel/${BIZ}/vendes`); await p.getByText('Sillas y agenda').first().waitFor(); ok(!!(await vis(p.getByText('Servicios', { exact: true }).first())), 'Lo que vendes: Servicios, Citas y Sillas');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('CORTES').first().waitFor(); ok(!!(await vis(p.getByText('Fade', { exact: true }).first())), 'lista por categoría');
-  ok(!!(await vis(p.getByText(/PRECIO SEGÚN EL BARBERO/).first())), 'sillas rentadas: precio según el barbero');
+  ok(!!(await vis(p.getByText(/PRECIO SEGÚN LA PERSONA/).first())), 'sillas rentadas: precio según la persona');
   await p.screenshot({ path: OUT + 'a1-servicios-d.png', fullPage: true });
   // Editar Fade: dura 45, Kelvin $26, opción Largo del pelo
   await clic(p.getByText('Fade', { exact: true })); const d = p.locator(DET); await d.getByText('TIEMPO ENTRE CITAS').waitFor();
@@ -52,6 +52,8 @@ const restaurar = () => { try {
   ok(sql(`select count(*) || '|' || max(price_cents) from staff_services where item_id = ${SV('Corte con tijera')}`) === '1|3000', 'solo la silla 1, $30');
   await p.screenshot({ path: OUT + 'a2-editor-d.png', fullPage: true });
   // Cómo trabaja: a empleados y de vuelta
+  // 26 dic · Con un depósito vivo por delante el panel no deja cambiar entre silla y empleados (bien): las citas con depósito que otra prueba (silla3d) dejó en este negocio se dan por hechas.
+  sql(`update operations o set status = 'done', done_at = now() where o.business_id = '${BIZ}' and o.kind = 'appointment' and o.status in ('pending', 'change_proposed', 'confirmed') and exists (select 1 from payments p where p.operation_id = o.id and p.status in ('held', 'captured', 'partially_refunded'))`);
   await p.goto(B + `/panel/${BIZ}/vendes/servicios?det=svm`); await p.getByText('Cómo trabaja tu negocio').first().waitFor(); await clic(p.locator(DET).getByText('Empleados', { exact: true }));
   await p.getByRole('button', { name: 'Guardar' }).last().click(); await p.waitForTimeout(1200); ok(sql(`select svc_model from businesses where id = '${BIZ}'`) === 'emp', 'modelo: empleados');
   await p.goto(B + `/panel/${BIZ}/vendes/citas`); await p.getByText('Aprobar citas al instante').first().waitFor(); ok(true, 'con empleados: aprobar al instante y depósito del negocio');
@@ -79,7 +81,7 @@ const restaurar = () => { try {
   await fc.getByText('Pausar', { exact: true }).click(); await clic(a.getByText('Lo pidió el dueño', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Pausar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select modules_off ? 'citas' from businesses where id = '${BIZ}'`) === 't', 'admin pausó Citas');
   const fs = a.locator('div', { has: a.getByText('Afeitado clásico', { exact: true }) }).filter({ has: a.getByText('Ocultar', { exact: true }) }).last();
-  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
+  await fs.getByText('Ocultar', { exact: true }).click(); await clic(a.getByText('Otra cosa: fotos, datos, repetido', { exact: true })); await clic(a.getByText('Precios o fotos engañosos', { exact: true })); await clic(a.getByRole('button', { name: /Confirmar|Ocultar/ }).last()); await a.waitForTimeout(1200);
   ok(sql(`select status from items where id = ${SV('Afeitado clásico')}`) === 'hidden', 'admin ocultó un servicio');
   await p.goto(B + `/panel/${BIZ}/vendes/citas`); await p.getByText(/To’Latino pausó tus Citas/).first().waitFor(); ok(true, 'el dueño ve la pausa con el motivo');
   await p.goto(B + `/panel/${BIZ}/vendes/servicios`); await p.getByText('OCULTO POR TO’LATINO').first().waitFor(); ok(true, 'el dueño ve el servicio oculto por To’Latino');

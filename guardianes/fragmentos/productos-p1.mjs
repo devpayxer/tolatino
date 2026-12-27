@@ -28,8 +28,9 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/if \(conPago && ship\) return no\(/.test(ap)) no(A, "apartar: pagar ahora para recoger no se combina con envío ni con plan");
   if (!/pago\?: \{ pm: string \} \| null;/.test(a)) no(A, "ApartarIn.pago lleva solo la tarjeta (pm): ningún importe del teléfono");
   if (!/export const RETENCION_MAX_DIAS = [1-6];/.test(a) || !/if \(conPago && !retencionCabe\(cuando!\.seg\)\) return no\(/.test(ap)) no(A, "un pagado en línea nunca se guarda más de 6 días (la retención de la tarjeta dura unos 7)");
-  if (!/if \(enLinea && \(f\.visto \?\? \(f\.envio \? cta\.sub \+ cta\.envio : null\)\) !== cta\.total\) return no\(/.test(ap)) no(A, "apartar: si el total que vio no es el que calcula el servidor, no se retiene");
-  if (ap.indexOf("!== cta.total") > ap.indexOf("retenerPedido(")) no(A, "apartar: el total visto se compara ANTES de retener");
+  if (!/const vio = montoVisto\(\{ total: f\.visto, [^\n]*\}, \{ total: cta\.total, [^\n]*\n\s*if \(!vio\.vale\) \{ await ponerAcceso\(c, \{ usuario: userId \}\); await \(await import\("\.\/cobros"\)\)\.soltarVerificacionVieja\(c, userId, f\.clave\); \}\s*if \(!vio\.vale\) return \{ ok: false, msg: vio\.msg, cambio: true \};/.test(ap)) no(A, "apartar: si el total que calcula el servidor es más que el que vio (o no llegó), no se retiene (S-48: monto-visto.ts)");
+  const iVio = ap.indexOf("if (!vio.vale) return { ok: false, msg: vio.msg, cambio: true };"), iRet = ap.indexOf("retenerPedido(");
+  if (iVio < 0 || iRet < 0 || iVio > iRet) no(A, "apartar: el total visto se compara ANTES de retener");
 
   // (2) El cobro.
   const co = fn("cobrarApartado");
@@ -47,7 +48,7 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
   if (!/if \(!o\.ya\) return no\(/.test(en) || !/scheduled_at <= now\(\) as ya/.test(en)) no(A, "entregarPagado: con identificación solo desde la hora elegida (lo dice la base)");
   if (!/if \(!codigo\) return no\(/.test(en) || !/if \(!k \|\| k\.n >= max\) return/.test(en) || !/if \(codigo !== k\.cliente\) \{\s*const n = [^\n]*intentos = intentos \+ 1/.test(en) || !/valor\("entrega_codigo_intentos"\)/.test(en)) no(A, "entregarPagado: el código es obligatorio, se compara en el servidor, cuenta los fallos y tiene tope");
   if (en.indexOf("status = 'done', stage = 'picked_up'") < 0 || en.indexOf("status = 'done', stage = 'picked_up'") > en.indexOf("cobrarApartado(")) no(A, "entregarPagado: primero queda entregado (nada lo cancela ni lo vence) y después se cobra");
-  if (!/if \(q\.r === "rechazado"\) \{\s*const s = await \([^\n]*soltarRetencion\([^\n]*\n(?:\s*\/\/[^\n]*\n|\s*\n)*\s*if \(s\.e !== "cobrada"\) await pasarACaja\(/.test(en)) no(A, "entregarPagado: solo un «rechazado» pasa a la caja, después de soltar la tarjeta y si no resultó cobrada");
+  if (!/if \(q\.r === "rechazado"\) await pasarACaja\(x\.op, \{ negocio \}, true\);/.test(en)) no(A, "entregarPagado: solo un «rechazado» pasa a la caja con la tarjeta todavía retenida");
   const ng = fn("apartadoNegocio");
   if (!/if \(a\?\.que === "recogio" && x\.pagado\) return entregarPagado\(/.test(ng) || !/mode = 'pickup' and not \(coalesce\(details->>'como', ''\) = 'pagado' and pay_mode = 'app'\)/.test(ng)) no(A, "«Lo recogió» de un pagado en línea va siempre por entregarPagado (código o identificación)");
   if (!/from payments where operation_id = \$1::bigint and kind = 'full' order by id desc limit 1 for update[^\n]*\n\s*if \(!pg \|\| pg\.st === "released"\) \{ suelta = true; return no\(/.test(en) || !/if \(q\.r === "ya"\) await pasarACaja\(/.test(en)) no(A, "entregarPagado: si lo retenido ya se soltó, no se entrega como pagado: a la caja");
@@ -64,7 +65,8 @@ export function apartadoPagado({ readFileSync, readdirSync, existsSync, falla, u
     if (t.indexOf("await tomarCobro(c, ") < 0 || t.indexOf("await tomarCobro(c, ") > t.indexOf("for update of o")) no(EC, `${n}: el candado del cobro va antes que el de la operación`);
   }
   const ca = fn("pasarACaja");
-  if (!/kind = 'full' order by id desc limit 1 for update/.test(ca) || !/if \(!p \|\| !\(p\.st === "released" \|\| \(p\.st === "held" && s\.e === "retenida"\)\)\) return null;/.test(ca)) no(A, "pasarACaja: relee el cobro con candado; si resultó cobrado, no se mueve");
+  if (ca.indexOf("await tomarCobros(c, op);") < 0 || ca.indexOf("await tomarCobros(c, op);") > ca.indexOf("kind = 'full' order by id desc limit 1") || !/if \(!p \|\| !\(p\.st === "released" \|\| \(p\.st === "held" && rechazada\)\)\) return null;/.test(ca)) no(A, "pasarACaja: relee el cobro con candado; si resultó cobrado, no se mueve");
+  if (ca.indexOf("await deberCaja(c, op, u.num);") < ca.indexOf("update operations set status = 'confirmed'") || ca.indexOf("await saldar(`caja-${x.num}`)") < ca.indexOf("await deberCaja(c, op, u.num);")) no(A, "pasarACaja: la deuda de lo retenido se escribe en la misma transacción y se salda después");
   if (!/\(status = 'done' and stage = 'picked_up' or status = 'confirmed' and \$2 = 'released'\) and pay_mode = 'app' and details->>'como' = 'pagado'\s*returning/.test(ca)) no(A, "pasarACaja: un update condicionado desde el estado exacto de la entrega");
 
   // (4) El código no sale de la vista del cliente.

@@ -28,6 +28,16 @@ const EDU = 'ingles-para-todos', NIN = 'guarderia-mis-angelitos';
   ok(!(await ad.content()).includes('Valentina'), 'nunca el nombre de un niño en Transacciones');
   await ad.screenshot({ path: OUT + 'g4g-tx-d.png', fullPage: true });
   ok(/^I-\d+$/.test(I), `una matrícula cobrada para devolver: ${I}`);
+  // ── 23 dic · D8 · El precio del curso no es lo que pasó por la app: Negocio 360° y el buscador dicen la matrícula; la fecha, legible ──
+  const [bizI, precioI, matI] = sql(`select business_id, total_cents, deposit_cents from operations where number = '${I}'`).split('|'), usd = (c) => '\\$' + (c / 100).toLocaleString('en-US') + '(?:\\.00)?';
+  ok(Number(precioI) > Number(matI) && Number(matI) > 0, `el curso cuesta más que la matrícula (${precioI} y ${matI})`);
+  ok(!/empieza (el )?\d{4}-\d{2}-\d{2}/.test(await ad.locator('body').innerText()), 'Transacciones no enseña fechas en crudo');
+  await ad.goto(`${B}/admin/negocios/${bizI}?tab=oper`);
+  ok(await espera(ad.getByText(new RegExp(`por la app, matrícula de ${usd(matI)}`)).first()), 'Negocio 360° dice cuánto pasó por la app');
+  await ad.screenshot({ path: OUT + 'd8-n360-d.png', fullPage: true });
+  await ad.goto(`${B}/admin/buscar?q=${I}`);
+  ok(await espera(ad.getByText(new RegExp(`matrícula ${usd(matI)}`)).first()), 'el buscador dice la matrícula, no el precio del curso');
+  await ad.goto(B + '/admin/transacciones?tab=insc'); ok(await espera(ad.getByText(/^Inscripción I-\d+ · /).first()), 'de vuelta en Transacciones');
   const R0 = Number(sql(`select refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${I}' and p.kind = 'deposit'`));
   await ad.goto(B + `/admin/transacciones?tab=insc&q=${I}`); await ad.getByText(new RegExp(`Inscripción ${I}`)).first().waitFor();
   await clic(ad.getByRole('button', { name: 'Devolver' }));
@@ -57,7 +67,7 @@ const EDU = 'ingles-para-todos', NIN = 'guarderia-mis-angelitos';
   // ── Colas › No me dejan cancelar (la ayuda «salir» que el gimnasio no respondió en 24 h) ──
   // Re-corrida: si ayu4f no dejó una ayuda «salir» abierta, se reabre la última (la prueba arma su propio punto de partida).
   if (sql(`select count(*) from help_requests where reason = 'salir' and status = 'open'`) === '0') sql(`update help_requests set status = 'open', escalated_at = null, escalated_by = null, resolution = null where id = (select max(id) from help_requests where reason = 'salir')`);
-  sql(`update help_requests set created_at = now() - interval '25 hours' where reason = 'salir' and status = 'open'`);
+  sql(`update help_requests set created_at = now() - interval '25 hours', respond_by = now() - interval '1 minute' where reason = 'salir' and status = 'open'`);
   await ad.goto(B + '/admin/colas'); // escalarVencidas corre al abrir las ayudas; se fuerza con el barrido
   execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`);
   const QS = requiere('ayu4f', () => sql(`select id from queue_items where queue = 'salir' and status = 'open' order by id desc limit 1`), { que: 'el caso abierto de «No me dejan cancelar»' });

@@ -293,6 +293,67 @@ begin
   end loop;
 end $lleno$;
 
+-- ── 23 dic · Hogar H-2 · Los ejemplos que ya dicen «por pie lineal» (cercas, canaletas) o son por toma llevan esa unidad. Solo negocios de ejemplo; repetible.
+update items i set svc_attrs = i.svc_attrs || jsonb_build_object('u', case when i.name->>'es' = 'Salida nueva' then 'punto' else 'pie' end), updated_at = now()
+  from businesses z where z.id = i.business_id and z.is_demo and z.category_id = 'NEG-HOGAR' and i.module = 'svc' and i.svc_kind = 'area' and i.removed_at is null
+   and ((i.svc_attrs->>'u' = 'pie2' and (i.name->>'es' = 'Canaletas nuevas' or i.descr->>'es' like 'Por pie lineal%')) or (i.svc_attrs->>'u' = 'salida' and i.name->>'es' = 'Salida nueva'));
+
+-- ── 23 dic · Hogar H-2 · Servicios de Hogar de ejemplo con su plantilla y su subcategoría, para pedir presupuesto por oficio. Solo negocios de ejemplo; repetible.
+--    1) liga los que ya existen (mismo nombre y forma, o el sugerido que dice la lista); 2) donde ya hay a quién pedirle ese trabajo, los demás Pro de ejemplo que tienen esa
+--    subcategoría ganan un presupuesto gratis de ella (para tener con quién comparar); 3) la empresa de mudanza de ejemplo trae su licencia declarada (0757).
+--    Ninguna plantilla lleva precio: un presupuesto en $0 queda marcado «Gratis» en el servicio, que es dato del negocio.
+do $oficio$
+declare
+  t record; sec bigint; h bigint; lo int;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); el contenido de Hogar no corre aqui';
+  end if;
+
+  update items i set subcategory_id = m.sub, template_id = m.tid, is_free = i.is_free or (i.svc_kind = 'pres' and coalesce(i.price_cents, 0) = 0), updated_at = now()
+    from (select distinct on (i2.id) i2.id as iid, t2.subcategory_id as sub, t2.id as tid
+            from items i2 join businesses z on z.id = i2.business_id and z.is_demo and z.category_id = 'NEG-HOGAR'
+            left join (values ('Cambiar tubería', 'NEG-HOGAR-02', 'Cambio de tubería de agua'), ('Presupuesto de calentador', 'NEG-HOGAR-04', 'Calentador sin tanque (tankless)'),
+                              ('Caldera o sistema nuevo', 'NEG-HOGAR-07', 'Cambio de caldera'), ('Cambio de panel', 'NEG-HOGAR-05', 'Cambio de panel eléctrico'), ('Cambiar el panel', 'NEG-HOGAR-05', 'Cambio de panel eléctrico'),
+                              ('Remodelación de baño', 'NEG-HOGAR-21', 'Remodelación completa de baño'), ('Baño completo', 'NEG-HOGAR-21', 'Remodelación completa de baño'),
+                              ('Remodelación de cocina', 'NEG-HOGAR-20', 'Remodelación completa de cocina'), ('Terminar el sótano', 'NEG-HOGAR-22', 'Terminado de sótano completo'),
+                              ('Gabinetes y cubierta', 'NEG-HOGAR-10', 'Gabinetes nuevos'), ('Paredes y estructura', 'NEG-HOGAR-18', 'Pared de carga (viga y soporte)'),
+                              ('Impermeabilizar el sótano', 'NEG-HOGAR-28', 'Impermeabilización de sótano'), ('Terraza de madera', 'NEG-HOGAR-32', 'Terraza (deck) nueva'),
+                              ('Pintar la casa por fuera', 'NEG-HOGAR-15', 'Casa completa por fuera'), ('Quitar un árbol', 'NEG-HOGAR-36', 'Remoción de árbol'),
+                              ('Consulta con tus facturas', 'NEG-HOGAR-56', 'Paneles solares en el techo'), ('Mudanza con precio cerrado', 'NEG-HOGAR-47', 'Mudanza de casa o apartamento')) m(nombre, sub, plantilla)
+              on m.nombre = i2.name->>'es' and i2.svc_kind = 'pres'
+            join service_templates t2 on t2.status = 'on' and t2.control = 'normal' and t2.svc_kind = i2.svc_kind and t2.subcategory_id = any(z.subcategory_ids)
+             and ((m.sub is null and lower(t2.name->>'es') = lower(i2.name->>'es')) or (t2.subcategory_id = m.sub and t2.name->>'es' = m.plantilla))
+           where i2.module = 'svc' and i2.removed_at is null and i2.template_id is null and i2.subcategory_id is null and (i2.svc_kind = 'pres' or coalesce(i2.price_cents, 0) > 0 or i2.is_free)
+           order by i2.id, t2.sort, t2.id) m
+   where i.id = m.iid and i.template_id is null;
+
+  for t in select z.id as biz, sb.id as sub, sb.name as sname, x.* from businesses z cross join lateral unnest(z.subcategory_ids) sc join subcategories sb on sb.id = sc
+             join business_stats_cache st on st.business_id = z.id and st.plan = 'pro'
+             join lateral (select pt.id as tid, pt.name, pt.descr, pt.attrs, pt.duration_min from service_templates pt where pt.subcategory_id = sc and pt.svc_kind = 'pres' and pt.status = 'on' and pt.control = 'normal' order by pt.sort, pt.id limit 1) x on true
+            where z.is_demo and z.category_id = 'NEG-HOGAR' and z.status = 'active'
+              and not exists (select 1 from items i where i.business_id = z.id and i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.subcategory_id = sc)
+              and exists (select 1 from items i join businesses y on y.id = i.business_id where i.module = 'svc' and i.svc_kind = 'pres' and i.removed_at is null and i.subcategory_id = sc and y.is_demo and y.city_id = z.city_id)
+            order by z.id, sc loop
+    sec := (select e.id from item_sections e where e.business_id = t.biz and e.module = 'svc' and e.removed_at is null and e.name = t.sname limit 1);
+    if sec is null then
+      insert into item_sections (business_id, module, name, sort) values (t.biz, 'svc', t.sname, coalesce((select max(e.sort) + 1 from item_sections e where e.business_id = t.biz and e.module = 'svc'), 0)) returning id into sec;
+    end if;
+    -- El rango de ejemplo es del negocio (como el de los presupuestos que ya traía la semilla), nunca de la plantilla.
+    h := abs(hashtext(t.biz || ':' || t.sub)::bigint); lo := (300 + h % 1200) * 100;
+    insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sort, subcategory_id, template_id, is_free)
+    values (t.biz, 'svc', sec, t.name, t.descr, 0, coalesce(t.duration_min, 60), true, 'pres', coalesce(t.attrs, '{}'::jsonb) || jsonb_build_object('rng', jsonb_build_array(lo, ((lo / 100) * (15 + h % 11) / 10) * 100)),
+            coalesce((select max(i.sort) + 1 from items i where i.business_id = t.biz and i.module = 'svc' and i.section_id = sec), 0), t.sub, t.tid, true);
+  end loop;
+
+  insert into licenses (business_id, city_id, kind, title, can, cannot, issuer, registry_url, status, source, sort, number, verified_at)
+  select z.id, z.city_id, k.key, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', 0, 'A-0000047', now()
+    from businesses z join license_kinds k on k.key = 'pa_puc' join cities ci on ci.id = z.city_id
+   where z.is_demo and z.category_id = 'NEG-HOGAR' and 'NEG-HOGAR-47' = any(z.subcategory_ids)
+     and exists (select 1 from license_rules r where r.license_class = 'licencia_mudanza' and r.kind = k.key and r.scope = ci.state)
+     and not exists (select 1 from licenses l where l.business_id = z.id and l.member_id is null and l.status <> 'withdrawn');
+end $oficio$;
+
 -- ── 18 dic · A4 · Servicios de Auto de ejemplo (plan: docs/diseno/plan/auto-por-subcategoria.md). Solo negocios de ejemplo (is_demo) de NEG-AUTO y vecinos de prueba
 --    (+15705557xxx). Todo repetible: 1) liga los servicios que ya existen con su subcategoría y plantilla (mismo nombre); 2) completa cada subcategoría del negocio
 --    hasta 5-8 servicios desde sus plantillas encendidas, con precios deterministas (hash del negocio y la clave) válidos según limpiarOficio (lib/oficios.ts);
@@ -593,4 +654,223 @@ begin
   end;
 end $auto$;
 
+commit;
+
+begin;
+set local lock_timeout = '10s';
+-- 23 dic · Comida y Bebidas encendida en el SANDBOX, con el OK del fundador («Ok», 23 dic). Producción no lee este archivo: ahí la
+-- enciende una persona en Super Admin > Catálogo. Hace lo mismo que catExperiencia (acciones-catalogo.ts): la misma exigencia y su renglón de auditoría.
+-- UNA sola vez: si Comida ya se encendió o se apagó alguna vez (hay renglón), no se toca, para no deshacer lo que decida una persona en el Super Admin.
+do $comida$
+declare
+  fams int;
+  perfiles int;
+  era boolean;
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  select catalog_on into era from categories where id = 'NEG-FOOD' for update;
+  if era is distinct from false or exists (select 1 from audit_entries where target_kind = 'category' and target_id = 'NEG-FOOD'
+       and action in ('catalogo.cat.experiencia_encender', 'catalogo.cat.experiencia_apagar')) then
+    return;
+  end if;
+  select count(*) into fams from catalog_families where category_id = 'NEG-FOOD' and status = 'on';
+  select count(*) into perfiles from subcategories s join subcategory_profiles p on p.subcategory_id = s.id
+    join catalog_families f on f.category_id = s.category_id and f.key = p.family and f.status = 'on'
+   where s.category_id = 'NEG-FOOD' and s.status = 'on';
+  if fams = 0 or perfiles = 0 then
+    return;   -- el catálogo de Comida (0576) todavía no está: la próxima vuelta
+  end if;
+  -- Permisos de comida (0690, regla 8): si alguna especialidad pide un permiso sin ninguna regla encendida, su dueño quedaría sin salida: no se enciende.
+  if exists (select 1 from subcategory_controls k join subcategories s on s.id = k.subcategory_id and s.category_id = 'NEG-FOOD' and s.status = 'on'
+              where k.control = 'permiso' and not exists (select 1 from license_rules r where r.license_class = k.license_need and r.status = 'on')) then
+    return;
+  end if;
+  begin
+    update categories set catalog_on = true where id = 'NEG-FOOD';
+  exception when others then   -- lo que la base no deja encender (un sugerido con edad mínima, por ejemplo) no tumba el despliegue: se avisa y se queda apagada
+    raise warning 'Comida no se encendió: %', sqlerrm;
+    return;
+  end;
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  select 'system', null, 'catalogo.cat.experiencia_encender', 'category', 'NEG-FOOD',
+         jsonb_build_object('categoria', c.name->>'es', 'experiencia', 'apagada'),
+         jsonb_build_object('experiencia', 'encendida', 'familias', fams, 'perfiles', perfiles,
+           'negocios', (select count(*) from businesses b where b.category_id = c.id and b.status = 'active') || ' negocios'),
+         'Encendida en el sandbox con el OK del fundador (23 dic)'
+    from categories c where c.id = 'NEG-FOOD';
+end $comida$;
+
+commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '120s';
+-- 23 dic (B-0) · Belleza de muestra: sus tarjetas decían «Desde $20» y al entrar no había ningún servicio (solo Barbería El Primo los tenía). Cada negocio de muestra llega hasta 6 servicios y
+-- 2 extras por subcategoría, de los sugeridos normales y sin edad mínima, con un precio de muestra que sale del tiempo que toman. La categoría sigue apagada: esto no la enciende. Repetible.
+do $bell$
+declare b record; t record; sec bigint; h bigint; cents int; tope int; n int;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); el contenido de Belleza no corre aqui';
+  end if;
+  for b in select z.id, sc as sub, sb.name from businesses z cross join lateral unnest(z.subcategory_ids) sc join subcategories sb on sb.id = sc
+            join subcategory_profiles sp on sp.subcategory_id = sc and coalesce(sp.control, 'normal') = 'normal'
+            where z.is_demo and z.category_id = 'NEG-BELL' and z.status = 'active'
+              and not exists (select 1 from business_members m where m.business_id = z.id) order by z.id, sc loop
+    continue when exists (select 1 from items i where i.business_id = b.id and i.module = 'svc' and i.subcategory_id = b.sub);
+    sec := null; n := 0;
+    foreach tope in array array[6, 2] loop
+      for t in select pt.* from service_templates pt where pt.subcategory_id = b.sub and pt.module = 'svc' and pt.status = 'on' and pt.control = 'normal' and pt.age_min = 0
+                and (case when tope = 6 then pt.svc_kind in ('fijo', 'desde') and pt.duration_min is not null else pt.svc_kind = 'extra' end) order by pt.sort, pt.id limit tope loop
+        if sec is null then
+          insert into item_sections (business_id, module, name, sort)
+          values (b.id, 'svc', b.name, coalesce((select max(e.sort) + 1 from item_sections e where e.business_id = b.id and e.module = 'svc'), 0)) returning id into sec;
+        end if;
+        h := abs(hashtext(b.id || ':' || t.key)::bigint); n := n + 1;
+        cents := case when t.svc_kind = 'extra' then (1 + h % 4) * 500 else greatest(1000, (round(t.duration_min * (60 + h % 40) / 500.0) * 500)::int) end;
+        insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_kind, svc_attrs, sort, subcategory_id, template_id, is_extra)
+        values (b.id, 'svc', sec, t.name, t.descr, cents, t.duration_min, t.svc_kind = 'desde', t.svc_kind, coalesce(t.attrs, '{}'::jsonb), n, b.sub, t.id, t.svc_kind = 'extra');
+      end loop;
+    end loop;
+  end loop;
+  -- Sin nadie que atienda ni el módulo encendido, la página no enseña los servicios: dos personas inventadas por negocio, con el horario del local.
+  for b in select z.id from businesses z where z.is_demo and z.category_id = 'NEG-BELL' and z.status = 'active'
+              and exists (select 1 from items i where i.business_id = z.id and i.module = 'svc' and i.template_id is not null and i.removed_at is null)
+              and not exists (select 1 from business_members m where m.business_id = z.id) loop
+    h := abs(hashtext(b.id)::bigint);
+    insert into business_members (business_id, kind, display_name, status, show_on_page, takes_bookings, same_as_business_hours, sort)
+    select b.id, 'staff', (array['Yesenia Marte', 'Carolina Peña', 'Wendy Cabrera', 'Nathaly Ortiz', 'Yokasta Reyes', 'Rosanna Díaz', 'Melissa Then', 'Arelis Santos'])[1 + (h + k * 3) % 8], 'active', true, true, true, k
+      from generate_series(0, 1) k;
+    update businesses set modules_on = array(select distinct m from unnest(coalesce(modules_on, '{}'::text[]) || array['svc', 'citas', 'staff']) m) where id = b.id;
+  end loop;
+end $bell$;
+commit;
+
+begin;
+set local lock_timeout = '10s';
+-- 23 dic · «Panel en vivo y con sonido» (panel.en_vivo) encendido en el SANDBOX. En producción nace apagado (0568) y lo enciende una persona en Super Admin >
+-- Sistema > Interruptores. UNA sola vez: con un renglón de auditoría (de aquí o de una persona) no se toca, para no deshacer lo que alguien decidió.
+do $envivo$
+begin
+  if legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas)';
+  end if;
+  perform 1 from feature_flags where key = 'panel.en_vivo' and not enabled for update;
+  if not found or exists (select 1 from audit_entries where target_kind = 'feature_flag' and target_id = 'panel.en_vivo' and action = 'sistema.flag') then
+    return;
+  end if;
+  update feature_flags set enabled = true, updated_at = now(), updated_by = null where key = 'panel.en_vivo';
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, before, after, reason)
+  values ('system', null, 'sistema.flag', 'feature_flag', 'panel.en_vivo', '{"encendido":"no","alcance":"todas las ciudades"}', '{"encendido":"sí","alcance":"todas las ciudades"}',
+    'Encendido en el sandbox para probar el aviso y el sonido de los pedidos (23 dic)');
+end $envivo$;
+
+commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '60s';
+-- 24 dic (Hogar H-2) · Servicios de muestra que se cobran por medida y traían opciones pensadas para un precio único: «¿Qué tan grande?» +$70 se sumaba a CADA pie² (200 pie² = $14,700).
+-- En lo que va por unidad, lo que se elige cambia el precio de la unidad; el tamaño ya lo dice la medida. Solo cambia la opción vieja de los negocios de muestra. Repetible.
+do $medida$
+declare x record;
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); las opciones por medida no corren aqui';
+  end if;
+  for x in select * from (values
+    ('Hueco en la pared', '¿Qué tan grande?', '[{"t":{"es":"Tipo de pared","en":"Wall type"},"o":[{"n":{"es":"Drywall","en":"Drywall"},"p":0,"m":0},{"n":{"es":"Yeso viejo","en":"Old plaster"},"p":200,"m":30}]}]'),
+    ('Limpieza de ductos', '¿Cuántas salidas?', '[{"t":{"es":"Desinfección","en":"Sanitizing"},"o":[{"n":{"es":"Sin desinfectar","en":"Without sanitizing"},"p":0,"m":0},{"n":{"es":"Con desinfección","en":"With sanitizing"},"p":500,"m":30}]}]'),
+    ('Preparar apartamento para el nuevo inquilino', '¿Cuántos cuartos?', '[{"t":{"es":"Pintura","en":"Painting"},"o":[{"n":{"es":"Solo retoques","en":"Touch-ups only"},"p":0,"m":0},{"n":{"es":"Pintar completo","en":"Full repaint"},"p":12000,"m":120}]}]'),
+    ('Pintar un cuarto', '¿Qué tan grande?', '[{"t":{"es":"Manos de pintura","en":"Coats of paint"},"o":[{"n":{"es":"Dos manos","en":"Two coats"},"p":0,"m":0},{"n":{"es":"Tres manos (cambio de color)","en":"Three coats (color change)"},"p":75,"m":60}]}]')
+  ) v(nombre, vieja, nuevas) loop
+    update items i set svc_opts = x.nuevas::jsonb from businesses b
+     where b.id = i.business_id and b.is_demo and b.category_id = 'NEG-HOGAR' and i.module = 'svc' and i.svc_kind = 'area' and i.removed_at is null
+       and i.name->>'es' = x.nombre and i.svc_opts->0->'t'->>'es' = x.vieja;
+  end loop;
+end $medida$;
+commit;
+
+begin;
+set local lock_timeout = '30s';
+set local statement_timeout = '60s';
+-- 24 dic (KG + JP, pieza 6a) · Un plan del Hogar de cada tipo, con sus filas por mes (plan_months), para ver el plan, la cita y la cola «Meses de planes» sin esperar un mes. Seis planes de una
+-- vecina de prueba, con tarjeta y cobros simulados: por pagar · pagado y con el siguiente por pagar · pagado que pasó al mes que viene · meses fijos, pagado cada mes · dos en revisión (uno pagado y
+-- uno sin pagar) con su caso. Cada uno nace una sola vez (client_key fijo): correrla otra vez no duplica ni toca lo que se decidió.
+do $planes$
+declare
+  u uuid; f record; k text; hoy date; m0 date; ma date; ms date; va date; vh date; vs date; op bigint; pl bigint; num text; pago bigint; vis bigint; fila bigint; seq int; dia date; fijo boolean;
+  -- El segundo martes de un mes: el día de todos.
+  martes constant text := 'select ($1 + ((2 - extract(dow from $1)::int + 7) % 7) + 7)::date';
+begin
+  if to_regprocedure('public.legal_entorno()') is null or legal_entorno() <> 'pruebas' then
+    raise exception 'candado: esta base no dice que es el sandbox (legal_entorno() <> pruebas); los planes de muestra no corren aqui';
+  end if;
+  insert into users (phone, phone_verified_at, first_name, last_name, lang, home_city_id, is_test) values ('+15705550261', now(), 'Marisol', 'Peralta', 'es', 'hzl', true) on conflict (phone) do nothing;
+  select id into u from users where phone = '+15705550261' and is_test;
+  if u is null then return; end if;
+  insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values (u, 'pm_sim_visa_4242_planes', 'visa', '4242', '12/30', true, true) on conflict (stripe_pm_id) do nothing;
+  foreach k in array array['por_pagar', 'pagado', 'adelantado', 'fijos', 'revisa_pagado', 'revisa_sin_pagar'] loop
+    continue when exists (select 1 from operations o where o.user_id = u and o.client_key = md5('kg6a-' || k)::uuid);
+    fijo := k = 'fijos';
+    -- El único de muestra con meses fijos no tenía cuenta de cobro: la simulada, como la de 0015.
+    if fijo then
+      insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated)
+        select 'calefaccion-aire-cibao', 'acct_sim_calefaccion-aire-cibao', 'enabled', true, true, '[]'::jsonb, '4410', true from businesses where id = 'calefaccion-aire-cibao' and is_demo on conflict (business_id) do nothing;
+    end if;
+    select i.id as item, i.name, i.price_cents, z.id as biz, z.city_id, c.timezone as tz into f
+      from items i join businesses z on z.id = i.business_id and z.is_demo and z.category_id = 'NEG-HOGAR' and z.status = 'active' join cities c on c.id = z.city_id
+      join stripe_accounts a on a.business_id = z.id and a.simulated and a.charges_enabled
+     where i.module = 'svc' and i.svc_kind = 'plan' and i.status = 'live' and i.removed_at is null and i.price_cents > 0 and i.svc_attrs->>'fr' = 'mes' and (i.svc_attrs ? 'vis') = fijo order by i.id limit 1;
+    continue when not found;
+    hoy := (now() at time zone f.tz)::date; m0 := date_trunc('month', hoy)::date; ma := (m0 - interval '1 month')::date; ms := (m0 + interval '1 month')::date;
+    execute martes into va using ma; execute martes into vh using m0; execute martes into vs using ms;
+    if fijo then -- la próxima de abril u octubre
+      dia := ms; while extract(month from dia) not in (4, 10) loop dia := (dia + interval '1 month')::date; end loop;
+      execute martes into vs using dia;
+    end if;
+    num := 'PL-' || nextval('plan_seq');
+    insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, details, subtotal_cents, total_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
+    values (num, 'plan', f.city_id, f.biz, u, 'confirmed', (vs + time '10:00') at time zone f.tz, jsonb_build_object('svc', f.name, 'svcId', f.item::text, 'casa', jsonb_build_object('dir', '125 N Wyoming St', 'tenure', 'dueno')), f.price_cents, f.price_cents, 'app', now(), now(), md5('kg6a-' || k)::uuid, true)
+    returning id into op;
+    insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, visit_months, charge_day, first_visit_on, next_visit_on, next_charge_on, payment_method, status, charges_ok)
+    values (op, f.biz, u, f.city_id, f.item, f.price_cents, 2, 2, 600, case when fijo then array[4, 10]::smallint[] end, 12, case when k = 'por_pagar' then vs else va end, vs, case when fijo then ms + 11 else vs end, 'pm_sim_visa_4242_planes', 'active', case when fijo then 2 when k in ('por_pagar', 'revisa_sin_pagar') then 0 else 1 end)
+    returning id into pl;
+    insert into operation_events (operation_id, kind, actor, actor_id, note) values (op, 'sent', 'user', u, '{"es":"Empezó el plan","en":"Started the plan"}');
+    -- Sus cobros simulados: el del mes pasado y, en meses fijos, también el de este.
+    seq := 0; pago := null;
+    foreach dia in array case when k in ('por_pagar', 'revisa_sin_pagar') then array[]::date[] when fijo then array[ma + 11, m0 + 11] when k = 'adelantado' then array[m0] else array[va] end loop
+      seq := seq + 1;
+      insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card) values ('pi_sim_semilla-plan-' || op || '-' || seq, f.price_cents, 0, 'acct_sim_' || f.biz, 'succeeded', f.price_cents, 'pm_sim_visa_4242') on conflict (id) do nothing;
+      insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)
+      values ('plan', pl::text, 'periodo-' || dia, op, f.biz, f.city_id, u, f.price_cents, 0, 'acct_sim_' || f.biz, 'pm_sim_visa_4242_planes', 'semilla-plan-' || pl || '-' || dia, jsonb_build_object('next', dia, 'day', 12));
+      update offsession_charges set sent_at = now() where kind = 'plan' and ref_id = pl::text and status = 'pending'; -- nace en camino, sale y se cierra, como los de verdad
+      update offsession_charges set status = 'done', stripe_pi = 'pi_sim_semilla-plan-' || op || '-' || seq where kind = 'plan' and ref_id = pl::text and status = 'pending';
+      insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, captured_at, simulated)
+      values (op, u, f.biz, f.city_id, 'plan', seq, 'card', 'pi_sim_semilla-plan-' || op || '-' || seq, f.price_cents, f.price_cents, 0, 'captured', 'visa', '4242', least((dia + time '08:00') at time zone f.tz, now()), true) returning id into pago;
+    end loop;
+    -- Las visitas: la que ya pasó (dada, vencida sin marcar o quitada a tiempo) y la que viene.
+    if k in ('pagado', 'revisa_pagado', 'revisa_sin_pagar', 'adelantado') then
+      dia := case when k = 'adelantado' then vh else va end;
+      insert into operations (number, kind, city_id, business_id, user_id, status, status_detail, cancelled_by, cancelled_at, cancel_reason, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, done_at, client_key, is_test)
+      values ('C-' || nextval('operations_appt_seq'), 'appointment', f.city_id, f.biz, u, case k when 'pagado' then 'done' when 'adelantado' then 'cancelled' else 'expired' end, case k when 'pagado' then 'done' end, case k when 'adelantado' then 'user' end, case k when 'adelantado' then now() end, case k when 'adelantado' then 'a_tiempo' end,
+              (dia + time '10:00') at time zone f.tz, 120, 0, jsonb_build_object('k', 'plan', 'plan', num, 'rubro', 'hogar', 'svc', f.name, 'svcId', f.item::text, 'casa', jsonb_build_object('dir', '125 N Wyoming St', 'tenure', 'dueno'), 'win', 720, 'mes', to_char(dia, 'YYYY-MM-01')), 0, 0, 0, 'app', now(), now(), case k when 'pagado' then (dia + time '12:00') at time zone f.tz end, md5('kg6a-v1-' || k)::uuid, true) returning id into vis;
+      insert into plan_months (plan_id, city_id, month, visit_op, state, payment_id, motivo)
+      values (pl, f.city_id, date_trunc('month', dia)::date, case when k <> 'adelantado' then vis end, case k when 'pagado' then 'paid' when 'adelantado' then 'moved' else 'review' end, pago, case k when 'pagado' then 'pagado' when 'adelantado' then 'credito_movido' else 'visita_sin_marcar' end) returning id into fila;
+      if k like 'revisa%' then
+        insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority) values ('plan', 'plan_month', fila::text, f.biz, f.city_id, 'alta') on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing;
+      end if;
+      if k <> 'adelantado' then insert into plan_months (plan_id, city_id, month, state, motivo) values (pl, f.city_id, m0, 'skipped', 'sin_visita'); end if; -- este mes la persona lo saltó
+    end if;
+    insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, duration_min, buffer_min, details, subtotal_cents, total_cents, deposit_cents, pay_mode, confirmed_at, answered_at, client_key, is_test)
+    values ('C-' || nextval('operations_appt_seq'), 'appointment', f.city_id, f.biz, u, 'confirmed', (vs + time '10:00') at time zone f.tz, 120, 0,
+            jsonb_build_object('k', 'plan', 'plan', num, 'rubro', 'hogar', 'svc', f.name, 'svcId', f.item::text, 'casa', jsonb_build_object('dir', '125 N Wyoming St', 'tenure', 'dueno'), 'win', 720) || case when fijo then '{"fija": true}'::jsonb else jsonb_build_object('mes', to_char(vs, 'YYYY-MM-01')) end, 0, 0, 0, 'app', now(), now(), md5('kg6a-v2-' || k)::uuid, true) returning id into vis;
+    if not fijo then -- meses fijos no lleva filas: se paga cada mes y la visita toca en los suyos
+      insert into plan_months (plan_id, city_id, month, visit_op, state, payment_id, motivo) values (pl, f.city_id, ms, vis, case when k = 'adelantado' then 'paid' else 'open' end, case when k = 'adelantado' then pago end, case when k = 'adelantado' then 'credito' else 'por_venir' end);
+      update plan_subscriptions set updated_at = now() where id = pl; -- la copia del próximo cobro la pone la base
+    end if;
+  end loop;
+end $planes$;
 commit;

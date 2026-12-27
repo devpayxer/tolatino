@@ -29,7 +29,7 @@ const casos = [
   [G1, 'la pantalla no manda la propina que mostró', T, 'visto: { envio: dl ? envioC : 0, propina: tipC, total }', 'visto: { envio: dl ? envioC : 0, propina: 0, total }', true],
   [G1, 'la ayuda sin «The price changed»', AY, LIN_EN, '', true],
   // (2) La clave con su monto.
-  [G2, 'la pantalla no cambia la clave con otro total', T, 'anterior = intento.current.clave; intento.current = { clave: uuid(), total };', 'anterior = intento.current.clave; intento.current = { clave: intento.current.clave, total };', true],
+  [G2, 'la pantalla no cambia la clave con otro total', T, 'intento.current = { clave: llave.clave.current, total };', 'intento.current = { clave: intento.current.clave, total };', true],
   [G2, 'la pantalla no manda la clave anterior', T, 'clave, modo, ...(anterior ? { anterior } : {}),', 'clave, modo,', true],
   [G2, 'el pedido no suelta la verificación del intento anterior', P, '    if (typeof p.anterior === "string" && UUID.test(p.anterior) && p.anterior !== p.clave) await soltarVerificacionVieja(c, userId, p.anterior);\n', '\n', true],
   [G2, 'se suelta la verificación de un intento que sí es pedido', C, "if ((await c.query(`select 1 from operations where user_id = $1::uuid and client_key = $2`, [userId, clave])).rowCount) return 0;", '', true],

@@ -41,11 +41,11 @@ const P = completarPasarela({
 }, D);
 const K = {}, DC = {}, DI = {};
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './disputas': DI });
-const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
+const cobros = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './consulta-pasarela': K, './devolucion-consulta': DC, './soporte': { avisarCaso: async () => undefined } });
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K }));
-Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
+Object.assign(DI, cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } }));
 
 const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
@@ -145,11 +145,14 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     // Una devolución de boletos que Stripe dio por fallida (sin resolver), sobre un cobro cuya disputa llegó antes que él.
     const o = await operacion(X), pi = `pi_fake_e2d_${RUN}`, sid = `dp_fake_e2d_${RUN}`;
     await DI.registrarDisputa({ stripeId: sid, pi, amount: 2000, reason: 'fraudulent', dueBy: null });
-    const p = await cobro(X, o, pi);
+    const p = await cobro(X, o, null); // el intento llega al cobro después: la disputa todavía no está unida y la devolución se anotó sin verla
     const rf = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 2000, 'Evento cancelado', 'event_cancelled', 'pending', $2) returning id::text`, [p, `e2d-${RUN}`])).id;
     const l = (await q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, '{"es":"Boleto","en":"Ticket"}'::jsonb, 1, 2000, 2000) returning id::text`, [o.op])).id;
     await db.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, 'hzl', 2000, 0, 0)`, [rf, o.op, l]);
     await db.query(`update refunds set status = 'failed', last_error = 'stripe:prueba' where id = $1::bigint`, [rf]);
+    await db.query(`update payments set stripe_payment_intent = $2 where id = $1::bigint`, [p, pi]);
+    const e0 = await falla(() => db.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, 'Otra', 'business', 'pending', $2)`, [p, `e2d-b-${RUN}`]));
+    ok((await disputa(sid)).pid === p && /devolucion_en_disputa/.test(e0), `la disputa queda unida a su cobro y la base ya no deja anotar otra devolución (${e0.slice(0, 60)})`);
     const e = await falla(() => db.query(`update refunds set outside_at = now(), outside_by = $2::uuid, outside_note = 'Se le pagó en efectivo' where id = $1::bigint`, [rf, X.u]));
     ok(/disputa abierta/.test(e), `con la disputa abierta (llegó sin cobro y la base la unió), «Devuelta por fuera» se rechaza (${e.slice(0, 80)})`);
   }
@@ -159,11 +162,13 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
   const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
   const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
     [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
-  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
+  const AC = cargar('apps/web/app/admin/acciones-colas.ts', { '@/lib/visto-colas': cargar('apps/web/lib/visto-colas.ts'), '@/lib/ayuda-plan-txt': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan-txt.ts', {}), '@/lib/ayuda-plan': require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/ayuda-plan.ts', { 'apps/web/lib/db.ts': D }), '@/lib/devolver-equipo': cargar('apps/web/lib/devolver-equipo.ts'), '@/lib/cierre-citas': { avisarPorDecidir: async () => 0 }, '@/lib/fuera-de-horario': { mirandoEn: async (_c, _n, f) => ({ r: await f(), dentro: [] }) }, '@/lib/cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), '@/lib/fiestas-dia': REALES.fiestaDia(), '@/lib/causa-oculto': cargar('apps/web/lib/causa-oculto.ts', {}), '@/lib/nombre-equipo': cargar('apps/web/lib/nombre-equipo.ts'), '@/lib/ayuda-acuerdo': REALES.acuerdo(D, cobros), '@/lib/ayuda-etapa': REALES.etapa(), '@/lib/boletos-devolucion-equipo': REALES.equipoBoletos(D, cobros), '@/lib/citas-no-atendida': REALES.noAtendida(D, cobros), '@/lib/admin-alcohol-comun': cargar('apps/web/lib/admin-alcohol-comun.ts', {}), '@/lib/licencias-comun': cargar('apps/web/lib/licencias-comun.ts', {}),
     'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar, staff: async () => S },
-    '@/lib/admin-colas': { colasVisibles: () => ['sop'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
+    '@/lib/admin-colas': { colasVisibles: () => ['sop'], casoSoloAdmin: () => false, exigirCola: async () => null }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros,
     '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
   });
+  // S-141 · la pantalla manda la versión que enseñó: aquí, la de antes de cada toque.
+  const decideSop = async (id, m, monto, clave) => AC.decidirSop(id, m, monto, clave, null, null, (await q1(`select extract(epoch from h.updated_at)::text as v from help_requests h join queue_items q on h.id::text = q.subject_id where q.id = $1::bigint`, [id]))?.v);
   async function caso() {
     const o = await operacion(X), pi = `pi_fake_e2s_${++NUM}_${RUN}`;
     const p = await cobro(X, o, pi);
@@ -183,14 +188,14 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
     const w = await cobros.devolucionFallidaEnStripe(re.re, 'expired_or_canceled_card', 1200);
     ok(w === 'anotada' && (await devDe(k.h)).n === 1500, `Stripe la da por fallida: la solicitud NO pierde lo de la otra devolución (${(await devDe(k.h)).n}; antes quedaba en $3)`);
     // La fallida ya no lleva la llave del caso («~fallida-»): resolver el caso sin monto lo cierra sin sumar nada (su alerta refund_failed sigue abierta).
-    const r = await AC.decidirSop(k.qi, 'Te devolvemos lo que faltó.', '', null);
+    const r = await decideSop(k.qi, 'Te devolvemos lo que faltó.', '', null);
     ok(r.ok && (await devDe(k.h)).n === 1500 && (await devDe(k.h)).status === 'resolved' && await n1(`select count(*)::int as n from help_queue_refunds where help_request_id = $1::bigint`, [k.h]) === 0,
       `resolver el caso después no suma la fallida ni deja marca (${r.ok ? r.mensaje : r.mensaje})`);
   }
   {
     // El camino entero (decidirSop): el paso 3 suma y deja su marca; si Stripe la da por fallida después, se resta lo que sumó, una vez.
     const k = await caso();
-    const r = await AC.decidirSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID());
+    const r = await decideSop(k.qi, 'Te devolvemos lo que faltó.', '12.00', crypto.randomUUID());
     const f = await q1(`select id::text, stripe_refund_id as re from refunds where idem_key = $1`, [`sop-q${k.qi}`]);
     ok(r.ok && (await devDe(k.h)).n === 2700 && await n1(`select count(*)::int as n from help_queue_refunds where refund_id = $1::bigint and help_request_id = $2::bigint and amount_cents = 1200`, [f.id, k.h]) === 1,
       `el paso 3 suma $12 y deja su marca en la misma transacción (${(await devDe(k.h)).n})`);
@@ -275,7 +280,7 @@ const atrasar = (id, min) => db.query(`update disputes set created_at = created_
       const Bt = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(C))) };
       const av = [];
       const avisos2 = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v, o) => { av.push({ b, t, llave: o?.unaVez ?? null }); return true; } };
-      const DI2 = cargar('apps/web/lib/disputas.ts', { './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+      const DI2 = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': Bt, './pagos/pasarela': { pasarela: P }, './avisos': avisos2, './pdf-simple': {}, './medios': { mediosListos: () => false } });
       const AL2 = cargar('apps/web/lib/dinero-alertas.ts', { './db': Bt, './avisos': avisos2, './disputas': DI2 });
       const Y = `pe2y-${crypto.randomBytes(4).toString('hex')}`, sufijo = `e2y_${RUN}`;
       const duenio = (await suelta(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Dueña') returning id::text`, [await telNuevo()])).rows[0].id;

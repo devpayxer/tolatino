@@ -15,15 +15,15 @@ import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Co
 import { cuandoL, par, selectorIdioma, type L } from "./TextosComun";
 
 export type DatosCanalesNotif = {
-  sms: { kpi: { total: number; entregados: number; reintentos: number; fallidos: number; sin_proveedor: number; pendientes: number; reintentados_ok: number; sim: number };
+  sms: { kpi: { total: number; entregados: number; reintentos: number; fallidos: number; bajas: number; sin_proveedor: number; pendientes: number; reintentados_ok: number; sim: number };
     filas: FilaSms[]; sig: string | null; whatsapp: { enviados: number; entregados: number; fallidos: number; ventana: number } } | null;
-  tope: { tope: number; alertas: { at: string; n: number; tope: number }[]; ahora: number } | null;
+  tope: { tope: number; alertas: { kind: string; at: string; n: number; tope: number }[]; ahora: number } | null;
   wa: { filas: PlantillaWa[]; meta: boolean; sandbox: boolean } | null;
 };
 type Tab = "canales" | "wa";
 const EST = (E2: (a: string, b: string) => string): Record<string, [string, string]> => ({
   pendiente: [E2("PENDIENTE", "PENDING"), "neutral"], enviado: [E2("ENVIADO", "SENT"), "neutral"], entregado: [E2("ENTREGADO", "DELIVERED"), "signal"], reintento: [E2("REINTENTO", "RETRY"), "action"],
-  fallo: [E2("FALLÓ", "FAILED"), "danger"], vencido: [E2("VENCIÓ", "EXPIRED"), "danger"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"],
+  fallo: [E2("FALLÓ", "FAILED"), "danger"], vencido: [E2("VENCIÓ", "EXPIRED"), "danger"], sin_proveedor: [E2("SIN PROVEEDOR", "NO PROVIDER"), "danger"], baja: [E2("PIDIÓ STOP", "OPTED OUT"), "neutral"],
 });
 const WA = (E2: (a: string, b: string) => string): Record<string, [string, string]> => ({
   borrador: [E2("BORRADOR", "DRAFT"), "neutral"], enviada: [E2("EN REVISIÓN EN META", "IN REVIEW AT META"), "action"], aprobada: [E2("APROBADA", "APPROVED"), "signal"],
@@ -53,7 +53,7 @@ export function NotificacionesCanales({ d, tab, puede, l }: { d: DatosCanalesNot
     const k = d.sms.kpi, wa = d.sms.whatsapp;
     B.push({ type: "kpis", cols: desk ? "repeat(5,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
       { k: E2("SMS · 24 H", "SMS · 24 H"), v: String(k.total), s: k.sim ? E2(`${k.sim} por el simulador (sandbox)`, `${k.sim} through the simulator (sandbox)`) : E2("por Telnyx", "through Telnyx"), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
-      { k: E2("ENTREGADOS", "DELIVERED"), v: String(k.entregados), s: k.reintentados_ok ? E2(`${k.reintentados_ok} llegaron en un reintento`, `${k.reintentados_ok} arrived on a retry`) : E2("lo confirma el operador", "confirmed by the carrier") },
+      { k: E2("ENTREGADOS", "DELIVERED"), v: String(k.entregados), s: k.bajas ? E2(`${k.bajas} no salieron: pidieron STOP`, `${k.bajas} not sent: they replied STOP`) : k.reintentados_ok ? E2(`${k.reintentados_ok} llegaron en un reintento`, `${k.reintentados_ok} arrived on a retry`) : E2("lo confirma el operador", "confirmed by the carrier") },
       { k: E2("EN REINTENTO", "RETRYING"), v: String(k.reintentos), s: E2("espera creciente, hasta el tope", "growing wait, up to the cap") },
       { k: E2("FALLARON", "FAILED"), v: String(k.fallidos), s: k.sin_proveedor ? E2(`${k.sin_proveedor} sin proveedor`, `${k.sin_proveedor} with no provider`) : E2("permanentes o sin intentos", "permanent or out of attempts"), sFg: k.fallidos ? "var(--tl-danger)" : undefined },
       { k: "WHATSAPP · 24 H", v: String(wa.enviados), s: E2(`${wa.entregados} entregados · ${wa.fallidos} fallaron · ${wa.ventana} fuera de las 24 h`, `${wa.entregados} delivered · ${wa.fallidos} failed · ${wa.ventana} outside the 24 h`) },
@@ -65,7 +65,9 @@ export function NotificacionesCanales({ d, tab, puede, l }: { d: DatosCanalesNot
       B.push({ type: "group", k: E2("TOPE GLOBAL DE REMITENTES", "GLOBAL SENDER CAP") });
       B.push({ type: "rows", items: [
         { key: "tope", icon: "shield", t: E2(`${d.tope.tope} números distintos por minuto`, `${d.tope.tope} different numbers per minute`), s: E2(`Ahora: ${d.tope.ahora} en el último minuto. A los que pasan del tope no se les contesta en ese minuto y el equipo recibe una alerta (una cada 10 minutos). STOP siempre se respeta. Se cambia en Sistema › Configuración › Avisos y canales.`, `Now: ${d.tope.ahora} in the last minute. Those over the cap get no reply that minute and the team gets an alert (one every 10 minutes). STOP is always honored. Change it in System › Configuration › Notifications and channels.`) },
-        ...d.tope.alertas.map((a, i) => ({ key: `al${i}`, icon: "warning", t: E2(`${a.n} números en un minuto`, `${a.n} numbers in one minute`), s: E2(`El tope era ${a.tope}.`, `The cap was ${a.tope}.`), m: cuando(a.at), tag: E2("ALERTA", "ALERT"), tone: "danger" })),
+        ...d.tope.alertas.map((a, i) => ({ key: `al${i}`, icon: "warning", ...(a.kind === "sin_hora"
+          ? { t: E2("Un STOP o START sin hora", "A STOP or START with no time"), s: E2("El STOP vale; el START no quita la baja.", "The STOP counts; the START does not lift the opt-out.") }
+          : { t: E2(`${a.n} números en un minuto`, `${a.n} numbers in one minute`), s: E2(`El tope era ${a.tope}.`, `The cap was ${a.tope}.`) }), m: cuando(a.at), tag: E2("ALERTA", "ALERT"), tone: "danger" })),
       ] });
     }
     B.push({ type: "group", k: E2("CADA SMS · SIN TELÉFONOS", "EACH SMS · NO PHONE NUMBERS") });

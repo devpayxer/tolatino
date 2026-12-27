@@ -15,7 +15,7 @@ el repartidor del negocio. Teléfono y escritorio. Versión: 11 nov 2026. Audien
 |---|---|
 | El pedido todavía se prepara | No hay mapa: el repartidor no ha recogido tu pedido. |
 | Lo lleva una app externa (DoorDash, Uber Eats…) | Sigues el pedido con su enlace («Seguir en …»). |
-| Lo recoges tú (pickup) | No hay mapa. |
+| Lo recoges tú | No hay mapa. |
 | El repartidor no tiene señal | Ves la última posición con su hora; se actualiza sola al volver. |
 | El repartidor no compartió su ubicación | Ves el estado del pedido como siempre, sin mapa. |
 | Te entregan | El mapa desaparece; ya no se ve dónde está el repartidor. |

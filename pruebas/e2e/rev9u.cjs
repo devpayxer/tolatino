@@ -105,8 +105,12 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
     ok((await delAlmacen(`/n/${F2}.jpg`)).s === 404 && (await servirMedio(`/medios/n/${F2}.jpg`)).s === 404 && (await servirMedio(`/medios/n/${F2}.w640.webp`, 'image/webp')).s === 404, 'nada bajo /medios/n/ (404, ni la maestra ni una variante)');
     ok((await delAlmacen(`/privado/rev/${F2}.jpg`)).s === 200, 'el archivo existe solo en la llave privada');
     ok(await espera(() => sql(`select count(*) from notifications where user_id = '${A}' and tpl = 'foto_rechazada' and ref_id = '${F2}'`) !== '0'), 'aviso «No publicamos tu foto»');
-    ok((await p.goto(B + `/api/medios/revision/${F2}`)).status() === 200, 'quien la subió la puede ver (por la ruta privada, sin dirección pública)');
+    // Seguridad · S-47
+    const suya = await ctx.request.get(B + `/api/medios/revision/${F2}`), nada = await ctx.request.get(B + `/api/medios/revision/${randomUUID()}`);
+    ok(suya.status() === 404 && (await suya.body()).equals(await nada.body()) && suya.headers()['cache-control'] === 'private, no-store', 'rechazada: su dirección contesta a quien la subió lo mismo que una que no existe');
+    const pide = []; p.on('request', (r) => { if (r.url().includes('/api/medios/revision/')) pide.push(r.url()); });
     await p.goto(B + `/cuenta/moderacion?k=media&id=${F2}`); await p.getByText('No publicamos tu foto').first().waitFor();
+    ok(await contiene(p, 'Subida desde tu cuenta') && await contiene(p, 'Subida el ') && !(await p.content()).includes(`/api/medios/revision/${F2}`) && pide.length === 0, 'su aviso dice cuándo y dónde la subió, sin la miniatura');
     await p.getByLabel('POR QUÉ ESTÁ BIEN').fill('Es la foto del mostrador de mi negocio, no tiene nada malo.');
     await clic(p.getByRole('button', { name: 'Pedir revisión' }));
     ok(await contiene(p, 'va a mirar tu foto'), 'Pedir revisión: «Una persona de To\'Latino va a mirar tu foto»');
@@ -272,7 +276,8 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
       const nuevo10 = async (ancho) => { const bytes = await foto(ancho, 300, RUN + k10++), r = await subir(cA, bytes); return { bytes, r, id: r.json.id, sha: sql(`select sha256 from media where id = '${r.json.id}'`) }; };
       const anotar = (c, filas) => sql(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo, staff_id) values ${filas.map(([capa, decision, quien, motivo]) =>
         `('${c.id}', '${c.sha}', ${quien ? `'${quien}'` : 'null'}, '${capa}', '${decision}', ${motivo ? `'${motivo}'` : 'null'}, ${capa === 'persona' ? `'${EQ}'` : 'null'})`).join(', ')}`);
-      const de = async (quien, c) => { const r = await subir(quien, c.bytes), f = fila(r.json.id); return `${r.status}:${f.capa}${f.mot ? ':' + f.mot : ''}`; };
+      const de = async (quien, c) => { const r = await subir(quien, c.bytes), f = fila(r.json.id), mot = f.mot && sql(`select motivo from photo_reviews where media_id = '${r.json.id}' order by id desc limit 1`); // el motivo del libro: la fila guarda el que se ve (S-47)
+        ok(!/desnudez|violencia|menores/.test(f.mot ?? '') && (!f.mot || f.mot === mot || f.mot === 'reglas'), `la fila guarda el motivo que se ve (${f.mot ?? 'ninguno'})`); return `${r.status}:${f.capa}${mot ? ':' + mot : ''}`; };
       // (a) Lo último que decidió una PERSONA manda: aprobó para A y después otra persona lo rechazó (con su motivo) → rechazada para A y para cualquiera.
       const a10 = await nuevo10(401); ok(a10.r.status === 200, '10a · limpia, publicada por la capa 1');
       anotar(a10, [['persona', 'publicar', A, null], ['persona', 'rechazar', BB, 'documento']]);

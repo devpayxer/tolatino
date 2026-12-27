@@ -8,6 +8,8 @@ import type { VacanteFicha } from "@/lib/jobs";
 import { bi, diasL, haceL, horarioL, idiomasL, pagoL, tipoL } from "@/lib/jobs-txt";
 import { vacGuardar } from "./acciones-jobs";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { conRed, esFallo } from "@/lib/con-red";
+import { useAvisoFallo } from "../../AvisoFallo";
 
 type N = "Icon" | "Chip" | "Tag";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -15,18 +17,22 @@ const { Icon, Chip, Tag } = UI as unknown as Record<N, ComponentType<any>>;
 
 export const TAG_APP = (es: boolean, ivOk = false): Record<string, [string, string]> => ({
   sent: [es ? "ENVIADA" : "SENT", "neutral"], seen: [es ? "VISTA" : "SEEN", "action"], contact: [es ? "TE VAN A LLAMAR" : "THEY WILL CALL", "signal"],
-  interview: [ivOk ? (es ? "ENTREVISTA CONFIRMADA" : "INTERVIEW CONFIRMED") : es ? "ENTREVISTA" : "INTERVIEW", "signal"], not_selected: [es ? "NO SELECCIONADO" : "NOT SELECTED", "danger"], withdrawn: [es ? "RETIRADA" : "WITHDRAWN", "neutral"],
+  interview: [ivOk ? (es ? "ENTREVISTA CONFIRMADA" : "INTERVIEW CONFIRMED") : es ? "ENTREVISTA" : "INTERVIEW", "signal"], not_selected: [es ? "NO SELECCIONADO" : "NOT SELECTED", "danger"], withdrawn: [es ? "RETIRADA" : "WITHDRAWN", "neutral"], cut: [es ? "CERRADA" : "CLOSED", "neutral"],
 });
 
 export function JobsTab({ jobs, negocio, sesion, es }: { jobs: VacanteFicha[]; negocio: string; sesion: boolean; es: boolean }) {
   const router = useRouter();
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [saved, setSaved] = useState<Record<string, boolean>>(Object.fromEntries(jobs.map((j) => [j.id, j.saved])));
+  const [fallo, decir] = useAvisoFallo();
   const guardar = async (id: string) => {
     if (!sesion) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}?tab=jobs`)}`);
     setSaved((s) => ({ ...s, [id]: !s[id] }));
-    const r = await vacGuardar(id).catch(() => null);
-    if (!r?.ok) setSaved((s) => ({ ...s, [id]: !s[id] }));
+    const r = await conRed(() => vacGuardar(id));
+    if (r.ok) return;
+    setSaved((s) => ({ ...s, [id]: !s[id] }));
+    if ("entrar" in r && r.entrar) router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}?tab=jobs`)}`);
+    else decir(E2(r.msg.es, r.msg.en));
   };
   return (
     <div data-screen-label="Ficha · jobs" className="flex animate-[tlFade_.2s_ease-out] flex-col gap-3 px-4 pt-[18px] lg:px-0 lg:pt-6">
@@ -61,6 +67,7 @@ export function JobsTab({ jobs, negocio, sesion, es }: { jobs: VacanteFicha[]; n
           </div>
         );
       })}
+      {fallo}
     </div>
   );
 }

@@ -5,6 +5,7 @@
    guarda; esta pantalla solo pinta lo que el servidor le da.
    9t · Mi ciudad (1f-2): «Desde dónde medimos» con Casa / Trabajo (tus direcciones con punto; el punto lo pone el servidor) y, sin sesión, «Entra para
    medir desde tu casa o tu trabajo» (diseño loginAddr); «Qué es Mi ciudad» lleva a la ayuda ciudades-que-abren a quien no entró. */
+import { conRed, esFallo } from "@/lib/con-red";
 import * as UI from "@tolatino/ui";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { millas, punto, teselas, vista, type LL } from "@/lib/mapa-geo";
@@ -13,6 +14,7 @@ import { abrirSelector, dondeEstoy, elegirUbicacion, lugares, medirBorrador, ped
 
 import { tec } from "@/lib/tec";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { fechaEn } from "@/lib/zona";
 type N = "Icon" | "Button" | "Chip" | "Tag" | "RadiusMap";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Icon, Button, Chip, Tag, RadiusMap } = UI as unknown as Record<N, ComponentType<any>>;
@@ -27,9 +29,9 @@ type Lugar = Awaited<ReturnType<typeof lugares>>[number];
 const r1 = (x: number) => Math.round(x * 10) / 10;
 const N = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }: {
+export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada, onFallo }: {
   lang: "es" | "en"; modo: "sheet" | "pop"; ancla?: { left: number; top: number } | null; pedir?: boolean;
-  onClose: () => void; onAplicada: (abierta: boolean) => void;
+  onClose: () => void; onAplicada: (abierta: boolean) => void; onFallo: (m: string) => void;
 }) {
   const es = lang === "es", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   // 8a · En la app To'Latino, la hoja previa antes de que el sistema pida la ubicación (en la web, el navegador pregunta solo).
@@ -55,7 +57,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
       if (!vivo) return;
       setD(x); setDr({ ...x.actual }); setMios(x.mios);
       if (x.actual.z === "gps" && x.actual.g) { setGps("ok"); setGi({ ciudad: x.actual.c, d: 0, zona: null, g: x.actual.g }); }
-    });
+    }).catch(() => { if (vivo) { onFallo(E2("No se pudo. Revisa tu conexión.", "Could not do it. Check your connection.")); onClose(); } }); // sin la lista no hay nada que elegir
     const kd = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     document.addEventListener("keydown", kd);
     return () => { vivo = false; document.removeEventListener("keydown", kd); };
@@ -65,7 +67,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
   useEffect(() => {
     if (!dr) return;
     const n = ++pide.current;
-    const t = setTimeout(() => medirBorrador(dr).then((x) => { if (n === pide.current) setM(x); }), 120);
+    const t = setTimeout(() => medirBorrador(dr).then((x) => { if (n === pide.current) setM(x); }).catch(() => undefined), 120);
     return () => clearTimeout(t);
   }, [dr]);
 
@@ -74,7 +76,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     const v = q.trim();
     if (!v) { setFilas([]); return; }
     let vivo = true;
-    const t = setTimeout(() => lugares(v).then((x) => { if (vivo) setFilas(x); }), 180);
+    const t = setTimeout(() => lugares(v).then((x) => { if (vivo) setFilas(x); }).catch(() => undefined), 180);
     return () => { vivo = false; clearTimeout(t); };
   }, [q]);
 
@@ -113,7 +115,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     if (r.k === "zone") { const c = d.ciudades.find((x) => x.id === r.ciudad)!; return { icon: "pin", t: es ? r.es : r.en, m: E2(`BARRIO DE ${c.corto.toUpperCase()} · `, `${c.corto.toUpperCase()} NEIGHBORHOOD · `) + (es ? r.calleEs : r.calleEn).toUpperCase(), mc: "rgba(11,14,18,.6)",
       onClick: () => { setQ(""); setDr({ c: c.id, z: r.id, r: c.radios.includes(dr.r) ? dr.r : c.radio, g: null }); } }; }
     if (r.k === "town") { const c = d.ciudades.find((x) => x.id === r.ciudad)!, need = c.radios.find((x) => x >= r.d) ?? c.radios[c.radios.length - 1]!, fits = r.d <= c.radios[c.radios.length - 1]!, CC = c.corto.toUpperCase();
-      return { icon: "pin", t: `${r.n}, PA`, m: fits ? E2(`${r1(r.d)} MI DE ${CC} · SE VE CON ${need} MI`, `${r1(r.d)} MI FROM ${CC} · SHOWN WITHIN ${need} MI`) : E2(`${r1(r.d)} MI DE ${CC}`, `${r1(r.d)} MI FROM ${CC}`), mc: "var(--tl-action)",
+      return { icon: "pin", t: `${r.n}, ${c.n.split(", ").pop()}`, m: fits ? E2(`${r1(r.d)} MI DE ${CC} · SE VE CON ${need} MI`, `${r1(r.d)} MI FROM ${CC} · SHOWN WITHIN ${need} MI`) : E2(`${r1(r.d)} MI DE ${CC}`, `${r1(r.d)} MI FROM ${CC}`), mc: "var(--tl-action)",
         onClick: () => { setQ(""); setDr({ c: c.id, z: "centro", r: need, g: null }); } }; }
     return { icon: "plus", t: E2(`Pedir ${r.a}`, `Request ${r.a}`), m: E2("AÚN NO ESTAMOS AHÍ · TE AVISAMOS", "NOT THERE YET · WE WILL LET YOU KNOW"), mc: "rgba(11,14,18,.6)",
       onClick: () => { setQ(""); setView("ask"); setAskV(r.a); setAskDone(null); } };
@@ -130,8 +132,8 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     setGps("loc");
     navigator.geolocation.getCurrentPosition(async (pos) => {
       const g: [number, number] = [Number(pos.coords.latitude.toFixed(4)), Number(pos.coords.longitude.toFixed(4))];
-      const x = await dondeEstoy(g[0], g[1]);
-      if (!x) { setGps("no"); return; }
+      const x = await conRed(() => dondeEstoy(g[0], g[1]));
+      if (!x || esFallo(x)) { setGps("no"); return; }
       if (x.lejos) { setGps("idle"); setView("ask"); setAskDone(null); return; }
       const c = d.ciudades.find((y) => y.id === x.ciudad)!;
       if (!x.abierta) { setGps("idle"); setDr({ c: c.id, z: "centro", r: c.radio, g: null }); return; }
@@ -183,7 +185,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
 
   // ── Botón de abajo ──
   const a = d.actual, same = dr.c === a.c && dr.z === a.z && dr.r === a.r, isDef = dr.c === d.defecto.c && dr.z === "centro" && dr.r === d.defecto.r;
-  const aplicar = async () => { const r = await elegirUbicacion(dr); if (r.ok) onAplicada(r.abierta); };
+  const aplicar = async () => { setError(null); const r = await conRed(() => elegirUbicacion(dr)); if (r.ok) onAplicada(r.abierta); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
   let foot = { dis: on && !m, icon: on ? "search" : "right",
     l: on ? (same ? E2("Listo · ", "Done · ") : E2("Ver ", "See ")) + `${biz} ${E2("negocios a", "businesses within")} ${dr.r} mi` : E2(`Ver ${city.corto}`, `See ${city.corto}`),
     onClick: same ? onClose : aplicar, reset: !isDef, onReset: () => setDr({ c: d.defecto.c, z: "centro", r: d.defecto.r, g: null }) };
@@ -197,9 +199,10 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
   const enviar = async () => {
     if (askDis) return;
     setEnviando(true); setError(null);
-    const r = await pedirCiudad(askV, askPh);
+    const r = await conRed(() => pedirCiudad(askV, askPh));
     setEnviando(false);
     if (r.ok) { setAskDone({ c: r.c, n: r.n }); setAskV(""); setMios(r.mios); }
+    else if (esFallo(r)) setError(E2(r.msg.es, r.msg.en));
     else setError(r.error === "telefono" ? E2("Revisa el teléfono: 10 dígitos.", "Check the phone: 10 digits.") : r.error === "muchos" ? E2("Ya recibimos muchos pedidos desde aquí. Prueba en un rato.", "We got many requests from here. Try again later.") : E2("No se pudo guardar. Prueba otra vez.", "Couldn’t save. Try again."));
   };
   const ask = {
@@ -211,12 +214,12 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     doneS: askDone ? (askDone.n > 1 ? E2(`Eres el vecino N.º ${askDone.n} en pedirla. Te escribimos solo cuando abra.`, `You are neighbor #${askDone.n} to ask. We only text you when it opens.`) : E2("Eres el primero en pedirla. Te escribimos solo cuando abra.", "You are the first to ask. We only text you when it opens.")) : "",
   };
   if (view === "ask") foot = { ...foot, l: askDone ? E2("Listo", "Done") : E2("Avísame", "Notify me"), icon: askDone ? "check" : "bell", dis: askDone ? false : askDis, onClick: askDone ? () => { setView("main"); setAskDone(null); } : enviar, reset: false };
-  const quitar = async (id: string) => { const r = await quitarPedido(id); if (r.ok) setMios(r.mios); };
+  const quitar = async (id: string) => { setError(null); const r = await conRed(() => quitarPedido(id)); if (r.ok) setMios(r.mios); else setError(esFallo(r) ? E2(r.msg.es, r.msg.en) : E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again.")); };
   const widen = () => { if (!cercano) return; setView("main"); setDr({ c: cercano.c.id, z: "centro", r: ask.widen, g: null }); };
 
   // ── Mi ciudad (comunidad) va aparte ──
   const myC = d.miCiudad.n;
-  const fecha = d.miCiudad.cambia ? new Date(d.miCiudad.cambia + "T12:00:00").toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "short" }).replace(".", "") : null;
+  const fecha = d.miCiudad.cambia ? fechaEn(d.miCiudad.cambia, es, null, { day: "numeric", month: "short" }).replace(".", "") : null;
   const my = {
     t: E2("Esto no cambia Mi ciudad", "This doesn’t change My city"),
     s: E2(`Aquí eliges lo que ves en Negocios, Eventos y Buscar. Tus publicaciones, votos y la Tabla del Barrio siguen en ${myC}${d.sesion && fecha ? ` (puedes cambiarla el ${fecha})` : ""}.`, `Here you choose what you see in Businesses, Events and Search. Your posts, votes and Neighborhood Board stay in ${myC}${d.sesion && fecha ? ` (you can change it on ${fecha})` : ""}.`),
@@ -349,6 +352,7 @@ export function CiudadSelector({ lang, modo, ancla, pedir, onClose, onAplicada }
     </div>) : null;
   const pie = (
     <>
+      {error && (view !== "ask" || askDone) ? <span role="alert" style={txt("700 12.5px/1.5 Manrope,sans-serif", { color: "var(--tl-danger)" })}>{error}</span> : null}
       <div style={{ display: "flex" }}><Button block size={sheet ? undefined : "md"} disabled={foot.dis} icon={foot.icon} onClick={foot.onClick}>{foot.l}</Button></div>
       {foot.reset ? <span role="button" onClick={foot.onReset} {...tec(foot.onReset)} style={txt(`700 ${sheet ? 12.5 : 12}px Manrope,sans-serif`, { textAlign: "center", color: "rgba(11,14,18,.6)", cursor: "pointer" })}>{L.reset}</span> : null}
     </>

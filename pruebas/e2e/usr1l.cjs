@@ -31,7 +31,7 @@ const confirmar = async (a, { elegir, plantilla, motivo, cta = 'Confirmar' }) =>
   const ca = await b.newContext({ viewport: { width: 1440, height: 900 } }); const a = await ca.newPage(); watch(a, 'admin'); await entrar(a, '5705550199');
   await a.goto(B + '/admin/usuarios'); await a.locator('text=TODAS LAS CUENTAS').waitFor(); await shot(a, 'l1-lista-d.png');
   // 9a · Por su teléfono (la base local tiene otras «Marisol» de otras pruebas: por nombre se abría la que no era).
-  await a.locator('input[aria-label="Buscar usuario"]').fill('5705550122'); await a.keyboard.press('Enter'); await a.locator('text=Marisol Prueba').first().waitFor();
+  await a.locator('input[aria-label="Buscar usuario"]').fill('5705550122'); await a.keyboard.press('Enter'); await a.waitForURL(/[?&]b=/); /* 25 dic · Marisol ya sale en la lista sin buscar: tocarla con la búsqueda en camino acababa en la búsqueda (iPad y SE) */ await a.locator('text=Marisol Prueba').first().waitFor();
   await a.locator('text=Marisol Prueba').first().click(); await a.waitForURL(new RegExp(`/admin/usuarios/${X}`)); await a.locator('text=USUARIO 360°').waitFor(); await shot(a, 'l2-resumen-d.png');
   if (!(await a.getByText(/Comparte dispositivo con \d+ cuentas? más/).count())) // 9a · «\d» dentro de comillas era «d»: ahora una expresión de verdad
     throw new Error('no detectó el dispositivo compartido');
@@ -58,12 +58,13 @@ const confirmar = async (a, { elegir, plantilla, motivo, cta = 'Confirmar' }) =>
   await a.getByText('Desbloquear', { exact: true }).first().click(); await confirmar(a, { motivo: 'Recuperó su teléfono' }); await a.locator('text=Dispositivo desbloqueado.').waitFor();
   await t(a, 'Cambiar ciudad').click(); await confirmar(a, { elegir: /^Allentown/, motivo: 'Se mudó' }); await a.locator('text=Allentown → ').first().waitFor().catch(async () => { await a.locator('text=/Hazleton → Allentown/').first().waitFor(); });
   const ws = sql(`select count(*) from city_waitlist where user_id = '${X}' and city_id = 'alw'`); ok(+ws >= 1, `ciudad cambiada; en la lista de espera de Allentown (${ws})`);
-  // Privacidad: exportar sus datos (descarga real)
-  await a.goto(B + `/admin/usuarios/${X}?tab=privacidad`); await t(a, 'Exportar sus datos').click(); await a.locator('textarea').last().fill('Pedido de privacidad de la vecina');
-  // 9d · El mismo archivo que la persona pide en Mi cuenta: un ZIP por el mapa de datos (JSON + CSV + LEEME).
-  const dl = a.waitForEvent('download'); await t(a, 'Descargar').click(); const d = await dl; const f = await d.path();
-  const z = require('../lib/zip.cjs').leerZip(require('fs').readFileSync(f)), J = (k) => JSON.parse(z[`${k}.json`].toString('utf8'));
-  ok(J('perfil')[0]?.phone === '+15705550122' && Array.isArray(J('sesiones')) && Array.isArray(J('sanciones')) && !!z['LEEME.txt'], `exportar → ZIP con su perfil ${J('perfil')[0]?.phone}, ${J('sesiones').length} sesiones, ${J('sanciones').length} sanciones y LEEME`);
+  // Privacidad: exportar sus datos. S-73: con su caso de Soporte abierto, y el archivo le llega a ella (lo que baja lo comprueban expeq9t y datos9d).
+  sql(`set session_replication_role = replica; delete from data_exports where user_id = '${X}' and status in ('pendiente', 'armando', 'listo')`);
+  const TKX = sql(`insert into support_cases (number, user_id, city_id, topic, sla_due_at, is_test) values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, '${X}', 'hzl', 'cuenta', now() + interval '1 day', true) returning number`).split('\n')[0];
+  await a.goto(B + `/admin/usuarios/${X}?tab=privacidad`); await t(a, 'Exportar sus datos').click(); await a.getByLabel(/CASO DE SOPORTE/).fill(TKX);
+  await a.locator('textarea').last().fill('Pedido de privacidad de la vecina'); await t(a, 'Pedir su archivo').click(); await a.getByText(/Le avisamos a la persona cuando esté listo/).first().waitFor();
+  ok(sql(`select status || '|' || (requested_by is null) from data_exports where user_id = '${X}' order by requested_at desc limit 1`) === 'pendiente|true', 'exportar → el archivo queda pedido para ella, no para el equipo');
+  sql(`set session_replication_role = replica; delete from data_exports where user_id = '${X}' and status = 'pendiente'`);
   // Borrar: lo pide Ana, Ana no puede aplicarlo; lo aplica Beto (otro Admin); la vecina no entra; Ana restaura
   await a.goto(B + `/admin/usuarios/${X}`); await t(a, 'Borrar datos').click(); await confirmar(a, { motivo: 'La vecina pidió borrar su cuenta', cta: 'Enviar a la cola' }); await a.locator('text=/Pedido de borrado en Cambios sensibles/').waitFor();
   await a.goto(B + '/admin/colas?cola=cambio'); await a.locator('text=/Borrar cuenta · Marisol/').first().click(); await a.locator('text=/Lo pediste tú/').first().waitFor(); await shot(a, 'l6-cola-borrado-d.png'); ok(true, 'quien lo pide no lo aplica («Lo pediste tú»)');

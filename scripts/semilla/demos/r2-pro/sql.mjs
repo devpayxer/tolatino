@@ -87,8 +87,8 @@ select t.id, t.ins, t.sin, t.cash, t.langs, t.tele, t.nuevos, t.wait, t.escala, 
   from ${rs(hsal, [["id", "text"], ["ins", "text[]"], ["sin", "boolean"], ["cash", "int"], ["langs", "text[]"], ["tele", "boolean"], ["nuevos", "boolean"], ["wait", "int"], ["escala", "boolean"], ["sinid", "boolean"], ["interp", "boolean"]])}
 on conflict (business_id) do nothing;`);
   const ppro = B.filter((b) => b.ps).map((b) => ({ id: b.id, ...b.ps }));
-  if (ppro.length) add(`insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent)
-select t.id, t.days, t.warr, t.est, t.cos, t.cmp, t.plan, t.urg from ${rs(ppro, [["id", "text"], ["days", "int"], ["warr", "int"], ["est", "boolean"], ["cos", "int"], ["cmp", "boolean"], ["plan", "boolean"], ["urg", "boolean"]])}
+  if (ppro.length) add(`insert into pro_settings (business_id, days, warranty_days, estimate_first, insurers_n, compares, payment_plan, urgent, said)
+select t.id, t.days, t.warr, t.est, t.cos, t.cmp, t.plan, t.urg, array['days', 'warr', 'est', 'cmp', 'plan', 'urgente'] || case when t.cos is null then '{}'::text[] else array['cos'] end from ${rs(ppro, [["id", "text"], ["days", "int"], ["warr", "int"], ["est", "boolean"], ["cos", "int"], ["cmp", "boolean"], ["plan", "boolean"], ["urg", "boolean"]])}
 on conflict (business_id) do nothing;`);
   const insc = B.filter((b) => b.insc).map((b) => ({ id: b.id, city: b.city, ...b.insc }));
   if (insc.length) add(`insert into insc_settings (business_id, city_id, rubro, how_presencial, esp, contract_m, cancel_fee_cents, signup_cents, childcare, free_agents, reply_h)
@@ -109,8 +109,8 @@ select md5(t.mid)::uuid, t.id, (select u.id from users u where u.phone = t.owner
     ["seat", "int"], ["auto", "boolean"], ["resp", "int"], ["dep", "int"], ["takes", "boolean"], ["sort", "int"], ["owner", "text"]])}
 on conflict (id) do nothing;`);
   const li = B.flatMap((b) => (b.lic ?? []).map((l, i) => ({ id: b.id, city: b.city, kind: l.kind, mid: l.m == null ? null : `demo-x:m:${b.id}:${l.m}`, i, mo: 3 + ((i + b.id.length) % 9) })));
-  if (li.length) add(`insert into licenses (business_id, city_id, kind, member_id, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review)
-select t.id, t.city, k.key, case when t.mid is null then null else md5(t.mid)::uuid end, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', t.i, now() - interval '40 days', (now() + make_interval(months => t.mo))::date
+  if (li.length) add(`insert into licenses (business_id, city_id, kind, member_id, title, can, cannot, issuer, registry_url, status, source, sort, checked_at, next_review, expires_on)
+select t.id, t.city, k.key, case when t.mid is null then null else md5(t.mid)::uuid end, k.title, k.can, coalesce(k.cannot, '[]'::jsonb), k.issuer->>'es', k.registry_url, 'valid', 'semilla', t.i, now() - interval '40 days', (now() + make_interval(months => t.mo))::date, (now() + interval '1 year')::date
   from ${rs(li, [["id", "text"], ["city", "text"], ["kind", "text"], ["mid", "text"], ["i", "int"], ["mo", "int"]])}
   join license_kinds k on k.key = t.kind
 on conflict do nothing;

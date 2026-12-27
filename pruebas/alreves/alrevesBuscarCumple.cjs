@@ -16,6 +16,7 @@ const casos = [
   [P, 'buscarVecinos(u.id, CIUDAD, tsq(E.grupos, true, vivo),', 'buscarVecinos(u.id, CIUDAD, tsq(E.grupos, true),', 'los vecinos no completan la palabra'],
   [P, 'textoRazon(b.name, RZ.get(b.id), E, es, { vivo: completada })', 'textoRazon(b.name, RZ.get(b.id), E, es)', 'la razón se calcula con la palabra entera'],
   [A, 'negocios(E, { punto: loc, cat, limite: 4, vivo: true })', 'negocios(E, { punto: loc, cat, limite: 4 })', 'la sugerencia deja de completar la palabra'],
+  [A, 'oficio: prob.oficio.id, vivo: true }', 'oficio: prob.oficio.id }', 'la del oficio tampoco'],
   // Faltas de escritura (guardián buscarEntiendeFaltas).
   [L, 'const dudosas = grupos.filter((g) => g.w.length >= 4);', 'const dudosas = grupos.filter((g) => g.w.length >= 5);', 'las palabras de 4 letras ya no se corrigen', G1],
   [L, ' or levenshtein_less_equal(v.word, w, 2) <= case when char_length(w) <= 5 then 1 else 2 end)', ')', 'solo trigramas: «aroz» no encuentra arroz', G1],

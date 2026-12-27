@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { flagPara } from "@/lib/sistema/flags";
@@ -7,9 +6,10 @@ import { accesoPanel } from "@/lib/panel";
 import { horario } from "@/lib/soporte";
 import { horarioEquipo } from "@/lib/soporte-comun";
 import { Reportar } from "./Reportar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Reportar un problema · To'Latino" };
+export const generateMetadata = titulo("Reportar un problema · To'Latino", "Report a problem · To'Latino");
 
 /* 8f · «Reportar un problema» (fase8-apps.md §4 8f, hueco #5 de la Fase 8: el formulario de Soporte compuesto con el sistema). Se abre desde
    Mi cuenta › Ayuda y soporte, Panel › Más (?negocio=), el Perfil del Repartidor, la Puerta y, en las builds de prueba, agitando el teléfono

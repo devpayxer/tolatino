@@ -6,6 +6,7 @@
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
+const { telLibre } = require('../lib/negocio-nuevo.cjs'); // un teléfono sin cuenta: con cuatro cifras al azar chocaba con una cuenta que ya estaba (users_phone_key, nocturna 51373266238)
 const OUT = process.env.CAPCON || path.join(ENT.S, 'cap', 'con9w1'); fs.mkdirSync(OUT, { recursive: true });
 const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -23,7 +24,7 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
   const [en0, sc0, ci0] = antes.split('|');
   const poner = (on) => sql(`update feature_flags set enabled = ${on}, scope = 'all' where key = 'reparto.independientes'`);
   try {
-    const tel = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
+    const tel = '+1' + telLibre();
     br = await chromium.launch();
     const dev = W >= 1000 ? { viewport: { width: W, height: 900 }, deviceScaleFactor: 1, locale: 'es-US' } : { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-US' };
     const c = await br.newContext(dev); const p = await c.newPage(); p.on('pageerror', (e) => err.push(e.message));
@@ -46,7 +47,7 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     ok(sql(`select count(*) from driver_documents where user_id = '${uid}'`) === '0', 'apagado: no quedó ningún documento');
     sql(`update users set first_name = first_name where id = '${uid}'`);
     // Un perfil nuevo para recorrer el alta desde cero: otra persona.
-    const tel2 = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
+    const tel2 = '+1' + telLibre();
     const c2 = await br.newContext(dev); const q = await c2.newPage(); q.on('pageerror', (e) => err.push(e.message));
     await entrar(q, tel2); sql(`update users set first_name = 'Marta', last_name = 'Prueba' where phone = '${tel2}'`);
     const uid2 = sql(`select id from users where phone = '${tel2}'`);
@@ -103,9 +104,10 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     await q.getByText('4. Verificación de antecedentes').first().click(); await esp(600);
     ok(!(await q.getByText('Aviso sobre la verificación de antecedentes').first().isVisible().catch(() => false)), 'paso 4 bloqueado: tocarlo no abre el aviso');
     await shot(q, 'alta-2b-paso4-bloqueado-390');
-    const telR = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
+    const telR = '+1' + telLibre();
     const rev = sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('${telR}', now(), 'Rafa', 'Prueba', 'hzl', true) returning id`).split('\n')[0];
     sql(`insert into staff_members (user_id, role, cities, status) values ('${rev}', 'admin', '{}', 'active')`);
+    sql(`insert into staff_mfa_pruebas (phone, note) values ('${telR}', 'con9w1 · revisor de papeles') on conflict do nothing`); // todo el equipo de prueba con su segundo factor
     sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and kind = 'license'`);
     for (const k of ['insurance', 'registration']) sql(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on) values ('${uid2}', 'hzl', '${k}', 'privado/docs/' || gen_random_uuid() || '.jpg', 'image/jpeg', 2048, current_date + 200)`);
     sql(`update driver_documents set status = 'approved', reviewed_by = '${rev}', reviewed_at = now() where user_id = '${uid2}' and status = 'pending'`);
@@ -173,7 +175,7 @@ const W = Number(process.env.ANCHO || 390), t0 = Date.now();
     ok(sql(`select count(*) from driver_background_consents where user_id = '${uid2}'`) === '2' && sql(`select count(*) from driver_background_checks where user_id = '${uid2}'`) === '2', 'dos consentimientos y dos verificaciones: la anterior sigue');
     ok(sql(`select indep_status from driver_profiles where user_id = '${uid2}'`) === 'active', 'renovar no pausa a quien sigue al día');
     if (W < 1000) {
-      const tel3 = '+1570555' + String(Math.floor(1000 + Math.random() * 8999));
+      const tel3 = '+1' + telLibre();
       const c3 = await br.newContext({ ...dev, locale: 'en-US' }); await c3.addCookies([{ name: 'tl_lang', value: 'en', url: B }]); const e3 = await c3.newPage();
       await entrar(e3, tel3); sql(`update users set first_name = 'Ann', last_name = 'Test' where phone = '${tel3}'`);
       await e3.goto(B + '/repartidor'); ok(await visible(e3, 'Deliver as an independent'), 'EN: «Deliver as an independent»'); await shot(e3, 'alta-1-empezar-390-en');

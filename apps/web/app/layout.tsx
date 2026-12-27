@@ -3,6 +3,7 @@ import "./globals.css";
 import { Arranque } from "./_cascara/Arranque";
 import { FocoHojas } from "./FocoHojas";
 import { AvisoFoto } from "./AvisoFoto";
+import { LoEscrito } from "./LoEscrito";
 import { BarraNavegacion } from "./BarraNavegacion";
 import { Suspense } from "react";
 import { Vitales } from "./_vitales/Vitales";
@@ -50,8 +51,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* 9b-1 · El «ahora» de los tiempos relativos («hace 5 min»): el mismo en el servidor y en la hidratación (lib/ahora.tsx). */}
       {/* 9f-3 · Lo editado de los textos de las pantallas, antes que cualquier componente de cliente (app/_cms/EdicionesE2.tsx). */}
       {/* AJ · La hoja de una foto «en revisión» o «rechazada» al subirla (app/AvisoFoto.tsx; la dispara lib/subir-foto.ts). */}
+      {/* 25 dic · Lo escrito antes de que la página despierte, cuenta (app/LoEscrito.tsx). */}
       {/* 9t · La pantalla responde en el mismo toque: el elemento tocado se atenúa (app/BarraNavegacion.tsx, sin barra desde el 20 nov) y app/Pendiente.tsx pone el esqueleto. */}
-      <body><EdicionesE2 v={ed.v} l={ed.l}><AhoraProvider t={Date.now()}>{children}<Suspense fallback={null}><BarraNavegacion /></Suspense><Arranque /><FocoHojas /><Vitales /><AvisoFoto /></AhoraProvider></EdicionesE2></body>
+      <body><EdicionesE2 v={ed.v} l={ed.l}><AhoraProvider t={Date.now()}>{children}<Suspense fallback={null}><BarraNavegacion /></Suspense><Arranque /><FocoHojas /><Vitales /><AvisoFoto /><LoEscrito /></AhoraProvider></EdicionesE2></body>
     </html>
   );
 }

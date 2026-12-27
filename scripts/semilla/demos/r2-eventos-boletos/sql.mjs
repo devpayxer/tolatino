@@ -186,7 +186,7 @@ declare
   cards text[][] := array[array['visa','4242'], array['mc','4444'], array['visa','1881'], array['amex','0005'], array['mc','5100'], array['visa','0077']];
   creados int := 0;
 begin
-  select rate_bp, fixed_cents into fr from fee_rules where kind = 'bol' and effective_from <= now() order by effective_from desc, id desc limit 1;
+  select rate_bp, fixed_cents into fr from fee_rules where kind = 'bol' and effective_from <= now() and voided_at is null order by effective_from desc, id desc limit 1;
   for r in select n, spec from k20_ord order by n loop
     o := r.spec;
     select m.id into eid from k20_map m where m.key = o->>'e';

@@ -5,11 +5,12 @@
    resumen al lado. Compuesto con el sistema de diseño.
    P-2 · Si lleva algo por encargo, «Cuándo» son los días y horas del encargo (lleno se ve lleno), solo con tarjeta y solo para recoger, y antes de enviar se ven
    el total con impuesto, cuándo se cobra, hasta cuándo contesta la tienda y hasta cuándo se cancela gratis (como el pago de Comida; todo lo decide el servidor). */
+import { verAlerta, verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { OpcionesApartar } from "@/lib/apartados";
-import { guardarCarrito, leerCarrito, lineaValida, llaveLinea, type Carrito } from "../Tienda";
+import { guardarCarrito, leerCarrito, lineaValida, llaveLinea, quedanDe, type Carrito } from "../Tienda";
 import { fechasApartado, mandarApartado, verCuenta } from "./acciones";
 import { horaPared, leerCampos, masDias, momentoTexto } from "@/lib/encargos-comun";
 import type { FechasEncargo } from "@/lib/pedir";
@@ -19,9 +20,11 @@ import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../p
 import { ResumenPago } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
 import { cuotas, terminos } from "@/lib/layaway-comun";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
+import { guardarIntento, leerIntento, olvidarIntento } from "@/lib/intento-guardado";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { refrescar } from "@/lib/nativo/senal";
 
 type N = "Icon" | "Button" | "StepHeader" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,7 +45,9 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), nm = (b: { es: string; en: string }) => (es ? b.es : b.en || b.es);
   const [carro, setCarro] = useState<Carrito | null>(null), [paso, setPaso] = useState(0), [nota, setNota] = useState(""), [sms, setSms] = useState(true);
   const [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
-  const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
+  const [mandando, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
+  // S-48 · Mientras se vuelven a leer los precios que cambiaron no se puede confirmar: lo que se manda es siempre lo que se ve.
+  const [releyendo, releer] = useTransition(), ocupado = mandando || releyendo;
   // Envío de la tienda (4q-2): ¿cómo lo recibes?, la tarjeta (se retiene hoy, se cobra al enviarlo) y la dirección.
   const puedeEnviar = !!o.envio && !!pago, [como, setComo] = useState<"tienda" | "envio">("tienda");
   const [acepto, setAcepto] = useState(false);
@@ -50,11 +55,14 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   // P-1 · «Ahora, con tarjeta» (solo si la tienda lo ofrece) y el desglose que calcula el servidor: se pide otra vez al cambiar artículos, forma o dirección.
   const [paga, setPaga] = useState<"caja" | "ahora">("caja");
   const [cta, setCta] = useState<(CuentaApartar & { de: string }) | null>(null), [vez, setVez] = useState(0);
-  const clave = useRef(uuid());
+  const mandado = useRef(false); // Seguridad · S-65
+  const llave = useLlave("apartado", o.negocio.id, es, !!yo, (ver) => { olvidarIntento("apartado", o.negocio.id); mandado.current = false; if (ver) guardarCarrito(o.negocio.id, []); }), clave = llave.clave;
   useEffect(() => { setCarro(leerCarrito(o.negocio.id).filter((l) => lineaValida(o.arts, l))); }, [o]);
   const H = String(o.horas);
   const volver = () => router.push(`/n/${o.negocio.id}?tab=shop`);
-  const L = (carro ?? []).map((l) => { const a = o.arts.find((x) => x.id === l.item)!; return { ...l, a, k: llaveLinea(l), t: a?.tallas.find((z) => z.id === l.v) ?? null }; }).filter((l) => l.a);
+  // TD · Todas las líneas; L · las que todavía hay: de ellas salen los totales. Lo agotado se ve y se quita aquí, antes de enviar.
+  const TD = (carro ?? []).map((l) => { const a = o.arts.find((x) => x.id === l.item)!; return { ...l, a, k: llaveLinea(l), t: a?.tallas.find((z) => z.id === l.v) ?? null, hay: quedanDe(o.arts, l) }; }).filter((l) => l.a), L = TD.filter((l) => l.hay > 0);
+  const mal = TD.find((l) => l.hay < l.qty);
   const sub = L.reduce((s, l) => s + l.a.precio * l.qty, 0), n = L.reduce((s, l) => s + l.qty, 0);
   // Layaway (4r): si lo apartado va en plan, el acuerdo por escrito (el mismo texto que guarda el servidor) y la tarjeta del abono.
   // P-2 · Con algo por encargo, todo sale para el día que se elija: se recoge y se paga en línea.
@@ -98,6 +106,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const fee = cuenta ? cuenta.envio : envio && o.envio ? (o.envio.free > 0 && sub >= o.envio.free ? 0 : o.envio.fee) : 0, tot = cuenta ? cuenta.total : sub + fee;
   const totL = conCobro && !cuenta ? "—" : dinero(tot);
   const quitar = (k: string) => { const c = (carro ?? []).filter((l) => llaveLinea(l) !== k); setCarro(c); guardarCarrito(o.negocio.id, c); };
+  const dejar = (k: string, qty: number) => { const c = (carro ?? []).map((l) => (llaveLinea(l) === k ? { ...l, qty } : l)); setCarro(c); guardarCarrito(o.negocio.id, c); };
   const talla = (l: (typeof L)[number]) => (l.t ? `${l.a.label ? nm(l.a.label) : E2("Talla", "Size")} ${l.t.label} · ` : "");
   // Sin talla no queda un punto suelto («Nombre × 1»).
   const concepto = (l: (typeof L)[number]) => (l.t ? `${nm(l.a.n)} · ${talla(l)}× ${l.qty}` : `${nm(l.a.n)} × ${l.qty}`);
@@ -106,21 +115,30 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const dia = o.dias[i] ?? null, dL = (k: string, f: string) => { const d = new Date(`${f}T12:00:00Z`); return k === "hoy" ? E2("Hoy", "Today") : k === "man" ? E2("Mañana", "Tomorrow") : `${DOW(es)[d.getUTCDay()]!.charAt(0)}${DOW(es)[d.getUTCDay()]!.slice(1).toLowerCase()} ${d.getUTCDate()}`; };
   const whenL = dia && h != null ? `${dL(dia.k, dia.f)} · ${hL(h)}` : "—";
   const faltaEnc = !o.encargos || !pago ? E2("La tienda no toma encargos ahora", "The store is not taking special orders now") : sinDato ? E2("Falta personalizar un artículo", "An item still needs your details") : corto ? E2("No llega al mínimo del encargo", "Below the special order minimum") : !paraT ? E2("Elige el día y la hora", "Pick the day and time") : !tarjeta ? E2("Tu tarjeta", "Your card") : null;
-  const miss = [!L.length ? E2("Tu apartado está vacío", "Your hold is empty") : null, hayEnc ? faltaEnc : conPlan ? (!tarjeta ? E2("Tu tarjeta", "Your card") : !acepto ? E2("Acepta el acuerdo del plan", "Accept the plan agreement") : null) : envio ? (!dir ? E2("La dirección del envío", "The shipping address") : !tarjeta ? E2("Tu tarjeta", "Your card") : null) : h == null ? E2("Elige cuándo pasas", "Pick when you come") : ahora && !tarjeta ? E2("Tu tarjeta", "Your card") : null, conCobro && !cuenta && L.length ? E2("Calculando el total", "Working out the total") : null].filter(Boolean) as string[];
+  const miss = [!TD.length ? E2("Tu apartado está vacío", "Your hold is empty") : null, mal ? (mal.hay ? E2("Un artículo ya no tiene tantos", "One item no longer has that many") : E2("Quita lo agotado", "Remove what sold out")) : null, hayEnc ? faltaEnc : conPlan ? (!tarjeta ? E2("Tu tarjeta", "Your card") : !acepto ? E2("Acepta el acuerdo del plan", "Accept the plan agreement") : null) : envio ? (!dir ? E2("La dirección del envío", "The shipping address") : !tarjeta ? E2("Tu tarjeta", "Your card") : null) : h == null ? E2("Elige cuándo pasas", "Pick when you come") : ahora && !tarjeta ? E2("Tu tarjeta", "Your card") : null, conCobro && !cuenta && L.length ? E2("Calculando el total", "Working out the total") : null].filter(Boolean) as string[];
   // Solo falta la tarjeta (con sesión): el botón no se apaga, abre la hoja para agregarla o elegirla.
   const soloTarjeta = !!yo && !!pago && !tarjeta && miss.length === 1 && (conPlan || (envio && !!dir) || (ahora && h != null) || (hayEnc && !!paraT && !!o.encargos)), tarjetaL2 = tarjetas.length === 0 ? E2("Agregar tarjeta", "Add card") : E2("Elegir tarjeta", "Choose card");
-  const okPaso = paso === 0 ? L.length > 0 : miss.length === 0;
+  const okPaso = paso === 0 ? L.length > 0 && !mal : miss.length === 0;
   // 9k · 3-D Secure: la hoja del banco y, al confirmar, el mismo apartado otra vez con la misma clave.
   const V = useVerificacion(es, pago?.modo, pago?.pk);
   const enviar = async () => {
     if (!yo) return router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`);
     if (miss.length || ocupado || (!envio && !conPlan && !hayEnc && (!dia || h == null))) return;
     setOcupado(true); setError(null); setCorregir(null);
-    const fuera = envio || conPlan || hayEnc;
-    const r = await mandarApartado({ negocio: o.negocio.id, lineas: L.map((l) => ({ item: l.item, qty: l.qty, v: l.v ?? null, ...(hayEnc && l.c ? { campos: l.c } : {}) })), dia: fuera ? "" : dia!.f, hora: fuera ? 0 : h!, nota, sms, clave: clave.current, envio: envio && tarjeta ? { pm: tarjeta.pm, dir: dir?.id ?? null } : null, plan: conPlan && tarjeta ? { pm: tarjeta.pm, acepto } : null, pago: (ahora || hayEnc) && tarjeta ? { pm: tarjeta.pm } : null, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), visto: cuenta?.total }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
+    const fuera = envio || conPlan || hayEnc, contenido = L.map((l) => [l.item, l.qty, l.v ?? null, l.c ?? null]);
+    if (!mandado.current) clave.current = leerIntento("apartado", o.negocio.id, contenido)?.clave ?? clave.current;
+    mandado.current = true;
+    guardarIntento("apartado", o.negocio.id, contenido, { clave: clave.current, total: null, sin: [] });
+    const r = await mandarApartado({ negocio: o.negocio.id, lineas: L.map((l) => ({ item: l.item, qty: l.qty, v: l.v ?? null, ...(hayEnc && l.c ? { campos: l.c } : {}) })), dia: fuera ? "" : dia!.f, hora: fuera ? 0 : h!, nota, sms, clave: clave.current, envio: envio && tarjeta ? { pm: tarjeta.pm, dir: dir?.id ?? null } : null, plan: conPlan && cu && tarjeta ? { pm: tarjeta.pm, acepto, visto: { abono: cu.abono, cuota: cu.pagos[0]!, regla: o.plan! } } : null, pago: (ahora || hayEnc) && tarjeta ? { pm: tarjeta.pm } : null, ...(hayEnc && diaOk && horaOk ? { encargo: { fecha: diaOk.fecha, hora: horaOk } } : {}), visto: tot }).then((x) => { if (x.ok || !("verificar" in x && x.verificar)) olvidarIntento("apartado", o.negocio.id); return x; }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
+    const nuevo = await llave.contesto(r, r.ok ? `/apartado/${r.numero}` : null);
     setOcupado(false);
+    if (!nuevo) return;
     if (r.ok) { guardarCarrito(o.negocio.id, []); router.push(`/apartado/${r.numero}`); } else if (!V.pide(r, () => { void enviar(); })) {
       setError(es ? r.msg.es : r.msg.en); setVez((v) => v + 1);
+      // S-48 · Cambió lo que cuesta (o la regla del plan): se lee de nuevo, se enseña y se confirma otra vez; en plan, el acuerdo nuevo se lee y se acepta otra vez.
+      if ("cambio" in r && r.cambio) { if (conPlan) { setAcepto(false); setPaso(1); } releer(() => refrescar(router)); verAlerta(); }
+      else refrescar(router); // lo que se agotó mientras tanto sale en su línea
       // P-2 · Qué corregir: otro día (se piden otra vez) o una línea (se vuelve a agregar desde la tienda).
       const x = "encargo" in r ? (r.encargo as { fecha?: true; item?: string } | undefined) : undefined;
       if (x?.fecha) { setHoraE(null); setPaso(1); }
@@ -130,7 +148,8 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   const sigue = () => { if (paso < 2) { setPaso(paso + 1); window.scrollTo({ top: 0 }); } else void enviar(); };
   const arreglar = (item: string) => { const c = (carro ?? []).filter((l) => l.item !== item); setCarro(c); guardarCarrito(o.negocio.id, c); router.push(`/n/${o.negocio.id}?tab=shop&producto=${item}`); };
   const nombreT = hayEnc ? E2("Tu encargo", "Your special order") : E2("Tu apartado", "Your hold");
-  const LINE = conCobro ? E2("Ves el total antes de pagar, sin cargo extra.", "You see the total before paying, no extra fee.") : E2("El precio que ves es el que pagas en la caja.", "The price you see is the price you pay at the register.");
+  // En plan el abono va con tarjeta y sin impuesto en la app: no se dice que se paga en la caja.
+  const LINE = conCobro || conPlan ? E2("Ves el total antes de pagar, sin cargo extra.", "You see the total before paying, no extra fee.") : E2("Pagas en la caja. La tienda suma el impuesto si el artículo lo lleva.", "Pay at the register. The store adds tax if the item is taxable.");
   const tarjetaAp = (
     <div className={`flex items-center gap-3 p-4 ${caja}`}>
       <span className="grid h-[42px] w-[42px] flex-none place-items-center rounded-[13px] bg-ink"><Icon name="bag" size={20} color="var(--tl-white)" /></span>
@@ -142,14 +161,16 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   );
   const lineas = (
     <div className={`flex flex-col gap-2.5 p-4 ${caja}`}>
-      {carro && !L.length && <div className="text-[12.5px] font-medium text-ink/60">{E2("No tienes nada apartado en esta tienda.", "You have nothing on hold at this store.")}</div>}
-      {L.map((l) => (
-        <div key={l.k} className="flex items-center gap-3">
-          <span className="h-12 w-12 flex-none rounded-xl bg-photo-bg" style={l.a.foto ? { backgroundImage: fotoFondo(l.a.foto, 48), backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
+      {carro && !TD.length && <div className="text-[12.5px] font-medium text-ink/60">{E2("No tienes nada apartado en esta tienda.", "You have nothing on hold at this store.")}</div>}
+      {TD.map((l) => (
+        <div key={l.k} data-agotado={l.hay ? undefined : ""} className="flex items-center gap-3">
+          <span className={`h-12 w-12 flex-none rounded-xl bg-photo-bg ${l.hay ? "" : "opacity-50"}`} style={l.a.foto ? { backgroundImage: fotoFondo(l.a.foto, 48), backgroundSize: "cover", backgroundPosition: "center" } : undefined} />
           <span className="min-w-0 flex-1"><span className="block text-[13.5px] font-bold leading-[1.3]">{nm(l.a.n)}</span><span className="mt-0.5 block font-mono text-[9.5px] font-semibold tracking-[0.04em] text-ink/60">{`${talla(l)}× ${l.qty}${l.a.encargo && l.a.encargo.pack > 1 ? ` ${unidad(E2, l.a.encargo.pack, l.qty)}` : ""} · ${dinero(l.a.precio * l.qty)}`}</span>
+            {l.hay < l.qty && <span className="mt-1 block text-[12px] font-bold text-danger">{l.hay ? E2(l.hay === 1 ? "Solo queda 1" : `Solo quedan ${l.hay}`, `Only ${l.hay} left`) : E2("Se agotó. Quítalo para seguir.", "Sold out. Remove it to continue.")}</span>}
             {l.a.encargo && <span className="mt-0.5 block font-mono text-[9.5px] font-bold tracking-[0.06em] text-action">{E2("POR ENCARGO", "MADE TO ORDER")}</span>}
             {dicho(l) && <span data-personalizado className="mt-1 block break-words text-[12px] font-medium leading-[1.45] text-ink/70">{dicho(l)}</span>}
             {(l.a.encargo?.campos ?? []).filter((x) => x.tipo === "foto" && l.c?.[x.k]).map((x) => <span key={x.k} role="img" aria-label={es ? x.es : x.en || x.es} className="mt-1.5 block h-12 w-12 rounded-[10px] bg-photo-bg bg-cover bg-center" style={{ backgroundImage: fotoFondo(urlFotoPrivada(l.c![x.k]!), 48) }} />)}</span>
+          {l.hay > 0 && l.hay < l.qty && <button type="button" onClick={() => dejar(l.k, l.hay)} className="min-h-11 flex-none text-[12px] font-bold text-action">{E2(`Dejar ${l.hay}`, `Keep ${l.hay}`)}</button>}
           <button type="button" onClick={() => quitar(l.k)} aria-label={`${E2("Quitar", "Remove")} ${nm(l.a.n)}`} className="flex-none text-[12px] font-bold text-danger">{E2("Quitar", "Remove")}</button>
         </div>))}
     </div>
@@ -286,7 +307,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
       : conPlan && cu ? [{ label: E2("Hoy se retiene el abono", "Down payment held today"), sub: E2("Se cobra cuando la tienda confirma que lo tiene.", "Charged when the store confirms it has it."), value: dinero(cu.abono), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2(`En ${o.plan!.n} pagos`, `In ${o.plan!.n} payments`), sub: E2("En la app o en la tienda; nada se cobra solo.", "In the app or at the store; nothing is charged automatically."), value: dinero(sub - cu.abono), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
       : envio ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al enviarlo", "When it ships"), sub: E2("Se cobra lo que de verdad te envían.", "You pay for what actually ships."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
       : ahora ? [{ label: E2("Hoy se retiene", "Held today"), sub: E2("No se cobra todavía.", "Not charged yet."), value: totL, dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("Al recogerlo", "At pickup"), sub: E2("Se cobra cuando la tienda te lo entrega.", "Charged when the store hands it over."), value: totL, dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }]
-      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("Lo mismo que ves aquí.", "The same as you see here."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
+      : [{ label: E2("Hoy", "Today"), sub: E2("Apartar no cobra nada.", "Holding costs nothing."), value: dinero(0), dot: "var(--tl-ink)", color: "var(--tl-ink)" }, { label: E2("En la caja", "At the register"), sub: E2("La tienda suma el impuesto si el artículo lo lleva.", "The store adds tax if the item is taxable."), value: dinero(tot), dot: "rgba(11,14,18,.18)", color: "var(--tl-ink)" }], card: null };
   const bueno = (
     <div className={`p-4 ${caja}`}>
       <div className={K}>{E2("BUENO SABER", "GOOD TO KNOW")}</div>
@@ -295,7 +316,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
   );
   const malo = corregir ?? (hayEnc ? sinDato?.item : null) ?? null;
   const errorBox = (error || malo) ? <div className="flex flex-col gap-2">
-    {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+    {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     {malo && <div className="flex"><Button variant="secondary" size="md" onClick={() => arreglar(malo)}>{E2("Corregir", "Fix it")}</Button></div>}
   </div> : null;
   const T = [nombreT, hayEnc ? E2("Para cuándo", "For when") : conPlan ? E2("El acuerdo y el abono", "Agreement and down payment") : envio ? E2("A dónde y cómo pagas", "Where and how you pay") : E2("Cuándo pasas", "When you come"), E2("Revisa y envía", "Review and send")];
@@ -345,6 +366,7 @@ export function Apartar({ o, es, yo, pago = null, dir = null, tz }: { o: Opcione
         </div>
       </div>
       {V.hoja}
+      {llave.hoja}
       {hojaT && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={null} modo={pago.modo} pk={pago.pk} nota={hayEnc ? `${E2("Se retienen ", "Holding ")}${totL}. ${E2("Se cobra todo cuando la tienda confirma.", "Charged in full when the store confirms.")}` : conPlan && cu ? `${E2("Se retiene el abono de ", "Holding the down payment of ")}${dinero(cu.abono)}.` : `${E2("Se retienen ", "Holding ")}${totL}. ${ahora ? E2("Se cobra cuando te lo entregan.", "Charged when they hand it over.") : E2("Se cobra al enviarlo.", "Charged when it ships.")}`}
           onClose={() => setHojaT(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((Z) => [nueva, ...Z]); setTarjeta(t); setHojaT(false); }} />)}

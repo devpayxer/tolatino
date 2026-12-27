@@ -12,7 +12,7 @@ const casos = [
   ['fotoMensajePrivada', UP, '  const me = await yo();\n  if (!me) return err(401, "Entra para mandar la foto.", "Sign in to send the photo.");', '  const me = (await yo())!;'],
   ['fotoMensajePrivada', UP, 'tope: MAX_FOTO_MSJ, textos', 'tope: Infinity, textos'],
   ['fotoMensajePrivada', UP, '  if (n >= FOTOS_MSJ_HORA) return err(', '  if (n >= 100000) return err('],
-  ['fotoMensajePrivada', UP, '.jpeg({ quality: 82, mozjpeg: true })', '.withMetadata().jpeg({ quality: 82, mozjpeg: true })'],
+  ['fotoMensajePrivada', UP, 'canonica(ab.img).toBuffer(', 'canonica(ab.img).withMetadata().toBuffer('],
   ['fotoMensajePrivada', UP, 'clave = `privado/m/${id}.jpg`', 'clave = `m/${id}.jpg`'],
   ['fotoMensajePrivada', UP, 'const estado = rv.estado === "ok" ? "visible" : "review";', 'const estado = rv.estado === "marcada" ? "review" : "visible";'],
   ['fotoMensajePrivada', UP, 'await revisarImagen(img, R.img.p.umbral ?? 0.6)', 'await Promise.resolve({ estado: "ok" as const, desnudez: null, ms: null })'],
@@ -33,7 +33,7 @@ const casos = [
   ['fotoMensajePrivada', MIG, "alter table media add constraint media_chat_privada check (owner_kind <> 'chat' or (private and (url like 'privado/m/%' or url = 'privado/borrada')));", ''],
   ['fotoMensajePrivada', MIG, 'create unique index if not exists chat_messages_media_uidx on chat_messages (media_id) where media_id is not null;', 'create index if not exists chat_messages_media_idx on chat_messages (media_id);'],
   // · «Ver traducción»: cualquiera traduce un mensaje; una pantalla de Mensajes sin «Ver traducción»
-  ['fotoMensajePrivada', TR, "and (t.user_id = $1::uuid or exists (select 1 from business_members bm", "and (true or exists (select 1 from business_members bm"],
+  ['fotoMensajePrivada', TR, "and (t.user_id = $1::uuid or equipo_hoy_puede(", "and (true or equipo_hoy_puede("],
   ['fotoMensajePrivada', CH, 'tr("chat_message", m.id, m.lang, m.t, false)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   ['fotoMensajePrivada', PM, 'tr("chat_message", m.id, m.lang, m.t, false)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   // traductorFueraDeTx: enviar un mensaje sin detectar su idioma, o detectándolo dentro de la transacción

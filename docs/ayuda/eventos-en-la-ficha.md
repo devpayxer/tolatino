@@ -1,7 +1,7 @@
 # Los eventos en la página del negocio y en el resto de la app · Events on the business page and around the app
 
 _Pantallas: **la página del negocio › Eventos** (`/n/{negocio}?tab=evt`), **Inicio › Esta semana**, **Buscar › Eventos**, **Ciudad**, la pestaña de
-**Noche** (la noche especial) y **Novedades / Hoy en el barrio** («Ver evento»). Teléfono y escritorio. Para vecinos y dueños. Versión: 16 dic 2026.
+**Noche** (la noche especial) y **Novedades / Hoy en el barrio** («Ver evento»). Teléfono y escritorio. Para vecinos y dueños. Versión: 23 dic 2026.
 Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
@@ -32,7 +32,7 @@ Audiencia: vecino. Tema: eventos._
 | Negocio Free | La pestaña Eventos no sale en su página (Eventos es Pro); sus eventos publicados sí salen en Eventos. |
 | Sin eventos publicados que vienen | No hay pestaña Eventos ni noche especial; la novedad con evento no sale. |
 | El evento se oculta, se pausa el módulo o se bloquea al organizador | Desaparece de Eventos, Inicio, Buscar, Ciudad, la pestaña, la noche especial y Hoy. |
-| Trabajas desde casa y el evento es «en mi local» | Sale «Zona de {ciudad}»; tu dirección y tu punto exacto nunca salen. |
+| Trabajas desde casa y el evento es «en mi local» | Sale «Zona de *tu ciudad*»; tu dirección y tu punto exacto nunca salen. |
 
 ## Preguntas frecuentes
 - **¿Por qué mi evento no sale?** Mira en Panel › Eventos: puede estar en revisión, oculto, con el módulo apagado o pausado por To'Latino.
@@ -69,7 +69,7 @@ Audiencia: vecino. Tema: eventos._
 | Free business | The Events tab does not show on its page (Events is Pro); its published events do show in Events. |
 | No upcoming published events | There is no Events tab or special night; the update with an event does not show. |
 | The event is hidden, the module is paused or the organizer is blocked | It disappears from Events, Home, Search, City, the tab, the special night and Today. |
-| You work from home and the event is "at my place" | It shows "{City} area"; your address and your exact point never show. |
+| You work from home and the event is "at my place" | It shows "*your city* area"; your address and your exact point never show. |
 
 ### FAQ
 - **Why doesn't my event show?** Check Dashboard › Events: it may be in review, hidden, with the module off or paused by To'Latino.

@@ -8,9 +8,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { OpcionesPieza } from "@/lib/apartados";
 import { apartarConEste } from "../acciones";
-import { uuid } from "@/lib/uuid";
+import { useLlave } from "../../../llave/useLlave"; // Seguridad · S-65
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { fotoFondo } from "@tolatino/ui";
+import { verAviso } from "@/lib/ver-aviso";
 
 type N = "Icon" | "Button" | "DateStrip" | "TimeSlots";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,7 +26,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter(), num = o.numero;
   const [nota, setNota] = useState(""), [sms, setSms] = useState(true), [i, setI] = useState(() => Math.max(0, o.dias.findIndex((d) => d.horas.length))), [h, setH] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [error, setError] = useState<string | null>(null);
-  const clave = useRef(uuid());
+  const llave = useLlave("pieza", num, es, true), clave = llave.clave; // Seguridad · S-65
   const dia = o.dias[i] ?? null, d12 = (f: string) => new Date(`${f}T12:00:00Z`);
   // Con «la consigo en N días» el día «hoy» o «mañana» del servidor no aplica: se dice con la fecha.
   const dL = (d: OpcionesPieza["dias"][number]) => (o.desde === 0 && d.k === "hoy" ? E2("Hoy", "Today") : o.desde === 0 && d.k === "man" ? E2("Mañana", "Tomorrow") : `${DOW(es)[d12(d.f).getUTCDay()]!.charAt(0)}${DOW(es)[d12(d.f).getUTCDay()]!.slice(1).toLowerCase()} ${d12(d.f).getUTCDate()}`);
@@ -34,8 +35,10 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   const enviar = async () => {
     if (miss.length || ocupado || !dia || h == null) return;
     setOcupado(true); setError(null);
+    const sinLlave = await llave.lista(); if (sinLlave) { setError(llave.dice(sinLlave)); setOcupado(false); return; }
     const r = await apartarConEste({ numero: num, negocio: o.negocio.id, dia: dia.f, hora: h, nota, sms, clave: clave.current }).catch(() => ({ ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }));
     setOcupado(false);
+    if (!(await llave.contesto(r, r.ok ? `/apartado/${r.numero}` : null))) return;
     if (r.ok) router.push(`/apartado/${r.numero}`); else setError(es ? r.msg.es : r.msg.en);
   };
   const ll = o.n > 1 || o.pieza.startsWith("Llanta "); // C-2b · llantas: el precio es por llanta y el total, precio × cantidad (los dos los dice el servidor)
@@ -72,7 +75,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
         <div className="px-[15px] py-0.5">{filas.map(([k, v], z) => <div key={k} className={`flex justify-between gap-3.5 py-[11px] ${z ? "border-t border-ink/[.06]" : ""}`}><span className="flex-none pt-0.5 font-mono text-[9px] font-bold tracking-[0.14em] text-ink/60">{k}</span><span className="text-pretty text-right text-[12.5px] font-bold leading-[1.45]">{v}</span></div>)}</div>
       </div>
       <div className="flex items-center gap-2.5 rounded-[14px] bg-signal/[.12] px-3.5 py-3"><Icon name="shield" size={16} color="var(--tl-open-text)" /><span className="text-pretty text-[12.5px] font-extrabold leading-[1.4] text-open-text">{E2("Hoy no se cobra nada. El negocio confirma, propone otra hora o te dice que no.", "Nothing is charged today. The business confirms, proposes another time or tells you no.")}</span></div>
-      {error && <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
+      {error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>}
     </div>
   );
   const barra = (
@@ -83,6 +86,7 @@ export function ApartarPieza({ o, es }: { o: OpcionesPieza; es: boolean }) {
   );
   return (
     <div data-screen-label="APP-NEG-AUTO-PIEZA-APARTAR" className="min-h-[100dvh] bg-paper pb-[170px] lg:pb-14">
+      {llave.hoja}
       <div className="sticky top-[57px] z-20 flex items-center gap-3 border-b border-ink/[.07] bg-white px-4 py-3 lg:top-0">
         <button type="button" aria-label={E2("Volver", "Back")} onClick={() => router.push(`/pre/${num}`)} className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[13px] bg-ink/5"><Icon name="chevronLeft" size={16} strokeWidth={2.4} /></button>
         <div className="min-w-0 flex-1"><div className="font-display text-[17px] font-extrabold leading-none tracking-[-0.03em]">{E2("Apartar con este", "Hold with this one")}</div>

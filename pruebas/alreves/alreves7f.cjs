@@ -21,7 +21,7 @@ const casos = [
   ['compaRespuestaAuto', C, '    texto: [x.ctx.texto, ...trozos.map((z) => `${z.titulo} ${z.seccion} ${z.texto}`)].join("\\n") };', '    texto: [x.ctx.texto, ...trozos.map((z) => `${z.titulo} ${z.seccion} ${z.texto}`), x.ultimo].join("\\n") };'],
   ['compaRespuestaAuto', V, '  if (PCT_TODO.test(todo)) return { ok: false, motivo: "auto_porcentaje" };\n', ''],
   ['compaRespuestaAuto', V, 'const PROMETE = /descuent|', 'const PROMETE = /'],
-  ['compaRespuestaAuto', MS, '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId).catch(() => null);', '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId);'],
+  ['compaRespuestaAuto', MS, '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId, "ajustes").catch(() => null);', '.compaCuando(b.id, previo.rows[0]?.id ?? null, userId, "ajustes");'],
   // 9n-7 · «Si no contestas en N min» que contesta al instante (sin esperar)
   ['compaRespuestaAuto', MS, "set compa_wait_until = coalesce(compa_wait_until, now() + make_interval(mins => cfg_int('compa_auto_espera_min')))", "set compa_pending_until = coalesce(compa_pending_until, now())"],
   ['compaRespuestaAuto', MS, '    else if (b.auto && !b.abierto && !t.auto_reciente) { await ponerRespuestaFija(', '    if (b.auto && !b.abierto && !t.auto_reciente) { await ponerRespuestaFija('],
@@ -55,7 +55,7 @@ const casos = [
   ['compaSinRutaCritica', CA, '  if (r.ok && r.compa && r.id) { const hilo = r.id; after(() => import("@/lib/compa/respuesta-auto").then((m) => m.contestarAuto(hilo)).catch(() => undefined)); }', '  if (r.ok && r.compa && r.id) await (await import("@/lib/compa/respuesta-auto")).contestarAuto(r.id).catch(() => undefined);'],
   ['compaSinRutaCritica', MS, 'import { db, tx, txAuditada, type AlGuardar } from "./db";', 'import { db, tx, txAuditada, type AlGuardar } from "./db";\nimport { turnoAuto } from "./compa/conversacion"; void turnoAuto;'],
   // ordenSinTexto
-  ['ordenSinTexto', C, 'x.compa from (select * from chat_messages where thread_id = $1 and hidden_at is null order by id desc limit 10) x order by x.id`', 'x.compa from (select * from chat_messages where thread_id = $1 and hidden_at is null order by id desc limit 10) x order by id`'],
+  ['ordenSinTexto', C, 'x.compa from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and ${DESDE_COMPA_SQL("m", "$2")} order by m.id desc limit 10) x order by x.id`', 'x.compa from (select * from chat_messages m where m.thread_id = $1 and m.hidden_at is null and ${DESDE_COMPA_SQL("m", "$2")} order by m.id desc limit 10) x order by id`'],
   ['ordenSinTexto', MS, 'order by o.id desc limit 1`', 'order by id desc limit 1`'],
 ];
 let bien = 0;

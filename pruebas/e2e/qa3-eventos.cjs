@@ -84,7 +84,7 @@ const NEG = 'la-terraza-night', TERRAZA = '5705550366', ADM = '5705550199', C1 =
     const precio = po.getByLabel('PRECIO · CARGOS INCLUIDOS'); await precio.first().waitFor();
     ok(await contiene(po, 'Hasta $500 por boleto.'), 'el campo del precio dice «Hasta $500 por boleto.»');
     await precio.first().fill('9999');
-    ok(await espera(async () => (await precio.first().inputValue()) === '500' && /Desde \$500\b/.test(await texto(po))), 'escribir 9999 deja $500 en el campo y en «Así lo ve el cliente» (lo que el servidor guardaría)');
+    ok(await espera(async () => (await precio.first().inputValue()) === '9999' && /Escribe un número de \$0 a \$500/.test(await texto(po))), 'escribir 9999 dice el tope ($500) y deja lo escrito: ya no se cambia por $500 en silencio (ADM-10)');
     sql(`update event_organizers set verified_at = null, verified_by = null where business_id = '${NEG}'`);
     await po.reload();
     ok(await contiene(po, 'los boletos, las mesas, los extras o cómo se repite'), 'el aviso de «cambio que importa» nombra boletos, mesas y extras');

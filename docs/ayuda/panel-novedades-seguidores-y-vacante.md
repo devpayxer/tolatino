@@ -1,10 +1,11 @@
 # Novedades: avisar a tus seguidores, «Ver vacante» y fotos de tu galería · Updates: tell your followers, «See opening» and photos from your gallery
 
-_Pantallas: Panel › Tu página › Novedades (`/panel/{negocio}/pagina/nov`, el editor `?det=nov:new` y el detalle `?det=nov:{id}`), teléfono y escritorio. Versión: 14 nov 2026. Audiencia: negocio. Tema: panel._
+_Pantallas: Panel › Tu página › Novedades (`/panel/{negocio}/pagina/nov`, el editor `?det=nov:new` y el detalle `?det=nov:{id}`), teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - **Avisar a tus seguidores:** al publicar una novedad en vivo, encendiendo «Avisar a tus seguidores», les llega a su campana a quienes te guardan y tienen encendido
   «Lo que traen hoy» (las ofertas, «Ofertas»). Una vez por novedad y hasta **2 novedades avisadas al día**. Sin SMS.
+  Si eres consultorio o iglesia, el aviso no dice tu nombre ni el título; si eres de Profesionales, dice tu nombre y no el título. Al abrirlo se ve todo.
 - **«Ver vacante»:** en una novedad o un «Hoy hay», el botón puede llevar a una de tus **vacantes abiertas**. La novedad deja de salir cuando la vacante se cierra.
 - **Elegir de tu galería:** además de subir fotos nuevas, eliges hasta 4 de las fotos de tu página. Se **copian** a la novedad: tu galería no cambia.
 - **Pedidos desde una oferta:** el detalle de una oferta muestra cuántos pedidos entraron **al precio de la oferta** mientras estuvo en vivo, las unidades y lo vendido.
@@ -35,7 +36,7 @@ _Pantallas: Panel › Tu página › Novedades (`/panel/{negocio}/pagina/nov`, e
 **¿Puedo avisar una novedad vieja?** Solo si está en vivo.
 
 ## El botón «Escribir»
-En «El botón · lo que toca el cliente», **Escribir** pone «Escríbele a {tu negocio}»: al tocarlo, el cliente abre Mensajes contigo. Si tu negocio todavía no tiene dueño en To’Latino, el botón no sale.
+En «El botón · lo que toca el cliente», **Escribir** pone «Escríbele a *tu negocio*»: al tocarlo, el cliente abre Mensajes contigo. Si tu negocio todavía no tiene dueño en To’Latino, el botón no sale.
 
 ## Repetir
 En «Cuándo se publica», **Repetir** saca la misma novedad los días que elijas: atajos (todos los días, lunes a viernes, lun · mié · vie, fines de semana) o día por día; **Sale a las** (cada día que toca); **Cada vez se ve** (hasta que cierras, 3 h, 6 h o 24 h) y **Hasta cuándo** (hasta que la detengas, 2 semanas, 1 mes o 3 meses). Abajo te dice lo que va a pasar. En tu lista dice «Se repite · L · X · V · 11:00 AM» y cuándo sale la próxima.
@@ -67,6 +68,7 @@ En **Publicar novedad › Cupón para seguidores** pones un **código** (de 4 a 
 ### What it does
 - **Tell your followers:** when you post a live update with «Tell your followers» on, it reaches the bell of people who saved you and have «What they have today»
   on (deals: «Deals»). Once per update and up to **2 announced updates a day**. No SMS.
+  If you are a doctor's office or a church, the notice does not say your name or the title; for Professionals it says your name, not the title. Opening it shows everything.
 - **«See opening»:** on an update or a «Today we have», the button can lead to one of your **open positions**. The update stops showing when the opening closes.
 - **Pick from your gallery:** besides uploading new photos, you pick up to 4 of your page photos. They are **copied** to the update: your gallery does not change.
 - **Orders from a deal:** a deal's detail shows how many orders came in **at the deal price** while it was live, the units and what was sold.
@@ -109,7 +111,7 @@ Under "When it goes out", **Repeat** brings the same update back on the days you
 | Votes and comments | They stay: it is the same post. |
 
 ### The «Message» button
-Under «The button · what the client taps», **Message** shows «Message {your business}»: tapping it opens Messages with you. If your business has no owner on To’Latino yet, the button does not show.
+Under «The button · what the client taps», **Message** shows «Message *your business*»: tapping it opens Messages with you. If your business has no owner on To’Latino yet, the button does not show.
 
 ### Follower coupon
 In **Post an update › Follower coupon** you set a **code** (4 to 12 letters or numbers, for example SABOR3), the **discount** ($1 to $50), the **minimum

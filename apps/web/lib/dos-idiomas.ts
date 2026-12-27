@@ -33,3 +33,9 @@ export function ponerEdicionesE2(v: string, l: readonly EdicionE2[]): void {
   G.__tlEdicionesE2 = { v, m };
 }
 export const versionEdicionesE2 = (): string => G.__tlEdicionesE2?.v ?? "";
+
+/* GUA-1 · Un editor que no enseña el inglés de un texto: lo guardado vale mientras su español sea el mismo. Si cambió, va `sino` (vacío: sale en español),
+   nunca la traducción de otra cosa; y si quedó igual, no se pisa. */
+export function enGuardado(es: string, antes: readonly ({ es: string; en?: string } | null | undefined)[] | undefined, sino = ""): string {
+  return antes?.find((b) => b?.es.trim() === es.trim())?.en ?? sino;
+}

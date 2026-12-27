@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { yo } from "@/lib/cuenta";
+import { db } from "@/lib/db";
+import { idioma } from "@/lib/idioma";
+import { cuposDe, daTurnos, misTurnos } from "@/lib/turnos";
+import { Turno } from "./Turno";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Apartar turno · To'Latino", robots: { index: false, follow: false } };
+
+/* Ig-6 · Apartar un turno para la ayuda de un lugar: día, hora, apodo y para cuántas personas. Nada más. */
+export default async function Page({ params }: { params: Promise<{ id: string }> }) {
+  const [{ id }, lang, u] = await Promise.all([params, idioma(), yo()]);
+  if (!(await daTurnos(id))) notFound();
+  const [b, dias, mios] = await Promise.all([db().query<{ name: string }>(`select name from businesses where id = $1`, [id]), cuposDe(id), u ? misTurnos(u.id) : null]);
+  const v = mios?.volver.find((x) => x.negocio === id);
+  return <Turno es={lang === "es"} negocio={{ id, nombre: b.rows[0]!.name }} dias={dias} yo={!!u} tengo={!!mios?.turnos.some((t) => t.estado === "vivo")} vuelve={v?.vuelve ?? null} primero={v?.primero ?? false} />;
+}

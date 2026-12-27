@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { miBoleto } from "@/lib/boletos";
 import { Boleto } from "./Boleto";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Tu boleto · To'Latino", robots: { index: false } };
+export const generateMetadata = titulo("Tu boleto · To'Latino", "Your ticket · To'Latino", { robots: { index: false } });
 export const dynamic = "force-dynamic";
 
 /* USR-BOLETO: el QR grande de un boleto. Solo el de la persona (el de otra no existe para ella). */

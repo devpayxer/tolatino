@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     d = { v: "salud", salud, ficha, filtro };
   } else if (sp.v === "reportes") {
     const sop = s.puede("sop", "ver");
-    d = { v: "reportes", reportes: (await reportesApp(s.cities, s.id)).map((r) => (sop ? r : { ...r, texto: null })), sop };
+    d = { v: "reportes", reportes: await reportesApp(s.cities, s.id), sop };
   }
   if (d) return <SistemaAppsBeta d={d} editar={s.role === "admin" && editar} />;
   // 8i · Lo de las tiendas: fichas y cuentas de revisión, lo que le toca al fundador y las declaraciones lado a lado.

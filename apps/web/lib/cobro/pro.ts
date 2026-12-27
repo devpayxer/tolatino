@@ -5,6 +5,6 @@ export const PRO = {
   motor: "apps/web/lib/servicios.ts#limpiarSP",
   kinds: ["cons", "fijo", "hora", "pct", "walk", "cotiza"],
   etiquetas: {
-    pct: { es: "% solo si ganas", en: "% only if you win" },
+    pct: { es: "Porcentaje", en: "Percentage" },
   },
 } as const satisfies CobroCat;

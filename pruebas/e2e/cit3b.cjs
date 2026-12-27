@@ -47,10 +47,12 @@ const limpiar = () => {
   ok(!!(await vis(tab.getByText(/4 BARBEROS/).first())), 'meta: 4 barberos');
   await m.screenshot({ path: OUT + 'b1-servicios-m.png', fullPage: true });
   await m.goto(B + `/n/${BIZ}?tab=staff`); const eq = m.locator('[data-screen-label="Ficha · equipo"]'); await eq.getByText('CONFIRMA AL INSTANTE', { exact: false }).first().waitFor();
-  ok(await eq.getByText(/Silla 2/).count() === 1 && !!(await vis(eq.getByText(/RESPONDE EN ~15 MIN/).first())), 'equipo: silla, confirma al instante / responde en ~15 min');
+  // 23 dic (H-1b) · «En ~15 min» solo con el local abierto (de 22:00 a 7:00 tampoco cuenta); cerrado dice que contesta al abrir.
+  const cuenta = sql(`select coalesce(abre <= now(), false) from plazo_negocio('${BIZ}', now(), 1, null, null, true)`) === 't';
+  ok(await eq.getByText(/Silla 2/).count() === 1 && !!(await vis(eq.getByText(cuenta ? /RESPONDE EN ~15 MIN/ : /CONTESTA AL ABRIR/).first())), `equipo: silla, confirma al instante / ${cuenta ? 'responde en ~15 min' : 'contesta al abrir'}`);
   await m.screenshot({ path: OUT + 'b2-barberos-m.png', fullPage: true });
   // 2. Marisol: la hoja nueva (servicio y con quién) y, con extras, la hoja de siempre del Fade
-  await entrar(m, '5705550122');
+  require('../lib/negocio-nuevo.cjs').sinTopeDeCitas('5705550122'); await entrar(m, '5705550122');
   await m.goto(B + `/n/${BIZ}?tab=svc`); await tab.waitFor(); await clic(tab.getByText('Fade', { exact: true }));
   const nueva = m.locator('[data-screen-label="App · Booking"]'); await nueva.getByText('Servicio y con quién').waitFor();
   ok(!!(await vis(nueva.getByRole('button', { name: 'Elige con quién' }))), 'sin elegir con quién: «Elige con quién»');
@@ -82,7 +84,8 @@ const limpiar = () => {
   await bk.getByText('ANTES DE ENVIAR').waitFor();
   ok(!!(await vis(m.getByText('HOY SE RETIENE'))) && !!(await vis(m.locator('[data-screen-label="Booking · barra"]').getByText('$10'))), 'Revisa y envía: hoy se retiene $10');
   ok(!!(await vis(bk.getByText(/TU DEPÓSITO DE \$10/))) && !!(await vis(bk.getByText('Se queda con Luis'))), 'qué pasa con tu depósito');
-  ok(!!(await vis(bk.getByText(/Luis tiene 2 h para contestar/))), 'Luis tiene 2 h para contestar');
+  /* 23 dic (H-1b) · Ya no «2 h»: hasta cuándo contesta lo dice el último paso, con su día. */
+  ok(!!(await vis(bk.getByText(/queda confirmada cuando Luis la acepta/))), 'es una solicitud: la confirma Luis');
   await m.screenshot({ path: OUT + 'b6-revisa-m.png', fullPage: true });
   // Tarjeta rechazada (0002): no hay cita
   const antes = sql(`select count(*) from operations where user_id = ${MARISOL} and kind = 'appointment'`);
@@ -96,7 +99,8 @@ const limpiar = () => {
   await m.getByText('PENDIENTE DE CONFIRMAR').waitFor(); ok(!!(await vis(m.getByText('Solicitud enviada').first())), `${n1}: Solicitud enviada · pendiente de confirmar`);
   ok(sql(`select status || '|' || deposit_cents || '|' || total_cents || '|' || (member_id = ${LUIS}) || '|' || to_char(scheduled_at at time zone 'America/New_York', 'HH24:MI') || '|' || buffer_min from operations where number = '${n1}'`) === 'pending|1000|2800|true|11:00|5', 'cita guardada: pendiente, $10 de $28, con Luis, 11:00, 5 min entre citas');
   ok(sql(`select kind || '|' || status || '|' || amount_cents || '|' || fee_cents from payments where operation_id = (select id from operations where number = '${n1}')`) === 'deposit|held|1000|80', 'depósito retenido $10, comisión 8 % ($0.80)');
-  ok(sql(`select round(extract(epoch from respond_by - sent_at) / 3600)::int from operations where number = '${n1}'`) === '2', 'vence a las 2 h');
+  // 23 dic · Las 2 horas cuentan con el local abierto (docs/diseno/plan/plazo-del-negocio.md): de noche vence después de abrir. La cuenta con hora fija: plazo-negocio.cjs.
+  ok(sql(`select (abs(extract(epoch from o.respond_by - z.vence)) < 5 and o.answer_from is not null and o.respond_by >= o.sent_at + interval '2 hours')::text || '|' || z.con_horario from operations o cross join lateral plazo_cita(o.business_id, o.scheduled_at, o.sent_at, o.sent_at, o.sent_at) z where o.number = '${n1}'`) === 'true|true', 'vence tras 2 horas con el local abierto');
   ok(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550166' and n.tpl = 'biz_cita' and n.ref_id = '${n1}'`) === '1', 'aviso a Luis: nueva solicitud de cita');
   ok(sql(`select customer_note from operations where number = '${n1}'`) === 'Fade bajo, dejar largo arriba', 'nota guardada');
   await m.screenshot({ path: OUT + 'b7-estado-m.png', fullPage: true });

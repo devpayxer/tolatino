@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { qAcceso } from "@/lib/acceso-db";
 import { conectar, latido, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
 import { BLOQUEO_SQL, tramoDelRepartidor, type Bloqueo, type TramoRepartidor } from "@/lib/reparto-envios";
@@ -26,7 +27,7 @@ export async function miTurno(userId: string): Promise<Turno> {
     db().query<{ id: string; kind: "fixed" | "independent"; nombre: string | null; receiving: boolean; online: boolean }>(
       `select d.id::text, d.kind, b.name as nombre, d.receiving, d.online from delivery_drivers d left join businesses b on b.id = d.business_id
         where d.user_id = $1 and d.status = 'active' order by d.kind, d.accepted_at`, [userId]),
-    db().query<{ online: boolean; indep: string; recibe: boolean }>(`select online, indep_status as indep, indep_receiving as recibe from driver_profiles where user_id = $1`, [userId]),
+    qAcceso<{ online: boolean; indep: string; recibe: boolean }>({ usuario: userId }, `select online, driver_indep_visible(user_id) as indep, indep_receiving as recibe from driver_profiles where user_id = $1`, [userId]),
     sancionVigente(userId),
   ]);
   const p = perfil.rows[0] ?? null;

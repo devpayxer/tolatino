@@ -26,7 +26,7 @@ export const textoTerminos = (E2: Tr, t: Terminos) => `${t.turno ? `${E2("Turno"
 const MOV = (E2: Tr): Record<string, string> => ({
   delivery_pay: E2("Entrega", "Delivery"), tip: E2("Propina", "Tip"), return_pay: E2("Vuelta de un envío", "Return trip"), cancel_pay: E2("Cancelación con el pedido en camino", "Cancellation with the order on the way"),
   adjustment: E2("Ajuste de To'Latino", "To'Latino adjustment"), clawback: E2("Reclamo", "Claim"), payout: E2("Pago a tu banco", "Payout to your bank"),
-  cashout_fee: E2("Cargo de cobrar ahora", "Cash out now fee"), payout_failed: E2("Pago devuelto a tu saldo", "Payout returned to your balance") });
+  cashout_fee: E2("Cargo de cobrar ahora", "Cash out now fee"), cashout_fee_back: E2("Cargo de cobrar ahora, devuelto", "Cash out now fee, returned"), payout_failed: E2("Pago devuelto a tu saldo", "Payout returned to your balance") });
 export const filaMov = (E2: Tr, es: boolean, m: Movimiento): Fila => ({ key: m.id, icon: m.monto > 0 ? "dollar" : "wallet", t: MOV(E2)[m.clase] ?? m.clase, s: fecha(m.at, es), r: sgn(m.monto), chev: false });
 
 const filaViaje = (E2: Tr, es: boolean, v: ViajeG): Fila => {
@@ -147,7 +147,7 @@ export function bloquesCuenta(a: { E2: Tr; es: boolean; d: CuentaDatos; verTraba
   if (!indep && d.altaOn && d.perfil != null && d.perfil.estado === "none" && d.equipos.length === 0) filas.push({ key: "docs", icon: "folder", t: E2("Termina tu alta", "Finish your sign-up"), s: E2("Tus papeles y tu cuenta de pagos para repartir como independiente.", "Your documents and payout account to deliver as an independent."),
     tag: E2("FALTA", "MISSING"), tone: "action", chev: true, onClick: a.verDocs });
   if (indep) filas.push({ key: "cobros", icon: "wallet", t: E2("Cobros", "Payouts"), s: d.pagos?.cuenta?.estado === "enabled" ? E2(`Cuenta conectada${d.pagos.cuenta.banco ? ` · banco ${d.pagos.cuenta.banco}` : ""}`, `Account connected${d.pagos.cuenta.banco ? ` · bank ${d.pagos.cuenta.banco}` : ""}`) : E2("Conecta tu cuenta de pagos para cobrar", "Connect your payout account to get paid"),
-    tag: d.pagos?.cuenta?.pausada ? E2("EN PAUSA", "PAUSED") : d.pagos?.cuenta?.estado === "enabled" ? E2("LISTA", "READY") : E2("FALTA", "MISSING"), tone: d.pagos?.cuenta?.estado === "enabled" && !d.pagos.cuenta.pausada ? "signal" : "action", chev: true, onClick: a.verCobros });
+    tag: d.pagos?.revision ? E2("EN REVISIÓN", "UNDER REVIEW") : d.pagos?.cuenta?.pausada ? E2("EN PAUSA", "PAUSED") : d.pagos?.cuenta?.estado === "enabled" ? E2("LISTA", "READY") : E2("FALTA", "MISSING"), tone: d.pagos?.cuenta?.estado === "enabled" && !d.pagos.cuenta.pausada && !d.pagos.revision ? "signal" : "action", chev: true, onClick: a.verCobros });
   B.push({ type: "rows", k: E2("TU CUENTA", "YOUR ACCOUNT"), items: filas });
   // 9w-12m2 (A-2) · Su calificación del Mandao, del servidor: cuántas hay de cada estrella y el promedio (solo desde 5). NUNCA un número de Mandao, una fecha, la nota ni quién calificó.
   const c = d.calif;
@@ -208,17 +208,21 @@ export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles 
 export function bloquesCobros(a: { E2: Tr; pagos: Saldo | null; pend: boolean; vuelta: boolean; conectar: Fn; volver: Fn }): Bloque[] {
   const { E2 } = a, B: Bloque[] = [], c = a.pagos?.cuenta ?? null;
   B.push({ type: "head", t: E2("Cobros", "Payouts"), s: E2("La cuenta a donde te mandamos lo que ganas.", "The account we send what you earn to."), onBack: a.volver });
+  const rev = a.pagos?.revision ?? null, hasta = (es: boolean) => fecha(rev!, es);
+  if (rev) B.push({ type: "note", tone: "danger", icon: "clock", t: new Date(rev) > new Date()
+    ? E2(`Revisamos tus pagos. La fecha para decidir es el ${hasta(true)}. Mientras tanto no sale ninguno. Lo que trabajaste se te paga siempre: nada se pierde. Escríbenos desde Ayuda si tienes dudas.`, `We are reviewing your payouts. The date to decide is ${hasta(false)}. None go out meanwhile. What you worked is always paid: nothing is lost. Write to us from Help with any questions.`)
+    : E2("La revisión de tus pagos se está tardando más de lo que te dijimos. El equipo lo vuelve a mirar cada día. Lo que trabajaste se te paga siempre: nada se pierde.", "The review of your payouts is taking longer than we told you. The team looks at it again every day. What you worked is always paid: nothing is lost.") });
   if (!c) {
     B.push({ type: "note", tone: "info", icon: "wallet", t: E2("Para cobrar conectas una cuenta de pagos a tu nombre (con Stripe): tus datos y tu banco. To'Latino no guarda tu número de cuenta: solo los últimos 4 dígitos.", "To get paid you connect a payout account in your name (with Stripe): your details and your bank. To'Latino does not keep your account number: only the last 4 digits.") });
     B.push({ type: "acts", items: [{ l: a.pend ? E2("Abriendo…", "Opening…") : E2("Conectar mi cuenta de pagos", "Connect my payout account"), v: "primary", icon: "wallet", off: a.pend, onClick: a.conectar }] });
     return B;
   }
-  if (c.pausada) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("Tus pagos están en pausa. Lo que ya va en camino sigue; lo nuevo espera. Escríbenos desde Ayuda.", "Your payouts are paused. What is already on its way continues; new payouts wait. Write to us from Help.") });
+  if (c.pausada && !rev) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("Tus pagos están en pausa. Lo que ya va en camino sigue; lo nuevo espera. Escríbenos desde Ayuda.", "Your payouts are paused. What is already on its way continues; new payouts wait. Write to us from Help.") });
   else if (a.vuelta && c.estado === "enabled") B.push({ type: "note", tone: "ok", icon: "check", t: E2("Listo: tu cuenta de pagos está conectada.", "Done: your payout account is connected.") });
   B.push({ type: "kv", items: [
     { k: E2("CUENTA", "ACCOUNT"), v: c.estado === "enabled" ? E2("Lista", "Ready") : c.estado === "restricted" ? E2("Falta información", "Information needed") : E2("Sin terminar", "Not finished") },
     { k: E2("BANCO", "BANK"), v: c.banco ? `•••• ${c.banco}` : "—" },
-    { k: E2("PAGO DEL LUNES", "MONDAY PAYOUT"), v: c.pausada ? E2("En pausa", "Paused") : c.pagos ? E2("Activo", "On") : E2("Sin activar", "Off") },
+    { k: E2("PAGO DEL LUNES", "MONDAY PAYOUT"), v: rev ? E2("En revisión", "Under review") : c.pausada ? E2("En pausa", "Paused") : c.pagos ? E2("Activo", "On") : E2("Sin activar", "Off") },
     { k: E2("COBRAR AHORA", "CASH OUT NOW"), v: c.instante ? E2("Disponible", "Available") : E2("Agrega una tarjeta de débito", "Add a debit card") }] });
   if (c.estado !== "enabled" || !c.instante) B.push({ type: "acts", items: [{ l: a.pend ? E2("Abriendo…", "Opening…") : E2("Terminar de conectar mi cuenta", "Finish connecting my account"), v: "primary", icon: "wallet", off: a.pend, onClick: a.conectar }] });
   else B.push({ type: "acts", items: [{ l: a.pend ? E2("Abriendo…", "Opening…") : E2("Cambiar mi banco o mi tarjeta", "Change my bank or card"), v: "secondary", off: a.pend, onClick: a.conectar }] });

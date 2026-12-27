@@ -55,17 +55,16 @@ export async function registroDelCaso(caseId: string): Promise<RegistroEquipo> {
   };
 }
 
-/* Super Admin › Sistema › Apps › Reportes: los casos «Reportar un problema» (cola ticket de Soporte), sin la persona (eso está en Soporte, con
-   sop:ver): número, estado, de qué app y versión, si trae captura y cuántas líneas de registro. Por las ciudades del rol. */
-export type FilaReporte = { num: string; estado: string; at: string; device: string | null; version: string | null; captura: string | null; lineas: number; negocio: boolean; texto: string | null };
+/* Super Admin › Sistema › Apps › Reportes: los casos «Reportar un problema» (cola ticket de Soporte), sin la persona ni lo que escribió (eso se lee en el caso, en Soporte, con
+   sop:ver y su rastro): número, estado, de qué app y versión, si trae captura y cuántas líneas de registro. Por las ciudades del rol. */
+export type FilaReporte = { num: string; estado: string; at: string; device: string | null; version: string | null; captura: string | null; lineas: number; negocio: boolean };
 export async function reportesApp(ciudades: string[], staffId: string): Promise<FilaReporte[]> {
   return (await qAcceso<FilaReporte>({ equipo: staffId }, 
     `select c.number as num, c.status as estado, to_char(c.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, c.device, c.app_version as version,
             (select l.body->>'origen' from support_case_logs l where l.case_id = c.id and l.kind = 'captura') as captura,
             coalesce((select jsonb_array_length(l.body->'lineas') from support_case_logs l where l.case_id = c.id and l.kind = 'registro_app'), 0) as lineas,
-            c.business_id is not null as negocio,
-            (select left(m.body, 90) from support_messages m where m.case_id = c.id and m.sender = 'user' order by m.at limit 1) as texto
+            c.business_id is not null as negocio
        from support_cases c
-      where c.origin = 'reporte_app' and (cardinality($1::text[]) = 0 or c.city_id = any($1::text[]))
-      order by c.created_at desc limit 50`, [ciudades])).rows;
+      where c.origin = 'reporte_app' and (cardinality($1::text[]) = 0 or c.city_id = any($1::text[])) and not caso_reservado(c.id, $2::uuid)
+      order by c.created_at desc limit 50`, [ciudades, staffId])).rows;
 }

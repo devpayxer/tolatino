@@ -3,8 +3,8 @@
    montada en el layout raíz, para TODA pantalla que sube una foto con subirFoto (lib/subir-foto.ts avisa con el evento «tl:foto-estado»): una foto
    «en revisión» se ve como lo que es, un ESTADO (etiqueta EN REVISIÓN, no un fallo), y una «rechazada» dice el motivo; las dos con el camino a «Pedir
    revisión» (Mi cuenta › Avisos de moderación, donde la persona cuenta por qué es un error). La frase la arma el servidor (lib/fotos-decision.ts
-   mensajeSubida) en los dos idiomas; aquí solo se muestra. La miniatura sale del visor privado (/api/medios/revision/{id}: solo quien la subió);
-   si no carga (sin almacén, o ya no está), queda el marcador del sistema. Compuesta como las hojas de confirmación (velo, hoja con asa, título,
+   mensajeSubida) en los dos idiomas; aquí solo se muestra. La miniatura de una en revisión sale del visor privado (/api/medios/revision/{id}: solo quien la
+   subió); una rechazada, o si no carga, lleva el marcador del sistema (S-47). Compuesta como las hojas de confirmación (velo, hoja con asa, título,
    una frase, botón principal y secundario) con Tag, Icon y Button del sistema; FocoHojas le da el foco, el Escape y el regreso del foco. */
 import { Button, fotoFondo, Icon, Tag } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -34,7 +34,7 @@ export function AvisoFoto() {
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
           <span style={{ position: "relative", width: 64, height: 64, borderRadius: 16, background: "var(--tl-photo-bg)", display: "grid", placeItems: "center", flex: "none", overflow: "hidden" }}>
             <Icon name="image" size={24} color="rgba(11,14,18,.6)" />
-            {a.id ? <span aria-hidden style={{ position: "absolute", inset: 0, background: `${fotoFondo(`/api/medios/revision/${a.id}`, 64)} center/cover` }} /> : null}
+            {a.id && rev ? <span aria-hidden style={{ position: "absolute", inset: 0, background: `${fotoFondo(`/api/medios/revision/${a.id}`, 64)} center/cover` }} /> : null}
           </span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ display: "flex" }}><Tag tone={rev ? "action" : "danger"}>{rev ? E2("EN REVISIÓN", "UNDER REVIEW") : E2("NO SE PUBLICÓ", "NOT PUBLISHED")}</Tag></div>

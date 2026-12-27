@@ -21,11 +21,11 @@ const CODIGO = /^[A-Z0-9]{4,12}$/;
 const enCiudad = (s: Staff, c: string) => !s.cities.length || s.cities.includes(c);
 
 export type Codigo = { code: string; kind: "campana" | "promotor"; dias: number; promotor: string | null; ciudad: string | null };
-/* Un código vivo (Publica tu negocio, F1). */
+/* Un código vivo (Publica tu negocio, F1). El de un promotor cuya cuenta se unió con otra ya no vale, como uno retirado. */
 export async function codigoVivo(codigo: string): Promise<Codigo | null> {
   const k = String(codigo ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
   if (!CODIGO.test(k)) return null;
-  return (await db().query<Codigo>(`select code, kind, trial_days as dias, promoter_user_id::text as promotor, city_id as ciudad from promo_codes where code = $1 and retired_at is null`, [k])).rows[0] ?? null;
+  return (await db().query<Codigo>(`select code, kind, trial_days as dias, promoter_user_id::text as promotor, city_id as ciudad from promo_codes where code = $1 and retired_at is null and not exists (select 1 from users u where u.id = promoter_user_id and u.status = 'merged')`, [k])).rows[0] ?? null;
 }
 
 /* ¿El dueño puede usar este código? (no el suyo propio ni el de alguien de su mismo dispositivo: antiabuso de 5d). */
@@ -36,11 +36,11 @@ export async function codigoPermitido(c: PoolClient, k: Codigo, dueno: string, d
   return !(await c.query<{ v: boolean }>(`select pts_mismo_dispositivo($1::uuid, $2::uuid, $3::uuid) as v`, [dueno, k.promotor, dev])).rows[0]?.v;
 }
 
-/* Dentro de la transacción de publicar: el referido del promotor (o su rechazo, con motivo). */
+/* Dentro de la transacción de publicar: el referido del promotor (o su rechazo, con motivo). Si su cuenta se unió con otra mientras tanto, no se anota y el negocio se publica igual. */
 export async function anotarReferido(c: PoolClient, k: Codigo, negocio: string, ciudad: string, dueno: string, dev: string | null): Promise<void> {
   if (k.kind !== "promotor" || !k.promotor) return;
   const ok = await codigoPermitido(c, k, dueno, dev);
-  await c.query(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ($1, $2, $3, $4, $5, $6) on conflict (business_id) do nothing`,
+  await c.query(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) select u.id, $2, $3, $4, $5, $6 from users u where u.id = $1::uuid and u.status <> 'merged' for key share of u on conflict (business_id) do nothing`,
     [k.promotor, k.code, negocio, ciudad, ok ? "traido" : "rechazado", ok ? null : "auto_referido"]);
 }
 
@@ -63,11 +63,12 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
   if (!enCiudad(s, p.ciudad)) return mal("Esa ciudad no es tuya.", "That city is not yours.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   const cfg = await valores("promotor_dias_prueba");
+  let sinCuenta = false; // S-45 · no hay cuenta con ese teléfono: queda en la auditoría
   const r = await tx(async (c) => {
     const u = (await c.query<{ id: string; nombre: string | null; ya: boolean }>(
       `select u.id::text, u.first_name as nombre, exists (select 1 from promo_codes k where k.promoter_user_id = u.id and k.retired_at is null) as ya
          from users u where u.phone = $1 and cuenta_estado(u.status, u.status_until) in ('active', 'muted')`, [tel])).rows[0];
-    if (!u) return mal("Ese teléfono no tiene cuenta. La persona entra primero a To'Latino con su teléfono.", "That phone has no account. The person signs in to To'Latino with their phone first.");
+    if (!u) { sinCuenta = true; return mal("Ese teléfono no tiene cuenta. La persona entra primero a To'Latino con su teléfono.", "That phone has no account. The person signs in to To'Latino with their phone first."); }
     // 30 nov (0258 · revisión final de Fable, I1) · Nadie del equipo se nombra promotor (su cuenta, una que se juntó con la suya o la cuenta en que terminó):
     // el código le daría las recompensas de promotor (promotor_recompensa_cents). A esa persona la nombra otra del equipo. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, u.id)) return mal("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member names you as a promoter.");
@@ -84,7 +85,7 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
       return { ok: true as const, msg: { es: `Listo: su código es ${code}.`, en: `Done: their code is ${code}.` }, code, uid: u.id };
     }
     return mal("No se pudo crear el código. Intenta otra vez.", "Could not create the code. Try again.");
-  });
+  }).finally(async () => { if (sinCuenta) await (await import("../admin-busqueda-rastro")).rastroSinResultado(s, { tel }, "crecimiento.promotor", { ciudad: p.ciudad }); });
   if (r.ok && "uid" in r) await avisar(r.uid, "mkt_promotor", { codigo: r.code, dias: cfg.promotor_dias_prueba }, { href: "/publica" });
   return r.ok ? bien(r.msg.es, r.msg.en, { code: "code" in r ? r.code : undefined }) : r;
 }

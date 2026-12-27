@@ -1,5 +1,6 @@
 import "server-only";
 import { auditar } from "./admin";
+import { FOTO_CUENTA } from "./foto-se-ve";
 import { avisarMuchos } from "./avisos";
 import { corto, ini } from "./comunidad";
 import { db, tx } from "./db";
@@ -43,7 +44,7 @@ export async function tabla(viewer: string, ciudad: string, mes: Mes, tab: Pesta
   }
   const [L, Y, C, Gn, premio] = await Promise.all([
     db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; zona: { es: string; en: string } | null; v: number; oculto: boolean }>(
-      `select mb.user_id::text as id, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, z.name as zona, mb.${col} as v,
+      `select mb.user_id::text as id, u.first_name, u.last_name, ${FOTO_CUENTA("u")} as photo_url, coalesce(cp.rank_level, 1) as rango, z.name as zona, mb.${col} as v,
               exists (select 1 from user_blocks ub where ub.removed_at is null and ub.kind = 'block' and ((ub.user_id = $3::uuid and ub.target_user_id = mb.user_id) or (ub.user_id = mb.user_id and ub.target_user_id = $3::uuid))) as oculto
          from monthly_boards mb join users u on u.id = mb.user_id left join community_profiles cp on cp.user_id = mb.user_id left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id
         where u.kind = 'person' and ${w.join(" and ")} order by mb.${col} desc, mb.user_id limit ${POR_PAGINA_TABLA + 1}`, v), // AO · una voz de la casa nunca sale en la Tabla (la base tampoco la deja entrar)

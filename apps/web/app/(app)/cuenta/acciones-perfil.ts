@@ -1,8 +1,10 @@
 "use server";
+import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
-import { mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
+import { dispositivo, mismoOrigen, sesionActual, yo } from "@/lib/cuenta";
 import { db } from "@/lib/db";
-import { borrarCuenta, cambiarCiudad, cambiarTelefono, cancelarBorrado, cerrarSesionOtra, codigoBorrar, codigoTelNuevo, fotoPerfil, guardarAviso, guardarPerfilTodo, type ResP } from "@/lib/perfil";
+import { pedirRevision } from "@/lib/huella-baneo";
+import { borrarCuenta, cambiarCiudad, cambiarTelefono, cancelarBorrado, cerrarSesionOtra, olvidarAparato, codigoBorrar, codigoTelNuevo, fotoPerfil, guardarAviso, guardarPerfilTodo, type ResP } from "@/lib/perfil";
 import { cookieSegura } from "@/lib/cookie-segura";
 
 /* Mi cuenta · Perfil, Teléfono, Avisos, Ajustes, Mi ciudad, Privacidad y Borrar. Todo pide sesión y mismo origen. */
@@ -16,9 +18,12 @@ export async function perfilGuardar(p: { first: string; last: string; nick?: str
 export async function perfilFoto(mediaId: string | null): Promise<ResP> { const u = await quien(); return u ? fotoPerfil(u.id, typeof mediaId === "string" ? mediaId : null) : NO; }
 export async function telCodigo(tel: string): Promise<ResP> { const u = await quien(); return u ? codigoTelNuevo(u, String(tel ?? "")) : NO; }
 export async function telCambiar(tel: string, codigo: string): Promise<ResP> { const u = await quien(); return u ? cambiarTelefono(u, String(tel ?? ""), String(codigo ?? "")) : NO; }
+/* KR · «Pedir que lo revisen»: la ficha la dio cambiarTelefono a quien acaba de probar ese número. */
+export async function telRevisar(ficha: string, texto: string): Promise<{ ok: true; numero: string } | Extract<ResP, { ok: false }>> { return (await quien()) ? pedirRevision(String(ficha ?? ""), await dispositivo(false), String(texto ?? "")) : NO as Extract<ResP, { ok: false }>; }
 export async function avisoGuardar(k: string, v: boolean): Promise<ResP> { const u = await quien(); return u ? guardarAviso(u.id, String(k ?? ""), v === true) : NO; }
 export async function ciudadCambiar(id: string): Promise<ResP> { const u = await quien(); return u ? cambiarCiudad(u.id, String(id ?? "")) : NO; }
 export async function sesionCerrar(id: string): Promise<ResP> { const u = await quien(); return u ? cerrarSesionOtra(u.id, String(id ?? ""), await sesionActual()) : NO; }
+export async function aparatoOlvidar(id: string): Promise<ResP> { const u = await quien(); return u ? olvidarAparato(u.id, String(id ?? ""), await sesionActual()) : NO; }
 export async function borrarCodigo(): Promise<ResP> { const u = await quien(); return u ? codigoBorrar(u) : NO; }
 export async function borrarConfirmar(codigo: string, por: string): Promise<ResP> { const u = await quien(); return u ? borrarCuenta(u, String(codigo ?? ""), String(por ?? "")) : NO; }
 export async function borrarCancelar(): Promise<ResP> { const u = await quien(); return u ? cancelarBorrado(u.id) : NO; }
@@ -82,6 +87,14 @@ export async function letraGrande(on: boolean): Promise<ResP> {
   const u = await quien();
   if (!u) return NO;
   await db().query(`update users set big_text = $2 where id = $1`, [u.id, on === true]);
+  return { ok: true };
+}
+/* 24 dic (Doctores · DO-3) · «Ocultar lo de Doctores en Mi cuenta» (Privacidad): lo lee resumen() de lib/mi-cuenta.ts, en la base. */
+export async function saludOcultar(on: boolean): Promise<ResP> {
+  const u = await quien();
+  if (!u) return NO;
+  await db().query(`update users set health_hidden = $2 where id = $1`, [u.id, on === true]);
+  revalidatePath("/cuenta"); // «Atrás» no enseña la portada guardada
   return { ok: true };
 }
 /* Correo (2q): manda el enlace para confirmar el correo. En el sandbox devuelve el enlace (el correo no sale). */

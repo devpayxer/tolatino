@@ -16,13 +16,22 @@ const casos = [
   ['tuberiaVisual', Y, 'run: node pruebas/correr.mjs disp9b --dispositivo ${{ matrix.id }}\n', 'run: for d in iphone-se ipad; do node pruebas/correr.mjs disp9b --dispositivo $d; done\n'],
   ['tuberiaVisual', Y, 'run: node pruebas/visual/correr.mjs --dispositivo ${{ matrix.id }}\n      - name: Capturas NUEVAS', 'run: node pruebas/visual/correr.mjs --dispositivo ${{ matrix.id }} --aprobar\n      - name: Capturas NUEVAS'],
   ['tuberiaVisual', 'pruebas/visual/correr.mjs', 'captura nueva sin aprobar', 'captura nueva'],
+  // 25 dic · una especificación oficial que se baja sin reintentos
+  ['tuberiaNoSeSalta', 'scripts/contrato-canales/correr.sh', 'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/telnyx.json"', 'curl -fsSL -o "$SPECS/telnyx.json"'],
+  ['tuberiaNoSeSalta', 'scripts/contrato-canales/correr.sh', 'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/meta.yaml"', 'curl -fsSL -o "$SPECS/meta.yaml"'],
+  ['tuberiaNoSeSalta', 'scripts/contrato-push/correr.sh', 'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/fcm-v1.json"', 'curl -fsSL -o "$SPECS/fcm-v1.json"'],
+  ['tuberiaNoSeSalta', 'scripts/contrato-tiendas/correr.sh', 'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/androidpublisher-v3.json"', 'curl -fsSL -o "$SPECS/androidpublisher-v3.json"'],
+  ['tuberiaNoSeSalta', 'scripts/contrato-wallet/correr.sh', 'curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --max-time 120 -o "$SPECS/walletobjects-v1.json"', 'curl -fsSL -o "$SPECS/walletobjects-v1.json"'],
   // tuberiaAccesibilidad: axe que ya no frena lo serio, una violación conocida sin destino, la versión de axe sin fijar
   ['tuberiaAccesibilidad', 'pruebas/visual/correr.mjs', 'v.impact === "serious" || v.impact === "critical"', 'v.impact === "critical"'],
   ['tuberiaAccesibilidad', 'pruebas/visual/axe-conocidas.json', '"conocidas": []', '"conocidas": [{ "regla": "color-contrast", "pantallas": "*", "destino": "luego" }]'],
   ['tuberiaAccesibilidad', 'pruebas/herramientas/package.json', '"@axe-core/playwright": "4.10.2"', '"@axe-core/playwright": "^4.10.2"'],
   // tuberiaSeguridad: el audit más flojo, Semgrep sin que un hallazgo rompa, el trabajo apagable
   ['tuberiaSeguridad', Y, 'pnpm audit --audit-level high', 'pnpm audit --audit-level critical'],
-  ['tuberiaSeguridad', Y, 'scan --config semgrep/ --error --metrics=off', 'scan --config semgrep/ --metrics=off'],
+  ['tuberiaSeguridad', Y, 'scan --config semgrep/ --error --timeout 60', 'scan --config semgrep/ --timeout 60'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --metrics=off'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --timeout 5 --metrics=off'],
+  ['tuberiaSeguridad', Y, '--error --timeout 60 --metrics=off', '--error --timeout 60 --exclude acciones-colas.ts --metrics=off'],
   ['tuberiaSeguridad', Y, '  seguridad:\n    name: seguridad', '  seguridad:\n    if: github.event_name == \'push\'\n    name: seguridad'],
   ['tuberiaSeguridad', 'semgrep/tolatino.yml', 'id: tolatino-html-crudo\n    languages: [typescript, javascript]\n    severity: ERROR', 'id: tolatino-html-crudo\n    languages: [typescript, javascript]\n    severity: WARNING'],
   // tuberiaVelocidad: una pantalla sin presupuesto, la velocidad que deja de correr, el --medir fijo

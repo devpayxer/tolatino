@@ -1,7 +1,7 @@
 # RSVP de un evento gratis · RSVP to a free event
 
 _Pantallas: **la ficha del evento** (`/eventos/{evento}`) y **Esta noche** (`/eventos/esta-noche`). Teléfono y escritorio. Para vecinos con cuenta.
-Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
+Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - En un evento **Gratis con RSVP**, **Voy** guarda tu lugar. **¿Cuántos van?** eliges las personas (hasta lo que diga el organizador, máximo
@@ -9,8 +9,8 @@ Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 - Arriba se ve **QUEDAN N LUGARES** si el organizador puso cupo, o **RSVP opcional** si no tiene límite.
 - Ya con RSVP: **Vas a este evento · RSVP · N personas**, **Ya no voy** (libera el lugar para otro vecino) e **Invita** (compartir).
   Puedes cambiar las personas hasta el día del evento: si pides más, se vuelve a contar el cupo.
-- **No se cobra nada: tu RSVP solo guarda tu lugar.** Tu lugar se guarda **hasta {N} minutos después de abrir puertas** (lo pone
-  To'Latino en Configuración; hoy 30). Después entra quien llegue.
+- **No se cobra nada: tu RSVP solo guarda tu lugar.** Tu lugar se guarda **hasta un rato después de abrir puertas** (cuánto, lo
+  fija To'Latino). Después entra quien llegue.
 - Avisos (en la app, sin SMS): **«Vas a …»** al hacer el RSVP, **«Mañana: …»** el día antes y **«Abrieron las puertas …»** con la hora hasta
   la que se guarda tu lugar.
 - Tus RSVP están en **Mi cuenta › Guardados › Eventos** (Vas) y en **Mis boletos y RSVP** arriba de Eventos.
@@ -31,6 +31,10 @@ Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 - **¿Y si no puedo ir?** Toca **Ya no voy**: el lugar queda libre para otro vecino.
 - **¿El organizador ve mi teléfono?** No. Ve tu nombre con la inicial del apellido y cuántas personas van.
 
+## Ajustes del equipo
+<!-- solo-equipo -->
+Los minutos que se guarda el lugar después de abrir puertas se cambian en Configuración (hoy 30).
+
 ## English
 
 ### What it does
@@ -39,8 +43,7 @@ Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 - At the top you see **N SPOTS LEFT** if the organizer set a capacity, or **Optional RSVP** if there is no limit.
 - Once you have an RSVP: **You are going · RSVP · N people**, **I'm not going anymore** (frees the spot for another neighbor) and **Invite**
   (share). You can change the number of people until the day of the event: if you ask for more, the capacity is counted again.
-- **Nothing is charged: your RSVP only holds your spot.** Your spot is held **until {N} minutes after doors open** (To'Latino sets it in
-  Settings; today 30). After that, whoever arrives gets in.
+- **Nothing is charged: your RSVP only holds your spot.** Your spot is held **for a while after doors open** (To'Latino sets how long). After that, whoever arrives gets in.
 - Notifications (in the app, no SMS): **«You are going to …»** when you RSVP, **«Tomorrow: …»** the day before and **«Doors are open …»** with
   the time until which your spot is held.
 - Your RSVPs are in **My account › Saved › Events** (Going) and in **My tickets and RSVPs** above Events.
@@ -60,3 +63,7 @@ Versión: 10 nov 2026. Audiencia: vecino. Tema: eventos._
 - **Do you charge me anything?** No. The RSVP is free and only holds your spot.
 - **What if I can't go?** Tap **I'm not going anymore**: the spot is freed for another neighbor.
 - **Does the organizer see my phone?** No. They see your name with the initial of your last name and how many people are going.
+
+### Team settings
+<!-- solo-equipo -->
+The minutes a spot is held after doors open are changed in Configuration (today 30).

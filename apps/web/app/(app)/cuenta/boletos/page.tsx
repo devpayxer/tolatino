@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { misBoletos } from "@/lib/boletos";
 import { yoMarco } from "../yo";
 import { MisBoletos } from "./MisBoletos";
+import { titulo } from "@/lib/titulo";
 
-export const metadata: Metadata = { title: "Boletos · To'Latino" };
+export const generateMetadata = titulo("Boletos · To'Latino", "Tickets · To'Latino");
 export const dynamic = "force-dynamic";
 
 /* USR-BOLETOS · Mi cuenta › Boletos (APP-EVT-MIS, prototipo msVals L1462): Próximos · Pasados. Solo los de la persona (por su cuenta). */

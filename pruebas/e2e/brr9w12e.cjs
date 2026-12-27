@@ -2,8 +2,8 @@
 // (mandao-cliente.ts, mandao-barrido.ts, reparto-envios.ts, repartidor-dinero.ts; Stripe de mentira: pruebas/lib/mandao-prueba.cjs) y la base de verdad
 // (despacho_programados de 0287), todo en UNA transacción que se deshace al final:
 //   1. Con el borrado pedido (users.delete_at; el status sigue 'active' los 30 días), lo programado NO busca repartidor al llegar su ventana
-//      (despacho_programados se lo salta) y el barrido lo cancela sin cargo, soltando lo retenido. Antes de su ventana no se toca; si la persona cancela
-//      el borrado, su Mandao sigue y sale. Vencidos los 30 días se cancela aunque falte para la ventana (la purga no espera a un viaje que no saldrá).
+//      (despacho_programados se lo salta) y se cancela sin cargo, soltando lo retenido, desde que se pide el borrado, aunque falte para su ventana
+//      (decisión DE, 5). Si la persona cancela el borrado antes de que se cancele, su Mandao sigue y sale.
 //   2. «Cada semana»: esa semana no sale ni se retiene, sin aviso, y el «cada semana» sigue (si cancela el borrado, la siguiente sale).
 //   3. Fuera de sesión (la otra persona pone su dirección por el link): no se retiene; el Mandao se cancela sin cargo.
 //   4. Con el borrado pedido no se acepta un Mandao programado; uno «ahora» sí. Lo que ya busca repartidor no se cancela.
@@ -48,7 +48,6 @@ const t0 = Date.now();
     const [a1] = await legs(a.numero);
     ok(a.estado === 'programado' && a1.status === 'scheduled' && a1.q && (await cobros(a.numero)).every((c) => c.status === 'held'), `A programado, cotizado y retenido (${a.numero})`);
     await borrar(`now() + interval '29 days'`);
-    ok((await MB.cancelarDeCuentasEnBorrado()) === 0 && (await legs(a.numero))[0].status === 'scheduled', 'con el borrado pedido y antes de su ventana, no se toca (puede arrepentirse)');
     await yaToca(a.numero);
     ok(!(await programados()).includes(a1.id) && (await legs(a.numero))[0].status === 'scheduled', 'llega su ventana: el despacho se lo salta (no busca repartidor)');
     // Control: si cancela el borrado, sale.
@@ -74,14 +73,14 @@ const t0 = Date.now();
     ok(/se está borrando/.test(ev?.note ?? '') && ev.actor_role === 'system', `con su motivo en el historial («${ev?.note ?? '-'}»)`);
     ok((await MB.cancelarDeCuentasEnBorrado()) === 0 && !(await programados()).includes(lb[0].id), 'otra vuelta del barrido no hace nada');
 
-    // Vencidos los 30 días: se cancela aunque falte para su ventana.
+    // Decisión DE (5): con el borrado recién pedido se cancela ya, aunque falten días para su ventana.
     await noBorrar();
     const { r: c0 } = await pedir(pide, base(pide, rosa, dir, { cuando: 'later', ventana: await enUnDia(3, '15:00') }));
     if (!c0.ok) throw new Error(`C: ${c0.msg.es}`);
-    await borrar(`now() - interval '1 minute'`);
+    await borrar(`now() + interval '30 days'`);
     const nC = await MB.cancelarDeCuentasEnBorrado();
     ok(nC === 1 && (await legs(c0.numero)).every((l) => l.status === 'cancelled') && (await cobros(c0.numero)).every((c) => c.status === 'released'),
-      'vencidos los 30 días, lo programado se cancela sin cargo aunque falte para su ventana (la purga no espera a un viaje que no saldrá)');
+      'recién pedido el borrado, lo programado se cancela sin cargo aunque falten 3 días para su ventana');
     ok(!(await v1(`select tramo_necesita_direccion($1::bigint) as n`, [await K.op(c0.numero)])).n, 'y ese envío ya no necesita la dirección (la purga la vacía)');
     await MB.barrerMandao();
     ok(true, 'barrerMandao entero corre con el paso nuevo');

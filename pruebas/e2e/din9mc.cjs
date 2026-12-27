@@ -39,7 +39,7 @@ const stripeFalso = async (metodo, ruta, cuerpo) => {
   throw new ErrorStripe('red');
 };
 const llaves = { llaveYa: () => 'clave-de-prueba-de-mentira', llave: async () => 'clave-de-prueba-de-mentira' };
-const pasarelaEn = (entorno) => cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: entorno }, '../llaves-proveedores': llaves,
+const pasarelaEn = (entorno) => cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: entorno }, '../llaves-proveedores': llaves,
   './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } });
 const avisadosNeg = [];
@@ -47,7 +47,7 @@ const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefi
 const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
 const evtComun = cargar('apps/web/lib/evt-comun.ts', {});
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos });
-const cobrosCon = (PS) => cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+const cobrosCon = (PS) => cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': D, './pagos/pasarela': PS, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
   './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
 
 const SB = pasarelaEn('pruebas'), PR = pasarelaEn('produccion');
@@ -121,7 +121,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
       const PL = {};
       const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisosM, './cobros': C, './pagos/pasarela': SB, './dinero-alertas': alertas, './planes': PL, './rentas': {}, './patrocinio': {},
         './patrocinio-evento': {}, './consulta-pasarela': K5 });
-      Object.assign(PL, cargar('apps/web/lib/planes.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
+      Object.assign(PL, cargar('apps/web/lib/planes.ts', { './plan-cobro-texto': cargar('apps/web/lib/plan-cobro-texto.ts', { './zona': cargar('apps/web/lib/zona.ts', {}) }), './cita-razones': cargar('apps/web/lib/cita-razones.ts', {}), './plan-meses': cargar('apps/web/lib/plan-meses.ts', { './planes': PL, './plan-parada': cargar('apps/web/lib/plan-parada.ts', {}) }), './plan-botones': { reponerCalladas: async () => [], botonesDelPlan: async () => null }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './visible-publico': cargar('apps/web/lib/visible-publico.ts'), './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
         './db': D, './cobros': C, './pagos/pasarela': SB, './cobro-fuera': CF, './avisos': avisosM, './dinero-alertas': alertas }));
       const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Modo') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1)])).id;
       const it = (await q1(`insert into items (business_id, name, price_cents, svc_kind, sell, status) values ($1, '{"es":"Plan mc","en":"Plan mc"}'::jsonb, 14900, 'plan', true, 'live') returning id::text`, [b])).id;
@@ -279,7 +279,7 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
     console.log('7 · Boletos de verdad (pagarBoletos): una tarjeta real con la clave hacia un organizador simulado, sin cobrar nada');
     {
       const valoresDe = async (...k) => Object.fromEntries(await Promise.all(k.map(async (x) => [x, Number((await q1(`select cfg_int($1) as v`, [x])).v)])));
-      const BO = cargar('apps/web/lib/boletos.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': C,
+      const BO = cargar('apps/web/lib/boletos.ts', { './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': C,
         './config': { valores: valoresDe, valor: async (k) => (await valoresDe(k))[k] }, './cuenta': { dispositivo: async () => null }, './db': D, './entorno': { ENTORNO: 'pruebas' },
         './pagos/pasarela': SB });
       // Un organizador con el módulo Eventos encendido, Pro, verificado y con su cuenta simulada.
@@ -303,9 +303,9 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         ok(stripes.length === s0 && Number((await q1(`select count(*)::int as n from sim_intents`)).n) === n0 && !(await q1(`select payment_intent from ticket_holds where id = $1::uuid`, [ap.apartado])).payment_intent,
           `ni Stripe ni el simulador: el apartado sigue sin autorización (${JSON.stringify(stripes.slice(s0).map((x) => x.slice(0, 2)))})`);
         // Sin clave (el sandbox de antes): la tarjeta real dice el rechazo de siempre, no el de la mezcla.
-        const SN = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
+        const SN = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': { llaveYa: () => null, llave: async () => null },
           './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { throw new ErrorStripe('red'); } }, '../tiendas/revision': { pagoBloqueado: async () => null } });
-        const BN = cargar('apps/web/lib/boletos.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': cobrosCon(SN),
+        const BN = cargar('apps/web/lib/boletos.ts', { './boletos-ventana': cargar('apps/web/lib/boletos-ventana.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './evt-comun': evtComun, './dinero-alertas': alertas, './pagos/verificacion': { pideVerificar: () => null }, './espera': { hayFila: async () => false, ofrecer: async () => 0 }, './boletos-qr': {}, './codigos-evt': { validarCodigo: async () => null, normalizarCodigo: (x) => x }, './cobros': cobrosCon(SN),
           './config': { valores: valoresDe, valor: async (k) => (await valoresDe(k))[k] }, './cuenta': { dispositivo: async () => null }, './db': D, './entorno': { ENTORNO: 'pruebas' }, './pagos/pasarela': SN });
         const rn = await BN.pagarBoletos(yo, ap.apartado, 'pm_1McRealCard', [], 'pruebas');
         ok(!rn.ok && rn.codigo !== 'modo' && /no es de prueba/i.test(rn.msg.es) && stripes.length === s0, `sin clave, la tarjeta real: «no es de prueba», como antes (${rn.msg?.es})`);
@@ -328,11 +328,11 @@ const fila = async (pi) => q1(`select status, captured_cents::int as cap, refund
         const suelta = (...a) => enFila(() => conSp(() => CX.query(...a)));
         const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(CX))) };
         const D = B, q1 = async (t, v = []) => (await suelta(t, v)).rows[0];
-        const SB = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': B, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': llaves,
+        const SB = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': B, '../entorno': { ENTORNO: 'pruebas' }, '../llaves-proveedores': llaves,
           './stripe': { ErrorStripe, stripe: stripeFalso, stripeArchivo: async () => { stripes.push(['archivo']); throw new ErrorStripe('red'); } },
           '../tiendas/revision': { pagoBloqueado: async () => null } });
         const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': B, './avisos': avisos });
-        const C = cargar('apps/web/lib/cobros.ts', { './db': B, './pagos/pasarela': SB, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
+        const C = cargar('apps/web/lib/cobros.ts', { './correo/recibos': { reciboPedido: async () => undefined }, './pedido-sin-cobro': { decirSinCobro: async () => true }, './cobro-queda': cargar('apps/web/lib/cobro-queda.ts'), './db': B, './pagos/pasarela': SB, './vista-equipo': { soloLectura: () => false }, './avisos': avisos,
           './dinero-alertas': alertas, './consulta-pasarela': {}, './devolucion-consulta': {} });
         const organizadorVerificado = (biz) => q1(`insert into event_organizers (business_id, city_id, verified_at) values ($1, 'hzl', now()) on conflict (business_id) do update set verified_at = now(), blocked_at = null returning business_id`, [biz]);
         const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun,

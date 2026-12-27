@@ -25,7 +25,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
   const q = async (s, v = []) => (await A.query(s, v)).rows, q1 = async (s, v = []) => (await q(s, v))[0];
   const P = panelAcciones(), S = { 'apps/web/lib/db.ts': P.D, 'apps/web/lib/vista-equipo.ts': { soloLectura: () => false, vistaEquipo: () => null }, 'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => null, ipCliente: async () => null } };
   const L = (f) => cargarApp(`apps/web/lib/${f}.ts`, S);
-  const ALTA = L('onb/alta-catalogo'), PEDIR = L('pedir'), PED = L('pedidos'), MER = L('mercado'), APT = L('apartados'), AE = L('apartados-encargo'), UNI = L('unidades-menu'), MENU = L('menu'), MARG = L('margenes'), MC = L('margenes-calculo');
+  const ALTA = L('onb/alta-catalogo'), PEDIR = L('pedir'), PED = L('pedidos'), MER = require('../lib/merc-visto.cjs')(L('mercado')), APT = L('apartados'), AE = L('apartados-encargo'), UNI = L('unidades-menu'), MENU = L('menu'), MARG = L('margenes'), MC = L('margenes-calculo');
   const SUG = P.accion('app/panel/acciones-sugeridos'), ALC = P.accion('app/panel/acciones-alcohol');
   const antes = { on: await q(`select id, catalog_on from categories where id = any($1)`, [CATS]) };
   const hecho = { perf: [], edad: [], neg: [], lic: null };
@@ -173,7 +173,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
     const lin = async () => q(`select l.id::text, l.item_id::text as item, l.unit from operation_lines l join operations o on o.id = l.operation_id where o.number = $1 order by l.id`, [m2.numero]);
     const nh = await MER.noHay(M, m2.numero, (await lin())[0].id, I.tabaco.id, DU), nProps = async () => (await MER.vistaMercado(m2.numero, { userId: CL })).props.length;
     ok(!nh.ok && await nProps() === 0, `como sustituto, tampoco: «${nh.msg?.es}»`, nh);
-    const oa = await APT.opcionesApartar(TI, CL), dia = oa?.dias.find((d, i) => i > 0 && d.horas.length), aparta = (item) => APT.apartar(CL, { negocio: TI, lineas: [{ item, qty: 1 }], dia: dia?.f, hora: dia?.horas[0], clave: crypto.randomUUID() }, 'pruebas');
+    const oa = await APT.opcionesApartar(TI, CL), dia = oa?.dias.find((d, i) => i > 0 && d.horas.length), aparta = (item) => APT.apartar(CL, { negocio: TI, lineas: [{ item, qty: 1 }], dia: dia?.f, hora: dia?.horas[0], clave: crypto.randomUUID(), visto: oa?.arts.find((x) => x.id === String(item))?.precio }, 'pruebas');
     const a1 = await aparta(tabT), a2 = await aparta(gorra);
     ok(!a1.ok && a2.ok, `apartarlo en una tienda: «${a1.msg?.es}» (una gorra, sí)`, { a1, a2 });
 
@@ -227,6 +227,7 @@ const CATS = ['NEG-FOOD', 'NEG-MERC', 'NEG-TIENDA'], SUB = { F: 'NEG-FOOD-09', M
       for (const c of antes.on) await A.query(`update categories set catalog_on = $2 where id = $1`, [c.id, c.catalog_on]);
       await A.query('rollback'); await A.query(`set session_replication_role = replica`); // sin nada a medias; la conexión se cierra al final
       await A.query(`update items set template_id = null, subcategory_id = null, tax_class = null, sell = false, removed_at = coalesce(removed_at, now()) where business_id = any($1::text[])`, [hecho.neg]);
+      await A.query(`delete from catalogo_frases where template_id in (select id from service_templates where key like 'zz\\_%' || $1)`, [`\\_${RUN}`]); // 1146
       await A.query(`delete from service_templates where key like 'zz\\_%' || $1`, [`\\_${RUN}`]);
       await A.query(`delete from subcategory_profiles where subcategory_id = any($1) and family = $2`, [hecho.perf, `zz_${RUN}`]);
       await A.query(`delete from catalog_families where key = $1`, [`zz_${RUN}`]);

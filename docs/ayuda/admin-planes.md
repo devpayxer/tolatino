@@ -10,8 +10,10 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 - **Suscripciones:** cada negocio de tus ciudades con su estado (en prueba, Pro, pasa a Free, cobro fallido, cortesía,
   Free), cuándo termina o se cobra y el dueño. Acciones con motivo: **Extender prueba** (1 a 60 días), **Cortesía** (Pro sin
   cobro N días), **Quitar cortesía** (pasa a Free; nada se borra), **Reintentar cobro**.
-- **Comisiones:** la vigente por tipo (pedidos 10 %, citas 8 %, boletos 5 % + $1, apartados 6 %, reservaciones $0) y las
-  programadas. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia.
+- **Comisiones:** la vigente por tipo (pedidos y mercado 10 %; citas, planes del hogar, inscripciones, fiestas, viajes y envíos y eventos privados 8 %;
+  apartados y rentas 6 %; boletos y noche 5 % + $1; pedidos al por mayor de un mayorista confirmado 5 %, reservaciones $0) y las programadas. En una ciudad con Márgenes propios, la de pedidos y mercado es
+  la de Márgenes. **Programar cambio**: aplica en 30 días; lo ya vendido no cambia. **Anular la programada**
+  (permiso aprobar, con motivo): mientras no rija, no entra en vigor y sigue la de hoy. En el último minuto antes de su fecha ya no se puede.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -23,6 +25,9 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 | Reintentar y el banco pide confirmar | Lo dice; al dueño le llega el aviso con el enlace para confirmar. Cuenta como intento. |
 | Reintentar mientras el cobro ya se está procesando | Dice que se está procesando: no se intenta dos veces; el resultado sale en unos minutos. |
 | Comisión fuera de 0–30 % | No deja. |
+| Programaste una comisión por error | **Anular la programada**: sigue la de hoy y puedes programar la correcta (30 días desde ese momento). A los negocios que ya habían recibido el aviso les llega, una vez, que ya no cambia. Nada se borra: queda quién la anuló y por qué. |
+| Anular una comisión que ya rige | No deja: «Esa comisión ya rige: no se anula, se programa otra.» |
+| Dos personas anulan la misma a la vez | La anula una; la otra ve «Ese cambio ya estaba anulado.» |
 | Negocio de otra ciudad | No aparece ni se puede tocar. |
 
 Todo queda en la auditoría con el motivo.
@@ -31,12 +36,20 @@ Todo queda en la auditoría con el motivo.
 
 ## Ingresos
 Pestaña **Ingresos** en Planes y suscripciones: **comisiones de 8 semanas** (lo que To'Latino se queda de cada cobro con
-tarjeta, neto de devoluciones; la semana actual resaltada), **cobros de Pro de 8 semanas** (con el MRR) y **comisión por
+tarjeta después de lo devuelto, con los cargos al cliente; también el cargo de un boleto que canceló el comprador; la semana actual resaltada), **cobros de Pro de 8 semanas** (con el MRR) y **comisión por
 categoría en 90 días**. Semanas de lunes a domingo, hora del Este; solo tus ciudades. **Exportar CSV** (permiso de exportar
 transacciones) queda en el Historial.
 
 _English:_ **Revenue** tab: 8-week fees (net of refunds), 8-week Pro charges (with MRR) and fees by category over 90
 days, for your cities; CSV export is audited.
+
+## Por convertir
+Pestaña **Por convertir**, solo para quien ve cobros: los planes del Hogar vendidos antes del registro por mes, en tus ciudades. Es un informe: no
+cambia ni cobra nada. Dice cuántos son, cómo quedaría cada mes (pagado, por cobrar, sin cobro, a revisión) y cuántos irían a revisión, con el enlace a cada
+plan. El botón **Convertir** está apagado: la conversión cambia cómo se cobran planes ya vendidos y se enciende aparte.
+
+_English:_ **To convert** tab: a read-only report of Home plans sold before the monthly record, with how each month would end up and how many would go to
+review. **Convert** is off.
 
 ## Impuestos
 Pestaña **Impuestos**: el impuesto de cada ciudad y categoría — Taller (Auto) y Hogar sobre partes o materiales y sobre la mano de obra,
@@ -89,8 +102,8 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
 - **Subscriptions:** each business in your cities with its status (in trial, Pro, moving to Free, failed charge, courtesy, Free), when it ends
   or is charged, and the owner. Actions with a reason: **Extend trial** (1 to 60 days), **Courtesy** (Pro with no charge for N days),
   **Remove courtesy** (moves to Free; nothing is deleted), **Retry charge**.
-- **Fees:** the current one by type (orders 10 %, bookings 8 %, tickets 5 % + $1, holds 6 %, reservations $0) and the scheduled ones.
-  **Schedule change**: applies in 30 days; what was already sold does not change.
+- **Fees:** the current one by type (orders and market 10 %; bookings, home plans, enrollments, parties, trips and shipping and private events 8 %; holds and rentals 6 %; tickets and nightlife 5 % + $1; reservations $0) and the scheduled ones. In a city with its own Margins, the orders and market fee is the one in Margins.
+  **Schedule change**: applies in 30 days; what was already sold does not change. **Cancel the scheduled one** (approve permission, with a reason): until it takes effect, it never does and today's stays. In the last minute before its date it can no longer be canceled.
 
 ### What happens in each case
 | Case | What happens |
@@ -102,6 +115,9 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
 | Retrying and the bank asks to confirm | It says so; the owner gets the notice with the link to confirm. It counts as an attempt. |
 | Retrying while the charge is already being processed | It says it is being processed: it is not tried twice; the result shows in a few minutes. |
 | Fee outside 0–30 % | Not allowed. |
+| You scheduled a fee by mistake | **Cancel the scheduled one**: today's stays and you can schedule the right one (30 days from that moment). Businesses that already got the notice are told, once, that it is no longer changing. Nothing is deleted: who canceled it and why is kept. |
+| Canceling a fee already in effect | Not allowed: «That fee is already in effect: it isn't canceled, schedule another one.» |
+| Two people cancel the same one at once | One cancels it; the other sees «That change was already canceled.» |
 | Business in another city | It does not appear and cannot be touched. |
 
 Everything is recorded in the audit log with the reason.
@@ -110,7 +126,7 @@ Everything is recorded in the audit log with the reason.
 shows the one in force at that moment.
 
 ### Revenue
-**Revenue** tab in Plans and subscriptions: **8-week fees** (what To'Latino keeps from each card charge, net of refunds; the current week
+**Revenue** tab in Plans and subscriptions: **8-week fees** (what To'Latino keeps from each card charge after refunds, customer charges included; also the service fee of a ticket the buyer canceled; the current week
 highlighted), **8-week Pro charges** (with the MRR) and **fee by category over 90 days**. Weeks run Monday to Sunday, Eastern time; your
 cities only. **Export CSV** (export-transactions permission) is recorded in the History.
 

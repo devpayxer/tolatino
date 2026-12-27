@@ -14,13 +14,13 @@ const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
 
 /* Los de una persona: lo vigente de cada tipo con su estado, vencimiento y motivo de rechazo; `hayArchivo` dice si hay algo que abrir (se abre solo con «aprobar»). */
-export type PapelDe = { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null; subido: string; revisado: string | null; hayArchivo: boolean };
+export type PapelDe = { id: string; tipo: TipoDoc; estado: string; vence: string; dias: number; rechazo: string | null; subido: string; revisado: string | null; hayArchivo: boolean; tz: string };
 export async function papelesDe(s: Staff, userId: string): Promise<PapelDe[]> {
   if (!s.puede("dlv", "ver") || !UUID.test(String(userId))) return [];
   return (await qAcceso<PapelDe>({ equipo: s.id },
     `select distinct on (d.kind) d.id::text, d.kind as tipo, d.status as estado, d.expires_on::text as vence, (d.expires_on - hoy_en_ciudad(d.city_id))::int as dias, d.reject_code as rechazo,
-            ${ISO("d.created_at")} as subido, ${ISO("d.reviewed_at")} as revisado, (d.purged_at is null) as "hayArchivo"
-       from driver_documents d where d.user_id = $1::uuid and d.status not in ('replaced', 'purged') and ($2::text[] is null or d.city_id = any($2::text[]))
+            ${ISO("d.created_at")} as subido, ${ISO("d.reviewed_at")} as revisado, (d.purged_at is null) as "hayArchivo", zona_ciudad(d.city_id) as tz
+       from driver_documents d where d.user_id = $1::uuid and d.status not in ('replaced', 'purged') and not papel_apartado('documento', d.id) and ($2::text[] is null or d.city_id = any($2::text[]))
       order by d.kind, d.id desc`, [userId, ciudades(s)])).rows;
 }
 

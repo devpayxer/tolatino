@@ -26,7 +26,7 @@ const primero = (av, t) => { const a = av.filter((x) => x[2] === t)[0]; return a
       return { num: nu, op };
     };
     const propuesta = async (m, haceMin) => {
-      const id = await A.propuesta(m.op, u, new Date(Date.now() + 3600e3), { at: '19:30' });
+      const id = await A.propuesta(m.op, u, null, { at: '19:30' });
       await db.query(`update change_proposals set created_at = now() - make_interval(mins => $2::int) where id = $1::bigint`, [id, haceMin]);
     };
     const desde = (n0, t) => avisados.slice(n0).filter((a) => a[2] === t);

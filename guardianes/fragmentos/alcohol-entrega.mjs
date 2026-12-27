@@ -24,6 +24,7 @@
 //     efectivo; el barrido central termina lo que quedó (alcoholVueltas) sin tragarse el error (Fallos + fin()) y a los 7 días abre su alerta.
 // (8) La constancia: el equipo de la ciudad (no el de otra, no del negocio, no el repartidor mismo) la revisa o la revoca; rechazada no se aprueba; la
 //     política RLS no es abierta; nada se da a public; quién la retiró queda escrito; los topes de la configuración no se aflojan.
+import { createRequire } from "node:module";
 export const NOMBRE = "alcoholLleva";
 
 export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ultimaFn, sinComent }) {
@@ -178,7 +179,7 @@ export function alcoholLleva({ readFileSync, readdirSync, existsSync, falla, ult
     falla(G, AE, 0, "(lleva) volverConAlcohol: solo SU repartidor declara la vuelta, con la revisión que ÉL anotó");
   const vt = cuerpo(AE, "export async function volvioALaTienda(");
   if (!/from operations o where o\.business_id = \$1 and o\.number = \$2 and o\.alcohol/.test(vt)
-      || !/exists \(select 1 from business_members m where m\.business_id = o\.business_id and m\.user_id = \$3::uuid and m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord'\]::text\[\]\)\) as puede/.test(vt)
+      || !/equipo_hoy_puede\(o\.business_id, \$3::uuid, array\['ord'\]\) as puede/.test(vt)
       || !/if \(!o\.puede \|\| o\.cli === actorId\) return no\(/.test(vt))
     falla(G, AE, 0, "(lleva) volvioALaTienda: la confirma solo el equipo de ESE negocio con «Hoy y pedidos» (dueña o 'ord'), nunca el cliente");
   if (!/if \(o\.mode === "delivery" && o\.drv && !o\.vuelta && !o\.vieja\) return no\(/.test(vt)
@@ -234,7 +235,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
   const fallos = [];
   const falla = (g, f, l, msg) => fallos.push(`[${g}] ${f}${l ? ":" + l : ""} — ${msg}`);
   const sinComent = (f) => fs.readFileSync(f, "utf8").replace(/\/\*(?=["'`])/g, "/_").replace(/\/\*[\s\S]*?\*\//g, (x) => x.replace(/[^\n]/g, " ")).replace(/(^|[^:])\/\/.*$/gm, "$1");
-  const ultimaFn = (nombre) => { let b = ""; for (const x of fs.readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) { const t = fs.readFileSync(`packages/db/migrations/${x}`, "utf8"); const re = new RegExp(`create or replace function ${nombre}\\([\\s\\S]*?\\$\\$([\\s\\S]*?)\\$\\$`, "g"); for (const m of t.matchAll(re)) b = m[1]; } return b; };
+  const { ultimaFn } = createRequire(import.meta.url)("../../pruebas/lib/ultima-fn.cjs");
   alcoholLleva({ readFileSync: fs.readFileSync, readdirSync: fs.readdirSync, existsSync: fs.existsSync, falla, ultimaFn, sinComent });
   if (fallos.length) { console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n"); process.exit(1); }
   console.log(`✓ guardianes: ${NOMBRE} (fragmento de la entrega propia) — sin fallos`);

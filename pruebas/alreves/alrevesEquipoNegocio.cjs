@@ -209,7 +209,7 @@ const casos = [
   [SE, null, 'export async function soltar(', 'export async function cerrarSinRegla(s: Staff, numero: string): Promise<ResE> {\n  return tx(async (c) => { const k = await abrir(c, s, numero); if (typeof k === "string") return no(k); await c.query(`update support_cases set priority = \'normal\' where id = $1`, [k.id]); return { ok: true }; });\n}\nexport async function soltar(',
     'cerrarSinRegla: abre un caso con abrir() a secas', 'una función nueva de Soporte que abre un caso sin la regla'],
   [SE, null, 'const CUENTAS_SOP = `array_remove(array[c.user_id::text, o.user_id::text], null)`;', 'const CUENTAS_SOP = `array_remove(array[c.user_id::text], null)`;', PARTES_SOP, 'Soporte sin la clienta de la operación ligada'],
-  [SE, null, 'const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id], null)`;', 'const NEGOCIOS_SOP = `array_remove(array[c.business_id], null)`;', PARTES_SOP, 'Soporte sin el negocio de la operación ni el de la ayuda'],
+  [SE, null, 'const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id, vivienda_reportado(c.id)], null)`;', 'const NEGOCIOS_SOP = `array_remove(array[c.business_id], null)`;', PARTES_SOP, 'Soporte sin el negocio de la operación ni el de la ayuda'],
   [SE, 'listaSoporte', '${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios', 'array[c.user_id::text] as cuentas, array_remove(array[c.business_id], null) as negocios', 'Soporte › listaSoporte: lee de quién es el caso', 'la lista de Soporte con sus propias partes'],
   [SE, 'tomarSiguienteSop', ' and not (${NEGOCIOS_SOP} && (select sus_negocios($2::uuid)))', '', SOP_SIG, '«Tomar el siguiente caso» de Soporte le da uno de su negocio'],
   [SE, 'tomarSiguienteSop', 'and not (${CUENTAS_SOP} && (select sus_cuentas(cuenta_que_queda($2::uuid))))', 'and not (array[c.user_id::text] && array[$2::text])', SOP_SIG, '«Tomar el siguiente caso» de Soporte con la misma cuenta a secas'],
@@ -221,7 +221,8 @@ const casos = [
   [E, null, 'Soporte no atiende un caso suyo', 'Soporte sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin Soporte'],
   [E, null, '«Tomar el siguiente caso» de Soporte salta lo suyo', '«Tomar el siguiente caso» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Tomar el siguiente caso» de Soporte'],
   // (2 dic · revisión de Fable de 326c626, S1-S3)
-  [CP, 'caso_partes', ' || x.negocio_op || x.negocio_ayuda;', ';', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin el negocio de la operación ni el de la ayuda (S2)'],
+  [CP, 'caso_partes', ' || vivienda_reportado(entero_o_nulo(q.subject_id));', ';', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin el negocio del que habla un reporte de vivienda (Br-2)'],
+  [CP, 'caso_partes', ' || x.negocio_op || x.negocio_ayuda || vivienda_reportado(entero_o_nulo(q.subject_id));', ';', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin el negocio de la operación ni el de la ayuda (S2)'],
   [CP, 'caso_partes', 'cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op', 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id || x.negocio_op',
     'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin la clienta de la operación (S2)'],
   [CP, 'caso_partes', 'left join help_requests h on h.id = k.help_request_id', 'left join help_requests h on false', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin la ayuda ligada (S2)'],

@@ -10,7 +10,7 @@ const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l
 const espera = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 (async () => {
   sql(`update trip_runs set seats_outside = 0, status = 'scheduled' where business_id = 'van-express-nyc' and run_at > now()`);
-  sql(`update licenses set status = 'valid' where business_id = 'aeropuerto-seguro' and kind = 'pa_puc'`);
+  sql(`update licenses set status = 'valid' where business_id = 'aeropuerto-seguro' and kind in ('pa_puc', 'fmcsa_mc')`);
   const b = await chromium.launch(); const err = [];
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage();
   m.on('pageerror', e => err.push(e.message)); m.on('console', x => { if (x.type() === 'error' && !/Failed to load|404|pexels|ERR_/.test(x.text())) err.push('console ' + x.text()); });
@@ -46,11 +46,18 @@ const espera = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) r
   await clic(m.getByRole('button', { name: 'Cerrar' }));
 
   // ── 4. Sin licencia válida: en revisión y se llama ──
+  // 23 dic (TR-0) · Por servicio: con la estatal en revisión se llama para el que va dentro del estado; el que va a otro estado sigue en la app con la suya.
   sql(`update licenses set status = 'review' where business_id = 'aeropuerto-seguro' and kind = 'pa_puc'`);
+  await m.goto(B + `/n/aeropuerto-seguro?tab=svc`);
+  ok(await espera(m.getByText(/Algunos servicios se reservan llamando/)), 'sin una de sus licencias: lo dice');
+  await clic(m.getByText('A Allentown (ABE)').first()); ok(await espera(m.getByRole('button', { name: 'Llama para reservar' })), 'la hoja dice «Llama para reservar»');
+  await clic(m.getByRole('button', { name: 'Cerrar' }));
+  await clic(m.getByText('A JFK').first()); ok(await espera(m.getByRole('button', { name: 'Reservar', exact: true })), 'el que va a otro estado, con su autoridad, se reserva');
+  sql(`update licenses set status = 'review' where business_id = 'aeropuerto-seguro' and kind = 'fmcsa_mc'`);
   await m.goto(B + `/n/aeropuerto-seguro?tab=svc`);
   ok(await espera(m.getByText(/Licencia en revisión: por ahora se reserva llamando/)), 'sin licencia válida: «Licencia en revisión»');
   await clic(m.getByText('A JFK').first()); ok(await espera(m.getByRole('button', { name: 'Llama para reservar' })), 'la hoja dice «Llama para reservar»');
-  sql(`update licenses set status = 'valid' where business_id = 'aeropuerto-seguro' and kind = 'pa_puc'`);
+  sql(`update licenses set status = 'valid' where business_id = 'aeropuerto-seguro' and kind in ('pa_puc', 'fmcsa_mc')`);
 
   // ── 5. Escritorio ──
   const d = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); d.on('pageerror', e => err.push(e.message));

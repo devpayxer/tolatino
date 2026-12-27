@@ -2,6 +2,7 @@
 /* APP-NEG-JOB-APLICAR (prototipo «APP-NEG-JOB-APLICAR · móvil / · desktop», «Aplicar · barra»): nombre, teléfono,
    experiencia, nota opcional, días que puedes (marcados los del puesto), idiomas y confirmar requisitos. Sin CV, sin
    estatus migratorio ni SSN. El servidor revisa todo y da el número de solicitud. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -42,7 +43,7 @@ export function Aplicar({ v, negocio, nombre, tel, es }: { v: VacanteDet; negoci
   const tog = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
   const EX = EXP_L(es), DL = DCORTO(es);
 
-  const fallo = error && <div role="alert" className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
+  const fallo = error && <div role="alert" ref={verAviso} className="rounded-[14px] bg-[rgba(192,57,43,.07)] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div>;
   const puesto = <div className={caja}><div className="font-display text-[16px] font-extrabold leading-[1.2] tracking-[-0.02em]">{title}</div><div className="mt-1 text-[12.5px] font-medium text-ink/60">{v.bname} · {pay}</div></div>;
   const datos = (
     <div className={`${caja} flex flex-col gap-2.5`}>

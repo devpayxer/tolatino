@@ -4,12 +4,13 @@
    (pregunta), las opciones y cuánto dura (encuesta), hasta 4 fotos, a quién le sale y las reglas. El error del filtro sale en la
    misma caja; si parece una emergencia, la línea del 911. En escritorio, la vista previa a la derecha. Editar: solo el texto, el tema,
    «para…» y las fotos, en sus primeros minutos (Configuración · com_editar_min). */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { EMERGENCIA911, MAX_FOTOS, MAX_TEXTO, MIN_TEXTO, RANGO_ENCUESTA, TEMAS, pareceEmergencia, reglas, revisarPublicacion, type Borrador, type Tipo } from "@/lib/comunidad-filtro";
 import { TIPO, rango } from "@/lib/comunidad-comun";
-import { subirFoto } from "@/lib/subir-foto";
+import { juntas, subirFoto } from "@/lib/subir-foto";
 import type { NegocioRec } from "@/lib/comunidad";
 import { comEditar, comNegocios, comPublicar } from "../acciones";
 import { Avatar, LINE, MONO, Marco, Reglas, useAncho, useComUi, type YoCom } from "../Marco";
@@ -70,7 +71,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
   const subir = async (files: FileList | null) => {
     if (!files?.length) return;
     setSubiendo(true); setErr(null);
-    for (const f of Array.from(files).slice(0, MAX_FOTOS - fotos.length)) {
+    for (const f of juntas("com_post", Array.from(files).slice(0, MAX_FOTOS - fotos.length))) {
       const r = await subirFoto(f);
       if (r.ok && r.id && r.url) setFotos((L) => (L.length < MAX_FOTOS ? [...L, { id: r.id!, url: r.url! }] : L));
       else { if (r.estado !== "revision") setErr(r.mensaje ?? { es: "No se pudo subir la foto.", en: "The photo could not be uploaded." }); break; }
@@ -185,7 +186,7 @@ export function Nuevo({ es, yo, ciudad, abierta, k, texto, editar, diasEnc }: {
                 <div style={{ display: "flex", justifyContent: "space-between", gap: 10 }}><label htmlFor="com-texto" style={K("")}>{TX[kind][0]}</label><span style={{ font: `600 9.5px ${MONO}`, color: n >= MIN_TEXTO ? "var(--tl-open-text)" : "rgba(11,14,18,.6)" }}>{n >= MIN_TEXTO ? `${n} / ${MAX_TEXTO}` : `${n} / ${MIN_TEXTO}+`}</span></div>
                 <textarea id="com-texto" value={body} onChange={(e) => { setBody(e.target.value.slice(0, MAX_TEXTO)); setErr(null); }} placeholder={TX[kind][1]} rows={4} aria-invalid={!!err || undefined}
                   style={{ marginTop: 8, width: "100%", boxSizing: "border-box", minHeight: 108, padding: "12px 14px", borderRadius: 14, border: `1px solid ${err ? "var(--tl-danger)" : "rgba(11,14,18,.12)"}`, outline: "none", resize: "vertical", font: "500 14.5px/1.5 Manrope,sans-serif", color: "var(--tl-ink)", background: "var(--tl-white)" }} />
-                {err && <div role="alert" style={{ marginTop: 8, padding: "11px 13px", borderRadius: 13, background: "rgba(192,57,43,.08)", display: "flex", gap: 9, alignItems: "flex-start" }}><span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name="warning" size={15} color="var(--tl-danger)" /></span><span style={{ font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? err.es : err.en}</span></div>}
+                {err && <div role="alert" ref={verAviso} style={{ marginTop: 8, padding: "11px 13px", borderRadius: 13, background: "rgba(192,57,43,.08)", display: "flex", gap: 9, alignItems: "flex-start" }}><span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name="warning" size={15} color="var(--tl-danger)" /></span><span style={{ font: "600 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? err.es : err.en}</span></div>}
                 {emergencia && <div role="note" style={{ marginTop: 8, padding: "11px 13px", borderRadius: 13, background: "rgba(192,57,43,.08)", display: "flex", gap: 9, alignItems: "flex-start" }}><span style={{ display: "grid", flex: "none", paddingTop: 1 }}><Icon name="emergency" size={15} color="var(--tl-danger)" /></span><span style={{ font: "700 12.5px/1.45 Manrope,sans-serif", color: "var(--tl-danger)" }}>{es ? EMERGENCIA911.es : EMERGENCIA911.en}</span></div>}
               </div>
               {kind === "pregunta" && (

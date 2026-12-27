@@ -219,11 +219,23 @@ async function base() {
     ok(!(await candE2()) && !(await D.aceptarTramo(uIndep, of2.id)).ok, 'los antecedentes pasados de su renovación: ni candidata ni acepta');
     await atrasar(`update driver_background_checks set renew_due = hoy_en_ciudad('hzl') + 300 where user_id = $1`, [uIndep]);
     ok(await candE2(), 'control: renovados, candidata');
+    // 1132 · Un documento aprobado que vuelve a revisión: nada nuevo, termina lo que lleva y vuelve solo.
+    const aRevision = (k) => suelta(`insert into retencion_papeles (clase, papel_id, quien_subio, de_quien, city_id, sha256, huellas)
+      select 'documento', d.id, d.user_id, d.user_id, d.city_id, encode(sha256($2::bytea), 'hex'), array[encode(sha256($2::bytea), 'hex')] from driver_documents d where d.user_id = $1 and d.kind = $3`, [uIndep, Buffer.from(`${uIndep}${k}`), k]);
+    const vuelve = () => suelta(`update retencion_papeles set estado = 'levantada', decidida_por = $2, decidida_at = now() where de_quien = $1 and estado = 'espera'`, [uIndep, rev]);
+    const suEstado = async () => (await v1(`select concat_ws(' ', indep_status, indep_status_reason) as s from driver_profiles where user_id = $1`, [uIndep])).s;
+    await aRevision('license');
+    const enRev = await D.aceptarTramo(uIndep, of2.id);
+    ok(await suEstado() === 'paused papeles:license' && !(await candE2()) && !enRev.ok && /Conéctate/.test(msg(enRev)), `un papel aprobado que vuelve a revisión: ni candidata ni acepta, con un texto de siempre: «${msg(enRev)}»`);
+    await vuelve();
+    ok(await suEstado() === 'active' && await candE2(), 'y si sigue valiendo, vuelve sola');
     await suelta(`select set_config('tl.prueba_papeles_reales', '', true)`);
     ok((await D.aceptarTramo(uIndep, of2.id)).ok, 'control: con los papeles al día, acepta');
     const dos = await D.aceptarTramo(uIndep, of3.id);
     ok(!dos.ok && /ya llevas un viaje/i.test(dos.msg.es), `la segunda, llevando la primera: «${msg(dos)}»`);
     ok(!(await candE2()), 'ocupada, no es candidata');
+    await aRevision('insurance');
+    ok(await suEstado() === 'paused papeles:insurance', 'vuelve a revisión cuando ya lleva un viaje: en pausa (el viaje lo termina en A6)');
     ok((await E.moverTramo({ ...negocio, papel: 'business' }, e21.id, 'cancelled')).ok, 'control: el negocio cancela su Envío buscando (no estorba lo que sigue)');
 
     console.log('\nA6. La vuelta (tramo 2) después de la ida, y primero para quien llevó la ida');
@@ -237,6 +249,7 @@ async function base() {
     await enElLugar(uIndep, m21.id, 'dropoff'); await E.moverTramo(rep(uIndep), m21.id, 'at_dropoff');
     await E.codigoTramo(uIndep, m21.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [m21.id])).code);
     ok((await E.moverTramo(rep(uIndep), m21.id, 'delivered')).ok && await estado(m1.id) === 'delivered', 'control: los dos entregaron lo suyo');
+    ok(await suEstado() === 'paused papeles:insurance', 'Inés terminó su viaje con sus papeles en revisión'); await vuelve(); ok(await suEstado() === 'active', 'y vuelve a recibir');
     const mv = await mandao({ vuelta: true });
     const [v1t, v2t] = await tramos(mv.id);
     await E.cotizarTramos(mv.id);
@@ -588,7 +601,7 @@ const casos = [
   ['sinFlotaExterna', 'control: Uber Eats del negocio', OF, ANCLA, extra('uber_eats'), false],
   // 9dd-3 · DoorDash Drive es el respaldo del repartidor del negocio: el despacho llega a él SOLO por (await import("./drive-despacho")).driveVivo/respaldoDrive.
   ['sinFlotaExterna', 'el despacho importa Drive arriba', OF, ANCLA, `${ANCLA}\nimport { mandarDrive } from "./drive-despacho";\nexport const sembrado = mandarDrive;`, true],
-  ['sinFlotaExterna', 'el despacho manda a Drive por su cuenta', OF, '(await import("./drive-despacho")).driveVivo(c, o.id)', '(await import("./drive-despacho")).mandarDrive(o.id, "a_mano")', true],
+  ['sinFlotaExterna', 'el despacho manda a Drive por su cuenta', OF, '(await import("./drive-despacho")).driveVivo(c, o.id, true)', '(await import("./drive-despacho")).mandarDrive(o.id, "a_mano")', true],
   ['sinFlotaExterna', 'el despacho escribe una entrega de Drive', OF, ANCLA, extra("update drive_deliveries set status = 'cancelled'"), true],
   ['sinFlotaExterna', 'una función del despacho nombra Drive', MIG, "  select flag_en_ciudad('reparto.independientes', l.city_id)\n", "  select flag_en_ciudad('reparto.independientes', l.city_id) and not exists (select 1 from drive_deliveries)\n", true],
   ['sinFlotaExterna', 'Envíos nombra Drive', LE, 'import ', 'export const sembradoDrive = "drive_deliveries";\nimport ', true],

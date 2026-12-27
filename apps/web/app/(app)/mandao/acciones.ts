@@ -97,7 +97,7 @@ export async function mPedir(e: Entrada): Promise<Pedido> {
   if (e.cuando === "later" && !ventana) return no("Escoge el día y la hora.", "Pick the day and time.");
   const p: PedidoMandao = { ...b.b, que: String(e.que ?? ""), categoria: e.categoria as PedidoMandao["categoria"], tamano: e.tamano, cuando: e.cuando, ventana, acepto: e.acepto === true, lista: e.lista,
     fotoId: e.tipo === "send" && UU.test(String(e.fotoId ?? "")) ? e.fotoId : null, propinaCents: PROP(e.propinaCents), pm: String(e.pm ?? ""), cotizaciones: (e.cotizaciones ?? []).map(String), totalVistoCents: Number(e.totalVistoCents) || 0,
-    topeVistoCents: Number.isInteger(e.topeVistoCents) ? Number(e.topeVistoCents) : null, nota: typeof e.nota === "string" ? e.nota.slice(0, 400) : null,
+    topeVistoCents: Number.isInteger(e.topeVistoCents) ? Number(e.topeVistoCents) : null, sinSmsVisto: typeof e.sinSmsVisto === "string" ? e.sinSmsVisto : null, nota: typeof e.nota === "string" ? e.nota.slice(0, 400) : null,
     repetir: !!e.semana && e.cuando === "later", clave: UU.test(String(e.clave ?? "")) ? e.clave : uuid() };
   const r = await pedirMandao(u.id, p);
   // 9w-12i2 · El Mandao quedó pedido pero su link no salió (el tope de SMS se llenó entre el chequeo y el link): se dice por qué (guardián mandaoLinkNoSalio).

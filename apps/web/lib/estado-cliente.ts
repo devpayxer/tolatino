@@ -19,6 +19,6 @@ export async function atiendeEnDestino(c: Q, item: string, d: Destino): Promise<
   const r = "casa" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, (select ${ESTADO_DIR("a")} from user_homes h join user_addresses a on a.id = h.address_id where h.id = $2::uuid)) as ok`, [item, d.casa])
     : "dir" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, (select ${ESTADO_DIR("a")} from user_addresses a where a.id = $2::uuid)) as ok`, [item, d.dir])
     : "texto" in d ? await c.query<R>(`select articulo_en_estado($1::bigint, ${ESTADO_TEXTO("$2")}) as ok`, [item, d.texto])
-    : await c.query<R>(`select articulo_en_estado($1::bigint, (select ci.state from businesses b join cities ci on ci.id = b.city_id where b.id = $2)) as ok`, [item, d.negocio]);
+    : await c.query<R>(`select articulo_en_estado($1::bigint, estado_negocio($2)) as ok`, [item, d.negocio]);
   return r.rows[0]?.ok === true;
 }

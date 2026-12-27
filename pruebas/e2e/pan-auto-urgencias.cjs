@@ -56,7 +56,7 @@ const restaurar = () => {
   const m = await nuevo('móvil', 390, 844, true); await entrar(m, DUENO);
   await m.goto(URL(G) + item); await esperaBloque(m);
   for (const t of TIPOS) ok(!!(await vis(m.getByRole('button', { name: t, exact: true }))), `sale el tipo «${t}»`);
-  ok(!!(await vis(m.getByText('Si no marcas ninguna, recibes las de tus especialidades.', { exact: true }))), 'y la línea de qué pasa si no marca ninguna');
+  ok(!!(await vis(m.getByText(/Marca para qué es este servicio/))), 'y la línea de qué pasa si no marca ninguna');
   ok(await marcado(m, 'Remolque') === true && await marcado(m, 'Ponchadura') === true, 'vienen marcados Remolque y Ponchadura (los de la semilla)');
   ok(await marcado(m, 'Sin gasolina') === false && await marcado(m, 'Paso de corriente') === false && await marcado(m, 'Abrir el carro') === false, 'y los otros tres sin marcar');
   (await vis(m.getByText('QUÉ URGENCIAS ATIENDES'))).scrollIntoViewIfNeeded();

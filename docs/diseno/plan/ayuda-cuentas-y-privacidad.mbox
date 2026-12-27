@@ -1,0 +1,1199 @@
+From e7692753c42cfb281b2c1e6a55d6561fc37fc935 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 24 Dec 2026 00:10:03 +0000
+Subject: [PATCH] =?UTF-8?q?Ayuda=20de=20cuentas=20y=20privacidad=20contra?=
+ =?UTF-8?q?=20la=20app:=20lo=20que=20dice=20cada=20art=C3=ADculo,=20como?=
+ =?UTF-8?q?=20es=20hoy=20(segunda=20tanda)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+20 artículos de cuenta, avisos, mensajes, direcciones, datos y privacidad, ES y EN, con las
+correcciones aprobadas por la coordinadora; las que esperan a un arreglo de la app (STOP,
+S-78, CTA-2, Equipo, silencio) se quedan como están. Además: notificaciones (3 intentos en
+total), repartidor-cuenta (la calificación) e iglesias-horarios-y-ayuda (sin la ruta en crudo).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01CAVQoeZvsUbi5XoKfbzkZF
+---
+ docs/ayuda/avisos-en-tu-telefono.md           | 24 +++---
+ docs/ayuda/comunidad-reportar-y-apelar.md     | 82 ++++++++++++-------
+ ...idad-vecinos-seguir-bloquear-y-mensajes.md | 31 ++++---
+ docs/ayuda/correo.md                          | 21 +++--
+ docs/ayuda/cuenta-entrar.md                   | 13 +--
+ docs/ayuda/descargar-mis-datos.md             |  9 +-
+ docs/ayuda/direcciones.md                     | 16 ++--
+ docs/ayuda/entrar-con-face-id.md              |  4 +-
+ docs/ayuda/iglesias-horarios-y-ayuda.md       |  4 +-
+ docs/ayuda/llamar-sin-ver-el-numero.md        | 44 ++++++----
+ docs/ayuda/mensajes.md                        | 23 +++---
+ docs/ayuda/mi-cuenta.md                       | 46 ++++++-----
+ docs/ayuda/mis-direcciones.md                 | 12 ++-
+ docs/ayuda/mis-seguros.md                     |  4 +-
+ docs/ayuda/notificaciones.md                  | 40 +++++----
+ docs/ayuda/panel-exportar-los-datos.md        | 14 ++--
+ docs/ayuda/panel-terminos-y-privacidad.md     |  6 +-
+ .../privacidad-de-tus-datos-en-visitas.md     |  6 +-
+ docs/ayuda/privacidad.md                      | 16 ++--
+ docs/ayuda/recuperar-negocio.md               | 11 +--
+ docs/ayuda/repartidor-cuenta.md               |  4 +-
+ docs/ayuda/sms-de-promocion.md                | 13 ++-
+ 22 files changed, 268 insertions(+), 175 deletions(-)
+
+diff --git a/docs/ayuda/avisos-en-tu-telefono.md b/docs/ayuda/avisos-en-tu-telefono.md
+index 0b67fb5da..8e56ab537 100644
+--- a/docs/ayuda/avisos-en-tu-telefono.md
++++ b/docs/ayuda/avisos-en-tu-telefono.md
+@@ -8,9 +8,9 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ - Te avisa **al momento** en tu teléfono (o en el navegador de tu computadora) cuando pasa algo con lo tuyo: tu pedido está listo, te
+   confirmaron una cita, cambió tu evento, te respondió un negocio o el equipo de To'Latino.
+ - **Push primero.** Si tienes avisos encendidos en algún teléfono o navegador, te llega como notificación. El **mensaje de texto** queda de
+-  respaldo: sale solo si no tienes avisos encendidos o si el aviso no pudo llegar. **Lo crítico** (una cancelación o un cambio de fecha u hora
+-  de tu evento) te llega **siempre** también por texto.
+-- Todo aviso queda además en la **campana** de To'Latino, con o sin avisos encendidos.
++  respaldo: sale solo si no tienes avisos encendidos o si el aviso no pudo llegar. **Lo crítico** (una cancelación o un cambio de fecha u
++  hora de tu evento) te llega también por texto, aun con avisos encendidos o de noche, salvo que hayas respondido STOP.
++- Todo aviso queda además en la **campana** de To'Latino, con o sin avisos encendidos, salvo los de Comunidad o Eventos que hayas apagado.
+ - **Privacidad:** lo de Salud, Soporte y tu cuenta llega **sin detalle** en la pantalla bloqueada («Tienes un aviso nuevo en To'Latino.»):
+   lo lees al abrirlo, con tu sesión. Nadie más que tú lo ve.
+ 
+@@ -31,7 +31,7 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ | Tienes avisos encendidos | Te llega la notificación. El texto de ese aviso no sale (salvo lo crítico). |
+ | No tienes avisos encendidos | Te llega por texto lo que lleva texto, y todo a la campana. |
+ | El aviso no pudo llegar (cambiaste de teléfono, desinstalaste la app) | Sale el texto de respaldo y ese teléfono deja de recibir. |
+-| Apagaste un tipo (por ejemplo «Pedidos») | No te llega ni push ni texto; queda en la campana. |
++| Apagaste un tipo (por ejemplo «Pedidos») | Si es de Comunidad o Eventos, no te llega ni a la campana. Los demás tipos (pedidos, reservaciones, empleos, tu carro…): no te llega ni push ni texto; queda en la campana. |
+ | Son las 11 PM | Solo lo crítico; lo demás queda en la campana. |
+ | Saliste de tu cuenta en un teléfono | Ese teléfono deja de recibir tus avisos al instante. |
+ | Bloqueaste los avisos en el teléfono | Mi cuenta te dice dónde volver a permitirlos (en la app, «Abrir Ajustes»). |
+@@ -41,7 +41,9 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ ## Preguntas frecuentes
+ **¿Me cobran algo?** No. Los avisos son gratis.
+ 
+-**¿Me van a llenar de avisos?** No. Nunca publicidad por aquí, y lo que se puede se agrupa: el estado nuevo de un pedido reemplaza al anterior.
++**¿Me van a llenar de avisos?** No. Las novedades de To'Latino solo te llegan si enciendes «Novedades de To'Latino» en Mi cuenta › Avisos
++(viene apagado), nunca de 10 PM a 7 AM y con tope por semana. Lo que publica hoy un negocio que sigues te llega con «Lo que traen hoy»
++(viene encendido; lo apagas en Mi cuenta › Avisos). Lo que se puede se agrupa: el estado nuevo de un pedido reemplaza al anterior.
+ 
+ **¿Puedo tener avisos en varios teléfonos?** Sí. Te llega a cada uno donde los encendiste.
+ 
+@@ -53,9 +55,9 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ - It tells you **right away** on your phone (or in your computer's browser) when something happens with your things: your order is ready,
+   an appointment is confirmed, your event changed, a business or the To'Latino team replied.
+ - **Push first.** If you have notifications on in any phone or browser, you get a notification. The **text message** is a backup: it goes
+-  out only if you have no notifications on or the notice could not arrive. **Critical ones** (a cancellation or a date or time change of your
+-  event) **always** also arrive by text.
+-- Every notice also stays in the To'Latino **bell**, with or without notifications on.
++  out only if you have no notifications on or the notice could not arrive. **Critical ones** (a cancellation or a date or time change of
++  your event) also arrive by text, even with notifications on or at night, unless you replied STOP.
++- Every notice also stays in the To'Latino **bell**, with or without notifications on, except Community or Events ones you turned off.
+ - **Privacy:** Health, Support and account notices arrive **without details** on the lock screen («You have a new notice in To'Latino.»):
+   you read them when you open them, with your session.
+ 
+@@ -76,7 +78,7 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ | Notifications on | You get the notification. That notice's text message does not go out (except critical ones). |
+ | Notifications off everywhere | You get by text what carries text, and everything in the bell. |
+ | The notice could not arrive (new phone, app removed) | The backup text goes out and that phone stops receiving. |
+-| You turned a type off | No push and no text; it stays in the bell. |
++| You turned a type off | If it is Community or Events, it does not arrive, not even in the bell. Other types (orders, bookings, jobs, your car…): no push and no text; it stays in the bell. |
+ | It is 11 PM | Only critical ones; the rest stays in the bell. |
+ | You signed out on a phone | That phone stops receiving your notifications at once. |
+ | You blocked notifications on the phone | My account tells you where to allow them again (in the app, «Open Settings»). |
+@@ -86,7 +88,9 @@ Versión: 11 nov 2026. Audiencia: vecino. Tema: cuenta._
+ ### FAQ
+ **Does it cost anything?** No. Notifications are free.
+ 
+-**Will I get flooded?** No. Never ads here, and we group what we can: an order's new status replaces the previous one.
++**Will I get flooded?** No. To'Latino updates only reach you if you turn on «To'Latino updates» in My account › Notifications (off by
++default), never from 10 PM to 7 AM and with a weekly cap. What a business you follow posts today reaches you with «What they have today» (on
++by default; you turn it off in My account › Notifications). We group what we can: an order's new status replaces the previous one.
+ 
+ **Can I have notifications on several phones?** Yes. Each one where you turned them on gets them.
+ 
+diff --git a/docs/ayuda/comunidad-reportar-y-apelar.md b/docs/ayuda/comunidad-reportar-y-apelar.md
+index 6c8bc3dc5..463dcf848 100644
+--- a/docs/ayuda/comunidad-reportar-y-apelar.md
++++ b/docs/ayuda/comunidad-reportar-y-apelar.md
+@@ -8,26 +8,35 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ - **Reportar** (3 pasos): **¿Por qué lo reportas?** (Venta, spam o cadena · Datos de otra persona · Insulto o acoso · Información falsa ·
+   Se recomienda a sí mismo · Otra cosa; en una conversación: acoso, spam, datos privados, otra cosa) → **¿Algo más que debamos saber?**
+   (opcional, hasta 300 letras; «Si alguien está en peligro ahora mismo, llama al 911.») → **«Ya no lo ves. Lo revisamos en 48 h.»**
+-  - Lo que reportas **deja de verse solo para ti**. Los demás lo siguen viendo mientras una persona de To'Latino decide.
++  - La publicación o el comentario que reportas **deja de verse solo para ti**; los demás lo siguen viendo mientras una persona de To'Latino
++    decide. Una conversación reportada la sigues viendo: la pantalla dice «Lo revisamos en 48 h.» y, si te sientes en peligro, bloquea a la
++    persona.
+   - Si reportas **a una persona** (desde su perfil), dejas de ver lo que publica (queda silenciada para ti; lo puedes deshacer en Mi
+     cuenta › Vecinos).
+   - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado.
+-- **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje o foto) o **te sanciona**, te llega un aviso con **el motivo**
+-  («Ocultamos tu comentario: …») y **Apelar**. Lo oculto lo sigues viendo tú, con el motivo. Nada se borra.
+-- **Apelar:** desde el aviso o Mi cuenta › Avisos de moderación. Escribe por qué crees que es un error (**20 a 500 letras**) → «Recibimos
+-  tu apelación. Te respondemos en 72 h.». La revisa **otra persona del equipo, nunca quien lo decidió**. Se apela **una vez** y hasta **14
+-  días** después del aviso. La respuesta es final y te llega con el motivo: si tenías razón, lo tuyo vuelve a verse (o la sanción termina).
++- **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje entre vecinos o foto de una publicación) o **te sanciona**, te
++  llega un aviso con **el motivo** («Ocultamos tu comentario: …») y puedes **Apelar**. Lo oculto lo sigues viendo tú, con el motivo. Nada se
++  borra. Si quitamos una foto que mandaste en un mensaje, te llega el motivo, pero la foto ya no se ve (ni para ti: sale «Foto quitada por
++  To’Latino.») y no se apela desde la app: escribe a Soporte.
++- **Apelar:** desde el aviso o Mi cuenta › Avisos de moderación. Escribe por qué crees que es un error (**20 a 500 letras**) → «Recibimos tu
++  apelación. Te respondemos en 72 h.». La revisa **otra persona del equipo, nunca quien lo decidió**. Se apela **una vez** y hasta **14
++  días** después del aviso. Una sanción solo se apela mientras está vigente: el silencio de 7 días, dentro de esos 7 días. La respuesta es
++  final y te llega con el motivo: si tenías razón, lo tuyo vuelve a verse (o la sanción termina).
+ - **Sanciones y lo que puedes hacer:**
+   - Advertencia: queda en tu historial; no cambia nada.
+   - Silencio 7 días: no publicas, no comentas ni escribes mensajes; sí lees, votas y reportas.
+   - Bloquear publicación 30 días: no publicas; sí comentas, votas, escribes mensajes y lees.
+-  - Suspensión 14 días y baneo: no entras a To'Latino.
+-  Publicar (y el hilo y Mensajes) te dice **hasta cuándo y por qué**, con «Ver y apelar».
+-- **Lo que las reglas revisan solas** (marcan para que una persona decida; nunca ocultan solas): textos muy parecidos repetidos (3 en 24 h),
+-  palabras de odio, estafas o de inmigración, señales de dónde vive alguien o placas, y fotos (un modelo propio revisa desnudez antes de
+-  que la foto se vea y, si duda, una segunda opinión de un proveedor de IA; ver «Tus fotos»). Los **teléfonos, correos y números privados** nunca se guardan: se rechazan al escribir.
++  - Suspensión 14 días y baneo: no entras a To'Latino. Publicar y el hilo te dicen **hasta cuándo y por qué**, con «Ver y apelar». En
++  Mensajes, al intentar enviar, ves hasta cuándo y por qué; apelas en Mi cuenta › Avisos de moderación.
++- **Lo que las reglas revisan solas:** en los textos (muy parecidos repetidos, 3 en 24 h; palabras de odio, estafas o de inmigración;
++  señales de dónde vive alguien o placas) solo marcan para que una persona decida; nunca los ocultan solas. Las fotos sí: un modelo propio
++  revisa desnudez antes de que la foto se vea y puede retenerla o rechazarla solo. En las fotos públicas, si duda, pide una segunda opinión
++  a un proveedor de IA; las fotos de mensajes nunca salen a un proveedor. Si una foto pública queda retenida o rechazada, te avisamos y
++  puedes pedir que la revise una persona (ver «Tus fotos»); la de un mensaje la revisa una persona del equipo. Los **teléfonos, correos y
++  números privados** nunca se guardan: se rechazan al escribir.
+ - **Auto-ocultar:** si **5 personas distintas** (de teléfonos distintos y con cuentas de más de 3 días) reportan lo mismo en 24 h, se oculta
+-  mientras lo revisamos, con aviso y Apelar. Varias cuentas desde un mismo teléfono cuentan como una sola persona.
++  mientras lo revisamos, con aviso y Apelar. Algunos reportes pesan más. Varias cuentas desde un mismo teléfono cuentan como una sola
++  persona.
+ - **Límites del día** (iguales para todos, el día de tu ciudad): 10 publicaciones, 100 comentarios, 500 votos, 10 conversaciones nuevas y
+   20 reportes; la mitad el primer día de tu cuenta. Al llegar, te decimos cuál y que vuelvas mañana.
+ - **Si escribes que piensas hacerte daño**, te mostramos la línea del **988** (llamada o texto, también en español). Si es una emergencia,
+@@ -37,7 +46,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ - **Reporté por error:** no se deshace, pero no pasa nada si no rompe las reglas; solo dejas de verlo.
+ - **Ya lo había reportado:** no cuenta dos veces. A una persona sí la puedes volver a reportar si el caso anterior ya se cerró.
+ - **Lo reportaron muchas cuentas del mismo teléfono:** cuenta como una persona; no se oculta por eso.
+-- **Mi foto dice «espera revisión»:** el modelo la marcó o no pudo revisarla; una persona la mira (plazo 4 h). La publicación sí salió.
++- **Mi foto quedó en revisión:** no se agregó a tu publicación. Te llega el aviso «Tu foto está en revisión»; la volvemos a revisar y
++  también puedes pedir que la revise una persona en Mi cuenta › Avisos de moderación. No hay un plazo fijo. Si publicas mientras tanto, sale
++  sin esa foto. Si está bien, te llega «Tu foto ya se puede publicar»: súbela otra vez y entra directo.
+ - **Se me pasaron los días para apelar** (14 de fábrica; el aviso dice hasta cuándo): ya no se puede apelar desde la app; escribe a Soporte.
+ - **Me suspendieron (o me banearon) y no puedo entrar:** en «Entrar», pide el código y escríbelo. La pantalla dice hasta cuándo y
+   por qué y, debajo, **Apelar**: cuéntanos por qué crees que es un error (20–500 letras) y «Enviar apelación». Vale una vez por sanción,
+@@ -51,7 +62,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ ## Preguntas frecuentes
+ - **¿Sabe la persona que la reporté?** No. Nunca.
+ - **¿Quién decide?** Una persona del equipo de To'Latino, con un motivo que queda guardado. La apelación, otra persona.
+-- **¿Leen mis mensajes?** Solo si alguien reporta esa conversación (y solo mientras el caso está abierto), o el mensaje que tú apelaste.
++- **¿Leen mis mensajes?** El texto, solo si alguien reporta esa conversación (y solo mientras el caso está abierto) o si apelas un mensaje
++  oculto. Además, una foto que la revisión automática marca o no puede revisar la mira una persona. Y si un banco disputa el cobro de un
++  pedido, tu chat con el negocio sobre ese pedido va en la evidencia.
+ - **¿Me quitan puntos?** Sí: lo que se oculta por las reglas resta los puntos que dio; si ganas la apelación, vuelven.
+ 
+ ## Para El Compa
+@@ -69,25 +82,32 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ - **Report** (3 steps): **Why are you reporting it?** (Sales, spam or chain message · Another person's data · Insult or harassment · False information ·
+   Recommends themselves · Something else; in a conversation: harassment, spam, private data, something else) → **Anything else we should know?** (optional, up
+   to 300 characters; «If someone is in danger right now, call 911.») → **«You won't see it anymore. We review it within 48 h.»**
+-  - What you report **stops showing, only for you**. Everyone else keeps seeing it while a To'Latino person decides.
++  - The post or comment you report **stops showing, only for you**; everyone else keeps seeing it while a To'Latino person decides. A
++    reported conversation stays visible to you: the screen says «We review it within 48 h.» and, if you feel unsafe, block the person.
+   - If you report **a person** (from their profile), you stop seeing what they post (they are muted for you; you can undo it in My account › Neighbors).
+   - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result.
+-- **When To'Latino hides something of yours** (post, comment, message or photo) or **sanctions you**, you get a notice with **the reason** («We hid your
+-  comment: …») and **Appeal**. You still see what is hidden, with the reason. Nothing is deleted.
+-- **Appeal:** from the notice or My account › Moderation notices. Write why you think it is a mistake (**20 to 500 characters**) → «We received your appeal.
+-  We will answer within 72 h.». **Another person on the team** reviews it, **never whoever decided it**. You can appeal **once** and up to **14 days** after
+-  the notice. The answer is final and reaches you with the reason: if you were right, your content shows again (or the sanction ends).
++- **When To'Latino hides something of yours** (post, comment, message between neighbors or a post photo) or **sanctions you**, you get a
++  notice with **the reason** («We hid your comment: …») and you can **Appeal**. You still see what is hidden, with the reason. Nothing is
++  deleted. If we remove a photo you sent in a message, you get the reason, but the photo no longer shows (not even for you: it says «Photo
++  removed by To’Latino.») and there is no appeal in the app: write to Support.
++- **Appeal:** from the notice or My account › Moderation notices. Write why you think it is a mistake (**20 to 500 characters**) → «We
++  received your appeal. We will answer within 72 h.». **Another person on the team** reviews it, **never whoever decided it**. You can
++  appeal **once** and up to **14 days** after the notice. A sanction can only be appealed while it is in force: the 7-day mute, within those
++  7 days. The answer is final and reaches you with the reason: if you were right, your content shows again (or the sanction ends).
+ - **Sanctions and what you can do:**
+   - Warning: it stays in your history; nothing changes.
+   - Mute for 7 days: you cannot post, comment or write messages; you can read, vote and report.
+   - Posting block for 30 days: you cannot post; you can comment, vote, write messages and read.
+-  - Suspension for 14 days and ban: you cannot enter To'Latino.
+-  Posting (and the thread and Messages) tells you **until when and why**, with «View and appeal».
+-- **What the rules check on their own** (they flag it for a person to decide; they never hide anything on their own): very similar texts repeated (3 in 24 h),
+-  hate words, scams or immigration scams, signs of where someone lives or license plates, and photos (our own model checks for nudity before the photo is
+-  seen and, if it doubts, a second opinion from an AI provider; see “Your photos”). **Phone numbers, emails and private numbers** are never saved: they are rejected as you type.
+-- **Auto-hide:** if **5 different people** (from different phones and with accounts more than 3 days old) report the same thing in 24 h, it is hidden while we
+-  review it, with a notice and Appeal. Several accounts from one phone count as one person.
++  - Suspension for 14 days and ban: you cannot enter To'Latino. Posting and the thread tell you **until when and why**, with «View and
++  appeal». In Messages, when you try to send, you see until when and why; you appeal in My account › Moderation notices.
++- **What the rules check on their own:** in text (very similar texts repeated, 3 in 24 h; hate words, scams or immigration scams; signs of
++  where someone lives or license plates) they only flag it for a person to decide; they never hide text on their own. Photos are different:
++  our own model checks for nudity before the photo shows and can hold or reject it on its own. For public photos, if it is unsure, it asks
++  an AI provider for a second opinion; photos in messages never go to a provider. If a public photo is held or rejected, we tell you and you
++  can ask a person to review it (see “Your photos”); a person on the team reviews a photo in a message. **Phone numbers, emails and private
++  numbers** are never saved: they are rejected as you type.
++- **Auto-hide:** if **5 different people** (from different phones and with accounts more than 3 days old) report the same thing in 24 h, it
++  is hidden while we review it, with a notice and Appeal. Some reports count more. Several accounts from one phone count as one person.
+ - **Daily limits** (the same for everyone, by your city's day): 10 posts, 100 comments, 500 votes, 10 new conversations and 20 reports; half on your account's
+   first day. When you reach one, we tell you which and to come back tomorrow.
+ - **If you write that you plan to hurt yourself**, we show you the **988** line (call or text, also in Spanish). If it is an emergency, **911**.
+@@ -96,7 +116,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ - **I reported by mistake:** it cannot be undone, but nothing happens if it does not break the rules; you just stop seeing it.
+ - **I had already reported it:** it does not count twice. You can report a person again if the earlier case is already closed.
+ - **Many accounts from the same phone reported it:** it counts as one person; it is not hidden because of that.
+-- **My photo says «awaiting review»:** the model flagged it or could not check it; a person looks at it (4 h window). The post did go out.
++- **My photo went under review:** it was not added to your post. You get the notice «Your photo is under review»; we check it again and you
++  can also ask a person to review it in My account › Moderation notices. There is no fixed time. If you post meanwhile, it goes out without
++  that photo. If it is fine, you get «Your photo can be published»: upload it again and it goes straight in.
+ - **The days to appeal passed** (14 by default; the notice says until when): you can no longer appeal from the app; write to Support.
+ - **I was suspended (or banned) and cannot enter:** in «Enter», ask for the code and type it. The screen says until when and why and, below it, **Appeal**:
+   tell us why you think it is a mistake (20–500 characters) and «Send appeal». It works once per sanction, within its 14 days, and another person on the team
+@@ -109,7 +131,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
+ ### FAQ
+ - **Does the person know I reported them?** No. Never.
+ - **Who decides?** A person on the To'Latino team, with a reason that is kept. The appeal, another person.
+-- **Do they read my messages?** Only if someone reports that conversation (and only while the case is open), or the message you appealed.
++- **Do they read my messages?** The text, only if someone reports that conversation (and only while the case is open) or if you appeal a
++  hidden message. Also, a photo that the automatic check flags or cannot check is looked at by a person. And if a bank disputes the charge
++  for an order, your chat with the business about that order is included in the evidence.
+ - **Do they take away my points?** Yes: what is hidden under the rules subtracts the points it gave; if you win the appeal, they come back.
+ 
+ ### For El Compa
+diff --git a/docs/ayuda/comunidad-vecinos-seguir-bloquear-y-mensajes.md b/docs/ayuda/comunidad-vecinos-seguir-bloquear-y-mensajes.md
+index 8c1f2b73a..4bf83745f 100644
+--- a/docs/ayuda/comunidad-vecinos-seguir-bloquear-y-mensajes.md
++++ b/docs/ayuda/comunidad-vecinos-seguir-bloquear-y-mensajes.md
+@@ -18,7 +18,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+   reservar.
+ - **El perfil de un vecino:** foto, nombre (apellido en inicial) y «Le dicen …», rango, presentación, zona y «en *tu ciudad* desde»,
+   «Fundador», y cuántas publicaciones, seguidores y seguidos tiene (cada quien puede ocultar sus cuentas). Botones: **Seguir /
+-  Siguiendo**, **Mensaje** (solo si te sigue o ya te escribió) y **⌄** (silenciar, bloquear). Abajo, lo que publicó.
++  Siguiendo**, **Mensaje** (solo si te sigue o ya te escribió) y **⌄** (silenciar, bloquear, reportar). Abajo, lo que publicó.
+ - **Mi perfil:** editar presentación (160 letras), cómo te dicen (20), desde qué año vives aquí y **ocultar mis cuentas**; accesos a
+   Siguiendo y seguidores, Bloqueados y silenciados, y Mensajes.
+ - **Seguir:** lo que publica la persona sale en **Comunidad › Siguiendo**, aunque viva en otra ciudad. Le llega el aviso «Tienes un
+@@ -50,7 +50,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ - «Tienes un seguidor nuevo»: «*Su nombre* te empezó a seguir. Ya le puedes escribir.»
+ - «Mensaje de un vecino»: «*Su nombre*: «…»» (uno por tanda: si ya tenías algo sin leer de esa persona, no se repite).
+ - «Ocultamos tu mensaje»: con el motivo, cuando el equipo oculta un mensaje tuyo reportado.
+-- «Ocultamos tu foto»: con el motivo, cuando el equipo quita una foto que mandaste.
++- «Contenido oculto»: «Ocultamos tu foto: *el motivo*.», cuando el equipo quita una foto que mandaste en un mensaje (sin Apelar).
+ - Si el mensaje es solo una foto, el aviso y la lista dicen «Foto».
+ - Nunca llega un aviso de alguien con quien hay un bloqueo (en cualquier sentido) ni de alguien que silenciaste.
+ 
+@@ -67,7 +67,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ | Sigues, bloqueas o silencias a tu otra cuenta (la que To'Latino juntó con esta) | «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»). Es tu misma persona; no se guarda nada. |
+ | Le escribes a alguien que no te sigue | «Solo le escribes a quien te sigue.» y no hay caja para escribir. |
+ | Escribes un teléfono en un mensaje | «Por seguridad, sin teléfonos en los mensajes.»; no se envía. |
+-| Empiezas la conversación 11 del día | «Ya empezaste 10 conversaciones hoy. Sigue mañana.» |
++| Empiezas la conversación 11 del día (la 6 en las primeras 24 h de tu cuenta) | «Llegaste a 10 conversaciones nuevas hoy. Vuelve mañana.» (el primer día: «Llegaste a 5 conversaciones nuevas hoy (la mitad el primer día de tu cuenta). Vuelve mañana.») |
+ | Abres una conversación con alguien con un bloqueo de por medio | «No encontramos esta conversación». |
+ | El equipo oculta un mensaje | En la conversación dice «Mensaje oculto por To'Latino»; quien lo escribió recibe el motivo. |
+ | Pones un teléfono en tu presentación | «No publiques teléfonos…»; no se guarda. |
+@@ -82,9 +82,12 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ 
+ ## Preguntas frecuentes
+ - **¿Se entera si lo bloqueo o lo silencio?** No. A esa persona no le llega nada; si te busca, ve lo mismo que si no existieras.
+-- **¿Puedo reportar una conversación si ya bloqueé a la persona?** Sí, desde la conversación antes de bloquear; el reporte sigue.
+-- **¿To'Latino lee mis mensajes?** No. El equipo solo los puede leer cuando alguien de la conversación la reporta, y solo mientras el
+-  caso está abierto.
++- **¿Puedo reportar una conversación si ya bloqueé a la persona?** Desde la app, no: con el bloqueo la conversación ya no se ve. Repórtala antes
++  de bloquear; el reporte sigue aunque bloquees después. Si ya bloqueaste, puedes desbloquear, reportarla y volver a bloquear (mientras está
++  desbloqueada, la persona te puede ver y escribir; si ella también te bloqueó, la conversación no vuelve).
++- **¿To'Latino lee mis mensajes?** No. El equipo solo puede leer una conversación cuando alguien de ella la reporta, y solo mientras el caso está
++  abierto. Si apelas un mensaje tuyo que ocultamos, puede leer ese mensaje mientras la apelación está abierta. Una foto que mandas y queda en
++  revisión la ve una persona del equipo para decidir. Cada vez queda anotado.
+ - **¿Por qué no puedo escribirle a alguien?** Porque no te sigue. Cuando te siga, te llega el aviso y ya puedes.
+ - **¿Por qué me piden «18 años o más» y no mi fecha de nacimiento?** Porque no la necesitamos: solo que nos digas si eres adulto.
+ - **¿Las cuentas de seguidores dan puntos o rango?** No. Los puntos salen de los votos de tus vecinos.
+@@ -118,7 +121,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+   enter the Community or messages between neighbors; they can keep using To'Latino to search, order and book.
+ - **A neighbor's profile:** photo, name (last name as an initial) and «They call me …», rank, intro, area and «in *their city* since», «founder», and how many
+   posts, followers and following they have (each person can hide their counts). Buttons: **Follow / Following**, **Message** (only if they follow you or
+-  already wrote to you) and **⌄** (mute, block). Below, what they posted.
++  already wrote to you) and **⌄** (mute, block, report). Below, what they posted.
+ - **My profile:** edit your intro (160 characters), what people call you (20), since which year you live here and **hide my counts**; links to Following and
+   followers, Blocked and muted, and Messages.
+ - **Follow:** what the person posts shows in **Community › Following**, even if they live in another city. They get the notice «You have a new follower» (one
+@@ -146,10 +149,10 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ - **My account › Neighbors:** Following · Followers · Blocked and muted, each with its action and **Undo**.
+ 
+ ### Notices you get (in the bell, no SMS)
+-- «You have a new follower»: «*Their name* started following you. You can write to them now.»
++- «You have a new follower»: «*Their name* started following you. You can now message them.»
+ - «Message from a neighbor»: «*Their name*: «…»» (one per batch: if you already had something unread from that person, it is not repeated).
+ - «We hid your message»: with the reason, when the team hides a reported message of yours.
+-- «We hid your photo»: with the reason, when the team removes a photo you sent.
++- «Content hidden»: «We hid your photo: *the reason*.», when the team removes a photo you sent in a message (no Appeal).
+ - If the message is only a photo, the notice and the list say «Photo».
+ - You never get a notice from someone with whom there is a block (in either direction) or from someone you muted.
+ 
+@@ -166,7 +169,7 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ | You follow, block or mute your other account (the one To'Latino merged into this one) | «That's your other account, the one To'Latino merged into this one: you can't follow it.» (or «…: you can't block it.» / «…: you can't mute it.»). It is you; nothing is saved. |
+ | You write to someone who does not follow you | «You can only message people who follow you.» and there is no box to write in. |
+ | You type a phone number in a message | «For your safety, no phone numbers in messages.»; it is not sent. |
+-| You start conversation 11 of the day | «You already started 10 conversations today. Continue tomorrow.» |
++| You start conversation 11 of the day (6 in your account's first 24 h) | «You reached 10 new conversations today. Come back tomorrow.» (on the first day: «You reached 5 new conversations today (half on your account's first day). Come back tomorrow.») |
+ | You open a conversation with someone with a block in between | «We could not find this conversation». |
+ | The team hides a message | In the conversation it says «Message hidden by To'Latino»; whoever wrote it receives the reason. |
+ | You put a phone number in your intro | «Don't post phone numbers…»; it is not saved. |
+@@ -181,8 +184,12 @@ APP-COM-CHAT), y **Mi cuenta › Vecinos** (`/cuenta/vecinos`). Teléfono y escr
+ 
+ ### FAQ
+ - **Do they find out if I block or mute them?** No. Nothing reaches that person; if they look for you, they see the same as if you did not exist.
+-- **Can I report a conversation if I already blocked the person?** Yes, from the conversation before blocking; the report continues.
+-- **Does To'Latino read my messages?** No. The team can only read them when someone in the conversation reports it, and only while the case is open.
++- **Can I report a conversation if I already blocked the person?** Not from the app: with the block you no longer see the conversation. Report it
++  before blocking; the report continues even if you block afterwards. If you already blocked, you can unblock, report it and block again (while
++  unblocked, the person can see you and message you; if they also blocked you, the conversation does not come back).
++- **Does To'Latino read my messages?** No. The team can only read a conversation when someone in it reports it, and only while the case is open. If
++  you appeal a message of yours that we hid, the team can read that message while the appeal is open. A photo you send that goes under review is
++  seen by a person on the team to decide. Every view is logged.
+ - **Why can't I write to someone?** Because they do not follow you. When they follow you, you get the notice and you can.
+ - **Why do you ask for «18 or older» and not my date of birth?** Because we do not need it: only that you tell us whether you are an adult.
+ - **Do followers give points or rank?** No. Points come from your neighbors' votes.
+diff --git a/docs/ayuda/correo.md b/docs/ayuda/correo.md
+index 6fb171cf8..3d9efdd3e 100644
+--- a/docs/ayuda/correo.md
++++ b/docs/ayuda/correo.md
+@@ -7,8 +7,9 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
+ - **Confirmar el correo:** en Perfil escribes tu correo y lo guardas; sale «Confirma tu correo» → **Mandar el enlace**.
+   Te llega un correo con un botón; el enlace sirve **24 horas y una sola vez**. Si cambias el correo, hay que confirmarlo
+   otra vez.
+-- **Recibos** (encendidos por defecto; se apagan en Avisos): cuando terminan tu pedido (recogido o entregado), cuando el
+-  restaurante confirma tu mesa y, para el dueño, cada cobro de Pro. Llegan en tu idioma (español o inglés).
++- **Recibos** (encendidos por defecto; se apagan en Avisos): cuando terminan tu pedido (recogido o entregado), cuando compras boletos,
++  cuando una tienda confirma y cobra tu encargo, cuando el restaurante confirma tu mesa y, para el dueño, cada cobro de Pro. Llegan en tu
++  idioma (español o inglés).
+ - **To'Latino** guarda cada correo en su bandeja de salida: qué se mandó, a quién (enmascarado para el equipo), cuándo y si
+   salió. El equipo puede ver un correo como te llegó (el enlace de confirmar sale tapado).
+ 
+@@ -23,7 +24,9 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
+ | El proveedor de correo falla | El correo queda en la bandeja y se reintenta (hasta 5 veces en 3 días). |
+ 
+ ## Preguntas frecuentes
+-**¿Para qué sirve mi correo?** Para tus recibos y para recuperar tu cuenta. No mandamos publicidad por correo.
++**¿Para qué sirve mi correo?** Para tus recibos y, si escribes a Soporte, sus respuestas. Con tu correo no se entra ni se recupera la
++cuenta: se entra con tu teléfono. Solo te llegan novedades de To'Latino por correo si encendiste «Novedades de To'Latino» en Mi cuenta ›
++Avisos (viene apagado) y confirmaste tu correo, y cada una trae «Darme de baja». El «Resumen semanal del barrio» también viene apagado.
+ **¿Puedo dejar de recibir recibos?** Sí: Mi cuenta › Avisos › Correo › Recibos.
+ 
+ ## Pruebas (equipo)
+@@ -37,8 +40,9 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
+ ### What it does
+ - **Confirm your email:** in Profile you type your email and save it; «Confirm your email» shows → **Send the link**. You get an email with a button; the link
+   works **for 24 hours and only once**. If you change the email, you have to confirm it again.
+-- **Receipts** (on by default; you turn them off in Notices): when your order is finished (picked up or delivered), when the restaurant confirms your table and,
+-  for the owner, each Pro charge. They arrive in your language (Spanish or English).
++- **Receipts** (on by default; you turn them off in Notifications): when your order is finished (picked up or delivered), when you buy
++  tickets, when a store confirms and charges your special order, when the restaurant confirms your table and, for the owner, each Pro
++  charge. They arrive in your language (Spanish or English).
+ - **To'Latino** keeps every email in its outbox: what was sent, to whom (masked for the team), when and whether it went out. The team can see an email as it
+   reached you (the confirmation link shows covered).
+ 
+@@ -53,8 +57,11 @@ Admin › Notificaciones › **Correos** (y ver un correo). Versión: 23 dic 202
+ | The email provider fails | The email stays in the outbox and is retried (up to 5 times in 3 days). |
+ 
+ ### FAQ
+-**What is my email for?** For your receipts and to recover your account. We do not send advertising by email.
+-**Can I stop receiving receipts?** Yes: My account › Notices › Email › Receipts.
++**What is my email for?** For your receipts and, if you write to Support, its replies. Your email is not used to sign in or to recover your
++account: you sign in with your phone. You only get To'Latino updates by email if you turned on «To'Latino updates» in My account ›
++Notifications (it is off by default) and confirmed your email, and each one has «Unsubscribe». The «Weekly neighborhood digest» is also off
++by default.
++**Can I stop receiving receipts?** Yes: My account › Notifications › Email › Receipts.
+ 
+ ### Testing (team)
+ <!-- solo-equipo -->
+diff --git a/docs/ayuda/cuenta-entrar.md b/docs/ayuda/cuenta-entrar.md
+index 1ceb5ecf1..11cb1cb72 100644
+--- a/docs/ayuda/cuenta-entrar.md
++++ b/docs/ayuda/cuenta-entrar.md
+@@ -22,7 +22,7 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
+ | Número con menos de 10 dígitos o que no es de EE. UU. | «Revisa el número: son 10 dígitos de EE. UU.» | Corregir el número. |
+ | Pide otro código antes de 30 segundos | «Espera unos segundos para pedir otro código.» | Esperar y tocar Reenviar. |
+ | Código equivocado | «Ese código no es. Revísalo e inténtalo otra vez.» | Revisar el texto recibido. |
+-| 5 códigos equivocados, o más de 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Esperar una hora. Es para proteger tu cuenta. |
++| 5 códigos equivocados, o 5 códigos pedidos en una hora | «Demasiados intentos. Prueba otra vez en una hora.» | Si fueron códigos equivocados, toca Reenviar y usa el código nuevo. Si ya pediste 5 códigos en una hora, espera. Es para proteger tu cuenta. |
+ | El código tiene más de 10 minutos | «El código venció. Pide uno nuevo.» | Tocar Reenviar. |
+ | Cuenta suspendida (14 días) | «Tu cuenta está suspendida hasta el …. Motivo: *el motivo*.» | Esperar a la fecha (se levanta sola) o escribir a Soporte. |
+ | Cuenta baneada, cerrada o fusionada | «Esta cuenta no puede entrar. Motivo: *el motivo*. Escríbele a Soporte.» | Pasar a una persona de Soporte. |
+@@ -37,8 +37,9 @@ Una sola cuenta de To'Latino con tu número de teléfono de EE. UU. Sin contrase
+ 
+ ## Para El Compa
+ <!-- solo-equipo -->
+-- Nunca pidas el código a la persona ni lo repitas. Nunca ofrezcas cambiar el número de una cuenta: eso lo hace
+-  una persona de Soporte.
++- Nunca pidas el código a la persona ni lo repitas. Nunca cambies tú el número de una cuenta. La persona lo cambia sola en Mi cuenta › Perfil ›
++  Teléfono › Cambiar, con un código que llega al número nuevo (ese número no puede tener ya una cuenta); al número viejo le llega un aviso. Si no
++  puede entrar a su cuenta, pásalo a una persona de Soporte.
+ - Si alguien dice que no pidió un código, sugiere no compartirlo y pasa el caso a Soporte (posible intento de
+   entrar a su cuenta).
+ 
+@@ -63,7 +64,7 @@ straight in; if it is new, we ask for your name.
+ | A number with fewer than 10 digits or that is not a US number | «Check the number: 10 US digits.» | Correct the number. |
+ | Asks for another code before 30 seconds | «Wait a few seconds to ask for another code.» | Wait and tap Resend. |
+ | Wrong code | «That code is not right. Check it and try again.» | Check the text you received. |
+-| 5 wrong codes, or more than 5 codes asked in an hour | «Too many attempts. Try again in an hour.» | Wait an hour. It is to protect your account. |
++| 5 wrong codes, or 5 codes asked in an hour | «Too many tries. Try again in an hour.» | If it was wrong codes, tap Resend and use the new code. If you already asked for 5 codes in an hour, wait. It is to protect your account. |
+ | The code is more than 10 minutes old | «The code expired. Ask for a new one.» | Tap Resend. |
+ | Suspended account (14 days) | «Your account is suspended until *the date*. Reason: *the reason*.» | Wait for the date (it lifts on its own) or write to Support. |
+ | Banned, closed or merged account | «This account cannot sign in. Reason: *the reason*. Write to Support.» | Pass to a Support person. |
+@@ -78,6 +79,8 @@ straight in; if it is new, we ask for your name.
+ 
+ ### For El Compa
+ <!-- solo-equipo -->
+-- Never ask the person for the code or repeat it. Never offer to change the number of an account: a Support person does that.
++- Never ask the person for the code or repeat it. Never change the number of an account yourself. The person changes it in My account › Profile ›
++  Phone › Change, with a code sent to the new number (that number cannot already have an account); the old number gets a notice. If they cannot
++  sign in to their account, pass it to a Support person.
+ - If someone says they did not ask for a code, suggest they not share it and pass the case to Support (possible attempt to get into their
+   account).
+diff --git a/docs/ayuda/descargar-mis-datos.md b/docs/ayuda/descargar-mis-datos.md
+index 784ac6cc7..4e1e9d8f9 100644
+--- a/docs/ayuda/descargar-mis-datos.md
++++ b/docs/ayuda/descargar-mis-datos.md
+@@ -12,7 +12,10 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
+   numeradas (avisos-1.csv, avisos-2.csv…), en orden. El LEEME dice cuántas filas y en cuántas partes va cada cosa. No se corta nada.
+ - **Si repartes como independiente**, también vienen **las ofertas de viaje que te llegaron**: cuándo, de qué viaje, cuánto
+   tardabas en llegar (mientras se guarda: 14 días), si la aceptaste, la rechazaste o se venció, y tu motivo si la rechazaste.
+-- **Lo de otras personas no viene**: ni sus nombres, ni sus teléfonos, ni sus mensajes. Tampoco claves, códigos ni la ubicación exacta.
++- **Lo de otras personas no viene**: ni sus cuentas, ni sus teléfonos, ni sus mensajes. **Sí viene lo que tú guardaste sobre alguien**, como
++  tus contactos de «Tu gente» (nombre, apodo, dirección, indicaciones y los dos últimos números de su teléfono). No vienen claves, los
++  códigos para entrar a tu cuenta ni las coordenadas de tu ubicación. **Sí vienen los códigos de tus boletos y de tus entradas, y tu código
++  de invitar**: guarda el archivo en un lugar seguro.
+ - **Si tenías otra cuenta y To'Latino la juntó con esta** (por ejemplo, cuando cambiaste de número), lo que quedó en esa otra cuenta también viene:
+   en una carpeta aparte, **cuenta-fusionada-1** (y -2, -3… si había más), solo con lo que tiene algo. El LEEME lo dice.
+ - **Las notas que el equipo de To'Latino escribe para sí no vienen** (por ejemplo, la nota de una revisión de fotos o la de un reclamo aprobado).
+@@ -70,7 +73,9 @@ En el archivo, las ofertas de viaje van como `ofertas_recibidas`.
+   numbered parts (avisos-1.csv, avisos-2.csv…), in order. The LEEME says how many rows and in how many parts. Nothing is cut.
+ - **If you deliver as an independent**, **the trip offers you got** also come: when, for which trip, how long you would take
+   to get there (while it is kept: 14 days), whether you accepted it, declined it or it expired, and your reason if you declined it.
+-- **Other people's data is not included**: not their names, phones or messages. No passwords, codes or exact location either.
++- **Other people's data is not included**: not their accounts, phones or messages. **What you saved about someone does come**, such as your
++  «Tu gente» contacts (name, nickname, address, directions and the last two digits of their phone). No passwords, sign-in codes or the
++  coordinates of your location. **The codes of your tickets and entries, and your invite code, are included**: keep the file somewhere safe.
+ - **If you had another account and To'Latino merged it into this one** (for example, when you changed your number), what stayed on that other
+   account comes too: in a separate folder, **cuenta-fusionada-1** (and -2, -3… if there were more), only with what has something. The LEEME says so.
+ - **Notes the To'Latino team writes for itself are not included** (for example, the note from a photo review or from an approved claim).
+diff --git a/docs/ayuda/direcciones.md b/docs/ayuda/direcciones.md
+index 9c6c7f708..ddca27895 100644
+--- a/docs/ayuda/direcciones.md
++++ b/docs/ayuda/direcciones.md
+@@ -8,8 +8,9 @@ cualquier dirección de Estados Unidos (también fuera de tu ciudad). Las direcc
+ y de los condados y estados que publican sus puntos de dirección: no le preguntamos a Google ni a nadie lo que escribes.
+ 
+ Al elegir una, sale el mapa con el **pin**. Si el pin no cae justo en tu puerta, **mueve el mapa** hasta que quede en la puerta: ese punto es el que
+-usa el repartidor. **Usar mi ubicación** pone la dirección más cercana a donde estás (con el permiso de ubicación del teléfono); el punto de tu
+-teléfono no se guarda.
++usa el repartidor. **Usar mi ubicación** busca la dirección más cercana a donde estás (con el permiso de ubicación del teléfono) y pone el
++pin donde está tu teléfono. Si guardas así, ese punto queda guardado como el de tu puerta. Si no estás en tu puerta, mueve el mapa o toca
++**Volver al punto de la dirección** antes de guardar.
+ 
+ ## Cómo se usa
+ 1. En **Mi cuenta › Direcciones**, toca **Agregar dirección** (o **Cambiar** desde el pago).
+@@ -33,7 +34,8 @@ teléfono no se guarda.
+ 
+ **¿Por qué el pin no está en mi puerta?** Algunas direcciones se ubican por la cuadra. Mueve el mapa y deja el pin en la puerta: queda guardado.
+ 
+-**¿Guardan dónde estoy?** No. «Usar mi ubicación» solo busca la dirección más cercana; el punto del teléfono no se guarda.
++**¿Guardan dónde estoy?** Solo si tú guardas. Si usas «Usar mi ubicación» y guardas la dirección, el punto donde está tu teléfono queda
++guardado como el punto de tu puerta. Si no quieres eso, toca «Volver al punto de la dirección» o mueve el mapa antes de guardar.
+ 
+ ## English
+ 
+@@ -43,8 +45,9 @@ for any address in the United States (also outside your city). The addresses com
+ Census and of the counties and states that publish their address points: we do not ask Google or anyone else what you type.
+ 
+ When you pick one, the map shows with the **pin**. If the pin does not land right at your door, **move the map** until it is at the door: that
+-point is the one the driver uses. **Use my location** puts the address closest to where you are (with the phone's location permission); your
+-phone's point is not saved.
++point is the one the driver uses. **Use my location** looks up the address closest to where you are (with the phone's location permission)
++and puts the pin where your phone is. If you save it like that, that point is saved as your door. If you are not at your door, move the map
++or tap **Back to the address point** before saving.
+ 
+ ### How to use it
+ 1. In **My account › Addresses**, tap **Add address** (or **Change** from checkout).
+@@ -68,4 +71,5 @@ phone's point is not saved.
+ 
+ **Why is the pin not at my door?** Some addresses are placed by the block. Move the map and leave the pin at the door: it stays saved.
+ 
+-**Do you save where I am?** No. «Use my location» only looks up the closest address; the phone's point is not saved.
++**Do you save where I am?** Only if you save. If you use «Use my location» and save the address, the point where your phone is gets saved as
++your door point. If you do not want that, tap «Back to the address point» or move the map before saving.
+diff --git a/docs/ayuda/entrar-con-face-id.md b/docs/ayuda/entrar-con-face-id.md
+index 3b3f030c4..4751537d3 100644
+--- a/docs/ayuda/entrar-con-face-id.md
++++ b/docs/ayuda/entrar-con-face-id.md
+@@ -33,7 +33,7 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: cuenta._
+ | Cerraste la ventana de Face ID o de la huella | No pasa nada: sigues en Entrar y puedes usar el código. |
+ | Se acabó el tiempo (unos 2 minutos) | «Se acabó el tiempo. Inténtalo otra vez.» |
+ | Quitaste la llave, o el equipo la revocó | «Esa llave ya no entra…»: entra con el código y, si quieres, agrega otra. |
+-| Tu cuenta está suspendida o se está borrando | No entra; ves el motivo y hasta cuándo, como con el código. |
++| Tu cuenta está suspendida, o el equipo la está borrando | No entra; ves el motivo y hasta cuándo, como con el código. |
+ | Pediste borrar tu cuenta y entras con la llave antes de los 30 días | El borrado se cancela, como cuando entras con el código. |
+ | El equipo te pidió verificar tu número otra vez | Esa vez entras con el código; tus llaves se quitaron por seguridad y puedes agregarlas de nuevo. |
+ | Muchos intentos fallidos | «Demasiados intentos»: espera o entra con el código. |
+@@ -82,7 +82,7 @@ o el Administrador de contraseñas de Google), la misma llave te sirve en tus ot
+ | You closed the Face ID or fingerprint window | Nothing happens: you stay on Sign in and can use the code. |
+ | Time ran out (about 2 minutes) | "Time ran out. Try again." |
+ | You removed the passkey, or the team revoked it | "That passkey no longer signs in…": sign in with the code and add another if you want. |
+-| Your account is suspended or being deleted | It doesn't get in; you see the reason and until when, like with the code. |
++| Your account is suspended, or the team is deleting it | It doesn't get in; you see the reason and until when, like with the code. |
+ | You asked to delete your account and sign in with the passkey within 30 days | The deletion is canceled, like when you sign in with the code. |
+ | The team asked you to verify your number again | That time you sign in with the code; your passkeys were removed for safety and you can add them again. |
+ | Many failed attempts | "Too many tries": wait or sign in with the code. |
+diff --git a/docs/ayuda/iglesias-horarios-y-ayuda.md b/docs/ayuda/iglesias-horarios-y-ayuda.md
+index 6a6d01211..99113bb43 100644
+--- a/docs/ayuda/iglesias-horarios-y-ayuda.md
++++ b/docs/ayuda/iglesias-horarios-y-ayuda.md
+@@ -18,7 +18,7 @@ inscribirse**. Lo que sí se pide por la app es una **fecha** (bautizo, bendici
+    todo lo que va aparte, y en cuántos días llega la **repatriación a RD**; para hablar con ellos, «Pedir información» (llamar o escribir).
+ 3. **Pedir fecha:** elige la fecha que te gustaría (de pasado mañana a 60 días) y la franja (mañana, tarde o noche). La oficina confirma,
+    te propone otra fecha o te dice que no hay. **Catecismo:** «Inscribirme» con el nombre y la edad de tu hijo.
+-4. **Tu lugar** (`/insc/I-…`): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
++4. **Tu lugar** (la página de tu inscripción): el estado, Mensaje y Cancelar (gratis). Cuando pasa, puedes dejar tu reseña y, hasta 7 días después, pedir
+    **Ayuda con la iglesia**.
+ 
+ ## Qué pasa en cada caso
+@@ -76,7 +76,7 @@ no sign-up**. What you do ask for through the app is a **date** (baptism, house
+    or write).
+ 3. **Ask for a date:** pick the date you would like (from the day after tomorrow up to 60 days) and the time slot (morning, afternoon or night).
+    The office confirms, proposes another date or tells you there is none. **Catechism:** "Sign up" with your child's name and age.
+-4. **Your spot** (`/insc/I-…`): the status, Message and Cancel (free). When it is over, you can leave your review and, for up to 7 days after, ask
++4. **Your spot** (your enrollment's page): the status, Message and Cancel (free). When it is over, you can leave your review and, for up to 7 days after, ask
+    for **Church help**.
+ 
+ ### What happens in each case
+diff --git a/docs/ayuda/llamar-sin-ver-el-numero.md b/docs/ayuda/llamar-sin-ver-el-numero.md
+index 88c45b473..caf5daabb 100644
+--- a/docs/ayuda/llamar-sin-ver-el-numero.md
++++ b/docs/ayuda/llamar-sin-ver-el-numero.md
+@@ -3,20 +3,24 @@
+ _Pantallas: To'Latino › Mandao (el seguimiento, botón del teléfono junto al repartidor), el link que recibe la otra persona (`/envio/…`, el mismo botón), el seguimiento de tu pedido de comida o del mercado a domicilio («Llamar al repartidor») y, en la app del Repartidor, el viaje de ese pedido («Llamar al cliente»). Teléfono. Versión: 7 dic 2026. Audiencia: vecino. Tema: pedidos._
+ 
+ ## Qué hace
++**Todavía no está disponible.** Llamar sin ver el número, el chat con el repartidor, Mandao y Envíos llegan con la segunda etapa del reparto. Hoy,
++para hablar de tu pedido, usa **Llamar al negocio** o **Escribir al negocio**. Lo que sigue explica cómo funcionará.
++
+ **Llamar** te comunica con el repartidor de tu Mandao o de tu envío **sin que ninguno vea el número del otro**. Tu teléfono marca un número de
+ To'Latino y To'Latino conecta la llamada con la otra persona. Nadie recibe un número personal: ni tú el del repartidor ni él el tuyo.
+-- **No se graba.** To'Latino no guarda el audio de la llamada. Solo queda el registro de que hubo una llamada: quién llamó a quién (por su papel, no
+-  por su número), cuándo, cuánto duró y cuánto costó.
++- **No se graba.** To'Latino no guarda el audio de la llamada. Solo queda el registro de la llamada: quién llamó a quién (su papel y su cuenta de
++  To'Latino, nunca su número), cuándo, cuánto duró y cuánto costó.
+ - **Solo mientras el viaje está activo:** desde que un repartidor lo acepta hasta que se entrega. Antes o después, el botón no aparece.
+ - **Dónde está el botón:** en **Mandao**, junto al nombre del repartidor, en el seguimiento de tu Mandao; y en el **link** que recibe la otra persona
+   (quien recibe o quien entrega), también junto al repartidor. Son un botón redondo con un teléfono.
+ - **En un pedido de comida o del mercado a domicilio** (los que no son Mandao ni Envíos) la llamada es igual, entre el repartidor y **quien hizo el
+   pedido**: en tu pedido, el botón **Llamar al repartidor**; en la app del Repartidor, dentro del pedido, **Llamar al cliente**. Mismas reglas, abajo.
+-- **Quién llama a quién:** quien pidió el Mandao y la otra persona de su link llaman **al repartidor**. En el panel de Envíos de un negocio no hay botón
+-  de llamar: ahí se escribe por la app, y el repartidor de un negocio puede usar **Llamar al negocio**, que marca el teléfono público del negocio.
+-- **Del lado de un negocio, quién puede llamar:** solo su **dueño** o una persona de su equipo que tiene en su panel **«Hoy y pedidos»** o
+-  **«Entrega»**. Quien en el equipo solo lleva otras partes (Mensajes, Página, Pagos…) no llama a nadie por el negocio, aunque sea del equipo. Si te quitan
+-  esas partes, o te sacan del equipo, deja de valer al momento, también si tocaste **Llamar** hace unos segundos.
++- **Quién llama a quién:** quien pidió el Mandao y la otra persona de su link llaman **al repartidor**. En el panel de Envíos, el negocio tiene **Llamar al
++  repartidor** mientras el envío está en curso, también con el número oculto. El repartidor de un negocio puede usar **Llamar al negocio**, que marca
++  el teléfono público del negocio.
++- **Del lado de un negocio, quién puede llamar:** su **dueño** o una persona de su equipo que tiene **«Entrega»** en su panel. Quien en el
++  equipo solo lleva otras partes (Hoy y pedidos, Mensajes, Página, Pagos…) no llama a nadie por el negocio, aunque sea del equipo. Si te quitan
++  esa parte, o te sacan del equipo, deja de valer al momento, también si tocaste **Llamar** hace unos segundos.
+ 
+ ## Cómo se usa
+ 1. Con el viaje activo, toca el botón del teléfono junto al repartidor.
+@@ -43,7 +47,7 @@ otro teléfono, la llamada no se reconoce.
+ | Tu cuenta no tiene un teléfono verificado | «Tu cuenta no tiene un teléfono verificado.» Verifica tu teléfono en tu cuenta. |
+ | **Pedido de comida o del mercado:** ya lo entregaron, lo cancelaron, o te lo cambiaron de repartidor | El botón desaparece. Si tocas uno viejo o llamas con el PIN tarde: «Este viaje ya no está activo.» o la llamada no se conecta. La entrega está activa desde que el negocio la acepta y tiene su repartidor, hasta «Entregado». |
+ | **Pedido para recoger** (sin entrega a domicilio) | No hay botón: no hay repartidor. Para hablar, **Llamar al negocio**. |
+-| Llamas por un negocio sin tener «Hoy y pedidos» ni «Entrega» en tu panel | No se puede: por un negocio llaman solo su dueño y quien lleva sus pedidos o su entrega. Pídele al dueño que te dé esa parte en Panel › Tu página › Equipo. |
++| Llamas por un negocio sin tener «Entrega» en tu panel | No ves el botón. Pídele al dueño que te dé esa parte en Panel › Tu página › Equipo. |
+ | To'Latino contesta y te pide el PIN | Tu compañía no confirmó que el número es tuyo (pasa con algunas compañías y con llamadas por internet). Marca los 2 dígitos que ves junto a «Llamar» y se te conecta. |
+ | Marcas un PIN equivocado | «Ese PIN no es. Márcalo otra vez.» Hasta **3 intentos**; después To'Latino cuelga sin conectar. Toca **Llamar** otra vez: trae un PIN nuevo. |
+ | No marcas el PIN o cuelgas | La llamada no se conecta. Toca **Llamar** otra vez. |
+@@ -87,8 +91,8 @@ tú en la app, no se conecta. No se lo des a nadie: dura solo esa llamada.
+ ## Notas para el equipo: dónde está cada botón hoy
+ <!-- solo-equipo -->
+ El servidor ya permite llamar en los dos sentidos (driver, requester, business, counterpart, origin, customer: `lib/llamada.ts`, `/api/llamada`).
+-**Botón hoy:** Mandao (`mLlamar`), el link (`lkLlamar`), el viaje del Repartidor (Envío y Mandao) y, desde 9w-12p1, el pedido de comida y del mercado (abajo).
+-**Sin botón todavía:** el panel de Envíos (el negocio llama al repartidor). El repartidor fijo también tiene «Llamar al negocio» (el teléfono público del
++**Botón hoy:** Mandao (`mLlamar`), el link (`lkLlamar`), el panel de Envíos (`envLlamar`, el negocio llama al repartidor), el viaje del Repartidor (Envío y Mandao) y, desde 9w-12p1, el pedido de comida y del mercado (abajo).
++El repartidor fijo también tiene «Llamar al negocio» (el teléfono público del
+ negocio, no una llamada puenteada).
+ - **9w-12p1 (0306) · Pedidos de comida y del mercado:** no usan tramos (0271), así que el intento cuelga del pedido (`masked_calls.order_id`; `leg_id` y
+   `operation_id` nulos; papel `customer` = quien lo pidió). **Mismas reglas** que un tramo, decididas por la base (`llamada_pedido_*`): entrega activa =
+@@ -130,20 +134,24 @@ negocio, no una llamada puenteada).
+ ## English
+ 
+ ### What it does
++**Not available yet.** Calling without seeing the number, the chat with the driver, Mandao and Deliveries arrive with the second stage of delivery.
++Today, to talk about your order, use **Call the business** or **Write to the business**. What follows explains how it will work.
++
+ **Call** puts you in touch with the driver of your Mandao or delivery **without either of you seeing the other's number**. Your phone dials a
+ To'Latino number and To'Latino connects the call to the other person. Nobody gets a personal number.
+-- **It is not recorded.** To'Latino does not keep call audio. Only a record that a call happened stays: who called whom (by role, not by number), when,
+-  how long it lasted and what it cost.
++- **It is not recorded.** To'Latino does not keep call audio. Only a record of the call stays: who called whom (their role and their To'Latino account,
++  never their number), when, how long it lasted and what it cost.
+ - **Only while the trip is active:** from the moment a driver accepts it until it is delivered. Before or after, the button does not show.
+ - **Where the button is:** in **Mandao**, next to the driver's name in your Mandao tracking, and in the **link** the other person receives (whoever
+   receives or hands over), also next to the driver. It is a round button with a phone.
+ - **On a food or market home-delivery order** (the ones that are not Mandao or Deliveries) the call works the same, between the driver and **whoever
+   placed the order**: in your order, the **Call the driver** button; in the Driver app, inside the order, **Call the customer**. Same rules, below.
+-- **Who calls whom:** whoever ordered the Mandao and the other person in their link call **the driver**. The business Deliveries panel has no call
+-  button: there you message in the app, and a business's driver can use **Call the business**, which dials the business's public phone.
+-- **On a business's side, who can call:** only its **owner** or a team member who has **«Today and orders»** or **«Delivery»** in their panel. A team
+-  member who only handles other parts (Messages, Page, Payments…) does not call anyone for the business, even if they are on the team. If those parts
+-  are taken away, or they are removed from the team, it stops working right away, even if they tapped **Call** a few seconds ago.
++- **Who calls whom:** whoever ordered the Mandao and the other person in their link call **the driver**. In the Deliveries panel, the business has **Call the
++  driver** while the delivery is in progress, also with the number hidden. A business's driver can use **Call the business**, which dials the
++  business's public phone.
++- **On a business's side, who can call:** its **owner** or a team member who has **«Delivery»** in their panel. A team member who only handles other
++  parts (Today and orders, Messages, Page, Payments…) does not call anyone for the business, even if they are on the team. If that part
++  is taken away, or they are removed from the team, it stops working right away, even if they tapped **Call** a few seconds ago.
+ 
+ ### How to use it
+ 1. With the trip active, tap the phone button next to the driver.
+@@ -170,7 +178,7 @@ From another phone the call is not recognized.
+ | Your account has no verified phone | "Your account doesn't have a verified phone." Verify your phone in your account. |
+ | **Food or market order:** already delivered, cancelled, or moved to another driver | The button disappears. If you tap an old one, or dial the PIN late: "This trip is no longer active." or the call does not connect. Delivery is active from when the business accepts it and it has its driver, until «Delivered». |
+ | **Pickup order** (no home delivery) | No button: there is no driver. To talk, **Call the business**. |
+-| You call for a business without «Today and orders» or «Delivery» in your panel | It isn't possible: only the owner and whoever handles its orders or delivery call for a business. Ask the owner to give you that part in Panel › Your page › Team. |
++| You call for a business without «Delivery» in your panel | You do not see the button. Ask the owner to give you that part in Panel › Your page › Team. |
+ | To'Latino answers and asks for the PIN | Your phone company did not confirm the number is yours (it happens with some carriers and internet calls). Dial the 2 digits you see next to «Call» and you are connected. |
+ | You dial a wrong PIN | "That PIN is not right. Enter it again." Up to **3 tries**; then To'Latino hangs up without connecting. Tap **Call** again: it brings a new PIN. |
+ | You do not dial the PIN or you hang up | The call does not connect. Tap **Call** again. |
+diff --git a/docs/ayuda/mensajes.md b/docs/ayuda/mensajes.md
+index 3878f422a..00dbfe26e 100644
+--- a/docs/ayuda/mensajes.md
++++ b/docs/ayuda/mensajes.md
+@@ -12,9 +12,9 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi
+   teléfono** (sale como aviso dentro de la conversación), **Quién lo lleva** (Pro con equipo), **Bloquear** y **Reportar
+   a To'Latino**. **Respuesta automática fuera de horario**: cuando el negocio está cerrado contesta sola
+   «Gracias por escribir… te contestamos cuando abramos» (una vez cada 12 horas por cliente).
+-- **El Compa · IA:** algunos negocios Pro encienden las respuestas automáticas de El Compa. Cuando el negocio está **cerrado**, El Compa te
+-  contesta con lo que dice la página del negocio (horario, dirección, lo que ofrece y sus precios, cómo pedir). La primera vez se presenta («Soy
+-  El Compa, el asistente de IA *del negocio*.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
++- **El Compa · IA:** algunos negocios Pro encienden las respuestas automáticas de El Compa. Según lo que elija el negocio,
++  te contesta cuando está cerrado, cuando nadie te contestó en unos minutos o siempre, al instante. Contesta con lo que dice la página del
++  negocio (horario, dirección, lo que ofrece y sus precios, cómo pedir). La primera vez se presenta («Soy El Compa, el asistente de IA *del negocio*.») y cada respuesta dice **EL COMPA · IA**: no es el dueño. Nunca confirma, no da descuentos ni
+   promete nada: eso se lo pasa al negocio, que lee tu mensaje y te contesta cuando abra. Mientras contesta ves «El Compa está escribiendo…».
+ - **To'Latino:** no lee conversaciones. Solo cuando alguien reporta una, se abre un caso en «Mensajes reportados» y el
+   equipo puede leerla mientras el caso está abierto. Puede **ocultar un mensaje** (quien lo escribió ve el motivo) y
+@@ -86,9 +86,9 @@ Super Admin › Colas › **Mensajes reportados** y **Medios** (fotos en revisi
+ **¿La traducción la ve el negocio?** No: cada quien ve la traducción solo en su pantalla, cuando la pide.
+ **¿El negocio ve mi teléfono?** No. Solo tu nombre y lo que escribes.
+ **¿To'Latino lee mis mensajes?** No, salvo que tú o el negocio reporten la conversación.
+-**¿Qué es «EL COMPA · IA»?** El asistente de IA de To'Latino contestando por el negocio mientras está cerrado. No es el dueño y nunca confirma ni
+-promete nada; la IA solo ve la página del negocio y esta conversación.
+-**¿Puedo escribirle a otro vecino?** Llega con Comunidad (solo a quien te sigue).
++**¿Qué es «EL COMPA · IA»?** El asistente de IA de To'Latino, que contesta por el negocio según cómo lo haya encendido. No es el dueño y nunca
++confirma ni promete nada; la IA solo ve la página del negocio y esta conversación.
++**¿Puedo escribirle a otro vecino?** Sí, en **Comunidad › Mensajes**, solo con quien te sigue.
+ 
+ ## English
+ 
+@@ -99,8 +99,9 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
+ - **Business:** replies from the dashboard (the owner or whoever on the team has Messages). Quick replies, **Share my phone** (it shows as a notice
+   inside the conversation), **Who handles it** (Pro with a team), **Block** and **Report to To'Latino**. **Auto-reply outside business hours**:
+   when the business is closed it answers by itself "Thanks for writing… we will answer when we open" (once every 12 hours per customer).
+-- **El Compa · AI:** some Pro businesses turn on El Compa's automatic replies. When the business is **closed**, El Compa answers you with what the
+-  business page says (hours, address, what it offers and its prices, how to order). The first time it introduces itself ("I am El Compa, the AI
++- **El Compa · AI:** some Pro businesses turn on El Compa's automatic replies. Depending on what the business chooses, it answers you when the
++  business is closed, when nobody has replied within a few minutes, or always, right away. It answers with what the business page says (hours,
++  address, what it offers and its prices, how to order). The first time it introduces itself ("I am El Compa, the AI
+   assistant of *the business*.") and every reply says **EL COMPA · AI**: it is not the owner. It never confirms, gives discounts or promises
+   anything: it passes that to the business, which reads your message and answers you when it opens. While it answers you see "El Compa is writing…".
+ - **To'Latino:** does not read conversations. Only when someone reports one, a case is opened in "Reported messages" and the team can read it
+@@ -172,6 +173,6 @@ promete nada; la IA solo ve la página del negocio y esta conversación.
+ **Does the business see the translation?** No: each person sees the translation only on their own screen, when they ask for it.
+ **Does the business see my phone?** No. Only your name and what you write.
+ **Does To'Latino read my messages?** No, unless you or the business report the conversation.
+-**What is "EL COMPA · AI"?** To'Latino's AI assistant answering for the business while it is closed. It is not the owner and it never confirms or
+-promises anything; the AI only sees the business page and this conversation.
+-**Can I write to another neighbor?** It comes with Community (only to people who follow you).
++**What is "EL COMPA · AI"?** To'Latino's AI assistant, answering for the business the way the business set it up. It is not the owner and it never
++confirms or promises anything; the AI only sees the business page and this conversation.
++**Can I write to another neighbor?** Yes, in **Community › Messages**, only with people who follow you.
+diff --git a/docs/ayuda/mi-cuenta.md b/docs/ayuda/mi-cuenta.md
+index 3734c7210..78e6ceb2f 100644
+--- a/docs/ayuda/mi-cuenta.md
++++ b/docs/ayuda/mi-cuenta.md
+@@ -27,12 +27,13 @@ cuenta._
+   se cancelaron o vencieron no salen aquí.
+ - **Citas y reservas:** Próximas y Pasadas, con la fecha, el estado (pendiente, confirmada, te proponen otra hora, no pudo,
+   terminada…), para cuántos y a qué hora. Tocarla abre la reservación.
+-- **Mis cotizaciones:** lo que pediste a los negocios de Auto y de Hogar (pre-estimados, cotizaciones, preguntas por piezas y urgencias), lo más nuevo
+-  primero. Cada renglón dice el tipo y el número, qué pediste, el rubro, la fecha, a cuántos negocios fue y cuántos respondieron (si fue a uno solo, su
+-  nombre). El estado va en palabras: **ESPERANDO**, **CON RESPUESTAS**, **ELEGIDA** (en una urgencia, **TOMADA**), **VENCIDA**, **CANCELADA** o **CERRADA POR EL
+-  EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un renglón abre su página, donde comparas las respuestas. Sin pedidos, dice
+-  «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva a los negocios de tu ciudad (`auto-cotizar-a-hasta-3.md`,
+-  `auto-preguntar-por-una-pieza.md`). Solo ves lo tuyo.
++- **Mis cotizaciones:** lo que pediste a los negocios de Auto, de Hogar y de Transporte (pre-estimados, cotizaciones, preguntas por piezas,
++  urgencias y traslados), lo más nuevo primero. Cada renglón dice el tipo y el número, qué pediste, el rubro, la fecha, a cuántos negocios
++  fue y cuántos respondieron (si fue a uno solo, su nombre). El estado va en palabras: **ESPERANDO**, **CON RESPUESTAS**, **ELEGIDA** (en
++  una urgencia, **TOMADA**), **VENCIDA**, **CANCELADA** o **CERRADA POR EL EQUIPO**. Salen 10 y **Ver más** trae las siguientes. Tocar un
++  renglón abre su página, donde comparas las respuestas. Sin pedidos, dice «Todavía no has pedido cotizaciones» y **Ver negocios** te lleva
++  a los negocios de tu ciudad («Cotizar un trabajo de Auto a hasta 3 talleres», «Preguntar por una pieza de Auto a hasta 3 negocios»). Solo
++  ves lo tuyo.
+ - **Guardados:** Negocios (los del corazón y los que sigues, abierto o cerrado; «Editar» para quitar o dejar de seguir),
+   **Platos y productos** (los platos y los productos de mercados y tiendas que guardas con el corazón), Vacantes y Novedades guardadas.
+ - **Reseñas:** las que escribiste (estrellas, si es verificada, la respuesta del negocio, cuántos la marcaron Útil, si
+@@ -62,7 +63,7 @@ cuenta._
+ | Número cambiado | Entras con el nuevo; pedidos, reservas, reseñas y guardados siguen igual. Queda en el historial. |
+ | Correo con formato malo, o de otra cuenta | No se guarda y dice por qué. |
+ | Cambiar de ciudad antes de 30 días | No deja; dice desde qué fecha. Solo ciudades abiertas. |
+-| Borrar mi cuenta | 3 pasos con código a tu teléfono. Queda programado a 30 días; arriba en Mi cuenta sale la fecha. |
++| Borrar mi cuenta | 3 pasos; el último se confirma con un código a tu teléfono o con tu llave de acceso. Queda programado a 30 días; arriba en Mi cuenta sale la fecha. |
+ | Entrar antes de los 30 días, o «Cancelar el borrado» | Se cancela. Si el borrado lo programó To'Latino, solo Soporte lo cancela. |
+ | Cerrar una sesión | Ese dispositivo tiene que entrar otra vez. La sesión de este dispositivo no se cierra desde aquí. |
+ | Agregar una llave de acceso | Te mandamos un aviso por texto. Solo aparece «Agregar» si este dispositivo puede guardar llaves y la página es segura (https). |
+@@ -79,8 +80,9 @@ Llaves de acceso. Ver `entrar-con-face-id.md`.
+ 
+ **¿Quién ve mi teléfono?** Solo el negocio de tu pedido, reservación o solicitud, y solo mientras dura.
+ 
+-**¿Qué se borra si borro la cuenta?** Tu perfil, direcciones, guardados, reseñas y comentarios; tus solicitudes de empleo
+-se cierran y tus pedidos y reservaciones salen de tu cuenta. Tienes 30 días para arrepentirte.
++**¿Qué se borra si borro la cuenta?** Tu perfil, direcciones, guardados, reseñas y comentarios; tus solicitudes de empleo se cierran. A los
++30 días, tus pedidos, citas, boletos y cobros se guardan como pide la ley, sin tu nombre ni tu teléfono: el negocio los ve como «Cuenta
++borrada». Tienes 30 días para arrepentirte.
+ 
+ ## Pagos, alertas, sesiones y tus direcciones
+ - **Pagos y movimientos** (Ajustes › Pagos): tus tarjetas y todo lo cobrado, retenido, liberado o devuelto, con su orden. Ver «Pagos y movimientos».
+@@ -144,10 +146,10 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
+ - **Overview:** your neighbor card (name, neighbor number, **RANK**, **COINS** — no cash value, they lead to Coins — and **REVIEWS**; without the
+   Community welcome, the rank says «Join»), «Complete your account» (phone, name, photo, email), **Your week** (orders in progress, bookings and
+   interviews in the next 7 days, in order), **Waiting on you** (another time proposed, interview to confirm, booking with no reply, reviews to
+-  write), shortcuts, **Your support for the neighborhood** this month (what you left at Latino businesses, orders, bookings, reviews) and your
++  write), shortcuts, **Your local support** this month (what you left at Latino businesses, orders, bookings, reviews) and your
+   account. If you asked to delete the account, the date shows at the top.
+-- **Orders:** all of them, by month, with a filter (All, In progress, Delivered, Canceled) and «See more». Each one with the business, the
+-  status, number, pickup or delivery, date, what you ordered and the total; «Order again» and «Write review» on the delivered ones. Tapping it
++- **Orders:** all of them, by month, with a filter (All, In progress, Completed, Canceled) and «See more orders». Each one with the business,
++  the status, number, pickup or delivery, date, what you ordered and the total; «Order again» and «Write review» on the delivered ones. Tapping it
+   opens the order page (receipt and live status).
+   Under the total it says **how it is really paid**, from the charge and not from the order status: **CARD HELD** (set aside on your card, not
+   charged yet), **CHARGE PENDING**, **PAID**, **REFUNDED**, **REFUND ON ITS WAY** (requested, not done yet), **$… REFUNDED** (part),
+@@ -161,12 +163,13 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
+   The ones you already picked up, canceled or that expired do not show here.
+ - **Appointments and bookings:** Upcoming and Past, with the date, the status (pending, confirmed, they propose another time, could not,
+   finished…), for how many and at what time. Tapping it opens the booking.
+-- **My quotes:** what you asked businesses for in Auto and Home (pre-estimates, quotes, part requests and emergencies), newest first. Each row
+-  shows the type and number, what you asked for, the category, the date, how many businesses it went to and how many replied (if it went to a single
+-  one, its name). The status is in words: **WAITING**, **HAS REPLIES**, **CHOSEN** (for an emergency, **TAKEN**), **EXPIRED**, **CANCELED** or **CLOSED BY THE
+-  TEAM**. 10 show and **Show more** brings the next ones. Tapping a row opens its page, where you compare the replies. With no requests it
+-  says «You have not asked for quotes yet» and **See businesses** takes you to the businesses in your city (`auto-cotizar-a-hasta-3.md`,
+-  `auto-preguntar-por-una-pieza.md`). You only see your own.
++- **My quotes:** what you asked businesses for in Auto, Home and Transport (pre-estimates, quotes, part requests, emergencies and transport
++  requests), newest first. Each row shows the type and number, what you asked for, the category, the date, how many businesses it went to
++  and how many replied (if it went to a single one, its name). The status is in words: **WAITING**, **HAS REPLIES**, **CHOSEN** (for an
++  emergency, **TAKEN**), **EXPIRED**, **CANCELED** or **CLOSED BY THE TEAM**. 10 show and **Show more** brings the next ones. Tapping a row
++  opens its page, where you compare the replies. With no requests it says «You have not asked for quotes yet» and **See businesses** takes
++  you to the businesses in your city («Get a quote for a car job from up to 3 shops», «Ask up to 3 businesses about a car part»). You only
++  see your own.
+ - **Saved:** Businesses (the ones with the heart and the ones you follow, open or closed; «Edit» to remove or unfollow), **Dishes &
+   products** (the dishes and the market and store products you save with the heart), saved Jobs and Updates.
+ - **Reviews:** the ones you wrote (stars, whether it is verified, the business's reply, how many marked it Helpful, whether To'Latino hid it and
+@@ -195,7 +198,7 @@ En el archivo de datos, los platos guardados van como `platos_guardados`.
+ | Number changed | You sign in with the new one; orders, bookings, reviews and saved items stay the same. It goes in the history. |
+ | Email with a bad format, or from another account | It is not saved and it says why. |
+ | Changing city before 30 days | It does not allow it; it says from what date. Only open cities. |
+-| Delete my account | 3 steps with a code to your phone. It is scheduled 30 days out; the date shows at the top of My account. |
++| Delete my account | 3 steps; the last one is confirmed with a code to your phone or with your passkey. It is scheduled 30 days out; the date shows at the top of My account. |
+ | Signing in before the 30 days, or «Cancel deletion» | It is canceled. If To'Latino scheduled the deletion, only Support cancels it. |
+ | Closing a session | That device has to sign in again. This device's session is not closed from here. |
+ | Adding a passkey | We send you a text message notice. «Add» only appears if this device can store passkeys and the page is secure (https). |
+@@ -212,8 +215,9 @@ Privacy › Passkeys. See `entrar-con-face-id.md`.
+ 
+ **Who sees my phone?** Only the business of your order, booking or request, and only while it lasts.
+ 
+-**What is deleted if I delete the account?** Your profile, addresses, saved items, reviews and comments; your job applications are closed and
+-your orders and bookings leave your account. You have 30 days to change your mind.
++**What is deleted if I delete the account?** Your profile, addresses, saved items, reviews and comments; your job applications are closed.
++After 30 days, your orders, appointments, tickets and payments are kept as the law requires, without your name or phone: the business sees
++them as "Cuenta borrada" (Deleted account). You have 30 days to change your mind.
+ 
+ ### Payments, alerts, sessions and your addresses
+ - **Payments and activity** (Settings › Payments): your cards and everything charged, held, released or refunded, with its order. See
+diff --git a/docs/ayuda/mis-direcciones.md b/docs/ayuda/mis-direcciones.md
+index a5cd38309..1977d1144 100644
+--- a/docs/ayuda/mis-direcciones.md
++++ b/docs/ayuda/mis-direcciones.md
+@@ -20,10 +20,12 @@ _Pantallas: Mi cuenta › **Direcciones** (`/cuenta/direcciones`) y **Nueva / Ed
+ | La calle existe pero no ese número | Se ubica en la calle (lo más cerca posible); sirve para delivery. |
+ | Borras la predeterminada | La siguiente pasa a ser la predeterminada. |
+ | Más de 20 direcciones | Pide borrar una que no uses. |
+-| La dirección de otra persona | Nadie más la ve ni la puede abrir. |
++| La dirección de otra persona | Ningún otro vecino la ve ni la puede abrir. Solo le llega al negocio (y a quien lleva el pedido) cuando la eliges para algo que pides. |
+ 
+ ## Preguntas frecuentes
+-**¿Quién ve mi dirección?** Tú, y el negocio y su repartidor solo en los pedidos con delivery que hagas.
++**¿Quién ve mi dirección?** Tú, y quien atiende lo que pides a esa dirección: el negocio y quien lo lleva en un pedido con delivery o en un
++envío, y el negocio cuando el servicio es en tu casa o te recogen ahí (una visita o un plan para tu casa, un viaje, un servicio para tu
++fiesta o una solicitud de servicio). Los demás vecinos no la ven.
+ 
+ **¿Se borra de verdad?** Deja de salir en tu cuenta y no se usa más; queda guardada como borrada por si hay un reclamo de
+ un pedido viejo.
+@@ -47,10 +49,12 @@ un pedido viejo.
+ | The street exists but not that number | It is placed on the street (as close as possible); good for delivery. |
+ | You delete the default one | The next one becomes the default. |
+ | More than 20 addresses | It asks you to delete one you do not use. |
+-| Someone else’s address | Nobody else sees it or can open it. |
++| Someone else’s address | No other neighbor sees it or can open it. Only the business (and whoever brings the order) gets it when you choose it for something you ask for. |
+ 
+ ### FAQ
+-**Who sees my address?** You, and the business and its driver only on the delivery orders you place.
++**Who sees my address?** You, and whoever handles what you ask for at that address: the business and whoever brings it on a delivery order
++or a shipment, and the business when the service is at your home or they pick you up there (a visit or a plan for your home, a ride, a
++service for your party or a service request). Other neighbors do not see it.
+ 
+ **Is it really deleted?** It stops showing in your account and is not used any more; it stays stored as deleted in case there is a claim about
+ an old order.
+diff --git a/docs/ayuda/mis-seguros.md b/docs/ayuda/mis-seguros.md
+index 5f0f6a038..c3dff7c3a 100644
+--- a/docs/ayuda/mis-seguros.md
++++ b/docs/ayuda/mis-seguros.md
+@@ -17,7 +17,7 @@ cuánto pagas.
+ | To'Latino oculta un seguro del catálogo | Ya no lo puedes elegir; los consultorios dejan de mostrarlo. |
+ 
+ ## FAQ
+-- **¿To'Latino ve mi historial médico?** No. Tu seguro solo se usa para decirte si lo aceptan y cuánto pagas.
++- **¿To'Latino ve mi historial médico?** No, no lo guardamos. Tu seguro se usa para decirte si lo aceptan, y cuando pides una cita le llega al consultorio: qué seguro, el plan, para quién es y, si lo pusiste, los últimos 4 del número de miembro.
+ 
+ ## English
+ 
+@@ -35,4 +35,4 @@ daughter, for someone else) and, if you want, your member number. At each clinic
+ | To'Latino hides an insurance from the catalog | You can no longer choose it; clinics stop showing it. |
+ 
+ ### FAQ
+-- **Does To'Latino see my medical history?** No. Your insurance is only used to tell you whether they accept it and how much you pay.
++- **Does To'Latino see my medical history?** No, we do not keep it. Your insurance is used to tell you whether they accept it, and when you request an appointment the clinic gets it: which insurance, the plan, who it is for and, if you added it, the last 4 of the member number.
+diff --git a/docs/ayuda/notificaciones.md b/docs/ayuda/notificaciones.md
+index 4546eb42c..938ce7ebc 100644
+--- a/docs/ayuda/notificaciones.md
++++ b/docs/ayuda/notificaciones.md
+@@ -26,7 +26,8 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
+   nuevo.
+ - **Al teléfono:** los comentarios, respuestas y menciones pueden llegarte como aviso push (si encendiste «Avisos en este teléfono»). Los
+   **Me gusta nunca te mandan un push por cada uno**: solo el primero de cada publicación o comentario; los demás se suman en la campana. Y hay
+-  un **tope por hora** de avisos de la Comunidad al teléfono (hoy 8): pasado, llegan solo a la campana.
++  un **tope por hora** para los comentarios, respuestas, menciones y Me gusta al teléfono (hoy, 8): pasado, esos
++  llegan solo a la campana.
+ - **Nunca** te avisamos de algo tuyo, de alguien con quien hay un bloqueo o un silencio (en cualquier sentido) ni de algo oculto o borrado.
+   Si algo se oculta después, su aviso deja de verse y de contar.
+ - En **Mi cuenta › Avisos › Comunidad** apagas cada tipo: **Comentarios en lo que publicas**, **Respuestas y menciones**, **Me gusta y
+@@ -34,20 +35,22 @@ _Pantallas: la campana del encabezado, `/avisos` (APP-NOTIF, la bandeja), Mi cue
+   **no llegan** a la campana. **Avisos de la Comunidad al teléfono** apagado: siguen llegando a la campana, nunca al teléfono. **Un resumen al día en vez
+   de cada aviso**: lo de la Comunidad se guarda y llega **uno** a la hora fijada (7 PM de tu ciudad de fábrica), p. ej. «Hoy en la
+   Comunidad: 3 respuestas y 1 seguidor nuevo.» Una vez al día. Lo de alguien con quien hay un bloqueo no se cuenta.
+-- Lo de moderación (ocultamos, sanción, apelación) y las monedas **siempre llegan**. Nada de la Comunidad va con SMS.
++- Lo de moderación (ocultamos, sanción, apelación) y las monedas **siempre llegan**. Los avisos de actividad
++  de la Comunidad no van con SMS. Una sanción (salvo la advertencia) y la respuesta a tu apelación sí pueden llegarte por texto, con el motivo,
++  si no tienes avisos en el teléfono o el push no llega.
+ 
+ ## Qué pasa en cada caso
+ | Caso | Qué pasa |
+ |---|---|
+-| Apagaste «Pedidos», «Citas y reservas» o «Empleos» en Mi cuenta › Avisos | Te llega a la bandeja, no al teléfono. |
+-| Son entre las 10 PM y las 7 AM (hora de tu ciudad) | El mensaje de texto no sale; el aviso queda en la bandeja. Puedes quitar las horas de silencio en Mi cuenta › Avisos. |
++| Apagaste «Cómo va tu pedido», «Respuesta a tus reservaciones» o «Respuesta a tus solicitudes» en Mi cuenta › Avisos | Te llega a la bandeja, no al teléfono. |
++| Son entre las 10 PM y las 7 AM (hora de tu ciudad) | Ni el push ni el mensaje de texto salen (con las horas de silencio encendidas); el aviso queda en la bandeja. Lo crítico sí sale. Puedes quitar las horas de silencio en Mi cuenta › Avisos. |
+ | Un pedido no aceptado o la respuesta a tu ayuda | No tienen interruptor: llegan siempre. |
+ | El negocio recibe un pedido nuevo de noche | Le llega igual: solo recibe pedidos mientras está abierto. |
+ | Encendiste «Novedades de To'Latino» en Mi cuenta › Avisos | Te llegan las campañas de To'Latino de tu ciudad: nunca de 10 PM a 7 AM y con tope por semana. Apagado de fábrica. Por ahora no llegan por mensaje de texto (la fila dice «SIN SMS»): en la campana, por push y por correo. Más en «Mensajes de texto de promoción». |
+ | Sin proveedor de mensajes | Queda «sin proveedor» en Envíos; la bandeja funciona igual. |
+ | Tres vecinos comentan tu publicación antes de que la veas | Un solo aviso: «Ana y 2 más comentaron tu publicación». Lleva al último comentario. |
+ | Veinte Me gusta a tu publicación | Un solo aviso que se pone al día; un solo push (el primero), nunca uno por cada Me gusta. |
+-| Muchos avisos de la Comunidad en una hora | Pasado el tope por hora (lo fija To'Latino), llegan a la campana y no al teléfono. |
++| Muchos comentarios, respuestas, menciones y Me gusta en una hora | Pasado el tope por hora (lo fija To'Latino), esos llegan a la campana y no al teléfono. |
+ | Alguien con quien hay un bloqueo comenta o le da Me gusta | No te llega nada; lo suyo que ya estaba deja de verse. |
+ | Ocultamos el comentario que provocó un aviso | El aviso deja de verse y de contar en la campana. |
+ | No diste permiso de avisos en este teléfono | Todo llega a la campana; ningún push. |
+@@ -90,8 +93,8 @@ equipo, cuando queda resuelto y cuando El Compa te pasa con una persona (tambié
+ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM», según lo que tenga To'Latino configurado).
+ 
+ ## Avisos nuevos y cómo llega el mensaje de texto
+-- **Avisos nuevos:** «Tu pedido va tarde» (si pasa su hora de listo), «Tu pedido llegó» (con entrega), «Hoy tienes mesa» (el día de tu reservación, si
+-  pediste el SMS al reservar), el resultado de la foto que reportaste, «*El negocio* ya está en To'Latino» (el negocio que recomendaste publicó su página),
++- **Avisos nuevos:** «Tu pedido va tarde» (si pasa su hora de listo), «Tu pedido llegó» (con entrega), «Hoy tienes mesa» (el día de tu reservación; por
++  SMS solo si lo pediste al reservar), el resultado de la foto que reportaste, «*El negocio* ya está en To'Latino» (el negocio que recomendaste publicó su página),
+   «Ya hay *lo que buscaste*» (cuando un negocio nuevo coincide con «Avísame cuando haya»), «To'Latino abrió en *tu ciudad*» (si estabas en la lista de
+   espera: un solo mensaje, el día que abre) y «Tu número de To'Latino cambió» (al número viejo, por si no fuiste tú).
+ - **Al negocio:** la decisión del sello (aprobado, falta un dato o no aprobado, con el motivo), «Quedan pocos» (Menú › Inventario: cuando quedan 2, 3 o
+@@ -106,7 +109,7 @@ dice el horario del equipo («El equipo atiende lunes a viernes, de 9 AM a 6 PM
+ 
+ | Caso | Qué pasa |
+ |---|---|
+-| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 veces). |
++| El SMS no llegó al primer intento | To'Latino lo reintenta solo (hasta 3 intentos en total). |
+ | Muchos números escriben a la vez al número de To'Latino | Pasado el tope por minuto, no se contesta en ese minuto (protege de números falsos). STOP siempre se respeta. |
+ | Reservaste sin «Avísame por SMS» | Los avisos de tu reservación llegan a la campana y por push, sin SMS. |
+ 
+@@ -147,28 +150,31 @@ motivo. En **Reglas**: «Soporte: lo del caso siempre llega».
+   notice.
+ - **On your phone:** comments, replies and mentions can reach you as a push notification (if you turned on "Notifications on this phone").
+   **Likes never send one push each**: only the first one for each post or comment; the rest add up in the bell. There is also an **hourly
+-  limit** on Community phone notifications (8 by default): past it, they reach the bell only.
++  limit** on phone notifications for comments, replies, mentions and likes (8 today): past it, those reach the bell
++  only.
+ - We **never** notify you about something of your own, from someone you have a block or a mute with (either way) or about something hidden or
+   deleted. If something is hidden later, its notice stops showing and counting.
+ - In **My account › Notifications › Community** you turn each type off: **Comments on your posts**, **Replies and mentions**, **Likes and
+   votes**, **Everything else in the Community** ("Helped me," new followers, closed polls and your rank) and **Messages from neighbors**: when
+-  off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone. **One summary a day
+-  instead of each notice**: Community items are saved and **one** arrives at the set hour (7 PM your city's time by default), e.g.
++  off, **they do not reach** the bell. **Community notifications on your phone** off: they keep reaching the bell, never your phone. **One daily digest
++  instead of each alert**: Community items are saved and **one** arrives at the set hour (7 PM your city's time by default), e.g.
+   "Today in Community: 3 replies and 1 new follower." Once a day. Anything from someone you have a block with is not counted.
+-- Moderation items (we hid, sanction, appeal) and coins **always arrive**. Nothing from Community goes by SMS.
++- Moderation items (we hid, sanction, appeal) and coins **always arrive**. Community activity
++  notices do not go by SMS. A sanction (other than a warning) and the answer to your appeal can reach you by text, with the reason, if you have
++  no notifications on your phone or the push does not arrive.
+ 
+ ### What happens in each case
+ | Case | What happens |
+ |---|---|
+-| You turned off "Orders," "Bookings and reservations" or "Jobs" in My account › Notifications | It reaches the inbox, not the phone. |
+-| It is between 10 PM and 7 AM (your city's time) | The text message does not go out; the notice stays in the inbox. You can remove quiet hours in My account › Notifications. |
++| You turned off "Order updates," "Booking replies" or "Replies to your applications" in My account › Notifications | It reaches the inbox, not the phone. |
++| It is between 10 PM and 7 AM (your city's time) | Neither the push nor the text message goes out (with quiet hours on); the notice stays in the inbox. Critical ones do go out. You can remove quiet hours in My account › Notifications. |
+ | An order that was not accepted, or the reply to your help request | They have no switch: they always arrive. |
+ | The business receives a new order at night | It arrives anyway: it only receives orders while open. |
+ | You turned on "To'Latino updates" in My account › Notifications | You get To'Latino campaigns for your city: never from 10 PM to 7 AM and with a weekly cap. Off by default. For now they do not come by text message (the row says «NO TEXTS»): in the bell, by push and by email. More in «Promotional text messages». |
+ | No message provider | It stays "no provider" in Sends; the inbox works the same. |
+ | Three neighbors comment on your post before you see it | One notice: "Ana and 2 others commented on your post." It takes you to the latest comment. |
+ | Twenty likes on your post | One notice that keeps updating; one push (the first), never one per like. |
+-| Many Community notices in one hour | Past the hourly limit (set by To'Latino), they reach the bell, not your phone. |
++| Many comments, replies, mentions and likes in one hour | Past the hourly limit (set by To'Latino), those reach the bell, not your phone. |
+ | Someone you have a block with comments or likes | Nothing reaches you; what they had sent stops showing. |
+ | We hid the comment that triggered a notice | The notice stops showing and counting in the bell. |
+ | You did not allow notifications on this phone | Everything reaches the bell; no push. |
+@@ -205,7 +211,7 @@ Right there it states the team's hours ("The team is available Monday to Friday,
+ 
+ ### New notices and how the text message arrives
+ - **New notices:** "Your order is running late" (if it passes its ready time), "Your order arrived" (with delivery), "You have a table today" (the
+-  day of your reservation, if you asked for the SMS when booking), the result of the photo you reported, "*the business* is now on To'Latino" (the
++  day of your reservation; by SMS only if you asked for it when booking), the result of the photo you reported, "*the business* is now on To'Latino" (the
+   business you recommended published its page), "*what you searched for* is now available" (when a new business matches "Let me know when
+   there is"), "To'Latino opened in *your city*" (if you were on the waitlist: a single message, the day it opens) and "Your To'Latino number changed"
+   (to the old number, in case it was not you).
+@@ -221,7 +227,7 @@ Right there it states the team's hours ("The team is available Monday to Friday,
+ 
+ | Case | What happens |
+ |---|---|
+-| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 times). |
++| The SMS did not arrive on the first attempt | To'Latino retries by itself (up to 3 attempts in total). |
+ | Many numbers write to To'Latino's number at once | Past the per-minute cap, there is no reply in that minute (it protects against fake numbers). STOP is always respected. |
+ | You booked without "Text me" | The notices for your reservation arrive in the bell and by push, without SMS. |
+ 
+diff --git a/docs/ayuda/panel-exportar-los-datos.md b/docs/ayuda/panel-exportar-los-datos.md
+index a0a405b2f..d811aa12d 100644
+--- a/docs/ayuda/panel-exportar-los-datos.md
++++ b/docs/ayuda/panel-exportar-los-datos.md
+@@ -4,8 +4,8 @@ _Pantallas: **Panel › Más › Exportar los datos del negocio** (`/panel/{nego
+ Versión: 21 nov 2026. Audiencia: negocio. Tema: panel._
+ 
+ ## Qué hace
+-- Te armamos **un archivo con lo que tu panel ya muestra** de tu negocio: tu página (nombre, dirección, contacto, horarios y lo que ofreces), tu
+-  catálogo, tu equipo, tus operaciones (pedidos, citas, reservas…), tus cobros, tus clientes y tus reseñas.
++- Te armamos **un archivo con lo que tu panel ya muestra** de tu negocio: tu página (nombre, dirección, contacto y la información de tu
++  negocio; los horarios no vienen), tu catálogo, tu equipo, tus operaciones (pedidos, citas, reservas…), tus cobros, tus clientes y tus reseñas.
+ - De tus clientes viene **lo mismo que ves hoy en el panel**: su nombre con la inicial del apellido y lo que hicieron contigo. **Nunca** su
+   teléfono, su correo ni su dirección.
+ - Es un **ZIP** con cada parte en **.json** y en **.csv** (Excel o Google Sheets) y un **LEEME.txt** en español y en inglés.
+@@ -35,13 +35,14 @@ Versión: 21 nov 2026. Audiencia: negocio. Tema: panel._
+ 
+ ## Preguntas frecuentes
+ - **¿Por qué no vienen los teléfonos de mis clientes?** Porque tu panel tampoco los guarda para ti: los ves solo mientras dura un pedido o una cita.
+-- **¿Sirve para llevarme mi catálogo?** Sí: el catálogo va completo en .csv.
++- **¿Sirve para llevarme mi catálogo?** En parte: va en .csv la lista de lo que ofreces (nombre, descripción, precio, fotos y sus ajustes).
++  No van las variantes, las secciones, los datos de cada propiedad o carro ni la ficha de tus eventos.
+ - **¿Y mis propios datos de persona?** Esos se piden en Mi cuenta › Ajustes › Privacidad › Descargar mis datos.
+ 
+ ## English
+ ### What it does
+-- We put together **a file with what your dashboard already shows** about your business: your page (name, address, contact, hours and what you
+-  offer), your catalog, your team, your operations (orders, appointments, bookings…), your payouts, your clients and your reviews.
++- We put together **a file with what your dashboard already shows** about your business: your page (name, address, contact and your business
++  information; opening hours are not included), your catalog, your team, your operations (orders, appointments, bookings…), the payments from your customers, your clients and your reviews.
+ - About your clients you get **the same you see today in the dashboard**: their first name with their last initial and what they did with you.
+   **Never** their phone, email or address.
+ - It is a **ZIP** with each part in **.json** and **.csv** (Excel or Google Sheets) and a **LEEME.txt** in Spanish and English.
+@@ -71,5 +72,6 @@ Versión: 21 nov 2026. Audiencia: negocio. Tema: panel._
+ 
+ ### FAQ
+ - **Why are my clients' phones not included?** Because your dashboard does not keep them for you either: you see them only while an order or appointment lasts.
+-- **Can I use it to take my catalog with me?** Yes: the catalog comes complete as .csv.
++- **Can I use it to take my catalog with me?** Partly: the list of what you offer comes as .csv (name, description, price, photos and its
++  settings). Variants, sections, the details of each property or car, and your event pages are not included.
+ - **What about my own personal data?** Request it in My account › Settings › Privacy › Download my data.
+diff --git a/docs/ayuda/panel-terminos-y-privacidad.md b/docs/ayuda/panel-terminos-y-privacidad.md
+index 40b2f76ff..51af931a5 100644
+--- a/docs/ayuda/panel-terminos-y-privacidad.md
++++ b/docs/ayuda/panel-terminos-y-privacidad.md
+@@ -18,7 +18,8 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+ 1. En Publica tu negocio, lee la línea del último paso; los enlaces abren las páginas en otra pestaña sin perder lo que llenaste.
+ 2. Toca **Publicar**: la aceptación queda anotada al publicar.
+ 3. Si sale la hoja en Hoy, lee lo que cambió y toca **Acepto** (o **Ahora no**: vuelve la próxima vez que abras Hoy).
+-4. Lo que aceptaste está en Mi cuenta › Ajustes › Privacidad › **Términos que aceptaste** («Términos de uso · por *tu negocio*»).
++4. Lo que aceptaste está en Mi cuenta › Ajustes › Privacidad › **Términos que aceptaste**. Lo que aceptaste al publicar sale como
++   «Términos de uso · por *tu negocio*». Lo que aceptas en la hoja de Hoy sale a tu nombre, sin el negocio.
+ 
+ ## Qué pasa en cada caso
+ | Caso | Qué pasa |
+@@ -49,7 +50,8 @@ Teléfono y escritorio. Versión: 23 dic 2026. Audiencia: negocio. Tema: panel._
+ 1. In List your business, read the line on the last step; the links open the pages in another tab without losing what you filled in.
+ 2. Tap **Publish**: the acceptance is recorded when you publish.
+ 3. If the sheet shows in Today, read what changed and tap **I accept** (or **Not now**: it comes back the next time you open Today).
+-4. What you accepted is in My account › Settings › Privacy › **Terms you accepted** («Terms of use · for *your business*»).
++4. What you accepted is in My account › Settings › Privacy › **Terms you accepted**. What you accepted when publishing shows as
++   «Terms of use · for *your business*». What you accept in the Today sheet is recorded under your name, without the business.
+ 
+ ### What happens in each case
+ | Case | What happens |
+diff --git a/docs/ayuda/privacidad-de-tus-datos-en-visitas.md b/docs/ayuda/privacidad-de-tus-datos-en-visitas.md
+index 572b4d164..34d63c355 100644
+--- a/docs/ayuda/privacidad-de-tus-datos-en-visitas.md
++++ b/docs/ayuda/privacidad-de-tus-datos-en-visitas.md
+@@ -37,7 +37,8 @@ pago o carta del trabajo»).
+ ## FAQ
+ - **El dueño me pide el seguro social por mensaje, ¿qué hago?** No lo mandes por la app. Si una propiedad lo pide, la página lo dice; puedes
+   buscar «Sin seguro social». Si te cobran por ver, pide Ayuda («Me cobraron por ver la propiedad»): va directo a To'Latino.
+-- **¿Por qué no me dejan escribir mi teléfono en la nota?** El negocio ya lo tiene por la visita; así nadie lo copia en otro lado.
++- **¿Por qué no me dejan escribir mi teléfono en la nota?** Por seguridad. En una visita o una prueba de manejo el negocio ve tu nombre de
++  pila, no tu teléfono: todo pasa en la app y los avisos te llegan a ti.
+ - **¿Puedo borrar lo que mandé?** Tu nota y tu dirección se borran solas a los 30 días; para borrar tu cuenta, Mi cuenta › «Borrar mi cuenta».
+ 
+ ## English
+@@ -74,5 +75,6 @@ The papers that an owner or a dealer asks for **are brought in person**; the pag
+ ### FAQ
+ - **The owner asks me for my social security number by message, what do I do?** Do not send it through the app. If a property asks for it, the page says so; you
+   can search «No SSN». If they charge you to see, ask for Help («They charged me to see the property»): it goes straight to To'Latino.
+-- **Why can't I write my phone number in the note?** The business already has it through the visit; this way nobody copies it elsewhere.
++- **Why can't I write my phone number in the note?** For safety. For a visit or a test drive the business sees your first name, not your
++  phone: everything happens in the app and the notifications reach you.
+ - **Can I delete what I sent?** Your note and your address are deleted on their own after 30 days; to delete your account, My account › «Delete my account».
+diff --git a/docs/ayuda/privacidad.md b/docs/ayuda/privacidad.md
+index a0ee009af..0008362ae 100644
+--- a/docs/ayuda/privacidad.md
++++ b/docs/ayuda/privacidad.md
+@@ -13,13 +13,15 @@ del teléfono. Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: vecino.
+ - **Leer en inglés**: toca «Read in English» arriba.
+ - **Borrar tu cuenta**: Mi cuenta › Ajustes › Borrar mi cuenta, en la web y en las cuatro apps. Se borra del todo a los 30 días; si entras antes,
+   se cancela.
+-- **Avisos**: apaga cada tipo en Mi cuenta › Avisos. **Sesiones y llaves**: en Mi cuenta › Ajustes › Privacidad y seguridad.
++- **Avisos**: elige cuáles quieres en Mi cuenta › Avisos. Algunos siempre te llegan: el código para entrar, tu boleto, una cancelación o un
++  cambio de fecha u hora de tu evento, y lo de tus casos de Soporte.
++- **Sesiones y llaves**: en Mi cuenta › Ajustes › Privacidad y seguridad.
+ 
+ ## Qué pasa en cada caso
+ | Caso | Qué pasa |
+ |---|---|
+-| Dices que no a la cámara, la ubicación o los avisos | La app sigue funcionando; te lo vuelve a preguntar solo cuando lo uses. |
+-| Eres repartidor | Tu ubicación se comparte solo durante una entrega activa y se deja de compartir al marcar «Entregado». |
++| Dices que no a la cámara, la ubicación o los avisos | La app sigue funcionando. En las apps no te lo vuelve a preguntar: si usas algo que lo necesita, te dice cómo encenderlo en los Ajustes del teléfono. En la web, lo cambias en la configuración del sitio en tu navegador. |
++| Eres repartidor | Tu ubicación se comparte durante una entrega activa y se deja de compartir al marcar «Entregado». Si repartes como independiente, mientras estás conectado esperando viajes guardamos además solo tu último punto, para mandarte ofertas cercanas; se borra al desconectarte. |
+ | Borras tu cuenta | Tus datos se borran a los 30 días; lo que la ley pide guardar de un pago queda sin tu nombre. |
+ | Tienes una pregunta sobre tus datos | Escríbenos en Soporte: te contesta una persona del equipo. |
+ 
+@@ -41,13 +43,15 @@ del teléfono. Teléfono y escritorio. Versión: 11 nov 2026. Audiencia: vecino.
+ - **Read in English**: tap «Read in English» at the top.
+ - **Delete your account**: My account › Settings › Delete my account, on the web and in the four apps. It is fully erased after 30 days; if you
+   sign in before then, it is canceled.
+-- **Notifications**: turn off each type in My account › Notifications. **Sessions and keys**: in My account › Settings › Privacy and security.
++- **Notifications**: choose the ones you want in My account › Notifications. Some always reach you: your sign-in code, your ticket, a
++  cancellation or a date or time change of your event, and updates on your Support cases.
++- **Sessions and keys**: in My account › Settings › Privacy and security.
+ 
+ ### What happens in each case
+ | Case | What happens |
+ |---|---|
+-| You say no to the camera, location or notifications | The app keeps working; it asks you again only when you use it. |
+-| You are a driver | Your location is shared only during an active delivery and stops being shared when you mark «Delivered». |
++| You say no to the camera, location or notifications | The app keeps working. In the apps it does not ask again: if you use something that needs it, it tells you how to turn it on in your phone Settings. On the web, you change it in this site's settings in your browser. |
++| You are a driver | Your location is shared during an active delivery and stops being shared when you mark «Delivered». If you deliver as an independent, while you are online waiting for trips we also keep only your last point, to send you nearby offers; it is deleted when you go offline. |
+ | You delete your account | Your data is erased after 30 days; what the law requires keeping about a payment stays without your name. |
+ | You have a question about your data | Write to us in Support: a person on the team replies. |
+ 
+diff --git a/docs/ayuda/recuperar-negocio.md b/docs/ayuda/recuperar-negocio.md
+index e57dc120a..c76190b17 100644
+--- a/docs/ayuda/recuperar-negocio.md
++++ b/docs/ayuda/recuperar-negocio.md
+@@ -22,11 +22,12 @@ Audiencia: vecino. Tema: negocios._
+ | Aprobado | Quien reclamó queda como dueño y ve «Ya es tuyo» con «Abrir tu panel». El dueño anterior sale del equipo (motivo: reclamo). Reseñas y seguidores se quedan |
+ | Rechazado | Ve «No pudimos aprobarlo» con el motivo y «Probar con un documento» |
+ | Código equivocado o vencido | «Ese código no es» / «El código venció. Pide otro» |
+-| Muchos intentos | 3 códigos por hora y 5 al día por teléfono; 5 reclamos al mes por persona. Después: «Escríbenos desde Ayuda» |
++| Muchos intentos | 3 códigos por hora y 5 al día por teléfono: «Demasiados intentos. Prueba más tarde o usa un documento.» 5 reclamos en 30 días por persona: «Ya mandaste varios reclamos este mes. Escríbenos en Mi cuenta › Ayuda y soporte.» |
+ | Ya pidió ese negocio | «Ya pediste recuperarlo. Lo estamos revisando» (un reclamo abierto por persona y negocio) |
+ 
+ Mientras To'Latino revisa, la página sigue igual. Todo queda en la auditoría (quién pidió, quién decidió, el cambio de
+-dueño). Nada se borra.
++dueño). La foto del documento se borra unos 90 días después de decidido el reclamo (el equipo puede ajustar ese plazo); queda anotado que hubo un
++documento.
+ 
+ ## Preguntas frecuentes
+ **¿Por qué un código por texto y no una llamada?** Por ahora el código solo se manda por mensaje de texto. Si el
+@@ -71,11 +72,11 @@ con el proveedor de SMS.
+ | Approved | The person who claimed becomes the owner and sees "It is yours" with "Open your dashboard." The previous owner leaves the team (reason: claim). Reviews and followers stay |
+ | Rejected | They see "We could not approve it" with the reason and "Try with a document" |
+ | Wrong or expired code | "That code is not right" / "The code expired. Ask for another" |
+-| Many attempts | 3 codes per hour and 5 per day per phone; 5 claims per month per person. After that: "Write to us from Help" |
++| Many attempts | 3 codes per hour and 5 per day per phone: "Too many tries. Try later or use a document." 5 claims in 30 days per person: "You sent several claims this month. Write to us in My account › Help and support." |
+ | Already asked for that business | "You already asked to recover it. We are reviewing it" (one open claim per person and business) |
+ 
+-While To'Latino reviews, the page stays the same. Everything is recorded in the audit log (who asked, who decided, the change of owner). Nothing is
+-deleted.
++While To'Latino reviews, the page stays the same. Everything is recorded in the audit log (who asked, who decided, the change of owner). The photo of the
++document is deleted about 90 days after the claim is decided (the team can adjust that period); the record that there was a document stays.
+ 
+ ### FAQ
+ **Why a text code and not a call?** For now the code is only sent by text message. If the business only has a landline, a document is used.
+diff --git a/docs/ayuda/repartidor-cuenta.md b/docs/ayuda/repartidor-cuenta.md
+index 2ef64f5c0..183a7f4a6 100644
+--- a/docs/ayuda/repartidor-cuenta.md
++++ b/docs/ayuda/repartidor-cuenta.md
+@@ -35,7 +35,7 @@ Versión: 23 dic 2026. Audiencia: vecino. Tema: pedidos._
+   pedir otra. Y hay un tope de 3 verificaciones con reporte en un año. Renovar una aprobada no espera.
+ - **Borras tu cuenta:** los documentos que estaban en revisión salen de la cola y se borran, y la verificación en curso se cancela con el proveedor.
+ 
+-- **Tu calificación:** en Cuenta ves el promedio de tus Mandaos y las últimas 10 (número, estrellas y día). Nunca ves el comentario que escribió quien calificó ni quién fue.
++- **Tu calificación:** en Perfil ves el promedio de tus Mandaos (desde 5 calificaciones) y cuántas tienes de cada estrella. Nunca ves de qué Mandao ni de qué día es cada una, el comentario que escribió quien calificó ni quién fue.
+ 
+ ## Preguntas frecuentes
+ - **¿Puedo estar en más de un negocio?** Sí. Cada uno aparece en Dónde trabajo con lo que acordaste con él.
+@@ -77,7 +77,7 @@ Version: Dec 5, 2026._
+   request another. And there is a limit of 3 checks with a report in a year. Renewing an approved one does not wait.
+ - **You delete your account:** documents that were in review leave the queue and are deleted, and the check in progress is canceled with the provider.
+ 
+-- **Your rating:** Account shows the average of your Mandaos and the latest 10 (number, stars and day). You never see the comment the rater wrote or who they were.
++- **Your rating:** Profile shows the average of your Mandaos (from 5 ratings) and how many you have of each star. You never see which Mandao or day each one is from, the comment the rater wrote or who they were.
+ 
+ ### FAQ
+ - **Can I be on more than one business?** Yes. Each one shows under Where I work with what you agreed with it.
+diff --git a/docs/ayuda/sms-de-promocion.md b/docs/ayuda/sms-de-promocion.md
+index 59a52b5d8..bf1004f76 100644
+--- a/docs/ayuda/sms-de-promocion.md
++++ b/docs/ayuda/sms-de-promocion.md
+@@ -8,8 +8,10 @@ Versión: 10 dic 2026. Audiencia: vecino. Tema: cuenta._
+   enciendas «Novedades de To'Latino», no te llegan por SMS.
+ - Las novedades que encendiste te llegan **en la campana**, por **aviso push** (si tienes avisos encendidos en tu teléfono o navegador) y por
+   **correo**.
+-- **Siempre te llegan por SMS** los mensajes que necesitas: tu código para entrar, y lo de tu pedido, cita, boleto, reserva, envío o Mandao, y
+-  lo crítico (una cancelación o un cambio de fecha u hora de tu evento).
++- **Lo que necesitas no cambia:** tu código para entrar llega por SMS. Lo de tu pedido, cita, boleto, reserva, envío o Mandao te llega por
++  push si tienes avisos encendidos y, si no, por SMS cuando ese aviso lo lleva (en una reservación de mesa, solo si pediste el SMS). No sale
++  de 10 PM a 7 AM con las horas de silencio, ni si apagaste ese tipo o respondiste STOP. Lo crítico (una cancelación o un cambio de fecha u
++  hora de tu evento) sale por SMS también de noche y con avisos encendidos, salvo STOP.
+ 
+ ## Cómo se usa
+ - En Mi cuenta › Avisos › DE TO'LATINO, «Novedades de To'Latino» dice **SIN SMS** mientras no se mandan textos de promoción. Encenderlo o apagarlo
+@@ -38,8 +40,11 @@ _Screens: My account › Notifications › FROM TO'LATINO › «To'Latino update
+   «To'Latino updates», they do not reach you by text.
+ - The updates you turned on reach you **in the bell**, by **push notification** (if notifications are on in your phone or browser) and by
+   **email**.
+-- **These always reach you by text:** your sign-in code, anything about your order, appointment, ticket, booking, delivery or Mandao, and what is
+-  critical (a cancellation or a date or time change of your event).
++- **What you need does not change:** your sign-in code arrives by text. Anything about your order, appointment, ticket, booking, delivery or
++  Mandao reaches you by push if notifications are on and otherwise by text when that notice carries one (for a table reservation, only if
++  you asked for the text). It does not go out from 10 PM to 7 AM with quiet hours, nor if you turned that type off or replied STOP. What is
++  critical (a cancellation or a date or time change of your event) goes by text even at night and with notifications on, unless you replied
++  STOP.
+ 
+ ### How to use it
+ - In My account › Notifications › FROM TO'LATINO, «To'Latino updates» says **NO TEXTS** while promotional texts are not sent. Turning it on or off
+-- 
+2.43.0
+

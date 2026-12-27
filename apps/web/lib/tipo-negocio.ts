@@ -17,7 +17,8 @@ import { KINDS_NINOS } from "./ninos-comun";
 type Q = Pool | PoolClient;
 export type Bi = { es: string; en: string };
 
-/* El tipo de las subcategorías de un negocio, en SQL, para ponerlo en la misma consulta que ya lee el negocio (sin N+1). */
+/* El tipo de las subcategorías de un negocio, en SQL, para ponerlo en la misma consulta que ya lee el negocio (sin N+1). S-106 · Sale de todas las elegidas, también en lo público: decide
+   qué se reserva y con qué reglas (licencia del viaje, grupos, puerta, mesa), y la página, la reserva, lo ya reservado y el panel tienen que decir el mismo. No enseña la especialidad. */
 export const TIPO_SQL = (b = "b") => `tipo_negocio(${b}.category_id, ${b}.subcategory_ids)`;
 /* Revisión de CA-3 (22 dic) · Las 9 categorías cuentan solo sus subcategorías VIVAS (tipo_negocio), Profesionales incluida. Antes de CA-3 su
    proKind leía los ids de businesses.subcategory_ids tal cual, sin mirar el estado: un Profesional cuya subcategoría se apaga o se fusiona

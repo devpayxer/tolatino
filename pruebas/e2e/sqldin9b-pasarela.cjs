@@ -29,12 +29,12 @@ const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 class ErrorStripe extends Error { constructor(tipo, codigo) { super(codigo ?? tipo); this.tipo = tipo; this.codigo = codigo; } }
 const stripes = [];
-const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas' },
+const PS = cargar('apps/web/lib/pagos/pasarela.ts', { '../encendido-pendiente': { metaSinCobro: () => false }, '../db': D, '../entorno': { ENTORNO: 'pruebas' },
   './stripe': { ErrorStripe, stripe: async (...a) => { stripes.push(a); throw new Error('sin Stripe'); }, stripeArchivo: async () => { throw new Error('sin Stripe'); } },
   '../tiendas/revision': { pagoBloqueado: async () => null } });
 const avisados = [];
 const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); } };
-const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': PS, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } });
+const DI = cargar('apps/web/lib/disputas.ts', { './cuenta-cita': cargar('apps/web/lib/cuenta-cita.ts'), './hora-admin': cargar('apps/web/lib/hora-admin.ts', { './zona': cargar('apps/web/lib/zona.ts', { './periodo-pro': cargar('apps/web/lib/periodo-pro.ts') }) }), './db': D, './pagos/pasarela': PS, './avisos': avisos, './pdf-simple': {}, './medios': { mediosListos: () => false } });
 const P = PS.pasarela;
 const RUN = hex().slice(0, 8);
 const { esFijo } = require('../lib/telefonos-fijos.cjs');

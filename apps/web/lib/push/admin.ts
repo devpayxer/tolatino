@@ -32,10 +32,10 @@ export async function estadoPush() {
               count(*) filter (where status = 'pendiente' and tries > 0)::int as reintentos,
               (extract(epoch from now() - min(created_at) filter (where status = 'pendiente')) / 60)::int as vieja_min
          from push_outbox where status in ('pendiente', 'enviando')`),
-    db().query<{ provider: string; result: string; n: number }>(`select provider, result, count(*)::int as n from push_deliveries where at > now() - interval '1 day' group by 1, 2`),
+    db().query<{ provider: string; result: string; n: number }>(`select provider, result, count(*)::int as n from push_deliveries where tpl not in ('turno_hora', 'turno_cambio') and at > now() - interval '1 day' group by 1, 2`),
     db().query<{ provider: string; code: string; n: number; ultimo: string }>(
       `select provider, coalesce(error_code, result) as code, count(*)::int as n, ${ISO("max(at)")} as ultimo
-         from push_deliveries where at > now() - interval '1 day' and result not in ('enviado', 'pruebas') group by 1, 2 order by 3 desc limit 12`),
+         from push_deliveries where tpl not in ('turno_hora', 'turno_cambio') and at > now() - interval '1 day' and result not in ('enviado', 'pruebas') group by 1, 2 order by 3 desc limit 12`),
   ]);
   const llave = new Map(L.rows.map((x) => [x.kind, x]));
   const v = llaveVapid();
@@ -79,24 +79,25 @@ export async function pushPrueba(s: Staff): Promise<{ ok: boolean; msg: string }
     : { ok: true, msg: "No tienes ningún teléfono con avisos: quedó en tu campana. Enciéndelos en Mi cuenta › Avisos." };
 }
 
-/* Notificaciones › Push: cifras por plantilla, app y plataforma en 7 días (sin personas). */
+/* Notificaciones › Push: cifras por plantilla, app y plataforma en 7 días (sin personas). Ig-6 · Los avisos de turno no entran en ninguna cifra, ni en los
+   totales (la resta diría cuántos fueron). Guardián equipoNoVeTurno. */
 export async function cifrasPush(cities: string[]) {
   const CIUD = "(cardinality($1::text[]) = 0 or city_id = any($1::text[]))";
   const [P, A, K] = await Promise.all([
     db().query<{ tpl: string; entregados: number; invalidos: number; fallidos: number; abiertos: number; ahorrados: number }>(
-      `with d as (select tpl, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos, sum(fallidos)::int as fallidos from push_cifras_dia where dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1),
+      `with d as (select tpl, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos, sum(fallidos)::int as fallidos from push_cifras_dia where tpl not in ('turno_hora', 'turno_cambio') and dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1),
             n as (select tpl, count(*) filter (where opened_via = 'push')::int as abiertos, count(*) filter (where sms_status = 'ahorrado')::int as ahorrados
-                    from notifications where created_at > now() - interval '7 days' and ${CIUD} and push_status <> 'no' group by 1)
+                    from notifications where tpl not in ('turno_hora', 'turno_cambio') and created_at > now() - interval '7 days' and ${CIUD} and push_status <> 'no' group by 1)
        select coalesce(d.tpl, n.tpl) as tpl, coalesce(d.entregados, 0) as entregados, coalesce(d.invalidos, 0) as invalidos, coalesce(d.fallidos, 0) as fallidos,
               coalesce(n.abiertos, 0) as abiertos, coalesce(n.ahorrados, 0) as ahorrados
          from d full join n using (tpl) order by 2 desc, 1 limit 60`, [cities]),
     db().query<{ app: string; platform: string; entregados: number; invalidos: number }>(
-      `select app, platform, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos from push_cifras_dia where dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1, 2 order by 3 desc`, [cities]),
+      `select app, platform, sum(entregados)::int as entregados, sum(invalidos)::int as invalidos from push_cifras_dia where tpl not in ('turno_hora', 'turno_cambio') and dia > (now() at time zone 'America/New_York')::date - 7 and ${CIUD} group by 1, 2 order by 3 desc`, [cities]),
     db().query<{ enviados: number; abiertos: number; ahorrados: number; respaldo: number; sin_app: number }>(
       `select count(*) filter (where push_status in ('enviado', 'pruebas'))::int as enviados, count(*) filter (where opened_via = 'push')::int as abiertos,
               count(*) filter (where sms_status = 'ahorrado')::int as ahorrados, count(*) filter (where sms_status in ('pruebas', 'pendiente', 'enviado') and push_status = 'fallo')::int as respaldo,
               count(*) filter (where push_status = 'sin_app')::int as sin_app
-         from notifications where created_at > now() - interval '1 day' and ${CIUD}`, [cities]),
+         from notifications where tpl not in ('turno_hora', 'turno_cambio') and created_at > now() - interval '1 day' and ${CIUD}`, [cities]),
   ]);
   return { plantillas: P.rows, apps: A.rows, dia: K.rows[0]! };
 }

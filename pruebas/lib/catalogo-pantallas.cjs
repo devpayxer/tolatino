@@ -32,7 +32,8 @@ async function pantallas(cfg) {
   const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); cfg.escribe(m); };
   const LISTA = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, `packages/db/catalogo/${cfg.lista}.json`), 'utf8'));
   const CAT = cfg.CAT, CAP = process.env.PRUEBAS_CAPTURAS || path.join(ENT.RAIZ, 'docs', 'capturas', cfg.lista); fs.mkdirSync(CAP, { recursive: true });
-  const todas = LISTA.subcategorias.flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? [])].map((t) => ({ ...t, sub: s.id })));
+  // Noche trae además subcategorías enteras de abogado (arriba, apagado_abogado.subcategorias): sin perfil, pero sus sugeridos entran apagados.
+  const todas = [...LISTA.subcategorias, ...(LISTA.apagado_abogado?.subcategorias ?? [])].flatMap((s) => [...s.servicios, ...(s.fuera?.apagado_abogado ?? [])].map((t) => ({ ...t, sub: s.id })));
   const apagados = todas.filter((t) => t.control && t.control.grupo !== 'normal');
   const foto = async (p, nombre, ancla) => { if (ancla) await p.getByText(ancla).filter({ visible: true }).first().evaluate((x) => { x.scrollIntoView({ block: 'start' }); window.scrollBy(0, -130); }); else await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(500); await p.screenshot({ path: path.join(CAP, `${nombre}.png`) }); };
   const cabe = async (p, d) => ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${d}: nada se sale del ancho`);
@@ -58,6 +59,13 @@ async function pantallas(cfg) {
         ok(suyos.every((x) => s.includes(x.es)), `${d}: están sus ${suyos.length} sugeridos`);
         await cabe(p, d); await foto(p, `sa-${d}-3-${n}`, suyos.find((x) => x.control && x.control.grupo !== 'normal')?.es);
       }
+      // Una subcategoría entera de abogado (sin experiencia propia): su ficha dice el motivo y que sigue apagada aunque se encienda la categoría.
+      for (const id of cfg.enteras ?? []) {
+        const x = LISTA.apagado_abogado.subcategorias.find((y) => y.id === id), motivo = sql(`select reason->>'es' from subcategory_controls where subcategory_id = '${id}'`);
+        await p.goto(B + `/admin/catalogo?c=${CAT}&s=${id}`);
+        ok(x && motivo && await contiene(p, 'al encenderla, esta subcategoría se queda apagada') && await contiene(p, motivo), `${d}: ${id} dice por qué está apagada entera`);
+        await cabe(p, d); await foto(p, `sa-${d}-3-entera`, 'CONTROL DE LA SUBCATEGORÍA');
+      }
       await p.context().close();
     }
     const en = await nueva(TEL, 'en'); await entrar(en, ADM); await en.goto(B + `/admin/catalogo?c=${CAT}&s=${cfg.detalle[0][1]}`);
@@ -77,8 +85,8 @@ async function pantallas(cfg) {
       await cabe(p, `panel ${d}`); await foto(p, `on-${d}-2-panel-sugeridos`, 'SUGERIDOS PARA TU NEGOCIO'); await p.context().close();
       const a = await nueva(o), tel = telLibre();
       await hastaD1(a, B, tel, cfg.corto, cfg.alta, `${cfg.corto} CA7 ${tel.slice(-4)}`, cfg.respuestas);
-      const D1 = a.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ').split('TU PÁGINA EN VIVO')[0].replace(/DEPÓSITO \$\d+/, ''); // en computadora la columna de pasos dice el depósito que escribió el dueño
-      ok(t.includes(cfg.enAlta) && !/\$\s?\d/.test(t), `${d}: el alta enseña «${cfg.enAlta}» y ningún precio`);
+      const D1 = a.locator('[data-screen-label^="ONB-NEG-D1"]').first(), t = (await D1.innerText()).replace(/\s+/g, ' ').split('TU PÁGINA EN VIVO')[0].replace(/(DEPÓSITO|COVER) \$\d+/, ''); // en computadora la columna de pasos repite el depósito o el cover que contestó el dueño
+      ok(t.includes(cfg.enAlta) && !/\$\s?\d/.test(t), `${d}: el alta enseña «${cfg.enAlta}» y ningún precio${/\$\s?\d/.test(t) ? ` (${t.match(/.{0,40}\$\s?\d.{0,20}/)[0]})` : ''}`);
       await cabe(a, `alta ${d}`); await foto(a, `on-${d}-3-alta`); await a.context().close();
     }
     ok(!err.length, `sin errores en las pantallas (${err.slice(0, 2).join(' | ')})`);

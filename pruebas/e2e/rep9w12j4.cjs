@@ -119,7 +119,7 @@ async function parteA() {
     pool = new Pool({ connectionString: ENT.DBURL, max: 6 });
     const dentro = { n: 0, max: 0, llamadas: [] };
     const RDfalso = { tramosPorSoltar: async () => [], sinRepartidorDetalle: async (t) => { dentro.n++; dentro.max = Math.max(dentro.max, dentro.n); dentro.llamadas.push(String(t)); await dormir(350); dentro.n--; return { soltados: 1, quedan: 0, deja: false }; } };
-    const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': { db: () => pool, tx: B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDfalso });
+    const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')({ db: () => pool, tx: B.tx }), './db': { db: () => pool, tx: B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDfalso });
     const rs = await Promise.all([OF.soltarTramoConCandado('9001'), OF.soltarTramoConCandado('9001'), OF.soltarTramoConCandado(9001)]);
     ok(rs.length === 3 && dentro.llamadas.length === 3 && dentro.max === 1, `tres a la vez sobre el mismo tramo (el barrido y quien cancela): se turnan, nunca dos a la vez (a la vez: ${dentro.max}, soltaron ${dentro.llamadas.length})`);
     dentro.n = 0; dentro.max = 0; dentro.llamadas.length = 0;
@@ -150,7 +150,7 @@ async function parteA() {
     // Revisión de Opus (9w-12j4) · Lo que lanza adentro suelta el candado; una espera corta (la de una petición web) se respeta; y una conexión de la que no se sabe
     // si tiene el candado (su consulta falló, o el desbloqueo falló o dijo «no lo tenía») NUNCA vuelve al pool: se destruye (release con error).
     const RDlanza = { ...RDfalso, sinRepartidorDetalle: async (t) => { dentro.llamadas.push(String(t)); throw new Error('stripe caído'); } };
-    const OFl = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': { db: () => pool, tx: B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDlanza });
+    const OFl = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')({ db: () => pool, tx: B.tx }), './db': { db: () => pool, tx: B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDlanza });
     dentro.llamadas.length = 0;
     const lanzo = await OFl.soltarTramoConCandado('9007').then(() => null, (e) => String(e.message));
     const libre7 = async () => { const c = await pool.connect(); try { return (await c.query(`select pg_try_advisory_lock(hashtextextended('soltar-tramo:9007', 0)) as ok`)).rows[0].ok; } finally { await c.query(`select pg_advisory_unlock_all()`); c.release(); } };
@@ -170,7 +170,7 @@ async function parteA() {
       release: (e) => rel.push(e) }), query: async () => { throw new Error('nada por el pool'); } }), tx: B.tx });
     const conModo = async (modo, rd = RDfalso) => {
       const rel = [], sqls = [];
-      const OFm = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': conFalsa(modo, rel, sqls), './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': rd });
+      const OFm = cargar('apps/web/lib/repartidor-ofertas.ts', { './repartidor-pase': require('../lib/pase-real.cjs')(conFalsa(modo, rel, sqls)), './db': conFalsa(modo, rel, sqls), './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': rd });
       const r = await OFm.soltarTramoConCandado('9010').then((x) => ({ x }), (e) => ({ e: String(e.message) }));
       return { r, rel, sqls };
     };

@@ -207,6 +207,8 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   };
   const salud = async () => { await pa.goto(B + '/admin/sistema/salud'); await pa.getByText('PROVEEDORES · SUS LLAVES (SIN VALORES)').waitFor({ timeout: 20000 }); return texto(pa); };
   const ultima = (kind) => sql(`select fingerprint || '|' || source || '|' || ok::text || '|' || result from store_secret_checks where kind = '${kind}' order by id desc limit 1`).split('|');
+  // Lo que dice Salud de los proveedores, para que un fallo muestre qué había en la pantalla.
+  const verProv = (S) => S.slice(Math.max(0, S.indexOf('PROVEEDORES · SUS LLAVES')), S.indexOf('PROVEEDORES · SUS LLAVES') + 900);
   const claves = [];
   // tambien / vTambien / nTambien: la compañera que se prueba con la misma llamada (el ID de la cuenta de WhatsApp; la llave secreta de SES), su valor y su nombre.
   // rechazo: lo que contesta el proveedor a una llave que no conoce (401; SES, 403). bueno: lo que contesta a una buena (200; DoorDash, 404: «Probar» lee
@@ -244,7 +246,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
     ok(SIM.llamadas(prov, sha(K2)).length === 1 && SIM.llamadas(prov, sha(K2))[0].estado === rechazo && SIM.llamadas(prov, sha(K1)).length === nK1 && SIM.llamadas(prov).length === n0 + nK1 + 1, `${nombre}: el simulador vio la llamada con la llave NUEVA (${rechazo}) y no volvió a ver la anterior`);
     ok(sql(`select count(*) from audit_entries where action = 'llavero.probar' and at >= '${T0}' and after->>'huella' in ('${sha(K1).slice(0, 16)}', '${sha(K2).slice(0, 16)}')`) === (tambien ? '3' : '2'), `${nombre}: la auditoría tiene las pruebas de las dos llaves, con huella${tambien ? ` (la de ${nTambien} anota también la otra: 3)` : ''}`);
     S = await salud();
-    ok(/la prueba falló \(rechazada\)/.test(S), `${nombre}: Salud dice «la prueba falló (rechazada)»`);
+    ok(/la prueba falló \(rechazada\)/.test(S), `${nombre}: Salud dice «la prueba falló (rechazada)»${/la prueba falló \(rechazada\)/.test(S) ? '' : ` · ultima: ${ultima(fila).join('|')} · ${verProv(S)}`}`);
     P = await paso(pk);
     ok(/PENDIENTE/.test(P) && !/HECHO/.test(P) && P.includes('Las llaves están; falta que «Probar» salga bien con la que se usa hoy.'), `${pk} con la prueba fallida: pendiente («falta que «Probar» salga bien»)`);
     return { K1, K2 };

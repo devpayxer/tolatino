@@ -1,15 +1,16 @@
-import type { Metadata } from "next";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { buscarCarros, buscarCasas } from "@/lib/inventario-buscar";
+import { gruposDe } from "@/lib/inventario-grupos";
 import { ubicacion } from "@/lib/ubicacion";
 import { PantallaPronto } from "../../PantallaPronto";
 import { Inventario } from "./Inventario";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Buscar casa o carro · To'Latino" };
+export const generateMetadata = titulo("Buscar casa o carro · To'Latino", "Find a home or a car · To'Latino");
 
-type SP = { t?: string; modo?: string; rec?: string; max?: string; desde?: string; millas?: string; marca?: string; c?: string };
+type SP = { t?: string; modo?: string; g?: string; rec?: string; max?: string; desde?: string; millas?: string; marca?: string; c?: string };
 const num = (x: unknown, min: number, max: number) => { const n = Number(x); return x != null && x !== "" && Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : null; };
 
 /* 9m · APP-BUSCAR-INVENTARIO (L559): buscar por propiedad (renta o venta, recámaras, precio) o por carro (año, millas, precio, marca) en la ciudad
@@ -21,7 +22,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
   const t = sp.t === "carro" ? "carro" : "casa";
   const cursor = typeof sp.c === "string" && /^\d{1,9}\|\d{1,18}$/.test(sp.c) ? sp.c : null;
   if (t === "casa") {
-    const f = { modo: sp.modo === "venta" ? "venta" as const : "renta" as const, recamaras: num(sp.rec, 0, 6) ?? 0, max: num(sp.max, 1, 10_000_000) };
+    const modo = sp.modo === "venta" ? "venta" as const : "renta" as const, grupo = gruposDe(modo).find((g) => g === sp.g) ?? "vivienda";
+    const f = { modo, grupo, recamaras: grupo === "vivienda" ? num(sp.rec, 0, 6) ?? 0 : 0, max: num(sp.max, 1, 10_000_000) };
     const r = await buscarCasas(loc.c.id, { ...f, max: f.max != null ? f.max * 100 : null }, cursor);
     return <Inventario lang={lang} ciudad={loc.c.name} t="casa" casa={f} carro={null} r={r} />;
   }

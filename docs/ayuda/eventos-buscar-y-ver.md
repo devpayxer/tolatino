@@ -1,12 +1,12 @@
 # Eventos: buscar y ver un evento · Events: browse and view an event
 
 _Pantallas: **Eventos** (`/eventos`), **Esta noche** (`/eventos/esta-noche`) y **la ficha del evento** (`/eventos/{evento}`). Teléfono y escritorio.
-Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 18 dic 2026. Audiencia: vecino. Tema: eventos._
+Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión: 23 dic 2026. Audiencia: vecino. Tema: eventos._
 
 ## Qué hace
 - **Series y varios días:** un evento que se repite sale **una vez** en la lista (su próxima fecha) con «CADA JUEVES · +N FECHAS»; en su página eliges la fecha (FECHAS · …: «Cada fecha tiene sus boletos.»). Un evento de varios días dice «VIE 20 NOV – DOM 22 NOV · 3 DÍAS» y DÍAS Y HORARIO; cada boleto dice para qué día vale.
-- **Eventos** (la cartelera, C-022) muestra los eventos de la ciudad que estás viendo, dentro de tu radio (el mismo que eliges en Ciudad para Negocios y Buscar):
-  - **Arriba**: «Eventos en {ciudad}» con las cifras (N EVENTOS · N HOY · N GRATIS ESTA SEMANA) y los botones **Mis boletos** y **Publica tu evento**
+- **Eventos** (la cartelera) muestra los eventos de la ciudad que estás viendo, dentro de tu radio (el mismo que eliges en Ciudad para Negocios y Buscar):
+  - **Arriba**: «Eventos en *tu ciudad*» con las cifras (N EVENTOS · N HOY · N GRATIS ESTA SEMANA) y los botones **Mis boletos** y **Publica tu evento**
     (en el teléfono, un aviso negro de Mis boletos y RSVP, solo si tienes).
   - **Los días**: HOY, los 6 días que siguen y **MÁS**, cada uno con cuántos eventos tiene. Toca uno para ver solo ese día; tócalo otra vez para quitarlo.
     Un día sin eventos se ve apagado.
@@ -16,7 +16,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
     Próximos 7 días; una sola), Precio (Gratis, Con boleto, Hasta $20), Edad (Todas las edades, Desde 18, 21 o más), En el lugar (Mesas y VIP, Con artistas en vivo,
     Se repite cada semana) y Distancia (Todo, 1 mi, 3 mi). Cada opción dice cuántos eventos daría; las que darían 0 se ven apagadas. Lo marcado sale como chips con
     «×» y **Borrar todo**. En el teléfono, atajos: Esta noche, Gratis, 21+ y Mesas y VIP.
-  - **Patrocinados**: 3 flyers anchos con la palabra PATROCINADO (en el teléfono se deslizan). Solo salen cuando no hay filtros puestos. Ver `patrocinados.md`.
+  - **Patrocinados**: 3 flyers anchos con la palabra PATROCINADO (en el teléfono se deslizan). Solo salen cuando no hay filtros puestos.
   - **Los eventos**: «N eventos» y **Ordenar** (Fecha, Más cerca, Más populares). Cada flyer trae el día (HOY, VIE 25), la edad (18+, 21+), el precio («Desde $15»
     o «Gratis» en verde), el nombre, la hora y el lugar, y cuántos van. Tocas un flyer y abre su página. Un evento que se repite o dura varios días sale **una vez**.
     Lo que **To'Latino** fijó para la ciudad (Destacados) sale primero cuando ordenas por fecha.
@@ -37,13 +37,13 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | No hay eventos en tu ciudad | «Publica el primer evento» para los negocios. |
 | Los filtros no encuentran nada | «No hay eventos con esos filtros» y **Borrar filtros**. |
 | Un día no tiene eventos | Ese día se ve apagado en los días de arriba; elige otro. |
-| Hoy no hay eventos | No salen historias; la pantalla de historias dice «Hoy no hay eventos en {ciudad}». |
+| Hoy no hay eventos | No salen historias; la pantalla de historias dice «Hoy no hay eventos en *tu ciudad*». |
 | El evento tiene boletos | Se ven los tipos, precios (cargos incluidos) y mesas; la barra dice «Desde $X» y su botón abre la compra. Agotado, venta pausada o cerrada lo dice el botón. |
 | Entrada libre (sin lista) | No hace falta RSVP: llegas y entras. El botón es **Invita**. |
 | El organizador lo pausó | «RSVP en pausa» o «Venta pausada». |
 | El evento ya terminó | «Este evento ya terminó», una sola vez; ya no se muestran boletos, «quedan» ni el aviso de precio. |
 | Sin conexión al confirmar asistencia | «Sin conexión. Prueba otra vez.»: no se guarda nada hasta que vuelva la señal. |
-| El organizador trabaja desde casa | Sale la zona («Zona de {ciudad}»), nunca su dirección; la dirección te la da el organizador. |
+| El organizador trabaja desde casa | Sale la zona («Zona de *tu ciudad*»), nunca su dirección; la dirección te la da el organizador. |
 | To'Latino lo ocultó, está en revisión, el organizador está bloqueado o apagó Eventos | No sale en Eventos, Buscar, Inicio ni en su página; su enlace no abre. |
 | Guardar sin cuenta | Te pide entrar y vuelves a la ficha. Lo guardado está en **Mi cuenta › Guardados › Eventos**. |
 
@@ -69,8 +69,8 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 - **Series and multi-day events:** an event that repeats shows **once** in the list (its next date) with «EVERY THURSDAY · +N DATES»; on its page you pick the date
   (DATES · …: «Each date has its own tickets.»). A multi-day event says «FRI NOV 20 – SUN NOV 22 · 3 DAYS» and DAYS AND SCHEDULE; each ticket says which day it is
   valid for.
-- **Events** (the listings, C-022) shows the events of the city you are viewing, within your radius (the same one you choose in City for Businesses and Search):
-  - **At the top**: «Events in {city}» with the numbers (N EVENTS · N TODAY · N FREE THIS WEEK) and the **My tickets** and **Publish your event** buttons
+- **Events** (the listings) shows the events of the city you are viewing, within your radius (the same one you choose in City for Businesses and Search):
+  - **At the top**: «Events in *your city*» with the numbers (N EVENTS · N TODAY · N FREE THIS WEEK) and the **My tickets** and **Publish your event** buttons
     (on the phone, a black My tickets and RSVPs notice, only if you have some).
   - **The days**: TODAY, the next 6 days and **MORE**, each with how many events it has. Tap one to see only that day; tap it again to remove it. A day with no events looks faded.
   - **11 icons**: Bachata, Salsa, Merengue & típico, Reggaeton & dembow, Banda & norteño, Karaoke, Comedy, Food, Community, Faith and Classes. You can mark several;
@@ -79,7 +79,7 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
     Price (Free, Ticketed, Up to $20), Age (All ages, 18 and up, 21 and over), At the venue (Tables & VIP, Live artists, Repeats weekly) and Distance (All, 1 mi, 3 mi).
     Each option says how many events it would give; the ones that would give 0 look faded. What you mark shows as chips with «×» and **Clear all**. On the phone,
     shortcuts: Tonight, Free, 21+ and Tables & VIP.
-  - **Sponsored**: 3 wide flyers with the word SPONSORED (on the phone they slide). They only show when no filter is on. See `patrocinados.md`.
+  - **Sponsored**: 3 wide flyers with the word SPONSORED (on the phone they slide). They only show when no filter is on.
   - **The events**: «N events» and **Sort** (Date, Closest, Most popular). Each flyer shows the day (TODAY, FRI 25), the age (18+, 21+), the price («From $15» or a green «Free»),
     the name, the time and place, and how many are going. Tap a flyer to open its page. An event that repeats or lasts several days shows **once**. What **To'Latino**
     pinned for the city (Featured) shows first when you sort by date.
@@ -100,13 +100,13 @@ Para cualquier vecino, con o sin cuenta (guardar y RSVP piden entrar). Versión:
 | There are no events in your city | «Publish the first event» for businesses. |
 | The filters find nothing | «No events with those filters» and **Clear filters**. |
 | A day has no events | That day looks faded in the days at the top; pick another. |
-| There are no events today | No stories show; the stories screen says «There are no events today in {city}». |
+| There are no events today | No stories show; the stories screen says «There are no events today in *your city*». |
 | The event has tickets | You see the types, prices (fees included) and tables; the bar says «From $X» and its button opens the purchase. Sold out, sales paused or closed is shown on the button. |
 | Free entry (no list) | No RSVP needed: you arrive and get in. The button is **Invite**. |
 | The organizer paused it | «RSVP paused» or «Sales paused». |
 | The event already ended | «This event has ended», once; tickets, «left» and the price notice are no longer shown. |
 | No connection when you RSVP | «No connection. Try again.»: nothing is saved until you are back online. |
-| The organizer works from home | The area shows («Area of {city}»), never their address; the organizer gives you the address. |
+| The organizer works from home | The area shows («Area of *your city*»), never their address; the organizer gives you the address. |
 | To'Latino hid it, it is in review, the organizer is blocked or turned Events off | It does not show in Events, Search, Home or on its page; its link does not open. |
 | Saving without an account | It asks you to sign in and you return to the event page. What you saved is in **My account › Saved › Events**. |
 

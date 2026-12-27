@@ -1,7 +1,7 @@
 import "server-only";
 import { db } from "./db";
-import { KIND_REPARTO, propinaSinEntregar } from "./reparto-comun";
-import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
+import { KIND_REPARTO, propinaRealSql, propinaSinEntregar } from "./reparto-comun";
+import { EN_REVISION, miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
 import { qAcceso } from "./acceso-db";
 
@@ -51,7 +51,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
          from driver_ledger l where l.user_id = $1::uuid and l.kind in ('delivery_pay', 'return_pay', 'cancel_pay', 'tip') and l.created_at >= now() - interval '9 days'
         group by 1`, [userId, H.z]),
     qAcceso<PagoEnCamino>({ usuario: userId }, 
-      `select p.id::text, p.amount_cents as monto, p.fee_cents as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
+      `select p.id::text, p.amount_cents as monto, case when p.fee_waived_at is null then p.fee_cents else 0 end as cargo, p.kind as clase, p.status as estado, a.bank_last4 as banco, ${ISO("p.created_at")} as desde
          from driver_payouts p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid and p.status in ('created', 'in_transit') order by p.created_at desc, p.id desc limit 5`, [userId]),
     db().query<PagoFallido>(
       `select p.id::text, p.amount_cents as monto, ${ISO("p.failed_at")} as cuando from driver_payouts p
@@ -60,7 +60,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
         order by p.failed_at desc, p.id desc limit 1`, [userId]),
     // El repartidor FIJO: solo cuenta (le paga su negocio, fuera de la app). Pedidos del negocio entregados en los últimos 9 días, por negocio y día.
     db().query<{ id: string; dia: string; entregas: number; propinas: number; acordado: number; sin: number }>(
-      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(o.tip_cents), 0)::int as propinas,
+      `select d.business_id as id, to_char((o.done_at at time zone c.timezone), 'YYYY-MM-DD') as dia, count(*)::int as entregas, coalesce(sum(${propinaRealSql()}), 0)::int as propinas,
               coalesce(sum(k.pay_per_delivery_cents), 0)::int as acordado, (count(*) filter (where k.pay_per_delivery_cents is null))::int as sin
          from operations o join delivery_drivers d on d.id = o.driver_id join cities c on c.id = o.city_id
          left join lateral (select x.pay_per_delivery_cents from driver_terms x where x.driver_id = d.id and x.accepted_at is not null and x.accepted_at <= o.done_at
@@ -160,10 +160,11 @@ export async function viajesContados(userId: string): Promise<number> {
 /* ════════ «Cobrar ahora» ════════ */
 export type VistaCobro =
   | { ok: true; monto: number; cargo: number; total: number; disponible: number; banco: string | null }
-  | { ok: false; razon: "apagado" | "sin_cuenta" | "sin_instante" | "pausa" | "minimo" | "veces" | "sin_saldo" | "otra"; msg: Bi; minimoCents?: number };
+  | { ok: false; razon: "apagado" | "sin_cuenta" | "sin_instante" | "pausa" | "revision" | "minimo" | "veces" | "sin_saldo" | "otra"; msg: Bi; minimoCents?: number };
 const TEXTO: Record<Exclude<Extract<VistaCobro, { ok: false }>["razon"], "minimo" | "sin_saldo" | "otra">, Bi> = {
   apagado: { es: "Esto todavía no está disponible en tu ciudad.", en: "This is not available in your city yet." },
   pausa: { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." },
+  revision: EN_REVISION,
   sin_instante: { es: "Tu cuenta todavía no admite cobrar al momento. Agrega una tarjeta de débito en Cobros.", en: "Your account does not support instant cash out yet. Add a debit card in Payouts." },
   sin_cuenta: { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." },
   veces: { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." },
@@ -204,5 +205,5 @@ export async function invitacionConTerminos(tel: string, codigo: string): Promis
 export type PerfilRep = { estado: string; vehiculo: string | null; nombre: string };
 export async function miPerfilRep(userId: string): Promise<PerfilRep | null> {
   if (!UUID.test(String(userId))) return null;
-  return (await db().query<PerfilRep>(`select indep_status as estado, vehicle_kind as vehiculo, display_name as nombre from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;
+  return (await qAcceso<PerfilRep>({ usuario: userId }, `select driver_indep_visible(user_id) as estado, vehicle_kind as vehiculo, display_name as nombre from driver_profiles where user_id = $1::uuid`, [userId])).rows[0] ?? null;
 }

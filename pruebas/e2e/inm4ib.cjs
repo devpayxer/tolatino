@@ -1,4 +1,4 @@
-// 4ib · Bienes Raíces: «Propiedades» (crear una renta: «Para mudarte» del servidor, depósito > 2 meses rechazado, frase de vivienda justa
+// 4ib · Bienes Raíces: «Propiedades» (crear una renta: «Para mudarte» del servidor, depósito por encima del tope de su estado rechazado, frase de vivienda justa
 // rechazada con su nombre, cuarto con «solo la zona» forzado, horas de visita → class_groups), «Tu herramienta» (ITIN y mascotas → filtros y
 // tarjeta; renta y depósito sobre la propiedad; Rentada), venta («Cuota estimada»), préstamos (enganche mínimo y días), Free = 5, Licencias,
 // y el Super Admin (360 en solo lectura, ocultar con motivo, revisar mayores, Catálogo › Vivienda justa).
@@ -22,8 +22,12 @@ const llenar = async (p, label, v) => { const x = await vis(p.getByLabel(label, 
 const guardar = (p) => clic(p.getByRole('button', { name: /^(Agregar|Guardar)$/ }).last());
 const prop = (n) => sql(`select pl.kind || ':' || coalesce(pl.rent_cents, 0) || ':' || pl.deposit_cents || ':' || coalesce(pl.move_in_cents, 0) || ':' || pl.addr_public || ':' || pl.status from property_listings pl join items i on i.id = pl.item_id where i.name->>'es' = '${n}' and i.removed_at is null`);
 const pid = (n) => sql(`select i.id from items i where i.name->>'es' = '${n}' and i.removed_at is null`);
-// La misma fórmula de lib/inmuebles.ts (cuotaEstimada), para comprobar lo que guardó el servidor.
-const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675 / 12; return Math.round(((pr * r) / (1 - Math.pow(1 + r, -360)) + (precio * 0.025) / 12) / 100) * 100; };
+// Br-1 · La cuota con la referencia vigente de la base, hecha aparte de lib/cuota-casa.ts: préstamo + impuesto + seguro + seguro hipotecario (con menos del 20 %), cada parte al dólar.
+const cuota = (precio, pct) => {
+  const [tasa, meses, mi, imp, seg] = sql(`select m.rate_bp || ':' || m.months || ':' || m.mi_bp || ':' || h.tax_bp || ':' || h.insurance_bp from (select * from mortgage_references where loan = 'casa' order by as_of desc, id desc limit 1) m, (select * from home_cost_references where scope = 'PA' order by as_of desc, id desc limit 1) h`).split(':').map(Number);
+  const d = (c) => Math.round(c / 100) * 100, debe = precio - d(precio * pct / 100), r = tasa / 120000;
+  return d((debe * r) / (1 - Math.pow(1 + r, -meses))) + d(precio * imp / 120000) + d(precio * seg / 120000) + (pct < 20 ? d(debe * mi / 120000) : 0);
+};
 (async () => {
   // 9b-3 · Las licencias de prueba de adm4ig (si se cayó antes de retirarlas) no tapan las «sin verificar» de este negocio.
   sql(`update licenses set status = 'withdrawn', updated_at = now() where number like 'PRUEBA-4IG-%' and status <> 'withdrawn'`);
@@ -48,7 +52,7 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   let f = fv(); ok(/rentar/.test(f) && /sinssn/.test(f) && /itin/.test(f) && /mascotas/.test(f) && /\bs8\b/.test(f) && /visita/.test(f) && /\besp\b/.test(f) && /y10/.test(f), `filtros derivados (esp y y10 se conservan): ${f}`);
   ok(tj().eta?.es === '4 propiedades disponibles' && tj().fee?.es === 'Para mudarte: primer mes + depósito, sin cargos extra', `tarjeta: ${tj().eta?.es} | ${tj().fee?.es}`);
   ok(tj(HIP).eta?.es === 'Precalificación en 2 días' && /enganche desde 10 % con ITIN/.test(tj(HIP).fee?.es), `préstamos: ${tj(HIP).eta?.es} | ${tj(HIP).fee?.es}`);
-  ok(/cuarto/.test(fv('cuartos-dona-mary')) && /^2 cuartos libres desde el /.test(tj('cuartos-dona-mary').eta?.es), `cuartos: ${tj('cuartos-dona-mary').eta?.es}`);
+  ok(/cuarto/.test(fv('cuartos-dona-mary')) && /^2 cuartos libres desde (?:hoy|el )/.test(tj('cuartos-dona-mary').eta?.es), `cuartos: ${tj('cuartos-dona-mary').eta?.es}`);
   ok(sql(`select count(*) from items i join property_listings pl on pl.item_id = i.id where coalesce(i.deposit_cents, 0) <> 0`) === '0', 'ninguna propiedad lleva depósito cobrable en el ítem (nada se cobra en la app)');
 
   const b = await chromium.launch(); const err = [];
@@ -73,7 +77,7 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   await clic(p.getByRole('button', { name: 'Sáb', exact: true })); await clic(p.getByRole('button', { name: 'Agregar hora', exact: true }));
   ok(await ve(p.getByText('Calculated when you save').or(p.getByText('Se calcula al guardar'))), 'antes de guardar: «Para mudarte» se calcula en el servidor');
   await guardar(p);
-  ok(await ve(p.getByText('El depósito no puede pasar de 2 meses de renta.')) && !pid(N1), 'depósito de $2,500 con renta de $1,000 → no se guarda');
+  ok(await ve(p.getByText('Donde estás, el depósito no puede pasar de 2 meses de renta ($2,000).')) && !pid(N1), 'depósito de $2,500 con renta de $1,000 → no se guarda');
   // Vivienda justa: la frase se nombra y no se guarda nada.
   const a0 = Number(sql(`select count(*) from audit_entries where action = 'inm.vivienda_justa.frenada'`));
   await llenar(p, 'DEPÓSITO', '1000'); await llenar(p, 'DESCRIPCIÓN · OPCIONAL', 'Ideal para pareja, no niños.');
@@ -111,17 +115,17 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   await p.goto(`${B}/panel/${NEG}/vendes/herramienta`); await p.getByText('REGLAS · NO SE APAGAN', { exact: true }).first().waitFor();
   ok(await ve(p.getByText('Ver la propiedad es gratis')) && await ve(p.getByText('Para mudarte: primer mes + depósito')), 'reglas con candado');
   await p.screenshot({ path: OUT + 'i4ib-herramienta-m.png', fullPage: true });
-  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click();
-  ok(await espera(() => !/sinssn/.test(fv()) && sql(`select bool_and(ssn_required) from property_listings where business_id = '${NEG}' and kind not in ('local','oficina','bodega','cocina','salon','almacen','parqueo')`) === 't'), `sin ITIN → todas piden seguro social y sale el filtro sinssn: ${fv()}`);
-  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click();
-  ok(await espera(() => /sinssn/.test(fv()) && /itin/.test(fv())), 'ITIN otra vez → sinssn e itin');
+  // Br-1 (D11) · Lo de «las nuevas» no toca lo que ya dice cada propiedad.
+  const req = () => sql(`select string_agg(ssn_required || ':' || pets, ',' order by item_id) from property_listings where business_id = '${NEG}'`), req0 = req(), fv0 = fv(), her = () => sql(`select itin || ':' || pets from inm_settings where business_id = '${NEG}'`), her0 = her();
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); ok(await espera(() => her() !== her0), 'el primer cambio de «las nuevas» queda guardado');
   await (await hidratado(p.getByRole('switch', { name: 'Aceptas mascotas' }))).click();
-  ok(await espera(() => !/mascotas/.test(fv())), 'sin mascotas → sale el filtro mascotas');
+  ok(await espera(() => { const [a, b] = her().split(':'), [c, d] = her0.split(':'); return a !== c && b !== d; }) && req() === req0 && /sinssn/.test(fv()) && /mascotas/.test(fv()), `las nuevas cambian; las ${req0.split(',').length} ya puestas y sus filtros, no: ${fv()} (antes ${fv0})`);
+  await (await hidratado(p.getByRole('switch', { name: 'Sin seguro social · aceptas ITIN' }))).click(); ok(await espera(() => her().split(':')[0] === her0.split(':')[0]), 'y vuelve a como estaba');
   // El segundo toque espera a que el interruptor muestre el primero (aria-checked) y se pueda tocar: en Safari (iPhone SE) el toque llegaba
   // mientras el guardado anterior seguía en curso y se perdía.
   const mascotas = p.getByRole('switch', { name: 'Aceptas mascotas' });
-  ok(await espera(async () => { const x = await vis(mascotas); return !!x && (await x.getAttribute('aria-checked')) === 'false' && await x.isEnabled(); }), 'el interruptor ya dice «sin mascotas»');
-  await clic(mascotas); ok(await espera(() => /mascotas/.test(fv())), 'mascotas otra vez');
+  ok(await espera(async () => { const x = await vis(mascotas); return !!x && String((await x.getAttribute('aria-checked')) === 'true') !== (her0.endsWith('true') ? 'true' : 'false') && await x.isEnabled(); }), 'el interruptor ya dice lo nuevo');
+  await clic(mascotas); ok(await espera(() => her() === her0), 'y vuelve a como estaba');
   const casa = '3 cuartos · casa · 90 W Diamond Ave', idc = pid(casa);
   const n0 = (await p.getByRole('button', { name: 'Renta al mes +' }).count());
   const ix = Number(sql(`select count(*) from property_listings pl join items i on i.id = pl.item_id where pl.business_id = '${NEG}' and pl.rent_cents is not null and pl.status in ('available','pending') and i.removed_at is null and i.status = 'live' and (i.sort, i.id) < (select sort, id from items where id = ${idc})`));
@@ -138,6 +142,8 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   await clic(p.getByRole('button', { name: 'Jue 5 PM', exact: true }));
   // Rentada.
   await clic(p.getByRole('switch', { name: 'Disponible' }).last());
+  ok(await ve(p.getByText(/¿Ya se rentó\? Sale de tu página/)) && !/:rented$/.test(prop(N2)) && !/:rented$/.test(prop(N1)), 'antes de marcarla rentada se avisa de las visitas y se confirma');
+  await clic(p.getByRole('button', { name: 'Sí, ya se rentó', exact: true }));
   ok(await espera(() => /:rented$/.test(prop(N2)) || /:rented$/.test(prop(N1))), 'marcar «Rentada» desde la herramienta');
   const rent = /:rented$/.test(prop(N1)) ? N1 : N2;
   ok(sql(`select count(*) from class_groups where item_id = ${pid(rent)} and purpose = 'visita' and status = 'open'`) === '0', 'rentada: sus horas de visita se cierran');
@@ -153,7 +159,7 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
 
   // Venta: «Cuota estimada» calculada por el servidor.
   await p.goto(`${B}/panel/${VEN}/vendes/herramienta`); await p.getByText('Casas en venta', { exact: true }).first().waitFor();
-  ok(await ve(p.getByText(/Cuota estimada \$1,259 al mes con 10 % de enganche/)), 'venta: «Cuota estimada $1,259 al mes con 10 % de enganche»');
+  const c0 = `Cuota estimada $${(cuota(15900000, 10) / 100).toLocaleString('en-US')} al mes con 10 % de enganche`; ok(await ve(p.getByText(c0, { exact: false })), `venta: «${c0}»`);
   await clic(p.getByRole('button', { name: 'Precio +' }));
   ok(await espera(() => sql(`select price_cents || ':' || est_payment_cents from property_listings where business_id = '${VEN}'`) === `16000000:${cuota(16000000, 10)}`), `precio +$1,000 → la cuota estimada la recalcula el servidor (${cuota(16000000, 10) / 100})`);
   await clic(p.getByRole('switch', { name: 'Comprador sin comisión' }));
@@ -192,11 +198,11 @@ const cuota = (precio, pct) => { const pr = precio * (1 - pct / 100), r = 0.0675
   // Super Admin.
   const ad = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); mira(ad);
   await entrar(ad, '5705550199'); await ad.goto(`${B}/admin/negocios/${NEG}?tab=vende`);
-  ok(await ve(ad.getByText('PROPIEDADES Y VISITAS · SOLO LECTURA')) && await ve(ad.getByText(/5 disponibles · sin seguro social/)), 'Super Admin 360: «Propiedades y visitas» con su resumen');
+  ok(await ve(ad.getByText('PROPIEDADES Y VISITAS · SOLO LECTURA')) && await ve(ad.getByText(/5 disponibles · (?:4 )?sin seguro social/)), 'Super Admin 360: «Propiedades y visitas» con su resumen');
   ok(await ve(ad.getByText('Lo que pagas para mudarte está completo aquí: nadie cobra por ver una propiedad.')), 'la línea fija en el 360');
   ok(!(await vis(ad.getByText(/9 W Oak St/))), 'el 360 no muestra la dirección exacta del cuarto');
   const fila = ad.getByText(N1, { exact: true }).first().locator("xpath=ancestor::*[.//*[normalize-space(text())='Ocultar']][1]");
-  await (await hidratado(fila.getByText('Ocultar', { exact: true }).first())).click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
+  await (await hidratado(fila.getByText('Ocultar', { exact: true }).first())).click(); await ad.getByText('Otra cosa: fotos, datos, repetido', { exact: true }).first().click(); await ad.getByText('Texto contra la vivienda justa', { exact: true }).first().click(); await ad.getByText('Confirmar', { exact: true }).first().click();
   ok(await espera(() => sql(`select status || ':' || coalesce(hidden_reason, '') from items where id = ${id1}`) === 'hidden:Texto contra la vivienda justa'), 'ocultar una propiedad con motivo');
   ok(Number(sql(`select count(*) from audit_entries where action = 'inm.propiedad.ocultar' and target_id = '${NEG}' and reason = 'Texto contra la vivienda justa'`)) >= 1, 'y queda en la auditoría');
   ok(sql(`select count(*) from class_groups where item_id = ${id1} and purpose = 'visita' and status = 'open'`) === '0', 'oculta: sus horas de visita se cierran');

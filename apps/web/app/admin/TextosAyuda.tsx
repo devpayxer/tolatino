@@ -6,7 +6,7 @@ import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useState, type ComponentType } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import type { Audiencia, DatosAyudaAdmin } from "@/lib/compa/ayuda-indice";
 import { ayudaPausar, ayudaVolver } from "./acciones-textos";
 import type { ResAdm } from "./acciones-colas";
@@ -21,6 +21,7 @@ export function TextosAyuda({ d, l, aud, est, q, desde, editar }: { d: DatosAyud
   const AUD: Record<Audiencia, string> = { vecino: E2("VECINOS", "NEIGHBORS"), negocio: E2("NEGOCIOS", "BUSINESSES"), portero: E2("PORTEROS", "DOORMEN"), equipo: E2("EQUIPO", "TEAM") };
   const ACCION: Record<string, string> = { edited: E2("Editado", "Edited"), reverted: E2("Edición deshecha", "Edit undone"), indexed: E2("Desplegado", "Deployed"), paused: E2("Pausado", "Paused"), resumed: E2("Vuelto a usar", "Back in use"), flagged: E2("Marcado", "Flagged"), retired: E2("Retirado del repo", "Removed from the repo") };
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast(), [v, setV] = useState(q);
+  useEffect(() => setV(q), [q]); // ADM-14 · la caja sigue a la búsqueda de la dirección (volver atrás)
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo.", "Done.")); setConf(null); refrescar(router); };
   const ir = (p: { aud?: string | null; est?: string | null; q?: string; desde?: string | null }) => {
     const x = new URLSearchParams(); const a = p.aud !== undefined ? p.aud : aud, e = p.est !== undefined ? p.est : est, s = p.q !== undefined ? p.q : q;

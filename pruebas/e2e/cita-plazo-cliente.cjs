@@ -44,11 +44,12 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     console.log('2 · Una sola cuenta para los dos caminos');
     const c1 = cita(N.bell.id, Ana, '', { d: 4, h: 10 }); bien(await prop(N.bell, c1, 5, 600), 'proponer'); ok(cerca(faltan(c1), 1440) && est(c1) === 'confirmed||', `confirmada: también 24 horas (${faltan(c1)} minutos)`);
     const c2 = cita(N.bell.id, Ana, '', 300); bien(await prop(N.bell, c2, 5, 720), 'proponer'); ok(cerca(faltan(c2), 300) && enLaCita(c2), `la cita es en 5 horas: vence a la hora de la cita (${faltan(c2)} minutos)`);
-    // La hora libre más cercana a tres horas desde ahora (de noche puede tocar la primera del día siguiente).
-    const c3 = cita(N.bell.id, Ana, '', { d: 6, h: 10 }), [dd, mm] = sql(`select (t::date - (now() at time zone '${TZ}')::date) || '|' || (ceil((extract(hour from t) * 60 + extract(minute from t)) / 30) * 30)::int from (select (now() at time zone '${TZ}') + interval '3 hours' as t) x`).split('|').map(Number);
-    const [d3, m3] = mm > 1350 ? [dd + 1, 0] : [dd, mm]; bien(await prop(N.bell, c3, d3, m3), 'proponer'); ok(enLaPropuesta(c3) && faltan(c3) < 330, `propone una hora de dentro de tres: vence a esa hora (${faltan(c3)} minutos)`);
+    // La hora libre más cercana a tres horas desde ahora (de noche puede tocar la primera del día siguiente). En otro negocio: la cita de dentro de cinco horas (c2) sigue ocupando la suya, y entre las 7:30 y las 8 de la noche las dos chocaban.
+    const solo = X.negocio('NEG-BELL', 'bell2', Dora);
+    const c3 = cita(solo.id, Ana, '', { d: 6, h: 10 }), [dd, mm] = sql(`select (t::date - (now() at time zone '${TZ}')::date) || '|' || (ceil((extract(hour from t) * 60 + extract(minute from t)) / 30) * 30)::int from (select (now() at time zone '${TZ}') + interval '3 hours' as t) x`).split('|').map(Number);
+    const [d3, m3] = mm > 1350 ? [dd + 1, 0] : [dd, mm]; bien(await prop(solo, c3, d3, m3), 'proponer'); ok(enLaPropuesta(c3) && faltan(c3) < 330, `propone una hora de dentro de tres: vence a esa hora (${faltan(c3)} minutos)`);
     // La solicitud nueva: la hora pedida ya no cuenta (el negocio no puede), la propuesta sí.
-    const c4 = cita(N.bell.id, Ana, '', 120, { status: 'pending' }); bien(await otra(N.bell, c4), 'otra hora'); ok(enLaPropuesta(c4) && !enLaCita(c4) && faltan(c4) > 120, `solicitud para dentro de dos horas: vence a la hora propuesta, no a la pedida (${faltan(c4)} minutos)`);
+    const c4 = cita(N.bell.id, Ana, '', 120, { status: 'pending' }); bien(await otra(N.bell, c4), 'otra hora'); ok(enLaPropuesta(c4) && prop1(c4, `respond_by > (select scheduled_at from operations where id = operation_id)`) === 't', `solicitud para dentro de dos horas: vence a la hora propuesta, no a la pedida (${faltan(c4)} minutos)`);
     // Configuración, por su acción real.
     const S = await (await br.newContext(X.TEL)).newPage(); await X.entrar(S, '5705550199'); await S.goto(B + '/admin'); const CFG = idDe('configCambiar', 'acciones-config'); volver = X.configurar('cita_prop_h', 24);
     for (const v of ['1', '73']) if ((await accion(S, CFG, ['cita_prop_h', v, 'prueba']))?.ok !== false) throw new Error('ASSERT fuera de 2 a 72 no entra');
@@ -56,7 +57,7 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     const c5 = cita(N.bell.id, Ana, '', { d: 7, h: 10 }), c6 = cita(N.bell.id, Ana, '', { d: 7, h: 14 }, { status: 'pending' }); bien(await prop(N.bell, c5, 8, 600), 'proponer'); bien(await otra(N.bell, c6), 'otra hora');
     ok(cerca(faltan(c5), 2880) && cerca(faltan(c6), 2880) && prop1(c1, 'respond_by::text') === antes, 'con 48 horas en Configuración, los dos caminos dan 48, y lo ya propuesto conserva su plazo'); volver(); volver = null;
     // Lo que pide el cliente lo contesta el negocio, con el plazo del negocio.
-    const c7 = cita(N.hogar.id, Ana, 'hogar', { d: 5, h: 10 }); bien(await accion(Ana.p, idDe('pedirCambio', 'visita/acciones'), [N.hogar.id, c7, 5, 1080]), 'pide un cambio'); ok(cerca(faltan(c7), 120), `el cambio que pide el cliente sigue con el plazo del negocio (${faltan(c7)} minutos)`);
+    const c7 = cita(N.hogar.id, Ana, 'hogar', { d: 5, h: 10 }); bien(await accion(Ana.p, idDe('pedirCambio', 'visita/acciones'), [N.hogar.id, c7, 5, 1080]), 'pide un cambio'); const suyo = Number(sql(`select round(extract(epoch from vence - now()) / 60) from plazo_negocio('${N.hogar.id}', now(), 120, null, null, true)`)); ok(cerca(faltan(c7), suyo) && suyo < 1380, `el cambio que pide el cliente sigue con el plazo del negocio (${faltan(c7)} de ${suyo} minutos; de noche contesta por la mañana)`);
     // «Otra hora» también en Doctores (antes la rechazaba siempre): el aviso es neutro y dice el día.
     const c8 = cita(N.salud.id, Ana, 'salud', { d: 6, h: 10 }, { status: 'pending' }); bien(await otra(N.salud, c8), 'otra hora'); ok(/Tienes hasta las .* del \d/.test(aviso(c8, 'sal_cita_alt')) && !/Negocio|Servicio/.test(aviso(c8, 'sal_cita_alt')), `Doctores («${aviso(c8, 'sal_cita_alt')}»)`);
 
@@ -129,7 +130,9 @@ const espera = (ms) => new Promise((s) => setTimeout(s, ms));
     bien(await prop(n, g, 2, 960), 'proponer'); sql(`update change_proposals set respond_by = now() - interval '1 second' where status = 'open' and operation_id = ${deOp(g)}`); r = bien(await pide(Eva.p, 960), 'pedir'); ok(true, 'vencida, también, sin esperar al barrido'); malo(await yo(g, 'aceptar'), /ya cambió|Pasó el tiempo/, 'y quien la dejó vencer ya no la acepta');
     // La hora que guardaba la otra propuesta queda libre en cuanto el negocio dice «No puedo».
     const s = cita(n.id, Ana, '', { d: 3, h: 9 }, { svc: it, status: 'pending' }); bien(await otra(n, s), 'otra hora'); const [sd, sm] = prop1(s, `((proposed->>'ymd')::date - (now() at time zone '${TZ}')::date) || '|' || (proposed->>'m')`).split('|').map(Number);
-    malo(await pide(Eva.p, sm, sd), /ya no está libre/, 'la hora propuesta en una solicitud, guardada'); bien(await nop(n, s), 'no puedo'); bien(await pide(Eva.p, sm, sd), 'dicho «No puedo», queda libre');
+    malo(await pide(Eva.p, sm, sd), /ya no está libre/, 'la hora propuesta en una solicitud, guardada'); bien(await nop(n, s), 'no puedo');
+    sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where number = '${r.numero}'`); // 23 dic · una persona tiene hasta 2 solicitudes sin contestar en el mismo negocio (regla 13)
+    bien(await pide(Eva.p, sm, sd), 'dicho «No puedo», queda libre');
     sql(`update operations set status = 'cancelled', cancelled_by = 'user', cancelled_at = now() where business_id = '${n.id}' and user_id = '${Eva.id}'`); gana = {};
     for (let i = 0; i < 4; i++) {
       // La propuesta se retira y, a la vez, una persona pide esa hora y la otra la acepta: nunca quedan dos citas a la misma hora con la misma persona.

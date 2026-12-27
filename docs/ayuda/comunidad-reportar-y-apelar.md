@@ -11,7 +11,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   - Lo que reportas **deja de verse solo para ti**. Los demás lo siguen viendo mientras una persona de To'Latino decide.
   - Si reportas **a una persona** (desde su perfil), dejas de ver lo que publica (queda silenciada para ti; lo puedes deshacer en Mi
     cuenta › Vecinos).
-  - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado.
+  - **Nadie sabe que fuiste tú.** Cuando decidimos, te llega «Revisamos tu reporte» con el resultado. De una persona o una conversación te decimos si
+    tomamos medidas, si no encontramos una falta a las reglas o que cerramos el caso; nunca qué medida fue, por privacidad.
 - **Cuando To'Latino oculta algo tuyo** (publicación, comentario, mensaje o foto) o **te sanciona**, te llega un aviso con **el motivo**
   («Ocultamos tu comentario: …») y **Apelar**. Lo oculto lo sigues viendo tú, con el motivo. Nada se borra.
 - **Apelar:** desde el aviso o Mi cuenta › Avisos de moderación. Escribe por qué crees que es un error (**20 a 500 letras**) → «Recibimos
@@ -45,6 +46,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   texto**. Si vuelves a «Entrar» antes, ves cómo va (no se apela dos veces). Si se te pasó el tiempo de la pantalla (30 minutos
   después del código), pide otro código.
 - **Apelé y se mantiene:** la segunda revisión es final.
+- **Levantaron mi sanción antes de responder mi apelación:** te llega un aviso y tu apelación queda como **levantada**: no tienes que hacer nada más.
+- **Quiero ver un aviso de antes:** ábrelo desde la campana o desde Mi cuenta › Avisos de moderación › Apelaciones decididas. Dice cómo quedó («Tenías razón: lo devolvimos.», que la sanción
+  ya se levantó o que ya terminó). Solo lo ves tú.
 - **Es de mi otra cuenta (la que To'Latino juntó con esta):** lo tuyo no se reporta, tampoco lo que se quedó en tu otra cuenta: «Eso es de tu otra cuenta, la
   que To'Latino juntó con esta: no se reporta.». Si quieres que se quite, escríbele a Soporte.
 
@@ -71,7 +75,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   to 300 characters; «If someone is in danger right now, call 911.») → **«You won't see it anymore. We review it within 48 h.»**
   - What you report **stops showing, only for you**. Everyone else keeps seeing it while a To'Latino person decides.
   - If you report **a person** (from their profile), you stop seeing what they post (they are muted for you; you can undo it in My account › Neighbors).
-  - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result.
+  - **Nobody knows it was you.** When we decide, you get «We reviewed your report» with the result. For a person or a conversation we tell you whether we
+    took action, found nothing that breaks the rules, or closed the case; never what the action was, for privacy.
 - **When To'Latino hides something of yours** (post, comment, message or photo) or **sanctions you**, you get a notice with **the reason** («We hid your
   comment: …») and **Appeal**. You still see what is hidden, with the reason. Nothing is deleted.
 - **Appeal:** from the notice or My account › Moderation notices. Write why you think it is a mistake (**20 to 500 characters**) → «We received your appeal.
@@ -103,6 +108,9 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   reviews it within 72 h. Since you cannot open the app, **the answer reaches you by text message**. If you go back to «Enter» earlier, you see how it is going
   (you cannot appeal twice). If the screen's time ran out (30 minutes after the code), ask for another code.
 - **I appealed and it stands:** the second review is final.
+- **They lifted my sanction before answering my appeal:** you get a notice and your appeal shows as **lifted**: you do not need to do anything else.
+- **I want to see an earlier notice:** open it from the bell or from My account › Moderation notices › Decided appeals. It says how it ended («You were right: we restored it.», that the
+  sanction was lifted or that it has ended). Only you can see it.
 - **It is from my other account (the one To'Latino merged into this one):** your own content cannot be reported, and neither can what stayed in your other
   account: «That's from your other account, the one To'Latino merged into this one: you can't report it.». If you want it removed, write to Support.
 

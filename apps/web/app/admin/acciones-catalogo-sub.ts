@@ -11,7 +11,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { tx } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { modulosDe, reglasDe, type Modulo, type ReglasCat } from "@/lib/catalogo-kinds";
+import { modulosDe, reglasDe, type Modulo, type ReglasCat, urgOk, urgTxt } from "@/lib/catalogo-kinds";
 import { perfilesDe, validarPerfil, validarPlantilla, wPlantilla, type Ask } from "@/lib/catalogo-sub";
 import { ASK_ETIQ, DONDE_ETIQ, PERMISO_ETIQ, kindEtiqueta, type Control } from "@/lib/catalogo-sub-comun";
 import { espEtiqueta } from "@/lib/catalogo-auto-comun";
@@ -80,14 +80,14 @@ export async function perfilGuardar(sub: string, datos: Datos, motivo: string): 
     // Quitar una forma de cobrar que alguna plantilla usa dejaría la plantilla sin salida: primero se cambia la plantilla.
     const huerfanas = (await c.query<{ n: number }>(`select count(*)::int as n from service_templates where subcategory_id = $1 and status = 'on' and module = 'svc' and not (svc_kind = any($2::text[]))`, [sub, v.v.kinds])).rows[0]!.n;
     if (huerfanas) return E2(`${huerfanas} servicio(s) sugerido(s) usan una forma de cobrar que quitaste: cámbialos primero.`, `${huerfanas} suggested service(s) use a way to charge you removed: change them first.`);
-    if (antes && eq({ familia: antes.familia, cta: antes.cta, kinds: antes.kinds, ask: antes.ask, biz: antes.biz, equipo: antes.equipo }) === eq(v.v)) return E2("No cambió nada.", "Nothing changed.");
+    if (antes && eq({ familia: antes.familia, cta: antes.cta, kinds: antes.kinds, ask: antes.ask, biz: antes.biz, equipo: antes.equipo, camino: antes.camino ?? null }) === eq(v.v)) return E2("No cambió nada.", "Nothing changed.");
     await c.query(
-      `insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label, updated_by) values ($1, $2, $3, $4::text[], $5::jsonb, $6::text[], $7::jsonb, $8)
+      `insert into subcategory_profiles (subcategory_id, family, cta, kinds, ask, biz_fields, staff_label, updated_by, path) values ($1, $2, $3, $4::text[], $5::jsonb, $6::text[], $7::jsonb, $8, $9)
        on conflict (subcategory_id) do update set family = excluded.family, cta = excluded.cta, kinds = excluded.kinds, ask = excluded.ask, biz_fields = excluded.biz_fields,
-         staff_label = excluded.staff_label, updated_at = now(), updated_by = excluded.updated_by`,
-      [sub, v.v.familia, v.v.cta, v.v.kinds, JSON.stringify(v.v.ask), v.v.biz, v.v.equipo ? JSON.stringify(v.v.equipo) : null, s.id]);
-    const claro = (p: { familia: string; cta: string; kinds: string[]; ask: Ask; biz: string[]; equipo: { es: string } | null }) =>
-      ({ familia: p.familia, boton: p.cta, cobra: cobraTxt(p.kinds), pide_al_cliente: askTxt(p.ask), datos_del_negocio: bizTxt(p.biz), equipo: p.equipo?.es ?? "—" });
+         staff_label = excluded.staff_label, path = excluded.path, updated_at = now(), updated_by = excluded.updated_by`,
+      [sub, v.v.familia, v.v.cta, v.v.kinds, JSON.stringify(v.v.ask), v.v.biz, v.v.equipo ? JSON.stringify(v.v.equipo) : null, s.id, v.v.camino ?? null]);
+    const claro = (p: { familia: string; cta: string; kinds: string[]; ask: Ask; biz: string[]; equipo: { es: string } | null; camino?: string | null }) =>
+      ({ familia: p.familia, boton: p.cta, cobra: cobraTxt(p.kinds), pide_al_cliente: askTxt(p.ask), datos_del_negocio: bizTxt(p.biz), equipo: p.equipo?.es ?? "—", ...(p.camino ? { camino: p.camino } : {}) });
     const d = antes ? cambios(claro(antes), claro(v.v), { subcategoria: x.es }) : { before: { perfil: "—" }, after: claro(v.v) };
     await auditar(c, { actor: s.id, action: antes ? "catalogo.sub.perfil" : "catalogo.sub.perfil_crear", targetKind: "subcategory", targetId: sub,
       before: d.before, after: d.after, reason: m });
@@ -115,6 +115,7 @@ export async function plantillaAgregar(sub: string, datos: Datos, motivo: string
     let key = base; for (let i = 2; usadas.has(key); i++) key = `${base}_${i}`;
     const v = validarPlantilla({ kinds: p.kinds, modulos: k.modulos }, { ...datos, key });
     if (!v.ok) return es ? v.es : v.en;
+    if (!urgOk(k.cat, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
     const w = v.v.mod === "svc" ? wPlantilla(p.ask.ubic, v.v.a.w) : ({ ok: true } as const); // un producto no tiene lugar
     if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
@@ -141,7 +142,7 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     const ab = await abrir(c, de.sub);
     if (!ab) return E2("Ese servicio no existe.", "That service does not exist.");
     if (!ab.on) return sinExperiencia(E2);
-    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: { es?: string; en?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean; mod: Modulo; unit: string | null; sk: string | null; forma: string | null }>(
+    const x = (await c.query<{ sub: string; key: string; name: { es: string; en: string }; descr: { es?: string; en?: string } | null; k: string; dur: number | null; a: { w?: unknown; sym?: unknown } | null; q: { es: string }[] | null; coordina: boolean; mod: Modulo; unit: string | null; sk: string | null; forma: string | null }>(
       `select subcategory_id as sub, key, name, descr, form as forma, coalesce(svc_kind, '') as k, duration_min as dur, attrs as a, questions as q, coordina, module as mod, unit, shop_kind as sk from service_templates where id = $1 for update`, [id])).rows[0];
     if (!x || x.sub !== de.sub) return E2("Ese servicio no existe.", "That service does not exist.");
     const p = (await perfilesDe([x.sub], c)).get(x.sub);
@@ -150,6 +151,7 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     const v = validarPlantilla({ kinds: p.kinds, modulos: ab.modulos }, { mod: x.mod, ...datos, key: x.key });
     if (v.ok && v.v.mod !== x.mod) return E2("Un servicio sugerido no cambia de clase: crea otro.", "A suggested item does not change kind: create a new one.");
     if (!v.ok) return es ? v.es : v.en;
+    if (!urgOk(ab.cat, v.v.k, v.v.a.sym)) return E2("Esa urgencia no va en este servicio.", "That emergency does not go with this service.");
     const w = v.v.mod === "svc" ? wPlantilla(p.ask.ubic, v.v.a.w) : ({ ok: true } as const); // un producto no tiene lugar
     if (!w.ok) return es ? w.es : w.en;
     const t = v.v;
@@ -158,8 +160,8 @@ export async function plantillaEditar(id: string, datos: Datos, motivo: string):
     if (eq([x.name, x.descr, x.k, x.dur, x.a, x.q, x.coordina, x.unit, x.sk]) === eq([t.name, t.desc, t.k, t.dur, t.a, t.preguntas, t.coordina, t.unit, t.sk])) return E2("No cambió nada.", "Nothing changed.");
     await c.query(`update service_templates set name = $2::jsonb, descr = $3::jsonb, svc_kind = $4, duration_min = $5, attrs = $6::jsonb, questions = $7::jsonb, coordina = $8, updated_at = now(), updated_by = $9, unit = $10, shop_kind = $11 where id = $1`,
       [id, JSON.stringify(t.name), JSON.stringify(t.desc), t.mod === "svc" ? t.k : null, t.dur, JSON.stringify(t.a), JSON.stringify(t.preguntas), t.coordina, s.id, t.unit, t.sk]);
-    const claro = (p: { name: { es: string; en?: string }; desc: { es?: string } | null; k: string; dur: number | null; a: { w?: unknown } | null; q: { es: string }[] | null; coordina: boolean }) => ({
-      servicio: p.name.es, nombre_en: p.name.en || "—", descripcion: p.desc?.es || "—", cobra: kindEtiqueta(p.k), minutos: p.dur ?? "—", donde: dondeTxt(p.a?.w ?? ""),
+    const claro = (p: { name: { es: string; en?: string }; desc: { es?: string } | null; k: string; dur: number | null; a: { w?: unknown; sym?: unknown } | null; q: { es: string }[] | null; coordina: boolean }) => ({
+      servicio: p.name.es, nombre_en: p.name.en || "—", descripcion: p.desc?.es || "—", cobra: kindEtiqueta(p.k), minutos: p.dur ?? "—", donde: dondeTxt(p.a?.w ?? ""), ...(p.k === "grua" ? { urgencias: urgTxt(ab.cat, p.a?.sym) } : {}),
       preguntas: (p.q ?? []).map((y) => y.es).join(" · ") || "—", se_coordina: p.coordina ? "sí" : "no" });
     const d = cambios(claro({ name: x.name, desc: x.descr, k: x.k, dur: x.dur, a: x.a, q: x.q, coordina: x.coordina }), claro({ name: t.name, desc: t.desc, k: t.k, dur: t.dur, a: t.a, q: t.preguntas, coordina: t.coordina }),
       { servicio: x.name.es, plantilla: id });

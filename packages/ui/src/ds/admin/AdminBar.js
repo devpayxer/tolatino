@@ -153,7 +153,7 @@ function AdminBar({
   }, badge)), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
-      minWidth: 0,
+      minWidth: desk ? 120 : 0,
       display: 'flex',
       alignItems: 'center'
     }
@@ -200,7 +200,9 @@ function AdminBar({
       padding: 0,
       borderRadius: 10,
       background: 'rgba(11,14,18,.06)',
-      flex: desk ? 'none' : '1 0 100%',
+      flex: desk ? '0 1 auto' : '1 0 100%',
+      overflowX: desk ? 'auto' : undefined,
+      scrollbarWidth: 'none',
       order: desk ? undefined : 1,
       minWidth: 0
     }
@@ -1528,7 +1530,7 @@ function ReasonConfirm({
     value: amount.value,
     onChange: amount.onChange,
     placeholder: amount.placeholder,
-    inputMode: "decimal",
+    inputMode: amount.im || "decimal",
     style: {
       flex: 1,
       minWidth: 0,

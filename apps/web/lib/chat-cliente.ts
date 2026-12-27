@@ -9,7 +9,7 @@ import { NUM_REPARTO, repartoSql } from "./reparto-comun";
    activa («confirmed») con un repartidor, el interruptor `reparto.chat_cliente` de la ciudad está encendido (la base lo vuelve a mirar: disparador
    delivery_messages_cliente_vivo) y hay un tope por pedido (el mismo de los mensajes del repartidor: Configuración › Repartidor). Nunca se dice el teléfono de nadie. */
 const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } as BiC });
-export type MsgHilo = { t: BiC; mio: boolean; at: string };
+export type MsgHilo = { t: BiC; mio: boolean; at: string; de?: string | null }; // de: quien lo escribió (repartidor2-6: el pedido puede cambiar de repartidor)
 
 export async function chatClienteEncendido(ciudadId: string): Promise<boolean> {
   return (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.chat_cliente', $1) as on`, [ciudadId])).rows[0]?.on === true;
@@ -22,9 +22,10 @@ export async function hiloDelCliente(userId: string, numero: string): Promise<{ 
     `select o.id::text, (o.status = 'confirmed' and o.driver_id is not null) as activo, d.display_name as nombre, flag_en_ciudad('reparto.chat_cliente', o.city_id) as en
        from operations o left join delivery_drivers d on d.id = o.driver_id and (d.business_id = o.business_id or d.kind = 'independent') where o.number = $2 and o.user_id = $1::uuid and ${repartoSql("o")}`, [userId, numero])).rows[0];
   if (!o || !o.en) return null;
-  const r = (await qAcceso<{ kind: string; body: string | null; sender: string; at: string }>({ usuario: userId }, 
-    `select kind, body, sender, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint order by at, id`, [o.id])).rows;
-  const msgs = r.map((x): MsgHilo => ({ mio: x.sender === "client", at: x.at,
+  const r = (await qAcceso<{ kind: string; body: string | null; sender: string; at: string; de: string | null }>({ usuario: userId }, 
+    `select m.kind, m.body, m.sender, to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, case when m.sender = 'driver' then nullif(split_part(d.display_name, ' ', 1), '') end as de
+       from delivery_messages m left join delivery_drivers d on d.id = m.driver_id where m.operation_id = $1::bigint order by m.at, m.id`, [o.id])).rows;
+  const msgs = r.map((x): MsgHilo => ({ mio: x.sender === "client", at: x.at, de: x.de,
     t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : x.kind in FRASES_CLIENTE ? FRASES_CLIENTE[x.kind as keyof typeof FRASES_CLIENTE] : { es: x.kind, en: x.kind } }));
   const max = await valor("rep_mensajes_max");
   const mios = r.filter((x) => x.sender === "client").length;

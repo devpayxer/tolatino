@@ -3,7 +3,7 @@
 //   (1) las tres puertas de la Ayuda (el negocio, el cliente que acepta, el equipo) miran la etapa con el candado de la cita ANTES de tocar dinero, y solo 'fuera' devuelve;
 //   (2) lo acordado se escribe en un solo lugar, nunca pasa del total, se aplica una vez (solo de 'agreed' a 'applied', con la cita ya cerrada) y devuelve con la llave de la solicitud;
 //   (3) la liquidación resta la rebaja y la aplica antes de salir;  (4) cita_total_final (la última versión) resta la rebaja y conserva el piso del depósito; una cita que no se da la cancela;
-//   (5) «No me atendieron» cancela solo una cita sin empezar, bajo el candado, y devuelve por devolverAlCancelar;  (6) ampliar es una sola vez y guarda la versión de antes.
+//   (5) «No me atendieron» cancela solo una cita sin empezar, bajo el candado, y devuelve por la puerta común (lib/devolucion-sola.ts);  (6) ampliar es una sola vez y guarda la versión de antes.
 // Lo carga cargarFragmentos. Al revés: pruebas/alreves/alrevesAyudaMediaCita.cjs. Lo que pasa de verdad: pruebas/e2e/ayuda-media-cita.cjs.
 const G = "ayudaMediaCitaSinDevolver";
 export const NOMBRE = G;
@@ -40,7 +40,7 @@ export function ayudaMediaCitaSinDevolver({ existsSync, falla, sinComent, archiv
   // (5)
   const ca = fn(N, "cancelarNoAtendida");
   if (!orden(ca, "pg_advisory_xact_lock(hashtext('cita:' || $1))", "update operations", "${CITA_SIN_EMPEZAR}", "h.reason = 'noatendio'")) falla(G, N, 0, "cancelarNoAtendida: con el candado, y solo una cita confirmada sin empezar que tiene su «No me atendieron»");
-  if (!/devolverAlCancelar\(o, \{[^}]*idem: `ayr-\$\{o\.hid\}-p/.test(fn(N, "devolverNoAtendida"))) falla(G, N, 0, "devolverNoAtendida: por devolverAlCancelar, con la llave de la solicitud");
+  if (!orden(ca, "if (!u.rowCount) return false;", '.deberDevolucion(c, { opId, razon: "no_atendio"') || !/deuda = llaveCita\("no_atendio", o\.num, o\.hid\), L = await saldar\(deuda\);/.test(fn(N, "devolverNoAtendida")) || !/no_atendio: +\{ vuelve: true, llave: "ayr-"/.test(sinComent("apps/web/lib/cita-razones.ts"))) falla(G, N, 0, "devolverNoAtendida: por la puerta común (saldar), con la llave de la solicitud");
   // (6)
   if (!/h\.widened_at is null and h\.created_at < coalesce\(o\.done_at, o\.cancelled_at\)/.test(t[A]) || !orden(fn(A, "ampliar"), "widened_at = now()", "first_version = jsonb_build_object(", "${AMPLIABLE_SQL}")) falla(G, A, 0, "ampliar: una sola vez, después de terminar, y guarda cómo estaba");
 }

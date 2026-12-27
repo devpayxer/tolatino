@@ -4,6 +4,7 @@
    NO navega: la abre aquí (hoja desde abajo en el teléfono, ventana en computadora).
    Sin cuenta: la pregunta, la respuesta más votada, «faltan N respuestas» y «Entrar y leer todo» (HojaEntrar; al volver, `?com=` la deja abierta).
    Con cuenta: todas las respuestas (acción comHilo de la Comunidad), «Me sirvió» (comVotarCm), responder (comComentar) y abrir el negocio recomendado. */
+import { verAviso } from "@/lib/ver-aviso";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type ComponentType } from "react";
@@ -96,11 +97,12 @@ function Conversacion({ x, d, h, es, conSesion, rango, irCom, onClose, onEntrar 
   useEffect(() => { if (conSesion) void cargar(); }, [conSesion, cargar]);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const votar = async (c: Cm) => {
+    setError(null);
     const r = await comVotarCm(c.id, 1).catch(() => null);
     if (r && r.ok) setCms((L) => (L ?? []).map((y) => (y.id === c.id ? { ...y, up: r.up, miVoto: r.miVoto } : y))); else setError(msg(r && "msg" in r ? r.msg : undefined));
   };
   const responder = async () => {
-    const b = borrador.trim(); if (!b || ocupado) return; setOcupado(true);
+    const b = borrador.trim(); if (!b || ocupado) return; setOcupado(true); setError(null);
     const r = await comComentar(x.id, { body: b }).catch(() => null);
     setOcupado(false);
     if (r && r.ok) { setBorrador(""); await cargar(); } else setError(msg(r && "msg" in r ? r.msg : undefined));
@@ -136,14 +138,14 @@ function Conversacion({ x, d, h, es, conSesion, rango, irCom, onClose, onEntrar 
               <button type="button" onClick={onEntrar} className="h-12 rounded-[15px] bg-white text-[14.5px] font-bold text-ink">{h.barrioEntrarLeer}</button>
             </div>)}
           {conSesion && cms === null && !error && <div className="text-[13px] text-ink/60">{h.barrioCargando}</div>}
-          {conSesion && error && (<div role="alert" className="flex flex-col gap-2 rounded-[14px] bg-white p-3.5 text-[13px] text-ink"><span>{error}</span><div className="flex"><Button variant="soft" size="md" onClick={() => router.push(`/comunidad/p/${x.id}`)}>{irCom}</Button></div></div>)}
+          {conSesion && error && (<div role="alert" ref={verAviso} className="flex flex-col gap-2 rounded-[14px] bg-white p-3.5 text-[13px] text-ink"><span>{error}</span><div className="flex"><Button variant="soft" size="md" onClick={() => router.push(`/comunidad/p/${x.id}`)}>{irCom}</Button></div></div>)}
           {conSesion && cms?.map((c) => (
             <Resp key={c.id} nombre={c.autor.nombre} ini={c.autor.ini} foto={c.autor.foto} r={marcaAnfitrion(c.autor.anfitrion, es) ?? rango(c.autor.rango)} texto={c.body} pie={<>
               {c.negocio && <button type="button" onClick={() => router.push(`/n/${c.negocio!.id}`)} className="flex items-center gap-2 rounded-[12px] bg-paper px-2.5 py-2 text-left"><span className="grid size-[26px] flex-none place-items-center rounded-[8px] bg-ink text-white"><Icon name="store" size={14} color="var(--tl-white)" /></span><span className="min-w-0 flex-1 truncate text-[12.5px] font-bold text-ink">{c.negocio.nombre}</span><span className="text-[12px] font-bold text-action">{h.barrioVerNegocio}</span></button>}
               {!c.mia && <div className="flex"><button type="button" aria-pressed={c.miVoto === 1} onClick={() => votar(c)} className={`flex h-8 items-center gap-1.5 rounded-full border-[1.5px] px-3 text-[12px] font-bold ${c.miVoto === 1 ? "border-action bg-action-tint text-action" : "border-line-strong bg-white text-ink"}`}><Icon name="like" size={14} />{h.barrioMeSirvio} · {c.up}</button></div>}
             </>} />))}
         </div>
-        {conSesion && !error && (
+        {conSesion && (!error || cms) && (
           <div className="flex flex-none items-center gap-2 border-t border-line bg-white px-4 pb-4 pt-2.5">
             <input value={borrador} onChange={(e) => setBorrador(e.target.value)} maxLength={600} placeholder={h.barrioEscribe} aria-label={h.barrioEscribe} onKeyDown={(e) => { if (e.key === "Enter") void responder(); }}
               className="h-11 min-w-0 flex-1 rounded-[13px] border border-line-strong bg-white px-3.5 text-[14px] font-semibold text-ink outline-none" />

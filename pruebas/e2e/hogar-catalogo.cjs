@@ -136,6 +136,8 @@ async function enLaBase() {
     const capt = [], BPc = cargarApp('apps/web/lib/buscar-platos.ts', { 'apps/web/lib/db.ts': { db: () => ({ query: async (t, p) => { capt.push([t, p]); return q(t, p); } }) } }), E5 = await BU.entender('quitar aislamiento');
     await BPc.platos(E5, { punto }); await BPc.porQue(E5, { punto, ids: [NEG] });
     ok(capt.length >= 2, 'el SQL de platos() y de porQue(), capturado');
+    // Con las estadísticas y la lista de pendientes del índice al día, como las deja autovacuum: sin eso, lo que crean las pruebas de antes cambiaba el plan (25 dic).
+    await C.query(`select gin_clean_pending_list('items_search_gin')`); await C.query('analyze items, service_templates, businesses, item_sections, business_stats_cache');
     const plan = async (t, p) => { await C.query('set local enable_seqscan = off'); const r = (await q(`explain ${t}`, p)).rows.map((x) => x['QUERY PLAN']).join('\n'); await C.query('set local enable_seqscan = on'); return r; };
     for (const [n, t, p] of [['negocios()', BP.NEGOCIOS_POR_PLATO('$2'), [neg.ciudad, 'quitar:*A & aislamiento:*A']], ['platos()', ...capt.find(([t]) => /hit as \(/.test(t))], ['porQue()', ...capt.find(([t]) => /distinct on/.test(t))]]) {
       const x = await plan(t, p);
@@ -219,7 +221,7 @@ async function enLaBase() {
       sql(`insert into user_addresses (user_id, label, street, zip, geo, geo_quality, city_id, is_default) select ${ANA}, 'casa', '112 W Oak St', '18201', ST_SetSRID(ST_MakePoint(-75.9775, 40.9584), 4326)::geography, 'numero', 'hzl', false where not exists (select 1 from user_addresses where ${OAK})`);
       sql(`insert into user_homes (user_id, address_id, kind, tenure, is_default) select ${ANA}, id, 'casa', 'dueno', false from user_addresses where ${OAK} and not exists (select 1 from user_homes h where h.user_id = ${ANA} and h.address_id = user_addresses.id and h.removed_at is null) limit 1`);
       sql(`update user_homes set tenure = 'dueno', is_default = false where user_id = ${ANA} and removed_at is null; update user_homes set is_default = true where user_id = ${ANA} and removed_at is null and address_id = (select id from user_addresses where ${OAK} limit 1)`);
-      const cl = await nueva(TEL); await entrar(cl, CLIENTA); const idP = sql(`select id from items where business_id = '${NEG}' and template_id = ${tPres} and removed_at is null`), antesOp = sql(`select coalesce(max(id), 0) from operations`);
+      const cl = await nueva(TEL); await entrar(cl, CLIENTA); require('../lib/negocio-nuevo.cjs').sinTopeDeCitas(CLIENTA); const idP = sql(`select id from items where business_id = '${NEG}' and template_id = ${tPres} and removed_at is null`), antesOp = sql(`select coalesce(max(id), 0) from operations`);
       try {
         await cl.goto(B + `/n/${NEG}/visita?s=${idP}`); const bh = cl.locator('[data-screen-label="APP-NEG-HOGAR-BOOKING · móvil"]'), barra = cl.locator('[data-screen-label="Booking · barra"]'); await barra.waitFor();
         const limpia = async (q) => { const t = (await barra.innerText()) + ' ' + (await bh.innerText()); ok(/Gratis/.test(t) && !/\$0(?![\d.,])[^]{0,3}$/m.test(await barra.innerText().then((x) => (q === 'pago' ? '' : x))) && !/Desde\s*(\$0|Gratis)/i.test(t), `reserva (${q}): dice «Gratis», sin «$0» ni «Desde»`); };

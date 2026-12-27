@@ -46,10 +46,8 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
   await v(p.getByText('Otra', { exact: true })).click(); await v(p.getByPlaceholder('Busca lo que haces')).fill(sub.slice(0, 6)); await v(p.getByText(sub, { exact: true })).click(); await p.waitForTimeout(200);
   await p.getByPlaceholder(/^Ej\.: /).first().fill(nombre); await p.waitForTimeout(700); await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-C1"], [data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(300);
-  for (let i = 0; i < 6 && await p.locator('text=RESPONDE LO QUE FALTA').count(); i++) {
-    const g = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().locator(':scope > div');
-    for (let k = 0, n = await g.count(); k < n; k++) { const o = g.nth(k).locator('div[role=button], span[style*="border-radius: 999px"], div[style*="cursor: pointer"]').first(); if (await o.count()) await o.click().catch(() => {}); await p.waitForTimeout(80); }
-  }
+  // El alta pide contestar hasta dónde va y su garantía: nada viene contestado.
+  for (const t of ['10 mi', 'Sin garantía']) { const x = p.locator('[data-screen-label^="ONB-NEG-C1"]').first().getByText(t, { exact: true }); if (await x.count()) await x.first().click(); }
   if (await p.locator('[data-screen-label^="ONB-NEG-C1"]').count()) await seguir();
   await p.locator('[data-screen-label^="ONB-NEG-D1"]').first().waitFor({ timeout: 20000 }); await p.waitForTimeout(600);
 }
@@ -99,6 +97,12 @@ async function hastaD1(p, tel, sub, nombre) { // como hogar-catalogo.cjs
     await cambia('¿Apagar la regla de Pensilvania?', 'Apagar'); ok(await espera(() => sql(`select status from license_rules where kind = '${KIND}'`) === 'off') && !(await enFicha()), 'apagada la regla, el servicio deja de salir');
     await a.goto(`${B}/admin/catalogo?tab=perm`); await contiene(a, NOMBRE); await cambia('¿Por qué se enciende la regla de Pensilvania?', 'Encender'); ok(await espera(() => sql(`select status from license_rules where kind = '${KIND}'`) === 'on') && await enFicha(), 'encendida, vuelve');
     ok(Number(sql(`select count(*) from audit_entries where action like 'catalogo.permiso.regla_%' and reason = 'Motivo de la prueba'`)) >= 2, 'las dos con motivo en la auditoría');
+    // GN · Los sugeridos que piden un permiso, juntos: el teléfono los enciende y la computadora los apaga.
+    const est = (s) => Number(sql(`select count(*) from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = 'NEG-HOGAR' and t.control = 'permiso' and t.license_need = '${CLASE}' and t.status = '${s}'`)); sql(`update service_templates set status = 'off' where license_need = '${CLASE}'`); const nG = est('off');
+    for (const [d] of DISP) { a = P[d + 'A']; const tel = d === 'tel', cta = tel ? 'Encender' : 'Apagar'; await a.goto(`${B}/admin/catalogo?tab=perm`); ok(await contiene(a, 'SUGERIDOS QUE LO PIDEN, POR CATEGORÍA') && await contiene(a, tel ? `0 encendidos · ${nG} apagados` : `${nG} encendidos · 0 apagados`), `${d}: cuántos hay encendidos y apagados en Hogar`);
+      const fila = v(a.getByText(/LICENCIA DE INSTALADOR DE SISTEMAS DE SEGURIDAD/i)).locator('xpath=following::*[@role="switch" and @aria-label="Servicios del Hogar"][1]'); await fila.scrollIntoViewIfNeeded(); await cabe(a, `grupo ${d}`); await fila.evaluate((x) => { x.scrollIntoView({ block: 'center' }); }); await a.waitForTimeout(400); await a.screenshot({ path: path.join(CAP, `permisos-sa-${d}-16-grupo.png`) });
+      await fila.click(); ok(await contiene(a, `¿${cta} ${nG} sugerido`), `${d}: antes de confirmar dice cuántos son`); await a.waitForTimeout(400); await a.screenshot({ path: path.join(CAP, `permisos-sa-${d}-17-grupo-hoja.png`) });
+      await v(a.locator('textarea')).fill('Motivo de la prueba'); await v(a.getByRole('button', { name: cta, exact: true }).last()).click(); ok(await espera(() => est(tel ? 'on' : 'off') === nG), `${d}: ${tel ? 'encendidos' : 'apagados'} los ${nG} de una vez`); }
     await v(a.getByRole('button', { name: 'Agregar regla' })).click(); ok(await contiene(a, 'AGREGAR UNA REGLA'), 'agregar una regla'); await foto(a, 'sa-esc-6-agregar-regla');
     for (const [d] of DISP) { a = P[d + 'A']; await a.goto(`${B}/admin/catalogo?c=NEG-HOGAR&s=${SUB}`); ok(await contiene(a, 'CONTROL DE LA SUBCATEGORÍA'), `${d}: el control de la subcategoría entera`); await cabe(a, d); await foto(a, `sa-${d}-7-subcategoria`, 'CONTROL DE LA SUBCATEGORÍA'); }
     await v(a.getByRole('button', { name: 'Poner un control a toda la subcategoría' })).click(); await v(a.getByText('Pide permiso', { exact: true })).click(); await v(a.getByText('Licencia de instalador de sistemas de seguridad', { exact: true })).click();

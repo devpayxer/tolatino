@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
@@ -8,9 +7,10 @@ import { EstadoEvp } from "./EstadoEvp";
 import { llave } from "@/lib/llaves-proveedores";
 import { FranjaSeFue } from "@/app/(app)/FranjaSeFue";
 import { cancelaPrivado } from "@/lib/puede-cancelar";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Tu evento privado · To'Latino" };
+export const generateMetadata = titulo("Tu evento privado · To'Latino", "Your private event · To'Latino");
 
 /* APP-NEG-EVENTO-PRIVADO · estado (EP-…): PENDIENTE · TE MANDARON SU PROPUESTA · TE PROPONEN UN CAMBIO · CONFIRMADO · NO PUDO · SIN RESPUESTA ·
    CANCELADO. Solo la ve quien la pidió (otra cuenta → 404). Al abrirla corre su barrido. Con una propuesta abierta, la tarjeta para el depósito. */

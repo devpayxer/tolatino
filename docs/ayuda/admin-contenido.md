@@ -76,8 +76,21 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 - **Exportar** (permiso `tx:exportar`): CSV de lo filtrado (hasta 5,000 filas), con las celdas protegidas contra fórmulas; queda
   en la auditoría.
 - **Dinero:** pedidos, reservaciones y citas se pagan en el local, al recibir o **con tarjeta en la app**; cada cobro dice su estado
-  (**retenido · cobrado · liberado · devuelto**) y **Devolver** (con motivo) devuelve hasta lo cobrado. En citas, la tarjeta es el depósito y
-  la comisión (8 %) va sobre el depósito. Las disputas del banco tienen su cola (ver `disputas.md`).
+  (**retenido · cobrado · liberado · devuelto**). En citas, la tarjeta cubre lo que se cobra en la app: el depósito, la visita, el estimado aprobado y lo
+  que se sume después; la comisión (8 %) va sobre eso, sin el impuesto. Las disputas del banco tienen su cola (ver `disputas.md`).
+- **Devolver** (permiso `tx:aprobar`, con motivo): sale en toda operación con algo cobrado en la app por devolver, también en una cita sin depósito. La
+  hoja propone **lo que queda de toda la operación** y dice de dónde sale: lo cobrado, menos lo ya devuelto y lo que va en camino. Se puede cambiar por
+  menos, nunca por más. Si hubo varios cobros, se reparte entre ellos. Al terminar, la fila y la hoja enseñan lo que queda.
+
+  | Caso | Qué pasa |
+  |---|---|
+  | Ya se devolvió todo | No sale «Devolver». |
+  | Hay una devolución en camino | La fila dice cuánto, aparte de lo ya devuelto. Mientras tanto no sale **Devolver**; la fila dice hasta cuánto se podrá cuando termine. |
+  | El banco tiene una disputa abierta de cualquiera de sus cobros | La fila lo dice y no sale «Devolver»: se mira en Disputas. Si la gana el negocio, vuelve a salir; si la pierde, sale solo por lo que el banco no devolvió. |
+  | Tocas «Devolver» dos veces | Sale una sola vez. |
+  | Es una renta | Se devuelve la renta; el depósito de seguridad va aparte, en su propio paso. |
+  | Es un apartado en plan de pagos | No se devuelve por monto: su dinero vuelve al cancelar el plan. |
+  | Tu rol no aprueba dinero | No ves «Devolver» y el servidor tampoco lo deja. |
 - **Evento privado** (pestaña «Evento privado»): cada solicitud EP-… con personas, para cuándo, cuántas propuestas, la versión aceptada, el
   total, el depósito y su estado (retenido · cobrado · devuelto), si se quedó con el restaurante, la comisión y cómo cerró. **Devolver** (permiso
   `tx:aprobar`) devuelve hasta lo cobrado menos lo devuelto, con motivo y auditoría. Las ayudas van a Colas › Soporte y las disputas del banco a
@@ -85,11 +98,17 @@ dic 2026. Audiencia: equipo. Tema: equipo._
 
 ### Pedidos que no llegan y cancelar lo aceptado
 - **Cancelar pedido** (permiso `tx:aprobar`, en las ciudades de tu rol): un pedido de **comida o del mercado ya aceptado que no ha salido**. Eliges el motivo, que lo ve el
+- **Cancelar fiesta** y **Cerrar fiesta** (permiso `tx:aprobar`, en las ciudades de tu rol): una fiesta por confirmar o confirmada. Al cancelar eliges qué pasa con el depósito: **el negocio falló** (vuelve todo y le cuenta al negocio), **sin culpa de nadie** (vuelve todo) o **como si cancelara el cliente** (rige la política que aceptó). «Cerrar» sale cuando la fiesta ya terminó y no mueve dinero. El motivo es obligatorio y todo queda en la auditoría. Nunca la tuya ni la de un negocio tuyo; con un caso abierto se decide en Colas.
   cliente: el negocio no puede hacerlo, lo pidió el cliente, no hay quien lo entregue, error nuestro u otro. Antes de confirmar ves cuánto vuelve: **siempre todo** (lo
   retenido se suelta, lo cobrado se devuelve). Avisa al cliente, al negocio y al repartidor que lo tenía, y queda en la auditoría. No cuenta en la tasa del negocio.
-- **Pedidos que salieron y nadie cerró:** la lista de arriba. Comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío más **9** (2 del aviso y 7 más).
-  Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido deja de estar en camino.
+- **Cancelar apartado** (mismo permiso y mismas ciudades): un apartado de tienda **ya confirmado que no ha salido**. Lo retenido se suelta; si es un plan de pagos, vuelve todo
+  lo que pagó, sin cargo, y lo pagado en la tienda lo devuelve la tienda. Lo apartado vuelve a las existencias, menos con «El negocio no puede hacerlo». Un **encargo con
+  fecha** no se cancela aquí: lo cancela la tienda desde su panel.
+- **Pedidos sin cerrar:** la lista de arriba. Cada fila dice cuál es: **En camino** (salió y nadie lo cerró; comida y mercado, a las **3 horas** en camino; tiendas, al máximo de días del envío
+  más **9**, 2 del aviso y 7 más) o **En el local** (un pedido del mercado aceptado, con su hora pasada hace **3 horas**, que nadie entregó ni recogió: que lo entregue o lo cancele).
+  Es también una alerta del dinero. Habla con el negocio: lo cierra él, como «Entregado» o «No se pudo entregar». La alerta se cierra sola cuando el pedido sale, se entrega o se cancela.
 - **Ver cierre** (en uno cancelado): quién lo cerró, cuándo, el motivo, qué pasó con cada cobro y, si fue «Nadie lo recibió», las pruebas del repartidor.
+  También en una **cita o visita** cancelada. En Salud y Profesionales el motivo que escribió el negocio no sale. Cada cita dice **para cuándo es**, en la hora de su ciudad.
 
 | Caso | Qué pasa |
 |---|---|
@@ -181,8 +200,21 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
   In progress, Done, Canceled and Did not happen; search by number, business or customer.
 - **Export** (permission `tx:exportar`): CSV of what is filtered (up to 5,000 rows), with cells protected against formulas; it goes in the audit log.
 - **Money:** orders, reservations and appointments are paid at the business, on receipt or **by card in the app**; each charge shows its status
-  (**held · charged · released · refunded**) and **Refund** (with a reason) returns up to what was charged. For appointments, the card is the deposit and the
-  commission (8 %) applies to the deposit. Bank disputes have their own queue (see `disputas.md`).
+  (**held · charged · released · refunded**). For appointments, the card covers what is charged in the app: the deposit, the visit, the approved estimate and
+  anything added later; the commission (8 %) applies to that, before tax. Bank disputes have their own queue (see `disputas.md`).
+- **Refund** (permission `tx:aprobar`, with a reason): shows on every operation with money charged in the app left to refund, including a booking with no
+  deposit. The sheet proposes **what is left of the whole operation** and says where it comes from: what was charged, minus what was already refunded and
+  what is on its way. You can lower it, never raise it. If there were several charges, it is split among them. Afterwards, the row and the sheet show what is left.
+
+  | Case | What happens |
+  |---|---|
+  | Everything was already refunded | «Refund» does not show. |
+  | A refund is on its way | The row says how much, apart from what was already refunded. That charge has no other refund until it finishes. |
+  | The bank has an open dispute on any of its charges | The row says so and «Refund» does not show: see Disputes. If the business wins it, it shows again; if it loses, only for what the bank did not return. |
+  | You tap «Refund» twice | It goes out only once. |
+  | It is a rental | The rental is refunded; the security deposit is separate, in its own step. |
+  | It is a layaway | It is not refunded by amount: its money goes back when the plan is cancelled. |
+  | Your role does not approve money | You do not see «Refund», and the server does not allow it either. |
 - **Private event** (the «Private event» tab): each EP-… request with people, for when, how many proposals, the accepted version, the total, the deposit and
   its status (held · charged · refunded), whether it stayed with the restaurant, the commission and how it closed. **Refund** (permission `tx:aprobar`) returns
   up to what was charged minus what was refunded, with a reason and audit. Help requests go to Queues › Support and bank disputes to Queues › Disputes, like
@@ -190,11 +222,16 @@ ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin
 
 #### Orders that do not arrive, and cancelling accepted ones
 - **Cancel order** (permission `tx:aprobar`, in your role's cities): a **food or market order already accepted that has not left**. You pick the reason, which the customer
+- **Cancel party** and **Close party** (`tx:aprobar` permission, in your role's cities): a party that is pending or confirmed. When you cancel you choose what happens to the deposit: **the business failed** (full refund, and it counts against the business), **nobody's fault** (full refund) or **as if the customer cancelled** (the policy they accepted applies). “Close” appears once the party is over and moves no money. A reason is required and everything is audited. Never your own or one from a business of yours; with an open case, it is decided in Queues.
   sees: the business cannot fulfill it, the customer asked for it, nobody available to deliver it, our mistake or other. Before confirming you see how much goes back:
   **always everything** (holds are released, charges are refunded). It notifies the customer, the business and the driver who had it, and goes in the audit log. It does not count in the business's rate.
+- **Cancel hold** (same permission, same cities): a store hold **already confirmed that has not left**. What was held on the card is released; on a layaway plan, everything they paid
+  goes back with no fee, and the store gives back what was paid at the store. The items go back to stock, except with "The business can't do it". A **special order with a date**
+  is not cancelled here: the store cancels it from its dashboard.
 - **Orders that left and were never closed:** the list at the top. Food and market, after **3 hours** on their way; stores, after the shipment's maximum number of days plus
   **9** (2 for the notice and 7 more). It is also a money alert. Talk to the business: they close it, as "Delivered" or "Could not deliver". The alert closes by itself once the order is no longer on its way.
 - **See how it closed** (on a cancelled one): who closed it, when, the reason, what happened with each charge and, if it was "Nobody received it", the driver's evidence.
+  Also on a cancelled **booking or visit**. In Health and Professionals the reason the business wrote is not shown. Each booking says **when it is for**, in its city's time.
 
 | Case | What happens |
 |---|---|

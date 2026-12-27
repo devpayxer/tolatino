@@ -26,6 +26,7 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 | Eres organizador verificado | Se publica al enviarlo: «Tu evento ya está publicado». |
 | To'Latino bloqueó tus eventos | «No puedes publicar eventos» con el motivo; puedes apelar desde el aviso. |
 | Falta algo | «Te falta» lo dice (negocio, nombre, tipo, cartel, dirección, entrada, precio, cupo). |
+| Escribes el precio con coma o con punto («6,75», «6.75») | Son $6.75: lo ves debajo del precio. De $1 a $500 por boleto; si te pasas, te lo dice y no se envía. |
 | Un especial tiene una sola letra | «Te falta»: «Cada especial lleva al menos 2 letras». Uno vacío no sale. |
 | Un especial tiene lenguaje que ofende, una estafa o datos personales | No se envía: «Un especial no se guardó…». Reescríbelo. |
 
@@ -59,6 +60,7 @@ parte «Eventos» del equipo). Se llena sin sesión; para enviar pide entrar. Ve
 | You are a verified organizer | It is published when you send it: «Your event is live». |
 | To'Latino blocked your events | «You cannot publish events» with the reason; you can appeal from the notice. |
 | Something is missing | «Missing» says it (business, name, type, poster, address, entry, price, capacity). |
+| You type the price with a comma or a point (“6,75”, “6.75”) | It is $6.75: you see it below the price. From $1 to $500 per ticket; above that it tells you and does not send. |
 | A special has a single character | «Missing»: «Each special needs at least 2 characters». An empty one does not show. |
 | A special has offensive language, a scam or personal data | It is not sent: «A special was not saved…». Rewrite it. |
 

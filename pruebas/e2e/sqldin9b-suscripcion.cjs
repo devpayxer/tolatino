@@ -29,7 +29,7 @@ const P = {
   cliente: async () => null, intento: async () => null, liberar: async () => ({ ok: true }), buscarCobro: async () => ({ ok: false }),
 };
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': {}, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
-const SU = cargar('apps/web/lib/suscripcion.ts', { './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30 }, './avisos': avisos,
+const SU = cargar('apps/web/lib/suscripcion.ts', { './video-archivo': { conciliarPronto: () => undefined }, './monto-visto': cargar('apps/web/lib/monto-visto.ts'), './partes-vivas': cargar('apps/web/lib/partes-vivas.ts', { './db': D }), './db': D, './pagos/pasarela': { pasarela: P, registrarAccion: async () => undefined }, './plan': { PRECIO_PRO: 30, AVISO_SUBIDA_DIAS: 30 }, './avisos': avisos,
   './correo/recibos': { reciboPro: async () => undefined }, './dinero-alertas': alertas, './consulta-pasarela': K });
 
 const db = D.db();
@@ -43,6 +43,7 @@ const RUN = crypto.randomBytes(4).toString('hex');
 async function negocioFree(sufijo) {
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Sql9b') returning id::text`, [await telNuevo()])).id;
   const b = (await q1(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2) returning id`, [`s9b-${RUN}-${sufijo}`, `Prueba sql9b ${RUN}`])).id;
+  await db.query(`insert into business_members (business_id, user_id, kind, status, display_name) values ($1, $2, 'owner', 'active', 'Dueña')`, [b, u]);
   const pm = `pm_fake_s9b_${RUN}_${sufijo}`;
   await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [u, pm]);
   return { u, b, pm };
@@ -55,7 +56,7 @@ async function negocioFree(sufijo) {
     {
       const x = await negocioFree('f');
       let intencion = null;
-      const r = await SU.seguirConPro(x.b, x.u, x.pm, 'month', async (c) => {
+      const r = await SU.seguirConPro(x.b, x.u, x.pm, 'month', { total: 3000 }, async (c) => {
         // Dentro de la transacción que anota la intención (la auditoría del dueño): otro proceso la cierra.
         intencion = (await c.query(`update subscription_charges set status = 'failed', last_error = 'otro_proceso' where business_id = $1 and status = 'pending' returning id::text`, [x.b])).rows[0]?.id ?? null;
       });
@@ -72,7 +73,7 @@ async function negocioFree(sufijo) {
     {
       const x = await negocioFree('h');
       let intencion = null;
-      const r = await SU.seguirConPro(x.b, x.u, x.pm, 'month', async (c) => {
+      const r = await SU.seguirConPro(x.b, x.u, x.pm, 'month', { total: 3000 }, async (c) => {
         intencion = (await c.query(`update subscription_charges set status = 'done', stripe_pi = $2 where business_id = $1 and status = 'pending' returning id::text`, [x.b, `pi_fake_otro_${RUN}`])).rows[0]?.id ?? null;
       });
       ok(!!intencion, 'la intención se anotó (y otro la cerró hecha en ese momento)');

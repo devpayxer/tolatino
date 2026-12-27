@@ -14,7 +14,7 @@ const casos = [
   ['apps/web/lib/fiestas-reservas.ts', 'await avisarNeg(v.num, "biz_fiesta_alt_fin"', 'await Promise.resolve(v.num, "biz_fiesta_alt_fin"', 'altfin-fiestas', 'Fiestas: el negocio no se entera'],
   ['apps/web/lib/inscripciones.ts', 'await avisarCliente(o.num, "insc_alt_fin"', 'await Promise.resolve(o.num, "insc_alt_fin"', 'altfin-insc', 'Clases: el cliente no se entera'],
   ['apps/web/lib/inscripciones.ts', 'await avisarNeg(o.num, "biz_insc_alt_fin"', 'await Promise.resolve(o.num, "biz_insc_alt_fin"', 'altfin-insc', 'Clases: el lugar no se entera'],
-  ['apps/web/lib/inscripciones.ts', '"insc_done", "insc_alt_fin"];', '"insc_done"];', 'altfin-insc', 'Iglesias: sin su plantilla (ni la neutra de consejería)'],
+  ['apps/web/lib/inscripciones.ts', '"insc_done", "insc_alt_fin", "insc_cancelada"', '"insc_done", "insc_cancelada"', 'altfin-insc', 'Iglesias: sin su plantilla (ni la neutra de consejería)'],
   // Y la clase de error contraria: avisar también a quien NO está en el caso (la solicitud sin respuesta, que ya tiene su aviso).
   ['apps/web/lib/inscripciones.ts', '    if (o.status === "pending") await avisarCliente(o.num, "insc_exp"', '    if (o.status !== "zz") await avisarCliente(o.num, "insc_exp"', 'altfin-insc', 'Clases: la cancelación por «otro grupo» también manda el aviso de «sin respuesta»'],
   ['apps/web/lib/visitas-inm.ts', 'await avisarCliente(o, "vis_alt_fin")', 'await Promise.resolve(o, "vis_alt_fin")', 'altfin-visitas', 'Visitas: el cliente no se entera'],

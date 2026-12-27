@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
 import { idioma } from "@/lib/idioma";
 import { bookingVisita } from "@/lib/visitas-inm";
 import { Visita } from "./Visita";
+import { titulo } from "@/lib/titulo";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Pedir visita · To'Latino" };
+export const generateMetadata = titulo("Pedir visita · To'Latino", "Request a visit · To'Latino");
 
 /* APP-NEG-EDU-INSCRIPCION con visit (neg-edu-flow.js bookVals L29–55; «Para mi hijo» se quita en visitas, L45): llega desde la hoja de la
    propiedad, del carro o del servicio con ?item=. 1 Día y hora → 2 Revisa y envía. Ver no pide cuenta; enviar sí. Con una solicitud viva para

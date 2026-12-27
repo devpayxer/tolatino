@@ -4,12 +4,13 @@
    la tarjeta (MetodoPago: guardada o nueva; simulador en el sandbox), el resumen con lo que decidió el servidor, «CARGOS INCLUIDOS · NADA
    MÁS EN LA PUERTA», ANTES DE PAGAR (y la línea de ID si es 18+ o 21+) y «Pagar $X». Tarjeta rechazada: «No se cobró nada y tus
    boletos siguen guardados.»; agotado mientras pagabas: «Se acabaron mientras pagabas. No se cobró nada.». */
+import { verAviso } from "@/lib/ver-aviso";
 import { vibrar } from "@/lib/nativo/haptica";
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { PantallaPago } from "@/lib/boletos";
-import { diaCorto, dinero, hora } from "@/lib/evt-comun";
+import { dinero } from "@/lib/evt-comun";
 import { MetodoPago, marcaB, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../../pago/MetodoPago";
 import { ResumenPago, SalidasDeposito } from "../../../pago/ResumenPago";
 import { useVerificacion } from "../../../pago/Verificacion";
@@ -47,16 +48,16 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
     setOcupado(false);
     if (r && !r.ok && r.entrar) { router.push(`/entrar?volver=${encodeURIComponent(location.pathname)}`); return; }
     if (r && !r.ok && V.pide(r, () => { void pagar(); })) return;
-    setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión. No se cobró nada.", "Could not do it. Check your connection. Nothing was charged."));
+    setError(r?.msg ? (es ? r.msg.es : r.msg.en) : E2("No se pudo. Revisa tu conexión. No se cobró nada.", "Could not do it. Check your connection. Nothing was charged.")); window.scrollTo({ top: 0, behavior: "smooth" }); // 24 dic (EVT-34) · el aviso va arriba, como en Comida: debajo de todo no se veía
     if (r && !r.ok && r.tarjeta) setDeclinada(tarjeta.pm);
     if (r && !r.ok && r.vencido) setFin(true);
   };
   const cambiar = async () => { await evtSoltar(p.apartado).catch(() => null); router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`); };
   const volverElegir = () => router.push(`/eventos/${p.evento.slug}/boletos?fecha=${p.fecha}`);
-  const cuando = `${diaCorto(p.evento.dia, es).toUpperCase()} · ${hora(p.evento.h0)}`;
+  const cuando = p.evento.cuando.toUpperCase();
 
   const guardado = fin ? (
-    <div role="alert" data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">
+    <div role="alert" ref={verAviso} data-estado="vencido" className="rounded-[16px] bg-danger/[.08] px-4 py-3.5">
       <div className="font-mono text-[10px] font-bold tracking-[0.14em] text-danger">{E2("YA NO ESTÁN GUARDADOS", "NO LONGER HELD")}</div>
       <div className="mt-1 text-[13px] font-semibold leading-[1.45]">{error ?? (p.espera && p.estado === "expired" ? E2("Tu turno venció y el lugar pasó a la siguiente persona. No se cobró nada.", "Your turn expired and the spot went to the next person. Nothing was charged.") : E2("Soltaste estos boletos. No se cobró nada.", "You let these tickets go. Nothing was charged."))}</div>
       <div className="mt-2.5"><Button variant="secondary" onClick={volverElegir}>{E2("Volver a elegir", "Pick again")}</Button></div>
@@ -108,7 +109,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <div className="mt-[5px] font-mono text-[9.5px] font-semibold tracking-[0.06em] text-ink/60">{`${cuando} · ${p.evento.venue}`.toUpperCase()}</div></div>
     </div>
   );
-  const errorBox = error && !fin ? <div role="alert" className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
+  const errorBox = error && !fin ? <div role="alert" ref={verAviso} className="rounded-[14px] bg-danger/[.08] px-3.5 py-3 text-[12.5px] font-semibold text-danger">{error}</div> : null;
   const cta = ocupado ? E2("Pagando…", "Paying…") : `${E2("Pagar", "Pay")} ${dinero(p.total)}`;
   const listo = !!tarjeta && !fin;
   // Solo falta la tarjeta: el botón no se apaga, abre la hoja para agregarla o elegirla.
@@ -118,7 +119,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
     <div data-pantalla="APP-EVT-PAGO" className="min-h-[100dvh] bg-paper">
       <div data-screen-label="APP-EVT-PAGO · móvil" className="pb-[140px] lg:hidden">
         <div className="sticky top-[57px] z-20 grid"><StepHeader title={E2("Pago", "Payment")} step={2} total={2} backLabel={E2("Volver", "Back")} onBack={() => void cambiar()} /></div>
-        <div className="flex flex-col gap-3 px-4 pt-4">{guardado}{evento}{nombresB}<ResumenPago {...pay} />{antes}{errorBox}</div>
+        <div className="flex flex-col gap-3 px-4 pt-4">{errorBox}{guardado}{evento}{nombresB}<ResumenPago {...pay} />{antes}</div>
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-ink/[.08] bg-paper/[.96] px-4 pb-5 pt-3 backdrop-blur-[14px]">
           <Button block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
         </div>
@@ -129,10 +130,10 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <div className="mt-6 grid grid-cols-[minmax(0,1fr)_400px] items-start gap-x-12">
           <div className="flex min-w-0 flex-col gap-3">{guardado}{evento}{nombresB}{antes}</div>
           <aside className="sticky top-[96px] flex flex-col gap-3">
+            {errorBox}
             <ResumenPago {...pay} />
             <div className="flex flex-col gap-3 rounded-[22px] border border-ink/10 bg-white px-5 py-[18px] shadow-[var(--shadow-float)]">
               <Button variant="primary" block disabled={(!listo && !soloTarjeta) || ocupado} onClick={() => (soloTarjeta ? setHoja(true) : void pagar())}>{soloTarjeta ? tarjetaL2 : cta}</Button>
-              {errorBox}
             </div>
           </aside>
         </div>
@@ -142,7 +143,7 @@ export function Pagar({ p, es, pago }: { p: PantallaPago; es: boolean; pago: { m
         <MetodoPago es={es} tarjetas={tarjetas} sel={tarjeta?.pm ?? null} declinada={declinada} modo={pago.modo} pk={pago.pk}
           nota={`${E2("Para tus boletos de ", "For your ")}${dinero(p.total)}${E2("", " tickets")}. ${E2("Se cobra ahora.", "Charged now.")}`}
           onClose={() => setHoja(false)}
-          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (declinada && t.pm !== declinada) setError(null); }} />
+          onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setTarjeta(t); setHoja(false); if (t.pm !== tarjeta?.pm) setError(null); }} />
       )}
     </div>
   );

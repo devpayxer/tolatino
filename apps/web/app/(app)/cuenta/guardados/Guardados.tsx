@@ -19,8 +19,10 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 type MisEventos = { vas: { fid: string; href: string; t: string; s: string; party: number; foto: string | null }[]; guardados: { eid: string; href: string; t: string; s: string; foto: string | null }[] };
 import { Marco, useCuentaUi, type Bloque, type Yo } from "../Marco";
 import { usd } from "@/lib/dinero-comun";
+import { cuandoVel, type VelPublico } from "@/lib/velorio-comun";
+import { velorioGuardar } from "../../aviso/acciones";
 
-export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEventos; f: "biz" | "items" | "vac" | "nov" | "evt" | "pub"; es: boolean; yo: Yo }) {
+export function Guardados({ d, ev, vel, f, es, yo }: { d: MisGuardados; ev: MisEventos; vel: VelPublico[]; f: "biz" | "items" | "vac" | "nov" | "evt" | "pub" | "vel"; es: boolean; yo: Yo }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useCuentaUi();
   const [ed, setEd] = useState(false), [busy, setBusy] = useState(false);
@@ -30,7 +32,7 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
     setBusy(false);
     if (r?.ok) { ui.toast(msg); refrescar(router); } else ui.toast(E2("No se pudo. Prueba de nuevo.", "Could not do it. Try again."));
   };
-  const B: Bloque[] = [{ type: "chips", items: ([["biz", E2("Negocios", "Businesses"), d.negocios.length], ["items", E2("Platos y productos", "Dishes & products"), d.platos.length], ["vac", E2("Vacantes", "Jobs"), d.vacantes.length], ["nov", E2("Novedades", "Updates"), d.novedades.length], ["pub", E2("Comunidad", "Community"), d.publicaciones.length], ["evt", E2("Eventos", "Events"), ev.vas.length + ev.guardados.length]] as const)
+  const B: Bloque[] = [{ type: "chips", items: ([["biz", E2("Negocios", "Businesses"), d.negocios.length], ["items", E2("Platos y productos", "Dishes & products"), d.platos.length], ["vac", E2("Vacantes", "Jobs"), d.vacantes.length], ["nov", E2("Novedades", "Updates"), d.novedades.length], ["pub", E2("Comunidad", "Community"), d.publicaciones.length], ["evt", E2("Eventos", "Events"), ev.vas.length + ev.guardados.length], ...(vel.length || f === "vel" ? [["vel", E2("Avisos de velorio", "Funeral notices"), vel.length]] : [])] as [string, string, number][])
     .map(([k, l, n]) => ({ l: `${l} · ${n}`, on: f === k, onClick: () => router.push(k === "biz" ? "/cuenta/guardados" : `/cuenta/guardados?f=${k}`) })) }];
   if (f === "biz") {
     if (!d.negocios.length) B.push({ type: "empty", ic: "heart", t: E2("Todavía no guardas negocios", "No saved businesses yet"), s: E2("Toca el corazón en un negocio, o síguelo desde sus novedades, y aquí lo tienes a mano.", "Tap the heart on a business, or follow it from its updates, and keep it handy here."), cta: E2("Explorar negocios", "Explore businesses"), onCta: () => router.push("/negocios") });
@@ -48,20 +50,21 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
   }
   // 9t · Platos y productos (favV): foto, nombre, NEGOCIO, precio de su ficha (por libra «/lb», como el mercado) y la acción de su módulo, que abre el
   // negocio en su pestaña con la hoja de ese plato o producto: «Pedir» (menú; mercado que toma pedidos), «Ver» (mercado sin pedidos), «Apartar»
-  // (tienda). Lo que ya no sale en su página: «NO DISPONIBLE», sin precio ni acción (abre el negocio). «Editar» → «Quitar».
+  // (tienda). Lo agotado: «AGOTADO» y «Ver». Lo que ya no sale en su página: «NO DISPONIBLE», sin precio ni acción (abre el negocio). «Editar» → «Quitar».
   if (f === "items") {
     const money = usd;
     type PG = MisGuardados["platos"][number];
     const precio = (x: PG) => `${money(x.cents)}${x.peso ? "/lb" : ""}`;
     const hoja = (x: PG) => (x.mod === "menu" ? `/n/${x.biz}?${x.pro ? "tab=menu&" : ""}plato=${encodeURIComponent(x.id)}` : `/n/${x.biz}?tab=${x.mod === "merc" ? "svc" : "shop"}&producto=${encodeURIComponent(x.id)}`);
     const ir = (x: PG) => (x.disponible ? hoja(x) : `/n/${x.biz}`);
-    const accion = (x: PG) => (x.mod === "tienda" ? E2("Apartar", "Hold") : x.mod === "merc" && !x.ord ? E2("Ver", "View") : E2("Pedir", "Order"));
+    const accion = (x: PG) => (x.agotado ? E2("Ver", "View") : x.mod === "tienda" ? E2("Apartar", "Hold") : x.mod === "merc" && !x.ord ? E2("Ver", "View") : E2("Pedir", "Order"));
     if (!d.platos.length) B.push({ type: "empty", ic: "heart", t: E2("Sin platos guardados", "No saved dishes"), s: E2("Guarda tus platos favoritos desde el menú de cada negocio.", "Save your favorite dishes from each business menu.") });
     else {
       B.push({ type: "sec", t: `${d.platos.length} ${d.platos.length === 1 ? E2("guardado", "saved") : E2("guardados", "saved")}`, fs: "15px", mt: "2px", a: ed ? E2("Listo", "Done") : E2("Editar", "Edit"), onA: () => setEd(!ed) });
       B.push({ type: "rows", rows: d.platos.map((x) => ({
         key: x.id, ph: x.foto, ini: bi(x.name, es).slice(0, 1), t: bi(x.name, es), s: x.bname.toUpperCase(), chev: true, on: () => router.push(ir(x)),
         ...(x.disponible ? { v: precio(x) } : { tag: [E2("NO DISPONIBLE", "NOT AVAILABLE"), "neutral"] as [string, string], x: E2("No disponible por ahora en la página del negocio.", "Not available on the business’s page right now.") }),
+        ...(x.disponible && x.agotado ? { tag: [E2("AGOTADO", "SOLD OUT"), "neutral"] as [string, string] } : {}),
         acts: ed ? [[E2("Quitar", "Remove"), "secondary", () => quitar(() => platoGuardar(x.id), E2(`Quitaste ${bi(x.name, es)} de guardados.`, `Removed ${bi(x.name, es)} from saved.`))]] as [string, string, () => void][]
           : x.disponible ? [[accion(x), "primary", () => router.push(ir(x))]] as [string, string, () => void][] : [],
       })) });
@@ -80,6 +83,11 @@ export function Guardados({ d, ev, f, es, yo }: { d: MisGuardados; ev: MisEvento
     key: x.id, ini: x.autor.slice(0, 1), t: x.body.length > 90 ? `${x.body.slice(0, 90).trimEnd()}…` : x.body, s: x.autor.toUpperCase(), chev: true, on: () => router.push(`/comunidad/p/${x.id}`),
     acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => comGuardar(x.id), E2("Publicación quitada de guardados.", "Post removed from saved."))]],
   })) } : { type: "empty", ic: "heart", t: E2("Sin publicaciones guardadas", "No saved posts"), s: E2("Guarda una publicación de la Comunidad desde su menú y aquí la tienes a mano.", "Save a Community post from its menu and keep it handy here."), cta: E2("Ir a la Comunidad", "Go to the Community"), onCta: () => router.push("/comunidad") });
+  // Ig-7 · Los avisos de velorio guardados: solo los que siguen a la vista (velorio_guardados).
+  if (f === "vel") B.push(vel.length ? { type: "rows", rows: vel.map((x) => { const p = x.servicios.find((z) => z.dia >= x.hoy) ?? x.servicios[x.servicios.length - 1]; return {
+    key: x.id, ini: x.nombre.slice(0, 1), t: x.nombre, s: x.cancelado ? E2("SE CANCELÓ", "CANCELED") : p ? cuandoVel(p, es).toUpperCase() : "", chev: true, on: () => router.push(`/aviso/${x.id}`),
+    acts: [[E2("Quitar", "Remove"), "secondary", () => quitar(() => velorioGuardar(x.id), E2("Aviso quitado de guardados.", "Notice removed from saved."))]] as [string, string, () => void][] }; }) }
+    : { type: "empty", ic: "heart", t: E2("Sin avisos guardados", "No saved notices"), s: E2("Guarda un aviso de velorio y te avisamos si cambia la fecha, la hora o el lugar.", "Save a funeral notice and we let you know if the date, time or place changes.") });
   if (f === "evt") {
     if (!ev.vas.length && !ev.guardados.length) B.push({ type: "empty", ic: "ticket", t: E2("Sin eventos todavía", "No events yet"), s: E2("Toca «Voy» en un evento o guárdalo con el corazón, y aquí lo tienes a mano.", "Tap “I’m going” on an event or save it with the heart, and keep it handy here."), cta: E2("Ver eventos", "See events"), onCta: () => router.push("/eventos") });
     if (ev.vas.length) {

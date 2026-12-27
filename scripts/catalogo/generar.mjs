@@ -299,6 +299,7 @@ for (const s of d.subcategorias ?? []) {
     // Lo que su motor exige para esa forma (`pide`, lib/cobro/<categoría>.ts): sin eso nunca se sugeriría ni se crearía.
     const faltan = (R.pide?.[t.kind] ?? []).filter((k) => a[k] === undefined);
     if (faltan.length) mal(q, `una plantilla de «${t.kind}» lleva en attrs ${faltan.join(", ")}: sin eso su motor la rechaza`);
+    if (cat === "NEG-HOGAR" && t.kind === "area" && !a.u) mal(q, "una plantilla por medida dice su unidad (attrs.u): sin ella, el editor se la tiene que preguntar al negocio");
     if (R.formas) { const f = t.fuera?.forma ?? null; if (!f && t.kind !== R.formas[t.kind]) mal(q, `falta su forma (fuera.forma: ${Object.keys(R.formas).join(", ")})`); else if (f && R.formas[f] !== t.kind) mal(q, `la forma «${f}» se guarda como «${R.formas[f]}», no como «${t.kind}»`); }
     else if (t.fuera?.forma != null) mal(q, `${cat} no lleva forma (fuera.forma)`);
     if (a.w !== undefined && !W.includes(a.w)) mal(q, `attrs.w «${a.w}» fuera de ${W.join(", ")}`);
@@ -314,6 +315,9 @@ if (errores.length) { console.error(`catálogo ${rubro}: ${errores.length} probl
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const js = (v) => `${lit(JSON.stringify(v))}::jsonb`;
 const arr = (a) => `array[${a.map(lit).join(", ")}]::text[]`;
+// Doctores: los sinónimos («vacuna del perro», «prueba de alergia») son nombres de servicios que la gente busca, no datos de nadie. Van entre comillas dobles, que es
+// como el guardián ninosSinDatosSensibles distingue un texto de un campo; las demás categorías siguen generando lo mismo, al byte.
+const arrTexto = (a) => (cat === "NEG-SALUD" && a.length ? `${lit(`{${a.map((z) => `"${z.replace(/["\\\\]/g, "\\\\$&")}"`).join(",")}}`)}::text[]` : arr(a));
 const subs = d.subcategorias, nT = subs.reduce((n, s) => n + s.servicios.length, 0);
 const esSvc = (t) => (t.module ?? "svc") === "svc";
 // El orden (sort) de cada sugerido es su lugar en la lista de su subcategoría, servicio o producto. Servicios y productos van en inserts aparte: el de
@@ -325,7 +329,7 @@ const conProd = PROD.size > 0, COLP = conProd ? ", ebt, in_store_only, restricte
 const valP = (t) => { const p = PROD.get(t); return `, ${p.ebt}, ${p.tienda}, ${litN(p.restringido)}, ${litN(p.alcohol)}, ${litN(p.imp)}, ${litN(p.duda)}, ${jsN(p.espera)}`; };
 const jsN = (v) => (v ? js(v) : "null"), litN = (v) => (v ? lit(v) : "null");
 const COLX = conExtra ? ", control, status, control_reason, license_need, section, opts, alias, marks, notice, form" + (conEdad ? ", age_min" : "") : "";
-const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arr(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}${conEdad ? `, ${x.edad}` : ""}`; };
+const valX = (t) => { if (!conExtra) return ""; const x = EXTRA.get(t) ?? nada; return `, ${lit(x.control)}, ${lit(x.status)}, ${jsN(x.motivo)}, ${litN(x.permiso)}, ${jsN(x.seccion)}, ${js(x.opts)}, ${arrTexto(x.alias)}, ${arr(x.marcas)}, ${jsN(x.aviso)}, ${litN(x.forma)}${conEdad ? `, ${x.edad}` : ""}`; };
 const apagados = [...EXTRA.values()].filter((x) => x.status === "off"), conPerfil = subs.filter((s) => !s.sinPerfil), conMinAge = conPerfil.some((s) => s.edad_min);
 const enEspera = subs.reduce((n, s) => n + s.servicios.reduce((m, t) => m + (t.fuera?.preguntas_en_espera?.length ?? 0), 0), 0);
 const filas = (f) => subs.flatMap((s) => s.servicios.map((t, i) => [s, t, i]).filter(([, t]) => f(t)));

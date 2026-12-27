@@ -1,5 +1,6 @@
 // Prueba al revés de los guardianes de 5g: se inyecta el defecto, el guardián debe fallar; se restaura.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs'); // 23 dic (1167) · el caso sigue a la última definición de la función
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0103_monedas_cupones.sql', MO = 'apps/web/lib/monedas.ts', MC = 'apps/web/lib/monedas-comun.ts', CU = 'apps/web/lib/cupones.ts',
@@ -20,9 +21,9 @@ const casos = [
   ['monedasSinDinero', MO, 'import "server-only";', 'import "server-only";\nexport const mezcla = `select sum(delta) from points_entries`;'],
   // libroSoloInsercion
   ['libroSoloInsercion', M, 'create trigger coin_entries_no_cambia before update or delete on coin_entries for each row execute function coin_entries_inmutable();', ''],
-  ['libroSoloInsercion', M, "  if coalesce(current_setting('tl.monedas', true), '') <> 'si' then raise exception 'el libro de monedas solo lo escriben sus funciones (mon_*)'; end if;\n", ''],
+  ['libroSoloInsercion', archivoUltimaFn('coin_entries_antes'), "  if coalesce(current_setting('tl.monedas', true), '') <> 'si' then raise exception 'el libro de monedas solo lo escriben sus funciones (mon_*)'; end if;\n", ''],
   ['libroSoloInsercion', M, 'on coin_entries (user_id, reason_key, ref_kind, ref_id) where reverses_id is null;', 'on coin_entries (user_id, reason_key, ref_kind, ref_id, id) where reverses_id is null;'],
-  ['libroSoloInsercion', M, "  if tg_op = 'DELETE' then raise exception 'un canje no se borra'; end if;\n", ''],
+  ['libroSoloInsercion', archivoUltimaFn('coupon_redemptions_guardia'), "  if tg_op = 'DELETE' then raise exception 'un canje no se borra'; end if;\n", ''],
   ['libroSoloInsercion', CU, 'import "server-only";', 'import "server-only";\nexport const borra = `delete from coin_entries where user_id = $1`;'],
   ['libroSoloInsercion', CU, 'import "server-only";', 'import "server-only";\nexport const usa = `update coupon_redemptions set status = \'used\' where code = $1`;'],
   ['libroSoloInsercion', MO, 'import "server-only";', 'import "server-only";\nexport const marca = `select set_config(\'tl.monedas\', \'si\', true)`;'],
@@ -45,7 +46,7 @@ const casos = [
   ['cuponUnaVez', M, "  select * into r from coupon_redemptions where code = upper(btrim(cod)) for update;", "  select * into r from coupon_redemptions where code = upper(btrim(cod));"],
   ['cuponUnaVez', M, "  if r.status = 'used' then return query select 'usado'::text, r.id, r.user_id, r.coupon_id, r.used_at; return; end if;\n", ''],
   ['cuponUnaVez', M, "update coupon_redemptions set status = 'used', used_at = now(), used_by = staff where id = r.id and status = 'issued';", "update coupon_redemptions set status = 'used', used_at = now(), used_by = staff where id = r.id;"],
-  ['cuponUnaVez', M, "    if old.status <> 'issued' then raise exception 'un código usado o vencido no cambia'; end if;\n", ''],
+  ['cuponUnaVez', archivoUltimaFn('coupon_redemptions_guardia'), "    if old.status <> 'issued' then raise exception 'un código usado o vencido no cambia'; end if;\n", ''],
   ['cuponUnaVez', M, "  if r.id is null or r.business_id <> negocio then", "  if r.id is null then"],
   ['cuponUnaVez', M, "  code            text not null unique check (code ~ '^TL-CQ-[2-9A-HJ-NP-Z]{4,6}$'),", "  code            text not null check (code ~ '^TL-CQ-[0-9A-Z]{4,6}$'),"],
   ['cuponUnaVez', PA, 'import type { Res } from "./acciones";', 'import type { Res } from "./acciones";\nexport async function cupCosto(id: string, costo: number) { return { id, costo }; }'],

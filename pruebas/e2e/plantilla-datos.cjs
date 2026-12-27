@@ -58,6 +58,8 @@ const CASOS = [
     ok(d0 === await def(), 'la 0535 otra vez, dos veces: nada cambia');
     await conSp(async () => {
       await C.query(`alter table service_templates drop constraint service_templates_attrs_check, drop constraint service_templates_attrs_valores`);
+      await C.query(`update service_templates set attrs = attrs - 'u' where attrs->>'u' in ('pie', 'cuadro', 'yarda', 'punto')`); // las unidades de la 0750 no existían cuando corrió la 0535
+      await C.query(`update service_templates set attrs = attrs - 'sym' where attrs ? 'sym'`); // tampoco la marca de urgencia de los sugeridos de grúa (1375)
       await C.query(`alter table service_templates add constraint service_templates_attrs_check check (jsonb_typeof(attrs) = 'object' and (attrs - array['rng', 'pm', 'w', 'u', 'cred', 'zz_ajena']) = '{}'::jsonb and (not (attrs ? 'pm') or attrs->'pm' = 'true'::jsonb)) not valid`); // not valid: las listas ya cargadas (Iglesias) llevan «sem»; la 0535 las revisa al final
       await C.query(m35);
       const l = await clavesBase();
@@ -75,9 +77,9 @@ const CASOS = [
       pm: [[true], [false, 1]], cualquiera: [[], [1]] };
     const prueba = async (k, a) => [await cod(`insert into service_templates (subcategory_id, key, name, svc_kind, attrs) values ($1, 'zz_valor', '{"es": "Valor"}', $2, $3::jsonb)`, [perfil, k, JSON.stringify(a)]), AP.malAttrs(k, a)];
     let n = 0; const mal = [];
-    const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from service_templates where key = 'zz_valor'`); };
+    const mirar = async (k, a, va) => { n++; const [b, c] = await prueba(k, a); if ((b === 'pasó') !== va || (c === null) !== va || (b !== 'pasó' && !b.startsWith('23514'))) mal.push(`${k} ${JSON.stringify(a)}: base ${b}, código ${JSON.stringify(c)}, debía ${va ? 'pasar' : 'caer'}`); await q(`delete from catalogo_frases where template_id in (select id from service_templates where key = 'zz_valor')`); await q(`delete from service_templates where key = 'zz_valor'`); };
     for (const [clave, [si, no]] of Object.entries(MU)) for (const [l, va] of [[si, true], [no, false]]) for (const v of l) await mirar('curso', { [clave]: v }, va);
-    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
+    for (const [k, v, va] of [['unid', MANTEL, true], ['unid', 'pie2', false], ['unid', { es: 'm', en: 'm' }, false], ['unid', { es: 'mantel' }, false], ['unid', { es: 'a'.repeat(21), en: 'ab' }, false], ['cotiza', MANTEL, true], ['cotiza', 'pie2', true], ['cotiza', { es: 'm', en: 'm' }, false], ['cotiza', null, false], ['area', 'pie2', true], ['area', 'cuarto', true], ['area', 'salida', true], ['area', 'pie', true], ['area', 'cuadro', true], ['area', 'yarda', true], ['area', 'punto', true], ['cotiza', 'yarda', true], ['area', 'yardas', false], ['area', MANTEL, false], ['area', 'metro', false], ['curso', MANTEL, false]]) await mirar(k, { u: v }, va);
     ok(n > 80 && !mal.length, `${n} muestras, la misma respuesta en la base y en malAttrs${mal.length ? `\n    ${mal.join('\n    ')}` : ''}`);
 
     parte('3 · Una plantilla de cada forma: generador, base y alta');
@@ -87,16 +89,19 @@ const CASOS = [
       ok(g.status === 0, `${cat}: el generador las acepta (${ts.map((t) => t[3] ?? t[0]).join(', ')})${g.status ? ` · ${g.stderr.slice(0, 300)}` : ''}`);
       if (g.status) continue;
       // Fiestas e Iglesias ya vienen cargadas (0538, 0539): su perfil de verdad manda sobre el de esta prueba. Se quita dentro de la transacción, que se deshace.
-      await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
+      await q(`delete from catalogo_frases where subcategory_id = $1`, [sub]); await q(`delete from service_templates where subcategory_id = $1`, [sub]); await q(`delete from subcategory_profiles where subcategory_id = $1`, [sub]);
       await q(g.stdout.replace(/^(begin|commit);$/gm, ''));
+      // 1100: Noche ya trae sugeridos con edad. Esa puerta se prueba más abajo con Deporte: aquí se abre solo para encenderla y se vuelve a cerrar (la lista queda como la dejó 0603).
+      const abre = cat === 'NEG-NOCHE' && (await v1(`with x as (insert into catalog_age_ready (category_id) values ($1) on conflict do nothing returning 1) select count(*)::int as n from x`, [cat])).n;
       await q(`update categories set catalog_on = true where id = $1`, [cat]);
+      if (abre) await q(`delete from catalog_age_ready where category_id = $1`, [cat]);
       const b = NEG[cat] = await v1(`select id, city_id as city, owner_user_id::text as yo, operation as op from businesses where category_id = $1 and status = 'active' order by id limit 1`, [cat]);
       await q(`update businesses set subcategory_ids = array[$2] where id = $1`, [b.id, sub]);
       const T = await AC.plantillasCat(cat, [sub], cx), mias = T.filter((t) => t.name.es.startsWith('Prueba '));
       ok(mias.length === ts.length, `${cat}: se sugieren las ${ts.length} (${mias.length})`);
       const creadas = await AC.altaCatalogo(cx, { cat, negocio: b.id, ciudad: b.city, actor: b.yo, op: b.op ?? 'local', tpls: mias.map((t) => t.id), cust: [] });
       const F = (await q(`select t.key, i.svc_kind as k, i.svc_attrs as a, i.price_cents as c, i.sell, i.is_free as gratis, i.deposit_cents as dep, (${VP.SERVICIO_VIVO('i')}) as vivo from items i join service_templates t on t.id = i.template_id where i.business_id = $1 and t.key like 'zz\\_%'`, [b.id])).rows;
-      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, a) || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
+      const malas = ts.filter(([key, k, , , a]) => { const f = F.find((x) => x.key === `zz_${key}`); return !f || f.k !== k || !isDeepStrictEqual(f.a, cat === 'NEG-TRANS' ? (({ sal: _, ...z }) => z)(a) : a) /* TR-2 · la hora de salida la marca el dueño: de una plantilla no pasa */ || f.c !== 0 || f.sell || f.gratis || Number(f.dep) !== 0 || f.vivo; });
       ok(creadas === ts.length && F.length === ts.length && !malas.length, `${cat}: el alta crea ${creadas} filas con sus datos, a $0, sin vender, sin «Gratis» y sin salir${malas.length ? ` (mal: ${malas.map((x) => x[0])}; ${JSON.stringify(F)})` : ''}`);
       const r = await AC.agregarSugerido(cx, b.id, 'svc', mias[0].id);
       ok(r.ok && r.nuevo === false, `${cat}: «Agregar» desde el panel la reconoce`);
@@ -144,7 +149,7 @@ const CASOS = [
     await q(`update service_templates set status = 'off' where id = $1`, [E.id]);
     ok((await prende()) === 'pasó' && (await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514') && (await cod(`update service_templates set age_min = 18 where key = 'zz_equipo'`)).startsWith('23514')
       && (await cod(`update service_templates set age_min = 16 where id = $1`, [E.id])).startsWith('23514'), 'apagado, sí; y ya encendida, ni se enciende el sugerido ni se le pone edad a uno encendido');
-    ok((await v1(`select (select string_agg(category_id, ',') from catalog_age_ready) = 'NEG-BELL' and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y la app no la escribe');
+    ok((await v1(`select (select array_agg(category_id order by category_id) from catalog_age_ready) = array['NEG-BELL','NEG-SALUD'] and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'insert') and not has_table_privilege('tolatino_app', 'catalog_age_ready', 'delete') as b`)).b, 'la lista de categorías cuyo motor exige la edad trae solo Belleza (0603) y Doctores (1077) y la app no la escribe');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-NOCHE')`);
     ok((await cod(`update service_templates set status = 'on' where id = $1`, [E.id])).startsWith('23514'), 'que otra categoría la exija no abre esta');
     await q(`insert into catalog_age_ready (category_id) values ('NEG-DEPORTE')`);
@@ -153,8 +158,8 @@ const CASOS = [
     parte('6 · Super Admin, Auto y Hogar');
     const vp = (k, a) => CS.validarPlantilla({ kinds: [k], modulos: ['svc'] }, { key: 'zz_x', name: { es: 'Prueba', en: 'Test' }, k, a });
     ok(vp('curso', { sem: 8, dep: 0 }).ok && !vp('curso', { sem: '8' }).ok && !vp('curso', { dep: 5000 }).ok && !vp('area', { u: MANTEL }).ok && !vp('fijo', { zz: 1 }).ok && vp('goma', { pm: true }).ok && !vp('fijo', { pm: true }).ok, 'validarPlantilla: los datos que valen entran; los que no, no');
-    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes', 'u'])::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
-    ok(ah.n >= 1014 && ah.nuevas === 0, `las ${ah.n} plantillas de Auto y Hogar no llevan ninguna clave nueva`);
+    const ah = await v1(`select count(*)::int as n, count(*) filter (where attrs ?| array['dep', 'plan_n', 'sem', 'horas', 'until', 'pax', 'sal', 'to', 'team', 'mes'] or (attrs ? 'u') <> (svc_kind = 'area'))::int as nuevas from service_templates where subcategory_id ~ '^NEG-(AUTO|HOGAR)-'`);
+    ok(ah.n >= 1014 && ah.nuevas === 0, `las ${ah.n} plantillas de Auto y Hogar no llevan ninguna clave nueva, y la unidad la dicen todas las que se cobran por medida, y solo esas (0753)`);
     for (const cat of ['NEG-AUTO', 'NEG-HOGAR']) { const T = await AC.plantillasCat(cat, null, cx), P = (await q(`select t.id::text as id, t.svc_kind = 'plan' and coalesce(t.plan_cada, 'mes') <> 'mes' as otro from service_templates t join subcategorias_vivas v on v.id = t.subcategory_id where v.category_id = $1 and t.status = 'on' and t.module = 'svc'`, [cat])).rows, salen = new Set(T.map((t) => String(t.id)));
       // 23 dic (Hogar H-1b) · Los planes que no son de cada mes (service_templates.plan_cada) no se sugieren hasta H-5.
       const on = P.filter((x) => !x.otro), otros = P.filter((x) => x.otro); ok(on.every((x) => salen.has(x.id)) && on.length > 300, `${cat}: se sugieren todas las encendidas (${on.filter((x) => salen.has(x.id)).length} de ${on.length})`);

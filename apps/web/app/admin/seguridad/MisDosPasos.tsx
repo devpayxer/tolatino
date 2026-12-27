@@ -3,6 +3,8 @@
    ES/EN por la cookie del idioma, sin emoji. El servidor decide todo (lib/equipo/dos-pasos.ts); aquí solo se muestra.
    · Códigos nuevos: pide el código de la app → salen 10 UNA vez; los anteriores dejan de servir.
    · Cambiar mi app: el código de la app de siempre → QR de la nueva → el primer código de la nueva → 10 códigos UNA vez. Las otras sesiones vuelven a pedir el código. */
+import { fechaCasa } from "@/lib/zona";
+import { conRed } from "@/lib/con-red";
 import { refrescar } from "@/lib/nativo/senal";
 import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
@@ -26,7 +28,7 @@ export function MisDosPasos({ app, quedan, llaves, pruebas, ultimo, l }: { app: 
   const [nueva, setNueva] = useState<{ secreto: string; matriz: boolean[][]; testigo: string } | null>(null);
   const [codigos, setCodigos] = useState<string[] | null>(null);
   const msg = (m: { es: string; en: string }) => setErr(l === "es" ? m.es : m.en);
-  const fecha = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(l === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }) : "—");
+  const fecha = (iso: string | null) => (iso ? fechaCasa(iso, l === "es", { day: "numeric", month: "short", year: "numeric" }) : "—");
   const campo: Bloque = { type: "field", k: E2("CÓDIGO DE 6 NÚMEROS", "6-DIGIT CODE"), val: codigo, onChange: (v) => setCodigo(v.replace(/\D/g, "").slice(0, 6)), ph: "······", im: "numeric", max: 6 };
   const head = (t: string, s?: string): Bloque => ({ type: "head", eye: E2("SUPER ADMIN · MIS DOS PASOS", "SUPER ADMIN · MY TWO STEPS"), t, s, h1: 24, onBack: paso === "inicio" ? () => router.push("/admin/sistema") : () => { setPaso("inicio"); setCodigo(""); setErr(null); setNueva(null); } });
   const B: Bloque[] = [], pie: Bloque[] = [];
@@ -53,17 +55,17 @@ export function MisDosPasos({ app, quedan, llaves, pruebas, ultimo, l }: { app: 
   } else if (paso === "pedir_codigos") {
     B.push(head(E2("Códigos de recuperación nuevos", "New recovery codes"), E2("Escribe el código que ves ahora en tu app. Los códigos de recuperación de antes dejan de servir.", "Type the code you see now in your app. Your old recovery codes stop working.")));
     pie.push(campo, { type: "acts", items: [{ l: pend ? E2("Revisando…", "Checking…") : E2("Pedir códigos nuevos", "Get new codes"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-      setErr(null); const r = await accionCodigosNuevos(codigo); setCodigo(""); if (r.ok && r.codigos) { setCodigos(r.codigos); setPaso("codigos"); } else if (!r.ok) msg(r.msg); }) }] });
+      setErr(null); const r = await conRed(() => accionCodigosNuevos(codigo)); setCodigo(""); if (r.ok && r.codigos) { setCodigos(r.codigos); setPaso("codigos"); } else if (!r.ok) msg(r.msg); }) }] });
   } else if (paso === "pedir_cambio") {
     B.push(head(E2("Cambiar mi app de códigos", "Change my code app"), E2("Primero escribe el código de tu app de siempre. Luego escaneas el código de la app nueva y confirmas con su primer código.", "First type the code from your usual app. Then you scan the new app's code and confirm with its first code.")));
     pie.push(campo, { type: "acts", items: [{ l: pend ? E2("Revisando…", "Checking…") : E2("Seguir", "Continue"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-      setErr(null); const r = await accionEmpezarCambio(codigo); setCodigo(""); if (r.ok) { setNueva({ secreto: r.secreto, matriz: r.matriz, testigo: r.testigo }); setPaso("escanear"); } else msg(r.msg); }) }] });
+      setErr(null); const r = await conRed(() => accionEmpezarCambio(codigo)); setCodigo(""); if (r.ok) { setNueva({ secreto: r.secreto, matriz: r.matriz, testigo: r.testigo }); setPaso("escanear"); } else msg(r.msg); }) }] });
   } else if (paso === "escanear" && nueva) {
     B.push(head(E2("Escanea la app nueva", "Scan the new app"), E2("Si cierras esta pantalla sin confirmar, tu app de siempre sigue valiendo.", "If you close this screen without confirming, your usual app keeps working.")),
       { type: "note", tone: "ink", icon: "info", t: E2("1. Escanea el código con la app nueva. 2. Escribe el código de 6 números que te muestra.", "1. Scan the code with the new app. 2. Type the 6-digit code it shows.") });
     pie.push({ type: "kv", cols: 1, items: [{ k: E2("SI NO PUEDES ESCANEAR, ESCRIBE ESTE SECRETO", "IF YOU CANNOT SCAN, TYPE THIS SECRET"), v: nueva.secreto.replace(/(.{4})(?=.)/g, "$1 ") }] }, campo,
       { type: "acts", items: [{ l: pend ? E2("Revisando…", "Checking…") : E2("Confirmar el cambio", "Confirm the change"), v: "action", off: pend || codigo.length !== 6, onClick: () => start(async () => {
-        setErr(null); const r = await accionConfirmarCambio(nueva.testigo, codigo); setCodigo(""); if (r.ok && r.codigos) { setCodigos(r.codigos); setNueva(null); setPaso("codigos"); } else if (!r.ok) msg(r.msg); }) }] });
+        setErr(null); const r = await conRed(() => accionConfirmarCambio(nueva.testigo, codigo)); setCodigo(""); if (r.ok && r.codigos) { setCodigos(r.codigos); setNueva(null); setPaso("codigos"); } else if (!r.ok) msg(r.msg); }) }] });
   }
   if (err) pie.push({ type: "note", tone: "danger", icon: "warning", t: err });
   return (

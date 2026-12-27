@@ -41,7 +41,7 @@ const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) ret
   const cart = await m.evaluate(() => JSON.parse(localStorage.getItem('tl-mercado') || 'null'));
   ok(cart && cart.biz === 'carniceria-el-cibao' && cart.lines.length === 1, 'el carrito quedó solo con el otro mercado');
   // Escritorio
-  await d.goto(B + `/n/${M}?tab=svc`); await verV(d.getByText('Pide para pickup')); ok(!!(await vis(d.getByText('EBT · tarjeta · efectivo'))), 'escritorio: riel con pickup, envío y pago');
+  await d.goto(B + `/n/${M}?tab=svc`); await verV(d.getByText('Pide para recoger')); ok(!!(await vis(d.getByText('EBT en la tienda · tarjeta · efectivo'))), 'escritorio: riel con pickup, envío y pago');
   await d.screenshot({ path: OUT + 'r3-productos-d.png', fullPage: true });
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));
   await b.close(); console.log('OK merc4o');

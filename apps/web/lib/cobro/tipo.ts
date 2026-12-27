@@ -10,6 +10,8 @@ export type CobroCat = {
   /* Los datos (service_templates.attrs, lib/attrs-plantilla.ts) sin los que su motor rechaza cada forma: un sugerido los trae o no se carga ni se sugiere.
      Exactamente los que el validador exige (guardián formaConMotor). Auto y Hogar no lo llevan: lo que les falta es dinero (rango, tamaños) y lo pone el dueño. */
   pide?: Readonly<Record<string, readonly string[]>>;
+  /* Solo Hogar: las unidades de «por medida» (svc_attrs.u). Una lista: la regla de la cantidad (lib/oficios-texto.ts), el validador y el editor; la base repite las claves (0750). */
+  unidades?: readonly string[];
   /* Solo Iglesias: la palabra que recibe su motor (service_templates.form) → la forma en que se guarda. Todo sugerido suyo la dice. */
   formas?: Readonly<Record<string, string>>;
   /* El nombre de las formas que esta categoría TRAE (una que ya nombra otro archivo no se repite). Es el mismo de charge_kinds.name. */

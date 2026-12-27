@@ -64,10 +64,12 @@ export async function comVotar(id: string, v: number) {
   if (q.e) return q.e;
   return votar(q.u.id, "post", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false), await dondeEsta(q.u));
 }
+/* En comentarios y respuestas solo hay voto a favor: el mismo toque lo quita. Otra cosa se rechaza sin tocar nada. */
 export async function comVotarCm(id: string, v: number) {
   const q = await quien();
   if (q.e) return q.e;
-  return votar(q.u.id, "comment", texto(id, 20), v === 1 ? 1 : -1, await dispositivo(false), await dondeEsta(q.u));
+  if (v !== 1) return { ok: false as const, msg: { es: "En los comentarios solo hay «Me gusta».", en: "Comments only have “Like”." } };
+  return votar(q.u.id, "comment", texto(id, 20), 1, await dispositivo(false), await dondeEsta(q.u));
 }
 export async function comComentar(post: string, p: { body?: unknown; business?: unknown; parent?: unknown; replyTo?: unknown }) {
   const q = await quien();
@@ -83,7 +85,7 @@ export async function comEditarCm(id: string, body: string) {
 }
 export async function comBorrarCm(id: string) { const q = await quien(); return q.e ?? borrarComentario(q.u.id, texto(id, 20)); }
 export async function comMeSirvio(post: string, cm: string) { const q = await quien(); return q.e ?? meSirvio(q.u.id, texto(post, 20), texto(cm, 20)); }
-export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dondeEsta(q.u)); }
+export async function comEncuesta(id: string, opt: number) { const q = await quien(); return q.e ?? votarEncuesta(q.u.id, texto(id, 20), Number(opt), await dispositivo(true), await dondeEsta(q.u)); }
 export async function comGuardar(id: string) { const q = await quien(); return q.e ?? guardar(q.u.id, texto(id, 20)); }
 
 // solo lectura (con sesión): «Ver ediciones» de un comentario, con las mismas reglas que el hilo (lib/comunidad-hilo.ts › ediciones).

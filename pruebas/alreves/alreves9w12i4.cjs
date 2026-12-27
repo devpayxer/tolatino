@@ -26,7 +26,7 @@ const casos = [
   ['operacionEnVivoDelEquipo', VV, 'const TERMINADO = new Set', "const _cobra = \"select 1 from leg_charges where kind = 'cancel'\";\nconst TERMINADO = new Set", 'el equipo cobra la cancelación con repartidor en camino'],
   ['operacionEnVivoDelEquipo', AV, 'cancelarEnvioEquipo(s, String(numero ?? ""), String(motivo ?? ""), llave)', 'cancelarEnvioEquipo(s, String(numero ?? ""), "Cancelado", llave)', 'la acción manda un motivo fijo'],
   ['operacionEnVivoDelEquipo', AV, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no vuelve a buscar repartidor."', 'if (!s) return no(E2("Tu rol no vuelve a buscar repartidor."', '«Volver a buscar» sin «Transacciones › aprobar»'],
-  ['operacionEnVivoDelEquipo', V, 'hacer: (m, x) => envioCancelar(e.numero, m,', 'hacer: (m, x) => envioCancelar(e.numero, "Cancelado",', 'la pantalla cancela sin el motivo que escribió la persona'],
+  ['operacionEnVivoDelEquipo', V, 'conRedAdm(() => envioCancelar(e.numero, m,', 'conRedAdm(() => envioCancelar(e.numero, "Cancelado",', 'la pantalla cancela sin el motivo que escribió la persona'],
   ['operacionEnVivoDelEquipo', V, 'icon: "search", onClick: () => rebuscar(t)', 'icon: "search", onClick: () => tramoRebuscar(t.id, "x")', 'la pantalla vuelve a buscar sin confirmación ni motivo'],
   // Revisión de Opus · El primer toque de cada pantalla espera a que esté hidratada (la inestable de adm9w12h3).
   // inest2 (9 dic, CI 48248898324): compa7f «Todo bien» y el envío de un mensaje caían en el HTML del servidor.

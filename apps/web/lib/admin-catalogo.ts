@@ -6,7 +6,7 @@ import { db } from "./db";
 import { qAcceso } from "./acceso-db";
 import { slugCat } from "./directorio";
 import { familiasDe, perfilesDe, plantillasDe, type Perfil, type Plantilla } from "./catalogo-sub";
-import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe } from "./catalogo-kinds";
+import { askDe, bizDe, kindsDe, kindsMinDe, modulosDe, urgDe } from "./catalogo-kinds";
 import { rubroDe } from "./oficios";
 import type { Control } from "./catalogo-sub-comun";
 
@@ -16,8 +16,8 @@ import type { Control } from "./catalogo-sub-comun";
 const NOMBRE = (a: string) => `nullif(trim(coalesce(${a}.first_name, '') || ' ' || coalesce(${a}.last_name, '')), '')`;
 
 export async function categoriasAdmin() {
-  return (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }>(
-    `select c.id, c.name->>'es' as es, c.name->>'en' as en, c.icon, c.op_kind, c.fixed_line->>'es' as line,
+  return (await db().query<{ id: string; es: string; en: string; icon: string; op_kind: string | null; line: string | null; line_en: string | null; subs: number; off: number; negocios: number; pro: number; filtros: number; filtros_off: number }>(
+    `select c.id, c.name->>'es' as es, c.name->>'en' as en, c.icon, c.op_kind, c.fixed_line->>'es' as line, c.fixed_line->>'en' as line_en,
             (select count(*)::int from subcategories s where s.category_id = c.id and s.status = 'on') as subs,
             (select count(*)::int from subcategories s where s.category_id = c.id and s.status = 'off') as off,
             (select count(*)::int from businesses b where b.category_id = c.id and b.status = 'active') as negocios,
@@ -43,6 +43,15 @@ export type SubPide = { sub: string; es: string; en: string; control: Exclude<Co
 export const PIDEN = `select s.id as sub, s.name->>'es' as es, coalesce(s.name->>'en', s.name->>'es') as en, p.control, p.reason as motivo, p.license_need as permiso, p.control_at as desde,
        array(select distinct r.scope from license_rules r where r.license_class = p.license_need and r.status = 'on' order by 1) as estados
   from subcategory_controls p join subcategories s on s.id = p.subcategory_id where s.category_id = $1 and s.status = 'on' order by p.control = 'abogado', s.sort, s.id`;
+/* Permisos de comida (regla 7) · Las clases de permiso que esta categoría pide y no tienen ninguna regla encendida, en ningún estado: cuántas especialidades enteras y cuántos sugeridos
+   encendidos se quedan sin salida al encenderla (un sugerido cuenta por su propio permiso o por el de su especialidad), y cuántos siguen apagados hasta que la clase tenga regla. Lo dice la hoja de encender y lo guarda la auditoría. */
+export type ClaseSinRegla = { clase: string; subs: number; sugeridos: number; apagados: number };
+export const SIN_REGLA = `with s as (select id from subcategories where category_id = $1 and status = 'on'),
+  p as (select k.license_need as clase, k.subcategory_id as sub, null::bigint as tpl, null::bigint as off from subcategory_controls k join s on s.id = k.subcategory_id where k.control = 'permiso'
+        union select t.license_need, null, case when t.status = 'on' then t.id end, case when t.status <> 'on' then t.id end from service_templates t join s on s.id = t.subcategory_id where t.control = 'permiso'
+        union select k.license_need, null, t.id, null from subcategory_controls k join s on s.id = k.subcategory_id join service_templates t on t.subcategory_id = k.subcategory_id and t.status = 'on' and t.control <> 'abogado' where k.control = 'permiso')
+  select p.clase, count(p.sub)::int as subs, count(p.tpl)::int as sugeridos, count(p.off)::int as apagados from p
+   where not exists (select 1 from license_rules r where r.license_class = p.clase and r.status = 'on') group by p.clase order by p.clase`;
 /* CA-7a · Un sugerido apagado por su control, con su subcategoría y su motivo. */
 export type ApagadoAdmin = { id: string; sub: string; subEs: string; subEn: string; name: Bi; control: Control; motivo: Bi | null; permiso: string | null };
 export type DiaPlantilla = { on: boolean; a: number; b: number };
@@ -58,7 +67,7 @@ export async function categoriaAdmin(id: string) {
   if (!c) return null;
   /* 17 dic (decisión del fundador) · La portada y los mosaicos de fotos ya no salen en la página de la categoría (C-018 → C-021): el Catálogo no los
      ofrece. Lo subido sigue guardado (categories.page_admin y sus fotos, nada se borra). */
-  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados, piden] = await Promise.all([
+  const [subs, negocios, rapidos, hist, ciudades, otras, familias, tipos, apagados, piden, sinRegla] = await Promise.all([
     // 9n · Las fusionadas salen con el nombre de la que las recibió (Separar las devuelve).
     db().query<{ id: string; es: string; en: string; status: string; n: number; equipo: boolean; reason: string | null; into_id: string | null; into_es: string | null; plantillas: number; apagadas: number; familia: string | null; perfil: boolean; tipo: string | null }>(
       `select s.id, s.name->>'es' as es, s.name->>'en' as en, s.status, s.business_type as tipo, s.created_by is not null as equipo, s.status_reason as reason,
@@ -101,12 +110,13 @@ export async function categoriaAdmin(id: string) {
          from service_templates t join subcategories s on s.id = t.subcategory_id where s.category_id = $1 and t.control <> 'normal' order by s.sort, s.id, t.sort, t.id limit 200`, [id]),
     // CA-7a (P3) · Las subcategorías enteras con control (piden permiso o las revisa un abogado), encendida o no la categoría, y en cuántos estados hay con qué comprobar el permiso (license_rules).
     db().query<SubPide>(PIDEN, [id]),
+    db().query<ClaseSinRegla>(SIN_REGLA, [id]),
   ]);
   // CA-4 · Lo que pide encender la experiencia: al menos una familia encendida y un perfil que la use (la acción lo vuelve a comprobar con la categoría bloqueada).
   const perfiles = familias.rows.filter((f) => f.on).reduce((n, f) => n + f.perfiles, 0);
   return { ...c, slug: slugCat(c.corto), subs: subs.rows, negocios: negocios.rows, rapidos: rapidos.rows.map((x) => x.label), historial: hist,
     ciudades: ciudades.rows.map((x) => ({ ...x, on: !c.off.includes(x.id) })), otras: otras.rows,
-    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows, piden: piden.rows };
+    familias: familias.rows.map((f) => ({ ...f, name: { es: f.name.es, en: f.name.en || f.name.es } })), tipos: tipos.rows, perfiles, apagados: apagados.rows, piden: piden.rows, sinRegla: sinRegla.rows };
 }
 
 /* Historial de lo que el equipo cambió en el catálogo (auditoría, solo inserción). `clave` acota a una categoría. */
@@ -215,15 +225,20 @@ export async function limitesPlan() {
   });
 }
 
-/* Catálogo › Seguros (4h-3): el catálogo de Pensilvania con cuántos consultorios lo aceptan y cuántas personas lo
-   guardaron en Mis seguros. Ocultar uno lo saca de Tu herramienta, de la ficha y de «Tu seguro» (nada se borra). */
-export async function segurosAdmin(staff: string) {
+/* Catálogo › Seguros (4h-3; por estado, DO-2): el catálogo de cada estado con cuántos consultorios de ahí lo aceptan y cuántas personas lo guardaron en Mis seguros.
+   Ocultar uno lo saca de Tu herramienta, de la ficha y de «Tu seguro» (nada se borra). */
+export type SeguroAdmin = { st: string; key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; plans: { key: string; name: Bi; hidden?: boolean }[]; consultorios: number; personas: number };
+export async function segurosAdmin(staff: string): Promise<{ filas: SeguroAdmin[]; estados: { st: string; ciudades: number }[] }> {
   // Seguridad · S-02 · user_insurances tiene RLS: el Super Admin (Catálogo, ya pasó puede()) declara al equipo; solo cuenta personas por seguro.
-  return (await qAcceso<{ key: string; kind: "pub" | "priv"; es: string; en: string; hidden: boolean; planes: number; consultorios: number; personas: number }>({ equipo: staff },
-    `select i.key, i.kind, i.name->>'es' as es, i.name->>'en' as en, i.hidden, jsonb_array_length(i.plans) as planes,
-            (select count(*)::int from health_settings h where i.key = any(h.insurers)) as consultorios,
-            (select count(*)::int from user_insurances u where u.insurer = i.key and u.removed_at is null) as personas
-       from insurers i where i.state = 'PA' order by i.kind desc, i.sort, i.key`, [])).rows;
+  const [filas, estados] = await Promise.all([
+    qAcceso<SeguroAdmin>({ equipo: staff },
+      `with h as (select ci.state as st, k as key, count(*)::int as n from health_settings hs join businesses b on b.id = hs.business_id join cities ci on ci.id = b.city_id, unnest(hs.insurers) k group by 1, 2),
+            u as (select coalesce(state, 'PA') as st, insurer as key, count(*)::int as n from user_insurances where removed_at is null and insurer is not null group by 1, 2)
+       select i.state as st, i.key, i.kind, i.name->>'es' as es, i.name->>'en' as en, i.hidden, i.plans, coalesce(h.n, 0) as consultorios, coalesce(u.n, 0) as personas
+         from insurers i left join h on h.st = i.state and h.key = i.key left join u on u.st = i.state and u.key = i.key order by i.state, i.kind desc, i.sort, i.key`, []),
+    db().query<{ st: string; ciudades: number }>(`select st, max(n)::int as ciudades from (select state as st, count(*) as n from cities group by state union all select distinct state, 0 from insurers) x group by st order by 2 desc, 1`),
+  ]);
+  return { filas: filas.rows, estados: estados.rows };
 }
 
 
@@ -247,7 +262,7 @@ export async function cargoDealer() {
             (select count(*)::int from dealer_settings) as dealers,
             (select count(*)::int from dealer_settings where doc_fee_cents >= ${cfgSql("dealer_doc_fee_cap_cents")}) as "enTope",
             (select count(*)::int from vehicle_listings where status in ('lot', 'pending')) as carros`)).rows[0]!;
-  return { ...x, historial: await historial(["platform_config"], "dealer_doc_fee_cap_cents") };
+  return { ...x, estados: await (await import("./admin-dealer-estado")).reglasDealerAdmin(), historialReglas: await historial(["dealer_rule"], null), historial: await historial(["platform_config"], "dealer_doc_fee_cap_cents") };
 }
 
 
@@ -281,5 +296,5 @@ export async function subExperiencia(id: string) {
   const etq = s.cat === "NEG-AUTO" ? await rotulosEsp() : undefined; // Revisión E · el rótulo vigente de las etiquetas de Auto, una lectura
   // CA-4 · Qué clase de sugerido acepta la categoría (servicio, plato, producto; lib/catalogo-kinds.ts) y si su perfil cobra al menos de una forma.
   const { main, mods, ...sub } = s, modulos = modulosDe(s.cat, main, Array.isArray(mods) ? mods.map(String) : []);
-  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
+  return { ...sub, control: ctl.rows[0] ?? null, clasesConRegla: cla.rows.map((x) => x.k), estadosControl: est.rows.map((x) => x.st), modulos, urg: Object.entries(urgDe(s.cat)).map(([k, t]) => ({ k, es: t[0], en: t[1] })), kindsMin: kindsMinDe(s.cat), rubro, kinds: [...kindsDe(s.cat)], askOk: [...askDe(s.cat)], bizOk: [...bizDe(s.cat)], familias, perfil, plantillas: plantillas.map((t) => ({ ...t, ...(detalle.get(t.id) ?? SIN_DETALLE), usos: usos.get(t.id) ?? 0 })) as PlantillaAdmin[], historial: hist, etq };
 }

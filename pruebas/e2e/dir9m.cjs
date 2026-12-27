@@ -45,7 +45,7 @@ const limpiar = () => {
     }
     sql(`insert into geo_names (norm, name, zip, place, state, n, source, geom) values (dir_abrev('${name}'), '${name}', '${zip}', '${place}', '${st}', ${k}, 'prueba', st_setsrid(st_point(${ln}, ${la}), 4326))
          on conflict (norm, zip) do nothing`);
-    if (sql(`insert into geo_zips (zip, state, place, geom) values ('${zip}', '${st}', '${place}', st_setsrid(st_point(${ln}, ${la}), 4326)) on conflict (zip) do nothing returning zip`)) zipsNuevos.push(zip);
+    if (/^\d{5}$/m.test(sql(`insert into geo_zips (zip, state, place, geom) values ('${zip}', '${st}', '${place}', st_setsrid(st_point(${ln}, ${la}), 4326)) on conflict (zip) do nothing returning zip`))) zipsNuevos.push(zip);
   }
   // La casa 113 de N Wyoming St como punto de dirección (la de OpenAddresses gana al rango).
   sql(`insert into geo_points (num, num_i, street, norm, state, zip, place, source, hash, geom) values ('113', 113, 'N Wyoming St', dir_abrev('N Wyoming St'), 'PA', '18201', 'Hazleton', 'prueba', 'dir9m-113', st_setsrid(st_point(-75.97485, 40.959844), 4326))`);
@@ -75,7 +75,7 @@ const limpiar = () => {
     const t1 = await opc.first().innerText();
     ok(/123 N Wyoming St/.test(t1) && /HAZLETON, PA 18201/.test(t1), `«123 N Wyo» → 123 N Wyoming St · Hazleton, PA 18201 (${t1.replace(/\s+/g, ' ')})`);
     await shot(p, 'sugerencias-390', false);
-    const api = (q) => p.evaluate(async (q) => (await fetch(`/api/direcciones?q=${encodeURIComponent(q)}`)).json(), q);
+    const api = (q) => p.evaluate(async (q) => (await fetch('/api/direcciones', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q }) })).json(), q);
     for (const [q, re, nom] of [['1 Dr Carlton B Goodlett', /^1 Dr Carlton B Goodlett Pl \| San Francisco, CA 94102$/, 'California'], ['1100 Congress Ave Austin TX', /^1100 Congress Ave \| Austin, TX 78701$/, 'Texas (sin coma)'], ['350 5th Ave, New York, NY', /^350 5th Ave \| New York, NY 10118$/, 'Nueva York']]) {
       const r = await api(q), x = r.items?.[0];
       ok(x && re.test(`${x.linea} | ${x.sub}`) && x.calidad === 'numero', `${nom}: «${q}» → ${x ? `${x.linea} · ${x.sub}` : 'nada'}`);

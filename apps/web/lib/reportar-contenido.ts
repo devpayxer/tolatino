@@ -1,4 +1,5 @@
 import "server-only";
+import { tapar } from "./compa/tapar";
 import { db } from "./db";
 
 /* 9m · Reportar una novedad o una vacante desde su página (L299, L309): va a la cola «Reportes de contenido» del Super Admin (content_reports:
@@ -21,6 +22,6 @@ export async function reportarContenido(userId: string, kind: "post" | "job", id
   const r = await db().query(
     `insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason, note) values ($1, $2, $3, $4, $5, $6, nullif($7, ''))
      on conflict (target_kind, target_id, reporter_user_id) do nothing`,
-    [kind, String(id), t.biz, t.city, userId, motivo, String(nota ?? "").replace(/\s+/g, " ").trim().slice(0, 300)]);
+    [kind, String(id), t.biz, t.city, userId, motivo, tapar(String(nota ?? "").replace(/\s+/g, " ").trim()).texto.slice(0, 300)]);
   return { ok: true, ya: !r.rowCount };
 }

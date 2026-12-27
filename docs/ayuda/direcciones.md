@@ -16,7 +16,7 @@ teléfono no se guarda.
 2. Escribe la calle y el número: por ejemplo «123 N Wyo». Elige la sugerencia correcta (con flechas y Enter en una computadora).
 3. Si hace falta, mueve el mapa hasta que el pin quede en tu puerta. **Volver al punto de la dirección** lo deja como estaba.
 4. Agrega el apartamento y las indicaciones para el repartidor, y toca **Guardar dirección**.
-5. ¿Tienes negocio? En **Panel › Tu página › Dirección y mapa** haces lo mismo con la dirección de tu negocio.
+5. ¿Tienes negocio? En **Panel › Tu página › Dirección y mapa** haces lo mismo con la dirección de tu negocio. Si es de Belleza y vas a domicilio, ahí pones también hasta cuántas millas llegas. Si es un taller que va a domicilio, sin ese punto nadie puede reservarlo a domicilio.
 
 ## Qué pasa en cada caso
 | Caso | Qué ve la persona | Qué hacer |
@@ -51,7 +51,7 @@ phone's point is not saved.
 2. Type the street and the number: for example «123 N Wyo». Pick the right suggestion (with arrow keys and Enter on a computer).
 3. If needed, move the map until the pin is at your door. **Back to the address point** leaves it as it was.
 4. Add the apartment and the notes for the driver, and tap **Save address**.
-5. Do you have a business? In **Dashboard › Your page › Address and map** you do the same with your business's address.
+5. Do you have a business? In **Dashboard › Your page › Address and map** you do the same with your business's address. If it is a Beauty business and you go to the client, you also set there how many miles you go.
 
 ### What happens in each case
 | Case | What the person sees | What to do |

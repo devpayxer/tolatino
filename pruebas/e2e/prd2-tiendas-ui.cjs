@@ -146,6 +146,13 @@ const esHoy = (n) => sql(`begin; set local session_replication_role = replica;
     };
     const C = await encargar();
     await det(h, C); await clic(detalle(h).getByRole('button', { name: 'Confirmar · cobrar $35.33' })); ok(await espera(h.getByText(/Confirmado y cobrado|Empieza a prepararlo/)), 'panel: contesta al confirmar');
+    // TIE-0 · Devuelto por To'Latino sin entregar: ni «ya está pagado» ni «no le cobres», y no se ofrece entregarlo. Con una parte devuelta, se dice cuánto.
+    const pagoC = (dev, st) => sql(`update payments set refunded_cents = ${dev}, status = '${st}' where operation_id = (select id from operations where number = '${C}')`);
+    pagoC(1000, 'partially_refunded'); await m.goto(B + `/apartado/${C}`); ok(await espera(m.getByText(/Te devolvimos \$10 a tu tarjeta/)), 'cliente: una parte devuelta se dice');
+    await det(hm, C); await clic(hm.getByRole('button', { name: 'Cancelar y devolver' })); ok(await espera(hm.getByText(/Se devuelven \$25\.33 a la tarjeta/)), 'panel: cancelar devuelve solo lo que queda');
+    pagoC(3533, 'refunded'); await m.goto(B + `/apartado/${C}`); ok(await espera(m.getByText('SE DEVOLVIÓ EL DINERO')) && !(await m.getByText(/ya está pagado, no|Ya está pagado:|TU CÓDIGO DE RECOGIDA/).count()), 'cliente: devuelto entero, ya no está pagado'); await foto(m, 'estado-devuelto-m');
+    await det(hm, C); ok(await espera(hm.getByText(/este encargo ya no está pagado/)) && !(await hm.getByRole('button', { name: /^(Entregar|Está listo)$/ }).count()), 'panel: ni listo ni entregar'); await foto(hm, 'panel-devuelto-m');
+    pagoC(0, 'captured');
     await m.goto(B + `/apartado/${C}`); await clic(m.getByRole('button', { name: 'Cancelar', exact: true }));
     ok(await espera(m.getByText(/Vuelve todo: los \$35\.33 cobrados se devuelven a tu tarjeta/)), 'antes de cancelar: qué vuelve');
     await foto(m, 'cancelar-m', false);

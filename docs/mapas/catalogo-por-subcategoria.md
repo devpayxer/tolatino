@@ -66,6 +66,7 @@ Orden de bloqueos (cambio 7 de la revisión): categoría → familia → subcate
 - **`on conflict do nothing` no corrige lo ya cargado** (familias, perfiles, plantillas): un nombre o una regla cambiados en el JSON no llegan a una base que ya tiene la fila; la corrección va en una migración aparte, escrita a mano, con su vuelta atrás.
 - Guardián `catalogoPorSubcategoria` (`guardianes/run.mjs:3109`; CA-2b: no nombra categorías; `abrir()` lee `catalog_on` y las familias `for share` en el orden categoría → familias → subcategoría; perfil/agregar/editar no siguen con la experiencia apagada; `validarPerfil` contra familias, kinds, ask y biz de la categoría; `validarPlantilla` contra módulos; lo común sin nada de Auto; `CATEGORIAS_CON_EXPERIENCIA` prohibida) fija además: sin precio en la plantilla; `status` on/off sin borrar; `hacer()` exige permiso `cat/editar` y transacción; cada acción de `acciones-catalogo-sub.ts` audita y pide motivo; `validarPerfil(KINDS[rubro]…)` y `validarPlantilla(p.kinds…)` en el servidor; `acciones-oficios.ts` liga solo a subcategorías del negocio, formas de cobrar del perfil, plantilla encendida y precio; `CATEGORIAS_CON_EXPERIENCIA` presente en `perfilGuardar` y `plantillaAgregar`; `server-only` en `catalogo-sub.ts`; y corre `generar.mjs <rubro> --revisar` por cada JSON de `packages/db/catalogo/`.
 - Guardián hermano `reservaPorServicio` (`run.mjs:3152`): ask/preguntas/placa/VIN de la reserva.
+- **Del problema al oficio (Hogar, 0754):** `packages/taxonomy/problemas-hogar.json` → `scripts/catalogo/generar-problemas.mjs <NNNN>` (`--revisar`) → `search_problem_words` y `search_problems`; las lee `apps/web/lib/buscar-problema.ts` (Buscar y sus sugerencias). Prueba `hogar-buscar-problema`.
 
 ## 3. Servidor
 `apps/web/lib/catalogo-sub.ts` (150 líneas, `server-only`):
@@ -225,3 +226,10 @@ y `hold_reason` (por qué entra apagado con control normal; con él, la base no 
 - Prueba: `plantilla-producto`. Guardianes: `marcasDelCatalogo` (6) y `catalogoPorSubcategoria`.
 
 **Noche** no suma formas sin el fundador (F5): `alcoholNoSeVende` y `alcoholFinal` fijan las seis de `lib/cobro/noche.ts`.
+
+## 9. Opciones con precio y secciones (23 dic, Hogar H-2, pieza 4)
+- **Reglas:** `lib/opciones-svc.ts`. `opcionesDeBelleza` recorta y salta (como siempre); `opcionesDeOficio` (Auto y Hogar) rechaza: hasta 3 grupos, 2 a 5 opciones, precio como texto por `leerDinero` (−$2,000 a +$10,000). `svc_opts` lo escriben solo `servicioGuardar` y `oficioGuardar`; `opts` ausente en la petición = se conservan.
+- **Editor común:** `app/panel/opciones-editor.ts`; lo usan `Servicios.tsx` (pasos de $5) y `Oficios.tsx` («Igual», «Suma», «Resta» y la caja de dinero). Las de la plantilla salen aparte, sin precio, desde `plantillasDe` (`opts`, `sec`).
+- **Lo que vio el cliente:** `visto.o` (`nombresElegidos`) en `n/[id]/visita/Visita.tsx`; `enviarVisita` lo compara antes de retener. «Reservar otra vez»: `eleccionVigente` en `lib/citas.ts`.
+- **Secciones:** en Hogar, `insertarFilas` (`lib/onb/alta-catalogo.ts`) crea una por `service_templates.section`; en las demás, una por subcategoría.
+- Guardián `opcionesConPrecio`; pruebas `hogar-opciones` y `hogar-opciones-ui`.

@@ -4,6 +4,7 @@
    vencimiento (aviso a pase_cert_aviso_dias, 30 por defecto) y su solicitud (CSR: la llave nace en el servidor; aquí se genera y se baja),
    la cuenta de Google Wallet, los interruptores, las cifras y lo que pasa por Apple y Google. Nunca una llave ni un token. Generar la
    solicitud pide el código otra vez al teléfono del Admin (como subir una llave). */
+import { fechaCasa } from "@/lib/zona";
 import { refrescar } from "@/lib/nativo/senal";
 import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -14,7 +15,7 @@ import { PESTANAS_SISTEMA } from "./sistema/Pestanas";
 import { useE2 } from "./idioma-admin";
 
 let EN = false;
-const cuando = (iso: string) => new Intl.DateTimeFormat(EN ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", year: "numeric" }).format(new Date(iso)).replace(/\./g, "");
+const cuando = (iso: string) => fechaCasa(iso, !EN, { day: "numeric", month: "short", year: "numeric" }).replace(/\./g, "");
 const dia = (ymd: string) => cuando(`${ymd}T12:00:00Z`);
 
 export function IntegracionesWallet({ d, admin, listo }: { d: EstadoWallet; admin: boolean; listo: boolean }) {

@@ -15,7 +15,7 @@ const casos = [
   ['invitacionDeEquipoSegura', EI, "and m.status = 'invited' for update of m", "and m.status = 'invited'"],
   ['invitacionDeEquipoSegura', EI, 'if ((await intentosMalos(userId)) >= TOPE_MALOS) return no("Muchos intentos. Espera una hora o pídele al negocio una invitación nueva.", "Too many tries. Wait an hour or ask the business for a new invite.");\n  const m =', 'const m ='],
   ['invitacionDeEquipoSegura', AE, 'href: `/e/${code}`, ', ''],
-  ['invitacionDeEquipoSegura', AE, 'avisarPersonaEquipo(m.id, "equipo_quitado")', 'avisarPersonaEquipo(m.id, "equipo_quitadoX")'],
+  ['invitacionDeEquipoSegura', W + 'lib/equipo-salida.ts', 'avisarPersonaEquipo(m.id, "equipo_quitado")', 'avisarPersonaEquipo(m.id, "equipo_quitadoX")'],
   ['invitacionDeEquipoSegura', PE, 'redirect(`/entrar?volver=', 'redirect(`/otra?volver='],
   // cuentaBorradaEnTodosLosPaneles
   ['cuentaBorradaEnTodosLosPaneles', PA, 'traducirBorradas(props, props.lang === "es")', 'props'],

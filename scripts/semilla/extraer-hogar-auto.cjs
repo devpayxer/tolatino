@@ -57,8 +57,9 @@ for (const [cat, L, BK] of grupos) {
     secs.forEach((g, gi) => {
       out.push(`  insert into item_sections (business_id, module, name, sort) values (b, 'svc', ${J(bi(g[0], g[1]))}, ${gi}) returning id into s;`);
       g[2].forEach((it, ii) => {
+        // Por medida: el tamaño ya lo dice la medida; una opción de tamaño encima la cobraría dos veces.
         const p = precio(it), dur = it.days ? null : Math.max(5, Math.min(480, Number(it.mi) || (it.k === "grua" ? null : 60) || 60));
-        out.push(`  insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_opts, photos, svc_kind, svc_attrs, sort) values (b, 'svc', s, ${J(bi(it.n, it.ne))}, ${J(bi(it.d, it.de))}, ${p ?? "null"}, ${it.k === "grua" ? "null" : dur ?? "null"}, ${["desde", "cotiza", "pres"].includes(it.k) ? "true" : "false"}, ${J(opts(it))}, ${it.ph ? `array[${q(P(it.ph))}]` : "'{}'"}, ${q(it.k || "fijo")}, ${J(attrs(it))}, ${ii});`);
+        out.push(`  insert into items (business_id, module, section_id, name, descr, price_cents, duration_min, price_from, svc_opts, photos, svc_kind, svc_attrs, sort) values (b, 'svc', s, ${J(bi(it.n, it.ne))}, ${J(bi(it.d, it.de))}, ${p ?? "null"}, ${it.k === "grua" ? "null" : dur ?? "null"}, ${["desde", "cotiza", "pres"].includes(it.k) ? "true" : "false"}, ${J(it.k === "area" ? [] : opts(it))}, ${it.ph ? `array[${q(P(it.ph))}]` : "'{}'"}, ${q(it.k || "fijo")}, ${J(attrs(it))}, ${ii});`);
       });
     });
     out.push("end $$;");

@@ -16,7 +16,7 @@ export async function herramientaRetail(negocio: string, c: Q = db()): Promise<H
   const rub = b ? rubroRetail(b.cat) : null;
   if (!b || !rub) return null;
   const r = (await c.query<{ ebt: boolean; cash: boolean; weighs_front: boolean; sub_default: HerrMerc["sub"]; slot_cap: number; hold_hours: number; returns_days: number; layaway: boolean;
-    lay_down_pct: number; lay_payments: number; lay_every_days: number; lay_cancel_pct: number; pay_pickup: boolean }>(`select * from retail_settings where business_id = $1`, [negocio])).rows[0];
+    lay_down_pct: number; lay_payments: number; lay_every_days: number; lay_cancel_pct: number; pay_pickup: boolean; keep_days: number }>(`select * from retail_settings where business_id = $1`, [negocio])).rows[0];
   const fv = new Set(b.fv ?? []);
   if (rub === "merc") {
     const d = (await c.query<{ pickup: boolean; delivery: boolean; fee_cents: number; min_order_cents: number }>(`select pickup, delivery, fee_cents, min_order_cents from delivery_settings where business_id = $1`, [negocio])).rows[0];
@@ -41,7 +41,7 @@ export async function herramientaRetail(negocio: string, c: Q = db()): Promise<H
      from businesses b left join negocio_cuenta_cobro(b.id) a on true left join delivery_settings d on d.business_id = b.id where b.id = $1`, [negocio])).rows[0];
   const falta = !pr?.ciudad ? "ciudad" as const : !(pr.cobra && pr.acct && (await import("./pagos/pasarela")).pasarela.cuentaUsable(pr.acct)) ? "tarjeta" as const : null;
   return { payPickup: r?.pay_pickup ?? false, payPickupPuede: !falta, payPickupFalta: falta, ship: sd?.ship ?? false, shipFee: sd?.ship_fee_cents ?? 0, shipFree: sd?.ship_free_over_cents ?? 0, shipDays: sd?.ship_days ?? "3-5", rubro: "tienda", hold: ((r?.hold_hours ?? 48) as 24 | 48 | 72), lay: r ? r.layaway : fv.has("layaway"), down: r?.lay_down_pct ?? 20, pagos: r?.lay_payments ?? 4, cada: ((r?.lay_every_days ?? 14) as 7 | 14 | 30),
-    cargo: r?.lay_cancel_pct ?? 10, dev: r?.returns_days ?? 0, cash: r ? r.cash : fv.has("efectivo"), inv, cambiado: !!r } satisfies HerrTienda;
+    cargo: r?.lay_cancel_pct ?? 10, dev: r?.returns_days ?? 0, guarda: ((r?.keep_days ?? 30) as HerrTienda["guarda"]), cash: r ? r.cash : fv.has("efectivo"), inv, cambiado: !!r } satisfies HerrTienda;
 }
 
 /* Los filtros de Mercados y Tiendas que salen de los datos (nunca se editan a mano). Los demás (estac, domingo, noche, esp,

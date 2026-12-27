@@ -2,7 +2,7 @@
   "visita": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"la visita puede ser gratis (free) o acreditarse al trabajo (cred)"},
   "fijo": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
   "hora": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
-  "area": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
+  "area": {"va":{"cents":5000,"dur":30,"a":{"u":"pie2"}},"cero":"no","mal":[{"cents":5000,"dur":30,"a":{}},{"cents":5000,"dur":30,"a":{"u":"metro"}}]},
   "pres": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"si","por":"el presupuesto puede no cobrarse"},
   "emer": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"},
   "plan": {"va":{"cents":5000,"dur":30,"a":{}},"cero":"no"}

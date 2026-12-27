@@ -41,7 +41,7 @@ const casos = [
   ['sandboxNoSeIndexa', SM, 'export const mapaActivo = () => ENTORNO === "produccion";', 'export const mapaActivo = () => true;'],
   ['sandboxNoSeIndexa', SX, 'export const dynamic = "force-dynamic";', ''],
   ['sandboxNoSeIndexa', LY, '  ...(ENTORNO !== "produccion" ? { robots: { index: false, follow: false } } : {}),\n', ''],
-  ['sandboxNoSeIndexa', 'apps/web/app/(app)/eventos/page.tsx', 'export const metadata: Metadata = { title:', 'export const metadata: Metadata = { robots: { index: true }, title:'],
+  ['sandboxNoSeIndexa', 'apps/web/app/(app)/eventos/page.tsx', '"Events · To\'Latino", { description:', '"Events · To\'Latino", { robots: { index: true }, description:'],
   ['sandboxNoSeIndexa', NG, '    add_header X-Robots-Tag "noindex, nofollow" always;\n\n    # Página de estado', '\n    # Página de estado'],
   ['sandboxNoSeIndexa', NG, '        add_header Cache-Control "public, max-age=604800";\n        add_header X-Robots-Tag "noindex, nofollow" always;\n', '        add_header Cache-Control "public, max-age=604800";\n'],
   // listaConPermiso: la lista copia el teléfono, se puede borrar, se anota sin el código de entrada, una acción sin mismoOrigen, la frase fija reescrita, quitarse no sale de «Avísame»
