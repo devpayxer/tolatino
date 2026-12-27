@@ -39,5 +39,5 @@ Your people sign up for 3, 5 or 7 meals a week and are charged automatically bef
 - **Menu not published:** we warn you 3 days before the cutoff; with a day left and no menu, that week is skipped and nobody pays.
 - **Published dishes** someone is counting on can't change; you can add more. **Day and hours** only change with nobody signed up.
 - **Raising the price:** people are told, and it starts with the first week at least 14 days away. You choose whether those who don't accept keep the old price or their plan ends. **Lowering it** applies to everyone from next week.
-- **You can't cook:** before the cutoff nobody pays; after it, everyone gets a full refund (only the owner or someone with **Payments** can do it). **Declined card:** tried again the next day; unpaid people aren't on your list.
+- **You can't cook:** before the cutoff nobody pays; after it, everyone gets a full refund (only the owner or someone with **Payouts** can do it). **Declined card:** tried again the next day; unpaid people aren't on your list.
 - **Commission** is the same as your orders. On the free plan each person counts as one order a month. **Stop offering it:** plans end; what is paid is still cooked and handed over.

@@ -201,7 +201,7 @@ export async function noCocina(negocio: string, por: string, semana: string, men
     if (s.estado === "saltada" || s.estado === "cancelada") return { ok: true, cobrada: s.estado === "cancelada" };
     if (s.fin) return no("Esa semana ya pasó.", "That week has passed.");
     const tarde = s.cerrada && s.estado === "publicada";
-    if (tarde && !cobros) return no("Esa semana ya se cobró: cancelarla devuelve el dinero. Lo hace el dueño o quien tiene «Cobros».", "That week was already charged: cancelling it refunds the money. The owner or someone with “Payments” does it.");
+    if (tarde && !cobros) return no("Esa semana ya se cobró: cancelarla devuelve el dinero. Lo hace el dueño o quien tiene «Cobros».", "That week was already charged: cancelling it refunds the money. The owner or someone with “Payouts” does it.");
     await c.query(`update semanas set estado = $2, porque = 'cocina', mensaje = $3 where id = $1::bigint`, [semana, tarde ? "cancelada" : "saltada", m || null]);
     await rastro(c, por, tarde ? "semana.cancelar" : "semana.saltar", "semana", semana, s.city, { estado: s.estado }, { estado: tarde ? "cancelada" : "saltada" });
     return { ok: true, cobrada: tarde };

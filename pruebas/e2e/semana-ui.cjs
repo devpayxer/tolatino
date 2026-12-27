@@ -14,7 +14,7 @@ const foto = async (p, n, full = true) => { await p.waitForTimeout(1200); const 
 const boton = (p, n) => p.getByRole('button', { name: n, exact: true });
 
 X.correr(async () => {
-  const antes = await q1(`select enabled, scope, cities from feature_flags where key = $1`, [FL]), T = NN.telLibre(), T2 = NN.telLibre(), equipo = NN.telLibre(), soloMenu = NN.telLibre(), nombre = `Sazón Prueba ${X.RUN}`;
+  const antes = await q1(`select enabled, scope, cities from feature_flags where key = $1`, [FL]), T = NN.telLibre(), T2 = NN.telLibre(), equipo = NN.telLibre(), soloMenu = NN.telLibre(), soloPed = NN.telLibre(), nombre = `Sazón Prueba ${X.RUN}`;
   const N = await X.negocio({ nombre }), P = L('semana-panel'), S = L('semana'), C = L('semana-cobro'); let b;
   const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } finally { c.release(); } };
   const corte = (s, en) => quieta(`update semanas set corte = now() + $2::interval, recoge_de = date_trunc('hour', now()) + interval '3 days', recoge_a = date_trunc('hour', now()) + interval '3 days 4 hours' where id = $1::bigint`, [s, en]);
@@ -22,10 +22,10 @@ X.correr(async () => {
     await db.query(`update feature_flags set enabled = true, scope = 'all', cities = '{}' where key = $1`, [FL]);
     await db.query(`insert into business_hours (business_id, module, weekday, open, ranges) select $1, '', d, true, '[["09:00","18:00"]]' from generate_series(0, 6) d on conflict do nothing`, [N.id]);
     const telDu = (await q1(`select phone from users where id = $1::uuid`, [N.du])).phone.replace(/^\+1/, '');
-    for (const [t, n] of [[equipo, 'Equipo'], [soloMenu, 'Menu']]) await db.query(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'Semana', 'hzl', 'es', true)`, ['+1' + t, n]);
+    for (const [t, n] of [[equipo, 'Equipo'], [soloMenu, 'Menu'], [soloPed, 'Pedidos']]) await db.query(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, 'Semana', 'hzl', 'es', true)`, ['+1' + t, n]);
     const uid = async (t) => (await q1(`select id::text from users where phone = $1`, ['+1' + t])).id;
     await db.query(`insert into staff_members (user_id, role, status) values ($1::uuid, 'admin', 'active')`, [await uid(equipo)]); await db.query(`insert into staff_mfa_pruebas (phone, note) values ($1, 'semana-ui') on conflict do nothing`, ['+1' + equipo]);
-    await db.query(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Menu', '{cat}', 'active')`, [N.id, await uid(soloMenu)]);
+    await db.query(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2::uuid, 'staff', 'Menu', '{cat}', 'active'), ($1, $3::uuid, 'staff', 'Pedidos', '{ord}', 'active')`, [N.id, await uid(soloMenu), await uid(soloPed)]);
     b = await chromium.launch(); const err = [], movil = { ...devices['iPhone 13'], defaultBrowserType: undefined }, dsk = { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
     const mk = async (o, tel, n) => { const c = await b.newContext(o), p = await c.newPage(); await c.addInitScript((x) => localStorage.setItem('tl-modo-v1', JSON.stringify({ [x]: 'pickup' })), N.id); for (let i = 0; ; i++) { try { await NN.entrarComo(p, tel, n ? { nombre: n } : {}); break; } catch (e) { if (i > 3) throw e; await pausa(3000); } } p.on('pageerror', (e) => err.push(`${n ?? tel}: ${e.message}`)); p.uid = await uid(tel); return p; };
     const m = await mk(movil, T, 'Zoraida'), d = await mk(dsk, T2, 'Ramon'), du = await mk(dsk, telDu), dm = await mk(movil, telDu); for (const t of [T, T2]) NN.tarjeta(t);
@@ -58,6 +58,10 @@ X.correr(async () => {
 
     console.log('3 · Saltar, pausar y el día antes');
     await ir(m, `/semana/p/${km}`); await clic(boton(m, 'Saltar esta semana')); ok(await vis(m.getByText('La saltaste')), 'salta con un toque'); await foto(m, 'saltada-m'); await clic(boton(m, 'Volver a ponerla')); await m.getByText('La saltaste').waitFor({ state: 'hidden', timeout: 20000 }); ok(true, 'y la vuelve a poner');
+    // Se acordó de su alergia después de apuntarse: la guarda sin tocar sus platos, y también la quita.
+    { const al = async () => (await q1(`select coalesce(alergenos, '{}') as a from semana_datos where cliente_id = $1::bigint`, [km]))?.a.join() ?? '';
+      await clic(boton(m, 'Cambiar mis platos')); await m.waitForURL(/\/menu\/\d+$/); await clic(boton(m, 'Leche')); await foto(m, 'alergia-m'); await clic(boton(m, 'Guardar mis platos')); await m.waitForURL(/\/semana\/p\/\d+$/); ok(await al() === 'leche' && (await S.miPlan(m.uid, km)).semanas[0].escogio, 'agrega su alergia después de apuntarse y conserva sus platos');
+      await clic(boton(m, 'Cambiar mis platos')); await m.waitForURL(/\/menu\/\d+$/); await clic(boton(m, 'Leche')); await clic(boton(m, 'Guardar mis platos')); await m.waitForURL(/\/semana\/p\/\d+$/); ok(await al() === '', 'y la quita'); }
     await clic(boton(m, 'Pausar')); await foto(m, 'pausar-m'); await clic(boton(m, 'Pausar 3 semanas')); ok(await vis(m.getByText('Seguir ahora')), 'pausa'); await foto(m, 'pausa-m'); await clic(boton(m, 'Seguir ahora')); ok(await vis(m.getByText('ESTA SEMANA')), 'y sigue cuando quiere');
     const cm = (await q1(`select id::text from semana_cajas where cliente_id = $1::bigint and semana_id = $2::bigint`, [km, sem[0]])).id; { const l = await P.unaSemana(N.id, sem[0], null); const r = await S.escoger(m.uid, cm, { [l.lista[0].id]: 3, [l.lista[1].id]: 2 }); if (!r.ok) throw new Error(JSON.stringify(r)); }
     await corte(sem[0], '20 hours'); await C.barrerSemanas(); await ir(m, `/semana/p/${km}`); ok(await vis(m.getByText(/^(HOY|MAÑANA) SE COBRA$/)), 'un día antes se lo dice con el monto'); await foto(m, 'aviso-m');
@@ -75,6 +79,9 @@ X.correr(async () => {
     await ir(sm, `/panel/${N.id}/semana/ajustes/${sem[1]}`); ok(await vis(sm.getByText('PLATOS · 4')) && !(await vis(boton(sm, 'Saltar esta semana'), 1)), 'edita los platos; no salta la semana'); await ir(sm, `/panel/${N.id}/semana/ajustes/${sem[0]}`); { const h = await sm.content(); ok(!h.includes('Zoraida') && !h.includes('Qué cocinar'), 'una ya cobrada, con sus nombres, no se le abre'); }
     await ir(sm, `/panel/${N.id}/semana/${sem[0]}`); ok(!(await sm.content()).includes('Zoraida'), 'ni por la otra dirección');
     const otro = await b.newContext(dsk), an = await otro.newPage(); await an.goto(`${B}/semana/p/${km}`); ok(/entrar/.test(an.url()), 'sin sesión, un plan no se abre'); await ir(d, `/semana/p/${km}`); ok(!(await d.content()).includes('ESTA SEMANA'), 'ni el de otra persona');
+
+    const sp = await mk(movil, soloPed); await ir(sp, `/panel/${N.id}/semana/${sem[0]}`); { const h = await sp.locator('main').innerText(); ok(/Zoraida/.test(h) && !/Falta 1 pago/.test(h), 'quien lleva los pedidos ve a quién entregar, sin lo de los pagos'); }
+    await ir(sp, `/panel/${N.id}/semana/${sem[0]}/no`); const dv = await vis(boton(sp, 'Devolver y avisar')); ok(dv && await dv.isDisabled() && await vis(sp.getByText(/Aquí hay dinero de por medio/)), 'pero no devuelve una semana cobrada: le dice quién puede'); await foto(sp, 'sincobros-m');
 
     console.log('6 · El Super Admin');
     const ad = await mk(dsk, equipo), am = await mk(movil, equipo), url = `/admin/negocios/${N.id}?tab=vende`; await ir(ad, url); const pl = await vis(ad.getByText(`Plan de 5 platos · #S-${km}`)); ok(pl && !/Zoraida|Ramon|leche/i.test(await ad.locator('main').innerText().catch(() => '')), 've las semanas y los planes, sin nombres ni alergias'); await pl?.scrollIntoViewIfNeeded(); await foto(ad, 'admin-d', false); await ir(am, url); await (await vis(am.getByText(`Plan de 5 platos · #S-${km}`)))?.scrollIntoViewIfNeeded(); await foto(am, 'admin-m', false);
