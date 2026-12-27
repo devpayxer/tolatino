@@ -39,7 +39,7 @@ export function pedidoTarde({ existsSync, falla, sinComent }) {
   // (b) · Quién.
   if (!/\(\$6::uuid is null or o\.user_id = \$6::uuid\)/.test(c) || !/q\.k === "cliente" \? q\.id : null, esTarde\(q\)\]/.test(c)) no(C, "el cliente cancela solo un pedido suyo");
   const ver = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? ver(`${d}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}/${e.name}`] : []));
-  const SOLO = { cancelarTardeCliente: [C, AC, T], cancelarTardeSolo: [C, T], cerrarNoRecogido: [T, AP], guardarMas: [T, AP], pedidoGuardarMas: [AP, `${W}/app/panel/PedidoTarde.tsx`], pedidoOtraHora: [AP, `${W}/app/panel/PedidoTarde.tsx`], cancelarMayoreoTardeCliente: [MT, C], cancelarMayoreoTardeSolo: [MT, C], cerrarMayoreoNoRecogido: [MT, T], operation_delays: [T, R, `${W}/lib/panel-vivo.ts`] };
+  const SOLO = { cancelarTardeCliente: [C, AC, T], cancelarTardeSolo: [C, T], cerrarNoRecogido: [T, AP, `${W}/lib/fogon-cerrar.ts` /* el equipo, uno del Fogón: lo mira fogonSinSobreventa */], guardarMas: [T, AP], pedidoGuardarMas: [AP, `${W}/app/panel/PedidoTarde.tsx`], pedidoOtraHora: [AP, `${W}/app/panel/PedidoTarde.tsx`], cancelarMayoreoTardeCliente: [MT, C], cancelarMayoreoTardeSolo: [MT, C], cerrarMayoreoNoRecogido: [MT, T], operation_delays: [T, R, `${W}/lib/panel-vivo.ts`] };
   for (const f of ver(W)) {
     const crudo = readFileSync(f, "utf8");
     for (const [n, donde] of Object.entries(SOLO)) if (crudo.includes(n) && !donde.includes(f) && new RegExp(`\\b${n}\\b`).test(sinComent(f)) && !(n === "operation_delays" && f === `${W}/lib/pedidos.ts`)) no(f, `${n} solo se usa en ${donde.map((x) => x.split("/").pop()).join(" y ")}`);

@@ -15,7 +15,7 @@ const PLAN = "quien paga el plan de un negocio no se fusiona hasta que lo pague 
   CUP = "es un descuento o un puesto que ya se dio, no dinero que se deba";
 const SIN_FRENO = { action_keys: "es la llave de una acción, no dinero", payment_actions: "es una verificación del banco: lo que retenga está en payments", subscriptions: PLAN, driver_terms: ANOTA, business_declarations: "es lo que un negocio declaró de sí mismo, no dinero que se deba",
   business_drive_rules: ANOTA, drive_deliveries: ANOTA, delivery_quotes: MAN, shipments: MAN, mandao_orders: MAN, masked_calls: "es lo que costó una llamada a To'Latino",
-  tickets: "pasa con la persona (LO_VIVO); lo que se queda ya se usó, se devolvió o pasó", ticket_holds: "pasa con la persona (LO_VIVO)", coupon_redemptions: "pasa con la persona (LO_VIVO); lo que se queda ya se usó", follower_coupon_uses: CUP, monthly_boards: CUP,
+  tickets: "pasa con la persona (LO_VIVO); lo que se queda ya se usó, se devolvió o pasó", ticket_holds: "pasa con la persona (LO_VIVO)", fogon_apartados: "es un carrito que dura minutos y no cobró nada; lo pagado está en su pedido", coupon_redemptions: "pasa con la persona (LO_VIVO); lo que se queda ya se usó", follower_coupon_uses: CUP, monthly_boards: CUP,
   support_cases: "es una conversación: la devolución que salga de ahí está en support_refunds" };
 const TARJETA_APARTE = { subscriptions: PLAN, mandao_orders: MAN, payment_actions: "es una verificación del banco de minutos; el cobro que espera está en offsession_charges o en subscription_charges" };
 export function fusionSinDineroAtras({ existsSync, falla, readdirSync, readFileSync, sinComent }) {

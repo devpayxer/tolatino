@@ -13,7 +13,7 @@ copiloto del equipo). Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 - **Plan y facturas:** plan, estado (prueba, Pro, cobro fallido, cortesía, Free), próximo cobro y desde cuándo; los cobros de
   Pro, los fallidos y lo que hizo el equipo. Acciones: **Pro de cortesía** (30, 60 o 90 días), **Quitar cortesía**,
   **Extender prueba** (7, 14 o 30 días), **Reintentar cobro** y **Anular suscripción**.
-- **Cobros con tarjeta:** los últimos 12 (número, cliente, tarjeta, comisión, devuelto) y «Ver en Transacciones».
+- **Cobros con tarjeta:** los últimos 12 (número, cliente, tarjeta, comisión, devuelto) y «Ver en Transacciones». Si se devolvió una parte, la comisión que sale es la que queda, aquí y en Transacciones.
 
 ## Quién puede
 | Acción | Permiso |
@@ -64,7 +64,7 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 - **Plan and invoices:** plan, status (trial, Pro, failed charge, courtesy, Free), next charge and since when; Pro charges, failed ones and what
   the team did. Actions: **Courtesy Pro** (30, 60 or 90 days), **Remove courtesy**, **Extend trial** (7, 14 or 30 days), **Retry charge** and
   **Cancel subscription**.
-- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «See in Transactions».
+- **Card charges:** the last 12 (number, customer, card, fee, refunded) and «See in Transactions». If part was refunded, the fee shown is what remains, here and in Transactions.
 
 ### Who can
 | Action | Permission |

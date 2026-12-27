@@ -2,6 +2,7 @@
 /* Tu cita de taller o de hogar · el estimado (diseño neg-auto-flow.js / neg-hogar-flow.js › citaVals: «Cita auto ·
    estimado», «algo más», «dinero», «listo»). Nada se hace ni se cobra sin tu OK: apruebas línea por línea y solo se retiene
    lo aprobado. Los montos vienen del servidor; aquí solo se suman para mostrar lo que marcas antes de aprobar. */
+import { cubierta } from "@/lib/cita-cubierta";
 import { rangoCot } from "@/lib/oficios-texto";
 import { verAviso } from "@/lib/ver-aviso";
 import { refrescar } from "@/lib/nativo/senal";
@@ -108,6 +109,7 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
   const garantia = c.garantia ? (() => { const [m, mi] = c.garantia.split("|").map(Number); return `${m} ${E2("meses", "months")}${mi ? ` / ${mi!.toLocaleString("en-US")} ${E2("millas", "miles")}` : ""}`; })() : null;
   // 22 dic (D5) · Al cerrar se cobra solo lo que está retenido (d.cierre.tarjeta); lo demás se le paga al negocio en persona y el botón no dice «pagar».
   const seCobra = d.cierre.tarjeta, enLocal = d.cierre.local;
+  const cubre = cubierta(c); // HGR-62 · la cubre su plan, vuelve por garantía o es gratis: no paga nada
   // Cuánto bajó lo final de lo aprobado (la rebaja acordada tiene su línea).
   const masBarato = d.apTotal - d.final - d.rebaja;
   // «Algo más»: lo que de verdad sube el total. Si la visita (lo mínimo) ya cubre una parte, sube menos que su precio.
@@ -210,8 +212,8 @@ export function EstimadoCliente({ c, cuenta: q, es, pago, aviso }: { c: CitaVist
         <div data-screen-label="Cita auto · listo" className="rounded-[18px] border border-ink/[.07] bg-white p-4">
           <div className="font-display text-[17px] font-extrabold leading-[1.2] tracking-[-0.03em]">{recoge ? E2("Al recogerlo", "At pickup") : E2("Al terminar", "When done")}</div>
           <div className="mt-2.5">
-            {[[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.banco ? [[E2("TE LO DEVOLVIÓ TU BANCO", "RETURNED BY YOUR BANK"), dinero(d.banco)]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
-              ...(soloVisita ? [] : [[E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de pagar", "Ask before you pay"))]])].map(([k, v]) => (
+            {(cubre ? [[auto ? E2("EL SERVICIO", "THE SERVICE") : E2("LA VISITA", "THE VISIT"), cubre === "plan" ? E2("La cubre tu plan. No le pagas nada al negocio.", "Your plan covers it. You pay the business nothing.") : cubre === "garantia" ? E2("Es por garantía. No le pagas nada al negocio.", "It is under warranty. You pay the business nothing.") : E2("Es gratis. No le pagas nada al negocio.", "It is free. You pay the business nothing.")], [E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de que se vayan", "Ask before they leave"))]] : [[soloVisita ? (auto ? E2("EL DIAGNÓSTICO", "THE DIAGNOSIS") : E2("LA VISITA", "THE VISIT")) : E2("APROBADO", "APPROVED"), dinero(d.apTotal)], ...(d.final < d.apTotal ? [[E2("LO FINAL", "FINAL"), dinero(d.final)]] : []), ...(d.dep ? [[E2("DEPÓSITO PAGADO", "DEPOSIT PAID"), `−${dinero(d.dep)}`]] : []), ...(d.banco ? [[E2("TE LO DEVOLVIÓ TU BANCO", "RETURNED BY YOUR BANK"), dinero(d.banco)]] : []), ...(d.mostrador ? [[E2("PAGADO EN PERSONA", "PAID IN PERSON"), `−${dinero(d.mostrador)}`]] : []), ...(seCobra ? [[E2("SE COBRA A TU TARJETA", "CHARGED TO YOUR CARD"), dinero(seCobra)]] : []), ...(d.vuelve ? [[E2("VUELVE A TU TARJETA", "BACK TO YOUR CARD"), dinero(d.vuelve)]] : []), ...(enLocal || (!seCobra && !d.vuelve) ? [[E2("LE PAGAS AL NEGOCIO", "YOU PAY THE BUSINESS"), dinero(enLocal)]] : []),
+              ...(soloVisita ? [] : [[E2("GARANTÍA", "WARRANTY"), garantia ?? (recoge ? E2("Pregunta al recoger", "Ask at pickup") : E2("Pregunta antes de pagar", "Ask before you pay"))]])]).map(([k, v]) => (
               <div key={k} className="grid grid-cols-[118px_minmax(0,1fr)] gap-2.5 border-t border-ink/[.06] py-[9px]"><span className="font-mono text-[9.5px] font-bold leading-[1.6] tracking-[0.12em] text-ink/60">{k}</span><span className="text-pretty text-[13px] font-semibold leading-[1.45]">{v}</span></div>))}
           </div>
           <div className="mt-2.5 text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{recoge ? E2("Si al recogerlo algo no está bien, dilo antes de irte. Después, en Ayuda con la cita.", "If something is not right at pickup, say so before leaving. Afterwards, use Appointment help.") : E2("Si algo no está bien, dilo antes de que se vayan. Después, en Ayuda con la cita.", "If something is not right, say so before they leave. Afterwards, use Appointment help.")}</div>
