@@ -109,6 +109,7 @@ La pestaña **Dinero** (7 · 30 · 90 días; días de cada ciudad) sale de las c
 días y toda la historia una vez al día, de madrugada):
 - **Vendido en línea** (lo cobrado con tarjeta en la app), **comisión** de To'Latino, **operaciones cobradas**, **devoluciones** (% y monto) y
   **ticket promedio** (vendido ÷ operaciones), cada uno contra el período anterior.
+- La **comisión** de esta pestaña es la de lo vendido ese día, con los cargos al cliente y **antes** de lo devuelto. La que queda después de devolver está en Ingresos, en Transacciones y en la ficha del negocio: por eso no son la misma cifra.
 - **No llegaron:** de las citas, mesas, noches y visitas cuya hora ya pasó, cuántas terminaron en «no llegó».
 - **Vendido por semana · 8 semanas:** lo cobrado menos lo devuelto; la última barra es la semana en curso.
 - **Ticket promedio por tipo** y **por tipo de operación** (pedido, cita, mesa, boletos, evento privado…).
@@ -261,6 +262,7 @@ The **Money** tab (7 · 30 · 90 days; each city's days) comes from daily figure
 days and the whole history once a day, overnight):
 - **Sold online** (what was charged by card in the app), To'Latino's **commission**, **paid transactions**, **refunds** (% and amount) and **average
   ticket** (sold ÷ transactions), each against the previous period.
+- The **commission** in this tab is the one on what was sold that day, customer charges included and **before** refunds. What remains after refunds is in Revenue, in Transactions and on the business page: that is why the numbers differ.
 - **Did not show:** of the bookings, tables, nights and visits whose time has already passed, how many ended as "no-show".
 - **Sold per week · 8 weeks:** what was charged minus what was refunded; the last bar is the current week.
 - **Average ticket by type** and **by transaction type** (order, booking, table, tickets, private event…).
