@@ -111,6 +111,13 @@ const RUN = randomBytes(4).toString('hex'), E = 'pruebas', id = () => randomUUID
     { const o = await det(v1a), r = await D.tx((c) => PL.reponerVisita(c, o.id, 'nadie')), k = await v1(`select count(*)::int as n from operations where details->>'plan' = $1 and details->>'repone' = $2`, [x.num, v1a]);
       ok(r.repone === rep && r.dia === mas(7, hoyV) && k.n === 1, 'devuelve la que ya estaba y no nace otra', { r, k });
       const otra = await nadie(v1a); ok(!otra.ok, 'y el negocio no la marca otra vez', otra); }
+    console.log('2 bis · HGR-62 · «Listo» de la visita de un plan');
+    { const p = await plan(lejos), a = await visita(p); await llega(a); let r = await abre(() => F.citaPaso(b, a, 'listo', DU)), t = avisados[0] && await pinta(avisados[0]);
+      ok(r.ok && avisados.length === 1 && avisados[0].tpl === 'cita_listo_plan' && limpio(t) && /la cubre tu plan/.test(t.es) && /your plan covers it/.test(t.en) && !/antes de|before/.test(t.es + t.en), 'el aviso dice que la cubre el plan, no «antes de pagar»', { r, t, avisados });
+      const c = await visita(p); await llega(c); const e = (await v1(`insert into estimates (operation_id, city_id, version, status, labor_rate_cents, parts_tax_bp, labor_tax_bp, base_cents, answered_at) select id, city_id, 1, 'answered', 0, 0, 0, 0, now() from operations where number = $1 returning id::text, operation_id::text as op`, [c]));
+      await q(`insert into estimate_lines (estimate_id, operation_id, urgency, title, why, parts_cents, labor_hours, line_total_cents, is_extra, decision, decided_at) values ($1::bigint, $2::bigint, 'soon', '{"es":"Llave nueva","en":"New faucet"}', '{"es":"Gotea","en":"It drips"}', 5000, 0, 5000, true, 'ok', now())`, [e.id, e.op]);
+      await q(`update operations set status_detail = 'work' where number = $1`, [c]); r = await abre(() => F.citaPaso(b, c, 'listo', DU)); ok(r.ok && avisados[0]?.tpl === 'cita_listo', 'con algo más aprobado, el aviso de siempre: eso sí se paga', { r, avisados });
+      const s = await visita(null); await llega(s); r = await abre(() => F.citaPaso(b, s, 'listo', DU)); ok(r.ok && avisados[0]?.tpl === 'cita_listo', 'y una visita sin plan, también', { r, avisados }); }
     console.log('3 · La siguiente del mes');
     { const y = await visita(x), r = await abre(() => nadie(y)), o = await det(y), t = avisados[0] && await pinta(avisados[0]);
       ok(r.ok && o.d.cuenta === true && !o.d.repuesta, 'cuenta como hecha: no se repone', o.d);

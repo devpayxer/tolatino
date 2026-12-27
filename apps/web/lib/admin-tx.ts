@@ -26,7 +26,8 @@ export type DevolverTx = { cobrado: number; devuelto: number; camino: number; ba
 export async function porDevolverTx(s: Pick<Staff, "id">, nums: string[]): Promise<Map<string, DevolverTx>> {
   if (!nums.length) return new Map();
   const r = await qAcceso<DevolverTx & { num: string }>({ equipo: s.id },
-    `select o.number as num, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(cobro_devuelto(p.id)), 0)::int as devuelto, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(coalesce(p.fee_cents, 0) - coalesce(p.service_cents, 0)), 0)::int as comision,
+    `select o.number as num, coalesce(sum(p.amount_cents), 0)::int as cobrado, coalesce(sum(cobro_devuelto(p.id)), 0)::int as devuelto, coalesce(sum(cobro_al_banco(p.id)), 0)::int as banco, coalesce(sum(coalesce((p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - coalesce(p.service_cents, 0)::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0)), 0)), 0)::int as comision, -- HGR-63 · la que queda tras devolver una parte: la misma cuenta que el panel (cobros.ts)
+           
             (array_agg(upper(p.card_brand) || ' ·· ' || p.card_last4 order by p.id) filter (where p.card_last4 is not null))[1] as tarjeta,
             coalesce(sum((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and r.status = 'pending' and r.manual_at is null)), 0)::int as camino, coalesce(sum(${QUEDA_COBRO}), 0)::int as queda,
             exists (select 1 from payments p2 where p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena
