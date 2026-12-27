@@ -33,6 +33,12 @@ De Etsy se toma pedir y contestar en un solo lugar; de Square, un único botón 
 | M15 | Cuándo cuenta para el tope del plan gratis | Al pagar, no al preguntar | **por decidir** |
 | M16 | Cambiar el precio ya pagado | No se puede; si cambia mucho, se cancela y se pide otro | **por decidir** |
 
+**Ajustes al construir** (los dibujos no se rehacen):
+- «Te responde en menos de 24 horas» pasa a: si no responde en 24 horas, se cierra solo y no pagas nada.
+- El ejemplo del precio no dice «sin nueces». Con una alergia marcada sale antes de aprobar el texto de alergias que la app ya usa al pagar (`AlergiaPedido`): «Ninguna cocina puede garantizar cero contacto con un alérgeno…». Si el negocio no atiende alergias por la app, no salen las opciones y se le pide llamar.
+- Recoger o a domicilio: lo mismo que un encargo. A domicilio solo si el negocio entrega con su propio repartidor.
+- Faltan dibujos: esperando el precio, precio vencido, «no puedo hacerlo» y Super Admin. Se enseñan antes de conectar.
+
 **Costo.** 5 a 6 horas (un día) y 12 % de los tokens de la semana. **Dibujos:** hechos, 8 pantallas (`/diseno-fogon`, las que empiezan por `pastel-`).
 
 ## C-10 · Comida por semana
