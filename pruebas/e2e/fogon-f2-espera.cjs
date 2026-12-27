@@ -1,6 +1,6 @@
-// F-2 (LG) · Lista de espera, cambiar la hora y pedido a mano con enlace (1403, 1404), contra la base y el simulador de pagos. Los números son los del plan. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (pruebas/fogon/comun.cjs).
+// F-2 (LG) · Lista de espera, cambiar la hora y pedido a mano con enlace (1403, 1404), contra la base y el simulador de pagos. Los números son los del plan. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2-espera.cjs
-const X = require('../fogon/comun.cjs')();
+const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
 X.correr(async () => {
   const F = L('fogon'), W = L('fogon-espera'), EN = L('fogon-enlace'), PAN = L('fogon-panel'), una = (p, q = 1) => [{ p, q }];

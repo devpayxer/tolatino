@@ -14,7 +14,6 @@ const casos = [
   ['msg9t · el stub sin comprobar', 'pruebas/e2e/msg9t.cjs', "ok(await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000), 'esperaba: el servidor de prueba (stub) contesta');", 'await espera(async () => { try { await stubN(); return true; } catch { return false; } }, 5000);'],
   // en pruebas/lib también (parte B de adm9dd8)
   ['adm9dd8-b · en lib', 'pruebas/lib/adm9dd8-b.cjs', "ok(await espera(async () => /LÍMITES DE LA CIUDAD/.test(await txt())), 'esperaba ver «LÍMITES DE LA CIUDAD»');", 'await espera(async () => /LÍMITES DE LA CIUDAD/.test(await txt()));'],
-  ['el ayudante del Fogón', 'pruebas/fogon/comun.cjs', "module.exports = function fogon(extra = {}) {", "const mal = async (espera) => { await espera(() => true); };\nmodule.exports = function fogon(extra = {}) {"],
   // una excepción sin motivo no vale
   ['comentario sin motivo', 'pruebas/e2e/dir9m.cjs', '/* espera-sin-comprobar: espera a que el mapa termine de moverse; el ok de abajo comprueba el pin */ await espera(', '/* espera-sin-comprobar: */ await espera('],
 ];

@@ -1,6 +1,6 @@
 // F-2 · Lo común de las pruebas del Fogón: los archivos REALES del servidor contra la base y el simulador de pagos, un negocio con cuenta de cobro simulada y ventas hechas a mano. Datos propios.
-const ENT = require('../lib/entorno.cjs');
-const { cargarApp } = require('../lib/ts-servidor.cjs');
+const ENT = require('./entorno.cjs');
+const { cargarApp } = require('./ts-servidor.cjs');
 const crypto = require('crypto');
 module.exports = function fogon(extra = {}) {
   if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -15,7 +15,7 @@ module.exports = function fogon(extra = {}) {
     'apps/web/lib/cuenta.ts': { mismoOrigen: async () => true, yo: async () => X.yo ?? null }, 'apps/web/lib/panel.ts': { accesoPanel: async (id, parte) => (X.panel && X.panel.negocio.id === id && X.panel.partes.includes(parte) ? X.panel : null) }, ...extra };
   Object.assign(X, { D, DA, db, q1, PAS, S, L: (f) => cargarApp(`apps/web/lib/${f}.ts`, S) });
   const FL = 'comida.fogon';
-  X.persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Fogon') returning id::text`, [await require('../lib/telefono-libre.cjs').telNuevo(q1), n])).id;
+  X.persona = async (n) => { const id = (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Fogon') returning id::text`, [await require('./telefono-libre.cjs').telNuevo(q1), n])).id;
     await db.query(`update users set email = $2, email_verified = true, home_city_id = 'hzl' where id = $1::uuid`, [id, `${n.toLowerCase()}-${crypto.randomBytes(4).toString('hex')}@ejemplo.test`]); return id; };
   X.negocio = async (o = {}) => { const id = `fgn-${crypto.randomBytes(4).toString('hex')}`;
     await db.query(`insert into businesses (id, city_id, category_id, name, status, modules_on) values ($1, 'hzl', 'NEG-FOOD', $2, 'active', '{menu,pedidos}')`, [id, o.nombre ?? `Fogón ${id}`]);

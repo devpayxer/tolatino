@@ -1,6 +1,6 @@
-// F-2 (LG) · Pagarle al negocio lo de sus ventas con fecha (1402 + lib/fogon-liquidacion.ts), contra la base y el simulador de pagos. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (pruebas/fogon/comun.cjs).
+// F-2 (LG) · Pagarle al negocio lo de sus ventas con fecha (1402 + lib/fogon-liquidacion.ts), contra la base y el simulador de pagos. Corre dos veces seguidas. Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
 // Uso: node pruebas/e2e/fogon-f2-dinero.cjs
-const X = require('../fogon/comun.cjs')();
+const X = require('../lib/fogon.cjs')();
 const { ok, db, q1, PAS, L } = X;
 X.correr(async () => {
   const F = L('fogon'), PED = L('pedidos'), LQ = L('fogon-liquidacion'), una = (p, q = 1) => [{ p, q }], pas = PAS.pasarela;

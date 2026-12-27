@@ -52,7 +52,7 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   orden(P, p, ["export async function cancelarVenta", "await A.leerAviso(", "if (msj && !msj.ok) return msj", "set estado = 'cancelada'"], "el mensaje de la cancelación sale sin revisar");
   // 27 dic · Tres fallos que solo se ven con el usuario de la base del servidor (con RLS): la prueba entraba como dueña y pasaba.
   pide(P, p, [["const r = await txAcceso({ negocio }, async (c)", "cancelar con mensaje no dice de qué negocio es y la base lo rechaza"], ["!notaLinea(t, 500).ok", "el nombre de la venta lleva teléfonos o enlaces a los avisos"]]);
-  const cp = "apps/web/lib/consulta-pasarela.ts", cl = "apps/web/lib/fogon-cliente.ts", lib = "pruebas/fogon/comun.cjs";
+  const cp = "apps/web/lib/consulta-pasarela.ts", cl = "apps/web/lib/fogon-cliente.ts", lib = "pruebas/lib/fogon.cjs";
   pide(cp, sinComent(cp), [['tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', "un pago cortado de ventas con fecha no se cierra nunca: no lee su fila"]]);
   pide(cl, sinComent(cl), [["n.created_at > now() - interval '24 hours'", "un negocio le avisa a la misma gente cuantas veces quiera"], ["and negocio_recibe(b.id) as ciudad", "se ve la venta de un negocio que ya no está"]]);
   pide(lib, sinComent(lib), [["process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);

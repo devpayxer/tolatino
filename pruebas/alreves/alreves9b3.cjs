@@ -73,7 +73,6 @@ const casos = [
   ['capturaSinHora', 'pruebas/visual/pantallas.json', '"abiertos": ["sabor-dominicano", "barberia-el-primo", "bodega-don-pepe", "clinica-esperanza"]', '"abiertos": ["sabor-dominicano", "barberia-el-primo", "bodega-don-pepe"]'],
   // libroEnAyudantes: sinTopeDeAyuda vuelve a correr los mensajes de El Compa sin el modo réplica
   ['libroEnAyudantes', 'pruebas/lib/negocio-nuevo.cjs', "set session_replication_role = replica; update compa_messages", "update compa_messages"],
-  ['libroEnAyudantes', 'pruebas/fogon/comun.cjs', "module.exports = function fogon(extra = {}) {", "const MAL = `update compa_messages set body = ''`;\nmodule.exports = function fogon(extra = {}) {"],
   // veinticuatroHoras: pedir.ts vuelve a contar el último pedido desde la medianoche, o una prueba vuelve a «00:00–23:59»
   ['veinticuatroHoras', 'apps/web/lib/pedir.ts', "actual && b.last_min && !sinCierre ? actual[1] - b.last_min", "actual && b.last_min ? actual[1] - b.last_min"],
   ['veinticuatroHoras', 'pruebas/e2e/pedidos2c.cjs', '[["00:00","00:00"]]', '[["00:00","23:59"]]'],
