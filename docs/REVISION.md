@@ -20,7 +20,7 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **«Te llega» de un evento privado con el depósito soltado** decía el depósito entero: ahora $0.
 - **Fogón, cierre:** sus pedidos salen en Hoy, se puede compartir una venta programada, el panel dice qué falta para prenderlo, y el precio del envío se dice en el primer paso.
 - **«Próxima apertura»** dice que se ofrece al cerrar, en vez de culpar al horario.
-- **Pastel a la medida:** la persona cuenta su idea y pide precio, el negocio lo pone, y la persona lo paga en la app. Nace **apagado**, con interruptor por ciudad; los datos de prueba están en Sabor Dominicano.
+- **Pastel a la medida:** la persona cuenta su idea y pide precio, el negocio lo pone, y la persona lo paga en la app. En producción nace apagado, con interruptor por ciudad; en el sandbox está **encendido** y con un pastel de ejemplo en Sabor Dominicano.
 - **La app se construye con menos memoria:** no cambia nada de lo que se ve. Un despliegue puede tardar cerca de un minuto más.
 - **Qué mirar:** Super Admin, Transacciones, Boletos, uno cancelado por el comprador; la ficha de un negocio con Fogón, Dinero, con la comisión y los cargos por separado; y el panel de ese negocio en Hoy.
 
