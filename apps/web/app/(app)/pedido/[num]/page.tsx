@@ -55,7 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   // El día de recoger, en la zona de la ciudad del negocio.
   const tz = fog ? (await db().query<{ tz: string }>(`select c.timezone as tz from businesses b join cities c on c.id = b.city_id where b.id = $1`, [p.negocio.id])).rows[0]?.tz : undefined;
   const hoy = !!tz && p.encargo?.fecha === new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
-  if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a)
+  if (fog && !p.delivery && p.status === "confirmed" && (p.stage === "accepted" || p.stage === "preparing" || (hoy && p.stage === "ready")) && !tarde && !a?.a && !a?.puede)
     return <><FogonListo p={p} f={fog} es={lang === "es"} franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}</>} hoy={hoy} guarda={guarda} /><MomentoAvisos es={lang === "es"} /></>;
   // 8c · El momento útil para ofrecer los avisos en este teléfono (una vez; nunca al abrir la app por primera vez).
   return <><Pedido franja={<><FranjaSeFue persona={u.id} numero={num} cancela={cancelaPedido(p)} es={lang === "es"} />{otra}{fog?.codigo ? <CodigoRecoger codigo={fog.codigo} es={lang === "es"} /> : null}</>} p={p} es={lang === "es"} ayuda={a ? { a: a.a, puede: a.puede, soloNoLlego: a.soloNoLlego, soloNoListo: a.soloNoListo } : null} tarde={tarde} guarda={guarda} cierre={cierre} ruta={ruta} llamarRep={llamarRep} chatRep={chatRep} drive={drive} alc={alc} alergia={al} sinAlergia={(await searchParams)?.alergia === "no"} /><MomentoAvisos es={lang === "es"} /></>;

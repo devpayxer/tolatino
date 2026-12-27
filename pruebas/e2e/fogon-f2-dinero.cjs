@@ -97,6 +97,15 @@ X.correr(async () => {
   }
   const C = await LQ.fogonCobros(B); ok(C.pagos.length === 6 && C.espera.some((x) => x.razon === 'manana' && x.neto === 1900) && C.espera.some((x) => x.razon === 'sin_entregar'), `Cobros: lo pagado y lo que espera (${JSON.stringify(C.espera.map((x) => [x.razon, x.neto]))})`);
   const O = await X.negocio(); const C2 = await LQ.fogonCobros(O.id); ok(!C2.pagos.length && !C2.espera.length, 'otro negocio no ve nada de este');
+  // 27 dic · En un Fogón nadie marca «Listo»: el reloj del pedido que va tarde le devolvía todo a quien no pasó a recoger.
+  { const T = L('pedido-tarde'), CX = L('pedido-cancelar'), AY = L('ayuda'), n = await pedido(1, { sinEntregar: true }), z = await pedido(1, { sinEntregar: true });
+    for (const x of [n, z]) await quieta(`update operations set scheduled_at = now() - interval '2 days' where id = $1::bigint`, [x.id]);
+    await T.barrerPedidosTarde(); await db.query(`update operation_delays set warned_at = now() - interval '1 day' where operation_id = any($1::bigint[])`, [[n.id, z.id]]); await T.barrerPedidosTarde();
+    const c = await CX.cancelarTardeCliente(n.u, n.number), y = await q1(`select o.status, (select sum(refunded_cents)::int from payments where operation_id = o.id) as dev from operations o where o.id = $1::bigint`, [n.id]);
+    ok(!c.ok && y.status === 'confirmed' && y.dev === 0, `quien no pasó a recoger no recupera por el reloj (${JSON.stringify([c.ok, y])})`);
+    const a = await AY.pedirAyuda(n.u, n.number, { reason: 'nolisto', text: 'Fui a la hora y no había nadie.', want: 'refund' }); ok(a.ok, `si no estaba, lo dice en la ayuda (${JSON.stringify(a)})`);
+    const li = await PED.cambiarPaso(B, z.number, 'listo', DU); await db.query(`insert into operation_delays (operation_id, business_id, city_id, hold_until) values ($1::bigint, $2, 'hzl', now() - interval '1 hour') on conflict (operation_id) do update set hold_until = excluded.hold_until`, [z.id, B]); await db.query(`insert into notif_once (key, at) values ($1, now() - interval '3 hours') on conflict (key) do update set at = excluded.at`, [`ord_sin_recoger:${z.id}`]);
+    const ce = await T.cerrarNoRecogido({ negocio: B, userId: DU }, z.number); ok(li.ok && ce.ok && ['manana', 'ya', 'cuenta'].includes(await razon(z.id)), `cerrado como no recogido, se le paga (${JSON.stringify([li, ce, await razon(z.id)])})`); }
   const V2 = await X.venta(O.id, { Pan: { hay: 9, cents: 90000 } }), g = []; for (let i = 0; i < 3; i++) g.push(await pedido(1, { V: V2, biz: O.id, du: O.du })); ok(await razon(g[0].id) === 'nuevo', `su primera vez y mucho dinero: espera una semana (${await razon(g[0].id)})`);
   for (const x of g) await dia(x.id, 8); await barrer(); ok((await liqs(O.id)).length === 1 && (await mandadas(O.id)).n === 1, 'y a la semana sale solo');
 });

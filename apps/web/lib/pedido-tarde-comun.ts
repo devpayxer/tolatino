@@ -51,9 +51,12 @@ export const panelDe = (negocio: string, n: string) => `/panel/${negocio}/hoy?de
 const RECOGIDO = `exists (select 1 from delivery_codes tk where tk.operation_id = o.id and tk.recogido_at is not null)`;
 const DRIVE_VIVO = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected'))`;
 const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') and dd.support_at is not null)`;
+/* 27 dic · Lo que se recoge de una venta con fecha (Fogón) no lo lleva el reloj de «sin listo»: se entrega con su código y nadie marca «Listo», así que ese reloj le devolvería todo a quien no pasó
+   a recoger. Sin cerrar, lo avisa y lo lleva al equipo lib/fogon-liquidacion.ts › sinMarcar; si de verdad no estaba, queda «No estaba listo» en la ayuda, que detiene el pago. A domicilio, sí: ahí espera el cliente. */
+const RECOGE_FOGON = `(coalesce(o.mode, 'pickup') <> 'delivery' and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon'))`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
 export const SIN_LISTO_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
-  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
+  and not ${RECOGIDO} and not ${RECOGE_FOGON} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
 /* Listo y esperando a DoorDash: el atraso no es del negocio. No se cancela solo (lo ve el equipo) y el viaje lo cancela To'Latino. */
 export const ESPERA_DOORDASH_SQL = `(coalesce(o.stage, '') = 'ready' and ${DRIVE_VIVO})`;
 
@@ -115,7 +118,7 @@ export const REP_NO_LLEGA_SQL = `(${SIN_LISTO_SQL} and o.mode = 'delivery' and o
 export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "system" | "business" | "admin"; dinero: Bi };
 /* «No estaba listo» en la ayuda: dice «Listo» y no lo está, va tarde y ya se puede cancelar, o se cerró diciendo que nadie lo recogió (7 días). */
 export const NO_RECOGIDO_SQL = `(o.kind = 'order' and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - interval '7 days')`;
-export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
+export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
 
 /* A qué hora está listo hoy: la que el cliente aceptó o, si no, la de siempre. */
 export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays td where td.operation_id = o.id and td.accepted_at is not null), o.ready_at)`;

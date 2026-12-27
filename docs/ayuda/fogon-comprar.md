@@ -27,7 +27,7 @@ acaba, se acaba.
 | No recoges | No se devuelve. |
 | El negocio o To'Latino cancela la venta | Vuelve todo, con sus cargos, y te llega el motivo. |
 | Es una cocina en casa | Ves la zona; la dirección aparece al confirmar tu pedido. |
-| Llegó mal o no estaba | En Tu pedido, **Ayuda**, como con cualquier pedido. |
+| Llegó mal o no estaba | En Tu pedido, **Ayuda**. Si fuiste a tu hora y no estaba listo, elige **No estaba listo**. |
 
 ## Preguntas frecuentes
 - **¿Puedo pagar en efectivo?** No.
@@ -61,7 +61,7 @@ it's gone.
 | You don't pick up | No refund. |
 | The business or To'Latino cancels the sale | Everything goes back, fees included, and you get the reason. |
 | It is a home kitchen | You see the area; the address shows once your order is confirmed. |
-| It was wrong or wasn't there | In Your order, **Help**, like any order. |
+| It was wrong or wasn't there | In Your order, **Help**. If you went at your time and it was not ready, choose **It was not ready**. |
 
 ### Questions
 - **Can I pay cash?** No.

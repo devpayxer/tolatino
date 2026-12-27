@@ -56,6 +56,8 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   pide(cp, sinComent(cp), [['tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', "un pago cortado de ventas con fecha no se cierra nunca: no lee su fila"]]);
   pide(cl, sinComent(cl), [["n.created_at > now() - interval '24 hours'", "un negocio le avisa a la misma gente cuantas veces quiera"], ["and negocio_recibe(b.id) as ciudad", "se ve la venta de un negocio que ya no está"]]);
   pide(lib, sinComent(lib), [["process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
+  const pt = "apps/web/lib/pedido-tarde-comun.ts";
+  pide(pt, sinComent(pt), [["not ${RECOGIDO} and not ${RECOGE_FOGON} and", "el reloj de «sin listo» le devuelve todo a quien no pasó a recoger su Fogón"], ["or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", "quien fue a recoger y no estaba no puede pedir ayuda"]]);
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));

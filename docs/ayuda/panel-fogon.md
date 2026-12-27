@@ -24,7 +24,7 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 | Alguien tiene algo en su carrito | Se le guarda unos minutos. Si no paga, vuelve a la venta. |
 | Se acaba | Sale **Agotado** y la gente puede anotarse. Si alguien cancela, se le ofrece al siguiente. |
 | Un cliente cancela | Puede hasta que cierran los pedidos. Se le devuelve todo y la cantidad vuelve. |
-| Nadie recoge | Márcalo como no recogido. Cobras ese pedido. |
+| Nadie recoge | Ábrelo en **Hoy** y márcalo **Listo**: se le recuerda al cliente y, pasada la hora que le dijimos, tocas **Nadie lo recogió**. Cobras ese pedido. |
 | No marcas un pedido | Te avisamos al día siguiente. Sin marcar, no se paga. |
 | Cancelas la venta | Vuelve todo, completo, a cada quien. No se puede deshacer. Tú no cobras ni pagas nada por esos pedidos. |
 | No pagan tu enlace a tiempo | Vence y la cantidad vuelve a la venta. También lo puedes quitar tú. |
@@ -63,7 +63,7 @@ Anyone with **Today and orders**. Cancelling a sale refunds money, so it also ne
 | Someone has items in their cart | They are saved for a few minutes. If they don't pay, they go back to the sale. |
 | It runs out | It shows **Sold out** and people can join the list. If someone cancels, the next one gets the offer. |
 | A customer cancels | They can until orders close. They get everything back and the quantity returns. |
-| Nobody picks up | Mark it as not picked up. You are paid for that order. |
+| Nobody picks up | Open it in **Today** and mark it **Ready**: the customer gets a reminder and, once the time we told them has passed, you tap **Nobody picked it up**. You are paid for that order. |
 | You don't mark an order | We remind you the next day. Unmarked orders are not paid out. |
 | You cancel the sale | Everyone gets everything back, in full. It can't be undone. You don't collect or pay anything for those orders. |
 | Your link isn't paid in time | It expires and the quantity goes back to the sale. You can also remove it yourself. |
