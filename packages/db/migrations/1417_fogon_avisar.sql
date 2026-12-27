@@ -52,5 +52,8 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
 select v.key, v.grp, t.pref, false, 'nunca', t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
   from (values ('fog_aviso', 'tx', '{"es":"{negocio}","en":"{negocio}"}', '{"es":"Sobre tu pedido: {texto}","en":"About your order: {texto}"}')) v (key, grp, title, body) join notif_templates t on t.key = 'ape_hora'
 on conflict (key) do nothing;
+-- Los disparadores de las tablas con RLS corren como su dueño: miran la tabla entera, no solo lo de quien escribe.
+alter function fogon_avisos_antes() security definer set search_path = public, pg_temp;
+alter function fogon_enlaces_antes() security definer set search_path = public, pg_temp;
 select tolatino_privilegios();
 commit;

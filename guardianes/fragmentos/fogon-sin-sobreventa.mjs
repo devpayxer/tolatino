@@ -50,6 +50,12 @@ export function fogonSinSobreventa({ existsSync, falla, sinComent, ultimaFn }) {
   pide(av, a, [["o.status = 'confirmed' join fogon_horas h on h.id = a.hora_id\n      where v.id", "el aviso llega a quien ya no tiene un pedido en pie"], ["unaVez: `fog_aviso:${id}`", "un aviso reintentado llega dos veces"]]);
   pide(an.f, an.t, [["f.business_id <> new.business_id", "un negocio avisa en la venta de otro"], [">= cfg_int('fogon_aviso_max')", "los avisos no tienen tope"], ["for no key update", "dos avisos a la vez pasan del tope"]]);
   orden(P, p, ["export async function cancelarVenta", "await A.leerAviso(", "if (msj && !msj.ok) return msj", "set estado = 'cancelada'"], "el mensaje de la cancelación sale sin revisar");
+  // 27 dic · Tres fallos que solo se ven con el usuario de la base del servidor (con RLS): la prueba entraba como dueña y pasaba.
+  pide(P, p, [["const r = await txAcceso({ negocio }, async (c)", "cancelar con mensaje no dice de qué negocio es y la base lo rechaza"], ["!notaLinea(t, 500).ok", "el nombre de la venta lleva teléfonos o enlaces a los avisos"]]);
+  const cp = "apps/web/lib/consulta-pasarela.ts", cl = "apps/web/lib/fogon-cliente.ts", lib = "pruebas/lib/fogon.cjs";
+  pide(cp, sinComent(cp), [['tabla === "fogon_reversas") ? qAcceso<R>({ sistema: "fogon" }', "un pago cortado de ventas con fecha no se cierra nunca: no lee su fila"]]);
+  pide(cl, sinComent(cl), [["n.created_at > now() - interval '24 hours'", "un negocio le avisa a la misma gente cuantas veces quiera"], ["and negocio_recibe(b.id) as ciudad", "se ve la venta de un negocio que ya no está"]]);
+  pide(lib, sinComent(lib), [["process.env.DATABASE_URL = APP; DA.db()", "las pruebas del Fogón entran a la base como dueña: no ven la RLS"]]);
   const li = fn("fogon_por_pagar"), lp = fn("fogon_liquidacion_pedidos_antes"), rv = fn("fogon_anotar_reversas"), lq = fn("fogon_liquidar"), ml = sinComent(ML);
   if (!/operation_id\s+bigint primary key references operations\(id\)/.test(ml)) falla(G, ML, 0, "un pedido puede entrar en dos liquidaciones");
   pide(li.f, li.t, ["sin_entregar", "disputa", "devolucion", "reclamo", "seguridad", "manana", "cuenta", "modo", "nuevo"].map((x) => [`'${x}'`, `se paga sin mirar «${x}»`]));

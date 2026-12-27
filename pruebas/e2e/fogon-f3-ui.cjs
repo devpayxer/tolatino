@@ -117,8 +117,10 @@ X.correr(async () => {
     console.log('9 · El enlace de un pedido a mano');
     const E = X.L('fogon-enlace'), V4 = await X.venta(biz, { Pan: { hay: 5 } });
     const h4 = await E.crearPedidoAMano(biz, N.du, { venta: V4.v, hora: V4.h[1], lineas: [{ p: V4.p.Pan, q: 2 }], horas: 4 });
+    await db.query(`update fogones set tope_persona = 1 where id = $1::bigint`, [V4.v]); // el tope no frena lo que armó el negocio
     ok(h4.ok, 'el negocio crea el enlace'); await ir(m, `/venta/p/${h4.enlace}`); ok(await espera(m.getByRole('button', { name: 'Pagar', exact: true })) && await espera(m.getByRole('timer')), 'se ve qué es y cuánto falta'); await foto(m, 'mano-m');
     await clic(m.getByRole('button', { name: 'Pagar', exact: true })); await m.waitForURL(/\/pagar/, { timeout: 90000 }); ok(await espera(m.getByRole('button', { name: 'Continuar al pago' })), 'lo toma y va al pago');
+    await clic(m.getByRole('button', { name: 'Continuar al pago' })); await m.waitForURL(/paso=2/, { timeout: 90000 }); ok(await espera(pagarBtn(m)), 'y llega a pagar aunque pase del tope');
     ok(!err.length, `sin errores en el navegador ${err.slice(0, 3).join(' | ')}`);
   } finally {
     if (b) await b.close();

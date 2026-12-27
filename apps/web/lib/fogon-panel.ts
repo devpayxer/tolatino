@@ -1,11 +1,12 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { qAcceso } from "./acceso-db";
+import { qAcceso, txAcceso } from "./acceso-db";
 import { esAlcoholSql } from "./alcohol-comun";
 import { Fallos } from "./barrido-uno";
 import { db, tx } from "./db";
 import { fotosDeCatalogoOk, fotosPorAviso } from "./fotos-catalogo";
 import { puedeVender, ventaDe, type NoFogon, type OpcionF } from "./fogon";
+import { notaLinea } from "./nota-linea";
 import { sinEntregaEncargo } from "./pedir";
 import { cancelarAceptadoNegocio, cancelarDeVentaEquipo } from "./pedido-cancelar";
 import { leerMotivoCxNeg } from "./pedido-cancelar-comun";
@@ -51,6 +52,8 @@ const NO_ESTA = no("Esa venta no existe.", "That sale does not exist.");
 export async function guardarBorrador(negocio: string, por: string, id: string | null, x: VentaIn): Promise<{ ok: true; id: string } | NoFogon> {
   const titulo = bi(x?.titulo, 80), nota = bi(x?.nota, 500);
   if (titulo.es.length < 2) return no("Ponle un nombre a la venta.", "Give the sale a name.");
+  // El nombre viaja en los avisos: sin teléfonos, correos ni enlaces (tampoco en la nota).
+  if ([titulo.es, titulo.en, nota.es, nota.en].some((t) => t && !notaLinea(t, 500).ok)) return no("En el nombre y la nota no van teléfonos, correos ni enlaces.", "No phone numbers, emails or links in the name or the note.");
   for (const p of [x.abre, x.cierra]) if (!YMD.test(String(p?.d)) || !HM.test(String(p?.h))) return no("Di qué día y a qué hora abre y cierra.", "Say which day and time it opens and closes.");
   if (x.recoge === false && !x.lleva) return no("Elige cómo lo reciben: pasan por él o se lo llevas.", "Choose how they get it: pickup or delivery.");
   if (x.topePersona != null && !ent(x.topePersona, 1, 500)) return no("El tope por persona va de 1 a 500, o sin tope.", "The limit per person goes from 1 to 500, or no limit.");
@@ -124,6 +127,10 @@ const salir = (e: unknown): NoFogon => { if (e instanceof Deshacer) return e.r; 
 
 /* ── Publicar, cerrar y volver a abrir ── */
 export async function publicarVenta(negocio: string, por: string, id: string): Promise<{ ok: true; enlace: string } | NoFogon> {
+  if (!ID.test(id)) return NO_ESTA;
+  // Lo que van a leer los clientes pasa por la misma revisión de textos que los avisos.
+  const e = (await db().query<{ t: string; ciudad: string }>(`select concat_ws(' ', titulo->>'es', titulo->>'en', nota->>'es', nota->>'en') as t, city_id as ciudad from fogones where id = $1::bigint and business_id = $2 and estado = 'borrador'`, [id, negocio])).rows[0];
+  if (e) { const r = await (await import("./moderacion")).revisarTextoSuelto(db(), { texto: e.t, autor: por, ciudad: e.ciudad, donde: `Venta con fecha (${id})` }); if (!r.ok) return { ok: false, msg: r.msg }; }
   return tx(async (c): Promise<{ ok: true; enlace: string } | NoFogon> => {
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
@@ -194,7 +201,7 @@ export async function cancelarVenta(negocio: string, por: string, id: string, x:
   const A = await import("./fogon-avisar"), msj = m.m !== "otro" && String(x?.mensaje ?? "").trim() ? await A.leerAviso(negocio, por, id, x.mensaje) : null;
   if (msj && !msj.ok) return msj;
   let aviso: string | null = null;
-  const r = await tx(async (c): Promise<{ ok: true } | NoFogon> => {
+  const r = await txAcceso({ negocio }, async (c): Promise<{ ok: true } | NoFogon> => { // fogon_avisos pide saber de qué negocio es
     const f = await tomar(c, negocio, id);
     if (!f) return NO_ESTA;
     if (f.estado === "cancelada") return { ok: true };

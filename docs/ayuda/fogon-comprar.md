@@ -33,7 +33,7 @@ acaba, se acaba.
 - **¿Puedo pagar en efectivo?** No.
 - **¿Puedo juntarlo con el menú de hoy?** No: la venta tiene su propio carrito.
 - **¿Hay tope?** Algunos negocios ponen un máximo por persona. Cuenta todo lo que pidas en esa venta.
-- **¿Cómo me entero del próximo?** Al pagar, marca **Avísame de los próximos Fogones**. Viene sin marcar y se quita en el mismo sitio.
+- **¿Cómo me entero del próximo?** Al pagar, marca **Avísame de los próximos Fogones**. Viene sin marcar y se quita en el mismo sitio. Como mucho un aviso al día por negocio.
 
 ## English
 

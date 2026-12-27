@@ -15,6 +15,7 @@ export const RUTAS_CON_CODIGO = [
   "api/pases/apple",
   "api/pases/v1/devices",
   "api/pases/v1/passes",
+  "venta/p",
 ] as const;
 const PARTIDAS = RUTAS_CON_CODIGO.map((r) => r.split("/"));
 

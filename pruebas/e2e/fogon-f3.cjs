@@ -60,4 +60,6 @@ X.correr(async () => {
   console.log('Avísame de los próximos');
   V = await X.venta(B, { Pan: { hay: 9 } }); await Promise.all([K.avisarFogonAbierto(), K.avisarFogonAbierto()]); await K.avisarFogonAbierto();
   ok(await avisos(U, 'fog_abre') === 1 && await avisos(A, 'fog_abre') === 0 && (await q1(`select avisada_at is not null as si from fogones where id = $1::bigint`, [V.v])).si, 'al abrir, un aviso a quien lo pidió y a nadie más');
+  const V2 = await X.venta(B, { Pan: { hay: 9 } }); await K.avisarFogonAbierto(); ok(await avisos(U, 'fog_abre') === 1 && (await q1(`select avisada_at is not null as si from fogones where id = $1::bigint`, [V2.v])).si, 'otra venta el mismo día no vuelve a avisar');
+  await db.query(`update businesses set status = 'suspended' where id = $1`, [B]); ok(await K.ventaVista(await enl(V2.v), null) === null, 'si el negocio ya no está, su venta no se ve');
 });

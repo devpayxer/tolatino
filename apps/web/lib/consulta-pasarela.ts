@@ -1,5 +1,6 @@
 import "server-only";
-import type { PoolClient } from "pg";
+import type { PoolClient, QueryResultRow } from "pg";
+import { qAcceso } from "./acceso-db";
 import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE } from "./cobros";
 import { pasarela, type Consulta, type Hallado } from "./pagos/pasarela";
@@ -153,7 +154,9 @@ export async function veredicto(t: Tabla, id: string, c?: Pick<PoolClient, "quer
     `select decision as d, stripe_id as stripe, amount_cents as centavos, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from gateway_reviews where subject_kind = $1 and subject_id = $2::bigint`, [tabla, id])).rows[0];
   // «Ninguno» no es un «no» del banco ni un «no llegó»: un cierre que no lo conoce (revisado) lo deja en camino; los que lo conocen fallan con 'devuelto'.
   if (rv) return { resultado: rv.d === "vale" ? "hecho" : "no_hallado", stripe: rv.stripe, centavos: rv.centavos, at: rv.at, noLlego: false, marca: null, l4: null, revisado: rv.d };
-  const v = (await (c ?? db()).query<Veredicto>(
+  // 27 dic · Lo de las ventas con fecha tiene RLS: sin decir quién pide, la base no enseña la fila y un pago cortado no se cerraba nunca.
+  const preguntaDe = <R extends QueryResultRow>(t: string, x: unknown[]) => (!c && (tabla === "fogon_liquidaciones" || tabla === "fogon_reversas") ? qAcceso<R>({ sistema: "fogon" }, t, x) : (c ?? db()).query<R>(t, x));
+  const v = (await preguntaDe<Veredicto>(
     `select g.result as resultado, g.stripe_id as stripe, g.amount_cents as centavos, to_char(g.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at,
             ${noLlego} as "noLlego",
             null::text as marca, null::text as l4, null::text as revisado

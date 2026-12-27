@@ -39,7 +39,7 @@ export async function ventaVista(enlace: string, userId: string | null): Promise
   const v = await ventaDe(db(), { enlace });
   if (!v || v.estado === "borrador") return null;
   const b = (await db().query<{ nombre: string; zona: string; casa: boolean; dir: string | null; ciudad: boolean }>(
-    `select b.name as nombre, c.name as zona, b.works_from_home as casa, case when b.works_from_home then null else b.address end as dir, flag_en_ciudad('comida.fogon', b.city_id) as ciudad from businesses b join cities c on c.id = b.city_id where b.id = $1`, [v.biz])).rows[0];
+    `select b.name as nombre, c.name as zona, b.works_from_home as casa, case when b.works_from_home then null else b.address end as dir, flag_en_ciudad('comida.fogon', b.city_id) and negocio_recibe(b.id) as ciudad from businesses b join cities c on c.id = b.city_id where b.id = $1`, [v.biz])).rows[0];
   if (!b?.ciudad) return null;
   const vende = (await puedeVender(db(), v.biz)).ok, abierta = v.estado === "abierta" && vende, previo = v.estado === "programada" ? { menu: v.antesMenu, quedan: v.antesQuedan, hora: v.antesHora } : null;
   const [P, S, H, E, av] = await Promise.all([
@@ -151,21 +151,28 @@ export async function ponerAvisame(userId: string, enlace: string, si: boolean):
   else await db().query(`update fogon_avisame set ended_at = now() where business_id = $1 and user_id = $2::uuid and ended_at is null`, [v.biz, userId]);
   return true;
 }
-/* Cada minuto: al abrir una venta pública, un aviso a cada quien lo pidió, una sola vez. De a 200; la venta queda avisada cuando no falta nadie. */
+/* Cada minuto: al abrir una venta pública, un aviso a cada quien lo pidió, una sola vez, y como mucho uno al día por negocio. De a 200; la venta queda avisada cuando no falta nadie. */
 export async function avisarFogonAbierto(): Promise<void> {
+  // De a 50 y siguiendo por número: la venta de un negocio que ahora no puede vender espera sin quitarles el lugar a las demás.
+  const B = new (await import("./barrido-uno")).Fallos("fogonAbre");
+  for (let tras = "0"; tras;) tras = await avisarTanda(tras, B);
+  B.fin();
+}
+async function avisarTanda(tras: string, B: InstanceType<typeof import("./barrido-uno").Fallos>): Promise<string> {
   const V = (await db().query<{ id: string; biz: string; enlace: string; titulo: Bi; negocio: string; cierra: string }>(
     `select f.id::text, f.business_id as biz, f.enlace, f.titulo, b.name as negocio, to_char(f.cierra_at at time zone c.timezone, 'YYYY-MM-DD HH24:MI') as cierra from fogones f join businesses b on b.id = f.business_id join cities c on c.id = f.city_id
-      where f.estado = 'programada' and f.avisada_at is null and not f.privada and f.abre_at <= now() and f.cierra_at > now() and flag_en_ciudad('comida.fogon', f.city_id) order by f.abre_at limit 20`)).rows;
-  if (!V.length) return;
-  const { avisar } = await import("./avisos"), { momentoTexto } = await import("./encargos-comun"), B = new (await import("./barrido-uno")).Fallos("fogonAbre");
+      where f.estado = 'programada' and f.avisada_at is null and not f.privada and f.abre_at <= now() and f.cierra_at > now() and flag_en_ciudad('comida.fogon', f.city_id) and f.id > $1::bigint order by f.id limit 50`, [tras])).rows;
+  if (!V.length) return "";
+  const { avisar } = await import("./avisos"), { momentoTexto } = await import("./encargos-comun");
   await B.cada(V, (v) => `venta ${v.id}`, async (v) => {
     if (!(await puedeVender(db(), v.biz)).ok) return;
     const L = (await db().query<{ uid: string }>(`select s.user_id::text as uid from fogon_avisame s join fogones f on f.id = $2::bigint where s.business_id = $1 and s.ended_at is null and s.created_at < f.abre_at
-        and not exists (select 1 from notifications n where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.ref_id = $2::text) order by s.user_id limit 201`, [v.biz, v.id])).rows;
+        and not exists (select 1 from notifications n where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.ref_id = $2::text)
+        and not exists (select 1 from notifications n join fogones o on o.id::text = n.ref_id and o.business_id = $1 where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.created_at > now() - interval '24 hours') order by s.user_id limit 201`, [v.biz, v.id])).rows;
     for (const u of L.slice(0, 200)) await avisar(u.uid, "fog_abre", { negocio: v.negocio, titulo: v.titulo, cierra: momentoTexto(v.cierra) }, { href: `/venta/${v.enlace}`, ref: ["fogon", v.id], unaVez: `fog_abre:${v.id}` });
     if (L.length <= 200) await db().query(`update fogones set avisada_at = now() where id = $1::bigint and avisada_at is null`, [v.id]);
   });
-  B.fin();
+  return V.length < 50 ? "" : V[V.length - 1]!.id;
 }
 
 /* ── Mi pedido ── Lo propio de un pedido del Fogón: el código para recoger (solo mientras está en pie) y a qué horas del mismo día se puede cambiar. */

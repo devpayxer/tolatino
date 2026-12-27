@@ -60,6 +60,7 @@ export function PagarFogon({ pago0, paso, es, tarjeta: T, acepta }: Props) {
   const irEntrar = () => router.push(`/entrar?volver=${encodeURIComponent(`${ruta}/pagar`)}`);
   const continuar = async () => {
     if (!sel || enCurso.current) return;
+    if (sel === pago.elegida && modo === pago.modo) return router.push(`${ruta}/pagar?paso=2`); // la hora ya es la suya: no se vuelve a apartar (un pedido a mano puede pasar del tope)
     enCurso.current = true; setOcupado(true);
     const r = await conRed(() => elegirHora(enlace, { hora: sel, modo }), { repetible: true });
     enCurso.current = false; setOcupado(false);

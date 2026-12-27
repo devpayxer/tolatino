@@ -55,12 +55,17 @@ export async function enlacesDeVenta(negocio: string, venta: string): Promise<{ 
 export async function quitarEnlace(negocio: string, por: string, apartado: string): Promise<{ ok: true } | NoFogon> {
   if (!UUID.test(String(apartado))) return no("Ese enlace no existe.", "That link does not exist.");
   return txAcceso({ negocio }, async (c): Promise<{ ok: true } | NoFogon> => {
+    // Si al esperar el candado el carrito pasó a otro (cambiaron la hora), se busca el de ahora.
+    for (let i = 0; i < 4; i++) {
     const a = (await c.query<{ id: string; st: string; venta: string; city: string; pagando: boolean }>(`select a.id::text, a.status as st, a.fogon_id::text as venta, a.city_id as city, coalesce(a.pagando_hasta > clock_timestamp(), false) as pagando from fogon_apartados a where a.id = fogon_actual($1::uuid) and exists (select 1 from fogon_enlaces l where l.apartado_id = $1::uuid and l.business_id = $2) for update of a`, [apartado, negocio])).rows[0];
     if (!a) return no("Ese enlace no existe.", "That link does not exist.");
     if (a.st === "converted") return no("Ese enlace ya se pagó: cancélalo desde su pedido.", "That link was already paid: cancel it from its order.");
     if (a.pagando) return no("Lo están pagando en este momento. Espera un minuto.", "It is being paid right now. Wait a minute.");
-    if (a.st === "held") { await c.query(`select fogon_soltar($1::uuid, 'released')`, [a.id]); await rastro(c, por, "fogon.enlace.quitar", a.venta, a.city, { apartado }); }
-    return { ok: true };
+    if (a.st === "held") { await c.query(`select fogon_soltar($1::uuid, 'released')`, [a.id]); await rastro(c, por, "fogon.enlace.quitar", a.venta, a.city, { apartado }); return { ok: true }; }
+    const ya = (await c.query<{ id: string | null }>(`select fogon_actual($1::uuid)::text as id`, [apartado])).rows[0]?.id;
+    if (!ya || ya === a.id) return { ok: true }; // ya no está apartado
+    }
+    return no("Lo están cambiando en este momento. Prueba otra vez.", "It is being changed right now. Try again.");
   });
 }
 /* Lo que se ve antes de entrar con una cuenta: qué es y cuándo vence. Sin nombres, sin direcciones y sin el número del carrito. */
