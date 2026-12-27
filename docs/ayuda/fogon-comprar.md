@@ -67,4 +67,4 @@ it's gone.
 - **Can I pay cash?** No.
 - **Can I combine it with today's menu?** No: the sale has its own cart.
 - **Is there a limit?** Some businesses set a maximum per person. It counts everything you order in that sale.
-- **How do I hear about the next one?** When paying, check **Notify me about upcoming Fogones**. It comes unchecked and you turn it off in the same place.
+- **How do I hear about the next one?** When paying, check **Notify me about upcoming Fogones**. It comes unchecked and you turn it off in the same place. At most one notice a day per business.

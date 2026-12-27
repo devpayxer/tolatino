@@ -9,6 +9,7 @@ import { cobrosActualizar, cobrosBancoCodigo, cobrosConectar, cobrosStripe, cobr
 import type { Ctx } from "./Panel";
 import { cuentaCobroConfirmar } from "../(app)/cuenta/ajustes/negocio/acciones";
 import { pagosEventosBloques } from "./EventosCambios";
+import { pagosFogonBloques } from "./FogonCobros";
 
 import { usd as money } from "@/lib/dinero-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -145,7 +146,7 @@ export function cobrosBloques(c: Ctx, x: (CobrosPanel & { drive?: import("@/lib/
         : `${cuando(c, p.at)}${p.silla ? ` · ${E2("tu depósito: va a tu cuenta de cobro", "your deposit: it goes to your payout account")}` : ""}${p.tarjeta ? ` · ${p.tarjeta}` : ""}${p.estado === "captured" || p.estado === "partially_refunded" ? ` · ${E2("comisión", "fee")} ${money(p.comision) /* COM-27 · ya sin lo devuelto (lib/cobros.ts), la misma cuenta que la semana */}${p.servicio ? ` · ${E2("cargo de servicio del cliente (de To’Latino)", "customer service fee (To’Latino’s)")} ${money(p.servicio)}` : ""}` : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${money(p.devuelto)}` : ""}`,
       r: money(p.monto), tag: p.disputa ? DSP(E2)[p.disputa]?.[0] ?? p.disputa : TG[p.estado]?.[0] ?? p.estado, tone: p.disputa ? DSP(E2)[p.disputa]?.[1] ?? "danger" : TG[p.estado]?.[1] ?? "neutral", chev: !!queEs(p.tipo).det, ...(queEs(p.tipo).det ? { onClick: () => c.nav(`/panel/${d.id}/hoy?det=${queEs(p.tipo).det}:${p.num}`) } : {}) })) }
       : { type: "empty", icon: "card", t: E2("Todavía no hay cobros con tarjeta", "No card charges yet"), s: E2("Cuando alguien pague con tarjeta, lo ves aquí con su comisión.", "When someone pays by card, you see it here with its fee.") });
-    out.push(...pagosEventosBloques(c, x.eventos));
+    out.push(...pagosFogonBloques(c, x.fogon), ...pagosEventosBloques(c, x.eventos));
   } else if (st === "pending") {
     out.push({ type: "note", tone: "info", icon: "clock", t: E2("Revisando… te avisamos cuando esté lista. Mientras, sigues vendiendo en el local.", "Reviewing… we will let you know when it is ready. Meanwhile you keep selling in person.") });
     out.push({ type: "acts", items: [

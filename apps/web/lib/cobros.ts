@@ -1866,6 +1866,8 @@ export type CobrosPanel = {
   tasas?: Array<import("./cobro-panel").TasaCobro>;
   /* 6e · Los pagos de eventos por fecha (lib/evt-liquidacion.ts); los pone la página del panel. */
   eventos?: import("./evt-liquidacion").LiqPanel;
+  /* F-3 · Lo de las ventas con fecha: lo que falta por recibir y lo ya transferido (lib/fogon-liquidacion.ts). */
+  fogon?: import("./fogon-liquidacion").FogonCobros;
   /* Encargo «paga» (BI) · La línea propia de los viajes de repartidores independientes que el negocio cubre (lib/reparto-paga.ts › viajesDeLaSemana): se
      resta de lo que le llega el martes (semana.neto ya la descuenta; una devolución de otra semana la suma). */
   viajes: import("./reparto-paga").ViajesSemana;

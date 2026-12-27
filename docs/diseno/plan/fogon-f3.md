@@ -28,8 +28,9 @@ agenda y preparación por fecha). De Hotplate, qué hace cada pantalla; nunca c�
 8. **Cancelar desde el Super Admin** pide el permiso de dinero, la ciudad del rol y motivo; nadie cancela una venta de su negocio ni una con un pedido suyo.
 9. **Quién le paga el impuesto al estado** es un dato por estado (1415). El cambio rige desde ese momento y no toca lo ya vendido.
 
-## Esperan el visto bueno (segunda tanda)
-Venta programada, cerrada y carrito vencido con su dibujo; el código en la pantalla de siempre; cancelar la venta, avisar a todos y pedido a mano desde el panel; el cuadro del código. Hasta entonces, esos estados se dicen con piezas que ya existen, en una línea.
+## Segunda tanda (visto bueno del fundador, 26 dic)
+Venta programada, cerrada y carrito vencido; el código para recoger; cancelar la venta, avisar a quienes pidieron, pedido a mano y el cuadro del código. Conectadas.
+**Cobros** enseña «Pagos del Fogón» con el mismo patrón que «Pagos de eventos»: lo que falta por recibir y por qué, y lo ya transferido.
 
 ## Pruebas
-`pruebas/e2e/fogon-f3.cjs` (servidor: hora puesta, dos sesiones, hechas, equipo, avisos) y `pruebas/e2e/fogon-f3-ui.cjs` (navegador: dos sesiones a la vez sobre la última pieza y la última hora, reloj, comprar entero, prender uno entero, cocinar, entregar).
+Servidor, con el usuario de la base que usa la app: `fogon-f3.cjs` y `fogon-f3-avisar.cjs`. Navegador: `fogon-f3-ui.cjs` (cliente: última pieza y última hora con dos sesiones, reloj, comprar entero, enlace a mano), `fogon-f3-panel.cjs` (negocio: prender, repetir, cocinar, entregar, cobros, avisar, cancelar, permisos) y `fogon-f3-admin.cjs` (Super Admin).

@@ -33,7 +33,8 @@ Quien tiene **Hoy y pedidos**. Cancelar una venta devuelve dinero: además pide 
 | To'Latino lo pausa | No entran pedidos y ves el motivo. Los pagados se entregan. |
 
 ## Preguntas frecuentes
-- **¿Cuándo recibo el dinero?** Al día siguiente de entregar. Un pedido con un reclamo abierto espera a que se resuelva.
+- **¿Cuándo recibo el dinero?** Al día siguiente de entregar. Un pedido con un reclamo abierto espera a que se resuelva. En **Cobros**, «Pagos del Fogón» dice lo que falta por recibir, por qué, y lo ya transferido.
+- **¿Puedo poner mi teléfono o un enlace en el nombre o el texto?** No. Tus clientes te escriben desde su pedido.
 - **¿Qué comisión tiene?** La ves en el último paso, antes de prender. La propina y tu envío son tuyos.
 - **¿Se puede en efectivo?** No.
 - **¿Vendo alcohol en un Fogón?** No.
@@ -71,7 +72,8 @@ Anyone with **Today and orders**. Cancelling a sale refunds money, so it also ne
 | To'Latino pauses it | No orders come in and you see the reason. Paid ones are handed over. |
 
 ### FAQ
-- **When do I get the money?** The day after you hand over. An order with an open claim waits until it is resolved.
+- **When do I get the money?** The day after you hand over. An order with an open claim waits until it is resolved. In **Payouts**, “Fogón payouts” shows what you will receive, why it waits, and what was already transferred.
+- **Can I put my phone or a link in the name or text?** No. Your customers write to you from their order.
 - **What is the fee?** You see it in the last step, before starting. Tips and your delivery fee are yours.
 - **Can it be cash?** No.
 - **Can I sell alcohol in a Fogón?** No.

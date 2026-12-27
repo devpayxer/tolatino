@@ -129,6 +129,9 @@ X.correr(async () => {
     await campo.fill(codigo); await clic(boton(m, 'Entregar')); ok(await espera(fila(m, `#${ped[0]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[0])).con === 'codigo', 'con el suyo, entregado');
     await toca(ped[1]); await clic(boton(m, 'Revisé su identificación')); await clic(boton(m, 'Sí, entregar')); ok(await espera(fila(m, `#${ped[1]}`).getByText('ENTREGADO', { exact: true })) && (await est(ped[1])).status === 'done', `con identificación, entregado (${(await est(ped[1])).con})`);
 
+    await ir(m, `${base}/cobros`); await ir(d, `${base}/cobros`); ok(await espera(m.getByText('PAGOS DEL FOGÓN · POR DÍA')) && await espera(d.getByText(/Por recibir · \d+ pedido/)), 'Cobros dice lo que va a recibir'); await foto('cobros');
+    await ir(s, `${base}/cobros`); await s.waitForTimeout(2000); ok(!/PAGOS DEL FOGÓN/.test(await dice(s)), 'sin «Cobros» no se ve');
+
     console.log('7 · Pedido a mano, avisar y cancelar');
     await ir(m, `${base}/fogon`); ok(await espera(m.getByText('PRENDIDO AHORA')), 'la venta prendida trae sus entradas');
     await m.screenshot({ path: `${OUT}lista2-m.png`, fullPage: true });
