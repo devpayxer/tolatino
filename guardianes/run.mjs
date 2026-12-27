@@ -6255,7 +6255,7 @@ const guardianes = {
     const G = "dineroSinDesbordar";
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
-      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(::\w+)?\s*\*\s*\(?\s*[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
+      for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) for (const m of q.matchAll(/\b[\w.]*_cents(?:,\s*0\))?(::\w+)?\s*\*\s*\(?\s*(?:\$\{\w+\}\.)?[\w.]*_cents/g)) if (!/::(bigint|numeric|int8|float8)/.test(m[0])) falla(G, x, 0, `«${m[0].slice(0, 60)}»: centavos × centavos en integer se desborda; multiplica en bigint`);
     }
   },
 
