@@ -296,7 +296,7 @@ function PanelBase({ trasp = null, notaEq, vendido, porCerrar, porOtra, pst, enc
   // 9m · Mensajes abiertos: lo nuevo llega EN VIVO (RefrescoVivo, abajo: el aviso del SSE propio → la página se pone al día); ya no se pregunta cada
   // 5 segundos (guardián mensajesEnVivo). Lo escrito en el campo no se pierde (el formulario vive en el estado de la pantalla).
   const ed = (D?.ed ?? (desk || !ruta.det ? S.ed : null)) ?? null;
-  useEffect(() => { edRef.current = !!(ed?.F.dirty || S.ed?.F.dirty); });
+  edRef.current = !!(ed?.F.dirty || S.ed?.F.dirty); // al dibujar, no después: tocar «Ver mi página» justo tras escribir también lo ve
   const commit = (e: Editor | null) => { if (e) manda(e, null); };
   const manda = (e: Editor, ok: CambioPrecio[] | null) => { const k = e.F.key; guardaHorario(async () => e.apply(e.F.d, ok).then((r) => confP(e).con(async () => r)), (r) => (r?.aviso ? E2(r.aviso.es, r.aviso.en) : typeof e.toast === "function" ? e.toast(r) : e.toast ?? yaSeVe), (r) => { setForms((z) => { const n = { ...z }; delete n[k]; return n; }); if (!r?.escoger) e.onDone?.(); /* S-91 · lo que sigue es la hoja de su especialidad, no la lista */ }); };
   // Un precio ya guardado que cambia diez veces o más: antes de guardar se enseña el antes y el después (el servidor lo pide; lib/dinero-comun).
