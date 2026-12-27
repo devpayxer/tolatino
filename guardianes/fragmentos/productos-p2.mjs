@@ -25,12 +25,13 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   for (const f of [E, F, B, U, M, MD]) if (!existsSync(f)) return falla(G, f, 0, "falta un archivo de los encargos con fecha");
   const e = sinComent(E), m = readFileSync(M, "utf8").replace(/^\s*--.*$/gm, ""), no = (f, t) => falla(G, f, 0, t);
   const fn = (n) => { const i = e.search(new RegExp(`(?:async )?function ${n}\\(`)); return i < 0 ? "" : e.slice(i, e.indexOf("\n}", i)); };
-  const sql = (n) => { const i = m.indexOf(`create or replace function ${n}(`); return i < 0 ? "" : m.slice(i, m.indexOf("$$;", i + 1)); };
+  // 26 dic · Con la definición vigente: la 1390 (F-1) volvió a crear operation_encargos_antes y leer la 0543 era mirar una que ya no corre.
+  const sql = (n) => { const i = m.indexOf(`create or replace function ${n}(`); return i < 0 ? "" : m.slice(i, m.indexOf("$$", i + 1)) + ultimaFn(n); };
   const antes = (t, a, b) => t.includes(a) && t.includes(b) && t.indexOf(a) < t.indexOf(b);
 
   // (1) El cobro y los plazos.
   if (!/check \(cobro_pct = 100\)/.test(m)) no(M, "un encargo se cobra completo al aceptar (cobro_pct = 100, cerrado en la base)");
-  if (!/new\.prep_from, new\.cancel_until, new\.modo, new\.cobro_pct\) is distinct from/.test(sql("operation_encargos_antes"))) no(M, "la fecha, los plazos y lo que se cobra de un encargo no cambian después de guardarlo");
+  if (!/new\.prep_from, new\.cancel_until, new\.modo, new\.cobro_pct, new\.clase\) is distinct from/.test(sql("operation_encargos_antes"))) no(M, "la fecha, los plazos y lo que se cobra de un encargo no cambian después de guardarlo");
   if (!/\$\{PLAZO_HORAS\("\$6::text", "\$5", "p\.prep"\)\} as resp/.test(fn("plazos")) || !/Math\.min\(24, x\.responderH\)/.test(fn("plazos"))) no(E, "plazos: el negocio contesta en 24 horas o menos (contadas con el local abierto, plazo-negocio.ts › PLAZO_HORAS), y antes de que empiece la preparación (la retención de la tarjeta dura pocos días)");
 
   // (2) Cancelar y devolver.
@@ -133,7 +134,7 @@ export function encargoConFecha({ readFileSync, existsSync, falla, sinComent, ul
   if (!/if \(modo !== "pickup" && !ent\) return no\(/.test(r) || !/modo: "pickup"/.test(te)) no(E, "reservarEncargo: con entrega solo si quien llama trae cómo entrega el negocio (Tiendas, solo para recoger)");
   if (!/if \(!x\.canal\) return no\(/.test(fn("reglasCarrito"))) no(E, "reglasCarrito: un producto que no se entrega no entra en un encargo con entrega");
   if (!/b\.who !== "team" \|\| !b\.pay_card/.test(se) || !/drive_mode, 'off'\) <> 'always'/.test(se) || !/d\.kind = 'fixed' and d\.status = 'active'/.test(se) || !/modo === "delivery" \? await sinEntregaEncargo\(c, b\) : null/.test(pd)) no(PD, "la entrega de encargos: solo con el equipo del negocio, con tarjeta y con un repartidor activo; crearPedido lo mira otra vez");
-  if (!antes(pd, 'if (!conTarjeta && modo === "delivery") { await c.query("rollback")', "await retenerPedido(") || !/      if \(modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\) \{ await c\.query\("rollback"\)/.test(pd)) no(PD, "crearPedido: la entrega de un encargo va con tarjeta y en la mano");
+  if (!antes(pd, 'if (!conTarjeta && modo === "delivery") { await c.query("rollback")', "await retenerPedido(") || (pd.match(/      if \(modo === "delivery" && p\.entrega && typeof p\.entrega === "object" && p\.entrega\.drop === "puerta"\) \{ await c\.query\("rollback"\)/g) ?? []).length !== 2 /* el encargo y el pedido para otro día (F-1) */) no(PD, "crearPedido: la entrega de un encargo va con tarjeta y en la mano");
   if (!/let R0 = E \? null : await reglaDriveDe\(/.test(pd)) no(PD, "crearPedido: un encargo no lleva la regla de DoorDash");
   const dia = sinComent(RC).match(/export const encargoEnSuDiaSql = [\s\S]*?;\n/)?.[0] ?? "";
   if (!/not exists \(select 1 from operation_encargos ee/.test(dia) || !/in \('ready', 'on_the_way'\) and \(clock_timestamp\(\) at time zone ec\.timezone\)::date >= ee\.fecha/.test(dia)) no(RC, "encargoEnSuDiaSql: un encargo sale solo «Listo» y desde su día, con el reloj del negocio");

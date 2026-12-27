@@ -249,6 +249,12 @@ export async function cancelarAceptadoEquipo(s: Staff, x: { numero: string; moti
   if (!mo.ok) return { ok: false, msg: mo.msg };
   return cancelar(p.q, String(x.numero), { ...mo, interno: interno || undefined });
 }
+/* F-3 · Los pedidos de una venta con fecha que canceló el equipo. Quien la canceló ya pasó por su permiso, su ciudad y «no es suya» (lib/fogon-equipo.ts › cancelarVentaEquipo); el barrido termina con su nombre.
+   La persona del equipo dueña de un pedido de la venta no la puede cancelar: aquí se vuelve a mirar en cada uno. */
+export async function cancelarDeVentaEquipo(por: string, numero: string, motivo: { m: string; t: string | null }): Promise<ResCxNeg> {
+  if (!(await db().query(`select 1 from operations o join fogon_apartados a on a.operation_id = o.id join fogones f on f.id = a.fogon_id where o.number = $1 and f.estado = 'cancelada' and f.cancelada_equipo and f.cancelada_por = $2::uuid`, [numero, por])).rowCount) return no("Ese pedido no es de una venta que canceló el equipo.", "That order is not from a sale the team cancelled.");
+  return cancelar({ k: "equipo", id: por, ciudades: [] }, numero, motivo);
+}
 async function puedeEquipo(s: Staff, numero: string): Promise<{ ok: true; q: Quien; o: Op } | { ok: false; msg: Bi }> {
   if (!s.puede("tx", "aprobar")) return no("Tu rol no cancela pedidos aceptados (es el permiso de dinero).", "Your role does not cancel accepted orders (it's the money permission).");
   const q: Quien = { k: "equipo", id: s.id, ciudades: s.ciudadesRol }, o = NUMERO.test(numero) ? await leerPedidoCx(q, numero) : null;
