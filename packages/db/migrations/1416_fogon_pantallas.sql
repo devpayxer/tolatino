@@ -33,8 +33,8 @@ create or replace function fogon_quedan_total(p_fogon bigint) returns integer la
     select p.grupo_id as g, sum(fogon_quedan(p.id)) as n, greatest(0, (min(gr.hay - gr.apartado - gr.vendido) / min(p.grupo_usa)))::int as libre
       from fogon_productos p left join fogon_grupos gr on gr.id = p.grupo_id where p.fogon_id = p_fogon and p.suelto group by p.grupo_id) x $$;
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
-select 'fog_abre', grp, pref, false, 'nunca', push, push_private, app, sms_enlace, biz_pref, sms_promo, null, biz_parte, biz_suyo, '{"es":"Ya puedes pedir","en":"Orders are open"}'::jsonb,
-       '{"es":"{negocio} prendió su Fogón: {titulo}. Pide hasta el {cierra}.","en":"{negocio} started a Fogón: {titulo}. Order by {cierra}."}'::jsonb from notif_templates where key = 'nov_oferta_seguidores'
+select v.key, v.grp, t.pref, false, 'nunca', t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
+  from (values ('fog_abre', 'tx', '{"es":"Ya puedes pedir","en":"Orders are open"}', '{"es":"{negocio} prendió su Fogón: {titulo}. Pide hasta el {cierra}.","en":"{negocio} started a Fogón: {titulo}. Order by {cierra}."}')) v (key, grp, title, body) join notif_templates t on t.key = 'nov_oferta_seguidores'
 on conflict (key) do nothing;
 select tolatino_privilegios();
 commit;

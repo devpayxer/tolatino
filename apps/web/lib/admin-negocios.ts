@@ -335,7 +335,7 @@ export async function negocio360(s: Staff, id: string) {
     filaOn: !!mods.rows[0]?.fon, filaViva: mods.rows[0]?.fviva ?? 0, filaHoy: mods.rows[0]?.fhoy ?? 0, filaSent: mods.rows[0]?.fsent ?? 0, filaSal: mods.rows[0]?.fsal ?? 0, // C-11a · la fila de hoy: cuántos, nunca quiénes
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio (su persona es la dueña o es de su equipo con algo del panel): sin
     // ningún permiso y el candado arriba (hacer() lo exige en cada acción). Guardián equipoNoActuaSobreSuNegocio.
-    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false, fogon: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar"), fogon: s.puede("tx", "aprobar"), permisos: s.puede("neg", "editar") && s.puede("cat", "encender") },
+    puede: suyo ? { editar: false, retirar: false, cerrar: false, destacar: false } : { editar: s.puede("neg", "editar"), retirar: s.puede("neg", "retirar"), cerrar: s.puede("neg", "retirar") && s.role === "admin", destacar: s.puede("mkt", "editar"), fogon: s.puede("tx", "aprobar"), permisos: s.puede("neg", "editar") && s.puede("cat", "encender") },
     suyo,
     // IV (POR-6) · ¿rige ya lo que pide de depósito? Sin cuenta de cobro activa espera, y el 360° lo dice.
     cobraActiva: await (await import("./cuenta-activa")).cuentaActiva(id),

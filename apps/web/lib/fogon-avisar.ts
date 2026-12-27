@@ -72,7 +72,7 @@ export async function enviarAviso(id: string): Promise<number> {
 }
 /* Cada minuto: los que se cortaron a medias. */
 export async function barrerAvisosFogon(): Promise<void> {
-  const L = (await qAcceso<{ id: string }>({ sistema: "fogon" }, `select id::text from fogon_avisos where enviado_at is null and created_at < now() - interval '2 minutes' order by id limit 20`)).rows, B = new Fallos("fogonAvisos");
+  const L = (await qAcceso<{ id: string }>({ sistema: "fogon" }, `select id::text from fogon_avisos where enviado_at is null and created_at < now() - interval '2 minutes' order by fogon_avisos.id limit 20`)).rows, B = new Fallos("fogonAvisos");
   await B.cada(L, (v) => `aviso ${v.id}`, async (v) => { await enviarAviso(v.id); });
   B.fin();
 }

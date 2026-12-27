@@ -35,6 +35,8 @@ export async function fogonHechas(negocio: string, producto: string, dia: string
 export async function fogonCancelar(negocio: string, venta: string, x: { motivo: string; texto?: string; mensaje?: string }): Promise<Res & { pedidos?: number; faltan?: number }> {
   const a = await entrar(negocio);
   if (!a) return SIN_ACCESO;
+  // Devuelve dinero ya cobrado: además de «Hoy y pedidos», pide «Cobros», como todo lo que cancela con dinero.
+  if (!(await accesoPanel(a.negocio.id, "pay"))) return { ok: false, mensaje: { es: "Cancelar una venta devuelve dinero: lo hace el dueño o quien tiene «Cobros».", en: "Cancelling a sale refunds money: the owner or someone with “Payments” does it." } };
   const r = await cancelarVenta(a.negocio.id, a.yo.id, String(venta ?? ""), { motivo: x?.motivo, texto: x?.texto, mensaje: x?.mensaje });
   return r.ok ? { ok: true, pedidos: r.pedidos, faltan: r.faltan } : { ok: false, mensaje: r.msg };
 }

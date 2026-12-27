@@ -4,7 +4,7 @@ import { qAcceso } from "./acceso-db";
 import { db } from "./db";
 import { apartarFogon, carritoFogon, cuentaAlRecoger, horasDe, leerLineas, productosDe, puedeVender, soltarFogon, ventaDe, type EntregaIn, type HoraF, type LineaF, type LineaIn, type NoFogon, type ProductoF, type VentaFila } from "./fogon";
 import { cambiarHoraFogon, misEsperas } from "./fogon-espera";
-import { SECCION_MENU_VISIBLE } from "./visible-publico";
+import { CONTROL_OK, SECCION_MENU_VISIBLE } from "./visible-publico";
 
 /* F-3 (plan docs/diseno/plan/fogon-f3.md) · Lo que leen y hacen las pantallas del cliente: la pieza de la ficha, la venta, el carrito con reloj, la hora, el pago y el pedido confirmado. Quien decide es
    lib/fogon.ts y la base; aquí solo se arma lo que se ve. La dirección de una cocina en casa no sale de aquí: solo la zona. */
@@ -44,7 +44,7 @@ export async function ventaVista(enlace: string, userId: string | null): Promise
   const vende = (await puedeVender(db(), v.biz)).ok, abierta = v.estado === "abierta" && vende, previo = v.estado === "programada" ? { menu: v.antesMenu, quedan: v.antesQuedan, hora: v.antesHora } : null;
   const [P, S, H, E, av] = await Promise.all([
     abierta || previo?.menu && vende ? productosDe(db(), v.id) : Promise.resolve([] as ProductoF[]),
-    db().query<{ p: string; s: string; n: Bi }>(`select p.id::text as p, s.id::text as s, s.name as n from fogon_productos p join items i on i.id = p.item_id join item_sections s on s.id = i.section_id and ${SECCION_MENU_VISIBLE("s")} where p.fogon_id = $1::bigint order by s.sort, s.id`, [v.id]),
+    db().query<{ p: string; s: string; n: Bi }>(`select p.id::text as p, s.id::text as s, s.name as n from fogon_productos p join items i on i.id = p.item_id and ${CONTROL_OK("i")} join item_sections s on s.id = i.section_id and ${SECCION_MENU_VISIBLE("s")} where p.fogon_id = $1::bigint order by s.sort, s.id`, [v.id]),
     db().query<{ fecha: string; desde: string; hasta: string }>(`select d.fecha::text as fecha, to_char(min(h.inicio) at time zone $2, 'HH24:MI') as desde, to_char(max(h.inicio + make_interval(mins => d.cada_min)) at time zone $2, 'HH24:MI') as hasta
         from fogon_dias d join fogon_horas h on h.dia_id = d.id and not h.off where d.fogon_id = $1::bigint group by d.id, d.fecha having max(fogon_limite(h.id)) > now() or $3 order by d.fecha`, [v.id, v.tz, v.estado !== "abierta"]),
     userId && abierta ? misEsperas(userId, v.id) : Promise.resolve([]),

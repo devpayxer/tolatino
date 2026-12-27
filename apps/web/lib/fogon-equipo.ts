@@ -13,6 +13,7 @@ import { esSuNegocio, esSuPersona } from "./su-persona";
 /* F-3 (plan docs/diseno/plan/fogon-f3.md) · El Fogón desde el Super Admin (Negocios 360° › Lo que vende): ver las ventas de un negocio y cancelar una, con motivo. Cancelar devuelve el dinero a todos:
    pide el permiso de dinero (tx:aprobar), la ciudad de su rol y que ni el negocio ni ningún pedido de la venta sea suyo. Marca primero y cancela pedido por pedido; lo que quede lo termina el barrido. */
 type Bi = { es: string; en: string };
+const PUBLICADA: Record<string, string> = { programada: "publicada", cerrada: "cerrada", borrador: "borrador" };
 const no = (es: string, en: string): NoFogon => ({ ok: false, msg: { es, en } });
 export type { VentaPanel };
 /* Negocios 360°: si su ciudad lo tiene encendido y sus ventas. */
@@ -32,9 +33,9 @@ export async function cancelarVentaEquipo(s: Staff, x: { venta: string; motivo: 
     if (f.estado === "cancelada") return { ok: true };
     // De quién son los pedidos y los carritos que se están pagando: nadie se devuelve a sí mismo.
     const U = (await c.query<{ u: string }>(`select distinct user_id::text as u from fogon_apartados where fogon_id = $1::bigint and user_id is not null and status in ('held', 'converted') and vuelto_at is null`, [x.venta])).rows.map((y) => y.u);
-    if (U.length && (await esSuPersona(c, s.id, ...U))) return no("Hay un pedido de tu cuenta en esa venta: la cancela otra persona del equipo.", "There is an order from your account in that sale: another team member cancels it.");
+    if (await esSuPersona(c, s.id, ...U)) return no("Hay un pedido de tu cuenta en esa venta: la cancela otra persona del equipo.", "There is an order from your account in that sale: another team member cancels it.");
     await c.query(`update fogones set estado = 'cancelada', cancelada_at = now(), cancelada_por = $2::uuid, cancelada_equipo = true, motivo = $3 where id = $1::bigint`, [x.venta, s.id, mo.t ? `otro:${mo.t}` : mo.m]);
-    await auditar(c, { actor: s.id, action: "fogon.cancelar_equipo", targetKind: "fogon", targetId: x.venta, city: f.city, before: { estado: f.estado }, after: { estado: "cancelada" }, reason: mo.t ?? mo.m });
+    await auditar(c, { actor: s.id, action: "fogon.cancelar_equipo", targetKind: "fogon", targetId: x.venta, city: f.city, before: { estado: PUBLICADA[f.estado] ?? "publicada" }, after: { estado: "cancelada" }, reason: mo.t ?? mo.m });
     return { ok: true };
   });
   if (!r.ok) return r;
@@ -45,7 +46,7 @@ export async function cancelarVentaEquipo(s: Staff, x: { venta: string; motivo: 
 
 /* ── Quién le paga el impuesto al estado (1415) ── Un dato por estado; lo confirma el contador. Un cambio es una regla nueva desde ahora y no toca lo ya vendido. */
 export type ImpuestoQuien = { estado: string; quien: "plataforma" | "negocio"; desde: string; motivo: string };
-export const impuestoQuien = async (): Promise<ImpuestoQuien[]> => (await db().query<ImpuestoQuien>(`select distinct on (r.state) r.state as estado, r.quien, to_char(r.effective_from at time zone 'America/New_York', 'YYYY-MM-DD') as desde, r.reason as motivo from tax_remitters r where r.effective_from <= now() order by r.state, r.effective_from desc, r.id desc`)).rows;
+export const impuestoQuien = async (): Promise<ImpuestoQuien[]> => (await db().query<ImpuestoQuien>(`select distinct on (r.state) r.state as estado, r.quien, to_char(r.effective_from at time zone (select c.timezone from cities c where c.state = r.state order by c.id limit 1), 'YYYY-MM-DD') as desde, r.reason as motivo from tax_remitters r where r.effective_from <= now() order by r.state, r.effective_from desc, r.id desc`)).rows;
 export async function ponerImpuestoQuien(s: Staff, x: { estado: string; quien: string; motivo: unknown }): Promise<{ ok: true } | NoFogon> {
   if (!s.puede("plan", "aprobar")) return no("Tu rol no cambia impuestos.", "Your role does not change taxes.");
   if (s.ciudadesRol.length) return no("Vale para todo un estado: lo cambia quien tiene todas las ciudades.", "It applies to a whole state: someone with every city changes it.");

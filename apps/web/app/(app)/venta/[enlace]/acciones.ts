@@ -15,8 +15,10 @@ type No = NoFogon & { entrar?: true; perfil?: true };
 const no = (es: string, en: string, x: Partial<No> = {}): No => ({ ok: false, msg: { es, en }, ...x });
 const ENLACE = /^[0-9a-f]{18}$/;
 /* La persona, con su nombre: el negocio la llama así al entregar. */
-async function quien(enlace: unknown): Promise<{ id: string } | No> {
-  if (!(await mismoOrigen()) || typeof enlace !== "string" || !ENLACE.test(enlace)) return no("Recarga la página.", "Reload the page.");
+type Quien = { id: string } | No;
+async function quien(enlace: unknown): Promise<Quien> {
+  if (!(await mismoOrigen())) return no("Recarga la página.", "Reload the page.");
+  if (typeof enlace !== "string" || !ENLACE.test(enlace)) return no("Recarga la página.", "Reload the page.");
   const u = await yo();
   if (!u) return no("Entra para pedir.", "Sign in to order.", { entrar: true });
   return u.first_name ? { id: u.id } : no("Dinos tu nombre para el pedido.", "Tell us your name for the order.", { perfil: true });

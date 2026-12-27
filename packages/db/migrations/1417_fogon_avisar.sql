@@ -49,8 +49,8 @@ end $$;
 drop trigger if exists fogon_avisos_antes on fogon_avisos;
 create trigger fogon_avisos_antes before insert or update or delete on fogon_avisos for each row execute function fogon_avisos_antes();
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, sms_enlace, biz_pref, sms_promo, body_plazo, biz_parte, biz_suyo, title, body)
-select 'fog_aviso', grp, pref, false, 'nunca', push, push_private, app, sms_enlace, biz_pref, sms_promo, null, biz_parte, biz_suyo, '{"es":"{negocio}","en":"{negocio}"}'::jsonb,
-       '{"es":"Sobre tu pedido: {texto}","en":"About your order: {texto}"}'::jsonb from notif_templates where key = 'ape_hora'
+select v.key, v.grp, t.pref, false, 'nunca', t.push, t.push_private, t.app, t.sms_enlace, t.biz_pref, t.sms_promo, null, t.biz_parte, t.biz_suyo, v.title::jsonb, v.body::jsonb
+  from (values ('fog_aviso', 'tx', '{"es":"{negocio}","en":"{negocio}"}', '{"es":"Sobre tu pedido: {texto}","en":"About your order: {texto}"}')) v (key, grp, title, body) join notif_templates t on t.key = 'ape_hora'
 on conflict (key) do nothing;
 select tolatino_privilegios();
 commit;

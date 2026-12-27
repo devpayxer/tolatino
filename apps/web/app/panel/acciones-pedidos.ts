@@ -46,7 +46,8 @@ export async function pedidoPaso(id: string, numero: string, paso: Paso, conPeti
   if (mo && !mo.ok) return { ok: false, mensaje: mo.msg };
   // 9al-7 · Un pedido con alcohol para recoger no se entrega sin una revisión de identificación en regla: lo decide la base (operations_alcohol_mostrador,
   // 0444, hint sin_revision; y operations_alcohol_entregado, 0443, hint alcohol_entrega, que además la pide reciente).
-  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso], ...(mo ? { motivo: mo.m } : {}) }), { peticion: conPeticion === true, motivo: mo && { m: mo.m, t: mo.t }, ...(recoge && paso === "entregado" ? { recoge: { codigo: typeof recoge.codigo === "string" ? recoge.codigo : undefined, identificacion: recoge.identificacion === true } } : {}) })
+  const deRecoger = recoge && paso === "entregado" ? { recoge: { codigo: typeof recoge.codigo === "string" ? recoge.codigo : undefined, identificacion: recoge.identificacion === true } } : {};
+  const r = await cambiarPaso(a.negocio.id, String(numero ?? ""), paso, a.yo.id, (c) => auditar(c, a, ACCION[paso], { pedido: `#${numero}` }, { pedido: `#${numero}`, paso: PASO_L[paso], ...(mo ? { motivo: mo.m } : {}) }), Object.assign(deRecoger, { peticion: conPeticion === true, motivo: mo && { m: mo.m, t: mo.t } }))
     .catch((e: unknown) => { if (["sin_revision", "alcohol_entrega"].includes((e as { hint?: string })?.hint ?? "")) return null; throw e; });
   if (r === null) return no("Antes de entregarlo, revisa la identificación de quien recoge.", "Before handing it over, check the pickup person’s ID.");
   if (!r.ok && "codigo" in r) return { ok: false, mensaje: r.msg, codigo: r.codigo as "pide" | "agotado" };
