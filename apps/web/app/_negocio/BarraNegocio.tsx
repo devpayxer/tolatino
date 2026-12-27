@@ -1,6 +1,6 @@
 "use client";
 /* 27 dic · La barra de ida y vuelta de quien tiene negocio. En el panel: To'Latino a la izquierda y «Ver mi página» a la derecha, en todas las secciones. En su página:
-   «Volver al panel», a la sección donde estaba. Solo la ve quien puede abrir ese panel; sus clientes ven la página de siempre. Va arriba y no queda fija: lo que ya
+   «Volver al panel», a la sección donde estaba (en el teléfono, esta barra; en la computadora, el botón de la cabecera: AppShell). Solo la ve quien puede abrir ese panel; sus clientes ven la página de siempre. Va arriba y no queda fija: lo que ya
    queda fijo en cada pantalla (cabecera, pestañas de la ficha) sigue en su sitio. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
@@ -16,7 +16,7 @@ const LLAVE = "tl_panel_vuelta";
 
 /* Al salir hacia la página se apunta la sección, para volver a ella. Sin almacenamiento, se vuelve al principio del panel. */
 export const apuntarVuelta = () => { try { sessionStorage.setItem(LLAVE, location.pathname + location.search); } catch { /* sin almacenamiento */ } };
-const vueltaDe = (id: string) => { try { const v = sessionStorage.getItem(LLAVE) ?? ""; return v === `/panel/${id}` || v.startsWith(`/panel/${id}/`) || v.startsWith(`/panel/${id}?`) ? v : `/panel/${id}`; } catch { return `/panel/${id}`; } };
+export const vueltaDe = (id: string) => { try { const v = sessionStorage.getItem(LLAVE) ?? ""; return v === `/panel/${id}` || v.startsWith(`/panel/${id}/`) || v.startsWith(`/panel/${id}?`) ? v : `/panel/${id}`; } catch { return `/panel/${id}`; } };
 
 const Barra = ({ desk, izq, der }: { desk: boolean; izq: ReactNode; der: ReactNode }) => (
   <div data-barra-negocio style={{ background: "var(--tl-ink)", color: "var(--tl-white)", padding: desk ? "0 32px" : "0 12px 0 8px", boxSizing: "border-box" }}>
@@ -40,9 +40,9 @@ export function BarraDelPanel({ es, desk, onApp, onPagina }: { es: boolean; desk
     der={<Pastilla on={onPagina}><Icon name="store" size={15} />{E2("Ver mi página", "View my page")}</Pastilla>} />;
 }
 
-export function BarraDeMiPagina({ es, desk, negocio }: { es: boolean; desk: boolean; negocio: string }) {
+export function BarraDeMiPagina({ es, negocio }: { es: boolean; negocio: string }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), router = useRouter();
-  return <Barra desk={desk}
+  return <Barra desk={false}
     izq={<Pastilla on={() => router.push(vueltaDe(negocio))}><Icon name="chevronLeft" size={15} />{E2("Volver al panel", "Back to dashboard")}</Pastilla>}
     der={<span style={{ font: "700 10px/1.35 'JetBrains Mono',monospace", letterSpacing: ".1em", color: "rgba(255,255,255,.72)", textAlign: "right" }}>{E2("ASÍ LA VEN TUS CLIENTES", "HOW CUSTOMERS SEE IT")}</span>} />;
 }
