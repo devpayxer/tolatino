@@ -323,7 +323,7 @@ const COBRO_EN_HISTORIAL = (kind: string, n: Bi | null) => /^(payment|refund|dis
 /* Con el pedido en pie, «sin confirmar» es lo único del pago que le toca a quien lo prepara: no lo entregues todavía. Retenido, devuelto o soltado no se le dice. */
 const porConfirmar = (x: DetallePed) => ["ok", "ready", "out", "done"].includes(x.st) && ["held", "failed"].includes(x.pago?.estado ?? "");
 export function sinLoDeCobros(x: DetallePed): DetallePed {
-  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, comision: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
+  return { ...x, tl: x.tl.filter((e) => !e.cobro), pago: x.pago && { ...x.pago, id: "", monto: 0, devuelto: 0, banco: 0, disputa: false, marca: null, ultimos4: null, estado: porConfirmar(x) ? x.pago.estado : "nodicho" }, sinCobro: x.sinCobro && { ...x.sinCobro, enPersona: 0 }, cierreTarde: x.cierreTarde && { ...x.cierreTarde, dinero: { es: "", en: "" } }, cxNeg: x.cxNeg && { m: x.cxNeg.m, t: x.cxNeg.t, dinero: "" }, noEntrega: null,
     drive: x.drive && driveSinCobros(x.drive), driveAntes: x.driveAntes && { ...x.driveAntes, nota: { es: "", en: "" } } };
 }
 export async function pedidoNegocio(negocio: string, numero: string, soloVer = false): Promise<DetallePed | null> { // soloVer: To'Latino mirando el panel, sin la dirección ni el teléfono del cliente
