@@ -1094,7 +1094,7 @@ El detalle de cada categoría está en su informe. Aquí solo va si pasa su cier
 | Comida | Vistos arreglados los que frenaban. **Repetida sobre lo servido, c7d9df4d3 (mismo commit, en copia): sí**. **La 6b, 07dfc41a8 (mismo commit, en copia): sí a COM-27…36**; **La 8, f1d61d168 (mismo commit, en copia): el recorrido entero, nada frena** (`comida-cierre.md`, sección 11); COM-37 y 38 no pasan en el sandbox; menores COM-39 a COM-43; falta el vistazo del fundador | COM-19, COM-20 | 4 | 3 | arriba, «Cierre de Comida»; recorrido entero sobre 0c3b54ade y COM-27 a COM-36, vistos arreglados sobre 8d50b219e (sin servir), en `comida-cierre.md` |
 | Belleza | Vistos arreglados los que frenaban; falta el vistazo del fundador | BEL-1 a BEL-7 | 21 | 15 | `revision-belleza.md`, `claude/carril-ninos-deporte` a335716bd |
 | Autos | Vistos arreglados los que frenaban; falta el vistazo del fundador | AUT-1, 2, 3, 33, 34, 42, 43, 48, 49, 50, 60, 61, 62 y 88 | 39 | 35 | `revision-autos.md`, `claude/carril-transporte` d14a3c373 |
-| Hogar | Todavía no: lo que frenaba está arreglado y visto en copia sobre 4a9ea0b19, sin servir | HGR-3, HGR-42, HGR-59 y siete que van en privado | 25 | 17 | `revision-hogar.md`, `claude/carril-iglesias-noche` 950b19de6; recorrido en `hogar-cierre-revision.md` |
+| Hogar | Sí, por parte de la revisión: recorrida entera sobre 360332e57, mismo código que el servido (a85006102), en copia. Falta el vistazo del fundador | Ninguno pendiente | 25 | 21 (nuevos: HGR-61 a HGR-64) | `hogar-cierre-revision.md`, sección 6 |
 
 ### Lo que frena, uno por uno
 
@@ -1112,8 +1112,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | BEL-6 | Cerrar un día con citas no avisa (con CIT-3 y AUT-85) | Servicios, pieza «citas sueltas» | 902ccd2ca | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | BEL-7 | El alta con la categoría apagada pierde los servicios | Niños y Deporte (lo arregló Alta) | 1a1253f14 | Paquete 5b | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | POR-10 | «No llegó» en las demás citas: no avisa al cliente y le dice «Cita terminada» | Servicios | En el 5b | Paquete 5b | Salud, sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador. Noche, por código |
-| HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | af1be8179, efa1cc316, e4633c78b, 3f9ad933a | Emergencia y servicio retirado, servidos; la del plan, con Hogar 2 | Sí, en copia sobre 4a9ea0b19; la del plan falta servirla |
-| HGR-59 | Un plan de meses fijos no se puede contratar casi medio año | Hogar 2 | 4a9ea0b19 | Con Hogar 2, sin servir | Sí, en copia |
+| HGR-3 | La visita sin cargo aceptada no se puede reservar | Auto y Hogar; en planes, Hogar 2 | af1be8179, efa1cc316, e4633c78b, 3f9ad933a | Servido (a85006102) | La emergencia y el servicio retirado, sí. La del plan se vio en copia sobre 4a9ea0b19; en lo servido, solo por su prueba en el CI |
+| HGR-59 | Un plan de meses fijos no se puede contratar casi medio año | Hogar 2 | 4a9ea0b19 | Servido (a85006102) | Sí: mismo commit que el servido, en copia limpia; falta el vistazo del fundador |
 | HGR-1, 2, 34, 35, 36, 37 y 41 | Dinero, en privado | Repartidos por la coordinación | — | — | No |
 | AUT-1 | Una pieza de «12,50» se cobra a $1,250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-2 | Depósito «25.00» guardado como $250 | Super Admin | 129e7e7ca | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
@@ -1128,8 +1128,8 @@ Una categoría no pasa hasta que todos los suyos digan «Sí» en la última col
 | AUT-60 | Avisos que abren una página que no existe | Arreglos cortos | 691fdea23 | Paquete 6 | Sí: mismo commit que el servido, 598ddd5fa, en copia limpia; falta el vistazo del fundador |
 | AUT-61 | Apagar Citas con una cita viva quita Hoy | Servicios, pieza «citas sueltas» | a5dd6df8b | Con Servicios | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 | AUT-62 | Taller a domicilio sin punto en el mapa | Auto y Hogar | 76d1b9020 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
-| HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | — | — | No: va en su segunda entrega |
-| HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Con Hogar 2 | Sí, en copia local; falta servirse |
+| HOG-5 | Cancelar a tiempo la visita ya cobrada de un plan | Hogar 2 | 799688336, b815a49f3, effe7f15d | Servido (a85006102) | Lo vio Hogar 2; la revisión, solo por su prueba en el CI |
+| HOG-6 | Saltar o pausar y cancelar el plan hacía perder la visita pagada | Hogar 2 | dff9c7878 | Servido (a85006102) | Sí, en copia; en lo servido, con su prueba `plan-visita-repuesta` |
 | AUT-88 y HGR-42 | El equipo no puede devolver una cita cobrada sin depósito (cuenta en Autos y en Hogar) | Iglesias y Noche | 972216460 | Con Integración | Sí: mismo commit que el servido, 576ed3d8e, en copia limpia; falta el vistazo del fundador |
 
 **Belleza, revisada sobre `595a70022`** (`claude/carril-servicios`), no sobre `f0e929c0c`. No se probó: la cola de licencias de Belleza, encender la categoría desde el Super Admin, el alta de una silla rentada desde cero, el tope de 10 citas de Free en pantalla, el archivo del calendario, aparatos reales y cambiar de idioma a mitad de una reserva.
