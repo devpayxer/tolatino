@@ -238,7 +238,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     const T = await import("@/lib/cobro-tardio"), q = { negocio: d.id, userId: acc.yo.id, cobros: acc.kind === "owner" || puedeParte(acc.partes, "pay") }, n = ruta.det?.startsWith("ped:") || ruta.det?.startsWith("merc:") ? ruta.det.slice(ruta.det.indexOf(":") + 1) : null;
     const [a, r, p, z] = await Promise.all([T.listarCobros(q), T.listarPorDevolver(q), n ? T.listarCobros(q, { numero: n }) : null, n ? T.listarCobros(q, { numero: n, decididos: true }) : null]);
     return { abiertos: a.filas, devolver: r.filas, n, delPedido: p?.filas ?? [], decididos: z?.filas ?? [] };
-  })() : null;
+  })().catch(() => null) : null; // si falla, la pantalla sale igual y el navegador lo vuelve a pedir
   const fog = food && ord && (ruta.sub === "fogon" || (ruta.sec === "mod" && !ruta.sub)) ? await (async () => {
     const F = await import("@/lib/fogon-panel-lee"), panel = await F.fogonPanel(d.id);
     if (!panel) return undefined;
