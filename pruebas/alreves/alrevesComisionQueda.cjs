@@ -7,6 +7,7 @@ const R = ENT.RAIZ, G = 'comisionQuedaUna', L = 'apps/web/lib/', C = L + 'cobros
 const casos = [
   [Q, '${p}.fee_cents::bigint * (${p}.amount_cents - d.dev)', '${p}.fee_cents::bigint * (${p}.amount_cents - ${p}.refunded_cents)', 'un cobro de siempre'],
   [Q, "case when ${p}.status in ('released', 'failed') then 0 else ${p}.fee_cents", "case when false then 0 else ${p}.fee_cents", 'un cobro de siempre'],
+  [Q, "e.neto, case when ${p}.status in ('released', 'failed') then 0 else", "e.neto, case when false then 0 else", 'un cobro de siempre'],
   [Q, '${p}.fee_cents - y.waived)', '${p}.fee_cents)', 'un cobro de boletos'],
   [Q, 'case when y.lost > 0 then 0 else least(', 'case when false then 0 else least(', 'un cobro de boletos'],
   [Q, 'left join lateral (${COBRO_BOLETOS(p)}) e on true', 'left join lateral (${COBRO_BOLETOS(p)}) e on false', 'un cobro de boletos'],

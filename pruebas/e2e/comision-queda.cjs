@@ -59,6 +59,13 @@ X.correr(async () => {
   { const c = T.doble = await compra(); await q(`insert into payments (operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent, captured_at, simulated, transfer_group, seq) select operation_id, business_id, city_id, user_id, kind, amount_cents, fee_cents, status, stripe_payment_intent || '_b', now(), simulated, transfer_group, 2 from payments where id = $1::bigint`, [c.pago]);
     await quieta(`update event_dates set status = 'cancelled' where id = $1::bigint`, [c.e.f]); c.amt *= 2; await cuadra(c, c.fee, 'fecha cancelada con un segundo cobro: ese sobra entero'); }
   { const c = T.cortesia = await compra(); await devolver(c.op, 1000, true); await cuadra(c, c.fee, "To'Latino devuelve $10 de su bolsillo"); }
+  // Las ramas raras de una devolución del organizador: no salió, se hizo por fuera, se repitió (lines_of) y la línea que se quedó sin saldo.
+  { const c = T.rara = await compra(2), r = await DE.devolverDesdePanel(B, DU, c.num, [c.cods[0]], crypto.randomUUID()); if (!r.ok) throw new Error(JSON.stringify(r.msg)); const m = c.fee / 2;
+    const rf = (await q1(`select id::text from refunds where payment_id = $1::bigint`, [c.pago])).id, pon = (x) => quieta(`update refunds set ${x} where id = $1::bigint`, [rf]);
+    await pon(`status = 'failed'`); await cuadra(c, c.fee, 'la devolución no salió: la comisión sigue entera');
+    await pon(`outside_at = now()`); await cuadra(c, m, 'no salió y se devolvió por fuera: baja');
+    await pon(`outside_at = null`); await quieta(`insert into refunds (payment_id, amount_cents, reason, idem_key, initiated_by, actor_id, status, lines_of, retry_of) select payment_id, amount_cents, reason, idem_key || '-otra', initiated_by, actor_id, 'pending', id, id from refunds where id = $1::bigint`, [rf]); await cuadra(c, m, 'no salió y se mandó otra vez: baja');
+    await quieta(`delete from refunds where retry_of = $1::bigint`, [rf]); await quieta(`update ticket_refund_lines set refund_id = null, amount_cents = 0, fee_kept_cents = 0 where refund_id = $1::bigint`, [rf]); await cuadra(c, m, 'la línea que se quedó sin saldo: baja'); }
   { const c = T.perdida = await compra(); await perder(c.op); await cuadra(c, 0, 'se pierde la disputa'); }
   { const c = T.mixta = await compra(3), r = await DE.cancelarBoletos(c.u, c.num, [c.cods[0]], crypto.randomUUID()); if (!r.ok) throw new Error(JSON.stringify(r.msg)); await perder(c.op); await cuadra(c, 0, 'cancela una parte y después se pierde la disputa'); }
   { const c = T.sin = await compra(); await quieta(`update payments set fee_cents = 0, service_cents = 0 where id = $1::bigint`, [c.pago]); await quieta(`update tickets set fee_cents = 0 where operation_id = $1::bigint`, [c.op]); await cuadra(c, 0, 'sin comisión');
@@ -97,7 +104,7 @@ X.correr(async () => {
   await devolver(a, 2000, 'drive'); /* solo tras un recobro de DoorDash: aquí se pone la fila sin él */ await va(a, 250, 100, 4650, "lo que devuelve To'Latino no la baja"); 
   const t2 = await cobro(4000, 300, 0); await devolver(t2, 4000); await va(t2, 0, 0, 0, 'todo devuelto: no queda');
   await va(await cobro(4000, 0, 0), 0, 0, 4000, 'sin comisión');
-  await va(await cobro(4000, 300, 0, 'released'), 0, 0, 4000, 'soltado: no se cobró nada');
+  await va(await cobro(4000, 300, 0, 'released'), 0, 0, 0, 'soltado: no se cobró nada ni le llega nada');
 
   // ── 4
   console.log('4 · Las pantallas dicen esa cifra');

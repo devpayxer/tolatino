@@ -2017,10 +2017,12 @@ const COBRO_BOLETOS = (p: string) => `select z.com, z.dev, greatest(0, ${p}.amou
                 ${p}.seq > 1 and exists (select 1 from operations o join event_dates d on d.id = (o.details->>'event_date_id')::bigint where o.id = ${p}.operation_id and d.status = 'cancelled') as sobra) x) w) y) z
      where ${p}.transfer_group like 'evt-%' and ${p}.kind = 'full' and ${p}.status in ('captured', 'partially_refunded', 'refunded')`;
 
-/* Para un from: «cross join ${QUEDA("p")} k». k.com, la comisión que queda; k.serv, lo que queda de los cargos que pagó el cliente (también de To'Latino); k.dev, lo devuelto por cuenta del negocio; k.neto, lo suyo. */
+/* Para un from: «cross join ${QUEDA("p")} k». k.com, la comisión que queda; k.serv, lo que queda de los cargos que pagó el cliente (también de To'Latino); k.dev, lo devuelto por cuenta del negocio; k.neto, lo suyo (de lo soltado o que no salió, nada).
+   Quien la lee ya ve el cobro: de las tablas que mira, solo payments tiene política por quien pide, y por eso la cifra no cambia con el permiso. Si un día se le pone a refunds, disputes o a las de boletos, esto se revisa.
+   Una disputa perdida de un cobro de siempre todavía no baja k.neto: lo decide C-5b (LAUNCH). */
 export const QUEDA = (p: string) => `lateral (
   select coalesce(f.com, e.com, n.tot - n.ser, 0)::int as com, coalesce(f.ser, case when e.com is null then n.ser else 0 end, 0)::int as serv, coalesce(f.dev, e.dev, d.dev)::int as dev,
-         coalesce(f.neto, e.neto, ${p}.amount_cents - d.dev - coalesce(n.tot, 0))::int as neto
+         coalesce(f.neto, e.neto, case when ${p}.status in ('released', 'failed') then 0 else ${p}.amount_cents - d.dev - coalesce(n.tot, 0) end)::int as neto
     from (select ${DEV_NEGOCIO(p)}::bigint as dev) d
     cross join lateral (select case when ${p}.status in ('released', 'failed') then 0 else ${p}.fee_cents::bigint * (${p}.amount_cents - d.dev) / nullif(${p}.amount_cents, 0) end as tot,
                                case when ${p}.status in ('released', 'failed') then 0 else coalesce(${p}.service_cents, 0)::bigint * (${p}.amount_cents - d.dev) / nullif(${p}.amount_cents, 0) end as ser) n
