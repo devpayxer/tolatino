@@ -15,8 +15,11 @@ Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 - **Encargos:** si el banco suelta lo retenido antes de que el negocio conteste, los dos leen que con esa tarjeta ya no se puede y que hay que pedirlo otra vez.
 - **Qué mirar:** (1) el pedido del cliente con «Elige otra tarjeta»; (2) el panel, pasado el plazo, con «Cobrarle en persona»; (3) la ficha de una cocina en casa sin permiso. Capturas en la página privada «Comida: tarjeta que no se cobra y cocina en casa».
 
-## 27 dic · Paquete 13: el Fogón, los textos del Hogar y la barra del Super Admin (sin servir todavía)
+## 27 dic · Paquete 13 (con la tanda 14 dentro): el Fogón, los textos del Hogar y la barra del Super Admin (sin servir todavía)
 - **El Fogón, ventas con fecha:** el motor y las pantallas del cliente, del negocio y del Super Admin quedan listos. En el sandbox están **encendidos en las cinco ciudades**, igual que «pedir para la próxima apertura»; en producción nacen apagados y se encienden por ciudad.
+- **Fogón, lo que quedó sin marcar.** Si nadie marca un pedido en su día, avisamos al negocio; en **Quién recoge** o en **Hoy** toca **Qué pasó**: Se lo entregué, No lo recogió o Devolver. El equipo también puede cerrarlo. El cliente recibe el aviso y tiene 7 días para pedir ayuda.
+- **Cancelar una venta de varios días** pregunta primero por los días que ya pasaron: esos no se devuelven solos.
+- **Un cobro en efectivo por decidir** sale a la vez que el pedido; antes llegaba tarde y movía los botones al ir a tocarlos.
 - **Visitas de un plan del Hogar.** Cada final (no había nadie, no pudieron entrar, sin marcar) dice qué pasó con el dinero de ese mes. Al terminar, «La cubre tu plan. No le pagas nada al negocio», con su aviso. Si toda la devolución va en camino, la visita dice solo eso, sin «Lo pagaste con tu plan» al lado.
 - **Cuando el cliente no paga nada** (plan, garantía o gratis), «Listo» ya no dice «antes de pagar» ni «$0».
 - **«En el taller» y «Pasa por él»** salen solo si el carro está en el local; a domicilio, «En curso» y «Terminado · revísalo».
