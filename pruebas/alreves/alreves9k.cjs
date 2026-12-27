@@ -95,6 +95,9 @@ const casos = [
   ['devolverDiceLoQueQueda', DEQ, ' and not cobro_en_disputa(p.id) then cobro_tope_equipo(p.id) else 0 end`;', ' then cobro_tope_equipo(p.id) else 0 end`;'],
   ['devolverDiceLoQueQueda', DEQ, 'then cobro_tope_equipo(p.id) else 0 end`;', 'then p.amount_cents - p.refunded_cents else 0 end`;'],
   ['devolverDiceLoQueQueda', ATX, 'sum(${QUEDA_COBRO})', 'sum(p.amount_cents)'],
+  ['devolverDiceLoQueQueda', ATX, 'sum(coalesce((p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - ', 'sum(coalesce((p.fee_cents::bigint - '], // HGR-63
+  ['devolverDiceLoQueQueda', 'apps/web/lib/admin-dinero.ts', 'coalesce((p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0) - coalesce(p.service_cents, 0)::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")}) / nullif(p.amount_cents, 0))::int, 0) as comision', 'p.fee_cents as comision'],
+  ['devolverDiceLoQueQueda', CB, 'as quien, p.amount_cents as monto, (p.fee_cents::bigint * (p.amount_cents - ${DEV_NEGOCIO("p")})', 'as quien, p.amount_cents as monto, (p.fee_cents::bigint * (p.amount_cents - 0)'],
   ['devolverDiceLoQueQueda', ATX, '($2::jsonb -> o.kind) ? p.kind and', "p.kind = 'deposit' and"],
   ['devolverDiceLoQueQueda', TX, 'kinds: KINDS[o.kind]!', 'kinds: ["deposit"]'],
   ['devolverDiceLoQueQueda', ATX, 'p2.operation_id = o.id and cobro_en_disputa(p2.id)) as frena', "p2.operation_id = o.id and p2.kind = 'deposit' and cobro_en_disputa(p2.id)) as frena"],

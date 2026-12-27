@@ -31,9 +31,9 @@ export const OTRA_HORA_VECES = 2;
 export const MISMA_HORA_MANANA = 1440;
 
 const cfgSql = (k: ClaveConfig) => `cfg_int('${k}')`; // como config › cfgSql, que es solo del servidor
-const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id)`;
+const ES_ENCARGO = `exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'encargo')`; // F-1 · un pedido para otro día, en su día, es un pedido normal
 const min = (enc: ClaveConfig, normal: ClaveConfig) => `make_interval(mins => case when ${ES_ENCARGO} then ${cfgSql(enc)} else ${cfgSql(normal)} end)`;
-const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id)`;
+const ENC_PROMETIDA = `(select o.scheduled_at + case when te.modo = 'delivery' then interval '${FRANJA_MIN} minutes' else interval '0' end from operation_encargos te where te.operation_id = o.id and te.clase in ('encargo', 'fogon'))`; // F-1 · la de un pedido para otro día la guardó la base (promised_at); F-2 · la de una venta con fecha es su hora, que puede cambiar el mismo día
 /* A qué hora se prometió la PRIMERA vez: el encargo, la suya (con entrega, el final de su franja); lo demás, la que guardó la base al nacer el pedido (promised_at, 0704: estar listo o, con
    entrega, llegar). Los minutos que el negocio pide de más no la mueven. Mayoreo y los de antes no la guardan: cuando debía estar listo (ready_at). */
 export const PROMETIDA_SQL = `coalesce(${ENC_PROMETIDA}, o.promised_at, o.ready_at)`;
@@ -51,9 +51,12 @@ export const panelDe = (negocio: string, n: string) => `/panel/${negocio}/hoy?de
 const RECOGIDO = `exists (select 1 from delivery_codes tk where tk.operation_id = o.id and tk.recogido_at is not null)`;
 const DRIVE_VIVO = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected'))`;
 const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operation_id = o.id and dd.status not in ('delivered', 'returned', 'cancelled', 'quote_rejected') and dd.support_at is not null)`;
+/* 27 dic · Lo que se recoge de una venta con fecha (Fogón) no lo lleva el reloj de «sin listo»: se entrega con su código y nadie marca «Listo», así que ese reloj le devolvería todo a quien no pasó
+   a recoger. Sin cerrar, lo avisa y lo lleva al equipo lib/fogon-liquidacion.ts › sinMarcar; si de verdad no estaba, queda «No estaba listo» en la ayuda, que detiene el pago. A domicilio, sí: ahí espera el cliente. */
+const RECOGE_FOGON = `(coalesce(o.mode, 'pickup') <> 'delivery' and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon'))`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
 export const SIN_LISTO_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
-  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}))`;
+  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}) and not ${RECOGE_FOGON})`;
 /* Listo y esperando a DoorDash: el atraso no es del negocio. No se cancela solo (lo ve el equipo) y el viaje lo cancela To'Latino. */
 export const ESPERA_DOORDASH_SQL = `(coalesce(o.stage, '') = 'ready' and ${DRIVE_VIVO})`;
 
@@ -85,6 +88,14 @@ export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >=
 
 /* ── Listo y nadie lo recoge ── */
 export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
+/* Lo que se devuelve al cancelar una venta (fogones f): si cancela el equipo, todo lo que sigue sin marcar; si cancela el negocio, no lo que era de un día que ya había pasado. */
+export const VUELVE_AL_CANCELAR_SQL = `(f.cancelada_equipo or not exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon' and te.fecha < (f.cancelada_at at time zone zona_ciudad(o.city_id))::date))`;
+/* Fogón · Su día ya pasó y nadie lo marcó, para recoger o a domicilio. Uno de una venta cancelada que todavía se está devolviendo no cuenta: ese vuelve, no se cierra. */
+export const FOGON_PASADO_SQL = `(o.kind = 'order' and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready')
+  and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon' and te.fecha < (now() at time zone zona_ciudad(o.city_id))::date)
+  and not exists (select 1 from fogon_apartados ta join fogones f on f.id = ta.fogon_id where ta.operation_id = o.id and f.estado = 'cancelada' and ${VUELVE_AL_CANCELAR_SQL}))`;
+/* Fogón · Para recoger, sin marcar y con su día ya pasado (en la hora de su ciudad). El negocio o el equipo dicen qué pasó (lib/fogon-cerrar.ts); nada se devuelve solo. */
+export const FOGON_SIN_MARCAR_SQL = `(${FOGON_PASADO_SQL} and coalesce(o.mode, 'pickup') <> 'delivery')`;
 /* Desde cuándo espera: desde que está listo o desde su hora, lo que sea después. */
 export const ESPERA_DESDE_SQL = `greatest(coalesce((select max(tv.at) from operation_events tv where tv.operation_id = o.id and tv.kind = 'ready'), o.updated_at), ${VIGENTE_SQL})`;
 export const NADIE_DESDE_SQL = `(${ESPERA_DESDE_SQL} + make_interval(mins => ${cfgSql("sinrecoger_aviso_min")}))`;
@@ -115,7 +126,7 @@ export const REP_NO_LLEGA_SQL = `(${SIN_LISTO_SQL} and o.mode = 'delivery' and o
 export type CierreTarde = { m: MotivoTarde | "no_recogido"; por: "user" | "system" | "business" | "admin"; dinero: Bi };
 /* «No estaba listo» en la ayuda: dice «Listo» y no lo está, va tarde y ya se puede cancelar, o se cerró diciendo que nadie lo recogió (7 días). */
 export const NO_RECOGIDO_SQL = `(o.kind = 'order' and o.status = 'cancelled' and o.cancel_reason = 'no_recogido' and o.cancelled_at > now() - interval '7 days')`;
-export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
+export const NO_ESTABA_LISTO_SQL = `(${SIN_RECOGER_SQL} and now() >= ${PROMETIDA_SQL} or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or ${CLIENTE_CANCELA_SQL} or ${NO_RECOGIDO_SQL})`;
 
 /* A qué hora está listo hoy: la que el cliente aceptó o, si no, la de siempre. */
 export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays td where td.operation_id = o.id and td.accepted_at is not null), o.ready_at)`;
@@ -123,11 +134,11 @@ export const LISTO_AHORA_SQL = `coalesce((select td.new_at from operation_delays
 export const FRANJA_NUEVA_SQL = `(select td.new_at - interval '${FRANJA_MIN} minutes' from operation_delays td where td.operation_id = o.id and td.accepted_at is not null and o.kind = 'order')`;
 /* Lo que el repartidor tiene que saber de un encargo: a qué hora empieza su franja y, si no es hoy, qué día («HH:MM» o «AAAA-MM-DD HH:MM»; null: no es un encargo). Un encargo que
    pasó a mañana dice su día en la oferta, en el pedido y en el aviso: sin él, quien lo lleva saldría hoy (COM-11). */
-export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end
+export const FRANJA_REP_SQL = `(select case when tx.t::date <> (now() at time zone tx.z)::date then to_char(tx.t, 'YYYY-MM-DD HH24:MI') else to_char(tx.t, 'HH24:MI') end || case when exists (select 1 from operation_encargos ta where ta.operation_id = o.id and ta.clase in ('apertura', 'fogon')) then '*' else '' end
   from (select coalesce(${FRANJA_NUEVA_SQL}, o.scheduled_at) at time zone tz.timezone as t, tz.timezone as z from cities tz where tz.id = o.city_id) tx
   where exists (select 1 from operation_encargos te where te.operation_id = o.id))`;
-export type FranjaRep = { hora: string; dia: Bi | null };
-export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const [a = "", b] = x.split(" "); return b ? { hora: b, dia: diaTexto(a) } : { hora: a, dia: null }; };
+export type FranjaRep = { hora: string; dia: Bi | null; pedido?: true /* F-1 · un pedido para otro día (el «*» de FRANJA_REP_SQL): se le dice pedido */ };
+export const franjaRep = (x: string | null | undefined): FranjaRep | null => { if (!x) return null; const pedido = x.endsWith("*") ? { pedido: true as const } : {}, [a = "", b] = x.replace("*", "").split(" "); return b ? { hora: b, dia: diaTexto(a), ...pedido } : { hora: a, dia: null, ...pedido }; };
 /* «vie, 25 de dic · 4:00 PM–5:00 PM», o solo la franja si es hoy. */
 export const franjaRepTexto = (f: FranjaRep): Bi => { const t = franjaTexto(f.hora); return { es: f.dia ? `${f.dia.es} · ${t}` : t, en: f.dia ? `${f.dia.en} · ${t}` : t }; };
 /* La calle del aviso, con el día y la franja detrás cuando el encargo no es para hoy. */
