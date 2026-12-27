@@ -24,6 +24,20 @@ const DOBLE_BORDE = { encolarBorde: async () => [], purgarBordeYa() {}, rutasDel
 // TOLATINO_ENTORNO=pruebas y PRUEBAS_ANOTAR_SQL (lo lee al cargarse), y las pruebas de Node (din9t…, que cargan la db.ts real) no llevan
 // TOLATINO_ENTORNO. Así lo que solo ejercen ellas (cobros, suscripcion, revision-pasarela…) salía «sin ejecutar». Al cargar ESA db.ts con
 // PRUEBAS_ANOTAR_SQL puesta, se le da el entorno de pruebas mientras se evalúa, y nada más: el resto del proceso sigue con el suyo.
+// 27 dic · La db.ts REAL entra con el rol de la APP (tolatino_app), como el servidor (servir.sh) y el sandbox, no con el dueño de la base: con el dueño, una
+// función del servidor a la que le falta un permiso sale verde aquí y falla servida. Solo cambia lo que db.ts lee; process.env.DATABASE_URL (la que usan las
+// pruebas para preparar y mirar) sigue siendo la del dueño, y una dirección que la prueba haya puesto a propósito se respeta.
+function urlDeLaApp() {
+  const ENT = require('./entorno.cjs'), url = process.env.DATABASE_URL;
+  if (!url || url !== ENT.DBURL) return url;
+  const app = process.env.DATABASE_URL_APP;
+  if (!app) throw new Error('falta DATABASE_URL_APP: el código del servidor entra con el rol de la app (corre pruebas/servir/base.sh, que la escribe)');
+  const a = new URL(app), d = new URL(url);
+  if ((a.port || '5432') !== (d.port || '5432') || a.pathname !== d.pathname) throw new Error('DATABASE_URL_APP y DATABASE_URL son de dos bases distintas: corre con la salida de tu base (PRUEBAS_SALIDA)');
+  return app;
+}
+const envDeLaApp = new Proxy(process.env, { get: (t, k) => (k === 'DATABASE_URL' ? urlDeLaApp() : t[k]) });
+const procesoDeLaApp = new Proxy(process, { get: (t, k) => { if (k === 'env') return envDeLaApp; const v = t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
 function evaluar(rel, js, mod, req) {
   // 4 dic (9w-7b) · La db.ts REAL lee la DATABASE_URL del proceso; antes de evaluarla, la regla de la base de pruebas/lib/entorno.cjs (en un worktree, solo la
   // de SU base, la de su salida; si no, se quita del proceso y db() dice «Falta DATABASE_URL»). Guardián pruebaConfirmaSoloEnSuBase.
@@ -31,7 +45,8 @@ function evaluar(rel, js, mod, req) {
   const esDb = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts') && !!process.env.PRUEBAS_ANOTAR_SQL;
   const antes = process.env.TOLATINO_ENTORNO;
   if (esDb) process.env.TOLATINO_ENTORNO = 'pruebas';
-  try { new Function('module', 'exports', 'require', js)(mod, mod.exports, req); }
+  const deBase = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts');
+  try { new Function('module', 'exports', 'require', 'process', js)(mod, mod.exports, req, deBase ? procesoDeLaApp : process); }
   finally { if (esDb) { if (antes === undefined) delete process.env.TOLATINO_ENTORNO; else process.env.TOLATINO_ENTORNO = antes; } }
 }
 function cargar(rel, stubs = {}) {
