@@ -166,7 +166,7 @@ async function avisarTanda(tras: string, B: InstanceType<typeof import("./barrid
   const { avisar } = await import("./avisos"), { momentoTexto } = await import("./encargos-comun");
   await B.cada(V, (v) => `venta ${v.id}`, async (v) => {
     if (!(await puedeVender(db(), v.biz)).ok) return;
-    const L = (await db().query<{ uid: string }>(`select s.user_id::text as uid from fogon_avisame s join fogones f on f.id = $2::bigint where s.business_id = $1 and s.ended_at is null and s.created_at < f.abre_at
+    const L = (await db().query<{ uid: string }>(`select s.user_id::text as uid from fogon_avisame s join fogones f on f.id = $2::bigint where s.business_id = $1 and s.ended_at is null and s.created_at < f.abre_at and exists (select 1 from users u where u.id = s.user_id and u.status <> 'merged')
         and not exists (select 1 from notifications n where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.ref_id = $2::text)
         and not exists (select 1 from notifications n join fogones o on o.id = case when n.ref_id ~ '^[0-9]{1,18}$' then n.ref_id::bigint end and o.business_id = $1 where n.user_id = s.user_id and n.tpl = 'fog_abre' and n.ref_kind = 'fogon' and n.created_at > now() - interval '24 hours') order by s.user_id limit 201`, [v.biz, v.id])).rows;
     for (const u of L.slice(0, 200)) await avisar(u.uid, "fog_abre", { negocio: v.negocio, titulo: v.titulo, cierra: momentoTexto(v.cierra) }, { href: `/venta/${v.enlace}`, ref: ["fogon", v.id], unaVez: `fog_abre:${v.id}` });

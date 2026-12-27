@@ -30,6 +30,7 @@ import { retenerVideoConf } from "./ColasComunidad";
 import type { ResAdm } from "./acciones-colas";
 import { DEVOLVER_VEL } from "./ColasVelorio";
 import { velorioDesdeNegocio } from "./acciones-velorio";
+import { horaLugar } from "@/lib/hora-admin";
 import { MOTIVOS_EQUIPO_VEL } from "@/lib/velorio-comun";
 import { ventaCancelar } from "./acciones-fogon";
 import { MOTIVOS_CX_EQ, MOTIVO_CX_EQ_L } from "@/lib/pedido-cancelar-comun";
@@ -186,7 +187,7 @@ export function N360({ traspasos = [], puestos = null, auto = null, n, tab, din,
   const bi = (x: { es: string; en?: string } | null | undefined) => (x ? (en ? x.en || x.es : x.es) : "");
   const klT = KL(E2), kl = (k: string, l: string) => klT[k] ?? l;
   const [toast, setToast] = useToast();
-  const momento = (iso: string | null, tz: string) => (iso ? new Date(iso).toLocaleString(E2("es-US", "en-US"), { timeZone: tz, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
+  const momento = (iso: string | null, tz: string) => (iso ? horaLugar(iso, en, tz) : "");
   const [conf, setConf] = useState<Confirmar | null>(null), [verVid, setVerVid] = useState<string | null>(null);
   const [espSel, setEspSel] = useState<string[] | null>(null), [espQ, setEspQ] = useState("");
   const [pend] = useTransition();
