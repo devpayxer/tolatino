@@ -5,7 +5,7 @@ export type EstadoParada = "publicada" | "aqui" | "terminada" | "cancelada" | "n
 export type ParadaVista = { id: string; lugar: string; lat: number; lng: number; dia: string; desde: string; hasta: string; estado: EstadoParada; hoy: boolean; recibe: boolean; llego: string | null; tarde: boolean };
 export type HoraParada = { h: string; llena: boolean };
 /* Lo que ve quien pidió en una parada. */
-export type PedidoCamion = { parada: string; negocio: string; lugar: string; lat: number; lng: number; dia: string; desde: string; hasta: string; hora: string; hoy: boolean; estado: EstadoParada; llego: string | null; tarde: boolean; motivo: string | null; devuelto: "cancelada" | "no_llego" | "cambio" | null /* por qué se le devolvió */; cambio:  { antes: string; lugar: string; hasta: string } | null };
+export type PedidoCamion = { parada: string; negocio: string; lugar: string; lat: number; lng: number; dia: string; desde: string; hasta: string; hora: string; hoy: boolean; estado: EstadoParada; llego: string | null; seFue: string | null; tarde: boolean; motivo: string | null; devuelto: "cancelada" | "no_llego" | "cambio" | "se_fue" | null /* por qué se le devolvió */; cambio:  { antes: string; lugar: string; hasta: string } | null };
 export const CADA_MIN = 15, GRACIA_IRSE_MIN = 30, PREGUNTA_MIN = 30, RESPUESTA_MIN = 10, DIAS_PARADA = 28, LUGAR_MAX = 80, MOTIVO_MAX = 200, CUPO_MAX = 50;
 
 const NEGADO: Record<string, Bi> = {

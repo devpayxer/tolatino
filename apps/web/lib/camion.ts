@@ -101,7 +101,7 @@ export async function camionDelPedido(userId: string, numero: string): Promise<P
   if (!/^\d{1,12}$/.test(numero)) return null;
   const r = (await qAcceso<Omit<PedidoCamion, "cambio"> & { nuevo: string; antes: string; limite: string | null }>({ usuario: userId },
     `select p.id::text as parada, p.business_id as negocio, q.lugar, p.lugar as nuevo, q.lugar as antes, st_y(p.punto::geometry) as lat, st_x(p.punto::geometry) as lng, to_char(p.desde at time zone c.timezone, 'HH24:MI') as desde, to_char(p.hasta at time zone c.timezone, 'HH24:MI') as hasta,
-            to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, p.dia::text as dia, p.dia = (now() at time zone c.timezone)::date as hoy, p.estado, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, p.tarde_at is not null and p.estado = 'publicada' as tarde, p.motivo, case when o.status = 'cancelled' and o.cancel_reason in ('parada_cancelada', 'parada_no_llego', 'parada_cambio') then substr(o.cancel_reason, 8) end as devuelto,
+            to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, p.dia::text as dia, p.dia = (now() at time zone c.timezone)::date as hoy, p.estado, to_char(p.llego_at at time zone c.timezone, 'HH24:MI') as llego, to_char(p.se_fue_at at time zone c.timezone, 'HH24:MI') as "seFue", p.tarde_at is not null and p.estado = 'publicada' as tarde, p.motivo, case when o.status = 'cancelled' and o.cancel_reason in ('parada_cancelada', 'parada_no_llego', 'parada_cambio', 'parada_se_fue') then substr(o.cancel_reason, 8) end as devuelto,
             case when q.vez < p.vez and o.status in ('pending', 'confirmed') and p.estado in ('publicada', 'aqui') and q.contesta_hasta > now() then to_char(q.contesta_hasta at time zone c.timezone, 'HH24:MI') end as limite
        from camion_pedidos q join operations o on o.id = q.operation_id join camion_paradas p on p.id = q.parada_id join cities c on c.id = q.city_id where o.number = $1 and o.user_id = $2::uuid and o.kind = 'order'`, [numero, userId])).rows[0];
   if (!r) return null;
@@ -122,7 +122,8 @@ export async function aceptarLugar(userId: string, numero: string): Promise<{ ok
 const PORQUE: Record<string, Bi> = {
   cancelada: { es: "canceló esa parada", en: "canceled that stop" },
   no_llego: { es: "el camión nunca llegó a esa parada.", en: "the truck never reached that stop." },
-  cambio: { es: "la parada cambió de lugar y no contestaste a tiempo.", en: "the stop moved and you didn’t reply in time." } };
+  cambio: { es: "la parada cambió de lugar y no contestaste a tiempo.", en: "the stop moved and you didn’t reply in time." },
+  se_fue: { es: "el camión se fue antes de la hora que publicó.", en: "the truck left before the time it published." } };
 type Pedido = { id: string; uid: string; num: string; biz: string; negocio: string; dia: string; hora: string; lugar: string; nuevo: string; hasta: string; limite: string | null; vez: number; motivo: string | null; ciudad: string };
 const PEDIDO = `select o.id::text, o.user_id::text as uid, o.number as num, o.business_id as biz, b.name as negocio, p.dia::text as dia, to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, q.lugar, p.lugar as nuevo, to_char(p.hasta at time zone c.timezone, 'HH24:MI') as hasta,
   to_char(q.contesta_hasta at time zone c.timezone, 'HH24:MI') as limite, p.vez::int as vez, p.motivo, o.city_id as ciudad from camion_pedidos q join operations o on o.id = q.operation_id join camion_paradas p on p.id = q.parada_id join businesses b on b.id = q.business_id join cities c on c.id = q.city_id`;
@@ -138,11 +139,11 @@ async function devolver(op: string): Promise<void> {
   const por = await txAcceso(SIS, async (c) => {
     await tomarCobros(c, op);
     await c.query(`select 1 from operations where id = $1::bigint for update`, [op]);
-    const r = (await c.query<{ por: string; quien: string }>(`select d.por, case when d.por <> 'cancelada' then 'system' when p.cancelo_equipo then 'admin' else 'business' end as quien from camion_por_devolver(1, $1::bigint) d join camion_paradas p on p.id = d.parada_id`, [op])).rows[0];
+    const r = (await c.query<{ por: string; quien: string }>(`select d.por, case when d.por not in ('cancelada', 'se_fue') then 'system' when p.cancelo_equipo then 'admin' else 'business' end as quien from camion_por_devolver(1, $1::bigint) d join camion_paradas p on p.id = d.parada_id`, [op])).rows[0];
     if (!r) return null;
     await c.query(`update operations set status = 'cancelled', cancelled_at = now(), cancelled_by = $2, cancel_reason = $3, updated_at = now() where id = $1::bigint`, [op, r.quien, `parada_${r.por}`]);
-    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'cancelled', $2, $3::jsonb)`, [op, r.quien, JSON.stringify(r.por === "cancelada" ? { es: "Se canceló la parada", en: "The stop was canceled" } : r.por === "no_llego" ? { es: "El camión no llegó", en: "The truck didn’t show up" } : { es: "No contestó el cambio de lugar", en: "No reply about the new place" })]);
-    await deber(c, { opId: op, idem: `ccx-${op}`, motivo: r.por === "cancelada" ? { es: "Se canceló la parada del camión", en: "The truck stop was canceled" } : r.por === "no_llego" ? { es: "El camión no llegó a su parada", en: "The truck never reached its stop" } : { es: "La parada cambió de lugar", en: "The stop moved" }, por: r.por === "cancelada" ? "business" : "policy", actorId: null });
+    await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'cancelled', $2, $3::jsonb)`, [op, r.quien, JSON.stringify(r.por === "cancelada" ? { es: "Se canceló la parada", en: "The stop was canceled" } : r.por === "no_llego" ? { es: "El camión no llegó", en: "The truck didn’t show up" } : r.por === "se_fue" ? { es: "El camión se fue antes de su hora", en: "The truck left early" } : { es: "No contestó el cambio de lugar", en: "No reply about the new place" })]);
+    await deber(c, { opId: op, idem: `ccx-${op}`, motivo: r.por === "cancelada" ? { es: "Se canceló la parada del camión", en: "The truck stop was canceled" } : r.por === "no_llego" ? { es: "El camión no llegó a su parada", en: "The truck never reached its stop" } : r.por === "se_fue" ? { es: "El camión se fue antes de la hora publicada", en: "The truck left before its published time" } : { es: "La parada cambió de lugar", en: "The stop moved" }, por: r.por === "cancelada" || r.por === "se_fue" ? "business" : "policy", actorId: null });
     return r.por;
   });
   if (!por) return;
@@ -172,6 +173,8 @@ const PASOS: Paso[] = [
     const B = new (await import("./barrido-uno")).Fallos("camion.devolver");
     await B.cada((await qAcceso<{ id: string }>(SIS, `select operation_id::text as id from camion_por_devolver(200) where $1::bigint is null or parada_id = $1::bigint`, [p])).rows, (x) => `op ${x.id}`, (x) => devolver(x.id)); B.fin();
   }],
+  // T12 · Se fue antes: a quien ya se le había pasado la hora con su gracia se le dice que el camión no está, para que no vaya. Lo que no quedó «Listo» lo lleva su propio reloj.
+  de<Pedido>("decirSeFue", `${PEDIDO} where camion_ido(o.id) and p.se_fue_at > now() - interval '1 day' and o.status = 'confirmed' and o.stage = 'ready' and not camion_le_toca(q.hora, p.se_fue_at, q.vez >= p.vez) and ${SOLO} and ${sinDecir("'cam_se_fue:' || o.id || ':' || o.user_id")} order by o.id limit 300`, (x) => decir(x, "cam_se_fue", {})),
   // T8 · A los 30 minutos sin «Estoy aquí», primero se le pregunta al negocio; si en 10 más no contesta, se avisa a quien pidió.
   de<Parada>("preguntar", `${PARADA} where p.estado = 'publicada' and p.pregunta_at is null and p.tarde_at is null and p.desde <= now() - interval '${PREGUNTA_MIN} minutes' and p.hasta > now() and camion_faltan(p.id) > 0 and ${SOLO} order by p.desde, p.id limit 100`, async (x) => {
     await alCamion(x.biz, "biz_cam_pregunta", { lugar: x.lugar, hora: horaPared(x.desde), cuantos: cuantos(x.n), limite: horaPared(x.limite) }, `biz_cam_pregunta:${x.id}`);

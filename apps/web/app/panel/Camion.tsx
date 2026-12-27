@@ -9,11 +9,11 @@ import { CUPO_MAX, LUGAR_MAX, MOTIVO_MAX } from "@/lib/camion-comun";
 import type { PanelCamion, ParadaPanel } from "@/lib/camion-panel";
 import { horaPared } from "@/lib/encargos-comun";
 import { notaCobros, tieneCobros } from "./cobros-permiso";
-import { camionCancelar, camionMarcar, camionMover, camionPublicar } from "./acciones-camion";
+import { camionCancelar, camionIrse, camionMarcar, camionMover, camionPublicar } from "./acciones-camion";
 import { diaChip, dos, grupo, type Lista } from "./Fogon";
 import type { Ctx, Sec } from "./Panel";
 
-export type CamData = { vista: "entrada" | "lista" | "nueva" | "una" | "mover" | "cancelar"; panel: PanelCamion; p?: ParadaPanel };
+export type CamData = { vista: "entrada" | "lista" | "nueva" | "una" | "mover" | "cancelar" | "irse"; panel: PanelCamion; p?: ParadaPanel };
 const ruta = (c: Ctx, x = "") => `/panel/${c.d.id}/paradas${x}`;
 const MITAD = "minmax(0,1fr) minmax(0,1fr)";
 const titulo = (c: Ctx) => c.E2("Tus paradas", "Your stops");
@@ -40,15 +40,15 @@ const cab = (c: Ctx, eye: string, t: string, atras = ""): Bloque => ({ type: "he
 
 /* ── Una parada: la de hoy al abrir, o la que tocó ── */
 function bloquesDe(c: Ctx, P: PanelCamion, p: ParadaPanel, sola: boolean): { izq: Lista; der: Lista } {
-  const { E2 } = c, aqui = p.estado === "aqui", ver = !!c.d.soloVer, marcar = (que: "aqui" | "tarde" | "mevoy" | "repetir", ok: string) => () => void c.run(() => camionMarcar(c.d.id, p.id, que), ok);
+  const { E2 } = c, aqui = p.estado === "aqui", ver = !!c.d.soloVer, marcar = (que: "aqui" | "tarde" | "repetir", ok: string) => () => void c.run(() => camionMarcar(c.d.id, p.id, que), ok);
   const llegar = { l: E2("Estoy aquí", "I’m here"), v: "primary" as const, icon: "pin", off: c.pending || !p.puedeLlegar, onClick: marcar("aqui", E2("Listo: ya sales en el mapa.", "Done: you’re on the map.")) };
   const izq: Lista = [grupo(aqui ? E2(`ESTÁS AQUÍ${p.llego ? ` · DESDE LAS ${horaPared(p.llego)}` : ""}`, `YOU’RE HERE${p.llego ? ` · SINCE ${horaPared(p.llego)}` : ""}`) : `${dia(c, p)} · ${horas(c, p)}`.toUpperCase()),
     { type: "rows", items: [{ key: p.id, icon: "pin", t: p.lugar, s: aqui ? E2(`Sales en el mapa hasta las ${horaPared(p.hasta)}`, `You’re on the map until ${horaPared(p.hasta)}`) : p.faltan ? E2(`${nPed(c, p.faltan)} para recoger`, `${nPed(c, p.faltan)} to pick up`) : E2("Todavía sin pedidos", "No orders yet"),
       tag: aqui ? E2("AHORA", "NOW") : p.tarde ? E2("VAS TARDE", "RUNNING LATE") : p.repite ? E2("CADA SEMANA", "EVERY WEEK") : null, tone: aqui ? "signal" : p.tarde ? "pro" : "neutral", chev: false }] },
     p.pregunta ? { type: "note", tone: "warn", icon: "clock", t: E2(`¿Ya llegaste? Tenías que estar desde las ${horaPared(p.desde)} y hay ${nPed(c, p.faltan)}. Si no respondes antes de las ${horaPared(p.pregunta)}, les avisamos que vas tarde y pueden cancelar gratis.`, `Are you there? You were due from ${horaPared(p.desde)} and there ${p.faltan === 1 ? "is" : "are"} ${nPed(c, p.faltan)}. If you don’t reply by ${horaPared(p.pregunta)}, we tell them you’re late and they can cancel for free.`) }
       : p.tarde ? { type: "note", tone: "warn", icon: "clock", t: E2(`Les avisamos que vas tarde. Si no llegas antes de las ${horaPared(p.hasta)}, se les devuelve todo.`, `We told them you’re late. If you don’t arrive by ${horaPared(p.hasta)}, everyone is refunded.`) } : null,
-    ver ? null : aqui ? (p.faltan && !p.antes ? { type: "note", tone: "info", icon: "info", t: E2(`Faltan ${p.faltan} por recoger. La parada termina sola a las ${horaPared(p.hasta)}.`, `${p.faltan} still to pick up. The stop ends on its own at ${horaPared(p.hasta)}.`) }
-        : { type: "acts", items: [{ l: E2("Me voy", "I’m leaving"), v: "secondary", off: c.pending, onClick: marcar("mevoy", E2("Listo: la parada terminó.", "Done: the stop ended.")) }] })
+    aqui && p.faltan ? { type: "note", tone: "info", icon: "info", t: E2(`Faltan ${p.faltan} por recoger. La parada termina sola a las ${horaPared(p.hasta)}.`, `${p.faltan} still to pick up. The stop ends on its own at ${horaPared(p.hasta)}.`) } : null,
+    ver ? null : aqui ? (p.faltan && !p.irse ? null : { type: "acts", items: [{ l: E2("Me voy", "I’m leaving"), v: "secondary", off: c.pending, onClick: () => (p.faltan ? c.nav(ruta(c, `/${p.id}/irse`)) : irme(c, p, 0)) }] })
       : { type: "acts", items: [llegar, p.pregunta ? { l: E2("Voy tarde", "I’m running late"), v: "secondary", off: c.pending, onClick: marcar("tarde", E2("Les avisamos.", "We let them know.")) } : { l: E2("Cambiar de lugar", "Change the place"), v: "secondary", onClick: () => c.nav(ruta(c, `/${p.id}/mover`)) }] },
     !ver && !aqui && !p.puedeLlegar && p.hoy ? { type: "note", tone: "info", icon: "info", t: E2("«Estoy aquí» se enciende una hora antes de empezar.", "“I’m here” turns on one hour before the start.") } : null,
     aqui && p.faltan ? { type: "note", tone: "ok", icon: "check", t: E2("Les avisamos a quienes pidieron. A quienes te siguen les sale un aviso al día, en la primera parada.", "We told the people who ordered. Your followers get one alert a day, at the first stop.") } : null];
@@ -118,12 +118,24 @@ function cancelar(c: Ctx, p: ParadaPanel): Bloque[] {
     [...(sinPago ? [notaCobros(c, true)!] : []), { type: "note", tone: "warn", icon: "warning", t: p.faltan ? E2(`${p.faltan === 1 ? "Se devuelve el pedido completo y le avisamos" : `Se devuelven los ${p.faltan} pedidos completos y les avisamos`}. No se puede deshacer.`, `${p.faltan === 1 ? "The order is fully refunded and we let them know" : `All ${p.faltan} orders are fully refunded and we let them know`}. This can’t be undone.`) : E2("Deja de salir en tu página. No se puede deshacer.", "It comes off your page. This can’t be undone.") },
       { type: "acts", items: [{ l: p.faltan ? E2("Cancelar y devolver", "Cancel and refund") : E2("Cancelar la parada", "Cancel the stop"), v: "danger", off: c.pending || !!c.d.soloVer || sinPago || v.motivo.trim().length < 3, onClick: () => void c.run(() => camionCancelar(c.d.id, p.id, v.motivo), E2("Cancelada.", "Canceled."), () => { c.nav(ruta(c)); }) }, { l: E2("Dejarla", "Keep it"), v: "secondary", onClick: () => c.nav(ruta(c)) }] }], MITAD);
 }
+const irme = (c: Ctx, p: ParadaPanel, vio: number) => void c.run(() => camionIrse(c.d.id, p.id, vio), c.E2("Listo: la parada terminó.", "Done: the stop ended."), () => { c.nav(ruta(c)); });
+/* T12 (dibujo camion-mevoy) · Irse con pedidos por recoger: qué le pasa a cada quien, y quedarse es lo primero. */
+function irse(c: Ctx, P: PanelCamion, p: ParadaPanel): Bloque[] {
+  const { E2 } = c, sinPago = p.vuelven > 0 && !tieneCobros(c), sinListo = P.recoge.some((x) => !x.vuelve && !x.listo), H = horaPared(p.hasta);
+  return dos(c, [cab(c, E2(`${horaPared(p.reloj)} · LA PARADA ES HASTA LAS ${H}`, `${horaPared(p.reloj)} · THE STOP IS UNTIL ${H}`), E2(`Faltan ${p.faltan} por recoger`, `${p.faltan} still to pick up`), `/${p.id}`)],
+    [{ type: "group", k: E2("SI TE VAS AHORA", "IF YOU LEAVE NOW"), first: true }, { type: "rows", items: P.recoge.map((x) => ({ key: x.num, t: x.nombre, s: `#${x.num} · ${x.vuelve ? E2(`recoge a las ${horaPared(x.hora)}`, `picks up at ${horaPared(x.hora)}`) : E2(`era a las ${horaPared(x.hora)}`, `was due at ${horaPared(x.hora)}`)}`,
+      tag: x.vuelve ? E2("SE DEVUELVE", "REFUNDED") : x.listo ? E2("NO RECOGIÓ", "NOT PICKED UP") : E2("SIN «LISTO»", "NOT MARKED READY"), tone: x.vuelve ? "danger" : x.listo ? "neutral" : "pro", compact: true, chev: true, onClick: () => c.nav(`/panel/${c.d.id}/hoy?det=ped:${x.num}`) })) }],
+    [...(sinPago ? [notaCobros(c, true)!] : []), { type: "note", tone: "warn", icon: "warning", t: E2("Te vas antes de la hora que publicaste: se le devuelve todo a quien todavía no le toca y a quien lleva menos de 30 minutos tarde. A quien ya se le pasó le vale la regla de «no lo recogió».", "You’re leaving before the time you published: anyone whose time hasn’t come, or who is less than 30 minutes late, is fully refunded. For anyone later than that, the “not picked up” rule applies.") },
+      sinListo ? { type: "note", tone: "info", icon: "info", t: E2("Lo que no marcaste «Listo» también termina devolviéndose. Si ya estaba, márcalo antes de irte.", "Anything you didn’t mark “Ready” ends up refunded too. If it was ready, mark it before you leave.") } : null,
+      { type: "acts", items: [{ l: E2("Quedarme", "Stay"), v: "primary", onClick: () => c.nav(ruta(c)) }, { l: p.vuelven ? E2(`Irme y devolver ${p.vuelven}`, `Leave and refund ${p.vuelven}`) : E2("Irme", "Leave"), v: "danger", off: c.pending || !!c.d.soloVer || sinPago, onClick: () => irme(c, p, p.vuelven) }] }], MITAD);
+}
 export function camionBloques(c: Ctx): Sec {
   const { E2 } = c, x = c.cam!, p = x.p;
   if (x.vista === "nueva" && x.panel.encendido) return { blocks: nueva(c, x.panel), ed: null };
   if (x.vista === "lista" || x.vista === "nueva" || x.vista === "entrada") return { blocks: lista(c, x.panel), ed: null };
   if (!p) return { blocks: [cab(c, titulo(c).toUpperCase(), E2("Esa parada ya no está", "That stop is gone")), { type: "empty", icon: "pin", t: E2("Terminó o se canceló", "It ended or was canceled"), s: E2("Mira las que siguen.", "See the ones coming up."), cta: titulo(c), onCta: () => c.nav(ruta(c)) }], ed: null };
   if (x.vista === "mover" && p.estado === "publicada") return { blocks: mover(c, p), ed: null };
+  if (x.vista === "irse" && p.estado === "aqui" && p.irse && p.faltan) return { blocks: irse(c, x.panel, p), ed: null };
   if (x.vista === "cancelar") return { blocks: cancelar(c, p), ed: null };
   const B = bloquesDe(c, x.panel, p, true);
   return { blocks: dos(c, [cab(c, titulo(c).toUpperCase(), `${dia(c, p)}, ${horas(c, p)}`)], B.izq, B.der), ed: null };

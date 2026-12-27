@@ -97,7 +97,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   else if (r[0] === "pasteles" && (r.length === 1 || (/^[0-9a-f-]{36}$/.test(r[1]!) && (r.length === 2 || (r.length === 3 && r[2] === "no"))))) ruta = { sec: "hoy", sub: "pasteles", det: null }; // C-7c · los pedidos de precio (Hoy y pedidos)
   else if (r[0] === "semana" && r[1] === "ajustes" && (r.length === 2 || (r.length === 3 && /^\d{1,18}$/.test(r[2]!)))) ruta = { sec: "mod", sub: "semana", det: null }; // C-10 · la oferta: el menú
   else if (r[0] === "semana" && (r.length === 1 || (/^\d{1,18}$/.test(r[1]!) && (r.length === 2 || (r.length === 3 && r[2] === "no"))))) ruta = { sec: "hoy", sub: "semana", det: null }; // C-10 · las semanas (Hoy y pedidos)
-  else if (r[0] === "paradas" && (r.length === 1 || (r.length === 2 && (r[1] === "nueva" || /^\d{1,18}$/.test(r[1]!))) || (r.length === 3 && /^\d{1,18}$/.test(r[1]!) && ["mover", "cancelar"].includes(r[2]!)))) ruta = { sec: "hoy", sub: "paradas", det: null }; // C-9 · las paradas de un camión (Hoy y pedidos)
+  else if (r[0] === "paradas" && (r.length === 1 || (r.length === 2 && (r[1] === "nueva" || /^\d{1,18}$/.test(r[1]!))) || (r.length === 3 && /^\d{1,18}$/.test(r[1]!) && ["mover", "cancelar", "irse"].includes(r[2]!)))) ruta = { sec: "hoy", sub: "paradas", det: null }; // C-9 · las paradas de un camión (Hoy y pedidos)
   else if (r.length === 1 && r[0] === "puestos") ruta = { sec: "mod", sub: "puestos", det: null }; // P-3 · puestos del mercado de agricultores (?puesto=)
   else if (r.length === 1 && r[0] === "clientes") ruta = { sec: "cli", sub: null, det: null };
   else if (r.length === 1 && r[0] === "citas") ruta = { sec: "citas", sub: null, det: null }; // E-6 · Mis citas
@@ -276,7 +276,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const cam = food && ord && (ruta.sub === "paradas" || (!ruta.sub && (ruta.sec === "mod" || ruta.sec === "hoy"))) ? await (async () => {
     const una = ruta.sub === "paradas" && r[1] && r[1] !== "nueva" ? r[1] : null, panel = await (await import("@/lib/camion-panel")).panelCamion(d.id, una);
     if (!panel || (ruta.sub === "paradas" && !panel.encendido && !panel.paradas.length)) return ruta.sub === "paradas" ? redirect(`/panel/${d.id}/hoy`) : undefined;
-    return { vista: ruta.sub !== "paradas" ? "entrada" as const : !r[1] ? "lista" as const : r[1] === "nueva" ? "nueva" as const : (r[2] ?? "una") as "una" | "mover" | "cancelar", panel, p: una ? panel.paradas.find((x) => x.id === una) : undefined };
+    return { vista: ruta.sub !== "paradas" ? "entrada" as const : !r[1] ? "lista" as const : r[1] === "nueva" ? "nueva" as const : (r[2] ?? "una") as "una" | "mover" | "cancelar" | "irse", panel, p: una ? panel.paradas.find((x) => x.id === una) : undefined };
   })() : undefined;
   const tRsv = ruta.sec === "cli" && sp.t === "rsv";
   const rsv: RsvPanel | undefined = food ? {

@@ -14,8 +14,8 @@ const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
 async function correr<T>(f: () => Promise<T>): Promise<T | NoCamion> {
   try { return await f(); } catch (e) { const m = errorCamion(e); if (m) return { ok: false, msg: m }; throw e; }
 }
-export type ParadaPanel = ParadaVista & { n: number; faltan: number; cupo: number; repite: boolean; pregunta: string | null; puedeLlegar: boolean; antes: boolean /* todavía no empieza su hora */ };
-export type QuienRecoge = { num: string; nombre: string; hora: string; espera: boolean };
+export type ParadaPanel = ParadaVista & { n: number; faltan: number; cupo: number; repite: boolean; pregunta: string | null; puedeLlegar: boolean; antes: boolean /* todavía no empieza su hora */; irse: boolean /* T12 · puede irse con pedidos por recoger */; vuelven: number /* a cuántos se les devolvería si se fuera ahora */; reloj: string };
+export type QuienRecoge = { num: string; nombre: string; hora: string; espera: boolean; vuelve: boolean /* si se fuera ahora */; listo: boolean };
 export type PanelCamion = { encendido: boolean; permiso: { al: boolean; vence: string | null }; paradas: ParadaPanel[]; recoge: QuienRecoge[]; centro: { lat: number; lng: number }; hoy: string };
 export async function panelCamion(negocio: string, una: string | null = null /* de cuál se pide quién recoge; si no, la primera */): Promise<PanelCamion | null> {
   const b = (await db().query<{ encendido: boolean; al: boolean; vence: string | null; lat: number; lng: number; hoy: string }>(
@@ -23,12 +23,12 @@ export async function panelCamion(negocio: string, una: string | null = null /* 
             st_y(c.center::geometry) as lat, st_x(c.center::geometry) as lng, (now() at time zone c.timezone)::date::text as hoy from businesses b join cities c on c.id = b.city_id where b.id = $1`, [negocio])).rows[0];
   if (!b) return null;
   const paradas = (await qAcceso<ParadaPanel>({ negocio }, `select ${VISTA}, p.cupo::int as cupo, coalesce((select s.activa from camion_series s where s.id = p.serie), false) as repite, camion_faltan(p.id) as faltan,
-      (select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and (camion_vivo(o.status) or o.status = 'done')) as n, now() < p.desde as antes,
+      (select count(*)::int from camion_pedidos q join operations o on o.id = q.operation_id where q.parada_id = p.id and (camion_vivo(o.status) or o.status = 'done')) as n, now() < p.desde as antes, camion_irse(p.id) as irse, camion_vuelven(p.id) as vuelven, to_char(now() at time zone c.timezone, 'HH24:MI') as reloj,
       case when p.estado = 'publicada' and p.pregunta_at is not null and p.tarde_at is null then to_char((p.pregunta_at + interval '10 minutes') at time zone c.timezone, 'HH24:MI') end as pregunta,
       p.estado = 'publicada' and now() >= p.desde - interval '60 minutes' and now() < p.hasta as "puedeLlegar"
     from camion_paradas p join cities c on c.id = p.city_id where p.business_id = $1 and p.estado in ('publicada', 'aqui') and p.hasta > now() order by p.desde limit 60`, [negocio])).rows;
   const cual = una ? paradas.find((x) => x.id === una) : paradas[0];
-  const recoge = cual ? (await qAcceso<QuienRecoge>({ negocio }, `select o.number as num, coalesce(nullif(btrim(u.first_name || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as nombre, to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, q.vez < p.vez as espera
+  const recoge = cual ? (await qAcceso<QuienRecoge>({ negocio }, `select o.number as num, coalesce(nullif(btrim(u.first_name || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as nombre, to_char(q.hora at time zone c.timezone, 'HH24:MI') as hora, q.vez < p.vez as espera, camion_le_toca(q.hora, now(), q.vez >= p.vez) as vuelve, o.stage = 'ready' as listo
     from camion_pedidos q join camion_paradas p on p.id = q.parada_id join operations o on o.id = q.operation_id join users u on u.id = o.user_id join cities c on c.id = q.city_id where q.parada_id = $1::bigint and camion_vivo(o.status) order by q.hora, o.id limit 100`, [cual.id])).rows : [];
   return { encendido: b.encendido, permiso: { al: b.al, vence: b.vence }, paradas, recoge, centro: { lat: b.lat, lng: b.lng }, hoy: b.hoy };
 }
@@ -68,8 +68,12 @@ async function cambiar(negocio: string, id: string, set: string, cuando: string,
 export const estoyAqui = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `estado = 'aqui'`, `estado = 'publicada'`);
 /* «Voy tarde»: se avisa enseguida a quien pidió, que puede cancelar gratis. */
 export const voyTarde = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `tarde_at = now()`, `estado = 'publicada' and tarde_at is null and now() >= desde - interval '60 minutes' and hasta > now()`);
-/* T12 · Con pedidos por recoger la base no deja irse antes de la hora publicada. */
-export const meVoy = (negocio: string, id: string): Promise<R> => cambiar(negocio, id, `estado = 'terminada'`, `estado = 'aqui'`);
+/* T12 · Con pedidos por recoger, irse antes de la hora publicada devuelve dinero: solo donde está encendido, confirmando a cuántos se les devuelve (si cambió, se mira otra vez) y con «Cobros». Lo demás lo dice la base. */
+export const meVoy = (negocio: string, id: string, vio: unknown = null, cobros = false): Promise<R> => {
+  const n = Number.isInteger(vio) ? Number(vio) : -1;
+  return cambiar(negocio, id, `estado = 'terminada'`, `estado = 'aqui' and (camion_faltan(id) = 0 or not camion_irse(id) or camion_vuelven(id) = $3::int and ($4::boolean or $3::int = 0))`, [n, cobros],
+    n > 0 && !cobros ? { ok: false, msg: FALTA_COBROS } : no("Cambió lo que falta por recoger. Míralo otra vez antes de irte.", "What’s left to pick up changed. Check it again before you leave."));
+};
 /* T4 · Con pedidos dentro devuelve dinero: lo hace quien lleva «Cobros». Se mira en la misma sentencia que la cancela. */
 export async function cancelarParada(negocio: string, id: string, motivo: unknown, cobros = false): Promise<R> {
   const m = String(motivo ?? "").trim().replace(/\s+/g, " ").slice(0, MOTIVO_MAX);
