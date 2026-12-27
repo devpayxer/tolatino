@@ -56,7 +56,7 @@ const DRIVE_SOPORTE = `exists (select 1 from drive_deliveries dd where dd.operat
 const RECOGE_FOGON = `(coalesce(o.mode, 'pickup') <> 'delivery' and exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase in ('fogon', 'semana')))`;
 /* Aceptado y todavía en manos del negocio: sin «Listo» (para recoger) o sin salir (con entrega). */
 export const SIN_LISTO_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and coalesce(o.stage, 'preparing') in ('accepted', 'preparing', 'ready') and (coalesce(o.mode, 'pickup') = 'delivery' or coalesce(o.stage, 'preparing') <> 'ready')
-  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}) and not ${RECOGE_FOGON})`;
+  and not ${RECOGIDO} and (not ${CON_DOORDASH_SQL} or ${DRIVE_VIVO}) and not ${RECOGE_FOGON} and not camion_espera(o.id))`; // C-9 · el camión que no ha llegado tiene su propio reloj (lib/camion.ts)
 /* Listo y esperando a DoorDash: el atraso no es del negocio. No se cancela solo (lo ve el equipo) y el viaje lo cancela To'Latino. */
 export const ESPERA_DOORDASH_SQL = `(coalesce(o.stage, '') = 'ready' and ${DRIVE_VIVO})`;
 
@@ -87,7 +87,7 @@ export const PROPONE_SQL = `(${SIN_LISTO_SQL} and not ${DRIVE_VIVO} and now() >=
   and not exists (select 1 from operation_delays td where td.operation_id = o.id and (td.times >= ${OTRA_HORA_VECES} or td.new_at > now())))`;
 
 /* ── Listo y nadie lo recoge ── */
-export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery')`;
+export const SIN_RECOGER_SQL = `(${DEL_RELOJ_SQL} and o.status = 'confirmed' and o.stage = 'ready' and coalesce(o.mode, 'pickup') <> 'delivery' and not camion_espera(o.id))`;
 /* Lo que se devuelve al cancelar una venta (fogones f): si cancela el equipo, todo lo que sigue sin marcar; si cancela el negocio, no lo que era de un día que ya había pasado. */
 export const VUELVE_AL_CANCELAR_SQL = `(f.cancelada_equipo or not exists (select 1 from operation_encargos te where te.operation_id = o.id and te.clase = 'fogon' and te.fecha < (f.cancelada_at at time zone zona_ciudad(o.city_id))::date))`;
 /* Fogón · Su día ya pasó y nadie lo marcó, para recoger o a domicilio. Uno de una venta cancelada que todavía se está devolviendo no cuenta: ese vuelve, no se cierra. */
@@ -103,7 +103,8 @@ export const RECORDADO_SQL = `(select tn.at from notif_once tn where tn.key = 'o
 /* Hasta cuándo se guarda: el cierre del local; un encargo, el del siguiente día que abre. Con alcohol, nunca pasa la noche. Sin horario puesto, el plazo de Configuración. Se anota
    al recordárselo (lo que se le dice es lo que vale) y el negocio puede dar más. */
 const DIAS_GUARDA = `case when ${ES_ENCARGO} and not o.alcohol then 2 else 1 end`;
-export const GUARDA_NUEVA_SQL = `greatest(guarda_sin_recoger(o.business_id, ${ESPERA_DESDE_SQL}, ${DIAS_GUARDA}, ${cfgSql("sinrecoger_cierra_h")}, coalesce(o.alcohol, false)), now() + interval '45 minutes')`;
+/* C-9 · En un camión, hasta que se va: la hora publicada de su parada. */
+export const GUARDA_NUEVA_SQL = `greatest(coalesce((select p.hasta from camion_pedidos q join camion_paradas p on p.id = q.parada_id where q.operation_id = o.id), guarda_sin_recoger(o.business_id, ${ESPERA_DESDE_SQL}, ${DIAS_GUARDA}, ${cfgSql("sinrecoger_cierra_h")}, coalesce(o.alcohol, false))), now() + interval '45 minutes')`;
 export const GUARDA_MAS_SQL = `(select coalesce(cierre_del_local(o.business_id, greatest(td.hold_until, now())), greatest(td.hold_until, now()) + make_interval(hours => ${cfgSql("sinrecoger_cierra_h")})) from operation_delays td where td.operation_id = o.id)`;
 export const GUARDA_VECES = 3;
 export const HASTA_SQL = `(select td.hold_until from operation_delays td where td.operation_id = o.id)`;

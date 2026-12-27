@@ -8,6 +8,7 @@ X.correr(async () => {
     const { txAcceso } = L('acceso-db'), SIS = { sistema: 'camion' }, como = (de, q, v = []) => txAcceso(de, async (c) => (await c.query(q, v)).rows), pista = (p) => p.then(() => '', (e) => e.hint ?? e.message);
     const quieta = async (q, v) => { const c = await db.connect(); try { await c.query('begin'); await c.query('set local session_replication_role = replica'); await c.query(q, v); await c.query('commit'); } finally { c.release(); } };
     const { id: B } = await X.negocio({ nombre: 'Camión Base' }), { id: B2 } = await X.negocio({ nombre: 'Otro Camión' }), A = await X.persona('Ana'), Z = await X.persona('Zoe'), C = await X.persona('Ciro');
+    await db.query(`update businesses set subcategory_ids = '{NEG-FOOD-06}' where id = any ($1::text[])`, [[B, B2]]);
     const permiso = (b, vence) => db.query(`insert into licenses (business_id, kind, title, city_id, status, checked_at, expires_on) values ($1, 'comida_movil', '{"es":"Permiso de comida móvil","en":"Mobile food permit"}', 'hzl', 'valid', now(), (now() at time zone 'America/New_York')::date + $2::int)`, [b, vence]);
     const PUNTO = [-75.9746, 40.9584], FILA = [-75.1652, 39.9526];
     // dias: cuántos días después de hoy; de y a: horas de esa parada.
@@ -36,7 +37,7 @@ X.correr(async () => {
     const a1 = await pide(A, P1, 30); ok(!!a1 && (await q1(`select lugar from camion_pedidos where operation_id = $1::bigint`, [a1])).lugar === 'Estacionamiento del parque', 'el pedido guarda el lugar de la base, no el que se manda');
     ok(await pista(pide(A, P1, 30, { sinParada: true })) === 'encargo_forma', 'nunca queda un pedido sin su parada');
     ok(await pista(pide(A, P1, 30, { pago: 'local' })) === 'encargo_forma', 'sin pagar en la app, no'); { const op = (await q1(`select max(operation_id)::text as id from camion_pedidos where parada_id = $1::bigint`, [P1])).id; ok(await pista(como({ usuario: Z }, `insert into camion_pedidos (operation_id, parada_id, business_id, city_id, hora, lugar, vez) select operation_id, parada_id, business_id, city_id, hora, lugar, vez from (values ($1::bigint, $2::bigint, $3, 'hzl', now(), 'x', 0::smallint)) v(operation_id, parada_id, business_id, city_id, hora, lugar, vez)`, [op, P1, B])) !== '', 'nadie pone la parada del pedido de otro'); }
-    ok(await pista(pide(A, P1, 40)) === 'camion_hora' && await pista(pide(A, P1, 180)) === 'camion_hora' && await pista(pide(A, P1, -15)) === 'camion_hora', 'solo a los cuartos de hora de la parada');
+    ok(await pista(pide(A, P1, 40)) === 'camion_hora' && await pista(pide(A, P1, 165)) === 'camion_hora' && await pista(pide(A, P1, -15)) === 'camion_hora', 'solo a los cuartos de hora de la parada');
     const tres = await Promise.all([pista(pide(Z, P1, 30)), pista(pide(C, P1, 30)), pista(pide(Z, P1, 30))]); ok(tres.filter((x) => x === '').length === 1 && tres.filter((x) => x === 'camion_lleno').length === 2, `caben dos por hora: de tres a la vez entra uno (${J(tres)})`);
     const z2 = await pide(Z, P1, 60);
     const ve = async (de) => (await como(de, `select operation_id::text as id from camion_pedidos where parada_id = $1::bigint`, [P1])).map((r) => r.id);
