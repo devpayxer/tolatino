@@ -56,7 +56,7 @@ const casos = [
   ['apps/web/lib/consulta-pasarela.ts', '|| tabla === "fogon_reversas") ? await txAcceso({ sistema: "fogon" }, leer)', '|| tabla === "fogon_reversas") ? await leer(db())'],
   ['apps/web/lib/fogon-cliente.ts', "and n.created_at > now() - interval '24 hours'", ''],
   ['apps/web/lib/fogon-cliente.ts', 'and negocio_recibe(b.id) as ciudad', 'as ciudad'],
-  ['pruebas/lib/fogon.cjs', "process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", 'DA.db()'],
+  ['pruebas/fogon/comun.cjs', "process.env.DATABASE_URL = ENT.sec('DATABASE_URL_APP'); DA.db()", 'DA.db()'],
   ['apps/web/lib/pedido-tarde-comun.ts', ' and not ${RECOGE_FOGON})', ')'],
   ['apps/web/lib/pedido-tarde-comun.ts', "or ${RECOGE_FOGON} and o.status = 'confirmed' and now() >= ${PROMETIDA_SQL} or", 'or'],
   [B, '["fogonLiquidar"', '["otraCosa"'],

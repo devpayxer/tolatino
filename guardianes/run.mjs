@@ -13596,7 +13596,7 @@ const guardianes = {
     // POSICIÓN DE SENTENCIA (después de «;», «{», «}», «)» o al inicio) tiene que (1) ir con «// espera-sin-comprobar: <motivo>» (o en comentario de
     // bloque) en su línea o en la anterior, o (2) tener como siguiente sentencia un ok( / assert / if ( / throw, o (3) ser de un archivo cuya «espera» ya
     // anota el ok ella misma (su definición lleva ok( dentro). Lo demás: ok(await espera(...), 'qué esperaba'), asignarla o devolverla. Al revés: alrevesEsperaSuelta.
-    for (const f of ["pruebas/e2e", "pruebas/lib"].flatMap((d) => readdirSync(d).filter((y) => /\.(cjs|mjs)$/.test(y)).map((y) => `${d}/${y}`))) {
+    for (const f of ["pruebas/e2e", "pruebas/lib", "pruebas/fogon"].flatMap((d) => readdirSync(d).filter((y) => /\.(cjs|mjs)$/.test(y)).map((y) => `${d}/${y}`))) {
       const t = readFileSync(f, "utf8"), ls = t.split("\n");
       for (const m of t.matchAll(/\bawait\s+(espera|esperaV)\s*\(/g)) {
         const l = t.slice(0, m.index).split("\n").length;
@@ -14470,8 +14470,8 @@ const guardianes = {
     const G = "libroEnAyudantes", tabs = new Set();
     for (const f of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${f}`, "utf8").matchAll(/'(\w+) es solo de inserci[oó]n/g)) tabs.add(m[1]);
     if (!tabs.has("compa_messages")) falla(G, "packages/db/migrations", 0, "no encontré los libros de solo inserción en las migraciones");
-    for (const y of readdirSync("pruebas/lib").filter((x) => /\.c?js$/.test(x))) {
-      const f = `pruebas/lib/${y}`, t = readFileSync(f, "utf8");
+    for (const f of ["pruebas/lib", "pruebas/fogon"].flatMap((d) => readdirSync(d).filter((x) => /\.c?js$/.test(x)).map((x) => `${d}/${x}`))) { // 27 dic · y el ayudante del Fogón, que vive junto a sus pruebas
+      const t = readFileSync(f, "utf8");
       for (const m of t.matchAll(/`[^`]*`/g)) for (const tb of tabs)
         if (new RegExp(`\\b(update|delete from)\\s+${tb}\\b`).test(m[0]) && !/session_replication_role\s*=\s*replica/.test(m[0])) falla(G, f, t.slice(0, m.index).split("\n").length, `cambia ${tb} (solo inserción) sin «set session_replication_role = replica»: la base lo rechaza y cae cada prueba que usa este ayudante`);
     }

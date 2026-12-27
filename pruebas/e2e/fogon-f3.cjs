@@ -1,7 +1,7 @@
 // F-3 (LG) · Lo que leen y hacen las pantallas del Fogón (1415, 1416): hora puesta por el sistema, carrito, «hechas», quién recoge, el Super Admin y los avisos. Contra la base y el simulador de pagos. Corre dos veces seguidas.
-// Escribe ✓ o ✗ por comprobación (lib/fogon.cjs).
+// Escribe ✓ o ✗ por comprobación (pruebas/fogon/comun.cjs).
 // Uso: node pruebas/e2e/fogon-f3.cjs
-const X = require('../lib/fogon.cjs')();
+const X = require('../fogon/comun.cjs')();
 const { ok, db, q1, L } = X;
 X.correr(async () => {
   const F = L('fogon'), K = L('fogon-cliente'), P = L('fogon-panel-lee'), Q = L('fogon-equipo'), W = L('fogon-espera');
