@@ -21,7 +21,7 @@ export function alergiaPrivada({ existsSync, falla, sinComent }) {
   const PASTEL = "1431_pastel_a_la_medida.sql";
   if (existsSync(`${MD}/${PASTEL}`)) {
     const q = readFileSync(`${MD}/${PASTEL}`, "utf8").replace(/--.*$/gm, "");
-    if ((q.match(/operation_allergies\b(?!_antes)/g) ?? []).length !== 1 || !q.includes("insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, m.city_id, m.user_id, d.alergenos, d.alergia_nota, 'aceptada', v.de, now());") || !q.includes("if new.respuesta = 'aceptada' and new.answered_by is not null and medida_de(new.operation_id) then"))
+    if ((q.match(/operation_allergies\b(?!_antes)/g) ?? []).length !== 1 || !q.includes("insert into operation_allergies (operation_id, city_id, user_id, alergenos, nota, respuesta, answered_by, answered_at) values (p_op, m.city_id, m.user_id, d.alergenos, d.alergia_nota, 'aceptada', v.de, now());") || !q.includes("if new.respuesta = 'aceptada' and new.answered_by is not null and medida_pagando(new.operation_id) then"))
       no(`${MD}/${PASTEL}`, "un pastel a la medida solo mueve la petición que el negocio ya leyó, al pagar");
   }
   // (a) y (b) · Dónde se nombra.
