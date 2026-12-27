@@ -1,12 +1,15 @@
 "use client";
 /* C-9 (dibujos camion-aqui, camion-luego, camion-nada, camion-pagar y camion-cerrada; plan docs/diseno/plan/comida-parte-2.md, T1 a T12) · Las paradas de un camión en su página, y elegir una al pagar.
    Comparado (BU): StreetFoodFinder (la semana en una lista corta) y Roaming Hunger (la página del camión con su calendario); lo propio es pedir y pagar para una parada. */
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { HorasParada } from "@/lib/camion";
 import type { ParadaVista } from "@/lib/camion-comun";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { diaLargo, horaPared } from "@/lib/encargos-comun";
+import { verAviso } from "@/lib/ver-aviso";
+import { seguir } from "./acciones-novedades";
 import { Button, caja, Donde, K, Tag, TimeSlots, tx } from "../../venta/[enlace]/piezas";
 
 /* La parada que eligió en la página del camión, hasta que paga (solo en esta pestaña). */
@@ -20,16 +23,25 @@ export const cuandoEs = (p: { dia: string; hoy: boolean }, es: boolean) => { con
 const dow = (ymd: string, es: boolean) => new Intl.DateTimeFormat(es ? "es-US" : "en-US", { timeZone: "UTC", weekday: "short" }).format(new Date(`${ymd}T12:00:00Z`)).replace(/\./g, "").toUpperCase();
 const irAlMenu = () => { const L = [...document.querySelectorAll<HTMLElement>("[data-msec], [data-lista-menu]")].filter((x) => x.offsetParent); L[0]?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
-export function CamionPieza({ negocio, L, es, pide }: { negocio: string; L: ParadaVista[]; es: boolean; pide: boolean /* se puede pedir con tarjeta para una parada */ }) {
+export function CamionPieza({ negocio, L, es, pide, sigue, sesion }: { negocio: string; L: ParadaVista[]; es: boolean; sigue: boolean; sesion: boolean; pide: boolean /* se puede pedir con tarjeta para una parada */ }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b), [sel, setSel] = useState<string | null>(null), [todas, setTodas] = useState(false);
   const p = L[0], aqui = p?.estado === "aqui", resto = L.slice(1), se = todas ? resto : resto.slice(0, 4);
   const pedir = (x: ParadaVista) => { guardarParadaElegida(negocio, x.id); setSel(x.id); irAlMenu(); };
   const llegar = p ? () => abrirComoLlegar({ lat: p.lat, lng: p.lng }) : undefined;
+  const router = useRouter(), [fol, setFol] = useState(sigue), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const alSeguir = async () => {
+    if (!sesion) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}`)}`);
+    setBusy(true); setErr(null);
+    const r = await seguir(negocio).catch(() => null); setBusy(false);
+    if (r?.ok) return setFol(!fol);
+    if (r && "entrar" in r && r.entrar) return router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocio}`)}`);
+    setErr(r && "msg" in r && r.msg ? r.msg[es ? "es" : "en"] : E2("No se pudo. Prueba otra vez.", "That didn’t work. Try again."));
+  };
   return (
     <section data-camion aria-label={E2("Paradas", "Stops")} className="flex flex-col gap-3">
       <div className={caja}>
         {!p ? <Donde t={E2("Todavía no hay paradas esta semana", "No stops yet this week")} s={E2("Síguelo y te avisamos cuando llegue a una.", "Follow it and we’ll tell you when it reaches one.")} />
-          : aqui ? <Donde t={E2(`Está en ${p.lugar}`, `It’s at ${p.lugar}`)} s={`${E2("Hasta las", "Until")} ${horaPared(p.hasta)}.`} boton={E2("Cómo llegar", "Directions")} onBoton={llegar} />
+          : aqui ? <Donde t={E2(`Está aquí: ${p.lugar}`, `It’s here: ${p.lugar}`)} s={`${E2("Hasta las", "Until")} ${horaPared(p.hasta)}.`} boton={E2("Cómo llegar", "Directions")} onBoton={llegar} />
             : <Donde t={`${cuandoEs(p, es)}, ${horaPared(p.desde)}: ${p.lugar}`} s={p.tarde ? E2("Todavía no ha llegado.", "It hasn’t arrived yet.") : pide && p.recibe ? E2("Pide ya y recoge cuando llegue.", "Order now and pick up when it arrives.") : `${horasDe(p, es)}.`} {...(pide && p.recibe ? { boton: E2("Pedir", "Order"), onBoton: () => pedir(p) } : { boton: E2("Cómo llegar", "Directions"), onBoton: llegar })} />}
       </div>
       {resto.length ? (
@@ -43,6 +55,10 @@ export function CamionPieza({ negocio, L, es, pide }: { negocio: string; L: Para
             </div>))}</div>
           {resto.length > se.length ? <button type="button" onClick={() => setTodas(true)} className="min-h-11 text-[12.5px] font-bold text-action">{E2("Ver todas", "See all")}</button> : null}
         </div>) : null}
+      <div className={`${caja} flex items-center gap-3`}>
+        <div className="min-w-0 flex-1"><div className="text-[13.5px] font-bold leading-[1.35]">{fol ? E2("Lo sigues", "You follow it") : E2("Entérate cuando llegue", "Know when it arrives")}</div><div className="mt-0.5 text-[12px] font-medium leading-[1.45] text-ink/60">{E2("Un aviso al día como mucho, aunque haga varias paradas.", "One alert a day at most, even with several stops.")}</div>{err ? <div role="alert" ref={verAviso} className="mt-1 text-[12px] font-semibold text-danger">{err}</div> : null}</div>
+        <Button variant={fol ? "soft" : "secondary"} size="sm" disabled={busy} onClick={alSeguir}>{fol ? E2("Siguiendo", "Following") : E2("Seguir", "Follow")}</Button>
+      </div>
     </section>);
 }
 

@@ -31,12 +31,12 @@ export async function paradasDe(negocio: string, dias = 7): Promise<ParadaVista[
     where p.business_id = $1 and p.estado in ('publicada', 'aqui') and p.hasta > now() and p.desde < now() + make_interval(days => $2::int) and camion_encendido(p.business_id) order by p.desde limit 40`, [negocio, dias])).rows;
 }
 /* La pieza de su página: sus paradas, y si todo lo que vende sale en ellas. null: no es un camión, o está apagado. */
-export async function camionEnFicha(negocio: string): Promise<{ L: ParadaVista[]; solo: boolean } | null> {
+export async function camionEnFicha(negocio: string, yo: string | null): Promise<{ L: ParadaVista[]; solo: boolean; sigue: boolean } | null> {
   if (!NEGOCIO.test(negocio)) return null;
-  const k = (await db().query<{ on: boolean; solo: boolean }>(`select camion_encendido($1) as on, camion_solo_paradas($1) as solo`, [negocio])).rows[0];
+  const k = (await db().query<{ on: boolean; solo: boolean; sigue: boolean }>(`select camion_encendido($1) as on, camion_solo_paradas($1) as solo, $2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null) as sigue`, [negocio, yo])).rows[0];
   if (!k?.on) return null;
   const L = await paradasDe(negocio, 14);
-  return L.length || k.solo ? { L, solo: k.solo } : null;
+  return L.length || k.solo ? { L, solo: k.solo, sigue: k.sigue } : null;
 }
 /* Los camiones de hoy en una ciudad: los que están y los que llegan. Cursor: el último visto. */
 export type CamionHoy = ParadaVista & { negocio: string; nombre: string; foto: string | null };
